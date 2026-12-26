@@ -207,6 +207,35 @@ export async function keyboardSweep(page: Page, label: string, maxStops = 15) {
 }
 
 /**
+ * Grow the viewport to the page's full height, so that boxes are measured in the same
+ * layout the capture paints (a fullPage capture resizes the viewport itself and moves
+ * anything sized to the screen). Returns the size to set again afterwards.
+ */
+async function growToFullHeight(page: Page) {
+  const viewport = page.viewportSize() ?? { width: 1280, height: 720 };
+  const fullHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+  await page.setViewportSize({ width: viewport.width, height: Math.min(fullHeight, 8000) });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  // The taller window brings more pictures into sight and the page may lay itself out
+  // again: measure and capture once it stands still.
+  await page.evaluate(async () => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    const stand = () =>
+      [...document.querySelectorAll('body *')].reduce(
+        (sum, element) => sum + element.getBoundingClientRect().top,
+        [...document.images].filter((picture) => !picture.complete).length
+      );
+    for (let still = 0, last = NaN, looks = 0; still < 10 && looks < 300; looks += 1) {
+      await frame();
+      const now = stand();
+      still = now === last ? still + 1 : 0;
+      last = now;
+    }
+  });
+  return viewport;
+}
+
+/**
  * Measure contrast for the text axe could not score (text over the painted
  * backdrop, a gradient or a translucent panel). The text is hidden, the page
  * is captured, and every captured pixel behind each text box is compared with
@@ -229,29 +258,7 @@ export async function sampledContrast(page: Page, label: string, within?: string
     .filter((t) => t.length === 1 && typeof t[0] === 'string')
     .map((t) => t[0] as string);
 
-  // Grow the viewport to the page's full height first, so the text boxes are
-  // measured in the same layout the capture paints (a fullPage capture resizes
-  // the viewport itself and moves anything sized to the screen).
-  const viewport = page.viewportSize() ?? { width: 1280, height: 720 };
-  const fullHeight = await page.evaluate(() => document.documentElement.scrollHeight);
-  await page.setViewportSize({ width: viewport.width, height: Math.min(fullHeight, 8000) });
-  await page.evaluate(() => window.scrollTo(0, 0));
-  // The taller window brings more pictures into sight and the page may lay itself out
-  // again: measure and capture once it stands still.
-  await page.evaluate(async () => {
-    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-    const stand = () =>
-      [...document.querySelectorAll('body *')].reduce(
-        (sum, element) => sum + element.getBoundingClientRect().top,
-        [...document.images].filter((picture) => !picture.complete).length
-      );
-    for (let still = 0, last = NaN, looks = 0; still < 10 && looks < 300; looks += 1) {
-      await frame();
-      const now = stand();
-      still = now === last ? still + 1 : 0;
-      last = now;
-    }
-  });
+  const viewport = await growToFullHeight(page);
 
   const { boxes, clippedOut } = await page.evaluate((sels) => {
     const clippedOut: string[] = [];
@@ -449,4 +456,103 @@ export async function sampledContrast(page: Page, label: string, within?: string
     `${label}: sampled text below its WCAG 1.4.3 minimum:
 ${JSON.stringify(failing, null, 2)}`
   ).toEqual([]);
+}
+
+/**
+ * The signs under `within` that stand out less than 3:1 from what is behind them (WCAG
+ * 1.4.11): every SVG, and every shape cut out of a `::before` or `::after` by a mask.
+ * The page is captured with and without its signs, so the pixels that differ are a
+ * sign's own, whatever gave it its color. Its strongest pixel counts: the edge of a thin
+ * line is always blended with the ground.
+ */
+export async function faintSigns(page: Page, within: string) {
+  const viewport = await growToFullHeight(page);
+  const signs = await page.evaluate((scope) => {
+    const parts = [...document.querySelectorAll(`:is(${scope}) *`)];
+    const isMasked = (part: Element, pseudo: string) => {
+      const look = getComputedStyle(part, pseudo);
+      return look.content !== 'none' && look.maskImage !== 'none';
+    };
+    return parts.flatMap((part) => {
+      const kinds = [
+        ...(part instanceof SVGSVGElement ? ['svg'] : []),
+        ...['before', 'after'].filter((side) => isMasked(part, `::${side}`)),
+      ];
+      const { x, y, width, height } = part.getBoundingClientRect();
+      const isSeen = part.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+      if (kinds.length === 0 || !isSeen || width <= 1 || height <= 1) return [];
+      part.setAttribute('data-measured-sign', kinds.join(' '));
+      const name = part.getAttribute('class') || part.parentElement?.getAttribute('class');
+      return [{ sign: `${name} (${kinds.join(', ')})`, x, y, width, height }];
+    });
+  }, within);
+  const shoot = async () => (await page.screenshot({ animations: 'disabled' })).toString('base64');
+  const shown = await shoot();
+  const hide = await page.addStyleTag({
+    content:
+      '[data-measured-sign~="svg"],[data-measured-sign~="before"]::before,' +
+      '[data-measured-sign~="after"]::after{visibility:hidden!important}',
+  });
+  const hidden = await shoot();
+  await hide.evaluate((node) => {
+    node.remove();
+    for (const part of document.querySelectorAll('[data-measured-sign]'))
+      part.removeAttribute('data-measured-sign');
+  });
+  await page.setViewportSize(viewport);
+
+  const measured = await page.evaluate(
+    async ({ pngs, items }) => {
+      const pens = await Promise.all(
+        pngs.map(async (png) => {
+          const picture = new Image();
+          picture.src = `data:image/png;base64,${png}`;
+          await picture.decode();
+          const canvas = document.createElement('canvas');
+          canvas.width = picture.width;
+          canvas.height = picture.height;
+          const pen = canvas.getContext('2d', { willReadFrequently: true })!;
+          pen.drawImage(picture, 0, 0);
+          return pen;
+        })
+      );
+      const light = (data: Uint8ClampedArray, at: number) => {
+        const [r, g, b] = [0, 1, 2].map((part) => {
+          const value = data[at + part] / 255;
+          return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      return items.map(({ sign, x, y, width, height }) => {
+        const [own, ground] = pens.map(
+          (pen) =>
+            pen.getImageData(
+              Math.floor(x),
+              Math.floor(y),
+              Math.ceil(width) + 1,
+              Math.ceil(height) + 1
+            ).data
+        );
+        let ratio = 1;
+        for (let at = 0; at < own.length; at += 4) {
+          const [one, other] = [light(own, at), light(ground, at)];
+          ratio = Math.max(ratio, (Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05));
+        }
+        return { sign, ratio: Math.round(ratio * 100) / 100 };
+      });
+    },
+    { pngs: [shown, hidden], items: signs }
+  );
+  expect(measured.length, 'signs were measured').toBeGreaterThan(0);
+
+  // The weakest of each kind of sign.
+  const weakest = new Map<string, number>();
+  for (const { sign, ratio } of measured)
+    weakest.set(sign, Math.min(ratio, weakest.get(sign) ?? Infinity));
+  const found = [...weakest].map(([sign, ratio]) => `${sign}: ${ratio}:1`);
+  await test.info().attach('signs.json', {
+    body: JSON.stringify(found, null, 2),
+    contentType: 'application/json',
+  });
+  return found.filter((_, index) => [...weakest.values()][index] < 3);
 }
