@@ -400,3 +400,60 @@ describe('Button pending hardening (Equoria-o5hub.29)', () => {
     expect(childClick).toHaveBeenCalledTimes(1);
   });
 });
+
+/*
+ * Equoria-w6pwt: a browser takes the focus off a disabled button, so a button
+ * can ask to stay focusable while pending. It must still take no press.
+ */
+describe('Button keepFocusWhilePending (Equoria-w6pwt)', () => {
+  it('is aria-disabled, not disabled, whatever the caller passes', () => {
+    render(
+      <Button pending keepFocusWhilePending disabled={false}>
+        Save
+      </Button>
+    );
+    const button = screen.getByRole('button', { name: 'Save' });
+
+    expect(button).not.toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    expect(button).toHaveClass('pointer-events-none', 'opacity-40');
+  });
+
+  it('takes no press while pending: click, Enter, Space or form submit', () => {
+    const onClick = vi.fn();
+    const onSubmit = vi.fn((event: React.FormEvent) => event.preventDefault());
+    render(
+      <form onSubmit={onSubmit}>
+        <Button type="submit" pending keepFocusWhilePending onClick={onClick}>
+          Save
+        </Button>
+      </form>
+    );
+    const button = screen.getByRole('button', { name: 'Save' });
+    button.focus();
+
+    fireEvent.click(button);
+    // A browser turns Enter and Space on a button into a click.
+    button.click();
+
+    expect(button).toHaveFocus();
+    expect(onClick).not.toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('is an ordinary button again once the work is done', () => {
+    const onClick = vi.fn();
+    render(
+      <Button keepFocusWhilePending onClick={onClick}>
+        Save
+      </Button>
+    );
+    const button = screen.getByRole('button', { name: 'Save' });
+
+    fireEvent.click(button);
+
+    expect(button).not.toHaveAttribute('aria-disabled');
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+});

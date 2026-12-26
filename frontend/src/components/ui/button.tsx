@@ -22,6 +22,11 @@
  *   props — passing disabled={false} cannot unlock a pending button (pending props are
  *   spread after caller props).
  *
+ *   keepFocusWhilePending: a browser takes the focus off a disabled button, so the
+ *   keyboard is left on the page body (Equoria-w6pwt). With this prop a pending button
+ *   is aria-disabled instead: it keeps the focus, looks disabled, and every click (Enter,
+ *   Space and a form's implicit submit all arrive as one) is stopped in the capture phase.
+ *
  *   asChild + pending: the native Slot must receive exactly one child, so the spinner is
  *   not injected. Because the slotted child may be an anchor (which ignores the HTML
  *   `disabled` attribute), pending is enforced BEHAVIORALLY: aria-disabled +
@@ -285,10 +290,34 @@ export interface ButtonProps
    * disabled visual treatment.
    */
   pending?: boolean;
+  /**
+   * keepFocusWhilePending: a pending button stays focusable (aria-disabled, not
+   * `disabled`) and still cannot be pressed (Equoria-w6pwt). Without it a pending
+   * button is `disabled`. No effect with asChild, which always keeps the focus.
+   */
+  keepFocusWhilePending?: boolean;
+}
+
+/** A press on a pending button does nothing: no handler, no form submit. */
+function refusePress(event: React.MouseEvent) {
+  event.preventDefault();
+  event.stopPropagation();
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, pill, asChild = false, pending = false, ...props }, ref) => {
+  (
+    {
+      className,
+      variant,
+      size,
+      pill,
+      asChild = false,
+      pending = false,
+      keepFocusWhilePending = false,
+      ...props
+    },
+    ref
+  ) => {
     const Comp = asChild ? Slot : 'button';
 
     // When asChild, the native Slot must get exactly one child — skip spinner injection.
@@ -301,10 +330,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
             'aria-disabled': true,
             'aria-busy': true,
             'data-pending': '',
-            onClickCapture: (e: React.MouseEvent) => {
-              e.preventDefault();
-              e.stopPropagation();
-            },
+            onClickCapture: refusePress,
             onKeyDownCapture: (e: React.KeyboardEvent) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
@@ -337,9 +363,12 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       pending && !props['aria-label'] && !props['aria-labelledby']
         ? textOfChildren(props.children).replace(/\s+/g, ' ').trim()
         : '';
+    const pendingLock = keepFocusWhilePending
+      ? { 'aria-disabled': true, onClickCapture: refusePress }
+      : { disabled: true };
     const pendingProps = pending
       ? {
-          disabled: true,
+          ...pendingLock,
           'aria-busy': 'true' as const,
           'data-pending': '',
           ...(pendingName ? { 'aria-label': pendingName } : {}),
@@ -348,7 +377,13 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     return (
       <button
-        className={cn(buttonVariants({ variant, size, pill, className }))}
+        className={cn(
+          buttonVariants({ variant, size, pill, className }),
+          // The disabled: look, which an aria-disabled button does not match.
+          pending &&
+            keepFocusWhilePending &&
+            'pointer-events-none opacity-40 text-[var(--text-muted)]'
+        )}
         ref={ref}
         {...props}
         {...pendingProps}

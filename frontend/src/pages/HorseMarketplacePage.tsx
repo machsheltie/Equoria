@@ -249,6 +249,8 @@ const HistoryTab: React.FC = () => {
             variant="outline"
             onClick={showOlder}
             pending={isFetchingNextPage}
+            // The keyboard stays here while it loads and if it fails (Equoria-w6pwt).
+            keepFocusWhilePending
           >
             Show older sales
           </Button>

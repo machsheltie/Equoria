@@ -113,7 +113,8 @@ const longestNames = [
   { id: 'filter-color', label: 'Silver Classic Cream Dun Champagne' },
 ];
 
-for (const width of [320, 390, 412, 640, 1366]) {
+/* 640 to 768 px: where the panel changes from two columns to four. */
+for (const width of [320, 390, 412, 640, 685, 700, 720, 740, 768, 1366]) {
   test(`every breed and color is read in full once chosen at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/marketplace/horses', { waitUntil: 'domcontentloaded' });
@@ -162,17 +163,53 @@ for (const width of [320, 390, 412, 640, 1366]) {
         const broken = names
           .flatMap((name) => name.split(/(?<=-)|\s+/))
           .filter((word) => pen.measureText(word).width > room);
+        // And as laid out: no word of a written name sits on two lines.
+        if (written) {
+          const word = document.createRange();
+          for (const name of names) {
+            const node = written.firstChild!;
+            node.nodeValue = name;
+            for (const match of name.matchAll(/[^\s-]+-?|-/g)) {
+              word.setStart(node, match.index);
+              word.setEnd(node, match.index + match[0].length);
+              const lines = new Set([...word.getClientRects()].map((part) => Math.round(part.top)));
+              if (lines.size > 1) broken.push(`${match[0]} (on two lines)`);
+            }
+          }
+          written.firstChild!.nodeValue = label;
+        }
         return { id, choices: names.length, shownInFull, cutOff, broken };
       });
     }, longestNames);
+
+    // Sort, sex and stud show one line each: every word of every choice.
+    const oneLine = await page.evaluate(
+      (written) => {
+        const pen = document.createElement('canvas').getContext('2d')!;
+        const lists = [...document.querySelectorAll('main select')] as HTMLSelectElement[];
+        const short = lists.filter((list) => !written.includes(list.id));
+        const cutOff = short.flatMap((list) => {
+          const style = getComputedStyle(list);
+          pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+          const room =
+            list.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+          return [...list.options]
+            .filter((option) => pen.measureText(option.text).width > room)
+            .map((option) => option.text);
+        });
+        return { lists: short.length, cutOff };
+      },
+      longestNames.map(({ id }) => id)
+    );
+    expect(oneLine.lists, 'one-line lists found').toBe(3);
+    expect.soft(oneLine.cutOff, 'sort, sex and stud words cut off').toEqual([]);
 
     for (const { id, choices, shownInFull, cutOff, broken } of found) {
       expect(choices, `${id}: choices listed`).toBeGreaterThan(100);
       expect.soft(shownInFull, `${id}: the chosen name is read in full`).toBe(true);
       expect.soft(cutOff, `${id}: names cut off`).toEqual([]);
-      // Names wrap between words. The four narrow columns at 640 px are too
-      // narrow for some one-word breeds, which wrap inside the word there.
-      if (width !== 640) expect.soft(broken, `${id}: words broken in two`).toEqual([]);
+      // Names wrap between words.
+      expect.soft(broken, `${id}: words broken in two`).toEqual([]);
     }
   });
 }

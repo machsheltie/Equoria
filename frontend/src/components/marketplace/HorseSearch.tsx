@@ -272,7 +272,7 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
       {showFilters && (
         <Surface
           variant="panel"
-          className="market-filters mb-4 grid grid-cols-2 sm:grid-cols-4 gap-3"
+          className="market-filters mb-4 grid grid-cols-2 md:grid-cols-4 gap-3"
         >
           <FormField label="Breed" htmlFor="filter-breedId">
             {(fieldProps) => (
