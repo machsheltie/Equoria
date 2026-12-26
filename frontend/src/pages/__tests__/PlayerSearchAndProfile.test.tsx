@@ -38,10 +38,6 @@ function renderPlayerRoutes(initialEntry = '/players') {
 describe('PlayerSearchPage & PublicPlayerProfilePage (Equoria-h3b6u)', () => {
   beforeEach(() => {
     server.use(
-      // Both pages also read the friends lists (Equoria-korit.2); nobody is on them here.
-      http.get(`${base}/api/v1/friends`, () =>
-        HttpResponse.json({ success: true, data: { friends: [], received: [], sent: [] } })
-      ),
       http.get(`${base}/api/v1/users/search`, ({ request }) => {
         const url = new URL(request.url);
         const q = url.searchParams.get('username') ?? '';

@@ -127,4 +127,10 @@ export const messageHandlers = [
   http.delete(`${base}/api/v1/player-blocks/:userId`, ({ params }) =>
     HttpResponse.json({ userId: String(params.userId), kind: null })
   ),
+
+  // ── Friends (Equoria-korit.2) ─────────────────────────────────────────────
+
+  http.get(`${base}/api/v1/friends`, () =>
+    HttpResponse.json({ success: true, data: { friends: [], received: [], sent: [] } })
+  ),
 ];

@@ -105,6 +105,7 @@
  * GET    /api/v1/player-blocks                    my muted/blocked players (Equoria-10fyr)
  * PUT    /api/v1/player-blocks/:userId            mute or block a player
  * DELETE /api/v1/player-blocks/:userId            unmute or unblock a player
+ * GET    /api/v1/friends                          my friends and requests (Equoria-korit.2)
  *
  * ── Marketplace / Horse Trader (Equoria-m1ck) ────────────────────────────
  * GET    /api/v1/breeds                           breed catalog (combobox)
