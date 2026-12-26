@@ -333,7 +333,9 @@ async function settleClasses(tx, show, frozen, withdrawn, { ranAt, now, rng }) {
   }
 
   // Owner rulings 2026-10-28 (q160): each show a groom presents a horse in counts
-  // toward its next star level. Only live groom rows; ascending ids (lock order).
+  // toward its next star level. Only live groom rows; ascending ids (lock order). FOR NO KEY
+  // UPDATE: a groom who has changed player since the entry may be at daily care, which holds
+  // the growth profile wanted next and then refers to the groom (Equoria-83sgo).
   const liveIds = [...new Set(placed.map(p => p.f.liveGroomId).filter(Number.isInteger))];
   const stillThere = liveIds.length
     ? new Set(
@@ -351,7 +353,7 @@ async function settleClasses(tx, show, frozen, withdrawn, { ranAt, now, rng }) {
   // Equoria-dkqdz: a new star or a revealed item is news, written here; sent after the commit.
   const staffNews = [];
   for (const groomId of [...showsByGroom.keys()].sort((a, b) => a - b)) {
-    await tx.$queryRaw`SELECT "id" FROM "grooms" WHERE "id" = ${groomId} FOR UPDATE`;
+    await tx.$queryRaw`SELECT "id" FROM "grooms" WHERE "id" = ${groomId} FOR NO KEY UPDATE`;
     staffNews.push(
       ...(await recordStaffShowsTx(tx, 'groom', groomId, showsByGroom.get(groomId))).news,
     );

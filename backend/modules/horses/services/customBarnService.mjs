@@ -41,9 +41,15 @@ function requirePositiveWholeNumber(value) {
   }
 }
 
+/**
+ * Two barn changes of one player take turns on their User row, before any horse. FOR NO KEY
+ * UPDATE, not FOR UPDATE: assigning a rider, groom or trainer holds the horse and then only
+ * refers to the player, and must not have to wait for a barn change that wants that horse
+ * (Equoria-83sgo).
+ */
 async function lockUser(tx, userId) {
-  const rows =
-    await tx.$queryRaw`SELECT "id", "customBarnSlots" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+  const rows = await tx.$queryRaw`
+    SELECT "id", "customBarnSlots" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
   if (rows.length !== 1) {
     throw new CustomBarnError('That player is not available.', 404, 'userNotFound');
   }
@@ -137,6 +143,11 @@ export async function deleteCustomBarn({ userId, barnId }) {
   return prisma.$transaction(async tx => {
     await lockUser(tx, userId);
     await ownedBarn(tx, userId, barnId);
+    // Lowest id first, as letting a rider go takes the rider's horses: the update alone takes
+    // them in no set order.
+    await tx.$queryRaw`
+      SELECT "id" FROM "horses" WHERE "userId" = ${userId} AND "customBarnId" = ${barnId}
+      ORDER BY "id" FOR NO KEY UPDATE`;
     await tx.horse.updateMany({
       where: { userId, customBarnId: barnId },
       data: { customBarnId: null },
