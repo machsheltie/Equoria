@@ -65,6 +65,10 @@ export interface ConformationEntryModalProps {
   horse: { id: number; name: string; sex?: string } | null;
   /** The horses to choose from when `horse` is null */
   horses?: Array<{ id: number; name: string }>;
+  /** Which of `horses` hold the rank the show asks for: they come first */
+  rankedHorseIds?: number[];
+  /** The Active barn `horses` come from, if there is one */
+  activeBarn?: string | null;
   /** Optional success callback (entry created) */
   onSuccess?: () => void;
 }
@@ -75,6 +79,8 @@ export default function ConformationEntryModal({
   show,
   horse: givenHorse,
   horses = [],
+  rankedHorseIds = [],
+  activeBarn = null,
   onSuccess,
 }: ConformationEntryModalProps): JSX.Element {
   const { user } = useAuth();
@@ -82,6 +88,10 @@ export default function ConformationEntryModal({
 
   const [chosenHorseId, setChosenHorseId] = useState<number | null>(null);
   const horse = givenHorse ?? horses.find(({ id }) => id === chosenHorseId) ?? null;
+  const horseGroups = [
+    { label: 'Holds this rank', of: horses.filter(({ id }) => rankedHorseIds.includes(id)) },
+    { label: 'Not at this rank yet', of: horses.filter(({ id }) => !rankedHorseIds.includes(id)) },
+  ].filter((group) => group.of.length > 0);
   const [groomId, setGroomId] = useState<number | ''>('');
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -173,14 +183,22 @@ export default function ConformationEntryModal({
                   data-testid="conformation-entry-horse"
                 >
                   <option value="">Choose a horse</option>
-                  {horses.map(({ id, name }) => (
-                    <option key={id} value={id}>
-                      {name}
-                    </option>
+                  {horseGroups.map((group) => (
+                    <optgroup key={group.label} label={group.label}>
+                      {group.of.map(({ id, name }) => (
+                        <option key={id} value={id}>
+                          {name}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
                 {horses.length === 0 && (
-                  <p className="conformation-entry__quiet">There is no horse to choose here yet.</p>
+                  <p className="conformation-entry__quiet">
+                    {activeBarn
+                      ? `Your Active barn, ${activeBarn}, has no horses to enter.`
+                      : 'There is no horse to choose here yet.'}
+                  </p>
                 )}
               </div>
             )}
@@ -280,7 +298,7 @@ export default function ConformationEntryModal({
         {/* Action hierarchy (DECISIONS.md §5): one gold primary per surface —
             the entry button is primary; Cancel is secondary. Canonical Button
             `pending` renders the spinner while the mutation is in flight. */}
-        <GameDialogFooter>
+        <GameDialogFooter className="conformation-entry__actions">
           <Button
             type="button"
             variant="secondary"

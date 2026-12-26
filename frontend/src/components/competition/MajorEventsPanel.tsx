@@ -29,36 +29,63 @@ import { InlineError, SectionLoading } from '@/components/ui/state';
 import '@/styles/majorEvents.css';
 
 const longDay: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'long', day: 'numeric' };
+/** A date whose day of the month never stands alone on the next line. */
+const dateWords = (date: string | Date, options: Intl.DateTimeFormatOptions) =>
+  formatDate(date, options).replace(/ (\d+)$/, '\u00a0$1');
 const halfDayMs = 12 * 60 * 60 * 1000;
 
-/** "Enter by Sunday night, February 7. The shows run overnight, into Monday, February 8." */
+/** "Enter by Sunday night, February 7, before midnight Eastern. The shows run overnight, into Monday, February 8." */
 function weekWords({ closesAt, runsOn }: MajorEventWeek): { enterBy: string; run: string } {
-  const run = `The shows run overnight, into ${formatDate(runsOn, longDay)}.`;
+  const run = `The shows run overnight, into ${dateWords(runsOn, longDay)}.`;
   if (gameDayIndex(closesAt) === gameDayIndex(runsOn)) {
-    // Closing and running fall in one night, which players know by the evening before.
+    // Closing and running fall in one night, which players know by the evening before. Entries
+    // close after midnight Eastern: earlier in the evening for a player in the west.
     const eve = new Date(new Date(runsOn).getTime() - halfDayMs);
     const weekday = formatDate(eve, { weekday: 'long' });
-    const date = formatDate(eve, { month: 'long', day: 'numeric' });
-    return { enterBy: `Enter by ${weekday} night, ${date}.`, run };
+    const date = dateWords(eve, { month: 'long', day: 'numeric' });
+    return { enterBy: `Enter by ${weekday} night, ${date}, before midnight Eastern.`, run };
   }
   // A closing that was moved by a Time Back: name the moment itself.
   const time = formatTime(closesAt, { hour: 'numeric', minute: '2-digit' });
-  return { enterBy: `Enter by ${formatDate(closesAt, longDay)}, ${time} Eastern.`, run };
+  return { enterBy: `Enter by ${dateWords(closesAt, longDay)}, ${time} Eastern.`, run };
 }
 
 const enteredCount = (count: number) => `${count} ${count === 1 ? 'horse' : 'horses'} entered`;
 
-const rankedCount = (count: number) =>
-  count === 1 ? '1 of your horses holds this rank' : `${count} of your horses hold this rank`;
+/** While a barn is Active only its horses are counted, so others with the rank are not denied. */
+function rankedCount({ horsesWithRank: count, rankedElsewhere }: MajorEvent, barn: string | null) {
+  if (barn && rankedElsewhere > 0) {
+    return `${count} ${count === 1 ? 'horse' : 'horses'} in ${barn} ${count === 1 ? 'holds' : 'hold'} this rank`;
+  }
+  return count === 1
+    ? '1 of your horses holds this rank'
+    : `${count} of your horses hold this rank`;
+}
+
+/** Said once for a week, about the shows no horse can be chosen for; null when there are none. */
+function noRankWords(events: MajorEvent[], barn: string | null): string | null {
+  const without = events.filter((event) => event.horsesWithRank === 0);
+  if (without.length === 0) return null;
+  const elsewhere = barn !== null && without.some((event) => event.rankedElsewhere > 0);
+  if (without.length === events.length) {
+    return elsewhere
+      ? `No horse in ${barn}, your Active barn, has a rank these shows ask for yet, but another of your horses does.`
+      : 'None of your horses has a rank these shows ask for yet.';
+  }
+  return elsewhere
+    ? `Where a show says Look closer, no horse in ${barn}, your Active barn, has its rank yet.`
+    : 'Where a show says Look closer, none of your horses has its rank yet.';
+}
 
 interface EventProps {
   event: MajorEvent;
   competition: string;
+  activeBarn: string | null;
   entriesOpen: boolean;
   onOpen: () => void;
 }
 
-const ProgramEvent = ({ event, competition, entriesOpen, onOpen }: EventProps) => {
+const ProgramEvent = ({ event, competition, activeBarn, entriesOpen, onOpen }: EventProps) => {
   const ranked = event.horsesWithRank > 0;
   return (
     <li
@@ -92,7 +119,7 @@ const ProgramEvent = ({ event, competition, entriesOpen, onOpen }: EventProps) =
         </Button>
       )}
       {entriesOpen && ranked && (
-        <p className="major-event__ranked">{rankedCount(event.horsesWithRank)}</p>
+        <p className="major-event__ranked">{rankedCount(event, activeBarn)}</p>
       )}
       {event.enteredHorses.length > 0 && (
         <p className="major-event__entered">Entered: {event.enteredHorses.join(', ')}.</p>
@@ -103,14 +130,17 @@ const ProgramEvent = ({ event, competition, entriesOpen, onOpen }: EventProps) =
 
 interface WeekProps {
   week: MajorEventWeek;
+  activeBarn: string | null;
   onOpen: (_line: MajorEventLine, _event: MajorEvent) => void;
 }
 
-const ProgramWeek = ({ week, onOpen }: WeekProps) => {
+const ProgramWeek = ({ week, activeBarn, onOpen }: WeekProps) => {
   const { enterBy, run } = weekWords(week);
   const headingId = `major-events-${Date.parse(week.closesAt)}`;
-  const events = week.lines.flatMap((line) => line.events);
-  const ranked = events.filter((event) => event.horsesWithRank > 0).length;
+  const noRank = noRankWords(
+    week.lines.flatMap((line) => line.events),
+    activeBarn
+  );
 
   return (
     <section
@@ -124,13 +154,7 @@ const ProgramWeek = ({ week, onOpen }: WeekProps) => {
         </h2>
         {week.entriesOpen && <p>{run}</p>}
         {/* Said once here, not again on every line that has no ranked horse. */}
-        {week.entriesOpen && ranked < events.length && (
-          <p className="major-events__none">
-            {ranked === 0
-              ? 'None of your horses has a rank these shows ask for yet.'
-              : 'Where a show says Look closer, none of your horses has its rank yet.'}
-          </p>
-        )}
+        {week.entriesOpen && noRank && <p className="major-events__none">{noRank}</p>}
       </header>
       <ul className="major-events__lines">
         {week.lines.map((line) => (
@@ -146,6 +170,7 @@ const ProgramWeek = ({ week, onOpen }: WeekProps) => {
                   key={event.showId}
                   event={event}
                   competition={line.competition}
+                  activeBarn={activeBarn}
                   entriesOpen={week.entriesOpen}
                   onOpen={() => onOpen(line, event)}
                 />
@@ -163,7 +188,7 @@ const NextOpening = ({ opening }: { opening: MajorEventOpening }) => (
     <p className="major-events__opening">
       {opening.opensOvernight
         ? `This week's ${opening.kind}s open overnight.`
-        : `The next ${opening.kind}s open ${formatDate(opening.opensOn, longDay)}.`}
+        : `The next ${opening.kind}s open ${dateWords(opening.opensOn ?? '', longDay)}.`}
     </p>
     <p>
       For horses with the Prestige rank {opening.rank} in that discipline.{' '}
@@ -182,14 +207,13 @@ export type OpenableShow = Pick<
 export interface MajorEventsPanelProps {
   /** Opens the Arena's entry window for a ridden event. */
   onOpenShow: (_show: OpenableShow) => void;
-  /** The horses the Conformation window offers. */
-  horses: Array<{ id: number; name: string }>;
 }
 
-const MajorEventsPanel = ({ onOpenShow, horses }: MajorEventsPanelProps): JSX.Element => {
+const MajorEventsPanel = ({ onOpenShow }: MajorEventsPanelProps): JSX.Element => {
   const { data, isPending, error, refetch, isFetching } = useMajorEvents();
   const [inHand, setInHand] = useState<MajorEvent | null>(null);
   const weeks = data?.weeks ?? [];
+  const activeBarn = data?.activeBarn ?? null;
   const takingEntries = weeks.some((week) => week.entriesOpen);
   // While a week takes entries, the week after it is no news; one that opens tonight always is.
   const next = (data?.next ?? []).filter((opening) => opening.opensOvernight || !takingEntries);
@@ -251,6 +275,7 @@ const MajorEventsPanel = ({ onOpenShow, horses }: MajorEventsPanelProps): JSX.El
         <ProgramWeek
           key={week.closesAt}
           week={week}
+          activeBarn={activeBarn}
           onOpen={(line, event) => open(week, line, event)}
         />
       ))}
@@ -261,7 +286,9 @@ const MajorEventsPanel = ({ onOpenShow, horses }: MajorEventsPanelProps): JSX.El
           onClose={() => setInHand(null)}
           show={{ ...inHand, id: inHand.showId }}
           horse={null}
-          horses={horses}
+          horses={data?.horses ?? []}
+          rankedHorseIds={inHand.rankedHorseIds}
+          activeBarn={activeBarn}
         />
       )}
     </div>

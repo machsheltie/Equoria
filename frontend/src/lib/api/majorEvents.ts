@@ -21,8 +21,11 @@ export interface MajorEvent {
   entries: number;
   /** The names of the horses this player entered. */
   enteredHorses: string[];
-  /** How many of the player's horses hold the rank. */
+  /** How many of the horses entry offers hold the rank. */
   horsesWithRank: number;
+  rankedHorseIds: number[];
+  /** How many hold it and stand outside the Active barn. */
+  rankedElsewhere: number;
 }
 
 export interface MajorEventLine {
@@ -52,6 +55,10 @@ export interface MajorEventOpening {
 export interface MajorEvents {
   weeks: MajorEventWeek[];
   next: MajorEventOpening[];
+  /** The name of the player's Active barn: while there is one, entry offers its horses only. */
+  activeBarn: string | null;
+  /** The horses the entry windows offer. */
+  horses: Array<{ id: number; name: string }>;
 }
 
 export const majorEventsApi = {

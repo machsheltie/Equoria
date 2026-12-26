@@ -195,13 +195,17 @@ const CompetitionBrowserPage = (): JSX.Element => {
   const entryListState = entryList.data ? 'ready' : entryList.error ? 'error' : 'loading';
   const judgedHorses = useMemo(() => {
     const verdicts = new Map((entryList.data?.horses ?? []).map((h) => [h.horseId, h]));
-    return entryHorses.map(({ id, name }) => {
+    const barnHorseIds = new Set(entryHorses.map(({ id }) => id));
+    // The server says which horses entry offers; the barn list stands in until it has answered.
+    const offered = horses.filter(({ id }) => verdicts.get(id)?.offered ?? barnHorseIds.has(id));
+    return offered.map(({ id, name }) => {
       const verdict = verdicts.get(id);
       // While the list loads or has failed, the window says so once for every horse.
       const reason = verdict ? verdict.reason : entryList.data ? uncheckedHorse : null;
       return { id, name, judged: !!verdict, eligible: verdict?.eligible === true, reason };
     });
-  }, [entryHorses, entryList.data]);
+  }, [horses, entryHorses, entryList.data]);
+  const activeBarn = customBarnRoster?.barns.find((barn) => barn.isActive);
   const defaultHorse = judgedHorses.find((h) => h.eligible) ?? judgedHorses.find((h) => h.judged);
   const chosenHorseId: number | '' = judgedHorses.some((h) => h.id === selectedHorseId)
     ? selectedHorseId
@@ -453,7 +457,7 @@ const CompetitionBrowserPage = (): JSX.Element => {
           </TabsContent>
           {showMajorTab && (
             <TabsContent value="major" data-testid="major-tab-panel">
-              <MajorEventsPanel onOpenShow={openShow} horses={entryHorses} />
+              <MajorEventsPanel onOpenShow={openShow} />
             </TabsContent>
           )}
           <TabsContent value="ridden" data-testid="ridden-tab-panel">
@@ -553,6 +557,11 @@ const CompetitionBrowserPage = (): JSX.Element => {
         competition={selectedCompetition}
         onEnter={handleEnterCompetition}
         entryHorses={judgedHorses}
+        noHorsesNote={
+          activeBarn && horses.length > 0
+            ? `Your Active barn, ${activeBarn.name}, has no horses to enter.`
+            : undefined
+        }
         entryListState={entryListState}
         onRetryEntryList={() => void entryList.refetch()}
         selectedHorseId={chosenHorseId}

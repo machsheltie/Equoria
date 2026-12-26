@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { customBarnsApi, type CustomBarnRoster } from '@/lib/api/customBarns';
 import type { ApiError } from '@/lib/api-client';
+import { competitionKeys } from './useCompetitions';
 
 export const customBarnKeys = { all: ['custom-barns'] as const };
 
@@ -21,6 +22,8 @@ function useBarnMutation<TVariables>(mutationFn: (variables: TVariables) => Prom
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: customBarnKeys.all }),
         queryClient.invalidateQueries({ queryKey: ['horses'] }),
+        // The Active barn decides which horses show entry offers.
+        queryClient.invalidateQueries({ queryKey: competitionKeys.all }),
       ]);
     },
   });

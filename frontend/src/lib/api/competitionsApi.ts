@@ -54,6 +54,8 @@ export interface ShowFieldResponse {
 export interface ShowEntryOptionHorse {
   horseId: number;
   name: string;
+  /** Whether the entry window lists it: while a barn is Active, only the horses in it. */
+  offered?: boolean;
   alreadyEntered: boolean;
   eligible: boolean;
   /** The refusal code when not eligible, else null. */

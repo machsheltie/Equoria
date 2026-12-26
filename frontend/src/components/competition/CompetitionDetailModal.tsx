@@ -73,6 +73,8 @@ export interface CompetitionDetailModalProps {
    * (Equoria-eb13w). One that cannot enter stays listed, disabled, with why.
    */
   entryHorses?: Array<{ id: number; name: string; eligible?: boolean; reason?: string | null }>;
+  /** Said in place of the picker when there is no horse to list and the stable has some. */
+  noHorsesNote?: string;
   /** Whether those verdicts are still being read, failed to load, or are in. */
   entryListState?: 'loading' | 'error' | 'ready';
   /** Reads the verdicts again after a failure. */
@@ -140,6 +142,7 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
   competition,
   onEnter,
   entryHorses = [],
+  noHorsesNote = 'Add a horse to your stable before entering competitions.',
   entryListState = 'ready',
   onRetryEntryList,
   selectedHorseId = '',
@@ -458,9 +461,7 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
                       ))}
                     </Select>
                   ) : (
-                    <p className="text-sm text-[var(--text-secondary)]">
-                      Add a horse to your stable before entering competitions.
-                    </p>
+                    <p className="text-sm text-[var(--text-secondary)]">{noHorsesNote}</p>
                   )}
                   {entryHorses.length > 0 && entryListState === 'loading' && (
                     <p
