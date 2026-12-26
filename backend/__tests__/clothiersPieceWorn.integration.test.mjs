@@ -7,6 +7,9 @@
  * already show the piece. The buyer can wear it; another player naming the same entry
  * cannot. No art exists yet, so the sale switch and the release flags are fixtures; ids,
  * colors, price and the starter look are the real ones.
+ *
+ * Contract changed by Equoria-dhwh1 (a button charges only the price it shows). Old: a purchase
+ * sent no price. New: it sends the price shown, or it is refused. Only that input was added here.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -78,7 +81,10 @@ afterAll(() => cleanup.run(), 30_000);
 
 describe('a piece bought at Bridleway Clothiers, in the dressing room', () => {
   it("is in the buyer's wardrobe read at once, and only the buyer can wear it", async () => {
-    const outcome = await buyClothiersPiece({ userId: buyer, item: jacket.item, color: navy }, { storefront: onSale });
+    const outcome = await buyClothiersPiece(
+      { userId: buyer, item: jacket.item, color: navy, price: 500 },
+      { storefront: onSale },
+    );
     expect(outcome.ok).toBe(true);
 
     const { entries } = await getOwnAvatar(buyer, openCatalog);

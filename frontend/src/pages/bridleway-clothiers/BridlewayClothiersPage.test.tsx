@@ -7,6 +7,9 @@
  * page stays an honest "Coming soon". One click buys one color, the fee is on the
  * button, and the visible change is "In your wardrobe" (no receipt). Real page, real
  * hooks, real apiClient; the HTTP boundary is stubbed by MSW.
+ *
+ * Contract changed by Equoria-dhwh1 (a button charges only the price it shows). Old: the press
+ * sent the piece and color. New: it sends the price shown too. Nothing else changed here.
  */
 
 import { afterEach, describe, it, expect } from 'vitest';
@@ -125,7 +128,7 @@ describe('Bridleway Clothiers once pieces are released', () => {
     const piece = await screen.findByTestId(`clothiers-piece-${jacket}`);
     await user.click(within(piece).getByRole('button', { name: /black show jacket/i }));
     expect(await within(piece).findByText('In your wardrobe')).toBeInTheDocument();
-    expect(sent).toEqual({ item: jacket, color: black });
+    expect(sent).toEqual({ item: jacket, color: black, price: 500 });
     expect(
       within(piece).queryByRole('button', { name: /black show jacket/i })
     ).not.toBeInTheDocument();

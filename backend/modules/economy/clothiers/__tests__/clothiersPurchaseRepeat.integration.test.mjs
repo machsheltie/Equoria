@@ -8,6 +8,9 @@
  *
  * Overlaps are forced, never hoped for: a third connection holds the player's row until both
  * purchases are seen queued behind it in the database.
+ *
+ * Contract changed by Equoria-dhwh1 (a button charges only the price it shows). Old: a purchase
+ * sent no price. New: it sends the price shown, or it is refused. Only that input was added here.
  */
 
 import { describe, it, expect, afterAll, beforeAll } from '@jest/globals';
@@ -59,7 +62,7 @@ async function makePlayer(label, money = 2000) {
 }
 
 const buy = (userId, requestKey, piece = navyJacket) =>
-  buyClothiersPiece({ userId, ...piece, requestKey }, { storefront: onSale });
+  buyClothiersPiece({ userId, ...piece, price: 500, requestKey }, { storefront: onSale });
 
 const holdPlayer = userId => tx => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
 
@@ -120,7 +123,7 @@ afterAll(async () => {
 
 /** One POST on its own socket; `drop()` cuts the connection. */
 function send(userId, requestKey, piece = navyJacket) {
-  const body = JSON.stringify(piece);
+  const body = JSON.stringify({ ...piece, price: 500 });
   const req = http.request({
     host: '127.0.0.1',
     port: server.address().port,

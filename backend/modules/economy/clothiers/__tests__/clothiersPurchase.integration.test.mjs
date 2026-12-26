@@ -9,6 +9,9 @@
  * catalog pieces on sale, against the real database, the real ledger and the real grant
  * seam. The fixture changes nothing but the sale switch.
  *
+ * Contract changed by Equoria-dhwh1 (a button charges only the price it shows). Old: a purchase
+ * sent no price. New: it sends the price shown, or it is refused. Only that input was added here.
+ *
  * Game-wide suite lock exclusive (Equoria-0ynxh): the file asserts the exact
  * change of the game-wide burn balance, so another file paying into it at the
  * same moment breaks the count. It runs alone.
@@ -167,7 +170,7 @@ describe('buyClothiersPiece with real pieces on sale (service level, real databa
   it('takes 500 coins and puts the piece in the wardrobe with origin "shop", in one step', async () => {
     const burnBefore = await burnBalance();
     const outcome = await buyClothiersPiece(
-      { userId: players.buyer.user.id, item: jacket.item, color: navy },
+      { userId: players.buyer.user.id, item: jacket.item, color: navy, price: 500 },
       { storefront: onSale },
     );
     expect(outcome).toEqual({ ok: true, item: jacket.item, color: navy, cost: 500, remainingMoney: 700 });
@@ -187,7 +190,7 @@ describe('buyClothiersPiece with real pieces on sale (service level, real databa
 
   it('sells a second copy as a second wardrobe entry: the shop never reads her wardrobe (X-02b, D-09)', async () => {
     const outcome = await buyClothiersPiece(
-      { userId: players.buyer.user.id, item: jacket.item, color: navy },
+      { userId: players.buyer.user.id, item: jacket.item, color: navy, price: 500 },
       { storefront: onSale },
     );
     expect(outcome.ok).toBe(true);
@@ -204,7 +207,7 @@ describe('buyClothiersPiece with real pieces on sale (service level, real databa
     const before = await stateOf(players.poor.user.id);
     await expect(
       buyClothiersPiece(
-        { userId: players.poor.user.id, item: shirt.item, color: shirt.colors[0] },
+        { userId: players.poor.user.id, item: shirt.item, color: shirt.colors[0], price: 500 },
         { storefront: onSale },
       ),
     ).rejects.toBeInstanceOf(InsufficientFundsError);
@@ -218,7 +221,10 @@ describe('buyClothiersPiece with real pieces on sale (service level, real databa
     const broken = { ...onSale, pieces: [{ item: 'zzzz99', colors: [navy], onSale: true }] };
     const before = await stateOf(players.refused.user.id);
     await expect(
-      buyClothiersPiece({ userId: players.refused.user.id, item: 'zzzz99', color: navy }, { storefront: broken }),
+      buyClothiersPiece(
+        { userId: players.refused.user.id, item: 'zzzz99', color: navy, price: 500 },
+        { storefront: broken },
+      ),
     ).rejects.toThrow("That piece can't be added to the wardrobe");
     expect(await stateOf(players.refused.user.id)).toEqual(before);
     expect(before.money).toBe(1000);
@@ -227,7 +233,7 @@ describe('buyClothiersPiece with real pieces on sale (service level, real databa
   it('two purchases at once with coins for one: exactly one lands', async () => {
     const buy = () =>
       buyClothiersPiece(
-        { userId: players.race.user.id, item: shirt.item, color: shirt.colors[1] },
+        { userId: players.race.user.id, item: shirt.item, color: shirt.colors[1], price: 500 },
         { storefront: onSale },
       );
     const results = await Promise.allSettled([buy(), buy()]);
