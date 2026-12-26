@@ -2,6 +2,7 @@
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
+-- Leg feather starting value (Equoria-8xxnf.16.2, Q-DESK-1142 A): a sourced game estimate, never shown to players.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Hispano-Bretón', 'Pleasure Driving', $json${
   "allowedAlleles": {
@@ -82,6 +83,9 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "bloodyShoulderProbabilityMultiplier": 1.0,
     "snowflakeProbabilityMultiplier": 0.0,
     "frostProbabilityMultiplier": 0.0
+  },
+  "hairPriorScores": {
+    "feathering": {"value": 775, "status": "gameplayEstimate", "source": "MAPA: https://www.mapa.gob.es/es/dam/jcr:ed600c78-1b58-46eb-9abd-656e2b05f320/pc_hispano_breton_2026.7d7f861de39e8e5ee0a97718a0a6a390.pdf"}
   },
   "ratingProfiles": {
     "conformation": {

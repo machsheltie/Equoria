@@ -58,6 +58,7 @@
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
 -- Hair starting values (Equoria-8xxnf.16.1): sourced game estimates, never shown to players.
+-- Leg feather starting value (Equoria-8xxnf.16.2, Q-DESK-1142 A): a sourced game estimate, never shown to players.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Shetland pony', 'Pleasure Driving', $json${
   "allowedAlleles": {
@@ -181,7 +182,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "maneLength": {"value": 700, "status": "gameplayEstimate", "source": "Shetland Pony Stud-Book Society: https://www.shetlandponystudbooksociety.co.uk/?p=238"},
     "maneDensity": {"value": 775, "status": "gameplayEstimate", "source": "Shetland Pony Stud-Book Society: https://www.shetlandponystudbooksociety.co.uk/?p=238"},
     "tailLength": {"value": 700, "status": "gameplayEstimate", "source": "Shetland Pony Stud-Book Society: https://www.shetlandponystudbooksociety.co.uk/?p=238"},
-    "tailDensity": {"value": 775, "status": "gameplayEstimate", "source": "Shetland Pony Stud-Book Society: https://www.shetlandponystudbooksociety.co.uk/?p=238"}
+    "tailDensity": {"value": 775, "status": "gameplayEstimate", "source": "Shetland Pony Stud-Book Society: https://www.shetlandponystudbooksociety.co.uk/?p=238"},
+    "feathering": {"value": 775, "status": "gameplayEstimate", "source": "Shetland Pony Stud-Book Society rule book: https://www.shetlandponystudbooksociety.co.uk/wp-content/uploads/2026/01/2026-rule-book.pdf"}
   },
   "ratingProfiles": {
     "conformation": {
