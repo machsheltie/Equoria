@@ -25,6 +25,11 @@
  *   q280         One show is one horse ridden or presented: a rider or groom who takes
  *                3 horses into one show counts 3 (the callers record one per entry).
  *
+ * Owner ruling Q-DESK-977 A (2026-12-21, Equoria-prcv0): while the rider's owner holds the
+ * Competitor job, 3 hidden items also come to light at the 50th show of each star, so 3
+ * every 50 shows instead of every 100. Stars, and so the price, do not move. Grooms get
+ * nothing from the job.
+ *
  * Owner ruling 2026-11-18 (q331, "use the proposal as written"): the hidden items now
  * act, flat points like tack, hidden or revealed alike (10-28). Players are never shown
  * the numbers.
@@ -70,6 +75,9 @@ export const growthItemTotal = Object.values(growthItemCounts).reduce((a, b) => 
 
 /** Hidden items revealed by each level-up. */
 export const growthRevealsPerLevelUp = 3;
+
+/** With the Competitor job, the show of each star that reveals as many again (Q-DESK-977 A). */
+export const competitorRevealShows = 50;
 
 /**
  * Shows completed at a level that take a staff member to the next one: 100 each, so the
@@ -172,16 +180,24 @@ export function revealAllGrowthItems(items) {
 /**
  * Add completed shows to a staff member and apply every level-up they earn: each step
  * resets the count at the new level and reveals 3 random items; reaching Expert reveals
- * all. Shows past the Expert step are not kept.
+ * all. Shows past the Expert step are not kept. With `competitorJob`, passing a star's
+ * 50th show reveals 3 as well; a count already past it gets nothing back.
  *
  * @param {{ starLevel: string, showsAtLevel: number, items: Array }} state
  * @param {number} shows - shows completed now (>= 0)
  * @param {() => number} [random]
+ * @param {{ competitorJob?: boolean }} [options] - the caller decides who holds the job
  * @returns {{ starLevel: string, showsAtLevel: number, items: Array, levelsGained: string[] }}
  */
-export function applyGrowthShows(state, shows, random = Math.random) {
+export function applyGrowthShows(
+  state,
+  shows,
+  random = Math.random,
+  { competitorJob = false } = {},
+) {
   let { starLevel, items } = state;
-  let showsAtLevel = (state.showsAtLevel ?? 0) + shows;
+  let counted = state.showsAtLevel ?? 0; // shows of this star already behind
+  let showsAtLevel = counted + shows;
   const levelsGained = [];
   for (;;) {
     const needed = growthShowsForNextLevel(starLevel);
@@ -189,10 +205,14 @@ export function applyGrowthShows(state, shows, random = Math.random) {
       showsAtLevel = 0;
       break;
     }
+    if (competitorJob && counted < competitorRevealShows && showsAtLevel >= competitorRevealShows) {
+      items = revealRandomGrowthItems(items, growthRevealsPerLevelUp, random);
+    }
     if (showsAtLevel < needed) {
       break;
     }
     showsAtLevel -= needed;
+    counted = 0;
     starLevel = nextStaffLevel(starLevel);
     levelsGained.push(starLevel);
     items =

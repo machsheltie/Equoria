@@ -32,6 +32,9 @@
  *   8. Fearful: when a groom pairing still clashes after 3-7, an active Fearful caps the day
  *      at +1 (Equoria-04snf, owner ruling 2026-12-07, Q-DESK-513), on its own breakdown line;
  *   9. the day's gain is clamped to 0..5 (the score itself to 0..100 by the service).
+ * A rider or trainer day of an owner who holds the Competitor job (Equoria-prcv0, owner
+ * ruling Q-DESK-977 A) gains 1 more: the day is floored at 0, then +1, then capped at 5.
+ * It is the player's job, not a personality point, so 5-7 never touch it. Never a groom's.
  *
  * Compatibility sources (no copies of either matrix):
  *   - groom: the sign of temperamentGroomSynergy (temperamentService.mjs), plus the
@@ -318,9 +321,11 @@ const line = (key, label, points) => ({ key, label, points });
 /**
  * One day's familiarity gain for a pair that is actively assigned.
  * @param {{kind:string, staffPersonality:string|null, horseTemperament:string|null,
- *          activeTraits:Set<string>, dayNumber:number, foalEnrichment?:boolean}} input
+ *          activeTraits:Set<string>, dayNumber:number, foalEnrichment?:boolean,
+ *          competitorJob?:boolean}} input
  *   dayNumber: which active assignment day this is for the pair (1 = the first).
  *   foalEnrichment: the day is a foal enrichment day for a groom pair (see playfulGroomPoints).
+ *   competitorJob: the horse's owner holds the Competitor job; ignored for a groom.
  * @returns {{gain:number, breakdown:{key:string,label:string,points:number}[]}}
  *   The breakdown's points always add up to the gain.
  */
@@ -331,6 +336,7 @@ export function dailyFamiliarityGain({
   activeTraits,
   dayNumber,
   foalEnrichment = false,
+  competitorJob = false,
 }) {
   const rules = familiarityRules;
   const breakdown = [line('timeTogether', 'Time together', rules.baseGain)];
@@ -434,8 +440,18 @@ export function dailyFamiliarityGain({
     );
   }
 
+  // The Competitor job's point goes on a day that is not below 0, so a clash keeps it.
+  let raw = breakdown.reduce((sum, entry) => sum + entry.points, 0);
+  if (competitorJob && (kind === 'rider' || kind === 'trainer')) {
+    if (raw < rules.dailyGainMin) {
+      breakdown.push(line('dailyLimit', 'Daily limit', rules.dailyGainMin - raw));
+      raw = rules.dailyGainMin;
+    }
+    breakdown.push(line('competitor', 'Competitor', 1));
+    raw += 1;
+  }
+
   // 9. Clamp the day.
-  const raw = breakdown.reduce((sum, entry) => sum + entry.points, 0);
   const gain = Math.min(rules.dailyGainMax, Math.max(rules.dailyGainMin, raw));
   if (gain !== raw) {
     breakdown.push(line('dailyLimit', 'Daily limit', gain - raw));

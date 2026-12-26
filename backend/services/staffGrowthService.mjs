@@ -150,15 +150,16 @@ export async function ensureGrowthProfileTx(tx, staffType, staffId, { random = M
  * @param {'rider'|'groom'} staffType
  * @param {number} staffId
  * @param {number} [shows]
- * @param {{ random?: () => number }} [options]
+ * @param {{ random?: () => number, competitorJob?: boolean }} [options] - competitorJob: the
+ *   owner holds the Competitor job (Equoria-prcv0); the caller reads it
  * @returns {Promise<{ starLevel: string, showsAtLevel: number, levelsGained: string[], news: Array }>} `news`: the
  *   notification rows written; hand them to finalizeStaffNews after the commit
  */
 export async function recordStaffShowsTx(tx, staffType, staffId, shows = 1, options = {}) {
-  const { random = Math.random } = options;
+  const { random = Math.random, competitorJob = false } = options;
   const t = tablesFor(staffType);
   const profile = await ensureGrowthProfileTx(tx, staffType, staffId, { random });
-  const next = applyGrowthShows(profile, shows, random);
+  const next = applyGrowthShows(profile, shows, random, { competitorJob });
   await tx[t.profile].update({
     where: { [t.key]: staffId },
     data: { items: next.items, showsAtLevel: next.showsAtLevel },

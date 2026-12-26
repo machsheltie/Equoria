@@ -28,6 +28,10 @@
  *         (services/jobs/dailyStaffFamiliarityJob.mjs). It does not touch training.
  *   - getHorseStaffFamiliarity: the owner's read for the horse page.
  *
+ * A rider or trainer pair's day is 1 better while the horse's owner holds the Competitor job
+ * (Equoria-prcv0). The job is a plain read: its writers lock the player first, so it is never
+ * locked here.
+ *
  * Never writes Horse.bondScore (the horse's global bond, which the press keeps
  * for the foal and badge rules) or anything else on the horse: familiarity is
  * the pair's own store.
@@ -35,6 +39,7 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
+import { holdsJob } from '../../economy/index.mjs';
 import { gameDayIndex } from '../../../utils/gameTime.mjs';
 import { isFoalByBirthDate } from './foalAgeUtils.mjs';
 import { foalEnrichmentDoneTx } from './foalCarePort.mjs';
@@ -142,6 +147,14 @@ async function readHorse(db, horseId) {
       dateOfBirth: true,
     },
   });
+}
+
+/** Does the horse's owner hold the Competitor job now? Grooms get nothing from it. */
+async function ownerIsCompetitor(db, kind, horse, now) {
+  if (kind === 'groom' || !horse?.userId) {
+    return false;
+  }
+  return holdsJob(db, horse.userId, 'competitor', now);
 }
 
 /** The best score among the horse's OTHER rider pairs, or null when there are none. */
@@ -294,6 +307,7 @@ export async function accrueStaffFamiliarityTx(
     horseTemperament: horse?.temperament ?? null,
     activeTraits: activeTraitSet(horse?.epigeneticModifiers),
     dayNumber: row.days + 1,
+    competitorJob: await ownerIsCompetitor(tx, kind, horse, now),
   };
   const enrichmentClaimed =
     kind === 'groom' &&
@@ -487,6 +501,7 @@ export async function getHorseStaffFamiliarity(
   const relationships = [];
   for (const kind of staffFamiliarityKinds) {
     const table = tableFor(kind);
+    const competitorJob = await ownerIsCompetitor(db, kind, horse, now);
     const [rows, assignments] = await Promise.all([
       db[table.relation].findMany({
         where: { horseId },
@@ -536,6 +551,7 @@ export async function getHorseStaffFamiliarity(
             horseTemperament: horse.temperament,
             activeTraits,
             dayNumber: row.days + 1,
+            competitorJob,
             // A foal's "groom horse" is always one of the day's scheduled activities
             // (the care service refuses a foal's press without one), so the groom's
             // day for a foal is an enrichment day.

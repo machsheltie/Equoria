@@ -22,6 +22,7 @@ const breakdownKeys = new Set([
   'aloof',
   'fearful', // Equoria-04snf: an active Fearful horse's still-clashing groom day, capped at +1.
   'dailyLimit',
+  'competitor', // Equoria-prcv0: the owner's Competitor job (rider and trainer pairs).
 ]);
 
 /** A stored breakdown, reduced to the known lines and their three fields. */

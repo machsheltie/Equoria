@@ -1029,6 +1029,21 @@
       "reason": "recordClassPrestigeTx(tx, { show, field, settledAt }): the conformation settlement's one class; one Prestige ledger row per placed horse of that one show, through recordHorsePrestigeTx (Equoria-jyf8c)."
     },
     {
+      "name": "holdsJob",
+      "files": ["backend/modules/economy/membership/services/playerJobs.mjs"],
+      "reason": "Equoria-prcv0: holdsJob(client, userId, job, now): reads one player's Premium and job rows; no writes."
+    },
+    {
+      "name": "readPremiumStatus",
+      "files": ["backend/modules/economy/membership/services/premiumStatus.mjs"],
+      "reason": "Equoria-prcv0: readPremiumStatus(client, userId, now): reads one player's membership row; no writes."
+    },
+    {
+      "name": "premiumStatusOf",
+      "files": ["backend/modules/economy/membership/services/premiumStatus.mjs"],
+      "reason": "Equoria-prcv0: premiumStatusOf(row, now): compares the dates of the row it is handed; no database."
+    },
+    {
       "name": "recordStaffShowsTx",
       "files": ["backend/services/staffGrowthService.mjs"],
       "reason": "recordStaffShowsTx(tx, staffType, staffId, ...): grows one staff member."

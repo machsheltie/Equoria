@@ -12,7 +12,7 @@ export const playerJobList = Object.freeze(
     { key: 'leathersmith', name: 'Leathersmith', open: false },
     { key: 'herbalist', name: 'Herbalist', open: false },
     { key: 'farrier', name: 'Farrier', open: false },
-    { key: 'competitor', name: 'Competitor', open: false },
+    { key: 'competitor', name: 'Competitor', open: true },
     { key: 'breeder', name: 'Breeding Specialist', open: false },
     { key: 'veterinarian', name: 'Veterinarian', open: false },
     { key: 'trainer', name: 'Trainer', open: false },

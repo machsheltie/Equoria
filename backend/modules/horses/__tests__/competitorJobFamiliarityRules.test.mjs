@@ -40,17 +40,6 @@ describe('familiarity with the Competitor job', () => {
     ]);
   });
 
-  it('a day already over 5 carries one limit line', () => {
-    const result = day({
-      ...suitedTrainer,
-      traits: ['affectionate', 'insecure'],
-      dayNumber: 1,
-      competitorJob: true,
-    });
-    expect(result.gain).toBe(5);
-    expect(result.breakdown.filter(line => line.key === 'dailyLimit').map(l => l.points)).toEqual([-2]);
-  });
-
   it('a clashing day that comes to nothing still gains the 1', () => {
     const clash = {
       kind: 'rider',

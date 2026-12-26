@@ -16,6 +16,7 @@ import logger from '../../../utils/logger.mjs';
 import { updateUserSettingsPaths } from '../../../utils/userSettingsPaths.mjs';
 import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 import { grantThemeShowMaterialTx } from '../../crafting/index.mjs';
+import { holdsJob } from '../../economy/index.mjs';
 // Equoria-8pb6w: the two escrow-touching transactions live in a sibling module
 // (extracted for deterministic testability + file-size discipline).
 import { lockUserRowsTx, settleShowFeeEscrow, takeEscrowedPrizeInTx } from './showEscrowTx.mjs';
@@ -157,15 +158,20 @@ export async function settleEntryInTx(
   // Increment rider competition stats using the staged riderId (the
   // active assignment resolved at claim time — Equoria-5bkh).
   if (riderId) {
-    await tx.rider.update({
+    const rider = await tx.rider.update({
       where: { id: riderId },
       data: {
         totalCompetitions: { increment: 1 },
         ...(placement === 1 ? { totalWins: { increment: 1 } } : {}),
       },
+      select: { userId: true },
     });
+    // Equoria-prcv0: the rider's owner may hold the Competitor job; a rider with no owner has none.
+    const competitorJob = rider.userId
+      ? await holdsJob(tx, rider.userId, 'competitor', now)
+      : false;
     // q160 (xlw03): a show counts toward the next star. dkqdz: its news rides on `staged`, sent post-commit.
-    staged.staffNews = (await recordStaffShowsTx(tx, 'rider', riderId, 1)).news;
+    staged.staffNews = (await recordStaffShowsTx(tx, 'rider', riderId, 1, { competitorJob })).news;
   }
 
   // Equoria-oey96.4: award horse XP (ALL entrants) + owner XP & a
