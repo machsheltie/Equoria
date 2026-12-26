@@ -696,6 +696,28 @@ line is what it left behind. To list the lines in order:
 cat memory-*.jsonl | jq -s 'sort_by(.pid,.time) | map({testPath,phase,rss,heapUsed,RssAnon})' | less
 ```
 
+## Busy screen speed check (Equoria-y1ntp)
+
+Owner ruling Q-DESK-934: the stable, the horse page and the show list are ready in
+about one second on ordinary home internet, and a 100-horse stable is no slower
+than a small one. `backend/__tests__/busyScreens.perf.test.mjs` checks it in
+`test.yml`'s Performance Tests job, which does not block a deployment and is not
+part of pre-push.
+
+**Before a release,** read that job for the exact commit:
+`gh workflow run test.yml --ref <branch>` (a push to `master` already runs it),
+then `gh run view <id>`. Its log prints each screen's time, database statements
+and kilobytes for players with 1, 5 and 100 horses.
+
+It fails when a screen takes more than 1,000 ms (server time, plus 50 ms for each
+round of requests, plus the bytes sent at 25 Mbit/s), when the 100-horse player
+needs more database statements than the 1-horse or 5-horse player, or when a
+screen is more than 250 ms slower for 100 horses than for 5. It does not see
+drawing, pictures, the size of the page's own code, or Railway's speed.
+
+Fix a slow or growing read; never raise a limit. When a page starts to ask for
+something else, change the table at the top of the file with it.
+
 ## Railway invariant
 
 `.railway/railway.ts` (Railway Infrastructure as Code) owns the production build, start, healthcheck and restart policy. The builder is Railpack (native Node build, no repository Dockerfile since 2026-09-30, Equoria-6q7cf); its `buildCommand` is `npm run build:production`, the same fail-fast command the CI `production-build` job runs, and the start command uses repository-relative paths because Railpack runs it from the app directory. The backend serves `frontend/dist` directly; nothing is copied into `backend/public`. Known CLI quirk (5.58.0): the plan renders `builder: 'RAILPACK'` as `null` and the apply treats null as no change, so the file keeps the plan clean but cannot move a service off `DOCKERFILE`; that switch is an `environmentPatchCommit` through `railway api` (the exact command is in the file's comment), verified by reading `environment { config }`. Railway does not read it at deploy time: a change takes effect only after `railway config plan` is reviewed and `railway config apply` is run against the linked project, so an edit without an apply is drift, not a deployment change. Prisma migration deployment must succeed before the backend starts; a non-zero migration exit must abort deployment. Preserve the direct/pooler URL behavior already encoded there and verify changes against the doctrine check that enforces fail-fast migration startup. The former `railway.toml` (Config as Code) is deprecated by Railway and was migrated on 2026-09-22; do not recreate it.
