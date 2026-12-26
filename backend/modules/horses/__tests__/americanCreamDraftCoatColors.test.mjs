@@ -1,58 +1,27 @@
 /**
- * American Cream Draft coat colors (Equoria-2nchm, owner ruling Q-DESK-693 with Q-DESK-681). Targets are game estimates,
- * never shown to players.
+ * American Cream Draft coat colors (Equoria-2nchm, Equoria-wboyb). Targets are game estimates, never shown to players.
  *
- * Old contract (seed on master before this round): Cr_Cream n/n 0.98, n/Cr 0.02 (a documented default, owner question
- * queued), so 1.6192% of starters read Gold Cream Champagne. New ruling: about 0.5% single Cream carriers and no double
- * Cream founders, so n/Cr 0.005 and n/n 0.995; Cr/Cr stays out of the allowed list. Gold Cream Champagne falls 1.6192 ->
- * 0.4048 (the Cream carriers on the 92% with Champagne and a red base). Nothing else in the seed moves: the Champagne
- * starter mix (Q-DESK-680) and the one-copy Sabino 1 flag (Q-DESK-683) stay as they were and wait on Dot's research.
+ * Owner rulings, which authorise changing this test (Equoria-wboyb, 2026-12-25):
+ *   Q-DESK-680 A (2026-12-14): a breed stands for its home-country main studbook. The association's full register asks for
+ *   a cream coat on pink skin with a white mane and tail. In game names that is Gold Champagne and, very rarely, Gold
+ *   Cream Champagne (Q-DESK-693, unchanged).
+ *   Q-DESK-1090 A and 1091 A: Sabino 1 and Rabicano, which no registered horse was found to have, do not start either.
  *
- * Colors by name (the engine names them; no Grey, Roan, Dun, Tobiano or white-pattern gene rolls): Gold, Classic, Amber and
- * Sable Champagne, four Chestnut names, Bay and Black names, six Seal Brown shades, the one-Cream names (Gold, Classic,
- * Amber and Sable Cream Champagne, Classic Palomino, Classic Buckskin, Smoky Black, Seal Buckskin). Every share below is a
- * hard-coded percent of the whole breed (or of the family on a forced stream), enumerated over all 648 genotypes through
- * the real namer with the engine's own shade slots (Gold Champagne 3-5-3 of 11, Amber and Classic Champagne 3-4-3 of 10);
- * never read from the seed. Every name check is capped at 0.15 points (the Gold Champagne family at 0.3), each at 4.2
- * sampling deviations of its own share.
+ * Old contract: new horses also rolled chestnut, bay, seal brown and black, the dark-maned champagnes, the same coats with
+ * one cream, Sabino 1 and Rabicano. New contract: every new horse is chestnut-based with at least one Champagne copy and
+ * has neither pattern. Only the starting odds moved: allowedAlleles is as it was, so foals inherit every gene their
+ * parents carry, and the shade tables of the other colors stay for those foals.
  *
- * Coverage table (every family with a shadeBias entry in the seed; rolls; tolerances in points; "worst other" is the
- * largest deviation in sampling deviations over six other seeds, offsets 11..66 added to every seed, and offset 0,
- * against 4.2):
- *   family (shadeBias)   share of breed  stream (rolls)                          tolerance                    sd multiple  worst other
- *   Chestnut            7.0047%         whole-breed names, 4 names (500k)       0.0363-0.0980 (family 0.1516)4.20         under 4.2 (all six pass)
- *   Bay                 0.3667%         whole-breed names, 3 names (500k)       0.0197-0.0227 (family 0.0359)4.20         under 4.2 (all six pass)
- *   Seal Brown          0.0630%         whole-breed plain family, 7 names       0.0056 each (family 0.0149)  4.20         under 4.2 (all six pass)
- *   Black               0.5254%         whole-breed names, 2 names (500k)       0.0304 (family 0.0429)       4.20         under 4.2 (all six pass)
- *   Gold Champagne      80.5552%        whole-breed name (500k)                 0.2351                       4.20         under 4.2 (all six pass)
- *                                       forced loci, 3 shades, within (2.0M)    0.1323-0.1479                4.20         under 4.2 (all six pass)
- *   Classic Champagne   6.0416%         whole-breed name (500k)                 0.1415                       4.20         under 4.2 (all six pass)
- *                                       forced loci, 3 shades, within (2.0M)    0.1361-0.1455                4.20         under 4.2 (all six pass)
- *   Amber Champagne     4.2182%         whole-breed name (500k)                 0.1194                       4.20         under 4.2 (all six pass)
- *                                       forced loci, 3 shades, within (2.0M)    0.1361-0.1455                4.20         under 4.2 (all six pass)
- *   (no shadeBias entry) Sable Champagne 0.7250%, the Cream names (0.0003-0.4048%), Bay and Black names are named checks
- *   on the whole-breed stream. The engine's own shade is proved equal to the direct roll by a lockstep of 30,000 real
- *   horses per Champagne family (zero mismatches).
- *   Genotype shares on the whole stream: Cream carriers (n/Cr) 0.5%, no Cream (n/n) 99.5%, Champagne n/n 8%, Ch/n 55%,
- *   Ch/Ch 37%, red base (e/e) 88%, Sabino 1 carriers 15%, each at 4.2 sampling deviations (cap 0.3 points).
- * Every seal brown name the real namer can produce (33 besides the plain family, enumerated over its coat loci in a test)
- * has its own check: Sable Champagne, Sable Cream Champagne and Seal Buckskin roll at their shares, the other 30 never
- * roll (no gene for them).
- * Runtime: about 60 s for this file (66.5 s with the real-DB file, measured through the lock); beforeAll limit 300 s.
- * Seeds: whole-breed 20261401, forced 20261402-20261404 (arbitrary, fixed before any run; none was chosen to pass).
+ * Every share below is a hard-coded percent, never read from the seed, and is checked at 4.2 sampling deviations of its
+ * own share (caps 0.15 points for a name or shade, 0.3 for a family). A coat that must not roll must be absent from the
+ * whole stream. Every seal brown name the real namer can produce (33 besides the plain family, enumerated over its coat
+ * loci in a test) is among them. The engine's own shade is proved equal to the direct roll by a lockstep of 30,000 real
+ * horses per Champagne family. The Amber and Classic families cannot start any more; their streams stand for foals.
+ * Seeds (arbitrary, fixed before any run): whole breed 20261401, forced 20261402-20261404, markings 20261405, foals
+ * 20261406-20261408.
  *
- * Documented cost: the real breed's color frequencies are unpublished; the single-Cream rate is the owner's
- * "about 0.5 percent" (Q-DESK-693), the Champagne starter mix and the Sabino 1 flag wait on Dot's research.
- *
- * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
- * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
- * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
- * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
- *
- * Sealskin is gone (Equoria-jrqpy; owner rulings 2026-12-23, chat-1223-no-sealskin and Q-DESK-1084: "sealskin goes away.
- * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
- * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
- * This replaces any line above that says otherwise.
+ * Earlier rulings still in force: single cream carriers are very rare and no double cream starts (Q-DESK-693 with
+ * Q-DESK-681); every carrier rolls every shade of a color (Equoria-j6cg4); Sealskin is Seal Buckskin (Equoria-jrqpy).
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -63,6 +32,8 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { selectShade } from '../services/coatShade.mjs';
 import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
+import { generateMarkings, inheritMarkings } from '../services/markingGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -111,109 +82,40 @@ const forcedStreams = [
     shares: { light: 30, standard: 40, dark: 30 },
   },
 ];
-// Percent of the whole breed, hard-coded (see the header for the arithmetic). Gold Champagne's three shades are checked on
-// its forced stream, so the whole stream checks the name.
+// Percent of the whole breed, hard-coded.
 const nameTargets = [
-  { names: ['Gold Champagne'], percent: 80.5552, cap: familyCap },
-  { names: ['Classic Champagne'], percent: 6.0416, cap: shadeCap },
-  { names: ['Amber Champagne'], percent: 4.1808, cap: shadeCap },
-  { names: ['Wild Amber Champagne'], percent: 0.0373, cap: shadeCap },
-  { names: ['Red Chestnut'], percent: 2.2415, cap: shadeCap },
-  { names: ['Light Chestnut'], percent: 0.7705, cap: shadeCap },
-  { names: ['Dark Chestnut'], percent: 0.7355, cap: shadeCap },
-  { names: ['Liver Chestnut'], percent: 0.7355, cap: shadeCap },
-  { names: ['Standard Chestnut'], percent: 2.0314, cap: shadeCap },
-  { names: ['Golden Chestnut'], percent: 0.4903, cap: shadeCap },
-  { names: ['Sable Champagne'], percent: 0.725, cap: shadeCap },
-  { names: ['Gold Cream Champagne'], percent: 0.4048, cap: shadeCap },
-  { names: ['Fading Black'], percent: 0.2627, cap: shadeCap },
-  { names: ['Nonfading Black'], percent: 0.2627, cap: shadeCap },
-  { names: ['Standard Bay'], percent: 0.1781, cap: shadeCap },
-  { names: ['Golden Bay'], percent: 0.0327, cap: shadeCap },
-  { names: ['Mahogany Bay'], percent: 0.0582, cap: shadeCap },
-  { names: ['Blood Bay'], percent: 0.0436, cap: shadeCap },
-  { names: ['Copper Bay'], percent: 0.0327, cap: shadeCap },
-  { names: ['Honey Bay'], percent: 0.0182, cap: shadeCap },
-  { names: ['Wild Bay'], percent: 0.0032, cap: shadeCap },
-  { names: ['Classic Palomino'], percent: 0.01232, cap: shadeCap },
-  { names: ['Golden Palomino'], percent: 0.0088, cap: shadeCap },
-  { names: ['Light Palomino'], percent: 0.00528, cap: shadeCap },
-  { names: ['Dark Palomino'], percent: 0.004224, cap: shadeCap },
-  { names: ['Chocolate Palomino'], percent: 0.002816, cap: shadeCap },
-  { names: ['Isabella Palomino'], percent: 0.00176, cap: shadeCap },
-  { names: ['Classic Cream Champagne'], percent: 0.0304, cap: shadeCap },
-  { names: ['Amber Cream Champagne'], percent: 0.021009, cap: shadeCap },
-  { names: ['Wild Amber Cream Champagne'], percent: 0.000188, cap: shadeCap },
-  ...sealNames.map(name => ({ names: [name], percent: 0.0105, cap: shadeCap })),
-  { names: ['Sable Cream Champagne'], percent: 0.0036, cap: shadeCap },
-  { names: ['Smoky Black'], percent: 0.0026, cap: shadeCap },
-  { names: ['Classic Buckskin'], percent: 0.000822, cap: shadeCap },
-  { names: ['Golden Buckskin'], percent: 0.000512, cap: shadeCap },
-  { names: ['Buttermilk Buckskin'], percent: 0.000311, cap: shadeCap },
-  { names: ['Copper Buckskin'], percent: 0.000183, cap: shadeCap },
-  // Seal Buckskin and Wild Buckskin are a handful of horses in a million: one check each group.
-  { names: ['Seal Buckskin'], percent: 0.0003, cap: shadeCap },
-  { names: ['Buttermilk Buckskin', 'Wild Buckskin'], percent: 0.00033, cap: shadeCap },
+  { names: ['Gold Champagne'], percent: 99.5, cap: familyCap },
+  { names: ['Gold Cream Champagne'], percent: 0.5, cap: shadeCap },
 ];
-const familyShareTargets = [
-  {
-    label: 'Chestnut (plain)',
-    names: [
-      'Red Chestnut',
-      'Light Chestnut',
-      'Dark Chestnut',
-      'Liver Chestnut',
-      'Standard Chestnut',
-      'Golden Chestnut',
-    ],
-    percent: 7.0047,
-  },
-  {
-    label: 'Bay (plain)',
-    names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
-    percent: 0.3667,
-  },
-  { label: 'Seal Brown (plain)', names: sealNames, percent: 0.063 },
-  { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 0.5254 },
-  {
-    label: 'Cream carriers on Champagne (Gold, Classic, Amber, Sable Cream Champagne)',
-    names: ['Gold Cream Champagne', 'Classic Cream Champagne', 'Amber Cream Champagne', 'Sable Cream Champagne'],
-    percent: 0.46,
-  },
-  {
-    label: 'Cream carriers without Champagne (Classic Palomino, Classic Buckskin, Smoky Black, Seal Buckskin)',
-    names: [
-      'Classic Palomino',
-      'Golden Palomino',
-      'Light Palomino',
-      'Dark Palomino',
-      'Chocolate Palomino',
-      'Isabella Palomino',
-      'Classic Buckskin',
-      'Golden Buckskin',
-      'Buttermilk Buckskin',
-      'Copper Buckskin',
-      'Wild Buckskin',
-      'Smoky Black',
-      'Seal Buckskin',
-    ],
-    percent: 0.0399,
-  },
+// Percent of each allowed coat that is each shade, on the whole-breed stream: every shade can still start.
+const startingShades = {
+  'Gold Champagne': { light: 27.2727, standard: 45.4545, dark: 27.2727 },
+  'Gold Cream Champagne': { light: 30, standard: 40, dark: 30 },
+};
+// Coats the breed's genes can make in a foal but the full register does not take: none may start.
+const foalOnlyNames = [
+  ...['Classic Champagne', 'Amber Champagne', 'Wild Amber Champagne'],
+  ...['Classic Cream Champagne', 'Amber Cream Champagne', 'Wild Amber Cream Champagne'],
+  ...['Standard', 'Red', 'Light', 'Golden', 'Dark', 'Liver'].map(shade => `${shade} Chestnut`),
+  ...['Standard', 'Golden', 'Mahogany', 'Blood', 'Copper', 'Honey', 'Wild'].map(shade => `${shade} Bay`),
+  ...['Fading Black', 'Nonfading Black', 'Smoky Black'],
+  ...sealNames,
+  ...['Classic', 'Golden', 'Light', 'Dark', 'Chocolate', 'Isabella'].map(shade => `${shade} Palomino`),
+  ...['Classic', 'Golden', 'Buttermilk', 'Copper', 'Wild'].map(shade => `${shade} Buckskin`),
 ];
 const genotypeShareTargets = [
   { label: 'Cream carriers (n/Cr)', percent: 0.5 },
   { label: 'No Cream (n/n)', percent: 99.5 },
-  { label: 'No Champagne (n/n)', percent: 8 },
-  { label: 'One Champagne copy (Ch/n)', percent: 55 },
-  { label: 'Two Champagne copies (Ch/Ch)', percent: 37 },
-  { label: 'Red base (e/e)', percent: 88 },
-  { label: 'Sabino 1 carriers', percent: 15 },
+  { label: 'One Champagne copy (Ch/n)', percent: 59.8 },
+  { label: 'Two Champagne copies (Ch/Ch)', percent: 40.2 },
 ];
-// Every seal brown name the real namer can produce besides the plain family (Seal Brown, named by shade): the three the
-// breed's Champagne and Cream genes roll, and all the rest, which it has no gene for (Seal Dun and Seal Brown Roan among
-// them: no Dun or Roan gene). The namer lockstep test keeps this complete.
-const rollingSealModifierNames = ['Sable Champagne', 'Sable Cream Champagne', 'Seal Buckskin'];
-const absentSealModifierNames = [
+// Every seal brown name the real namer can produce besides the plain family (Seal Brown, named by shade). A foal can be one
+// of the first three; the breed has no gene for the rest (Seal Dun and Seal Brown Roan among them: no Dun or Roan gene).
+// None starts. The namer lockstep test keeps this complete.
+const sealModifierNames = [
+  'Sable Champagne',
+  'Sable Cream Champagne',
+  'Seal Buckskin',
   'Ivory Champagne',
   'Ivory Dun Champagne',
   'Mushroom Seal Brown',
@@ -247,9 +149,8 @@ const absentSealModifierNames = [
 ];
 // Two-Cream names on any base: Cr/Cr is not allowed, so none of them can roll.
 const doubleCreamNames = ['Cremello', 'Perlino', 'Smoky Cream', 'Ivory Champagne'];
-const knownNames = new Set(nameTargets.flatMap(target => target.names));
 
-describe('American Cream Draft coat colors (Equoria-2nchm)', () => {
+describe('American Cream Draft coat colors (Equoria-2nchm, Equoria-wboyb)', () => {
   let profile;
   let breedName;
   let offList = 0;
@@ -263,12 +164,15 @@ describe('American Cream Draft coat colors (Equoria-2nchm)', () => {
     sabino: 0,
   };
   const shadeCounts = new Map();
+  const startingShadeCounts = new Map();
+  let rabicanoHorses = 0;
   const forced = new Map();
   const flags = new Set();
 
   beforeAll(() => {
     ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'American Cream Draft.txt'));
     const shadeRng = seededRng(wholeSeed);
+    const markingRng = seededRng(20261405);
     for (let i = 0; i < wholeRolls; i++) {
       const genotype = generateGenotype(profile, shadeRng);
       for (const [locus, pair] of Object.entries(genotype)) {
@@ -287,12 +191,27 @@ describe('American Cream Draft coat colors (Equoria-2nchm)', () => {
         genotypeCounts.sabino++;
       }
       const phenotype = calculateBreedPhenotype(genotype, profile, shadeRng);
-      for (const flag of ['isAppaloosa', 'isWhite', 'hasFrameOvero', 'hasSplash', 'hasTobiano', 'isBrindle']) {
+      for (const flag of [
+        'isAppaloosa',
+        'isWhite',
+        'hasFrameOvero',
+        'hasSabino',
+        'hasSplash',
+        'hasTobiano',
+        'isBrindle',
+      ]) {
         if (phenotype[flag]) {
           flags.add(flag);
         }
       }
       shadeCounts.set(phenotype.colorName, (shadeCounts.get(phenotype.colorName) ?? 0) + 1);
+      const shadeKey = `${phenotype.colorName} ${phenotype.shade}`;
+      startingShadeCounts.set(shadeKey, (startingShadeCounts.get(shadeKey) ?? 0) + 1);
+      if (
+        generateMarkings(profile, phenotype.colorName, markingRng, genotype, 'Mare', breedName).modifiers.isRabicano
+      ) {
+        rabicanoHorses++;
+      }
     }
     for (const { family, seed, loci } of forcedStreams) {
       const rollRng = seededRng(seed);
@@ -335,10 +254,21 @@ describe('American Cream Draft coat colors (Equoria-2nchm)', () => {
     expect(profile.alleleWeights.Cr_Cream['n/Cr']).toBeLessThan(0.02);
   });
 
-  it('keeps the Champagne starter mix, the Sabino 1 flag and the other loci as they were (deferred)', () => {
-    expect(profile.alleleWeights.Ch_Champagne).toEqual({ 'n/n': 0.08, 'Ch/n': 0.55, 'Ch/Ch': 0.37 });
-    expect(profile.alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 0.85, 'SB1/n': 0.15 });
-    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.88, 'E/e': 0.1, 'E/E': 0.02 });
+  it('starts only chestnut-based Champagne horses without Sabino 1 or Rabicano (Q-DESK-680 A, 1090 A, 1091 A)', () => {
+    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 1 });
+    expect(profile.alleleWeights.Ch_Champagne).toEqual({ 'Ch/n': 0.598, 'Ch/Ch': 0.402 });
+    expect(profile.alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 1 });
+    expect(profile.booleanModifiersPrevalence.rabicano).toBe(0);
+  });
+
+  it('still allows every gene owned horses carry, so no foal is changed', () => {
+    expect(profile.allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
+    expect(profile.allowedAlleles.Ch_Champagne).toEqual(['n/n', 'Ch/n', 'Ch/Ch']);
+    expect(profile.allowedAlleles.SB1_Sabino1).toEqual(['n/n', 'SB1/n']);
+    expect(profile.disallowedCombinations).toEqual({});
+  });
+
+  it('keeps the hidden agouti and dun starting odds as they were', () => {
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.55,
       'A/a': 0.2376,
@@ -403,14 +333,18 @@ describe('American Cream Draft coat colors (Equoria-2nchm)', () => {
     ({
       'Cream carriers (n/Cr)': genotypeCounts.creamCarrier,
       'No Cream (n/n)': genotypeCounts.noCream,
-      'No Champagne (n/n)': genotypeCounts.champagneNone,
       'One Champagne copy (Ch/n)': genotypeCounts.champagneOne,
       'Two Champagne copies (Ch/Ch)': genotypeCounts.champagneTwo,
-      'Red base (e/e)': genotypeCounts.redBase,
-      'Sabino 1 carriers': genotypeCounts.sabino,
     })[label] / wholeRolls;
 
-  it('rolls single Cream carriers at 0.5 percent and keeps the Champagne, base and Sabino 1 shares where they were', () => {
+  it('starts no horse without Champagne, with a black-based coat, with Sabino 1 or with Rabicano', () => {
+    expect(genotypeCounts.champagneNone).toBe(0);
+    expect(genotypeCounts.redBase).toBe(wholeRolls);
+    expect(genotypeCounts.sabino).toBe(0);
+    expect(rabicanoHorses).toBe(0);
+  });
+
+  it('rolls single Cream carriers and one and two Champagne copies at their shares', () => {
     for (const { label, percent } of genotypeShareTargets) {
       const limit = shareTolerance(percent, wholeRolls, familyCap) / 100;
       expect([label, Math.abs(genotypeShare(label) - percent / 100) < limit]).toEqual([label, true]);
@@ -424,31 +358,39 @@ describe('American Cream Draft coat colors (Equoria-2nchm)', () => {
       true,
     ]);
 
-  it('rolls only the named coats', () => {
-    expect([...shadeCounts.keys()].filter(name => !knownNames.has(name))).toEqual([]);
-    expect(shadeCounts.get('Liver Chestnut')).toBeGreaterThan(0);
-    expect(shadeCounts.get('Gold Cream Champagne')).toBeGreaterThan(0);
+  it('starts only Gold Champagne and Gold Cream Champagne horses', () => {
+    expect([...shadeCounts.keys()].sort()).toEqual(['Gold Champagne', 'Gold Cream Champagne']);
   });
 
-  it('rolls every coat name within its own tolerance of the hard-coded share (cap 0.15 points; Gold Champagne 0.3)', () => {
+  it.each(foalOnlyNames)('never starts a %s horse (the full register does not take it)', name => {
+    expect([name, shadeCounts.has(name)]).toEqual([name, false]);
+  });
+
+  it('rolls both coat names within their own tolerances of the hard-coded shares', () => {
     for (const { names, percent, cap } of nameTargets) {
       near(names, percent, cap);
     }
   });
 
-  it('rolls each family within its tolerance (Chestnut, Bay, Seal Brown, Black, Cream with and without Champagne)', () => {
-    for (const { names, percent } of familyShareTargets) {
-      near(names, percent, familyCap);
+  it('rolls every shade of both coats at its share', () => {
+    const shadesSeen = Object.entries(startingShades).flatMap(([name, shades]) =>
+      Object.keys(shades).map(shade => `${name} ${shade}`),
+    );
+    expect([...startingShadeCounts.keys()].sort()).toEqual(shadesSeen.sort());
+    for (const [name, shades] of Object.entries(startingShades)) {
+      const horses = shadeCounts.get(name);
+      for (const [shade, percent] of Object.entries(shades)) {
+        const share = (startingShadeCounts.get(`${name} ${shade}`) / horses) * 100;
+        expect([name, shade, Math.abs(share - percent) < sigmas * sampleDeviation(percent, horses)]).toEqual([
+          name,
+          shade,
+          true,
+        ]);
+      }
     }
   });
 
-  it('rolls Gold Cream Champagne, the single-Cream route on a red base, at 0.4048 of the breed (was 1.6192)', () => {
-    near(['Gold Cream Champagne'], 0.4048, shadeCap);
-    expect(shareOf(['Gold Cream Champagne']) * 100).toBeLessThan(0.6);
-  });
-
-  it('rolls no pattern flag but Sabino 1, and no horse reads white, Appaloosa, Tobiano, Frame, Splash or Brindle', () => {
-    expect(profile.alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 0.85, 'SB1/n': 0.15 });
+  it('rolls no horse that reads white, Appaloosa, Tobiano, Frame, Sabino, Splash or Brindle', () => {
     expect([...flags]).toEqual([]);
   });
 
@@ -477,7 +419,6 @@ describe('American Cream Draft coat colors (Equoria-2nchm)', () => {
         label,
         deviationsInTolerance(percent, wholeRolls, familyCap),
       ]),
-      ...familyShareTargets.map(({ label, percent }) => [label, deviationsInTolerance(percent, wholeRolls, familyCap)]),
       ...forcedStreams.flatMap(({ family, shares }) =>
         Object.entries(shares).map(([key, percent]) => [
           `${family} ${key}`,
@@ -492,7 +433,7 @@ describe('American Cream Draft coat colors (Equoria-2nchm)', () => {
     expect([name, shadeCounts.has(name)]).toEqual([name, false]);
   });
 
-  it.each(absentSealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
+  it.each(sealModifierNames)('never starts the seal brown modifier %s', name => {
     expect([name, shadeCounts.has(name)]).toEqual([name, false]);
   });
 
@@ -534,24 +475,70 @@ describe('American Cream Draft coat colors (Equoria-2nchm)', () => {
         }
       }
     }
-    const checked = new Set(['Seal Brown', ...absentSealModifierNames, ...rollingSealModifierNames]);
+    const checked = new Set(['Seal Brown', ...sealModifierNames]);
     expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
-    expect(absentSealModifierNames.length + rollingSealModifierNames.length).toBe(33);
+    expect(sealModifierNames).toHaveLength(33);
   });
 
-  it('rolls the seal brown modifiers it does have by their own names, Sable Champagne, Sable Cream Champagne and Seal Buckskin', () => {
-    expect(rollingSealModifierNames).toEqual(['Sable Champagne', 'Sable Cream Champagne', 'Seal Buckskin']);
-    for (const name of rollingSealModifierNames) {
-      const { names, percent } = nameTargets.find(target => target.names.includes(name));
-      near(names, percent, shadeCap);
-    }
-  });
-
-  it('keeps the white markings and modifier prevalences as they were', () => {
+  it('keeps the white markings and the ordinary shading as they were', () => {
     expect(profile.markingBias.face).toEqual({ none: 0.15, star: 0.22, strip: 0.16, blaze: 0.3, snip: 0.17 });
     expect(profile.markingBias.legsGeneralProbability).toBe(0.55);
     expect(profile.markingBias.maxLegsMarked).toBe(4);
-    expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.1, flaxen: 0.2, pangare: 0.1, rabicano: 0.03 });
+    expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.1, flaxen: 0.2, pangare: 0.1, rabicano: 0 });
+  });
+
+  // Foals of horses players already own: the starting odds never reach them.
+  const inheritedNames = (sire, dam, seed) => {
+    const rng = seededRng(seed);
+    const names = new Set();
+    for (let i = 0; i < 20000; i++) {
+      const genotype = inheritColorGenotype(sire, dam, profile, rng);
+      names.add(calculateBreedPhenotype(genotype, profile, rng).colorName);
+    }
+    return names;
+  };
+  const parent = loci => ({
+    ...generateGenotype(profile, seededRng(20261408)),
+    D_Dun: 'nd2/nd2',
+    Cr_Cream: 'n/n',
+    ...loci,
+  });
+
+  it('lets black-based Champagne parents have Amber and Classic Champagne, bay, black and chestnut foals', () => {
+    const names = inheritedNames(
+      parent({ E_Extension: 'E/e', A_Agouti: 'A/a', Ch_Champagne: 'Ch/n' }),
+      parent({ E_Extension: 'e/e', A_Agouti: 'a/a', Ch_Champagne: 'Ch/n' }),
+      20261406,
+    );
+    const expected = ['Amber Champagne', 'Classic Champagne', 'Gold Champagne', 'Standard Bay', 'Nonfading Black'];
+    expect([...expected, 'Standard Chestnut'].filter(name => !names.has(name))).toEqual([]);
+  });
+
+  it('lets a Sabino 1 parent have a Sabino 1 foal, and a Rabicano parent a Rabicano foal', () => {
+    const rng = seededRng(20261407);
+    const sire = parent({ SB1_Sabino1: 'SB1/n' });
+    const dam = parent({ SB1_Sabino1: 'n/n' });
+    const plain = generateMarkings(profile, 'Gold Champagne', rng, dam, 'Mare', breedName);
+    const ticked = { ...plain, modifiers: { ...plain.modifiers, isRabicano: true } };
+    let sabino = 0;
+    let rabicano = 0;
+    for (let i = 0; i < 2000; i++) {
+      const genotype = inheritColorGenotype(sire, dam, profile, rng);
+      sabino += genotype.SB1_Sabino1.includes('SB1') ? 1 : 0;
+      const markings = inheritMarkings(
+        ticked,
+        plain,
+        profile,
+        'Gold Champagne',
+        rng,
+        genotype,
+        { sire, dam },
+        breedName,
+      );
+      rabicano += markings.modifiers.isRabicano ? 1 : 0;
+    }
+    expect(sabino).toBeGreaterThan(800);
+    expect(rabicano).toBeGreaterThan(600);
   });
 });

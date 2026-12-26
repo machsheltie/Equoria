@@ -84,6 +84,16 @@ const isAlwaysGrey = profile => {
   );
 };
 
+// Q-DESK-680 A (Stacey, 2026-12-14; Equoria-wboyb; authorises this change to an existing test): a breed stands for its
+// main studbook, and the American Cream Draft's takes only chestnut-based horses with Champagne. Old contract: a breed
+// was chestnut-only when its allowed pairs had no E, and the American Cream Draft started bay and seal brown horses. New
+// contract: it is chestnut-only when no E pair has a starting weight; the American Cream Draft is one of them, and its
+// allowed E and At still reach the foals of owned horses.
+const startsBlackBased = profile =>
+  Object.entries(profile.alleleWeights?.E_Extension ?? {}).some(
+    ([pair, weight]) => alleles(pair).includes('E') && weight > 0,
+  );
+
 describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672)', () => {
   const profiles = new Map();
   let bayBreeds;
@@ -261,7 +271,7 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
       if (greyFounders) {
         alwaysGrey.push(name);
       }
-      const showsBlackPigment = (profile.allowedAlleles.E_Extension ?? []).some(pair => alleles(pair).includes('E'));
+      const showsBlackPigment = startsBlackBased(profile);
       if (!showsBlackPigment) {
         chestnutOnly.push(name);
       }
@@ -291,7 +301,7 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
       }
     }
     expect(never).toEqual([]);
-    expect(chestnutOnly.sort()).toEqual(['Gidran', 'Haflinger', 'Suffolk Punch']);
+    expect(chestnutOnly.sort()).toEqual(['American Cream Draft', 'Gidran', 'Haflinger', 'Suffolk Punch']);
     expect(alwaysWhite.sort()).toEqual(['Camarillo White Horse']);
     expect(alwaysGrey.sort()).toEqual(['Camargue horse']);
   });
