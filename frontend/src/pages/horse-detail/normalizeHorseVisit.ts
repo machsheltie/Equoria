@@ -8,7 +8,8 @@
 
 import type { HorseVisit } from '@/lib/api/studs';
 import type { HealthBand } from '@/lib/healthWords';
-import type { Horse, HorseLegMarkings, HorseStats } from './HorseDetailPageTypes';
+import type { Horse, HorseStats } from './HorseDetailPageTypes';
+import { markingsFrom } from './normalizeHorseDetail';
 
 const statNames: (keyof HorseStats)[] = [
   'precision',
@@ -27,7 +28,6 @@ export function normalizeHorseVisit(visit: HorseVisit): Horse {
   const stats = Object.fromEntries(
     statNames.map((name) => [name, visit.stats?.[name] ?? 0])
   ) as unknown as HorseStats;
-  const hasMarkings = Boolean(visit.faceMarking || visit.legMarkings);
   return {
     id: visit.id,
     name: visit.name,
@@ -54,12 +54,12 @@ export function normalizeHorseVisit(visit: HorseVisit): Horse {
     parentIds: { sireId: visit.sire?.id, damId: visit.dam?.id },
     phenotype: { colorName: visit.colorName ?? undefined, shade: visit.shade ?? undefined },
     whitePattern: visit.whitePattern ?? null,
-    markings: hasMarkings
-      ? {
-          faceMarking: visit.faceMarking ?? undefined,
-          legMarkings: (visit.legMarkings ?? undefined) as HorseLegMarkings | undefined,
-        }
-      : null,
+    markings: markingsFrom({
+      faceMarking: visit.faceMarking,
+      legMarkings: visit.legMarkings,
+      advancedMarkings: visit.advancedMarkings,
+      modifiers: visit.modifiers,
+    }),
     currentTitle: visit.currentTitle ?? null,
     titlePoints: visit.titlePoints ?? 0,
     breedingValueBoost: visit.breedingValueBoost ?? 0,

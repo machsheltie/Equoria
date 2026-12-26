@@ -68,9 +68,10 @@ function modifiersFrom(value: unknown): HorseModifiers | undefined {
 
 /**
  * Epic 31E-3 / Equoria-ga5g — markings live on the phenotype JSONB. Pluck the
- * marking fields into a flat shape; null when none is present.
+ * marking fields into a flat shape; null when none is present. A visit is read
+ * through here too, so both pages show the same words (Equoria-bj9pb).
  */
-function markingsFrom(phenotype: Record<string, unknown> | null): HorseMarkings | null {
+export function markingsFrom(phenotype: Record<string, unknown> | null): HorseMarkings | null {
   if (!phenotype) return null;
   const faceMarking = stringOrUndefined(phenotype.faceMarking);
   const legMarkings = legMarkingsFrom(phenotype.legMarkings);

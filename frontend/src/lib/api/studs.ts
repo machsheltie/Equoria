@@ -42,6 +42,9 @@ export interface HorseVisitWholePage {
   whitePattern?: string | null;
   faceMarking?: string | null;
   legMarkings?: Record<string, string> | null;
+  /** The marking words the coat has: only the ones that are true (Equoria-bj9pb). */
+  advancedMarkings?: Record<string, boolean> | null;
+  modifiers?: Record<string, boolean> | null;
   dateOfBirth?: string | null;
   temperament?: string | null;
   showRecord?: {

@@ -218,14 +218,32 @@ function traitDiscoveryOf(row, includeHidden) {
   return discovery;
 }
 
+/** The marking words the horse page draws; a visitor is sent these names and no others. */
+const advancedMarkingNames = [
+  'bloodyShoulderPresent',
+  'snowflakePresent',
+  'frostPresent',
+  'bodyWhitePresent',
+  'sparseManeTailPresent',
+];
+const modifierNames = ['isSooty', 'isFlaxen', 'hasPangare', 'isRabicano'];
+
+/** The names a stored group has set to true, or null when it has none (Equoria-bj9pb). */
+function wordsSet(stored, names) {
+  const set = names.filter(name => stored?.[name] === true);
+  return set.length > 0 ? Object.fromEntries(set.map(name => [name, true])) : null;
+}
+
 /** The visible phenotype: colour, shade and markings (never the genotype). */
 function coatOf(phenotype) {
   const { shade } = phenotype;
-  const { faceMarking, legMarkings } = storedMarkingsOf(phenotype);
+  const { faceMarking, legMarkings, advancedMarkings, modifiers } = storedMarkingsOf(phenotype);
   return {
     shade: typeof shade === 'string' && shade.length > 0 ? shade : null,
     faceMarking,
     legMarkings,
+    advancedMarkings: wordsSet(advancedMarkings, advancedMarkingNames),
+    modifiers: wordsSet(modifiers, modifierNames),
   };
 }
 
