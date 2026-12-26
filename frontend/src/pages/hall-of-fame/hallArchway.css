@@ -1,0 +1,311 @@
+/**
+ * The Hall of Fame's archway, and the horse picture the whole hall uses
+ * (Equoria-r7nhc.2; Q-DESK-1035 A). The arch's own values are here, not in
+ * tokens.css; the file names and the height of the sill are in hallArt.ts.
+ *
+ *   hall-archway   __scene > the arch, __light, __place (--medallion); __sill
+ *     the arch     __painted, or __drawn > __opening until there is a painting
+ *     __sill       __newest, __name, __line, and the picture's line
+ *   hall-portrait  the horse; --star when it has no picture
+ *
+ * Words are only ever on the slate sill. The shape changes at 480 px and not in
+ * rem: the scene holds no words, so large text must not make it taller.
+ */
+
+.hall-archway {
+  --hall-archway-shape: 3 / 4;
+  --hall-archway-sill: 14.5rem; /* its usual words, with the picture's line on two lines */
+  --hall-archway-curve: 37.5%; /* where the sides start to bend, down from the top */
+  --hall-archway-inner-curve: 36.1%; /* the same for the opening, so the stone is even */
+  --hall-archway-stone:
+    radial-gradient(ellipse 70% 34% at 50% 100%, rgba(255, 184, 96, 0.34), transparent),
+    linear-gradient(180deg, #2c3a5c 0%, #222e4b 45%, #1a243d 100%);
+  --hall-archway-joint: rgba(3, 6, 14, 0.55);
+  --hall-archway-ledge: linear-gradient(180deg, #141b2e 0 2px, #2f3750 2px, #232b43 100%);
+  --hall-archway-lantern-light:
+    radial-gradient(ellipse 40% 7% at 50% 95.5%, rgba(255, 206, 134, 0.6), transparent),
+    radial-gradient(ellipse 50% 46% at 50% 80%, rgba(255, 184, 96, 0.34), transparent);
+  --hall-archway-cast: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    rgba(3, 6, 14, 0.8),
+    rgba(3, 6, 14, 0.4) 55%,
+    transparent
+  );
+
+  --hall-archway-lantern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 72'%3E%3Cpath d='M20 4v12M14 22a6 6 0 0 1 12 0' fill='none' stroke='%23c8a84e' stroke-width='1.6'/%3E%3Ccircle cx='20' cy='4' r='3.2' fill='%23c8a84e'/%3E%3Cpath d='M9 31l6-9h10l6 9z' fill='%23233150' stroke='%23c8a84e' stroke-width='1.2'/%3E%3Cpath d='M10 31h20l-3 31H13z' fill='%23ffb347'/%3E%3Cpath d='M20 38c5 7 5 11 5 14a5 5 0 0 1-10 0c0-3 0-7 5-14z' fill='%23fff3c4'/%3E%3Cpath d='M10 31h20l-3 31H13zM20 31v31' fill='none' stroke='%23c8a84e' stroke-width='1.4'/%3E%3Cpath d='M10 62h20v5H10z' fill='%23233150' stroke='%23c8a84e' stroke-width='1.2'/%3E%3C/svg%3E");
+  --hall-archway-lantern-glow: rgba(255, 170, 72, 0.6);
+
+  /* The arch never fills more than about two thirds of a low window. */
+  max-width: max(20rem, 90svh);
+  margin-inline: auto;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+}
+
+@media (min-width: 480px) {
+  .hall-archway {
+    --hall-archway-shape: 4 / 3;
+    --hall-archway-sill: 13rem;
+    --hall-archway-curve: 60%;
+    --hall-archway-inner-curve: 58.3%;
+  }
+}
+
+/* ── The arch ──────────────────────────────────────────────────────── */
+
+.hall-archway__scene {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: var(--hall-archway-shape);
+  margin-inline: 4%;
+}
+
+.hall-archway__painted {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The parts below stand in for the painted arch: a ring of slate blocks round the
+   valley, the one lit and glowing thing on the page. */
+.hall-archway__drawn {
+  position: absolute;
+  inset: 0;
+  padding: 3% 3% 0;
+  border: 1px solid var(--shell-gilt-border-strong);
+  border-bottom: 0;
+  border-radius: 50% 50% 0 0 / var(--hall-archway-curve) var(--hall-archway-curve) 0 0;
+  background:
+    repeating-conic-gradient(
+        from -4.5deg at 50% 100%,
+        var(--hall-archway-joint) 0 0.35deg,
+        transparent 0.35deg 9deg
+      )
+      top / 100% var(--hall-archway-curve) no-repeat,
+    repeating-linear-gradient(0deg, transparent 0 52px, var(--hall-archway-joint) 52px 54px)
+      bottom / 100% calc(100% - var(--hall-archway-curve)) no-repeat,
+    var(--hall-archway-stone);
+  box-shadow: var(--glow-gold-strong);
+}
+
+/* A lantern on the wall at each shoulder of the arch. */
+.hall-archway__drawn::before,
+.hall-archway__drawn::after {
+  position: absolute;
+  top: 1%;
+  left: 0;
+  width: 8.5%;
+  aspect-ratio: 40 / 72;
+  background: var(--hall-archway-lantern) center / contain no-repeat;
+  filter: drop-shadow(0 0 12px var(--hall-archway-lantern-glow));
+  content: '';
+}
+
+.hall-archway__drawn::after {
+  right: 0;
+  left: auto;
+}
+
+.hall-archway__opening {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--gold-primary);
+  border-bottom: 0;
+  border-radius: 50% 50% 0 0 / var(--hall-archway-inner-curve) var(--hall-archway-inner-curve) 0 0;
+}
+
+/* The top 62% of the valley: the hills and the horse of stars, whose middle is 47%
+   of the way across. The horses in the picture stand lower down, where one would
+   look like company for the horse on the sill. */
+.hall-archway__opening img {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: auto;
+  max-width: none;
+  height: 161.3%;
+  transform: translateX(-47%);
+}
+
+/* The arch's shade on the view, and the top of the sill the horse stands on. */
+.hall-archway__opening::after {
+  position: absolute;
+  inset: 0;
+  background: var(--hall-archway-ledge) bottom / 100% 9% no-repeat;
+  box-shadow: inset 0 6px 18px var(--hall-archway-joint);
+  content: '';
+}
+
+/* The lantern light, brightening once when the page opens. Fully lit is the
+   resting state and the keyframes only say where it starts, so with motion
+   switched off either way the light is simply on. */
+.hall-archway__light {
+  position: absolute;
+  inset: 0;
+  background: var(--hall-archway-lantern-light);
+  animation: hall-archway-kindle var(--duration-cinematic) var(--ease-reward);
+}
+
+@keyframes hall-archway-kindle {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ── The horse on the sill ─────────────────────────────────────────── */
+
+/* Low enough that the horse of stars always shows above it. */
+.hall-archway__place {
+  position: absolute;
+  right: 7%;
+  bottom: var(--hall-archway-ground);
+  left: 7%;
+  height: 58%;
+}
+
+.hall-archway__place::before {
+  position: absolute;
+  right: 12%;
+  bottom: -4%;
+  left: 12%;
+  height: 9%;
+  background: var(--hall-archway-cast);
+  content: '';
+}
+
+/* No picture: a round slate with a gilt rim, resting where the horse would stand. */
+.hall-archway__place--medallion {
+  right: auto;
+  left: 50%;
+  height: 46%;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+}
+
+.hall-archway__place--medallion .hall-portrait {
+  border: 2px solid var(--gold-primary);
+  border-radius: var(--radius-circle);
+  box-shadow:
+    inset 0 0 0 5px var(--horse-page-groove),
+    inset 0 0 0 6px var(--gold-dim),
+    var(--shadow-raised);
+}
+
+/* ── The slate sill ────────────────────────────────────────────────── */
+
+/* As high as its usual words from the start, so the page below holds still when
+   they arrive. It grows with long names and large text. The clear border is
+   what a contrast theme draws. */
+.hall-archway__sill {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  margin-inline: 4%;
+  min-height: var(--hall-archway-sill);
+  padding: calc(var(--space-4) + 14px) var(--space-3) var(--space-5);
+  border: 1px solid transparent;
+  border-top: 0;
+  background: var(--horse-page-slate) border-box;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* The slab along its top: wider than the arch, gilt above and below. */
+.hall-archway__sill::before {
+  position: absolute;
+  top: 0;
+  right: -4.35%;
+  left: -4.35%;
+  height: 14px;
+  border-top: 2px solid var(--gold-primary);
+  border-bottom: 1px solid var(--gold-dim);
+  background: var(--horse-page-plate);
+  box-shadow: 0 6px 10px var(--horse-page-groove);
+  content: '';
+}
+
+.hall-archway__newest {
+  margin: 0;
+  color: var(--gold-light);
+  font-family: var(--font-accent);
+  /* Never larger than the name below it. */
+  font-size: min(var(--text-2xl), 8vw);
+  line-height: var(--leading-tight);
+}
+
+/* The largest name on the page. */
+.hall-archway__name {
+  margin: 0;
+  font-family: var(--font-entity);
+  /* With large text on a small phone, an ordinary name still fits across. */
+  font-size: min(var(--text-h1), 11vw);
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: var(--leading-tight);
+  text-shadow: var(--horse-page-engraved);
+}
+
+.hall-archway__line {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+}
+
+.hall-archway__sill .horse-page-quiet {
+  margin: var(--space-2) auto 0;
+}
+
+/* ── The horse picture ─────────────────────────────────────────────── */
+
+/* It fills the box it is given; the box has its size before the picture comes. */
+.hall-portrait {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.hall-portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.hall-portrait--star {
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse 60% 60% at 50% 45%, var(--alpha-gold-ember-30), transparent),
+    var(--horse-page-slate);
+}
+
+.hall-portrait--star svg {
+  width: 72%;
+  height: 72%;
+  filter: drop-shadow(0 1px 0 var(--horse-page-groove));
+}
+
+.hall-portrait__star-lit {
+  fill: var(--gold-light);
+}
+
+.hall-portrait__star-shaded {
+  fill: var(--gold-dim);
+}
+
+/* Windows contrast themes: the star in the theme's own text color. */
+@media (forced-colors: active) {
+  .hall-portrait--star {
+    background: Canvas;
+  }
+
+  .hall-portrait__star-lit,
+  .hall-portrait__star-shaded {
+    fill: CanvasText;
+  }
+}
