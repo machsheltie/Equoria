@@ -14,6 +14,11 @@
  * seen queued on it, the time-back is seen queued as well (pg_blocking_pids, this file's own
  * sessions only), then the row is let go.
  *
+ * A horse still being saved when the time-back takes its horses can have a lower id than some it
+ * holds (ids are handed out first). The last case saves one then, into the barn being deleted: the
+ * time-back must leave it alone, not wait for it. It is as new as one bought a moment later, so it
+ * keeps its age and its clocks.
+ *
  * Real route, the Owner's real fresh codes, real DB. No mocks.
  *
  * Game-wide suite lock exclusive (Equoria-g750f.7): runs restoreHold, undoTimeBack,
@@ -30,7 +35,14 @@ import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs'
 import { competitionDateOfBirth } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
 import { createEntryStaffLeaveFixtures } from '../../../__tests__/helpers/entryStaffLeaveFixtures.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
-import { horseRowLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
+import {
+  appPoolSessionPids,
+  createBarrierClient,
+  holdLock,
+  horseRowLock,
+  openRowLockBarrier,
+  waitForBlockedSessions,
+} from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { setJobHold } from '../services/jobHoldService.mjs';
 import { checkFreshCode, requestFreshCode } from '../services/staffFreshCodeService.mjs';
@@ -50,6 +62,12 @@ const input = { start: easternWall(windowStart), end: easternWall(windowEnd) };
 /** Well before the outage, so the time-back adds the pause to it. */
 const clock = new Date(windowStart.getTime() - 48 * hour);
 const movedClock = new Date(clock.getTime() + pauseMs);
+/** Two days from the same noon: long enough to move a birth date. */
+const twoDaysMs = 48 * hour;
+const twoDayInput = {
+  start: easternWall(windowStart),
+  end: easternWall(new Date(windowStart.getTime() + twoDaysMs)),
+};
 
 const { makeUser, createdUserIds } = createUserFactory('sttbbarn');
 const fixtures = createEntryStaffLeaveFixtures('TestFixture-83sgotb');
@@ -57,6 +75,7 @@ const { makeCase, send, overlap } = fixtures;
 const playerIds = [];
 const extraHorseIds = [];
 const own = createCleanupTracker();
+const barrierClient = createBarrierClient();
 let owner;
 
 beforeAll(async () => {
@@ -78,6 +97,7 @@ beforeAll(async () => {
   own.add(() => prisma.staffActionLog.deleteMany({ where: { actorId: owners } }), 'action log');
   own.add(() => prisma.staffCheckinCode.deleteMany({ where: { userId: owners } }), 'checkin codes');
   own.add(() => prisma.user.deleteMany({ where: { id: owners } }), 'owners');
+  own.add(() => barrierClient.$disconnect(), 'barrier client');
 }, 60_000);
 
 afterAll(async () => {
@@ -146,6 +166,24 @@ async function barnOfTwo() {
   await prisma.horse.update({ where: { id: lower }, data: { ...inBarn, lastShod: clock } });
   return { c, barn, lower, higher };
 }
+
+/** A horse of `player`'s, saved through `client`. */
+const saveHorse = (client, player, data) =>
+  createTestHorse(
+    client,
+    { name: `TestFixture-83sgotb-${uid()}`, sex: 'Mare', userId: player.id, ...noClocks, ...data },
+    extraHorseIds,
+  );
+
+/** Everything a time-back can change on a horse. */
+const everyHorseClock = {
+  ...Object.fromEntries(Object.keys(noClocks).map(field => [field, true])),
+  dateOfBirth: true,
+  age: true,
+  sex: true,
+  studStatus: true,
+  studFee: true,
+};
 
 /** Rewrites the lower horse until its row is stored after the higher one's. */
 async function storeLowerLast({ lower, higher }) {
@@ -241,6 +279,68 @@ describe('the Owner’s time-back while a player deletes a barn of two horses', 
         lower: { lastGroomed: null, lastShod: clock, customBarnId: null },
         higher: { lastGroomed: clock, lastShod: null, customBarnId: null },
       });
+    },
+    caseTimeout,
+  );
+
+  it(
+    'apply: a horse saved with a lower id after it took its horses is left alone, and both finish',
+    async () => {
+      const { player, ...c } = await makeCase('ridden');
+      playerIds.push(player.id);
+      await prisma.user.update({ where: { id: player.id }, data: { customBarnSlots: 1 } });
+      const barn = await prisma.customBarn.create({ data: { userId: player.id, name: `Barn ${uid()}` } });
+      const grown = { dateOfBirth: competitionDateOfBirth(7), age: 7 };
+      const proof = await ownerProof('timeBackApply');
+      const among = await appPoolSessionPids(prisma);
+      const queued = (pid, count) => waitForBlockedSessions(barrierClient, pid, count, 15_000, { among });
+
+      // Three years old, with every clock before the outage: each horse rule would match her.
+      let late;
+      const saving = await openRowLockBarrier(barrierClient, async tx => {
+        late = await saveHorse(tx, player, {
+          dateOfBirth: competitionDateOfBirth(3),
+          age: 3,
+          customBarnId: barn.id,
+          ...Object.fromEntries(Object.keys(noClocks).map(field => [field, clock])),
+          trainingCooldown: new Date(Date.now() + 48 * hour),
+        });
+      });
+      let last;
+      let timeBack;
+      let deletion;
+      let held;
+      let lateSaved;
+      try {
+        held = await saveHorse(prisma, player, { ...grown, customBarnId: barn.id, lastGroomed: clock });
+        last = await holdLock(barrierClient, horseRowLock((await saveHorse(prisma, player, grown)).id));
+        expect(late.id).toBeLessThan(held.id);
+
+        timeBack = outcomeOf(applyTimeBack({ actor: owner, input: twoDayInput, proof }));
+        // It holds `held` and waits for the last horse, having read the horses without `late`.
+        await queued(last.pid, 1);
+        await saving.release();
+        lateSaved = await prisma.horse.findUnique({ where: { id: late.id }, select: everyHorseClock });
+        // It takes `late` and waits for `held`.
+        deletion = deleteBarn({ c: { ...c, player }, barn });
+        await queued(last.pid, 2);
+      } finally {
+        await saving.release();
+        await last?.release();
+      }
+
+      const [barnAnswer, applied] = await Promise.all([deletion, timeBack]);
+      expect({ barn: barnAnswer.status, timeBack: applied.error }).toEqual({ barn: 200, timeBack: undefined });
+      expect(await prisma.horse.findUnique({ where: { id: late.id }, select: everyHorseClock })).toEqual(lateSaved);
+      expect(
+        await prisma.timeBackChange.count({
+          where: { timeBackId: applied.value.id, tableName: 'horses', rowId: String(late.id) },
+        }),
+      ).toBe(0);
+      expect(
+        await prisma.horse.findUnique({ where: { id: held.id }, select: { lastGroomed: true, customBarnId: true } }),
+      ).toEqual({ lastGroomed: new Date(clock.getTime() + twoDaysMs), customBarnId: null });
+      expect(await prisma.horse.count({ where: { customBarnId: barn.id } })).toBe(0);
     },
     caseTimeout,
   );
