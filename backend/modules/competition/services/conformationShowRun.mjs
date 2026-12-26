@@ -364,7 +364,18 @@ async function settleClasses(tx, show, frozen, withdrawn, { ranAt, now, rng }) {
 
   // Q-DESK-482: a withdrawn horse's fee goes back to its entrant before anyone else is paid.
   for (const f of withdrawn) {
-    await refundWithdrawnEntryFeeInTx(tx, { showId, userId: f.entrantUserId, amount: f.feePaid });
+    const feePaid = f.feePaid ?? 0;
+    const refunded = await refundWithdrawnEntryFeeInTx(tx, {
+      showId,
+      userId: f.entrantUserId,
+      amount: feePaid,
+    });
+    if (refunded !== feePaid) {
+      // As a Parade's run does (Equoria-p23de): nothing moves, and the show stays held.
+      throw new Error(
+        `Show ${showId}: the fee escrow could not cover the ${feePaid}-coin fee of withdrawn horse ${f.horseId}`,
+      );
+    }
   }
   // Q-DESK-986: the game's own show pays the fees it still holds to each class's top three.
   await payConformationPrizesInTx(tx, show, placed);
