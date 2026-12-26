@@ -17,7 +17,8 @@ import { gestationDays } from '../../../constants/time.mjs';
 import { getHorseById } from '../services/horseRouteQueries.mjs';
 import {
   validateBreedingPair,
-  heldPairAgeRefusal,
+  heldPairRefusal,
+  holdBreedingPairTx,
   pregnancyClaimData,
   countBreedingDayFeedTx,
   pendingRequestMessage,
@@ -102,15 +103,15 @@ export async function createFoal(req, res) {
     }
 
     const ownerId = req.user.id;
-    const now = new Date();
 
     // ── ATOMIC OPTIMISTIC CLAIM (Equoria-9gsxg; Equoria-q4uem.9) ────────────
     // A guarded UPDATE on the dam row is the linearisation point for "this
     // breed claimed the pregnancy": WHERE id = ? AND userId = caller AND
     // inFoalSinceDate IS NULL, evaluated by Postgres against the COMMITTED row,
     // so the loser of a race matches 0 rows and neither starts a second
-    // pregnancy nor re-stamps the cooldown. No SELECT…FOR-UPDATE (hyphenated
-    // so no FOR\s+UPDATE sentinel trips on this comment).
+    // pregnancy nor re-stamps the cooldown. Both rows are held a little before
+    // it, only so the time is read after the wait (Equoria-a7fvr); the UPDATE
+    // still decides the race.
     //
     // The sire is pinned the same way (WHERE id = ? AND userId = caller AND
     // male; on his 3rd birthday he may still be stored as a Colt, Equoria-wa1ze):
@@ -125,13 +126,15 @@ export async function createFoal(req, res) {
     //
     // Owner ruling S-Q7 (2026-10-16): every breeding leaves one BreedingRecord;
     // an own pair pays no stud fee, so its fee is 0.
-    await withRetryableTxMapping(
+    const bredAt = await withRetryableTxMapping(
       prisma.$transaction(
         async tx => {
           // Equoria-m1wpx: the owner's row before the horses (lock order User -> Horse); the
           // weekly task recorder below takes it, and a purchase that holds the owner waits
           // for the horse.
           await lockWeeklyTaskPlayerTx(tx, ownerId);
+          // Equoria-a7fvr: both horses held, then the one time this breeding is dated by.
+          const now = await holdBreedingPairTx(tx, { sireId: sire.id, damId: dam.id });
           const pinSire = async () => {
             const pinned = await pinHorseOwnerTx(tx, {
               horseId: sire.id,
@@ -163,10 +166,10 @@ export async function createFoal(req, res) {
             await pinSire();
           }
 
-          // Equoria-wa1ze: staff may have changed an age since the check above.
-          const ageRefusal = await heldPairAgeRefusal(tx, { sireId: sire.id, damId: dam.id });
-          if (ageRefusal) {
-            throw claimFailure('outsideBreedingAge', { refusal: ageRefusal });
+          // Equoria-wa1ze: staff may have changed an age, or midnight passed, since the check above.
+          const refusal = await heldPairRefusal(tx, { sireId: sire.id, damId: dam.id, now });
+          if (refusal) {
+            throw claimFailure('cannotBreedNow', { refusal });
           }
 
           // Equoria-kwdrn: a feed she had earlier today is the first of her 7 days.
@@ -207,6 +210,7 @@ export async function createFoal(req, res) {
             damId: dam.id,
             at: now,
           });
+          return now;
         },
         { timeout: 30000 },
       ),
@@ -214,7 +218,7 @@ export async function createFoal(req, res) {
     );
 
     // 00:00 Eastern on the day the nightly foaling run delivers (bred day + 7).
-    const foalDueDate = startOfGameDayIndex(gameDayIndex(now) + gestationDays);
+    const foalDueDate = startOfGameDayIndex(gameDayIndex(bredAt) + gestationDays);
 
     logger.info(
       `[horseController.createFoal] Pregnancy started for dam ${damId} (sire ${sireId}); foal due ${foalDueDate.toISOString()}`,
@@ -235,7 +239,7 @@ export async function createFoal(req, res) {
       // Byte-identical to the route's ownership 404 (horseFoalRoutes.mjs).
       return res.status(404).json({ success: false, message: 'Sire not found' });
     }
-    if (error.claimFailure === 'outsideBreedingAge') {
+    if (error.claimFailure === 'cannotBreedNow') {
       return res
         .status(error.refusal.status)
         .json({ success: false, message: error.refusal.message, data: null });

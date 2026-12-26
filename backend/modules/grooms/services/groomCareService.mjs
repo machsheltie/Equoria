@@ -269,23 +269,26 @@ function chooseInteractionType(horse, foalCare, activity) {
  * nothing: the daily groom is a player action, so a sold horse is never groomed for its
  * new owner by the old owner's press (no User row is ever taken after the horse). Today's
  * interaction is re-read under that lock, so two presses in flight groom the
- * horse once. Each press writes one GroomInteraction row and one FoalActivity
+ * horse once. The time is read once, after both locks, so a press that waited past Eastern
+ * midnight belongs to the new day (Equoria-a7fvr).
+ * Each press writes one GroomInteraction row and one FoalActivity
  * row. Those two, the horse's bond / last groomed / streak, a foal's newly
  * reached bond milestones and the groom-horse synergy row all commit together
  * or not at all.
  *
  * @param {{horseId:number, activity?:string|null, now?:Date, actorUserId?:number|string}} input
  *   actorUserId is the player who pressed; left out, it is the owner read at the start.
+ *   now is for tests; left out, it is the time the press has the horse.
  * @returns {Promise<object>} the horse's care status after grooming
  * @throws {GroomCareRefusal}
  */
-export async function groomHorse({ horseId, activity, now = new Date(), actorUserId }) {
-  await groomHorseOnce({ horseId, activity, now, actorUserId });
-  return getCareStatus(horseId, now);
+export async function groomHorse({ horseId, activity, now, actorUserId }) {
+  const groomedAt = await groomHorseOnce({ horseId, activity, givenNow: now, actorUserId });
+  return getCareStatus(horseId, groomedAt);
 }
 
-/** The press: one transaction. */
-function groomHorseOnce({ horseId, activity, now, actorUserId }) {
+/** The press: one transaction. Resolves to the time the horse was groomed. */
+function groomHorseOnce({ horseId, activity, givenNow, actorUserId }) {
   return withRetryableTxMapping(
     prisma.$transaction(async tx => {
       // Equoria-m1wpx: the owner's row before the horse (the weekly task recorder takes it
@@ -293,6 +296,7 @@ function groomHorseOnce({ horseId, activity, now, actorUserId }) {
       const owner = await tx.horse.findUnique({ where: { id: horseId }, select: { userId: true } });
       await lockWeeklyTaskPlayerTx(tx, owner?.userId);
       await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horseId} FOR UPDATE`;
+      const now = givenNow ?? new Date();
       const horse = await tx.horse.findUnique({
         where: { id: horseId },
         select: horseCareSelect,
@@ -394,6 +398,7 @@ function groomHorseOnce({ horseId, activity, now, actorUserId }) {
         kind: 'groomDays',
         at: now,
       });
+      return now;
     }),
   );
 }

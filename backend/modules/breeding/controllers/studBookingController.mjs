@@ -22,9 +22,11 @@
  *   - User rows first, ascending id (the repository lock ruling), then horse
  *     rows in ascending id, then the BreedingRecord insert. All writes are
  *     inline in this file.
+ *   - The booking's one time is read once both horses are held, so a booking
+ *     that waited past Eastern midnight begins on the new day (Equoria-a7fvr).
  *   - The fee moves through transferUserMoneyOrThrow (Equoria-e7tgc.3): a
  *     guarded debit (money >= fee), the credit and both ledger rows on this
- *     transaction; no row is locked with SELECT…FOR-UPDATE.
+ *     transaction.
  *   - The sire pin re-proves the listing at commit (owner, Public Stud, fee),
  *     so an unlist, reprice or sale that lands mid-request rolls everything
  *     back and the fee only ever reaches the stallion's owner at commit.
@@ -46,7 +48,8 @@ import {
 } from '../../../utils/notificationService.mjs';
 import {
   validateBreedingPair,
-  heldPairAgeRefusal,
+  heldPairRefusal,
+  holdBreedingPairTx,
   pregnancyClaimData,
   countBreedingDayFeedTx,
   pendingRequestMessage,
@@ -82,7 +85,6 @@ export async function bookPublicStud(req, res) {
   let stallionOwnerId = null;
 
   try {
-    const now = new Date();
     const result = await withRetryableTxMapping(
       prisma.$transaction(
         async tx => {
@@ -166,6 +168,8 @@ export async function bookPublicStud(req, res) {
           }
 
           // ── Horses second, ascending id ──
+          // Equoria-a7fvr: both horses held, then the one time this breeding is dated by.
+          const now = await holdBreedingPairTx(tx, { sireId, damId });
           const pinSire = async () => {
             const pinned = await tx.horse.updateMany({
               where: {
@@ -197,12 +201,12 @@ export async function bookPublicStud(req, res) {
             await pinSire();
           }
 
-          // Equoria-wa1ze: staff may have changed an age since the check above.
-          const ageRefusal = await heldPairAgeRefusal(tx, { sireId, damId });
-          if (ageRefusal) {
-            throw new BookingRefusal(ageRefusal.status, {
+          // Equoria-wa1ze: staff may have changed an age, or midnight passed, since the check above.
+          const refusal = await heldPairRefusal(tx, { sireId, damId, now });
+          if (refusal) {
+            throw new BookingRefusal(refusal.status, {
               success: false,
-              message: ageRefusal.message,
+              message: refusal.message,
             });
           }
 
@@ -274,6 +278,7 @@ export async function bookPublicStud(req, res) {
           return {
             record,
             fee,
+            bredAt: now,
             damName: dam.name,
             stallionOwnerName: stallionOwner?.username ?? '',
             newBalance: Number(balance.money),
@@ -291,7 +296,7 @@ export async function bookPublicStud(req, res) {
       result.notification.payload,
     );
 
-    const foalDueDate = startOfGameDayIndex(gameDayIndex(now) + gestationDays);
+    const foalDueDate = startOfGameDayIndex(gameDayIndex(result.bredAt) + gestationDays);
     logger.info(
       `[studBooking] dam ${damId} booked to public stud ${sireId}; fee ${result.fee}; record ${result.record.id}`,
     );

@@ -365,24 +365,57 @@ export async function validateBreedingPair({ sire, dam, client = prisma }) {
 }
 
 /**
- * The breeding ages of a pair, asked again by a transaction that has just written both
- * rows and so holds them (Equoria-wa1ze). Staff can change a horse's age between
- * validateBreedingPair and the claim; this fresh statement reads the ages the locked rows
- * really have, and nobody can change them before the caller commits. The caller throws on
- * a refusal, so its claim rolls back.
+ * Hold both horses of a pair, lowest id first (the repository lock ruling), and answer the time
+ * the breeding happens. Call it after the players' User rows and before the claims; every date
+ * the breeding saves and every day it checks from here on uses this one time, so a breeding that
+ * waited past Eastern midnight begins on the new day, with all seven feeding days left
+ * (Equoria-a7fvr). It takes the lock the claims take anyway.
+ *
+ * @param {object} tx - the caller's interactive transaction client, holding the players' rows
+ * @param {{ sireId: number, damId: number }} pair
+ * @returns {Promise<Date>}
+ */
+export async function holdBreedingPairTx(tx, { sireId, damId }) {
+  await tx.$queryRaw`
+    SELECT "id" FROM "horses" WHERE "id" IN (${sireId}, ${damId})
+    ORDER BY "id" FOR NO KEY UPDATE`;
+  return new Date();
+}
+
+/**
+ * The health and breeding ages of a pair, asked again by a transaction that holds both rows
+ * (Equoria-wa1ze). Staff can change a horse's age between validateBreedingPair and the claim,
+ * and either can change with the day while the claim waits (Equoria-a7fvr); this fresh statement
+ * reads what the locked rows really have, and nobody can change them before the caller commits.
+ * The caller throws on a refusal, so its claim rolls back.
  *
  * @param {object} tx - the caller's interactive transaction client, holding both rows
- * @param {{ sireId: number, damId: number }} pair
+ * @param {{ sireId: number, damId: number, now: Date }} pair - now: from holdBreedingPairTx
  * @returns {Promise<null | { ok: false, status: 400, message: string, kind: 'sire' | 'mare' }>}
  */
-export async function heldPairAgeRefusal(tx, { sireId, damId }) {
+export async function heldPairRefusal(tx, { sireId, damId, now }) {
   const held = await tx.horse.findMany({
     where: { id: { in: [sireId, damId] } },
-    select: { id: true, name: true, dateOfBirth: true },
+    select: {
+      id: true,
+      name: true,
+      age: true,
+      dateOfBirth: true,
+      healthStatus: true,
+      lastVettedDate: true,
+      lastFedDate: true,
+      hungerSince: true,
+      inFoalSinceDate: true,
+    },
   });
-  const rowOf = id => held.find(horse => horse.id === id);
-  const now = new Date();
-  return sireAgeRefusal(rowOf(sireId), now) ?? mareAgeRefusal(rowOf(damId), now);
+  const sire = held.find(horse => horse.id === sireId);
+  const dam = held.find(horse => horse.id === damId);
+  return (
+    sireHealthRefusal(sire, now) ??
+    mareHealthRefusal(dam, now) ??
+    sireAgeRefusal(sire, now) ??
+    mareAgeRefusal(dam, now)
+  );
 }
 
 /**
@@ -416,9 +449,10 @@ export function pregnancyClaimData({ sireId, name, now }) {
  * and the owner's, so no feed can land between this read and the commit. A mare
  * with no recorded tier (one who arrived fed) starts empty.
  *
- * "On or after" the breeding day, not "on" it: `now` is read before the claim
- * waits for its locks, so a feed just past midnight can be dated the next day.
- * That day is in the pregnancy too, and she cannot be fed on it again.
+ * `now` is read once her row is held (holdBreedingPairTx), so a feed that landed
+ * first is never dated a later day than it. "On or after" the breeding day, not
+ * "on" it, stays as the safe side should one ever be: that day is in the
+ * pregnancy too, and she cannot be fed on it again.
  *
  * @param {object} tx - the caller's interactive transaction client, holding the mare's row
  * @param {number} damId

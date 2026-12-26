@@ -31,7 +31,8 @@ import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import {
   validateBreedingPair,
-  heldPairAgeRefusal,
+  heldPairRefusal,
+  holdBreedingPairTx,
   pregnancyClaimData,
   countBreedingDayFeedTx,
   pinHorseOwnerTx,
@@ -275,7 +276,6 @@ export async function approveStudRequest(req, res) {
   const requestId = Number(req.params.id);
 
   try {
-    const now = new Date();
     const result = await withRetryableTxMapping(
       prisma.$transaction(
         async tx => {
@@ -386,6 +386,8 @@ export async function approveStudRequest(req, res) {
           }
 
           // ── Horses second, ascending id ──
+          // Equoria-a7fvr: both horses held, then the one time this breeding is dated by.
+          const now = await holdBreedingPairTx(tx, { sireId: sire.id, damId: dam.id });
           const pinSire = async () => {
             const pinned = await pinHorseOwnerTx(tx, {
               horseId: sire.id,
@@ -422,12 +424,12 @@ export async function approveStudRequest(req, res) {
             await pinSire();
           }
 
-          // Equoria-wa1ze: staff may have changed an age since the check above.
-          const ageRefusal = await heldPairAgeRefusal(tx, { sireId: sire.id, damId: dam.id });
-          if (ageRefusal) {
+          // Equoria-wa1ze: staff may have changed an age, or midnight passed, since the check above.
+          const refusal = await heldPairRefusal(tx, { sireId: sire.id, damId: dam.id, now });
+          if (refusal) {
             throw new Decline(
-              ageRefusal.kind === 'sire' ? 'stallionUnavailable' : 'mareIneligible',
-              ageRefusal.message,
+              refusal.kind === 'sire' ? 'stallionUnavailable' : 'mareIneligible',
+              refusal.message,
             );
           }
 

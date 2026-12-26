@@ -25,7 +25,8 @@ export { standardGaits } from './services/gaitService.mjs';
 // Equoria-kha18: users' next-actions asks the same mare-only cooldown rule.
 export {
   validateBreedingPair,
-  heldPairAgeRefusal,
+  heldPairRefusal,
+  holdBreedingPairTx,
   breedingAgeState,
   pregnancyClaimData,
   countBreedingDayFeedTx,

@@ -68,8 +68,12 @@ export async function applyGroomingProduct(req, res) {
           );
         }
 
-        // HORSE row second, read under the User row lock: a sale or another use that held the
-        // lock first is seen here. A refusal rolls the inventory back.
+        // HORSE row second, held before it is read: a sale or another use that held a lock first
+        // is seen here, and the tack written below is never an old one. The time is read after
+        // the wait, so a use that waited past midnight starts on the new day (Equoria-a7fvr).
+        // A refusal rolls the inventory back.
+        await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horseId} FOR NO KEY UPDATE`;
+        const now = new Date();
         const horse = await tx.horse.findFirst({
           where: { id: horseId, userId },
           select: { name: true, tack: true, phenotype: true },
@@ -77,7 +81,6 @@ export async function applyGroomingProduct(req, res) {
         if (!horse) {
           throw httpError(409, horseGone);
         }
-        const now = new Date();
         const refusal = groomingProductRefusal(
           product,
           {
