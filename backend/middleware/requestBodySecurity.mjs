@@ -11,6 +11,7 @@ import {
   rejectPollutedRequestQuery,
   verifyUrlEncodedBody,
   requestBodySecurityErrorHandler,
+  replaceBodyParseError,
 } from './requestBodySecurity/wiring.mjs';
 import { getJsonScannerForTests } from './requestBodySecurity/jsonScanner.mjs';
 import { assertNoPollutingKeys } from './requestBodySecurity/walker.mjs';
@@ -28,6 +29,7 @@ export {
   rejectPollutedRequestQuery,
   verifyUrlEncodedBody,
   requestBodySecurityErrorHandler,
+  replaceBodyParseError,
 };
 
 export const __TESTING_ONLY_JsonScanner =

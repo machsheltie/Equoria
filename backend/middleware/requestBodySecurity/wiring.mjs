@@ -90,6 +90,14 @@ export function verifyUrlEncodedBody(req, _res, buffer) {
   }
 }
 
+/**
+ * Mounted right after the body parsers (Equoria-xyjb2). The JSON parser's own error carries its
+ * own words and stack; the handlers and logs after this see the authored refusal instead.
+ */
+export function replaceBodyParseError(err, _req, _res, next) {
+  next(err.type === 'entity.parse.failed' ? new RequestBodySecurityError('malformed JSON') : err);
+}
+
 export function requestBodySecurityErrorHandler(err, req, res, next) {
   if (!RequestBodySecurityError.isRequestBodySecurityError(err)) {
     return next(err);

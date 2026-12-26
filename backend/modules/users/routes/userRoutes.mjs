@@ -23,6 +23,7 @@ import {
   mutationRateLimiter,
 } from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 import { parsePaginationParams } from '../../../utils/paginationHelper.mjs';
+import { isSavableText } from '../../../constants/savableText.mjs';
 import logger from '../../../utils/logger.mjs';
 
 const router = express.Router();
@@ -57,7 +58,8 @@ const validateUserId = [
 /** GET /api/users/search?username=&limit=&page= — find users by username PREFIX (case-insensitive, paginated).
  *  Returns only { id, username } — no PII (Equoria-o7c0x L3). */
 router.get('/search', queryRateLimiter, authenticateToken, async (req, res) => {
-  const q = (req.query.username ?? '').trim();
+  const sent = req.query.username;
+  const q = isSavableText(sent) ? sent.trim() : '';
   if (!q || q.length < 2) {
     return res
       .status(400)
@@ -81,7 +83,8 @@ router.get('/search', queryRateLimiter, authenticateToken, async (req, res) => {
 
 /** GET /api/users/public/:username — safe public player profile (no PII; Equoria-h3b6u). */
 router.get('/public/:username', queryRateLimiter, authenticateToken, async (req, res) => {
-  const username = typeof req.params.username === 'string' ? req.params.username.trim() : '';
+  const sent = req.params.username;
+  const username = isSavableText(sent) ? sent.trim() : '';
   if (!username || username.length > 100) {
     return res.status(400).json({ success: false, message: 'Invalid username' });
   }

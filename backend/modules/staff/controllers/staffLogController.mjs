@@ -6,6 +6,7 @@
  * everyone else any actorId query parameter is ignored and forced to self.
  */
 
+import { isSavableText } from '../../../constants/savableText.mjs';
 import logger from '../../../utils/logger.mjs';
 import { staffRoles, capabilitiesFor, hasCapability } from '../capabilities.mjs';
 import { listStaffActions, listStaffLogActors } from '../services/staffActionLogService.mjs';
@@ -24,7 +25,7 @@ const maxInt4 = 2147483647;
 
 const invalid = (res, message) => res.status(400).json({ success: false, message });
 
-const isText = value => typeof value === 'string' && value.length > 0 && value.length <= maxText;
+const isText = value => isSavableText(value) && value.length > 0 && value.length <= maxText;
 
 /** Returns an error message, or null when the query is acceptable. */
 function validateQuery(query) {

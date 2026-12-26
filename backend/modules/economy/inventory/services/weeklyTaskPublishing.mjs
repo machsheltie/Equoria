@@ -36,6 +36,7 @@
  * edits and set writes), and records the staff log entry in the same transaction.
  */
 import prisma, { Prisma } from '../../../../../packages/database/prismaClient.mjs';
+import { isSavableText } from '../../../../constants/savableText.mjs';
 import { withRetryableTxMapping } from '../../../../utils/retryableTransaction.mjs';
 import { startOfGameDayIndex } from '../../../../utils/gameTime.mjs';
 import {
@@ -205,7 +206,11 @@ export async function saveTheme({ actor, monthKey, name, story, itemIds, parades
   if (!isThemeMonthKey(monthKey)) {
     throw refuse(400, 'monthKey', 'A theme month is written YYYY-MM.');
   }
-  validateThemeText({ name, story });
+  // Text that cannot be stored is judged as no text.
+  validateThemeText({
+    name: isSavableText(name) ? name : null,
+    story: story === undefined || story === null || isSavableText(story) ? story : false,
+  });
   validateThemeItems(itemIds);
   const paradeProblem = paradePlanProblem(parades);
   if (paradeProblem) {

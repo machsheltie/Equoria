@@ -29,6 +29,7 @@ import { getPresidentVoteResults } from '../controllers/clubVoteResultsControlle
 // mount-level authenticateToken; the guard travels with the file if re-mounted.
 import { authenticateToken } from '../../../middleware/auth.mjs';
 import { checkRequiredText, checkText, refuseInvalid } from '../validators/playerText.mjs';
+import { isIdNumber } from '../validators/addressId.mjs';
 
 const router = express.Router();
 router.use(authenticateToken);
@@ -50,7 +51,7 @@ router.post(
 router.post(
   '/elections/:id/vote',
   [
-    body('candidateId').isInt({ min: 1 }).withMessage('candidateId must be a positive integer'),
+    body('candidateId').custom(isIdNumber).withMessage('candidateId must be a positive integer'),
     handleValidation,
   ],
   vote,

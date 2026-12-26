@@ -12,7 +12,7 @@
  */
 
 import express from 'express';
-import { body, param, validationResult } from 'express-validator';
+import { body, param } from 'express-validator';
 import { authenticateToken } from '../../../middleware/auth.mjs';
 import {
   mutationRateLimiter,
@@ -26,19 +26,14 @@ import {
   getHorseHallOfFameStatus,
   nominateHorse,
 } from '../services/hallOfFameService.mjs';
+import { isIdNumber } from '../validators/addressId.mjs';
+import { refuseInvalid } from '../validators/playerText.mjs';
+import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
 
 const router = express.Router();
 router.use(authenticateToken);
 
-const handleValidation = (req, res, next) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    return res
-      .status(400)
-      .json({ success: false, message: 'Validation failed', errors: errors.array() });
-  }
-  next();
-};
+const handleValidation = refuseInvalid('hallOfFameRoutes');
 
 /** A refusal answers its own status and authored message; anything else is a 500. */
 const answer = (label, fn) => async (req, res) => {
@@ -65,7 +60,7 @@ router.get(
 router.get(
   '/horses/:horseId',
   queryRateLimiter,
-  [param('horseId').isInt({ min: 1 }).toInt(), handleValidation],
+  [param('horseId').isInt({ min: 1, max: maxPostgresInt }).toInt(), handleValidation],
   answer('horseStatus', async req => ({
     status: 200,
     data: await getHorseHallOfFameStatus(req.params.horseId, req.user.id),
@@ -76,7 +71,7 @@ router.post(
   '/nominations',
   mutationRateLimiter,
   [
-    body('horseId').isInt({ min: 1 }).withMessage('horseId must be a positive integer').toInt(),
+    body('horseId').custom(isIdNumber).withMessage('horseId must be a positive integer'),
     handleValidation,
   ],
   answer('nominate', async req => ({
@@ -89,10 +84,7 @@ router.post(
   '/votes',
   mutationRateLimiter,
   [
-    body('candidateId')
-      .isInt({ min: 1 })
-      .withMessage('candidateId must be a positive integer')
-      .toInt(),
+    body('candidateId').custom(isIdNumber).withMessage('candidateId must be a positive integer'),
     handleValidation,
   ],
   answer('vote', async req => ({

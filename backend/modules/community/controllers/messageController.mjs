@@ -36,6 +36,7 @@ import { runRetryableTransaction } from '../../../utils/retryableTransaction.mjs
 import { isStaffRole } from '../../staff/index.mjs';
 import { sendHelpMessageTx } from '../services/helpGuardrails.mjs';
 import { blockKindBetween } from '../services/playerBlocks.mjs';
+import { positiveIdFrom } from '../validators/addressId.mjs';
 
 const userSelect = { id: true, username: true };
 
@@ -184,7 +185,7 @@ export async function getConversationsCount(req, res) {
 
 /** GET /api/messages/:id — marks as read for recipient */
 export async function getMessage(req, res) {
-  const id = parseInt(req.params.id, 10);
+  const id = positiveIdFrom(req.params.id);
   const userId = req.user.id;
   if (!id || id <= 0) {
     return res.status(400).json({ success: false, message: 'Invalid message ID' });
@@ -335,7 +336,7 @@ export async function sendMessage(req, res) {
 
 /** PATCH /api/messages/:id/read */
 export async function markRead(req, res) {
-  const id = parseInt(req.params.id, 10);
+  const id = positiveIdFrom(req.params.id);
   const userId = req.user.id;
   if (!id || id <= 0) {
     return res.status(400).json({ success: false, message: 'Invalid message ID' });

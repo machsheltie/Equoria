@@ -6,10 +6,11 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { InvalidCursorError, readKeysetParams } from '../../../utils/paginationHelper.mjs';
 import { listPresidentVoteResults } from '../services/clubVoteResults.mjs';
+import { positiveIdFrom } from '../validators/addressId.mjs';
 
 /** GET /api/clubs/:id/vote-results: members only. */
 export async function getPresidentVoteResults(req, res) {
-  const clubId = parseInt(req.params.id, 10);
+  const clubId = positiveIdFrom(req.params.id);
   const userId = req.user.id;
   if (!clubId || clubId <= 0) {
     return res.status(400).json({ success: false, message: 'Invalid club ID' });

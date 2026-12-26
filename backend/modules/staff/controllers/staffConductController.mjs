@@ -24,6 +24,7 @@ import {
 } from '../../../utils/notificationService.mjs';
 import { staffRoles, staffTargetRefusal } from '../capabilities.mjs';
 import { recordStaffActionTx } from '../services/staffActionLogService.mjs';
+import { isText } from '../services/staffContentAction.mjs';
 import {
   accountStanding,
   evictStandingCache,
@@ -43,9 +44,6 @@ const publicFields = { id: true, username: true, role: true };
 
 const fail = (res, status, message, code) =>
   res.status(status).json({ success: false, message, ...(code ? { code } : {}) });
-
-const isText = (value, max) =>
-  typeof value === 'string' && value.trim() !== '' && value.length <= max;
 
 /** Thrown inside a transaction to roll it back and answer with this refusal. */
 class Refusal extends Error {

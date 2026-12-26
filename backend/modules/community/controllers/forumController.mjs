@@ -48,6 +48,7 @@ import {
   salesHorseSelect,
 } from '../services/salesHorse.mjs';
 import { activityAsSeen, findThreadPageHidingWriters } from '../services/forumThreadActivity.mjs';
+import { positiveIdFrom } from '../validators/addressId.mjs';
 
 /** In-memory dedup map: key = `${userId}:${threadId}`, value = timestamp of last view increment */
 const _viewLog = new Map();
@@ -226,7 +227,7 @@ export async function getThreads(req, res) {
  * Returns a single thread with all its posts, and the card of the horse it shows, if any.
  */
 export async function getThread(req, res) {
-  const id = parseInt(req.params.id, 10);
+  const id = positiveIdFrom(req.params.id);
   if (!id || id <= 0) {
     return res.status(400).json({ success: false, message: 'Invalid thread ID' });
   }
@@ -365,7 +366,7 @@ export async function createThread(req, res) {
  * Body: { content }
  */
 export async function createPost(req, res) {
-  const threadId = parseInt(req.params.id, 10);
+  const threadId = positiveIdFrom(req.params.id);
   const { content } = req.body;
   const authorId = req.user.id;
 
@@ -460,7 +461,7 @@ export async function createPost(req, res) {
  * counted, so the endpoint never tells whether a held thread exists.
  */
 export async function incrementView(req, res) {
-  const id = parseInt(req.params.id, 10);
+  const id = positiveIdFrom(req.params.id);
   const userId = req.user.id;
   if (!id || id <= 0) {
     return res.status(400).json({ success: false, message: 'Invalid thread ID' });
@@ -506,7 +507,7 @@ export async function incrementView(req, res) {
  * Toggles isPinned. Admin only (enforced in routes).
  */
 export async function pinThread(req, res) {
-  const id = parseInt(req.params.id, 10);
+  const id = positiveIdFrom(req.params.id);
   if (!id || id <= 0) {
     return res.status(400).json({ success: false, message: 'Invalid thread ID' });
   }

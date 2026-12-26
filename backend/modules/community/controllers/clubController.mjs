@@ -37,6 +37,7 @@ export { leaveClub } from './clubLeaveController.mjs';
 // SSE frame, mirroring every other createNotification producer. Club elections
 // and join/leave remain intentionally poll-only (see transferLeadership note).
 import { createNotification } from '../../../utils/notificationService.mjs';
+import { positiveIdFrom } from '../validators/addressId.mjs';
 
 const userSelect = { id: true, username: true };
 
@@ -136,7 +137,7 @@ export async function getMyClubs(req, res) {
 
 /** GET /api/clubs/:id */
 export async function getClub(req, res) {
-  const id = parseInt(req.params.id, 10);
+  const id = positiveIdFrom(req.params.id);
   if (!id || id <= 0) {
     return res.status(400).json({ success: false, message: 'Invalid club ID' });
   }
@@ -160,7 +161,7 @@ export async function getClub(req, res) {
 
 /** POST /api/clubs/:id/join */
 export async function joinClub(req, res) {
-  const clubId = parseInt(req.params.id, 10);
+  const clubId = positiveIdFrom(req.params.id);
   const userId = req.user.id;
   if (!clubId || clubId <= 0) {
     return res.status(400).json({ success: false, message: 'Invalid club ID' });
@@ -190,7 +191,7 @@ export async function joinClub(req, res) {
 
 /** GET /api/clubs/:id/elections */
 export async function getElections(req, res) {
-  const clubId = parseInt(req.params.id, 10);
+  const clubId = positiveIdFrom(req.params.id);
   const userId = req.user.id;
   if (!clubId || clubId <= 0) {
     return res.status(400).json({ success: false, message: 'Invalid club ID' });
@@ -283,7 +284,7 @@ const sendRefusal = (res, [status, message]) =>
 
 /** POST /api/clubs/elections/:id/nominate */
 export async function nominate(req, res) {
-  const electionId = parseInt(req.params.id, 10);
+  const electionId = positiveIdFrom(req.params.id);
   const userId = req.user.id;
   const { statement = '' } = req.body;
   if (!electionId || electionId <= 0) {
@@ -306,7 +307,7 @@ export async function nominate(req, res) {
 
 /** POST /api/clubs/elections/:id/vote */
 export async function vote(req, res) {
-  const electionId = parseInt(req.params.id, 10);
+  const electionId = positiveIdFrom(req.params.id);
   const voterId = req.user.id;
   const { candidateId } = req.body;
   if (!electionId || electionId <= 0) {
@@ -329,7 +330,7 @@ export async function vote(req, res) {
 
 /** GET /api/clubs/elections/:id/results */
 export async function getElectionResults(req, res) {
-  const electionId = parseInt(req.params.id, 10);
+  const electionId = positiveIdFrom(req.params.id);
   const userId = req.user.id;
   if (!electionId || electionId <= 0) {
     return res.status(400).json({ success: false, message: 'Invalid election ID' });
@@ -388,7 +389,7 @@ export async function getElectionResults(req, res) {
  * and club.leaderId is updated.
  */
 export async function transferLeadership(req, res) {
-  const clubId = parseInt(req.params.id, 10);
+  const clubId = positiveIdFrom(req.params.id);
   const userId = req.user.id;
   const { newPresidentId } = req.body;
 

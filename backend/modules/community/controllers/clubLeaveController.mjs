@@ -9,10 +9,11 @@ import {
   membershipIsPresident,
   membershipMissing,
 } from '../services/clubLeadership.mjs';
+import { positiveIdFrom } from '../validators/addressId.mjs';
 
 /** DELETE /api/clubs/:id/leave */
 export async function leaveClub(req, res) {
-  const clubId = parseInt(req.params.id, 10);
+  const clubId = positiveIdFrom(req.params.id);
   const userId = req.user.id;
   if (!clubId || clubId <= 0) {
     return res.status(400).json({ success: false, message: 'Invalid club ID' });

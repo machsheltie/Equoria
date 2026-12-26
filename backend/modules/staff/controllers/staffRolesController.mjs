@@ -24,6 +24,7 @@ import logger from '../../../utils/logger.mjs';
 import { deleteUnreadNotificationsTx } from '../../../utils/notificationService.mjs';
 import { staffRoles, staffTargetRefusal } from '../capabilities.mjs';
 import { recordStaffActionTx } from '../services/staffActionLogService.mjs';
+import { isText } from '../services/staffContentAction.mjs';
 import { retireStaffCheckinCodesTx } from '../services/staffChallengeRetirement.mjs';
 
 const assignableRoles = new Set(['moderator', 'admin', 'user']);
@@ -35,9 +36,6 @@ const staffBellTypes = ['staffTicket', 'staffTicketUpdate'];
 
 const fail = (res, status, message, code) =>
   res.status(status).json({ success: false, message, ...(code ? { code } : {}) });
-
-const isText = (value, max) =>
-  typeof value === 'string' && value.trim() !== '' && value.length <= max;
 
 class RoleChangedMeanwhile extends Error {}
 

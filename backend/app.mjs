@@ -57,6 +57,7 @@ import {
   rejectPollutedRequestBody,
   rejectPollutedRequestQuery,
   requestBodySecurityErrorHandler,
+  replaceBodyParseError,
 } from './middleware/requestBodySecurity.mjs';
 import { createSectionJsonBodyLimits } from './middleware/routeJsonBodyLimit.mjs';
 
@@ -268,6 +269,7 @@ app.use(
     verify: verifyUrlEncodedBody,
   }),
 );
+app.use(replaceBodyParseError);
 app.use(rejectPollutedRequestBody);
 // 21R-SEC-4 (Equoria-iq84): query-side companion to rejectPollutedRequestBody.
 // Express's qs parser turns `?__proto__[isAdmin]=1` into a polluting nested

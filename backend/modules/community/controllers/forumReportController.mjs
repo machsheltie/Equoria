@@ -23,6 +23,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { isSavableText } from '../../../constants/savableText.mjs';
 import logger from '../../../utils/logger.mjs';
 import { hiddenAuthorIdsFor } from '../services/playerBlocks.mjs';
+import { positiveIdFrom } from '../validators/addressId.mjs';
 
 export const forumReportReasons = Object.freeze([
   'rudeOrBullying',
@@ -35,15 +36,6 @@ export const maxReportNote = 500;
 
 const refuse = (res, status, code, message) =>
   res.status(status).json({ success: false, code, message });
-
-/** A positive integer id from a path segment, or null. */
-function positiveIdFrom(raw) {
-  if (typeof raw !== 'string' || !/^[1-9][0-9]{0,9}$/.test(raw)) {
-    return null;
-  }
-  const id = Number(raw);
-  return id <= 2_147_483_647 ? id : null;
-}
 
 class ReportRefusal extends Error {
   constructor(status, code, message) {
