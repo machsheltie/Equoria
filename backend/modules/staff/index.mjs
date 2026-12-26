@@ -82,4 +82,4 @@ export { takeJobBarrierSharedTx } from './services/jobHoldService.mjs';
 // outage covered; the bank pays them from this settings key with the weekly claim.
 export { owedWeeklyClaimsKey } from './services/timeBackBankClaims.mjs';
 // Equoria-82zoc: the settlement of missed staff pay weeks passes over an outage given back.
-export { appliedTimeBackWindows } from './services/timeBackWindows.mjs';
+export { appliedTimeBackWindows, weekGivenBack } from './services/timeBackWindows.mjs';

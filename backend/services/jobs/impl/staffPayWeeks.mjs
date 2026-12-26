@@ -22,15 +22,31 @@ import logger from '../../../utils/logger.mjs';
 import { gameDayIndex, startOfGameDayIndex, startOfGameWeek } from '../../../utils/gameTime.mjs';
 import { settleEndedGroomPayWeek } from '../../../modules/grooms/index.mjs';
 import { repairRiderHireDates, settleEndedRiderPayWeek } from '../../../modules/riders/index.mjs';
-import { appliedTimeBackWindows } from '../../../modules/staff/index.mjs';
+import { appliedTimeBackWindows, weekGivenBack } from '../../../modules/staff/index.mjs';
 
 /** Ended pay weeks one run looks at, the last one included. */
 export const payWeeksLookedAt = 6;
 
 /**
- * Was the game down for the whole of this week? It records a scheduled run every few minutes, so a
- * week without one, after earlier ones, is a week no player could pay in. With no earlier run on
- * record nobody can tell, and the week counts.
+ * Did the running game leave a row in this week, besides the run log? Career weeks are recorded with
+ * the weeks they add, every Monday; coins moved and requests answered are the
+ * players'. Rows are only ever dated when they were written.
+ */
+async function gameLeftItsMark({ start, end }) {
+  const during = { gte: start, lt: end };
+  const select = { id: true };
+  return (
+    (await prisma.staffCareerTick.findFirst({ where: { tickedAt: during }, select })) !== null ||
+    (await prisma.userTransaction.findFirst({ where: { createdAt: during }, select })) !== null ||
+    (await prisma.auditLog.findFirst({ where: { createdAt: during }, select })) !== null
+  );
+}
+
+/**
+ * Was the game down for the whole of this week? It records a scheduled run every few minutes, so in
+ * a week without one, after earlier ones, no player could pay. But a run is logged only when it can
+ * be (cronJobMonitor.persistRunLog), so the week counts as down only when the game left no other
+ * mark in it either. With no earlier run on record nobody can tell, and the week counts.
  */
 async function gameWasDown({ start, end }) {
   const lastRun = await prisma.cronRunLog.findFirst({
@@ -38,15 +54,13 @@ async function gameWasDown({ start, end }) {
     orderBy: { startedAt: 'desc' },
     select: { startedAt: true },
   });
-  return lastRun !== null && lastRun.startedAt < start;
+  return lastRun !== null && lastRun.startedAt < start && !(await gameLeftItsMark({ start, end }));
 }
 
 /**
  * Starts of the last `count` ended pay weeks, oldest first, without those the players could not pay
- * in: the game was down all week, or the week fell in an outage they were given back. The week just
- * ended is given back only when the outage covers all of it (a shorter pause does not move the pay
- * week, admin-time-back.md); an older one, which the server missed, when the outage touches it at
- * all.
+ * in: the game was down all week, or an outage gave the week back (weekGivenBack; a pause shorter
+ * than a week gives none back, admin-time-back.md).
  */
 async function endedPayWeeks(now, count) {
   // A pay week starts on Sunday, for grooms and riders (q268).
@@ -54,16 +68,12 @@ async function endedPayWeeks(now, count) {
   const startOfWeeksAgo = weeks => startOfGameDayIndex(thisWeek - 7 * weeks);
   const weeks = [];
   for (let ago = count; ago > 0; ago--) {
-    weeks.push({ start: startOfWeeksAgo(ago), end: startOfWeeksAgo(ago - 1), last: ago === 1 });
+    weeks.push({ start: startOfWeeksAgo(ago), end: startOfWeeksAgo(ago - 1) });
   }
   const outages = await appliedTimeBackWindows(weeks[0].start);
-  const givenBack = ({ start, end, last }) =>
-    outages.some(({ windowStart, windowEnd }) =>
-      last ? windowStart <= start && windowEnd >= end : windowStart < end && windowEnd > start,
-    );
   const payable = [];
   for (const week of weeks) {
-    if (!givenBack(week) && !(await gameWasDown(week))) {
+    if (!weekGivenBack(outages, week) && !(await gameWasDown(week))) {
       payable.push(week.start);
     }
   }

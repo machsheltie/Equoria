@@ -4,15 +4,47 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
+import { wholeGameWeeks } from './timeBackWindow.mjs';
 
 /**
- * Time-backs applied and not undone whose outage ended after `since`.
+ * Time-backs applied and not undone whose outage ended after `since`, oldest first. An outage given
+ * back in parts that meet (one part is at most 30 days) is one outage.
  * @param {Date} since
+ * @param {Object} [client] - a transaction client
  * @returns {Promise<Array<{windowStart: Date, windowEnd: Date}>>}
  */
-export function appliedTimeBackWindows(since) {
-  return prisma.timeBack.findMany({
+export async function appliedTimeBackWindows(since, client = prisma) {
+  const rows = await client.timeBack.findMany({
     where: { reversedAt: null, windowEnd: { gt: since } },
+    orderBy: { windowStart: 'asc' },
     select: { windowStart: true, windowEnd: true },
+  });
+  const outages = [];
+  for (const { windowStart, windowEnd } of rows) {
+    const before = outages.at(-1);
+    if (before && windowStart <= before.windowEnd) {
+      before.windowEnd = new Date(Math.max(before.windowEnd, windowEnd));
+    } else {
+      outages.push({ windowStart, windowEnd });
+    }
+  }
+  return outages;
+}
+
+/**
+ * Did one of these outages give the game week from `start` to `end` back? An outage gives back as
+ * many weeks as it has whole game weeks, like the unpaid marks it moves, so one shorter than a week
+ * gives back none. They are the weeks it covers and, when those are one too few, also the week it
+ * began in: that week and the one it ended in then had no more than a week of play between them.
+ * The answer is the same whenever it is asked, so a week settled late is settled as on its Sunday.
+ */
+export function weekGivenBack(outages, { start, end }) {
+  return outages.some(({ windowStart, windowEnd }) => {
+    if (windowStart <= start) {
+      return windowEnd >= end;
+    }
+    const weeks = wholeGameWeeks(windowStart, windowEnd);
+    return weeks > 0 && windowStart < end && windowEnd < sameGameClockDaysLater(end, 7 * weeks);
   });
 }

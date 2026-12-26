@@ -463,31 +463,31 @@ describe.each(Object.keys(kinds))('a %s nobody paid, around time given back', na
       'an hour in an old week: every week counts, it leaves',
       () => [[dayOf(weeksAgo(3), 2), new Date(dayOf(weeksAgo(3), 2).getTime() + hour)]],
       now,
-      () => left,
+      () => [left, [weeksAgo(3), weeksAgo(2)]],
     ],
     [
       'an hour over the Sunday that failed: every week counts, it leaves',
       () => [[new Date(weeksAgo(2).getTime() - hour / 2), new Date(weeksAgo(2).getTime() + hour / 2)]],
       now,
-      () => left,
+      () => [left, [weeksAgo(3), weeksAgo(2)]],
     ],
     [
       'Friday to the Wednesday 12 days on: one week given back, the two it touched had 9 days between them',
       () => [[dayOf(weeksAgo(3), 5), dayOf(ended(), 3)]],
       now,
-      () => left,
+      () => [left, [weeksAgo(3), ended()]],
     ],
     [
       'Wednesday to the Friday 16 days on: two weeks given back, only the last counts',
       () => [[dayOf(weeksAgo(3), 3), dayOf(ended(), 5)]],
       now,
-      () => unpaidSince(ended()),
+      () => [unpaidSince(ended()), [ended()]],
     ],
     [
       'the same in the week just ended: Wednesday to the Thursday 8 days on, that week does not count',
       () => [[dayOf(weeksAgo(3), 3), dayOf(weeksAgo(2), 4)]],
       () => dayOf(weeksAgo(2), 5),
-      () => inGoodStanding,
+      () => [inGoodStanding, []],
     ],
     [
       'one outage given back in two parts: no week counts',
@@ -496,7 +496,7 @@ describe.each(Object.keys(kinds))('a %s nobody paid, around time given back', na
         [dayOf(weeksAgo(2), 3), thisWeek()],
       ],
       now,
-      () => inGoodStanding,
+      () => [inGoodStanding, []],
     ],
   ])(
     '%s',
@@ -514,7 +514,9 @@ describe.each(Object.keys(kinds))('a %s nobody paid, around time given back', na
           timeBackIds.push(id);
         }
         expect((await settleStaffPayWeeks(at(), { userId: player.id })).failed).toEqual([]);
-        expect(await stateOf(kind, staff)).toEqual(expected());
+        const [state, unpaidWeeks] = expected();
+        expect(await stateOf(kind, staff)).toEqual(state);
+        expect((await kind.rows(player)).map(([, week]) => week)).toEqual(unpaidWeeks.map(keyOf));
       } finally {
         await prisma.timeBack.deleteMany({ where: { id: { in: ids } } });
       }
