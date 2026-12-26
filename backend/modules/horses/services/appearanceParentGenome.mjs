@@ -13,11 +13,12 @@
  *     seeded by the horse id: every foal of that horse sees the same one, and
  *     nothing is written to the parent. An arrangement a living horse could have
  *     is preferred, and copies that are already known stay as they are. Two
- *     splashed whites of one gene, and two W genes, are the exception: the old pair
- *     (`SW3/SW5`, `W10/W22`) says one came from each parent, so they stay on opposite
- *     copies even when a new foal could not have both (Q-DESK-1140 and Q-DESK-1161
- *     leave living horses as they are). W genes that the registry knows on one copy
- *     stay together (W20 with W22, Q-GEN-LINKAGE);
+ *     splashed whites of one gene, two W genes, and two Eden White genes are the
+ *     exception: the old pair (`SW3/SW5`, `W10/W22`, `EDXW1/EDXW2`) says one came
+ *     from each parent, so they stay on opposite copies even when a new foal could not
+ *     have both (Q-DESK-1140 and Q-DESK-1161 leave living horses as they are). W
+ *     genes that the registry knows on one copy stay together (W20 with W22,
+ *     Q-GEN-LINKAGE);
  *   - an empty genotype says nothing about the horse, so it is refused, not read as
  *     a plain bay. The live game rolls such a parent's genes for the foal's breed;
  *   - genes with no known chromosome (an old splash with no exact type) are
@@ -44,9 +45,10 @@ function refused(reason, details = {}) {
   return { status: 'refused', reason, ...details };
 }
 
-/** Whether the old genotype wrote this gene in its splashed white pair or in its W pair. */
+/** Whether the old genotype wrote this gene in its splashed white, W or Eden White pair. */
 const isSplash = id => getVariant(id)?.phenotypeModelId === 'splashWhite';
 const isDominantWhite = id => /^KIT_W\d/.test(id) || id === 'kitWhiteUnknownLegacy';
+const isEdenWhite = id => getVariant(id)?.phenotypeModelId === 'hps5EdenWhite';
 
 /**
  * Pairs of white genes that the old genotype wrote as one pair: one came from each
@@ -57,7 +59,7 @@ function onePerParentPairs({ copies, unphasedCalls }) {
   const idsOf = calls => calls.map(call => call.variantId);
   const placed = new Set(copies.flatMap(copy => idsOf(copy.phasedVariants)));
   const called = [...new Set([...placed, ...idsOf(unphasedCalls)])];
-  return [isSplash, isDominantWhite].flatMap(inStoredPair => {
+  return [isSplash, isDominantWhite, isEdenWhite].flatMap(inStoredPair => {
     const ids = called.filter(inStoredPair);
     return ids.flatMap((a, i) =>
       ids
