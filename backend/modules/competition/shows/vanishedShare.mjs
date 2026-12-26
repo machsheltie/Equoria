@@ -229,7 +229,9 @@ async function withoutTheirXpEvent(placings) {
  * instead and grants each missing XP once, one transaction per placing, under the entrant's lock.
  * Safe to run every night: a placing that has its XpEvent, or whose place earns no XP, opens no
  * transaction. A placing that fails does not stop the others: each is tried, then one error names
- * those that failed, and the next night tries them again (Equoria-zj74v).
+ * those that failed, and the next night tries them again (Equoria-zj74v). A group that cannot be
+ * read ends the night's repair; the error names it with the placings that failed before it
+ * (Equoria-gs41g).
  *
  * @param {{ showIds?: number[]|null, readSize?: number, beforeRead?: () => Promise<void> }} [options]
  *   `showIds` names the shows to repair; `readSize` and `beforeRead` (run before each group's
@@ -263,8 +265,14 @@ export async function repairVanishedShareOwnerXp({
   let granted = 0;
   const failures = [];
   for (let start = 0; start < placings.length; start += readSize) {
-    await beforeRead?.();
-    const missing = await withoutTheirXpEvent(placings.slice(start, start + readSize));
+    let missing;
+    try {
+      await beforeRead?.();
+      missing = await withoutTheirXpEvent(placings.slice(start, start + readSize));
+    } catch (error) {
+      failures.push({ what: `reading the last ${placings.length - start} placing(s)`, error });
+      break;
+    }
     for (const placing of missing) {
       try {
         granted += await prisma.$transaction(async tx => {
@@ -272,18 +280,15 @@ export async function repairVanishedShareOwnerXp({
           return (await grantVanishedOwnerXpInTx(tx, placing)) ? 1 : 0;
         });
       } catch (error) {
-        failures.push({ placing, error });
+        failures.push({ what: `show ${placing.showId} placing ${placing.placement}`, error });
       }
     }
   }
   if (failures.length > 0) {
-    const named = failures.map(
-      ({ placing, error }) =>
-        `show ${placing.showId} placing ${placing.placement} (${error.message.trim()})`,
-    );
+    const named = failures.map(({ what, error }) => `${what} (${error.message.trim()})`);
     throw new AggregateError(
       failures.map(f => f.error),
-      `Owner XP repair failed for ${failures.length} vanished placing(s), ${granted} repaired: ${named.join('; ')}`,
+      `Owner XP repair of vanished placings: ${failures.length} failed, ${granted} repaired: ${named.join('; ')}`,
     );
   }
   return granted;

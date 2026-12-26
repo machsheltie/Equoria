@@ -208,10 +208,20 @@ async function lockHorseAndAccountRows(tx, plan) {
   }
 }
 
-/** The show as it stands now and what settling it would do; refused when its placements are unreadable. */
-async function loadSettlementPlan(tx, showId) {
+const staleTestRun = () =>
+  refusal('The show changed since its test run. Test run it again.', 409, 'testRunStale');
+
+/**
+ * The show as it stands now and what settling it would do; refused when its placements are
+ * unreadable. `wasReadable`: they were read before, by the test run or by the first plan, so the
+ * show has changed since (a horse deleted) and a new test run can settle it (Equoria-gs41g).
+ */
+async function loadSettlementPlan(tx, showId, { wasReadable }) {
   const live = await loadQuarantinedShow(tx, showId);
   const plan = planQuarantinedSettlement(live);
+  if (!plan.ordering && wasReadable) {
+    throw staleTestRun();
+  }
   if (!plan.ordering) {
     throw refusal(
       'The staged placements of this show cannot be read. Use Diagnose and hand the report to Claude Code or Codex.',
@@ -241,7 +251,7 @@ async function settleQuarantinedInTx(
   // this settlement in turn, so the show is never settled while apply moves dates.
   await takeJobBarrierSharedTx(tx);
   // The first plan only says whom to lock; a payout still in flight can change it (Equoria-w2fll).
-  const first = await loadSettlementPlan(tx, showId);
+  const first = await loadSettlementPlan(tx, showId, { wasReadable: expectedDigest !== undefined });
   // Lock order (Equoria-mwjst.2): after the barrier, the User rows it pays, ascending, FIRST, as
   // the entry, the ridden payout and the conformation settlement take theirs; then the show, then
   // the horses, then the system accounts, and the Monthly totals last of all (Equoria-mwjst.4).
@@ -253,13 +263,13 @@ async function settleQuarantinedInTx(
   // The plan that is settled is made under the show row lock every payout takes. A player it pays who
   // is not locked yet cannot be locked now, after the show: refused, a test run too.
   await tx.$queryRaw`SELECT "id" FROM "shows" WHERE "id" = ${showId} FOR NO KEY UPDATE`;
-  const { live, plan, userIds } = await loadSettlementPlan(tx, showId);
+  const { live, plan, userIds } = await loadSettlementPlan(tx, showId, { wasReadable: true });
   const digest = planDigest(live, plan);
   if (
     (expectedDigest !== undefined && digest !== expectedDigest) ||
     userIds.some(id => !first.userIds.includes(id))
   ) {
-    throw refusal('The show changed since its test run. Test run it again.', 409, 'testRunStale');
+    throw staleTestRun();
   }
   // The guard: only one run can flip quarantined -> completed.
   const claimed = await tx.show.updateMany({
@@ -288,11 +298,16 @@ async function settleQuarantinedInTx(
     paidByHorse.set(staged.horseId, paid);
   }
   // Equoria-3s28k (Codex r23): a vanished placing's share is paid like any other, so the preview,
-  // the audit record and the response report it with the coins it really got.
+  // the audit record and the response report it with the coins it really got. A free show's place
+  // that was settled before its horse went has no ledger row to say so, so it is planned again: it
+  // gets nothing now and is not reported (Equoria-gs41g).
   const vanishedPaid = [];
   for (const { staged, prize } of plan.vanished ?? []) {
     const share = plan.unpaidPrizeShare;
-    vanishedPaid.push({ staged, paid: await payVanishedShareInTx(tx, live, staged, prize, share) });
+    const paid = await payVanishedShareInTx(tx, live, staged, prize, share);
+    if (staged.wonNow || (staged.placement === 1 && share > 0)) {
+      vanishedPaid.push({ staged, paid });
+    }
   }
   if (plan.prizeRefund > 0) {
     await refundUnpaidPrizeShareToPayerInTx(tx, live, plan.prizeRefund);
