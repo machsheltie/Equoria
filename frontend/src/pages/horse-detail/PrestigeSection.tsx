@@ -1,18 +1,18 @@
 /**
  * PrestigeSection — the horse's honours on its page (Equoria-2eylq, owner
  * ruling Q-DESK-850 A): the Prestige it has earned, what each kind of
- * competition added, and the shows that earned it, newest first. No rank (ranks
- * do not exist yet, Equoria-jyf8c.1) and no breeder or earlier-owner story
- * (Q-DESK-852 C). Visitors see it too (Q-DESK-918 B).
+ * competition added, the titles it has won (Equoria-jyf8c.9) and the shows that
+ * earned it, newest first. No rank (Equoria-jyf8c.6) and no breeder or
+ * earlier-owner story (Q-DESK-852 C). Visitors see it too (Q-DESK-918 B).
  *
  * Reads as a short passage of honours, not a metrics card: one sentence-sized
- * total, the types it came from, then the roll of shows. Authored CSS in
- * PrestigeSection.css.
+ * total, the types it came from, then the rolls of titles and shows. Authored
+ * CSS in PrestigeSection.css.
  */
 
 import { formatDate } from '@/lib/formatDate';
-import { competitionDisciplineLabel } from '@/lib/utils/training-utils';
-import { useHorsePrestige } from '@/lib/api/horsePrestige';
+import { prestigeTypeLabel, titleShowWords, titleWords } from '@/lib/utils/prestigeWords';
+import { useHorsePrestige, type HorsePrestigeRecord } from '@/lib/api/horsePrestige';
 import './PrestigeSection.css';
 
 function ordinal(n: number): string {
@@ -23,11 +23,19 @@ function ordinal(n: number): string {
   return `${n}${{ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] ?? 'th'}`;
 }
 
-/** A conformation or parade show is its own kind; a ridden show is its discipline. */
-function typeLabel(showType: string, discipline: string): string {
-  return showType === 'conformation' || showType === 'parade'
-    ? competitionDisciplineLabel(showType)
-    : competitionDisciplineLabel(discipline);
+const amount = (points: number) => points.toLocaleString('en-US');
+
+/**
+ * One line for each kind of competition, in the order sent. The server lists Parades by riding
+ * discipline; to players they are one kind.
+ */
+function linesByType({ byType }: HorsePrestigeRecord) {
+  const lines = new Map<string, number>();
+  for (const type of byType) {
+    const label = prestigeTypeLabel(type);
+    lines.set(label, (lines.get(label) ?? 0) + type.prestige);
+  }
+  return [...lines].map(([label, prestige]) => ({ label, prestige }));
 }
 
 export default function PrestigeSection({ horseId }: { horseId: number }) {
@@ -70,23 +78,43 @@ export default function PrestigeSection({ horseId }: { horseId: number }) {
     );
   }
 
+  const types = linesByType(data);
+  const titles = data.titles ?? [];
   return (
     <section className="prestige-honours" aria-labelledby="prestige-honours-title">
       <h3 id="prestige-honours-title" className="prestige-honours__title">
         Prestige
       </h3>
       <p className="prestige-honours__total">
-        <span className="prestige-honours__figure">{data.total}</span> Prestige earned in all
+        <span className="prestige-honours__figure">{amount(data.total)}</span> Prestige earned in
+        all
       </p>
-      {data.byType.length > 0 && (
+      {types.length > 0 && (
         <ul className="prestige-honours__types" aria-label="Prestige by competition type">
-          {data.byType.map((t) => (
-            <li key={`${t.showType}:${t.discipline}`}>
-              <span className="prestige-honours__type">{typeLabel(t.showType, t.discipline)}</span>{' '}
-              <span className="prestige-honours__amount">{t.prestige}</span>
+          {types.map(({ label, prestige }) => (
+            <li key={label}>
+              <span className="prestige-honours__type">{label}</span>{' '}
+              <span className="prestige-honours__amount">{amount(prestige)}</span>
             </li>
           ))}
         </ul>
+      )}
+      {titles.length > 0 && (
+        <>
+          <h4 className="prestige-honours__subtitle">Titles won</h4>
+          <ol className="prestige-honours__roll" aria-label="Titles won">
+            {titles.map((title) => (
+              <li key={title.showId} className="prestige-honours__show">
+                <span className="prestige-honours__date">
+                  {formatDate(title.awardedAt, undefined, '—')}
+                </span>
+                <span className="prestige-honours__name">{titleWords(title)}</span>
+                <span className="prestige-honours__kind">{titleShowWords(title)}</span>
+                <span className="prestige-honours__earned">+{amount(title.prestigeAwarded)}</span>
+              </li>
+            ))}
+          </ol>
+        </>
       )}
       <h4 className="prestige-honours__subtitle">Earned at</h4>
       <ol className="prestige-honours__roll" aria-label="Shows that earned Prestige">
@@ -97,9 +125,9 @@ export default function PrestigeSection({ horseId }: { horseId: number }) {
             </span>
             <span className="prestige-honours__name">{s.showName ?? '—'}</span>
             <span className="prestige-honours__kind">
-              {typeLabel(s.showType, s.discipline)}, {ordinal(s.placement)}
+              {prestigeTypeLabel(s)}, {ordinal(s.placement)}
             </span>
-            <span className="prestige-honours__earned">+{s.prestigeAwarded}</span>
+            <span className="prestige-honours__earned">+{amount(s.prestigeAwarded)}</span>
           </li>
         ))}
       </ol>
