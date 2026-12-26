@@ -38,7 +38,14 @@ export interface CuttableServer {
 
 export const streamPath = '/api/v1/events/stream';
 
-export async function startCuttableServer(): Promise<CuttableServer> {
+/**
+ * `streamPort`: where live-updates requests go. Vite's proxy never tells the
+ * browser that the server cut one, as the host does, so a spec about the server
+ * closing a stream names the backend's own port here (Equoria-hbgar).
+ */
+export async function startCuttableServer({
+  streamPort = target.port,
+}: { streamPort?: number } = {}): Promise<CuttableServer> {
   const requests: ApiRequest[] = [];
   const streams = new Set<http.ServerResponse>();
   let isAway = false;
@@ -61,7 +68,13 @@ export async function startCuttableServer(): Promise<CuttableServer> {
     // The server only accepts the origin the game is served from.
     if (headers.origin) headers.origin = targetOrigin;
     const forwarded = http.request(
-      { ...target, method: req.method, path: req.url, headers },
+      {
+        ...target,
+        port: path === streamPath ? streamPort : target.port,
+        method: req.method,
+        path: req.url,
+        headers,
+      },
       (answer) => {
         entry.status = answer.statusCode ?? 0;
         res.writeHead(entry.status, answer.headers);
