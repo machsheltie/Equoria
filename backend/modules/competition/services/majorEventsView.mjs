@@ -13,6 +13,7 @@ import { loadPrestigeRanks, prestigeRankRefusal } from '../../../utils/competiti
 import { startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { liveAgeBelowClauses } from '../../../utils/horseAge.mjs';
 import logger from '../../../utils/logger.mjs';
+import { readEntryBarn } from '../../horses/index.mjs';
 import { majorEventClasses } from '../rules/competitionRewards.mjs';
 import { scheduledRunDayIndex } from '../rules/conformationShowRules.mjs';
 import {
@@ -32,13 +33,14 @@ const kindOrder = majorEventKindFacts.map(({ kind }) => kind);
 const factsOf = kind => majorEventKindFacts.find(facts => facts.kind === kind);
 
 /** One show as a line's event, or null for a show whose class or key cannot be read. */
-function readEvent(show, { enteredHorses, countHorsesWithRank }) {
+function readEvent(show, { enteredHorses, rankedHorses }) {
   try {
     const kind = majorEventKindOf({
       eventClass: show.prestigeEventClass,
       occurrenceKey: show.prestigeOccurrenceKey,
     });
     const { rankNeeded, rankScope, rankRequirement } = rankRuleOf(show);
+    const { offered, elsewhere } = rankedHorses(rankNeeded, rankScope);
     return {
       scope: prestigeScopeOf(show),
       event: {
@@ -53,7 +55,9 @@ function readEvent(show, { enteredHorses, countHorsesWithRank }) {
         levelMax: show.levelMax,
         entries: show._count.entries,
         enteredHorses: enteredHorses.get(show.id) ?? [],
-        horsesWithRank: countHorsesWithRank(rankNeeded, rankScope),
+        horsesWithRank: offered.length,
+        rankedHorseIds: offered,
+        rankedElsewhere: elsewhere,
       },
     };
   } catch (error) {
@@ -107,7 +111,8 @@ function buildNext({ openedKeys, now, firstMondays }) {
  * @param {object[]} read.shows - major events, open or running, with showEventSelect
  * @param {Set<string>} read.openedKeys - which of this week's keys a show holds, in any status
  * @param {Map<number, string[]>} read.enteredHorses - by show, the horses this player entered
- * @param {(rankNeeded: string, scopeKey: string) => number} read.countHorsesWithRank
+ * @param {(rankNeeded: string, scopeKey: string) => { offered: number[], elsewhere: number }}
+ *   read.rankedHorses - the horses with a rank: those entry offers, and how many it does not
  * @param {Date} read.now
  * @param {{ weekly: Date|null, invitational: Date|null }} read.firstMondays
  */
@@ -115,13 +120,13 @@ export function buildMajorEventsView({
   shows,
   openedKeys,
   enteredHorses,
-  countHorsesWithRank,
+  rankedHorses,
   now,
   firstMondays,
 }) {
   const byClosing = new Map();
   for (const show of shows) {
-    const read = readEvent(show, { enteredHorses, countHorsesWithRank });
+    const read = readEvent(show, { enteredHorses, rankedHorses });
     if (read) {
       const closing = show.closeDate.getTime();
       byClosing.set(closing, [...(byClosing.get(closing) ?? []), read]);
@@ -164,19 +169,35 @@ async function readEnteredHorses(db, userId, showIds) {
   return names;
 }
 
-/** Counts the player's horses that may still show and hold a rank, on one read of the ranks. */
-async function readRankCounter(db, userId, now) {
-  const horses = await db.horse.findMany({
-    where: { userId, OR: liveAgeBelowClauses(retirementAgeYears, now) },
-    select: { id: true },
-  });
+/**
+ * The player's horses that may still show: the ones the entry windows offer, and who holds a rank,
+ * on one read of the ranks.
+ */
+async function readEntryHorses(db, userId, now) {
+  const [{ activeBarn, offers }, horses] = await Promise.all([
+    readEntryBarn(db, userId),
+    db.horse.findMany({
+      where: { userId, OR: liveAgeBelowClauses(retirementAgeYears, now) },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      select: { id: true, name: true, customBarnId: true },
+    }),
+  ]);
   const ranksHeldBy = await loadPrestigeRanks(
     db,
     horses.map(({ id }) => id),
   );
-  return (rankNeeded, scopeKey) =>
-    horses.filter(({ id }) => prestigeRankRefusal(rankNeeded, ranksHeldBy(id, scopeKey)) === null)
-      .length;
+  const rankedHorses = (rankNeeded, scopeKey) => {
+    const ranked = horses.filter(
+      ({ id }) => prestigeRankRefusal(rankNeeded, ranksHeldBy(id, scopeKey)) === null,
+    );
+    const offered = ranked.filter(offers).map(({ id }) => id);
+    return { offered, elsewhere: ranked.length - offered.length };
+  };
+  return {
+    activeBarn,
+    horses: horses.filter(offers).map(({ id, name }) => ({ id, name })),
+    rankedHorses,
+  };
 }
 
 /**
@@ -184,7 +205,8 @@ async function readRankCounter(db, userId, now) {
  *
  * @param {{ userId: string, now?: Date,
  *   firstMondays?: { weekly: Date|null, invitational: Date|null }, db?: object }} options
- * @returns {Promise<{ weeks: object[], next: object[] }>}
+ * @returns {Promise<{ weeks: object[], next: object[], activeBarn: string|null,
+ *   horses: { id: number, name: string }[] }>} `horses` are those the entry windows offer
  */
 export async function getMajorEvents({
   userId,
@@ -216,19 +238,20 @@ export async function getMajorEvents({
     readOpenedKeys(db, now, firstMondays),
   ]);
   const showIds = shows.map(({ id }) => id);
-  const [enteredHorses, countHorsesWithRank] =
+  const [enteredHorses, { activeBarn, horses, rankedHorses }] =
     showIds.length === 0
-      ? [new Map(), () => 0]
+      ? [new Map(), { activeBarn: null, horses: [] }]
       : await Promise.all([
           readEnteredHorses(db, userId, showIds),
-          readRankCounter(db, userId, now),
+          readEntryHorses(db, userId, now),
         ]);
-  return buildMajorEventsView({
+  const view = buildMajorEventsView({
     shows,
     openedKeys,
     enteredHorses,
-    countHorsesWithRank,
+    rankedHorses,
     now,
     firstMondays,
   });
+  return { ...view, activeBarn, horses };
 }

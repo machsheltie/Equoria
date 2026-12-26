@@ -11,6 +11,9 @@
  * Double entry and the three-active-discipline-type limit are judged against
  * this show. Nothing here writes.
  *
+ * `offered` says whether the entry window lists the horse: only those of the Active barn while
+ * there is one (BF-03).
+ *
  * For a Parade the entry screen also shows the horse's snapshot as it stands
  * now: its rider (a Parade horse needs its rider to enter, design P-27c,
  * Q-DESK-549), its groom (who grooms it for the turnout window, P-6), the
@@ -40,6 +43,7 @@ import {
   paradeItemPlaces,
 } from '../../economy/index.mjs';
 import { loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
+import { readEntryBarn } from '../../horses/index.mjs';
 import { horseLevelForShow, horseLevelSelect } from '../rules/competitionLevels.mjs';
 import { scheduledRunDayIndex } from '../rules/conformationShowRules.mjs';
 import { isGameRunParade, isThemeShow } from '../rules/competitionRewards.mjs';
@@ -176,8 +180,15 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
   const horses = await db.horse.findMany({
     where: { userId },
     orderBy: [{ name: 'asc' }, { id: 'asc' }],
-    select: { id: true, name: true, ...horseLevelSelect, ...entryRuleHorseSelect },
+    select: {
+      id: true,
+      name: true,
+      customBarnId: true,
+      ...horseLevelSelect,
+      ...entryRuleHorseSelect,
+    },
   });
+  const { offers } = await readEntryBarn(db, userId);
   const horseIds = horses.map(h => h.id);
   const { rankNeeded, rankScope, rankRequirement } = rankRuleOf(show);
   const ranksHeldBy = await loadPrestigeRanks(db, rankNeeded === null ? [] : horseIds);
@@ -220,6 +231,7 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
     const option = {
       horseId: horse.id,
       name: horse.name,
+      offered: offers(horse),
       alreadyEntered,
       eligible: code === null,
       code,

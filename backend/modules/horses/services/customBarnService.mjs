@@ -213,6 +213,26 @@ export async function setActiveCustomBarn({ userId, barnId }) {
   });
 }
 
+/**
+ * The barn show entry offers horses from (BF-03): while a barn is Active, only the horses that
+ * stand in it; without one, every horse. One rule for every screen that offers or counts them.
+ *
+ * @param {object} db
+ * @param {string} userId
+ * @returns {Promise<{ activeBarn: string|null, offers: (horse: { customBarnId: number|null }) => boolean }>}
+ */
+export async function readEntryBarn(db, userId) {
+  const barn = await db.customBarn.findFirst({
+    where: { userId, isActive: true },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    select: { id: true, name: true },
+  });
+  return {
+    activeBarn: barn?.name ?? null,
+    offers: ({ customBarnId }) => barn === null || customBarnId === barn.id,
+  };
+}
+
 export async function listCustomBarnRoster(userId) {
   const [user, barns, horses] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId }, select: { customBarnSlots: true } }),
