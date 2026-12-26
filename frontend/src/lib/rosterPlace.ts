@@ -13,6 +13,8 @@ const storageKey = 'equoria:rosterPlace';
 const ownerKey = 'equoria:rosterOwner';
 /** Set when onboarding ends; the first-day card shows while it stands. */
 const firstDayKey = 'equoria-day1';
+export const onboardingStepKey = 'equoria-onboarding-step';
+export const onboardingHorseKey = 'equoria-onboarding-horse';
 const placesKept = 20;
 
 /** How far the list view is scrolled inside itself, and how many rows it had drawn. */
@@ -77,6 +79,13 @@ function read(): RosterPlace[] {
 
 export const rosterPlaceGeneration = () => generation;
 
+/** A page restored by Back keeps its generation, but another document may own the tab now. */
+export function onboardingWriteGuard() {
+  const owner = rosterOwner();
+  const since = generation;
+  return () => since === generation && owner === rosterOwner();
+}
+
 /**
  * The place saved for a history entry at this address. An entry with no name (an
  * address just typed) gets the newest place at the address; with no address
@@ -129,6 +138,10 @@ export function claimRosterPlace(userId: string): void {
   if (owner === userId) return;
   if (owner !== null) forgetRosterPlace();
   try {
+    if (owner !== null) {
+      window.sessionStorage.removeItem(onboardingStepKey);
+      window.sessionStorage.removeItem(onboardingHorseKey);
+    }
     window.sessionStorage.setItem(ownerKey, userId);
   } catch {
     // swallowed-catch: storage-guard - blocked storage keeps no place, so none can be shared.

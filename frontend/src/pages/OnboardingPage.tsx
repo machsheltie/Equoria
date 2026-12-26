@@ -24,6 +24,7 @@ import { ChevronRight, Sparkles, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { authApi } from '@/lib/api-client';
 import type { User } from '@/hooks/useAuth';
+import { onboardingHorseKey, onboardingStepKey, onboardingWriteGuard } from '@/lib/rosterPlace';
 import { usePageBackground } from '@/components/layout/PageBackground';
 import {
   BreedSelector,
@@ -243,9 +244,6 @@ const ReadyStep: React.FC<ReadyStepProps> = ({ horseName, breedName, gender }) =
 
 // ── OnboardingPage ─────────────────────────────────────────────────────────────
 
-const storageKeyStep = 'equoria-onboarding-step';
-const storageKeyHorse = 'equoria-onboarding-horse';
-
 /** How long a Continue on the welcome waits for the dressing-room answer. */
 const catalogWaitMs = 3000;
 
@@ -254,7 +252,7 @@ const legacyStepIds: StepId[] = ['welcome', 'horse', 'ready'];
 /** A saved step is its id; the numbers older sessions saved are the three-step order. */
 function loadSavedStep(): StepId {
   try {
-    const saved = sessionStorage.getItem(storageKeyStep);
+    const saved = sessionStorage.getItem(onboardingStepKey);
     if (saved && Object.prototype.hasOwnProperty.call(stepCopy, saved)) return saved as StepId;
     if (saved && /^\d+$/.test(saved)) {
       return legacyStepIds[Math.min(Number(saved), legacyStepIds.length - 1)];
@@ -267,7 +265,7 @@ function loadSavedStep(): StepId {
 
 function loadSavedHorse(): Partial<BreedSelectionValue> {
   try {
-    const saved = sessionStorage.getItem(storageKeyHorse);
+    const saved = sessionStorage.getItem(onboardingHorseKey);
     return saved ? JSON.parse(saved) : {};
   } catch {
     return {};
@@ -277,6 +275,7 @@ function loadSavedHorse(): Partial<BreedSelectionValue> {
 const OnboardingPage: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [stillOwnsProgress] = useState(onboardingWriteGuard);
   const [savedStep, setSavedStep] = useState<StepId>(loadSavedStep);
   const catalog = useAvatarCatalog();
   const avatarCatalog = catalog.data?.ready === true ? catalog.data : null;
@@ -299,11 +298,11 @@ const OnboardingPage: React.FC = () => {
   // she moves on when it answers, or after a short wait so a failing one never holds her.
   const [leaveQueued, setLeaveQueued] = useState(false);
 
-  // Persist step and horse selection to sessionStorage
   function advanceStep(nextStep: StepId) {
     setSavedStep(nextStep);
+    if (!stillOwnsProgress()) return;
     try {
-      sessionStorage.setItem(storageKeyStep, nextStep);
+      sessionStorage.setItem(onboardingStepKey, nextStep);
     } catch {
       /* noop */
     }
@@ -311,8 +310,9 @@ const OnboardingPage: React.FC = () => {
 
   function updateHorse(value: Partial<BreedSelectionValue>) {
     setHorseSelection(value);
+    if (!stillOwnsProgress()) return;
     try {
-      sessionStorage.setItem(storageKeyHorse, JSON.stringify(value));
+      sessionStorage.setItem(onboardingHorseKey, JSON.stringify(value));
     } catch {
       /* noop */
     }
@@ -320,8 +320,8 @@ const OnboardingPage: React.FC = () => {
 
   function clearOnboardingStorage() {
     try {
-      sessionStorage.removeItem(storageKeyStep);
-      sessionStorage.removeItem(storageKeyHorse);
+      sessionStorage.removeItem(onboardingStepKey);
+      sessionStorage.removeItem(onboardingHorseKey);
     } catch {
       /* noop */
     }
@@ -335,6 +335,7 @@ const OnboardingPage: React.FC = () => {
         gender: horseSelection.gender,
       }),
     onSuccess: async (result) => {
+      if (!stillOwnsProgress()) return;
       // Story 21S-2/21S-3: Synchronously patch the profile query cache so the
       // next render has fresh flags (a fire-and-forget `invalidateQueries` raced
       // OnboardingGuard and bounced the player back to /onboarding).
@@ -445,7 +446,7 @@ const OnboardingPage: React.FC = () => {
 
     setSubmitError(null);
     if (isLastStep) {
-      completeMutation.mutate();
+      if (stillOwnsProgress()) completeMutation.mutate();
     } else {
       advanceStep(nextId);
     }

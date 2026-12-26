@@ -9,6 +9,7 @@
 import { test as base, expect, type Page } from '@playwright/test';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
 import { fillTopBar } from './fixtures/topBarPlayer';
+import { openConnection } from './fixtures/connection';
 
 const firstCoins = '734,512';
 const secondCoins = '291,846';
@@ -82,6 +83,132 @@ test('another player signs in in the next tab: the open tab becomes theirs, unto
   await expect(page.getByText(firstCoins)).toHaveCount(0);
   expect(loads).toEqual(['/']);
 });
+
+// Only the full Chromium browser can restore the queued wizard on Back.
+const keptPageTest = test.extend({
+  launchOptions: async ({ browserName, launchOptions }, use) =>
+    use(
+      browserName === 'chromium'
+        ? {
+            ...launchOptions,
+            channel: 'chromium',
+            ignoreDefaultArgs: ['--disable-back-forward-cache'],
+          }
+        : launchOptions
+    ),
+});
+
+keptPageTest(
+  'a retained wizard leaves the new player’s progress alone while the reload waits',
+  async ({ browser, browserName, baseURL, first, second }) => {
+    const connection = await openConnection();
+    const context = await browser.newContext({ baseURL, proxy: { server: connection.url } });
+    const position = (page: Page) =>
+      page.evaluate(
+        () =>
+          (window as unknown as { navigation: { currentEntry: { index: number } } }).navigation
+            .currentEntry.index
+      );
+    try {
+      // Vite's live socket prevents restoration, and WebKit sends its handshake
+      // to the HTTP proxy as a relative URL. The built game has no Vite socket.
+      await context.routeWebSocket(/.*/, () => {});
+      const page = await context.newPage();
+      await signIn(page, first, firstCoins);
+      const catalog = connection.holdNextAnswer('/api/v1/avatar/catalog');
+      await page.goto('/onboarding');
+      await catalog.arrived;
+
+      // Only full Chromium keeps this in-flight page on Back. Playwright's
+      // Firefox and WebKit discard it. In those runners retain the wizard by
+      // signing in through a second document sharing the tab's sessionStorage.
+      const wizard = browserName === 'chromium' ? await position(page) : null;
+      const login = page.frameLocator('iframe[name="otherPlayer"]');
+      if (wizard === null) {
+        await page.evaluate(() => {
+          const frame = document.createElement('iframe');
+          frame.name = 'otherPlayer';
+          frame.src = '/login';
+          document.body.append(frame);
+        });
+        await login.locator('#email').fill(second.email);
+        await login.locator('#password').fill('Password123!');
+      }
+      await page.evaluate(() => {
+        window.addEventListener('pageshow', (event) => {
+          if (event.persisted) sessionStorage.setItem('spec:restored', location.pathname);
+        });
+        // Stop the held navigation after the wizard's three-second Continue has resumed.
+        const observer = new MutationObserver(() => {
+          if (document.documentElement.dataset.hidePage !== 'true') return;
+          observer.disconnect();
+          const progress = document.querySelector('[aria-label="Onboarding progress"]');
+          sessionStorage.setItem('spec:stepAtHide', progress?.getAttribute('aria-valuenow') ?? '');
+          setTimeout(() => window.stop(), 4000);
+        });
+        observer.observe(document.documentElement, { attributeFilter: ['data-hide-page'] });
+      });
+      const next = page.getByTestId('onboarding-next');
+      await next.click();
+      await expect(next).toBeDisabled();
+      expect(await page.evaluate(() => sessionStorage.getItem('equoria:rosterOwner'))).toBe(
+        first.userId
+      );
+      if (wizard !== null) {
+        await openBank(page);
+        await page.getByTestId('logout-button').click();
+        await page.waitForURL('**/login');
+        await signIn(page, second, secondCoins);
+      }
+
+      const held = connection.holdNextAnswer(wizard !== null ? '/onboarding' : '/');
+      try {
+        if (wizard !== null) {
+          const back = wizard - (await position(page));
+          expect(back).toBeLessThan(0);
+          await page.evaluate((by) => void setTimeout(() => history.go(by), 0), back);
+        } else {
+          await login.getByRole('button', { name: 'Enter', exact: true }).click();
+        }
+        await held.arrived;
+        catalog.release();
+        if (wizard !== null) {
+          expect(await page.evaluate(() => sessionStorage.getItem('spec:restored'))).toBe(
+            '/onboarding'
+          );
+        }
+        // The old Continue must really have resumed before we inspect the tab.
+        await expect
+          .poll(() =>
+            page.evaluate(() => ({
+              address: location.pathname,
+              stepAtHide: sessionStorage.getItem('spec:stepAtHide'),
+              hidden: document.documentElement.dataset.hidePage,
+              progress: document
+                .querySelector('[aria-label="Onboarding progress"]')
+                ?.getAttribute('aria-valuenow'),
+              owner: sessionStorage.getItem('equoria:rosterOwner'),
+              step: sessionStorage.getItem('equoria-onboarding-step'),
+            }))
+          )
+          .toEqual({
+            address: '/onboarding',
+            stepAtHide: '1',
+            hidden: 'true',
+            progress: '2',
+            owner: second.userId,
+            step: null,
+          });
+      } finally {
+        held.release();
+        catalog.release();
+      }
+    } finally {
+      await context.close();
+      await connection.close();
+    }
+  }
+);
 
 test('a tab that missed the change: its button does nothing for the other player', async ({
   page,
