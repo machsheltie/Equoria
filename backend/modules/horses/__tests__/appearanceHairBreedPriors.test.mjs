@@ -9,6 +9,12 @@
  * Old contract: no breed carried a value, so every founder drew around the
  * population default. New contract: exactly the breeds and traits typed below
  * carry a sourced value; everything else keeps the population default.
+ *
+ * Equoria-8xxnf.16.2 (owner rulings Q-DESK-1134 A and Q-DESK-1142 A: long hair
+ * only at the heels and fetlocks counts as feathering, in the amount the
+ * breed's society gives; no stated amount means Moderate). Old contract: 22
+ * breeds carried a value, 3 of them on feathering. New contract: 35 breeds,
+ * 19 of them on feathering. No mane or tail value changes.
  */
 
 import { describe, it, expect } from '@jest/globals';
@@ -34,7 +40,7 @@ const sourcedValues = {
   'Akhal-Teke': { maneDensity: 365, tailDensity: 365 },
   Andalusian: { maneDensity: 775, tailLength: 700, tailDensity: 775 },
   Asturcón: { maneLength: 700, maneDensity: 775, tailDensity: 775 },
-  Auvergne: { tailDensity: 775 },
+  Auvergne: { tailDensity: 775, feathering: 900 },
   'Baise horse': { maneDensity: 775, tailDensity: 775 },
   'Barb horse': { maneDensity: 775, tailDensity: 775 },
   Bardigiano: { maneLength: 700, maneDensity: 775, tailDensity: 775 },
@@ -42,8 +48,8 @@ const sourcedValues = {
   Clydesdale: { feathering: 900 },
   'Gypsy horse': { maneLength: 700, maneDensity: 775, tailLength: 700, tailDensity: 775, feathering: 900 },
   Friesian: { maneDensity: 775, tailDensity: 775, feathering: 900 },
-  'Dales Pony': { maneLength: 700, tailLength: 700, tailDensity: 775 },
-  'Shetland pony': { maneLength: 700, maneDensity: 775, tailLength: 700, tailDensity: 775 },
+  'Dales Pony': { maneLength: 700, tailLength: 700, tailDensity: 775, feathering: 900 },
+  'Shetland pony': { maneLength: 700, maneDensity: 775, tailLength: 700, tailDensity: 775, feathering: 775 },
   'Exmoor pony': { maneDensity: 775, tailDensity: 775 },
   'Icelandic horse': { maneLength: 700, maneDensity: 775, tailLength: 700, tailDensity: 775 },
   Haflinger: { maneDensity: 775, tailDensity: 775 },
@@ -52,6 +58,19 @@ const sourcedValues = {
   Lusitano: { tailLength: 700, tailDensity: 775 },
   'Menorquín horse': { maneDensity: 775 },
   Murgese: { maneDensity: 775 },
+  'Fell pony': { feathering: 900 },
+  Dolehest: { feathering: 900 },
+  Poitevin: { feathering: 900 },
+  'Newfoundland pony': { feathering: 775 },
+  Criollo: { feathering: 775 },
+  'Hispano-Bretón': { feathering: 775 },
+  'Barraquand horse': { feathering: 775 },
+  'Shire horse': { feathering: 775 },
+  'Highland pony': { feathering: 775 },
+  'Belgian Draft': { feathering: 775 },
+  'Jutland horse': { feathering: 775 },
+  'Schleswig Coldblood': { feathering: 775 },
+  'Coldblood Trotter': { feathering: 775 },
 };
 
 const good = { value: 800, status: 'gameplayEstimate', source: 'Author 2020, Journal 1(1) 1-2' };
@@ -72,7 +91,8 @@ describe('evidence-coded hair breed priors', () => {
         ]),
     );
     expect(carried).toEqual(sourcedValues);
-    expect(Object.keys(sourcedValues)).toHaveLength(22);
+    expect(Object.keys(sourcedValues)).toHaveLength(35);
+    expect(Object.values(carried).filter(values => values.feathering !== undefined)).toHaveLength(19);
     for (const name of Object.keys(sourcedValues)) {
       for (const [trait, cell] of Object.entries(seedProfiles[name].hairPriorScores)) {
         expect([name, trait, isSourcedHairPriorScore(cell)]).toEqual([name, trait, true]);

@@ -5,6 +5,10 @@
  * Runs 20261223210000_breed_hair_starting_values from its own file, twice, over the real breed rows with the value taken
  * out again (the old contract: no breed carried one), inside transactions that are rolled back. The values themselves are
  * typed in appearanceHairBreedPriors.test.mjs. Real database, no mocks.
+ *
+ * Equoria-8xxnf.16.2: old contract, this migration alone turned its 22 rows into their seeds. New contract, the later
+ * 20261226209000_breed_feather_starting_values adds feathering to three of those rows (Dales Pony, Shetland pony,
+ * Auvergne), so it runs after this one before the rows are compared with the seeds.
  */
 import { describe, it, expect, afterAll, afterEach } from '@jest/globals';
 import { existsSync, readFileSync } from 'node:fs';
@@ -19,15 +23,23 @@ const migrationPath = fileURLToPath(
     import.meta.url,
   ),
 );
+const featherMigrationPath = fileURLToPath(
+  new URL(
+    '../../../../packages/database/prisma/migrations/20261226209000_breed_feather_starting_values/migration.sql',
+    import.meta.url,
+  ),
+);
 // Without the migration, SELECT 1 keeps the run an assertion failure rather than a file-load error. The file wraps itself
 // in BEGIN/COMMIT, which the test's own transaction replaces; a prepared statement takes one command.
-const sql = existsSync(migrationPath) ? readFileSync(migrationPath, 'utf8') : 'SELECT 1;';
-const statements = sql
-  .replace(/^--.*$/gm, '')
-  .replace(/^(BEGIN|COMMIT);$/gm, '')
-  .split(/;$/m)
-  .map(statement => statement.trim())
-  .filter(Boolean);
+const statementsOfFile = path =>
+  (existsSync(path) ? readFileSync(path, 'utf8') : 'SELECT 1;')
+    .replace(/^--.*$/gm, '')
+    .replace(/^(BEGIN|COMMIT);\r?$/gm, '')
+    .split(/;\r?$/m)
+    .map(statement => statement.trim())
+    .filter(Boolean);
+const statements = statementsOfFile(migrationPath);
+const featherStatements = statementsOfFile(featherMigrationPath);
 
 const breeds = [
   'Aegidienberger',
@@ -101,7 +113,7 @@ describe('the hair starting value migration (Equoria-8xxnf.16.1)', () => {
 
   it('turns the 22 old rows into the seeds, changes nothing on a second run, and leaves every other row alone', async () => {
     const seeds = await loadBreedSourceRows();
-    const { emptied, before, changed, after, changedAgain, others } = await rolledBack(async tx => {
+    const { emptied, before, changed, after, changedAgain, featherChanged, others } = await rolledBack(async tx => {
       const planted = await tx.$executeRaw`UPDATE "breeds" SET "breedGeneticProfile" =
         "breedGeneticProfile" - 'hairPriorScores' WHERE "name" = ANY(${breeds})`;
       const read = () =>
@@ -114,10 +126,12 @@ describe('the hair starting value migration (Equoria-8xxnf.16.1)', () => {
       const oldRows = await read();
       const oldOthers = await otherRows();
       const first = await tx.$executeRawUnsafe(statements[0]);
+      const second = await tx.$executeRawUnsafe(statements[0]);
+      const feathered = await tx.$executeRawUnsafe(featherStatements[0]);
       const newRows = await read();
       const newOthers = await otherRows();
-      const second = await tx.$executeRawUnsafe(statements[0]);
       return {
+        featherChanged: feathered,
         emptied: planted,
         before: oldRows,
         changed: first,
@@ -130,6 +144,7 @@ describe('the hair starting value migration (Equoria-8xxnf.16.1)', () => {
     expect(before.filter(row => row.breedGeneticProfile.hairPriorScores !== undefined)).toEqual([]);
     expect(changed).toBe(22);
     expect(changedAgain).toBe(0);
+    expect(featherChanged).toBe(3);
     expect(after).toHaveLength(22);
     for (const { name, breedGeneticProfile } of after) {
       expect([name, breedGeneticProfile]).toEqual([name, seeds.get(name).profile]);
