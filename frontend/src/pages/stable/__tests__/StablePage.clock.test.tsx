@@ -4,12 +4,24 @@
  * page, and the cards are drawn again then and at no other time.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type * as StatePill from '../statePill';
 import { statePill } from '../statePill';
 import { useStableClock } from '../useStableClock';
-import { card, cards, horse, nowSays, open, seen, serve, screenIs, tab } from './stablePageHelpers';
+import {
+  beside,
+  card,
+  cards,
+  daysAgo,
+  horse,
+  nowSays,
+  open,
+  seen,
+  serve,
+  screenIs,
+  tab,
+} from './stablePageHelpers';
 
 // The real one, counted: each card asks it once each time it is drawn.
 vi.mock('../statePill', async (original) => {
@@ -158,6 +170,46 @@ describe('an old needs-care link', () => {
     await waitFor(() => expect(tab('Mares')).toHaveAttribute('aria-selected', 'true'));
     expect(note()).toHaveTextContent('Requires Care: 0 of 2');
     expect(cards()).toEqual([]);
+  });
+});
+
+describe('Needs Care after midnight, before the page has turned', () => {
+  const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+  const summary = () => document.querySelector('.stable-summary__words')?.textContent;
+
+  it('See all, the filter, its line and the count in Refine all say the same', async () => {
+    await openPage(
+      Array.from({ length: 12 }, (_, i) =>
+        horse(i + 1, `Horse ${i + 1}`, i < 8 ? { lastFedDate: daysAgo(1) } : {})
+      )
+    );
+    // No timer ran: the page still stands on the evening, when four are cared for.
+    vi.setSystemTime(lateEvening + 8 * hour);
+
+    press(/^Refine/);
+    const refine = within(screen.getByRole('region', { name: 'Refine' }));
+    const needsCare = refine.getByRole('radio', { name: /^Needs care/ });
+    expect(needsCare).toHaveAccessibleDescription('8 horses');
+    press('Close');
+
+    fireEvent.click(within(beside()!).getByRole('button', { name: /^See all 8/ }));
+    await waitFor(() => expect(summary()).toBe('Needs care: 8 of 12'));
+    expect(cards()).toHaveLength(8);
+    expect(screen.getByText('8 horses found')).toBeInTheDocument();
+
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(summary()).toBe('Needs care: 12 of 12');
+    expect(cards()).toHaveLength(12);
+  });
+
+  it('nobody found, and why, goes by the same moment', async () => {
+    await openPage(evening());
+    vi.setSystemTime(lateEvening + 8 * hour);
+    press('Needs Care');
+    await waitFor(() => expect(summary()).toBe('Needs care: 0 of 2'));
+    expect(within(beside()!).getByText('Everyone is cared for tonight.')).toBeInTheDocument();
+    expect(cards()).toEqual([]);
+    expect(screen.getByText('You have 2 horses; none need care.')).toBeInTheDocument();
   });
 });
 

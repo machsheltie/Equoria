@@ -43,23 +43,25 @@ const choose = (filters: Partial<RosterFilterValues>, search = ''): RosterChoice
 });
 const barn = rosterBarnWords('mares');
 const noMatch = (choices: RosterChoices, horses = mares) =>
-  rosterNoMatch(barn, horses, choices, assignments);
+  rosterNoMatch(barn, horses, choices, assignments, Date.now());
 
 describe('the count beside a choice', () => {
   it('is what choosing it leaves, for every choice of every filter, with a search on', () => {
     const start = choose({ health: 'needsCare', temperament: 'Bold' }, 'e');
-    const options = refineOptions(stable, mares, start, assignments);
+    const options = refineOptions(stable, mares, start, assignments, Date.now());
     expect(Object.keys(options)).toEqual(['breed', 'age', 'health', 'temperament', 'rider']);
     for (const [key, choices] of Object.entries(options)) {
       for (const { value, count } of choices) {
         const chosen = { ...start, filters: { ...start.filters, [key]: value } };
-        expect(count, `${key} ${value}`).toBe(narrowRoster(mares, chosen, assignments).length);
+        expect(count, `${key} ${value}`).toBe(
+          narrowRoster(mares, chosen, assignments, Date.now()).length
+        );
       }
     }
   });
 
   it('keeps choices that leave no horse, with a 0', () => {
-    const { breed } = refineOptions(stable, mares, choose({}), assignments);
+    const { breed } = refineOptions(stable, mares, choose({}), assignments, Date.now());
     expect(breed).toEqual([
       { value: '', label: 'Any breed', count: 4 },
       { value: 'Arabian', label: 'Arabian', count: 4 },
@@ -73,7 +75,7 @@ it('lists health from the best to the worst, in its own words', () => {
   const horses = healths.map((healthStatus, index) =>
     horse(index, `Horse ${index}`, { healthStatus })
   ) as unknown as HorseCardData[];
-  const { health } = refineOptions(horses, horses, choose({}), assignments);
+  const { health } = refineOptions(horses, horses, choose({}), assignments, Date.now());
   expect(health.map(({ label }) => label)).toEqual([
     ...['Any', 'Needs care', 'Cared for'],
     ...['Excellent', 'Very Good', 'Good', 'Fair', 'Bad'],
@@ -82,7 +84,7 @@ it('lists health from the best to the worst, in its own words', () => {
 
 describe('the summary line', () => {
   const words = (choices: RosterChoices, open = barn) =>
-    rosterSummaryWords(open, mares, choices, assignments);
+    rosterSummaryWords(open, mares, choices, assignments, Date.now());
 
   it('is nothing when nothing is narrowed', () => {
     expect(words(choose({}))).toBeNull();
@@ -116,7 +118,7 @@ describe('when nothing matches', () => {
     expect(answer.title).toBe('No mares match these 2 filters');
     expect(answer.reason).toBe('You have 4 mares: 2 need care and none are Shire.');
     expect(answer.fix?.label).toBe('Remove Shire');
-    expect(narrowRoster(mares, answer.fix!.choices, assignments)).toHaveLength(2);
+    expect(narrowRoster(mares, answer.fix!.choices, assignments, Date.now())).toHaveLength(2);
     expect(answer.fix!.choices.order).toBe('oldest');
   });
 
@@ -148,7 +150,7 @@ describe('when nothing matches', () => {
     expect(both.title).toBe('No mares match your search and this filter');
     expect(both.clearLabel).toBe('Clear Search and Filters');
     expect(both.fix?.label).toBe('Clear Search');
-    expect(narrowRoster(mares, both.fix!.choices, assignments)).toHaveLength(4);
+    expect(narrowRoster(mares, both.fix!.choices, assignments, Date.now())).toHaveLength(4);
   });
 
   it('works for a barn of the player, and for one horse', () => {
@@ -156,7 +158,8 @@ describe('when nothing matches', () => {
       rosterBarnWords('custom:4', 'Show String'),
       [mares[0]],
       choose({ breed: 'Shire' }),
-      assignments
+      assignments,
+      Date.now()
     );
     expect(own.title).toBe('No horses in Show String match this filter');
     expect(own.reason).toBe('You have 1 horse in Show String; it is not Shire.');

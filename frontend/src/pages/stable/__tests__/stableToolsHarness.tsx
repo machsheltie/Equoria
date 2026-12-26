@@ -57,6 +57,7 @@ const card: React.CSSProperties = {
 
 function Stable({ horses, isWholePage }: ToolsStable & { isWholePage?: boolean }) {
   const view = useRosterView(horses);
+  const now = Date.now();
   // As the page lays it out: the list has the full width, no painting and no care side.
   const isGrid = view.mode === 'portrait';
   const hasCareSide = useMediaQuery(careSideMedia) && isGrid;
@@ -75,14 +76,14 @@ function Stable({ horses, isWholePage }: ToolsStable & { isWholePage?: boolean }
     order: view.portraitOrder,
   };
   const shown = sortHorses(
-    narrowRoster(inBarn ?? [], choices, view.riderAssignments),
+    narrowRoster(inBarn ?? [], choices, view.riderAssignments, now),
     stableCardOrder(view.portraitOrder)
   );
 
   const tabs = (
     <Tabs value={view.barn} onValueChange={view.setBarn}>
       <StableBarns view={view} />
-      <StableTools view={view} stable={horses} horses={inBarn} barnName={barnName} />
+      <StableTools view={view} stable={horses} horses={inBarn} barnName={barnName} now={now} />
       <TabsContent value={view.barn} className="stable-harness__panel">
         {inBarn && inBarn.length > 0 && shown.length === 0 ? (
           <RosterNoMatch
@@ -91,6 +92,7 @@ function Stable({ horses, isWholePage }: ToolsStable & { isWholePage?: boolean }
             choices={choices}
             onChange={view.setChoices}
             assignments={view.riderAssignments}
+            now={now}
           />
         ) : (
           <ul aria-label="Horses" style={cardRows}>

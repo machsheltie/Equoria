@@ -55,16 +55,17 @@ export function rosterHorseCount({ one, many }: RosterBarnWords, count: number):
   return `${count.toLocaleString()} ${count === 1 ? one : many}`;
 }
 
-/** The horses of the open barn that pass the search and the filters. */
+/** The horses of the open barn that pass the search and, at `now`, the filters. */
 export function narrowRoster(
   horses: HorseCardData[],
   { filters, search }: RosterChoices,
-  assignments: Riders
+  assignments: Riders,
+  now: number
 ): HorseCardData[] {
   return horses.filter(
     (horse) =>
       horseMatchesRosterSearch(horse, search) &&
-      horseMatchesRosterFilters(horse, filters, assignments)
+      horseMatchesRosterFilters(horse, filters, assignments, now)
   );
 }
 
@@ -106,7 +107,8 @@ export function refineOptions(
   stable: HorseCardData[],
   horses: HorseCardData[],
   choices: RosterChoices,
-  assignments: Riders
+  assignments: Riders,
+  now: number
 ): Record<RosterFilterKey, RefineOption[]> {
   const all = rosterFilterOptions(stable, assignments);
   const options = { ...all, health: healthOptions(all.health) };
@@ -115,13 +117,14 @@ export function refineOptions(
     const others = narrowRoster(
       horses,
       { ...choices, filters: { ...choices.filters, [key]: '' } },
-      assignments
+      assignments,
+      now
     );
     return [
       key,
       options[key].map((option) => ({
         ...option,
-        count: countWithRosterChoice(others, noRosterFilters, key, option.value, assignments),
+        count: countWithRosterChoice(others, noRosterFilters, key, option.value, assignments, now),
       })),
     ];
   });
@@ -149,7 +152,8 @@ export function rosterSummaryWords(
   barn: RosterBarnWords,
   horses: HorseCardData[],
   choices: RosterChoices,
-  assignments: Riders
+  assignments: Riders,
+  now: number
 ): string | null {
   if (!rosterIsNarrowed(choices)) return null;
   const parts = [
@@ -158,7 +162,7 @@ export function rosterSummaryWords(
   ];
   const search = choices.search.trim();
   if (search) parts.push(`“${search}”`);
-  const left = narrowRoster(horses, choices, assignments).length;
+  const left = narrowRoster(horses, choices, assignments, now).length;
   return `${parts.join(' · ')}: ${left.toLocaleString()} of ${horses.length.toLocaleString()}`;
 }
 
@@ -210,7 +214,8 @@ export function rosterNoMatch(
   barn: RosterBarnWords,
   horses: HorseCardData[],
   choices: RosterChoices,
-  assignments: Riders
+  assignments: Riders,
+  now: number
 ): RosterNoMatchWords {
   const { filters } = choices;
   const keys = chosenKeys(filters);
@@ -222,7 +227,7 @@ export function rosterNoMatch(
 
   const facts = keys.map((key) => ({
     words: factWords(key, filters[key], assignments),
-    count: countWithRosterChoice(horses, noRosterFilters, key, filters[key], assignments),
+    count: countWithRosterChoice(horses, noRosterFilters, key, filters[key], assignments, now),
   }));
   if (search) {
     facts.push({
@@ -244,7 +249,7 @@ export function rosterNoMatch(
         ? 'Clear Search and Filters'
         : 'Clear Search',
     // With one thing on, the button that clears it all is already the fix.
-    fix: facts.length < 2 ? null : bestFix(horses, choices, assignments),
+    fix: facts.length < 2 ? null : bestFix(horses, choices, assignments, now),
   };
 }
 
@@ -266,13 +271,18 @@ function factsEnd(facts: { words: FactWords; count: number }[], total: number): 
   return `: ${said}${each ? `, but none match ${none}` : ''}.`;
 }
 
-function bestFix(horses: HorseCardData[], choices: RosterChoices, assignments: Riders) {
+function bestFix(
+  horses: HorseCardData[],
+  choices: RosterChoices,
+  assignments: Riders,
+  now: number
+) {
   const found = horses.filter((horse) => horseMatchesRosterSearch(horse, choices.search));
-  const key = rosterFilterToRemove(found, choices.filters, assignments);
+  const key = rosterFilterToRemove(found, choices.filters, assignments, now);
   const withoutFilter = key && { ...choices, filters: { ...choices.filters, [key]: '' } };
   const withoutSearch = { ...choices, search: '' };
   const left = (after: RosterChoices | null) =>
-    after ? narrowRoster(horses, after, assignments).length : 0;
+    after ? narrowRoster(horses, after, assignments, now).length : 0;
 
   if (choices.search.trim() && left(withoutSearch) > left(withoutFilter)) {
     return { label: 'Clear Search', choices: withoutSearch };

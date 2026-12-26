@@ -130,28 +130,40 @@ describe('Find a horse (Equoria-t1vz2)', () => {
 describe('counts for the filters', () => {
   it('counts what a choice would leave with the other filters as they are', () => {
     const filters = { ...noRosterFilters, breed: 'Arabian' };
-    expect(countWithRosterChoice(horses, filters, 'age', 'under3', [])).toBe(1);
-    expect(countWithRosterChoice(horses, filters, 'breed', 'Shire', [])).toBe(1);
-    expect(countWithRosterChoice(horses, filters, 'breed', '', [])).toBe(4);
+    expect(countWithRosterChoice(horses, filters, 'age', 'under3', [], Date.now())).toBe(1);
+    expect(countWithRosterChoice(horses, filters, 'breed', 'Shire', [], Date.now())).toBe(1);
+    expect(countWithRosterChoice(horses, filters, 'breed', '', [], Date.now())).toBe(4);
   });
 
   it('names the filter whose removal brings back the most horses', () => {
     const filters = { ...noRosterFilters, breed: 'Shire', temperament: 'Bold' };
     // Without Shire: Horse 3. Without Bold: Horse 4. The first of equals wins.
-    expect(rosterFilterToRemove(horses, filters, [])).toBe('breed');
-    expect(rosterFilterToRemove(horses, { ...filters, temperament: 'Calm' }, [])).toBe('breed');
+    expect(rosterFilterToRemove(horses, filters, [], Date.now())).toBe('breed');
+    expect(rosterFilterToRemove(horses, { ...filters, temperament: 'Calm' }, [], Date.now())).toBe(
+      'breed'
+    );
     expect(
-      rosterFilterToRemove(horses, { ...noRosterFilters, breed: 'Shire', age: '3to20' }, [])
+      rosterFilterToRemove(
+        horses,
+        { ...noRosterFilters, breed: 'Shire', age: '3to20' },
+        [],
+        Date.now()
+      )
     ).toBe('breed');
     expect(
-      rosterFilterToRemove(horses, { ...noRosterFilters, breed: 'Arabian', age: '21plus' }, [])
+      rosterFilterToRemove(
+        horses,
+        { ...noRosterFilters, breed: 'Arabian', age: '21plus' },
+        [],
+        Date.now()
+      )
     ).toBe('age');
   });
 
   it('names none when no single removal helps', () => {
     const filters = { ...noRosterFilters, breed: 'Shire', age: '21plus', temperament: 'Bold' };
-    expect(rosterFilterToRemove(horses, filters, [])).toBeNull();
-    expect(rosterFilterToRemove(horses, noRosterFilters, [])).toBeNull();
+    expect(rosterFilterToRemove(horses, filters, [], Date.now())).toBeNull();
+    expect(rosterFilterToRemove(horses, noRosterFilters, [], Date.now())).toBeNull();
   });
 });
 

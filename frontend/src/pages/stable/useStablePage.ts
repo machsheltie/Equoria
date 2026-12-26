@@ -74,10 +74,14 @@ export function useStablePage() {
   const shown = useMemo(
     () =>
       sortHorses(
-        narrowRoster(inBarn ?? [], { filters, search, order: portraitOrder }, riderAssignments),
+        narrowRoster(
+          inBarn ?? [],
+          { filters, search, order: portraitOrder },
+          riderAssignments,
+          now
+        ),
         stableCardOrder(portraitOrder)
       ),
-    // Needs Care goes by the day, which turns with `now`.
     [inBarn, filters, search, portraitOrder, riderAssignments, now]
   );
   const fed = useMemo(() => horses && countFed(horses, now), [horses, now]);

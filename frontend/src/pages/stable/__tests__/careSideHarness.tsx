@@ -58,7 +58,7 @@ function Page({
   const isBeside = useMediaQuery(careSideMedia) && isGrid;
   const [isOpen, setIsOpen] = useState(false);
   const choices = { filters: view.filters, search: view.search, order: view.portraitOrder };
-  const shown = narrowRoster(horses ?? [], choices, view.riderAssignments);
+  const shown = narrowRoster(horses ?? [], choices, view.riderAssignments, now);
   const care = {
     horses,
     shows,
@@ -83,7 +83,7 @@ function Page({
         />
         {isGrid && <StableScene />}
         <Tabs value={view.barn} onValueChange={view.setBarn}>
-          <StableTools view={view} stable={horses} horses={horses} />
+          <StableTools view={view} stable={horses} horses={horses} now={now} />
           <TabsContent value={view.barn}>
             {isGrid && (
               <ul className="stable-cards" aria-label="Horses">
