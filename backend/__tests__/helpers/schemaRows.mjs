@@ -29,9 +29,24 @@ export async function foreignKeyRefusing(promise) {
   return accepted;
 }
 
+/**
+ * What a test's show of `eventClass` needs beside its class and key: a breed for a Registry
+ * Championship (Q-DESK-1082), nothing for any other. The breed is the seeded one with the lowest id.
+ */
+export async function registryBreedFor(eventClass) {
+  if (eventClass !== 'registryChampionship') {
+    return {};
+  }
+  const { id } = await prisma.breed.findFirstOrThrow({
+    orderBy: { id: 'asc' },
+    select: { id: true },
+  });
+  return { registryBreedId: id };
+}
+
 /** Row makers whose names all start with `prefix`. */
 export function schemaRows(prefix) {
-  const ids = { users: [], horses: [], shows: [], clubs: [], themes: [] };
+  const ids = { users: [], horses: [], shows: [], clubs: [], themes: [], breeds: [], quarters: [] };
   const name = () => `${prefix}-${tag()}`;
   const keep = (list, row) => {
     ids[list].push(row.id);
@@ -96,6 +111,25 @@ export function schemaRows(prefix) {
           },
         }),
       ),
+    /** A breed of the test's own, so a delete that is wrongly allowed harms no real breed. */
+    breed: async () => keep('breeds', await prisma.breed.create({ data: { name: name() } })),
+    /** `club` as a Prestige Club of `quarter`; its pennants go with it at clean-up. */
+    prestigeQuarter: async (club, quarter, extra) =>
+      keep(
+        'quarters',
+        await prisma.clubPrestigeQuarter.create({
+          data: {
+            clubId: club?.id ?? null,
+            clubName: club?.name ?? name(),
+            quarter,
+            evidence: { test: true },
+            rulesVersion: 'test',
+            closesAt: at,
+            namedAt: at,
+            ...extra,
+          },
+        }),
+      ),
     /** A draft theme of a month far past every other suite's. */
     theme: async extra =>
       keep(
@@ -122,6 +156,12 @@ export function schemaRows(prefix) {
         prisma.seasonalCraft.deleteMany({ where: { themeId } }),
       );
       remove('themes', 'themes', id => prisma.seasonalTheme.deleteMany({ where: { id } }));
+      remove('quarters', 'pennants', clubPrestigeQuarterId =>
+        prisma.clubPrestigePiece.deleteMany({ where: { clubPrestigeQuarterId } }),
+      );
+      remove('quarters', 'prestigeQuarters', id =>
+        prisma.clubPrestigeQuarter.deleteMany({ where: { id } }),
+      );
       remove('users', 'threads', authorId =>
         prisma.forumThread.deleteMany({ where: { authorId } }),
       );
@@ -130,6 +170,7 @@ export function schemaRows(prefix) {
       remove('shows', 'shows', id => prisma.show.deleteMany({ where: { id } }));
       remove('horses', 'horses', id => prisma.horse.deleteMany({ where: { id } }));
       remove('users', 'users', id => prisma.user.deleteMany({ where: { id } }));
+      remove('breeds', 'breeds', id => prisma.breed.deleteMany({ where: { id } }));
       await cleanup.run();
     },
   };
