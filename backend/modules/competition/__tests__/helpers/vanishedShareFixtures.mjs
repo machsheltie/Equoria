@@ -314,6 +314,16 @@ export const payoutsTo = async (showId, userId) =>
     })
   ).map(row => row.amount);
 
+/** What the player was told about their top-three places, oldest first. */
+export const placingNotices = async userId =>
+  (
+    await prisma.notification.findMany({
+      where: { userId, type: 'competitionPlacement' },
+      orderBy: { createdAt: 'asc' },
+      select: { payload: true },
+    })
+  ).map(row => row.payload);
+
 /** What the player's experience stands at, and the events that made it. */
 export async function ownerXp(userId) {
   const { xp } = await prisma.user.findUnique({ where: { id: userId }, select: { xp: true } });

@@ -317,6 +317,55 @@ describe('who gets the pieces', () => {
   );
 });
 
+describe('a gone horse of a theme show: its player reads the pieces in the notice (Equoria-ct49n)', () => {
+  const rolls = { scoreRng: () => 0.5, statGainRng: () => 0.99 };
+
+  it.each([
+    ['the nightly recovery', fee, '2073-11-10T16:00:00Z', false],
+    ['the nightly recovery, with a fee of 0', 0, '2073-11-11T16:00:00Z', false],
+    ["the owner's Run Show", fee, '2073-11-12T16:00:00Z', true],
+    ["the owner's Run Show, with a fee of 0", 0, '2073-11-13T16:00:00Z', true],
+  ])(
+    '%s',
+    async (_name, entryFee, openedAt, byOwner) => {
+      const parade = await eventParade({ openedAt, entryFee, craftingMaterial: 'amberBeads' });
+      const [paid, unpaid] = parade.horses;
+      await spoil(unpaid, intMax);
+      await expectOverflow(parade);
+      const winnerTold = await noticesTo(parade.players[0]);
+      expect(winnerTold).toHaveLength(1);
+      await deleteHorse(paid);
+      await deleteHorse(unpaid);
+
+      if (byOwner) {
+        await prisma.show.update({ where: { id: parade.id }, data: { status: 'quarantined', executionAttempts: 3 } });
+        const options = { actor: { id: parade.players[3].id, role: 'owner' }, now: later(parade, 1), ...rolls };
+        expect(await testRunQuarantinedShow(parade.id, options)).toMatchObject({ passed: true });
+        expect(await noticesTo(parade.players[1])).toEqual([]);
+        expect(await runQuarantinedShow(parade.id, options)).toMatchObject({ status: 'completed', settled: 1 });
+      } else {
+        expect(await f.runShow(parade, later(parade, 1))).toBeNull();
+      }
+      expect(await f.runShow(parade, later(parade, 2))).toBeNull();
+
+      expect(await piecesHeldBy(parade.players)).toEqual([3, 2, 1, 0]);
+      expect(await noticesTo(parade.players[1])).toEqual([
+        {
+          horseName: unpaid.name,
+          placement: '2nd',
+          discipline: 'Dressage',
+          showName: parade.name,
+          prizeWon: entryFee === 0 ? 0 : 120,
+          materialName: 'Amber Beads',
+          materialCount: 2,
+        },
+      ]);
+      expect(await noticesTo(parade.players[0])).toEqual(winnerTold);
+    },
+    180_000,
+  );
+});
+
 describe('every other show gives none', () => {
   /** Settled with all three places filled; the pieces its players hold, and its notices' material. */
   async function settleAndRead(show) {

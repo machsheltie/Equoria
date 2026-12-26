@@ -119,6 +119,47 @@ describe.each(showTypes)('%s: Run Show while a payout is still in flight', (_nam
   }, 180_000);
 });
 
+describe('a quarantined show that never ran, whose horse is deleted while the tool waits (Equoria-gs41g)', () => {
+  it.each([
+    ['Run Show', runQuarantinedShow],
+    ['a test run', testRunQuarantinedShow],
+  ])(
+    '%s is refused: test run it again; the next test run and Run Show settle who is left',
+    async (_name, tool) => {
+      const show = await buildRegularShow();
+      const [gone, ...left] = show.entrants;
+      await quarantine(show.showId);
+      const actor = { id: gone.owner.id, role: 'owner' };
+      const before = await Promise.all(show.entrants.map(e => moneyOf(e.owner.id)));
+      expect(await testRunQuarantinedShow(show.showId, { actor })).toMatchObject({ passed: true, stagedNow: true });
+
+      const outcome = await changeWhileQueued(
+        [...show.entrants.map(e => e.owner.id), show.others[0].id],
+        () => tool(show.showId, { actor }),
+        () => prisma.horse.delete({ where: { id: gone.horse.id } }),
+      );
+      expect(outcome.error).toMatchObject({ statusCode: 409, code: 'testRunStale' });
+      expect(outcome.error.message).toContain('Test run it again');
+      expect(await readShow(show.showId)).toMatchObject({ status: 'quarantined', prizeEscrow: show.prize });
+      expect(await Promise.all(show.entrants.map(e => moneyOf(e.owner.id)))).toEqual(before);
+
+      // Run Show again, with the horse already gone, says the same and not "unreadable".
+      await expect(runQuarantinedShow(show.showId, { actor })).rejects.toMatchObject({
+        statusCode: 409,
+        code: 'testRunStale',
+      });
+
+      expect(await testRunQuarantinedShow(show.showId, { actor })).toMatchObject({ passed: true, stagedNow: true });
+      expect(await runQuarantinedShow(show.showId, { actor })).toMatchObject({ status: 'completed', settled: 2 });
+      expect(await readShow(show.showId)).toMatchObject({ prizeEscrow: 0, feeEscrow: 0, stagedOrdering: null });
+      const paid = (await Promise.all(left.map(e => moneyOf(e.owner.id)))).map((m, i) => m - before[i + 1]);
+      expect(paid.sort((a, b) => b - a)).toEqual([show.prize * 0.5, show.prize * 0.3]);
+      expect(await moneyOf(gone.owner.id)).toBe(before[0]);
+    },
+    180_000,
+  );
+});
+
 describe('a free show whose settled winner is deleted while a test run waits', () => {
   it('the test run is refused, because the new plan names a player it has not locked, and gives nothing', async () => {
     const show = await buildRegularShow(3, null, 0);

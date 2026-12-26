@@ -524,6 +524,39 @@ describe('the nightly owner XP repair (Equoria-zj74v)', () => {
     expect(reason).toBe(`Show ${later.show.showId} placing 2: owner XP for a placed horse that was gone before payout`);
   }, 240_000);
 
+  it('a group that cannot be read stops the repair, and the error still names who failed before it (Equoria-gs41g)', async () => {
+    const shows = [await finishedWithoutOwnerXp(), await finishedWithoutOwnerXp(), await finishedWithoutOwnerXp()];
+    const [failing, second, third] = shows;
+    await prisma.user.update({ where: { id: failing.second.owner.id }, data: { xp: intMax } });
+    const showIds = shows.map(s => s.show.showId);
+    let reads = 0;
+    const beforeRead = async () => {
+      reads += 1;
+      if (reads === 2) {
+        await prisma.$queryRaw`SELECT 1 / 0`;
+      }
+    };
+
+    const error = await repairVanishedShareOwnerXp({ showIds, readSize: 1, beforeRead }).then(
+      () => null,
+      thrown => thrown,
+    );
+    expect(error?.message).toContain(`show ${failing.show.showId} placing 2`);
+    expect(error.message).toContain('division by zero');
+    expect(error.errors).toHaveLength(2);
+    expect(reads).toBe(2);
+    for (const { second: unread } of [second, third]) {
+      expect(await ownerXp(unread.owner.id)).toEqual({ xp: 0, events: [] });
+    }
+
+    await prisma.user.update({ where: { id: failing.second.owner.id }, data: { xp: 0 } });
+    expect(await repairVanishedShareOwnerXp({ showIds, readSize: 1 })).toBe(3);
+    expect(await repairVanishedShareOwnerXp({ showIds, readSize: 1 })).toBe(0);
+    for (const { second: repaired } of shows) {
+      expect(await ownerXp(repaired.owner.id)).toEqual(once(15));
+    }
+  }, 240_000);
+
   it('a placing that already has its XP event is left alone: no transaction waits for its player', async () => {
     const { show, second } = await finishedWithoutOwnerXp();
     const repair = () => repairVanishedShareOwnerXp({ showIds: [show.showId] });

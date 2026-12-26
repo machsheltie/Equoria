@@ -29,6 +29,7 @@ import { creditSystemAccount } from '../../economy/index.mjs';
 import { startOfGameDayIndex, gameDayIndex } from '../../../utils/gameTime.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
 import { cancelShowByOwner } from '../shows/showCancelService.mjs';
+import { runQuarantinedShow, testRunQuarantinedShow } from '../shows/showQuarantineResolution.mjs';
 import { runHeldParade } from '../services/paradeShowRun.mjs';
 import { reapStaleExecutingShows } from '../../../services/jobs/impl/showExecutionReaper.mjs';
 
@@ -436,6 +437,99 @@ describe('a held Parade pays the places it recorded, whoever is gone since (Q-DE
     }
     expect(await gainsOf(entrants, moneyAfterEntry)).toEqual([500, 300, 200, entryFee]);
     expect(await moneyOf(host.id)).toBe(1000 + 3 * entryFee);
+    expect(await showRow(show.id)).toMatchObject({
+      status: 'completed',
+      stagedOrdering: null,
+      prizeEscrow: 0,
+      feeEscrow: 0,
+    });
+  }, 120000);
+
+  /**
+   * A held Parade whose broken horse was mended, stopped after its places were recorded for the
+   * third time: the reaper quarantines it.
+   */
+  const quarantineAfterRecording = async (show, mended, runNight) => {
+    await prisma.horse.update({ where: { id: mended.horse.id }, data: { gaitScores: wholeGaits } });
+    await crashAfterRecording(show, new Date(runNight.getTime() + dayMs));
+    await prisma.show.update({ where: { id: show.id }, data: { executionAttempts: 2 } });
+    expect(await reapStaleExecutingShows({ showIds: [show.id] })).toMatchObject({ quarantinedShowIds: [show.id] });
+    return (await showRow(show.id)).stagedOrdering;
+  };
+
+  it("the owner's tools keep the recorded places of a quarantined Parade when a placed horse is gone (Equoria-w9jq3)", async () => {
+    const { host, show, entrants, moneyAfterEntry } = await dueParadeWithEntrants(4, 1000);
+    const [best, gone, third, mended] = entrants;
+    await breakGaits(mended.horse);
+    const runNight = new Date();
+    await runAt(show, runNight);
+    const recorded = await quarantineAfterRecording(show, mended, runNight);
+    expect(recorded.map(s => [s.horseId, s.placement])).toEqual(entrants.map((e, i) => [e.horse.id, i + 1]));
+    // Scored again from today's horses, the best one would be last.
+    await prisma.horse.update({
+      where: { id: best.horse.id },
+      data: { gaitScores: { walk: 1, trot: 1, canter: 1, gallop: 1, gaiting: null }, conformationScores: regions(1) },
+    });
+    const actor = { id: host.id, role: 'owner' };
+    const placesOf = result => result.placements.map(p => [p.placement, p.horseId, p.score, p.prize]).sort();
+    const prizes = [500, 300, 200, 0];
+    const expected = recorded.map((s, i) => [s.placement, s.horseId, s.score, prizes[i]]);
+
+    const testRun = () => testRunQuarantinedShow(show.id, { actor, scoreRng: () => 0.5 });
+    const whole = await testRun();
+    expect(whole).toMatchObject({ passed: true, stagedNow: false });
+    expect(placesOf(whole)).toEqual(expected);
+
+    await deleteHorse(gone.horse);
+    await expect(runQuarantinedShow(show.id, { actor })).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'testRunStale',
+    });
+    const again = await testRun();
+    expect(again).toMatchObject({ passed: true, stagedNow: false });
+    expect(placesOf(again)).toEqual(expected);
+    expect((await showRow(show.id)).stagedOrdering).toEqual(recorded);
+    expect(await gainsOf(entrants, moneyAfterEntry)).toEqual([0, 0, 0, 0]);
+
+    expect(await runQuarantinedShow(show.id, { actor })).toMatchObject({ status: 'completed', settled: 4 });
+    const byHorse = new Map((await resultsOf(show.id)).map(r => [r.horseId, r]));
+    expect([best, third, mended].map(e => byHorse.get(e.horse.id).placement)).toEqual([1, 3, 4]);
+    expect(Number(byHorse.get(best.horse.id).score)).toBe(recorded[0].score);
+    const settledOnce = async () => {
+      expect(await gainsOf(entrants, moneyAfterEntry)).toEqual(prizes);
+      expect(await moneyOf(host.id)).toBe(1000 + 4 * entryFee);
+      expect(await prisma.xpEvent.count({ where: { userId: gone.user.id } })).toBe(1);
+      expect(await prisma.notification.count({ where: { userId: gone.user.id, type: 'competitionPlacement' } })).toBe(
+        1,
+      );
+      expect(await showRow(show.id)).toMatchObject({
+        status: 'completed',
+        stagedOrdering: null,
+        prizeEscrow: 0,
+        feeEscrow: 0,
+      });
+    };
+    await settledOnce();
+
+    await expect(runQuarantinedShow(show.id, { actor })).rejects.toMatchObject({ code: 'showNotQuarantined' });
+    await runAt(show, new Date(runNight.getTime() + 3 * dayMs));
+    await settledOnce();
+  }, 120000);
+
+  it("the owner's Run Show pays a recorded place of a quarantined game-run Parade when no entry is left (Equoria-w9jq3)", async () => {
+    const { show, entrants, moneyAfterEntry } = await dueParadeWithEntrants(1, 0, { gameRun: true });
+    const [only] = entrants;
+    await breakGaits(only.horse);
+    const runNight = new Date();
+    await runAt(show, runNight);
+    await quarantineAfterRecording(show, only, runNight);
+    await deleteHorse(only.horse);
+    const actor = { id: only.user.id, role: 'owner' };
+
+    const tested = await testRunQuarantinedShow(show.id, { actor });
+    expect(tested).toMatchObject({ passed: true, prizeToPlacings: entryFee });
+    expect(await runQuarantinedShow(show.id, { actor })).toMatchObject({ status: 'completed', settled: 1 });
+    expect(await gainsOf(entrants, moneyAfterEntry)).toEqual([entryFee]);
     expect(await showRow(show.id)).toMatchObject({
       status: 'completed',
       stagedOrdering: null,

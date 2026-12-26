@@ -13,7 +13,7 @@
 import { describe, it, expect, afterAll } from '@jest/globals';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
-import { testRunQuarantinedShow, runQuarantinedShow } from '../shows/showQuarantineResolution.mjs';
+import { testRunQuarantinedShow, runQuarantinedShow, latestToolUse } from '../shows/showQuarantineResolution.mjs';
 import { diagnoseQuarantinedShow } from '../shows/showQuarantineDiagnosis.mjs';
 import { createBarrierClient, raceBehindLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import {
@@ -127,6 +127,23 @@ describe.each([
     await expectOnlyXp(show, second, 15, secondMoney);
   }, 180_000);
 
+  it("a settled winner whose horse is deleted later is not listed or counted by the owner's tools (Equoria-gs41g)", async () => {
+    const show = await build();
+    const { first, second, third } = await payOnlyTheWinner(show, poisonXp);
+    await deleteHorse(first);
+    await poisonXp(second.horse.id, 0);
+    await poisonXp(third.horse.id, 0);
+    await prisma.show.update({ where: { id: show.showId }, data: { status: 'quarantined', executionAttempts: 3 } });
+    const actor = { id: second.owner.id, role: 'owner' };
+
+    const tested = await testRunQuarantinedShow(show.showId, { actor });
+    expect(tested.placements.map(p => p.placement).sort()).toEqual([2, 3]);
+    expect(await runQuarantinedShow(show.showId, { actor })).toMatchObject({ status: 'completed', settled: 2 });
+    const { after } = await latestToolUse(show.showId);
+    expect(after.settledPlacements.map(p => p.placement).sort()).toEqual([2, 3]);
+    expect(await ownerXp(first.owner.id)).toEqual(once(20));
+  }, 180_000);
+
   it('a recovery that cannot write the experience leaves the placing to the next one, which gives it once', async () => {
     const show = await build();
     const { second, third } = await payOnlyTheWinner(show, poisonXp);
@@ -198,6 +215,16 @@ describe('a gone winner whose own share rounds down to nothing', () => {
     // The retry of a run that died before it could clear the saved ranking.
     await prisma.show.update({ where: { id: state.show.showId }, data: { stagedOrdering: staged } });
     await run(state.show.showId);
+    await expectReturnedOnce(state);
+  }, 180_000);
+
+  it("the owner's Run Show returns it once, and counts the winner", async () => {
+    const state = await goneWinnerOfOneCoin();
+    const { showId } = state.show;
+    await prisma.show.update({ where: { id: showId }, data: { status: 'quarantined', executionAttempts: 3 } });
+    const actor = { id: state.host.id, role: 'owner' };
+    expect(await testRunQuarantinedShow(showId, { actor })).toMatchObject({ passed: true, unpaidPrizeShareToHost: 1 });
+    expect(await runQuarantinedShow(showId, { actor })).toMatchObject({ status: 'completed', settled: 1 });
     await expectReturnedOnce(state);
   }, 180_000);
 
