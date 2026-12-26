@@ -21,8 +21,6 @@ import {
   SalarySummary,
 } from '@/lib/api-client';
 import { takeFromList } from './takeFromList';
-import { groomCareKeys } from './useGroomCare';
-import { horseQueryKeys, invalidateStaffFamiliarity } from './useHorses';
 import { nextActionsKeys } from './useNextActions';
 
 // Query Keys
@@ -139,19 +137,14 @@ export function useAssignGroom() {
     }
   >({
     mutationFn: (data) => groomsApi.assignGroom(data),
-    onSuccess: (_result, { horseId }) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: groomKeys.assignments() });
       queryClient.invalidateQueries({ queryKey: groomKeys.all });
-      // The horse's own page reads its groom from its care status: going straight back must
-      // not say "No groom assigned" (Equoria-hxt2t). So do the reminders to groom.
-      // Familiarity is every horse's, below: not read twice for this one.
-      queryClient.invalidateQueries({
-        queryKey: horseQueryKeys.detail(horseId),
-        predicate: ({ queryKey }) => queryKey[2] !== 'staff-familiarity',
-      });
-      queryClient.invalidateQueries({ queryKey: groomCareKeys.ungroomedToday });
+      // The horse's own page reads its groom from its care status, under ['horses', id]: going
+      // straight back must not say "No groom assigned" (Equoria-hxt2t). So do the stable
+      // list's care counts and every horse's staff familiarity.
+      queryClient.invalidateQueries({ queryKey: ['horses'] });
       queryClient.invalidateQueries({ queryKey: nextActionsKeys.all });
-      void invalidateStaffFamiliarity(queryClient);
     },
     // Equoria-mljz9 — NO hook onError here on purpose. The sole consumer
     // (AssignGroomModal) already surfaces assign failures at the call site via

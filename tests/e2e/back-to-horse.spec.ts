@@ -85,9 +85,10 @@ async function wordsOutsideTheirBox(page: Page, part?: string): Promise<string[]
     const scope = selector
       ? document.querySelector(selector)!
       : (document.querySelector('dialog[open]') ?? document.querySelector('main')!);
-    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+    const walker = document.createTreeWalker(scope);
     while (walker.nextNode()) {
       const text = walker.currentNode;
+      if (text.nodeName !== '#text') continue;
       const words = text.textContent?.trim();
       const parent = text.parentElement!;
       if (!words || !parent.checkVisibility()) continue;
