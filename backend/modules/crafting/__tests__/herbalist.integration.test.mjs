@@ -425,6 +425,36 @@ describe('one press of Make, named by its key', () => {
     expect((await press(maker, key, { clover: 3 })).status).toBe(200);
     expect(await maker.now()).toMatchObject(madeOnce);
   }, 60000);
+
+  it('belongs to one player: the same key from another player makes their own', async () => {
+    const [first, second] = [await player(start), await player(start)];
+    const key = randomUUID();
+    expect((await press(first, key, { clover: 3 })).status).toBe(200);
+    const res = await press(second, key, { clover: 3 });
+    expect({ status: res.status, itemId: res.body.data.item?.itemId }).toEqual({
+      status: 200,
+      itemId: 'sweetCloverBundle',
+    });
+    for (const maker of [first, second]) {
+      expect(await maker.now()).toMatchObject({ ...madeOnce, plants: plantCounts() });
+    }
+  }, 60000);
+
+  it('belongs to one herb: the same key makes a second herb too', async () => {
+    const maker = await player({ settings: { herbPlants: plantCounts({ clover: 3, raspberryLeaf: 3 }) } });
+    const key = randomUUID();
+    expect((await press(maker, key, { clover: 3 })).status).toBe(200);
+    const res = await maker.make('raspberryLeafBlend', { raspberryLeaf: 3 }, 8, { 'Idempotency-Key': key });
+    expect({ status: res.status, itemId: res.body.data.item?.itemId }).toEqual({
+      status: 200,
+      itemId: 'raspberryLeafBlend',
+    });
+    expect(await maker.now()).toMatchObject({
+      money: 87,
+      plants: plantCounts(),
+      items: ['sweetCloverBundle', 'raspberryLeafBlend'],
+    });
+  }, 60000);
 });
 
 describe('an herb in the inventory', () => {
