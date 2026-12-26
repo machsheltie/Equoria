@@ -58,6 +58,7 @@ interface Line {
   paidThisWeek?: boolean;
   canAfford?: boolean;
   feeUnpaid?: boolean;
+  lastDayToPay?: string;
 }
 
 const payLine = ({
@@ -68,6 +69,7 @@ const payLine = ({
   paidThisWeek = false,
   canAfford = true,
   feeUnpaid = false,
+  lastDayToPay,
 }: Line) => ({
   weeklyFee,
   owed,
@@ -76,6 +78,7 @@ const payLine = ({
   paidThisWeek,
   canAfford,
   feeUnpaid,
+  lastDayToPay,
 });
 
 const groomPay = (groomId: number, line: Line) => ({ groomId, ...payLine(line) });
@@ -343,6 +346,38 @@ describe('StaffPage', () => {
     const row = screen.getByTestId('staff-rider-5');
     expect(await within(row).findByText(/Paid this week/)).toBeInTheDocument();
     expect(within(row).getByTestId('pay-rider-5')).toBeDisabled();
+  });
+
+  // Owner ruling Q-DESK-1156 A (Equoria-y4oni): told late, they have all of the next week to pay.
+  it('told late: names the later Saturday, never the end of this week', async () => {
+    const joss = { id: 6, name: 'Joss Hale', firstName: 'Joss', lastName: 'Hale' };
+    const late = { weeklyFee: 100, owed: 100, feeUnpaid: true, lastDayToPay: '2031-03-15' };
+    serveStaff({
+      grooms: [groom(1, 'Alice Thornton'), groom(2, 'Ben Marsh')],
+      groomLines: [groomPay(1, { ...late, lastDayToPay: '2031-03-08' }), groomPay(2, late)],
+      riders: [{ ...rider, ...joss, feeUnpaidSince: '2031-02-23T05:00:00.000Z' }],
+      riderLines: [riderPay(6, late)],
+    });
+    renderPage();
+
+    const later = 'leaves your stable if still unpaid after Saturday, March 15.';
+    const warning = await screen.findByTestId('staff-leaving-warning');
+    await waitFor(() =>
+      expect(warning).toHaveTextContent(`Joss Hale cannot ride until paid, and ${later}`)
+    );
+    expect(warning).toHaveTextContent(`Ben Marsh cannot work until paid, and ${later}`);
+    expect(warning).toHaveTextContent('Alice Thornton was not paid last week');
+    expect(warning).toHaveTextContent(
+      'This groom leaves your stable if this week ends unpaid too.'
+    );
+    for (const row of ['staff-groom-2', 'staff-rider-6']) {
+      expect(screen.getByTestId(row)).toHaveTextContent(
+        /(Ben Marsh|Joss) leaves if still unpaid after Saturday, March 15\./
+      );
+    }
+    expect(screen.getByTestId('staff-groom-1')).toHaveTextContent(
+      'Alice Thornton leaves if this week ends unpaid as well.'
+    );
   });
 
   it('warns about an unpaid rider: not riding until paid, and leaves if this week ends unpaid', async () => {

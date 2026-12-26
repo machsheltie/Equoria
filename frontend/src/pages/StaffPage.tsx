@@ -37,6 +37,8 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Button } from '@/components/ui/button';
 import { ErrorState, InlineError, SectionLoading } from '@/components/ui/state';
 import StaffLevelStars from '@/components/common/StaffLevelStars';
+import { formatDate } from '@/lib/formatDate';
+import { gameDateKey } from '@/lib/gameTime';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { actionMessageFor, priceChangedCopy } from '@/lib/http/actionMessage';
 import '@/styles/staffPage.css';
@@ -111,10 +113,39 @@ const onlyOlderPayLeft = (line: StaffPayLine) =>
   !line.amountOnly && line.owedDue > 0 && line.owedDue === line.amountDue;
 
 /**
+ * The last day to pay someone who does not leave when this week ends: the game was late to say they
+ * were unpaid, so they have a later week to be paid in (owner ruling Q-DESK-1156 A). Null for
+ * everyone else.
+ */
+function laterLastDay(line?: StaffPayLine, weekEndsAt?: string): string | null {
+  if (!line?.lastDayToPay || !weekEndsAt || line.lastDayToPay < gameDateKey(weekEndsAt)) {
+    return null;
+  }
+  return formatDate(line.lastDayToPay, { weekday: 'long', month: 'long', day: 'numeric' });
+}
+
+/** When an unpaid groom or rider leaves, on their own row. */
+const leavesNote = (name: string, laterDay: string | null) => (
+  <p className="text-sm text-[var(--status-warning)]">
+    {laterDay
+      ? `${name} leaves if still unpaid after ${laterDay}.`
+      : `${name} leaves if this week ends unpaid as well.`}
+  </p>
+);
+
+/** The same at the top of the page, for one who has a later week to be paid in. */
+const leavesLater = (name: string, work: 'work' | 'ride', laterDay: string | null) => (
+  <p key={`${work}-${name}`}>
+    <span className="font-semibold">{name}</span> cannot {work} until paid, and leaves your stable
+    if still unpaid after {laterDay}.
+  </p>
+);
+
+/**
  * What a groom's unpaid weeks mean for them. With only older weeks owed they cannot work but do
  * not leave this Sunday (owner rulings Q-DESK-1017 B, Q-DESK-1075 A).
  */
-function groomPayNote(name: string, line: StaffPayLine): React.ReactNode {
+function groomPayNote(name: string, line: StaffPayLine, weekEndsAt?: string): React.ReactNode {
   if (onlyOlderPayLeft(line)) {
     return (
       <p className="text-sm text-[var(--status-warning)]">
@@ -126,11 +157,7 @@ function groomPayNote(name: string, line: StaffPayLine): React.ReactNode {
   if (!line.feeUnpaid && owedAfterThisPress <= 0) return undefined;
   return (
     <>
-      {line.feeUnpaid && (
-        <p className="text-sm text-[var(--status-warning)]">
-          {name} leaves if this week ends unpaid as well.
-        </p>
-      )}
+      {line.feeUnpaid && leavesNote(name, laterLastDay(line, weekEndsAt))}
       {owedAfterThisPress > 0 && (
         <p className="text-sm text-[var(--status-warning)]">
           {coins(owedAfterThisPress)} EQ for older weeks is still owed. {name} cannot work until it
@@ -225,11 +252,32 @@ const StaffPage: React.FC = () => {
   const riderPayFor = (riderId: number) =>
     riderPay.data?.riders.find((entry) => entry.riderId === riderId);
 
-  const leavingSoon = (grooms.data ?? []).filter((groom) => {
+  const groomLaterDay = (groomId: number) =>
+    laterLastDay(groomPayFor(groomId), groomPay.data?.weekEndsAt);
+  const riderLaterDay = (riderId: number) =>
+    laterLastDay(riderPayFor(riderId), riderPay.data?.weekEndsAt);
+
+  const unpaidGrooms = (grooms.data ?? []).filter((groom) => {
     const pay = groomPayFor(groom.id);
     return pay?.feeUnpaid && !onlyOlderPayLeft(pay);
   });
-  const ridersLeavingSoon = (riders.data ?? []).filter((rider) => Boolean(rider.feeUnpaidSince));
+  const unpaidRiders = (riders.data ?? []).filter((rider) => Boolean(rider.feeUnpaidSince));
+  const leavingSoon = unpaidGrooms.filter((groom) => !groomLaterDay(groom.id));
+  const ridersLeavingSoon = unpaidRiders.filter((rider) => !riderLaterDay(rider.id));
+  const leavingLater = [
+    ...unpaidGrooms
+      .filter((groom) => groomLaterDay(groom.id))
+      .map((groom) => leavesLater(groom.name, 'work', groomLaterDay(groom.id))),
+    ...unpaidRiders
+      .filter((rider) => riderLaterDay(rider.id))
+      .map((rider) =>
+        leavesLater(
+          rider.name || `${rider.firstName} ${rider.lastName}`,
+          'ride',
+          riderLaterDay(rider.id)
+        )
+      ),
+  ];
 
   const emptyRoll = (title: string, description: string, label: string, to: string) => (
     <EmptyState
@@ -258,7 +306,7 @@ const StaffPage: React.FC = () => {
         The pay week for grooms and riders ends Saturday night at midnight (Eastern).
       </p>
 
-      {(leavingSoon.length > 0 || ridersLeavingSoon.length > 0) && (
+      {unpaidGrooms.length + unpaidRiders.length > 0 && (
         <div
           role="alert"
           data-testid="staff-leaving-warning"
@@ -291,6 +339,7 @@ const StaffPage: React.FC = () => {
                 your stable if this week ends unpaid too.
               </p>
             )}
+            {leavingLater}
           </div>
         </div>
       )}
@@ -359,7 +408,11 @@ const StaffPage: React.FC = () => {
                           payUnavailable(groomPay.isPending)
                         )
                       }
-                      note={pay && !pay.amountOnly ? groomPayNote(groom.name, pay) : undefined}
+                      note={
+                        pay && !pay.amountOnly
+                          ? groomPayNote(groom.name, pay, groomPay.data?.weekEndsAt)
+                          : undefined
+                      }
                     />
                   );
                 })}
@@ -432,11 +485,9 @@ const StaffPage: React.FC = () => {
                         )
                       }
                       note={
-                        rider.feeUnpaidSince ? (
-                          <p className="text-sm text-[var(--status-warning)]">
-                            {rider.firstName} leaves if this week ends unpaid as well.
-                          </p>
-                        ) : undefined
+                        rider.feeUnpaidSince
+                          ? leavesNote(rider.firstName, riderLaterDay(rider.id))
+                          : undefined
                       }
                     />
                   );

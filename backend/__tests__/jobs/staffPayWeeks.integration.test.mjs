@@ -1,6 +1,6 @@
 /**
- * Unpaid grooms and riders leave even when the server missed a Sunday (Equoria-82zoc), and a pass
- * that fails is recorded as failed and made up (Equoria-qpqb3).
+ * Unpaid weeks count even when the server missed a Sunday (Equoria-82zoc), with a full week to pay
+ * after the message (Q-DESK-1156 A), and a failed pass is recorded and made up (Equoria-qpqb3).
  *
  * Real DB, real scheduled jobs through the real cron service, real hire dates and pay rows, real
  * Pay Groom and Pay Rider routes. The staff here were on the job from long ago or from a named
@@ -130,6 +130,7 @@ const kinds = {
     pay: grooms.pay,
     paidWeek: grooms.paidWeek,
     missedWeek: grooms.missedWeeks,
+    toldEachSunday: grooms.toldEachSunday,
   },
   rider: {
     missed: 'missed',
@@ -156,6 +157,7 @@ const kinds = {
     pay: riders.pay,
     paidWeek: (player, rider, week) => riders.payRow(player, rider, week, 'paid'),
     missedWeek: riders.missedWeek,
+    toldEachSunday: riders.toldEachSunday,
   },
 };
 const makePlayer = money => groomSide.makePlayer(money);
@@ -202,33 +204,29 @@ describe.each(Object.keys(kinds))('a %s nobody pays', name => {
     for (const sunday of [weeksAgo(3), weeksAgo(2), weeksAgo(1), thisWeek()]) {
       const report = await settleStaffPayWeeks(dayOf(sunday, 0), { userId: player.id });
       expect(report.failed).toEqual([]);
+      await kind.toldEachSunday(player);
       seen.push(await stateOf(kind, staff));
     }
-
     expect(seen).toEqual([inGoodStanding, unpaidSince(weeksAgo(3)), left, left]);
     expect(await noticesOf(player)).toEqual([kind.unpaidNotice, kind.leftNotice]);
     expect(await moneyOf(player)).toBe(1000);
   }, 60000);
 
-  it('the server missed the Sunday that would have marked it: the weeks are settled in order, and it leaves', async () => {
+  it('the server missed the Sunday that would have marked it: both weeks are owed, and it stays', async () => {
     const player = await makePlayer();
     const staff = await kind.make(player, hiredInWeek(3));
 
     await dailyJob();
-
-    expect(await stateOf(kind, staff)).toEqual(left);
-    expect(await kind.rows(player)).toEqual([
-      ['arrearsWrittenOff', keyOf(weeksAgo(2))],
-      [kind.left, keyOf(ended())],
-    ]);
-    // One plain notice: that it left, not first that it cannot work.
-    expect(await noticesOf(player)).toEqual([kind.leftNotice]);
-    expect(await moneyOf(player)).toBe(1000);
-
-    const before = await kind.rows(player);
     await sundayJob();
-    expect(await kind.rows(player)).toEqual(before);
-    expect(await noticesOf(player)).toEqual([kind.leftNotice]);
+
+    expect(await stateOf(kind, staff)).toEqual(unpaidSince(weeksAgo(2)));
+    expect(await kind.rows(player)).toEqual([
+      [kind.missed, keyOf(weeksAgo(2))],
+      [kind.missed, keyOf(ended())],
+    ]);
+    // Q-DESK-1156 A (it left at once before): told only now, so the player has a full week to pay.
+    expect(await noticesOf(player)).toEqual([kind.unpaidNotice]);
+    expect(await moneyOf(player)).toBe(1000);
   }, 60000);
 
   it('marked on time, then the server missed the next Sundays: it left at the first of them', async () => {
@@ -252,12 +250,11 @@ describe.each(Object.keys(kinds))('a %s nobody pays', name => {
 
     const reports = await Promise.all([1, 2].map(() => settleStaffPayWeeks(new Date(), { userId: player.id })));
 
-    expect(await stateOf(kind, staff)).toEqual(left);
+    expect(await stateOf(kind, staff)).toEqual(unpaidSince(weeksAgo(2)));
     expect(await kind.rows(player)).toHaveLength(2);
-    expect(await noticesOf(player)).toEqual([kind.leftNotice]);
-    // The loser may find it already gone; nothing is settled twice.
+    expect(await noticesOf(player)).toEqual([kind.unpaidNotice]);
     const side = name === 'groom' ? 'grooms' : 'riders';
-    expect(reports.reduce((sum, report) => sum + report[side].released, 0)).toBe(1);
+    expect(reports.reduce((sum, report) => sum + report[side].graced, 0)).toBe(1);
   }, 60000);
 });
 
@@ -319,7 +316,7 @@ describe.each(Object.keys(kinds))('a %s whose player pays', name => {
     expect(await noticesOf(player)).toEqual([kind.unpaidNotice]);
   }, 60000);
 
-  it('told of the old week only now, and the week just ended is unpaid: stays; unpaid another week: leaves', async () => {
+  it('told of the old week only now, and the week just ended is unpaid: this week too costs nothing, the next does', async () => {
     const player = await makePlayer();
     const staff = await kind.make(player, hiredInWeek(4));
     await kind.paidWeek(player, staff, weeksAgo(2));
@@ -328,8 +325,11 @@ describe.each(Object.keys(kinds))('a %s whose player pays', name => {
     expect(await stateOf(kind, staff)).toEqual(unpaidSince(weeksAgo(3)));
     expect(await noticesOf(player)).toEqual([kind.unpaidNotice]);
 
-    const nextSunday = await settleStaffPayWeeks(dayOf(weeksAgo(-1), 0), { userId: player.id });
-    expect(nextSunday.failed).toEqual([]);
+    await settleStaffPayWeeks(dayOf(weeksAgo(-1), 0), { userId: player.id });
+    expect((await stateOf(kind, staff)).onStaff).toBe(true);
+    const nextWeeksRun = await gameRan(dayOf(weeksAgo(-1), 0));
+    await settleStaffPayWeeks(dayOf(weeksAgo(-2), 0), { userId: player.id });
+    await prisma.cronRunLog.delete({ where: { id: nextWeeksRun.id } });
     expect(await stateOf(kind, staff)).toEqual(left);
     expect(await noticesOf(player)).toEqual([kind.unpaidNotice, kind.leftNotice]);
   }, 60000);
@@ -461,22 +461,22 @@ describe.each(Object.keys(kinds))('a %s nobody paid, around time given back', na
   // Hired four weeks ago; no Sunday since was settled.
   it.each([
     [
-      'an hour in an old week: every week counts, it leaves',
+      'an hour in an old week: every week counts',
       () => [[dayOf(weeksAgo(3), 2), new Date(dayOf(weeksAgo(3), 2).getTime() + hour)]],
       now,
-      () => [left, [weeksAgo(3), weeksAgo(2)]],
+      () => [unpaidSince(weeksAgo(3)), [weeksAgo(3), weeksAgo(2), ended()]],
     ],
     [
-      'an hour over the Sunday that failed: every week counts, it leaves',
+      'an hour over the Sunday that failed: every week counts',
       () => [[new Date(weeksAgo(2).getTime() - hour / 2), new Date(weeksAgo(2).getTime() + hour / 2)]],
       now,
-      () => [left, [weeksAgo(3), weeksAgo(2)]],
+      () => [unpaidSince(weeksAgo(3)), [weeksAgo(3), weeksAgo(2), ended()]],
     ],
     [
       'Friday to the Wednesday 12 days on: one week given back, the two it touched had 9 days between them',
       () => [[dayOf(weeksAgo(3), 5), dayOf(ended(), 3)]],
       now,
-      () => [left, [weeksAgo(3), ended()]],
+      () => [unpaidSince(weeksAgo(3)), [weeksAgo(3), ended()]],
     ],
     [
       'Wednesday to the Friday 16 days on: two weeks given back, only the last counts',
@@ -542,6 +542,7 @@ describe.each(Object.keys(kinds))('a %s in the week the clocks change', name => 
       const justBefore = new Date(new Date(sunday).getTime() - 10 * 60 * 1000);
       expect((await settleStaffPayWeeks(justBefore, { userId: player.id })).failed).toEqual([]);
       expect((await stateOf(kind, staff)).unpaidSince).toBe(gameDateKey(new Date(weekStarts[0])));
+      await kind.toldEachSunday(player);
       expect((await settleStaffPayWeeks(new Date(sunday), { userId: player.id })).failed).toEqual([]);
 
       expect(await stateOf(kind, staff)).toEqual(left);
@@ -573,18 +574,13 @@ describe('a server that starts', () => {
 
     await startServerOnce();
     const settled = await everything();
+    const bothWeeks = kind => [weeksAgo(2), ended()].map(week => [kind.missed, keyOf(week)]);
     expect(settled).toEqual([
-      left,
-      left,
-      [
-        ['arrearsWrittenOff', keyOf(weeksAgo(2))],
-        ['terminatedNonPayment', keyOf(ended())],
-      ],
-      [
-        ['arrearsWrittenOff', keyOf(weeksAgo(2))],
-        ['releasedNonPayment', keyOf(ended())],
-      ],
-      ['groomReleased', 'riderReleased'],
+      unpaidSince(weeksAgo(2)),
+      unpaidSince(weeksAgo(2)),
+      bothWeeks(kinds.groom),
+      bothWeeks(kinds.rider),
+      ['groomFeeUnpaid', 'riderFeeUnpaid'],
       1000,
     ]);
 
@@ -618,25 +614,28 @@ describe.each(Object.keys(kinds))('a %s pass that fails (Equoria-qpqb3)', name =
     expect(failedRun.status).toBe('error');
     expect(failedRun.errorMessage).toContain(kind.pass);
     expect(failedRun.errorMessage).not.toContain(kind.otherPass);
-    expect(await stateOf(other, read)).toEqual(left);
-    expect((await stateOf(kind, unread)).onStaff).toBe(true);
+    expect(await stateOf(other, read)).toEqual(unpaidSince(weeksAgo(2)));
+    expect(await stateOf(kind, unread)).toEqual(inGoodStanding);
     expect(await kind.rows(player)).toEqual([]);
 
     await dailyJob();
 
     expect((await lastRun('staffPayCatchUp')).status).toBe('success');
-    expect(await stateOf(kind, unread)).toEqual(left);
+    expect(await stateOf(kind, unread)).toEqual(unpaidSince(weeksAgo(2)));
     expect(await kind.rows(player)).toEqual([
-      ['arrearsWrittenOff', keyOf(weeksAgo(2))],
-      [kind.left, keyOf(ended())],
+      [kind.missed, keyOf(weeksAgo(2))],
+      [kind.missed, keyOf(ended())],
     ]);
-    expect((await noticesOf(player)).sort()).toEqual([kind.leftNotice, other.leftNotice].sort());
+    expect((await noticesOf(player)).sort()).toEqual([kind.unpaidNotice, other.unpaidNotice].sort());
     expect(await stateOf(kind, broken)).toEqual(inGoodStanding);
   }, 60000);
 
   it('one of them cannot be settled: none of its weeks is, the rest are, and the next run finishes', async () => {
     const player = await makePlayer();
-    const refused = await kind.make(player, hiredInWeek(3));
+    // Told long ago, and paid a later week since: owed for one more week, then it leaves.
+    const refused = await kind.make(player, hiredInWeek(5));
+    await kind.missedWeek(player, refused, weeksAgo(4));
+    await kind.paidWeek(player, refused, weeksAgo(2));
     const settled = await kind.make(player, hiredInWeek(2));
     const trigger = `refuseSettling_${randomBytes(4).toString('hex')}`;
     await prisma.$executeRawUnsafe(`
@@ -660,7 +659,8 @@ describe.each(Object.keys(kinds))('a %s pass that fails (Equoria-qpqb3)', name =
       take: 1,
     });
     expect(recorded.summary).toMatchObject({ staffId: refused.id, userId: player.id, weekKey: keyOf(ended()) });
-    expect(await stateOf(kind, refused)).toEqual(inGoodStanding);
+    expect(await stateOf(kind, refused)).toEqual(unpaidSince(weeksAgo(4)));
+    expect((await kind.rows(player)).map(([, week]) => week)).not.toContain(keyOf(weeksAgo(3)));
     expect(await stateOf(kind, settled)).toEqual(unpaidSince(ended()));
     expect(await noticesOf(player)).toEqual([kind.unpaidNotice]);
 

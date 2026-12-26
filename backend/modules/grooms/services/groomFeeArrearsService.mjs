@@ -9,10 +9,13 @@
  * (Q-DESK-1050 A). A groom cannot work until every owed week is paid (Q-DESK-1017 B). A groom
  * already unpaid for an earlier week, whose next week also ends unpaid, leaves for the
  * grooms-for-hire pool and its debts are written off; if the player has paid a LATER week
- * meanwhile, it stays (Q-DESK-1075 A). It also stays when the player went on paying and the game
- * had not yet told them of the earlier week when the next unpaid one began: the server missed that
- * Sunday (Equoria-82zoc). When the player paid nothing after it, both weeks are settled together
- * and the groom leaves, told only that it left.
+ * meanwhile, it stays (Q-DESK-1075 A).
+ *
+ * A FULL WEEK TO PAY (Q-DESK-1156 A, Equoria-y4oni). A groom never leaves for a week the player
+ * did not have in full after the game's message (unpaidStaffWarning.mjs in the staff module). When
+ * the game was late with it (the server missed that Sunday, or the pass failed), every week that
+ * ended meanwhile is owed and the groom stays; it leaves only when the whole week after the message
+ * ends unpaid too. So one run never both marks a groom and sends it away.
  *
  * THE UNPAID MARK, `Groom.feeUnpaidSince`: set means some week is owed and the groom cannot work.
  * What is written here only fills an EMPTY mark, with the week being settled; it never moves a set
@@ -32,6 +35,7 @@ import {
   arrearsWrittenOffStatus,
   calculateWeeklyFee,
 } from './groomFeeBasisService.mjs';
+import { hadFullWeekBeforePayday, hadFullWeekToPay, lastDayToPay } from '../../staff/index.mjs';
 import {
   engagementEndReasons,
   groomFeeUnpaidNotificationType,
@@ -80,32 +84,15 @@ async function hiredAtTx(tx, groom) {
   return open?.startedAt ?? null;
 }
 
-/**
- * Is every earlier owed week one the game told the player about too late (Equoria-82zoc)? True
- * when each was written down only after `payWeekStart` had begun, and the player paid a week after
- * it. On time, a week is written down the Sunday it ends, so this is only ever a Sunday the server
- * missed.
- */
-async function toldTooLateTx(tx, groom, userId, payWeekStart) {
-  const owed = await tx.groomSalaryPayment.findMany({
+/** The weeks before `payWeekStart` this player owes the groom for, and when each was told. */
+function owedBeforeTx(tx, groom, userId, payWeekStart) {
+  return tx.groomSalaryPayment.findMany({
     where: {
       ...weeklyRows(groom, userId, { lt: payWeekStart }),
       status: { in: [...arrearsOwedStatuses] },
     },
     select: { paymentDate: true, createdAt: true },
   });
-  if (owed.length === 0 || owed.some(row => row.createdAt < payWeekStart)) {
-    return false;
-  }
-  const lastPaid = await tx.groomSalaryPayment.findFirst({
-    where: { ...weeklyRows(groom, userId, { lt: payWeekStart }), status: 'paid' },
-    orderBy: { paymentDate: 'desc' },
-    select: { paymentDate: true },
-  });
-  return (
-    lastPaid !== null &&
-    owed.every(row => lastPaid.paymentDate >= getPayWeekEnd(getPayWeekStart(row.paymentDate)))
-  );
 }
 
 /** Nothing to collect or mark for the week: it was paid, or the hire inside it paid it. */
@@ -119,9 +106,10 @@ async function weekIsCoveredTx(tx, groom, userId, payWeekStart) {
 
 /**
  * One pay row for a week nobody paid. Dated with the pay week it records, not the moment it was
- * written, so the week can always be read back off it (Equoria-bgdfb).
+ * written, so the week can always be read back off it (Equoria-bgdfb). `createdAt` is when the
+ * player was told: the message is sent in the same transaction (Equoria-y4oni).
  */
-export function recordUnpaidWeekTx(tx, { groom, userId, payWeekStart, status }) {
+export function recordUnpaidWeekTx(tx, { groom, userId, payWeekStart, status, now = new Date() }) {
   return tx.groomSalaryPayment.create({
     data: {
       groomId: groom.id,
@@ -131,6 +119,7 @@ export function recordUnpaidWeekTx(tx, { groom, userId, payWeekStart, status }) 
       weekKey: payWeekKey(payWeekStart),
       paymentType: 'weeklySalary',
       status,
+      createdAt: now,
     },
   });
 }
@@ -211,15 +200,15 @@ export async function payWeekGivenBackTx(tx, payWeekStart) {
  * changes nothing. So is a week an outage time-back gave back: nothing came due in it.
  *
  * @param {Object} tx
- * @param {{groom: Object, userId: string, payWeekStart: Date, lettingGo?: boolean, now?: Date}}
- *   params - `lettingGo`: the player is letting the groom go, so the week is recorded with no
- *   notice, mark or pointer
+ * @param {{groom: Object, userId: string, payWeekStart: Date, lettingGo?: boolean, justTold?: boolean,
+ *   now?: Date}} params - `lettingGo`: the player is letting the groom go, so the week is recorded
+ *   with no notice, mark or pointer; `justTold`: marked by this very run, so it stays
  * @returns {Promise<{outcome: 'noLongerOnStaff'|'alreadyPaid'|'hiredThatWeek'|'alreadySettled'|
- *   'leftForHirePool'|'cannotWork', notice: {type: string, payload: Object}|null}>}
+ *   'leftForHirePool'|'cannotWork', notice: {id?: number, type: string, payload: Object}|null}>}
  */
 export async function settleGroomWeekTx(
   tx,
-  { groom, userId, payWeekStart, lettingGo = false, now = new Date() },
+  { groom, userId, payWeekStart, lettingGo = false, justTold = false, now = new Date() },
 ) {
   if (!groom.isActive) {
     return nothingDone('noLongerOnStaff');
@@ -243,13 +232,15 @@ export async function settleGroomWeekTx(
     return nothingDone('alreadySettled');
   }
   // Before the next check: a groom unpaid since an earlier week leaves even when this week's
-  // payday also failed. Not when the player has paid a later week (Q-DESK-1075 A).
-  if (hasFullUnpaidWeek(groom.feeUnpaidSince, payWeekStart)) {
+  // payday also failed. Not when the player has paid a later week (Q-DESK-1075 A), nor when the
+  // message came too late to leave them all of this week to pay (Q-DESK-1156 A).
+  if (!justTold && hasFullUnpaidWeek(groom.feeUnpaidSince, payWeekStart)) {
     const paidLater = await tx.groomSalaryPayment.findFirst({
       where: { ...weeklyRows(groom, userId, { gte: getPayWeekEnd(payWeekStart) }), status: 'paid' },
       select: { id: true },
     });
-    if (!paidLater && !(await toldTooLateTx(tx, groom, userId, payWeekStart))) {
+    const owed = await owedBeforeTx(tx, groom, userId, payWeekStart);
+    if (!paidLater && hadFullWeekToPay(owed, payWeekStart)) {
       return sendUnpaidGroomAwayTx(tx, { groom, userId, payWeekStart, notify: !lettingGo, now });
     }
   }
@@ -263,53 +254,85 @@ export async function settleGroomWeekTx(
 
 /**
  * The owner's manual payday could not take a RUNNING week's pay: mark the groom, or send it away
- * when an earlier week is unpaid too. A second failure in the same week changes nothing and is
- * recorded as `missedGracePeriod`, which is not a debt.
+ * when an earlier week is unpaid too and the player has had a full week since the message. A groom
+ * that stays for want of that week owes this one as well. A second failure in the same week changes
+ * nothing and is recorded as `missedGracePeriod`, which is not a debt.
  */
-async function applyUnpaidPaydayTx(tx, { groom, userId, payWeekStart }) {
+async function applyUnpaidPaydayTx(tx, { groom, userId, payWeekStart, now }) {
   if (!groom.isActive || (await weekIsCoveredTx(tx, groom, userId, payWeekStart))) {
     return nothingDone('covered');
   }
-  if (hasFullUnpaidWeek(groom.feeUnpaidSince, payWeekStart)) {
-    return sendUnpaidGroomAwayTx(tx, { groom, userId, payWeekStart });
+  const unpaidBefore = hasFullUnpaidWeek(groom.feeUnpaidSince, payWeekStart);
+  if (unpaidBefore) {
+    const owed = await owedBeforeTx(tx, groom, userId, payWeekStart);
+    if (hadFullWeekBeforePayday(owed, payWeekStart, now)) {
+      return sendUnpaidGroomAwayTx(tx, { groom, userId, payWeekStart });
+    }
   }
   const notice = await markUnpaidTx(tx, { groom, userId, payWeekStart });
   await recordUnpaidWeekTx(tx, {
     groom,
     userId,
     payWeekStart,
-    status: notice ? 'missedInsufficientFunds' : 'missedGracePeriod',
+    status: notice || unpaidBefore ? 'missedInsufficientFunds' : 'missedGracePeriod',
+    now,
   });
   return { outcome: 'cannotWork', notice };
 }
 
 /**
- * Settle several ended pay weeks for one groom, oldest first, in the caller's transaction, stopping
- * once the groom has left: the same result as settling each on its own Sunday (Equoria-82zoc). A
- * groom marked and sent away in one go gets one notice, that it left.
+ * Name the last day to pay in a "not paid" notice just written. It depends on the weeks settled
+ * with it, so it is worked out after the last of them.
+ */
+async function nameLastDayTx(tx, { groom, userId, notice }) {
+  const thisWeek = getPayWeekStart(new Date());
+  const lastDay = lastDayToPay({
+    owed: await owedBeforeTx(tx, groom, userId, thisWeek),
+    unpaidSince: groom.feeUnpaidSince,
+    thisWeekPaid: await weekIsCoveredTx(tx, groom, userId, thisWeek),
+  });
+  const payload = { ...notice.payload, lastDayToPay: lastDay };
+  await tx.notification.update({ where: { id: notice.id }, data: { payload } });
+  return { ...notice, payload };
+}
+
+/**
+ * Settle ended pay weeks for one groom, oldest first, in the caller's transaction, stopping once
+ * the groom has left (Equoria-82zoc). A groom marked here stays, whatever the weeks after: the
+ * player has only now been told (Q-DESK-1156 A).
  *
  * @param {Object} tx
  * @param {{groom: Object, userId: string, payWeeks: Date[]}} params - `groom`: the locked row
  * @param {(payWeekStart: Date) => void} onWeek - told which week is being settled
  */
-async function settleGroomWeeksTx(tx, { groom, userId, payWeeks }, onWeek) {
+async function settleGroomWeeksTx(tx, { groom, userId, payWeeks }, onWeek = () => {}) {
   let current = groom;
   let notice = null;
+  let outcome = 'alreadySettled';
   for (const payWeekStart of payWeeks) {
     onWeek(payWeekStart);
-    const done = await settleGroomWeekTx(tx, { groom: current, userId, payWeekStart });
+    const done = await settleGroomWeekTx(tx, {
+      groom: current,
+      userId,
+      payWeekStart,
+      justTold: notice !== null,
+    });
     if (done.outcome === 'leftForHirePool') {
-      if (notice) {
-        await tx.notification.delete({ where: { id: notice.id } });
-      }
       return done;
     }
+    outcome = done.outcome;
     if (done.notice) {
       notice = done.notice;
       current = { ...current, feeUnpaidSince: payWeekStart };
     }
   }
-  return { outcome: notice ? 'cannotWork' : 'settled', notice };
+  if (!notice) {
+    return { outcome, notice };
+  }
+  return {
+    outcome: 'cannotWork',
+    notice: await nameLastDayTx(tx, { groom: current, userId, notice }),
+  };
 }
 
 /** The live nudge for a stored notice, once its transaction has committed. Never throws. */
@@ -326,11 +349,13 @@ function announceAfterCommit(userId, notice) {
  *   locked row decides. `payWeeks` (ended weeks only): the weeks to settle, oldest first, when
  *   the server missed some; else `payWeekStart` alone. All of them are settled or none is.
  * @param {Date} payWeekStart
- * @param {{endedWeek?: boolean, onFailure?: (groom: Object, error: Error, userId: string,
- *   payWeek: Date) => Promise<void>}} [options] - `endedWeek`: the week is over (the weekly job),
- *   so settle it; else it is still running (the owner's payday was short of coins). `onFailure` records a groom whose
- *   consequence could not be applied, for the owner's payroll diagnostics (Equoria-brh8c). It
- *   must not throw.
+ * @param {{endedWeek?: boolean, passOverGone?: boolean, now?: Date, onFailure?: (groom: Object, error: Error,
+ *   userId: string, payWeek: Date) => Promise<void>}} [options] - `endedWeek`: the week is over
+ *   (the weekly job), so settle it; else it is still running (the owner's payday, run at `now`,
+ *   was short of coins). `passOverGone`: the list was read a while ago, so a groom the player has
+ *   let go since is passed over; else that is a failure.
+ *   `onFailure` records a groom whose consequence could not be applied, for the owner's payroll
+ *   diagnostics (Equoria-brh8c). It must not throw.
  * @returns {Promise<{graced: number, released: number}>} grooms that newly stopped working, and
  *   grooms that left
  */
@@ -338,7 +363,7 @@ export async function handleUnpaidFees(
   userId,
   unpaid,
   payWeekStart,
-  { endedWeek = false, onFailure } = {},
+  { endedWeek = false, passOverGone = false, now = new Date(), onFailure } = {},
 ) {
   const outcome = { graced: 0, released: 0 };
 
@@ -351,10 +376,13 @@ export async function handleUnpaidFees(
           groomIds: [listed.id],
           payWeekStart: payWeeks.at(-1),
           earlierWeeks: payWeeks.slice(0, -1),
-          required: true,
+          required: !passOverGone,
         });
+        if (!groom) {
+          return nothingDone('noLongerOnStaff');
+        }
         if (!endedWeek) {
-          return applyUnpaidPaydayTx(tx, { groom, userId, payWeekStart });
+          return applyUnpaidPaydayTx(tx, { groom, userId, payWeekStart, now });
         }
         return settleGroomWeeksTx(tx, { groom, userId, payWeeks }, settling => {
           week = settling;
@@ -477,7 +505,11 @@ export async function resettleGroomWeekTx(tx, { groomId, userId, payWeekStart })
   if (!groom) {
     return { outcome: 'noLongerOnStaff', afterCommit: null };
   }
-  const { outcome, notice } = await settleGroomWeekTx(tx, { groom, userId, payWeekStart });
+  const { outcome, notice } = await settleGroomWeeksTx(tx, {
+    groom,
+    userId,
+    payWeeks: [payWeekStart],
+  });
   return { outcome, afterCommit: notice ? () => announceAfterCommit(userId, notice) : null };
 }
 

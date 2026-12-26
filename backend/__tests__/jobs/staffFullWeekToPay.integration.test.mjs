@@ -121,9 +121,15 @@ const settle = (player, instant) =>
   });
 const noticesOf = player => prisma.notification.findMany({ where: { userId: player.id }, orderBy: { id: 'asc' } });
 const typesOf = async player => (await noticesOf(player)).map(notice => notice.type);
-const failuresOf = staff =>
+const failuresOf = (staffType, staff) =>
   prisma.cronRunLog.findMany({
-    where: { jobName: 'payrollFailure', summary: { path: ['staffId'], equals: staff.id } },
+    where: {
+      jobName: 'payrollFailure',
+      AND: [
+        { summary: { path: ['staffType'], equals: staffType } },
+        { summary: { path: ['staffId'], equals: staff.id } },
+      ],
+    },
     orderBy: { id: 'asc' },
   });
 
@@ -228,7 +234,7 @@ describe.each(Object.keys(kinds))('a %s nobody pays', name => {
     await settle(player, sunday(3));
     expect(await kind.row(staff)).toMatchObject({ userId: player.id, feeUnpaidSince: null });
     expect(await typesOf(player)).toEqual([kind.unpaidNotice]);
-    expect((await at(sunday(3), () => kind.api.payLine(player, staff))).lastDayToPay).toBeNull();
+    expect(await at(sunday(3), () => kind.api.payLine(player, staff))).not.toHaveProperty('lastDayToPay');
   }, 60000);
 
   it('this week paid before the Sunday job looked: the message names the next Saturday, and it stays till then', async () => {
@@ -262,10 +268,10 @@ describe.each(Object.keys(kinds))('a %s nobody pays', name => {
       for (const day of [0, 1, 2, 3]) {
         await failingRun(time(1, day, 0, 17));
       }
-      expect(await failuresOf(staff)).toHaveLength(1);
+      expect(await failuresOf(name, staff)).toHaveLength(1);
       await refuseWith('refused for another reason');
       await failingRun(time(1, 4, 0, 17));
-      expect(await failuresOf(staff)).toHaveLength(2);
+      expect(await failuresOf(name, staff)).toHaveLength(2);
     } finally {
       await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS "${refuse}" ON "${kind.table}"`);
       await prisma.$executeRawUnsafe(`DROP FUNCTION IF EXISTS "${refuse}"()`);
@@ -301,7 +307,7 @@ describe.each(Object.keys(kinds))('a %s nobody pays', name => {
       take: 1,
     });
     expect(record.status).toBe('success');
-    expect(await failuresOf(staff)).toEqual([]);
+    expect(await failuresOf(name, staff)).toEqual([]);
     expect(await onStaff(staff)).toBe(false);
     expect(await noticesOf(player)).toEqual([]);
     // The first player's was settled all the same.

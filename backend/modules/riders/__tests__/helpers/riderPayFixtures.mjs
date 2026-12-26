@@ -119,6 +119,11 @@ export function createRiderPayFixtures(prefix) {
   return { cleanup, makePlayer, makeRider, assignHorse };
 }
 
+/** The minute the Sunday job tells the player a week that began at `weekStart` went unpaid. */
+const toldOnTime = weekStart =>
+  new Date(startOfGameDayIndex(gameDayIndex(weekStart) + 7).getTime() + 7 * 60 * 1000);
+
+/** One pay row; one for a week nobody paid was written the Sunday it ended. */
 export const payRow = (player, rider, weekStart, status) =>
   prisma.riderSalaryPayment.create({
     data: {
@@ -128,8 +133,18 @@ export const payRow = (player, rider, weekStart, status) =>
       weekKey: riderPayWeekKey(weekStart),
       paymentDate: weekStart,
       status,
+      createdAt: status === 'paid' ? undefined : toldOnTime(weekStart),
     },
   });
+
+/** The runs a test makes write their rows today; these were written the Sunday each week ended. */
+export async function toldEachSunday(player) {
+  const where = { userId: player.id, status: { not: 'paid' } };
+  for (const row of await prisma.riderSalaryPayment.findMany({ where })) {
+    const data = { createdAt: toldOnTime(row.paymentDate) };
+    await prisma.riderSalaryPayment.update({ where: { id: row.id }, data });
+  }
+}
 
 /** `rider` went unpaid for the pay week starting `weekStart`, and that was settled. */
 export async function missedWeek(player, rider, weekStart) {

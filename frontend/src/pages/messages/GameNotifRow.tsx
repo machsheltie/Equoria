@@ -319,10 +319,16 @@ const StaffRetiringRow: React.FC<{ notif: GameNotification; kind: 'groom' | 'rid
   );
 };
 
+/** A date in a pay notice, or null when the notice has none. */
+const payDate = (value: unknown, options: Intl.DateTimeFormatOptions): string | null =>
+  typeof value === 'string' && toValidDate(value) ? formatDate(value, options) : null;
+
 /**
  * The weekly pay moments for staff (grooms: Equoria-ypb7d.3; riders: Equoria-gafyt, owner
  * q111). Authored words only, never the stored type name. Payloads carry the staff
- * member's name and, when they leave, the horses they leave without.
+ * member's name and, when they leave, the horses they leave without. The "not paid" one names its
+ * week and the last day to pay by date, since it can go out, and be read, on any day of any week
+ * (Equoria-y4oni). Older ones carry no last day.
  */
 const StaffPayRow: React.FC<{
   notif: GameNotification;
@@ -335,6 +341,8 @@ const StaffPayRow: React.FC<{
   const work = kind === 'groom' ? 'work' : 'ride';
   const horseNames = retiredGroomHorseNames(p);
   if (event === 'unpaid') {
+    const week = payDate(p.payWeekStart, { month: 'long', day: 'numeric' });
+    const lastDay = payDate(p.lastDayToPay, { weekday: 'long', month: 'long', day: 'numeric' });
     return (
       <GameNotifShell
         notif={notif}
@@ -345,8 +353,10 @@ const StaffPayRow: React.FC<{
         title={name}
         body={
           <p>
-            Was not paid this week and cannot {work}. They leave your stable if next week&rsquo;s
-            pay is missed too.
+            Was not paid{week && ` for the week of ${week}`} and cannot {work}.{' '}
+            {lastDay
+              ? `Pay them by the end of ${lastDay}, or they leave your stable.`
+              : 'They leave your stable if the next week’s pay is missed too.'}
           </p>
         }
       />

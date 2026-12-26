@@ -20,6 +20,8 @@ export function riderPayrollFailureRecorder(source, payWeekStart) {
       staffId: rider.id,
       userId: userId ?? rider.userId ?? null,
       source,
+      // The settlement runs every day and at each start: the same failure is one row.
+      once: source === 'weeklySettlement',
       weekStart: payWeekStart,
       weekKey: riderPayWeekKey(payWeekStart),
       error,

@@ -15,6 +15,10 @@
  * holds { staffType, staffId, userId, source, weekKey, weekStart, stack,
  * commitSha, detail }. Kept 90 days like every cron row.
  *
+ * The settlement tries again every day and at each server start, so the same failure of the same
+ * staff member, week and message is one row, not one a day (`once`, Equoria-y4oni). The job's own
+ * run is recorded as failed each time all the same.
+ *
  * Writing is fail-soft: a failure log must never break the pass it describes.
  */
 
@@ -50,7 +54,8 @@ function describeError(error, message) {
  *
  * @param {{ staffType: 'groom'|'rider', staffId: number, userId?: string|null,
  *   source: string, weekStart?: Date|null, weekKey?: string|null, error?: unknown,
- *   message?: string, detail?: object }} failure
+ *   message?: string, detail?: object, once?: boolean }} failure - `once`: write nothing when
+ *   this failure is already on record
  * @returns {Promise<void>}
  */
 export async function recordPayrollFailure({
@@ -63,10 +68,26 @@ export async function recordPayrollFailure({
   error,
   message,
   detail,
+  once = false,
 }) {
   try {
     const now = new Date();
     const { text, stack } = describeError(error, message);
+    const errorMessage = text.slice(0, 2000);
+    if (once) {
+      const same = { staffType, staffId, userId, source, weekKey };
+      const recorded = await prisma.cronRunLog.findFirst({
+        where: {
+          jobName: payrollFailureJobName,
+          errorMessage,
+          AND: Object.entries(same).map(([key, equals]) => ({ summary: { path: [key], equals } })),
+        },
+        select: { id: true },
+      });
+      if (recorded) {
+        return;
+      }
+    }
     await prisma.cronRunLog.create({
       data: {
         jobName: payrollFailureJobName,
@@ -74,7 +95,7 @@ export async function recordPayrollFailure({
         finishedAt: now,
         status: 'error',
         errorsCount: 1,
-        errorMessage: text.slice(0, 2000),
+        errorMessage,
         summary: {
           staffType,
           staffId,

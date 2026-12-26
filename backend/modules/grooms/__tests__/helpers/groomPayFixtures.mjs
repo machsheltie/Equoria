@@ -157,6 +157,11 @@ export function createGroomPayFixtures(prefix) {
   return { cleanup, makePlayer, makeGroom, engage, showHorse };
 }
 
+/** The minute the Sunday job tells the player a week that began at `weekStart` went unpaid. */
+const toldOnTime = weekStart =>
+  new Date(startOfGameDayIndex(gameDayIndex(weekStart) + 7).getTime() + 7 * 60 * 1000);
+
+/** One pay row; one for a week nobody paid was written the Sunday it ended. */
 export const payRow = (player, groom, weekStart, status, paymentDate = weekStart) =>
   prisma.groomSalaryPayment.create({
     data: {
@@ -167,8 +172,18 @@ export const payRow = (player, groom, weekStart, status, paymentDate = weekStart
       weekKey: keyOf(weekStart),
       paymentType: 'weeklySalary',
       status,
+      createdAt: status === 'paid' ? undefined : toldOnTime(weekStart),
     },
   });
+
+/** The runs a test makes write their rows today; these were written the Sunday each week ended. */
+export async function toldEachSunday(player) {
+  const where = { userId: player.id, status: { not: 'paid' } };
+  for (const row of await prisma.groomSalaryPayment.findMany({ where })) {
+    const data = { createdAt: toldOnTime(row.paymentDate) };
+    await prisma.groomSalaryPayment.update({ where: { id: row.id }, data });
+  }
+}
 
 /** These pay weeks went unpaid, oldest first, and the groom is marked since the first. */
 export async function missedWeeks(player, groom, ...weekStarts) {

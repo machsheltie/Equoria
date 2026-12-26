@@ -20,6 +20,7 @@ import logger from '../../../utils/logger.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { assertShownPrice, InsufficientFundsError } from '../../economy/index.mjs';
 import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
+import { lastDayToPay } from '../../staff/index.mjs';
 import {
   getPreviousRiderPayWeekStart,
   getRiderPayWeekEnd,
@@ -83,7 +84,8 @@ async function paidRiderIds(riderIds, weekStart, client = prisma) {
  * This week's pay state for every rider on the player's roster. `amountDue` is what
  * one press takes: this week's pay, unless already paid, plus every owed week (q142).
  * `paidThisWeek` means nothing at all is due; `amountDue` is then the weekly pay, for the
- * label. `owedDue` is the part of `amountDue` owed from earlier weeks.
+ * label. `owedDue` is the part of `amountDue` owed from earlier weeks. `lastDayToPay` is the last
+ * day an unpaid rider can be paid before they leave ('YYYY-MM-DD'); only an unpaid one has it.
  *
  * @param {string} userId
  * @param {Date} [now]
@@ -107,7 +109,7 @@ export async function getRiderPayStatus(userId, now = new Date(), client = prism
         status: riderArrearsOwedStatus,
         paymentDate: { lt: payWeekStart },
       },
-      select: { riderId: true, amount: true },
+      select: { riderId: true, amount: true, paymentDate: true, createdAt: true },
     }),
   ]);
   const money = user?.money ?? 0;
@@ -130,6 +132,14 @@ export async function getRiderPayStatus(userId, now = new Date(), client = prism
       paidThisWeek,
       canAfford: money >= amountDue,
       feeUnpaid: rider.feeUnpaidSince !== null,
+      ...(rider.feeUnpaidSince && {
+        lastDayToPay: lastDayToPay({
+          owed: owedRows.filter(row => row.riderId === rider.id),
+          unpaidSince: rider.feeUnpaidSince,
+          thisWeekPaid: weekPaid,
+          now,
+        }),
+      }),
     };
   });
   return {
@@ -294,6 +304,7 @@ export async function settleEndedRiderPayWeek(
       results.users++;
       // Decides each rider again on its locked row before marking it.
       const outcome = await handleUnpaidRiders(ownerId, unpaid, weekStart, {
+        passOverGone: true,
         // A rider that could not be settled fails the pass, so the job tries again.
         onFailure: async (rider, error, holderId, week) => {
           results.errors.push(`Rider ${rider.id}: ${error.message}`);

@@ -321,6 +321,7 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
             // deliberately; paying for as many as affordable would be a new rule
             // and is the owner's to make.
             const outcome = await handleUnpaidFees(userId, collected.unpaid, payWeekStart, {
+              now,
               onFailure: recordFailure,
             });
             results.graced += outcome.graced;

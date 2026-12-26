@@ -124,7 +124,9 @@ whole week in which the game was down: no scheduled run on record in it, though
 there are earlier ones, and no career week, coin movement or player request
 either, because a run is logged only when it can be. A server that starts settles
 missed weeks at once, before a time-back can be applied: a week it was down for
-only in part is charged.
+only in part is charged. Settled late, a week never costs the player the groom or
+rider at once: they have one full pay week after the message to pay (owner ruling
+Q-DESK-1156 A, `unpaidStaffWarning.mjs`).
 
 ### Classification (2026-10-06 code survey)
 

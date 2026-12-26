@@ -20,6 +20,8 @@ export function groomPayrollFailureRecorder(source, payWeekStart) {
       staffId: groom.id,
       userId: userId ?? groom.userId ?? null,
       source,
+      // The settlement runs every day and at each start: the same failure is one row.
+      once: source === 'weeklySettlement',
       weekStart: payWeekStart,
       weekKey: gameDateKey(payWeekStart),
       error,

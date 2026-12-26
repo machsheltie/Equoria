@@ -28,6 +28,11 @@ export interface StaffPayLine {
   /** Unpaid from an earlier week: cannot work or ride until paid. */
   feeUnpaid: boolean;
   /**
+   * The last day an unpaid groom or rider can be paid before they leave ('YYYY-MM-DD', Eastern).
+   * After a late message it is in a later week than this one (owner ruling Q-DESK-1156 A).
+   */
+  lastDayToPay?: string;
+  /**
    * Set by the page, never sent by the server: `amountDue` is the amount a refused press named,
    * and the other coin figures are older, so they are not shown until the pay is read again.
    */

@@ -67,6 +67,34 @@ describe('GameNotifRow — staff pay notices', () => {
     expect(text).not.toMatch(/Monday|payday/i);
   });
 
+  // Owner ruling Q-DESK-1156 A (Equoria-y4oni): the message can go out, and be read, on any day, so
+  // it names the unpaid week and the last day to pay by date, never "this week" or "next week".
+  it.each([
+    ['groomFeeUnpaid', { groomName: 'Ben Marsh' }, 'cannot work'],
+    ['riderFeeUnpaid', { riderName: 'Joss Hale' }, 'cannot ride'],
+  ])('%s names the unpaid week and the last day to pay', (type, who, cannot) => {
+    const text = textOf(
+      notice(type, {
+        ...who,
+        payWeekStart: '2026-12-13T05:00:00.000Z',
+        lastDayToPay: '2027-01-02',
+      })
+    );
+    expect(text).toContain(
+      `Was not paid for the week of December 13 and ${cannot}. Pay them by the end of Saturday, January 2, or they leave your stable.`
+    );
+    expect(text).not.toMatch(/this week|next week/i);
+  });
+
+  it('an older message with no last day names its week', () => {
+    const text = textOf(
+      notice('groomFeeUnpaid', { groomName: 'Ben Marsh', payWeekStart: '2026-12-13T05:00:00.000Z' })
+    );
+    expect(text).toContain(
+      'Was not paid for the week of December 13 and cannot work. They leave your stable if the next week’s pay is missed too.'
+    );
+  });
+
   it('shows a departed groom and the horse left without one', () => {
     const left = textOf(
       notice('groomReleased', { groomName: 'Ben Marsh', horses: [{ id: 3, name: 'Comet' }] })

@@ -2,8 +2,9 @@
  * Settling staff pay weeks (Equoria-hc96y; every ended week, Equoria-82zoc).
  *
  * Every ended pay week is settled once, oldest first: a groom or rider left unpaid for one week is
- * marked and cannot work; unpaid for the next as well, it leaves for the hiring pool. Takes no
- * money: Pay Groom and Pay Rider are the player's.
+ * marked and cannot work; unpaid as well for a later week the player had in full after the message,
+ * it leaves for the hiring pool (Q-DESK-1156 A). Takes no money: Pay Groom and Pay Rider are the
+ * player's.
  *
  * Before Equoria-82zoc only the week that had just ended was looked at, once, on Sunday 00:07. A
  * Sunday the server missed, or a pass that failed, was never settled: the player had that week free
