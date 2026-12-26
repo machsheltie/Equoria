@@ -32,12 +32,12 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import '@/styles/settings.css';
 import { ChevronRight, Settings } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import PageHeader from '@/components/layout/PageHeader';
 import { PageContainer } from '@/components/layout/PageContainer';
-import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUpdatePreferences } from '@/hooks/api/useUpdatePreferences';
 import { useUpdateProfile, useChangePassword, useUpdateEmailLoginCode } from '@/hooks/useAuth';
@@ -235,48 +235,36 @@ const SettingsPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen" data-testid="settings-page">
-      <PageContainer variant="content" padded={false} className="pb-12">
+    <div className="settings-page" data-testid="settings-page">
+      <PageContainer variant="content" padded={false} className="settings-page__container">
         <PageHeader
           title="Settings"
           subtitle="Manage your account preferences and application settings."
-          icon={<Settings className="w-5 h-5 text-[var(--gold-400)]" aria-hidden="true" />}
-          className="mb-6"
+          icon={<Settings className="settings-page__icon" aria-hidden="true" />}
+          className="settings-page__header"
         />
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div className="settings-page__sections">
           {/* Sidebar Nav */}
-          <nav
-            className="md:col-span-1 space-y-1"
-            aria-label="Settings sections"
-            data-testid="settings-nav"
-          >
+          <nav className="settings-nav" aria-label="Settings sections" data-testid="settings-nav">
             {sections.map((section) => (
               <button
                 key={section.id}
                 onClick={() => setActiveSection(section.id)}
                 aria-current={activeSection === section.id || undefined}
-                className={cn(
-                  'w-full flex items-center justify-between px-4 py-2.5 rounded-[var(--radius-md)] text-sm font-medium transition-all',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold-bright)]',
-                  activeSection === section.id
-                    ? 'bg-[var(--glass-bg)] text-[var(--gold-light)] border border-[var(--glass-border)]'
-                    : 'text-role-secondary hover:text-[var(--text-primary)] hover:bg-[var(--glass-surface-subtle-bg)]'
-                )}
+                className="settings-nav__item"
                 data-testid={`settings-nav-${section.id}`}
               >
-                <span className="flex items-center gap-2">
+                <span className="settings-nav__label">
                   {section.icon}
                   {section.title}
                 </span>
-                {activeSection === section.id && (
-                  <ChevronRight className="w-3 h-3 text-[var(--gold-light)] opacity-60" />
-                )}
+                {activeSection === section.id && <ChevronRight className="settings-nav__arrow" />}
               </button>
             ))}
           </nav>
 
           {/* Section Content */}
-          <div className="md:col-span-3">
+          <div className="settings-page__section">
             {activeSection === 'account' && (
               <AccountSection
                 username={username}

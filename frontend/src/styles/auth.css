@@ -139,6 +139,10 @@
   line-height: 1.75rem;
 }
 
+.auth-reset__heading.fantasy-header {
+  color: var(--gold-500);
+}
+
 .auth-heading--welcome {
   font-size: var(--text-2xl);
   line-height: 2rem;

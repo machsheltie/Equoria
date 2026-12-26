@@ -11,6 +11,7 @@
  */
 
 import React from 'react';
+import '@/styles/settings.css';
 import { Button } from '@/components/ui/button';
 import { Surface } from '@/components/ui/Surface';
 import { ErrorState, InlineError, SectionLoading } from '@/components/ui/state';
@@ -25,9 +26,9 @@ export const BlockedPlayersSection: React.FC = () => {
   const clear = useClearPlayerBlock();
 
   return (
-    <Surface variant="panel" className="space-y-4" data-testid="settings-blocked">
+    <Surface variant="panel" className="settings-blocked" data-testid="settings-blocked">
       <h2 className="type-section-heading">Muted and Blocked Players</h2>
-      <p className="text-xs text-role-muted">
+      <p className="settings-note text-role-muted">
         Muting hides a player&apos;s forum threads and posts from you, and they are never told.
         Blocking works both ways: neither of you sees the other&apos;s forum threads and posts, and
         neither of you can message the other.
@@ -44,29 +45,28 @@ export const BlockedPlayersSection: React.FC = () => {
       )}
 
       {blocks.isSuccess && blocks.data.players.length === 0 && (
-        <p className="text-sm text-role-secondary">You have not muted or blocked anyone.</p>
+        <p className="settings-copy text-role-secondary">You have not muted or blocked anyone.</p>
       )}
 
       {blocks.isSuccess && blocks.data.players.length > 0 && (
-        <ul
-          className="divide-y divide-[var(--glass-border)]"
-          aria-label="Muted and blocked players"
-        >
+        <ul className="settings-blocked__list" aria-label="Muted and blocked players">
           {blocks.data.players.map((player) => (
             <li
               key={player.userId}
-              className="flex items-center justify-between gap-3 py-3"
+              className="settings-blocked__player"
               data-testid={`blocked-player-${player.userId}`}
             >
-              <span className="min-w-0 break-words text-sm text-role-primary">
+              <span className="settings-blocked__name text-role-primary">
                 {player.username}
-                <span className="ml-2 text-xs text-role-muted">{kindWords[player.kind]}</span>
+                <span className="settings-blocked__kind text-role-muted">
+                  {kindWords[player.kind]}
+                </span>
               </span>
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
-                className="min-h-[44px]"
+                className="settings-blocked__undo"
                 disabled={clear.isPending}
                 pending={clear.isPending && clear.variables === player.userId}
                 aria-label={`${undoWords[player.kind]} ${player.username}`}

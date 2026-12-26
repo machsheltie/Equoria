@@ -21,6 +21,7 @@
  */
 
 import React from 'react';
+import '@/styles/settings.css';
 import { Button } from '@/components/ui/button';
 import { Surface } from '@/components/ui/Surface';
 import { Input, PasswordInput, FormField, Switch } from '@/components/ui/form';
@@ -86,10 +87,10 @@ export const AccountSection: React.FC<AccountSectionProps> = ({
   isChangingPassword,
   changePasswordError,
 }) => (
-  <Surface variant="panel" className="space-y-6" data-testid="settings-account">
+  <Surface variant="panel" className="settings-panel" data-testid="settings-account">
     <h2 className="type-section-heading">Account Settings</h2>
 
-    <div className="space-y-4">
+    <div className="settings-account__profile">
       <FormField label="Username" htmlFor="settings-username">
         {(fieldProps) => (
           <Input
@@ -115,18 +116,15 @@ export const AccountSection: React.FC<AccountSectionProps> = ({
     </div>
 
     {offersEmailLoginCode && (
-      <div
-        className="border-t border-[var(--glass-border)] pt-6"
-        data-testid="settings-email-login-code"
-      >
-        <h3 className="type-label mb-1">Email sign-in codes</h3>
-        <p className="text-sm text-role-secondary mb-4">
+      <div className="settings-account__group" data-testid="settings-email-login-code">
+        <h3 className="type-label settings-account__code-heading">Email sign-in codes</h3>
+        <p className="settings-account__code-copy text-role-secondary">
           Every time you sign in, we&apos;ll email you a short code to enter after your password.
         </p>
-        <div className="flex items-center justify-between gap-4">
+        <div className="settings-account__code-setting">
           <div>
-            <p className="text-sm font-medium text-role-primary">Require email sign-in codes</p>
-            <p className="text-xs text-role-muted" aria-live="polite">
+            <p className="settings-switch__title text-role-primary">Require email sign-in codes</p>
+            <p className="settings-note text-role-muted" aria-live="polite">
               Email sign-in codes are currently {emailLoginCodeEnabled ? 'on' : 'off'}.
             </p>
           </div>
@@ -138,12 +136,12 @@ export const AccountSection: React.FC<AccountSectionProps> = ({
           />
         </div>
         {isUpdatingEmailLoginCode && (
-          <p role="status" className="mt-3 text-sm text-role-secondary">
+          <p role="status" className="settings-account__code-status text-role-secondary">
             Saving email sign-in codes…
           </p>
         )}
         {!isUpdatingEmailLoginCode && emailLoginCodeSuccess && (
-          <p role="status" className="mt-3 text-sm text-role-secondary">
+          <p role="status" className="settings-account__code-status text-role-secondary">
             {emailLoginCodeSuccess}
           </p>
         )}
@@ -156,12 +154,12 @@ export const AccountSection: React.FC<AccountSectionProps> = ({
         through this shell's props — no other section needs that state. It sits
         above Change Password because both are credentials-class acts and this is
         the one the removed Email field used to sit in. */}
-    <div className="border-t border-[var(--glass-border)] pt-6">
+    <div className="settings-account__group">
       <RecoveryAddressSection />
     </div>
 
-    <div className="border-t border-[var(--glass-border)] pt-6">
-      <h3 className="type-label mb-3">Change Password</h3>
+    <div className="settings-account__group">
+      <h3 className="type-label settings-account__password-heading">Change Password</h3>
 
       {!showPasswordForm ? (
         <Button
@@ -175,7 +173,7 @@ export const AccountSection: React.FC<AccountSectionProps> = ({
       ) : (
         <form
           onSubmit={onChangePassword}
-          className="space-y-3"
+          className="settings-form"
           data-testid="settings-password-form"
         >
           <FormField label="Current Password" htmlFor="settings-old-password">
@@ -215,7 +213,7 @@ export const AccountSection: React.FC<AccountSectionProps> = ({
 
           {/* Action placement aligned with the Profile edit form: dismissive
               action first, affirmative action last (closure gate §13.8). */}
-          <div className="flex gap-2 pt-1">
+          <div className="settings-form__actions">
             <Button type="button" variant="outline" onClick={onResetPasswordForm}>
               Cancel
             </Button>

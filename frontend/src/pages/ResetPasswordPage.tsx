@@ -22,6 +22,7 @@ import { resetPasswordMessage } from '@/lib/http/authErrorMessages';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { Button } from '@/components/ui/button';
 import { FormField, PasswordInput } from '@/components/ui/form';
+import '@/styles/auth.css';
 
 const ResetPasswordPage: React.FC = () => {
   const navigate = useNavigate();
@@ -83,13 +84,13 @@ const ResetPasswordPage: React.FC = () => {
 
   // RequirementCheck — met: --status-success token; unmet: --text-muted token (D-11 compliant)
   const RequirementCheck = ({ met, label }: { met: boolean; label: string }) => (
-    <div className="flex items-center gap-1.5 text-xs">
+    <div className="auth-check">
       {met ? (
-        <Check className="w-3 h-3 text-[var(--status-success)]" />
+        <Check className="auth-check__icon auth-check__icon--met" />
       ) : (
-        <X className="w-3 h-3 text-[var(--text-muted)]" />
+        <X className="auth-check__icon" />
       )}
-      <span className={met ? 'text-[var(--status-success)]' : 'text-[var(--text-muted)]'}>
+      <span className={met ? 'auth-check__label auth-check__label--met' : 'auth-check__label'}>
         {label}
       </span>
     </div>
@@ -99,33 +100,26 @@ const ResetPasswordPage: React.FC = () => {
   if (!token) {
     return (
       <AuthLayout>
-        <div className="text-center space-y-5">
-          <div className="flex justify-center">
-            <div
-              className="w-16 h-16 rounded-full flex items-center justify-center"
-              style={{ background: 'var(--status-error)' }}
-            >
-              <XCircle className="w-8 h-8 text-white" />
+        <div className="auth-state auth-state--centered">
+          <div className="auth-medallion-row">
+            <div className="auth-medallion auth-medallion--refused">
+              <XCircle className="auth-medallion__icon auth-medallion__icon--bright" />
             </div>
           </div>
 
-          <div className="space-y-2">
-            <h2 className="fantasy-header text-xl" style={{ color: 'var(--gold-500)' }}>
-              Invalid Reset Link
-            </h2>
-            <p className="text-sm text-[var(--text-primary)]">
-              This password reset link is invalid or has expired.
-            </p>
+          <div className="auth-message">
+            <h2 className="fantasy-header auth-heading auth-reset__heading">Invalid Reset Link</h2>
+            <p className="auth-text">This password reset link is invalid or has expired.</p>
           </div>
 
-          <div className="space-y-2 pt-1">
-            <Button asChild className="w-full">
+          <div className="auth-message auth-actions--spaced">
+            <Button asChild className="auth-button">
               <Link to="/forgot-password">Request New Reset Link</Link>
             </Button>
             <Button
               type="button"
               variant="secondary"
-              className="w-full"
+              className="auth-button"
               onClick={() => navigate('/login')}
             >
               Return to Login
@@ -140,29 +134,22 @@ const ResetPasswordPage: React.FC = () => {
   if (isSuccess) {
     return (
       <AuthLayout>
-        <div className="text-center space-y-5">
-          <div className="flex justify-center">
-            <div
-              className="w-16 h-16 rounded-full flex items-center justify-center magical-glow"
-              style={{
-                background: 'linear-gradient(135deg, var(--gold-primary) 0%, var(--gold-dim) 100%)',
-              }}
-            >
-              <CheckCircle className="w-8 h-8 text-white" />
+        <div className="auth-state auth-state--centered">
+          <div className="auth-medallion-row">
+            <div className="auth-medallion magical-glow">
+              <CheckCircle className="auth-medallion__icon auth-medallion__icon--bright" />
             </div>
           </div>
 
-          <div className="space-y-2">
-            <h2 className="fantasy-header text-xl" style={{ color: 'var(--gold-500)' }}>
-              Password Reset!
-            </h2>
-            <p className="text-sm text-[var(--text-primary)]">
+          <div className="auth-message">
+            <h2 className="fantasy-header auth-heading auth-reset__heading">Password Reset!</h2>
+            <p className="auth-text">
               Your password has been successfully changed. You can now log in with your new
               password.
             </p>
           </div>
 
-          <Button type="button" className="w-full" onClick={() => navigate('/login')}>
+          <Button type="button" className="auth-button" onClick={() => navigate('/login')}>
             Go to Login
           </Button>
         </div>
@@ -173,31 +160,27 @@ const ResetPasswordPage: React.FC = () => {
   // ── Form ─────────────────────────────────────────────────────────────
   return (
     <AuthLayout>
-      <div className="space-y-5">
+      <div className="auth-state">
         {/* Heading */}
-        <div className="text-center space-y-1">
-          <h2 className="fantasy-header text-xl" style={{ color: 'var(--gold-500)' }}>
-            Create New Password
-          </h2>
-          <p className="text-xs text-[var(--text-muted)]">
-            Choose a strong password to secure your account.
-          </p>
+        <div className="auth-heading-group">
+          <h2 className="fantasy-header auth-heading auth-reset__heading">Create New Password</h2>
+          <p className="auth-note">Choose a strong password to secure your account.</p>
         </div>
 
         {/* API error */}
         {error && (
-          <p className="text-role-danger text-sm text-center" role="alert">
+          <p className="auth-refusal text-role-danger" role="alert">
             {resetPasswordMessage(error) ?? 'Failed to reset password. The link may have expired.'}
           </p>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="auth-form">
           {/* New Password — FormField + PasswordInput (Equoria-o5hub.12) */}
-          <div className="space-y-1">
+          <div className="auth-password">
             <FormField label="New Password" htmlFor="password" error={validationErrors.password}>
               {({ id, ...ariaProps }) => (
-                <div className="relative">
-                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--icon-accent)] pointer-events-none z-10" />
+                <div className="auth-field">
+                  <Lock className="auth-field__icon auth-field__icon--raised" />
                   <PasswordInput
                     id={id}
                     name="password"
@@ -205,7 +188,7 @@ const ResetPasswordPage: React.FC = () => {
                     value={formData.password}
                     onChange={handleChange}
                     autoComplete="new-password"
-                    className="pl-10"
+                    className="auth-field__input"
                     {...ariaProps}
                   />
                 </div>
@@ -214,28 +197,22 @@ const ResetPasswordPage: React.FC = () => {
 
             {/* Strength indicator */}
             {formData.password && (
-              <div className="space-y-2 pt-1">
-                <div className="flex items-center gap-2">
-                  <div
-                    className="flex-1 h-1 rounded-full overflow-hidden"
-                    style={{ background: 'var(--glass-surface-subtle-bg)' }}
-                  >
+              <div className="auth-strength">
+                <div className="auth-strength__meter">
+                  <div className="auth-strength__track">
                     <div
-                      className="h-full transition-all duration-300 rounded-full"
+                      className="auth-strength__fill"
                       style={{
                         width: `${(passwordStrength.score / 4) * 100}%`,
                         backgroundColor: passwordStrength.color,
                       }}
                     />
                   </div>
-                  <span
-                    className="text-xs font-medium capitalize"
-                    style={{ color: passwordStrength.color }}
-                  >
+                  <span className="auth-strength__label" style={{ color: passwordStrength.color }}>
                     {passwordStrength.label}
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
+                <div className="auth-checks">
                   <RequirementCheck
                     met={passwordRequirements.minLength}
                     label={`${passwordPolicy.minLength}+ characters`}
@@ -259,8 +236,8 @@ const ResetPasswordPage: React.FC = () => {
             error={validationErrors.confirmPassword}
           >
             {({ id, ...ariaProps }) => (
-              <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--icon-accent)] pointer-events-none z-10" />
+              <div className="auth-field">
+                <Lock className="auth-field__icon auth-field__icon--raised" />
                 <PasswordInput
                   id={id}
                   name="confirmPassword"
@@ -268,25 +245,22 @@ const ResetPasswordPage: React.FC = () => {
                   value={formData.confirmPassword}
                   onChange={handleChange}
                   autoComplete="new-password"
-                  className="pl-10"
+                  className="auth-field__input"
                   {...ariaProps}
                 />
               </div>
             )}
           </FormField>
 
-          <Button type="submit" disabled={isPending} className="w-full mt-1">
+          <Button type="submit" disabled={isPending} className="auth-button">
             {isPending ? 'Resetting...' : 'Reset Password'}
           </Button>
         </form>
 
         {/* Sign in link */}
-        <p className="text-center text-xs text-[var(--text-muted)] pt-1 border-t border-[rgba(30,55,100,0.5)]">
+        <p className="auth-footer-line auth-footer-line--muted">
           Remember your password?{' '}
-          <Link
-            to="/login"
-            className="text-[var(--link-gold)] hover:text-white font-medium transition-colors"
-          >
+          <Link to="/login" className="auth-footer-line__link">
             Sign In
           </Link>
         </p>

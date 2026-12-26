@@ -7,6 +7,7 @@
  */
 
 import React from 'react';
+import '@/styles/settings.css';
 import { Button } from '@/components/ui/button';
 import { Surface } from '@/components/ui/Surface';
 import { InlineError } from '@/components/ui/state';
@@ -39,16 +40,16 @@ export const SoundSection: React.FC<SoundSectionProps> = ({
   playSound,
   saveError,
 }) => (
-  <Surface variant="panel" className="space-y-6" data-testid="settings-sound">
+  <Surface variant="panel" className="settings-panel" data-testid="settings-sound">
     <h2 className="type-section-heading">Sound Settings</h2>
 
-    <p className="text-xs text-role-muted">
+    <p className="settings-note text-role-muted">
       Sound effects are <strong>off by default</strong>. Enable them to hear UI feedback, training
       completion chimes, and celebration sounds for special events. If your system has{' '}
       <em>Reduce Motion</em> enabled, sounds will remain silent regardless of this setting.
     </p>
 
-    <div className="space-y-1">
+    <div className="settings-switches">
       <Toggle
         label="Sound Effects"
         description="Enable UI sounds, cooldown chimes, and celebration audio"
@@ -60,9 +61,9 @@ export const SoundSection: React.FC<SoundSectionProps> = ({
     </div>
 
     {soundEnabled && (
-      <div className="border-t border-[var(--glass-border)] pt-4">
-        <p className="text-xs text-role-muted mb-3">Preview sounds</p>
-        <div className="flex flex-wrap gap-2">
+      <div className="settings-sound__preview">
+        <p className="settings-note settings-sound__prompt text-role-muted">Preview sounds</p>
+        <div className="settings-sound__buttons">
           {previewSounds.map(({ variant, label }) => (
             <Button
               key={variant}

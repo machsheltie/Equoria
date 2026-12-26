@@ -7,6 +7,7 @@
  */
 
 import React from 'react';
+import '@/styles/settings.css';
 import { Surface } from '@/components/ui/Surface';
 import { InlineError } from '@/components/ui/state';
 import { Toggle, type DisplayKey } from './constants';
@@ -26,10 +27,10 @@ function errorBeside(
 }
 
 export const DisplaySection: React.FC<DisplaySectionProps> = ({ display, setDisp, saveError }) => (
-  <Surface variant="panel" className="space-y-6" data-testid="settings-display">
+  <Surface variant="panel" className="settings-panel" data-testid="settings-display">
     <h2 className="type-section-heading">Display Settings</h2>
 
-    <div className="space-y-1">
+    <div className="settings-switches">
       <Toggle
         label="Reduced Motion"
         description="Minimize animations throughout the interface"

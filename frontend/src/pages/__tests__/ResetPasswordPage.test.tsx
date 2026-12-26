@@ -355,11 +355,11 @@ describe('ResetPasswordPage', () => {
       const uppercaseReq = screen.getByText('Uppercase');
       const numberReq = screen.getByText('Number');
 
-      // Tailwind JIT emits the utility as the class name verbatim; check it is present.
-      expect(lengthReq.className).toContain('text-[var(--status-success)]');
-      expect(lowercaseReq.className).toContain('text-[var(--status-success)]');
-      expect(uppercaseReq.className).toContain('text-[var(--status-success)]');
-      expect(numberReq.className).toContain('text-[var(--status-success)]');
+      // The authored met-state class sets the requirement label color.
+      expect(lengthReq.className).toContain('auth-check__label--met');
+      expect(lowercaseReq.className).toContain('auth-check__label--met');
+      expect(uppercaseReq.className).toContain('auth-check__label--met');
+      expect(numberReq.className).toContain('auth-check__label--met');
     });
   });
 

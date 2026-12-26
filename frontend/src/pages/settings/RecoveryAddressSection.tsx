@@ -26,6 +26,7 @@
  */
 
 import React, { useState } from 'react';
+import '@/styles/settings.css';
 import { Mail, ShieldCheck, ShieldAlert, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input, PasswordInput, FormField } from '@/components/ui/form';
@@ -176,21 +177,20 @@ export const RecoveryAddressSection: React.FC = () => {
     }
 
     return (
-      <div className="space-y-4">
+      <div className="settings-recovery__details">
         {/* The standing fact, not a form row. */}
-        <div className="flex items-start gap-2.5">
-          <Mail
-            className="w-4 h-4 mt-0.5 flex-shrink-0 text-[var(--icon-accent)]"
-            aria-hidden="true"
-          />
-          <div className="min-w-0 space-y-1">
-            <p className="text-sm text-role-primary break-words">{status.email}</p>
+        <div className="settings-recovery__address">
+          <Mail className="settings-recovery__mail" aria-hidden="true" />
+          <div className="settings-recovery__identity">
+            <p className="settings-copy settings-recovery__email text-role-primary">
+              {status.email}
+            </p>
             {/* Never colour alone — icon and word together. */}
-            <p className="inline-flex items-center gap-1.5 text-xs text-role-secondary">
+            <p className="settings-recovery__verification text-role-secondary">
               {status.emailVerified ? (
                 <>
                   <ShieldCheck
-                    className="w-3.5 h-3.5 text-[var(--status-success)]"
+                    className="settings-recovery__badge settings-recovery__badge--verified"
                     aria-hidden="true"
                   />
                   <span>Verified</span>
@@ -198,7 +198,7 @@ export const RecoveryAddressSection: React.FC = () => {
               ) : (
                 <>
                   <ShieldAlert
-                    className="w-3.5 h-3.5 text-[var(--status-warning)]"
+                    className="settings-recovery__badge settings-recovery__badge--unverified"
                     aria-hidden="true"
                   />
                   <span>Not yet verified</span>
@@ -212,19 +212,24 @@ export const RecoveryAddressSection: React.FC = () => {
           <div
             role="status"
             data-testid="recovery-address-waiting"
-            className="rounded-[var(--radius-md)] border border-[var(--role-accent-border)] bg-[var(--role-accent-bg)] px-3 py-2.5 space-y-1"
+            className="settings-recovery__waiting"
           >
-            <p className="inline-flex items-center gap-1.5 text-sm text-[var(--role-accent-text)]">
-              <Clock className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
+            <p className="settings-recovery__letter">
+              <Clock
+                className="settings-recovery__badge settings-recovery__clock"
+                aria-hidden="true"
+              />
               <span>
-                A letter is waiting at <strong className="break-words">{waiting.email}</strong>.
+                A letter is waiting at{' '}
+                <strong className="settings-recovery__email">{waiting.email}</strong>.
               </span>
             </p>
-            <p className="text-xs text-role-secondary">
+            <p className="settings-note text-role-secondary">
               Open it from that inbox to finish the move. Until you do,{' '}
-              <span className="break-words">{status.email}</span> is still your way back in.
+              <span className="settings-recovery__email">{status.email}</span> is still your way
+              back in.
             </p>
-            <p className="text-xs text-role-secondary">
+            <p className="settings-note text-role-secondary">
               The link lapses on {formatLapses(waiting.expiresAt)}.
             </p>
             {/* Both of these are real consequences the backend enforces, and a
@@ -232,16 +237,16 @@ export const RecoveryAddressSection: React.FC = () => {
                 revoke pending changes (`revokePendingEmailChanges`), and a
                 second request inside the cooldown answers 429. Saying them here
                 is the difference between a warning and a surprise. */}
-            <p className="text-xs text-role-secondary">
+            <p className="settings-note text-role-secondary">
               Changing your password cancels this move — do that instead if you did not ask for it.
             </p>
             {waiting.resendAvailableAt && (
-              <p className="text-xs text-role-secondary">
+              <p className="settings-note text-role-secondary">
                 Need a new link? You can send one from {formatLapses(waiting.resendAvailableAt)}.
               </p>
             )}
             {!waiting.noticeDelivered && (
-              <p className="text-xs text-role-secondary">
+              <p className="settings-note text-role-secondary">
                 We couldn&rsquo;t send the heads-up to your current address, but the change is
                 waiting all the same.
               </p>
@@ -254,7 +259,7 @@ export const RecoveryAddressSection: React.FC = () => {
             {waiting ? 'Choose a different address' : 'Use a different address'}
           </Button>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-3" noValidate>
+          <form onSubmit={handleSubmit} className="settings-form" noValidate>
             <FormField
               label="New Email Address"
               htmlFor="recovery-new-email"
@@ -305,12 +310,12 @@ export const RecoveryAddressSection: React.FC = () => {
                   recoveryAddressMessage(requestError) ??
                   'That did not work. Check your details and try again.'
                 }
-                className="w-full"
+                className="settings-recovery__error"
               />
             )}
 
             {/* Dismissive first, affirmative last — the panel's own order. */}
-            <div className="flex gap-2 pt-1">
+            <div className="settings-form__actions">
               <Button type="button" variant="outline" onClick={cancelForm} disabled={isSending}>
                 Cancel
               </Button>
@@ -333,13 +338,13 @@ export const RecoveryAddressSection: React.FC = () => {
     <section
       aria-labelledby="recovery-address-heading"
       data-testid="settings-recovery-address"
-      className="space-y-3"
+      className="settings-recovery"
     >
-      <div className="space-y-1">
+      <div className="settings-recovery__heading">
         <h3 id="recovery-address-heading" className="type-label">
           The Way Back In
         </h3>
-        <p className="text-xs text-role-secondary">
+        <p className="settings-note text-role-secondary">
           If you are ever locked out, this is the address Equoria writes to. It stays yours until a
           new one is confirmed.
         </p>

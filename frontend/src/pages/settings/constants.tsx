@@ -8,6 +8,7 @@
  */
 
 import React from 'react';
+import '@/styles/settings.css';
 import { User, Monitor, Volume2, UserX } from 'lucide-react';
 import { Switch } from '@/components/ui/form';
 import type { UserPreferences } from '@/lib/api-client';
@@ -36,13 +37,12 @@ export const Toggle: React.FC<ToggleProps> = ({
   description,
   testId,
 }) => (
-  <label
-    className="flex items-center justify-between py-3 cursor-pointer group"
-    data-testid={testId}
-  >
-    <div className="flex-1 pr-4">
-      <p className="text-sm font-medium text-role-primary">{label}</p>
-      {description && <p className="text-xs text-role-muted mt-0.5">{description}</p>}
+  <label className="settings-switch" data-testid={testId}>
+    <div className="settings-switch__copy">
+      <p className="settings-switch__title text-role-primary">{label}</p>
+      {description && (
+        <p className="settings-note settings-switch__description text-role-muted">{description}</p>
+      )}
     </div>
     <Switch checked={checked} onCheckedChange={onChange} aria-label={label} />
   </label>
@@ -55,11 +55,11 @@ export interface SettingsSection {
 }
 
 export const sections: SettingsSection[] = [
-  { id: 'account', title: 'Account', icon: <User className="w-4 h-4" /> },
-  { id: 'display', title: 'Display', icon: <Monitor className="w-4 h-4" /> },
-  { id: 'sound', title: 'Sound', icon: <Volume2 className="w-4 h-4" /> },
+  { id: 'account', title: 'Account', icon: <User className="settings-nav__icon" /> },
+  { id: 'display', title: 'Display', icon: <Monitor className="settings-nav__icon" /> },
+  { id: 'sound', title: 'Sound', icon: <Volume2 className="settings-nav__icon" /> },
   // Equoria-10fyr (BF-09B-10): undo a mute or block made from a post or message.
-  { id: 'blocked', title: 'Muted & Blocked', icon: <UserX className="w-4 h-4" /> },
+  { id: 'blocked', title: 'Muted & Blocked', icon: <UserX className="settings-nav__icon" /> },
 ];
 
 /**
