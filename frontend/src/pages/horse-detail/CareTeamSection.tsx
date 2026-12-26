@@ -119,7 +119,7 @@ const FamiliarityNote: React.FC<{
             <summary>How today adds up</summary>
             <ul>
               {today.breakdown.map((line) => (
-                <li key={line.key}>{line.label}</li>
+                <li key={`${line.key}-${line.label}`}>{line.label}</li>
               ))}
             </ul>
           </details>

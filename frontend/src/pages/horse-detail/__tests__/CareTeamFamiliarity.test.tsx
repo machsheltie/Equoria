@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
@@ -204,6 +204,33 @@ describe('Care Team familiarity (Equoria-40uae)', () => {
       "Familiarity 12 of 100 · 6 days together · counts with today's grooming"
     );
     expect(note.textContent).not.toMatch(/[+-]\d|undefined|NaN/);
+  });
+
+  // Equoria-prcv0: with the Competitor job a day can be held at 5 and then at the top of the
+  // scale. The server gives both lines the same key.
+  it('lists both limits of one day, each as its own line', async () => {
+    const breakdown = [
+      { key: 'timeTogether', label: 'Time together' },
+      { key: 'competitor', label: 'Competitor' },
+      { key: 'dailyLimit', label: 'Daily limit' },
+      { key: 'dailyLimit', label: 'Top of the scale' },
+    ];
+    const limited = relationships.map((r) =>
+      r.staffType === 'rider' ? { ...r, today: { accrued: true, gain: 3, breakdown } } : r
+    );
+    serve(() => HttpResponse.json({ success: true, data: { horseId: 7, relationships: limited } }));
+    const errors = vi.spyOn(console, 'error');
+    renderTab();
+
+    const note = await screen.findByTestId('care-team-rider-familiarity');
+    await userEvent.click(within(note).getByText('How today adds up'));
+    expect(
+      within(note)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent)
+    ).toEqual(['Time together', 'Competitor', 'Daily limit', 'Top of the scale']);
+    expect(errors.mock.calls.flat().join(' ')).not.toMatch(/same key/);
+    errors.mockRestore();
   });
 
   it('shows nothing for a person with no record yet, and leaves a remembered past trainer off', async () => {
