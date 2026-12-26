@@ -14,7 +14,7 @@ import type { Horse } from './HorseDetailPageTypes';
 import StudStanding from './stud/StudStanding';
 import BreedToStallion from './stud/BreedToStallion';
 import BreedingRequests from './stud/BreedingRequests';
-import { maxBreedingAge, minBreedingAge } from './stud/studBreeding';
+import { maxBreedingAge, minBreedingAge } from '@/lib/horseAgePolicy';
 import VisitorStudSale from './stud/VisitorStudSale';
 import { InlineError } from '@/components/ui/state';
 import { useHorseVisitData } from './horseVisitContext';

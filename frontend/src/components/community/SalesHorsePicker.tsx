@@ -3,9 +3,12 @@
  * Q-DESK-910 A): the player's own horses that are for sale or at stud, and the chosen one
  * as readers will see it. Mount it only while the composer is open in Horse Sales:
  * useHorses reads the whole stable. Posting without a horse always works.
+ *
+ * The words already typed live in the composer, not here, so nothing in the picker may
+ * lead away from the page while there are any (`offerStableLink`).
  */
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { FormField, Select } from '@/components/ui/form';
@@ -24,13 +27,33 @@ function offerWords({ sale, stud }: HorseTerms): string {
   return sale ? 'for sale' : 'at stud';
 }
 
+/** The chosen horse stopped being listed: the player was told, then had a post held back. */
+export type HorseGone = 'told' | 'held';
+
+const goneWords: Record<HorseGone, string> = {
+  told: 'The horse you chose is not for sale or at stud any more, so no horse is chosen.',
+  held: 'Not posted yet: your horse is no longer listed, so press Post Thread again to post without it.',
+};
+
 interface SalesHorsePickerProps {
   value: number | null;
   onChange: (_horseId: number | null) => void;
+  gone: HorseGone | null;
+  onChoiceGone: () => void;
+  offerStableLink: boolean;
 }
 
-export const SalesHorsePicker: React.FC<SalesHorsePickerProps> = ({ value, onChange }) => {
-  const { data: horses, isFetching, refetch } = useHorses();
+export const SalesHorsePicker: React.FC<SalesHorsePickerProps> = ({
+  value,
+  onChange,
+  gone,
+  onChoiceGone,
+  offerStableLink,
+}) => {
+  const { data: horses, isFetching, errorUpdateCount, refetch } = useHorses();
+  const selectRef = useRef<HTMLSelectElement>(null);
+  const emptyRef = useRef<HTMLDivElement>(null);
+  const retried = useRef(false);
 
   const offered = (horses ?? [])
     .map((horse) => ({ horse, terms: listingTermsOf(horse) }))
@@ -41,30 +64,66 @@ export const SalesHorsePicker: React.FC<SalesHorsePickerProps> = ({ value, onCha
   // The stable was read again and the chosen horse is not offered any more.
   const choiceGone = horses !== undefined && value !== null && !chosen;
   useEffect(() => {
-    if (choiceGone) onChange(null);
-  }, [choiceGone, onChange]);
+    if (choiceGone) onChoiceGone();
+  }, [choiceGone, onChoiceGone]);
 
-  if (!horses && !isFetching) {
+  // "Try again" goes away once the list arrives: hand its focus to what replaced it,
+  // unless the player has moved on to something else.
+  const loaded = horses !== undefined;
+  useEffect(() => {
+    if (!loaded || !retried.current) return;
+    retried.current = false;
+    if (document.activeElement === document.body) {
+      (selectRef.current ?? emptyRef.current)?.focus();
+    }
+  }, [loaded]);
+
+  // A read after a failed one starts with no error, so ask whether one has ever failed:
+  // the button has to stay where it is while it retries.
+  if (!horses && (!isFetching || errorUpdateCount > 0)) {
     return (
       <div className="sales-horse-picker" role="group" aria-label={label}>
         <InlineError message="Your horses could not be loaded." />
-        <Button type="button" variant="secondary" onClick={() => refetch()}>
-          Try again
+        {/* aria-disabled, not disabled: a disabled button drops keyboard focus. */}
+        <Button
+          type="button"
+          variant="secondary"
+          aria-disabled={isFetching}
+          onClick={() => {
+            if (isFetching) return;
+            retried.current = true;
+            refetch();
+          }}
+        >
+          {isFetching ? 'Trying again…' : 'Try again'}
         </Button>
       </div>
     );
   }
 
+  const goneNotice = gone && (
+    <InlineError message={goneWords[gone]} className="sales-horse-picker__gone" />
+  );
+
   if (horses && offered.length === 0) {
     return (
-      <div className="sales-horse-picker" role="group" aria-label={label}>
+      <div
+        ref={emptyRef}
+        tabIndex={-1}
+        className="sales-horse-picker"
+        role="group"
+        aria-label={label}
+      >
+        {goneNotice}
         <p className="sales-horse-picker__empty">
           None of your horses is for sale or at stud. List one from its page, then you can show it
           here.
         </p>
-        <Link to="/stable" className="sales-horse__link">
-          Go to your stable
-        </Link>
+        {offerStableLink && (
+          <Link to="/stable" className="sales-horse__link">
+            Go to your stable
+          </Link>
+        )}
       </div>
     );
   }
@@ -78,6 +137,7 @@ export const SalesHorsePicker: React.FC<SalesHorsePickerProps> = ({ value, onCha
         {(fieldProps) => (
           <Select
             {...fieldProps}
+            ref={selectRef}
             className="sales-horse-picker__select"
             value={chosen?.horse.id ?? ''}
             onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
@@ -93,6 +153,7 @@ export const SalesHorsePicker: React.FC<SalesHorsePickerProps> = ({ value, onCha
           </Select>
         )}
       </FormField>
+      {goneNotice}
       {chosen && (
         <div className="sales-horse-chosen" data-testid="chosen-sales-horse">
           <HorsePicture

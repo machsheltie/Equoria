@@ -18,6 +18,7 @@ import {
   type StudMode,
   type StudRequestList,
   type StudRequestQuery,
+  type StudStanding,
 } from '@/lib/api/studs';
 import { refreshOnConflict } from '@/lib/http/conflict';
 
@@ -64,8 +65,6 @@ export const useStudRequests = (query: StudRequestQuery, enabled = true) =>
     enabled,
     staleTime: 30 * 1000,
   });
-
-export type StudStanding = 'none' | StudMode;
 
 /** Not at stud / Public Stud / Private Stud, with the fee beside the mode. */
 export function useSetStudStanding(horseId: number) {

@@ -48,7 +48,7 @@ import {
   heldLabel,
   isSalesHorseRefusal,
 } from '@/components/forum/forumModeration';
-import { SalesHorsePicker } from '@/components/community/SalesHorsePicker';
+import { SalesHorsePicker, type HorseGone } from '@/components/community/SalesHorsePicker';
 import EmptyState from '@/components/ui/EmptyState';
 import { useThreads, useCreateThread } from '@/hooks/api/useForum';
 import { horseQueryKeys } from '@/hooks/api/useHorses';
@@ -110,6 +110,7 @@ const MessageBoardPage: React.FC = () => {
   const [newTitle, setNewTitle] = useState('');
   const [newContent, setNewContent] = useState('');
   const [newHorseId, setNewHorseId] = useState<number | null>(null);
+  const [horseGone, setHorseGone] = useState<HorseGone | null>(null);
 
   const { threads, total, isLoading, error } = useThreads(activeSection, page);
   const createThread = useCreateThread();
@@ -124,8 +125,25 @@ const MessageBoardPage: React.FC = () => {
     setPage(1);
   }, []);
 
+  const chooseHorse = useCallback((horseId: number | null) => {
+    setNewHorseId(horseId);
+    setHorseGone(null);
+  }, []);
+
+  const handleChoiceGone = useCallback(() => {
+    setNewHorseId(null);
+    setHorseGone('told');
+  }, []);
+
   const handlePost = () => {
     if (!newTitle.trim() || !newContent.trim() || createThread.isPending) return;
+    // Her horse dropped off the post: hold it back once, so it is never sent without
+    // the horse before she has seen why. The next press posts.
+    if (horseGone === 'told') {
+      setHorseGone('held');
+      return;
+    }
+    setHorseGone(null);
     // The composer keeps what was typed until the server accepts it (§2).
     createThread.mutate(
       {
@@ -139,12 +157,13 @@ const MessageBoardPage: React.FC = () => {
           setShowNewThread(false);
           setNewTitle('');
           setNewContent('');
-          setNewHorseId(null);
+          chooseHorse(null);
           setPage(1);
         },
         onError: (refused) => {
           if (!isSalesHorseRefusal(refused)) return;
-          setNewHorseId(null);
+          // The refusal says why; it replaces the picker's own sentence.
+          chooseHorse(null);
           queryClient.invalidateQueries({ queryKey: horseQueryKeys.all, exact: true });
         },
       }
@@ -156,7 +175,7 @@ const MessageBoardPage: React.FC = () => {
     setShowNewThread(false);
     setNewTitle('');
     setNewContent('');
-    setNewHorseId(null);
+    chooseHorse(null);
   };
 
   return (
@@ -341,7 +360,13 @@ const MessageBoardPage: React.FC = () => {
               )}
             </FormField>
             {showNewThread && activeSection === 'sales' && (
-              <SalesHorsePicker value={newHorseId} onChange={setNewHorseId} />
+              <SalesHorsePicker
+                value={newHorseId}
+                onChange={chooseHorse}
+                gone={horseGone}
+                onChoiceGone={handleChoiceGone}
+                offerStableLink={!newTitle && !newContent}
+              />
             )}
             {createThread.isError && (
               <InlineError message={forumPostErrorMessage(createThread.error)} />

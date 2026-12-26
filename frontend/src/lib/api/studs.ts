@@ -23,6 +23,8 @@ import type { HorseGaitScores } from '@/hooks/api/useGaits';
 import type { HorseConformation } from '@/hooks/api/useConformation';
 
 export type StudMode = 'public' | 'private';
+/** Where a horse stands: not at stud, or in one of the two stud modes. */
+export type StudStanding = 'none' | StudMode;
 
 /** A horse as any player may see it (backend app/queries/horseVisitQuery.mjs). */
 /** A named trait a player may see: authored label, never the rarity. */

@@ -12,10 +12,7 @@
 import type { BreedingHorse } from '@/lib/api/breedingHorse';
 import { actionMessageFor } from '@/lib/http/actionMessage';
 import type { BreedingKind } from '@/hooks/api/useStuds';
-
-/** Horses breed only at ages 3-20, both sexes (owner ruling 2026-10-23). */
-export const minBreedingAge = 3;
-export const maxBreedingAge = 20;
+import { maxBreedingAge, minBreedingAge } from '@/lib/horseAgePolicy';
 
 export interface MareChoice {
   mare: BreedingHorse;

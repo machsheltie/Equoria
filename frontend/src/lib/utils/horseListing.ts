@@ -3,8 +3,8 @@
  * the sale and stud terms the server's marketTermsOf works out. The server stays the judge.
  */
 import type { HorseListItemDto } from '@/lib/api-client';
-import type { StudStanding } from '@/hooks/api/useStuds';
-import { maxBreedingAge, minBreedingAge } from '@/pages/horse-detail/stud/studBreeding';
+import type { StudStanding } from '@/lib/api/studs';
+import { maxBreedingAge, minBreedingAge } from '@/lib/horseAgePolicy';
 import { isMaleHorseSex } from '@/lib/utils';
 
 export interface HorseTerms {

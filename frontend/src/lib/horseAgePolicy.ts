@@ -15,6 +15,10 @@ export const retirementAgeYears = 21;
 /** The first game-year a horse may train, compete or breed (the backend's minActiveAgeYears). */
 export const minActiveAgeYears = 3;
 
+/** Horses breed only at ages 3-20, both sexes (owner ruling 2026-10-23). */
+export const minBreedingAge = minActiveAgeYears;
+export const maxBreedingAge = retirementAgeYears - 1;
+
 /**
  * A horse that will never train again (Equoria-iuh05): offer it neither a
  * trainer nor a training day. An unknown age says nothing, so keeps the offer.

@@ -10,9 +10,11 @@
 
 import React, { useId, useState } from 'react';
 import { InlineError } from '@/components/ui/state';
-import { useSetStudStanding, type StudStanding as Standing } from '@/hooks/api/useStuds';
+import { useSetStudStanding } from '@/hooks/api/useStuds';
+import type { StudStanding as Standing } from '@/lib/api/studs';
+import { maxBreedingAge, minBreedingAge } from '@/lib/horseAgePolicy';
 import { standingOf } from '@/lib/utils/horseListing';
-import { maxBreedingAge, minBreedingAge, standingRefusal } from './studBreeding';
+import { standingRefusal } from './studBreeding';
 import '@/styles/horsePage.css';
 import '@/styles/horseTackRoom.css';
 import '@/styles/studBreeding.css';
