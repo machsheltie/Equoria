@@ -164,23 +164,26 @@ export function getFeedHealth(horse, now = new Date()) {
 
 /**
  * What one feeding does to a horse's hunger (owner ruling 2026-10-23). Hunger
- * is a fill bar: a feeding raises it ONE level. Below Excellent a horse may be
+ * is a fill bar: a feeding raises it ONE level, or `levels` with a Sweet Clover
+ * Bundle (Q-DESK-959 A), never past Excellent. Below Excellent a horse may be
  * fed again and again until it is Excellent; at Excellent it is fed once per
  * Eastern game day.
  *
  * `hungerSince` is the clock the feeding writes: now at Excellent, otherwise
- * the oldest day of the next level up.
+ * the oldest day of the level it reaches.
  *
  * @param {{ lastFedDate?: Date|string|null, hungerSince?: Date|string|null }} horse
  * @param {Date} [now=new Date()]
+ * @param {number} [levels=1]
  * @returns {{ canFeed: boolean, hungerSince: Date }}
  */
-export function hungerFeedingPlan(horse, now = new Date()) {
+export function hungerFeedingPlan(horse, now = new Date(), levels = 1) {
   const level = healthWords.indexOf(getFeedHealth(careBeneathRetirement(horse), now));
   if (level <= 0) {
     return { canFeed: !alreadyFedToday(horse.lastFedDate, now), hungerSince: now };
   }
-  return { canFeed: true, hungerSince: sameGameClockDaysLater(now, -hungerDayLimits[level - 1]) };
+  const reached = Math.max(0, level - levels);
+  return { canFeed: true, hungerSince: sameGameClockDaysLater(now, -hungerDayLimits[reached]) };
 }
 
 /**

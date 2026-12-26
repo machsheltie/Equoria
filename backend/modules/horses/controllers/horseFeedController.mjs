@@ -242,15 +242,20 @@ export async function getEquippableHandler(req, res) {
  * for pre-conditions; this handler is a thin HTTP shim that maps the
  * service's status-tagged errors to HTTP responses.
  *
+ * Body: { herbItemId? }: one herb or supplement given with this feeding (Equoria-t4ekc.3). Its
+ * refusals carry `data.code`; the plain ones keep `data: null`.
+ *
  * Ownership is enforced by requireOwnership('horse') middleware on the
  * route. The service performs a defense-in-depth owner check inside its
  * transaction and returns 404 (not 403) on mismatch (CWE-639).
  */
 export async function feedHorseHandler(req, res) {
   try {
+    const { herbItemId } = req.body ?? {};
     const result = await feedHorse({
       userId: req.user.id,
       horseId: req.params.id,
+      herbItemId,
     });
 
     if (result.skipped === 'retired') {
@@ -270,16 +275,18 @@ export async function feedHorseHandler(req, res) {
       });
     }
 
+    const given = result.herb ? `${result.feed.name} and ${result.herb.name}` : result.feed.name;
     return res.status(200).json({
       success: true,
-      message: `Fed ${result.horse.name} with ${result.feed.name}.`,
+      message: `Fed ${result.horse.name} with ${given}.`,
       // The horse carries its derived hunger and health so the page can show the
       // feeding's effect without a second read (Equoria-qwz60).
       data: { ...result, horse: withHealth(result.horse) },
     });
   } catch (error) {
     if (error.status) {
-      return res.status(error.status).json({ success: false, message: error.message, data: null });
+      const data = error.code ? { code: error.code } : null;
+      return res.status(error.status).json({ success: false, message: error.message, data });
     }
     logger.error(`[horseFeedController.feedHorse] ${error.message}`);
     return res.status(500).json({ success: false, message: 'Failed to feed horse', data: null });

@@ -264,8 +264,9 @@ is a layout, a page structure or a copy deck.
 
 ## Herbalist
 
-- Server side only (Equoria-t4ekc.1): the job is still closed, no page calls these
-  routes and nothing a Herbalist makes can be sold or given to a horse yet.
+- Server side only (Equoria-t4ekc.1 to .4): the job is still closed and no page calls
+  these routes. What a Herbalist makes sells on the Feed Shop's shelf (above) and is
+  given to a horse by the rules in `docs/features/feed-system.md`.
 - Only a player who holds the Herbalist job and is Premium now may gather or make;
   others are refused with 403. Losing either keeps the plants and the items.
 - `POST /herbalist/gather` is free, once per Eastern day, and finds 6 plants

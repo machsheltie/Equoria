@@ -62,7 +62,7 @@ the 8-day world-wide foaling fast-forward does not.
    schema does not say which JSON keys hold a time): the known ones are
    classified in the Rulebook text below (`User.settings.lastWeeklyClaimDate`
    through owed weekly claims; `User.settings` milestones, crafted
-   timestamps and `herbGatheredOn` never moved), and a new one is added there by hand.
+   timestamps and `herbGatheredOn`, and `Horse.tack.herb.givenOn`, never moved), and a new one is added there by hand.
 
 ## Rulebook
 
@@ -223,7 +223,8 @@ histories, sales, forum and club records, player blocks and mutes
 (`PlayerBlock.createdAt`/`updatedAt`, Equoria-89c8x), `Show.executedAt` and `claimedAt`,
 run logs, display-only staff dates, `User.settings` milestones and crafted
 timestamps, `User.settings.herbGatheredOn` (the Eastern day of a Herbalist's last
-gather, a day's name and not a clock, Equoria-t4ekc.1), MFA recovery codes.
+gather, a day's name and not a clock, Equoria-t4ekc.1), `Horse.tack.herb.givenOn`
+(the Eastern day a horse last had an herb, likewise a day's name, Equoria-t4ekc.3), MFA recovery codes.
 
 **Not moved yet (Equoria-4d2a9):** `Horse.tack.glitterSpray.sprayedAt` and
 `Horse.tack.groomingProducts.*.usedAt`. Both are past events (rule 1), so after an

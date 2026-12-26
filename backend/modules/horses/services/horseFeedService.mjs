@@ -24,16 +24,22 @@
  *   - inventory has >= 1 unit of equipped tier (else 400 + auto-clear
  *     equippedFeedType per the feed contract's player loop)
  *
+ * One herb or supplement may be given with a feeding (Equoria-t4ekc.3, Q-DESK-959 A to 963 A). It
+ * is asked for only after every pre-condition above, leaves the inventory in the same write as the
+ * feed, and marks the horse's day in the same guarded UPDATE, so a refusal uses up neither.
+ *
  * RNG is injectable for deterministic service-level tests (Task A9).
  */
 
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
-import { feedCatalog } from '../../economy/index.mjs';
+import { feedCatalog, feedingHerbById, herbFeedingEffects } from '../../economy/index.mjs';
 import { alreadyFedToday, hungerFeedingPlan } from '../../../utils/horseHealth.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { retirementAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
 import { updateUserSettingsPaths } from '../../../utils/userSettingsPaths.mjs';
+import { gameDateKey } from '../../../utils/gameTime.mjs';
+import { herbError, takeHerbFor } from './horseHerbService.mjs';
 
 // Stat boost pool. Names match Horse schema fields exactly. The retired numeric
 // endurance and boldness stats are not in it (CHAT-1208-TEN-STAT, Equoria-10u77.2 and
@@ -99,18 +105,36 @@ function getInventory(settings) {
  *
  * @param {string} feedTier - Tier id (one of feedCatalog ids)
  * @param {() => number} [rng=Math.random] - 0..1 random function
+ * @param {number} [extraPct=0] - points an herb adds to the chance
  * @returns {{ stat: string, amount: number } | null}
  */
-export function rollStatBoost(feedTier, rng = Math.random) {
+export function rollStatBoost(feedTier, rng = Math.random, extraPct = 0) {
   const tier = tierById[feedTier];
-  if (!tier || tier.statRollPct === 0) {
+  const chancePct = tier ? tier.statRollPct + extraPct : 0;
+  if (chancePct === 0) {
     return null;
   }
-  if (rng() * 100 >= tier.statRollPct) {
+  if (rng() * 100 >= chancePct) {
     return null;
   }
   const stat = STATS[Math.floor(rng() * STATS.length)];
   return { stat, amount: 1 };
+}
+
+/**
+ * The herb a feeding was asked to give, or null when it was asked for none.
+ * @throws {Error & { status: number, code: string }} for anything else, a Rosehip Treat included:
+ *   it goes with no feeding, so here it would be used up for nothing.
+ */
+function herbAskedFor(herbItemId) {
+  if (herbItemId === undefined) {
+    return null;
+  }
+  const herb = feedingHerbById(herbItemId);
+  if (!herb) {
+    throw herbError(400, { code: 'unknownHerb', message: 'There is no such herb.' });
+  }
+  return herb;
 }
 
 /**
@@ -119,7 +143,8 @@ export function rollStatBoost(feedTier, rng = Math.random) {
  * a stat boost, and (when inventory hits 0 for that tier) prunes the
  * inventory row AND clears horse.equippedFeedType.
  *
- * @param {{ userId: string, horseId: number|string, rng?: () => number }} args
+ * @param {{ userId: string, horseId: number|string, herbItemId?: unknown, rng?: () => number }} args
+ *   `herbItemId` straight from the request; checked here.
  * @returns {Promise<
  *   | { skipped: 'retired', horse: object }
  *   | {
@@ -128,11 +153,14 @@ export function rollStatBoost(feedTier, rng = Math.random) {
  *       remainingUnits: number,
  *       statBoost: { stat: string, amount: number } | null,
  *       equippedFeedClearedDueToEmpty: boolean,
+ *       herb?: { itemId: string, name: string },
  *     }
  * >}
- * @throws {Error & { status: number }} 400/404 on pre-condition failures
+ * @throws {Error & { status: number, code?: string }} 400/404 on pre-condition failures; the
+ *   herb's refusals carry a code
  */
-export async function feedHorse({ userId, horseId, rng = Math.random }) {
+export async function feedHorse({ userId, horseId, herbItemId, rng = Math.random }) {
+  const herb = herbAskedFor(herbItemId);
   // Out-of-feed strategy: do the contract-required auto-clear INSIDE the
   // transaction so it commits atomically with the rest of the read state,
   // then return a discriminator and have the OUTER scope throw the 400.
@@ -244,13 +272,17 @@ export async function feedHorse({ userId, horseId, rng = Math.random }) {
       }
 
       inventory[idx].quantity -= 1;
-      let equippedFeedClearedDueToEmpty = false;
-      if (inventory[idx].quantity <= 0) {
+      const equippedFeedClearedDueToEmpty = inventory[idx].quantity <= 0;
+      const remainingUnits = equippedFeedClearedDueToEmpty ? 0 : inventory[idx].quantity;
+      if (equippedFeedClearedDueToEmpty) {
         inventory.splice(idx, 1);
-        equippedFeedClearedDueToEmpty = true;
       }
+      // The herb second: removing the feed's record moves every record after it.
+      const inventoryLeft = herb ? takeHerbFor(inventory, herb, horse, feedNow) : inventory;
+      const effects = herbFeedingEffects(herb, tier.id);
+      const { hungerSince } = hungerFeedingPlan(horse, feedNow, effects.hungerLevels);
 
-      const statBoost = rollStatBoost(tier.id, rng);
+      const statBoost = rollStatBoost(tier.id, rng, effects.statChancePoints);
 
       // ── ATOMIC OPTIMISTIC CLAIM (Equoria-zvp4) ──────────────────────────
       // A single guarded UPDATE on the horse row is the linearisation point
@@ -262,6 +294,7 @@ export async function feedHorse({ userId, horseId, rng = Math.random }) {
       //   - lastFedTier := tier         (the day's first feed only)
       //   - equippedFeedType := NULL    (when inventory hit 0)
       //   - pregnancyFeedingsByTier[tier] += 1  (when in-foal — JSONB increment)
+      //   - tack.herb := today          (when an herb is given)
       //
       // The WHERE clause is a compare-and-swap on the feed clock exactly as this
       // feeding read it (lastFedDate and hungerSince): whether a feeding is
@@ -290,7 +323,7 @@ export async function feedHorse({ userId, horseId, rng = Math.random }) {
       // NULL/absent counter starts at 0 then becomes 1.
       const setFragments = [
         Prisma.sql`"lastFedDate" = ${utc(feedNow)}`,
-        Prisma.sql`"hungerSince" = ${utc(feedPlan.hungerSince)}`,
+        Prisma.sql`"hungerSince" = ${utc(hungerSince)}`,
       ];
 
       if (equippedFeedClearedDueToEmpty) {
@@ -323,8 +356,32 @@ export async function feedHorse({ userId, horseId, rng = Math.random }) {
         // (Equoria-6euf8 / BF-13): same-day catch-up feeds restore hunger but must
         // not double-count gestation days toward the all-7-days stat boost.
         // tier.id is a feedCatalog id (basic/performance/…); bound as a param.
+        const counted = Prisma.sql`jsonb_set(COALESCE("pregnancyFeedingsByTier", '{}'::jsonb), ARRAY[${tier.id}], to_jsonb(COALESCE(("pregnancyFeedingsByTier" ->> ${tier.id})::int, 0) + 1), true)`;
+        // The herb's points go beside the counts, in the one expression a column may be set by.
         setFragments.push(
-          Prisma.sql`"pregnancyFeedingsByTier" = jsonb_set(COALESCE("pregnancyFeedingsByTier", '{}'::jsonb), ARRAY[${tier.id}], to_jsonb(COALESCE(("pregnancyFeedingsByTier" ->> ${tier.id})::int, 0) + 1), true)`,
+          effects.pregnancyPoints > 0
+            ? Prisma.sql`"pregnancyFeedingsByTier" = jsonb_set(${counted}, '{herbPoints}', to_jsonb(COALESCE(("pregnancyFeedingsByTier" ->> 'herbPoints')::int, 0) + ${effects.pregnancyPoints}::int), true)`
+            : Prisma.sql`"pregnancyFeedingsByTier" = ${counted}`,
+        );
+      }
+
+      const alsoUnchanged = [];
+      if (herb) {
+        const today = gameDateKey(feedNow);
+        // Onto an object always: jsonb_set answers NULL for SQL NULL and fails on an array, and
+        // either way the day's mark would be lost.
+        setFragments.push(
+          Prisma.sql`"tack" = jsonb_set(CASE WHEN jsonb_typeof("tack") = 'object' THEN "tack" ELSE '{}'::jsonb END, '{herb}', jsonb_build_object('givenOn', ${today}::text), true)`,
+        );
+        alsoUnchanged.push(
+          Prisma.sql`AND "tack" #>> '{herb,givenOn}' IS DISTINCT FROM ${today}::text`,
+        );
+      }
+      if (effects.pregnancyPoints > 0) {
+        // Foaling locks the mare and not her owner, so it can land after the read above. The
+        // points would then go to a mare no longer in foal, and the herb would be lost.
+        alsoUnchanged.push(
+          Prisma.sql`AND "inFoalSinceDate" IS NOT DISTINCT FROM ${asRead(horse.inFoalSinceDate)}`,
         );
       }
 
@@ -332,8 +389,15 @@ export async function feedHorse({ userId, horseId, rng = Math.random }) {
       UPDATE "horses" SET ${Prisma.join(setFragments, ', ')}
       WHERE "id" = ${horse.id}
       AND "lastFedDate" IS NOT DISTINCT FROM ${asRead(horse.lastFedDate)}
-      AND "hungerSince" IS NOT DISTINCT FROM ${asRead(horse.hungerSince)}`);
+      AND "hungerSince" IS NOT DISTINCT FROM ${asRead(horse.hungerSince)}
+      ${alsoUnchanged.length > 0 ? Prisma.join(alsoUnchanged, ' ') : Prisma.empty}`);
 
+      if (affected === 0 && herb) {
+        throw herbError(409, {
+          code: 'horseChanged',
+          message: `${horse.name} just changed. Please try again.`,
+        });
+      }
       if (affected === 0) {
         // A concurrent feed already claimed today. Reject — do NOT decrement
         // inventory or apply any side-effect. Mirrors the advisory pre-check's
@@ -356,7 +420,7 @@ export async function feedHorse({ userId, horseId, rng = Math.random }) {
       // affect 0 rows instead; the 409 rolls back this whole transaction,
       // including the horse claim, so the player can simply feed again.
       const affectedSettings = await updateUserSettingsPaths(tx, userId, {
-        set: { inventory },
+        set: { inventory: inventoryLeft },
         expect: { inventory: { equals: inventoryAsRead, whenMissing: [] } },
       });
       if (affectedSettings !== 1) {
@@ -369,8 +433,6 @@ export async function feedHorse({ userId, horseId, rng = Math.random }) {
       // applied) in the spec shape. Within the same txn this reflects our write.
       const updatedHorse = await tx.horse.findUnique({ where: { id: horse.id } });
 
-      const remainingUnits = equippedFeedClearedDueToEmpty ? 0 : inventory[idx].quantity;
-
       return {
         kind: 'fed',
         horse: updatedHorse,
@@ -378,6 +440,7 @@ export async function feedHorse({ userId, horseId, rng = Math.random }) {
         remainingUnits,
         statBoost,
         equippedFeedClearedDueToEmpty,
+        ...(herb ? { herb: { itemId: herb.itemId, name: herb.name } } : {}),
       };
     }),
     // Equoria-55m83/7x9po: a transient Prisma transaction-timeout (P2028 —

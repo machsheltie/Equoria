@@ -1,6 +1,6 @@
 /**
  * The rules of using a grooming product (Equoria-ool9i, owner ruling Q-DESK-975 A): the last
- * Eastern day, the words, the stored record, and what a response may carry. Pure.
+ * Eastern day, the words, and the stored record. Pure. What a response may carry is in storedCareRecords.test.mjs.
  */
 
 import { describe, it, expect } from '@jest/globals';
@@ -11,7 +11,6 @@ import {
   groomingProducts,
   groomingProductUsedWords,
   withGroomingProduct,
-  withoutStoredGroomingProducts,
 } from '../services/groomingProducts.mjs';
 import { isTackCategory, tackCategoryLabel } from '../services/tackBonusLabels.mjs';
 
@@ -68,32 +67,6 @@ describe('the stored record', () => {
       expect(withGroomingProduct(tack, coatOil, now)).toEqual(written);
     },
   );
-
-  it('is taken out of every tack document in a response, and nothing else is', () => {
-    const tack = { saddle: 'dressage-saddle', ...written };
-    const body = {
-      data: {
-        tack,
-        groomingProducts: [{ itemId: 'coat-oil' }],
-        horses: [
-          { id: 1, tack, dam: { tack: { ...written } } },
-          { id: 2, tack: null },
-        ],
-      },
-    };
-    const before = JSON.parse(JSON.stringify(body));
-    expect(withoutStoredGroomingProducts(body)).toEqual({
-      data: {
-        tack: { saddle: 'dressage-saddle' },
-        groomingProducts: [{ itemId: 'coat-oil' }],
-        horses: [
-          { id: 1, tack: { saddle: 'dressage-saddle' }, dam: { tack: {} } },
-          { id: 2, tack: null },
-        ],
-      },
-    });
-    expect(body).toEqual(before);
-  });
 });
 
 it('Grooming is a word for the inventory, not tack a horse can wear', () => {

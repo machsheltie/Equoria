@@ -412,6 +412,71 @@ paths:
         '404': { description: "Not the player's horse, or no such product in the inventory" }
         '409': { description: 'The inventory changed, or the horse was sold, meanwhile' }
 
+  '/horses/{id}/feed':
+    post:
+      tags: [Horses]
+      summary: 'Feed a horse one unit of its equipped feed, with or without an herb'
+      description: 'One herb or supplement per horse per Eastern day. A refusal uses up neither the feed nor the herb.'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                herbItemId:
+                  type: string
+                  enum: [sweetCloverBundle, raspberryLeafBlend, goldenOatTonic, maresGoldMash]
+                  description: 'Left out for an ordinary feeding'
+      responses:
+        '200':
+          description: >-
+            Fed: data has horse, feed, remainingUnits, statBoost, equippedFeedClearedDueToEmpty, and
+            herb (itemId, name) when one was given. A retired horse is not fed: data.skipped retired
+        '400':
+          description: >-
+            Fed already today, no feed equipped or none left (data null), or not an herb that goes
+            with a feeding (data.code unknownHerb)
+        '404':
+          { description: "Not the player's horse, or none of that herb left (data.code herbGone)" }
+        '409':
+          description: >-
+            The herb cannot be given (data.code givenToday, wellFed, oneIsEnough, notInFoal,
+            eliteFeed or alreadyCounted), or the horse changed meanwhile (horseChanged)
+
+  '/horses/{id}/herbs':
+    get:
+      tags: [Horses]
+      summary: 'The herbs and supplements the owner holds, for this horse'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: >-
+            givenToday, and herbs (itemId, name, line, count, how: feeding or treat, refusal: null
+            or code and message)
+        '404': { description: "Not the player's horse" }
+
+  '/horses/{id}/give-treat':
+    post:
+      tags: [Horses]
+      summary: "Give this horse one Rosehip Treat from the player's inventory"
+      description: "No body. It is the horse's one herb or supplement of that Eastern day."
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: 'Given: data has horseId and bond' }
+        '404': { description: "Not the player's horse, or no treat left (data.code herbGone)" }
+        '409':
+          {
+            description: 'data.code givenToday or bondFull, or the horse was sold meanwhile (data null)',
+          }
+
   '/horses/{id}/xp':
     get:
       tags: [Horses]

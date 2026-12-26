@@ -1,7 +1,7 @@
 # Feed and Pregnancy-Care Contract
 
 - **Status:** Active gameplay contract
-- **Updated:** 2026-10-23
+- **Updated:** 2026-12-26
 - **Origin:** Equoria-3gqg feed-system redesign, implemented in 2026-04
 
 This document preserves the durable player-facing rules that are expensive to
@@ -49,6 +49,30 @@ The roster is the ten stats: `precision`, `strength`, `speed`, `agility`,
 (owner ruling CHAT-1208-TEN-STAT; Equoria-10u77.4). `boldness` and `endurance`
 are no longer stats (a request naming either is refused with a 400), and
 `coordination` is not a horse stat.
+
+## Herbs and supplements
+
+A horse can have one herb or supplement per Eastern day, from any owner, on top of
+its feeding (Q-DESK-959 A to 963 A; Equoria-t4ekc.3, .4). Four go with a feeding
+(`POST /horses/:id/feed` with `herbItemId`); the Rosehip Treat is given by hand
+(`POST /horses/:id/give-treat`). A refusal uses up neither herb nor feed.
+
+| Good                                   | Effect                                                                   | Refused when                                                            |
+| -------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| Sweet Clover Bundle                    | hunger rises two levels, at most to Excellent                            | hunger is Excellent or Very Good (one feeding is enough)                |
+| Golden Oat Tonic                       | that feeding's stat-roll chance is 5 points higher, at most 30%          | never                                                                   |
+| Raspberry Leaf Blend, Mare's Gold Mash | that day's pregnancy weight is 5 or 10 points higher, at most Elite's 20 | not in foal; Elite Feed equipped; not the mare's first feeding that day |
+| Rosehip Treat                          | bond +2, at most 100; not a grooming                                     | the bond is full                                                        |
+
+- The day's mark is `Horse.tack.herb.givenOn`, an Eastern day's name. A sale and a
+  change of tack keep it, so a new owner cannot give a second one that day.
+- The feed and the herb leave the inventory in one write, and the mark is part of
+  the feeding's guarded update. When a Blend or Mash is given, that update also asks
+  that the mare is still in foal as read: a foaling at the same moment refuses the
+  feeding (409 `horseChanged`) and nothing is used.
+- `GET /horses/:id/herbs` gives the owner what they hold and why each cannot be
+  given now. No answer sends the mark, the stored points or a chance.
+- No page uses these routes yet (Equoria-t4ekc.5).
 
 ## Health contract
 
@@ -114,13 +138,17 @@ counts as soon as she is bred, at the tier of that day's first feed
 ```text
 totalFeedings     = sum(recognized tier counts)
 divisor           = max(7, totalFeedings)
-positiveChance    = sum(count × tier trait weight [0/5/10/15/20]) / divisor
+positiveChance    = (sum(count × tier trait weight [0/5/10/15/20]) + herbPoints) / divisor
 birthStatBoostPct = totalFeedings >= 7
-                      ? sum(count × tier stat weight [0/1/2/3/4]) / divisor
+                      ? (sum(count × tier stat weight [0/1/2/3/4]) + herbPoints / 5) / divisor
                       : 0
 feedQuality       = round(sum(count × tier quality [60/75/85/95/100]) / divisor)
 negativeChance    = 0  # fragile comes strictly from inbreeding only, never missed feeds
 ```
+
+`herbPoints` is one more key in `pregnancyFeedingsByTier`: the points Raspberry Leaf
+Blends and Mare's Gold Mashes added, each capped for its own day at what brings that
+day to Elite's 20. A herb is not a feeding: `totalFeedings` and `feedQuality` ignore it.
 
 `positiveChance` (percentage points, 0–20) boosts Stage 0 inheritance of the
 parents' positive roster traits (never negative traits; hidden traits stay
@@ -136,6 +164,8 @@ feedings beyond 7 cannot inflate either average past the top tier.
 
 - Catalog and purchase: `backend/modules/economy/feedShop/`
 - Daily action: `backend/modules/horses/services/horseFeedService.mjs`
+- Giving an herb: the rules in `backend/modules/economy/feedShop/services/herbGiving.mjs`,
+  the horse's side and the treat in `backend/modules/horses/services/horseHerbService.mjs`
 - Health helpers: `backend/utils/horseHealth.mjs`
 - Pregnancy formula: `backend/modules/horses/services/pregnancyBonus.mjs`
 - Delayed foaling: `backend/modules/horses/services/foalingService.mjs`

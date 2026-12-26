@@ -12,6 +12,20 @@
 export { feedCatalog, feedCatalogItems } from './feedShop/services/feedCatalog.mjs';
 // Equoria-t4ekc.1: the herbs a Herbalist makes, and whether a player holds a job now.
 export { herbCatalog, herbCategory } from './feedShop/services/herbCatalog.mjs';
+// Equoria-t4ekc.3: giving one to a horse (Horses has the horse, Economy the rules).
+export {
+  feedingHerbById,
+  heldHerbIndex,
+  heldHerbs,
+  herbFeedingEffects,
+  herbGivenToday,
+  herbRefusal,
+  rosehipTreat,
+  rosehipTreatBond,
+  withHerbGiven,
+} from './feedShop/services/herbGiving.mjs';
+export { lockInventoryTx, writeInventoryTx } from './shopShelf/services/shelfInventory.mjs';
+export { withoutStoredCareRecords } from './services/storedCareRecords.mjs';
 export { holdsJob } from './membership/services/playerJobs.mjs';
 export {
   InsufficientFundsError,
@@ -80,7 +94,6 @@ export {
   groomingProductsOn,
   groomingProductUsedWords,
   withGroomingProduct,
-  withoutStoredGroomingProducts,
 } from './tackShop/services/groomingProducts.mjs';
 export { usableUnits, withoutOneItem } from './inventory/services/withoutOneItem.mjs';
 // Equoria-s6ctz: the one theme-item release gate (Premium T-13, Seasonal T-12). Every writer

@@ -19,6 +19,10 @@
  *   3. Canonical feed quality (0-100, replaces stale assessFeedQualityFromMare
  *      BRE-07): derived strictly from real pregnancyFeedingsByTier (0 when unfed,
  *      so no bonus is ever granted without feeding).
+ *   Herbs (Equoria-t4ekc.3, Q-DESK-960 A): `herbPoints` beside the counts holds the points the
+ *   Raspberry Leaf Blend and Mare's Gold Mash added, each capped at Elite's 20 for its day when
+ *   it was given. They join the trait sum, and a fifth of them the stat sum: every feed's stat
+ *   weight is a fifth of its trait weight. They are not feedings and change no feed quality.
  *   4. Missed feeds NEVER roll `fragile` (negativeChance is always 0):
  *      owner ruling 2026-12-04 (BF-13) — `fragile` comes strictly from
  *      inbreeding only.
@@ -47,6 +51,15 @@ export const pregnancyStatBoostPct = Object.freeze({
   highPerformance: 3,
   elite: 4,
 });
+
+/** Every feed's trait weight is this many times its birth-stat weight. */
+const traitPointsPerStatPoint = pregnancyBonusPct.elite / pregnancyStatBoostPct.elite;
+
+/** A stored count or total as a number; anything unreadable or below zero is none. */
+function countOf(raw) {
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
 
 /**
  * Per-feeding nutrition quality score (0-100) by tier. Divided by
@@ -79,7 +92,7 @@ export const gestationDays = 7;
  * `pregnancyFeedingsByTier`.
  *
  * @param {Object<string, number>} [feedingsByTier] - Map of tier key → number of feedings.
- *   Keys MUST match `pregnancyBonusPct`. Unknown keys and non-positive counts are ignored.
+ *   Keys MUST match `pregnancyBonusPct`, or be `herbPoints`. Unknown keys and non-positive counts are ignored.
  *   Missing/null/undefined input is treated as zero feedings.
  * @returns {{
  *   positiveChance: number,
@@ -105,13 +118,16 @@ export function calculatePregnancyEpigeneticChances(feedingsByTier) {
     if (!Object.hasOwn(pregnancyBonusPct, tier)) {
       continue; // unknown tier key — ignore silently
     }
-    const parsed = Number(rawCount);
-    const count = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    const count = countOf(rawCount);
     totalFeedings += count;
     weightedTraitSum += count * pregnancyBonusPct[tier];
     weightedStatSum += count * pregnancyStatBoostPct[tier];
     weightedQualitySum += count * pregnancyFeedQualityScore[tier];
   }
+
+  const herbPoints = countOf(counters.herbPoints);
+  weightedTraitSum += herbPoints;
+  weightedStatSum += herbPoints / traitPointsPerStatPoint;
 
   const divisor = Math.max(gestationDays, totalFeedings);
   const positiveChance = weightedTraitSum / divisor;

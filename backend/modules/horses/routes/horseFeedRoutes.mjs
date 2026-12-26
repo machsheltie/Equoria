@@ -10,6 +10,8 @@
  *   POST   /:id/feed             — daily feed action (inventory decrement)
  *   GET    /:id/equippable       — list tack + feed items equippable on horse
  *   POST   /:id/use-grooming-product — use one grooming product (Equoria-ool9i)
+ *   GET    /:id/herbs            — the herbs the owner holds, for this horse (Equoria-t4ekc.3)
+ *   POST   /:id/give-treat       — give the Rosehip Treat (Equoria-t4ekc.4)
  *
  * No route here may move `lastFedDate` (Equoria-mwjst): it is the daily feed
  * authority and only the feed claim writes it. Tests that need feeding history
@@ -41,6 +43,7 @@ import {
   getEquippableHandler,
 } from '../controllers/horseFeedController.mjs';
 import { applyGroomingProduct } from '../controllers/groomingProductController.mjs';
+import { getHorseHerbs, giveTreat } from '../controllers/horseHerbController.mjs';
 import { handleValidationErrors, validateHorseId } from './_validators.mjs';
 
 const router = express.Router();
@@ -84,6 +87,7 @@ router.post(
  * POST /horses/:id/feed
  * Daily feed action — transactional inventory decrement, lastFedDate set,
  * stat-boost RNG roll (feed-system redesign 2026-04-29, Equoria-l5kf).
+ * Body: { herbItemId? }, one of the four herbs that go with a feeding (Equoria-t4ekc.3).
  *
  * Security: ownership enforced via requireOwnership('horse') middleware
  * (CWE-639 disclosure resistance — returns 404 for both missing and
@@ -134,6 +138,36 @@ router.post(
     .withMessage('inventoryItemId is required'),
   handleValidationErrors,
   applyGroomingProduct,
+);
+
+/**
+ * GET /horses/:id/herbs
+ * The herbs and supplements the owner holds, and why each cannot be given to this horse now.
+ * Security: the owner's alone, by requireOwnership('horse').
+ */
+router.get(
+  '/:id/herbs',
+  queryRateLimiter,
+  validateHorseId,
+  authenticateToken,
+  requireOwnership('horse'),
+  getHorseHerbs,
+);
+
+/**
+ * POST /horses/:id/give-treat
+ * Give one Rosehip Treat from the player's inventory (Q-DESK-959 A). No body.
+ *
+ * Security: ownership enforced via requireOwnership('horse') and checked again inside the
+ * transaction.
+ */
+router.post(
+  '/:id/give-treat',
+  mutationRateLimiter,
+  validateHorseId,
+  authenticateToken,
+  requireOwnership('horse'),
+  giveTreat,
 );
 
 export default router;

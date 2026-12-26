@@ -14,7 +14,7 @@
  * the time, and Horses says whether the horse has white markings (Economy cannot import it).
  */
 
-import { isPlainObject, rewriteMatching } from '../../../../utils/copyOnWriteRewrite.mjs';
+import { isPlainObject } from '../../../../utils/copyOnWriteRewrite.mjs';
 import {
   gameDateKey,
   gameDayIndex,
@@ -194,23 +194,4 @@ export function withGroomingProduct(tack, product, now) {
 export function groomingProductUsedWords(product, horseName, now) {
   const lastDay = dayWords.format(lastDayStart(gameDayIndex(now)));
   return `${horseName}'s ${product.look}. It counts in Conformation Shows judged through ${lastDay}.`;
-}
-
-const holdsStoredProducts = node =>
-  isPlainObject(node.tack) && Object.hasOwn(node.tack, 'groomingProducts');
-
-function withoutStoredProducts(node) {
-  const { groomingProducts: _stored, ...tack } = node.tack;
-  return { ...node, tack };
-}
-
-/**
- * `body` with the stored product record (keys and dates) taken out of every `tack` document,
- * at any depth. The input is never changed.
- * @template T
- * @param {T} body
- * @returns {T}
- */
-export function withoutStoredGroomingProducts(body) {
-  return rewriteMatching(body, holdsStoredProducts, withoutStoredProducts);
 }
