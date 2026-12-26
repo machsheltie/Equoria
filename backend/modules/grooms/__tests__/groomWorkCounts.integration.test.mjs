@@ -15,10 +15,12 @@ import request from 'supertest';
 
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { nearMidnight } from '../../../__tests__/helpers/acrossMidnight.mjs';
 import {
   blockedSessionPids,
   createBarrierClient,
   holdLock,
+  horseRowLock,
   raceBehindLock,
 } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { gameCalendarDate, gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
@@ -141,6 +143,30 @@ describe('a groom horse press counts a day of work', () => {
       lastYoungstockDay: today,
     });
   }, 60000);
+
+  it(
+    'counts a press that waited for its horse past midnight on the new day',
+    nearMidnight(barrierClient, async ({ beforeMidnight, afterMidnight, waitPastMidnight }) => {
+      const { player, groom, horse } = await stable();
+      expect((await groomHorse(player, horse)).status).toBe(200);
+      const firstDay = gameDayIndex(beforeMidnight);
+      expect(await countsOf(groom)).toEqual({ ...nothing, careDays: 1, lastCareDay: firstDay });
+
+      const res = await waitPastMidnight(horseRowLock(horse.id), () => groomHorse(player, horse));
+
+      expect(res.status).toBe(200);
+      const newDay = gameDayIndex(afterMidnight);
+      expect(newDay).toBe(firstDay + 1);
+      expect(await countsOf(groom)).toEqual({
+        ...nothing,
+        careDays: 2,
+        lastCareDay: newDay,
+        bondingDays: 1,
+        lastBondingDay: newDay,
+      });
+    }),
+    60000,
+  );
 
   it('counts for an Expert, and changes no star or show count', async () => {
     const { groom, horse } = await stable(1, { starLevel: 'expert' });
