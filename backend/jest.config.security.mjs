@@ -196,6 +196,12 @@ export default {
   // Built above from scopePatterns + conventionPatterns + explicitModuleControlTests.
   testMatch: securityTestMatch,
 
+  // A timing check (*.perf.test.mjs) is not a control test, although it may live in
+  // __tests__/: it runs alone in the Performance Tests job (jest.config.performance.mjs), as in
+  // jest.config.mjs. Under coverage, two workers and the production rate caps its times mean
+  // nothing, and this gate blocks a deployment (Equoria-y1ntp).
+  testPathIgnorePatterns: ['/node_modules/', '\\.perf\\.test\\.mjs$'],
+
   // Setup files
   setupFilesAfterEnv: ['<rootDir>/__tests__/setup.mjs'],
 
