@@ -66,6 +66,16 @@ describe('the last day to pay', () => {
     expect(lastDay(may10, minutesAfter(may10, 60))).toBe('2026-05-23');
   });
 
+  it('marked in a week still to come, by a time-back: the Saturday of the week after the marked one', () => {
+    const told = [owed(may3, minutesAfter(may10, 7))];
+    const now = minutesAfter(may10, 3 * 24 * 60);
+    for (const thisWeekPaid of [false, true]) {
+      expect(lastDayToPay({ owed: told, unpaidSince: may10, thisWeekPaid, now })).toBe('2026-05-23');
+      expect(lastDayToPay({ owed: told, unpaidSince: may17, thisWeekPaid, now })).toBe('2026-05-30');
+      expect(lastDayToPay({ owed: told, unpaidSince: may24, thisWeekPaid, now })).toBe('2026-06-06');
+    }
+  });
+
   it('the clocks change on the Sunday, or in the week to pay', () => {
     const nov1 = new Date('2026-11-01T04:00:00Z');
     expect(lastDay(new Date('2026-10-25T04:00:00Z'), minutesAfter(nov1, 7))).toBe('2026-11-07');
