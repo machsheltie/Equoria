@@ -12,7 +12,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, ShoppingCart } from 'lucide-react';
 import { Surface } from '@/components/ui/Surface';
 import { Button } from '@/components/ui/button';
-import { Input, Select, FormField, Checkbox } from '@/components/ui/form';
+import { Input, Select, FormField, Checkbox, type SelectProps } from '@/components/ui/form';
 import { Skeleton, ErrorState } from '@/components/ui/state';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { userMessageFor } from '@/lib/http/userMessage';
@@ -56,6 +56,22 @@ const numberFilters = [
   { key: 'minStudFee', label: 'Min Stud Fee (EQ)' },
   { key: 'maxStudFee', label: 'Max Stud Fee (EQ)' },
 ] as const;
+
+/**
+ * A list whose chosen name is read in full (Equoria-g1i3m). A closed list is one
+ * line and cuts a long name off, so the name is written over it, wrapping, and
+ * the box grows to fit. The list underneath stays the control for the mouse,
+ * the keyboard and screen readers, which is why the written name is hidden from them.
+ */
+const WholeNameSelect: React.FC<SelectProps> = ({ options = [], value, ...props }) => (
+  <div className="market-pick">
+    <Select {...props} value={value} options={options} />
+    <span aria-hidden="true" className="market-pick__name text-sm">
+      {/* A value the list does not hold shows its first choice, as the list does. */}
+      {(options.find((option) => option.value === value) ?? options[0])?.label}
+    </span>
+  </div>
+);
 
 export function emptyTitle(f: Pick<MarketplaceSearchFilters, 'forSale' | 'atStud'>): string {
   if (!f.forSale && !f.atStud) return 'No matching horses found';
@@ -260,7 +276,7 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
         >
           <FormField label="Breed" htmlFor="filter-breedId">
             {(fieldProps) => (
-              <Select
+              <WholeNameSelect
                 {...fieldProps}
                 value={filters.breedId !== undefined ? String(filters.breedId) : ''}
                 onChange={(e) =>
@@ -282,7 +298,7 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
           </FormField>
           <FormField label="Color" htmlFor="filter-color">
             {(fieldProps) => (
-              <Select
+              <WholeNameSelect
                 {...fieldProps}
                 value={filters.color ?? ''}
                 onChange={(e) => update('color', e.target.value || undefined)}

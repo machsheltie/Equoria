@@ -102,3 +102,118 @@ for (const width of [320, 360, 375, 390]) {
     expect.soft(found.blankBand, 'blank band between "Show me" choices').toBeLessThanOrEqual(1);
   });
 }
+
+/*
+ * Equoria-g1i3m: a chosen breed or color is read in full, the longest included.
+ * A closed list is one line, so a long name is written over it and wraps; the
+ * words the player sees are measured, whichever of the two shows them.
+ */
+const longestNames = [
+  { id: 'filter-breedId', label: 'Cavallo Romano della Maremma Laziale' },
+  { id: 'filter-color', label: 'Silver Classic Cream Dun Champagne' },
+];
+
+for (const width of [320, 390, 412, 640, 1366]) {
+  test(`every breed and color is read in full once chosen at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/marketplace/horses', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Advanced filters' }).click();
+    for (const { id, label } of longestNames) {
+      await page.locator(`#${id}`).selectOption({ label });
+      // The choice lands in the page link first; wait until the list shows it.
+      await expect(page.locator(`#${id} option:checked`)).toHaveText(label);
+    }
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+
+    const found = await page.evaluate((chosen) => {
+      const pen = document.createElement('canvas').getContext('2d')!;
+      return chosen.map(({ id, label }) => {
+        const list = document.getElementById(id) as HTMLSelectElement;
+        const style = getComputedStyle(list);
+        pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        const inset = (side: 'Left' | 'Right') =>
+          parseFloat(style[`border${side}Width`]) + parseFloat(style[`padding${side}`]);
+        const room = list.getBoundingClientRect().width - inset('Left') - inset('Right');
+        // The list's own words are see-through when a name is written over it.
+        const written =
+          style.color === 'rgba(0, 0, 0, 0)' ? (list.nextElementSibling as HTMLElement) : null;
+
+        const readInFull = (name: string) => {
+          if (!written) return pen.measureText(name).width <= room;
+          // Lay each name out as if chosen: inside the box, clear of the arrow.
+          written.firstChild!.nodeValue = name;
+          const box = list.getBoundingClientRect();
+          const words = document.createRange();
+          words.selectNodeContents(written);
+          return [...words.getClientRects()].every(
+            (line) =>
+              line.left >= box.left + inset('Left') - 1 &&
+              line.right <= box.right - inset('Right') + 1 &&
+              line.top >= box.top &&
+              line.bottom <= box.bottom
+          );
+        };
+
+        const shown = written ? written.textContent : list.options[list.selectedIndex].text;
+        const names = [...list.options].map((option) => option.text);
+        const shownInFull = shown === label && readInFull(label);
+        const cutOff = names.filter((name) => !readInFull(name));
+        if (written) written.firstChild!.nodeValue = label;
+        const broken = names
+          .flatMap((name) => name.split(/(?<=-)|\s+/))
+          .filter((word) => pen.measureText(word).width > room);
+        return { id, choices: names.length, shownInFull, cutOff, broken };
+      });
+    }, longestNames);
+
+    for (const { id, choices, shownInFull, cutOff, broken } of found) {
+      expect(choices, `${id}: choices listed`).toBeGreaterThan(100);
+      expect.soft(shownInFull, `${id}: the chosen name is read in full`).toBe(true);
+      expect.soft(cutOff, `${id}: names cut off`).toEqual([]);
+      // Names wrap between words. The four narrow columns at 640 px are too
+      // narrow for some one-word breeds, which wrap inside the word there.
+      if (width !== 640) expect.soft(broken, `${id}: words broken in two`).toEqual([]);
+    }
+  });
+}
+
+test('the breed list still works from the keyboard and is named once', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto('/marketplace/horses', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Advanced filters' }).click();
+  const breed = page.getByRole('combobox', { name: 'Breed', exact: true });
+  await expect(breed.locator('option')).not.toHaveCount(1);
+
+  await breed.focus();
+  await page.keyboard.type('Cavallo Romano');
+  await expect(breed.locator('option:checked')).toHaveText('Cavallo Romano della Maremma Laziale');
+  // The name written over the list follows it, and screen readers skip it.
+  const written = page.locator('#filter-breedId + [aria-hidden="true"]');
+  await expect(written).toHaveText('Cavallo Romano della Maremma Laziale');
+  // A click on the written name reaches the list.
+  const reached = await written.evaluate((name) => {
+    name.scrollIntoView({ block: 'center' });
+    const box = name.getBoundingClientRect();
+    return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.id;
+  });
+  expect(reached).toBe('filter-breedId');
+  // High contrast shows the list's own one-line words, so the name covers them.
+  await page.emulateMedia({ forcedColors: 'active' });
+  await expect(written).toBeVisible();
+  const covered = await written.evaluate((name) => {
+    const box = name.getBoundingClientRect();
+    const list = name.previousElementSibling!.getBoundingClientRect();
+    return {
+      paint: getComputedStyle(name).backgroundColor,
+      // What the name leaves uncovered at the list's left, top and bottom edges.
+      gap: Math.max(box.left - list.left, box.top - list.top, list.bottom - box.bottom),
+    };
+  });
+  expect(covered.paint).not.toBe('rgba(0, 0, 0, 0)');
+  expect(covered.gap).toBeLessThanOrEqual(2);
+  await page.emulateMedia({ forcedColors: null });
+  // The written name adds no stop of its own: Tab goes on to the next filter.
+  await breed.focus();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('combobox', { name: 'Sex', exact: true })).toBeFocused();
+});

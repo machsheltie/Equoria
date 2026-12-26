@@ -22,6 +22,55 @@
   }
 }
 
+/*
+ * The breed and color lists (Equoria-g1i3m): the chosen name is written over the
+ * list, in the same place as the list's own words, and may take two lines.
+ */
+.market-pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.market-pick > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.market-pick > select {
+  align-self: stretch;
+  color: transparent;
+}
+
+.market-pick__name {
+  /* The list's own space inside its edge; the right side keeps clear of the arrow. */
+  padding: 0.5rem 2rem 0.5rem 0.75rem;
+  border: 1px solid transparent;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  /* A click on the name opens the list. */
+  pointer-events: none;
+}
+
+/*
+ * High contrast paints the list's own words whatever we ask, so the written name
+ * covers them: inside the list's edge, with its words where they were.
+ */
+@media (forced-colors: active) {
+  .market-pick__name {
+    margin: 2px;
+    padding: calc(0.5rem - 1px) calc(2rem - 1px) calc(0.5rem - 1px) calc(0.75rem - 1px);
+    border: 0;
+    border-radius: 0.5rem;
+    background-color: Canvas;
+  }
+}
+
+/* Sale History: a sale the keyboard was moved to. */
+.market-sale:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
 /* Sale History: the next older page, and why it did not load, under the list. */
 .market-older {
   display: flex;

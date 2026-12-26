@@ -160,4 +160,18 @@ describe('HorseMarketplacePage Sale History: older sales (Equoria-r8uzh)', () =>
     expect(screen.queryByRole('button', { name: 'Try Again' })).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
+
+  it('moves the keyboard to the first older sale when the last page takes the button away', async () => {
+    serveHistory((cursor) => HttpResponse.json(cursor ? oldestPage : newestPage));
+    const user = await openHistory();
+
+    screen.getByRole('button', olderButton).focus();
+    await user.keyboard('{Enter}');
+    await screen.findByText('TestFixture-Oldest');
+
+    expect(screen.queryByRole('button', olderButton)).not.toBeInTheDocument();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toHaveTextContent('TestFixture-Oldest');
+    expect(document.activeElement).not.toHaveTextContent('TestFixture-Middle');
+  });
 });

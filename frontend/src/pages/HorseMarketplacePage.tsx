@@ -15,7 +15,7 @@
  * primitives; empty states via EmptyState.
  */
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { formatDate } from '@/lib/formatDate';
 import { Link } from 'react-router';
 import { ShoppingCart, History, Tag } from 'lucide-react';
@@ -159,6 +159,30 @@ const HistoryTab: React.FC = () => {
     isFetchNextPageError,
   } = useSaleHistory();
 
+  // "Show older sales" goes away with the last page, and the keyboard's place with
+  // it (Equoria-r8uzh). The first sale the button brought takes the focus.
+  const listRef = useRef<HTMLDivElement>(null);
+  const olderRef = useRef<HTMLButtonElement>(null);
+  const focusSaleAt = useRef<number | null>(null);
+  const shown = history?.length ?? 0;
+
+  useEffect(() => {
+    const at = focusSaleAt.current;
+    if (at === null || shown <= at) return;
+    focusSaleAt.current = null;
+    // Not if the player has moved somewhere else while the page loaded.
+    const held = document.activeElement;
+    if (held !== document.body && held !== olderRef.current) return;
+    listRef.current?.querySelectorAll<HTMLElement>('.market-sale')[at]?.focus();
+  }, [shown]);
+
+  const showOlder = () => {
+    focusSaleAt.current = shown;
+    void fetchNextPage().then((result) => {
+      if (result.isError) focusSaleAt.current = null;
+    });
+  };
+
   if (isLoading)
     return (
       <div className="space-y-2" role="status" aria-label="Loading sale history">
@@ -184,9 +208,14 @@ const HistoryTab: React.FC = () => {
     );
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" ref={listRef}>
       {history.map((entry) => (
-        <Surface variant="subtle" key={entry.id} className="flex items-center gap-3 p-4">
+        <Surface
+          variant="subtle"
+          key={entry.id}
+          tabIndex={-1}
+          className="market-sale flex items-center gap-3 p-4"
+        >
           <div
             className={`w-2 h-2 rounded-full flex-shrink-0 ${
               entry.type === 'sold' ? 'bg-[var(--status-success)]' : 'bg-[var(--status-info)]'
@@ -215,9 +244,10 @@ const HistoryTab: React.FC = () => {
       {hasNextPage && (
         <div className="market-older">
           <Button
+            ref={olderRef}
             type="button"
             variant="outline"
-            onClick={() => void fetchNextPage()}
+            onClick={showOlder}
             pending={isFetchingNextPage}
           >
             Show older sales
