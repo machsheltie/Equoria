@@ -411,6 +411,118 @@ describe.each(Object.keys(kinds))('a %s whose player pays', name => {
   }, 60000);
 });
 
+/** What a running game leaves in its rows at `at`, besides the run log; each returns its undo. */
+const traces = {
+  'a career week added': async (_player, at) => {
+    const tick = await prisma.staffCareerTick.create({ data: { staffKind: 'trainer', staffId: 0, tickedAt: at } });
+    return () => prisma.staffCareerTick.delete({ where: { id: tick.id } });
+  },
+  'coins moved': async (player, at) => {
+    const data = { userId: player.id, type: 'debit', amount: 1, category: gameRanJob, description: gameRanJob };
+    const moved = await prisma.userTransaction.create({ data: { ...data, createdAt: at } });
+    return () => prisma.userTransaction.delete({ where: { id: moved.id } });
+  },
+  'a player request': async (player, at) => {
+    const data = { userId: player.id, action: gameRanJob, method: 'POST', path: '/', statusCode: 200, success: true };
+    const entry = await prisma.auditLog.create({ data: { ...data, createdAt: at } });
+    return () => prisma.auditLog.delete({ where: { id: entry.id } });
+  },
+};
+
+describe.each(Object.keys(kinds))('a %s in a week the run log says nothing about', name => {
+  const kind = kinds[name];
+
+  it.each(Object.keys(traces))(
+    '%s that week: the game was up, so the failed week is settled',
+    async trace => {
+      const player = await makePlayer();
+      const staff = await kind.make(player, hiredInWeek(2));
+      const lastLogged = await gameRan(dayOf(weeksAgo(2), 4));
+      const undo = await traces[trace](player, dayOf(ended(), 3));
+      try {
+        await dailyJob();
+        expect(await stateOf(kind, staff)).toEqual(unpaidSince(ended()));
+        expect(await kind.rows(player)).toEqual([[kind.missed, keyOf(ended())]]);
+      } finally {
+        await undo();
+        await prisma.cronRunLog.delete({ where: { id: lastLogged.id } });
+      }
+    },
+    60000,
+  );
+});
+
+describe.each(Object.keys(kinds))('a %s nobody paid, around time given back', name => {
+  const kind = kinds[name];
+  const hour = 60 * 60 * 1000;
+  const now = () => new Date();
+
+  // Hired four weeks ago; no Sunday since was settled.
+  it.each([
+    [
+      'an hour in an old week: every week counts, it leaves',
+      () => [[dayOf(weeksAgo(3), 2), new Date(dayOf(weeksAgo(3), 2).getTime() + hour)]],
+      now,
+      () => left,
+    ],
+    [
+      'an hour over the Sunday that failed: every week counts, it leaves',
+      () => [[new Date(weeksAgo(2).getTime() - hour / 2), new Date(weeksAgo(2).getTime() + hour / 2)]],
+      now,
+      () => left,
+    ],
+    [
+      'Friday to the Wednesday 12 days on: one week given back, the two it touched had 9 days between them',
+      () => [[dayOf(weeksAgo(3), 5), dayOf(ended(), 3)]],
+      now,
+      () => left,
+    ],
+    [
+      'Wednesday to the Friday 16 days on: two weeks given back, only the last counts',
+      () => [[dayOf(weeksAgo(3), 3), dayOf(ended(), 5)]],
+      now,
+      () => unpaidSince(ended()),
+    ],
+    [
+      'the same in the week just ended: Wednesday to the Thursday 8 days on, that week does not count',
+      () => [[dayOf(weeksAgo(3), 3), dayOf(weeksAgo(2), 4)]],
+      () => dayOf(weeksAgo(2), 5),
+      () => inGoodStanding,
+    ],
+    [
+      'one outage given back in two parts: no week counts',
+      () => [
+        [weeksAgo(3), dayOf(weeksAgo(2), 3)],
+        [dayOf(weeksAgo(2), 3), thisWeek()],
+      ],
+      now,
+      () => inGoodStanding,
+    ],
+  ])(
+    '%s',
+    async (_label, windows, at, expected) => {
+      const player = await makePlayer();
+      const staff = await kind.make(player, hiredInWeek(4));
+      const ids = [];
+      try {
+        for (const [windowStart, windowEnd] of windows()) {
+          const pauseSeconds = (windowEnd - windowStart) / 1000;
+          const { id } = await prisma.timeBack.create({
+            data: { windowStart, windowEnd, pauseSeconds, appliedById: player.id, summary: {} },
+          });
+          ids.push(id);
+          timeBackIds.push(id);
+        }
+        expect((await settleStaffPayWeeks(at(), { userId: player.id })).failed).toEqual([]);
+        expect(await stateOf(kind, staff)).toEqual(expected());
+      } finally {
+        await prisma.timeBack.deleteMany({ where: { id: { in: ids } } });
+      }
+    },
+    60000,
+  );
+});
+
 describe.each(Object.keys(kinds))('a %s in the week the clocks change', name => {
   const kind = kinds[name];
 
