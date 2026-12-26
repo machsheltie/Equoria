@@ -205,6 +205,12 @@
   white-space: nowrap;
 }
 
+.themed-material__origin {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
 .themed-material__items {
   margin: 0;
   padding: 0;

@@ -25,6 +25,16 @@ export const themedMaterials = Object.freeze(
 /** The pieces a theme show gives for 1st, 2nd and 3rd place (Q-DESK-981 A); nothing below. */
 export const themeShowMaterialCounts = Object.freeze([3, 2, 1]);
 
+/** The pieces of Laurel Gold a horse's new overall Prestige rank gives (Q-DESK-981 A, 1056 A). */
+export const laurelGoldByRank = Object.freeze({
+  recognized: 3,
+  accomplished: 5,
+  distinguished: 7,
+  elite: 10,
+  renowned: 15,
+  legendary: 20,
+});
+
 /**
  * The material a game month gives when its theme names no other.
  * @param {string} monthKey - an Eastern game month, 'YYYY-MM'

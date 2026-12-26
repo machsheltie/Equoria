@@ -10,6 +10,7 @@
  */
 
 export { craftingRecipes, craftedItemRecipe, craftedItemRecipes } from './data/craftingRecipes.mjs';
+export { grantLaurelGold } from './services/laurelGoldGrant.mjs';
 export {
   grantThemeShowMaterialTx,
   materialOfThemeShow,

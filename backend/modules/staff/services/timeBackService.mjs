@@ -113,7 +113,8 @@ const jobEffects = Object.freeze({
   dailyStaffFamiliarity: 'Riders and trainers got to know their horses a day better.',
   weeklySalaries: 'Staff left unpaid stopped working or left. No wages were taken.',
   staffPayCatchUp: 'Staff left unpaid stopped working or left. No wages were taken.',
-  prestigeRankCatchUp: 'Horses may have been given Prestige ranks they had already earned.',
+  prestigeRankCatchUp:
+    'Horses may have been given Prestige ranks they had already earned, and players Laurel Gold for new ranks.',
   breederStandings: 'Breeders may have been given a standing in a breed.',
   membershipTokens: 'Premium members may have been given their monthly tokens.',
   hallOfFameRounds: 'Hall of Fame rounds were decided.',

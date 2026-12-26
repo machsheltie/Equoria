@@ -298,6 +298,8 @@ export const scopableEntryPoints = {
   // nightly job's run passes none.
   nameBreederStandings: /\buserIds\b/,
   runBreederStandings: /\buserIds\b/,
+  // Equoria-hmm14.6: the Laurel Gold of every horse's ranks, unless handed the horses.
+  grantLaurelGold: /\bhorseIds\b/,
 };
 
 /** Call shapes that are not a plain `name(`: the payroll port returns the run. */

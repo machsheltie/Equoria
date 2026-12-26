@@ -114,9 +114,16 @@ export const ThemedMaterials: React.FC<ThemedMaterialsProps> = ({ coins }) => {
           aria-labelledby={`themed-${material}`}
           className="themed-material"
         >
-          <h3 id={`themed-${material}`} className="themed-material__name">
-            {name}, <span className="themed-material__count">{piecesLabel(quantity)}</span>
-          </h3>
+          <div>
+            <h3 id={`themed-${material}`} className="themed-material__name">
+              {name}, <span className="themed-material__count">{piecesLabel(quantity)}</span>
+            </h3>
+            {material === 'laurelGold' && (
+              <p className="themed-material__origin">
+                From a horse whose Prestige reached a new rank.
+              </p>
+            )}
+          </div>
           <ul className="themed-material__items">
             {recipes
               .filter((recipe) => recipe.material === material)

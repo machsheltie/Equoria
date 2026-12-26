@@ -245,6 +245,13 @@ is a layout, a page structure or a copy deck.
   once more and believes the server; it never judges by the counts, which a show
   or another tab changes too. `GET /crafting/recipes` lists them in `themedRecipes`,
   only for materials the player holds.
+- Laurel Gold comes from Horse Prestige (Q-DESK-981 A): 3, 5, 7, 10, 15 and 20 pieces
+  for Recognized, Accomplished, Distinguished, Elite, Renowned and Legendary. Only the
+  overall rank gives it (Q-DESK-1056 A), once per horse at each rank, at most 60 a
+  horse. The nightly Prestige job gives it from the permanent rank rows
+  (`grantLaurelGold`), never the settlement: to the player who owned the horse at the
+  run that completed the rank, whoever owns it now. A player whose account is gone gets
+  nothing, and nobody gets it in their place.
 - Players read about themed materials in five places. The Leathersmith's "Themed
   tack" section lists the pieces held and what each can make; it takes the
   counts from `GET /crafting/materials` (`themed`). A placing notice names the
