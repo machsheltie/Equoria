@@ -241,6 +241,12 @@ is a layout, a page structure or a copy deck.
   (`themeMaterial` of the entry options), and Seasonal Events names the month's
   material (`materialName`) while a Parade that gives it takes entries. Both read
   the rule the settlement pays by (`materialOfThemeShow`). The guide explains it.
+- First place of a theme show also gets the piece of tack planned for that show
+  (Q-DESK-586 A), given by the hourly theme job (`giveThemeShowPrizes`), never by
+  the settlement: once per show, after every placing is paid, with one notice
+  (`themeShowPrize`). The winner is the player on first place's material row, so
+  selling, renaming or losing the horse changes nothing. No show is tied to a
+  planned piece until theme shows are switched on (Equoria-4m2ca.10).
 - Crafted saddles and bridles carry a discipline list in their recipe and score
   by the tack rules above. A crafted halter counts as a basic halter in
   Conformation Shows (+2). Crafted blankets and saddle pads score nothing and

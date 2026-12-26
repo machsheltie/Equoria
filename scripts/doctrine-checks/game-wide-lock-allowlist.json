@@ -1195,12 +1195,9 @@
       "reason": "Equoria-f9wan: inserts at most the two game-held Conformation Shows of the week that holds its clock, found by their unique slot. Its only update writes that slot on one such show, by id, that an older server opened without it; it never updates a player's show and deletes nothing."
     },
     {
-      "name": "runSeasonalThemeParades",
-      "files": [
-        "backend/services/jobs/seasonalThemeParadesJob.mjs",
-        "backend/services/cronJobs.mjs"
-      ],
-      "reason": "Equoria-ni6lx: the monthly event Parades job's run; it calls openThemeParades and collectSeasonalShowNews, listed below, and hands what is collected to postGameNewsEntries, listed above."
+      "name": "getSettledShowIds",
+      "files": ["backend/modules/competition/shows/showSettlementRecovery.mjs"],
+      "reason": "Equoria-4m2ca.7: reads which of the shows handed to it are settled; no writes."
     },
     {
       "name": "openThemeParades",
@@ -1273,6 +1270,7 @@
       "backend/modules/competition/shows/showSettlementRecovery.mjs",
       "backend/modules/crafting/data/craftingRecipes.mjs",
       "backend/modules/crafting/data/themedRecipes.mjs",
+      "backend/modules/crafting/services/themedMaterialGrant.mjs",
       "backend/modules/economy/feedShop/services/feedCatalog.mjs",
       "backend/modules/economy/tackShop/services/groomingProducts.mjs",
       "backend/modules/economy/tackShop/services/paradeDecorationPlaces.mjs",

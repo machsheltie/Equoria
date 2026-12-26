@@ -8,14 +8,19 @@
  * Schedule: hourly at :04, a minute no other job starts on, so the set opens at 00:04 on the
  * 1st and a run lost to a deploy costs an hour. Publishing a theme later in its month opens
  * the set at once (themeParadePort.mjs); if that fails, this job opens it.
- * Each run then posts the News that is due (Equoria-4m2ca.1): a set opened, its last call,
- * its entries closed. Each is posted once, however often the job runs. A failed opening does
- * not hold back the News for sets already open (Equoria-4m2ca.13).
+ * Each run then gives the winners of settled theme shows their piece, once per show
+ * (Equoria-4m2ca.7), and posts the News that is due (Equoria-4m2ca.1): a set opened, its last
+ * call, its entries closed. Each is posted once, however often the job runs. Of these three
+ * steps none holds back the next: a failure is thrown at the end (Equoria-4m2ca.13).
  *
  * Advisory-locked so one replica runs it. 2h staleness, like the other hourly jobs.
  */
 import logger from '../../utils/logger.mjs';
-import { collectSeasonalShowNews, openThemeParades } from '../../modules/competition/index.mjs';
+import {
+  collectSeasonalShowNews,
+  giveThemeShowPrizes,
+  openThemeParades,
+} from '../../modules/competition/index.mjs';
 import { postGameNewsEntries } from '../../modules/news/index.mjs';
 
 /** A failure propagates, so the cron monitor records the run as an error. */
@@ -27,7 +32,7 @@ export async function runSeasonalThemeParades(input) {
   // Only a real Date is honoured as the clock.
   const now = input?.now instanceof Date ? input.now : undefined;
   let result;
-  let openingError;
+  const failures = [];
   try {
     result = await openThemeParades({ now });
     if (result.opened.length > 0) {
@@ -36,17 +41,26 @@ export async function runSeasonalThemeParades(input) {
       );
     }
   } catch (error) {
-    openingError = error;
+    failures.push(error);
     logger.error(`[seasonalThemeParades] could not open the month's Parades: ${error.message}`);
   }
   // Read after opening, so a set opened by this run is announced by it.
-  const newsAt = now ?? new Date();
-  const news = await collectSeasonalShowNews(newsAt);
-  for (const [postType, entries] of Object.entries(news)) {
-    await postGameNewsEntries(postType, entries, newsAt);
+  const runAt = now ?? new Date();
+  try {
+    const { given } = await giveThemeShowPrizes({ now: runAt });
+    if (given > 0) {
+      logger.info(`[seasonalThemeParades] gave ${given} theme show prizes`);
+    }
+  } catch (error) {
+    failures.push(error);
+    logger.error(`[seasonalThemeParades] could not give every theme show prize: ${error.message}`);
   }
-  if (openingError) {
-    throw openingError;
+  const news = await collectSeasonalShowNews(runAt);
+  for (const [postType, entries] of Object.entries(news)) {
+    await postGameNewsEntries(postType, entries, runAt);
+  }
+  if (failures.length > 0) {
+    throw failures[0]; // each is in the log
   }
   return result;
 }

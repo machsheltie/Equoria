@@ -8,10 +8,8 @@
  *   - theme publication (a theme item, a weekly reward, a show prize named in a theme);
  *   - the weekly reward writer (the piece a week's set stores);
  *   - the weekly reward claim writer (the grant);
- *   - the show-prize writer: NOT BUILT. No code today awards a theme piece as a show prize
- *     (design S-23, the whole-show finalizer, is not built). When it is built it must call
- *     `assertThemeItemReleasable(itemId)` before granting each piece; the economy barrel
- *     exports it for that purpose.
+ *   - the show-prize writer (competition/shows/themeShowPrize.mjs, Equoria-4m2ca.7): the
+ *     piece the winner of a theme show gets.
  *
  * A piece passes when it is in the tack catalogue, scores today (not `comingSoon`, not
  * cosmetic) and its category is on the list below. A piece scores exactly like its

@@ -70,3 +70,5 @@ export { openThemeParades } from './shows/themeParadeService.mjs';
 export { openWeeklyConformationShows } from './shows/weeklyConformationShowService.mjs';
 // Equoria-4m2ca.1: the News entries due for those Parades, for the same hourly job.
 export { collectSeasonalShowNews } from './services/seasonalShowNews.mjs';
+// Equoria-4m2ca.7: the piece planned for each settled theme show, for that job too.
+export { giveThemeShowPrizes } from './shows/themeShowPrize.mjs';

@@ -51,6 +51,7 @@ const streamUrl = `${apiBaseUrl}/api/v1/events/stream`;
  *   - clubPresidencyEnded    (clubElectionDecision — the members voted another president, Equoria-eg6wa.1)
  *   - clubVoteReopened       (clubVoteWithdrawal — your candidate left the club, Equoria-oxpp5)
  *   - shopGoodSold           (shelfPurchase — your piece sold from a World shop's shelf, Equoria-8o83w.2)
+ *   - themeShowPrize         (themeShowPrize — your horse won a theme show and its piece, Equoria-4m2ca.7)
  *
  * Per the SSE spec, a frame with `event: <name>` dispatches ONLY to
  * addEventListener('<name>') handlers and does NOT fire the generic
@@ -91,6 +92,8 @@ export const sseEventNames = [
   'clubVoteReopened',
   // Equoria-8o83w.2: a piece the player put on a World shop's shelf was bought.
   'shopGoodSold',
+  // Equoria-4m2ca.7: the player won a theme show; its piece is in the inventory.
+  'themeShowPrize',
 ] as const;
 
 /**
@@ -214,6 +217,11 @@ export function useEventStream({ enabled = true, playerId }: EventStreamInput = 
       queryClient.invalidateQueries({ queryKey: ['shop-shelves'] });
     };
 
+    // A won piece (useInventory.ts).
+    const invalidateInventory = () => {
+      queryClient.invalidateQueries({ queryKey: ['inventory'] });
+    };
+
     // Server frames are named events (e.g. `event: statGain`). A named
     // EventSource event does NOT fire the generic `message` handler, so we
     // must register a listener for every concrete event type the backend
@@ -232,6 +240,7 @@ export function useEventStream({ enabled = true, playerId }: EventStreamInput = 
         }
       }
       source.addEventListener('shopGoodSold', invalidateShelves);
+      source.addEventListener('themeShowPrize', invalidateInventory);
       // Equoria-9qsmo: the DM frame (`event: message`) is the only path that
       // carries a new private message, so it also refreshes the open inbox list
       // (same key useInbox reads), not just the badge and notification count.
@@ -267,6 +276,7 @@ export function useEventStream({ enabled = true, playerId }: EventStreamInput = 
         invalidateBalance();
         invalidateClubs();
         invalidateShelves();
+        invalidateInventory();
       },
       onOtherPlayer,
     });

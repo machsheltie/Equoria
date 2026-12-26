@@ -81,7 +81,7 @@ export {
 } from './tackShop/services/groomingProducts.mjs';
 export { usableUnits, withoutOneItem } from './inventory/services/withoutOneItem.mjs';
 // Equoria-s6ctz: the one theme-item release gate (Premium T-13, Seasonal T-12). Every writer
-// that publishes or awards a theme piece calls it; the show-prize writer, when built, must too.
+// that publishes or awards a theme piece calls it, the show-prize writer included.
 export {
   assertThemeItemReleasable,
   isThemeItemReleasable,
@@ -99,8 +99,8 @@ export {
 // port the app layer fills (users imports grooms and horses, which import economy).
 export { registerClothiersGrant } from './clothiers/services/clothiersGrantPort.mjs';
 
-// Equoria-m1wpx: items a player is given rather than buys (the weekly reward claim calls
-// it; the show-prize writer and the Premium Shop are meant to).
+// Equoria-m1wpx: items a player is given rather than buys (the weekly reward claim and the
+// show-prize writer call it; the Premium Shop is meant to).
 export {
   grantInventoryItemTx,
   InventoryGrantRefusedError,

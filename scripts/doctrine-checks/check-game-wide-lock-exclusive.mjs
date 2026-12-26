@@ -218,6 +218,10 @@ export const allRowEntryPoints = [
   // Owed weekly rewards (Equoria-m1wpx, Q-DESK-661): every unclaimed owed row.
   'grantOwedWeeklyRewards',
   'runOwedWeeklyRewards',
+  // The winner's piece of every settled theme show (Equoria-4m2ca.7), and the hourly job's run,
+  // which gives them besides opening the month's Parades and posting their News.
+  'giveThemeShowPrizes',
+  'runSeasonalThemeParades',
   // Club treasury weekly pay (Equoria-yu25a, Q-DESK-800): every club, as the job runs it.
   'runClubTreasuryWeeklyPay',
   // The monthly President votes (Equoria-eg6wa.2): every club, as the job runs it.

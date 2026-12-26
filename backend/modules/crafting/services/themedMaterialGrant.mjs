@@ -14,7 +14,7 @@ import {
 import { gameMonthKey } from '../../../utils/gameTime.mjs';
 
 /** The one key of a theme show's place, whoever holds it and however it is settled. */
-const themeShowMaterialKey = (showId, placement) => `themeShow:${showId}:${placement}`;
+export const themeShowMaterialKey = (showId, placement) => `themeShow:${showId}:${placement}`;
 
 /**
  * The material of the month the show opened in, Eastern time, however late it settles: the one

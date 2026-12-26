@@ -5,6 +5,10 @@
  *
  * The real hourly job opens the sets and posts; the real News feed reads them back. Real
  * database, no mocks. The months of 2037 used here belong to this file.
+ *
+ * The job also gives every theme show's winner the piece planned for it (Equoria-4m2ca.7).
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeEach, afterAll } from '@jest/globals';

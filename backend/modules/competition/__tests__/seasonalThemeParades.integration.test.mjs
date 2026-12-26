@@ -11,6 +11,10 @@
  * Real Express app, real JWT, real CSRF, real staff check-in, real database. No mocks. The
  * job cases run in months of 2036, which belong to this file; the publication cases use the
  * real current month, because the routes read the real clock.
+ *
+ * The job also gives every theme show's winner the piece planned for it (Equoria-4m2ca.7).
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from '@jest/globals';

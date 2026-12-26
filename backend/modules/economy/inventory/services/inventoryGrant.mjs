@@ -1,7 +1,7 @@
 /**
  * The one inventory grant for items a player is given rather than buys
- * (Equoria-m1wpx; design R-13). The weekly reward claim calls it; the show-prize writer
- * and the Premium Shop are meant to call it too.
+ * (Equoria-m1wpx; design R-13). The weekly reward claim and the show-prize writer call it;
+ * the Premium Shop is meant to call it too.
  *
  * It runs inside the caller's transaction. It takes the User row lock (the same lock
  * the shop debit takes first, so every settings writer serialises), reads the inventory
