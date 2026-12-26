@@ -108,6 +108,14 @@
       "reason": "The file asserts the game-wide show escrow balance (a SystemAccount every show pays into), so another file paying into that escrow at the same moment breaks the count; it runs no all-row job and is exclusive only so no other file changes that balance while it runs (Equoria-qh81m)."
     },
     {
+      "file": "backend/__tests__/letGoAfterTimeBack.integration.test.mjs",
+      "reason": "The file adds a present-day, active time_backs row, and every settlement of a groom's or rider's pay week reads all of them, so another file settling pay at the same moment would find its week given back; it runs no all-row job and is exclusive only so no other file reads that row while it stands (Equoria-xylza)."
+    },
+    {
+      "file": "backend/modules/riders/__tests__/riderWeekEndHolder.integration.test.mjs",
+      "reason": "The file adds a present-day, active time_backs row, and every settlement of a groom's or rider's pay week reads all of them, so another file settling pay at the same moment would find its week given back; it runs no all-row job and is exclusive only so no other file reads that row while it stands (Equoria-xylza)."
+    },
+    {
       "file": "backend/__tests__/helpers/gameWideSuiteLockExclusive.test.mjs",
       "reason": "The test environment's own self-test: proves a file with the exclusive pragma holds only the exclusive game-wide lock. It runs no job; it is exclusive to be observed."
     }
@@ -213,6 +221,11 @@
     }
   ],
   "cronNamesNotAllRow": [
+    {
+      "name": "payWeekGivenBackTx",
+      "files": ["backend/modules/grooms/services/groomFeeArrearsService.mjs"],
+      "reason": "payWeekGivenBackTx(tx, payWeekStart): reads the applied time-backs and answers whether one gave the pay week back; no writes (Equoria-xylza)."
+    },
     {
       "name": "repairVanishedShareOwnerXp",
       "files": ["backend/modules/competition/shows/vanishedShare.mjs"],
