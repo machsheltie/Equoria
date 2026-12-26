@@ -31,6 +31,7 @@ import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 const dayMs = 24 * 60 * 60 * 1000;
 const cleanup = createCleanupTracker();
 const createdUserIds = [];
+const ownerlessIds = [];
 
 async function createUser(role) {
   const tag = randomBytes(6).toString('hex');
@@ -50,7 +51,7 @@ async function createUser(role) {
   return user;
 }
 
-async function createPregnantMare(userId) {
+async function createPregnantMare(userId, stallionOwnerId = userId) {
   const breed = await prisma.breed.upsert({
     where: { name: 'Thoroughbred' },
     update: {},
@@ -66,7 +67,7 @@ async function createPregnantMare(userId) {
       dateOfBirth: fiveYearsAgo,
       age: 5,
       breedId: breed.id,
-      userId,
+      userId: stallionOwnerId,
       healthStatus: 'Good',
     }),
   });
@@ -89,6 +90,9 @@ async function createPregnantMare(userId) {
 
 afterEach(async () => {
   const ids = createdUserIds.splice(0);
+  for (const id of ownerlessIds.splice(0)) {
+    cleanup.add(() => prisma.horse.deleteMany({ where: { id } }), 'ownerless foal, then its mare');
+  }
   cleanup.add(() => prisma.horse.deleteMany({ where: { userId: { in: ids }, age: 0 } }), 'foals');
   cleanup.add(() => prisma.horse.deleteMany({ where: { userId: { in: ids } } }), 'horses');
   cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: ids } } }), 'users');
@@ -135,5 +139,51 @@ describe('foal owner at birth (BRE-10, q253)', () => {
     const foals = await prisma.horse.findMany({ where: { damId: mare.id } });
     expect(foals).toHaveLength(1);
     expect(foals[0].userId).toBe(buyer.id);
+  });
+});
+
+/** Equoria-xx1rz: who bred a foal is stored for good. A whole row never holds it, so it is asked for. */
+describe('who bred a foal', () => {
+  const recordOf = id => prisma.horse.findUnique({ where: { id }, select: { userId: true, breederId: true } });
+  const deliver = mare => createFoalFromPregnancy({ damId: mare.id, options: { dueBy: new Date() } });
+
+  it('is the owner of the mare at the birth', async () => {
+    const owner = await createUser('o');
+    const { foal } = await deliver(await createPregnantMare(owner.id));
+    expect(await recordOf(foal.id)).toEqual({ userId: owner.id, breederId: owner.id });
+  });
+
+  it('is the player who bought the mare in foal, not the one who bred her', async () => {
+    const seller = await createUser('s');
+    const buyer = await createUser('b');
+    const mare = await createPregnantMare(seller.id);
+    await prisma.horse.update({ where: { id: mare.id }, data: { userId: buyer.id } });
+    const { foal } = await deliver(mare);
+    expect(await recordOf(foal.id)).toEqual({ userId: buyer.id, breederId: buyer.id });
+  });
+
+  it("is never the owner of another player's stallion", async () => {
+    const mareOwner = await createUser('m');
+    const stallionOwner = await createUser('st');
+    const { foal } = await deliver(await createPregnantMare(mareOwner.id, stallionOwner.id));
+    expect(await recordOf(foal.id)).toEqual({ userId: mareOwner.id, breederId: mareOwner.id });
+  });
+
+  it('is nobody when nobody owns the mare', async () => {
+    const owner = await createUser('o');
+    const mare = await createPregnantMare(owner.id);
+    await prisma.horse.update({ where: { id: mare.id }, data: { userId: null } });
+    const { foal } = await deliver(mare);
+    ownerlessIds.push(foal.id, mare.id);
+    expect(await recordOf(foal.id)).toEqual({ userId: null, breederId: null });
+  });
+
+  it('is in neither the returned foal nor the notice of its birth', async () => {
+    const owner = await createUser('o');
+    const { foal } = await deliver(await createPregnantMare(owner.id));
+    const [notice] = await prisma.notification.findMany({ where: { userId: owner.id, type: 'foalBorn' } });
+    expect(notice.payload.foalId).toBe(foal.id);
+    expect(JSON.stringify([foal, notice.payload])).not.toMatch(/breeder/i);
+    expect((await recordOf(foal.id)).breederId).toBe(owner.id);
   });
 });
