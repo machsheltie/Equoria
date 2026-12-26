@@ -106,13 +106,9 @@ export default function NewsPage() {
       </PageHero>
 
       {/* Banner image in glass card */}
-      <PageContainer variant="content" padded={false} className="pt-1 pb-4">
+      <PageContainer variant="content" padded={false} className="news__banner">
         <Surface variant="panel">
-          <img
-            src="/images/equorianews.webp"
-            alt="Equoria News"
-            className="w-full h-auto rounded-[var(--radius-md)]"
-          />
+          <img src="/images/equorianews.webp" alt="Equoria News" />
         </Surface>
       </PageContainer>
 

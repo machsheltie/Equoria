@@ -1,0 +1,14 @@
+/*
+ * The not-found page (NotFoundPage): its one card, centered on the screen.
+ *
+ * The page loads with the app, so this sheet comes before index.css: never
+ * restyle a shared class here.
+ */
+
+.not-found {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 1rem;
+}

@@ -246,13 +246,9 @@ export default function GuidePage() {
       </div>
 
       {/* Banner image in glass card */}
-      <PageContainer variant="content" padded={false} className="pt-1 pb-4">
+      <PageContainer variant="content" padded={false} className="guide__banner">
         <Surface variant="panel">
-          <img
-            src="/images/equoriavisitorscenter.webp"
-            alt="The Equoria Visitors Center"
-            className="w-full h-auto rounded-[var(--radius-md)]"
-          />
+          <img src="/images/equoriavisitorscenter.webp" alt="The Equoria Visitors Center" />
         </Surface>
       </PageContainer>
 

@@ -23,6 +23,16 @@
   outline-offset: 4px;
 }
 
+.guide__banner {
+  padding: 0.25rem 0 1rem;
+}
+
+.guide__banner img {
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+}
+
 /* ── Body: index + text ────────────────────────────────────────────────── */
 
 .guide__body {

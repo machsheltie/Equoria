@@ -13,6 +13,16 @@
 }
 
 /* ── Arrival (title lives in PageHero) ───────────────────────────────── */
+.news__banner {
+  padding: 0.25rem 0 1rem;
+}
+
+.news__banner img {
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+}
+
 .news-desk-link {
   display: inline-flex;
   align-items: center;

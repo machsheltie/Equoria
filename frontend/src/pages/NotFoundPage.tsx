@@ -19,12 +19,13 @@
 
 import { useNavigate } from 'react-router';
 import { ErrorCard } from '@/components/ui/ErrorCard';
+import '@/styles/notFound.css';
 
 export default function NotFoundPage() {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4" data-testid="not-found-page">
+    <div className="not-found" data-testid="not-found-page">
       <ErrorCard
         title="This trail leads nowhere"
         message="There is no page at this address — an old signpost, perhaps, or a path mistyped in the dark. Your horses are waiting back home."
