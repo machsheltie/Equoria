@@ -39,6 +39,7 @@ import {
   foalsOf,
   founderInput,
   founderPair,
+  olderHorse,
   rowOf,
 } from './birthAppearanceTestUtils.mjs';
 
@@ -118,24 +119,6 @@ function wordsOfMask({ appearanceTendencies }) {
 const wordsOf = ({ phenotype: { faceMarking, legMarkings } }) => ({ faceMarking, legMarkings });
 
 const morganPair = founderPair('Morgan', 0x200);
-
-const onlyBaseGenes = {
-  Cr_Cream: 'n/n',
-  D_Dun: 'nd2/nd2',
-  G_Gray: 'g/g',
-  Rn_Roan: 'rn/rn',
-  W_DominantWhite: 'w/w',
-  TO_Tobiano: 'to/to',
-  SB1_Sabino1: 'n/n',
-  O_FrameOvero: 'n/n',
-  LP_LeopardComplex: 'lp/lp',
-  PATN1_Pattern1: 'patn1/patn1',
-};
-/** The row as an older horse with these genes: which copy of a chromosome holds which is not known. */
-function olderHorse(row, genes) {
-  const colorGenotype = { ...row.colorGenotype, ...onlyBaseGenes, ...genes };
-  return { ...row, colorGenotype, appearanceGenome: buildAppearanceGenomeRecord(colorGenotype, row.sex) };
-}
 
 describe('a finished coat', () => {
   it.each(['Stallion', 'Mare', 'Colt', 'Filly'])('a %s founder: new, complete, both records current', sex => {

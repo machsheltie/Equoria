@@ -4,6 +4,7 @@
  */
 
 import { foalBirthAppearance, foundBirthAppearance } from '../services/birthAppearance.mjs';
+import { buildAppearanceGenomeRecord } from '../services/appearanceGenomeRecord.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { loadBreedSourceProfiles } from '../../../seed/syncBreedGeneticProfiles.mjs';
 
@@ -93,3 +94,25 @@ export const foalsOf = (breedName, pair, count, seed, changes = {}) =>
   Array.from({ length: count }, (_, i) =>
     foalBirthAppearance(foalInput(breedName, pair, seed + i, changes)),
   );
+
+const onlyBaseGenes = {
+  Cr_Cream: 'n/n',
+  D_Dun: 'nd2/nd2',
+  G_Gray: 'g/g',
+  Rn_Roan: 'rn/rn',
+  W_DominantWhite: 'w/w',
+  TO_Tobiano: 'to/to',
+  SB1_Sabino1: 'n/n',
+  O_FrameOvero: 'n/n',
+  LP_LeopardComplex: 'lp/lp',
+  PATN1_Pattern1: 'patn1/patn1',
+};
+/** The row as an older horse with these genes: which copy of a chromosome holds which is not known. */
+export function olderHorse(row, genes) {
+  const colorGenotype = { ...row.colorGenotype, ...onlyBaseGenes, ...genes };
+  return {
+    ...row,
+    colorGenotype,
+    appearanceGenome: buildAppearanceGenomeRecord(colorGenotype, row.sex),
+  };
+}

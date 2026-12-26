@@ -2,7 +2,12 @@
  * birthAppearance.mjs
  *
  * A newborn's finished coat in one call (Equoria-8xxnf.20): its old genes, what it
- * shows, its hidden genes and its hidden values, all agreeing with each other.
+ * shows, its hidden genes and its hidden values, agreeing with each other but for one thing:
+ * a marking flag (sooty, flaxen, pangare, rabicano) can differ from its hidden value. A
+ * foal's rabicano flag is inherited by today's rule and its hidden rabicano value from its
+ * parents' hidden values, and neither is fitted to the other. The other three are fitted
+ * only where the breed's average is a share of its horses, and not in today's result for a
+ * foal. The horse shows the flag; never change a coat to make the two agree.
  *
  *   foundBirthAppearance: a horse without parents, from its breed's odds;
  *   foalBirthAppearance: a foal, from its parents' rows.
@@ -111,7 +116,10 @@ function newFounder({ breedName, breedGeneticProfile, sex, rng, hiddenRng }) {
     { breedGeneticProfile, hiddenRng },
     { colorGenotype, phenotype, white },
   );
-  need(appearanceTendencies.status === 'current', 'tendencyRecordUnusable');
+  const { state, record } = readAppearanceTendencyRecord(appearanceTendencies);
+  need(state === 'current', 'tendencyRecordUnusable');
+  // A founder without it could never have a new foal: every one would be refused for it.
+  need(record.pigment?.status === 'current', 'pigmentUnknown');
   return { colorGenotype, phenotype, appearanceGenome, appearanceTendencies };
 }
 
