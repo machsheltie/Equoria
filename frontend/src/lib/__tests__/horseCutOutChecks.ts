@@ -233,11 +233,12 @@ type Gap = [x: number, y: number, pixels: number];
  * see-through pixels there, from top to bottom. `places` are those of 5 pixels or more,
  * `specks` the pixels in the smaller ones. `squat` are the places that are not at least
  * one and a half times as tall as they are wide on average: a square or round hole.
+ * `deep` are the places that start more than 0.2 of the width in, inside the horse.
  */
 export function measureTailGaps(picture: AlphaPicture) {
   const { width } = picture;
   const seen = findSeeThroughInside(picture, isQuarters);
-  if (seen.size < seeThroughLimit) return { places: [], squat: [], specks: seen.size };
+  if (seen.size < seeThroughLimit) return { places: [], squat: [], deep: [], specks: seen.size };
   const pieces = findPieces(picture, (at) => seen.has(at), true);
   const large = pieces.filter((piece) => piece.length >= 5);
   const place = (piece: number[]): Gap => {
@@ -248,9 +249,11 @@ export function measureTailGaps(picture: AlphaPicture) {
     const rows = new Set(piece.map((at) => Math.floor(at / width))).size;
     return rows * rows < 1.5 * piece.length;
   };
+  const places = large.map(place);
   return {
-    places: large.map(place),
+    places,
     squat: large.filter(isSquat).map(place),
+    deep: places.filter(([x]) => x > width * 0.2),
     specks: seen.size - total(large.map((piece) => piece.length)),
   };
 }
@@ -363,10 +366,15 @@ export const hairGaps: Record<string, number[][]> = paintedHairGaps;
  * pixel, so a new hole fails even where it joins a gap that is listed. All 220 pictures
  * in it were looked at on a bright ground on 2026-12-23 (Abaga: 2026-12-25): the ground shows only at the
  * tail. The real gaps are tall and narrow (the widest for its height is 1.8), so a square
- * or round hole fails even if somebody lists it. When a picture is redone on purpose,
- * look at its tail and quarters the same way, then update its line.
+ * or round hole fails even if somebody lists it, and so does a place that starts more than
+ * 0.2 of the width in (the furthest real one starts at 0.198). A failure here means: look
+ * at the picture on a bright ground first. Only when a picture is redone on purpose and the
+ * ground shows only at its tail, update its line.
  */
 export const tailGaps: Record<string, number[][]> = paintedTailGaps;
+
+/** Ends every tail-gap failure message. */
+const lookFirst = 'look at the picture on a bright ground first, see tailGaps';
 
 /** How many part files share the pictures between them. */
 export const cutOutParts = 11;
@@ -415,9 +423,12 @@ export function describeCutOutPart(part: number) {
       expect.soft(measureSolidShare(picture), 'solid share').toBeGreaterThan(0.96);
       // 17 pixels (aegidienberger/silverblack.webp), and none more than 12 pixels deep.
       expect.soft(countSeeThroughInside(picture), 'see-through body').toBeLessThan(seeThroughLimit);
-      const { places, squat, specks } = measureTailGaps(picture);
-      expect.soft(places, 'see-through quarters: x, y, pixels').toEqual(tailGaps[file] ?? []);
-      expect.soft(squat, 'holes, not gaps at the tail').toEqual([]);
+      const { places, squat, deep, specks } = measureTailGaps(picture);
+      expect
+        .soft(places, `see-through quarters: x, y, pixels; ${lookFirst}`)
+        .toEqual(tailGaps[file] ?? []);
+      expect.soft(squat, `holes, not gaps at the tail; ${lookFirst}`).toEqual([]);
+      expect.soft(deep, `gaps that start inside the horse; ${lookFirst}`).toEqual([]);
       // 24 pixels (abyssinian/buckskinroan.webp).
       expect.soft(specks, 'see-through specks in the quarters').toBeLessThan(seeThroughLimit);
       expect.soft(countHaze(picture), 'haze round the horse').toBe(0);

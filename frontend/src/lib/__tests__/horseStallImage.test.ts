@@ -50,12 +50,21 @@ function isTransparentWebp(url: string): boolean {
 const readColorPicture = (file: string) =>
   readWebpAlpha(readFileSync(join(publicFolder, `${breeds}/${file}`)));
 
-/** The picture with a clear square cut in solid horse, its corner at these shares of the picture. */
-function withHole(picture: AlphaPicture, across: number, down: number, size: number): AlphaPicture {
+/**
+ * The picture with a clear square (or, given a tallness, a rectangle) cut in solid horse,
+ * its corner at these shares of the picture.
+ */
+function withHole(
+  picture: AlphaPicture,
+  across: number,
+  down: number,
+  size: number,
+  tall = size
+): AlphaPicture {
   const { width, height } = picture;
   const [left, top] = [Math.round(width * across), Math.round(height * down)];
   const alpha = picture.alpha.slice();
-  for (let y = top; y < top + size; y++) {
+  for (let y = top; y < top + tall; y++) {
     for (let x = left; x < left + size; x++) {
       expect(alpha[y * width + x]).toBeGreaterThanOrEqual(204);
       alpha[y * width + x] = 0;
@@ -176,6 +185,15 @@ describe('every horse is whole and solid', () => {
   it('a square hole fails even if it is listed as a tail gap', () => {
     const holed = withHole(readColorPicture('adaev/buckskinroan.webp'), 0.18, 0.45, 40);
     expect(measureTailGaps(holed).squat).toHaveLength(1);
+  });
+
+  // Equoria-hjk6x: a tall hole is not squat, so its place has to give it away.
+  it('a tall hole inside the horse fails even if it is listed as a tail gap', () => {
+    const picture = readColorPicture('adaev/buckskinroan.webp');
+    expect(measureTailGaps(picture).deep).toEqual([]);
+    const holed = measureTailGaps(withHole(picture, 0.24, 0.45, 25, 50));
+    expect(holed.squat).toEqual([]);
+    expect(holed.deep).toEqual([[Math.round(picture.width * 0.24), expect.any(Number), 1250]]);
   });
 });
 
