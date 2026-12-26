@@ -113,14 +113,14 @@ const onlyOlderPayLeft = (line: StaffPayLine) =>
   !line.amountOnly && line.owedDue > 0 && line.owedDue === line.amountDue;
 
 /**
- * The last day to pay someone who does not leave when this week ends: the game was late to say they
- * were unpaid, so they have a later week to be paid in (owner ruling Q-DESK-1156 A). Null for
- * everyone else.
+ * The last day to pay someone for whom it is not this week's Saturday: the game was late to say they
+ * were unpaid, so they have a later week to be paid in (owner ruling Q-DESK-1156 A), or their day
+ * has just passed, or comes sooner after the owner's own payday. Null for everyone else.
  */
 function laterLastDay(line?: StaffPayLine, weekEndsAt?: string): string | null {
-  if (!line?.lastDayToPay || !weekEndsAt || line.lastDayToPay < gameDateKey(weekEndsAt)) {
-    return null;
-  }
+  if (!line?.lastDayToPay || !weekEndsAt) return null;
+  const lastDayOfWeek = gameDateKey(new Date(weekEndsAt).getTime() - 1);
+  if (line.lastDayToPay === lastDayOfWeek) return null;
   return formatDate(line.lastDayToPay, { weekday: 'long', month: 'long', day: 'numeric' });
 }
 
@@ -133,7 +133,7 @@ const leavesNote = (name: string, laterDay: string | null) => (
   </p>
 );
 
-/** The same at the top of the page, for one who has a later week to be paid in. */
+/** The same at the top of the page, for one whose last day is not this week's Saturday. */
 const leavesLater = (name: string, work: 'work' | 'ride', laterDay: string | null) => (
   <p key={`${work}-${name}`}>
     <span className="font-semibold">{name}</span> cannot {work} until paid, and leaves your stable

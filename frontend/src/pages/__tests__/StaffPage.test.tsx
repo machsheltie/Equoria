@@ -380,6 +380,31 @@ describe('StaffPage', () => {
     );
   });
 
+  it('a last day that has passed, or comes before the week ends: names it, never the end of this week', async () => {
+    const unpaid = { weeklyFee: 100, owed: 100, feeUnpaid: true };
+    serveStaff({
+      grooms: [groom(1, 'Alice Thornton'), groom(2, 'Ben Marsh')],
+      groomLines: [
+        groomPay(1, { ...unpaid, lastDayToPay: '2031-03-01' }),
+        groomPay(2, { ...unpaid, lastDayToPay: '2031-03-04' }),
+      ],
+    });
+    renderPage();
+
+    const warning = await screen.findByTestId('staff-leaving-warning');
+    const later = 'leaves your stable if still unpaid after';
+    expect(warning).toHaveTextContent(
+      `Alice Thornton cannot work until paid, and ${later} Saturday, March 1.`
+    );
+    expect(warning).toHaveTextContent(
+      `Ben Marsh cannot work until paid, and ${later} Tuesday, March 4.`
+    );
+    expect(warning).not.toHaveTextContent('this week ends unpaid');
+    expect(screen.getByTestId('staff-groom-1')).toHaveTextContent(
+      'Alice Thornton leaves if still unpaid after Saturday, March 1.'
+    );
+  });
+
   it('warns about an unpaid rider: not riding until paid, and leaves if this week ends unpaid', async () => {
     serveStaff({
       riders: [

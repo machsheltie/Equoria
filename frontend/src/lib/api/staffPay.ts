@@ -29,7 +29,8 @@ export interface StaffPayLine {
   feeUnpaid: boolean;
   /**
    * The last day an unpaid groom or rider can be paid before they leave ('YYYY-MM-DD', Eastern).
-   * After a late message it is in a later week than this one (owner ruling Q-DESK-1156 A).
+   * After a late message it is in a later week than this one (owner ruling Q-DESK-1156 A). It has
+   * passed when a week ended unpaid and the settlement is still to come.
    */
   lastDayToPay?: string;
   /**

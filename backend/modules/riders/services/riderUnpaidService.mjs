@@ -65,8 +65,9 @@ import { returnRiderToPoolTx } from './riderFreeAgentPool.mjs';
 import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
 import {
   appliedTimeBackWindows,
-  hadFullWeekToPay,
   lastDayToPay,
+  unpaidStates,
+  weekCosts,
   weekGivenBack,
 } from '../../staff/index.mjs';
 
@@ -88,14 +89,6 @@ export const riderArrearsWrittenOffStatus = 'arrearsWrittenOff';
  * the very next week.
  */
 const riderLetGoUnpaidStatus = 'letGoUnpaid';
-
-/** Has a FULL pay week gone unpaid? True only for a STRICTLY EARLIER unpaid pay week. */
-export function hasFullUnpaidRiderWeek(feeUnpaidSince, payWeekStart) {
-  if (!feeUnpaidSince) {
-    return false;
-  }
-  return new Date(feeUnpaidSince).getTime() < payWeekStart.getTime();
-}
 
 /**
  * Equoria-hc96y: was this rider paid for `payWeekStart`? Read under the pay-week lock, so
@@ -128,39 +121,39 @@ export function hiredAfterPayWeek(rider, payWeekStart) {
   return (rider.hiredAt ?? rider.createdAt) >= getRiderPayWeekEnd(payWeekStart);
 }
 
-/** The weeks before `payWeekStart` this player owes the rider for, and when each was told. */
-function owedBeforeTx(tx, riderId, userId, payWeekStart) {
-  return tx.riderSalaryPayment.findMany({
-    where: {
-      riderId,
-      userId,
-      status: riderArrearsOwedStatus,
-      paymentDate: { lt: payWeekStart },
-    },
-    select: { paymentDate: true, createdAt: true },
-  });
-}
-
 /**
- * May this rider, already unpaid for an earlier week, still not be sent away for `payWeekStart`?
- * Yes when this player has paid a later week, and when the message came too late to leave them all
- * of this one to pay (Q-DESK-1156 A).
+ * What decides when each of these unpaid riders of one player leaves, by rider id (unpaidStates in
+ * the staff module). One reading for the settlement, the message and the Staff page.
  */
-async function staysUnpaidTx(tx, riderId, userId, payWeekStart) {
-  const paidLater = await tx.riderSalaryPayment.findFirst({
+export async function readUnpaidRiderStates(client, { userId, riders }) {
+  const unpaid = riders.filter(rider => rider.feeUnpaidSince !== null);
+  if (unpaid.length === 0) {
+    return new Map();
+  }
+  const rows = await client.riderSalaryPayment.findMany({
     where: {
-      riderId,
-      userId,
-      status: 'paid',
-      paymentDate: { gte: getRiderPayWeekEnd(payWeekStart) },
+      riderId: { in: unpaid.map(rider => rider.id) },
+      // Whoever paid a week; the owed ones are this player's own.
+      OR: [{ status: 'paid' }, { status: riderArrearsOwedStatus, userId }],
     },
-    select: { id: true },
+    select: { riderId: true, status: true, paymentDate: true, createdAt: true },
   });
-  return (
-    paidLater !== null ||
-    !hadFullWeekToPay(await owedBeforeTx(tx, riderId, userId, payWeekStart), payWeekStart)
-  );
+  return unpaidStates(client, {
+    tableName: 'riders',
+    staff: unpaid.map(rider => ({
+      id: rider.id,
+      unpaidSince: rider.feeUnpaidSince,
+      hiredAt: rider.hiredAt ?? rider.createdAt,
+    })),
+    rows: rows.map(({ status, ...row }) => ({
+      ...row,
+      staffId: row.riderId,
+      paid: status === 'paid',
+    })),
+  });
 }
+const unpaidStateTx = async (tx, rider, userId) =>
+  (await readUnpaidRiderStates(tx, { userId, riders: [rider] })).get(rider.id);
 
 /** Did an outage time-back give this pay week back? Then nobody owes it (Equoria-xylza). */
 async function weekGivenBackTx(tx, payWeekStart) {
@@ -342,8 +335,7 @@ async function settleLockedRiderTx(
   // Marked for this very week with no row for it (a time-back moved an older week's mark here): it
   // went unpaid as well, so it is owed too, as for a groom. The rider stays: the mark is not from
   // an earlier week.
-  const mayLeave = allowLeave && hasFullUnpaidRiderWeek(rider.feeUnpaidSince, payWeekStart);
-  if (mayLeave && !(await staysUnpaidTx(tx, riderId, userId, payWeekStart))) {
+  if (allowLeave && weekCosts(await unpaidStateTx(tx, rider, userId), payWeekStart)) {
     const payload = await leaveTx(tx, { rider, userId, payWeekStart, notify, now });
     return { outcome: 'leftRoster', payload };
   }
@@ -358,12 +350,8 @@ async function settleLockedRiderTx(
  * with it, so it is worked out after the last of them.
  */
 async function nameLastDayTx(tx, { rider, userId, marked }) {
-  const thisWeek = getRiderPayWeekStart(new Date());
-  const lastDay = lastDayToPay({
-    owed: await owedBeforeTx(tx, rider.id, userId, thisWeek),
-    unpaidSince: rider.feeUnpaidSince,
-    thisWeekPaid: await paidForWeekTx(tx, rider.id, thisWeek),
-  });
+  const now = new Date();
+  const lastDay = lastDayToPay(await unpaidStateTx(tx, rider, userId), { now, settledAt: now });
   const payload = { ...marked.payload, lastDayToPay: lastDay };
   await tx.notification.update({ where: { id: marked.noticeId }, data: { payload } });
   return { ...marked, payload };

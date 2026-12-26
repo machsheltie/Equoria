@@ -1137,6 +1137,26 @@
       "reason": "Equoria-82zoc: appliedTimeBackWindows(since): reads the applied time-backs; no writes."
     },
     {
+      "name": "outagesEverGivenBack",
+      "files": ["backend/modules/staff/services/timeBackWindows.mjs"],
+      "reason": "Equoria-y4oni: outagesEverGivenBack(since, client): reads the time-backs, undone ones too; no writes."
+    },
+    {
+      "name": "unpaidStates",
+      "files": ["backend/modules/staff/services/unpaidStaffState.mjs"],
+      "reason": "Equoria-y4oni: unpaidStates(client, { tableName, staff, rows }): reads the time-backs that moved the marks of the staff it is handed; no writes."
+    },
+    {
+      "name": "readUnpaidGroomStates",
+      "files": ["backend/modules/grooms/services/groomFeeArrearsService.mjs"],
+      "reason": "Equoria-y4oni: readUnpaidGroomStates(client, { userId, grooms }): reads one player's pay rows for the grooms it is handed; no writes."
+    },
+    {
+      "name": "readUnpaidRiderStates",
+      "files": ["backend/modules/riders/services/riderUnpaidService.mjs"],
+      "reason": "Equoria-y4oni: readUnpaidRiderStates(client, { userId, riders }): reads one player's pay rows for the riders it is handed; no writes."
+    },
+    {
       "name": "requireStaffPaySettled",
       "files": ["backend/services/jobs/impl/staffPayWeeks.mjs"],
       "reason": "Equoria-82zoc: requireStaffPaySettled(report): throws when the report it is handed names a failed pass; no database."

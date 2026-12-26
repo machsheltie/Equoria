@@ -35,11 +35,11 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { assertShownPrice, InsufficientFundsError } from '../../economy/index.mjs';
-import { lastDayToPay } from '../../staff/index.mjs';
+import { lastDayToPay, lastStaffPaySettlement } from '../../staff/index.mjs';
 import { collectGroomDebtTx, collectGroomFeesTx, readOwedWeeks } from './groomFeeCollection.mjs';
-import { handleUnpaidFees } from './groomFeeArrearsService.mjs';
+import { handleUnpaidFees, readUnpaidGroomStates } from './groomFeeArrearsService.mjs';
 import { lockGroomsForPayTx } from './groomEngagementService.mjs';
-import { arrearsOwedStatuses, calculateWeeklyFee } from './groomFeeBasisService.mjs';
+import { calculateWeeklyFee } from './groomFeeBasisService.mjs';
 import {
   getPayWeekEnd,
   getPayWeekStart,
@@ -131,6 +131,7 @@ async function hiredSince(client, userId, groomIds, since) {
  * from earlier weeks: 0 unless the press takes the debt. `paidThisWeek` is true only when
  * nothing at all is due; `amountDue` is then the weekly fee, for the label. `lastDayToPay` is the
  * last day an unpaid groom can be paid before it leaves ('YYYY-MM-DD'); only an unpaid one has it.
+ * It has passed while a week that ended unpaid still waits for its settlement.
  *
  * @param {string} userId
  * @param {Date} [now]
@@ -144,8 +145,7 @@ export async function getGroomPayStatus(userId, now = new Date(), client = prism
     orderBy: { id: 'asc' },
   });
   const groomIds = staff.map(groom => groom.id);
-  const unpaidIds = staff.filter(groom => groom.feeUnpaidSince !== null).map(groom => groom.id);
-  const [user, paidRows, owedWeeks, hired, told] = await Promise.all([
+  const [user, paidRows, owedWeeks, hired, unpaidStates] = await Promise.all([
     client.user.findUnique({ where: { id: userId }, select: { money: true } }),
     client.groomSalaryPayment.findMany({
       where: {
@@ -159,17 +159,9 @@ export async function getGroomPayStatus(userId, now = new Date(), client = prism
     }),
     readOwedWeeks(client, { userId, groomIds, payWeekStart }),
     hiredSince(client, userId, groomIds, payWeekStart),
-    client.groomSalaryPayment.findMany({
-      where: {
-        userId,
-        groomId: { in: unpaidIds },
-        paymentType: 'weeklySalary',
-        status: { in: [...arrearsOwedStatuses] },
-        paymentDate: { lt: payWeekStart },
-      },
-      select: { groomId: true, paymentDate: true, createdAt: true },
-    }),
+    readUnpaidGroomStates(client, { userId, grooms: staff }),
   ]);
+  const settledAt = unpaidStates.size > 0 ? await lastStaffPaySettlement(now, client) : null;
   const money = user?.money ?? 0;
   const paid = new Set(paidRows.map(row => row.groomId));
 
@@ -189,13 +181,8 @@ export async function getGroomPayStatus(userId, now = new Date(), client = prism
       paidThisWeek: weekPaid && owed === 0,
       canAfford: money >= amountDue,
       feeUnpaid: groom.feeUnpaidSince !== null,
-      ...(groom.feeUnpaidSince && {
-        lastDayToPay: lastDayToPay({
-          owed: told.filter(row => row.groomId === groom.id),
-          unpaidSince: groom.feeUnpaidSince,
-          thisWeekPaid: weekPaid,
-          now,
-        }),
+      ...(unpaidStates.has(groom.id) && {
+        lastDayToPay: lastDayToPay(unpaidStates.get(groom.id), { now, settledAt }),
       }),
     };
   });

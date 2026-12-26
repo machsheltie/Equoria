@@ -59,17 +59,23 @@ const saturday = n => gameDateKey(dayStart(n, 6));
 const logRun = (jobName, startedAt) =>
   prisma.cronRunLog.create({ data: { jobName, startedAt, finishedAt: startedAt, status: 'success' } });
 
+/** Every case plays the same weeks, so none may see another's time-back, undone or not. */
+async function removeTimeBacks() {
+  const applied = await prisma.timeBack.findMany({
+    where: { appliedById: { in: createdUserIds } },
+    select: { id: true },
+  });
+  const ids = { in: applied.map(row => row.id) };
+  await prisma.timeBackChange.deleteMany({ where: { timeBackId: ids } });
+  await prisma.timeBack.deleteMany({ where: { id: ids } });
+}
+
 beforeAll(async () => {
   holdBefore = await snapshotHold();
   const { cleanup } = groomSide;
   const scope = { in: createdUserIds };
   cleanup.add(() => restoreHold(holdBefore), 'job hold');
-  cleanup.add(async () => {
-    const applied = await prisma.timeBack.findMany({ where: { appliedById: scope }, select: { id: true } });
-    const ids = { in: applied.map(row => row.id) };
-    await prisma.timeBackChange.deleteMany({ where: { timeBackId: ids } });
-    await prisma.timeBack.deleteMany({ where: { id: ids } });
-  }, 'time-backs');
+  cleanup.add(removeTimeBacks, 'time-backs');
   cleanup.add(() => prisma.staffActionLog.deleteMany({ where: { actorId: scope } }), 'action log');
   cleanup.add(() => prisma.staffCheckinCode.deleteMany({ where: { userId: scope } }), 'codes');
   cleanup.add(() => prisma.user.deleteMany({ where: { id: scope } }), 'owners');
@@ -100,6 +106,7 @@ afterEach(async () => {
   for (const { id } of open) {
     await undo(id);
   }
+  await removeTimeBacks();
   await prisma.cronRunLog.deleteMany({ where: settledHere });
   stopEmailCapture();
 }, 60_000);
@@ -122,7 +129,7 @@ const giveBack = async (start, end) =>
 
 const kinds = {
   groom: {
-    make: player => groomSide.makeGroom(player, { startedAt: time(-2, 3) }),
+    make: player => groomSide.makeGroom(player, { startedAt: time(-1, 3) }),
     row: groomPay.groomRow,
     weekPrice: groomPay.weekPrice,
     pay: payGroom,
@@ -131,9 +138,10 @@ const kinds = {
       (await getGroomPayStatus(player.id, now)).grooms.find(line => line.groomId === groom.id),
     letGo: groomPay.letGo,
     hire: groomPay.hire,
+    hiredNow: () => {},
   },
   rider: {
-    make: player => riderSide.makeRider(player, { hiredAt: time(-2, 3), createdAt: time(-2, 3) }),
+    make: player => riderSide.makeRider(player, { hiredAt: time(-1, 3), createdAt: time(-1, 3) }),
     row: riderPay.riderRow,
     weekPrice: riderPay.weekPrice,
     pay: payRider,
@@ -142,6 +150,16 @@ const kinds = {
       (await getRiderPayStatus(player.id, now)).riders.find(line => line.riderId === rider.id),
     letGo: riderPay.letGo,
     hire: riderPay.hire,
+    // The hire's pay row and ledger line are dated by the database's clock, which these tests do
+    // not move; the settlement reads the hire's date back from the ledger.
+    hiredNow: async (rider, player) => {
+      const now = new Date();
+      await prisma.riderSalaryPayment.updateMany({
+        where: { riderId: rider.id, status: 'paid' },
+        data: { paymentDate: now },
+      });
+      await prisma.userTransaction.updateMany({ where: { userId: player.id }, data: { createdAt: now } });
+    },
   },
 };
 
@@ -273,6 +291,7 @@ describe.each(Object.keys(kinds))('an unpaid %s keeps the day the page named', n
     await atInstant(time(1, 4, 9), async () => {
       expect((await kind.letGo(player, staff)).status).toBe(200);
       expect((await kind.hire(player, staff)).status).toBe(201);
+      await kind.hiredNow(staff, player);
     });
     expect(await life.dayAt(time(1, 4, 10))).toBe(saturday(3));
     await life.expectLeavesOnSunday(4, 2);

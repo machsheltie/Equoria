@@ -20,7 +20,7 @@ import logger from '../../../utils/logger.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { assertShownPrice, InsufficientFundsError } from '../../economy/index.mjs';
 import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
-import { lastDayToPay } from '../../staff/index.mjs';
+import { lastDayToPay, lastStaffPaySettlement } from '../../staff/index.mjs';
 import {
   getPreviousRiderPayWeekStart,
   getRiderPayWeekEnd,
@@ -31,6 +31,7 @@ import { collectRiderPayTx, lockRidersForPayTx } from './riderSalaryService.mjs'
 import {
   handleUnpaidRiders,
   hiredAfterPayWeek,
+  readUnpaidRiderStates,
   riderArrearsOwedStatus,
 } from './riderUnpaidService.mjs';
 import { riderPayrollFailureRecorder } from './riderPayrollFailures.mjs';
@@ -99,7 +100,7 @@ export async function getRiderPayStatus(userId, now = new Date(), client = prism
     orderBy: { id: 'asc' },
   });
   const riderIds = roster.map(rider => rider.id);
-  const [user, paid, owedRows] = await Promise.all([
+  const [user, paid, owedRows, unpaidStates] = await Promise.all([
     client.user.findUnique({ where: { id: userId }, select: { money: true } }),
     paidRiderIds(riderIds, payWeekStart, client),
     client.riderSalaryPayment.findMany({
@@ -109,9 +110,11 @@ export async function getRiderPayStatus(userId, now = new Date(), client = prism
         status: riderArrearsOwedStatus,
         paymentDate: { lt: payWeekStart },
       },
-      select: { riderId: true, amount: true, paymentDate: true, createdAt: true },
+      select: { riderId: true, amount: true },
     }),
+    readUnpaidRiderStates(client, { userId, riders: roster }),
   ]);
+  const settledAt = unpaidStates.size > 0 ? await lastStaffPaySettlement(now, client) : null;
   const money = user?.money ?? 0;
   const owedBy = new Map();
   for (const row of owedRows) {
@@ -132,13 +135,8 @@ export async function getRiderPayStatus(userId, now = new Date(), client = prism
       paidThisWeek,
       canAfford: money >= amountDue,
       feeUnpaid: rider.feeUnpaidSince !== null,
-      ...(rider.feeUnpaidSince && {
-        lastDayToPay: lastDayToPay({
-          owed: owedRows.filter(row => row.riderId === rider.id),
-          unpaidSince: rider.feeUnpaidSince,
-          thisWeekPaid: weekPaid,
-          now,
-        }),
+      ...(unpaidStates.has(rider.id) && {
+        lastDayToPay: lastDayToPay(unpaidStates.get(rider.id), { now, settledAt }),
       }),
     };
   });

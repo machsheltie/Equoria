@@ -163,8 +163,9 @@ describe.each(Object.keys(kinds))('an unpaid %s given time back', name => {
 
       expect((await kind.payLine(player, staff)).lastDayToPay).toBe(saturday(weeks));
 
+      // Undone: the page had named that day, so it holds.
       await undo(timeBack.id);
-      expect((await kind.payLine(player, staff)).lastDayToPay).toBe(saturday(0));
+      expect((await kind.payLine(player, staff)).lastDayToPay).toBe(saturday(weeks));
       await giveBack(weeks);
       await expectLeavesRightAfter(player, staff, weeks);
     },

@@ -7,16 +7,10 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
 import { wholeGameWeeks } from './timeBackWindow.mjs';
 
-/**
- * Time-backs applied and not undone whose outage ended after `since`, oldest first. An outage given
- * back in parts that meet (one part is at most 30 days) is one outage.
- * @param {Date} since
- * @param {Object} [client] - a transaction client
- * @returns {Promise<Array<{windowStart: Date, windowEnd: Date}>>}
- */
-export async function appliedTimeBackWindows(since, client = prisma) {
+/** The outages of these time-backs that ended after `since`; parts that meet are one. */
+async function outagesOf(where, since, client) {
   const rows = await client.timeBack.findMany({
-    where: { reversedAt: null, windowEnd: { gt: since } },
+    where: { ...where, windowEnd: { gt: since } },
     orderBy: { windowStart: 'asc' },
     select: { windowStart: true, windowEnd: true },
   });
@@ -31,6 +25,22 @@ export async function appliedTimeBackWindows(since, client = prisma) {
   }
   return outages;
 }
+
+/**
+ * Time-backs applied and not undone whose outage ended after `since`, oldest first. An outage given
+ * back in parts that meet (one part is at most 30 days) is one outage.
+ * @param {Date} since
+ * @param {Object} [client] - a transaction client
+ * @returns {Promise<Array<{windowStart: Date, windowEnd: Date}>>}
+ */
+export const appliedTimeBackWindows = (since, client = prisma) =>
+  outagesOf({ reversedAt: null }, since, client);
+
+/**
+ * The same with the time-backs that were undone: while one stood, the Staff page named a day to pay
+ * that counted its weeks as given back, and that day holds (Equoria-y4oni).
+ */
+export const outagesEverGivenBack = (since, client = prisma) => outagesOf({}, since, client);
 
 /**
  * Did one of these outages give the game week from `start` to `end` back? An outage gives back as

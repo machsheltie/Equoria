@@ -11,7 +11,7 @@
  * @gameWideLock exclusive
  */
 
-import { describe, it, expect, jest, beforeAll, afterAll } from '@jest/globals';
+import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 
 import prisma from '../../../packages/database/prismaClient.mjs';
@@ -22,6 +22,7 @@ import { processWeeklySalaries } from '../../modules/grooms/services/groomSalary
 import { gameDateKey, gameDayIndex, startOfGameDayIndex } from '../../utils/gameTime.mjs';
 import * as grooms from '../../modules/grooms/__tests__/helpers/groomPayFixtures.mjs';
 import * as riders from '../../modules/riders/__tests__/helpers/riderPayFixtures.mjs';
+import { atInstant as at } from '../helpers/atInstant.mjs';
 import { createBarrierClient, openRowLockBarrier, waitForBlockedSessions } from '../helpers/rowLockBarrier.mjs';
 
 const prefix = 'TestFixture-fullWeekToPay';
@@ -38,31 +39,6 @@ const time = (n, day, hour = 0, min = 0) => new Date(dayStart(n, day).getTime() 
 const sunday = n => time(n, 0, 0, 7);
 const key = n => gameDateKey(dayStart(n));
 const saturday = n => gameDateKey(dayStart(n, 6));
-
-const realExceptDate = [
-  'hrtime',
-  'nextTick',
-  'performance',
-  'queueMicrotask',
-  'requestAnimationFrame',
-  'cancelAnimationFrame',
-  'requestIdleCallback',
-  'cancelIdleCallback',
-  'setImmediate',
-  'clearImmediate',
-  'setInterval',
-  'clearInterval',
-  'setTimeout',
-  'clearTimeout',
-];
-async function at(instant, work) {
-  jest.useFakeTimers({ now: instant, doNotFake: realExceptDate });
-  try {
-    return await work();
-  } finally {
-    jest.useRealTimers();
-  }
-}
 
 beforeAll(async () => {
   // The game ran in every week a run here looks at, these and the ones just past.

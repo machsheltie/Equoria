@@ -126,7 +126,10 @@ either, because a run is logged only when it can be. A server that starts settle
 missed weeks at once, before a time-back can be applied: a week it was down for
 only in part is charged. Settled late, a week never costs the player the groom or
 rider at once: they have one full pay week after the message to pay (owner ruling
-Q-DESK-1156 A, `unpaidStaffWarning.mjs`).
+Q-DESK-1156 A, `unpaidStaffWarning.mjs`). The Staff page names the last day to pay, and
+a time-back moves that day on. Undoing it puts the unpaid mark back but not the day: a
+groom or rider never leaves before a day the page has named. A week the undone time-back
+had given back is owed again, but costs nobody.
 
 ### Classification (2026-10-06 code survey)
 
