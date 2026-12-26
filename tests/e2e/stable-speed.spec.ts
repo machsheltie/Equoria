@@ -167,7 +167,7 @@ function summed(all: Moments[]) {
   };
 }
 
-test('12, 100 and 201 horses are there soon after a press and on a first visit', async ({
+test('12, 100 and 201 horses are all there within a second of a press; first visits are only timed', async ({
   browser,
   few,
   hundred,

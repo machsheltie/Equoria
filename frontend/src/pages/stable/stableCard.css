@@ -503,6 +503,11 @@
     background: CanvasText;
   }
 
+  /* The theme leaves the lines inside a drawing as they are. */
+  .stable-card__sex {
+    stroke: CanvasText;
+  }
+
   .stable-card__heart {
     fill: Highlight;
   }
