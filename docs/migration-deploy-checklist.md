@@ -479,7 +479,7 @@ replace it. In this order, each in `backend/scripts/`, dry run first:
 | `backfill-appearance-tendencies` | Left alone. Fills only an empty record, or a foal's that waited for its parents.                                                                                         |
 | `backfill-appearance-pigment`    | Left alone. Adds only a missing pigment block.                                                                                                                           |
 | `backfill-appearance-markings`   | Left alone. Adds only missing white and marking blocks.                                                                                                                  |
-| `backfill-appearance-hair`       | Left alone. Adds only a missing hair block, which does not depend on the coat.                                                                                           |
+| `backfill-appearance-hair`       | Left alone. Adds only a missing hair block, which does not depend on the coat; needs the **same** `--seed` as before. It never prints it.                                |
 | `align-appearance-shades`        | **Corrected** where the hidden shade, black spread, sooty, pangare or flaxen is not the one the coat shows. Everything else, white markings included, is left alone.     |
 | `draw-existing-horse-curls`      | Left alone. Draws curl genes where there are none; needs the **same** `--seed` as before.                                                                                |
 
@@ -498,8 +498,7 @@ replace it. In this order, each in `backend/scripts/`, dry run first:
 - **The seed is secret and the same for every script and every run on one
   database.** This code is public, so a draw made from the horse's number alone
   could be worked out by anyone. The seed is kept in the vault: never on a bead, in
-  a log or in this file. A script that draws stops without it. The hair script does
-  not take one yet (Equoria-8xxnf.16.2).
+  a log or in this file. A script that draws stops without it.
 - The shade script exits with 1 when it lists a horse. `missingIds`,
   `quarantinedIds` and `unreadableIds` have no usable hidden record;
   `unreachableIds` could not be fitted to their coat; `pedigreeLoopIds` are
