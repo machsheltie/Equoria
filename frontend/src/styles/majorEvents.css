@@ -2,8 +2,9 @@
  * Qualifiers & Championships (Equoria-3siaj.6): the program of the season's great nights on the
  * Arena. Sister to paradeProgram.css: lines of a printed program on the open night, each under
  * its own gilt rule; no cards. Celestial Night tokens only. Phone first: one column, the events
- * under the discipline's name, nothing scrolls sideways at 320 px. From 60rem two columns of
- * lines, and from 75rem the events of a line side by side, to keep the 25 lines close together.
+ * under the discipline's name, nothing scrolls sideways at 320 px. On a tablet the events of a
+ * line stand side by side; from 60rem two columns of lines, and from 75rem both, to keep the 25
+ * lines close together.
  */
 
 .major-events {
@@ -165,19 +166,12 @@
   }
 }
 
-@media (min-width: 75rem) {
-  /* Two events stand side by side; a week with four fills a second row. */
+/* Two events stand side by side where a line has the room: on a tablet, and on a wide screen
+   beside a second column of lines. A week with four fills a second row. */
+@media (min-width: 44rem) and (max-width: 59.99rem), (min-width: 75rem) {
   .major-events__events {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: var(--space-4);
-  }
-
-  /* The words keep their width: the button's own break onto two short lines instead. */
-  .major-event__open {
-    max-width: 5.25rem;
-    white-space: normal;
-    text-wrap: balance;
-    line-height: 1.2;
   }
 
   .major-event {
@@ -190,5 +184,15 @@
 
   .major-event:nth-child(n + 3) {
     border-top: 1px solid var(--border-muted);
+  }
+}
+
+@media (min-width: 75rem) {
+  /* The words keep their width: the button's own break onto two short lines instead. */
+  .major-event__open {
+    max-width: 5.25rem;
+    white-space: normal;
+    text-wrap: balance;
+    line-height: 1.2;
   }
 }
