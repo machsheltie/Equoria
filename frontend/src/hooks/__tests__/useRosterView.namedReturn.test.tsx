@@ -16,7 +16,6 @@ const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const old: RosterPlace = {
   entry: 'older',
   search: 'barn=mares',
-  page: 2,
   scroll: 120,
   list: { top: 80, left: 15, rows: 40 },
   typed: 'unfinished old words',
@@ -25,7 +24,6 @@ const old: RosterPlace = {
 const newer: RosterPlace = {
   ...old,
   entry: 'newer',
-  page: 4,
   scroll: 560,
   list: { top: 300, left: 40, rows: 80 },
   typed: 'unfinished new words',

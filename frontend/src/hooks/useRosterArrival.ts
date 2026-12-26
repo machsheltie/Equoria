@@ -1,14 +1,13 @@
 /**
- * Arriving on the Horse Roster from a Stable Rounds line (Equoria-7ho8q.4,
+ * Arriving on the stable page by an old link to one kind of horse (Equoria-7ho8q.4,
  * Q-DESK-848 A). `?show=` in the page link holds the view, so refresh and Back
  * keep it; an unknown value is ignored.
  *
- * Each view counts from the same answer as its slate line: Requires Care from
+ * Each view counts from the answer that decides it: Requires Care from
  * horseNeedsCare over the horse list, Can Train from the server's `canTrain`,
- * Breedable Mares from the Stable Home read. A view is not a filter: the roster's
+ * Breedable Mares from the stable-home read. A view is not a filter: the page's
  * tabs, search, order and five filters work inside it.
  */
-import { useCallback } from 'react';
 import { useSearchParams } from 'react-router';
 import { useStableHome } from '@/hooks/api/useStableHome';
 import { useTrainableHorses } from '@/hooks/api/useTraining';
@@ -16,17 +15,17 @@ import { useProfile } from '@/hooks/useAuth';
 import type { HorseListItemDto } from '@/lib/api-client';
 import { horseNeedsCare } from '@/lib/utils/care-status-utils';
 
-export const rosterViews = ['needs-care', 'can-train', 'breedable-mares'] as const;
-export type RosterView = (typeof rosterViews)[number];
+const rosterViews = ['needs-care', 'can-train', 'breedable-mares'] as const;
+type RosterView = (typeof rosterViews)[number];
 
-/** The slate's own words for each line. */
+/** What each view is called on the page. */
 export const rosterViewNames: Record<RosterView, string> = {
   'needs-care': 'Requires Care',
   'can-train': 'Can Train',
   'breedable-mares': 'Breedable Mares',
 };
 
-/** What an empty view says: nothing is left for the slate line to count. */
+/** What an empty view says: nothing is left for it to count. */
 export const rosterViewSpent: Record<RosterView, string> = {
   'needs-care': 'Everyone is looked after for now.',
   'can-train': 'No horse is ready to train right now.',
@@ -44,7 +43,7 @@ export function useRosterArrival(
   show?: string | null,
   now?: number
 ) {
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const asked = show === undefined ? params.get('show') : show;
   const view = rosterViews.find((v) => v === asked) ?? null;
 
@@ -80,18 +79,6 @@ export function useRosterArrival(
     else void profile.refetch();
   };
 
-  const showAll = useCallback(() => {
-    setParams(
-      (current) => {
-        const updated = new URLSearchParams(current);
-        updated.delete('show');
-        return updated;
-      },
-      // Replace, so Back still returns to wherever the slate line was pressed.
-      { replace: true }
-    );
-  }, [setParams]);
-
   return {
     view,
     /** The whole stable with no view; the view's horses with one. */
@@ -99,6 +86,5 @@ export function useRosterArrival(
     isLoading: !!view && !ids && !failure && view !== 'needs-care',
     error: failure,
     retry,
-    showAll,
   };
 }

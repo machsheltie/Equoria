@@ -15,7 +15,7 @@ import type { RiderAssignment } from './api/types.js';
 
 /* ─── Barns ──────────────────────────────────────────────────────────── */
 
-export const rosterBarns = ['all', 'colts', 'fillies', 'stallions', 'mares', 'retired'] as const;
+const rosterBarns = ['all', 'colts', 'fillies', 'stallions', 'mares', 'retired'] as const;
 export type RosterBarn = (typeof rosterBarns)[number];
 
 /**

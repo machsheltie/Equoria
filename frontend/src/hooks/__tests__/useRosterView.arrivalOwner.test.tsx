@@ -13,8 +13,9 @@ import { trainingQueryKeys } from '@/hooks/api/useTraining';
 import type { HorseListItemDto } from '@/lib/api-client';
 import { claimRosterPlace } from '@/lib/rosterPlace';
 import { server } from '@/test/msw/server';
-import type { RosterView } from '../useRosterArrival';
 import { useRosterView } from '../useRosterView';
+
+type ArrivalView = ReturnType<typeof useRosterView>['arrival']['view'];
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const horses: HorseListItemDto[] = [];
@@ -38,7 +39,7 @@ function open(entries: InitialEntry[]) {
   client.setQueryData(['profile'], { user: { id: 'playerB' } });
   client.setQueryData(trainingQueryKeys.trainable('playerB'), []);
   client.setQueryData(stableHomeQueryKey, { enteredShows: [], openings: [], breedableMareIds: [] });
-  const drawings: { search: string; view: RosterView | null; all: boolean }[] = [];
+  const drawings: { search: string; view: ArrivalView; all: boolean }[] = [];
 
   const { result } = renderHook(
     () => {

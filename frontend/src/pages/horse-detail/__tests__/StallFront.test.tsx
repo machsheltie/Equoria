@@ -348,7 +348,7 @@ describe('StallFront: the page around it', () => {
 
   it('goes back to the place the roster was left', () => {
     forgetRosterPlace();
-    saveRosterPlace({ search: 'barn=mares', page: 3, scroll: 640 });
+    saveRosterPlace({ search: 'barn=mares', scroll: 640 });
     function Landing() {
       const { pathname, search, state } = useLocation();
       return <p data-testid="landing">{`${pathname}${search} ${JSON.stringify(state)}`}</p>;

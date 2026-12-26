@@ -1,7 +1,6 @@
 /**
  * HorseProfileCard — gold corner flourishes (Equoria-oey96.58, owner q373).
- * The horse's name and portrait panel sits inside GoldBorderFrame, the same
- * frame HorseCard champions and the home page use.
+ * The horse's name and portrait panel sits inside GoldBorderFrame.
  */
 
 import React from 'react';

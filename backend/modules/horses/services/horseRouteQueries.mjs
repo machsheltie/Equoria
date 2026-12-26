@@ -28,8 +28,8 @@ import { visibleWhitePattern } from './storedMarkings.mjs';
  * callback through `getCachedQuery()` without inlining the shape.
  *
  * Field selection EXCLUDES large JSONB (colorGenotype)
- * but INCLUDES phenotype (~500 bytes/row) because HorseCard.tsx reads
- * `phenotype.colorName` to render the coat-color chip.
+ * but INCLUDES phenotype (~500 bytes/row) because the stable page's cards
+ * and list read `phenotype.colorName`, the coat color they write.
  */
 export const horseListSelect = Object.freeze({
   id: true,

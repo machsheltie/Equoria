@@ -63,32 +63,6 @@ export const useTrainableHorses = (userId: string) =>
     networkMode: 'always',
   });
 
-/**
- * How many of the player's horses can train right now (Equoria-aycdv), or null
- * while that is unknown (loading, or the latest read failed). Counted from the server's own
- * verdict, `canTrain` on GET /training/trainable/:userId: the rules the train
- * call applies (age 3-20, health, an assigned trainer, the weekly cooldown).
- * Never re-derived on the client, so a foal, a retired horse, a horse in Bad
- * health or one with no trainer is never counted as ready.
- */
-export function useReadyToTrainCount(userId: string | undefined): number | null {
-  const { data, isError } = useTrainableHorses(userId ?? '');
-  return Array.isArray(data) && !isError
-    ? data.filter((horse) => horse.canTrain === true).length
-    : null;
-}
-
-/**
- * Each horse's own row of that verdict, for its card's mark and countdown
- * (Equoria-k219j); undefined while unknown (loading, or the latest read failed:
- * an old answer may no longer be true).
- */
-export function useTrainableRows(userId: string | number | undefined) {
-  const { data, isError } = useTrainableHorses(userId ? String(userId) : '');
-  return (horseId: number): TrainableHorse | undefined =>
-    Array.isArray(data) && !isError ? data.find((horse) => horse.id === horseId) : undefined;
-}
-
 export const useTrainingStatus = (horseId: number, discipline: string) =>
   useQuery<DisciplineStatus, ApiError>({
     queryKey: trainingKeys.status(horseId, discipline),

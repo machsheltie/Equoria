@@ -1,9 +1,9 @@
 /**
  * GET /api/v1/horses — phenotype exposure on list endpoint (Equoria-tkyx)
  *
- * HorseCard.tsx reads `horse.phenotype?.colorName` to render the coat-color
- * chip. The list endpoint previously omitted phenotype from its Prisma
- * `select`, so the chip was hidden everywhere.
+ * The stable page reads `horse.phenotype?.colorName` to write the coat color.
+ * The list endpoint previously omitted phenotype from its Prisma `select`, so
+ * the color was hidden everywhere.
  *
  * This test asserts:
  *  - phenotype is included in the list payload when set on the DB row.
@@ -92,7 +92,7 @@ describe('GET /api/v1/horses — phenotype exposure', () => {
   });
 
   it('does NOT expose the heavy colorGenotype JSONB on the list payload', async () => {
-    // Sentinel: AC explicitly excludes colorGenotype (~1KB/row). HorseCard
+    // Sentinel: AC explicitly excludes colorGenotype (~1KB/row). The list
     // does not need it; full detail page fetches it via the per-horse route.
     const res = await request(app)
       .get(`/api/v1/horses?userId=${owner.id}&limit=200`)

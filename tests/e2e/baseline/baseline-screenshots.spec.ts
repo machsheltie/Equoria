@@ -227,9 +227,8 @@ for (const viewport of viewports) {
 //        dialog, no longer exists: players cannot delete their accounts
 //        (owner ruling, Equoria-gfany).
 //   6. LONG-CONTENT     /stable         — intercept **/api/v1/horses*, rewrite
-//        data[0].name to a long string; HorseCard renders the name with
-//        `truncate` + `title` (HorseCard.tsx:135-141) — the capture documents
-//        how the card handles overflow (ellipsis, not layout break).
+//        data[0].name to a long string; the capture documents how
+//        StableHorseCard, which writes a name whole, holds it (no layout break).
 //
 // Envelope facts that drive the mocks (grounded, do NOT "simplify"):
 //  - apiClient.get unwraps the outer `.data` key IFF present, else returns the

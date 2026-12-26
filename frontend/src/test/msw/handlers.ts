@@ -74,7 +74,6 @@
  *
  * ── Grooms ───────────────────────────────────────────────────────────────
  * GET    /api/v1/grooms/user/:userId                grooms for user
- * GET    /api/v1/grooms/care/ungroomed-today         horses not yet groomed today (default: none)
  * GET    /api/v1/grooms/care/:horseId                daily care status (default: no groom yet)
  * GET    /api/v1/groom-assignments                  active assignments
  * POST   /api/v1/groom-assignments                  create assignment

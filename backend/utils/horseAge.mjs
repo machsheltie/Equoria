@@ -140,8 +140,8 @@ export function gameYearsFromDays(ageInDays) {
  *
  * Used by horse-read serializers (list, overview, single) so the frontend
  * receives a stable game-year unit without recomputing client-side. The
- * frontend currently reads `horse.ageYears ?? horse.age` (HorseCard,
- * StableView, MyStablePage, BreedingPairSelection) — this decorator
+ * frontend currently reads `horse.ageYears ?? horse.age` (the stable page,
+ * MyStablePage, BreedingPairSelection) — this decorator
  * supplies the primary path. Pure: does not mutate the input.
  *
  * Requires the input to carry `dateOfBirth` (Prisma `select` clauses must

@@ -45,6 +45,6 @@ export type RosterBreedingState =
  * A horse a card or row renders, whether it came from the list or the detail
  * read (Equoria-apik2). The list item plus the fields only the detail read
  * carries, optional: a card fed by the list gets none of them, so it must (and
- * HorseCard, Index and the tack shop do) handle their absence.
+ * the stable page and the tack shop do) handle their absence.
  */
 export type HorseCardData = HorseListItemDto & Partial<Omit<HorseSummary, keyof HorseListItemDto>>;

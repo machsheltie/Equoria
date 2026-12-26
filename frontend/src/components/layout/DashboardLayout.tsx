@@ -14,7 +14,6 @@
 import React, { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import MainNavigation from './MainNavigation';
-import { AsidePanel } from './AsidePanel';
 import { usePageBackground } from './PageBackground';
 import { BottomNav } from './BottomNav';
 import { RealmSubmenu } from './RealmSubmenu';
@@ -31,15 +30,11 @@ import { cn } from '@/lib/utils';
 import type { SceneKey } from '@/hooks/useResponsiveBackground';
 import '@/styles/fullWidthPage.css';
 
-/** Routes that show the aside panel on desktop */
-const asideRoutes = ['/', '/stable'];
-
 /**
  * Routes with dedicated artwork that must not be overridden by the scene
  * system. These were established before Epic 22 and ship with real images.
  */
 const staticBg: Record<string, string> = {
-  '/stable': '/images/bg-stable.webp',
   '/farrier': '/assets/art/farrier.webp',
   '/vet': '/images/equinehospital.webp',
   '/feed-shop': '/images/feedstore2.webp',
@@ -55,7 +50,6 @@ function getSceneForPath(pathname: string): SceneKey {
   if (pathname.startsWith('/training')) return 'training';
   if (pathname.startsWith('/competition')) return 'competition';
   if (pathname.startsWith('/breeding') || pathname.startsWith('/foal')) return 'breeding';
-  if (pathname === '/horses' || pathname === '/stable') return 'stable';
   if (pathname.startsWith('/horses/')) return 'horse-detail';
   if (
     pathname.startsWith('/world') ||
@@ -90,7 +84,6 @@ export interface DashboardLayoutProps {
 const DashboardLayout: React.FC<DashboardLayoutProps> = ({ fullWidthGround = groundOf }) => {
   const location = useLocation();
   const ground = fullWidthGround(location.pathname);
-  const showAside = !ground && asideRoutes.includes(location.pathname);
 
   // Desktop hides the phone hamburger because the persistent 5-realm bottom
   // ribbon + attached submenus handle all navigation (codex2.png §4 & §6).
@@ -167,7 +160,6 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ fullWidthGround = gro
             <main id="main-content" className="flex-1 min-w-0">
               <Outlet />
             </main>
-            {showAside && <AsidePanel />}
           </div>
 
           {/* Atmospheric footer — sits above the persistent 5-realm bottom ribbon

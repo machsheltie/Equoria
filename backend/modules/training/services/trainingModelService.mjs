@@ -305,7 +305,7 @@ async function getTrainableHorses(userId) {
         // time (not the cached horse.age column). The legacy `age` field
         // continues to surface the cached/effective integer for backwards
         // compat during the Equoria-son6 → Equoria-x49d rollout.
-        // Equoria-7l75: phenotype surfaced for HorseCard.tsx coat-color chip
+        // Equoria-7l75: phenotype surfaced for the coat color on a card
         // (sibling fix of tkyx for the /horses list endpoint).
         const horseData = {
           id: horse.id,

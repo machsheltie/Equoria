@@ -4,25 +4,19 @@
  * Display-path `?? 0` fallbacks rendered an ABSENT value as a real zero:
  *   - a listed horse without a price read "For Sale — 0 EQ"
  *     (HorseProfileCard) / "Listed for 0 EQ" and "Fee: 0 EQ"
- *     (StudSaleTab);
- *   - a hub horse card showed an absent stat identically to a real zero stat.
+ *     (StudSaleTab).
  * Doctrine §4: unknown is "—" or omitted; legitimate zeroes stay zero.
  *
- * Real components + real providers; MSW only at the HTTP boundary.
+ * Real components + real providers.
  */
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MockAuthProvider } from '@/test/utils';
-import { server } from '@/test/msw/server';
 import HorseProfileCard from '../horse-detail/HorseProfileCard';
 import StudSaleTab from '../horse-detail/StudSaleTab';
-import Index from '../Index';
-
-const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 const baseHorse = {
   id: 1,
@@ -111,47 +105,5 @@ describe('StudSaleTab status (Equoria-qqhwh)', () => {
   it('keeps a genuine stud fee of 0 as 0', () => {
     renderTab({ gender: 'Stallion', ageYears: 6, studStatus: 'At Public Stud', studFee: 0 });
     expect(screen.getByLabelText('Stud fee (EQ)')).toHaveValue(0);
-  });
-});
-
-describe('Hub horse card stats (Equoria-qqhwh)', () => {
-  it('shows an absent stat as "—" and keeps a real 0 as 0', async () => {
-    server.use(
-      http.get(`${base}/api/v1/horses`, () =>
-        HttpResponse.json({
-          success: true,
-          data: [
-            {
-              id: 11,
-              name: 'Statline',
-              breed: { id: 1, name: 'Thoroughbred' },
-              sex: 'Mare',
-              age: 6,
-              ageYears: 6,
-              // Only speed is present, and it is a genuine zero. The list sends
-              // the stats as flat columns (Equoria-yzmos).
-              speed: 0,
-            },
-          ],
-        })
-      )
-    );
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <QueryClientProvider client={client}>
-        <MockAuthProvider userOverrides={{ completedOnboarding: false }}>
-          <MemoryRouter>
-            <Index />
-          </MemoryRouter>
-        </MockAuthProvider>
-      </QueryClientProvider>
-    );
-
-    const card = await screen.findByTestId('dashboard-horse-card-11');
-    const valueOf = (label: string) =>
-      within(card).getByText(label).nextElementSibling as HTMLElement;
-    expect(valueOf('SPD')).toHaveTextContent(/^0$/);
-    expect(valueOf('PRC')).toHaveTextContent('—');
-    expect(valueOf('FCS')).toHaveTextContent('—');
   });
 });

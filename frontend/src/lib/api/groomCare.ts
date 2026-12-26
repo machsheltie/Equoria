@@ -3,8 +3,8 @@
  *
  * The player presses "Groom horse" once per Eastern game day; for a foal under
  * 3 she first picks one of today's activities. Contract: the care agent's
- * GET /api/v1/grooms/care/:horseId, POST /api/v1/grooms/care/:horseId/groom
- * and GET /api/v1/grooms/care/ungroomed-today (v1, 2026-10-26).
+ * GET /api/v1/grooms/care/:horseId and POST /api/v1/grooms/care/:horseId/groom
+ * (v1, 2026-10-26).
  *
  * Every `label` and `refusal.message` is authored text from the server and may
  * be shown. `id` / `code` values are for logic only and are never shown
@@ -40,13 +40,6 @@ export interface CareStatus {
   } | null;
 }
 
-export interface UngroomedHorse {
-  horseId: number;
-  horseName: string;
-  isFoal: boolean;
-  canGroomToday: boolean;
-}
-
 export function fetchCareStatus(horseId: number): Promise<CareStatus> {
   return apiClient.get<CareStatus>(`/api/v1/grooms/care/${horseId}`);
 }
@@ -57,11 +50,4 @@ export function groomHorse(horseId: number, activity?: string): Promise<CareStat
     `/api/v1/grooms/care/${horseId}/groom`,
     activity ? { activity } : {}
   );
-}
-
-export async function fetchUngroomedToday(): Promise<UngroomedHorse[]> {
-  const data = await apiClient.get<{ horses?: UngroomedHorse[] }>(
-    '/api/v1/grooms/care/ungroomed-today'
-  );
-  return data.horses ?? [];
 }

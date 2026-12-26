@@ -170,7 +170,7 @@ describe('the saved place', () => {
   });
 
   it('gives the last roster address', () => {
-    saveRosterPlace({ search: 'barn=mares&refine=open', page: 2, scroll: 640 });
+    saveRosterPlace({ search: 'barn=mares&refine=open', scroll: 640 });
     expect(rosterReturnPath()).toBe('/?barn=mares&refine=open');
   });
 });

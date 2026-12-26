@@ -466,7 +466,6 @@ describe('authored, not stock', () => {
     expect(ledger.querySelector('svg')).toBeNull();
 
     const read = (file: string) => readFileSync(path.resolve(process.cwd(), 'src', file), 'utf8');
-    // Without roster.css: the stable page has no barn frame round the list.
     const css = read('pages/stable-roster/ledger.css') + read('pages/stable/stableScene.css');
     expect(used).toContain('roster-ledger__name--unnamed');
     // `--words` cells need no rule of their own.

@@ -51,7 +51,15 @@ function Stable() {
         Grid or list
       </button>
       <button onClick={() => view.setBarn('mares')}>Mares</button>
-      <button onClick={() => view.setFilters({ ...view.filters, health: 'needsCare' })}>
+      <button
+        onClick={() =>
+          view.setChoices({
+            filters: { ...view.filters, health: 'needsCare' },
+            search,
+            order: view.portraitOrder,
+          })
+        }
+      >
         Needs Care
       </button>
       <input

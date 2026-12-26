@@ -40,7 +40,7 @@
  *         non-admin, even when the client sends `?userId=`);
  *      b. it is CONSTANT for every read the app makes — `horsesApi.list()` sends
  *         only `?t=<Date.now()>` and the route leaves `t` out of the key, so
- *         MyStablePage, AsidePanel and BreedingPairSelection all land on
+ *         MyStablePage, the stable page and BreedingPairSelection all land on
  *         `horses_list:<userId>:all:200:0`;
  *      c. the entry lives in the BACKEND process, so the in-process
  *         invalidation `createHorseFromRequest` performs after its insert never

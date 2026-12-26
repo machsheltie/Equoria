@@ -5,8 +5,7 @@
  *
  * A pill opens its barn. New Barn, Move a Horse and, while a barn is open, Edit
  * Barn each open one small form under the pills; the page moves down for it, so
- * it covers nothing. Everything today's CustomBarnRail does has its place here,
- * with the same calls.
+ * it covers nothing.
  *
  * The open barn lives in the page link (useRosterView). Place this before
  * StableTools, so that it scrolls away and the tabs stay.

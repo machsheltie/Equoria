@@ -1,7 +1,7 @@
 /**
  * How the player left the Horse Roster (Equoria-1sx3d.5): barn, mode, both
  * orders, the five filters, search and Refine live in the page link, so refresh,
- * Back and "Back to Horse List" give them back. Page, scroll place and letters
+ * Back and "Back to Horse List" give them back. Scroll place and letters
  * still waiting for the address are kept for this browser tab, by history entry
  * (lib/rosterPlace.ts).
  *
@@ -40,7 +40,6 @@ import {
   rosterSearchLinkMax,
   type LedgerOrder,
   type RosterChoices,
-  type RosterFilterValues,
   type RosterLinkChange,
   type RosterMode,
 } from '@/lib/rosterOrder';
@@ -191,11 +190,10 @@ export interface ListPlaceKeeper {
   keep: (place: RosterListPlace) => void;
 }
 
-/** Keeps the page, scroll place and waiting letters; puts the scroll back once. */
+/** Keeps the scroll place and waiting letters; puts the scroll back once. */
 function useKeptPlace(
   { name: entry, since }: ShownEntry,
   search: string,
-  page: number,
   typed: string | undefined,
   ready: boolean,
   arrival: Arrival,
@@ -204,7 +202,6 @@ function useKeptPlace(
   const place = useRef<RosterPlace>({
     entry,
     search,
-    page,
     scroll: arrival.scroll ?? 0,
     list: arrival.list,
   });
@@ -224,7 +221,7 @@ function useKeptPlace(
     if (place.current.entry !== entry) {
       saveWaiting.current();
       const { list } = place.current;
-      place.current = { entry, search, page, scroll: window.scrollY, list };
+      place.current = { entry, search, scroll: window.scrollY, list };
     }
     if (visit.current !== arrival.visit) {
       visit.current = arrival.visit;
@@ -233,11 +230,10 @@ function useKeptPlace(
       place.current.list = arrival.list;
     }
     place.current.search = search;
-    place.current.page = page;
     place.current.typed = typed;
     // Not before the horses are drawn: a refresh would forget the scroll place.
     if (ready) saveRosterPlace(place.current, since);
-  }, [entry, search, page, typed, ready, arrival, since, choice]);
+  }, [entry, search, typed, ready, arrival, since, choice]);
 
   useLayoutEffect(() => {
     if (!ready) return undefined;
@@ -321,7 +317,6 @@ export function useRosterView(
     if (navigationType === 'POP') return readRosterPlace(at.toString(), state.rosterEntry);
     return isRosterReturn(state) ? readRosterPlace(at.toString(), state.rosterEntry) : null;
   });
-  const [page, setPage] = useState(returned?.page ?? 1);
   // What is in the search field, ahead of the link; null until it is typed in.
   const [typed, setTyped] = useState<string | null>(returned?.typed ?? null);
   const [arrived, setArrived] = useState<Arrival>({
@@ -343,7 +338,6 @@ export function useRosterView(
     setShown(current);
     setOpenedOn(null);
     setTyped(null);
-    setPage(1);
   } else if (shown.key !== location.key) {
     const next = readEntry(location, navigationType, owner);
     // Back out of Refine lands on the entry from before it opened: keep what was
@@ -370,7 +364,6 @@ export function useRosterView(
         ? readRosterPlace(current.params.toString(), current.state.rosterEntry)
         : null;
       setTyped(saved?.typed ?? null);
-      setPage(saved?.page ?? 1);
       if (saved) {
         const { scroll, list, openedHorse } = saved;
         setArrived({ visit: arrived.visit + 1, scroll, list, openedHorse });
@@ -411,7 +404,6 @@ export function useRosterView(
   const { place, listPlace } = useKeptPlace(
     current,
     current.params.toString(),
-    page,
     typed !== null && typed !== link.search ? typed : undefined,
     !!horses && !isLoading && !arrival.error,
     arrived,
@@ -480,16 +472,14 @@ export function useRosterView(
     return () => window.clearTimeout(timer);
   }, [typed, write, drawnKey]);
 
-  /** A change of which horses, or their order: start at the first page, and the top of the list. */
+  /** A change of which horses, or their order: start at the top of the list. */
   const choose = (change: RosterLinkChange) => {
-    setPage(1);
     place.current.list = undefined;
     write(change);
   };
 
   return {
     arrival,
-    customBarnRoster: barns.data,
     riderAssignments: riders.data,
     isLoading,
 
@@ -531,12 +521,10 @@ export function useRosterView(
       }),
 
     filters,
-    setFilters: (next: RosterFilterValues) => choose(filtersLinkChange(next)),
 
     search,
     setSearch: (value: string) => {
       setTyped(value);
-      setPage(1);
       if (!value) write({ search: null });
     },
 
@@ -559,14 +547,12 @@ export function useRosterView(
       else write({ refine: null });
     },
 
-    /** Lifts the Stable Rounds list, barn, search and filters; the order stays. */
+    /** Lifts an arrival's view, barn, search and filters; the order stays. */
     showAll: () => {
       setTyped('');
       choose({ show: null, barn: null, search: null, ...filtersLinkChange(noRosterFilters) });
     },
 
-    page,
-    setPage,
     /** For the list view, which scrolls inside itself. */
     listPlace,
 
@@ -576,11 +562,6 @@ export function useRosterView(
     /** Call as a horse is opened by its own link. */
     noteOpenedHorse: (horseId: number) => {
       place.current.openedHorse = horseId;
-    },
-
-    openHorse: (horseId: number) => {
-      write({}); // the last letters typed
-      navigate(`/horses/${horseId}`);
     },
   };
 }

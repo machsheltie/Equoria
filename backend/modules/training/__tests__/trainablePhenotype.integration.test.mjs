@@ -1,8 +1,8 @@
 /**
  * GET /api/v1/training/trainable/:userId — phenotype exposure (Equoria-7l75)
  *
- * Adjacent-locations fix for Equoria-tkyx — HorseCard.tsx reads
- * `horse.phenotype?.colorName` to render the coat-color chip, and the
+ * Adjacent-locations fix for Equoria-tkyx: a horse's card reads
+ * `horse.phenotype?.colorName` to write the coat color, and the
  * trainable-horses list endpoint previously omitted phenotype from its
  * response shape (it returned name/age/breed/sex but not phenotype).
  *

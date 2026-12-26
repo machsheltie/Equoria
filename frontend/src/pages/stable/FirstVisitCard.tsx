@@ -65,7 +65,7 @@ export function FirstVisitCard({ isNewPlayer, firstHorse, onDismissed }: FirstVi
 
   return (
     <div className="first-visit">
-      <NextActionsBar vetOnly />
+      <NextActionsBar />
       <section className="first-visit__card" aria-labelledby="first-visit-title">
         <div className="first-visit__head">
           <h2 className="first-visit__title" id="first-visit-title">

@@ -174,7 +174,7 @@ export interface FoalActivity {
 }
 
 // The ten horse stats, sent as flat columns on the horse row (list and detail).
-export interface SimpleHorseStats {
+interface SimpleHorseStats {
   precision: number;
   strength: number;
   speed: number;
@@ -249,7 +249,7 @@ export interface HorseSummary extends SimpleHorseStats {
   // words ("Sabino"); GET /horses/:id only. Null says nothing about what it carries.
   whitePattern?: string | null;
   // Epic 31D — horse temperament (e.g. "Calm", "Spirited"). Null/undefined for legacy horses.
-  // Drives groom synergy + competition modifiers; HorseCard renders a small chip when present.
+  // Drives groom synergy + competition modifiers.
   temperament?: string | null;
   // Epic 31F (Equoria-u7e6) — conformation title progression
   // currentTitle: human-readable title (e.g. "Champion") or null for un-titled horses
@@ -278,8 +278,7 @@ export interface HorseSummary extends SimpleHorseStats {
   pregnancySireId?: number | null;
   pregnancyFeedingsByTier?: Record<string, number>;
   // Equoria-55bo.5: lightweight most-recent competition result, attached by
-  // the list serializer (one batched query, no N+1). Consumed by
-  // NarrativeChip.deriveLatestChapter to surface competition narratives.
+  // the list serializer (one batched query, no N+1). No page reads it.
   // Explicit null when the horse has no competition history.
   latestEvent?: {
     type: 'competition';
@@ -291,7 +290,7 @@ export interface HorseSummary extends SimpleHorseStats {
   // Equoria-55bo.6: real per-horse championship signal, derived by the list
   // serializer from the horse's actual 1st-place CompetitionResult rows
   // (counted in the same batched query as latestEvent, no N+1). Drives the
-  // ornate GoldBorderFrame on non-HoF stable/dashboard cards (Spec 11.3.13).
+  // gold edge of a champion's card on the stable page (Spec 11.3.13).
   // NOT a hardcoded "featured" flag — hasChampionship === firstPlaceWins > 0.
   firstPlaceWins?: number;
   hasChampionship?: boolean;

@@ -55,7 +55,7 @@ function renderBar() {
   const page = render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <NextActionsBar vetOnly />
+        <NextActionsBar />
       </BrowserRouter>
     </QueryClientProvider>
   );

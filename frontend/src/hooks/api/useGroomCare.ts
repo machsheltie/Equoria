@@ -3,25 +3,18 @@
  *
  * The care status key sits under ['horses', horseId] so anything that
  * invalidates the horse refreshes it. Grooming changes the horse's bond and
- * last-groomed date, foal activity and badges, the home reminders and the hub's
- * next actions, so a successful groom invalidates all of them.
+ * last-groomed date, foal activity and badges and the next actions, so a successful
+ * groom invalidates all of them.
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  fetchCareStatus,
-  fetchUngroomedToday,
-  groomHorse,
-  type CareStatus,
-  type UngroomedHorse,
-} from '@/lib/api/groomCare';
+import { fetchCareStatus, groomHorse, type CareStatus } from '@/lib/api/groomCare';
 import { nextActionsKeys } from '@/hooks/api/useNextActions';
 import { breedingKeys } from '@/hooks/api/useBreeding';
 import type { ApiError } from '@/lib/api-client';
 
 export const groomCareKeys = {
   status: (horseId: number) => ['horses', horseId, 'groom-care'] as const,
-  ungroomedToday: ['groom-care', 'ungroomed-today'] as const,
 };
 
 export const useCareStatus = (horseId: number) =>
@@ -42,7 +35,6 @@ export const useGroomHorse = (horseId: number) => {
       // The horse and the list: the stable page's cards and care counts read the list.
       queryClient.invalidateQueries({ queryKey: ['horses'] });
       queryClient.invalidateQueries({ queryKey: breedingKeys.foal(horseId) });
-      queryClient.invalidateQueries({ queryKey: groomCareKeys.ungroomedToday });
       queryClient.invalidateQueries({ queryKey: nextActionsKeys.all });
     },
     onError: (error) => {
@@ -55,11 +47,3 @@ export const useGroomHorse = (horseId: number) => {
     },
   });
 };
-
-export const useUngroomedToday = (enabled = true) =>
-  useQuery<UngroomedHorse[], ApiError>({
-    queryKey: groomCareKeys.ungroomedToday,
-    queryFn: fetchUngroomedToday,
-    enabled,
-    staleTime: 60 * 1000,
-  });

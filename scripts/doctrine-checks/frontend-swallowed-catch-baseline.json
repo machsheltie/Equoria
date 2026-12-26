@@ -9,7 +9,6 @@
   "frontend/src/lib/safeRedirect.ts": 1,
   "frontend/src/lib/soundManager.ts": 5,
   "frontend/src/lib/traitEventSeen.ts": 1,
-  "frontend/src/pages/Index.tsx": 1,
   "frontend/src/pages/OnboardingPage.tsx": 6,
   "frontend/src/pages/SettingsPage.tsx": 1
 }

@@ -28,7 +28,7 @@ export interface PregnancyProgress {
  * Compute the gestation-day countdown for an in-foal mare from her
  * `inFoalSinceDate`, counted in Eastern calendar days like the nightly foaling
  * run (owner ruling 2026-10-12: bred on day D, foals on day D+7). Shared by the
- * HorseCard badge and PregnancyFeedingPanel so they never disagree.
+ * stable page and PregnancyFeedingPanel so they never disagree.
  *
  * Returns null when there is no usable start date (not pregnant, or an
  * unparseable date string) so callers can simply skip rendering the badge.

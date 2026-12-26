@@ -8,7 +8,6 @@
  *
  * Exports:
  *   SkeletonBase           — raw shimmer block, composable primitive
- *   SkeletonHorseCard      — matches HorseCard layout (portrait + stats)
  *   SkeletonLocationCard   — matches LocationCard layout (painting + label)
  *   SkeletonTraitBadge     — matches TraitBadge pill shape
  *
@@ -51,39 +50,6 @@ export const SkeletonBase: React.FC<SkeletonBaseProps> = ({ className, style, ro
     }}
     aria-hidden="true"
   />
-);
-
-/* ─── HorseCard skeleton ─────────────────────────────────────────────────── */
-
-export const SkeletonHorseCard: React.FC<{ className?: string }> = ({ className }) => (
-  <div
-    className={cn('flex flex-col overflow-hidden', className)}
-    style={{
-      borderRadius: 'var(--radius-card)',
-      border: '1px solid var(--border-muted)',
-      background: 'var(--glass-surface-bg)',
-      minHeight: '220px',
-    }}
-    role="status"
-    aria-label="Loading horse card"
-  >
-    {/* Portrait area */}
-    <SkeletonBase className="flex-1" style={{ borderRadius: '0', minHeight: '140px' }} />
-
-    {/* Info area */}
-    <div className="p-3 space-y-2">
-      {/* Horse name */}
-      <SkeletonBase className="h-4 w-3/4" rounded="full" />
-      {/* Breed / level */}
-      <SkeletonBase className="h-3 w-1/2" rounded="full" />
-      {/* Stat row */}
-      <div className="flex gap-1 mt-1">
-        {[...Array(4)].map((_, i) => (
-          <SkeletonBase key={i} className="h-2 flex-1" rounded="full" />
-        ))}
-      </div>
-    </div>
-  </div>
 );
 
 /* ─── LocationCard skeleton ──────────────────────────────────────────────── */
@@ -131,6 +97,3 @@ export const SkeletonTraitBadge: React.FC<{ className?: string }> = ({ className
     aria-label="Loading trait badge"
   />
 );
-
-/* ─── Default export: SkeletonHorseCard (most common use) ─────────────────── */
-export default SkeletonHorseCard;

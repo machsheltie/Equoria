@@ -1,65 +1,11 @@
 /**
- * NarrativeChip Component Tests
+ * deriveHorseChip
  *
- * Tests the contextual chip component and deriveHorseChip helper.
+ * The words that tell what a horse needs or has done lately.
  */
 
-import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { NarrativeChip, deriveHorseChip } from '../NarrativeChip';
-
-describe('NarrativeChip', () => {
-  // Story 23.2 AC (Equoria-oey96.52): a chip's text can change as the stable's
-  // state changes, so assistive tech must be told.
-  it('is announced as a status region', () => {
-    render(<NarrativeChip text="Ready to compete!" />);
-    expect(screen.getByRole('status')).toHaveTextContent('Ready to compete!');
-  });
-
-  it('renders the text content', () => {
-    render(<NarrativeChip text="Ready to compete!" />);
-    expect(screen.getByText('Ready to compete!')).toBeInTheDocument();
-  });
-
-  it('defaults to neutral variant', () => {
-    render(<NarrativeChip text="Some text" />);
-    const chip = screen.getByText('Some text');
-    // Neutral variant includes bg-transparent
-    expect(chip.className).toContain('bg-transparent');
-  });
-
-  it('applies ready variant styling', () => {
-    render(<NarrativeChip text="Go!" variant="ready" />);
-    const chip = screen.getByText('Go!');
-    // Ready variant migrated from --gold-300 to --gold-light token
-    expect(chip.className).toContain('text-[var(--gold-light)]');
-  });
-
-  it('applies active variant styling', () => {
-    render(<NarrativeChip text="In progress" variant="active" />);
-    const chip = screen.getByText('In progress');
-    // Active variant migrated from --electric-blue-300 to --status-info token
-    expect(chip.className).toContain('text-[var(--status-info)]');
-  });
-
-  it('applies cooldown variant styling', () => {
-    render(<NarrativeChip text="Cooling down" variant="cooldown" />);
-    const chip = screen.getByText('Cooling down');
-    expect(chip.className).toContain('text-[var(--text-muted)]');
-  });
-
-  it('applies warning variant styling', () => {
-    render(<NarrativeChip text="Danger!" variant="warning" />);
-    const chip = screen.getByText('Danger!');
-    expect(chip.className).toContain('text-[var(--status-warning)]');
-  });
-
-  it('applies custom className', () => {
-    render(<NarrativeChip text="Test" className="extra-class" />);
-    const chip = screen.getByText('Test');
-    expect(chip).toHaveClass('extra-class');
-  });
-});
+import { deriveHorseChip } from '../NarrativeChip';
 
 describe('deriveHorseChip', () => {
   beforeEach(() => {

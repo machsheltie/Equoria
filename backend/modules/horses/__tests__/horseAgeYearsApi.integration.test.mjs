@@ -1,7 +1,7 @@
 /**
  * GET /api/v1/horses — ageYears exposure on horse responses (Equoria-lvjy)
  *
- * Frontend reads `horse.ageYears ?? horse.age` in HorseCard, StableView,
+ * Frontend reads `horse.ageYears ?? horse.age` on the stable page,
  * MyStablePage, and BreedingPairSelection. Backend must surface ageYears
  * computed from dateOfBirth at response time (not from the cached
  * horse.age column) so the frontend gets the correct game-year value.

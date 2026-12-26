@@ -9,7 +9,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, MemoryRouter, useLocation } from 'react-router';
+import {
+  BrowserRouter,
+  MemoryRouter,
+  useLocation,
+  useNavigate,
+  type NavigateFunction,
+} from 'react-router';
 import { claimRosterPlace } from '@/lib/rosterPlace';
 import { server } from '@/test/msw/server';
 import { useRosterView } from '../useRosterView';
@@ -84,6 +90,8 @@ describe('a press the router has not drawn yet (Equoria-8qmc0)', () => {
   const isActing = react.IS_REACT_ACT_ENVIRONMENT;
   let root: Root;
   let view: ReturnType<typeof useRosterView>;
+  /** What a link inside the game, such as a horse's, does. */
+  let goTo: NavigateFunction;
   let drawAgain: () => void;
   /** Runs after each drawing, before the page has marked its history entry. */
   let onDrawn: () => void;
@@ -91,8 +99,10 @@ describe('a press the router has not drawn yet (Equoria-8qmc0)', () => {
   function Page() {
     const [, setDrawn] = React.useState(0);
     const shown = useRosterView([]);
+    const navigate = useNavigate();
     React.useLayoutEffect(() => {
       view = shown;
+      goTo = navigate;
       drawAgain = () => flushSync(() => setDrawn((count) => count + 1));
       onDrawn();
     });
@@ -158,7 +168,7 @@ describe('a press the router has not drawn yet (Equoria-8qmc0)', () => {
     onDrawn = () => {
       if (isPressed || view.refineOpen) return;
       isPressed = true;
-      view.openHorse(1);
+      void goTo('/horses/1');
     };
     window.history.back();
     await waitFor(() => expect(isPressed).toBe(true));

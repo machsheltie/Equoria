@@ -1,7 +1,8 @@
 /**
  * Where the player left the Horse Roster in this browser tab (Equoria-1sx3d.5):
- * for each recent history entry its address, page number, scroll place and not
- * yet written search words. "Back to Horse List" returns to the last.
+ * for each recent history entry its address, scroll place and not yet written
+ * search words. A place saved when the page had numbered pages also holds `page`,
+ * which is not read. "Back to Horse List" returns to the last.
  *
  * Nothing here outlives its player (Equoria-1sx3d.12): the places are forgotten
  * at log out, at the end of a session and when somebody else is signed in. So is
@@ -26,7 +27,6 @@ export interface RosterPlace {
   entry?: string;
   /** The address after `?`, empty for the plain roster. */
   search: string;
-  page: number;
   scroll: number;
   /** Left out when the list view was not scrolled, or not looked at. */
   list?: RosterListPlace;
@@ -50,15 +50,11 @@ function checkedList(value: unknown): RosterListPlace | undefined {
 
 function checked(value: unknown): RosterPlace | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { entry, search, page, scroll, list, typed, openedHorse } = value as Record<
-    string,
-    unknown
-  >;
+  const { entry, search, scroll, list, typed, openedHorse } = value as Record<string, unknown>;
   if (typeof search !== 'string') return null;
   const listPlace = checkedList(list);
   return {
     search,
-    page: wholeNumber(page, 1),
     scroll: wholeNumber(scroll, 0),
     ...(listPlace ? { list: listPlace } : {}),
     ...(typeof entry === 'string' ? { entry } : {}),
@@ -140,7 +136,7 @@ export function claimRosterPlace(userId: string): void {
 }
 
 /**
- * Router state on "Back to Horse List": the roster puts its page and scroll back.
+ * Router state on "Back to Horse List": the roster puts its scroll back.
  * It names the player whose address the link holds, as the link may stay on
  * screen while somebody else signs in.
  */

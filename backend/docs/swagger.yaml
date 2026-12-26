@@ -2124,7 +2124,7 @@ components:
             time. Equoria convention: 1 game-week (7 real days) = 1
             game-year. Returns 0 if dateOfBirth is missing, invalid, or in
             the future. This is the primary age field for all read paths
-            (HorseCard, StableView, MyStablePage, BreedingPairSelection).
+            (the stable page, MyStablePage, BreedingPairSelection).
         sex: { type: string, enum: [male, female] }
         userId: { type: string }
         speed: { type: integer }

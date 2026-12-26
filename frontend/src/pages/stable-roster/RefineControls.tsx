@@ -18,7 +18,7 @@ export interface RefineControlsProps {
   isCounted: boolean;
   /** Portrait's order. The Ledger is sorted by its headings. */
   hasOrder: boolean;
-  /** Phones only: a computer has the search in the utility row. */
+  /** Phones only: a computer has the search beside the tabs. */
   hasSearch: boolean;
   /** Riders are read on their own: still coming, failed, or in. */
   riders: { status: 'loading' | 'failed' | 'ready'; onRetry?: () => void };

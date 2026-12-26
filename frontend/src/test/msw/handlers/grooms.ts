@@ -13,12 +13,8 @@ export const groomHandlers = [
   http.get(`${base}/api/v1/grooms/:groomId/horses/:horseId/synergy`, () =>
     HttpResponse.json({ success: true, data: { known: [] } })
   ),
-  // Daily groom care (care agent contract v1; Equoria-j765w.2). Defaults: no
-  // horse waiting tonight, and a horse with no groom yet. Tests override per case.
-  // ungroomed-today is registered before :horseId so it is not read as an id.
-  http.get(`${base}/api/v1/grooms/care/ungroomed-today`, () =>
-    HttpResponse.json({ success: true, data: { horses: [] } })
-  ),
+  // Daily groom care (care agent contract v1; Equoria-j765w.2). Default: a horse
+  // with no groom yet. Tests override per case.
   http.get(`${base}/api/v1/grooms/care/:horseId`, ({ params }) =>
     HttpResponse.json({
       success: true,

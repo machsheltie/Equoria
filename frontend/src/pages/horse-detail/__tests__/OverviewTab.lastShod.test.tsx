@@ -1,8 +1,10 @@
 /**
  * OverviewTab: which horses Last Shod is marked on (Equoria-56o3q).
  *
- * A horse of 21 or over is not counted for shoes, in foal or not (lib/careMarks canBeShod). The page marks a younger horse when it was shod more
- * than a week ago, from the 8th Eastern day (owner ruling 2026-10-23). Driven against MSW overrides of the real /overview endpoint.
+ * A horse of 21 or over is not counted for shoes, in foal or not (lib/careMarks
+ * canBeShod). The page marks a younger horse when it was shod more than a week ago,
+ * from the 8th Eastern day (owner ruling 2026-10-23). Driven against MSW overrides
+ * of the real /overview endpoint.
  */
 
 import { describe, it, expect } from 'vitest';

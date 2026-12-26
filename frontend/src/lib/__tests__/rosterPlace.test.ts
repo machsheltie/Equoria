@@ -8,6 +8,7 @@ import {
   claimRosterPlace,
   forgetRosterPlace,
   readRosterPlace,
+  rosterReturnPath,
   saveRosterPlace,
 } from '../rosterPlace';
 
@@ -16,8 +17,20 @@ const isFirstDay = () => sessionStorage.getItem('equoria-day1') === '1';
 beforeEach(() => {
   sessionStorage.clear();
   claimRosterPlace('1');
-  saveRosterPlace({ search: 'barn=mares', page: 1, scroll: 300 });
+  saveRosterPlace({ search: 'barn=mares', scroll: 300 });
   sessionStorage.setItem('equoria-day1', '1');
+});
+
+it('reads a place saved when the page still had numbered pages, without its number', () => {
+  const old = { entry: 'a', search: 'barn=mares', page: 3, scroll: 500, openedHorse: 7 };
+  sessionStorage.setItem('equoria:rosterPlace', JSON.stringify([old]));
+  expect(readRosterPlace('barn=mares', 'a')).toEqual({
+    entry: 'a',
+    search: 'barn=mares',
+    scroll: 500,
+    openedHorse: 7,
+  });
+  expect(rosterReturnPath()).toBe('/?barn=mares');
 });
 
 describe('the first-day card and the kept places', () => {

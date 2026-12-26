@@ -68,7 +68,7 @@ describe('with no horse to show, the stall says so above the menu', () => {
   });
 
   it('when she cannot be read: today’s words, Retry, and one way back to the remembered place', async () => {
-    saveRosterPlace({ search: 'barn=mares', page: 3, scroll: 640 });
+    saveRosterPlace({ search: 'barn=mares', scroll: 640 });
     serve({ '/horses/7': refuse(500, 'RAW-SERVER-TEXT') });
     open();
     const heading = await failed();

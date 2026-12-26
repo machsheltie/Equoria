@@ -17,7 +17,7 @@ import { rosterTrainingWords, type RosterTrainableHorse } from '../rosterStates'
 /** What a card says in place of Can Train or Ready when the horse is refused. */
 export const cannotTrainLabel = "Can't Train";
 
-export interface TrainingMarks {
+interface TrainingMarks {
   /** The card's mark; a status of 'none' draws nothing. */
   chip: { label: string; status: 'good' | 'warn' | 'bad' | 'none' };
   /**
