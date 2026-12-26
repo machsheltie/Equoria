@@ -18,7 +18,7 @@ import { createTestHorse } from '../helpers/createTestHorse.mjs';
 import { competitionDateOfBirth } from '../helpers/eligibleCompetitor.mjs';
 import { createEntryStaffLeaveFixtures, groomRow, riderRow } from '../helpers/entryStaffLeaveFixtures.mjs';
 import { createCleanupTracker } from '../helpers/failLoudCleanup.mjs';
-import { horseRowLock } from '../helpers/rowLockBarrier.mjs';
+import { appPoolSessionPids, horseRowLock } from '../helpers/rowLockBarrier.mjs';
 import { giveStaffGrowthProfile } from '../helpers/staffGrowthFixture.mjs';
 
 const prefix = 'TestFixture-83sgo';
@@ -175,11 +175,17 @@ describe('a barn and the staff of its horses', () => {
       const barn = await putInBarn(c, lower, higher);
       await storeAfter(lower, higher);
 
-      const race = await overlap(
-        horseRowLock(lower.id),
-        () => send(c, 'delete', `/api/v1/riders/${c.rider.id}/dismiss`),
-        () => deleteBarn(c, barn),
-      );
+      const race = await inStoredOrder(async () => {
+        // What the case stands on: asked for no order, the barn's horses come higher one first.
+        const unordered = await prisma.$queryRaw`
+          SELECT "id" FROM "horses" WHERE "userId" = ${c.player.id} AND "customBarnId" = ${barn.id}`;
+        expect(unordered.map(row => row.id)).toEqual([higher.id, lower.id]);
+        return overlap(
+          horseRowLock(lower.id),
+          () => send(c, 'delete', `/api/v1/riders/${c.rider.id}/dismiss`),
+          () => deleteBarn(c, barn),
+        );
+      });
 
       expect([race.first.status, race.second.status]).toEqual([200, 200]);
       expect(race.secondWhileHeld).toBe('queued');
@@ -211,9 +217,45 @@ describe('a barn and the staff of its horses', () => {
 });
 
 /**
- * Rewrites `horse` until its row is stored after `other`'s, so a statement that takes both rows
- * in storage order takes `other` first. Without it the case of the rider with two horses would pass by luck.
+ * Runs `run` with the app's database sessions using no index, so a statement that asks for no
+ * order meets rows in the order they are stored. With an index in use the planner picks the order,
+ * and the case of the rider with two horses would pass by luck.
  */
+async function inStoredOrder(run) {
+  await setIndexUse('off');
+  try {
+    return await run();
+  } finally {
+    await setIndexUse('on');
+  }
+}
+
+/** Sets `value` on every session of the app's pool: each is held until all of them have it. */
+async function setIndexUse(value) {
+  const size = (await appPoolSessionPids(prisma)).length;
+  let waiting = size;
+  let allSet;
+  const everyoneSet = new Promise(resolve => {
+    allSet = resolve;
+  });
+  const setOne = async tx => {
+    await tx.$queryRaw`
+      SELECT set_config('enable_indexscan', ${value}, false),
+             set_config('enable_indexonlyscan', ${value}, false),
+             set_config('enable_bitmapscan', ${value}, false),
+             set_config('synchronize_seqscans', ${value}, false)`;
+    waiting -= 1;
+    if (waiting === 0) {
+      allSet();
+    }
+    await everyoneSet;
+  };
+  await Promise.all(
+    Array.from({ length: size }, () => prisma.$transaction(setOne, { maxWait: 10_000, timeout: 20_000 })),
+  );
+}
+
+/** Rewrites `horse` until its row is stored after `other`'s. */
 async function storeAfter(horse, other) {
   for (let tries = 0; tries < 50; tries += 1) {
     const [{ after }] = await prisma.$queryRaw`
