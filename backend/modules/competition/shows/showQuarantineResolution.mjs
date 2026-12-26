@@ -55,6 +55,7 @@ import {
   readRecoverableOrdering,
 } from './showSettlementRecovery.mjs';
 import { readStagedOrdering } from '../services/competitionScoring.mjs';
+import { checkConservation, countCoins } from './settlementCoinCount.mjs';
 import { recordShowFailure } from './showFailureLog.mjs';
 import { payVanishedShareInTx, planVanishedPlacings, readPaidPlacings } from './vanishedShare.mjs';
 import { deployedCommitSha } from '../../../utils/deployedCommitSha.mjs';
@@ -200,50 +201,6 @@ async function lockHorseAndAccountRows(tx, plan) {
   for (const name of [systemAccountBurn, systemAccountShowEscrow].sort()) {
     await tx.$queryRaw`SELECT "name" FROM "system_accounts" WHERE "name" = ${name} FOR UPDATE`;
   }
-}
-
-/** The coins the settlement can move: the accounts it pays and the escrow and burn accounts. */
-async function countCoins(tx, userIds, show) {
-  // A club show's prize and unpaid share go to its club's treasury (Equoria-yu25a), which counts as paid out.
-  const [users, club, accounts, held] = await Promise.all([
-    tx.user.findMany({ where: { id: { in: userIds } }, select: { money: true } }),
-    show.createdByClubId
-      ? tx.club.findUnique({
-          where: { id: show.createdByClubId },
-          select: { treasuryBalance: true },
-        })
-      : null,
-    tx.systemAccount.findMany({
-      where: { name: { in: [systemAccountShowEscrow, systemAccountBurn] } },
-      select: { name: true, balance: true },
-    }),
-    tx.show.findUnique({ where: { id: show.id }, select: { prizeEscrow: true, feeEscrow: true } }),
-  ]);
-  const balance = name => accounts.find(a => a.name === name)?.balance ?? 0;
-  return {
-    players: users.reduce((sum, u) => sum + u.money, 0) + (club?.treasuryBalance ?? 0),
-    escrowAccount: balance(systemAccountShowEscrow),
-    burnAccount: balance(systemAccountBurn),
-    showEscrow: held.prizeEscrow + held.feeEscrow,
-  };
-}
-
-/**
- * Coins in = coins out: the total across the paid accounts, the escrow account
- * and the burn account is unchanged, and the escrow account lost exactly what
- * this show's escrow columns lost.
- */
-function checkConservation(before, after) {
-  const total = c => c.players + c.escrowAccount + c.burnAccount;
-  const escrowOut = before.escrowAccount - after.escrowAccount;
-  const showEscrowOut = before.showEscrow - after.showEscrow;
-  const balanced = total(before) === total(after) && escrowOut === showEscrowOut;
-  return {
-    balanced,
-    coinsIn: escrowOut,
-    coinsOut: after.players - before.players + (after.burnAccount - before.burnAccount),
-    showEscrowOut,
-  };
 }
 
 /** The show as it stands now and what settling it would do; refused when its placements are unreadable. */
