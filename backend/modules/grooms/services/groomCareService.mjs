@@ -15,6 +15,8 @@
  *    Q-DESK-444). The pair is its own
  *    store: the horse's bond above stays the horse-wide score the foal and
  *    badge rules read.
+ *  - Each press counts the groom's day of work on its hidden growth profile, at most once
+ *    a day for each kind (Equoria-ywieu.1, Q-DESK-543, 1036); players never see the counts.
  *  - No receipts (2026-10-26): a groom answers
  *    with the horse's care status, the same object the Care area always shows.
  *
@@ -28,7 +30,12 @@ import { groomGrowthBondPoints } from '../../../constants/staffGrowth.mjs';
 import { ensureGrowthProfileTx } from '../../../services/staffGrowthService.mjs';
 import { lockWeeklyTaskPlayerTx, recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 import { groomInteractionSource } from './foalActivityStore.mjs';
-import { calendarDateDayIndex, gameDayBounds, gameDayIndex } from '../../../utils/gameTime.mjs';
+import {
+  calendarDateDayIndex,
+  gameDayBounds,
+  gameDayIndex,
+  startOfGameDayIndex,
+} from '../../../utils/gameTime.mjs';
 import { getHorseAgeDays } from '../../../utils/horseAge.mjs';
 import { checkGroomMayWork } from '../rules/groomWorkRules.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
@@ -259,6 +266,37 @@ function chooseInteractionType(horse, foalCare, activity) {
 }
 
 /**
+ * Count the press on the groom's hidden growth profile (Equoria-ywieu.1, owner rulings Q-DESK-543
+ * and 1036): a day of Youngstock Handling for a horse under 3 or of Care and Turnout for an older
+ * one, and a day of Bonding when this groom also groomed this horse the Eastern day before. A
+ * groom gains at most one day of each kind per game day, whatever its stars. Call it with the
+ * profile locked (`ensureGrowthProfileTx`).
+ */
+async function countGroomWorkTx(tx, { groomId, horseId, isFoal, now }) {
+  const today = gameDayIndex(now);
+  const countDay = (count, lastDay) =>
+    tx.groomGrowthProfile.updateMany({
+      where: { groomId, OR: [{ [lastDay]: null }, { [lastDay]: { lt: today } }] },
+      data: { [count]: { increment: 1 }, [lastDay]: today },
+    });
+  await (isFoal
+    ? countDay('youngstockDays', 'lastYoungstockDay')
+    : countDay('careDays', 'lastCareDay'));
+  // By day number, never 24 hours back: a clock-change day has 23 or 25.
+  const groomedYesterday = await tx.groomInteraction.findFirst({
+    where: {
+      foalId: horseId,
+      groomId,
+      timestamp: { gte: startOfGameDayIndex(today - 1), lt: startOfGameDayIndex(today) },
+    },
+    select: { id: true },
+  });
+  if (groomedYesterday) {
+    await countDay('bondingDays', 'lastBondingDay');
+  }
+}
+
+/**
  * Groom a horse: the player's daily "groom horse" press.
  *
  * One transaction. The owner's User row is locked first and then the horse row (lock
@@ -273,8 +311,8 @@ function chooseInteractionType(horse, foalCare, activity) {
  * midnight belongs to the new day (Equoria-a7fvr).
  * Each press writes one GroomInteraction row and one FoalActivity
  * row. Those two, the horse's bond / last groomed / streak, a foal's newly
- * reached bond milestones and the groom-horse synergy row all commit together
- * or not at all.
+ * reached bond milestones, the groom's work counts and the groom-horse synergy row all
+ * commit together or not at all.
  *
  * @param {{horseId:number, activity?:string|null, now?:Date, actorUserId?:number|string}} input
  *   actorUserId is the player who pressed; left out, it is the owner read at the start.
@@ -328,6 +366,12 @@ function groomHorseOnce({ horseId, activity, givenNow, actorUserId }) {
       // Owner ruling q331: the groom's hidden items add or take away bond, hidden or
       // revealed alike. The horse row is locked, so the staff row follows in lock order.
       const { items: groomItems } = await ensureGrowthProfileTx(tx, 'groom', assignment.groom.id);
+      await countGroomWorkTx(tx, {
+        groomId: assignment.groom.id,
+        horseId,
+        isFoal: foalCare !== null,
+        now,
+      });
       const groomBondPoints = groomGrowthBondPoints(groomItems, horse);
       const newBond = Math.min(
         bondScoreMax,

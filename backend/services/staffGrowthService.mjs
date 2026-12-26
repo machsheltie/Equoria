@@ -142,7 +142,8 @@ export async function ensureGrowthProfileTx(tx, staffType, staffId, { random = M
  * Record shows a rider or groom has completed and apply the level-ups they earn: the
  * star level rises, the count restarts at the new level, and each step reveals 3 random
  * hidden items (all at Expert). The price follows the new level from the next payday
- * (q235): nothing is charged here.
+ * (q235): nothing is charged here. A groom's profile also counts every horse it has presented
+ * (Equoria-ywieu.1, Q-DESK-543); that count never starts again and goes on at Expert.
  *
  * Call inside the settling transaction, after the staff row is written or locked.
  *
@@ -162,7 +163,11 @@ export async function recordStaffShowsTx(tx, staffType, staffId, shows = 1, opti
   const next = applyGrowthShows(profile, shows, random, { competitorJob });
   await tx[t.profile].update({
     where: { [t.key]: staffId },
-    data: { items: next.items, showsAtLevel: next.showsAtLevel },
+    data: {
+      items: next.items,
+      showsAtLevel: next.showsAtLevel,
+      ...(staffType === 'groom' ? { horsesPresented: { increment: shows } } : {}),
+    },
   });
   if (next.starLevel !== profile.starLevel) {
     await tx[t.staff].update({ where: { id: staffId }, data: { starLevel: next.starLevel } });
