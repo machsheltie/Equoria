@@ -44,6 +44,11 @@
   font-style: italic;
 }
 
+/* Under a trainer who is no longer here: the way back to the horse. */
+.trainer-gone__back {
+  text-align: center;
+}
+
 .own-trainers-note {
   display: flex;
   flex-wrap: wrap;

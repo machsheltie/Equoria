@@ -64,7 +64,7 @@ interface AssignGroomModalProps {
   onClose: () => void;
   horseId: number;
   horseName: string;
-  onAssignmentComplete?: (_assignment: unknown) => void;
+  onAssignmentComplete?: (_groom: { groomId: number; groomName: string }) => void;
   availableGrooms?: Groom[];
 }
 
@@ -113,10 +113,9 @@ const AssignGroomModal: React.FC<AssignGroomModalProps> = ({
   const assignMutation = useAssignGroom();
 
   // Success: the page shows the groom in place; the dialog is already gone.
-  const handleMutationSuccess = () => {
-    if (onAssignmentComplete) {
-      onAssignmentComplete({}); // Note: centralized hook doesn't return data
-    }
+  const handleMutationSuccess = (groomId: number) => {
+    const groomName = availableGrooms.find((g) => g.id === groomId)?.name ?? 'Your groom';
+    onAssignmentComplete?.({ groomId, groomName });
     onClose();
   };
 
@@ -143,7 +142,7 @@ const AssignGroomModal: React.FC<AssignGroomModalProps> = ({
         replacePrimary,
       },
       {
-        onSuccess: handleMutationSuccess,
+        onSuccess: () => handleMutationSuccess(selectedGroomId),
         onError: handleMutationError,
       }
     );

@@ -13,15 +13,16 @@
  * Surface for the info panel. Tabs were already CanonicalTabs.
  */
 
-import React, { useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { Users, ShoppingBag, Leaf } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import GroomList from '@/components/groom/GroomList';
 import MyGroomsDashboard from '@/components/groom/MyGroomsDashboard';
 import AssignGroomModal from '@/components/groom/AssignGroomModal';
-import { useUserGrooms } from '@/hooks/api/useGrooms';
-import { useHorses } from '@/hooks/api/useHorses';
+import StaffAssignedNews from '@/components/common/StaffAssignedNews';
+import { useGroomAssignments, useUserGrooms } from '@/hooks/api/useGrooms';
+import { useCameFromHorse } from '@/hooks/useCameFromHorse';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Surface } from '@/components/ui/Surface';
@@ -37,18 +38,31 @@ const GroomsPage: React.FC = () => {
 
   // Equoria-e861f: "Assign Groom" on a horse's page (and its Care area's "Assign a
   // groom") arrive with ?horseId=. The horse it came from is the one the groom is
-  // assigned to, so the assign dialog opens for that horse once her grooms and
-  // horses have loaded. With no grooms hired, the Manage tab invites her to hire.
-  const [searchParams] = useSearchParams();
-  const horseIdParam = Number(searchParams.get('horseId'));
-  const { data: grooms = [] } = useUserGrooms(userId);
-  const { data: horses = [] } = useHorses();
-  const forHorse =
-    Number.isInteger(horseIdParam) && horseIdParam > 0
-      ? horses.find((h) => Number(h.id) === horseIdParam)
-      : undefined;
-  const [assignForHorseDone, setAssignForHorseDone] = useState(false);
-  const assignForHorseOpen = Boolean(forHorse) && grooms.length > 0 && !assignForHorseDone;
+  // assigned to, so the assign dialog opens for that horse. With no grooms hired, the
+  // Manage tab invites her to hire, and the dialog opens after her first hire.
+  const { horseId, horse, backTo } = useCameFromHorse();
+  const horseName = horse?.name || 'your horse';
+  const { data: grooms = [], isFetching: readingGrooms } = useUserGrooms(userId);
+  const assignments = useGroomAssignments();
+  const hasGroom = assignments.data?.some((a) => a.isActive && a.foalId === horseId) ?? false;
+  // Decided once, when both lists have answered: coming Back to this page after the horse
+  // has a groom must not ask again (Equoria-hxt2t). A failed read does not stand in the way.
+  const [assignWindow, setAssignWindow] = useState<'undecided' | 'open' | 'closed'>('undecided');
+  const canDecide =
+    horse !== undefined && grooms.length > 0 && !readingGrooms && !assignments.isFetching;
+  useEffect(() => {
+    if (canDecide && assignWindow === 'undecided') setAssignWindow(hasGroom ? 'closed' : 'open');
+  }, [canDecide, assignWindow, hasGroom]);
+
+  // The groom just given that horse, for as long as it stays true.
+  const [assigned, setAssigned] = useState<{ groomId: number; groomName: string } | null>(null);
+  const stillAssigned =
+    assigned !== null &&
+    (assignments.isFetching ||
+      !assignments.data ||
+      assignments.data.some(
+        (a) => a.isActive && a.foalId === horseId && a.groomId === assigned.groomId
+      ));
 
   return (
     <PageContainer variant="wide" padded={false} className="pb-8">
@@ -85,22 +99,30 @@ const GroomsPage: React.FC = () => {
             </TabsTrigger>
           </TabsList>
           <TabsContent value="manage">
+            <StaffAssignedNews
+              words={stillAssigned ? `${assigned.groomName} now looks after ${horseName}.` : null}
+              backTo={backTo}
+              className="staff-news--strip"
+            />
             <MyGroomsDashboard userId={userId} onBrowseMarketplace={() => setActiveTab('hire')} />
           </TabsContent>
           <TabsContent value="hire">
             {/* Grooms other stables let go are in this same list (q153, q177, q284). */}
-            <GroomList />
+            <GroomList
+              backTo={backTo}
+              lookingAfter={stillAssigned ? { groomId: assigned.groomId, horseName } : null}
+            />
           </TabsContent>
         </Tabs>
       </div>
 
-      {forHorse && assignForHorseOpen && (
+      {horse && assignWindow === 'open' && (
         <AssignGroomModal
           isOpen
-          onClose={() => setAssignForHorseDone(true)}
-          horseId={Number(forHorse.id)}
-          horseName={String(forHorse.name ?? '')}
-          onAssignmentComplete={() => setAssignForHorseDone(true)}
+          onClose={() => setAssignWindow('closed')}
+          horseId={Number(horse.id)}
+          horseName={String(horse.name ?? '')}
+          onAssignmentComplete={setAssigned}
           availableGrooms={grooms}
         />
       )}

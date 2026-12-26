@@ -18,6 +18,7 @@ import { Link } from 'react-router';
 import { Users, ShoppingBag, Swords } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import RiderList from '@/components/rider/RiderList';
+import { useCameFromHorse } from '@/hooks/useCameFromHorse';
 import MyRidersDashboard from '@/components/rider/MyRidersDashboard';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -28,7 +29,9 @@ type RidersTab = 'hire' | 'manage';
 
 const RidersPage: React.FC = () => {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<RidersTab>('manage');
+  // Come from a horse's page (?horseId=), she is here to hire someone for that horse.
+  const cameFrom = useCameFromHorse();
+  const [activeTab, setActiveTab] = useState<RidersTab>(cameFrom.horseId ? 'hire' : 'manage');
 
   // Equoria-phv9p: user.id is a UUID string; parseInt(uuid) -> NaN disabled the
   // useUserRiders query (enabled: Boolean(userId)), so the dashboard never
@@ -71,11 +74,16 @@ const RidersPage: React.FC = () => {
             </TabsTrigger>
           </TabsList>
           <TabsContent value="manage">
-            <MyRidersDashboard userId={userId} onBrowseMarketplace={() => setActiveTab('hire')} />
+            <MyRidersDashboard
+              userId={userId}
+              onBrowseMarketplace={() => setActiveTab('hire')}
+              viewedHorseId={cameFrom.horseId}
+              backTo={cameFrom.backTo}
+            />
           </TabsContent>
           <TabsContent value="hire">
             {/* Riders other stables let go are in this same list (q153, q177, q284). */}
-            <RiderList />
+            <RiderList backTo={cameFrom.backTo} />
           </TabsContent>
         </Tabs>
       </div>

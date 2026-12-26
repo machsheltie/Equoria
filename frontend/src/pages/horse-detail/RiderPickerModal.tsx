@@ -100,7 +100,7 @@ const RiderPickerModal: React.FC<RiderPickerModalProps> = ({
           <div className="tack-dialog__empty">
             <p className="horse-page-quiet">No riders hired yet.</p>
             <Link
-              to="/riders"
+              to={`/riders?horseId=${horseId}`}
               onClick={onClose}
               className="horse-page-button horse-page-button--primary"
             >

@@ -38,7 +38,9 @@ import {
 import { useHorses } from '@/hooks/api/useHorses';
 import { getBreedName } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { useBackClosesDialog } from '@/hooks/useBackClosesDialog';
+import type { HorseToReturnTo } from '@/hooks/useCameFromHorse';
+import HorsePickerDialog from '@/components/common/HorsePickerDialog';
+import StaffAssignedNews from '@/components/common/StaffAssignedNews';
 import StaffLevelStars from '@/components/common/StaffLevelStars';
 
 interface MyRidersDashboardProps {
@@ -49,6 +51,10 @@ interface MyRidersDashboardProps {
   ridersData?: Rider[];
   assignmentsData?: RiderAssignment[];
   onBrowseMarketplace?: () => void;
+  /** The horse the player came from (?horseId=): first in the assign list. */
+  viewedHorseId?: number;
+  /** That horse, once it is known to be hers: the way back to it. */
+  backTo?: HorseToReturnTo;
 }
 
 const MyRidersDashboard: React.FC<MyRidersDashboardProps> = ({
@@ -56,14 +62,18 @@ const MyRidersDashboard: React.FC<MyRidersDashboardProps> = ({
   ridersData,
   assignmentsData,
   onBrowseMarketplace,
+  viewedHorseId,
+  backTo,
 }) => {
   // The rider limit comes from the server, which enforces it at hire. Unknown while
   // loading or after a failed read: an em dash, never a guessed number.
   const rosterLimit = useRiderRosterLimit();
   const riderSlotCap = rosterLimit.data?.rosterCap ?? null;
-  const [selectedRiderIdForAssign, setSelectedRiderIdForAssign] = useState<number | null>(null);
-  // Back closes the picker before leaving the page (Equoria-j37s6).
-  useBackClosesDialog(selectedRiderIdForAssign !== null, () => setSelectedRiderIdForAssign(null));
+  // The rider the horse picker is for: kept while the picker closes.
+  const [assignFor, setAssignFor] = useState<number | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  // The horse just given to a rider.
+  const [given, setGiven] = useState<{ riderId: number; horse: HorseToReturnTo } | null>(null);
   const [expandedRiderId, setExpandedRiderId] = useState<number | null>(null);
   const [expandedSection, setExpandedSection] = useState<'career' | 'discovery'>('career');
 
@@ -82,18 +92,18 @@ const MyRidersDashboard: React.FC<MyRidersDashboardProps> = ({
     isLoading: assignmentsLoading,
     isError: assignmentsIsError,
     error: assignmentsError,
+    isFetching: assignmentsFetching,
     refetch: refetchAssignments,
   } = useRiderAssignments();
   const unassignMutation = useDeleteRiderAssignment();
   const assignMutation = useAssignRider();
   const dismissMutation = useDismissRider();
-  const {
-    data: horses,
-    isLoading: horsesLoading,
-    isError: horsesError,
-    error: horsesErrorObj,
-    refetch: refetchHorses,
-  } = useHorses();
+  const horsesQuery = useHorses();
+  const allHorses = horsesQuery.data ?? [];
+  const horses = [
+    ...allHorses.filter((horse) => horse.id === viewedHorseId),
+    ...allHorses.filter((horse) => horse.id !== viewedHorseId),
+  ];
 
   const finalRiders = ridersData ?? ridersResponse ?? [];
   const finalAssignments = assignmentsData ?? assignmentsResponse ?? [];
@@ -187,8 +197,27 @@ const MyRidersDashboard: React.FC<MyRidersDashboardProps> = ({
   const handleAssignClick = (riderId: number) => {
     // A refusal from an earlier picker visit must not greet the next one.
     assignMutation.reset();
-    setSelectedRiderIdForAssign(riderId);
+    setGiven(null);
+    setAssignFor(riderId);
+    setPickerOpen(true);
   };
+
+  const handlePick = (riderId: number, horse: { id: number; name?: string | null }) => {
+    assignMutation.mutate(
+      { riderId, horseId: horse.id },
+      {
+        onSuccess: () => {
+          setPickerOpen(false);
+          setGiven({ riderId, horse: { id: horse.id, name: horse.name || undefined } });
+        },
+      }
+    );
+  };
+
+  // The news stays for as long as it is true: until the horse is given to someone else.
+  const givenHolds = (riderId: number) =>
+    given?.riderId === riderId &&
+    (assignmentsFetching || getRiderAssignments(riderId).some((a) => a.horseId === given.horse.id));
 
   // Owner ruling q173: success is the page changing (the assignment or the rider
   // card leaves once the hook refetches); a failure shows beside the control that
@@ -317,6 +346,15 @@ const MyRidersDashboard: React.FC<MyRidersDashboardProps> = ({
                 )}
               </div>
 
+              <StaffAssignedNews
+                words={
+                  given && givenHolds(rider.id)
+                    ? `Now rides ${given.horse.name ?? 'your horse'}.`
+                    : null
+                }
+                backTo={backTo}
+              />
+
               {/* Assign Button */}
               <Button
                 type="button"
@@ -409,80 +447,43 @@ const MyRidersDashboard: React.FC<MyRidersDashboardProps> = ({
         })}
       </div>
 
-      {/* Horse Picker Modal */}
-      {selectedRiderIdForAssign !== null && (
-        <div
-          className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-[var(--z-modal)] animate-in fade-in duration-200"
-          onClick={() => setSelectedRiderIdForAssign(null)}
-          data-testid="horse-picker-modal"
-        >
-          <div
-            className="glass-panel-heavy rounded-xl shadow-2xl max-w-sm w-full p-6 animate-in zoom-in-95 duration-200"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-lg font-bold text-role-primary mb-4">Select a Horse to Assign</h3>
-            {horsesLoading && (
-              <p className="text-sm text-role-muted text-center py-4">Loading horses…</p>
-            )}
-            {/* ERROR before EMPTY (§1): a failed fetch must not claim the player has no horses. */}
-            {horsesError && (
-              <div className="flex flex-col items-center gap-3 py-4">
-                <InlineError message={userMessageFor(horsesErrorObj).message} />
-                <Button type="button" variant="secondary" size="sm" onClick={() => refetchHorses()}>
-                  Try Again
-                </Button>
-              </div>
-            )}
-            {!horsesLoading && !horsesError && (!horses || horses.length === 0) && (
-              <p className="text-sm text-role-muted text-center py-4">No horses available.</p>
-            )}
-            <div className="space-y-2 max-h-60 overflow-y-auto">
-              {horses?.map((horse) => (
-                <Button
-                  key={horse.id}
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    assignMutation.mutate(
-                      { riderId: selectedRiderIdForAssign, horseId: horse.id },
-                      { onSuccess: () => setSelectedRiderIdForAssign(null) }
-                    );
-                  }}
-                  disabled={assignMutation.isPending}
-                  className="w-full justify-start text-left h-auto py-3"
-                >
-                  <span className="flex flex-col items-start">
-                    <span className="font-bold">{horse.name}</span>
-                    <span className="text-xs opacity-60">
-                      {getBreedName(horse.breed)} · Age {horse.age}
-                    </span>
+      {/* q173: a refused assign shows in the picker, in plain words. Call-site (not hook):
+          useAssignRider's other consumer (RiderPickerModal) shows its own refusal. */}
+      <HorsePickerDialog
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        busy={assignMutation.isPending}
+        horses={horsesQuery}
+        isEmpty={horses.length === 0}
+        refusal={
+          assignMutation.isError
+            ? `Could not assign the rider. ${actionMessageFor(assignMutation.error, assignStaffRefused, assignStaffRefusalCodes(assignMutation.error))}`
+            : null
+        }
+      >
+        {assignFor !== null && (
+          <div className="horse-picker__list">
+            {horses.map((horse) => (
+              <Button
+                key={horse.id}
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => handlePick(assignFor, horse)}
+                disabled={assignMutation.isPending}
+                className="horse-picker__choice"
+              >
+                <span className="horse-picker__horse">
+                  <span className="horse-picker__name">{horse.name}</span>
+                  <span className="horse-picker__detail">
+                    {getBreedName(horse.breed)} · Age {horse.age}
                   </span>
-                </Button>
-              ))}
-            </div>
-            {/* q173: a refused assign shows here, beside the horse list, in plain words.
-                Call-site (not hook): useAssignRider's other consumer (RiderPickerModal)
-                shows its own refusal (one-feedback rule). */}
-            {assignMutation.isError && (
-              <div className="mt-3">
-                <InlineError
-                  message={`Could not assign the rider. ${actionMessageFor(assignMutation.error, assignStaffRefused, assignStaffRefusalCodes(assignMutation.error))}`}
-                />
-              </div>
-            )}
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setSelectedRiderIdForAssign(null)}
-              className="mt-4 w-full"
-            >
-              Cancel
-            </Button>
+                </span>
+              </Button>
+            ))}
           </div>
-        </div>
-      )}
+        )}
+      </HorsePickerDialog>
     </div>
   );
 };

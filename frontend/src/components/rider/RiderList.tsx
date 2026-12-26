@@ -15,7 +15,7 @@
  * palette / text-white/NN).
  */
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Users, AlertCircle, Wallet } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import RiderPersonalityBadge from './RiderPersonalityBadge';
@@ -24,10 +24,12 @@ import { Select } from '@/components/ui/form';
 import { Surface } from '@/components/ui/Surface';
 import Currency from '@/components/ui/Currency';
 import { SectionLoading, ErrorState, InlineError } from '@/components/ui/state';
-import { focusInView } from '@/lib/focusInView';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { actionMessageFor, hireRefusalCodes, hireRefused } from '@/lib/http/actionMessage';
 import EmptyState from '@/components/ui/EmptyState';
+import StaffJoinedSlip from '@/components/common/StaffJoinedSlip';
+import { useFocusAfterHire } from '@/hooks/useFocusAfterHire';
+import type { HorseToReturnTo } from '@/hooks/useCameFromHorse';
 import ReturningStaffCard from '@/components/common/ReturningStaffCard';
 import { useHireRiderFromPool, useRiderPool } from '@/hooks/api/useStaffPool';
 import type { PoolRider } from '@/lib/api/staffPoolTypes';
@@ -51,7 +53,12 @@ const comparators: Record<string, (_a: PoolRider, _b: PoolRider) => number> = {
 /** A rider whose Hire was pressed, and where the card stood. */
 type Pressed = { rider: PoolRider; index: number };
 
-const RiderList: React.FC = () => {
+interface RiderListProps {
+  /** The horse whose page sent the player here: a hire offers the way back to it. */
+  backTo?: HorseToReturnTo;
+}
+
+const RiderList: React.FC<RiderListProps> = ({ backTo }) => {
   const { user } = useAuth();
   const [filterStarLevel, setFilterStarLevel] = useState<string>('all');
   const [filterPersonality, setFilterPersonality] = useState<string>('all');
@@ -103,20 +110,10 @@ const RiderList: React.FC = () => {
   const shown = [...riders];
   if (held && !listed(held.rider.id)) shown.splice(held.index, 0, held.rider);
 
-  // The hired rider's card goes away with the button that had the keyboard's place. The
-  // name now standing there takes it: a name, so a second Enter never hires someone else.
-  const listRef = useRef<HTMLDivElement>(null);
-  const nextNameRef = useRef<HTMLHeadingElement>(null);
   const leftIndex =
     joined && !listed(joined.rider.id) ? Math.min(joined.index, shown.length - 1) : null;
   const cardLeft = leftIndex !== null;
-  useEffect(() => {
-    if (cardLeft && document.activeElement === document.body) {
-      // The only card gone leaves the whole list, where there is nothing to scroll to.
-      if (nextNameRef.current) focusInView(nextNameRef.current);
-      else listRef.current?.focus({ preventScroll: true });
-    }
-  }, [cardLeft]);
+  const { listRef, nextNameRef } = useFocusAfterHire(cardLeft);
 
   // A refusal belongs to the click that earned it; don't carry it to the next choice.
   // A hire still on its way keeps its card: its answer has yet to come.
@@ -180,10 +177,12 @@ const RiderList: React.FC = () => {
     cards.splice(
       joined.index,
       0,
-      <div key={joined.rider.id} className="returning-staff__joined-slip" aria-hidden="true">
-        <p className="returning-staff__joined-name">{joined.rider.name}</p>
-        <p>Joined your riders.</p>
-      </div>
+      <StaffJoinedSlip
+        key={joined.rider.id}
+        name={joined.rider.name}
+        words="Joined your riders."
+        backTo={backTo}
+      />
     );
   }
 
@@ -205,7 +204,7 @@ const RiderList: React.FC = () => {
 
       {/* User Balance */}
       {user && (
-        <Surface variant="subtle" className="flex items-center justify-between px-4 py-2.5 text-sm">
+        <Surface variant="subtle" className="returning-staff__balance">
           <div className="flex items-center gap-2 text-[var(--text-secondary)]">
             <Wallet className="w-4 h-4 text-[var(--gold-primary)]" aria-hidden="true" />
             <span>Your Balance</span>

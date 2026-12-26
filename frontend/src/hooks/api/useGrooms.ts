@@ -21,6 +21,9 @@ import {
   SalarySummary,
 } from '@/lib/api-client';
 import { takeFromList } from './takeFromList';
+import { groomCareKeys } from './useGroomCare';
+import { horseQueryKeys, invalidateStaffFamiliarity } from './useHorses';
+import { nextActionsKeys } from './useNextActions';
 
 // Query Keys
 export const groomKeys = {
@@ -136,9 +139,19 @@ export function useAssignGroom() {
     }
   >({
     mutationFn: (data) => groomsApi.assignGroom(data),
-    onSuccess: () => {
+    onSuccess: (_result, { horseId }) => {
       queryClient.invalidateQueries({ queryKey: groomKeys.assignments() });
       queryClient.invalidateQueries({ queryKey: groomKeys.all });
+      // The horse's own page reads its groom from its care status: going straight back must
+      // not say "No groom assigned" (Equoria-hxt2t). So do the reminders to groom.
+      // Familiarity is every horse's, below: not read twice for this one.
+      queryClient.invalidateQueries({
+        queryKey: horseQueryKeys.detail(horseId),
+        predicate: ({ queryKey }) => queryKey[2] !== 'staff-familiarity',
+      });
+      queryClient.invalidateQueries({ queryKey: groomCareKeys.ungroomedToday });
+      queryClient.invalidateQueries({ queryKey: nextActionsKeys.all });
+      void invalidateStaffFamiliarity(queryClient);
     },
     // Equoria-mljz9 — NO hook onError here on purpose. The sole consumer
     // (AssignGroomModal) already surfaces assign failures at the call site via

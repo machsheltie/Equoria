@@ -30,6 +30,7 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { MarketplaceGroom, MarketplaceData } from '../../lib/api-client';
 import GroomOfferCard from './GroomOfferCard';
+import { compareEntries, entryKey, type GroomEntry } from './groomHireList';
 import GroomPersonalityBadge from './GroomPersonalityBadge';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/form';
@@ -43,7 +44,9 @@ import {
   refreshRefused,
 } from '@/lib/http/actionMessage';
 import { userMessageFor } from '@/lib/http/userMessage';
-import StaffLevelStars from '@/components/common/StaffLevelStars';
+import StaffJoinedSlip from '@/components/common/StaffJoinedSlip';
+import { useFocusAfterHire } from '@/hooks/useFocusAfterHire';
+import type { HorseToReturnTo } from '@/hooks/useCameFromHorse';
 import ListReloadNotice from '@/components/common/ListReloadNotice';
 import ReturningStaffCard from '@/components/common/ReturningStaffCard';
 import { useGroomPool, useHireGroomFromPool } from '@/hooks/api/useStaffPool';
@@ -63,26 +66,22 @@ const poolHireRefused = {
   409: 'Another stable hired that groom a moment ago.',
 };
 
-/** One card in the hire list: a new groom, or one back for hire (q284). */
-type GroomEntry =
-  | { kind: 'offer'; groom: MarketplaceGroom }
-  | { kind: 'returning'; groom: PoolGroom };
-
-const entryName = (e: GroomEntry) =>
-  e.kind === 'offer' ? `${e.groom.firstName} ${e.groom.lastName}` : e.groom.name;
-const entryPrice = (e: GroomEntry) => e.groom.weeklyFee;
-const entryExperience = (e: GroomEntry) =>
-  e.kind === 'offer' ? e.groom.experience : ((e.groom as { experience?: number }).experience ?? 0);
-
 interface GroomListProps {
-  onGroomHired?: (_groom: MarketplaceGroom) => void;
   // Optional data props for testing (NO MOCKING)
   marketplaceData?: MarketplaceData;
+  /** The horse whose page sent the player here: a hire offers the way back to it. */
+  backTo?: HorseToReturnTo;
+  /** A groom just given that horse: when they are the one just hired, the slip says so. */
+  lookingAfter?: { groomId: number; horseName: string } | null;
 }
 
+/** A groom just hired, and where their card stood. */
+type Joined = { key: string; name: string; groomId?: number; index: number };
+
 const GroomList: React.FC<GroomListProps> = ({
-  onGroomHired,
   marketplaceData: propMarketplaceData,
+  backTo,
+  lookingAfter,
 }) => {
   const { user } = useAuth();
   // The groom the last Hire click was for: its card shows "Processing..." and any refusal.
@@ -107,7 +106,7 @@ const GroomList: React.FC<GroomListProps> = ({
 
   // Use provided data or fetched data
   const marketplaceData = propMarketplaceData || marketplaceQuery.data;
-  const marketplaceLoading = !propMarketplaceData && marketplaceQuery.isLoading;
+  const marketplaceLoading = !propMarketplaceData && marketplaceQuery.isPending;
   const marketplaceError = !propMarketplaceData ? marketplaceQuery.error : null;
 
   // Hire groom mutation
@@ -121,7 +120,9 @@ const GroomList: React.FC<GroomListProps> = ({
   const poolHire = useHireGroomFromPool();
   // The returning groom the last Hire click was for: its card shows "Hiring..." and any refusal.
   const [poolAttempt, setPoolAttempt] = useState<PoolGroom | null>(null);
-  const [joined, setJoined] = useState<string | null>(null);
+  const [joined, setJoined] = useState<Joined | null>(null);
+  // Either kind of hire on its way switches every Hire button off.
+  const hirePending = hireMutation.isPending || poolHire.isPending;
 
   // One message for whichever list failed to load. It never says that grooms are missing
   // while they are on screen (Equoria-srgmd).
@@ -148,9 +149,12 @@ const GroomList: React.FC<GroomListProps> = ({
   // A hire still on its way, or refused, keeps its card even when a filter change leaves
   // the groom out, so its answer has somewhere to show (Equoria-srgmd).
   const held = poolHire.isPending || poolHire.isError ? poolAttempt : null;
+  const heldOffer = hireMutation.isPending || hireMutation.isError ? selectedGroom : null;
+  const onOffer = (groom: MarketplaceGroom) =>
+    (marketplaceData?.grooms ?? []).some((g) => g.marketplaceId === groom.marketplaceId);
 
   // Filter and sort the new grooms and the grooms back for hire together
-  const filteredAndSortedGrooms = useMemo(() => {
+  const { shown, listed } = useMemo(() => {
     let filtered: GroomEntry[] = [
       ...(marketplaceData?.grooms || []).map((groom) => ({ kind: 'offer' as const, groom })),
       ...(pool.data?.grooms ?? []).map((groom) => ({ kind: 'returning' as const, groom })),
@@ -160,52 +164,59 @@ const GroomList: React.FC<GroomListProps> = ({
     if (filterStarLevel !== 'all') {
       filtered = filtered.filter((e) => e.groom.starLevel === filterStarLevel);
     }
-    if (held && !filtered.some((e) => e.kind === 'returning' && e.groom.id === held.id)) {
-      filtered.push({ kind: 'returning', groom: held });
-    }
+    const inList = new Set(filtered.map(entryKey));
+    const kept: GroomEntry[] = [
+      ...(held ? [{ kind: 'returning' as const, groom: held }] : []),
+      ...(heldOffer ? [{ kind: 'offer' as const, groom: heldOffer }] : []),
+    ];
+    filtered.push(...kept.filter((e) => !inList.has(entryKey(e))));
 
     // Apply sorting
-    filtered.sort((a, b) => {
-      switch (sortBy) {
-        case 'price-asc':
-          return entryPrice(a) - entryPrice(b);
-        case 'price-desc':
-          return entryPrice(b) - entryPrice(a);
-        case 'experience-asc':
-          return entryExperience(a) - entryExperience(b);
-        case 'experience-desc':
-          return entryExperience(b) - entryExperience(a);
-        case 'name':
-        default:
-          return entryName(a).localeCompare(entryName(b));
-      }
-    });
+    filtered.sort(compareEntries(sortBy));
 
-    return filtered;
-  }, [marketplaceData, pool.data, filterStarLevel, sortBy, held]);
+    return { shown: filtered, listed: filtered.filter((e) => inList.has(entryKey(e))) };
+  }, [marketplaceData, pool.data, filterStarLevel, sortBy, held, heldOffer]);
+
+  const leftIndex =
+    joined && !listed.some((e) => entryKey(e) === joined.key)
+      ? Math.min(joined.index, shown.length - 1)
+      : null;
+  const cardLeft = leftIndex !== null;
+  const { listRef, nextNameRef } = useFocusAfterHire(cardLeft);
 
   // A refusal belongs to the click that earned it; don't carry it to the next choice.
   // A hire still on its way keeps its card: its answer has yet to come.
-  const clearPoolAttempt = () => {
-    if (poolHire.isPending) return;
+  const clearAttempt = () => {
+    if (hirePending) return;
+    hireMutation.reset();
     poolHire.reset();
+    setSelectedGroom(null);
     setPoolAttempt(null);
     setJoined(null);
   };
 
   const choose = (set: (_value: string) => void) => (e: React.ChangeEvent<HTMLSelectElement>) => {
-    clearPoolAttempt();
+    clearAttempt();
     set(e.target.value);
+  };
+
+  // Where the card will stand once this click has cleared an earlier refused card: its
+  // place in the list itself. Only a kept card that the list lacks counts in `shown`.
+  const placeOf = (entry: GroomEntry) => {
+    const isEntry = (e: GroomEntry) => entryKey(e) === entryKey(entry);
+    const at = listed.findIndex(isEntry);
+    return { key: entryKey(entry), index: at >= 0 ? at : shown.findIndex(isEntry) };
   };
 
   // One click hires a groom back for hire, the weekly price on the button (q230).
   const handlePoolHire = (groom: PoolGroom) => {
-    clearPoolAttempt();
+    const place = placeOf({ kind: 'returning', groom });
+    clearAttempt();
     setPoolAttempt(groom);
     poolHire.mutate(groom.id, {
       onSuccess: () => {
         setPoolAttempt(null);
-        setJoined(groom.name);
+        setJoined({ ...place, name: groom.name, groomId: groom.id });
       },
     });
   };
@@ -218,23 +229,19 @@ const GroomList: React.FC<GroomListProps> = ({
 
   // Owner ruling 2026-10-28 (q230): one click hires; the fee is on the button.
   const handleHireClick = (groom: MarketplaceGroom) => {
-    // A refusal belongs to the attempt that earned it; don't carry it to the next.
-    hireMutation.reset();
-    clearPoolAttempt();
+    const place = placeOf({ kind: 'offer', groom });
+    clearAttempt();
     setSelectedGroom(groom);
-    {
-      hireMutation.mutate(groom.marketplaceId, {
-        onSuccess: (data) => {
-          setSelectedGroom(null);
-          setJoined(`${groom.firstName} ${groom.lastName}`);
-          // Callback if provided
-          if (onGroomHired && data) {
-            // onGroomHired expects a groom object, but mutation might return success only.
-            // Usually onGroomHired is used to update local state or navigate.
-          }
-        },
-      });
-    }
+    hireMutation.mutate(groom.marketplaceId, {
+      onSuccess: (data) => {
+        setSelectedGroom(null);
+        setJoined({
+          ...place,
+          name: `${groom.firstName} ${groom.lastName}`,
+          groomId: data?.groom?.id,
+        });
+      },
+    });
   };
 
   // Refresh the marketplace in one click, the fee on the button (owner rulings
@@ -243,7 +250,7 @@ const GroomList: React.FC<GroomListProps> = ({
   // refresh opened a confirmation dialog first.
   const isFreeRefresh = Boolean(marketplaceData?.canRefreshFree);
   const handleRefresh = () => {
-    clearPoolAttempt();
+    clearAttempt();
     refreshMutation.mutate(!isFreeRefresh);
   };
   const refreshLabel = isFreeRefresh ? (
@@ -273,6 +280,80 @@ const GroomList: React.FC<GroomListProps> = ({
           retry={{ label: 'Retry', onClick: () => void marketplaceQuery.refetch() }}
         />
       </div>
+    );
+  }
+
+  const joinedToo =
+    joined && lookingAfter && joined.groomId === lookingAfter.groomId
+      ? ` and now looks after ${lookingAfter.horseName}`
+      : '';
+  const cards = shown.map((entry, index) => {
+    const nameRef = index === leftIndex ? nextNameRef : undefined;
+    if (entry.kind === 'returning') {
+      const returning = entry.groom;
+      return (
+        <ReturningStaffCard
+          key={`returning-${returning.id}`}
+          testId={`returning-groom-${returning.id}`}
+          name={returning.name}
+          starLevel={returning.starLevel}
+          personality={<GroomPersonalityBadge personality={returning.personality} />}
+          growth={returning.growth}
+          bio={returning.bio}
+          weeklyPrice={returning.weeklyFee}
+          affordable={(user?.money ?? 0) >= returning.weeklyFee}
+          hiring={poolHire.isPending && poolAttempt?.id === returning.id}
+          disabled={hirePending}
+          onHire={() => handlePoolHire(returning)}
+          errorMessage={
+            poolHire.isError && poolAttempt?.id === returning.id
+              ? actionMessageFor(
+                  poolHire.error,
+                  poolHireRefused,
+                  hireRefusalCodes('groom', poolHire.error)
+                )
+              : null
+          }
+          taken={taken?.id === returning.id}
+          nameRef={nameRef}
+        />
+      );
+    }
+    const groom = entry.groom;
+    const attempted = selectedGroom?.marketplaceId === groom.marketplaceId;
+    return (
+      <GroomOfferCard
+        key={groom.marketplaceId}
+        groom={groom}
+        affordable={canAffordGroom(groom)}
+        hiring={hireMutation.isPending && attempted}
+        disabled={hirePending}
+        onHire={() => handleHireClick(groom)}
+        errorMessage={
+          hireMutation.isError && attempted
+            ? actionMessageFor(
+                hireMutation.error,
+                hireRefused,
+                hireRefusalCodes('groom', hireMutation.error)
+              )
+            : null
+        }
+        gone={hireMutation.isError && attempted && !onOffer(groom)}
+        nameRef={nameRef}
+      />
+    );
+  });
+  // Where the hired card stood, a slip says so. Screen readers hear the status line.
+  if (joined && cardLeft) {
+    cards.splice(
+      joined.index,
+      0,
+      <StaffJoinedSlip
+        key={`joined-${joined.key}`}
+        name={joined.name}
+        words={`Joined your grooms${joinedToo}.`}
+        backTo={backTo}
+      />
     );
   }
 
@@ -343,7 +424,7 @@ const GroomList: React.FC<GroomListProps> = ({
           </div>
         )}
         {user && (
-          <Surface variant="subtle" className="p-4 flex items-center justify-between">
+          <Surface variant="subtle" className="returning-staff__balance">
             <div className="flex items-center space-x-2">
               <Wallet className="w-5 h-5 text-[var(--gold-primary)]" aria-hidden="true" />
               <span className="text-sm font-medium text-[var(--text-secondary)]">Your Balance</span>
@@ -406,8 +487,8 @@ const GroomList: React.FC<GroomListProps> = ({
       </Surface>
 
       {/* Groom Grid */}
-      <div data-testid="groom-marketplace">
-        {filteredAndSortedGrooms.length === 0 ? (
+      <div ref={listRef} tabIndex={-1} data-testid="groom-marketplace">
+        {cards.length === 0 ? (
           <Surface variant="panel" className="p-12 text-center">
             <Users className="w-16 h-16 text-[var(--text-muted)] mx-auto mb-4" aria-hidden="true" />
             <h3 className="text-xl font-semibold text-[var(--text-primary)] mb-2">
@@ -425,64 +506,13 @@ const GroomList: React.FC<GroomListProps> = ({
             data-testid="groom-grid"
             className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
           >
-            {filteredAndSortedGrooms.map((entry) => {
-              if (entry.kind === 'returning') {
-                const returning = entry.groom;
-                return (
-                  <ReturningStaffCard
-                    key={`returning-${returning.id}`}
-                    testId={`returning-groom-${returning.id}`}
-                    name={returning.name}
-                    starLevel={returning.starLevel}
-                    personality={<GroomPersonalityBadge personality={returning.personality} />}
-                    growth={returning.growth}
-                    bio={returning.bio}
-                    weeklyPrice={returning.weeklyFee}
-                    affordable={(user?.money ?? 0) >= returning.weeklyFee}
-                    hiring={poolHire.isPending && poolAttempt?.id === returning.id}
-                    disabled={poolHire.isPending}
-                    onHire={() => handlePoolHire(returning)}
-                    errorMessage={
-                      poolHire.isError && poolAttempt?.id === returning.id
-                        ? actionMessageFor(
-                            poolHire.error,
-                            poolHireRefused,
-                            hireRefusalCodes('groom', poolHire.error)
-                          )
-                        : null
-                    }
-                    taken={taken?.id === returning.id}
-                  />
-                );
-              }
-              const groom = entry.groom;
-              const attempted = selectedGroom?.marketplaceId === groom.marketplaceId;
-              return (
-                <GroomOfferCard
-                  key={groom.marketplaceId}
-                  groom={groom}
-                  affordable={canAffordGroom(groom)}
-                  hiring={hireMutation.isPending && attempted}
-                  disabled={hireMutation.isPending}
-                  onHire={() => handleHireClick(groom)}
-                  errorMessage={
-                    hireMutation.isError && attempted
-                      ? actionMessageFor(
-                          hireMutation.error,
-                          hireRefused,
-                          hireRefusalCodes('groom', hireMutation.error)
-                        )
-                      : null
-                  }
-                />
-              );
-            })}
+            {cards}
           </div>
         )}
       </div>
 
-      <p role="status" className="returning-staff__more">
-        {joined ? `${joined} has joined your grooms.` : ''}
+      <p role="status" className="returning-staff__announcement">
+        {joined ? `${joined.name} has joined your grooms${joinedToo}.` : ''}
       </p>
       {pool.data && pool.data.total > pool.data.grooms.length && (
         <p className="returning-staff__more">

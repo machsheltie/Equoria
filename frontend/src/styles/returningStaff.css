@@ -102,12 +102,19 @@
   margin-top: auto;
 }
 
-.returning-staff__hire-button {
+/* Named twice: it must win over the shared Button's own height and no-wrap. With very large
+   text the words wrap inside the button instead of running past it. */
+.returning-staff__hire-button.returning-staff__hire-button {
   width: 100%;
+  height: auto;
+  min-height: 44px;
+  white-space: normal;
 }
 
 .returning-staff__price {
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: var(--space-1);
 }
@@ -121,6 +128,39 @@
   display: flex;
   align-items: center;
   min-height: 44px;
+}
+
+/* One fact and its value; the value goes under the fact when there is no room beside it. */
+.returning-staff__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+}
+
+.returning-staff__balance.returning-staff__balance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+/* Whom a second hire for this horse would replace. */
+.returning-staff__replaces {
+  color: var(--text-primary);
+}
+
+.returning-staff__replaces:empty {
+  display: none;
+}
+
+.returning-staff__gone-horse {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-primary);
 }
 
 /* A list that failed to load: the message, and Try Again beside it or under it. */
@@ -179,6 +219,101 @@
   font-family: var(--font-entity);
   font-size: var(--text-lg);
   color: var(--text-primary);
+}
+
+/* The way back to the horse the player came from: an ordinary gold link, easy to press. */
+.back-to-horse {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 44px;
+  color: var(--text-link);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+}
+
+.back-to-horse:hover {
+  color: var(--gold-bright);
+}
+
+/* The slip centers its words; the link under them too. */
+.returning-staff__joined-slip .back-to-horse {
+  align-self: center;
+}
+
+/* A staff member just given a horse, on their own card or above the list. */
+.staff-news {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.staff-news--strip {
+  margin-bottom: var(--space-4);
+  font-size: var(--text-base);
+}
+
+.staff-news__words {
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* "Select a Horse to Assign". */
+.horse-picker__quiet {
+  padding: var(--space-4) 0;
+  font-size: var(--text-sm);
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.horse-picker__failed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
+}
+
+.horse-picker__list {
+  display: grid;
+  gap: var(--space-2);
+  max-height: min(50vh, 32rem);
+  overflow-y: auto;
+}
+
+.horse-picker__choice.horse-picker__choice {
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  padding-block: var(--space-3);
+  text-align: left;
+  white-space: normal;
+}
+
+.horse-picker__horse {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.horse-picker__name {
+  font-weight: 700;
+}
+
+.horse-picker__detail {
+  color: var(--text-secondary);
+}
+
+.horse-picker__refusal {
+  margin-top: var(--space-3);
+}
+
+.horse-picker__cancel {
+  width: 100%;
+  margin-top: var(--space-4);
 }
 
 /* The same news for screen readers only. */

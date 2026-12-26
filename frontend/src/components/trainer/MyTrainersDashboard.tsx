@@ -18,7 +18,7 @@
  * Mirrors MyRidersDashboard.tsx for the Trainer System.
  */
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { GraduationCap, AlertCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import { Link } from 'react-router';
 import { SkeletonBase } from '@/components/ui/SkeletonCard';
@@ -40,7 +40,10 @@ import {
 } from '@/hooks/api/useTrainers';
 import { useHorses } from '@/hooks/api/useHorses';
 import { Button } from '@/components/ui/button';
-import { useBackClosesDialog } from '@/hooks/useBackClosesDialog';
+import type { HorseToReturnTo } from '@/hooks/useCameFromHorse';
+import HorsePickerDialog from '@/components/common/HorsePickerDialog';
+import ListReloadNotice from '@/components/common/ListReloadNotice';
+import StaffAssignedNews from '@/components/common/StaffAssignedNews';
 import Currency from '@/components/ui/Currency';
 // Equoria-8cnzr — single error-taxonomy mapping point. Turns a thrown transport
 // error into user-safe copy so a raw server body message is never rendered (§3).
@@ -65,15 +68,27 @@ interface MyTrainersDashboardProps {
   userId: string;
   /** The horse the player came from (?horseId=): first in the assign list. */
   viewedHorseId?: number;
+  /** Opens the trainers for hire on this page, where the horse is still known. */
+  onBrowseMarketplace?: () => void;
 }
 
-const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId, viewedHorseId }) => {
+/** The horse just given to a trainer. */
+interface Given {
+  trainerId: number;
+  horse: HorseToReturnTo;
+}
+
+const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({
+  userId,
+  viewedHorseId,
+  onBrowseMarketplace,
+}) => {
   const [expandedTrainerId, setExpandedTrainerId] = useState<number | null>(null);
-  const [selectedTrainerIdForAssign, setSelectedTrainerIdForAssign] = useState<number | null>(null);
-  // Back closes the picker before leaving the page (Equoria-j37s6).
-  useBackClosesDialog(selectedTrainerIdForAssign !== null, () =>
-    setSelectedTrainerIdForAssign(null)
-  );
+  // The trainer the horse picker is for: kept while the picker closes.
+  const [assignFor, setAssignFor] = useState<number | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [given, setGiven] = useState<Given | null>(null);
+  const slotsRef = useRef<HTMLDivElement>(null);
 
   // isError/error/refetch are destructured so the dashboard renders a real ERROR
   // state (below) instead of collapsing a failed fetch into the "No Trainers
@@ -84,6 +99,7 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId, viewe
     isLoading: trainersLoading,
     isError: trainersIsError,
     error: trainersError,
+    errorUpdatedAt: trainersFailedAt,
     refetch: refetchTrainers,
   } = useUserTrainers(userId);
   const {
@@ -91,6 +107,8 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId, viewe
     isLoading: assignmentsLoading,
     isError: assignmentsIsError,
     error: assignmentsError,
+    errorUpdatedAt: assignmentsFailedAt,
+    isFetching: assignmentsFetching,
     refetch: refetchAssignments,
   } = useTrainerAssignments();
   // Owner ruling 2026-10-28 (q222): the trainer limit comes from the server, which
@@ -100,15 +118,9 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId, viewe
   const unassignMutation = useDeleteTrainerAssignment();
   const assignMutation = useAssignTrainer();
   const dismissMutation = useDismissTrainer();
-  const {
-    data: allHorses,
-    isLoading: horsesLoading,
-    isError: horsesError,
-    error: horsesErrorObj,
-    refetch: refetchHorses,
-  } = useHorses();
+  const horsesQuery = useHorses();
   // A trainer is no use to a horse too old to train (Equoria-tvpa2).
-  const horses = allHorses?.filter((horse) => !isTooOldToTrain(horse.age));
+  const horses = horsesQuery.data?.filter((horse) => !isTooOldToTrain(horse.age));
 
   const finalTrainers: TrainerEntry[] = trainers ?? [];
   const finalAssignments: TrainerAssignmentEntry[] = assignments ?? [];
@@ -149,7 +161,9 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId, viewe
   // — the honest error avoids the fabrication. Empty stays reachable only after
   // a successful trainers fetch (trainers is a defined array there). Retry
   // refetches both; copy comes from userMessageFor so no raw server body leaks (§3).
-  if (trainersIsError || assignmentsIsError) {
+  // Once both were read a failed reload keeps the cards and an open picker, with its
+  // refusal, and says so above them (Equoria-hxt2t).
+  if ((trainersIsError && !trainers) || (assignmentsIsError && !assignments)) {
     const { message, retryable } = userMessageFor(trainersError ?? assignmentsError);
     return (
       <ErrorState
@@ -186,8 +200,8 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId, viewe
         <p className="text-sm mb-4 max-w-sm" style={{ color: 'var(--text-muted)' }}>
           Every horse needs a trainer before it can train. Hiring one is free.
         </p>
-        <Button asChild>
-          <Link to="/trainers">Browse Trainer Marketplace</Link>
+        <Button type="button" onClick={onBrowseMarketplace}>
+          Browse Trainer Marketplace
         </Button>
       </div>
     );
@@ -214,13 +228,34 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId, viewe
   const handleAssignClick = (trainerId: number) => {
     // A refusal from an earlier picker visit must not greet the next one.
     assignMutation.reset();
-    setSelectedTrainerIdForAssign(trainerId);
+    setGiven(null);
+    setAssignFor(trainerId);
+    setPickerOpen(true);
   };
+
+  const handlePick = (trainerId: number, horseId: number) => {
+    const name = horses?.find((horse) => horse.id === horseId)?.name || undefined;
+    assignMutation.mutate(
+      { trainerId, horseId },
+      {
+        onSuccess: () => {
+          setPickerOpen(false);
+          setGiven({ trainerId, horse: { id: horseId, name } });
+        },
+      }
+    );
+  };
+
+  // The news stays for as long as it is true: until the horse is given to someone else.
+  const givenHolds = (trainerId: number) =>
+    given?.trainerId === trainerId &&
+    (assignmentsFetching ||
+      getTrainerAssignments(trainerId).some((a) => a.horseId === given.horse.id));
 
   return (
     <div className="space-y-5" data-testid="my-trainers-dashboard">
       {/* Slot Counter */}
-      <div className="glass-panel flex items-center justify-between">
+      <div ref={slotsRef} tabIndex={-1} className="glass-panel flex items-center justify-between">
         <div className="flex items-center gap-2">
           <GraduationCap className="w-4 h-4 text-role-muted" />
           <span className="text-sm text-role-secondary">
@@ -242,6 +277,21 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId, viewe
           ))}
         </div>
       </div>
+
+      <ListReloadNotice
+        testId="my-trainers-load-error"
+        message={
+          trainersIsError || assignmentsIsError
+            ? "The newest list of your trainers didn't load."
+            : null
+        }
+        failure={trainersFailedAt + assignmentsFailedAt}
+        onRetry={async () => {
+          const answers = await Promise.all([refetchTrainers(), refetchAssignments()]);
+          return !answers.some((answer) => answer.isError);
+        }}
+        placeRef={slotsRef}
+      />
 
       {/* Warnings */}
       {unassignedCount > 0 && (
@@ -375,6 +425,15 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId, viewe
                 )}
               </div>
 
+              <StaffAssignedNews
+                words={
+                  given && givenHolds(trainer.id)
+                    ? `Now trains ${given.horse.name ?? 'your horse'}.`
+                    : null
+                }
+                backTo={given?.horse}
+              />
+
               {/* Assign Button */}
               <Button
                 type="button"
@@ -434,68 +493,31 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({ userId, viewe
         })}
       </div>
 
-      {/* Horse Picker Modal */}
-      {selectedTrainerIdForAssign !== null && (
-        <div
-          className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-[var(--z-modal)] animate-in fade-in duration-200"
-          onClick={() => setSelectedTrainerIdForAssign(null)}
-          data-testid="horse-picker-modal"
-        >
-          <div
-            className="glass-panel-heavy rounded-xl shadow-2xl max-w-sm w-full p-6 animate-in zoom-in-95 duration-200"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-lg font-bold text-role-primary mb-4">Select a Horse to Assign</h3>
-            {horsesLoading && (
-              <p className="text-sm text-role-muted text-center py-4">Loading horses…</p>
-            )}
-            {/* ERROR before EMPTY (§1): a failed fetch must not claim the player has no horses. */}
-            {horsesError && (
-              <div className="flex flex-col items-center gap-3 py-4">
-                <InlineError message={userMessageFor(horsesErrorObj).message} />
-                <Button type="button" variant="secondary" size="sm" onClick={() => refetchHorses()}>
-                  Try Again
-                </Button>
-              </div>
-            )}
-            {!horsesLoading && !horsesError && (!horses || horses.length === 0) && (
-              <p className="text-sm text-role-muted text-center py-4">No horses available.</p>
-            )}
-            <div className="trainer-horse-choices">
-              <TrainerHorseChoices
-                trainerId={selectedTrainerIdForAssign}
-                horses={horses ?? []}
-                assignments={finalAssignments}
-                viewedHorseId={viewedHorseId}
-                disabled={assignMutation.isPending}
-                onPick={(horseId) =>
-                  assignMutation.mutate(
-                    { trainerId: selectedTrainerIdForAssign, horseId },
-                    { onSuccess: () => setSelectedTrainerIdForAssign(null) }
-                  )
-                }
-              />
-            </div>
-            {/* q173: a refused assign shows here, beside the horse list, in plain words. */}
-            {assignMutation.isError && (
-              <div className="mt-3">
-                <InlineError
-                  message={`Could not assign the trainer. ${actionMessageFor(assignMutation.error, assignStaffRefused, assignStaffRefusalCodes(assignMutation.error))}`}
-                />
-              </div>
-            )}
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setSelectedTrainerIdForAssign(null)}
-              className="mt-4 w-full"
-            >
-              Cancel
-            </Button>
+      <HorsePickerDialog
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        busy={assignMutation.isPending}
+        horses={horsesQuery}
+        isEmpty={(horses ?? []).length === 0}
+        refusal={
+          assignMutation.isError
+            ? `Could not assign the trainer. ${actionMessageFor(assignMutation.error, assignStaffRefused, assignStaffRefusalCodes(assignMutation.error))}`
+            : null
+        }
+      >
+        {assignFor !== null && (
+          <div className="trainer-horse-choices">
+            <TrainerHorseChoices
+              trainerId={assignFor}
+              horses={horses ?? []}
+              assignments={finalAssignments}
+              viewedHorseId={viewedHorseId}
+              disabled={assignMutation.isPending}
+              onPick={(horseId) => handlePick(assignFor, horseId)}
+            />
           </div>
-        </div>
-      )}
+        )}
+      </HorsePickerDialog>
     </div>
   );
 };

@@ -10,8 +10,8 @@
  * "Coming soon", and trainers have no XP (they are fixed staff, owner ruling 2026-10-21).
  */
 
-import React, { useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import React, { useRef, useState } from 'react';
+import { Link, useParams } from 'react-router';
 import { GraduationCap } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useHorses } from '@/hooks/api/useHorses';
@@ -43,7 +43,11 @@ import TrainerPersonalityBadge, {
   getTrainerPersonalityInfo,
 } from '@/components/trainer/TrainerPersonalityBadge';
 import { isTooOldToTrain } from '@/lib/horseAgePolicy';
-import { trainerHorseNote } from '@/lib/utils/trainerHorseNote';
+import { horseNotYoursWords, trainerHorseNote } from '@/lib/utils/trainerHorseNote';
+import { useCameFromHorse } from '@/hooks/useCameFromHorse';
+import BackToHorse from '@/components/common/BackToHorse';
+import ListReloadNotice from '@/components/common/ListReloadNotice';
+import StaffAssignedNews from '@/components/common/StaffAssignedNews';
 import { userMessageFor } from '@/lib/http/userMessage';
 import {
   actionMessageFor,
@@ -73,16 +77,16 @@ interface TrainerView {
 
 const TrainerPage: React.FC = () => {
   const { trainerId, marketplaceId } = useParams();
-  const [searchParams] = useSearchParams();
-  const horseIdParam = Number(searchParams.get('horseId'));
-  const viewedHorseId =
-    Number.isInteger(horseIdParam) && horseIdParam > 0 ? horseIdParam : undefined;
+  // The horse in the address stays in every link; one that is not hers is not trained here.
+  const { horseId: cameFromId, state: horseState, backTo } = useCameFromHorse();
+  const horseNotYours = horseState === 'notYours';
+  const viewedHorseId = horseNotYours ? undefined : cameFromId;
   const { user } = useAuth();
 
   const hired = useUserTrainers(marketplaceId ? '' : (user?.id ?? ''));
   const offers = useTrainerMarketplace({ enabled: Boolean(marketplaceId) });
   const { data: horses } = useHorses();
-  const { data: assignments } = useTrainerAssignments();
+  const assignments = useTrainerAssignments();
   const hireMutation = useHireTrainer();
   const assignMutation = useAssignTrainer();
 
@@ -143,8 +147,13 @@ const TrainerPage: React.FC = () => {
       : null;
 
   const noteFor = (horseId: number) =>
-    trainerHorseNote(assignments ?? [], horseId, hiredTrainer?.id);
-  const chosenNote = horseToAssign === null ? null : noteFor(horseToAssign);
+    trainerHorseNote(assignments.data ?? [], horseId, hiredTrainer?.id);
+  // Never replaced silently: until it is known who trains the horse the button is off, and
+  // when that could not be read the page says so and lets her decide (Equoria-hxt2t).
+  const checking = horseToAssign !== null && assignments.isPending;
+  const checkFailed = horseToAssign !== null && assignments.isError;
+  const chosenNote = horseToAssign === null || checkFailed ? null : noteFor(horseToAssign);
+  const noteRef = useRef<HTMLParagraphElement>(null);
 
   const openDialog = () => {
     hireMutation.reset();
@@ -176,7 +185,10 @@ const TrainerPage: React.FC = () => {
         World
       </Link>
       <span aria-hidden="true">/</span>
-      <Link to="/trainers" className="hover:text-[var(--text-primary)] transition-colors">
+      <Link
+        to={`/trainers${cameFromId ? `?horseId=${cameFromId}` : ''}`}
+        className="hover:text-[var(--text-primary)] transition-colors"
+      >
         Trainers
       </Link>
       <span aria-hidden="true">/</span>
@@ -195,17 +207,10 @@ const TrainerPage: React.FC = () => {
           breadcrumbs={crumbs}
         />
         <Surface variant="panel" className="mt-6" data-testid="trainer-assigned">
-          <p className="fantasy-body text-[var(--text-primary)]">
-            {trainer?.name ?? 'The trainer'} now trains {assignedHorseName ?? 'your horse'}.
-          </p>
-          <p className="text-sm text-[var(--text-secondary)] mt-2">
-            <Link
-              to={`/horses/${assignedHorseId}`}
-              className="text-[var(--gold-400)] hover:underline"
-            >
-              Back to {assignedHorseName ?? 'the horse'}
-            </Link>
-          </p>
+          <StaffAssignedNews
+            words={`${trainer?.name ?? 'The trainer'} now trains ${assignedHorseName || 'your horse'}.`}
+            backTo={{ id: assignedHorseId, name: assignedHorseName || undefined }}
+          />
         </Surface>
       </PageContainer>
     );
@@ -238,12 +243,19 @@ const TrainerPage: React.FC = () => {
         )}
 
         {!query.isLoading && !query.isError && !trainer && (
-          <EmptyState
-            variant="filtered"
-            icon={<GraduationCap className="w-8 h-8" aria-hidden="true" />}
-            title="Trainer Not Found"
-            description="This trainer is no longer here. They may have been hired by someone else or retired."
-          />
+          <>
+            <EmptyState
+              variant="filtered"
+              icon={<GraduationCap className="w-8 h-8" aria-hidden="true" />}
+              title="Trainer Not Found"
+              description="This trainer is no longer here. They may have been hired by someone else or retired."
+            />
+            {backTo && horseState === 'yours' && (
+              <p className="trainer-gone__back">
+                <BackToHorse horse={backTo} />
+              </p>
+            )}
+          </>
         )}
 
         {trainer && personality && (
@@ -335,6 +347,9 @@ const TrainerPage: React.FC = () => {
               </p>
               {viewedHorseId === undefined && (
                 <div className="mb-4">
+                  {horseNotYours && (
+                    <p className="returning-staff__gone-horse">{horseNotYoursWords}</p>
+                  )}
                   <label htmlFor="trainer-page-horse" className="type-label block mb-1.5">
                     Which horse?
                   </label>
@@ -361,7 +376,20 @@ const TrainerPage: React.FC = () => {
                   </Select>
                 </div>
               )}
-              {chosenNote && <p className="trainer-horse-choice__note">{chosenNote.words}</p>}
+              <p ref={noteRef} role="status" tabIndex={-1} className="trainer-horse-choice__note">
+                {checking ? 'Checking who trains this horse...' : chosenNote?.words}
+              </p>
+              <ListReloadNotice
+                testId="trainer-check-error"
+                message={
+                  checkFailed
+                    ? "We couldn't check who trains this horse now. If it has a trainer, they will be replaced."
+                    : null
+                }
+                failure={assignments.errorUpdatedAt}
+                onRetry={async () => !(await assignments.refetch()).isError}
+                placeRef={noteRef}
+              />
               {refusal && <InlineError message={refusal} className="mt-4" />}
             </GameDialogBody>
             <GameDialogFooter>
@@ -376,7 +404,7 @@ const TrainerPage: React.FC = () => {
               <Button
                 type="button"
                 onClick={confirm}
-                disabled={pending || horseToAssign === null || chosenNote?.isTheirs}
+                disabled={pending || checking || horseToAssign === null || chosenNote?.isTheirs}
                 className="flex-1"
                 data-testid="confirm-assign-button"
               >

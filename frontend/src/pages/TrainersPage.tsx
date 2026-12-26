@@ -14,12 +14,13 @@
  */
 
 import React, { useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link } from 'react-router';
 import { GraduationCap, ShoppingBag } from 'lucide-react';
 import TrainerList from '@/components/trainer/TrainerList';
 import MyTrainersDashboard from '@/components/trainer/MyTrainersDashboard';
 import { useAuth } from '@/contexts/AuthContext';
-import { useUserTrainers } from '@/hooks/api/useTrainers';
+import { useCameFromHorse } from '@/hooks/useCameFromHorse';
+import { useTrainerAssignments, useUserTrainers } from '@/hooks/api/useTrainers';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Surface } from '@/components/ui/Surface';
@@ -31,13 +32,12 @@ type TrainersTab = 'manage' | 'hire';
 
 const TrainersPage: React.FC = () => {
   // Opened from a horse's page (?horseId=), the listing assigns to that horse.
-  const [searchParams] = useSearchParams();
-  const horseIdParam = Number(searchParams.get('horseId'));
-  const horseId = Number.isInteger(horseIdParam) && horseIdParam > 0 ? horseIdParam : undefined;
+  const { horseId, state: horseState } = useCameFromHorse();
   const [activeTab, setActiveTab] = useState<TrainersTab>(horseId ? 'hire' : 'manage');
   const { user } = useAuth();
   // Come from a horse, a player's own trainer can take it too (Equoria-sriba).
   const { data: ownTrainers } = useUserTrainers(horseId ? (user?.id ?? '') : '');
+  const { data: assignments } = useTrainerAssignments();
   const canUseOwnTrainer = Array.isArray(ownTrainers) && ownTrainers.length > 0;
 
   return (
@@ -71,7 +71,11 @@ const TrainersPage: React.FC = () => {
             </TabsTrigger>
           </TabsList>
           <TabsContent value="manage">
-            <MyTrainersDashboard userId={user?.id ?? ''} viewedHorseId={horseId} />
+            <MyTrainersDashboard
+              userId={user?.id ?? ''}
+              viewedHorseId={horseId}
+              onBrowseMarketplace={() => setActiveTab('hire')}
+            />
           </TabsContent>
           <TabsContent value="hire">
             {canUseOwnTrainer && (
@@ -88,7 +92,12 @@ const TrainersPage: React.FC = () => {
                 </Button>
               </Surface>
             )}
-            <TrainerList userId={user?.id ?? ''} horseId={horseId} />
+            <TrainerList
+              userId={user?.id ?? ''}
+              horseId={horseId}
+              horseNotYours={horseState === 'notYours'}
+              assignments={assignments}
+            />
           </TabsContent>
         </Tabs>
       </div>

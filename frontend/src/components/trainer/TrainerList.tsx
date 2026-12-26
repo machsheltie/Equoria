@@ -27,15 +27,15 @@
  * per week).
  */
 
-import React, { useState, useMemo } from 'react';
-import { Link } from 'react-router';
+import React, { useMemo, useRef, useState } from 'react';
 import { GraduationCap, RefreshCw, Wallet } from 'lucide-react';
-import TrainerPersonalityBadge from './TrainerPersonalityBadge';
+import TrainerOfferCard from './TrainerOfferCard';
 import {
   useTrainerMarketplace,
   useHireTrainer,
   useRefreshTrainerMarketplace,
   type MarketplaceTrainer,
+  type TrainerAssignmentEntry,
 } from '@/hooks/api/useTrainers';
 import { useAuth } from '@/contexts/AuthContext';
 import { useHorses } from '@/hooks/api/useHorses';
@@ -54,40 +54,59 @@ import {
   refreshRefused,
 } from '@/lib/http/actionMessage';
 import EmptyState from '@/components/ui/EmptyState';
-import StaffLevelStars from '@/components/common/StaffLevelStars';
+import ListReloadNotice from '@/components/common/ListReloadNotice';
+import StaffJoinedSlip from '@/components/common/StaffJoinedSlip';
+import { useFocusAfterHire } from '@/hooks/useFocusAfterHire';
+import { horseNotYoursWords, trainerHorseNote } from '@/lib/utils/trainerHorseNote';
 import { staffLevelLabel, staffLevelOrder } from '@/lib/staffLevels';
-import { disciplineLabel } from '@/lib/utils/training-utils';
 import '@/styles/returningStaff.css';
-
-// ─── Constants ────────────────────────────────────────────────────────────────
-
-// ─── Component ────────────────────────────────────────────────────────────────
 
 interface TrainerListProps {
   // Auth user id is a UUID string (Equoria-ai6pw / j2a51), not a numeric DB int.
   userId?: string;
   // The horse being viewed, when the listing was opened from a horse's page.
   horseId?: number;
+  /** That horse is not hers (sold meanwhile, or never was): she chooses another. */
+  horseNotYours?: boolean;
+  /** Who trains which horse now, to say whom a hire would replace. */
+  assignments?: TrainerAssignmentEntry[];
 }
 
-const TrainerList: React.FC<TrainerListProps> = ({ horseId }) => {
+/** A trainer just hired, for which horse, and where their card stood. */
+type Joined = { trainer: MarketplaceTrainer; index: number; horseId: number };
+
+const fullName = (t: MarketplaceTrainer) => `${t.firstName} ${t.lastName}`;
+
+const TrainerList: React.FC<TrainerListProps> = ({
+  horseId,
+  horseNotYours = false,
+  assignments,
+}) => {
   const { user } = useAuth();
   // The trainer the last Assign click was for: its card shows "Assigning..." and any refusal.
-  const [selectedTrainer, setSelectedTrainer] = useState<MarketplaceTrainer | null>(null);
+  const [selectedTrainer, setSelectedTrainer] = useState<{
+    trainer: MarketplaceTrainer;
+    index: number;
+  } | null>(null);
   const [filterStarLevel, setFilterStarLevel] = useState<string>('all');
   const [filterPersonality, setFilterPersonality] = useState<string>('all');
   const [sortBy, setSortBy] = useState<string>('name');
   // The horse picked above the list when no horse is in view.
   const [pickedHorseId, setPickedHorseId] = useState<string>('');
 
-  const { data: horses } = useHorses();
-  const assignHorseId = horseId ?? (pickedHorseId ? Number(pickedHorseId) : null);
+  const { data: horses, isError: horsesFailed } = useHorses();
+  const choosesHorse = horseId === undefined || horseNotYours;
+  const pickedId = pickedHorseId ? Number(pickedHorseId) : null;
+  const assignHorseId = choosesHorse ? pickedId : horseId;
+  const nameOf = (id: number | null) => horses?.find((h) => Number(h.id) === id)?.name || undefined;
 
-  const { data, isLoading, isError, error, refetch } = useTrainerMarketplace();
+  const { data, isPending, isError, error, errorUpdatedAt, refetch } = useTrainerMarketplace();
   const hireMutation = useHireTrainer();
   const refreshMutation = useRefreshTrainerMarketplace();
+  const [joined, setJoined] = useState<Joined | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
-  const filteredAndSortedTrainers = useMemo(() => {
+  const listed = useMemo(() => {
     const trainers: MarketplaceTrainer[] = data?.trainers ?? [];
     let filtered = [...trainers];
 
@@ -105,29 +124,110 @@ const TrainerList: React.FC<TrainerListProps> = ({ horseId }) => {
         case 'rate-desc':
           return b.sessionRate - a.sessionRate;
         default:
-          return `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`);
+          return fullName(a).localeCompare(fullName(b));
       }
     });
 
     return filtered;
   }, [data, filterStarLevel, filterPersonality, sortBy]);
 
+  // A hire still on its way, or refused, keeps its card even when a filter change or the
+  // reload leaves the trainer out, so its answer has somewhere to show (Equoria-k47sw).
+  const isListed = (t: MarketplaceTrainer) =>
+    listed.some((other) => other.marketplaceId === t.marketplaceId);
+  const held = hireMutation.isPending || hireMutation.isError ? selectedTrainer : null;
+  const shown = [...listed];
+  if (held && !isListed(held.trainer)) shown.splice(held.index, 0, held.trainer);
+
+  const leftIndex =
+    joined && !isListed(joined.trainer) ? Math.min(joined.index, shown.length - 1) : null;
+  const cardLeft = leftIndex !== null;
+  const { listRef, nextNameRef } = useFocusAfterHire(cardLeft);
+
+  // A refusal belongs to the click that earned it; don't carry it to the next choice.
+  // A hire still on its way keeps its card: its answer has yet to come.
+  const clearAttempt = () => {
+    if (hireMutation.isPending) return;
+    hireMutation.reset();
+    setSelectedTrainer(null);
+    setJoined(null);
+  };
+  const choose = (set: (_value: string) => void) => (e: React.ChangeEvent<HTMLSelectElement>) => {
+    clearAttempt();
+    set(e.target.value);
+  };
+
   // Owner ruling 2026-10-28 (q230): one click hires and assigns; no confirmation box.
   const handleHireClick = (trainer: MarketplaceTrainer) => {
     if (assignHorseId === null) return;
-    // A refusal belongs to the attempt that earned it; don't carry it to the next.
-    hireMutation.reset();
-    setSelectedTrainer(trainer);
+    // Where the card will stand once this click has cleared an earlier refused card.
+    const at = listed.indexOf(trainer);
+    const index = at >= 0 ? at : shown.indexOf(trainer);
+    clearAttempt();
+    setSelectedTrainer({ trainer, index });
     hireMutation.mutate(
       { marketplaceId: trainer.marketplaceId, horseId: assignHorseId },
-      { onSuccess: () => setSelectedTrainer(null) }
+      {
+        onSuccess: () => {
+          setSelectedTrainer(null);
+          setJoined({ trainer, index, horseId: assignHorseId });
+        },
+      }
     );
   };
 
   const handleRefresh = () => {
     const force = !data?.canRefreshFree;
+    clearAttempt();
     refreshMutation.mutate(force);
   };
+
+  const cards = shown.map((trainer, index) => {
+    const attempted = selectedTrainer?.trainer.marketplaceId === trainer.marketplaceId;
+    const refused = hireMutation.isError && attempted;
+    const onOffer = data?.trainers.some((t) => t.marketplaceId === trainer.marketplaceId);
+    return (
+      <TrainerOfferCard
+        key={trainer.marketplaceId}
+        trainer={trainer}
+        horseId={horseId}
+        hiring={hireMutation.isPending && attempted}
+        disabled={hireMutation.isPending || assignHorseId === null}
+        onHire={() => handleHireClick(trainer)}
+        errorMessage={
+          refused
+            ? actionMessageFor(hireMutation.error, hireRefused, {
+                ...assignStaffRefusalCodes(hireMutation.error),
+                ...hireRefusalCodes('trainer'),
+              })
+            : null
+        }
+        gone={refused && !onOffer}
+        nameRef={index === leftIndex ? nextNameRef : undefined}
+      />
+    );
+  });
+  const joinedWords = joined
+    ? `joined your trainers and now trains ${nameOf(joined.horseId) ?? 'your horse'}.`
+    : '';
+  // Where the hired card stood, a slip says so. Screen readers hear the status line.
+  if (joined && cardLeft) {
+    cards.splice(
+      joined.index,
+      0,
+      <StaffJoinedSlip
+        key={`joined-${joined.trainer.marketplaceId}`}
+        name={fullName(joined.trainer)}
+        words={`J${joinedWords.slice(1)}`}
+        backTo={
+          horses || horsesFailed ? { id: joined.horseId, name: nameOf(joined.horseId) } : undefined
+        }
+      />
+    );
+  }
+
+  const replaced =
+    assignHorseId === null ? null : trainerHorseNote(assignments ?? [], assignHorseId);
 
   return (
     <main
@@ -139,7 +239,9 @@ const TrainerList: React.FC<TrainerListProps> = ({ horseId }) => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="type-section-heading">Trainer Marketplace</h2>
+          <h2 ref={headingRef} tabIndex={-1} className="type-section-heading">
+            Trainer Marketplace
+          </h2>
           <p className="text-sm text-[var(--text-secondary)] mt-0.5">
             Hire trainers to coach your horses
           </p>
@@ -171,9 +273,18 @@ const TrainerList: React.FC<TrainerListProps> = ({ horseId }) => {
         />
       )}
 
+      {/* A failed reload keeps the cards, and with them the answer of a hire (Equoria-k47sw). */}
+      <ListReloadNotice
+        testId="trainer-load-error"
+        message={isError && data ? "The newest list of trainers didn't load." : null}
+        failure={errorUpdatedAt}
+        onRetry={async () => !(await refetch()).isError}
+        placeRef={headingRef}
+      />
+
       {/* User Balance */}
       {user && (
-        <Surface variant="subtle" className="flex items-center justify-between px-4 py-2.5 text-sm">
+        <Surface variant="subtle" className="returning-staff__balance">
           <div className="flex items-center gap-2 text-[var(--text-secondary)]">
             <Wallet className="w-4 h-4 text-[var(--gold-primary)]" aria-hidden="true" />
             <span>Your Balance</span>
@@ -204,7 +315,7 @@ const TrainerList: React.FC<TrainerListProps> = ({ horseId }) => {
             id="star-level-filter"
             data-testid="star-level-filter"
             value={filterStarLevel}
-            onChange={(e) => setFilterStarLevel(e.target.value)}
+            onChange={choose(setFilterStarLevel)}
             className="w-full"
           >
             <option value="all">All Levels</option>
@@ -223,7 +334,7 @@ const TrainerList: React.FC<TrainerListProps> = ({ horseId }) => {
             id="personality-filter"
             data-testid="personality-filter"
             value={filterPersonality}
-            onChange={(e) => setFilterPersonality(e.target.value)}
+            onChange={choose(setFilterPersonality)}
             className="w-full"
           >
             <option value="all">All Personalities</option>
@@ -242,7 +353,7 @@ const TrainerList: React.FC<TrainerListProps> = ({ horseId }) => {
             id="sort-select"
             data-testid="sort-select"
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
+            onChange={choose(setSortBy)}
             className="w-full"
           >
             <option value="name">Name</option>
@@ -253,15 +364,16 @@ const TrainerList: React.FC<TrainerListProps> = ({ horseId }) => {
       </Surface>
 
       {/* Which horse an assigned trainer goes to, when no horse is in view (q230). */}
-      {horseId === undefined && (
+      {choosesHorse && (
         <Surface variant="panel" className="space-y-1.5">
+          {horseNotYours && <p className="returning-staff__gone-horse">{horseNotYoursWords}</p>}
           <label htmlFor="assign-horse-select" className="type-label block">
             Assign to which horse?
           </label>
           <Select
             id="assign-horse-select"
             value={pickedHorseId}
-            onChange={(e) => setPickedHorseId(e.target.value)}
+            onChange={choose(setPickedHorseId)}
             className="w-full sm:max-w-xs"
           >
             <option value="">Choose a horse</option>
@@ -276,11 +388,18 @@ const TrainerList: React.FC<TrainerListProps> = ({ horseId }) => {
         </Surface>
       )}
 
-      {/* Trainer Grid */}
-      <div data-testid="trainer-marketplace">
-        {isLoading && <SectionLoading label="Loading trainers" minHeight="192px" />}
+      {/* A second press would swap the horse's trainer: say whom it replaces. */}
+      <p role="status" className="returning-staff__replaces">
+        {replaced && assignHorseId !== null
+          ? `${nameOf(assignHorseId) ?? 'This horse'}: ${replaced.words.replace(/^N/, 'n')}`
+          : ''}
+      </p>
 
-        {isError && (
+      {/* Trainer Grid */}
+      <div ref={listRef} tabIndex={-1} data-testid="trainer-marketplace">
+        {isPending && <SectionLoading label="Loading trainers" minHeight="192px" />}
+
+        {isError && !data && (
           <ErrorState
             title="Failed to Load Trainers"
             message={userMessageFor(error).message}
@@ -288,7 +407,7 @@ const TrainerList: React.FC<TrainerListProps> = ({ horseId }) => {
           />
         )}
 
-        {!isLoading && !isError && filteredAndSortedTrainers.length === 0 && (
+        {data && cards.length === 0 && (
           <EmptyState
             variant="filtered"
             icon={<GraduationCap className="w-8 h-8" aria-hidden="true" />}
@@ -297,113 +416,19 @@ const TrainerList: React.FC<TrainerListProps> = ({ horseId }) => {
           />
         )}
 
-        {!isLoading && !isError && filteredAndSortedTrainers.length > 0 && (
+        {cards.length > 0 && (
           <div
             data-testid="trainer-grid"
             className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"
           >
-            {filteredAndSortedTrainers.map((trainer) => {
-              const showSpeciality =
-                trainer.starLevel === 'expert' && (trainer.speciality ?? '').trim().length > 0;
-
-              return (
-                <Surface
-                  variant="panel"
-                  key={trainer.marketplaceId}
-                  data-testid={`trainer-card-${trainer.marketplaceId}`}
-                  // Static card — no hover lift/glow (D-05, Equoria-o5hub.26)
-                >
-                  {/* Header */}
-                  <div className="flex items-start justify-between mb-4">
-                    <div>
-                      <h3 className="text-lg font-bold text-[var(--text-primary)]">
-                        <Link
-                          to={`/trainers/offers/${trainer.marketplaceId}${horseId ? `?horseId=${horseId}` : ''}`}
-                          className="hover:underline"
-                          data-testid={`trainer-link-${trainer.marketplaceId}`}
-                        >
-                          {trainer.firstName} {trainer.lastName}
-                        </Link>
-                      </h3>
-                      <div className="flex items-center gap-2 mt-1">
-                        <StaffLevelStars level={trainer.starLevel} />
-                        <TrainerPersonalityBadge personality={trainer.personality} size="sm" />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Details */}
-                  <div className="space-y-2 text-sm border-y border-[var(--glass-border)] py-3 mb-4">
-                    {/* Hiring is free (Equoria-3kegj); said on the card now that the
-                        confirmation box is gone (q230). */}
-                    <div className="flex justify-between">
-                      <span className="text-[var(--text-muted)]">Hiring:</span>
-                      <span className="font-semibold">Free</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-[var(--text-muted)]">Training fee:</span>
-                      <span className="font-semibold inline-flex items-center gap-1">
-                        <Currency amount={trainer.sessionRate} />
-                        per training
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-[var(--text-muted)]">Specializations:</span>
-                      <span className="text-[10px] text-[var(--text-muted)] italic">
-                        {showSpeciality ? 'Shown below' : 'Not shown'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Known Speciality (expert only) */}
-                  {showSpeciality && (
-                    <div className="mb-4">
-                      <p className="type-label text-[10px] text-[var(--text-muted)] mb-1">
-                        Known Specializations
-                      </p>
-                      <div className="flex flex-wrap gap-1">
-                        <span className="px-1.5 py-0.5 bg-[var(--badge-rare-bg)] text-[var(--status-rare)] text-[10px] rounded-[var(--radius-sm)]">
-                          {disciplineLabel(trainer.speciality ?? '')}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Bio */}
-                  <p className="text-xs text-[var(--text-muted)] italic mb-4 line-clamp-2">
-                    &ldquo;{trainer.bio}&rdquo;
-                  </p>
-
-                  {/* Hire Button */}
-                  <Button
-                    type="button"
-                    onClick={() => handleHireClick(trainer)}
-                    disabled={hireMutation.isPending || assignHorseId === null}
-                    className="w-full"
-                    aria-label={`Assign Trainer ${trainer.firstName} ${trainer.lastName}`}
-                    data-testid={`hire-button-${trainer.marketplaceId}`}
-                  >
-                    {hireMutation.isPending &&
-                    selectedTrainer?.marketplaceId === trainer.marketplaceId
-                      ? 'Assigning...'
-                      : 'Assign Trainer'}
-                  </Button>
-                  {hireMutation.isError &&
-                    selectedTrainer?.marketplaceId === trainer.marketplaceId && (
-                      <InlineError
-                        message={actionMessageFor(hireMutation.error, hireRefused, {
-                          ...assignStaffRefusalCodes(hireMutation.error),
-                          ...hireRefusalCodes('trainer'),
-                        })}
-                        className="mt-3"
-                      />
-                    )}
-                </Surface>
-              );
-            })}
+            {cards}
           </div>
         )}
       </div>
+
+      <p role="status" className="returning-staff__announcement">
+        {joined ? `${fullName(joined.trainer)} has ${joinedWords}` : ''}
+      </p>
     </main>
   );
 };

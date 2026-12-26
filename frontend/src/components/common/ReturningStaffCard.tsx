@@ -9,12 +9,13 @@
  * as the newly generated staff, with no separate section.
  */
 
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Surface } from '@/components/ui/Surface';
 import Currency from '@/components/ui/Currency';
 import { InlineError } from '@/components/ui/state';
 import StaffLevelStars from '@/components/common/StaffLevelStars';
+import { useRefusalFocus } from '@/hooks/useRefusalFocus';
 import type { StaffGrowthItem, StaffGrowthView } from '@/lib/api/types';
 import '@/styles/returningStaff.css';
 
@@ -92,12 +93,7 @@ const ReturningStaffCard: React.FC<ReturningStaffCardProps> = ({
   taken = false,
   nameRef,
 }) => {
-  const refusalRef = useRef<HTMLDivElement>(null);
-  // The pressed button is switched off during the hire, and gone when somebody else was
-  // first, so the browser drops the player's place: the refusal takes it, and is in view.
-  useEffect(() => {
-    if (errorMessage && document.activeElement === document.body) refusalRef.current?.focus();
-  }, [errorMessage]);
+  const refusalRef = useRefusalFocus(errorMessage);
 
   return (
     <Surface variant="panel" data-testid={testId} className="returning-staff__card">
