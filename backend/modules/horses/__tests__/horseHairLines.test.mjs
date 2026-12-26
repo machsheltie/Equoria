@@ -4,6 +4,9 @@
  * come from the real founder and foal builders. A constant 0.5 source puts
  * every score exactly on the sourced value it is given, so each expected word
  * below is written by hand. Pure, no database.
+ *
+ * Equoria-aferp (Q-DESK-1013 A): the coat texture words, and the hair a curl
+ * gene thins. Genes come from real stored records through the real resolver.
  */
 
 import { describe, it, expect } from '@jest/globals';
@@ -14,6 +17,11 @@ import {
   readAppearanceTendencyRecord,
 } from '../services/appearanceTendencyRecord.mjs';
 import { appearanceTendencyModelVersion } from '../services/appearanceTendencyModel.mjs';
+import { createEmptyAppearanceGenome } from '../services/appearanceGenome.mjs';
+import { buildGenomeNativeRecord, sexChromosomesFor } from '../services/appearanceGenomeRecord.mjs';
+import { registryCallRepresentation } from '../services/appearanceCallRecord.mjs';
+import { resolveAppearanceGenome } from '../services/appearanceMolecularResolver.mjs';
+import { variantRegistry } from '../services/appearanceVariantRegistry.mjs';
 import { curlyBreedName } from '../services/appearanceHairPhenotype.mjs';
 import { horseHairLines } from '../services/horseHairLines.mjs';
 
@@ -250,5 +258,150 @@ describe('what is never told', () => {
     const before = JSON.parse(JSON.stringify(horse));
     expect(horseHairLines(deepFreeze(horse))).toHaveLength(3);
     expect(horse).toEqual(before);
+  });
+});
+
+const fineHaired = 'CURLY_KRT25';
+const fullHaired = 'CURLY_SP6';
+const brindle = 'MBTPS2_BR1';
+
+/** What the real resolver reads for a mare with these genes on each chromosome copy. */
+function genesOf(copyA = [], copyB = []) {
+  const genome = createEmptyAppearanceGenome({ sexChromosomes: sexChromosomesFor('Mare') });
+  genome.migrationProvenance = 'founderGenerated';
+  const callsOn = (ids, chromosome) =>
+    ids
+      .filter(id => variantRegistry[id].chromosome === chromosome)
+      .map(variantId => ({ variantId, phaseQuality: 'DIRECT', ...registryCallRepresentation(variantId) }));
+  for (const chromosome of new Set([...copyA, ...copyB].map(id => variantRegistry[id].chromosome))) {
+    genome.chromosomes[chromosome] = {
+      copies: [
+        { copyId: 'A', phasedVariants: callsOn(copyA, chromosome) },
+        { copyId: 'B', phasedVariants: callsOn(copyB, chromosome) },
+      ],
+      unphasedCalls: [],
+      phaseResolution: 'RESOLVED',
+    };
+  }
+  const built = buildGenomeNativeRecord(genome);
+  expect(built.status).toBe('built');
+  const read = resolveAppearanceGenome(built.record, { colorGenotype: built.colorGenotype, sex: 'Mare' });
+  expect(read.status).toBe('resolved');
+  return { interpretation: read.interpretation };
+}
+
+const curly = { breed: { name: curlyBreedName } };
+const linesWith = (mane, tail, ...rest) => [
+  { label: 'Mane', value: mane },
+  { label: 'Tail', value: tail },
+  { label: 'Feathering', value: 'Heavy' },
+  ...rest,
+];
+const texture = value => ({ label: 'Coat texture', value });
+
+describe('coat texture, once the genes are given', () => {
+  it.each([
+    ['one fine-haired copy', [fineHaired], [], 'Long, full', 'Curly'],
+    ['two fine-haired copies', [fineHaired], [fineHaired], 'Long, sparse', 'Curly'],
+    ['one full-haired copy', [fullHaired], [], 'Long, thick', 'Curly'],
+    ['two full-haired copies', [fullHaired], [fullHaired], 'Long, thick', 'Curly'],
+    ['one of each', [fineHaired], [fullHaired], 'Long, full', 'Curly'],
+    ['neither', [], [], 'Long, thick', 'Straight'],
+  ])('an American Bashkir Curly with %s', (_case, copyA, copyB, words, coat) => {
+    expect(horseHairLines(horseWith(founderRecord(richScores), curly), genesOf(copyA, copyB))).toEqual(
+      linesWith(words, words, texture(coat)),
+    );
+  });
+
+  it('an American Bashkir Curly with a wavy coat reads Straight', () => {
+    const wavy = founderRecord({ ...richScores, hairWave: 900 });
+    expect(horseHairLines(horseWith(wavy, curly), genesOf())).toEqual(
+      linesWith('Long, thick', 'Long, thick', texture('Straight')),
+    );
+  });
+
+  it.each([
+    ['straight', 200],
+    ['wavy', 900],
+  ])('another breed with a %s coat gets no Coat texture', (_case, hairWave) => {
+    const record = founderRecord({ ...richScores, hairWave });
+    expect(horseHairLines(horseWith(record), genesOf())).toEqual(richLines);
+    expect(horseHairLines(horseWith(record, { breed: null }), genesOf())).toEqual(richLines);
+  });
+
+  it('another horse that is curly says so', () => {
+    const record = founderRecord(richScores);
+    expect(horseHairLines(horseWith(record), genesOf([fineHaired]))).toEqual(
+      linesWith('Long, full', 'Long, full', texture('Curly')),
+    );
+    expect(horseHairLines(horseWith(record, { breed: null }), genesOf([fullHaired]))).toEqual(
+      linesWith('Long, thick', 'Long, thick', texture('Curly')),
+    );
+  });
+
+  it('keeps Coat texture last when there is no feathering to show', () => {
+    const record = founderRecord({ maneLength: 700, tailLength: 200 });
+    expect(horseHairLines(horseWith(record, curly), genesOf([fullHaired]))).toEqual([
+      { label: 'Mane', value: 'Long, full' },
+      { label: 'Tail', value: 'Short, full' },
+      texture('Curly'),
+    ]);
+  });
+
+  it('the "Sparse mane and tail" marking still makes both sparse', () => {
+    const record = founderRecord(richScores);
+    const sparseCurly = horseWith(record, { ...curly, ...chip(true) });
+    for (const copies of [[fineHaired], [fullHaired]]) {
+      expect(horseHairLines(sparseCurly, genesOf(copies))).toEqual(
+        linesWith('Long, sparse', 'Long, sparse', texture('Curly')),
+      );
+    }
+    expect(horseHairLines(sparseCurly, genesOf())).toEqual(
+      linesWith('Long, sparse', 'Long, sparse', texture('Straight')),
+    );
+    expect(horseHairLines(horseWith(record, chip(true)), genesOf())).toEqual(linesWith('Long, sparse', 'Long, sparse'));
+  });
+
+  it('never names the stripes of a brindle coat; two copies thin the mane and tail', () => {
+    const horse = horseWith(founderRecord(richScores));
+    expect(horseHairLines(horse, genesOf([brindle]))).toEqual(richLines);
+    expect(horseHairLines(horse, genesOf([brindle], [brindle]))).toEqual(linesWith('Long, sparse', 'Long, sparse'));
+  });
+
+  it('gives no gene name and no number, also after a paid test, and changes nothing', () => {
+    const record = founderRecord({ ...richScores, hairWave: 900, hairSheen: 900, uprightManeLiability: 900 });
+    const genes = genesOf([fineHaired, brindle], [fullHaired]);
+    const horse = horseWith(record, { ...curly, colorGeneticsTested: true });
+    const before = JSON.parse(JSON.stringify({ horse, genes }));
+    const lines = horseHairLines(deepFreeze(horse), deepFreeze(genes));
+    expect(lines).toEqual(linesWith('Long, full', 'Long, full', texture('Curly')));
+    expect(JSON.stringify(lines)).not.toMatch(/\d|KRT|SP6|BR1|stripe|type/i);
+    expect({ horse, genes }).toEqual(before);
+  });
+});
+
+describe('genes that cannot be read', () => {
+  const missingCopies = () => {
+    const { interpretation } = genesOf([fineHaired]);
+    return { ...interpretation, hairStructure: { ...interpretation.hairStructure, curlyKrt25: { copies: null } } };
+  };
+
+  it.each([
+    ['not given', () => undefined],
+    ['null', () => null],
+    ['empty', () => ({})],
+    ['refused by the resolver', () => resolveAppearanceGenome(null, { colorGenotype, sex: 'Mare' }).interpretation],
+    ['without a curl count', missingCopies],
+  ])('%s: an American Bashkir Curly gets no lines, another breed its lines without genes', (_case, make) => {
+    const options = { interpretation: make() };
+    expect(horseHairLines(horseWith(founderRecord(richScores), curly), options)).toEqual([]);
+    expect(horseHairLines(horseWith(founderRecord(richScores)), options)).toEqual(richLines);
+  });
+
+  it('readable genes give no lines to a horse with no readable hair', () => {
+    const genes = genesOf([fineHaired]);
+    for (const horse of [undefined, null, {}, horseWith(null, curly), horseWith({ status: 'current' }, curly)]) {
+      expect(horseHairLines(horse, genes)).toEqual([]);
+    }
   });
 });
