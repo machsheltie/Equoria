@@ -51,6 +51,7 @@ import {
   restoreBirthDatesTx,
   studRequestPlayers,
 } from './timeBackBirthDates.mjs';
+import { lockHorsesForApplyTx, lockHorsesForUndoTx } from './timeBackHorseLocks.mjs';
 import {
   applyCounterRuleTx,
   applyFieldRuleTx,
@@ -347,8 +348,14 @@ async function applyOnce({ actor, input, proof }, now) {
       const owedClaims = await grantOwedWeeklyClaimsTx(tx, record.id, window);
       const owedRewards = await grantOwedWeeklyRewardsTx(tx, record.id, window);
       const fields = {};
+      let horsesHeld = false;
       const moveFields = async rules => {
         for (const rule of rules) {
+          // All horses at once, lowest id first, before the first rule that moves one's clock.
+          if (rule.table === 'horses' && !horsesHeld) {
+            await lockHorsesForApplyTx(tx);
+            horsesHeld = true;
+          }
           fields[rule.key] = ruleIsIdle(rule, w)
             ? 0
             : (await applyFieldRuleTx(tx, record.id, rule, w)).changed;
@@ -472,7 +479,8 @@ export async function undoTimeBack({ actor, timeBackId, proof }) {
           skippedRows[key] = outcome.skippedRows;
         }
       };
-      // The horses first, as apply takes them.
+      // The horses first, all of them lowest id first, as apply takes them.
+      await lockHorsesForUndoTx(tx, timeBackId);
       for (const [key, outcome] of Object.entries(await restoreBirthDatesTx(tx, timeBackId))) {
         record(key, outcome);
       }
