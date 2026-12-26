@@ -58,6 +58,21 @@ const paradeEntryCodes = {
   entryPeriodClosed: 'Entries for this Parade have closed.',
   showNotOpen: 'This Parade is no longer taking entries.',
   riderRequired: 'A Parade horse needs its rider. Assign a rider to this horse first.',
+  groomRequired: 'A Parade horse needs its groom. Assign a groom to this horse first.',
+};
+
+/** Refused Put on and Use Glitter Spray, by the server's refusal code (Equoria-v2ims). */
+const paradeDressCodes = {
+  paradePlacesFull: 'A horse wears at most four Parade items. Take one off first.',
+  paradePlacesFullGlitter:
+    'A horse wears at most four Parade items, and its Glitter Spray holds one of the places while it lasts. Take one off first.',
+  paradeDesignWorn:
+    'This horse already wears that Parade item. A horse wears each design only once.',
+  glitterSprayNotWorn: 'Glitter Spray is used on a horse, not worn.',
+  glitterSprayStillOn:
+    'This horse is still glittering. Glitter Spray can be used again when its week ends.',
+  glitterSprayPlacesFull:
+    'This horse already wears four Parade items. Take one off before using Glitter Spray.',
 };
 
 function heldByLine(heldBy: string): string {
@@ -109,15 +124,16 @@ export default function ParadeEntryDialog({
       setError(null);
       await refreshAfterDress();
     },
-    onError: (err) => setError(actionMessageFor(err, equipRefused)),
+    onError: (err) => setError(actionMessageFor(err, equipRefused, paradeDressCodes)),
   });
 
   const enter = useMutation<unknown, unknown, ShowEntryOptionHorse>({
     mutationFn: (horse) => competitionsApi.enter({ competitionId: showId, horseId: horse.horseId }),
-    onSuccess: async (_data, horse) => {
+    onSuccess: (_data, horse) => {
       setError(null);
       setEntered(horse.name);
-      await Promise.all([
+      // The entry is made: a re-read that fails must not read as a refused entry.
+      void Promise.allSettled([
         queryClient.invalidateQueries({ queryKey: competitionKeys.all }),
         queryClient.invalidateQueries({ queryKey: activeDisciplineTypesQueryKeys.all }),
         queryClient.invalidateQueries({ queryKey: stableHomeQueryKey }),
@@ -163,7 +179,7 @@ export default function ParadeEntryDialog({
           <div className="parade-entry">
             {options.isLoading && <SectionLoading label="Reading your stable" minHeight="120px" />}
 
-            {options.error && (
+            {options.error && !entered && (
               <div className="parade-program__error">
                 <InlineError
                   message={`Couldn't read your horses for this Parade. ${userMessageFor(options.error).message}`}
@@ -268,6 +284,7 @@ export default function ParadeEntryDialog({
                   <HorseTurnout
                     horse={chosen}
                     places={show.decorationPlaces ?? 4}
+                    sprayTodayLasts={show.glitterSprayTodayLasts !== false}
                     inventory={inventory.items}
                     busy={busy}
                     onDress={(action) => dress.mutate(action)}
@@ -308,17 +325,30 @@ export default function ParadeEntryDialog({
 interface HorseTurnoutProps {
   horse: ShowEntryOptionHorse;
   places: number;
+  /** Whether a Glitter Spray used today would still be on by parade night. */
+  sprayTodayLasts: boolean;
   inventory: InventoryItem[];
   busy: boolean;
   onDress: (action: () => Promise<unknown>) => void;
 }
 
 /** The chosen horse's rider, groom and decorations, with put-on and take-off. */
-function HorseTurnout({ horse, places, inventory, busy, onDress }: HorseTurnoutProps): JSX.Element {
+function HorseTurnout({
+  horse,
+  places,
+  sprayTodayLasts,
+  inventory,
+  busy,
+  onDress,
+}: HorseTurnoutProps): JSX.Element {
   const worn = horse.decorations ?? [];
   const glitter = horse.glitterSprayOnRunNight === true;
   const used = worn.length + (glitter ? 1 : 0);
-  const full = used >= places;
+  // The count is parade night's. Put on is judged today, so a spray that is on now
+  // but gone by then still holds a place (Equoria-v2ims).
+  const wearsOff = horse.glitterSprayWearsOff === true;
+  const full = used + (wearsOff ? 1 : 0) >= places;
+  const sprayNoteId = `parade-spray-note-${horse.horseId}`;
   const wornIds = new Set(worn.map((d) => d.itemId));
   const decorative = inventory.filter((item) => item.category === 'decorative');
   // The inventory record a worn decoration came from, so it can be taken off.
@@ -333,6 +363,13 @@ function HorseTurnout({ horse, places, inventory, busy, onDress }: HorseTurnoutP
       all.findIndex((other) => other.itemId === item.itemId && !other.equippedToHorseId) === i
   );
   const spray = decorative.find((item) => item.itemId === glitterSprayItemId && item.quantity > 0);
+  const sprayNote = glitter
+    ? null
+    : wearsOff
+      ? 'Its Glitter Spray wears off before parade night. You can use another once it has.'
+      : spray && !sprayTodayLasts
+        ? 'A spray used today wears off before parade night.'
+        : null;
 
   return (
     <section className="parade-entry__turnout" aria-label={`${horse.name}'s turnout`}>
@@ -379,7 +416,8 @@ function HorseTurnout({ horse, places, inventory, busy, onDress }: HorseTurnoutP
             <Button
               type="button"
               variant="link"
-              disabled={busy || full}
+              disabled={busy || full || wearsOff}
+              aria-describedby={sprayNote ? sprayNoteId : undefined}
               onClick={() =>
                 onDress(() =>
                   inventoryApi.applyGlitterSpray({
@@ -391,6 +429,11 @@ function HorseTurnout({ horse, places, inventory, busy, onDress }: HorseTurnoutP
             >
               Use Glitter Spray
             </Button>
+          )}
+          {sprayNote && (
+            <p id={sprayNoteId} className="parade-entry__quiet parade-entry__spray-note">
+              {sprayNote}
+            </p>
           )}
         </li>
       </ul>
@@ -421,7 +464,13 @@ function HorseTurnout({ horse, places, inventory, busy, onDress }: HorseTurnoutP
           Decorations for Parades are sold in the Tack Shop&rsquo;s Decorative &amp; Parade range.
         </p>
       )}
-      {full && <p className="parade-entry__quiet">All four places are taken.</p>}
+      {full && (
+        <p className="parade-entry__quiet">
+          {used >= places
+            ? 'All four places are taken.'
+            : 'No more can go on for now: its Glitter Spray holds a place while it lasts.'}
+        </p>
+      )}
     </section>
   );
 }

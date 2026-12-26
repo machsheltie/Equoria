@@ -20,13 +20,16 @@
  * different decorations it wears (P-14b, Q-DESK-521) and whether Glitter
  * Spray's week covers the scheduled run night (P-12a, Q-DESK-523). The scorer
  * reads all of these on the run night, not at entry (inputs are frozen at the
- * scheduled run, design round 2). No score, no trait and no breakdown is sent
+ * scheduled run, design round 2). The four-place limit counts TODAY's spray, so a
+ * spray on now but gone by parade night is said too, as is whether one used today
+ * would still be on then (Equoria-v2ims). No score, no trait and no breakdown is sent
  * (P-20, B-7: players see final score, place, ribbon, Horse Points and rewards).
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { teamShowType } from '../../../constants/teamEvents.mjs';
 import { themeShowMaterialCounts } from '../../../constants/themedMaterials.mjs';
+import { gameDayIndex } from '../../../utils/gameTime.mjs';
 import {
   entryRefusalMessage,
   entryRuleHorseSelect,
@@ -211,6 +214,8 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
   const isParade = show.showType === 'parade';
   const runDayIndex = isParade && show.closeDate ? scheduledRunDayIndex(show.closeDate) : null;
 
+  const today = gameDayIndex(now);
+
   const options = horses.map(horse => {
     const activeTypes = activeTypesByHorse.get(horse.id) ?? [];
     const alreadyEntered = enteredIds.has(horse.id);
@@ -247,6 +252,9 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
         name: authoredTackName(itemId) ?? 'Decoration',
       }));
       option.glitterSprayOnRunNight = glitterSprayActiveOn(horse.tack, runDayIndex);
+      if (!option.glitterSprayOnRunNight && glitterSprayActiveOn(horse.tack, today)) {
+        option.glitterSprayWearsOff = true;
+      }
     }
     return option;
   });
@@ -265,7 +273,15 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
       status: show.status,
       entryOpen,
       heldBy: heldBy(show),
-      ...(isParade ? { decorationPlaces: paradeItemPlaces } : {}),
+      ...(isParade
+        ? {
+            decorationPlaces: paradeItemPlaces,
+            glitterSprayTodayLasts: glitterSprayActiveOn(
+              { glitterSpray: { sprayedAt: now.toISOString() } },
+              runDayIndex,
+            ),
+          }
+        : {}),
       ...(themeMaterial ? { themeMaterial } : {}),
     },
     horses: options,

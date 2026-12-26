@@ -17,7 +17,7 @@ import { updateUserSettingsPaths } from '../../../../utils/userSettingsPaths.mjs
 import { withRetryableTxMapping } from '../../../../utils/retryableTransaction.mjs';
 import {
   glitterSprayItemId,
-  glitterSprayRefusal,
+  glitterSprayRefusalDetail,
   withGlitterSpray,
 } from '../../tackShop/services/paradeDecorationPlaces.mjs';
 import { usableUnits, withoutOneItem } from '../services/withoutOneItem.mjs';
@@ -77,9 +77,9 @@ export async function applyGlitterSpray(req, res) {
           throw httpError(409, 'That horse is no longer yours. Please reload your stable.');
         }
         const now = new Date();
-        const refusal = glitterSprayRefusal(row.tack, now);
-        if (refusal) {
-          throw httpError(400, refusal);
+        const refused = glitterSprayRefusalDetail(row.tack, now);
+        if (refused) {
+          throw Object.assign(httpError(400, refused.message), { code: refused.code });
         }
         const { count } = await tx.horse.updateMany({
           where: { id: horseId, userId },
@@ -101,7 +101,8 @@ export async function applyGlitterSpray(req, res) {
     });
   } catch (error) {
     if (typeof error?.status === 'number') {
-      return res.status(error.status).json({ success: false, message: error.message, data: null });
+      const { status, message, code } = error;
+      return res.status(status).json({ success: false, message, code, data: null });
     }
     logger.error(`[glitterSprayController] applyGlitterSpray error: ${error.message}`);
     res.status(500).json({ success: false, message: 'Failed to use Glitter Spray', data: null });

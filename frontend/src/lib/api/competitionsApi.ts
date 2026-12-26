@@ -68,6 +68,8 @@ export interface ShowEntryOptionHorse {
   decorations?: Array<{ itemId: string; name: string }>;
   /** Parades only: whether Glitter Spray's week covers the run night. */
   glitterSprayOnRunNight?: boolean;
+  /** Parades only, sent when true: a spray is on today but gone by the run night. */
+  glitterSprayWearsOff?: boolean;
 }
 
 export interface ShowEntryOptions {
@@ -83,6 +85,8 @@ export interface ShowEntryOptions {
     heldBy: 'game' | 'club' | 'player';
     /** Parades only: how many decoration places a horse has (four). */
     decorationPlaces?: number;
+    /** Parades only: whether a spray used today would still be on by the run night. */
+    glitterSprayTodayLasts?: boolean;
     /** A theme show's material (Q-DESK-981 A), and its pieces for 1st, 2nd and 3rd place. */
     themeMaterial?: { name: string; pieces: number[] };
   };

@@ -290,6 +290,7 @@ describe('ParadeEntryDialog: entering (fee on the button, one entry)', () => {
     [402, 'insufficientFunds', "You don't have enough EQ for this entry fee."],
     [409, 'showNotOpen', 'This Parade is no longer taking entries.'],
     [400, 'riderRequired', 'A Parade horse needs its rider. Assign a rider to this horse first.'],
+    [400, 'groomRequired', 'A Parade horse needs its groom. Assign a groom to this horse first.'],
   ])(
     'a %s %s refusal reads in words and leaves the horse unentered',
     async (status, code, text) => {
@@ -538,5 +539,168 @@ describe('ParadeShowsPanel: the Parades tab', () => {
     );
     renderWithProviders(<ParadeShowsPanel />);
     expect(await screen.findByTestId('parade-empty-state')).toBeInTheDocument();
+  });
+});
+
+// Equoria-v2ims: what the window says about Glitter Spray, refusals and a finished entry.
+describe('ParadeEntryDialog: Glitter Spray timing and the four places', () => {
+  const spray = invRecord('inv-spray', 'glitter-spray', 'Glitter Spray', null);
+  const hint = 'A spray used today wears off before parade night.';
+  const three = [
+    { itemId: 'show-ribbon', name: 'Show Ribbon' },
+    { itemId: 'floral-browband', name: 'Floral Browband' },
+    { itemId: 'parade-blanket', name: 'Parade Blanket' },
+  ];
+
+  it('says beside the button when a spray used today would wear off before parade night', async () => {
+    stubParade({
+      show: { ...parade, glitterSprayTodayLasts: false },
+      horses: [starlight],
+      inventory: [spray],
+    });
+    renderDialog();
+    const button = await screen.findByRole('button', { name: 'Use Glitter Spray' });
+    expect(button).toBeEnabled();
+    expect(button).toHaveAccessibleDescription(hint);
+  });
+
+  it('gives no timing warning when a spray used today lasts until parade night', async () => {
+    stubParade({
+      show: { ...parade, glitterSprayTodayLasts: true },
+      horses: [starlight],
+      inventory: [spray],
+    });
+    renderDialog();
+    await screen.findByRole('button', { name: 'Use Glitter Spray' });
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+  });
+
+  it("counts today's spray against Put on and another spray, and says why", async () => {
+    stubParade({
+      show: { ...parade, glitterSprayTodayLasts: false },
+      horses: [{ ...starlight, decorations: three, glitterSprayWearsOff: true }],
+      inventory: [spray, invRecord('inv-wrap', 'braided-mane-wrap', 'Braided Mane Wrap', null)],
+    });
+    renderDialog();
+
+    expect(await screen.findByRole('button', { name: 'Put on' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Use Glitter Spray' })).toBeDisabled();
+    expect(screen.getByText('3 of 4 places')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Its Glitter Spray wears off before parade night. You can use another once it has.'
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('No more can go on for now: its Glitter Spray holds a place while it lasts.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+  });
+
+  it("leaves Put on open while today's spray still leaves a place free", async () => {
+    stubParade({
+      horses: [{ ...starlight, decorations: three.slice(0, 2), glitterSprayWearsOff: true }],
+      inventory: [invRecord('inv-wrap', 'braided-mane-wrap', 'Braided Mane Wrap', null)],
+    });
+    renderDialog();
+    expect(await screen.findByRole('button', { name: 'Put on' })).toBeEnabled();
+    expect(screen.queryByText(/No more can go on/)).not.toBeInTheDocument();
+  });
+});
+
+describe('ParadeEntryDialog: a refused change says which rule refused it', () => {
+  const refused = (code: string) => () =>
+    HttpResponse.json(
+      { success: false, code, message: 'server words' },
+      { status: 400 }
+    ) as Response;
+
+  it.each([
+    ['paradePlacesFull', 'A horse wears at most four Parade items. Take one off first.'],
+    [
+      'paradePlacesFullGlitter',
+      'A horse wears at most four Parade items, and its Glitter Spray holds one of the places while it lasts. Take one off first.',
+    ],
+    [
+      'paradeDesignWorn',
+      'This horse already wears that Parade item. A horse wears each design only once.',
+    ],
+    ['glitterSprayNotWorn', 'Glitter Spray is used on a horse, not worn.'],
+  ])('Put on refused as %s', async (code, text) => {
+    stubParade({
+      horses: [starlight],
+      inventory: [invRecord('inv-wrap', 'braided-mane-wrap', 'Braided Mane Wrap', null)],
+      equipResponse: refused(code),
+    });
+    renderDialog();
+    fireEvent.click(await screen.findByRole('button', { name: 'Put on' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+  });
+
+  it.each([
+    [
+      'glitterSprayStillOn',
+      'This horse is still glittering. Glitter Spray can be used again when its week ends.',
+    ],
+    [
+      'glitterSprayPlacesFull',
+      'This horse already wears four Parade items. Take one off before using Glitter Spray.',
+    ],
+  ])('Use Glitter Spray refused as %s', async (code, text) => {
+    stubParade({
+      horses: [starlight],
+      inventory: [invRecord('inv-spray', 'glitter-spray', 'Glitter Spray', null)],
+    });
+    server.use(http.post('*/api/v1/inventory/apply-glitter-spray', refused(code)));
+    renderDialog();
+    fireEvent.click(await screen.findByRole('button', { name: 'Use Glitter Spray' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+  });
+});
+
+describe('ParadeEntryDialog: after a successful entry, a failed re-read is not an error', () => {
+  it('shows no alert when the horses cannot be read again', async () => {
+    stubParade();
+    let reads = 0;
+    server.use(
+      http.get(optionsRoute, () => {
+        reads += 1;
+        return reads === 1
+          ? HttpResponse.json({ success: true, data: { show: parade, horses: [starlight] } })
+          : HttpResponse.json({ success: false, message: 'down' }, { status: 500 });
+      })
+    );
+    renderDialog();
+    fireEvent.click(await screen.findByTestId('parade-enter'));
+    await screen.findByTestId('parade-entered');
+    await waitFor(() => expect(reads).toBe(2));
+    // Let the failed read reach the screen.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows no alert when the profile cannot be read again', async () => {
+    stubParade();
+    let asked = 0;
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MockAuthProvider
+          value={{
+            refetchProfile: () => {
+              asked += 1;
+              return Promise.reject(new Error('profile down'));
+            },
+          }}
+        >
+          <ParadeEntryDialog showId={showId} onClose={() => {}} />
+        </MockAuthProvider>
+      </QueryClientProvider>
+    );
+    fireEvent.click(await screen.findByTestId('parade-enter'));
+    await screen.findByTestId('parade-entered');
+    await waitFor(() => expect(asked).toBe(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

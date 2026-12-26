@@ -345,3 +345,35 @@ describe('a Parade horse needs its groom (Q-DESK-549, Equoria-6y89o)', () => {
     expect(res.status).toBe(201);
   });
 });
+
+// Equoria-v2ims: the server counts today's Glitter Spray against the four places, so the screen
+// must hear about a spray that is on today and gone by parade night.
+describe('Glitter Spray today against parade night', () => {
+  const sprayedNow = () => ({ glitterSpray: { sprayedAt: new Date().toISOString() } });
+
+  it('says a spray used today wears off, and marks the horse wearing one, for a far Parade', async () => {
+    const runAt = new Date(Date.now() + 10 * day);
+    const show = await makeShow({ runDate: runAt, closeDate: runAt });
+    const sprayed = await makeHorse({ tack: sprayedNow() });
+    const bare = await makeHorse();
+
+    const res = await getOptions(show.id);
+
+    expect(res.body.data.show.glitterSprayTodayLasts).toBe(false);
+    const byId = new Map(res.body.data.horses.map(h => [h.horseId, h]));
+    expect(byId.get(sprayed.id)).toMatchObject({ glitterSprayOnRunNight: false, glitterSprayWearsOff: true });
+    expect(byId.get(bare.id)).not.toHaveProperty('glitterSprayWearsOff');
+  });
+
+  it('says a spray used today lasts for a near Parade, and nothing wears off', async () => {
+    const show = await makeShow();
+    const sprayed = await makeHorse({ tack: sprayedNow() });
+
+    const res = await getOptions(show.id);
+
+    expect(res.body.data.show.glitterSprayTodayLasts).toBe(true);
+    const option = res.body.data.horses.find(h => h.horseId === sprayed.id);
+    expect(option.glitterSprayOnRunNight).toBe(true);
+    expect(option).not.toHaveProperty('glitterSprayWearsOff');
+  });
+});

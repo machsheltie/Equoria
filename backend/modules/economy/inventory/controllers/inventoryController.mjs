@@ -408,16 +408,13 @@ export async function equipItem(req, res) {
           return i;
         });
 
-        // USER row first (repository lock ordering: User -> Horse). The
-        // compare-and-swap on `inventory` is the linearisation point: a
-        // concurrent equip of the SAME item to another horse changed the array,
-        // so exactly one of the two can affect a row. The loser rejects here,
-        // BEFORE any horse tack is written — which is what stops one item from
-        // conferring its bonus on two horses.
+        // USER row first (lock ordering: User -> Horse). The compare-and-swap on `inventory`
+        // is the linearisation point: of two equips of the SAME item only one can affect a
+        // row, and the loser rejects BEFORE any horse tack is written (one item, one horse).
         await swapInventory(tx, userId, inventory, updatedInventory);
 
-        // HORSE rows second, in ascending primary-key order. Equoria-5gjnz: the
-        // tack is re-read NOW, under the User row lock the write above took.
+        // HORSE rows second, in ascending primary-key order. Equoria-5gjnz: tack re-read
+        // NOW, under the User row lock the write above took.
         // Every User-first tack writer (shop purchase, sale, the other equip
         // paths) is serialised behind that lock, so this read cannot be the
         // stale pre-purchase document the top-of-tx read may be.
@@ -492,7 +489,8 @@ export async function equipItem(req, res) {
     });
   } catch (error) {
     if (typeof error?.status === 'number') {
-      return res.status(error.status).json({ success: false, message: error.message, data: null });
+      const { status, message, code } = error;
+      return res.status(status).json({ success: false, message, code, data: null });
     }
     logger.error(`[inventoryController] equipItem error: ${error.message}`);
     res.status(500).json({ success: false, message: 'Failed to equip item', data: null });

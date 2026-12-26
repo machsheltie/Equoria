@@ -279,6 +279,10 @@
   flex: 1;
 }
 
+.parade-entry__spray-note {
+  flex-basis: 100%;
+}
+
 .parade-entry__ornament[data-glitter='on'] > span {
   color: var(--gold-light);
 }

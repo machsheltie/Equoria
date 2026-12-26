@@ -33,6 +33,17 @@ const record = (itemId, equippedToHorseId = null) => ({
   equippedToHorseId,
 });
 
+async function spray(token, inventoryItemId, horseId) {
+  const csrf = await fetchCsrf(app, { origin, extraCookies: [`accessToken=${token}`] });
+  return request(app)
+    .post('/api/v1/inventory/apply-glitter-spray')
+    .set('Authorization', `Bearer ${token}`)
+    .set('Origin', origin)
+    .set('Cookie', csrf.cookieHeader)
+    .set('X-CSRF-Token', csrf.csrfToken)
+    .send({ inventoryItemId, horseId });
+}
+
 async function equip(token, inventoryItemId, horseId) {
   const csrf = await fetchCsrf(app, { origin, extraCookies: [`accessToken=${token}`] });
   return request(app)
@@ -148,6 +159,34 @@ describe('Parade item place limit on equip (Equoria-uhk47)', () => {
     expect(res.status).toBe(200);
     expect((await readTack()).decorations).toEqual(four);
   });
+  // Equoria-v2ims: the Parade window picks its own words by the refusal's code.
+  const sprayedNow = () => ({ sprayedAt: new Date().toISOString() });
+  it.each([
+    ['paradePlacesFull', four, false, 'inv-fifth', 'gold-rosette'],
+    ['paradePlacesFullGlitter', four.slice(0, 3), true, 'inv-fifth', 'gold-rosette'],
+    ['paradeDesignWorn', four.slice(0, 1), false, 'inv-fifth', four[0]],
+    ['glitterSprayNotWorn', [], false, 'inv-fifth', 'glitter-spray'],
+  ])('names a refused equip %s', async (code, worn, sprayed, id, itemId) => {
+    await arrange({
+      tack: { decorations: worn, ...(sprayed ? { glitterSpray: sprayedNow() } : {}) },
+      inventory: [...worn.map(w => record(w, horse.id)), { ...record(itemId), id }],
+    });
+    const refused = await equip(token, id, horse.id);
+    expect({ status: refused.status, code: refused.body.code }).toEqual({ status: 400, code });
+  });
+
+  it.each([
+    ['glitterSprayStillOn', [], true],
+    ['glitterSprayPlacesFull', four, false],
+  ])('names a refused Glitter Spray %s', async (code, worn, sprayed) => {
+    await arrange({
+      tack: { decorations: worn, ...(sprayed ? { glitterSpray: sprayedNow() } : {}) },
+      inventory: [...worn.map(w => record(w, horse.id)), record('glitter-spray')],
+    });
+    const refused = await spray(token, 'inv-glitter-spray', horse.id);
+    expect({ status: refused.status, code: refused.body.code }).toEqual({ status: 400, code });
+  });
+
   it('refuses a second copy of a design the horse already wears, and changes nothing', async () => {
     await arrange({
       tack: { decorations: [four[0]] },

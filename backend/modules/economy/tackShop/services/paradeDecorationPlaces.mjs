@@ -80,6 +80,36 @@ export function paradeItemPlacesUsed(tack, dayIndex) {
 }
 
 /**
+ * Every refusal here carries a `code` (Equoria-v2ims): the Parade window picks its
+ * own words by it and never shows the server's sentence.
+ */
+const refusals = {
+  paradePlacesFull: 'A horse wears at most four Parade items. Take one off first.',
+  paradePlacesFullGlitter:
+    'A horse wears at most four Parade items, and its Glitter Spray holds one of the places while it lasts. Take one off first.',
+  paradeDesignWorn:
+    'This horse already wears that Parade item. A horse wears each design only once.',
+  glitterSprayStillOn:
+    'This horse is still glittering. Glitter Spray can be used again when its week ends.',
+  glitterSprayPlacesFull:
+    'This horse already wears four Parade items. Take one off before using Glitter Spray.',
+};
+
+const refusal = code => ({ code, message: refusals[code] });
+
+function placeRefusalOf(tack, itemId, now) {
+  if (ordinaryDecorationIds(tack).includes(itemId)) {
+    return null;
+  }
+  if (paradeItemPlacesUsed(tack, gameDayIndex(now)) < paradeItemPlaces) {
+    return null;
+  }
+  return refusal(
+    glitterSprayActiveOn(tack, gameDayIndex(now)) ? 'paradePlacesFullGlitter' : 'paradePlacesFull',
+  );
+}
+
+/**
  * The reason a decoration cannot go on, or null: a decoration the horse does not
  * yet wear needs a free place.
  * @param {unknown} tack - Horse.tack
@@ -88,15 +118,7 @@ export function paradeItemPlacesUsed(tack, dayIndex) {
  * @returns {string|null}
  */
 export function decorationPlaceRefusal(tack, itemId, now) {
-  if (ordinaryDecorationIds(tack).includes(itemId)) {
-    return null;
-  }
-  if (paradeItemPlacesUsed(tack, gameDayIndex(now)) >= paradeItemPlaces) {
-    return glitterSprayActiveOn(tack, gameDayIndex(now))
-      ? 'A horse wears at most four Parade items, and its Glitter Spray holds one of the places while it lasts. Take one off first.'
-      : 'A horse wears at most four Parade items. Take one off first.';
-  }
-  return null;
+  return placeRefusalOf(tack, itemId, now)?.message ?? null;
 }
 
 /** What the equip path says when Glitter Spray is offered as a decoration. */
@@ -107,7 +129,7 @@ export const glitterSprayNotWornRefusal =
  * The equip path's check (Equoria-uhk47): a decoration needs a free place, and a
  * horse never wears two of one design (Q-DESK-521, "all different"). Re-equipping
  * the very record already worn by this horse is a no-op, not a repeat. Throws an
- * Error with `status` 400 (the inventory controller's refusal shape); any other
+ * Error with `status` 400 and a `code` (the inventory controller's refusal shape); any other
  * category passes. Call it on the tack read under the User row lock, so a refusal
  * rolls the equip back.
  * @param {{ category: string, itemId: string, equippedToHorseId?: number|null }} item
@@ -122,13 +144,16 @@ export function assertDecorationPlace(item, tack, now, horseId) {
   const isRepeat =
     ordinaryDecorationIds(tack).includes(item.itemId) && item.equippedToHorseId !== horseId;
   const placeRefusal = isRepeat
-    ? 'This horse already wears that Parade item. A horse wears each design only once.'
-    : decorationPlaceRefusal(tack, item.itemId, now);
+    ? refusal('paradeDesignWorn')
+    : placeRefusalOf(tack, item.itemId, now);
   // Glitter Spray is sprayed on a horse (Q-DESK-486), never worn as a decoration (Equoria-7344q).
-  const refusal =
-    placeRefusal ?? (item.itemId === glitterSprayItemId ? glitterSprayNotWornRefusal : null);
-  if (refusal) {
-    throw Object.assign(new Error(refusal), { status: 400 });
+  const refused =
+    placeRefusal ??
+    (item.itemId === glitterSprayItemId
+      ? { code: 'glitterSprayNotWorn', message: glitterSprayNotWornRefusal }
+      : null);
+  if (refused) {
+    throw Object.assign(new Error(refused.message), { status: 400, code: refused.code });
   }
 }
 
@@ -140,11 +165,21 @@ export function assertDecorationPlace(item, tack, now, horseId) {
  * @returns {string|null}
  */
 export function glitterSprayRefusal(tack, now) {
+  return glitterSprayRefusalDetail(tack, now)?.message ?? null;
+}
+
+/**
+ * `glitterSprayRefusal` with its `code`.
+ * @param {unknown} tack - Horse.tack
+ * @param {Date} now
+ * @returns {{ code: string, message: string }|null}
+ */
+export function glitterSprayRefusalDetail(tack, now) {
   if (glitterSprayActiveOn(tack, gameDayIndex(now))) {
-    return 'This horse is still glittering. Glitter Spray can be used again when its week ends.';
+    return refusal('glitterSprayStillOn');
   }
   if (ordinaryDecorationIds(tack).length >= paradeItemPlaces) {
-    return 'This horse already wears four Parade items. Take one off before using Glitter Spray.';
+    return refusal('glitterSprayPlacesFull');
   }
   return null;
 }
@@ -157,9 +192,9 @@ export function glitterSprayRefusal(tack, now) {
  * @returns {object}
  */
 export function withGlitterSpray(tack, now) {
-  const refusal = glitterSprayRefusal(tack, now);
-  if (refusal) {
-    throw new Error(refusal);
+  const reason = glitterSprayRefusal(tack, now);
+  if (reason) {
+    throw new Error(reason);
   }
   const base = tack !== null && typeof tack === 'object' && !Array.isArray(tack) ? tack : {};
   return { ...base, glitterSpray: { sprayedAt: now.toISOString() } };
