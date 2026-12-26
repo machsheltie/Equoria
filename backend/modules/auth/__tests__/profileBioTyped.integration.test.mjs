@@ -132,7 +132,7 @@ describe('INTEGRATION: a bio is what the player typed (Equoria-usyx5)', () => {
 
   it('reads a bio that was escaped again on every later save before this change', async () => {
     await storeAsBefore('Stacey&amp;amp;#x27;s barn');
-    expect(await readBack()).toEqual(['Stacey\'s barn', 'Stacey\'s barn']);
+    expect(await readBack()).toEqual(["Stacey's barn", "Stacey's barn"]);
   });
 
   it('keeps an escape code the player types now as typed', async () => {
