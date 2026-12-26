@@ -20,6 +20,8 @@ export interface RosterNoMatchProps {
   choices: RosterChoices;
   onChange: (choices: RosterChoices) => void;
   assignments: RiderAssignment[] | undefined;
+  /** The moment Needs care is counted from. */
+  now: number;
 }
 
 export function RosterNoMatch({
@@ -28,9 +30,10 @@ export function RosterNoMatch({
   choices,
   onChange,
   assignments,
+  now,
 }: RosterNoMatchProps) {
   const aisle = React.useRef<HTMLDivElement>(null);
-  const { title, reason, clearLabel, fix } = rosterNoMatch(barn, horses, choices, assignments);
+  const { title, reason, clearLabel, fix } = rosterNoMatch(barn, horses, choices, assignments, now);
 
   const change = (next: RosterChoices) => {
     // The pressed button leaves with this message: keep the place in the page.

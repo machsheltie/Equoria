@@ -57,6 +57,8 @@ export interface RefineRosterProps {
   assignments: RiderAssignment[] | undefined;
   ridersFailed?: boolean;
   onRetryRiders?: () => void;
+  /** The moment Needs care is counted from. */
+  now: number;
 }
 
 export function RefineRoster({ open, hasBoardRoom, ...props }: RefineRosterProps) {
@@ -102,12 +104,12 @@ type PresentationProps = Omit<RefineRosterProps, 'open' | 'hasBoardRoom'> & {
 const noHorses: HorseCardData[] = [];
 
 function useControls(
-  { stable, horses, assignments, ridersFailed, onRetryRiders }: PresentationProps,
+  { stable, horses, assignments, ridersFailed, onRetryRiders, now }: PresentationProps,
   choices: RosterChoices
 ): Pick<RefineControlsProps, 'choices' | 'options' | 'isCounted' | 'riders'> {
   const options = React.useMemo(
-    () => refineOptions(stable ?? noHorses, horses ?? noHorses, choices, assignments),
-    [stable, horses, choices, assignments]
+    () => refineOptions(stable ?? noHorses, horses ?? noHorses, choices, assignments, now),
+    [stable, horses, choices, assignments, now]
   );
   return {
     choices,
@@ -180,12 +182,12 @@ function RefineView({
   onDraft,
   ...props
 }: PresentationProps & { draft: RosterChoices; onDraft: (choices: RosterChoices) => void }) {
-  const { id, title, onClose, onChange, barn, horses, assignments } = props;
+  const { id, title, onClose, onChange, barn, horses, assignments, now } = props;
   const titleId = React.useId();
   const controls = useControls(props, draft);
   const left = React.useMemo(
-    () => (horses ? narrowRoster(horses, draft, assignments).length : 0),
-    [horses, draft, assignments]
+    () => (horses ? narrowRoster(horses, draft, assignments, now).length : 0),
+    [horses, draft, assignments, now]
   );
   const total = horses?.length;
   const totalWords =

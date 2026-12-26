@@ -102,6 +102,8 @@ export interface StableToolsProps {
   barnName?: string;
   ridersFailed?: boolean;
   onRetryRiders?: () => void;
+  /** The moment the page counts its days from. */
+  now: number;
 }
 
 interface SortProps {
@@ -187,7 +189,8 @@ function summaryWords(
   view: View,
   choices: RosterChoices,
   horses: HorseCardData[],
-  barnName: string | undefined
+  barnName: string | undefined,
+  now: number
 ): React.ReactNode {
   if (!rosterIsNarrowed(choices)) return null;
   const on = rosterFilterKeys.filter((key) => choices.filters[key]);
@@ -198,9 +201,9 @@ function summaryWords(
     !choices.search.trim();
   if (!onlyCare) {
     const barn = rosterBarnWords(view.barn, barnName);
-    return rosterSummaryWords(barn, horses, choices, view.riderAssignments);
+    return rosterSummaryWords(barn, horses, choices, view.riderAssignments, now);
   }
-  const left = narrowRoster(horses, choices, view.riderAssignments).length;
+  const left = narrowRoster(horses, choices, view.riderAssignments, now).length;
   return (
     <>
       Needs care: <b>{left.toLocaleString()}</b> of {horses.length.toLocaleString()}
@@ -284,6 +287,7 @@ export function StableTools({
   barnName,
   ridersFailed,
   onRetryRiders,
+  now,
 }: StableToolsProps) {
   // While what the link chose is still being read, nothing is counted as 0.
   const horses = view.isLoading ? undefined : inBarn;
@@ -318,10 +322,10 @@ export function StableTools({
     else view.setPortraitOrder(value);
   };
 
-  const words = horses ? summaryWords(view, choices, horses, barnName) : null;
+  const words = horses ? summaryWords(view, choices, horses, barnName, now) : null;
   const found =
     horses && rosterIsNarrowed(choices)
-      ? narrowRoster(horses, choices, view.riderAssignments).length
+      ? narrowRoster(horses, choices, view.riderAssignments, now).length
       : null;
 
   const find = (
@@ -464,6 +468,7 @@ export function StableTools({
           assignments={view.riderAssignments}
           ridersFailed={ridersFailed}
           onRetryRiders={onRetryRiders}
+          now={now}
         />
       </div>
     </>

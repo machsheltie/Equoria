@@ -24,7 +24,7 @@ const caredFor = (displayedHealth: 'Bad' | 'Fair' | 'retired', ageYears = 7) => 
 };
 
 const filtered = (horse: HorseCardData, health: 'needsCare' | 'cared') =>
-  horseMatchesRosterFilters(horse, { ...noRosterFilters, health }, undefined);
+  horseMatchesRosterFilters(horse, { ...noRosterFilters, health }, undefined, Date.now());
 
 describe('a horse in bad health with its care up to date', () => {
   it('counts as needing care', () => {

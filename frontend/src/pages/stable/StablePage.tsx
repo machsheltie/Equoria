@@ -212,6 +212,7 @@ function Horses({
         choices={{ filters, search, order }}
         onChange={view.setChoices}
         assignments={riderAssignments}
+        now={stable.now}
       />
     );
   }
@@ -349,6 +350,7 @@ const StablePage = () => {
               barnName={barnName}
               ridersFailed={stable.ridersFailed}
               onRetryRiders={stable.retryRiders}
+              now={stable.now}
             />
             {view.arrival.view && (
               <div className="stable-summary" data-testid="roster-arrival">

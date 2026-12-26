@@ -328,16 +328,21 @@ function ageMatches(ageYears: number, band: string): boolean {
   return true;
 }
 
-/** Does this horse pass every chosen filter? An empty filter passes everything. */
+/**
+ * Does this horse pass every chosen filter? An empty filter passes everything. Needs
+ * care goes by the day of `now`: the caller gives the moment its page stands on, so
+ * that a filter, its counts and the horses' own marks agree.
+ */
 export function horseMatchesRosterFilters(
   horse: HorseCardData,
   filters: RosterFilterValues,
-  assignments: RiderAssignment[] | undefined
+  assignments: RiderAssignment[] | undefined,
+  now: number
 ): boolean {
   if (filters.breed && horse.breed?.name !== filters.breed) return false;
   if (!ageMatches(horse.ageYears, filters.age)) return false;
-  if (filters.health === 'needsCare' && !horseNeedsCare(horse)) return false;
-  if (filters.health === 'cared' && horseNeedsCare(horse)) return false;
+  if (filters.health === 'needsCare' && !horseNeedsCare(horse, now)) return false;
+  if (filters.health === 'cared' && horseNeedsCare(horse, now)) return false;
   if (
     filters.health.startsWith(healthStatusPrefix) &&
     horse.healthStatus !== filters.health.slice(healthStatusPrefix.length)
@@ -368,23 +373,26 @@ export function countWithRosterChoice(
   filters: RosterFilterValues,
   key: RosterFilterKey,
   value: string,
-  assignments: RiderAssignment[] | undefined
+  assignments: RiderAssignment[] | undefined,
+  now: number
 ): number {
   const chosen = { ...filters, [key]: value };
-  return horses.filter((horse) => horseMatchesRosterFilters(horse, chosen, assignments)).length;
+  return horses.filter((horse) => horseMatchesRosterFilters(horse, chosen, assignments, now))
+    .length;
 }
 
 /** The filter whose removal brings back the most horses; null when none does. */
 export function rosterFilterToRemove(
   horses: HorseCardData[],
   filters: RosterFilterValues,
-  assignments: RiderAssignment[] | undefined
+  assignments: RiderAssignment[] | undefined,
+  now: number
 ): RosterFilterKey | null {
   let best: RosterFilterKey | null = null;
-  let most = horses.filter((h) => horseMatchesRosterFilters(h, filters, assignments)).length;
+  let most = horses.filter((h) => horseMatchesRosterFilters(h, filters, assignments, now)).length;
   for (const key of rosterFilterKeys) {
     if (!filters[key]) continue;
-    const count = countWithRosterChoice(horses, filters, key, '', assignments);
+    const count = countWithRosterChoice(horses, filters, key, '', assignments, now);
     if (count > most) {
       best = key;
       most = count;
