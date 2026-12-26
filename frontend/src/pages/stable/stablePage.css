@@ -234,4 +234,9 @@
   .stable-page {
     background: Canvas;
   }
+
+  /* It leaves the lines inside a drawing as they are. */
+  .stable-plate__hay {
+    stroke: CanvasText;
+  }
 }

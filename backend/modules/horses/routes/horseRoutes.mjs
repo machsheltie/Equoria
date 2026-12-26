@@ -73,7 +73,7 @@ router.get('/', queryRateLimiter, authenticateToken, rejectPollutedRequest, asyn
     // Decision (option a — silent self-scope): a non-admin's ?userId param is
     // silently ignored and always replaced with req.user.id. This avoids
     // breaking callers that pass their own userId as a React Query cache-key
-    // discriminator (e.g. BreedingPairSelection.tsx, horseListLatestEvent tests)
+    // discriminator (e.g. BreedingPairSelection.tsx, horseListPhenotype tests)
     // and is backward-compatible. Option (b) — 403 on cross-user userId — was
     // considered but would break those legitimate same-user callers without a
     // coordinated frontend change. Admins (role === 'admin') retain the

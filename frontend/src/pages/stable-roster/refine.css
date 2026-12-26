@@ -162,9 +162,10 @@
   color: var(--text-muted);
 }
 
-/* On the lit ground under the pointer the dimmed words would be 3.6:1. */
-.refine-choice[data-none]:hover,
-.refine-choice[data-none]:hover .refine-choice__count {
+/* On the lit ground under the pointer the dimmed words would be 3.6:1. A chosen one
+   keeps its gold. */
+.refine-choice[data-none]:hover:not(:has(:checked)),
+.refine-choice[data-none]:hover:not(:has(:checked)) .refine-choice__count {
   color: var(--refine-words);
 }
 
