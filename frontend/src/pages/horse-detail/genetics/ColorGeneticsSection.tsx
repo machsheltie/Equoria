@@ -46,7 +46,7 @@ const LOCI: Record<string, { label: string; meaning: string }> = {
   TO_Tobiano: { label: 'Tobiano', meaning: 'Vertical white spotting that crosses the topline.' },
   O_FrameOvero: {
     label: 'Frame Overo',
-    meaning: 'Horizontal white spotting (lethal when homozygous).',
+    meaning: 'Horizontal white spotting on the sides and neck that rarely crosses the topline.',
   },
   SB1_Sabino1: {
     label: 'Sabino',
