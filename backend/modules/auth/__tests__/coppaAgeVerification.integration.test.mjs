@@ -33,13 +33,17 @@ function uniq(prefix) {
   return `${prefix}${randomBytes(6).toString('hex')}`;
 }
 
-/** The audit write is fire-and-forget after the response; poll until it lands. */
+/**
+ * The audit write is fire-and-forget after the response: poll until a row lands, then leave any
+ * further row the 300 ms this test always gave it, so a second row is read and checked too.
+ */
 async function waitForRows(where) {
   const deadline = Date.now() + 10_000;
   for (;;) {
     const rows = await prisma.auditLog.findMany({ where });
     if (rows.length > 0 || Date.now() > deadline) {
-      return rows;
+      await new Promise(resolve => setTimeout(resolve, 300));
+      return prisma.auditLog.findMany({ where });
     }
     await new Promise(resolve => setTimeout(resolve, 50));
   }
