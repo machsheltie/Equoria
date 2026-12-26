@@ -280,7 +280,8 @@ export async function catchUpHorsePrestigeRanks(options = {}) {
  * A show still paying its placings is not public yet. A rank completed by its result, or by any
  * later one, counted its points, so it is held back until the last placing is paid; the rank
  * reached before it is shown instead. Only the horse's own owner, already paid and told, sees it
- * at once. A rank whose ledger row is gone with its show rests on nothing that is still paying.
+ * at once. A rank that has lost its ledger row, deleted with its show, is sent to everyone: what
+ * it counted is no longer checked, even if some of those points came from a show still paying.
  *
  * Send it as it is: the points, results and date behind a rank are not for players.
  *

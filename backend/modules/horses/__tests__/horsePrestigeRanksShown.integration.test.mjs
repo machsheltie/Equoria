@@ -176,6 +176,21 @@ describe('a show that is still paying its placings', () => {
     expect(await ranksSeen(horse)).toEqual(bothSee(reached));
   });
 
+  it('two shows still paying: nothing resting on either is shown to others', async () => {
+    // Recognized is completed by the first result, Accomplished by the second.
+    const { horse, eventIds } = await careerOf(points(300), championship(1, { points: 700 }));
+    await setStillPaying(eventIds[0]);
+    await setStillPaying(eventIds[1]);
+    const reached = [overall('accomplished'), dressage('accomplished')];
+    expect(await ranksSeen(horse)).toEqual({ owner: reached, visitor: undefined });
+
+    await setStillPaying(eventIds[0], false);
+    expect(await ranksSeen(horse)).toEqual({
+      owner: reached,
+      visitor: [overall('recognized'), dressage('recognized')],
+    });
+  });
+
   it('a rank reached before it stays in view', async () => {
     const { horse, eventIds } = await careerOf(points(300), points(5, jumping));
     await setStillPaying(eventIds[1]);
