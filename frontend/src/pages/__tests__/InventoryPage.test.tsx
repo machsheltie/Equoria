@@ -236,3 +236,30 @@ describe('InventoryPage — Saddle Seat saddle image (Equoria-wa0xz)', () => {
     );
   });
 });
+
+describe('InventoryPage — tack on a horse whose name is missing (Equoria-u00kg)', () => {
+  it('says "One of your horses", never the horse\'s number', async () => {
+    stubInventory([
+      {
+        id: 'inv-worn',
+        itemId: 'dressage-saddle',
+        category: 'saddle',
+        name: 'Dressage Saddle',
+        quantity: 1,
+        equippedToHorseId: 4821,
+        equippedToHorseName: null,
+      },
+    ]);
+
+    const Wrapper = createWrapper();
+    render(
+      <Wrapper>
+        <InventoryPage />
+      </Wrapper>
+    );
+
+    const card = await screen.findByTestId('inventory-item-inv-worn');
+    expect(within(card).getByText('One of your horses')).toBeInTheDocument();
+    expect(card.textContent).not.toContain('4821');
+  });
+});

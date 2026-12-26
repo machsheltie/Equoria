@@ -151,7 +151,7 @@ const InventoryCard: React.FC<InventoryCardProps> = ({
     action = (
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs text-[var(--gold-light)] font-medium truncate">
-          {item.equippedToHorseName ?? `Horse #${item.equippedToHorseId}`}
+          {item.equippedToHorseName || 'One of your horses'}
         </span>
         <Button
           type="button"

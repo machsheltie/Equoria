@@ -2,8 +2,11 @@
  * Breadcrumb — a route's crumb is its name, never its raw path segment.
  * The Steward's Office showed "steward" until it had a label (Equoria-puj1e.1). A horse page's crumb
  * was the horse's number, and a phone showed two ways back (Equoria-ooh8s).
+ * Since the stable is home, "Home" and "Stable" were two links to one page (Equoria-kxevw); a
+ * trainer's page showed the trainer's id and "offers" (Equoria-1higm, Equoria-u00kg); and several
+ * pages showed their address word or a number (Equoria-zwwky).
  *
- * The horse reads are answered by MSW at the HTTP boundary.
+ * The horse and trainer reads are answered by MSW at the HTTP boundary.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -11,7 +14,10 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { delay, http, HttpResponse } from 'msw';
 import { server } from '@/test/msw/server';
-import { MemoryRouter } from '@/test/utils';
+import { MemoryRouter, MockAuthProvider } from '@/test/utils';
+import { trainerKeys } from '@/hooks/api/useTrainers';
+import { navDestinations } from '../navItems';
+import { navItems as routes } from '@/nav-items';
 import { Breadcrumb } from '../Breadcrumb';
 
 describe('Breadcrumb', () => {
@@ -39,14 +45,17 @@ function renderAt(address: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[address]}>
-        <Breadcrumb />
-      </MemoryRouter>
+      <MockAuthProvider>
+        <MemoryRouter initialEntries={[address]}>
+          <Breadcrumb />
+        </MemoryRouter>
+      </MockAuthProvider>
     </QueryClientProvider>
   );
+  return client;
 }
 
-/** The path as it reads, "Home › Stable › Thunder". */
+/** The path as it reads, "Home › Thunder". */
 const path = () =>
   within(screen.getByRole('navigation', { name: 'Breadcrumb' }))
     .getAllByRole('listitem')
@@ -57,7 +66,7 @@ describe('Breadcrumb on the horse pages (Equoria-ooh8s)', () => {
   it("ends in the horse's name, never its number", async () => {
     server.use(http.get(ownHorse, answer({ id: 7, name: 'Thunder' })));
     renderAt('/horses/7');
-    await waitFor(() => expect(path()).toBe('Home ›Stable ›Thunder'));
+    await waitFor(() => expect(path()).toBe('Home ›Thunder'));
   });
 
   it("names another player's horse", async () => {
@@ -66,7 +75,7 @@ describe('Breadcrumb on the horse pages (Equoria-ooh8s)', () => {
       http.get(anyVisit, answer({ id: 7, name: 'Moonrise Sonata', isOwn: false }))
     );
     renderAt('/horses/7');
-    await waitFor(() => expect(path()).toBe('Home ›Stable ›Moonrise Sonata'));
+    await waitFor(() => expect(path()).toBe('Home ›Moonrise Sonata'));
   });
 
   it('says "Horse" while the name is on its way', async () => {
@@ -77,8 +86,8 @@ describe('Breadcrumb on the horse pages (Equoria-ooh8s)', () => {
       })
     );
     renderAt('/horses/7');
-    expect(path()).toBe('Home ›Stable ›Horse');
-    await waitFor(() => expect(path()).toBe('Home ›Stable ›Thunder'));
+    expect(path()).toBe('Home ›Horse');
+    await waitFor(() => expect(path()).toBe('Home ›Thunder'));
   });
 
   it('says "Horse" for a foal without a name', async () => {
@@ -92,7 +101,7 @@ describe('Breadcrumb on the horse pages (Equoria-ooh8s)', () => {
     renderAt('/horses/7');
     await waitFor(() => expect(answered).toBe(true));
     await delay(50);
-    expect(path()).toBe('Home ›Stable ›Horse');
+    expect(path()).toBe('Home ›Horse');
   });
 
   it('says "Horse" when no name can be read', async () => {
@@ -107,7 +116,7 @@ describe('Breadcrumb on the horse pages (Equoria-ooh8s)', () => {
     renderAt('/horses/7');
     await waitFor(() => expect(answered).toBe(true));
     await delay(50);
-    expect(path()).toBe('Home ›Stable ›Horse');
+    expect(path()).toBe('Home ›Horse');
   });
 
   it.each([
@@ -116,7 +125,7 @@ describe('Breadcrumb on the horse pages (Equoria-ooh8s)', () => {
   ])('%s leads back to the horse by name, on a computer and on a phone', async (address, page) => {
     server.use(http.get(ownHorse, answer({ id: 7, name: 'Thunder' })));
     renderAt(address);
-    await waitFor(() => expect(path()).toBe(`Home ›Stable ›Thunder ›${page}`));
+    await waitFor(() => expect(path()).toBe(`Home ›Thunder ›${page}`));
     const back = within(screen.getByRole('navigation', { name: 'Back navigation' }));
     expect(back.getByRole('link', { name: /Thunder/ })).toHaveAttribute('href', '/horses/7');
   });
@@ -135,4 +144,167 @@ describe('Breadcrumb on the horse pages (Equoria-ooh8s)', () => {
       })
     ).toHaveAttribute('href', '/');
   });
+});
+
+describe('Breadcrumb has one link to the stable (Equoria-kxevw)', () => {
+  it('leads home once on a horse page, and marks the horse as the current page', async () => {
+    server.use(http.get(ownHorse, answer({ id: 7, name: 'Thunder' })));
+    renderAt('/horses/7');
+    await waitFor(() => expect(path()).toBe('Home ›Thunder'));
+    const trail = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
+    expect(trail.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/']);
+    expect(trail.getByText('Thunder')).toHaveAttribute('aria-current', 'page');
+  });
+});
+
+const hiredTrainers = `${base}/api/v1/trainers/user/1`;
+const trainerMarket = `${base}/api/v1/trainers/marketplace`;
+const bram = { id: 10, firstName: 'Bram', lastName: 'Holt', name: 'Bram Holt' };
+const ada = { marketplaceId: 'mkt-trainer-81-a', firstName: 'Ada', lastName: 'Vane' };
+
+const trainerPages = [
+  { address: '/trainers/10', name: 'Bram Holt', read: hiredTrainers, body: [bram] },
+  {
+    address: '/trainers/offers/mkt-trainer-81-a',
+    name: 'Ada Vane',
+    read: trainerMarket,
+    body: { trainers: [ada] },
+  },
+];
+
+describe.each(trainerPages)(
+  'Breadcrumb on $address (Equoria-1higm, Equoria-u00kg)',
+  ({ address, name, read, body }) => {
+    it("shows the trainer's name, never an id or a route word", async () => {
+      server.use(
+        http.get(read, async () => {
+          await delay(50);
+          return HttpResponse.json({ success: true, data: body });
+        })
+      );
+      renderAt(address);
+      expect(path()).toBe('Home ›Trainers ›Trainer');
+      await waitFor(() => expect(path()).toBe(`Home ›Trainers ›${name}`));
+      const trail = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
+      expect(trail.getByText(name)).toHaveAttribute('aria-current', 'page');
+      expect(trail.getByRole('link', { name: 'Trainers' })).toHaveAttribute('href', '/trainers');
+      const back = within(screen.getByRole('navigation', { name: 'Back navigation' }));
+      expect(back.getByRole('link', { name: /Trainers/ })).toHaveAttribute('href', '/trainers');
+    });
+
+    it('says "Trainer" when the name cannot be read', async () => {
+      let answered = false;
+      server.use(
+        http.get(read, () => {
+          answered = true;
+          return HttpResponse.json({ success: false, message: 'No' }, { status: 500 });
+        })
+      );
+      renderAt(address);
+      await waitFor(() => expect(answered).toBe(true));
+      await delay(50);
+      expect(path()).toBe('Home ›Trainers ›Trainer');
+    });
+  }
+);
+
+describe('Breadcrumb after an offer is hired', () => {
+  it('keeps the name once the offer has left the marketplace', async () => {
+    server.use(http.get(trainerMarket, answer({ trainers: [ada] })));
+    const client = renderAt('/trainers/offers/mkt-trainer-81-a');
+    await waitFor(() => expect(path()).toBe('Home ›Trainers ›Ada Vane'));
+    client.setQueryData(trainerKeys.marketplace(), { trainers: [] });
+    await delay(50);
+    expect(path()).toBe('Home ›Trainers ›Ada Vane');
+  });
+});
+
+/** Every page in the menu and every signed-in route, with the path it must read. */
+const pages: Record<string, string> = {
+  '/stable': 'Home ›Stable',
+  '/staff': 'Home ›Staff',
+  '/inventory': 'Home ›Inventory',
+  '/bank': 'Home ›Bank',
+  '/settings': 'Home ›Settings',
+  '/profile': 'Home ›Profile',
+  '/avatar': 'Home ›Avatar',
+  '/profile/crest': 'Home ›Profile ›Crest Workshop',
+  '/world': 'Home ›World',
+  '/vet': 'Home ›Vet Clinic',
+  '/farrier': 'Home ›Farrier',
+  '/tack-shop': 'Home ›Tack Shop',
+  '/feed-shop': 'Home ›Feed Shop',
+  '/bridleway-clothiers': 'Home ›Bridleway Clothiers',
+  '/training': 'Home ›Training',
+  '/breeding': 'Home ›Breeding',
+  '/breeding-specialist': 'Home ›Breeding Specialist',
+  '/premium-shop': 'Home ›Premium Shop',
+  '/crafting': 'Home ›Leathersmith Workshop',
+  '/community': 'Home ›Community',
+  '/message-board': 'Home ›Message Board',
+  '/message-board/:threadId': 'Home ›Message Board ›Thread',
+  '/clubs': 'Home ›Clubs',
+  '/messages': 'Home ›Messages',
+  '/players': 'Home ›Player Search',
+  '/players/:username': 'Home ›Player Search ›Willow',
+  '/leaderboards': 'Home ›Leaderboards',
+  '/hall-of-fame': 'Home ›Hall of Fame',
+  '/news': 'Home ›News',
+  '/news/desk': 'Home ›News ›The News Desk',
+  '/guide': 'Home ›Guide',
+  '/help': 'Home ›Need Help?',
+  '/marketplace': 'Home ›Marketplace',
+  '/marketplace/horses': 'Home ›Marketplace ›Horse Marketplace',
+  '/marketplace/horse-trader': 'Home ›Marketplace ›Horse Trader',
+  '/grooms': 'Home ›Grooms',
+  '/riders': 'Home ›Riders',
+  '/trainers': 'Home ›Trainers',
+  '/trainers/:trainerId': 'Home ›Trainers ›Trainer',
+  '/trainers/offers/:marketplaceId': 'Home ›Trainers ›Trainer',
+  '/competitions': 'Home ›Competitions',
+  '/competitions?tab=conformation': 'Home ›Competitions',
+  '/competitions?tab=parades': 'Home ›Competitions',
+  '/competition-results': 'Home ›Competition Results',
+  '/competition-results/:competitionId': 'Home ›Competition Results ›Results',
+  '/conformation-shows': 'Home ›Conformation Shows',
+  '/prizes': 'Home ›Prize History',
+  '/seasonal-events': 'Home ›Seasonal Events',
+};
+
+const listed = [
+  ...new Set([
+    ...navDestinations.map((item) => item.href),
+    ...routes.map((route) => route.to),
+    '/avatar',
+  ]),
+].filter((address) => address !== '/');
+
+const sample = (address: string) =>
+  address
+    .replace(':username', 'Willow')
+    .replace(':marketplaceId', 'mkt-trainer-81-a')
+    .replace(/:[A-Za-z]+/g, '42');
+
+describe('Breadcrumb on every page (Equoria-zwwky)', () => {
+  it('has an expected path for each page, so a new page cannot go unnamed', () => {
+    expect(listed.filter((address) => !(address in pages))).toEqual([]);
+  });
+
+  it.each(listed)('%s reads as words', (address) => {
+    server.use(
+      http.get(hiredTrainers, answer([])),
+      http.get(trainerMarket, answer({ trainers: [] }))
+    );
+    renderAt(sample(address));
+    expect(path()).toBe(pages[address]);
+  });
+
+  it.each(['/horses/abc', '/foals/12', '/my-stable', '/trainers/offers', '/somewhere/9'])(
+    '%s never prints a word it was not given',
+    (address) => {
+      server.use(http.get(hiredTrainers, answer([])));
+      renderAt(address);
+      expect(path()).not.toMatch(/abc|foals|my-stable|offers|somewhere|\d/);
+    }
+  );
 });

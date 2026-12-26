@@ -6,25 +6,27 @@
  * Rules:
  * - Hub (/): no breadcrumb shown
  * - Spoke pages: "Home > Training"
- * - Detail pages: "Home > Stable > HorseName", "Horse" until the name is read
+ * - Detail pages: "Home > HorseName" ("Home" is the stable, so there is no second link to it,
+ *   Equoria-kxevw) and "Home > Trainers > TrainerName"; "Horse" or "Trainer" until the name is read
+ * - Only names and authored words: an address segment with no label here is left out, so an id or
+ *   route word never shows (owner ruling 2026-10-23)
  * - Mobile (<768px): collapsed to "< Back" link; none on the horse page, whose own
  *   "Back to Horse List" returns to the list as she left it (Equoria-ooh8s)
  */
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useMatch } from 'react-router';
+import { useAuth } from '@/contexts/AuthContext';
 import { useNameOfHorse } from '@/hooks/api/useNameOfHorse';
+import { useTrainerMarketplace, useUserTrainers } from '@/hooks/api/useTrainers';
 import { isUnnamed } from '@/lib/horseNamePolicy';
-
-/** Override href for segments that don't have their own route */
-const routeHrefOverride: Record<string, string> = {
-  horses: '/',
-};
 
 /** Full-path label overrides — checked before segment lookup to resolve ambiguous segments */
 const pathLabelOverrides: Record<string, string> = {
   '/marketplace/horses': 'Horse Marketplace',
   '/marketplace/horse-trader': 'Horse Trader',
+  '/profile/crest': 'Crest Workshop',
+  '/news/desk': 'The News Desk',
 };
 
 /** Map route segments to display names */
@@ -46,7 +48,6 @@ const routeLabels: Record<string, string> = {
   profile: 'Profile',
   bank: 'Bank',
   inventory: 'Inventory',
-  horses: 'Stable',
   grooms: 'Grooms',
   trainers: 'Trainers',
   'message-board': 'Message Board',
@@ -56,7 +57,18 @@ const routeLabels: Record<string, string> = {
   'tack-shop': 'Tack Shop',
   'premium-shop': 'Premium Shop',
   farrier: 'Farrier',
-  veterinarian: 'Veterinarian',
+  vet: 'Vet Clinic',
+  avatar: 'Avatar',
+  'bridleway-clothiers': 'Bridleway Clothiers',
+  'breeding-specialist': 'Breeding Specialist',
+  crafting: 'Leathersmith Workshop',
+  'seasonal-events': 'Seasonal Events',
+  'competition-results': 'Competition Results',
+  'conformation-shows': 'Conformation Shows',
+  prizes: 'Prize History',
+  news: 'News',
+  guide: 'Guide',
+  help: 'Need Help?',
   'competition-browser': 'Competitions',
   'forgot-password': 'Forgot Password',
   'reset-password': 'Reset Password',
@@ -81,6 +93,46 @@ function HorseCrumbName({ id }: { id: number }) {
   return <>{name && !isUnnamed(name) ? name : 'Horse'}</>;
 }
 
+/**
+ * The trainer's name, from the reads their own page makes; "Trainer" until one answers. A name once
+ * read is kept, because a candidate leaves the marketplace list the moment they are hired.
+ */
+function TrainerCrumbName({
+  trainerId,
+  marketplaceId,
+}: {
+  trainerId?: string;
+  marketplaceId?: string;
+}) {
+  const { user } = useAuth();
+  const hired = useUserTrainers(trainerId ? (user?.id ?? '') : '');
+  const offers = useTrainerMarketplace({ enabled: Boolean(marketplaceId) });
+  const trainer = marketplaceId
+    ? offers.data?.trainers?.find((t) => t.marketplaceId === marketplaceId)
+    : hired.data?.find((t) => String(t.id) === trainerId);
+  const found = trainer
+    ? ('name' in trainer && trainer.name) || `${trainer.firstName} ${trainer.lastName}`
+    : '';
+  const [name, setName] = useState('');
+  if (found && found !== name) setName(found);
+  return <>{found || name || 'Trainer'}</>;
+}
+
+/** What one step of the address is called; nothing for a step that has no name of its own. */
+function crumbLabel(path: string, segment: string): ReactNode {
+  const horseId = /^\/horses\/(\d+)$/.exec(path)?.[1];
+  if (horseId) return <HorseCrumbName id={Number(horseId)} />;
+  const trainerId = /^\/trainers\/(\d+)$/.exec(path)?.[1];
+  if (trainerId) return <TrainerCrumbName key={path} trainerId={trainerId} />;
+  const marketplaceId = /^\/trainers\/offers\/([^/]+)$/.exec(path)?.[1];
+  if (marketplaceId) return <TrainerCrumbName key={path} marketplaceId={marketplaceId} />;
+  if (/^\/competition-results\/[^/]+$/.test(path)) return 'Results';
+  if (/^\/message-board\/[^/]+$/.test(path)) return 'Thread';
+  // A player's address ends in the name they chose.
+  if (/^\/players\/[^/]+$/.test(path)) return decodeURIComponent(segment);
+  return pathLabelOverrides[path] || routeLabels[segment];
+}
+
 export function Breadcrumb() {
   const location = useLocation();
   const isHorsePage = useMatch('/horses/:id') !== null;
@@ -94,14 +146,8 @@ export function Breadcrumb() {
 
   for (const segment of segments) {
     path += `/${segment}`;
-    const horseId = /^\/horses\/(\d+)$/.exec(path)?.[1];
-    const label = horseId ? (
-      <HorseCrumbName id={Number(horseId)} />
-    ) : (
-      pathLabelOverrides[path] || routeLabels[segment] || decodeURIComponent(segment)
-    );
-    const href = routeHrefOverride[segment] || path;
-    crumbs.push({ label, href });
+    const label = crumbLabel(path, segment);
+    if (label) crumbs.push({ label, href: path });
   }
 
   // Parent for mobile back link
@@ -116,7 +162,7 @@ export function Breadcrumb() {
             to={parentCrumb.href}
             className="flex items-center gap-1 text-[0.8rem] text-[var(--text-secondary)] hover:text-[var(--gold-primary)] transition-colors"
           >
-            <span>&lsaquo;</span>
+            <span aria-hidden="true">&lsaquo;</span>
             {/* A horse's name may be one long word. */}
             <span className="min-w-0 [overflow-wrap:anywhere]">{parentCrumb.label}</span>
           </Link>
@@ -138,9 +184,13 @@ export function Breadcrumb() {
             const isLast = i === crumbs.length - 1;
             return (
               <li key={crumb.href} className="flex items-center">
-                <span className="mx-2 text-[var(--text-muted)] opacity-50">&rsaquo;</span>
+                <span aria-hidden="true" className="mx-2 text-[var(--text-muted)] opacity-50">
+                  &rsaquo;
+                </span>
                 {isLast ? (
-                  <span className="text-[var(--text-primary)]">{crumb.label}</span>
+                  <span aria-current="page" className="text-[var(--text-primary)]">
+                    {crumb.label}
+                  </span>
                 ) : (
                   <Link
                     to={crumb.href}
