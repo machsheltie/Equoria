@@ -118,8 +118,8 @@ async function feesOwedForGoneEntries(tx, show) {
  * Cancel a show that has not run: refund every entry fee, never pay the prize.
  *
  * @param {number} showId
- * `refundedEntries` counts every fee given back, those of deleted horses included.
  * @returns {Promise<{ showId: number, refundedEntries: number, feesRefunded: number, prizeReturned: number }>}
+ *   `refundedEntries` counts every fee given back, those of deleted horses included.
  * @throws {ShowCancelRefusal} not found (404), already run or cancelled (409),
  *   or the field changed while cancelling (409); nothing is changed.
  */

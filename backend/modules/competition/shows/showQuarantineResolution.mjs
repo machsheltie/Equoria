@@ -23,7 +23,8 @@
  *
  * Two kinds of quarantined show, told apart by what the show already did:
  *   - unexecuted: crashed before it paid anyone (no executedAt, no results). The
- *     staged ordering is replayed; with none usable it is scored fresh at test
+ *     staged ordering is replayed (a held Parade's recorded places whoever is gone
+ *     since); with none usable it is scored fresh at test
  *     run time and staged then (the only write a test run keeps), so Run Show
  *     pays exactly the placings she saw instead of rolling luck again.
  *   - half-settled: it was 'completed' and paid some placings. Only the staged
@@ -55,6 +56,7 @@ import {
   readRecoverableOrdering,
 } from './showSettlementRecovery.mjs';
 import { readStagedOrdering } from '../services/competitionScoring.mjs';
+import { recordedRanking } from '../rules/stagedRanking.mjs';
 import { checkConservation, countCoins } from './settlementCoinCount.mjs';
 import { recordShowFailure } from './showFailureLog.mjs';
 import {
@@ -133,21 +135,26 @@ export function planQuarantinedSettlement(liveShow) {
   const results = show.competitionResults ?? [];
   const kind = show.executedAt || results.length > 0 ? 'halfSettled' : 'unexecuted';
   const base = { kind, prizeRefund: 0, feesToCreator: show.feeEscrow };
-  if (kind === 'halfSettled') {
-    const ordering = readRecoverableOrdering(show);
-    if (!ordering) {
-      return { ...base, ordering: null, pending: [], unpaidPrizeShare: 0 };
-    }
+  // Places a held Parade recorded are final before anyone is paid too: they are never scored
+  // again, whoever is gone since (Q-DESK-482, Equoria-w9jq3), as in the nightly run.
+  const finalOrdering =
+    kind === 'halfSettled'
+      ? readRecoverableOrdering(show)
+      : recordedRanking(show.stagedOrdering, show.entries);
+  if (kind === 'halfSettled' && !finalOrdering) {
+    return { ...base, ordering: null, pending: [], unpaidPrizeShare: 0 };
+  }
+  if (finalOrdering) {
     // An entrant erased since the run has no entry left; its share still goes to its entrant
     // (Equoria-3s28k, Equoria-0mnse).
     const recovery = planVanishedPlacings({
       show,
-      ordering,
+      ordering: finalOrdering,
       results,
       entries: show.entries,
       paidPlacings: show.paidPlacings,
     });
-    return { ...base, ordering, ...recovery };
+    return { ...base, ordering: finalOrdering, ...recovery };
   }
   if (show.entries.length === 0) {
     // Nobody entered: the whole prize goes back to the host, like the executor.
