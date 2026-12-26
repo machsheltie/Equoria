@@ -179,6 +179,19 @@ describe('StaffSeasonal', () => {
     vi.useRealTimers();
   });
 
+  it.each([
+    ['Theme name', 120],
+    ['Theme story (optional)', 4000],
+  ])('stops %s at the limit the server checks (Equoria-usyx5)', async (label, max) => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderOffice();
+    await user.click(await screen.findByRole('button', { name: /January 2027/ }));
+    const box = await screen.findByLabelText(label);
+    await user.click(box);
+    await user.paste('t'.repeat(max + 1));
+    expect(box).toHaveValue('t'.repeat(max));
+  });
+
   it('creates a theme for a coming month, publishes it, then publishes a week of it', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderOffice();

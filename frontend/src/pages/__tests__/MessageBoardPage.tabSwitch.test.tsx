@@ -105,3 +105,18 @@ describe('MessageBoardPage — section tab switching (Equoria-o5hub.30)', () => 
     });
   });
 });
+
+describe('MessageBoardPage: the new thread boxes (Equoria-usyx5)', () => {
+  it.each([
+    ['title', 'new-thread-title', 200],
+    ['post', 'new-thread-content', 10000],
+  ])('counts an emoji in the %s as one, as the server does', async (_what, testId, max) => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByTestId('new-post-button'));
+    const box = await screen.findByTestId(testId);
+    await user.click(box);
+    await user.paste('🐎'.repeat(max + 1));
+    expect(box).toHaveValue('🐎'.repeat(max));
+  });
+});

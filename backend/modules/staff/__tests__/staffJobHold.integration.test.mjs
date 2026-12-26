@@ -123,6 +123,23 @@ describe('Holding the nightly jobs is the checked-in Owner alone (q377)', () => 
     expect(entries.map(e => e.after)).toEqual([{ held: true }, { held: false }]);
     expect(entries[0].reason).toBe('Server outage');
   }, 60_000);
+
+  it('refuses a reason over the limit, and keeps a reason at the limit whole (Equoria-usyx5)', async () => {
+    const owner = await makeUser('owner');
+    const device = await checkIn(owner);
+    const reason = 'r'.repeat(500);
+
+    const tooLong = await post(`${staffApi}/jobs/hold`, owner, { reason: `${reason}s` }, device);
+    expect(tooLong.status).toBe(400);
+    expect(tooLong.body.code).toBe('jobHoldReasonTooLong');
+    expect(tooLong.body.message).toBe('The reason can be at most 500 characters.');
+    expect((await get(`${staffApi}/jobs/hold`, owner, device)).body.data.held).toBe(false);
+
+    const held = await post(`${staffApi}/jobs/hold`, owner, { reason }, device);
+    expect(held.status).toBe(200);
+    expect(held.body.data.reason).toBe(reason);
+    expect((await post(`${staffApi}/jobs/release`, owner, {}, device)).status).toBe(200);
+  }, 60_000);
 });
 
 describe('A held job skips, even after a restart (durable hold)', () => {

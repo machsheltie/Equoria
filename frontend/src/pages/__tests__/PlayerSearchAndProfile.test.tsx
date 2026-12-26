@@ -162,3 +162,32 @@ describe('PlayerSearchPage & PublicPlayerProfilePage (Equoria-h3b6u)', () => {
     await waitFor(() => expect(screen.getByText(/player not found/i)).toBeInTheDocument());
   });
 });
+
+describe('PublicPlayerProfilePage: a bio is words, never markup (Equoria-usyx5)', () => {
+  it('shows a bio that looks like code as the text it is', async () => {
+    const bio = `<img src=x onerror=alert(1)> <script>alert(2)</script> Stacey's & "friends"`;
+    server.use(
+      http.get(`${base}/api/v1/users/public/:username`, () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            player: {
+              username: 'StarRider',
+              stableName: null,
+              bio,
+              level: 1,
+              joinedAt: '2026-01-01T00:00:00.000Z',
+              horseCount: 0,
+              horses: [],
+            },
+          },
+        })
+      )
+    );
+    renderPlayerRoutes('/players/StarRider');
+
+    const shown = await screen.findByText(bio);
+    expect(shown.querySelector('img, script')).toBeNull();
+    expect(shown.childNodes).toHaveLength(1);
+  });
+});

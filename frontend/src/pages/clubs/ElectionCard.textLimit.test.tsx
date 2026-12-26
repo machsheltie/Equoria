@@ -60,6 +60,13 @@ describe('the statement box', () => {
     expect(box).toHaveValue('s'.repeat(500));
   });
 
+  it('counts an emoji as one, as the server does (Equoria-usyx5)', async () => {
+    const { user, box } = await openStatementBox();
+    await user.click(box);
+    await user.paste('🐎'.repeat(501));
+    expect(box).toHaveValue('🐎'.repeat(500));
+  });
+
   it('says a refused statement was the trouble, and keeps it in the box', async () => {
     const { user, box } = await openStatementBox({
       status: 400,

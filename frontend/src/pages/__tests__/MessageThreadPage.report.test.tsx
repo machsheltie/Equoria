@@ -208,3 +208,20 @@ describe('MessageThreadPage: a blocked word (q380)', () => {
     expect(screen.queryByText('server copy')).toBeNull();
   });
 });
+
+describe('MessageThreadPage: the reply box (Equoria-usyx5)', () => {
+  it('counts an emoji as one, in the box and in the count under it', async () => {
+    server.use(http.get(THREAD, () => HttpResponse.json({ thread, posts: [theirs] })));
+    const user = userEvent.setup();
+    renderThread();
+    const box = await screen.findByTestId('reply-input');
+
+    await user.type(box, '🐎🐎');
+    expect(screen.getByText('2/10000')).toBeInTheDocument();
+
+    await user.clear(box);
+    await user.paste('🐎'.repeat(10001));
+    expect(box).toHaveValue('🐎'.repeat(10000));
+    expect(screen.getByText('10000/10000')).toBeInTheDocument();
+  });
+});

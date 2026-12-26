@@ -142,6 +142,15 @@ describe('StaffOutage', () => {
     expect(await screen.findByText('The nightly jobs are running.')).toBeInTheDocument();
   });
 
+  it('stops the reason at 500 characters, the limit the server checks (Equoria-usyx5)', async () => {
+    const user = userEvent.setup();
+    renderWithClient(<StaffOutage onCheckinRequired={() => undefined} />);
+    const box = await screen.findByLabelText('Why (optional)');
+    await user.click(box);
+    await user.paste('r'.repeat(501));
+    expect(box).toHaveValue('r'.repeat(500));
+  });
+
   it('shows what would move in words, never field or job names', async () => {
     const user = userEvent.setup();
     renderWithClient(<StaffOutage onCheckinRequired={() => undefined} />);

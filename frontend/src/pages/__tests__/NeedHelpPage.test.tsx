@@ -163,3 +163,16 @@ describe('top bar Need Help? button', () => {
     expect(button).toHaveAttribute('title', 'Need Help?');
   });
 });
+
+describe('NeedHelpPage: the message box (Equoria-usyx5)', () => {
+  it('counts an emoji as one, as the server does', async () => {
+    stubStaff();
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Message Stacey' }));
+    const box = screen.getByLabelText('Your message to Stacey');
+    await user.click(box);
+    await user.paste('🐎'.repeat(10001));
+    expect(box).toHaveValue('🐎'.repeat(10000));
+  });
+});

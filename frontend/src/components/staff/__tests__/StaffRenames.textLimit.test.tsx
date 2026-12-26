@@ -48,3 +48,21 @@ describe('the new-name box', () => {
     expect(box).toHaveValue('n'.repeat(max));
   });
 });
+
+describe('the new username box (Equoria-usyx5)', () => {
+  it('stops at 30, the longest username there is', async () => {
+    const client = new QueryClient();
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <StaffRenames onCheckinRequired={() => undefined} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const box = screen.getByLabelText(/New username/);
+    await user.click(box);
+    await user.paste('n'.repeat(31));
+    expect(box).toHaveValue('n'.repeat(30));
+  });
+});

@@ -367,6 +367,15 @@ describe('search, failures and Diagnose', () => {
     expect((await get(`${api}/horse/${groom.id}/failures`, owner, ownerDevice)).status).toBe(400);
   }, 60_000);
 
+  it('refuses a search longer than it looks at, instead of cutting it (Equoria-usyx5)', async () => {
+    const atLimit = await get(`${api}/staff?type=groom&q=${'a'.repeat(60)}`, owner, ownerDevice);
+    expect(atLimit.status).toBe(200);
+
+    const tooLong = await get(`${api}/staff?type=groom&q=${'a'.repeat(61)}`, owner, ownerDevice);
+    expect(tooLong.status).toBe(400);
+    expect(tooLong.body.code).toBe('searchTooLong');
+  }, 60_000);
+
   it('the report names the groom, each failure, its stack files and the commit, and never a secret', async () => {
     const player = await makePlayer(1000);
     const groom = await makeGroom(player.id, 'rookie');

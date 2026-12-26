@@ -231,6 +231,16 @@ describe('making a barn', () => {
     expect(window.location.search).toBe('');
   });
 
+  it('takes a name of 40 emoji, the longest the server accepts (Equoria-usyx5)', async () => {
+    const user = userEvent.setup();
+    show();
+    await row();
+    await user.click(button('New Barn'));
+    const name = screen.getByRole('textbox', { name: 'Name your new barn' });
+    await user.paste('🐎'.repeat(41));
+    expect(name).toHaveValue('🐎'.repeat(40));
+  });
+
   it('keeps the name when it fails, and says so without the server words', async () => {
     server.use(http.post(barnsAddress, () => refused('customBarnSlotRequired', 403)));
     const user = userEvent.setup();

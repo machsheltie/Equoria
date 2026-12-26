@@ -98,6 +98,15 @@ describe('StaffPayrollDiagnostics', () => {
     await waitFor(() => expect(searches).toContain('?type=rider&q=Ash'));
   });
 
+  it('stops the name search at 60 characters, the limit the server checks (Equoria-usyx5)', async () => {
+    const user = userEvent.setup();
+    renderWithClient(<StaffPayrollDiagnostics onCheckinRequired={() => undefined} />);
+    const box = screen.getByLabelText('Name');
+    await user.click(box);
+    await user.paste('n'.repeat(61));
+    expect(box).toHaveValue('n'.repeat(60));
+  });
+
   it('Re-run is locked until a test run passes; the test run says what it would do in words', async () => {
     let failureReads = 0;
     let reran = false;

@@ -64,6 +64,21 @@ describe('the Compose Message boxes', () => {
     await user.paste('s'.repeat(max + 1));
     expect(box).toHaveValue('s'.repeat(max));
   });
+
+  it.each([
+    ['subject', 'Message subject', 200],
+    ['message', 'Write your message...', 10000],
+  ])(
+    'counts an emoji in the %s as one, as the server does (Equoria-usyx5)',
+    async (_what, placeholder, max) => {
+      const user = userEvent.setup();
+      renderComposer();
+      const box = screen.getByPlaceholderText(placeholder);
+      await user.click(box);
+      await user.paste('🐎'.repeat(max + 1));
+      expect(box).toHaveValue('🐎'.repeat(max));
+    }
+  );
 });
 
 describe('a refused send', () => {
