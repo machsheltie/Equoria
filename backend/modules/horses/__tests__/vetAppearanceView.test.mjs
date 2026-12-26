@@ -426,12 +426,9 @@ describe('unreadable hidden records', () => {
   it.each([
     ['no hidden records', { appearanceGenome: null, appearanceTendencies: null }],
     ['no genome', { appearanceGenome: undefined }],
-    ['no tendencies', { appearanceTendencies: undefined }],
     ['an old-style genome', { appearanceGenome: { ...horse.appearanceGenome, recordVersion: 0 } }],
-    ['old-style tendencies', { appearanceTendencies: { ...horse.appearanceTendencies, modelVersion: 0 } }],
     ['a genome of another genotype', { appearanceGenome: other.appearanceGenome }],
     ['a quarantined genome', { appearanceGenome: { ...horse.appearanceGenome, status: 'quarantined', genome: null } }],
-    ['quarantined tendencies', { appearanceTendencies: quarantinedTendencyRecord('breedSeed', []) }],
     ['junk', { appearanceGenome: 'x', appearanceTendencies: [1] }],
   ])('%s: the gene table and two empty lists', (_name, broken) => {
     expect(vetAppearanceView({ ...horse, ...broken })).toEqual({
@@ -441,13 +438,40 @@ describe('unreadable hidden records', () => {
     });
   });
 
-  it('a record without a hair part keeps its color estimates', () => {
-    const { hair: _hair, ...withoutHair } = tendencies();
+  // Old contract: hidden values that cannot be read, or that have no hair part, hid the DNA rows
+  // too. New: the genes alone decide a DNA row; without the values only the estimates are missing
+  // (Equoria-8xxnf.49; note (a) of Equoria-8xxnf.19's review).
+  const { hair: _hair, ...withoutHair } = tendencies();
+  const unreadableTendencies = [
+    ['no tendencies', undefined],
+    ['old-style tendencies', { ...horse.appearanceTendencies, modelVersion: 0 }],
+    ['quarantined tendencies', quarantinedTendencyRecord('breedSeed', [])],
+    ['junk tendencies', [1]],
+  ];
+
+  it.each(unreadableTendencies)('%s: every DNA row, and no estimate', (_name, appearanceTendencies) => {
+    expect(vetAppearanceView({ ...horse, appearanceTendencies })).toEqual({
+      colorGenotype: { ...withoutBrindle(horse.colorGenotype), A_Agouti: 'A/a' },
+      estimates: [],
+      dna: [{ label: 'Brindle', value: 'Not found' }],
+    });
+  });
+
+  it('a record without a hair part keeps its color estimates and its DNA rows', () => {
     const view = vetAppearanceView({ ...horse, appearanceTendencies: withoutHair });
     expect(labelsOf(view.estimates)).toEqual(['Black spread', 'Sooty', 'Pangare']);
-    expect(view.dna).toEqual([]);
+    expect(view.dna).toEqual([{ label: 'Brindle', value: 'Not found' }]);
     expect(view.colorGenotype).not.toHaveProperty('BR1_Brindle1');
   });
+
+  it.each([...unreadableTendencies, ['no hair part', withoutHair]])(
+    'a curly mare with %s has the DNA rows of one that can be read; untested she has nothing',
+    (_name, appearanceTendencies) => {
+      const mare = { ...horses['curly mare'], appearanceTendencies };
+      expect(vetAppearanceView(mare).dna).toEqual(vetAppearanceView(horses['curly mare']).dna);
+      expect(vetAppearanceView({ ...mare, colorGeneticsTested: false })).toBeNull();
+    },
+  );
 
   it.each([null, undefined, 'E/e', ['E/e']])('a genotype that is %p gives an empty table, not an error', value => {
     expect(vetAppearanceView({ ...horse, colorGenotype: value })).toEqual({

@@ -356,6 +356,29 @@ describe('player disclosure separates the look, the estimate and the DNA result'
     }
   });
 
+  it.each([null, undefined, {}])(
+    'hair that cannot be read (%j) hides the look and the estimates, not the genes',
+    hairBlock => {
+      const input = { hairBlock, interpretation: krt25Mare };
+      expect(playerHairDisclosure({ ...input, colorGeneticsTested: true })).toEqual({
+        looks: [],
+        estimates: [],
+        dna: [
+          { label: 'Curly Coat, fine-haired type', value: 'One copy' },
+          { label: 'Curly Coat, full-haired type', value: 'Not found' },
+          { label: 'Brindle', value: 'Not found' },
+        ],
+      });
+      for (const untestedOrUnread of [
+        { colorGeneticsTested: false },
+        { colorGeneticsTested: 'true' },
+        { colorGeneticsTested: true, interpretation: null },
+      ]) {
+        expect(playerHairDisclosure({ ...input, ...untestedOrUnread })).toEqual({ looks: [], estimates: [], dna: [] });
+      }
+    },
+  );
+
   it('only an established gene may have a DNA row', () => {
     for (const id of ['CURLY_KRT25', 'CURLY_SP6', 'MBTPS2_BR1', 'KIT_TO']) {
       expect(isEstablishedVariant(variantRegistry[id])).toBe(true);

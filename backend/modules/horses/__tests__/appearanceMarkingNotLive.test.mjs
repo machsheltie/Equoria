@@ -9,7 +9,12 @@
 
 import { describe, it, expect } from '@jest/globals';
 import { readFileSync } from 'node:fs';
-import { importersOf, productionFiles, relativeProductionPath as relativePath } from './appearanceNotLiveTestUtils.mjs';
+import {
+  importersOf,
+  matchingProductionFiles,
+  productionFiles,
+  relativeProductionPath as relativePath,
+} from './appearanceNotLiveTestUtils.mjs';
 
 const markingModule = /appearanceMarking(Geometry|Model|Record)/;
 const files = productionFiles();
@@ -55,9 +60,34 @@ describe('the ordinary-white model is never on a live path', () => {
     expect(importersOf(files, 'birthMarkings')).toEqual(['modules/horses/services/birthAppearance.mjs']);
   });
 
-  it('no production file uses the finished coat of a newborn yet (Equoria-8xxnf.20)', () => {
-    expect(files.map(relativePath)).toContain('modules/horses/services/birthAppearance.mjs');
-    expect(importersOf(files, 'birthAppearance')).toEqual([]);
+  // Old contract: nothing imports birthAppearance.mjs. New: the parents' reader does, and nothing
+  // imports that (Equoria-8xxnf.49, groundwork for the one complete switch of Q-GEN-CUTOVER).
+  it('only the hidden reader of a foal’s parents uses the finished coat, and no production file uses that', () => {
+    expect(files.map(relativePath)).toEqual(
+      expect.arrayContaining(['modules/horses/services/birthAppearance.mjs', 'modules/horses/services/foalCoat.mjs']),
+    );
+    expect(importersOf(files, 'birthAppearance')).toEqual(['modules/horses/services/foalCoat.mjs']);
+    expect(importersOf(files, 'foalCoat')).toEqual([]);
+  });
+
+  // The lists above see direct imports only. The shops and sign-up import through the horses
+  // barrel, so these lists hold every production file that so much as names one (Equoria-8xxnf.49).
+  it.each([
+    ['foundBirthAppearance', ['birthAppearance']],
+    ['foalBirthAppearance', ['birthAppearance', 'foalCoat']],
+    ['foalCoat', ['foalCoat']],
+    // createHorse's option: a file that passes it has to name it.
+    ['birthAppearance', ['birthAppearance', 'foalCoat', 'horseCreation']],
+  ])('no live file names %s, whichever way it is imported', (name, services) => {
+    expect(matchingProductionFiles(files, new RegExp(`\\b${name}\\b`))).toEqual(
+      services.map(service => `modules/horses/services/${service}.mjs`),
+    );
+  });
+
+  it('looking for a name finds the Horse Trader, which reaches createHorse through the barrel', () => {
+    const shop = 'modules/marketplace/controllers/marketplaceController.mjs';
+    expect(importersOf(files, 'horseCreation')).not.toContain(shop);
+    expect(matchingProductionFiles(files, /\bcreateHorse\b/)).toContain(shop);
   });
 
   it('the horses barrel exports none of it', async () => {
@@ -76,6 +106,8 @@ describe('the ordinary-white model is never on a live path', () => {
       'foalBirthMarkings',
       'foundBirthAppearance',
       'foalBirthAppearance',
+      'foalCoat',
+      'parentInbreeding',
     ]) {
       expect(Object.hasOwn(barrel, name)).toBe(false);
     }

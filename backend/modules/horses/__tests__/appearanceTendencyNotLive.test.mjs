@@ -101,6 +101,8 @@ describe('the hidden tendencies are never on a live colour or health path', () =
       'modules/horses/services/appearanceTendencyRecord.mjs',
       // Equoria-8xxnf.20: one function makes the finished coat, dark until the cutover.
       'modules/horses/services/birthAppearance.mjs',
+      // Equoria-8xxnf.49: reads a foal's two parents for it, imported by nothing (appearanceMarkingNotLive).
+      'modules/horses/services/foalCoat.mjs',
       'modules/horses/services/horseCreation.mjs',
       // Equoria-yk3fi: the hair words read the record of the horse they are handed.
       'modules/horses/services/horseHairLines.mjs',
