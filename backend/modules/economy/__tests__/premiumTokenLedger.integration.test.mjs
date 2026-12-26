@@ -90,6 +90,8 @@ async function raceInOrder(userId, first, second) {
     await barrier.waitForQueued(2);
   } finally {
     await barrier.release();
+    // Also when the barrier failed: no sender may run on into the next test.
+    await Promise.all(inFlight);
   }
   return Promise.all(inFlight);
 }
@@ -359,16 +361,16 @@ describe('a repeated key', () => {
     await takeBack(userId, other.entry.id, taken);
 
     const different = [
-      grant(userId, 8, granted),
-      grant(userId, 9, { ...granted, source: 'elsewhere' }),
-      grant(userId, 9, { ...granted, details: { note: 'b' } }),
-      spend(userId, 9, granted),
-      spend(userId, 1, { ...spent, source: 'elsewhere' }),
-      spend(userId, 1, { ...spent, details: { item: 'b' } }),
-      takeBack(userId, gift.entry.id, taken),
+      () => grant(userId, 8, granted),
+      () => grant(userId, 9, { ...granted, source: 'elsewhere' }),
+      () => grant(userId, 9, { ...granted, details: { note: 'b' } }),
+      () => spend(userId, 9, granted),
+      () => spend(userId, 1, { ...spent, source: 'elsewhere' }),
+      () => spend(userId, 1, { ...spent, details: { item: 'b' } }),
+      () => takeBack(userId, gift.entry.id, taken),
     ];
-    for (const answer of different) {
-      expect(await outcome(answer)).toBe('operationKeyReused');
+    for (const send of different) {
+      expect(await outcome(send())).toBe('operationKeyReused');
     }
     expect(await changesOf(userId)).toEqual([9, 3, -1, -3]);
   });
