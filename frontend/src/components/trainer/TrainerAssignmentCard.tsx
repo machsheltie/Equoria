@@ -56,7 +56,7 @@ const TrainerAssignmentCard: React.FC<TrainerAssignmentCardProps> = ({
   return (
     <>
       <div
-        className="flex items-center justify-between bg-[var(--glass-surface-subtle-bg)] border border-[var(--glass-border)] rounded-lg p-3 hover:border-[var(--glass-hover)] transition-colors"
+        className="staff-card-horse bg-[var(--glass-surface-subtle-bg)] border border-[var(--glass-border)] rounded-lg hover:border-[var(--glass-hover)] transition-colors"
         data-testid={`assignment-card-${assignment.id}`}
       >
         <div className="flex items-center gap-2.5">

@@ -18,7 +18,7 @@
  * Mirrors MyRidersDashboard.tsx for the Trainer System.
  */
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { GraduationCap, AlertCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import { Link } from 'react-router';
 import { SkeletonBase } from '@/components/ui/SkeletonCard';
@@ -100,6 +100,7 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({
     isError: trainersIsError,
     error: trainersError,
     errorUpdatedAt: trainersFailedAt,
+    isFetching: trainersFetching,
     refetch: refetchTrainers,
   } = useUserTrainers(userId);
   const {
@@ -124,6 +125,14 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({
 
   const finalTrainers: TrainerEntry[] = trainers ?? [];
   const finalAssignments: TrainerAssignmentEntry[] = assignments ?? [];
+
+  const readFailed = trainersIsError || assignmentsIsError;
+  const isGood =
+    !readFailed && !trainersFetching && !assignmentsFetching && !!trainers && !!assignments;
+  const [hasBeenGood, setHasBeenGood] = useState(false);
+  useEffect(() => {
+    if (isGood) setHasBeenGood(true);
+  }, [isGood]);
 
   if (!userId || trainersLoading || assignmentsLoading) {
     return (
@@ -161,9 +170,9 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({
   // — the honest error avoids the fabrication. Empty stays reachable only after
   // a successful trainers fetch (trainers is a defined array there). Retry
   // refetches both; copy comes from userMessageFor so no raw server body leaks (§3).
-  // Once both were read a failed reload keeps the cards and an open picker, with its
-  // refusal, and says so above them (Equoria-hxt2t).
-  if ((trainersIsError && !trainers) || (assignmentsIsError && !assignments)) {
+  // Once both lists were good on this visit, a failed reload keeps the cards and an open
+  // picker, with its refusal, and says so above them (Equoria-hxt2t).
+  if (readFailed && !hasBeenGood) {
     const { message, retryable } = userMessageFor(trainersError ?? assignmentsError);
     return (
       <ErrorState
@@ -246,8 +255,9 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({
     );
   };
 
-  // The news stays for as long as it is true: until the horse is given to someone else.
+  // For a player who came from a horse's page. The news stays for as long as it is true: until the horse is given to someone else.
   const givenHolds = (trainerId: number) =>
+    viewedHorseId !== undefined &&
     given?.trainerId === trainerId &&
     (assignmentsFetching ||
       getTrainerAssignments(trainerId).some((a) => a.horseId === given.horse.id));
@@ -280,11 +290,7 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({
 
       <ListReloadNotice
         testId="my-trainers-load-error"
-        message={
-          trainersIsError || assignmentsIsError
-            ? "The newest list of your trainers didn't load."
-            : null
-        }
+        message={readFailed ? "The newest list of your trainers didn't load." : null}
         failure={trainersFailedAt + assignmentsFailedAt}
         onRetry={async () => {
           const answers = await Promise.all([refetchTrainers(), refetchAssignments()]);
@@ -333,7 +339,7 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({
             >
               {/* Trainer Header */}
               <div className="mb-4">
-                <div className="flex items-start justify-between">
+                <div className="staff-card-head">
                   <div>
                     <h3 className="text-lg font-bold text-role-primary">
                       <Link
@@ -344,7 +350,7 @@ const MyTrainersDashboard: React.FC<MyTrainersDashboardProps> = ({
                         {trainer.firstName} {trainer.lastName}
                       </Link>
                     </h3>
-                    <div className="flex items-center gap-2 mt-1.5">
+                    <div className="returning-staff__identity">
                       <span className="text-xs text-role-muted">
                         <StaffLevelStars level={trainer.starLevel} />
                       </span>

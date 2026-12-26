@@ -72,7 +72,7 @@ const HorsePickerDialog: React.FC<HorsePickerDialogProps> = ({
           </div>
         )}
         {horses.data && isEmpty && <p className="horse-picker__quiet">No horses available.</p>}
-        {children}
+        <div className="horse-picker__choices">{children}</div>
         {/* q173: a refused assign shows here, beside the horse list, in plain words. */}
         {refusal && (
           <div ref={refusalRef} tabIndex={-1} className="horse-picker__refusal">

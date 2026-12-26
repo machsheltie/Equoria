@@ -180,7 +180,7 @@ const TrainerPage: React.FC = () => {
   };
 
   const crumbs = (
-    <nav aria-label="Breadcrumb" className="flex items-center gap-2">
+    <nav aria-label="Breadcrumb" className="staff-crumbs">
       <Link to="/world" className="hover:text-[var(--text-primary)] transition-colors">
         World
       </Link>
@@ -269,19 +269,19 @@ const TrainerPage: React.FC = () => {
               </div>
 
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3 text-sm">
-                <div className="flex justify-between gap-4">
+                <div className="returning-staff__row">
                   <dt className="text-[var(--text-muted)]">Level</dt>
                   <dd className="text-[var(--text-primary)]" data-testid="trainer-level">
                     <StaffLevelStars level={trainer.starLevel} />
                   </dd>
                 </div>
-                <div className="flex justify-between gap-4">
+                <div className="returning-staff__row">
                   <dt className="text-[var(--text-muted)]">Specialty</dt>
                   <dd className="text-[var(--text-primary)]" data-testid="trainer-speciality">
                     {specialityKnown ? disciplineLabel(trainer.speciality ?? '') : 'Not shown'}
                   </dd>
                 </div>
-                <div className="flex justify-between gap-4">
+                <div className="returning-staff__row">
                   <dt className="text-[var(--text-muted)]">Training fee</dt>
                   <dd
                     className="text-[var(--text-primary)] inline-flex items-center gap-1"
@@ -291,7 +291,7 @@ const TrainerPage: React.FC = () => {
                   </dd>
                 </div>
                 {trainer.careerWeeks !== undefined && (
-                  <div className="flex justify-between gap-4">
+                  <div className="returning-staff__row">
                     <dt className="text-[var(--text-muted)]">Weeks on the job</dt>
                     <dd className="text-[var(--text-primary)]">{trainer.careerWeeks}</dd>
                   </div>

@@ -27,6 +27,11 @@
   font-size: var(--text-sm);
 }
 
+.returning-staff__identity .staff-level,
+.returning-staff__row .staff-level {
+  flex-wrap: wrap;
+}
+
 .returning-staff__reveals {
   display: flex;
   flex-direction: column;
@@ -128,6 +133,34 @@
   display: flex;
   align-items: center;
   min-height: 44px;
+}
+
+/* World / Trainers / her name: a long trail goes on to the next line. */
+.staff-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+}
+
+/* A name with a badge beside it, or under it when there is no room. */
+.staff-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* A horse this staff member has, and the button that takes it away. */
+.staff-card-horse {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-3);
+  overflow-wrap: anywhere;
 }
 
 /* One fact and its value; the value goes under the fact when there is no room beside it. */
@@ -275,6 +308,11 @@
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-4) 0;
+}
+
+/* Clear of the line under the title. */
+.horse-picker__choices {
+  margin-top: var(--space-3);
 }
 
 .horse-picker__list {

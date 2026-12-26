@@ -214,8 +214,9 @@ const MyRidersDashboard: React.FC<MyRidersDashboardProps> = ({
     );
   };
 
-  // The news stays for as long as it is true: until the horse is given to someone else.
+  // For a player who came from a horse's page. The news stays for as long as it is true: until the horse is given to someone else.
   const givenHolds = (riderId: number) =>
+    viewedHorseId !== undefined &&
     given?.riderId === riderId &&
     (assignmentsFetching || getRiderAssignments(riderId).some((a) => a.horseId === given.horse.id));
 
@@ -286,14 +287,14 @@ const MyRidersDashboard: React.FC<MyRidersDashboardProps> = ({
             >
               {/* Rider Header */}
               <div className="mb-4">
-                <div className="flex items-start justify-between">
+                <div className="staff-card-head">
                   <div>
                     <h3 className="text-lg font-bold text-role-primary group-hover:text-[var(--gold-primary)] transition-colors">
                       {rider.firstName} {rider.lastName}
                     </h3>
                     {/* Owner ruling 2026-10-29 (q282): the star level is the only level
                         (the old skill word's "Unknown potential" line is gone). */}
-                    <div className="flex items-center gap-2 mt-1.5">
+                    <div className="returning-staff__identity">
                       <span className="text-xs text-role-muted">
                         <StaffLevelStars level={rider.starLevel} />
                       </span>
