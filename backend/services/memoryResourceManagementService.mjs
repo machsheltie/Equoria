@@ -516,15 +516,8 @@ class MemoryResourceManager extends EventEmitter {
       logger.error(`[MemoryManager] Unhandled promise rejection: ${reason}`);
     });
 
-    // Handle SIGTERM and SIGINT for graceful shutdown
-    ['SIGTERM', 'SIGINT'].forEach(signal => {
-      process.on(signal, () => {
-        logger.info(`[MemoryManager] Received ${signal}, initiating graceful shutdown`);
-        this.stopMonitoring();
-        this.cleanupAllResources();
-        process.exit(0);
-      });
-    });
+    // SIGTERM and SIGINT belong to server.mjs, which answers the open requests first and then
+    // calls shutdownMemoryManagement (Equoria-8lbew).
   }
 
   /**
