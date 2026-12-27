@@ -2,9 +2,11 @@ import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
 import express from 'express';
 import { body, param } from 'express-validator';
 import * as breedController from '../controllers/breedController.mjs';
+import { getMyRegistryBooks, getRegistryBook } from '../controllers/breedRegistryController.mjs';
 import { handleValidationErrors } from '../../../middleware/validationErrorHandler.mjs';
 import { authenticateToken, requireRole, requireStaffCheckin } from '../../../middleware/auth.mjs';
 import { csrfProtection } from '../../../middleware/csrf.mjs';
+import { queryRateLimiter } from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 
 const router = express.Router();
 
@@ -195,6 +197,29 @@ router.get(
   ],
   handleValidationErrors,
   breedController.getConformationAverages,
+);
+
+/**
+ * The breed registry books, for signed-in players (Equoria-2xni0.1):
+ *   GET /api/v1/breeds/registry/mine — the books of the breeds I keep
+ *   GET /api/v1/breeds/registry/:id?cursor= — one breed's book
+ *
+ * The paths have two parts on purpose: the public breed router answers first, and its `/:id`
+ * would take `/breeds/registry`. Do not add these to breedPublicRoutes.mjs.
+ */
+router.get('/registry/mine', queryRateLimiter, authenticateToken, getMyRegistryBooks);
+
+router.get(
+  '/registry/:id',
+  queryRateLimiter,
+  authenticateToken,
+  [
+    param('id')
+      .isInt({ min: 1, max: maxPostgresInt })
+      .withMessage('Breed ID must be a positive integer.'),
+  ],
+  handleValidationErrors,
+  getRegistryBook,
 );
 
 export default router;

@@ -197,7 +197,7 @@ const textOrNull = value => (typeof value === 'string' && value.length > 0 ? val
  * for a white pattern that shows (Q-DESK-1088 A). The genotype is read for that
  * word and never sent (owner rulings q72/q278: genetics only by vet).
  */
-function studbookEntryOf(row) {
+export function studbookEntryOf(row) {
   const phenotype =
     row.phenotype && typeof row.phenotype === 'object' && !Array.isArray(row.phenotype)
       ? row.phenotype
