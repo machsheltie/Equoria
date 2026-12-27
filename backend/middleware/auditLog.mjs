@@ -1,4 +1,5 @@
 import logger from '../utils/logger.mjs';
+import { maskEmailsInText } from '../utils/emailIdentityPolicy.mjs';
 import prisma from '../../packages/database/prismaClient.mjs';
 
 /**
@@ -22,31 +23,60 @@ import prisma from '../../packages/database/prismaClient.mjs';
  */
 
 /**
+ * The parts of a request path after a leading 'api' and version ('v1', 'v2', …). The router
+ * matches addresses in any letter case, so this does too.
+ */
+function pathSegments(path) {
+  if (!path || typeof path !== 'string') {
+    return [];
+  }
+  const segments = path.split('?')[0].split('/').filter(Boolean);
+  if (segments[0]?.toLowerCase() === 'api') {
+    segments.shift();
+  }
+  if (/^v\d+$/i.test(segments[0] ?? '')) {
+    segments.shift();
+  }
+  return segments;
+}
+
+/**
  * Derive the logical resource + (best-effort) resource id from a request path.
  * `/api/auth/register` -> { resource: 'auth' }
  * `/api/v1/horses/42`  -> { resource: 'horses', resourceId: '42' }
  */
 function deriveResource(path) {
-  if (!path || typeof path !== 'string') {
-    return { resource: null, resourceId: null };
-  }
-  const segments = path.split('?')[0].split('/').filter(Boolean);
-  // Drop leading 'api' and an optional version segment ('v1', 'v2', …).
-  let idx = 0;
-  if (segments[idx] === 'api') {
-    idx += 1;
-  }
-  if (segments[idx] && /^v\d+$/.test(segments[idx])) {
-    idx += 1;
-  }
-  const resource = segments[idx] || null;
+  const [first, candidate] = pathSegments(path);
+  const resource = first?.toLowerCase() ?? null;
   // A numeric / uuid-ish segment immediately after the resource is its id.
-  const candidate = segments[idx + 1];
   const looksLikeId =
     candidate &&
     (/^\d+$/.test(candidate) ||
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(candidate));
   return { resource, resourceId: looksLikeId ? candidate : null };
+}
+
+/**
+ * A plain JSON copy whose text is savable (constants/savableText.mjs): a character that is not
+ * stays readable as its written-out escape. JSON.stringify escapes exactly these characters so.
+ */
+function toStorableJson(value) {
+  const text = JSON.stringify(value, (_key, item) =>
+    typeof item === 'bigint' ? String(item) : item,
+  );
+  return JSON.parse(
+    text.replace(/\\(?:u(?:0000|d[89a-f][0-9a-f]{2})|[^])/g, escape =>
+      escape.length > 2 ? `\\${escape}` : escape,
+    ),
+  );
+}
+
+/** Why a write failed, in one line: Prisma puts the reason last, after a copy of the data. */
+function failureReason(error) {
+  const lines = String(error?.message ?? error)
+    .split('\n')
+    .filter(line => line.trim());
+  return maskEmailsInText((lines.at(-1) ?? 'unknown').trim().slice(0, 500));
 }
 
 /**
@@ -59,10 +89,13 @@ function deriveResource(path) {
  *
  * Secrets in `logEntry.requestBody` / `.errorResponse` are already redacted by
  * `sanitizeLogData()` upstream; this function does not re-handle raw secrets.
+ *
+ * Resolves to the row's id, or null when it was not written. `earlier`, the result of a
+ * previous call for the same request, makes this call complete that row instead of adding one.
  */
-export async function storeAuditLog(logEntry) {
+export async function storeAuditLog(logEntry, earlier = null) {
+  const safeEntry = logEntry || {};
   try {
-    const safeEntry = logEntry || {};
     const { resource, resourceId } = deriveResource(safeEntry.path);
 
     // Build a redacted metadata blob. requestBody/errorResponse are already
@@ -85,24 +118,38 @@ export async function storeAuditLog(logEntry) {
 
     const statusCode = typeof safeEntry.statusCode === 'number' ? safeEntry.statusCode : 0;
 
-    await prisma.auditLog.create({
-      data: {
-        userId: typeof safeEntry.userId === 'string' ? safeEntry.userId : null,
-        action: typeof safeEntry.operationType === 'string' ? safeEntry.operationType : 'mutation',
-        resource,
-        resourceId,
-        method: typeof safeEntry.method === 'string' ? safeEntry.method : 'UNKNOWN',
-        path: typeof safeEntry.path === 'string' ? safeEntry.path : 'UNKNOWN',
-        statusCode,
-        ip: typeof safeEntry.ip === 'string' ? safeEntry.ip : null,
-        userAgent: typeof safeEntry.userAgent === 'string' ? safeEntry.userAgent : null,
-        success: statusCode > 0 ? statusCode < 400 : Boolean(safeEntry.success),
-        metadata,
-      },
+    const data = toStorableJson({
+      userId: typeof safeEntry.userId === 'string' ? safeEntry.userId : null,
+      action: typeof safeEntry.operationType === 'string' ? safeEntry.operationType : 'mutation',
+      resource,
+      resourceId,
+      method: typeof safeEntry.method === 'string' ? safeEntry.method : 'UNKNOWN',
+      path: typeof safeEntry.path === 'string' ? safeEntry.path : 'UNKNOWN',
+      statusCode,
+      ip: typeof safeEntry.ip === 'string' ? safeEntry.ip : null,
+      userAgent: typeof safeEntry.userAgent === 'string' ? safeEntry.userAgent : null,
+      success: statusCode > 0 ? statusCode < 400 : Boolean(safeEntry.success),
+      metadata,
     });
+    const id = await earlier;
+    const select = { id: true };
+    const row = id
+      ? await prisma.auditLog.update({ where: { id }, data, select })
+      : await prisma.auditLog.create({ data, select });
+    return row.id;
   } catch (error) {
-    // Fail-soft: never propagate. A09 audit must not be on the critical path.
-    logger.error('[audit] Failed to persist audit log to DB:', error?.message || error);
+    // Fail-soft: never propagate. A09 audit must not be on the critical path. The report names
+    // the request, so the missing record can be traced, and repeats nothing the player sent.
+    logger.error('[audit] Failed to persist audit log to DB', {
+      reason: failureReason(error),
+      code: error?.code,
+      action: safeEntry.operationType,
+      method: safeEntry.method,
+      path: maskEmailsInText(safeEntry.path),
+      statusCode: safeEntry.statusCode,
+      userId: safeEntry.userId,
+    });
+    return null;
   }
 }
 
@@ -131,7 +178,8 @@ const sensitiveLogFields = [
 const sensitiveLogExactFields = new Set(['code']);
 
 const isSensitiveLogField = key => {
-  const name = key.toLowerCase();
+  // Characters nobody sees do not make it another name.
+  const name = key.replace(/\p{C}/gu, '').toLowerCase();
   return sensitiveLogExactFields.has(name) || sensitiveLogFields.some(s => name.includes(s));
 };
 
@@ -214,18 +262,7 @@ const sensitiveAuditPrefixes = [
  * `/api/v1/auth/login` -> `auth/login`; `/api/bank/withdraw` -> `bank/withdraw`
  */
 function normalizeAuditPath(path) {
-  if (!path || typeof path !== 'string') {
-    return '';
-  }
-  const segs = path.split('?')[0].split('/').filter(Boolean);
-  let i = 0;
-  if (segs[i] === 'api') {
-    i += 1;
-  }
-  if (segs[i] && /^v\d+$/.test(segs[i])) {
-    i += 1;
-  }
-  return segs.slice(i).join('/');
+  return pathSegments(path).join('/').toLowerCase();
 }
 
 /**
@@ -250,21 +287,22 @@ export function classifyAuditAction(method, path) {
  * identically in prod and test.
  */
 export const globalAuditTrail = (req, res, next) => {
-  const action = classifyAuditAction(req.method, req.originalUrl || req.url || req.path);
+  // The path the router matches, whichever way the address was written. Read now: a router
+  // shortens it while it handles the request.
+  const { path } = req;
+  const action = classifyAuditAction(req.method, path);
   if (!action) {
     return next();
   }
 
   const startTime = Date.now();
-  let audited = false;
+  let finished = false;
+  let saved = null;
 
+  // Fire-and-forget: storeAuditLog is fail-soft and never throws.
   const persist = () => {
-    if (audited) {
-      return;
-    }
-    audited = true;
-    // Fire-and-forget: storeAuditLog is fail-soft and never throws.
-    storeAuditLog({
+    const statusCode = res.writableEnded ? res.statusCode : 0; // 0: not answered yet
+    const entry = {
       timestamp: new Date(),
       userId: req.user?.id ?? null,
       userEmail: req.user?.email ?? null,
@@ -272,10 +310,10 @@ export const globalAuditTrail = (req, res, next) => {
       operationType: action,
       sensitivityLevel: 'high',
       method: req.method,
-      path: (req.originalUrl || req.url || req.path || '').split('?')[0],
+      path,
       ip: req.ip,
       userAgent: req.get ? req.get('User-Agent') : undefined,
-      statusCode: res.statusCode,
+      statusCode,
       duration: Date.now() - startTime,
       requestBody: sanitizeLogData(req.body),
       // Equoria-wp0ib: previously stored verbatim — a sensitive value in a
@@ -284,14 +322,33 @@ export const globalAuditTrail = (req, res, next) => {
       // surfaces now route through the same sanitizeLogData() redactor.
       requestParams: sanitizeLogData(req.params),
       requestQuery: sanitizeLogData(req.query),
-      success: res.statusCode < 400,
-    });
+      success: statusCode > 0 && statusCode < 400,
+    };
+    saved = storeAuditLog(entry, saved);
   };
 
   // `finish` fires for normal responses; `close` covers aborted connections so
-  // an attacker cannot evade the trail by killing the socket mid-response.
-  res.on('finish', persist);
-  res.on('close', persist);
+  // an attacker cannot evade the trail by killing the socket mid-response. The
+  // game may still be working on such a request: the row written at once is then
+  // completed, with the player and the status, when the game answers.
+  res.on('finish', () => {
+    finished = true;
+    persist();
+  });
+  res.on('close', () => {
+    if (finished) {
+      return;
+    }
+    persist();
+    if (!res.writableEnded) {
+      const end = res.end;
+      res.end = function endAfterClose(...args) {
+        const result = end.apply(this, args);
+        persist();
+        return result;
+      };
+    }
+  });
 
   return next();
 };
