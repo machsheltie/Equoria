@@ -117,6 +117,7 @@ export {
 // Equoria-jyf8c: the Prestige Event Ledger, written by the show settlements.
 export {
   computeHorsePrestige,
+  horsePrestigeRules,
   listHorsePrestigeLedger,
   recordClassPrestigeTx,
   recordHorsePrestigeTx,

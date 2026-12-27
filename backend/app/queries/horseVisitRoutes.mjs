@@ -9,6 +9,7 @@
  * player may see of a horse (revealed traits are public forever, S-Q9).
  */
 import express from 'express';
+import { maxPostgresInt } from '../../constants/postgresInt.mjs';
 import { authenticateToken } from '../../middleware/auth.mjs';
 import { queryRateLimiter } from '../../middleware/rateLimiting/rateLimiterCatalog.mjs';
 // Request validators are HTTP-layer helpers the horses barrel does not export
@@ -20,6 +21,7 @@ import {
 import logger from '../../utils/logger.mjs';
 import { parsePaginationParams, buildPaginatedResponse } from '../../utils/paginationHelper.mjs';
 import { getHorseVisit, getHorseVisitShowResults } from './horseVisitQuery.mjs';
+import { getHorseProgenyHonors } from './horseProgenyHonorsQuery.mjs';
 import { can } from '../../modules/staff/index.mjs';
 
 const router = express.Router();
@@ -71,6 +73,53 @@ router.get(
       return buildPaginatedResponse(res, ledger.rows, { page, limit, total: ledger.total });
     } catch (error) {
       logger.error(`[horseVisitRoutes GET /:id/visit/show-results] ${error.message}`);
+      return res.status(500).json({ success: false, message: 'Internal server error' });
+    }
+  },
+);
+
+/** As many foals as the Progeny tab shows at a time. */
+const maxFoalsPerRequest = 24;
+
+/** `foals=90,91` as numbers, or null when it is not one list of 1 to 24 horse ids. */
+function foalIdsOf(raw) {
+  if (typeof raw !== 'string') {
+    return null; // missing, or sent twice
+  }
+  const parts = raw.split(',');
+  if (parts.length > maxFoalsPerRequest || !parts.every(part => /^[1-9]\d{0,9}$/.test(part))) {
+    return null;
+  }
+  const ids = parts.map(Number);
+  return ids.every(id => id <= maxPostgresInt) ? ids : null;
+}
+
+/**
+ * GET /horses/:id/progeny-honors?foals=90,91 — what these foals of the horse are known for
+ * (Equoria-vdsgk.1): Hall of Fame, Conformation title and best show result, the same for owner
+ * and visitor. Only foals with something to show are returned.
+ */
+router.get(
+  '/:id/progeny-honors',
+  queryRateLimiter,
+  authenticateToken,
+  rejectPollutedRequest,
+  validateHorseId,
+  async (req, res) => {
+    try {
+      const foalIds = foalIdsOf(req.query.foals);
+      if (!foalIds) {
+        return res
+          .status(400)
+          .json({ success: false, message: `Ask for 1 to ${maxFoalsPerRequest} foals` });
+      }
+      const foals = await getHorseProgenyHonors(Number.parseInt(req.params.id, 10), foalIds);
+      if (!foals) {
+        return res.status(404).json({ success: false, message: 'Horse not found', status: 'fail' });
+      }
+      return res.json({ success: true, data: { foals } });
+    } catch (error) {
+      logger.error(`[horseVisitRoutes GET /:id/progeny-honors] ${error.message}`);
       return res.status(500).json({ success: false, message: 'Internal server error' });
     }
   },
