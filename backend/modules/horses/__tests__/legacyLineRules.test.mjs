@@ -46,6 +46,12 @@ function answer(family) {
   return [line.score, line.branchCount, line.distinguishedOrHigherCount, line.eliteOrHigherCount, line.isLegacyLine];
 }
 
+/** The same family with its rows read the other way round. */
+const backwards = ({ parentRows, rankRows }) => ({
+  parentRows: [...parentRows].reverse(),
+  rankRows: [...rankRows].reverse(),
+});
+
 const evidenceOf = (family, horseId) => judge(family).evidence.filter(row => row.horseId === horseId);
 
 /** Deterministic mulberry32 in [0, 1). */
@@ -270,8 +276,10 @@ describe('equally close branches: the elder son or daughter gets the points', ()
     [10, false, 38, 2],
   ])('branch %i is full, elder parent is the sire: %s', (fullBranch, sireFirst, score, branchCount) => {
     const family = sharedFoal({ fullBranch, sireFirst });
-    expect(evidenceOf(family, 30)).toEqual([{ horseId: 30, generation: 2, branchId: 9, bestRank: 'elite', points: 8 }]);
-    expect(judge(family)).toMatchObject({ score, branchCount });
+    for (const rows of [family, backwards(family)]) {
+      expect(evidenceOf(rows, 30)).toEqual([{ horseId: 30, generation: 2, branchId: 9, bestRank: 'elite', points: 8 }]);
+      expect(judge(rows)).toMatchObject({ score, branchCount });
+    }
   });
 
   it('holds one generation further down, whichever parent is read first', () => {
@@ -281,10 +289,12 @@ describe('equally close branches: the elder son or daughter gets the points', ()
     const ofElder = family.foal(elder, null);
     const one = family.foal(ofYounger, ofElder, 'elite');
     const other = family.foal(ofElder, ofYounger, 'elite');
-    for (const horseId of [one, other]) {
-      expect(evidenceOf(family, horseId)).toEqual([
-        { horseId, generation: 3, branchId: elder, bestRank: 'elite', points: 4 },
-      ]);
+    for (const rows of [family, backwards(family)]) {
+      for (const horseId of [one, other]) {
+        expect(evidenceOf(rows, horseId)).toEqual([
+          { horseId, generation: 3, branchId: elder, bestRank: 'elite', points: 4 },
+        ]);
+      }
     }
   });
 });
@@ -334,9 +344,11 @@ describe('the same family always gives the same answer', () => {
     const [first, second] = family.foals(2, ancestor, 'elite');
     const shared = family.foals(12, first, 'distinguished').map(mate => family.foal(second, mate, 'elite'));
     shared.forEach(horse => family.foal(first, horse, 'accomplished'));
+    // Equally close to both branches, so the order of the rows must not choose between them.
+    family.foal(second, first, 'elite');
     const expected = judge(family);
-    expect(expected.evidence).toHaveLength(38);
-    expect(expected.evidence.map(row => row.horseId)).toEqual(Array.from({ length: 38 }, (_, i) => i + 2));
+    expect(expected.evidence).toHaveLength(39);
+    expect(expected.evidence.map(row => row.horseId)).toEqual(Array.from({ length: 39 }, (_, i) => i + 2));
 
     const random = seeded(1023);
     for (let run = 0; run < 25; run++) {
