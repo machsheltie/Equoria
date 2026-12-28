@@ -155,10 +155,10 @@
 .tack-dialog .tack-dialog__title {
   padding-right: var(--space-6);
   color: var(--gold-light);
-  font-family: var(--font-entity);
+  /* An ordinary dialog title: functional lettering (DESIGN.md, Typography). */
+  font-family: var(--font-body);
   font-size: var(--text-2xl);
-  font-weight: 400;
-  font-synthesis: none;
+  font-weight: 600;
   letter-spacing: normal;
   line-height: var(--leading-tight);
   overflow-wrap: anywhere;

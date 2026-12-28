@@ -182,7 +182,9 @@ const PublicPlayerProfilePage: React.FC = () => {
                           className="font-medium text-[var(--text-primary)] hover:text-[var(--gold-400)] transition-colors block truncate"
                         >
                           {horse.name}{' '}
-                          <span className="text-xs text-[var(--text-muted)]">#{horse.id}</span>
+                          <span className="type-record text-xs text-[var(--text-muted)]">
+                            #{horse.id}
+                          </span>
                         </Link>
                         <p className="text-xs text-[var(--text-muted)] truncate">{facts}</p>
                       </div>

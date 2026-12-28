@@ -258,6 +258,12 @@
     letter-spacing: var(--tracking-wider);
     color: var(--text-secondary);
   }
+
+  /* Recorded facts, such as a horse's number (DESIGN.md, The Record Rule):
+     the lettering only; size and color stay with the place that uses it. */
+  .type-record {
+    font-family: var(--font-mono);
+  }
 }
 
 /* ── Text role utility classes (DECISIONS.md §7 / D-12) ────────────────── */

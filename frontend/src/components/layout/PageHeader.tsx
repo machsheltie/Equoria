@@ -54,6 +54,13 @@ export interface PageHeaderProps {
    */
   icon?: React.ReactNode;
 
+  /**
+   * Lettering of the title. Left out, a page is an ordinary one (Proda Sans).
+   * "announcer" is for the titles of places in the game world, which DESIGN.md
+   * gives Basteleur Bold; size and color stay the page title's.
+   */
+  titleVariant?: 'announcer';
+
   /** Additional Tailwind classes merged via cn (twMerge). */
   className?: string;
 }
@@ -80,6 +87,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   metadata,
   breadcrumbs,
   icon,
+  titleVariant,
   className,
 }) => {
   return (
@@ -116,7 +124,14 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                 ellipsis hides entity/page names). break-words guards long
                 unbroken strings; min-w-0 on ancestors lets the flex item shrink.
                 Typography via .type-page-title role class (Equoria-o5hub.8). */}
-            <h1 className="type-page-title break-words">{title}</h1>
+            <h1
+              className={cn(
+                'type-page-title break-words',
+                titleVariant === 'announcer' && 'type-announcer-title'
+              )}
+            >
+              {title}
+            </h1>
             {subtitle && <p className="mt-1 text-sm text-[var(--text-secondary)]">{subtitle}</p>}
           </div>
         </div>

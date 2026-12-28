@@ -19,3 +19,8 @@
     position: static;
   }
 }
+
+/* A long show name runs onto more lines; it is never cut off (Equoria-vmr27). */
+.competition-results__show {
+  overflow-wrap: anywhere;
+}

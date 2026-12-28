@@ -55,7 +55,9 @@ export const HorseSearchRow: React.FC<Props> = ({ horse, onBuy }) => {
           >
             {horse.name}
           </Link>{' '}
-          <span className="text-xs font-normal text-[var(--text-muted)]">#{horse.id}</span>
+          <span className="type-record text-xs font-normal text-[var(--text-muted)]">
+            #{horse.id}
+          </span>
         </h3>
         <p className="market-name text-sm text-[var(--text-muted)]">
           {facts} · Kept by{' '}

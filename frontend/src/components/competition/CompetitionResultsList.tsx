@@ -179,7 +179,7 @@ const ResultCard = memo(
       >
         {/* Header */}
         <div className="mb-3">
-          <h3 className="text-lg font-semibold text-role-primary truncate">
+          <h3 className="competition-results__show text-lg font-semibold text-role-primary">
             {result.competitionName}
           </h3>
           <p className="text-sm text-role-secondary">{disciplineName}</p>

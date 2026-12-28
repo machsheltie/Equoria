@@ -164,6 +164,7 @@ const HorseTraderPage: React.FC = () => {
     <PageContainer variant="narrow" data-testid="horse-trader-page">
       <PageHeader
         title="Horse Trader"
+        titleVariant="announcer"
         subtitle={
           breeds.length > 0
             ? `Browse all ${breeds.length.toLocaleString()} breeds. Pick your perfect horse.`

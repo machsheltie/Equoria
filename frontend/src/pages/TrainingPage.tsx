@@ -44,6 +44,7 @@ const TrainingPage = () => {
     <PageContainer variant="wide" padded={false} className="pb-8" data-testid="training-page">
       <PageHeader
         title="Training Grounds"
+        titleVariant="announcer"
         subtitle="Hone your horses' skills across 24 disciplines. Each session builds your horse's skill in the discipline you train."
         icon={<Swords className="w-6 h-6 text-[var(--gold-400)]" aria-hidden="true" />}
         breadcrumbs={
