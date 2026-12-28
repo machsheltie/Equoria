@@ -28,6 +28,7 @@ const sizes = [
 type Write = (_a: Record<string, unknown>) => Promise<unknown>;
 type FixturePrisma = {
   user: { update: Write; deleteMany: Write };
+  horse: { deleteMany: Write };
   staffActionLog: { deleteMany: Write };
   staffTrustedDevice: { create: Write };
   $transaction: <T>(_work: (_tx: unknown) => Promise<T>) => Promise<T>;
@@ -135,6 +136,21 @@ async function find(area: Locator, username: string) {
   await area.getByRole('button', { name: 'Find' }).click();
 }
 
+const made: SeededPlayerSession[] = [];
+
+test.afterEach(async () => {
+  const sessions = made.splice(0);
+  const ids = sessions.map((session) => session.userId);
+  const prisma = (await loadE2ePrisma()) as unknown as FixturePrisma;
+  try {
+    await prisma.staffActionLog.deleteMany({ where: { actorId: { in: ids } } });
+    await prisma.horse.deleteMany({ where: { userId: { in: ids } } });
+    await prisma.user.deleteMany({ where: { id: { in: ids } } });
+  } finally {
+    for (const session of sessions) await session.context.close();
+  }
+});
+
 test('the Owner gives and takes back Premium Tokens, readable in every state', async ({
   browser,
 }) => {
@@ -142,100 +158,89 @@ test('the Owner gives and takes back Premium Tokens, readable in every state', a
   const prisma = (await loadE2ePrisma()) as unknown as FixturePrisma;
   const wallet =
     (await import('../../backend/modules/economy/services/premiumTokenLedgerService.mjs')) as unknown as Wallet;
-  const made: SeededPlayerSession[] = [];
   const account = async (username: string) => {
     const session = await createSeededPlayerSession(browser, { username });
     made.push(session);
     return session;
   };
-  try {
-    const owner = await account(names.owner);
-    const moon = await account(names.player);
-    const willow = await account(names.staff);
-    await prisma.user.update({ where: { id: owner.userId }, data: { role: 'owner' } });
-    await prisma.user.update({ where: { id: willow.userId }, data: { role: 'moderator' } });
-    await prisma.$transaction((tx) =>
-      wallet.grantPremiumTokensTx(tx, {
-        userId: moon.userId,
-        amount: 4,
-        source: 'membership',
-        operationKey: randomUUID(),
-      })
-    );
-    await signInCheckedIn(prisma, owner);
+  const owner = await account(names.owner);
+  const moon = await account(names.player);
+  const willow = await account(names.staff);
+  await prisma.user.update({ where: { id: owner.userId }, data: { role: 'owner' } });
+  await prisma.user.update({ where: { id: willow.userId }, data: { role: 'moderator' } });
+  await prisma.$transaction((tx) =>
+    wallet.grantPremiumTokensTx(tx, {
+      userId: moon.userId,
+      amount: 4,
+      source: 'membership',
+      operationKey: randomUUID(),
+    })
+  );
+  await signInCheckedIn(prisma, owner);
 
-    const problems: string[] = [];
-    const page = await owner.context.newPage();
-    await page.setViewportSize({ width: sizes[0].width, height: sizes[0].height });
-    let area = await openOffice(page);
-    const look = (state: string) => lookAt(page, area, state, problems);
-    await look('01-before-a-player');
+  const problems: string[] = [];
+  const page = await owner.context.newPage();
+  await page.setViewportSize({ width: sizes[0].width, height: sizes[0].height });
+  let area = await openOffice(page);
+  const look = (state: string) => lookAt(page, area, state, problems);
+  await look('01-before-a-player');
 
-    await find(area, 'Nobody_by_this_name');
-    await expect(area.getByText('No player goes by that name.')).toBeVisible();
-    await look('02-no-such-player');
+  await find(area, 'Nobody_by_this_name');
+  await expect(area.getByText('No player goes by that name.')).toBeVisible();
+  await look('02-no-such-player');
 
-    await find(area, names.player);
-    await expect(area.getByText(`${names.player} has 4 Premium Tokens.`)).toBeVisible();
-    await area.getByLabel('Tokens to give').fill('5');
-    await look('03-ready-to-give');
+  await find(area, names.player);
+  await expect(area.getByText(`${names.player} has 4 Premium Tokens.`)).toBeVisible();
+  await area.getByLabel('Tokens to give').fill('5');
+  await look('03-ready-to-give');
 
-    await area.getByRole('button', { name: 'Give 5 tokens' }).click();
-    await expect(area.getByText(`${names.player} has 9 Premium Tokens.`)).toBeVisible();
-    await expect(area.getByRole('button', { name: 'Take back 5 of 5' })).toBeVisible();
-    await look('04-just-given');
+  await area.getByRole('button', { name: 'Give 5 tokens' }).click();
+  await expect(area.getByText(`${names.player} has 9 Premium Tokens.`)).toBeVisible();
+  await expect(area.getByRole('button', { name: 'Take back 5 of 5' })).toBeVisible();
+  await look('04-just-given');
 
-    await prisma.$transaction((tx) =>
-      wallet.spendPremiumTokensTx(tx, {
-        userId: moon.userId,
-        price: 7,
-        source: 'picture',
-        operationKey: randomUUID(),
-      })
-    );
-    area = await openOffice(page);
-    await find(area, names.player);
-    await expect(area.getByRole('button', { name: 'Take back 2 of 5' })).toBeVisible();
-    await look('05-partly-spent');
+  await prisma.$transaction((tx) =>
+    wallet.spendPremiumTokensTx(tx, {
+      userId: moon.userId,
+      price: 7,
+      source: 'picture',
+      operationKey: randomUUID(),
+    })
+  );
+  area = await openOffice(page);
+  await find(area, names.player);
+  await expect(area.getByRole('button', { name: 'Take back 2 of 5' })).toBeVisible();
+  await look('05-partly-spent');
 
-    await area.getByRole('button', { name: 'Take back 2 of 5' }).click();
-    await expect(area.getByText('Taken back: 2. Written off: 3.')).toBeVisible();
-    await expect(area.getByText(`${names.player} has no Premium Tokens.`)).toBeVisible();
-    await look('06-taken-back');
+  await area.getByRole('button', { name: 'Take back 2 of 5' }).click();
+  await expect(area.getByText('Taken back: 2. Written off: 3.')).toBeVisible();
+  await expect(area.getByText(`${names.player} has no Premium Tokens.`)).toBeVisible();
+  await look('06-taken-back');
 
-    // A second tab gives first, so this tab's gift is refused.
-    const other = await owner.context.newPage();
-    const otherArea = await openOffice(other);
-    await find(otherArea, names.player);
-    await otherArea.getByLabel('Tokens to give').fill('3');
-    await otherArea.getByRole('button', { name: 'Give 3 tokens' }).click();
-    await expect(otherArea.getByText(`${names.player} has 3 Premium Tokens.`)).toBeVisible();
-    await other.close();
-    await area.getByLabel('Tokens to give').fill('3');
-    await area.getByRole('button', { name: 'Give 3 tokens' }).click();
-    await expect(area.getByText('This changed a moment ago. Look again.')).toBeVisible();
-    await expect(area.getByText(`${names.player} has 3 Premium Tokens.`)).toBeVisible();
-    await look('07-refused-changed-meanwhile');
+  // A second tab gives first, so this tab's gift is refused.
+  const other = await owner.context.newPage();
+  const otherArea = await openOffice(other);
+  await find(otherArea, names.player);
+  await otherArea.getByLabel('Tokens to give').fill('3');
+  await otherArea.getByRole('button', { name: 'Give 3 tokens' }).click();
+  await expect(otherArea.getByText(`${names.player} has 3 Premium Tokens.`)).toBeVisible();
+  await other.close();
+  await area.getByLabel('Tokens to give').fill('3');
+  await area.getByRole('button', { name: 'Give 3 tokens' }).click();
+  await expect(area.getByText('This changed a moment ago. Look again.')).toBeVisible();
+  await expect(area.getByText(`${names.player} has 3 Premium Tokens.`)).toBeVisible();
+  await look('07-refused-changed-meanwhile');
 
-    await find(area, names.staff);
-    await expect(area.getByText('Tokens go only to player accounts.')).toBeVisible();
-    await look('08-refused-staff-account');
+  await find(area, names.staff);
+  await expect(area.getByText('Tokens go only to player accounts.')).toBeVisible();
+  await look('08-refused-staff-account');
 
-    area = await openOffice(page);
-    const line = page.getByText(
-      `You took back 2 Premium Tokens from ${names.player} and wrote off 3`
-    );
-    await expect(line).toBeVisible();
-    await lookAt(page, page.locator('section').filter({ has: line }).last(), '09-record', problems);
+  area = await openOffice(page);
+  const line = page.getByText(
+    `You took back 2 Premium Tokens from ${names.player} and wrote off 3`
+  );
+  await expect(line).toBeVisible();
+  await lookAt(page, page.locator('section').filter({ has: line }).last(), '09-record', problems);
 
-    expect(problems).toEqual([]);
-  } finally {
-    const ids = made.map((session) => session.userId);
-    try {
-      await prisma.staffActionLog.deleteMany({ where: { actorId: { in: ids } } });
-      await prisma.user.deleteMany({ where: { id: { in: ids } } });
-    } finally {
-      for (const session of made) await session.context.close();
-    }
-  }
+  expect(problems).toEqual([]);
 });
