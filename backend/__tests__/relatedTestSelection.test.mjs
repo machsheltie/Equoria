@@ -104,6 +104,7 @@ describe('tests that read a changed file from disk', () => {
       'backend/__tests__/stud.test.mjs': "send({ mode: 'public' })",
       'backend/__tests__/otherPicture.test.mjs': `${fs}readFileSync('frontend/public/images/tack/bridle.webp');`,
       'docs/legal/terms.md': '',
+      'frontend/public/images/tack/bridle.webp': '',
     };
     expect(selectFrom(tree, [picture]).tests).toEqual([]);
   });
@@ -113,6 +114,7 @@ describe('tests that read a changed file from disk', () => {
       'backend/__tests__/models.test.mjs': `${fs}readdirSync(join(root, 'packages/database/prisma', 'models'));`,
       'backend/__tests__/oneBreed.test.mjs': `${fs}readFileSync('packages/database/prisma/migrations/20260101000000_oneBreed/migration.sql');`,
       'backend/__tests__/allMigrations.test.mjs': `${fs}readdirSync('packages/database/prisma/migrations');`,
+      'packages/database/prisma/migrations/20260101000000_oneBreed/migration.sql': '',
       // Many migrations share a file name, so the name alone must not choose their tests.
       ...Object.fromEntries(
         Array.from({ length: 12 }, (_, n) => [`packages/database/prisma/migrations/${n}_x/migration.sql`, '']),
@@ -120,13 +122,14 @@ describe('tests that read a changed file from disk', () => {
     };
     const migration = name => `packages/database/prisma/migrations/${name}/migration.sql`;
     expect(selectFrom(tree, [model]).tests).toEqual(['backend/__tests__/models.test.mjs']);
-    const always = ['breedMigrationReplay', 'breedMigrationSeedParity'];
+    const always = ['breedMigrationReplay.integration', 'breedMigrationSeedParity'];
     const chosen = name =>
       selectFrom(tree, [migration(name)])
         .tests.map(stem)
         .filter(name => !always.includes(name));
-    expect(chosen('20261229000000_new')).toEqual(['allMigrations']);
-    expect(chosen('20260101000000_oneBreed')).toEqual(['allMigrations', 'oneBreed']);
+    // 'models' names packages/database/prisma, which holds the migrations as well.
+    expect(chosen('20261229000000_new')).toEqual(['allMigrations', 'models']);
+    expect(chosen('20260101000000_oneBreed')).toEqual(['allMigrations', 'models', 'oneBreed']);
   });
 });
 
@@ -176,7 +179,7 @@ describe('tests that load changed code', () => {
       Object.fromEntries(
         Array.from({ length: count }, (_, n) => [
           `backend/a/hub${n}.test.mjs`,
-          'import \'./services/birthAppearance.mjs\';',
+          "import './services/birthAppearance.mjs';",
         ]),
       );
     const small = selectFrom(importers(40), [service]);

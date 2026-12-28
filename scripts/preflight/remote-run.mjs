@@ -245,6 +245,11 @@ async function main() {
   for (const file of selection.notCovered) {
     log(`note: changed test not run here (GitHub's full gate runs it after landing): ${file}`);
   }
+  for (const hub of selection.hubs) {
+    log(
+      `note: ${hub.file} is loaded by ${hub.tests} tests; those not selected are left to the full gate`
+    );
+  }
   if (selection.overCap.length > 0) {
     log(
       `note: ${selection.overCap.length} related test file(s) over the cap left to the full gate`

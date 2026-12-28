@@ -6,7 +6,7 @@
  * and demands proof that each one ran.
  *
  * The selection is the laptop's own (selectTests in changed-checks.mjs, with
- * its caps on related tests) plus what the landing script adds: every changed
+ * its caps on tests found by name) plus what the landing script adds: every changed
  * test file without a cap, the bay-breed test, and the migration parity and
  * replay tests when breed data or a migration changed.
  *
@@ -17,6 +17,7 @@
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isBackendTest, isFrontendTest, selectTests } from './changed-checks.mjs';
+import { isScanned } from './related-tests.mjs';
 import { definitionChanges, git, splitZ, versionReader } from './check-definition.mjs';
 
 export { isCheckDefinition } from './check-definition.mjs';
@@ -101,6 +102,8 @@ export function requiredTests({
     overCap: union(related.backend.dropped, related.frontend.dropped).filter(
       (p) => !selected.has(p)
     ),
+    // Code files too many tests load to run them all; those tests are in overCap.
+    hubs: [...related.backend.hubs, ...related.frontend.hubs],
     // Changed tests neither package runs (Playwright, *.perf.test.mjs): not run
     // by the laptop hook either.
     notCovered: present.filter((p) => anyTestRe.test(p) && !selected.has(p)),
@@ -148,6 +151,7 @@ export async function selectForCommit({ sha, base, cwd = repoRoot }) {
     frontend: [],
     changedTests: [],
     overCap: [],
+    hubs: [],
     notCovered: [],
     definitionChanges: [],
     problems: [problem],
@@ -173,14 +177,17 @@ export async function selectForCommit({ sha, base, cwd = repoRoot }) {
   );
   const backendIgnore = (backendJest.testPathIgnorePatterns ?? []).map((p) => new RegExp(p));
 
-  const testFiles = repoFiles.filter((p) => isBackendTest(p, backendIgnore) || isFrontendTest(p));
-  const blobs = git(['cat-file', '--batch'], cwd, testFiles.map((p) => `${sha}:${p}\n`).join(''));
+  // Tests, plus the helpers, scripts and components they reach files through.
+  const textFiles = repoFiles.filter(
+    (p) => isBackendTest(p, backendIgnore) || isFrontendTest(p) || isScanned(p)
+  );
+  const blobs = git(['cat-file', '--batch'], cwd, textFiles.map((p) => `${sha}:${p}\n`).join(''));
   if (blobs.status !== 0) {
-    return failed(`cannot read the commit's test files: ${blobs.stderr}`);
+    return failed(`cannot read the commit's files: ${blobs.stderr}`);
   }
   let texts;
   try {
-    texts = parseCatFileBatch(blobs.stdout, testFiles);
+    texts = parseCatFileBatch(blobs.stdout, textFiles);
   } catch (error) {
     return failed(error.message);
   }

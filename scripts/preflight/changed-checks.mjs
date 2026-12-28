@@ -34,7 +34,10 @@
  *           generic (`index`, `utils`, ...), anywhere in that package;
  *   tier 3  tests whose text names the changed file's repository path
  *           (sentinels that read `.husky/pre-push`, a workflow, or a script).
- * Each package is capped (backendCap / frontendCap). Over the cap the lowest
+ * and, outside the caps (related-tests.mjs, Equoria-qm6on): tests that read a
+ * changed picture, model or other file from disk, tests that load a changed code
+ * file, and frontend tests that load a component which loads it.
+ * The tiers are capped for each package (backendCap / frontendCap). Over the cap the lowest
  * tiers are dropped first and the hook prints how many it left to GitHub.
  *
  * What the change set is: for each ref git is pushing, the files that differ
@@ -50,8 +53,9 @@
  * needs GitHub's result.
  *
  * NOT covered here, stated rather than hidden (GitHub's full gate covers them):
- *   - tests that reach a changed module only through imports (a changed
- *     service whose tests have a different name);
+ *   - tests of a hub (a code file that more than 40 tests load) and tests that
+ *     reach a changed module through a longer chain of imports; the hubs are
+ *     printed, and related-tests.mjs lists the rest;
  *   - config, schema, setup-file, dependency or workflow changes whose effect
  *     is on every test; typecheck; Playwright; Storybook browser tests;
  *     root `tests/` and `packages/` Jest suites.
@@ -72,6 +76,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parsePushRefs, trueHistoryEnv, unreadablePushLines } from './candidate-state.mjs';
+import { relatedTests } from './related-tests.mjs';
 import { assertFreeMemory } from '../../backend/scripts/test-memory-preflight.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -308,9 +313,22 @@ export function selectTests({
     },
   };
   const result = {};
+  const allFiles = repoFiles.map(norm);
+  const related = relatedTests({
+    // A picture folder may be called build or dist.
+    changed: changed.map(norm).filter((p) => !neverRe.test(p) || p.startsWith('frontend/public/')),
+    repoFiles: allFiles,
+    tests: allFiles.filter((p) => Object.values(packages).some((g) => g.isTest(p)) && exists(p)),
+    readText,
+  });
+  const reached = [
+    ...related.folderReaders,
+    ...related.directImporters,
+    ...related.oneHopImporters,
+  ];
 
   for (const [name, pkg] of Object.entries(packages)) {
-    const inventory = repoFiles.map(norm).filter((p) => pkg.isTest(p) && exists(p));
+    const inventory = allFiles.filter((p) => pkg.isTest(p) && exists(p));
     const tiers = [new Set(), new Set(), new Set()];
 
     for (const raw of changed) {
@@ -362,10 +380,15 @@ export function selectTests({
         }
       }
     }
-    const cap = caps[name];
+    const hubs = related.hubs
+      .map((hub) => ({ file: hub.file, tests: hub.tests.filter(pkg.isTest) }))
+      .filter((hub) => hub.tests.length > 0);
+    const selected = new Set([...ordered.slice(0, caps[name]), ...reached.filter(pkg.isTest)]);
+    const left = new Set([...ordered, ...hubs.flatMap((hub) => hub.tests)]);
     result[name] = {
-      selected: ordered.slice(0, cap),
-      dropped: ordered.slice(cap),
+      selected: [...selected],
+      dropped: [...left].filter((t) => !selected.has(t)),
+      hubs: hubs.map((hub) => ({ file: hub.file, tests: hub.tests.length })),
       changedTests: tiers[0].size,
     };
   }
@@ -579,6 +602,11 @@ async function main() {
     log(
       `${name}: ${pick.selected.length} related test file(s)${pick.dropped.length ? `, ${pick.dropped.length} over the cap left to GitHub (first: ${pick.dropped[0]})` : ''}`
     );
+    for (const hub of pick.hubs) {
+      log(
+        `  hub ${hub.file}: its ${hub.tests} ${name} tests are left to GitHub unless listed here`
+      );
+    }
     for (const t of pick.selected) {
       log(`  ${t}`);
     }
@@ -730,13 +758,15 @@ async function main() {
         return 1;
       }
     }
-    ok =
-      runStep(
-        `backend jest on ${chosen.backend.selected.length} file(s)`,
-        [...argv, '--forceExit', '--runTestsByPath', ...relTo('backend', chosen.backend.selected)],
-        path.join(repoRoot, 'backend'),
-        log
-      ) && ok;
+    for (const files of inBatches(relTo('backend', chosen.backend.selected))) {
+      ok =
+        runStep(
+          `backend jest on ${files.length} file(s)`,
+          [...argv, '--forceExit', '--runTestsByPath', ...files],
+          path.join(repoRoot, 'backend'),
+          log
+        ) && ok;
+    }
   }
 
   // 3. Frontend tests: the package's own `test:run` profile (two workers).
@@ -755,17 +785,25 @@ async function main() {
       );
       return 1;
     }
-    ok =
-      runStep(
-        `frontend vitest on ${chosen.frontend.selected.length} file(s)`,
-        [...argv, ...relTo('frontend', chosen.frontend.selected)],
-        path.join(repoRoot, 'frontend'),
-        log
-      ) && ok;
+    for (const files of inBatches(relTo('frontend', chosen.frontend.selected))) {
+      ok =
+        runStep(
+          `frontend vitest on ${files.length} file(s)`,
+          [...argv, ...files],
+          path.join(repoRoot, 'frontend'),
+          log
+        ) && ok;
+    }
   }
 
   log(ok ? 'ok' : 'FAILED (see above)');
   return ok ? 0 : 1;
+}
+
+// As with the linters: one command line holds only so many paths on Windows.
+function inBatches(files, size = 100) {
+  const count = Math.ceil(files.length / size);
+  return Array.from({ length: count }, (_, i) => files.slice(i * size, (i + 1) * size));
 }
 
 async function readStdin() {

@@ -158,8 +158,9 @@ changes the check itself. Both are on the laptop, not in Git. By hand:
    own Postgres, migrated and seeded like `test.yml`.
 2. **Run.** `scripts/preflight/remote-run.mjs` runs what
    `scripts/preflight/remote-selection.mjs` selects: every changed test file (no
-   cap), the related tests `changed-checks.mjs` picks (its caps), the bay-breed
-   test, and the migration parity and replay tests when breed data or a
+   cap), the related tests `changed-checks.mjs` picks (by name, capped; readers of
+   a changed picture, model or other file and importers of changed code, not
+   capped: `related-tests.mjs`), the bay-breed test, and the migration parity and replay tests when breed data or a
    migration changed. Up to 50 test files run in one job. A commit with more is
    split into parts of at most 50, one job each, side by side, because hundreds
    of files do not fit one job's 90 minutes (Equoria-nflo6); the first job,
@@ -212,7 +213,8 @@ blocks. Two places check it, and they are not equally strong:
 secrets, and throwaway test credentials. Never add a pull-request trigger to it.
 
 **Not proved here,** as with the local run: Playwright, `*.perf.test.mjs`,
-related tests over the cap, and tests that reach the change only through
+related tests over the cap, tests of a code file that more than 40 tests load
+(printed as a hub), and tests that reach the change through a longer chain of
 imports. The full gate on master still covers them. Evidence is written by the
 branch's own run, so it guards against mistakes, not against someone with write
 access who sets out to forge it.
