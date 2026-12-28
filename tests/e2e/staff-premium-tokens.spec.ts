@@ -118,8 +118,10 @@ async function lookAt(page: Page, where: Locator, state: string, problems: strin
       const tall = await where.evaluate((el) => el.getBoundingClientRect().height);
       const height = Math.max(size.height, Math.ceil(tall) + (index === 2 ? 460 : 260));
       await page.setViewportSize({ width: size.width, height });
-      await where.evaluate((el) =>
-        window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 120)
+      // The bars at the top are taller with double text: stop short enough to show the heading.
+      await where.evaluate(
+        (el, bars) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - bars),
+        index === 2 ? 250 : 120
       );
       await page.waitForTimeout(600);
       await page.screenshot({

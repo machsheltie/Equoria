@@ -176,6 +176,7 @@ export function StaffTraits({ onCheckinRequired }: StaffTraitsProps) {
         <div>
           <Button
             variant="secondary"
+            className="h-auto min-h-11 whitespace-normal text-balance"
             pending={pass.isPending}
             onClick={() => pass.mutate(undefined)}
           >

@@ -72,7 +72,12 @@ function MonthChoice({
       : '';
   return (
     <li>
-      <Button variant={selected ? 'default' : 'secondary'} aria-pressed={selected} onClick={onPick}>
+      <Button
+        variant={selected ? 'default' : 'secondary'}
+        className="h-auto min-h-11 whitespace-normal text-balance"
+        aria-pressed={selected}
+        onClick={onPick}
+      >
         {monthWords(monthKey)}
         {state ? ` (${state})` : ''}
       </Button>

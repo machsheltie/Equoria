@@ -37,7 +37,7 @@ import '@/styles/staffPremium.css';
 const mostTokens = 2147483647;
 
 /** A button that names its amount breaks onto two lines before it leaves a narrow screen. */
-const wraps = 'h-auto min-h-11 whitespace-normal';
+const wraps = 'h-auto min-h-11 whitespace-normal text-balance';
 
 const lookupMessages = {
   400: 'Enter a username.',
