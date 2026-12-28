@@ -329,3 +329,47 @@ describe('a refused training, going home inside the game', () => {
     await waitFor(() => expect(card('Aster')).not.toHaveAccessibleName(/ready to train/i));
   });
 });
+
+/**
+ * The press worked and its answer never came (Equoria-sqgjl): nothing is read at
+ * once, and the card stops asking on the way back, once the server answers.
+ */
+describe('a care that worked but whose answer was lost, going home inside the game', () => {
+  it('grooming, no answer: the card and the count stop asking', async () => {
+    serve({ horses: [horse(1, 'Aster', { lastGroomed: daysAgo(5) })] });
+    server.use(
+      http.post(`${base}/api/v1/grooms/care/1/groom`, () => {
+        nowSays({ horses: [horse(1, 'Aster')] });
+        return HttpResponse.error();
+      })
+    );
+    openStable(useGrooming);
+    await waitFor(() => expect(toDo('groomed')).toHaveTextContent('1'));
+
+    await careAndGoHome('Refused');
+
+    await waitFor(() => expect(toDo('groomed')).toHaveTextContent('0'));
+    expect(card('Aster')).not.toHaveAccessibleName(/needs [^.]*groom/i);
+  });
+
+  it('vet visit, a 503: the vet is no longer asked for, and she can train', async () => {
+    serve({
+      horses: [horse(1, 'Aster', { ...inBadHealth, lastVettedDate: daysAgo(10) })],
+      trainable: cannotTrain,
+    });
+    server.use(
+      http.post(`${base}/api/v1/vet/book-appointment`, () => {
+        nowSays({ horses: [horse(1, 'Aster')], trainable: canTrain });
+        return refuses(503, 'Unavailable');
+      })
+    );
+    openStable(useCheckUp);
+    await waitFor(() => expect(toDo('vetted')).toHaveTextContent('1'));
+
+    await careAndGoHome('Refused');
+
+    await waitFor(() => expect(toDo('vetted')).toHaveTextContent('0'));
+    expect(card('Aster')).not.toHaveAccessibleName(/needs [^.]*vet visit/i);
+    await waitFor(() => expect(card('Aster')).toHaveAccessibleName(/ready to train/i));
+  });
+});
