@@ -24,6 +24,9 @@ export { hiddenAuthorIdsFor } from './services/playerBlocks.mjs';
 // Equoria-omqzc.5: a block between a player and the Breeding Specialist they order from.
 export { blockKindBetween } from './services/playerBlocks.mjs';
 
+// Equoria-korit.3: who a player's friends are, for the Friends leaderboards.
+export { friendIdsOf } from './services/friendships.mjs';
+
 // Equoria-yu25a: the club treasury. The weekly pay is run by the job in
 // services/jobs/clubTreasuryWeeklyPayJob.mjs; the competition module takes a club
 // show's prize from the balance at creation and returns it on cancel or no entries.

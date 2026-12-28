@@ -158,6 +158,20 @@ const friendCount = (tx, userId) =>
     where: { status: 'friends', OR: [{ playerAId: userId }, { playerBId: userId }] },
   });
 
+/**
+ * The ids of a player's friends, sorted, so equal lists read the same. It reads the table every
+ * time: a removal or a block, which delete the row, count on the next call.
+ * @param {import('@prisma/client').PrismaClient | import('@prisma/client').Prisma.TransactionClient} client
+ * @returns {Promise<string[]>}
+ */
+export async function friendIdsOf(client, userId) {
+  const rows = await client.friendship.findMany({
+    where: { status: 'friends', OR: [{ playerAId: userId }, { playerBId: userId }] },
+    select: { playerAId: true, playerBId: true },
+  });
+  return rows.map(row => (row.playerAId === userId ? row.playerBId : row.playerAId)).sort();
+}
+
 /** The other player asked and this one says yes, by accepting or by asking back. */
 async function becomeFriends({ tx, me, other, row, now, tellOther }) {
   if ((await friendCount(tx, me.id)) >= friendLimit) {

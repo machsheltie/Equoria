@@ -26,6 +26,10 @@
  * added (gainsOfUnsettledShows). A show can finish between two reads, so everything one
  * reply holds (a page, its total and its names; a player's rankings) is read from one
  * snapshot.
+ *
+ * A player or horse board can be narrowed to a group of players (the Friends view,
+ * Equoria-korit.3, owner ruling Q-DESK-883): the players themselves, or the horses
+ * they own now. Places then count within the group.
  */
 
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
@@ -412,6 +416,14 @@ export async function loadYourClubs(userId, period, options = {}) {
     ORDER BY (r."rank" IS NULL), c."id"`);
 }
 
+/** A finished board, keeping only the players of a group, or the horses they own now. */
+const ofPlayers = (kind, records, playerIds) => {
+  const ids = Prisma.join(playerIds);
+  const members =
+    kind === 'horse' ? Prisma.sql`SELECT h."id" FROM "horses" h WHERE h."userId" IN (${ids})` : ids;
+  return Prisma.sql`SELECT * FROM (${records}) AS "whole" WHERE "subjectId" IN (${members})`;
+};
+
 /** Win percentage to one decimal place, for display only (ranking uses the exact ratio). */
 const toPercent = ratio => Math.round(ratio * 1000) / 10;
 
@@ -486,14 +498,16 @@ function secondaryStatsOf(board, period, row, percent) {
  * @param {string} boardName - a key in boards, including clubWins.
  * @param {'overall'|'monthly'} period
  * @param {{ take: number, skip: number }} window
- * @param {{ discipline?: string, now?: Date, client?: object }} [options] - discipline for
- *   the discipline board; now picks the game month of the monthly boards; a Prisma client.
+ * @param {{ discipline?: string, playerIds?: string[], now?: Date, client?: object }} [options]
+ *   discipline for the discipline board; playerIds narrows a player or horse board to those
+ *   players (at least one); now picks the game month of the monthly boards; a Prisma client.
  * @returns {Promise<{ entries: object[], total: number }>}
  */
 export async function loadBoard(boardName, period, { take, skip }, options = {}) {
   const board = boards[boardName];
   const month = gameMonthKey(options.now ?? new Date());
-  const records = board.records(period, { month, discipline: options.discipline });
+  const whole = board.records(period, { month, discipline: options.discipline });
+  const records = options.playerIds ? ofPlayers(board.kind, whole, options.playerIds) : whole;
   const client = options.client ?? prisma;
 
   const { rows, total, people } = await client.$transaction(async tx => {

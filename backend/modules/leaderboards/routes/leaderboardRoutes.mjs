@@ -14,6 +14,8 @@ const router = express.Router();
  * playerWinPercentage, horsePoints, horseEarnings, horseWins, horseWinPercentage,
  * discipline and clubWins, each with ?period=overall|monthly. They answer
  * { entries, currentPage, totalPages, totalEntries }; clubWins adds yourClubs.
+ * Every board but clubWins also takes ?scope=friends, the viewer and their friends
+ * alone, which adds friendCount (Equoria-korit.3).
  *
  * The older ranked lists (/players/xp, /players/horse-earnings, /horses/earnings,
  * /horses/performance, /recent-winners, /stats, /competition) copied what these
