@@ -2,6 +2,9 @@
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
+-- Brindle (Equoria-nmnbp, owner ruling Q-DESK-1207 B): the Quarter Horse can be brindle, extremely rarely, and the Quarab
+-- carries everything its two parents carry (Q-DESK-946 C), at about 1 founder in 200 (Q-DESK-681 A). Old contract: never. No
+-- other gene, color or marking changes. Game estimates, never shown to players.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Quarab', 'Reining', $json${
   "allowedAlleles": {
@@ -89,7 +92,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "cr/prl"
     ],
     "BR1_Brindle1": [
-      "n/n"
+      "n/n",
+      "br1/n"
     ]
   },
   "disallowedCombinations": {
@@ -182,7 +186,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "cr/prl": 0
     },
     "BR1_Brindle1": {
-      "n/n": 1
+      "n/n": 0.995,
+      "br1/n": 0.005
     }
   },
   "markingBias": {

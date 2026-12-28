@@ -7,6 +7,8 @@
 -- down to about 1 founder in 200. W20, the gene that adds extra white to the face and legs: registered horses carry it far
 -- more often than the game did (Brooks lab 2023, PMC10671537), so it takes one small step up. Old contract: SB1/n 0.30, W20/w
 -- 0.004. New contract: SB1/n 0.005, W20/w 0.05. Splash White and every other gene stay. Game estimates, never shown to players.
+-- Brindle (Equoria-nmnbp, owner ruling Q-DESK-1207 B): this breed can be brindle, extremely rarely, about 1 founder in 200
+-- (Q-DESK-681 A). Old contract: never. No other gene, color or marking changes. Game estimates, never shown to players.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('American Paint Horse', 'Western Pleasure', $json${
   "allowedAlleles": {
@@ -28,7 +30,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "EDXW": ["n/n"],
     "MFSD12_Mushroom": ["N/N"],
     "Prl_Pearl": ["n/n", "n/prl", "prl/prl", "cr/prl"],
-    "BR1_Brindle1": ["n/n"]
+    "BR1_Brindle1": ["n/n", "br1/n"]
   },
   "disallowedCombinations": {
     "W_DominantWhite": ["W4/W4", "W10/W10"]
@@ -52,7 +54,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "EDXW": {"n/n": 1.0},
     "MFSD12_Mushroom": {"N/N": 1.0},
     "Prl_Pearl": {"n/n": 0.992, "n/prl": 0.007, "prl/prl": 0.001, "cr/prl": 0.0},
-    "BR1_Brindle1": {"n/n": 1.0}
+    "BR1_Brindle1": {"n/n": 0.995, "br1/n": 0.005}
   },
   "markingBias": {
     "face": {"none": 0.10, "star": 0.18, "strip": 0.16, "blaze": 0.38, "snip": 0.18},
