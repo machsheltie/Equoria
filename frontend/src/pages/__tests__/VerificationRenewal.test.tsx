@@ -127,7 +127,7 @@ describe('verification while the sign-in cannot be read (Equoria-9rwq7)', () => 
 
     expect(await screen.findByRole('heading', { name: "You're Offline" })).toBeVisible();
     const callsBefore = profileCalls;
-    const retry = screen.getByRole('button', { name: 'Try Again', exact: true });
+    const retry = screen.getByRole('button', { name: 'Try Again' });
     fireEvent.click(retry);
     expect(screen.getByRole('button', { name: 'Trying Again...' })).toBe(retry);
     expect(
