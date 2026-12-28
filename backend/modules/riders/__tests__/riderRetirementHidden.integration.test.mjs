@@ -44,6 +44,7 @@ import { listFreeAgentRiders } from '../services/riderFreeAgentPool.mjs';
 import { processRiderRetirement, backfillRiderRetirementSchedules } from '../index.mjs';
 import { createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import logger from '../../../utils/logger.mjs';
+import { sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
 const PREFIX = 'TestFixture-or2ua';
@@ -115,6 +116,13 @@ async function makeRider({ userId, startAge, careerWeeks, retirementAge, noticeS
   riderIds.push(rider.id);
   return rider;
 }
+
+/** The week between two passes: the notice was given seven game days ago (Equoria-kf5im, ruling q58). */
+const aWeekPasses = riderId =>
+  prisma.riderRetirementSchedule.update({
+    where: { riderId },
+    data: { noticeSentAt: sameGameClockDaysLater(new Date(), -7) },
+  });
 
 const notificationsFor = (userId, riderId) =>
   prisma.notification
@@ -270,6 +278,7 @@ describe('the weekly pass: one-week notice, then retirement (Equoria-or2ua)', ()
 
     // The Monday tick ages the rider to 51; the next pass retires them.
     await prisma.rider.update({ where: { id: rider.id }, data: { careerWeeks: { increment: 1 } } });
+    await aWeekPasses(rider.id);
     const second = await processRiderRetirement();
     expect(second.retiredIds).toContain(rider.id);
     expect((await prisma.rider.findUnique({ where: { id: rider.id } })).retired).toBe(true);
@@ -287,6 +296,7 @@ describe('the weekly pass: one-week notice, then retirement (Equoria-or2ua)', ()
     expect(first.retiredIds).not.toContain(rider.id);
     expect((await prisma.rider.findUnique({ where: { id: rider.id } })).retired).toBe(false);
 
+    await aWeekPasses(rider.id);
     const second = await processRiderRetirement();
     expect(second.retiredIds).toContain(rider.id);
   }, 60000);
