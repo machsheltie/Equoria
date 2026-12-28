@@ -379,7 +379,8 @@ export async function lockShowCreatorRowsTx(tx, show) {
 /**
  * The prize of a show nobody entered goes back where it came from, inside the
  * caller's transaction: a club show's to its club's treasury (Q-DESK-812), any
- * other show's to its creator (owner ruling 2026-10-19, Equoria-w7fnz).
+ * other show's to its creator (owner ruling 2026-10-19, Equoria-w7fnz). A game-paid theme
+ * show's is burned (Equoria-4m2ca.6).
  *
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  * @param {number} showId
