@@ -7,6 +7,9 @@
 -- Equoria-o2tnd (Q-DESK-967 A): the same study recorded white on 63.8% of 3,896 legs, so the per-leg chance of any marking
 -- takes one step, 0.40 -> 0.45 (never to the quoted number). Face, leg type mix, colors,
 -- modifiers and shades are unchanged. Data only; never shown to players.
+-- Equoria-5faem (Q-DESK-681 A): W1 is added on about 1 in 200 founders, one copy only (W1/w 0.005). It started in this breed
+-- (Haase et al. 2007, PMID 17997609: 20 of 20 white descendants of one mare carry one copy, 0 of 112 solid horses).
+-- W20/w stays 0.005. Never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
@@ -22,7 +25,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": ["n/n"],
     "G_Gray": ["g/g"],
     "Rn_Roan": ["rn/rn"],
-    "W_DominantWhite": ["w/w", "W20/w"],
+    "W_DominantWhite": ["w/w", "W20/w", "W1/w"],
     "TO_Tobiano": ["to/to"],
     "O_FrameOvero": ["n/n"],
     "SB1_Sabino1": ["n/n"],
@@ -44,7 +47,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 1.0},
     "Rn_Roan": {"rn/rn": 1.0},
-    "W_DominantWhite": {"w/w": 0.995, "W20/w": 0.005},
+    "W_DominantWhite": {"w/w": 0.99, "W20/w": 0.005, "W1/w": 0.005},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
     "SB1_Sabino1": {"n/n": 1.0},

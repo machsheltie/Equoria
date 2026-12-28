@@ -82,7 +82,11 @@ const LEGACY = {
     wild: ['w'],
     tokens: {
       W: 'kitWhiteUnknownLegacy',
-      ...numbered('W', [3, 4, 5, 10, 13, 15, 19, 20, 22, 30, 31, 32, 35, 37], n => `KIT_W${n}`),
+      ...numbered(
+        'W',
+        [1, 3, 4, 5, 8, 10, 13, 15, 19, 20, 21, 22, 30, 31, 32, 35, 37],
+        n => `KIT_W${n}`,
+      ),
       W17: ['KIT_W17_E667D', 'KIT_W17_L674P'],
     },
   },

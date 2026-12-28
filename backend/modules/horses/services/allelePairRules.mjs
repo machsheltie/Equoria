@@ -32,8 +32,22 @@ const bornSplashPairs = new Set(['SW1/SW3', 'SW1/SW5', 'SW1/SW6', 'SW1/SW7']);
  * with a mild white is born. The hidden genetics builds its own answer from these
  * lists too; strongWhitePairs.test.mjs has every pair written out. White genes in
  * neither list are not covered by the ruling.
+ *
+ * W1, W8 and W21 came into the game after the ruling (Equoria-5faem). They count as
+ * strong here because no horse with two of them is on record and the hidden genetics
+ * already refused such a pair, not because each one makes a mostly white horse.
  */
-export const strongWhites = Object.freeze(['W3', 'W4', 'W5', 'W10', 'W13', 'W22']);
+export const strongWhites = Object.freeze([
+  'W1',
+  'W3',
+  'W4',
+  'W5',
+  'W8',
+  'W10',
+  'W13',
+  'W21',
+  'W22',
+]);
 export const mildWhites = Object.freeze(['W20', 'TO', 'SB1']);
 
 /** Every pair of two different alleles of the list, each pair once. */
@@ -75,7 +89,7 @@ function splashReRollPairs() {
  * registry rather than from this comment. When this list was checked against
  * it (registryVersion 2, 2026-12-07):
  *   - O/O (EDNRB_O): lethalConfirmed (Lethal White Overo Syndrome).
- *   - W3, W5, W10, W13, W22 two-copy: UNOBSERVED, not proven lethal.
+ *   - W1, W3, W5, W8, W10, W13, W21, W22 two-copy: UNOBSERVED, not proven lethal.
  *   - SW splashed white two-copy: none is lethalConfirmed. SW3, SW4, SW5 and
  *     SW9 are UNOBSERVED; SW6, SW7, SW8 and SW10 are UNKNOWN. SW1 and SW2 are
  *     observedViable and are not listed.
@@ -83,16 +97,19 @@ function splashReRollPairs() {
  *
  * Two different splashed whites (owner ruling Q-DESK-1140, 2026-12-24): see
  * splashReRollPairs. Two different strong whites (owner ruling Q-DESK-1161 A,
- * 2026-12-26): all 15 pairs of strongWhites. Write each pair once, in any order:
+ * 2026-12-26): every pair of strongWhites. Write each pair once, in any order:
  * isLethalCombination matches both spellings.
  */
 export const lethalCombinations = {
   O_FrameOvero: new Set(['O/O']),
   W_DominantWhite: new Set([
+    'W1/W1',
     'W3/W3',
     'W5/W5',
+    'W8/W8',
     'W10/W10',
     'W13/W13',
+    'W21/W21',
     'W22/W22',
     ...pairsOfTwo(strongWhites),
   ]),

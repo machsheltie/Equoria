@@ -4,6 +4,8 @@
 -- studbook record, against a 10% Roan input here. The step follows the research direction only and never goes to the
 -- quoted number (Q-DESK-682 B); no frequency is read from it. Nothing else moves: Grey, true Dun, Silver, Cream, the
 -- pinto genes (Tobiano, Splash White 1, Sabino 1), the W8/W21 provenance, white markings, modifiers and shades stay.
+-- Equoria-5faem (Q-DESK-681 A): W8 and W21 are added, each on about 1 in 200 founders and one copy only (0.005 each). Both
+-- are known from this breed alone and from a few registered horses. Never shown to players.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
@@ -20,7 +22,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": ["n/n"],
     "G_Gray": ["g/g", "G/g", "G/G"],
     "Rn_Roan": ["rn/rn", "Rn/rn"],
-    "W_DominantWhite": ["w/w"],
+    "W_DominantWhite": ["w/w", "W8/w", "W21/w"],
     "TO_Tobiano": ["to/to", "TO/to", "TO/TO"],
     "O_FrameOvero": ["n/n"],
     "SB1_Sabino1": ["n/n", "SB1/n"],
@@ -42,7 +44,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 0.800, "G/g": 0.170, "G/G": 0.030},
     "Rn_Roan": {"rn/rn": 0.95, "Rn/rn": 0.05},
-    "W_DominantWhite": {"w/w": 1.0},
+    "W_DominantWhite": {"w/w": 0.99, "W8/w": 0.005, "W21/w": 0.005},
     "TO_Tobiano": {"to/to": 0.85, "TO/to": 0.13, "TO/TO": 0.02},
     "O_FrameOvero": {"n/n": 1.0},
     "SB1_Sabino1": {"n/n": 0.995, "SB1/n": 0.005},

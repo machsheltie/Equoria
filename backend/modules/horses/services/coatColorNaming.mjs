@@ -422,12 +422,17 @@ export function dilutedColorName(genotype, roanShows) {
 // Dominant white (q315)
 // ---------------------------------------------------------------------------
 
-/** Dominant-white alleles that, one copy alone, show as a spotted white (owner list). */
+/**
+ * Dominant-white alleles that, one copy alone, show as a spotted white (owner list). W8 and W21
+ * joined with their genes (Equoria-5faem): real carriers have large patches and are not all white.
+ */
 export const spottedDominantWhiteAlleles = Object.freeze([
   'W5',
+  'W8',
   'W10',
   'W13',
   'W19',
+  'W21',
   'W22',
   'W31',
   'W32',
