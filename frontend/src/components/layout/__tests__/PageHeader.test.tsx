@@ -40,6 +40,19 @@ describe('PageHeader — h1 semantics', () => {
   });
 });
 
+describe('PageHeader — titleVariant (Equoria-vmr27)', () => {
+  it('gives a place title the announcer lettering and keeps its size role', () => {
+    render(<PageHeader title="Training Grounds" titleVariant="announcer" />);
+    const h1 = screen.getByRole('heading', { level: 1 });
+    expect(h1).toHaveClass('type-page-title', 'type-announcer-title');
+  });
+
+  it('leaves an ordinary page title in functional lettering', () => {
+    render(<PageHeader title="Settings" />);
+    expect(screen.getByRole('heading', { level: 1 })).not.toHaveClass('type-announcer-title');
+  });
+});
+
 describe('PageHeader — subtitle slot', () => {
   it('renders subtitle when provided', () => {
     render(<PageHeader title="Settings" subtitle="Manage your account." />);

@@ -162,6 +162,15 @@ describe('CompetitionResultsList', () => {
       expect(screen.getByTestId('sort-dropdown')).toBeInTheDocument();
     });
 
+    it('lets a long show name wrap instead of cutting it off (Equoria-vmr27)', () => {
+      render(
+        <CompetitionResultsList {...defaultProps} results={sampleResults} isLoading={false} />
+      );
+      const name = screen.getByRole('heading', { name: 'Spring Derby Championship' });
+      expect(name).not.toHaveClass('truncate');
+      expect(name).toHaveClass('competition-results__show');
+    });
+
     it('displays competition cards', () => {
       render(
         <CompetitionResultsList {...defaultProps} results={sampleResults} isLoading={false} />

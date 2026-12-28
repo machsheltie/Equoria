@@ -121,6 +121,12 @@ describe('PlayerSearchPage & PublicPlayerProfilePage (Equoria-h3b6u)', () => {
     expect(horseLink).toHaveAttribute('href', '/horses/42');
   });
 
+  it('writes each horse number in record lettering (Equoria-vmr27)', async () => {
+    renderPlayerRoutes('/players/StarRider');
+    await screen.findByTestId('public-player-horses');
+    expect(screen.getByText('#42')).toHaveClass('type-record');
+  });
+
   it('shows the whole of each horse kept there (Equoria-3tg70)', async () => {
     renderPlayerRoutes('/players/StarRider');
     const horses = await screen.findByTestId('public-player-horses');

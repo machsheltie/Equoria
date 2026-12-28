@@ -63,3 +63,10 @@ describe('HorseSearchRow: revealed trait names', () => {
     expect(picture).not.toHaveClass('object-cover');
   });
 });
+
+describe('HorseSearchRow: horse number (Equoria-vmr27)', () => {
+  it('writes the number in record lettering', () => {
+    renderRow(horse());
+    expect(screen.getByText('#7')).toHaveClass('type-record');
+  });
+});
