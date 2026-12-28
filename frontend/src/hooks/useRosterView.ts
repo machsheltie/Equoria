@@ -462,15 +462,15 @@ export function useRosterView(
     [typed, setParams, place]
   );
 
-  const { key: drawnKey } = location;
+  // Every drawing, not every new key: Back can beat the drawing of the next page.
   useEffect(() => {
     if (typed === null) return undefined;
     const timer = window.setTimeout(() => {
       // Not over a page asked for since; drawing a roster press starts this again.
-      if (!hasMovedOn(drawnKey)) write({});
+      if (!hasMovedOn(location.key)) write({});
     }, searchPauseMs);
     return () => window.clearTimeout(timer);
-  }, [typed, write, drawnKey]);
+  }, [typed, write, location]);
 
   /** A change of which horses, or their order: start at the top of the list. */
   const choose = (change: RosterLinkChange) => {
