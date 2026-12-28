@@ -179,6 +179,8 @@ describe('GET /competition/show/:showId/entry-options for a Parade', () => {
     expect(readyOption).toEqual({
       horseId: ready.id,
       name: ready.name,
+      // No Active barn, so the window lists every horse (BF-03, new with Equoria-3siaj.6).
+      offered: true,
       alreadyEntered: false,
       eligible: true,
       code: null,
