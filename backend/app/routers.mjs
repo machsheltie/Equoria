@@ -41,6 +41,7 @@ import horseRoutes from '../modules/horses/routes/horseRoutes.mjs';
 import customBarnRoutes, {
   adminCustomBarnRouter,
 } from '../modules/horses/routes/customBarnRoutes.mjs';
+import horseShadeRoutes from '../modules/horses/routes/horseShadeRoutes.mjs';
 import breedRoutes from '../modules/horses/routes/breedRoutes.mjs';
 // Equoria-7p4xe: GET-only public breed router for the unauthenticated
 // onboarding mount. The full breedRoutes (which contains the admin-gated
@@ -316,6 +317,8 @@ export function buildRouters() {
   authRouter.use('/shop-shelves', shopShelfRoutes);
   // Equoria-e31ko.4: Bridleway Clothiers, show pieces for the rider (Q-DESK-467).
   authRouter.use('/bridleway-clothiers', clothiersRoutes);
+  // Equoria-li9s4.4: the other shades the Premium Shop offers a horse (Q-DESK-1210).
+  authRouter.use('/premium-shop', horseShadeRoutes);
   authRouter.use('/farrier', farrierRoutes);
   authRouter.use('/weekly-tasks', weeklyRewardRoutes);
   authRouter.use('/seasonal-coming-up', seasonalComingUpRoutes);
