@@ -2,7 +2,11 @@
  * The shared staff star-level table (owner ruling 2026-10-28, Equoria-nawn5): five levels,
  * stars 1-5, prices 100-500; offers cached from before star levels placed from their old
  * skill word and price. Owner ruling q226 (2026-10-28): every hire, old or new, pays its
- * star level's price. Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2): a new trainer draws
+ * star level's price.
+ *
+ * Equoria-cs5sh.9: the rider cases went with the private rider offers (Q-DESK-873 B,
+ * owner ruling 2026-12-18). A rider has no offer to place; the pool charges
+ * hiredStaffFee of the rider's own star level. Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2): a new trainer draws
  * its star level directly, at the odds the retired two-step draw gave each level.
  */
 
@@ -41,10 +45,6 @@ describe('the five levels', () => {
   });
 });
 
-// Riders draw no old skill tier any more (owner ruling 2026-10-29, q282): every new
-// rider is a Rookie (riderMarketplace). Old contract: riders drew rookie/developing/
-// experienced here too.
-//
 // Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2) retired the trainers' old skill word.
 // Old contract: drawStaffLevel('trainer') drew a skill tier (novice 45 / developing 40 /
 // expert 15) and then a level evenly inside it, returning { skillLevel, starLevel }.
@@ -96,9 +96,6 @@ describe('drawing a new trainer', () => {
 // word without a star level; no stored trainer does (Equoria-2yb2b.2 drops the column).
 describe('placing staff from before star levels', () => {
   it.each([
-    // q282: a rider has no old skill word; one stored without a star level is a Rookie.
-    ['rider', 'rookie', 225, 'rookie'],
-    ['rider', 'experienced', 800, 'rookie'],
     ['trainer', 'novice', 149, 'rookie'],
     ['trainer', 'novice', 150, 'novice'],
     ['trainer', 'developing', 274, 'intermediate'],
@@ -117,15 +114,6 @@ describe('placing staff from before star levels', () => {
   // Owner ruling q226 changed this contract: an old offer used to cost what it
   // advertised; now every offer costs its level's price.
   it('every offer costs its level price; an old offer is placed from its old skill word', () => {
-    expect(offerLevelAndFee('rider', { starLevel: 'advanced', weeklyRate: 999 }, 999)).toEqual({
-      starLevel: 'advanced',
-      fee: 400,
-    });
-    // q282: an old rider offer with only its retired skill word is a Rookie.
-    expect(offerLevelAndFee('rider', { skillLevel: 'experienced', weeklyRate: 650 }, 650)).toEqual({
-      starLevel: 'rookie',
-      fee: 100,
-    });
     expect(offerLevelAndFee('groom', { starLevel: 'advanced', weeklyFee: 999 })).toEqual({
       starLevel: 'advanced',
       fee: 400,

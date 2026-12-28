@@ -1,7 +1,11 @@
 /**
- * groomMarketplace / riderMarketplace / trainerMarketplace — unit tests (Equoria-rr7)
+ * groomMarketplace / trainerMarketplace — unit tests (Equoria-rr7)
  *
- * All three files import only `crypto` (no DB). No DB required.
+ * Both files import only `crypto` (no DB). No DB required.
+ *
+ * Equoria-cs5sh.9: the rider cases went with the private rider offers (Q-DESK-873 B,
+ * owner ruling 2026-12-18: riders are one shared pool). New riders are covered by
+ * modules/riders/__tests__/riderPool*.integration.test.mjs.
  */
 
 import { describe, it, expect } from '@jest/globals';
@@ -12,13 +16,6 @@ import {
   needsRefresh,
   getRefreshCost,
 } from '../modules/grooms/services/groomMarketplace.mjs';
-import {
-  riderMarketplaceConfig,
-  generateRandomRider,
-  generateRiderMarketplace,
-  riderMarketplaceNeedsRefresh,
-  getRiderRefreshCost,
-} from '../modules/riders/services/riderMarketplace.mjs';
 import {
   trainerMarketplaceConfig,
   generateRandomTrainer,
@@ -163,118 +160,6 @@ describe('getRefreshCost (groom)', () => {
   it('returns 0 when lastRefresh is very old', () => {
     const old = new Date(Date.now() - 48 * 60 * 60 * 1000);
     expect(getRefreshCost(old)).toBe(0);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// riderMarketplaceConfig
-// ---------------------------------------------------------------------------
-describe('riderMarketplaceConfig', () => {
-  it('has defaultMarketplaceSize of 6', () => {
-    expect(riderMarketplaceConfig.defaultMarketplaceSize).toBe(6);
-  });
-
-  // Owner rulings 2026-10-29 (q282/q283) retired the riders' old skill word and
-  // visible speciality. Old contract: skillDistribution (rookie/developing/
-  // experienced) summing to 100 and SPECIALTIES listing every discipline.
-  it('has no skill-word odds and no speciality list', () => {
-    expect(riderMarketplaceConfig).not.toHaveProperty('skillDistribution');
-    expect(riderMarketplaceConfig).not.toHaveProperty('SPECIALTIES');
-  });
-});
-
-// ---------------------------------------------------------------------------
-// generateRandomRider
-// ---------------------------------------------------------------------------
-describe('generateRandomRider', () => {
-  it('returns object with expected fields', () => {
-    const r = generateRandomRider();
-    expect(typeof r.firstName).toBe('string');
-    expect(typeof r.lastName).toBe('string');
-    expect(r).not.toHaveProperty('skillLevel');
-    expect(typeof r.personality).toBe('string');
-    expect(r).not.toHaveProperty('speciality');
-    expect(typeof r.weeklyRate).toBe('number');
-    expect(typeof r.experience).toBe('number');
-    expect(typeof r.bio).toBe('string');
-    expect(r.availability).toBe(true);
-    expect(r).not.toHaveProperty('knownAffinities');
-  });
-
-  it('marketplaceId starts with mkt-rider-', () => {
-    const r = generateRandomRider();
-    expect(r.marketplaceId.startsWith('mkt-rider-')).toBe(true);
-  });
-
-  // OLD CONTRACT: a random rate inside a per-skill range. OWNER RULING 2026-10-28
-  // (Equoria-nawn5): the price is the star level's (Rookie 100 ... Expert 500).
-  it('weeklyRate is the star level price', () => {
-    for (let i = 0; i < 30; i++) {
-      const r = generateRandomRider();
-      expect(r.weeklyRate).toBe(staffLevelFee(r.starLevel));
-    }
-  });
-
-  // Owner rulings 2026-10-28 (q160/q177, Equoria-xlw03) changed this contract: the old
-  // affinity hint (knownAffinities, shown for experienced riders) is gone, and every new
-  // rider is a Rookie; its hidden items are revealed only by levelling up.
-  it('no offer carries an affinity hint, and every offer is a Rookie', () => {
-    for (let i = 0; i < 50; i++) {
-      const r = generateRandomRider();
-      expect(r).not.toHaveProperty('knownAffinities');
-      expect(r.starLevel).toBe('rookie');
-    }
-  });
-});
-
-// ---------------------------------------------------------------------------
-// generateRiderMarketplace
-// ---------------------------------------------------------------------------
-describe('generateRiderMarketplace', () => {
-  it('returns array of default size (6)', () => {
-    const m = generateRiderMarketplace();
-    expect(Array.isArray(m)).toBe(true);
-    expect(m).toHaveLength(riderMarketplaceConfig.defaultMarketplaceSize);
-  });
-
-  it('returns exact count when size given', () => {
-    expect(generateRiderMarketplace(3)).toHaveLength(3);
-  });
-
-  it('all marketplaceIds are unique', () => {
-    const m = generateRiderMarketplace(6);
-    const ids = m.map(r => r.marketplaceId);
-    expect(new Set(ids).size).toBe(6);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// riderMarketplaceNeedsRefresh / getRiderRefreshCost
-// ---------------------------------------------------------------------------
-describe('riderMarketplaceNeedsRefresh', () => {
-  it('returns true for null', () => {
-    expect(riderMarketplaceNeedsRefresh(null)).toBe(true);
-  });
-
-  it('returns false for recent timestamp', () => {
-    const recent = new Date(Date.now() - 60 * 60 * 1000); // 1 hour ago
-    expect(riderMarketplaceNeedsRefresh(recent)).toBe(false);
-  });
-
-  it('returns true for old timestamp (25 hours)', () => {
-    const old = new Date(Date.now() - 25 * 60 * 60 * 1000);
-    expect(riderMarketplaceNeedsRefresh(old)).toBe(true);
-  });
-});
-
-describe('getRiderRefreshCost', () => {
-  it('returns 0 for null (free refresh needed)', () => {
-    expect(getRiderRefreshCost(null)).toBe(0);
-  });
-
-  it('returns premiumRefreshCost for recent timestamp', () => {
-    const recent = new Date(Date.now() - 60 * 60 * 1000);
-    expect(getRiderRefreshCost(recent)).toBe(riderMarketplaceConfig.premiumRefreshCost);
   });
 });
 

@@ -1240,14 +1240,6 @@ paths:
         '200': { description: 'Salary cost' }
 
   # ── Riders ───────────────────────────────────────────────────────────────────
-  /riders/marketplace:
-    get:
-      tags: [Riders]
-      summary: 'Browse rider marketplace'
-      security: [{ bearerAuth: [] }]
-      responses:
-        '200': { description: 'Marketplace riders' }
-
   /riders/free-agents:
     get:
       tags: [Riders]

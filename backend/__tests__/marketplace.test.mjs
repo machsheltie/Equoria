@@ -1,8 +1,12 @@
 /**
- * marketplace (groom/rider/trainer) — unit tests (Equoria-rr7)
+ * marketplace (groom/trainer) — unit tests (Equoria-rr7)
  *
- * Three marketplace services with identical structure: pure-function generators,
+ * Two marketplace services with identical structure: pure-function generators,
  * needsRefresh date comparison, getRefreshCost calculation. Only imports crypto.
+ *
+ * Equoria-cs5sh.9: the rider cases went with the private rider offers (Q-DESK-873 B,
+ * owner ruling 2026-12-18: riders are one shared pool). New riders are covered by
+ * modules/riders/__tests__/riderPool*.integration.test.mjs.
  */
 
 import { describe, it, expect } from '@jest/globals';
@@ -13,13 +17,6 @@ import {
   getRefreshCost,
   marketplaceConfig,
 } from '../modules/grooms/services/groomMarketplace.mjs';
-import {
-  generateRandomRider,
-  generateRiderMarketplace,
-  riderMarketplaceNeedsRefresh,
-  getRiderRefreshCost,
-  riderMarketplaceConfig,
-} from '../modules/riders/services/riderMarketplace.mjs';
 import {
   generateRandomTrainer,
   generateTrainerMarketplace,
@@ -149,61 +146,6 @@ describe('getRefreshCost — groom marketplace', () => {
 
   it('returns 0 for null lastRefresh', () => {
     expect(getRefreshCost(null)).toBe(0);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// generateRandomRider
-// ---------------------------------------------------------------------------
-describe('generateRandomRider', () => {
-  it('returns an object with required rider fields', () => {
-    const rider = generateRandomRider();
-    expect(typeof rider).toBe('object');
-    expect(rider).not.toBeNull();
-    // Should have some expected fields
-    expect(Object.keys(rider).length).toBeGreaterThan(0);
-  });
-
-  it('rider has a marketplaceId', () => {
-    const rider = generateRandomRider();
-    expect(rider).toHaveProperty('marketplaceId');
-  });
-});
-
-describe('generateRiderMarketplace', () => {
-  it('returns array of default size', () => {
-    const marketplace = generateRiderMarketplace();
-    expect(Array.isArray(marketplace)).toBe(true);
-    expect(marketplace).toHaveLength(riderMarketplaceConfig.defaultMarketplaceSize);
-  });
-
-  it('returns specified size', () => {
-    expect(generateRiderMarketplace(3)).toHaveLength(3);
-  });
-});
-
-describe('riderMarketplaceNeedsRefresh', () => {
-  it('returns true for null', () => {
-    expect(riderMarketplaceNeedsRefresh(null)).toBe(true);
-  });
-
-  it('returns true for old date', () => {
-    const old = new Date(Date.now() - 25 * 60 * 60 * 1000);
-    expect(riderMarketplaceNeedsRefresh(old)).toBe(true);
-  });
-
-  it('returns false for very recent date', () => {
-    expect(riderMarketplaceNeedsRefresh(new Date())).toBe(false);
-  });
-});
-
-describe('getRiderRefreshCost', () => {
-  it('returns 0 for null (refresh available)', () => {
-    expect(getRiderRefreshCost(null)).toBe(0);
-  });
-
-  it('returns premium cost for fresh marketplace', () => {
-    expect(getRiderRefreshCost(new Date())).toBe(riderMarketplaceConfig.premiumRefreshCost);
   });
 });
 

@@ -1,11 +1,8 @@
 /**
  * Rider Routes
- * All rider endpoints under /api/riders including marketplace sub-routes.
+ * All rider endpoints under /api/riders.
  *
  * Path summary:
- *   GET  /marketplace             → get marketplace listing
- *   POST /marketplace/hire        → hire a rider from marketplace
- *   POST /marketplace/refresh     → refresh marketplace listing
  *   GET  /roster-cap              → how many riders the player may hold
  *   GET  /user/:userId            → get user's hired riders
  *   GET  /assignments             → get all active assignments for current user
@@ -22,13 +19,8 @@ import { body, param, query, validationResult } from 'express-validator';
 import logger from '../../../utils/logger.mjs';
 import { staffLevels } from '../../../constants/staffLevels.mjs';
 import { riderPersonalities } from '../config/riderConfig.mjs';
-// Equoria-kyrqo: rate-limit the financial-mutation routes (hire + paid refresh).
+// Equoria-kyrqo: rate-limit the financial-mutation routes (hire + pay).
 import { mutationRateLimiter } from '../../../middleware/rateLimiting/rateLimiterCatalog.mjs';
-import {
-  getRiderMarketplace,
-  refreshRiderMarketplace,
-  hireRiderFromMarketplace,
-} from '../controllers/riderMarketplaceController.mjs';
 import {
   listFreeAgentRidersHandler,
   hireFreeAgentRider,
@@ -66,49 +58,13 @@ const handleValidationErrors = (req, res, next) => {
   next();
 };
 
-// ── Marketplace routes (must come before /:id to avoid conflicts) ────────────
-
-/**
- * GET /api/riders/marketplace
- * Returns the current marketplace listing for the authenticated user.
- */
-router.get('/marketplace', getRiderMarketplace);
+// ── Fixed paths (must come before /:id to avoid conflicts) ───────────────────
 
 /**
  * GET /api/riders/roster-cap
  * How many riders the player may hold (by stable level); the number the hire path enforces.
  */
 router.get('/roster-cap', getRiderRosterLimit);
-
-/**
- * POST /api/riders/marketplace/hire
- * Hire a rider from the marketplace.
- * Body: { marketplaceId: string }
- */
-router.post(
-  '/marketplace/hire',
-  mutationRateLimiter,
-  [
-    body('marketplaceId').notEmpty().withMessage('marketplaceId is required'),
-    handleValidationErrors,
-  ],
-  hireRiderFromMarketplace,
-);
-
-/**
- * POST /api/riders/marketplace/refresh
- * Refresh the marketplace listing.
- * Body: { force?: boolean }
- */
-router.post(
-  '/marketplace/refresh',
-  mutationRateLimiter,
-  [
-    body('force').optional().isBoolean().withMessage('force must be a boolean'),
-    handleValidationErrors,
-  ],
-  refreshRiderMarketplace,
-);
 
 // ── Riders-for-hire pool (owner ruling 2026-10-28, q177; Equoria-xlw03) ───────
 

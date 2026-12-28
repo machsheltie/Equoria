@@ -123,12 +123,12 @@ const lastNames = Object.freeze([
 
 const pickOne = list => list[Math.floor(Math.random() * list.length)];
 
-export const generateFirstName = () => pickOne(firstNames);
-export const generateLastName = () => pickOne(lastNames);
+const generateFirstName = () => pickOne(firstNames);
+const generateLastName = () => pickOne(lastNames);
 
 // Every new rider is a Rookie, so every bio is a newcomer's, and none names a discipline
 // (q283: disciplines are learned through growth).
-export function generateBio(firstName) {
+function generateBio(firstName) {
   const bios = [
     `${firstName} is new to competitive riding but brings natural talent and enthusiasm.`,
     `Fresh from training, ${firstName} is eager to prove themselves on the circuit.`,

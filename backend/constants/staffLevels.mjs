@@ -160,16 +160,16 @@ const legacyTiers = Object.freeze({
 
 /**
  * The star level of a marketplace offer cached before star levels existed: from its old
- * skill word and, inside a two-level trainer tier, its old session price. A rider or
- * groom offer, or a trainer offer with an unknown skill word, is a Rookie.
+ * skill word and, inside a two-level trainer tier, its old session price. A groom offer,
+ * or a trainer offer with an unknown skill word, is a Rookie.
  *
- * @param {'rider'|'trainer'|'groom'} staffType
+ * @param {'trainer'|'groom'} staffType
  * @param {string|null|undefined} skillLevel
  * @param {number|null|undefined} measure - the old trainer session price
  * @returns {string}
  */
 export function legacyStaffLevel(staffType, skillLevel, measure) {
-  if (staffType === 'rider' || staffType === 'groom') {
+  if (staffType === 'groom') {
     // Older groom offers are normalized by the G4 migration.
     return 'rookie';
   }
@@ -198,7 +198,7 @@ export function legacyStaffLevel(staffType, skillLevel, measure) {
  * carries only its old skill word (and, for a trainer, its old session price), which
  * places it on a level the same way the backfill placed hired staff (legacyStaffLevel).
  *
- * @param {'rider'|'trainer'|'groom'} staffType
+ * @param {'trainer'|'groom'} staffType
  * @param {{ starLevel?: string, skillLevel?: string }} offer
  * @param {number} [legacyMeasure] - see legacyStaffLevel; only read for an old offer
  * @returns {{ starLevel: string, fee: number }}
@@ -216,9 +216,9 @@ export function offerLevelAndFee(staffType, offer, legacyMeasure) {
  * star levels still advertises its old price in storage; the list must show the price
  * the hire charges, never the stale one.
  *
- * @param {'rider'|'trainer'|'groom'} staffType
+ * @param {'trainer'|'groom'} staffType
  * @param {Object} offer
- * @param {'weeklyRate'|'sessionRate'|'weeklyFee'} priceField
+ * @param {'sessionRate'|'weeklyFee'} priceField
  * @param {number} [legacyMeasure] - see legacyStaffLevel
  * @returns {Object}
  */

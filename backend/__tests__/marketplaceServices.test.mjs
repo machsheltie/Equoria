@@ -1,5 +1,5 @@
 /**
- * groomMarketplace + riderMarketplace + trainerMarketplace branch-coverage tests
+ * groomMarketplace + trainerMarketplace branch-coverage tests
  * (Equoria-jkht coverage sprint).
  *
  * All pure functions — no DB fixture required.
@@ -10,17 +10,15 @@
  *   needsRefresh — null → true; recent → false; stale → true
  *   getRefreshCost — needsRefresh=true → 0; needsRefresh=false → premiumRefreshCost
  *
- * riderMarketplace:
- *   generateRandomRider — rookie has experience=0 and no affinity hint (Equoria-xlw03)
- *   generateRiderMarketplace — starter rider at index 0
- *   riderMarketplaceNeedsRefresh — same 3 branches as groomMarketplace
- *   getRiderRefreshCost — same 2 branches
- *
  * trainerMarketplace:
  *   generateRandomTrainer — returns expected shape
  *   generateTrainerMarketplace — starter trainer at index 0 (patient/novice/Dressage)
  *   trainerMarketplaceNeedsRefresh — same 3 branches
  *   getTrainerRefreshCost — same 2 branches
+ *
+ * Equoria-cs5sh.9: the rider cases went with the private rider offers (Q-DESK-873 B,
+ * owner ruling 2026-12-18: riders are one shared pool). New riders are covered by
+ * modules/riders/__tests__/riderPool*.integration.test.mjs.
  */
 
 import { describe, it, expect } from '@jest/globals';
@@ -31,12 +29,6 @@ import {
   needsRefresh,
   getRefreshCost,
 } from '../modules/grooms/services/groomMarketplace.mjs';
-import {
-  riderMarketplaceConfig,
-  generateRiderMarketplace,
-  riderMarketplaceNeedsRefresh,
-  getRiderRefreshCost,
-} from '../modules/riders/services/riderMarketplace.mjs';
 import {
   trainerMarketplaceConfig,
   generateRandomTrainer,
@@ -121,72 +113,6 @@ describe('groomMarketplace — marketplaceConfig export', () => {
     // Owner ruling 2026-10-28 (q177): every new groom on the hiring list is a Rookie,
     // from the novice tier. Old contract: novice 40%.
     expect(generateRandomGroom().starLevel).toBe('rookie');
-  });
-});
-
-// ── riderMarketplace ──────────────────────────────────────────────────────────
-
-describe('riderMarketplace — generateRiderMarketplace', () => {
-  it('returns array of defaultMarketplaceSize riders', () => {
-    const marketplace = generateRiderMarketplace();
-    expect(marketplace).toHaveLength(riderMarketplaceConfig.defaultMarketplaceSize);
-  });
-
-  // Owner rulings 2026-10-29 (q282/q283): the rider skill word and the visible
-  // speciality are retired; star level is the only level. Old contract:
-  // skillLevel 'rookie', speciality 'Dressage'.
-  it('index 0 is always the starter rider (Rookie, methodical, no speciality)', () => {
-    const marketplace = generateRiderMarketplace();
-    const starter = marketplace[0];
-    expect(starter.starLevel).toBe('rookie');
-    expect(starter).not.toHaveProperty('skillLevel');
-    expect(starter.personality).toBe('methodical');
-    expect(starter).not.toHaveProperty('speciality');
-    expect(starter.experience).toBe(0);
-    // Equoria-xlw03 (owner rulings 2026-10-28): the old affinity hint is gone.
-    expect(starter).not.toHaveProperty('knownAffinities');
-  });
-
-  it('returns array of requested size', () => {
-    const marketplace = generateRiderMarketplace(4);
-    expect(marketplace).toHaveLength(4);
-  });
-});
-
-describe('riderMarketplace — riderMarketplaceNeedsRefresh', () => {
-  it('returns true for null lastRefresh', () => {
-    expect(riderMarketplaceNeedsRefresh(null)).toBe(true);
-  });
-
-  it('returns false for recent lastRefresh', () => {
-    const recent = new Date(Date.now() - 30 * 1000);
-    expect(riderMarketplaceNeedsRefresh(recent)).toBe(false);
-  });
-
-  it('returns true for stale lastRefresh', () => {
-    const stale = new Date(Date.now() - 48 * 60 * 60 * 1000);
-    expect(riderMarketplaceNeedsRefresh(stale)).toBe(true);
-  });
-});
-
-describe('riderMarketplace — getRiderRefreshCost', () => {
-  it('returns 0 when refresh available (null lastRefresh)', () => {
-    expect(getRiderRefreshCost(null)).toBe(0);
-  });
-
-  it('returns premiumRefreshCost when no free refresh', () => {
-    const recent = new Date(Date.now() - 30 * 1000);
-    expect(getRiderRefreshCost(recent)).toBe(riderMarketplaceConfig.premiumRefreshCost);
-  });
-});
-
-describe('riderMarketplace — riderMarketplaceConfig export', () => {
-  it('has expected constants', () => {
-    expect(riderMarketplaceConfig.defaultMarketplaceSize).toBe(6);
-    expect(riderMarketplaceConfig.premiumRefreshCost).toBe(50);
-    // Equoria-nawn5: weekly rates are now the star level's price (constants/staffLevels.mjs).
-    // Owner ruling 2026-10-29 (q282): no skill-word odds. Old contract: skillDistribution.rookie 45.
-    expect(riderMarketplaceConfig).not.toHaveProperty('skillDistribution');
   });
 });
 
