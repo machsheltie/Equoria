@@ -1,7 +1,7 @@
 /**
  * The Staff page keeps every name whole beside the longest pay warnings (Equoria-fg5s6).
  * Pay that drops under the name keeps a gap from it, and the page does not scroll sideways
- * (Equoria-w0x9k).
+ * (Equoria-w0x9k). At 320 px with large text the Pay buttons stay inside their row.
  *
  * A warning used to sit in the same unwrapping row as the name and the pay, so it squeezed the
  * name to "Nell A…" and pulled the pay column left. This is layout, so only a browser can see it.
@@ -214,7 +214,7 @@ test('staff names stay whole beside the longest pay warnings', async ({ browser 
     let wrappedBesideRoom = 0;
     for (const textSize of [16, 32]) {
       // 640 to 1023: the widths where the row is side by side and large text makes the pay wrap.
-      for (const width of [1280, 1366, 1440, 390, 640, 768, 1023]) {
+      for (const width of [1280, 1366, 1440, 320, 390, 640, 768, 1023]) {
         await openStaff(page, width, textSize);
         const groomRow = page.getByTestId(`staff-groom-${groomId}`);
         await expect(page.getByTestId(`pay-rider-${riderId}`)).toBeVisible();
