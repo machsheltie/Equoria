@@ -43,7 +43,6 @@ export function mountStableCards({ horses, trainable }: CardStable) {
   const now = Date.now();
   createRoot(page).render(
     <BrowserRouter>
-      <PageBackground src="/images/bg-stable.webp" />
       <div style={topBar} />
       <div style={{ marginRight: beside ? 320 : 0 }}>
         <StablePlate
@@ -63,6 +62,8 @@ export function mountStableCards({ horses, trainable }: CardStable) {
         </ul>
       </div>
       <BottomNav openRealm={null} onRealmClick={() => {}} />
+      {/* Last: the specs take the first div here for the top bar. */}
+      <PageBackground src="/images/bg-stable.webp" />
     </BrowserRouter>
   );
 }

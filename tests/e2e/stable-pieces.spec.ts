@@ -7,6 +7,10 @@
  * first horses in sight.
  *
  * No page holds them yet, so this mounts them beside the public sign-in page.
+ *
+ * The shell's ground, changed by Equoria-7ho8q.6.15. Old: the plain night with its
+ * sparkles is the ground of the shell. New: Stacey's painting lies behind the shell,
+ * which has no ground of its own (Q-DESK-1217 A).
  */
 import { test, expect, type Page } from '@playwright/test';
 import { screenName, type Screen } from './helpers/rosterPage';
@@ -146,17 +150,18 @@ test.describe('the end of the page, in the real shell', () => {
     expect(await footerMargin(page)).toBe('0px');
   });
 
-  test('the night with its sparkles is the ground of the shell', async ({ page }) => {
+  test("Stacey's painting of the stable lies behind the shell", async ({ page }) => {
     await open(page, { width: 1440, height: 900 }, 'careSideHarness', 'mountInShell', {
       horses: makeHorses(12),
       shows: [],
     });
-    const ground = await page
-      .locator('.full-width-shell')
-      .evaluate((shell) => getComputedStyle(shell).backgroundImage);
-    expect(ground).toContain('data:image/svg+xml');
-    expect(ground).toContain('linear-gradient');
-    expect(ground).not.toContain('.webp');
+    const shell = page.locator('.full-width-shell');
+    const ground = await shell.evaluate((part) => getComputedStyle(part).backgroundImage);
+    expect(ground).toBe('none');
+    await expect(shell.getByTestId('page-background')).toHaveCSS(
+      'background-image',
+      /bg-stable\.webp/
+    );
   });
 });
 

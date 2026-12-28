@@ -124,8 +124,9 @@ export function mountCareSide(stable: CareStable) {
   createRoot(page).render(
     <QueryClientProvider client={client}>
       <BrowserRouter>
-        <PageBackground src="/images/bg-stable.webp" />
         <Page {...stable} now={Date.now()} />
+        {/* Last: the specs take the first div here for the top bar. */}
+        <PageBackground src="/images/bg-stable.webp" />
       </BrowserRouter>
     </QueryClientProvider>
   );

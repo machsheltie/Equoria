@@ -10,6 +10,7 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Link, Route, Routes } from 'react-router';
 import { BottomNav } from '@/components/layout/BottomNav';
+import { PageBackground } from '@/components/layout/PageBackground';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { customBarnKeys } from '@/hooks/api/useCustomBarns';
 import { useHorses } from '@/hooks/api/useHorses';
@@ -183,12 +184,13 @@ export function mountStableTools(stable: ToolsStable) {
   document.body.append(page);
   createRoot(page).render(
     <>
-      <PageBackground src="/images/bg-stable.webp" />
       <div style={{ ...standIn, position: 'sticky', top: 0, height: 'var(--roster-pin-top)' }} />
       <ToolsPage {...stable} isWholePage />
       <BrowserRouter>
         <BottomNav openRealm={null} onRealmClick={() => {}} />
       </BrowserRouter>
+      {/* Last: the specs take the first div here for the top bar. */}
+      <PageBackground src="/images/bg-stable.webp" />
     </>
   );
 }

@@ -11,6 +11,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { BottomNav } from '@/components/layout/BottomNav';
+import { PageBackground } from '@/components/layout/PageBackground';
 import type { HorseCardData } from '@/lib/api-client';
 import { ledgerSortWords, type LedgerOrder } from '@/lib/rosterOrder';
 import { rosterStateRanks, rosterStates, type RosterTrainableHorse } from '@/lib/rosterStates';
@@ -146,10 +147,11 @@ export function mountStableList(stable: HarnessStable) {
   document.body.append(page);
   createRoot(page).render(
     <MemoryRouter>
-      <PageBackground src="/images/bg-stable.webp" />
       <div style={{ ...standIn, position: 'sticky', top: 0, height: 'var(--roster-pin-top)' }} />
       <StableList {...stable} />
       <BottomNav openRealm={null} onRealmClick={() => {}} />
+      {/* Last: the specs take the first div here for the top bar. */}
+      <PageBackground src="/images/bg-stable.webp" />
     </MemoryRouter>
   );
 }
