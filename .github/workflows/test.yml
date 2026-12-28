@@ -1288,6 +1288,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
+        with:
+          # Equoria-6ywww: the security suite includes __tests__/, so it runs
+          # destructiveMigrationTwoDeploysDoctrine, which reads commit history.
+          fetch-depth: 0
+          filter: 'blob:none'
 
       - name: Setup Node.js
         uses: actions/setup-node@v6

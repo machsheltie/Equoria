@@ -497,10 +497,12 @@ matrix jobs run at once, each on its own runner and database, with at
 most two Jest workers per job. `check-ci-shard-exclusivity.mjs` checks
 the full tracked inventory for overlaps, gaps and the exact quiet selection.
 
-Shard 3 alone checks out full commit history, without old file contents
-(`fullHistory: true` in the matrix; Equoria-6ywww), because the two-deploys
-suite reads it. A suite that needs history and moves to another shard takes
-the flag with it; `ciBackendShards.test.mjs` checks this for the two-deploys suite.
+Among the backend shards, shard 3 alone checks out full commit history, without
+old file contents (`fullHistory: true` in the matrix; Equoria-6ywww), because the
+two-deploys suite reads it. The Security Gate runs that suite too and checks out
+the same way. `ciBackendShards.test.mjs` fails if the suite file moves, if it
+moves to a shard without the flag, or if a workflow job that starts backend tests
+is not on its list.
 
 Each job must upload `coverage-shard-<n>`. Coverage Gate downloads those
 artifacts into separate directories. `backend/scripts/collect-ci-coverage.mjs`
