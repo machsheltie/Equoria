@@ -340,7 +340,7 @@ export function StaffActionLog({
             aria-label="Steward"
             value={actorId}
             onChange={(event) => setActorId(event.target.value)}
-            className="w-auto"
+            className="w-auto max-w-full"
             disabled={!actors.data}
             aria-busy={actors.isPending}
             options={[
@@ -356,7 +356,7 @@ export function StaffActionLog({
             aria-label="Action"
             value={capability}
             onChange={(event) => setCapability(event.target.value)}
-            className="w-auto"
+            className="w-auto max-w-full"
             options={actionOptions}
           />
           {actors.isError && (

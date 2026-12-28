@@ -36,6 +36,9 @@ import '@/styles/staffPremium.css';
 /** The most the server keeps for one player. */
 const mostTokens = 2147483647;
 
+/** A button that names its amount breaks onto two lines before it leaves a narrow screen. */
+const wraps = 'h-auto min-h-11 whitespace-normal';
+
 const lookupMessages = {
   400: 'Enter a username.',
   404: 'No player goes by that name.',
@@ -98,7 +101,13 @@ function GiveForm({ userId, player, onCheckinRequired }: PlayerProps & { player:
             />
           )}
         </FormField>
-        <Button type="submit" variant="secondary" pending={give.isPending} disabled={!ready}>
+        <Button
+          type="submit"
+          variant="secondary"
+          className={wraps}
+          pending={give.isPending}
+          disabled={!ready}
+        >
           {ready ? `Give ${tokenWords(tokens)}` : 'Give tokens'}
         </Button>
       </div>
@@ -131,7 +140,7 @@ function GiftRow({
         {!takenBack && balance > 0 && (
           <Button
             variant="secondary"
-            size="sm"
+            className={wraps}
             aria-describedby={wordsId}
             pending={takeBack.isPending}
             onClick={() => takeBack.mutate(gift.id)}
