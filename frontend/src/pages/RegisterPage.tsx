@@ -18,6 +18,7 @@ import {
 } from '../lib/validation-schemas';
 import { passwordPolicy } from '../lib/constants';
 import { registerRefusal } from '../lib/http/authErrorMessages';
+import { mustConfirmEmail } from '../lib/utils/mustConfirmEmail';
 import { useRegister } from '../hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { FormField, Input, PasswordInput } from '@/components/ui/form';
@@ -89,10 +90,15 @@ const RegisterPage: React.FC = () => {
       {
         // Equoria-nqky1: the account exists even when its session could not be
         // opened; the player then signs in instead of seeing a failed sign-up.
-        onSuccess: (data) =>
-          data?.sessionIssued === false
-            ? navigate('/login', { state: { accountReady: true } })
-            : navigate('/verify-email'),
+        onSuccess: (data) => {
+          if (data?.sessionIssued === false) {
+            navigate('/login', { state: { accountReady: true } });
+            return;
+          }
+          // Equoria-8czo4: a new account is unconfirmed; only the server's skip passes it by.
+          const mustConfirm = mustConfirmEmail({ emailVerified: false, ...data?.user });
+          navigate(mustConfirm ? '/verify-email' : '/onboarding');
+        },
         onError: (err) => {
           const { field, fieldMessage } = registerRefusal(err);
           if (field && fieldMessage) setValidationErrors({ [field]: fieldMessage });
