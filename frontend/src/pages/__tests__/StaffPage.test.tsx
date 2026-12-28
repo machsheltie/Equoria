@@ -28,7 +28,7 @@ import {
   trainer,
   serveStaff,
   type Line,
-} from '@/test/fixtures/staffPage';
+} from './staffPage.testHelpers';
 
 describe('StaffPage', () => {
   it('says when the groom and rider pay week ends (Q-DESK-1077 A)', async () => {
