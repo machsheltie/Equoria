@@ -10,17 +10,20 @@
  * side and the one button can be reached. Then two wins, two tabs, a refused save and a new visit.
  */
 import { test as base, expect, type Page } from '@playwright/test';
+import { seedOwnedHorse } from './fixtures/ownedHorses';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
 import { loadE2ePrisma } from './helpers/e2eTestStack.mjs';
 
 const dayMs = 24 * 60 * 60 * 1000;
 
-const test = base.extend<{ player: SeededPlayerSession }>({
+type Player = SeededPlayerSession & { showIds: number[] };
+
+const test = base.extend<{ player: Player }>({
   player: async ({ browser }, use) => {
-    const player = await createSeededPlayerSession(browser);
+    const player = { ...(await createSeededPlayerSession(browser)), showIds: [] as number[] };
     await use(player);
     const prisma = await loadE2ePrisma();
-    await prisma.show.deleteMany({ where: { name: { endsWith: player.username } } });
+    await prisma.show.deleteMany({ where: { id: { in: player.showIds } } });
     await player.context.close();
   },
 });
@@ -32,8 +35,45 @@ interface Win {
   daysAgo: number;
 }
 
+/**
+ * A finished Championship show under the name a real one carries. Show names are unique, so a
+ * week another run already holds is passed over for the one before it.
+ */
+async function createShow(discipline: string, settledAt: Date) {
+  const prisma = await loadE2ePrisma();
+  const monday = new Date(settledAt);
+  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+  for (let weeksBack = 0; ; weeksBack += 1) {
+    const week = new Date(monday.getTime() - weeksBack * 7 * dayMs).toLocaleDateString('en-US', {
+      timeZone: 'UTC',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
+    try {
+      return await prisma.show.create({
+        data: {
+          name: `${discipline} Championship, week of ${week}`,
+          showType: 'ridden',
+          discipline,
+          entryFee: 250,
+          prize: 0,
+          levelMin: 1,
+          levelMax: 999,
+          openDate: new Date(settledAt.getTime() - 7 * dayMs),
+          closeDate: settledAt,
+          runDate: settledAt,
+          status: 'completed',
+        },
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'P2002' || weeksBack >= 50) throw error;
+    }
+  }
+}
+
 /** Name the horse and give it a settled Championship title won by this player. */
-async function winChampionship(player: SeededPlayerSession, horseId: number, win: Win) {
+async function winChampionship(player: Player, horseId: number, win: Win) {
   const prisma = await loadE2ePrisma();
   const { discipline } = win;
   const settledAt = new Date(Date.now() - win.daysAgo * dayMs);
@@ -41,21 +81,8 @@ async function winChampionship(player: SeededPlayerSession, horseId: number, win
     where: { id: horseId },
     data: { name: win.name, imageUrl: win.imageUrl },
   });
-  const show = await prisma.show.create({
-    data: {
-      name: `${discipline} Championship, week of February 1 ${player.username}`,
-      showType: 'ridden',
-      discipline,
-      entryFee: 250,
-      prize: 0,
-      levelMin: 1,
-      levelMax: 999,
-      openDate: new Date(settledAt.getTime() - 7 * dayMs),
-      closeDate: settledAt,
-      runDate: settledAt,
-      status: 'completed',
-    },
-  });
+  const show = await createShow(discipline, settledAt);
+  player.showIds.push(show.id);
   const event = await prisma.horsePrestigeEvent.create({
     data: {
       horseId,
@@ -157,17 +184,14 @@ for (const { label, width, height, text, name } of [
 test('two wins, two tabs, a refused save and a new visit', async ({ player }, testInfo) => {
   const prisma = await loadE2ePrisma();
   const starter = await prisma.horse.findUniqueOrThrow({ where: { id: player.starterHorseId } });
-  const second = await prisma.horse.create({
-    data: {
-      name: 'Juniper',
-      sex: 'Mare',
-      dateOfBirth: starter.dateOfBirth,
-      age: starter.age,
-      breedId: starter.breedId,
-      userId: player.userId,
-    },
-  });
   await winChampionship(player, starter.id, moonflower);
+  // Through the real creation pipeline, after the rename so the horse list is read with it.
+  const second = await seedOwnedHorse(player, {
+    breedId: starter.breedId!,
+    name: 'Juniper',
+    sex: 'Mare',
+    age: 4,
+  });
   await winChampionship(player, second.id, {
     name: 'Juniper',
     imageUrl: '/images/breeds/abacoBarb/bloodbay.webp',
@@ -189,11 +213,14 @@ test('two wins, two tabs, a refused save and a new visit', async ({ player }, te
   await page.keyboard.press('Enter');
   await expect(sceneOf(page)).toContainText('Press Continue to try again', { timeout: 20_000 });
   await expect(sceneOf(page)).toHaveAccessibleName('Moonflower');
+  const goOn = sceneOf(page).getByRole('button', { name: 'Continue' });
+  await expect(goOn).toBeFocused();
   await page.screenshot({ path: testInfo.outputPath('scene-save-failed.png') });
   await page.unroute(seenPath);
 
   await page.keyboard.press('Enter');
   await expect(sceneOf(page)).toHaveAccessibleName('Juniper', { timeout: 20_000 });
+  await expect(goOn).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(sceneOf(page)).toHaveCount(0, { timeout: 20_000 });
   await expect(page).toHaveURL(/\/stable$/);
@@ -201,7 +228,10 @@ test('two wins, two tabs, a refused save and a new visit', async ({ player }, te
 
   // The other tab may still press: nothing breaks and nothing is shown twice.
   await otherTab.bringToFront();
-  await otherTab.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  // As a browser sends it: the event bubbles from the document to the window.
+  await otherTab.evaluate(() =>
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+  );
   await expect(sceneOf(otherTab)).toHaveCount(0, { timeout: 20_000 });
 
   const answered = page.waitForResponse('**/api/v1/championship-scenes');
