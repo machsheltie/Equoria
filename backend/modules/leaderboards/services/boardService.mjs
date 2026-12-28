@@ -419,9 +419,13 @@ export async function loadYourClubs(userId, period, options = {}) {
 /** A finished board, keeping only the players of a group, or the horses they own now. */
 const ofPlayers = (kind, records, playerIds) => {
   const ids = Prisma.join(playerIds);
-  const members =
-    kind === 'horse' ? Prisma.sql`SELECT h."id" FROM "horses" h WHERE h."userId" IN (${ids})` : ids;
-  return Prisma.sql`SELECT * FROM (${records}) AS "whole" WHERE "subjectId" IN (${members})`;
+  // Horses as ANY(ARRAY(...)), not IN (SELECT ...): Postgres carries the first into the
+  // board's own grouping, so it reads only these horses' results.
+  const inGroup =
+    kind === 'horse'
+      ? Prisma.sql`= ANY(ARRAY(SELECT h."id" FROM "horses" h WHERE h."userId" IN (${ids})))`
+      : Prisma.sql`IN (${ids})`;
+  return Prisma.sql`SELECT * FROM (${records}) AS "whole" WHERE "subjectId" ${inGroup}`;
 };
 
 /** Win percentage to one decimal place, for display only (ranking uses the exact ratio). */

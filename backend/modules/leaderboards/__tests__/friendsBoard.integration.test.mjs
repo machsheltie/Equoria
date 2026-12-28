@@ -289,7 +289,9 @@ describe('every board ranks only the viewer and their friends', () => {
   });
 
   it('pages within the group', async () => {
-    const second = await friendsReply(players.me, 'playerXp', '&limit=1&page=2');
+    // Its own address: boardUrl already asks for a limit, and two limits are not one.
+    const url = '/api/v1/leaderboards/boards/playerXp?scope=friends&limit=1&page=2';
+    const second = (await get(url, players.me)).body.data;
     expect(second.entries.map(e => [e.rank, e.ownerId])).toEqual([[2, players.me.id]]);
     expect([second.currentPage, second.totalPages, second.totalEntries]).toEqual([2, 3, 3]);
   });
