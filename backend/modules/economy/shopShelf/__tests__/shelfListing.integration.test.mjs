@@ -172,6 +172,71 @@ describe('two old records that share an id, one of them on a horse', () => {
   );
 });
 
+describe('a record that holds nothing (Equoria-pp0b6)', () => {
+  const gone = { status: 404, code: 'goodGone' };
+
+  it.each([
+    ['0', 0],
+    ['a negative number', -1],
+    ['text', '2'],
+    ['a fraction', 1.5],
+    ['null', null],
+    ['more than can be counted exactly', 2 ** 53],
+  ])(
+    'with a quantity of %s it is refused and not offered, and nothing is written',
+    async (_label, quantity) => {
+      const bad = craftedRecord(goodId, { quantity });
+      const seller = await player({ inventory: [bad] });
+      const before = await seller.settingsNow();
+
+      expect(answer(await seller.list(bad.id, 300))).toEqual(gone);
+
+      expect(await seller.pieces()).toEqual([]);
+      expect(await seller.settingsNow()).toEqual(before);
+      expect((await seller.tackShop()).sellable).toEqual([]);
+    },
+    60000,
+  );
+
+  it('a record with no quantity is still one piece', async () => {
+    const { quantity: _quantity, ...piece } = craftedRecord(goodId);
+    const seller = await player({ inventory: [piece] });
+    const offered = (await seller.tackShop()).sellable.map(item => item.inventoryItemId);
+    expect(offered).toEqual([piece.id]);
+
+    expect((await seller.list(piece.id, 300)).status).toBe(200);
+
+    expect(await seller.pieces()).toHaveLength(1);
+    expect(await seller.inventoryNow()).toEqual([]);
+  }, 60000);
+
+  it('ahead of a good one with the same id, the good one is listed', async () => {
+    const id = `1760000000000-${goodId}`;
+    const bad = craftedRecord(goodId, { id, quantity: 0 });
+    const good = craftedRecord(goodId, { id });
+    const seller = await player({ inventory: [bad, good] });
+    expect((await seller.tackShop()).sellable).toHaveLength(1);
+
+    expect((await seller.list(id, 300)).status).toBe(200);
+
+    expect(await seller.pieces()).toHaveLength(1);
+    expect(await seller.inventoryNow()).toEqual([bad]);
+    expect(answer(await seller.list(id, 300))).toEqual(gone);
+  }, 60000);
+
+  it('beside a worn one with the same id, the worn one is still refused as worn', async () => {
+    const id = `1760000000000-${goodId}`;
+    const bad = craftedRecord(goodId, { id, quantity: 0 });
+    const worn = craftedRecord(goodId, { id, equippedToHorseId: 7 });
+    const seller = await player({ inventory: [bad, worn] });
+
+    expect(answer(await seller.list(id, 300))).toEqual({ status: 409, code: 'pieceWorn' });
+
+    expect(await seller.pieces()).toEqual([]);
+    expect(await seller.inventoryNow()).toEqual([bad, worn]);
+  }, 60000);
+});
+
 describe('which goods the shops take', () => {
   it.each([
     ['a good with a home shop', { homeShop: 'tackShop' }, 'tackShop'],
