@@ -52,6 +52,7 @@ import {
   lockGroomsForPayTx,
   releaseGroomTx,
 } from './groomEngagementService.mjs';
+import { createGroomUnpaidNoticeTx } from './groomUnpaidNotice.mjs';
 import { getPayWeekEnd, isInPayWeek, payWeekKey } from './groomPayWeek.mjs';
 
 /** The status of the row that records the week a groom left for not being paid. */
@@ -147,6 +148,7 @@ async function weekIsCoveredTx(tx, groom, userId, payWeekStart) {
  * One pay row for a week nobody paid. Dated with the pay week it records, not the moment it was
  * written, so the week can always be read back off it (Equoria-bgdfb). `createdAt` is when the
  * player was told: the message is sent in the same transaction (Equoria-y4oni).
+ * Letting go writes it with no message; hiring back sends one (Equoria-w3w36).
  */
 export function recordUnpaidWeekTx(tx, { groom, userId, payWeekStart, status, now = new Date() }) {
   return tx.groomSalaryPayment.create({
@@ -363,6 +365,33 @@ async function settleGroomWeeksTx(tx, { groom, userId, payWeeks }, onWeek = () =
     outcome: 'cannotWork',
     notice: await nameLastDayTx(tx, { groom: current, userId, notice }),
   };
+}
+
+/**
+ * Tell a player who has just hired back a groom they still owe (Equoria-w3w36). Letting the groom
+ * go wrote the owed week with no message, and the hire itself marks the groom, so no settlement
+ * would send one. The caller has claimed the groom in this transaction and saved the mark.
+ *
+ * @param {Object} tx
+ * @param {{groom: {id: number, starLevel: string}, userId: string, unpaidSince: Date}} params
+ * @returns {Promise<{type: string, payload: Object}>} for the live nudge after commit
+ */
+export async function tellGroomHiredBackTx(tx, { groom, userId, unpaidSince }) {
+  const written = await createGroomUnpaidNoticeTx(tx, {
+    groomId: groom.id,
+    userId,
+    payWeekStart: unpaidSince,
+    fee: calculateWeeklyFee(groom),
+  });
+  return nameLastDayTx(tx, {
+    groom: { ...groom, feeUnpaidSince: unpaidSince },
+    userId,
+    notice: {
+      id: written.notificationId,
+      type: groomFeeUnpaidNotificationType,
+      payload: written.notificationPayload,
+    },
+  });
 }
 
 /** The live nudge for a stored notice, once its transaction has committed. Never throws. */

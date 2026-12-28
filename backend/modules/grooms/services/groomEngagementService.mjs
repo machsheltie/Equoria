@@ -63,6 +63,7 @@ import { createNotificationTx } from '../../../utils/notificationService.mjs';
 import { lockSystemAccountTx, systemAccountBurn } from '../../economy/index.mjs';
 import { checkGroomMayWork } from '../rules/groomWorkRules.mjs';
 import { groomNotGivenNoticeWhere } from './groomRetirementScheduleService.mjs';
+import { createGroomUnpaidNoticeTx, groomFeeUnpaidNotificationType } from './groomUnpaidNotice.mjs';
 import {
   ensureGrowthProfileTx,
   revealedGrowthViews,
@@ -86,8 +87,7 @@ export const engagementEndReasons = Object.freeze({
 
 /** The same reasons under the older name, for existing callers. */
 
-/** The player is told their groom cannot work until this week's fee is paid. */
-export const groomFeeUnpaidNotificationType = 'groomFeeUnpaid';
+export { groomFeeUnpaidNotificationType };
 
 /** The player is told the groom has left for the grooms-for-hire pool. */
 export const groomReleasedNotificationType = 'groomReleased';
@@ -483,31 +483,8 @@ export async function enterFeeGraceTx(tx, params) {
     return { entered: false, notificationId: null, notificationPayload: null };
   }
 
-  const groom = await tx.groom.findUnique({
-    where: { id: groomId },
-    select: { name: true },
-  });
-
-  const notificationPayload = {
-    groomId,
-    groomName: groom?.name ?? null,
-    weeklyFee: fee,
-    payWeekStart: payWeekStart.toISOString(),
-    // The consequence, stated in the payload rather than left to prose: the groom
-    // is still on staff, cannot work, and leaves if the next pay week arrives
-    // with this week still unpaid.
-    canWork: false,
-    graceWeeks: 1,
-  };
-
-  const notification = await createNotificationTx(
-    tx,
-    userId,
-    groomFeeUnpaidNotificationType,
-    notificationPayload,
-  );
-
-  return { entered: true, notificationId: notification.id, notificationPayload };
+  const notice = await createGroomUnpaidNoticeTx(tx, { groomId, userId, payWeekStart, fee });
+  return { entered: true, ...notice };
 }
 
 /**

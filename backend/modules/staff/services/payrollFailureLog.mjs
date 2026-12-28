@@ -17,7 +17,8 @@
  *
  * The settlement tries again every day and at each server start, so the same failure of the same
  * staff member, week and message is one row, not one a day (`once`, Equoria-y4oni). The job's own
- * run is recorded as failed each time all the same.
+ * run is recorded as failed each time all the same. A new version of the game starts a new row, so
+ * a fix that did not work shows; numbers in the message do not count (Equoria-w3w36).
  *
  * Writing is fail-soft: a failure log must never break the pass it describes.
  */
@@ -39,6 +40,27 @@ const maxStackLength = 8000;
 
 /** How many failures of one staff member are read, newest first. */
 export const payrollFailureReadLimit = 25;
+
+/** An error text without its numbers: a timeout that names its milliseconds is one failure. */
+const withoutNumbers = text => text.replace(/\d+/g, '#');
+
+/** Is this failure of the running version already on record? */
+async function alreadyRecorded(same, errorMessage) {
+  const rows = await prisma.cronRunLog.findMany({
+    where: {
+      jobName: payrollFailureJobName,
+      AND: Object.entries(same).map(([key, equals]) => ({ summary: { path: [key], equals } })),
+    },
+    select: { errorMessage: true, summary: true },
+  });
+  // Compared here: a commit that is null, as on a laptop, is no value to search JSON for.
+  const commitSha = deployedCommitSha();
+  return rows.some(
+    row =>
+      (row.summary?.commitSha ?? null) === commitSha &&
+      withoutNumbers(row.errorMessage ?? '') === withoutNumbers(errorMessage),
+  );
+}
 
 function describeError(error, message) {
   // Duck-typed, not instanceof: a Prisma error can come from another realm.
@@ -74,19 +96,11 @@ export async function recordPayrollFailure({
     const now = new Date();
     const { text, stack } = describeError(error, message);
     const errorMessage = text.slice(0, 2000);
-    if (once) {
-      const same = { staffType, staffId, userId, source, weekKey };
-      const recorded = await prisma.cronRunLog.findFirst({
-        where: {
-          jobName: payrollFailureJobName,
-          errorMessage,
-          AND: Object.entries(same).map(([key, equals]) => ({ summary: { path: [key], equals } })),
-        },
-        select: { id: true },
-      });
-      if (recorded) {
-        return;
-      }
+    if (
+      once &&
+      (await alreadyRecorded({ staffType, staffId, userId, source, weekKey }, errorMessage))
+    ) {
+      return;
     }
     await prisma.cronRunLog.create({
       data: {

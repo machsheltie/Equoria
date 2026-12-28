@@ -35,6 +35,11 @@ import { getRiderPayWeekStart, riderPayWeekKey } from '../services/riderPayWeek.
 import { listFreeAgentRiders, riderFreeAgentWhere } from '../services/riderFreeAgentPool.mjs';
 import { createNewcomerTx } from '../services/riderPoolNewcomers.mjs';
 import { riderDebtOnHireTx } from '../services/riderUnpaidService.mjs';
+import {
+  riderFeeUnpaidNotificationType,
+  tellRiderHiredBackTx,
+} from '../services/riderUnpaidNotice.mjs';
+import { finalizeNotificationAfterCommit } from '../../../utils/notificationService.mjs';
 
 const notAvailableMessage = 'That rider is not available for hire';
 const hiredAwayMessage = 'That rider was hired by someone else a moment ago.';
@@ -173,14 +178,25 @@ export async function hireFreeAgentRider(req, res) {
           });
           if (!paidThisWeek) {
             await tx.riderSalaryPayment.create({
-              data: { riderId, userId, amount: hiringCost, weekKey, status: 'paid' },
+              // Dated with the hire itself: the row's own default is the database's clock.
+              data: {
+                riderId,
+                userId,
+                amount: hiringCost,
+                weekKey,
+                paymentDate: hiredAt,
+                status: 'paid',
+              },
             });
           }
           // A player hiring back a rider they still owe cannot ride it until Pay Rider takes
           // the debt (q142, Equoria-tpxbu).
           const feeUnpaidSince = await riderDebtOnHireTx(tx, { riderId, userId, payWeekStart });
+          let unpaidNotice = null;
           if (feeUnpaidSince) {
             await tx.rider.update({ where: { id: riderId }, data: { feeUnpaidSince } });
+            const owed = { riderId, userId, unpaidSince: feeUnpaidSince };
+            unpaidNotice = await tellRiderHiredBackTx(tx, owed);
           }
           await recordTransactionTx(tx, {
             userId,
@@ -196,7 +212,7 @@ export async function hireFreeAgentRider(req, res) {
           if (locked.hiredAt === null) {
             await createNewcomerTx(tx, { personality: locked.personality });
           }
-          return { moneyAfter };
+          return { moneyAfter, unpaidNotice };
         }),
         { message: 'The riders for hire are busy right now, please retry in a moment.' },
       );
@@ -225,6 +241,9 @@ export async function hireFreeAgentRider(req, res) {
       throw txErr;
     }
 
+    if (result.unpaidNotice) {
+      finalizeNotificationAfterCommit(userId, riderFeeUnpaidNotificationType, result.unpaidNotice);
+    }
     logger.info(`[riderFreeAgentController] User ${userId} hired rider ${riderId} from the pool`);
     return res.status(201).json({
       success: true,

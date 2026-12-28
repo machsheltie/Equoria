@@ -157,7 +157,8 @@ describe('letting an unpaid rider go does not cancel the week for the same playe
     await ok(hire(player, rider), 201);
     await settle(player);
 
-    expect(await notices(player)).toBe(0);
+    // Old contract: no message. Equoria-w3w36 (Q-DESK-1156 A): hiring back someone owed sends it.
+    expect(await notices(player)).toBe(1);
     await expectOneWeekOwedThenPaid(player, rider, 800);
   });
 

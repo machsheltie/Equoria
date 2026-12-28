@@ -1153,8 +1153,33 @@
     },
     {
       "name": "readUnpaidRiderStates",
-      "files": ["backend/modules/riders/services/riderUnpaidService.mjs"],
+      "files": ["backend/modules/riders/services/riderUnpaidNotice.mjs"],
       "reason": "Equoria-y4oni: readUnpaidRiderStates(client, { userId, riders }): reads one player's pay rows for the riders it is handed; no writes."
+    },
+    {
+      "name": "createGroomUnpaidNoticeTx",
+      "files": ["backend/modules/grooms/services/groomUnpaidNotice.mjs"],
+      "reason": "Equoria-w3w36: createGroomUnpaidNoticeTx(tx, { groomId, userId, payWeekStart, fee }): reads the one groom named and writes one notice for that player."
+    },
+    {
+      "name": "writeRiderUnpaidNoticeTx",
+      "files": ["backend/modules/riders/services/riderUnpaidNotice.mjs"],
+      "reason": "Equoria-w3w36: writeRiderUnpaidNoticeTx(tx, { rider, userId, payWeekStart }): writes one notice for the player it is handed."
+    },
+    {
+      "name": "riderName",
+      "files": ["backend/modules/riders/services/riderUnpaidNotice.mjs"],
+      "reason": "Equoria-w3w36: riderName(rider): joins the names of the rider it is handed; no database."
+    },
+    {
+      "name": "unpaidRiderStateTx",
+      "files": ["backend/modules/riders/services/riderUnpaidNotice.mjs"],
+      "reason": "Equoria-w3w36: unpaidRiderStateTx(tx, rider, userId): reads one player's pay rows for the one rider handed; no writes."
+    },
+    {
+      "name": "nameLastDayTx",
+      "files": ["backend/modules/riders/services/riderUnpaidNotice.mjs"],
+      "reason": "Equoria-w3w36: nameLastDayTx(tx, { rider, userId, marked }): updates the one notice named in marked."
     },
     {
       "name": "requireStaffPaySettled",

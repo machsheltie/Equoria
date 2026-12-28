@@ -49,6 +49,8 @@ import {
   openEngagementTx,
 } from '../services/groomEngagementService.mjs';
 import { groomDebtOnHireTx } from '../services/groomLetGoPay.mjs';
+import { finalizeNotificationAfterCommit } from '../../../utils/notificationService.mjs';
+import { tellGroomHiredBackTx } from '../services/groomFeeArrearsService.mjs';
 // Fix round 3: the interleaving seam that makes the guarded claim's 409 refusal provable
 // without racing. No-op unless a test has armed it, and arming throws outside
 // NODE_ENV === 'test'. See groomHireRaceBarrier.mjs for why the pause sits OUTSIDE the
@@ -283,8 +285,11 @@ export async function hireFreeAgent(req, res) {
             userId,
             hiredAt,
           });
+          let unpaidNotice = null;
           if (owedSince) {
             await tx.groom.update({ where: { id: groomId }, data: { feeUnpaidSince: owedSince } });
+            const owed = { groom: { id: groomId, starLevel }, userId, unpaidSince: owedSince };
+            unpaidNotice = await tellGroomHiredBackTx(tx, owed);
           }
 
           await recordTransactionTx(tx, {
@@ -314,7 +319,7 @@ export async function hireFreeAgent(req, res) {
             },
           });
 
-          return { groom, hiringCost, moneyAfter };
+          return { groom, hiringCost, moneyAfter, unpaidNotice };
         }),
         { message: 'The marketplace is busy right now, please retry in a moment.' },
       );
@@ -343,6 +348,10 @@ export async function hireFreeAgent(req, res) {
       throw txErr;
     }
 
+    if (result.unpaidNotice) {
+      const { type, payload } = result.unpaidNotice;
+      finalizeNotificationAfterCommit(userId, type, payload);
+    }
     logger.info(
       `[groomFreeAgentController] User ${userId} hired free agent ${groomId} for $${hiringCost}`,
     );

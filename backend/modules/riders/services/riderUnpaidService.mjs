@@ -63,21 +63,22 @@ import {
 } from './riderPayWeek.mjs';
 import { returnRiderToPoolTx } from './riderFreeAgentPool.mjs';
 import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
+import { appliedTimeBackWindows, weekCosts, weekGivenBack } from '../../staff/index.mjs';
 import {
-  appliedTimeBackWindows,
-  lastDayToPay,
-  unpaidStates,
-  weekCosts,
-  weekGivenBack,
-} from '../../staff/index.mjs';
+  nameLastDayTx,
+  readUnpaidRiderStates,
+  riderArrearsOwedStatus,
+  riderFeeUnpaidNotificationType,
+  riderName,
+  unpaidRiderStateTx,
+  writeRiderUnpaidNoticeTx,
+} from './riderUnpaidNotice.mjs';
 
-/** The player is told this rider cannot ride until the week's pay is taken. */
-export const riderFeeUnpaidNotificationType = 'riderFeeUnpaid';
+export { readUnpaidRiderStates, riderArrearsOwedStatus, riderFeeUnpaidNotificationType };
+
 /** The player is told the rider has left after a full unpaid week. */
 export const riderReleasedNotificationType = 'riderReleased';
 
-/** A missed week still owed: collected with the next payday (owner q131). */
-export const riderArrearsOwedStatus = 'missed';
 /** A missed week collected with a later payday. */
 export const riderArrearsSettledStatus = 'arrearsSettled';
 /** A missed week forgiven because the rider left; the debt does not outlive the rider. */
@@ -121,47 +122,11 @@ export function hiredAfterPayWeek(rider, payWeekStart) {
   return (rider.hiredAt ?? rider.createdAt) >= getRiderPayWeekEnd(payWeekStart);
 }
 
-/**
- * What decides when each of these unpaid riders of one player leaves, by rider id (unpaidStates in
- * the staff module). One reading for the settlement, the message and the Staff page.
- */
-export async function readUnpaidRiderStates(client, { userId, riders }) {
-  const unpaid = riders.filter(rider => rider.feeUnpaidSince !== null);
-  if (unpaid.length === 0) {
-    return new Map();
-  }
-  const rows = await client.riderSalaryPayment.findMany({
-    where: {
-      riderId: { in: unpaid.map(rider => rider.id) },
-      // Whoever paid a week; the owed ones are this player's own.
-      OR: [{ status: 'paid' }, { status: riderArrearsOwedStatus, userId }],
-    },
-    select: { riderId: true, status: true, paymentDate: true, createdAt: true },
-  });
-  return unpaidStates(client, {
-    tableName: 'riders',
-    staff: unpaid.map(rider => ({
-      id: rider.id,
-      unpaidSince: rider.feeUnpaidSince,
-      hiredAt: rider.hiredAt ?? rider.createdAt,
-    })),
-    rows: rows.map(({ status, ...row }) => ({
-      ...row,
-      staffId: row.riderId,
-      paid: status === 'paid',
-    })),
-  });
-}
-const unpaidStateTx = async (tx, rider, userId) =>
-  (await readUnpaidRiderStates(tx, { userId, riders: [rider] })).get(rider.id);
-
 /** Did an outage time-back give this pay week back? Then nobody owes it (Equoria-xylza). */
 async function weekGivenBackTx(tx, payWeekStart) {
   const week = { start: payWeekStart, end: getRiderPayWeekEnd(payWeekStart) };
   return weekGivenBack(await appliedTimeBackWindows(week.start, tx), week);
 }
-
-const riderName = rider => `${rider.firstName} ${rider.lastName}`.trim();
 
 /**
  * Take the settlement's locks for one rider, in the order in this file's header, and read the
@@ -208,6 +173,7 @@ async function lockRiderForWeekEndTx(
 /**
  * One pay row for a week nobody paid, dated with that week's start. `createdAt` is when the player
  * was told: the message is sent in the same transaction (Equoria-y4oni).
+ * Letting go writes it with no message; hiring back sends one (Equoria-w3w36).
  */
 function recordUnpaidWeekTx(tx, { rider, userId, payWeekStart, status }) {
   return tx.riderSalaryPayment.create({
@@ -267,16 +233,7 @@ async function graceTx(tx, { rider, userId, payWeekStart, notify }) {
   if (!notify) {
     return { payload: null, noticeId: null };
   }
-  const payload = {
-    riderId: rider.id,
-    riderName: riderName(rider),
-    weeklyRate: hiredStaffFee(rider),
-    payWeekStart: payWeekStart.toISOString(),
-    canRide: false,
-    graceWeeks: 1,
-  };
-  const notice = await createNotificationTx(tx, userId, riderFeeUnpaidNotificationType, payload);
-  return { payload, noticeId: notice.id };
+  return writeRiderUnpaidNoticeTx(tx, { rider, userId, payWeekStart });
 }
 
 /**
@@ -335,7 +292,7 @@ async function settleLockedRiderTx(
   // Marked for this very week with no row for it (a time-back moved an older week's mark here): it
   // went unpaid as well, so it is owed too, as for a groom. The rider stays: the mark is not from
   // an earlier week.
-  if (allowLeave && weekCosts(await unpaidStateTx(tx, rider, userId), payWeekStart)) {
+  if (allowLeave && weekCosts(await unpaidRiderStateTx(tx, rider, userId), payWeekStart)) {
     const payload = await leaveTx(tx, { rider, userId, payWeekStart, notify, now });
     return { outcome: 'leftRoster', payload };
   }
@@ -343,18 +300,6 @@ async function settleLockedRiderTx(
   // notice. A failed pass (not the player's fault) never releases.
   await recordUnpaidWeekTx(tx, { rider, userId, payWeekStart, status: riderArrearsOwedStatus });
   return { outcome: 'stillUnpaid', payload: null };
-}
-
-/**
- * Name the last day to pay in a "not paid" notice just written. It depends on the weeks settled
- * with it, so it is worked out after the last of them.
- */
-async function nameLastDayTx(tx, { rider, userId, marked }) {
-  const now = new Date();
-  const lastDay = lastDayToPay(await unpaidStateTx(tx, rider, userId), { now, settledAt: now });
-  const payload = { ...marked.payload, lastDayToPay: lastDay };
-  await tx.notification.update({ where: { id: marked.noticeId }, data: { payload } });
-  return { ...marked, payload };
 }
 
 /**

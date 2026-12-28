@@ -66,7 +66,8 @@ describe('let go and hired back by the same player', () => {
     expect(await moneyOf(player)).toBe(900); // the hire's own price, unchanged
     await job(player);
 
-    expect(await notices(player)).toBe(0);
+    // Old contract: no message. Equoria-w3w36 (Q-DESK-1156 A): hiring back someone owed sends it.
+    expect(await notices(player)).toBe(1);
     await expectOnlyEndedWeekOwed(player, groom);
     const { hiredDate } = await groomRow(groom);
     expect(hiredDate.getTime()).toBe((await openEngagement(groom)).startedAt.getTime());

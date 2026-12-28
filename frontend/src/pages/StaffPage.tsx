@@ -134,8 +134,8 @@ const leavesNote = (name: string, laterDay: string | null) => (
 );
 
 /** The same at the top of the page, for one whose last day is not this week's Saturday. */
-const leavesLater = (name: string, work: 'work' | 'ride', laterDay: string | null) => (
-  <p key={`${work}-${name}`}>
+const leavesLater = (id: number, name: string, work: 'work' | 'ride', laterDay: string | null) => (
+  <p key={`${work}-${id}`}>
     <span className="font-semibold">{name}</span> cannot {work} until paid, and leaves your stable
     if still unpaid after {laterDay}.
   </p>
@@ -273,11 +273,12 @@ const StaffPage: React.FC = () => {
   const leavingLater = [
     ...unpaidGrooms
       .filter((groom) => groomLaterDay(groom.id))
-      .map((groom) => leavesLater(groom.name, 'work', groomLaterDay(groom.id))),
+      .map((groom) => leavesLater(groom.id, groom.name, 'work', groomLaterDay(groom.id))),
     ...unpaidRiders
       .filter((rider) => riderLaterDay(rider.id))
       .map((rider) =>
         leavesLater(
+          rider.id,
           rider.name || `${rider.firstName} ${rider.lastName}`,
           'ride',
           riderLaterDay(rider.id)
