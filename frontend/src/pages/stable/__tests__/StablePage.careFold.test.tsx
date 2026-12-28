@@ -4,7 +4,7 @@
  * collapsible as it eats up space").
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   beside,
@@ -16,6 +16,7 @@ import {
   open,
   player,
   screenIs,
+  seen,
   serve,
   sheet,
 } from './stablePageHelpers';
@@ -122,6 +123,54 @@ describe("folding Tonight's Care", () => {
     await openPage();
     await user.dblClick(hide()!);
     expect(show()).toBeInTheDocument();
+  });
+});
+
+describe('a second press as it opens again (Equoria-f0wo0)', () => {
+  const at = { clientX: 1238, clientY: 215 };
+  const pressAt = (target: Element, detail: number, place = at) => {
+    fireEvent.mouseDown(target, { detail, ...place });
+    fireEvent.click(target, { detail, ...place });
+  };
+  const wait = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+  /** The strip pressed once: the vet's link now stands under the pointer. */
+  async function opened() {
+    serve({ horses: [horse(1, 'Aster', { displayedHealth: 'Bad', vetHealth: 'Bad' })] });
+    open();
+    await waitFor(() => expect(hide()).toBeInTheDocument());
+    await press(hide());
+    pressAt(show()!, 1);
+    expect(hide()).toBeInTheDocument();
+    return care()
+      .getAllByRole('link')
+      .find((link) => link.getAttribute('href')?.startsWith('/vet'))!;
+  }
+
+  it('is no press of the vet link when it is a slow double click', async () => {
+    const vet = await opened();
+    await wait(470); // Windows lets half a second pass between the two
+    pressAt(vet, 2);
+    expect(seen.address).toBe('/');
+  });
+
+  it('is no press of the vet link when the pointer has not moved', async () => {
+    const vet = await opened();
+    await wait(700);
+    pressAt(vet, 1);
+    expect(seen.address).toBe('/');
+  });
+
+  it('follows the vet link once the player has moved to it, or a moment later', async () => {
+    const vet = await opened();
+    await wait(450);
+    pressAt(vet, 1, { clientX: 1200, clientY: 215 });
+    expect(seen.address).toBe('/vet?horseId=1');
+    cleanup();
+
+    const again = await opened();
+    await wait(1050);
+    pressAt(again, 1);
+    expect(seen.address).toBe('/vet?horseId=1');
   });
 });
 

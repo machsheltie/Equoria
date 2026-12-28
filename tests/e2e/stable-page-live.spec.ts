@@ -65,6 +65,43 @@ test('an old /stable link opens the same page with all that was in it, and Back 
   await expect(page).toHaveURL('/bank');
 });
 
+test("opening Tonight's Care again, a second press never follows the link that comes under the pointer", async ({
+  page,
+  few,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, few);
+  const fold = (word: string) =>
+    page.getByRole('button', { name: `${word} Tonight's Care and the Almanac` });
+  const link = page.locator('.care-side .care-row__link').first();
+  const box = (await link.boundingBox())!;
+  const place = { x: box.x + box.width - 6, y: box.y + box.height / 2 };
+  const pressAt = async (clickCount: number) => {
+    await page.mouse.down({ clickCount });
+    await page.mouse.up({ clickCount });
+  };
+  // A slow double click, as Windows still counts one; then two presses of their own.
+  for (const [pause, count] of [
+    [440, 2],
+    [600, 1],
+  ]) {
+    await fold('Hide').click();
+    await expect(fold('Show')).toBeVisible();
+    await page.waitForTimeout(450);
+    await page.mouse.move(place.x, place.y);
+    await pressAt(1);
+    await expect(fold('Hide')).toBeVisible();
+    await page.waitForTimeout(pause);
+    await pressAt(count);
+    await page.waitForTimeout(300);
+    await expect(page).toHaveURL('/');
+    await expect(fold('Hide')).toBeVisible();
+  }
+  await page.waitForTimeout(1000);
+  await link.click();
+  await expect(page).not.toHaveURL('/');
+});
+
 test('Back to an old /stable address gives back its own place, not a newer visit at the same address', async ({
   page,
   few,
