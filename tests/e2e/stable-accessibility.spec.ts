@@ -576,7 +576,8 @@ for (const [what, size, text] of [
   ['double text on a phone', phone, 32],
 ] as const) {
   for (const state of states) {
-    if (state.only && size.width >= 1200) continue;
+    // The fold button stands beside the horses, from 1200 px; the sheet opens below that.
+    if (state.only && state.only.width >= 1200 !== size.width >= 1200) continue;
     test(`${what}, ${state.name}: nothing is cut off or slides sideways`, async ({ page }) => {
       if (text > 16) await setTextSize(page, text);
       await reach(page, state, size);
