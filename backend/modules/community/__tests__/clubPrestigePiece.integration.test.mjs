@@ -84,7 +84,7 @@ describe('an eligible member', () => {
       quarter,
       madeById: member.id,
       ownerId: member.id,
-      madeAt: expect.any(Date),
+      madeAt: piece.madeAt,
       price: null,
       listedAt: null,
       shown: false,
