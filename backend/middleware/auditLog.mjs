@@ -296,12 +296,12 @@ export const globalAuditTrail = (req, res, next) => {
   }
 
   const startTime = Date.now();
-  let finished = false;
+  let statusCode = 0; // 0: the game has not finished answering
+  let closed = false;
   let saved = null;
 
   // Fire-and-forget: storeAuditLog is fail-soft and never throws.
   const persist = () => {
-    const statusCode = res.writableEnded ? res.statusCode : 0; // 0: not answered yet
     const entry = {
       timestamp: new Date(),
       userId: req.user?.id ?? null,
@@ -327,26 +327,34 @@ export const globalAuditTrail = (req, res, next) => {
     saved = storeAuditLog(entry, saved);
   };
 
+  // The game has answered once a route ends its answer, not when the headers go out (an answer
+  // sent in pieces can still break off) nor when the last byte is handed over (compression does
+  // that later, and never for a client who left). So this needs the `end` that routes call:
+  // app.mjs mounts the compression first.
+  const { end } = res;
+  res.end = function endAnswer(...args) {
+    const result = end.apply(this, args);
+    if (!statusCode) {
+      ({ statusCode } = res);
+      if (closed) {
+        persist();
+      }
+    }
+    return result;
+  };
+
   // `finish` fires for normal responses; `close` covers aborted connections so
   // an attacker cannot evade the trail by killing the socket mid-response. The
   // game may still be working on such a request: the row written at once is then
   // completed, with the player and the status, when the game answers.
   res.on('finish', () => {
-    finished = true;
+    closed = true;
     persist();
   });
   res.on('close', () => {
-    if (finished) {
-      return;
-    }
-    persist();
-    if (!res.writableEnded) {
-      const end = res.end;
-      res.end = function endAfterClose(...args) {
-        const result = end.apply(this, args);
-        persist();
-        return result;
-      };
+    if (!closed) {
+      closed = true;
+      persist();
     }
   });
 

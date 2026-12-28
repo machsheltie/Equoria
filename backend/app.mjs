@@ -21,8 +21,8 @@
  *   4. apiLimiter on /api/
  *   5. body parsing (json/urlencoded) → polluted-body → polluted-query guards
  *   6. cookieParser
- *   7. requestLogger → globalAuditTrail (audit after logging, before routes)
- *   8. doc headers → response optimization → resource/memory management
+ *   7. requestLogger → doc headers → compression → globalAuditTrail (audit after compression, before routes)
+ *   8. response optimization → resource/memory management
  *   9. routers (public → /api/v1/breeds → /api/v1/performance [admin-only] → admin → auth)
  *  10. static asset dirs → SPA/404 fallback
  *  11. errorRequestLogger → CSRF/body-security/global error handlers
@@ -282,6 +282,13 @@ app.use(cookieParser());
 // Request logging
 app.use(requestLogger);
 
+// Documentation headers
+app.use(addDocumentationHeaders());
+
+// Compression, before the audit trail: the trail notes when a route ends its answer, which
+// compression passes on only later (Equoria-8lbew).
+app.use(createCompressionMiddleware());
+
 // Equoria-jw10w (OWASP A09): global DB-backed audit trail. Mounted ONCE here
 // so coverage of sensitive mutating routes (auth, financial, breeding,
 // training, admin, grooms) is enforced by construction — not opt-in per
@@ -291,11 +298,7 @@ app.use(requestLogger);
 // an audit-write error never breaks the request.
 app.use(globalAuditTrail);
 
-// Documentation headers
-app.use(addDocumentationHeaders());
-
 // Response optimization middleware
-app.use(createCompressionMiddleware());
 app.use(responseOptimization());
 app.use(paginationMiddleware());
 app.use(performanceMonitoring());
