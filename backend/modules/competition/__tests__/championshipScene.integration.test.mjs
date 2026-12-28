@@ -1,0 +1,293 @@
+/**
+ * The scene of a horse's first Championship win (Equoria-km1aw; Q-DESK-1165 A, 1222 A, 1223 A).
+ *
+ * Real app, JWT, CSRF and database, no mocks. Every title here is written by the settlement's own
+ * recordHorsePrestigeTx, from a field with its placings and the owners at the run.
+ */
+
+import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { randomBytes } from 'node:crypto';
+import request from 'supertest';
+
+import app from '../../../app.mjs';
+import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
+import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
+import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
+import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { createTestHorse, cleanupTestHorses } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { competitionDateOfBirth } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
+import { recordHorsePrestigeTx } from '../../horses/index.mjs';
+import { majorEventColumns } from './helpers/prestigeRankFixtures.mjs';
+
+const prefix = 'TestFixture-km1aw';
+const origin = 'http://localhost:3000';
+const dayMs = 24 * 60 * 60 * 1000;
+const uid = () => randomBytes(5).toString('hex');
+
+const userIds = [];
+const horseIds = [];
+const showIds = [];
+const cleanup = createCleanupTracker();
+let csrf;
+let rivals;
+
+async function makeUser(data = {}) {
+  const tag = uid();
+  const user = await prisma.user.create({
+    data: {
+      emailVerified: true,
+      email: `${prefix}-${tag}@test.local`,
+      username: `km1aw${tag}`,
+      password: 'irrelevant-hash',
+      firstName: 'Ribbon',
+      lastName: 'Winner',
+      money: 1000,
+      ...data,
+    },
+  });
+  userIds.push(user.id);
+  return user;
+}
+
+const makeHorse = (userId, name, data = {}) =>
+  createTestHorse(
+    prisma,
+    {
+      name: `${prefix}-${name}-${uid()}`,
+      sex: 'Mare',
+      dateOfBirth: competitionDateOfBirth(),
+      age: 7,
+      userId,
+      ...data,
+    },
+    horseIds,
+  );
+
+/**
+ * A show `horse` won while `ownerId` owned it, with its Prestige recorded as settlement does.
+ * `rivalCount` 4 makes a field of five horses and five owners, the smallest that gives a title.
+ */
+async function winShow(
+  horse,
+  ownerId,
+  { eventClass = 'championship', discipline = 'Dressage', daysAgo = 1, rivalCount = 4, staged = false } = {},
+) {
+  const settledAt = new Date(Date.now() - daysAgo * dayMs);
+  const show = await prisma.show.create({
+    data: {
+      name: `${prefix}-${discipline}-${uid()}`,
+      showType: 'ridden',
+      discipline,
+      entryFee: 250,
+      prize: 0,
+      levelMin: 1,
+      levelMax: 999,
+      openDate: new Date(settledAt.getTime() - 7 * dayMs),
+      closeDate: settledAt,
+      runDate: settledAt,
+      status: 'completed',
+      ...(staged ? { stagedOrdering: [{ horseId: horse.id, placement: 1 }] } : {}),
+      ...majorEventColumns({ eventClass, showType: 'ridden', discipline }),
+    },
+  });
+  showIds.push(show.id);
+  const field = [
+    { horseId: horse.id, ownerId, placement: 1, runOwnerId: ownerId, ranAt: settledAt },
+    ...rivals.slice(0, rivalCount).map(({ user, horse: rival }, i) => ({
+      horseId: rival.id,
+      ownerId: user.id,
+      placement: i + 2,
+      runOwnerId: user.id,
+      ranAt: settledAt,
+    })),
+  ];
+  await prisma.$transaction(tx => recordHorsePrestigeTx(tx, { show, field, horseId: horse.id, settledAt }));
+  return show;
+}
+
+const tokenOf = user => generateTestToken({ id: user.id, email: user.email, role: 'user' });
+
+async function scenesOf(user) {
+  const res = await request(app)
+    .get('/api/v1/championship-scenes')
+    .set('Origin', origin)
+    .set('Authorization', `Bearer ${tokenOf(user)}`);
+  expect(res.status).toBe(200);
+  expect(res.text).not.toContain('runOwner');
+  return res.body.data.scenes;
+}
+
+const horsesOf = async user => (await scenesOf(user)).map(({ horseId }) => horseId);
+
+const post = (user, path) =>
+  request(app)
+    .post(path)
+    .set('Origin', origin)
+    .set('Authorization', `Bearer ${tokenOf(user)}`)
+    .set('Cookie', csrf.cookieHeader)
+    .set('X-CSRF-Token', csrf.csrfToken)
+    .send({});
+
+const markSeen = (user, horseId) => post(user, `/api/v1/championship-scenes/${horseId}/seen`);
+
+const settingsOf = async user =>
+  (await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { settings: true } })).settings;
+
+beforeAll(async () => {
+  cleanup.add(() => prisma.show.deleteMany({ where: { id: { in: showIds } } }), 'shows');
+  cleanup.add(() => cleanupTestHorses(prisma, horseIds), 'horses');
+  cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'users');
+  csrf = await fetchCsrf(app);
+  rivals = [];
+  for (let i = 0; i < 4; i += 1) {
+    const user = await makeUser();
+    rivals.push({ user, horse: await makeHorse(user.id, `Rival${i}`) });
+  }
+}, 60000);
+
+afterAll(() => cleanup.run(), 60000);
+
+describe('the scene of a first Championship win', () => {
+  it('names the horse, its picture and the Championship, and waits until it is marked seen', async () => {
+    const player = await makeUser();
+    const horse = await makeHorse(player.id, 'Moonflower', { imageUrl: '/images/moonflower.webp' });
+    const show = await winShow(horse, player.id);
+
+    expect(await scenesOf(player)).toEqual([
+      expect.objectContaining({
+        horseId: horse.id,
+        horseName: horse.name,
+        imageUrl: '/images/moonflower.webp',
+        championshipName: show.name,
+      }),
+    ]);
+    // Not marked: a visit whose save failed shows it again.
+    expect(await horsesOf(player)).toEqual([horse.id]);
+
+    expect((await markSeen(player, horse.id)).status).toBe(200);
+    expect(await scenesOf(player)).toEqual([]);
+  });
+
+  it('may be marked from two tabs at once, and again later', async () => {
+    const player = await makeUser();
+    const horse = await makeHorse(player.id, 'TwoTabs');
+    await winShow(horse, player.id);
+
+    const both = await Promise.all([markSeen(player, horse.id), markSeen(player, horse.id)]);
+    expect(both.map(({ status }) => status)).toEqual([200, 200]);
+    expect((await markSeen(player, horse.id)).status).toBe(200);
+    expect(await scenesOf(player)).toEqual([]);
+  });
+
+  it('keeps every other setting, and both horses marked at the same moment', async () => {
+    const player = await makeUser({
+      settings: { lastWeeklyClaimDate: '2026-12-21', welcomeSeen: true },
+    });
+    const first = await makeHorse(player.id, 'First');
+    const second = await makeHorse(player.id, 'Second');
+    await winShow(first, player.id, { daysAgo: 2 });
+    await winShow(second, player.id, { daysAgo: 1 });
+    expect(await horsesOf(player)).toEqual([first.id, second.id]);
+
+    await Promise.all([markSeen(player, first.id), markSeen(player, second.id)]);
+    expect(await settingsOf(player)).toEqual({
+      lastWeeklyClaimDate: '2026-12-21',
+      welcomeSeen: true,
+      championshipScenesSeen: { [first.id]: true, [second.id]: true },
+    });
+    expect(await scenesOf(player)).toEqual([]);
+  });
+
+  it('leaves the second horse waiting when only the first was seen', async () => {
+    const player = await makeUser();
+    const first = await makeHorse(player.id, 'SeenOne');
+    const second = await makeHorse(player.id, 'WaitingOne');
+    await winShow(first, player.id, { daysAgo: 2 });
+    await winShow(second, player.id, { daysAgo: 1 });
+    await markSeen(player, first.id);
+    expect(await horsesOf(player)).toEqual([second.id]);
+  });
+
+  it('gives no second scene for a later Championship in another discipline', async () => {
+    const player = await makeUser();
+    const horse = await makeHorse(player.id, 'Twice');
+    const show = await winShow(horse, player.id, { daysAgo: 9 });
+    await winShow(horse, player.id, { discipline: 'Racing', daysAgo: 1 });
+    expect((await scenesOf(player)).map(scene => scene.championshipName)).toEqual([show.name]);
+
+    await markSeen(player, horse.id);
+    expect(await scenesOf(player)).toEqual([]);
+  });
+
+  it('stays with the seller after a real sale, also when the buyer wins the next one', async () => {
+    const seller = await makeUser();
+    const buyer = await makeUser({ money: 5000 });
+    const horse = await makeHorse(seller.id, 'Sold', { forSale: true, salePrice: 100 });
+    await winShow(horse, seller.id, { daysAgo: 2 });
+
+    const bought = await post(buyer, `/api/v1/marketplace/buy/${horse.id}`);
+    expect(bought.status).toBe(200);
+    const now = await prisma.horse.findUniqueOrThrow({ where: { id: horse.id } });
+    expect(now.userId).toBe(buyer.id);
+
+    await winShow(horse, buyer.id, { discipline: 'Racing', daysAgo: 1 });
+    expect(await scenesOf(buyer)).toEqual([]);
+    expect((await markSeen(buyer, horse.id)).status).toBe(404);
+    expect(await horsesOf(seller)).toEqual([horse.id]);
+
+    expect((await markSeen(seller, horse.id)).status).toBe(200);
+    expect(await scenesOf(seller)).toEqual([]);
+  });
+
+  it('writes nothing for a player who marks a horse whose scene is not theirs', async () => {
+    const player = await makeUser();
+    const stranger = await makeUser();
+    const horse = await makeHorse(player.id, 'NotYours');
+    await winShow(horse, player.id);
+    const before = await settingsOf(stranger);
+
+    expect(await scenesOf(stranger)).toEqual([]);
+    expect((await markSeen(stranger, horse.id)).status).toBe(404);
+    expect(await settingsOf(stranger)).toEqual(before);
+    expect(await horsesOf(player)).toEqual([horse.id]);
+  });
+
+  it.each([
+    ['a Championship too small for a title', { rivalCount: 3 }],
+    ['a Qualifier', { eventClass: 'qualifier' }],
+  ])('gives no scene for %s, and still gives it for the first title', async (_what, win) => {
+    const player = await makeUser();
+    const horse = await makeHorse(player.id, 'NoTitle');
+    const show = await winShow(horse, player.id, win);
+    expect(
+      await prisma.horsePrestigeEvent.count({
+        where: { showId: show.id, horseId: horse.id, placement: 1 },
+      }),
+    ).toBe(1);
+    expect(await scenesOf(player)).toEqual([]);
+    expect((await markSeen(player, horse.id)).status).toBe(404);
+
+    const titled = await winShow(horse, player.id, { daysAgo: 0 });
+    expect((await scenesOf(player)).map(scene => scene.championshipName)).toEqual([titled.name]);
+  });
+
+  it('waits until every placing of the show is paid', async () => {
+    const player = await makeUser();
+    const horse = await makeHorse(player.id, 'Unpaid');
+    const show = await winShow(horse, player.id, { staged: true });
+    expect(await scenesOf(player)).toEqual([]);
+    expect((await markSeen(player, horse.id)).status).toBe(404);
+
+    await prisma.show.update({ where: { id: show.id }, data: { stagedOrdering: Prisma.DbNull } });
+    expect(await horsesOf(player)).toEqual([horse.id]);
+  });
+
+  it('refuses a horse id it cannot read, and a visitor who is not signed in', async () => {
+    const player = await makeUser();
+    for (const id of ['0', 'abc', '1.5', '2147483648']) {
+      expect((await markSeen(player, id)).status).toBe(400);
+    }
+    const visitor = await request(app).get('/api/v1/championship-scenes').set('Origin', origin);
+    expect(visitor.status).toBe(401);
+  });
+});
