@@ -15,7 +15,8 @@
  *     `problems`; the horse's `colorGenotype` is never changed.
  *   - `readAppearanceGenomeRecord` checks a stored value before anyone uses it:
  *     `missing`, `unreadable`, `stale` (built from a different genotype or
- *     sex), `quarantined`, or `current`.
+ *     sex), `quarantined`, or `current`. A genome that disagrees with the
+ *     horse's genotype about brindle is `unreadable` (Equoria-cnrz2).
  *   - `appearanceGenomeWriteFields` is what every write of `colorGenotype`
  *     spreads into the same Prisma write, so both columns change together.
  *   - `buildGenomeNativeRecord` (Equoria-8xxnf.11) stores a genome that is
@@ -50,6 +51,7 @@ const genomeStatuses = new Set(['converted', 'genomeNative']);
  * them and loses nothing without them (Equoria-aferp).
  */
 const hairOnlyVariantIds = new Set(['CURLY_KRT25', 'CURLY_SP6']);
+const brindleVariantId = 'MBTPS2_BR1';
 const sexValues = new Set(['XX', 'XY', 'UNKNOWN']);
 const xxSexes = new Set(['Mare', 'Filly']);
 const xySexes = new Set(['Stallion', 'Colt']);
@@ -224,6 +226,30 @@ function shapeProblems(stored) {
   return problems;
 }
 
+/** Copies of brindle in a valid genome, on a known X chromosome or not. */
+function brindleCopies(genome) {
+  const { copies = [], unphasedCalls = [] } = genome.chromosomes.ECAX ?? {};
+  const isBrindle = call => call.variantId === brindleVariantId;
+  return (
+    copies.flatMap(copy => copy.phasedVariants).filter(isBrindle).length +
+    unphasedCalls.filter(isBrindle).reduce((sum, call) => sum + call.dosage, 0)
+  );
+}
+
+/**
+ * Whether a stored genome has the brindle copies its genotype gives. A genome
+ * without brindle has no X block at all, so a block that was lost looks like a
+ * healthy horse's; only this comparison tells them apart. Never throws.
+ */
+function brindleProblems(genome, colorGenotype, sexChromosomes) {
+  try {
+    const expected = fromLegacyColorGenotype(colorGenotype, { sexChromosomes }).genome;
+    return brindleCopies(genome) === brindleCopies(expected) ? [] : [{ code: 'brindleDisagrees' }];
+  } catch (error) {
+    return [{ code: 'conversionFailed', message: String(error?.message ?? error) }];
+  }
+}
+
 /**
  * Check a stored record against the horse it belongs to. Never throws.
  *
@@ -247,11 +273,13 @@ export function readAppearanceGenomeRecord(stored, { colorGenotype, sex }) {
   if (!sameSource) {
     return { state: 'stale', record: stored, problems: [] };
   }
-  return {
-    state: genomeStatuses.has(stored.status) ? 'current' : 'quarantined',
-    record: stored,
-    problems: [],
-  };
+  if (!genomeStatuses.has(stored.status)) {
+    return { state: 'quarantined', record: stored, problems: [] };
+  }
+  const disagreements = brindleProblems(stored.genome, colorGenotype, stored.sexChromosomes);
+  return disagreements.length > 0
+    ? { state: 'unreadable', record: null, problems: disagreements }
+    : { state: 'current', record: stored, problems: [] };
 }
 
 /** Every call as chromosome:variant:dosage, order-free. */
