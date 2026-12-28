@@ -1,0 +1,241 @@
+/**
+ * Premium Tokens in the Steward's Office, in a real browser (Equoria-li9s4.2).
+ *
+ * Every state a person can meet is reached through the real screen and server, and at each one the
+ * area must stay inside the screen with no words clipped or printed over each other: on a computer,
+ * on a phone, and on the narrowest phone with its text at double size. Only a browser can see that.
+ *
+ * No player route makes an Owner, sends a month's membership tokens or (until the shop takes a
+ * price) spends them, so those rows are written from this spec's own process into the test database
+ * (the topBarPlayer.ts pattern).
+ *
+ * With E2E_SHOTS_DIR set, each state is also saved there as pictures.
+ */
+
+import { randomUUID } from 'crypto';
+import path from 'path';
+import { test, expect, type Locator, type Page } from '@playwright/test';
+import { loadE2ePrisma } from './helpers/e2eTestStack.mjs';
+import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
+
+const names = { owner: 'Rowan_Steward', player: 'Moonrise', staff: 'Willow' };
+const sizes = [
+  { label: 'computer', width: 1366, height: 768, text: 16 },
+  { label: 'phone', width: 390, height: 844, text: 16 },
+  { label: 'narrow-double-text', width: 320, height: 700, text: 32 },
+];
+
+type Write = (_a: Record<string, unknown>) => Promise<unknown>;
+type FixturePrisma = {
+  user: { update: Write; deleteMany: Write };
+  staffActionLog: { deleteMany: Write };
+  staffTrustedDevice: { create: Write };
+  $transaction: <T>(_work: (_tx: unknown) => Promise<T>) => Promise<T>;
+};
+type Wallet = {
+  grantPremiumTokensTx: (_tx: unknown, _a: Record<string, unknown>) => Promise<unknown>;
+  spendPremiumTokensTx: (_tx: unknown, _a: Record<string, unknown>) => Promise<unknown>;
+};
+
+/** Sign the Owner in again, so the session carries the role, on a browser that has checked in. */
+async function signInCheckedIn(prisma: FixturePrisma, owner: SeededPlayerSession) {
+  const login = await owner.request.post('/api/v1/auth/login', {
+    data: { email: owner.email, password: 'Password123!' },
+  });
+  expect(login.ok(), `owner login: ${await login.text()}`).toBe(true);
+  const { hashDeviceToken, staffDeviceCookie, trustedDeviceTtlMs } =
+    await import('../../backend/modules/staff/services/staffCheckinService.mjs');
+  const token = `${randomUUID()}${randomUUID()}`;
+  await prisma.staffTrustedDevice.create({
+    data: {
+      userId: owner.userId,
+      tokenHash: hashDeviceToken(token),
+      expiresAt: new Date(Date.now() + trustedDeviceTtlMs),
+    },
+  });
+  await owner.context.addCookies([
+    { name: staffDeviceCookie, value: token, domain: 'localhost', path: '/', httpOnly: true },
+  ]);
+}
+
+/** What is wrong with the area as laid out. Empty when all is well. */
+function layoutProblems(area: Locator) {
+  return area.evaluate((root) => {
+    const problems: string[] = [];
+    const wider = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+    if (wider > 0) problems.push(`the page scrolls sideways by ${wider}px`);
+    const words = (el: Element) => el.textContent || el.getAttribute('aria-label') || el.tagName;
+    const shown = Array.from(
+      root.querySelectorAll<HTMLElement>('h2, h3, p, span, label, button, input')
+    ).filter((el) => el.getClientRects().length > 0 && el.getBoundingClientRect().width > 2);
+    for (const el of shown) {
+      const r = el.getBoundingClientRect();
+      if (r.left < -1 || r.right > document.documentElement.clientWidth + 1) {
+        problems.push(`off the screen: ${words(el)}`);
+      }
+      if (el.tagName !== 'INPUT' && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1) {
+        problems.push(`cut off: ${words(el)} (${el.clientWidth} of ${el.scrollWidth}px)`);
+      }
+    }
+    for (const [i, a] of shown.entries()) {
+      for (const b of shown.slice(i + 1)) {
+        if (a.contains(b) || b.contains(a)) continue;
+        const x = a.getBoundingClientRect();
+        const y = b.getBoundingClientRect();
+        const across = Math.min(x.right, y.right) - Math.max(x.left, y.left);
+        const down = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
+        if (across > 1 && down > 1) problems.push(`printed over: ${words(a)} and ${words(b)}`);
+      }
+    }
+    return problems;
+  });
+}
+
+async function lookAt(page: Page, where: Locator, state: string, problems: string[]) {
+  const client = await page.context().newCDPSession(page);
+  const shots = process.env.E2E_SHOTS_DIR;
+  for (const [index, size] of sizes.entries()) {
+    await client.send('Page.setFontSizes', { fontSizes: { standard: size.text } });
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await page.evaluate(() => document.fonts.ready);
+    await expect
+      .poll(() => page.evaluate(() => parseFloat(getComputedStyle(document.body).fontSize)))
+      .toBeGreaterThanOrEqual(size.text);
+    const found = await layoutProblems(where);
+    problems.push(...found.map((problem) => `${state}, ${size.label}: ${problem}`));
+    if (shots) {
+      // Tall enough for the whole area, between the bars that stay on the screen.
+      const tall = await where.evaluate((el) => el.getBoundingClientRect().height);
+      const height = Math.max(size.height, Math.ceil(tall) + (index === 2 ? 460 : 260));
+      await page.setViewportSize({ width: size.width, height });
+      await where.evaluate((el) =>
+        window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 120)
+      );
+      await page.waitForTimeout(600);
+      await page.screenshot({
+        path: path.join(shots, `${state}-${size.label}.png`),
+        animations: 'disabled',
+      });
+    }
+  }
+  await client.send('Page.setFontSizes', { fontSizes: { standard: 16 } });
+  await client.detach();
+  await page.setViewportSize({ width: sizes[0].width, height: sizes[0].height });
+}
+
+async function openOffice(page: Page) {
+  await page.goto('/steward', { waitUntil: 'domcontentloaded' });
+  const area = page.getByRole('region', { name: 'Premium Tokens', exact: true });
+  await expect(area).toBeVisible({ timeout: 30_000 });
+  return area;
+}
+
+async function find(area: Locator, username: string) {
+  await area.getByLabel("Player's username").fill(username);
+  await area.getByRole('button', { name: 'Find' }).click();
+}
+
+test('the Owner gives and takes back Premium Tokens, readable in every state', async ({
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const prisma = (await loadE2ePrisma()) as unknown as FixturePrisma;
+  const wallet =
+    (await import('../../backend/modules/economy/services/premiumTokenLedgerService.mjs')) as unknown as Wallet;
+  const made: SeededPlayerSession[] = [];
+  const account = async (username: string) => {
+    const session = await createSeededPlayerSession(browser, { username });
+    made.push(session);
+    return session;
+  };
+  try {
+    const owner = await account(names.owner);
+    const moon = await account(names.player);
+    const willow = await account(names.staff);
+    await prisma.user.update({ where: { id: owner.userId }, data: { role: 'owner' } });
+    await prisma.user.update({ where: { id: willow.userId }, data: { role: 'moderator' } });
+    await prisma.$transaction((tx) =>
+      wallet.grantPremiumTokensTx(tx, {
+        userId: moon.userId,
+        amount: 4,
+        source: 'membership',
+        operationKey: randomUUID(),
+      })
+    );
+    await signInCheckedIn(prisma, owner);
+
+    const problems: string[] = [];
+    const page = await owner.context.newPage();
+    await page.setViewportSize({ width: sizes[0].width, height: sizes[0].height });
+    let area = await openOffice(page);
+    const look = (state: string) => lookAt(page, area, state, problems);
+    await look('01-before-a-player');
+
+    await find(area, 'Nobody_by_this_name');
+    await expect(area.getByText('No player goes by that name.')).toBeVisible();
+    await look('02-no-such-player');
+
+    await find(area, names.player);
+    await expect(area.getByText(`${names.player} has 4 Premium Tokens.`)).toBeVisible();
+    await area.getByLabel('Tokens to give').fill('5');
+    await look('03-ready-to-give');
+
+    await area.getByRole('button', { name: 'Give 5 tokens' }).click();
+    await expect(area.getByText(`${names.player} has 9 Premium Tokens.`)).toBeVisible();
+    await expect(area.getByRole('button', { name: 'Take back 5 of 5' })).toBeVisible();
+    await look('04-just-given');
+
+    await prisma.$transaction((tx) =>
+      wallet.spendPremiumTokensTx(tx, {
+        userId: moon.userId,
+        price: 7,
+        source: 'picture',
+        operationKey: randomUUID(),
+      })
+    );
+    area = await openOffice(page);
+    await find(area, names.player);
+    await expect(area.getByRole('button', { name: 'Take back 2 of 5' })).toBeVisible();
+    await look('05-partly-spent');
+
+    await area.getByRole('button', { name: 'Take back 2 of 5' }).click();
+    await expect(area.getByText('Taken back: 2. Written off: 3.')).toBeVisible();
+    await expect(area.getByText(`${names.player} has no Premium Tokens.`)).toBeVisible();
+    await look('06-taken-back');
+
+    // A second tab gives first, so this tab's gift is refused.
+    const other = await owner.context.newPage();
+    const otherArea = await openOffice(other);
+    await find(otherArea, names.player);
+    await otherArea.getByLabel('Tokens to give').fill('3');
+    await otherArea.getByRole('button', { name: 'Give 3 tokens' }).click();
+    await expect(otherArea.getByText(`${names.player} has 3 Premium Tokens.`)).toBeVisible();
+    await other.close();
+    await area.getByLabel('Tokens to give').fill('3');
+    await area.getByRole('button', { name: 'Give 3 tokens' }).click();
+    await expect(area.getByText('This changed a moment ago. Look again.')).toBeVisible();
+    await expect(area.getByText(`${names.player} has 3 Premium Tokens.`)).toBeVisible();
+    await look('07-refused-changed-meanwhile');
+
+    await find(area, names.staff);
+    await expect(area.getByText('Tokens go only to player accounts.')).toBeVisible();
+    await look('08-refused-staff-account');
+
+    area = await openOffice(page);
+    const line = page.getByText(
+      `You took back 2 Premium Tokens from ${names.player} and wrote off 3`
+    );
+    await expect(line).toBeVisible();
+    await lookAt(page, page.locator('section').filter({ has: line }).last(), '09-record', problems);
+
+    expect(problems).toEqual([]);
+  } finally {
+    const ids = made.map((session) => session.userId);
+    try {
+      await prisma.staffActionLog.deleteMany({ where: { actorId: { in: ids } } });
+      await prisma.user.deleteMany({ where: { id: { in: ids } } });
+    } finally {
+      for (const session of made) await session.context.close();
+    }
+  }
+});
