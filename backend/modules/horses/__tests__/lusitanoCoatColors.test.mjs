@@ -4,8 +4,9 @@
  * Old contract: Z_Silver was n/n only (weight 1.0), so no Lusitano founder carried Silver. Avila et al. 2022 (PMC9498372,
  * Table 2) report molecular PMEL Silver in genotyped purebred Lusitanos, a submitted sample and not a breed census, so
  * Q-DESK-681 A gives one-copy Silver (Z/n) one very rare founder roll of about 1 in 200: n/n 0.995, Z/n 0.005. No
- * two-copy founder is seeded. W20 and double Cream stay out (game W20 semantics and a named Cr/Cr horse with a genotype
- * record are unconfirmed). Every other weight, the 55% Grey family (g/g 0.45, G/g 0.40, G/G 0.15) and the white markings
+ * two-copy founder is seeded. Double Cream stays out (a named Cr/Cr horse with a genotype record is unconfirmed).
+ * W20 (Equoria-0nmvf, Q-DESK-969 A, 2026-12-28; authorises changing this test). Old contract: w/w only.
+ * New contract: W20/w on 1 in 200 founders (w/w 0.995); it only adds white to the markings. Every other weight, the 55% Grey family (g/g 0.45, G/g 0.40, G/G 0.15) and the white markings
  * are unchanged.
  *
  * Every expected value is a hard-coded constant. Sampled streams use fixed arbitrary seeds. A tolerance is the smaller of
@@ -210,7 +211,8 @@ describe('Lusitano coat colors (Equoria-ah1vv)', () => {
     expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.96, 'n/Cr': 0.04 });
     expect(profile.alleleWeights.Prl_Pearl).toEqual({ 'n/n': 0.97, 'n/prl': 0.03 });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'D/nd1': 0.04, 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.71 });
-    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w']);
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w']);
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
     expect(profile.allowedAlleles.SB1_Sabino1).toEqual(['n/n']);
     expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);

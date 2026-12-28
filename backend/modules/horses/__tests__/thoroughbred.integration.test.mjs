@@ -1,4 +1,11 @@
-/** Thoroughbred seed parity and real pre-audit SQL replay (Equoria-6k2jc). */
+/**
+ * Thoroughbred seed parity and real pre-audit SQL replay (Equoria-6k2jc).
+ *
+ * W20 (Equoria-0nmvf, Q-DESK-969 A, 2026-12-28; authorises changing this test). Old contract: the row
+ * draws w/w at any roll, and this migration ends at the seed. New contract: W20/w at a high roll (1 founder in 200, not a
+ * white horse), and this migration ends at the row it was written for; the later one, tested in
+ * breedWhitePatterns.integration.test.mjs, brings that row to the seed.
+ */
 import { describe, expect, it } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -15,15 +22,27 @@ const migration = new URL(
 );
 const sql = readFileSync(migration, 'utf8');
 const oldWhite = { 'w/w': 0.999, 'W3/w': 0.001 };
-const oldProfile = { ...profile, alleleWeights: { ...profile.alleleWeights, W_DominantWhite: oldWhite } };
+// The row before and after this migration, written out here: a later migration moved the seed on.
+const rowWith = whiteWeights => ({
+  ...profile,
+  allowedAlleles: { ...profile.allowedAlleles, W_DominantWhite: ['w/w', 'W3/w'] },
+  alleleWeights: { ...profile.alleleWeights, W_DominantWhite: whiteWeights },
+});
+const oldProfile = rowWith(oldWhite);
+const correctedProfile = rowWith({ 'w/w': 1 });
 
 describe('Thoroughbred starter correction (Equoria-6k2jc)', () => {
-  it('has the full seed in the database and draws no dominant white at either boundary', async () => {
+  it('has the full seed in the database and draws no white horse at either boundary', async () => {
     const row = await prisma.breed.findUniqueOrThrow({ where: { name: 'Thoroughbred' } });
     expect(row.defaultTrait).toBe(defaultTrait);
     expect(row.breedGeneticProfile).toEqual(profile);
-    for (const roll of [0, 0.99999]) {
-      expect(generateGenotype(row.breedGeneticProfile, () => roll).W_DominantWhite).toBe('w/w');
+    for (const [roll, whitePair] of [
+      [0, 'w/w'],
+      [0.99999, 'W20/w'],
+    ]) {
+      const genotype = generateGenotype(row.breedGeneticProfile, () => roll);
+      expect(genotype.W_DominantWhite).toBe(whitePair);
+      expect(calculateBreedPhenotype(genotype, row.breedGeneticProfile, () => roll).isWhite).toBe(false);
     }
   });
 
@@ -47,7 +66,7 @@ describe('Thoroughbred starter correction (Equoria-6k2jc)', () => {
         for (let pass = 0; pass < 2; pass++) {
           expect(await tx.$executeRawUnsafe(sql)).toBe(pass === 0 ? 1 : 0);
           const updated = await tx.breed.findUniqueOrThrow({ where: { id } });
-          expect(updated.breedGeneticProfile).toEqual(profile);
+          expect(updated.breedGeneticProfile).toEqual(correctedProfile);
           expect(updated.defaultTrait).toBe(defaultTrait);
           expect(await tx.horse.findUniqueOrThrow({ where: { id: carrier.id } })).toEqual(carrier);
         }

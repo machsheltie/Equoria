@@ -29,6 +29,10 @@ export const expected = {
     ['G_Gray G/G', 1.5],
     ['Rn_Roan rn/rn', 95],
     ['Rn_Roan Rn/rn', 5],
+    // Equoria-0nmvf (Q-DESK-969 A, 2026-12-28; authorises changing this list). Old contract: w/w only. New contract:
+    // W20/w on 1 in 200 founders; it only adds white to the markings, so no coat share below moves.
+    ['W_DominantWhite w/w', 99.5],
+    ['W_DominantWhite W20/w', 0.5],
   ],
   flags: [],
   whole: [

@@ -244,9 +244,12 @@ describe('Menorquin horse coat colors and white markings (Equoria-27npk)', () =>
       'A+/a': 0.0005,
     });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
-    for (const locus of ['Cr_Cream', 'G_Gray', 'Rn_Roan', 'Z_Silver', 'Ch_Champagne', 'W_DominantWhite']) {
+    for (const locus of ['Cr_Cream', 'G_Gray', 'Rn_Roan', 'Z_Silver', 'Ch_Champagne']) {
       expect(Object.values(profile.alleleWeights[locus])).toEqual([1]);
     }
+    // W20 (Equoria-0nmvf, Q-DESK-969 A, 2026-12-28; authorises changing this test).
+    // Old contract: w/w 1. New contract: W20/w on 1 in 200 founders; it only adds white to the markings.
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
     expect(profile.shadeBias.Black).toEqual({ standard: 0.6, faded: 0.4 });
     expect(profile.shadeBias['Seal Brown']).toEqual(
       Object.fromEntries(['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'].map(key => [key, 0.167])),

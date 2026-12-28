@@ -33,8 +33,10 @@
  * so each share above is multiplied by 0.9875: pinto 21.725, gray 5.925, leopard 8.8875, roan, dun
  * and silver 1.975, champagne 0.9875; tobiano 11.85, frame overo 4.9375, sabino 6.6163. Sabino 1 stays
  * 0.067 (6.0 percent of 416 tested carry it, inside the cohort figure); Splash White 1 (17.1 percent of
- * 357 tested) and W20 (7.7 percent of 415 tested) stay out because Dot has no breed-wide estimate for
- * them (owners test flashy horses, bias unknown).
+ * 357 tested) stays out because Dot has no breed-wide estimate for it (owners test flashy horses, bias unknown).
+ * W20 (Equoria-0nmvf, Q-DESK-969 A, 2026-12-28; authorises changing this test). Old contract: no W20 (w/w 0.9875).
+ * New contract: W20/w on 1 in 200 founders (w/w 0.9825; 7.7 percent of 415 tested carry it). It only adds white to the
+ * markings, so W13 stays 1.25 percent and no share moves.
  *
  * Targets are hard-coded constants, never read from the seed under test. The family and shade fits
  * below were measured once over 3000000 seeded rolls of the new seed (sd under 0.03 points), as
@@ -212,10 +214,10 @@ describe('American Miniature Horse coat colors (Equoria-bgzgl, Equoria-tknio)', 
   const near = (stream, names, target, tolerance) =>
     expect([names, Math.abs(share(stream, names) * 100 - target) < tolerance]).toEqual([names, true]);
 
-  it('reads the seed and pins W13 at 1 in 80, with no other dominant white and no splash', () => {
+  it('reads the seed and pins W13 at 1 in 80 and W20 at 1 in 200, with no other dominant white and no splash', () => {
     expect(name).toBe('American Miniature Horse');
-    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W13/w']);
-    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.9875, 'W13/w': 0.0125 });
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W13/w', 'W20/w']);
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.9825, 'W13/w': 0.0125, 'W20/w': 0.005 });
     expect(profile.alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 0.933, 'SB1/n': 0.067 });
     expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
   });

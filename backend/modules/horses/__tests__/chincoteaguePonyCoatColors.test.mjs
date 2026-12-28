@@ -257,9 +257,14 @@ describe('Chincoteague pony coat colors (Equoria-owk1n, Equoria-ftq41)', () => {
     expect(scaled.buckskinWithSeal - fit.buckskinWithSeal).toBeCloseTo(0.225, 3);
   });
 
-  it('keeps the seed file to base color, cream, tobiano and splash: every other locus has one allowed pair', () => {
+  it('keeps the seed file to base color, cream, tobiano, splash and W20: every other locus has one allowed pair', () => {
+    // W20 (Equoria-0nmvf, Q-DESK-969 A, 2026-12-28; authorises changing this test).
+    // Old contract: w/w only. New contract: W20/w on 1 in 200 founders; it only adds white to the markings.
+    const open = ['E_Extension', 'A_Agouti', 'Cr_Cream', 'TO_Tobiano', 'SW_SplashWhite', 'W_DominantWhite'];
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w']);
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
-      if (!['E_Extension', 'A_Agouti', 'Cr_Cream', 'TO_Tobiano', 'SW_SplashWhite'].includes(locus)) {
+      if (!open.includes(locus)) {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }

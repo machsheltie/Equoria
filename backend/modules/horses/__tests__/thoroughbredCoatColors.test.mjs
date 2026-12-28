@@ -6,6 +6,10 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: three
  * bay and three chestnut shades, no Wild Bay, and seven even plain seal browns with Sealskin. New contract: every bay and
  * chestnut shade, a rare Wild Bay counted inside bay, and six even plain seal browns, because Sealskin needs cream.
+ *
+ * W20 (Equoria-0nmvf, Q-DESK-969 A, 2026-12-28; authorises changing this test). Old contract: founders draw w/w only.
+ * New contract: W20/w on 1 in 200 founders (w/w 0.995), in both founder paths. W20 only adds white to the markings, so no
+ * founder is a white horse and no coat share moves.
  */
 import { describe, expect, it } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -55,9 +59,9 @@ const coatTargets = {
 };
 
 describe('Thoroughbred founder and inherited white (Equoria-6k2jc)', () => {
-  it('keeps W3 out of the founder weights without reallocating it to another variant', () => {
-    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 1 });
-    expect(profile.allowedAlleles.W_DominantWhite).toContain('W3/w');
+  it('keeps W3 out of the founder weights, allowed for foals only, and gives W20 to 1 founder in 200', () => {
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W3/w', 'W20/w']);
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 1 });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.95, 'G/g': 0.05 });
   });
@@ -85,9 +89,15 @@ describe('Thoroughbred founder and inherited white (Equoria-6k2jc)', () => {
     }
   });
 
-  it.each([0, 0.99999])('draws no KIT white in either founder path at roll %s', roll => {
+  it.each([
+    [0, 'w/w'],
+    [0.99499, 'w/w'],
+    [0.99999, 'W20/w'],
+  ])('draws no white horse in either founder path at roll %s, only %s', (roll, whitePair) => {
     const rng = () => roll;
-    expect(generateGenotype(profile, rng).W_DominantWhite).toBe('w/w');
+    const genotype = generateGenotype(profile, rng);
+    expect(genotype.W_DominantWhite).toBe(whitePair);
+    expect(calculateBreedPhenotype(genotype, profile, rng).isWhite).toBe(false);
     const founder = generateFounderAppearanceGenome({
       breedName: name,
       breedGeneticProfile: profile,
@@ -98,7 +108,7 @@ describe('Thoroughbred founder and inherited white (Equoria-6k2jc)', () => {
     expect(founder.provenanceAdjustments).toEqual([]);
     expect(buildGenomeNativeRecord(founder.genome)).toMatchObject({
       status: 'built',
-      colorGenotype: { W_DominantWhite: 'w/w' },
+      colorGenotype: { W_DominantWhite: whitePair },
     });
   });
 
@@ -110,7 +120,7 @@ describe('Thoroughbred founder and inherited white (Equoria-6k2jc)', () => {
     }
   });
 
-  it('rolls the same base colors and shades with no dominant white or roan founders', () => {
+  it('rolls the same base colors and shades with no white horse or roan founders', () => {
     const genotypeRng = seededRng(20261211);
     const shadeRng = seededRng(20261212);
     // Equoria-j6cg4: 500,000 rolls, not 100,000. The tolerance is unchanged and now holds four sampling deviations.
@@ -124,7 +134,7 @@ describe('Thoroughbred founder and inherited white (Equoria-6k2jc)', () => {
       const coat = isGrey ? 'Grey' : colorName.replace('Liver Chestnut', 'Dark Chestnut');
       counts[coat] = (counts[coat] ?? 0) + 1;
     }
-    expect(whitePairs).toEqual(new Set(['w/w']));
+    expect(whitePairs).toEqual(new Set(['w/w', 'W20/w']));
     expect(Object.keys(counts).sort()).toEqual(Object.keys(coatTargets).sort());
     for (const [coat, percent] of Object.entries(coatTargets)) {
       expect(Math.abs((100 * counts[coat]) / rolls - percent)).toBeLessThan(shadeTolerance);

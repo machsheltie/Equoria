@@ -8,8 +8,9 @@
  *   Old contract: Sabino 1 SB1/n 0.08, Frame Overo O/n 0.03, Splash White 1 SW1/n 0.03.
  *   New contract: SB1/n 0.0135 (0 of 221 carry it; limit 1.35 percent), O/n 0.0213 (1 of 221; limit
  *   2.13 percent). SW1/n 0.03 stays (12 of 204 carry it, 5.88 percent, so 0.03 is already below).
- * Not changed, Dot has no breed-wide estimate: W20 (68 of 221 in the cohort, not in the profile),
- * Leopard Complex and Pattern 1 (pattern genes, not white-marking genes; 192 and 92 of 221 any copy).
+ * W20 (Equoria-0nmvf, Q-DESK-969 A, 2026-12-28; authorises changing this test). Old contract: no W20 (w/w 1).
+ *   New contract: W20/w on 1 in 200 founders (w/w 0.995; 68 of 221 in the cohort carry it). It never makes a white horse.
+ * Not changed, Dot has no breed-wide estimate: Leopard Complex and Pattern 1 (pattern genes, not white-marking genes; 192 and 92 of 221 any copy).
  * Breeding keeps any non-lethal genotype whose alleles belong to the breed.
  *
  * Targets are hard-coded percent of all starters. One stream of 400000 rolls on its own seed: every
@@ -67,7 +68,7 @@ describe('Appaloosa white-marking gene carrier rates (Equoria-62z0l)', () => {
     expect(profile.alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 0.9865, 'SB1/n': 0.0135 });
     expect(profile.alleleWeights.O_FrameOvero).toEqual({ 'n/n': 0.9787, 'O/n': 0.0213 });
     expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.97, 'SW1/n': 0.03 });
-    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 1.0 });
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
   });
 
   it('rolls Sabino 1 on 1.35 percent of starters (was 8)', () => {

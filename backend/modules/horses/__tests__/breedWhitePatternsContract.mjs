@@ -1,0 +1,65 @@
+/**
+ * The owner-ruled white pattern genes of 20 breeds (Equoria-0nmvf; Q-DESK-969 A: a gene that a lab study found in horses of
+ * the breed is on about 1 in 200 founders; Q-DESK-681 A: the same for a gene known from one or a few registered horses).
+ * Written out here, never read from the seed files under test. Used by breedWhitePatternsCoatColors.test.mjs and
+ * breedWhitePatterns.integration.test.mjs.
+ *
+ * Old contract: `before`. New contract: `after`. One copy only in a founder; foals may have two.
+ */
+const dominantWhite = 'W_DominantWhite';
+const none = { pairs: ['w/w'], weights: { 'w/w': 1 } };
+const w20Rarely = { pairs: ['w/w', 'W20/w'], weights: { 'w/w': 0.995, 'W20/w': 0.005 } };
+const w20Only = { [dominantWhite]: { before: none, after: w20Rarely } };
+
+export const whitePatternContract = {
+  Adaev: w20Only,
+  'American Miniature Horse': {
+    [dominantWhite]: {
+      before: { pairs: ['w/w', 'W13/w'], weights: { 'w/w': 0.9875, 'W13/w': 0.0125 } },
+      after: {
+        pairs: ['w/w', 'W13/w', 'W20/w'],
+        weights: { 'w/w': 0.9825, 'W13/w': 0.0125, 'W20/w': 0.005 },
+      },
+    },
+  },
+  Andalusian: w20Only,
+  Appaloosa: w20Only,
+  'Chincoteague pony': w20Only,
+  'Connemara pony': w20Only,
+  'Dutch Warmblood': w20Only,
+  Freiberger: w20Only,
+  'Gypsy horse': w20Only,
+  'Kazakh Horse': w20Only,
+  Knabstrupper: w20Only,
+  Kustanai: w20Only,
+  'Kyrgyz Horse': w20Only,
+  Lusitano: w20Only,
+  'Menorquín horse': w20Only,
+  'New Altai': w20Only,
+  Oldenburger: {
+    [dominantWhite]: {
+      before: none,
+      after: {
+        pairs: ['w/w', 'W20/w', 'W22/w'],
+        weights: { 'w/w': 0.99, 'W20/w': 0.005, 'W22/w': 0.005 },
+      },
+    },
+  },
+  Percheron: w20Only,
+  'Selle Français': {
+    ...w20Only,
+    TO_Tobiano: {
+      before: { pairs: ['to/to'], weights: { 'to/to': 1 } },
+      after: { pairs: ['to/to', 'TO/to'], weights: { 'to/to': 0.995, 'TO/to': 0.005 } },
+    },
+  },
+  Thoroughbred: {
+    [dominantWhite]: {
+      // W3/w stays allowed for foals of existing carriers and has no founder weight.
+      before: { pairs: ['w/w', 'W3/w'], weights: { 'w/w': 1 } },
+      after: { pairs: ['w/w', 'W3/w', 'W20/w'], weights: { 'w/w': 0.995, 'W20/w': 0.005 } },
+    },
+  },
+};
+
+export const whitePatternBreeds = Object.keys(whitePatternContract);

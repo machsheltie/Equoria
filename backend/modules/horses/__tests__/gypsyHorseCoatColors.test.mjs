@@ -503,8 +503,19 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
     }
   });
 
-  it('keeps the seed file to base color, cream, gray, tobiano, sabino and Snowdrop: every other locus has one allowed pair', () => {
-    const open = ['E_Extension', 'A_Agouti', 'Cr_Cream', 'G_Gray', 'TO_Tobiano', 'SB1_Sabino1', 'Sdp_Snowdrop'];
+  it('keeps the seed file to base color, cream, gray, tobiano, sabino, Snowdrop and W20: every other locus has one allowed pair', () => {
+    // W20 (Equoria-0nmvf, Q-DESK-969 A, 2026-12-28; authorises changing this test).
+    // Old contract: w/w only. New contract: W20/w on 1 in 200 founders; it only adds white to the markings.
+    const open = [
+      'E_Extension',
+      'A_Agouti',
+      'Cr_Cream',
+      'G_Gray',
+      'TO_Tobiano',
+      'SB1_Sabino1',
+      'Sdp_Snowdrop',
+      'W_DominantWhite',
+    ];
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
       if (!open.includes(locus)) {
         expect([locus, pairs.length]).toEqual([locus, 1]);
@@ -518,7 +529,8 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
     expect(profile.alleleWeights.Sdp_Snowdrop).toEqual({ 'n/n': 0.995, 'sdp/sdp': 0.005 });
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
-    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w']);
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w']);
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
     expect(Object.keys(profile.shadeBias).sort()).toEqual([
       'Bay',
       'Black',

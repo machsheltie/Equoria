@@ -263,7 +263,10 @@ describe('Connemara pony coat colors (Equoria-l3kbo)', () => {
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
     expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp']);
-    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w']);
+    // W20 (Equoria-0nmvf, Q-DESK-969 A, 2026-12-28; authorises changing this test).
+    // Old contract: w/w only. New contract: W20/w on 1 in 200 founders; it only adds white to the markings.
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w']);
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
   });
 });

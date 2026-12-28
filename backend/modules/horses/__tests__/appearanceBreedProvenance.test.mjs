@@ -305,6 +305,8 @@ describe('every gene a breed file rolls is allowed for that breed (Equoria-8xxnf
     const documented = [
       ...['KIT_W10', 'KIT_W22'].map(id => [id, 'American Paint Horse']),
       ...['KIT_W22', 'MITF_SW6'].map(id => [id, 'American Quarter Horse']),
+      // Equoria-0nmvf (Q-DESK-681 A, 2026-12-28; authorises this line). Old contract: not on this list.
+      ['KIT_W22', 'Oldenburger'],
     ];
     const gameplayOnly = [
       ...['KIT_W3', 'KIT_W10', 'KIT_W22', 'PAX3_SW2', 'MITF_SW3', 'MITF_SW6'].map(id => [id, 'Quarab']),
