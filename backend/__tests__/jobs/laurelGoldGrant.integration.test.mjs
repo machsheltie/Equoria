@@ -7,6 +7,10 @@
  *
  * Real database, real job, no mocks. The grant is always handed its horses: without them it
  * pays the whole game.
+ *
+ * Game-wide suite lock exclusive: one test locks the whole table of pieces.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, afterAll, afterEach } from '@jest/globals';
@@ -328,6 +332,31 @@ describe('the nightly job', () => {
     await nightly(first.horse, second.horse);
     expect(await goldOf(first.horse)).toHaveLength(1);
     expect(await goldOf(second.horse)).toHaveLength(1);
+  }, 60000);
+
+  it('names a horse that cannot be judged also when the Laurel Gold fails before its first horse', async () => {
+    const { owner, horse } = await recognized();
+    const broken = await fx.makeHorse(owner);
+    await fx.seed(broken, points(300, { discipline: 'Dresage' }));
+    const barrier = await holdLock(
+      barrierClient,
+      tx => tx.$executeRaw`LOCK TABLE "crafting_material_entries" IN ACCESS EXCLUSIVE MODE`,
+    );
+    const running = nightly(broken, horse).then(
+      () => 'success',
+      error => error.message,
+    );
+    try {
+      await barrier.waitForQueued(1);
+      const [waiting] = await blockedSessionPids(barrierClient, barrier.pid);
+      await barrierClient.$queryRaw`SELECT pg_cancel_backend(${waiting}::int)`;
+      const message = await running;
+      expect(message).toMatch(new RegExp(`judged: 1\\. First, horse ${broken.id}: `));
+      expect(message).toMatch(/Laurel Gold could not be given: .*cancel/s);
+    } finally {
+      await barrier.release();
+    }
+    expect(await goldOf(horse)).toEqual([]);
   }, 60000);
 });
 
