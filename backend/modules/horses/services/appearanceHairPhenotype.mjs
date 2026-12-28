@@ -105,26 +105,66 @@ const isCopyCount = (value, most, least = 0) =>
   Number.isInteger(value) && value >= least && value <= most;
 
 /**
- * BR1 copies, or null when they cannot be read. BR1 sits on the X, so a male
- * has at most one; a listed variant always has at least one.
+ * BR1 copies, or null when they cannot be read. The resolver lists BR1 once with
+ * its copies, or nothing at all; it is the only brindle variant. An entry that is
+ * anything else is damage, never "no brindle". BR1 sits on the X, so a male has at
+ * most one copy.
  */
-function copiesOfBr1(interpretation, sex) {
-  const variants = interpretation?.patterns?.brindle?.variants;
-  if (!Array.isArray(variants)) {
+function copiesOfBr1(brindle, sex) {
+  const { present, variants } = brindle ?? {};
+  if (!Array.isArray(variants) || variants.length > 1) {
     return null;
   }
-  const most = sex === 'XY' ? 1 : 2;
-  const counts = variants
-    .filter(entry => entry?.variantId === 'MBTPS2_BR1')
-    .map(entry => entry.copies);
-  if (!counts.every(count => isCopyCount(count, most, 1))) {
+  const isListed = variants.length === 1;
+  if (present !== undefined && present !== isListed) {
     return null;
   }
-  const total = counts.reduce((sum, count) => sum + count, 0);
-  return total <= most ? total : null;
+  if (!isListed) {
+    return 0;
+  }
+  const [entry] = variants;
+  const isReadable =
+    entry?.variantId === 'MBTPS2_BR1' && isCopyCount(entry.copies, sex === 'XY' ? 1 : 2, 1);
+  return isReadable ? entry.copies : null;
 }
 
-/** The hair genes of an interpretation, or null when any of them cannot be read. */
+/** Every channel an unreadable old color pair can leave open in the resolver's output. */
+const openableChannels = new Set([
+  'extension',
+  'agouti',
+  'cream',
+  'pearl',
+  'snowdrop',
+  'sunshine',
+  'trueDun',
+  'nonDunPrimitive',
+  'silver',
+  'champagne',
+  'gray',
+  'classicRoan',
+  'dominantWhite',
+  'tobiano',
+  'frameOvero',
+  'sabino1',
+  'splash',
+  'leopardComplex',
+  'patternOne',
+  'edenWhite',
+  'mushroom',
+  'brindle',
+]);
+
+/** Whether a list of open channels is one the resolver can give: known names, each once. */
+const isChannelList = value =>
+  Array.isArray(value) &&
+  new Set(value).size === value.length &&
+  [...value].every(channel => openableChannels.has(channel));
+
+/**
+ * The hair genes of an interpretation, or null when any of them cannot be read.
+ * The dark family preview leaves out `patterns.brindle.present` and
+ * `unresolvedChannels`; when given, they must be sound.
+ */
 function molecularFacts(interpretation) {
   const krt25 = interpretation?.hairStructure?.curlyKrt25?.copies;
   const sp6 = interpretation?.hairStructure?.curlySp6?.copies;
@@ -132,9 +172,18 @@ function molecularFacts(interpretation) {
   if (!['XX', 'XY', 'UNKNOWN'].includes(sex) || !isCopyCount(krt25, 2) || !isCopyCount(sp6, 2)) {
     return null;
   }
-  const br1 = copiesOfBr1(interpretation, sex);
+  const { unresolvedChannels } = interpretation;
+  if (unresolvedChannels !== undefined && !isChannelList(unresolvedChannels)) {
+    return null;
+  }
+  const br1 = copiesOfBr1(interpretation.patterns?.brindle, sex);
   return br1 === null ? null : { krt25, sp6, br1, sex };
 }
+
+/** Whether nothing this file reads is left out, as in every real resolver output. */
+const hasEveryPart = interpretation =>
+  interpretation?.unresolvedChannels !== undefined &&
+  interpretation.patterns?.brindle?.present !== undefined;
 
 const stepDown = step => densitySteps[Math.max(0, densitySteps.indexOf(step) - 1)];
 
@@ -364,7 +413,7 @@ function estimatesOf(block) {
  * part may hide a copy, except in a male whose one X already shows it.
  */
 const brindleIsRead = ({ br1, sex }, interpretation) =>
-  !interpretation.unresolvedChannels?.includes('brindle') || (sex === 'XY' && br1 === 1);
+  !interpretation.unresolvedChannels.includes('brindle') || (sex === 'XY' && br1 === 1);
 
 function dnaOf(interpretation, breedName) {
   const facts = molecularFacts(interpretation);
@@ -387,7 +436,8 @@ function dnaOf(interpretation, breedName) {
  * `estimates` and `dna` only when `colorGeneticsTested` is true. `looks` and
  * `estimates` come from the hair block and are empty when it cannot be read;
  * `dna` needs the genes alone (Equoria-8xxnf.49). The two curly rows appear only
- * for the curly breed or a horse with a copy.
+ * for the curly breed or a horse with a copy. Genes that are damaged or lack a
+ * part count as not given (Equoria-aferp).
  *
  * @param {{ hairBlock: unknown, interpretation?: object|null, colorGeneticsTested?: boolean,
  *   breedName?: string|null }} input
@@ -400,11 +450,12 @@ export function playerHairDisclosure({
   colorGeneticsTested = false,
   breedName = null,
 }) {
-  const look = hairObservation({ hairBlock, interpretation });
+  const genes = hasEveryPart(interpretation) ? interpretation : null;
+  const look = hairObservation({ hairBlock, interpretation: genes });
   const tested = colorGeneticsTested === true;
   return {
     looks: look === null ? [] : looksOf(look),
     estimates: tested && look !== null ? estimatesOf(hairBlock) : [],
-    dna: tested ? dnaOf(interpretation, breedName) : [],
+    dna: tested ? dnaOf(genes, breedName) : [],
   };
 }
