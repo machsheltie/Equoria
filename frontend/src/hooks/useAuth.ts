@@ -183,7 +183,7 @@ function endOtherPlayersSignIn(queryClient: QueryClient, playerId: string): void
 /** Seed the identity and verification caches after a session is issued. */
 async function seedAuthenticatedSession(
   queryClient: QueryClient,
-  result: AuthenticatedSessionResult
+  result: Pick<AuthenticatedSessionResult, 'user'>
 ): Promise<void> {
   dropSignOut(); // a log-out from before is no longer wanted (Equoria-vsjlv)
   endOtherPlayersSignIn(queryClient, result.user.id);
@@ -199,6 +199,7 @@ async function seedAuthenticatedSession(
   queryClient.setQueryData(['verificationStatus'], undefined);
   void queryClient.invalidateQueries({ queryKey: ['profile'] });
   void queryClient.resetQueries({ queryKey: ['verificationStatus'] });
+  // The cache tells the page on a timer: wait, or the next page still sees nobody signed in.
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
@@ -258,13 +259,11 @@ export function useRegister() {
 
   return useMutation<{ user: User; sessionIssued?: boolean }, ApiError, RegisterData>({
     mutationFn: authApi.register,
-    onSuccess: (result) => {
+    onSuccess: async (result) => {
       // Equoria-nqky1: only seed cached profile when registration opened a session.
       if (result.sessionIssued !== false && result.user) {
-        dropSignOut();
-        endOtherPlayersSignIn(queryClient, result.user.id);
-        claimRosterPlace(result.user.id);
-        queryClient.setQueryData<{ user: User } | undefined>(['profile'], { user: result.user });
+        await seedAuthenticatedSession(queryClient, result);
+        return;
       }
       queryClient.setQueryData(['verificationStatus'], undefined);
       void queryClient.invalidateQueries({ queryKey: ['profile'] });
