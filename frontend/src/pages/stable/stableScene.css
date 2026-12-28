@@ -127,6 +127,7 @@
   align-items: baseline;
   gap: 0 0.75rem;
   min-width: 0;
+  position: relative;
 }
 
 .stable-plate__name {
@@ -165,15 +166,15 @@
   text-underline-offset: 0.2em;
 }
 
-/* The quill stays beside a long name: the name wraps, not the quill */
-.stable-plate__title:has(.stable-plate__rename) {
-  flex-wrap: nowrap;
+/* The quill of a named stable: quiet until it is looked for. It stands at the
+   end of the star rule, so it takes no room from the name or from the plate. */
+.stable-plate__title .stable-plate__rename {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: min(190px + 0.5rem, 100% - 1.125rem);
 }
 
-/* The quill after a name: quiet until it is looked for */
 .stable-plate__rename {
-  flex: none;
-  align-self: center;
   width: 1.125rem;
   height: 1.125rem;
   border-radius: 4px;
@@ -195,10 +196,8 @@
   stroke-linejoin: round;
 }
 
-/* Small to look at, and as wide to press as it is tall */
-.stable-plate__rename::after {
-  right: calc(50% - var(--touch-target-min) / 2);
-  left: calc(50% - var(--touch-target-min) / 2);
+.stable-plate__title:has(.stable-plate__rename) + .stable-plate__rule {
+  max-width: min(190px, 100% - 1.625rem);
 }
 
 /* The field stands where the name stood */
@@ -380,6 +379,14 @@ button.stable-plate__fed:hover {
   top: calc(50% - var(--touch-target-min) / 2 - 4px);
 }
 
+/* The quill is small to look at and as wide to press as it is tall. Its area
+   sits higher, clear of the pill under it. */
+.stable-plate__rename::after {
+  top: calc(50% - var(--touch-target-min) / 2 - 14px);
+  right: calc(50% - var(--touch-target-min) / 2);
+  left: calc(50% - var(--touch-target-min) / 2);
+}
+
 .stable-plate__press:focus-visible {
   outline: 2px solid var(--gold-bright);
   outline-offset: 2px;
@@ -475,6 +482,21 @@ button.stable-plate__fed:hover {
 
   .stable-plate__title {
     align-self: center;
+  }
+
+  /* The quill stays beside a long name: the name wraps, not the quill */
+  .stable-plate__title:has(.stable-plate__rename) {
+    flex-wrap: nowrap;
+  }
+
+  .stable-plate__title .stable-plate__rename {
+    position: relative;
+    top: auto;
+    left: auto;
+  }
+
+  .stable-plate__rename::after {
+    top: calc(50% - var(--touch-target-min) / 2);
   }
 
   .stable-plate__name {

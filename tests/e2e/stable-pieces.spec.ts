@@ -166,6 +166,35 @@ test.describe('the end of the page, in the real shell', () => {
 });
 
 test.describe('the name plate', () => {
+  // Equoria-erliz: a named stable is renamed by the quill, which must not cost the
+  // approved plate its height or push the name onto a second line.
+  for (const width of [320, 340, 360, 390]) {
+    test(`the quill takes no room from the plate at ${width} px`, async ({ page }) => {
+      const stable = { horses: makeHorses(30), assignments: [] };
+      await open(page, { width, height: 640 }, 'stableToolsHarness', 'mountStableTools', stable);
+      const found = await page.evaluate(() => {
+        const plate = document.querySelector('.stable-plate__body')!.getBoundingClientRect();
+        const quill = document.querySelector('.stable-plate__rename')!;
+        const pill = document.querySelector('.stable-plate__fed')!;
+        const at = (part: Element, dx: number, dy: number) => {
+          const box = part.getBoundingClientRect();
+          const x = box.left + box.width / 2 + dx;
+          return part.contains(document.elementFromPoint(x, box.top + box.height / 2 + dy));
+        };
+        const missed: string[] = [];
+        for (const dx of [-20, 0, 20]) {
+          for (const dy of [-34, -14, 4]) {
+            if (!at(quill, dx, dy)) missed.push(`quill ${dx}, ${dy}`);
+          }
+        }
+        // The pill under it keeps its own presses.
+        for (const dy of [-10, 0, 10]) if (!at(pill, 0, dy)) missed.push(`pill 0, ${dy}`);
+        return { height: plate.height, missed };
+      });
+      expect(found).toEqual({ height: 84, missed: [] });
+    });
+  }
+
   const measure = (page: Page) =>
     page.evaluate(() => {
       const box = (query: string) => document.querySelector(query)!.getBoundingClientRect();
