@@ -24,6 +24,7 @@ import {
 } from '@/lib/api-client';
 import { horseQueryKeys } from './useHorses';
 import { nextActionsKeys } from './useNextActions';
+import { useReadOnceGone, type ReadWhen } from './useReadOnceGone';
 import { isRefusal } from '@/lib/http/conflict';
 
 // Query Keys
@@ -41,11 +42,11 @@ const trainingKeys = {
  * Read again who can train, and the Next Actions that name them (Equoria-k219j).
  * Call it after anything the server's training rule reads has changed: a horse's
  * health or age, its trainer, its weekly rest, or which horses the player has.
- * With `refetchType: 'none'` they are only marked out of date, for the next visit.
+ * With `'none'` they are only marked out of date (useReadOnceGone).
  */
 export function refreshWhoCanTrain(
   queryClient: QueryClient,
-  refetchType: 'active' | 'none' = 'active'
+  refetchType: ReadWhen = 'active'
 ): void {
   void queryClient.invalidateQueries({ queryKey: trainingKeys.all, refetchType });
   void queryClient.invalidateQueries({ queryKey: nextActionsKeys.all, refetchType });
@@ -126,6 +127,7 @@ export const useTrainingEligibility = (horseId: number, discipline: string) =>
  */
 export const useTrainHorse = (userIdForInvalidate?: string) => {
   const queryClient = useQueryClient();
+  const readOnceGone = useReadOnceGone();
 
   return useMutation<TrainingResult, ApiError, TrainingPress>({
     mutationFn: (payload) => trainingApi.train(payload),
@@ -183,8 +185,11 @@ export const useTrainHorse = (userIdForInvalidate?: string) => {
       queryClient.invalidateQueries({ queryKey: ['profile'] });
     },
     // A refusal can mean the horse has moved on (trained elsewhere): ask who can train.
-    // Any other failure only marks the answers out of date (Equoria-sqgjl).
-    onError: (error) => refreshWhoCanTrain(queryClient, isRefusal(error) ? 'active' : 'none'),
+    // After any other failure the session may have counted: ask once the popup is gone.
+    onError: (error) => {
+      if (isRefusal(error)) refreshWhoCanTrain(queryClient);
+      else readOnceGone((when) => refreshWhoCanTrain(queryClient, when));
+    },
   });
 };
 

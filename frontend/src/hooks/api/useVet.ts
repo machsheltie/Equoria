@@ -8,6 +8,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { refreshWhoCanTrain } from './useTraining';
+import { useReadOnceGone } from './useReadOnceGone';
 import { isRefusal } from '@/lib/http/conflict';
 import { currentPriceOf } from './useMarketplace';
 import {
@@ -44,6 +45,7 @@ export function useVetHorses() {
 
 export function useBookVetAppointment() {
   const queryClient = useQueryClient();
+  const readOnceGone = useReadOnceGone();
 
   return useMutation<VetAppointmentResult, ApiError, VetBooking>({
     mutationFn: (data) => vetApi.bookAppointment(data),
@@ -79,11 +81,13 @@ export function useBookVetAppointment() {
       }
       void queryClient.invalidateQueries({ queryKey: vetKeys.all });
     },
-    // No answer or a 5xx: the visit may have been made. Read on the next visit (Equoria-sqgjl).
+    // No answer or a 5xx: the visit may have been made. Read once the player has left.
     onSettled: (_result, error) => {
       if (!error || isRefusal(error)) return;
-      void queryClient.invalidateQueries({ queryKey: ['horses'], refetchType: 'none' });
-      refreshWhoCanTrain(queryClient, 'none');
+      readOnceGone((refetchType) => {
+        void queryClient.invalidateQueries({ queryKey: ['horses'], refetchType });
+        refreshWhoCanTrain(queryClient, refetchType);
+      });
     },
   });
 }
