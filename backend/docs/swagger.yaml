@@ -1750,6 +1750,59 @@ paths:
         '401': { description: Unauthorized }
         '403': { description: Not a club member }
 
+  /clubs/prestige:
+    get:
+      tags: [Clubs]
+      summary: "The Prestige quarters of the player's own clubs, and the pennant they made for each"
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          { description: 'Months, closing time, whether a pennant can be made, and the one made' }
+        '401': { description: Unauthorized }
+
+  /clubs/prestige/named:
+    get:
+      tags: [Clubs]
+      summary: 'Which of some clubs were named Prestige Clubs, and for which months last'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {
+            name: clubIds,
+            in: query,
+            required: true,
+            description: '1 to 100 club ids, comma separated',
+            schema: { type: string },
+          }
+      responses:
+        '200': { description: 'Club id and months of each named club' }
+        '400': { description: Not 1 to 100 club ids }
+        '401': { description: Unauthorized }
+
+  '/clubs/{id}/prestige-piece':
+    post:
+      tags: [Clubs]
+      summary: 'Make the free club pennant of a Prestige quarter, once per player and quarter'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [prestigeQuarterId]
+              properties:
+                prestigeQuarterId: { type: integer }
+      responses:
+        '200': { description: 'Already made for that quarter; answers with that pennant' }
+        '201': { description: 'Pennant made' }
+        '400': { description: Invalid club ID or prestigeQuarterId }
+        '401': { description: Unauthorized }
+        '403': { description: 'Not a member, or not one yet when the quarter ended' }
+        '404': { description: 'The club was not named for that quarter' }
+        '409': { description: 'The window has closed' }
+
   '/clubs/elections/{id}/vote':
     post:
       tags: [Clubs]
