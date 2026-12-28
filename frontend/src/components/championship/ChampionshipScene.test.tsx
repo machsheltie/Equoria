@@ -117,6 +117,29 @@ describe('ChampionshipScene', () => {
     expect(marked).toEqual([1]);
   });
 
+  it('has the button focused again after a failed save, so the keyboard can retry', async () => {
+    let answer = () => {};
+    server.use(
+      http.post(`${base}/api/v1/championship-scenes/:horseId/seen`, async () => {
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return HttpResponse.json({ success: false, message: 'no' }, { status: 500 });
+      })
+    );
+    visit();
+    const scene = await theScene();
+    const button = screen.getByRole('button', { name: 'Continue' });
+    await waitFor(() => expect(button).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(button).toBeDisabled());
+    // A browser takes focus off a button that is disabled; jsdom does not, so do it here.
+    scene.focus();
+    answer();
+    await screen.findByText(/Press Continue to try again/);
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+
   it('saves on Escape too', async () => {
     visit();
     await theScene();
