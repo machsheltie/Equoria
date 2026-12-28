@@ -34,6 +34,8 @@ const WhileYouWereGone = lazy(() =>
 const OnboardingSpotlight = lazy(() => import('@/components/onboarding/OnboardingSpotlight'));
 // One-time welcome note after the signup wizard (Equoria-kd2dd)
 const WelcomeDialog = lazy(() => import('@/components/onboarding/WelcomeDialog'));
+// The scene of a horse's first Championship win (Equoria-km1aw)
+const ChampionshipScene = lazy(() => import('@/components/championship/ChampionshipScene'));
 
 // Auth pages — lazy loaded
 const OnboardingPage = lazy(() => import('./pages/OnboardingPage'));
@@ -101,6 +103,12 @@ const App = () => (
                   chunk loads there is nothing to stand in for — the note announces itself. */}
                 <Suspense fallback={null}>
                   <WelcomeDialog />
+                </Suspense>
+                {/* A horse's first Championship win (Equoria-km1aw): waits for the overlays above.
+                  fallback={null} is deliberate (doctrine section 5 exemption): nobody is waiting
+                  on it until it opens. */}
+                <Suspense fallback={null}>
+                  <ChampionshipScene />
                 </Suspense>
                 {/* EmailVerificationGuard (Equoria-voasj): no play until the email is confirmed. */}
                 <EmailVerificationGuard>

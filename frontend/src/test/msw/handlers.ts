@@ -163,6 +163,7 @@ import { crestHandlers } from './handlers/crest';
 import { clothiersHandlers } from './handlers/clothiers';
 import { shopShelvesHandlers } from './handlers/shopShelves';
 import { seasonalComingUpHandlers } from './handlers/seasonalComingUp';
+import { championshipSceneHandlers } from './handlers/championshipScenes';
 
 /**
  * v1-migration mirror — Epic 20 moved api-client to /api/v1/... while these
@@ -195,4 +196,5 @@ export const handlers = [
   ...clothiersHandlers,
   ...shopShelvesHandlers,
   ...seasonalComingUpHandlers,
+  ...championshipSceneHandlers,
 ];

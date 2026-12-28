@@ -26,6 +26,7 @@
  */
 
 import React, { type JSX, memo, useCallback, useState, useEffect, useMemo, useRef } from 'react';
+import { useChampionshipSceneOpen } from '@/components/championship/momentStage';
 import { Link, useParams } from 'react-router';
 import {
   Trophy,
@@ -283,6 +284,9 @@ const CompetitionResultsPage = (): JSX.Element => {
     }
   }, [userResults]);
 
+  // The full scene of a first Championship win comes first (Equoria-km1aw).
+  const championshipSceneOpen = useChampionshipSceneOpen();
+
   const dismissFirstWin = useCallback(() => {
     setFirstWins((queue) => queue.slice(1));
   }, []);
@@ -472,7 +476,7 @@ const CompetitionResultsPage = (): JSX.Element => {
           onPrizeNotificationClose={handlePrizeNotificationClose}
         />
 
-        {firstWins.length > 0 && (
+        {firstWins.length > 0 && !championshipSceneOpen && (
           <CinematicMoment
             key={firstWins[0].key}
             variant="cup-win"

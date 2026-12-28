@@ -134,6 +134,7 @@ const settingsOf = async user =>
   (await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { settings: true } })).settings;
 
 beforeAll(async () => {
+  cleanup.add(() => prisma.horseSale.deleteMany({ where: { horseId: { in: horseIds } } }), 'sales');
   cleanup.add(() => prisma.show.deleteMany({ where: { id: { in: showIds } } }), 'shows');
   cleanup.add(() => cleanupTestHorses(prisma, horseIds), 'horses');
   cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'users');

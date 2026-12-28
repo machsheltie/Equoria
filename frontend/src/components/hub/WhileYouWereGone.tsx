@@ -29,6 +29,7 @@ import { userMessageFor } from '@/lib/http/userMessage';
 import { mustConfirmEmail } from '@/lib/utils/mustConfirmEmail';
 import { useBackClosesDialog } from '@/hooks/useBackClosesDialog';
 import { useDialogFocus } from '@/hooks/useDialogFocus';
+import { setRecapState } from '@/components/championship/momentStage';
 import { useWhileYouWereGone, type WYAGItem } from '@/hooks/api/useWhileYouWereGone';
 
 const absenceThresholdMs = 4 * 60 * 60 * 1000; // 4 hours
@@ -147,16 +148,21 @@ export function WhileYouWereGone() {
       overlayPendingRef.current = true;
       setSince(lastVisit);
       setVisible(true);
+      setRecapState('open');
     } else {
       overlayPendingRef.current = false;
       setLastVisit(userId);
+      setRecapState('closed');
     }
 
     const handleUnload = () => {
       if (!overlayPendingRef.current) setLastVisit(userId);
     };
     window.addEventListener('beforeunload', handleUnload);
-    return () => window.removeEventListener('beforeunload', handleUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleUnload);
+      setRecapState('undecided');
+    };
   }, [user?.completedOnboarding, userId]);
 
   // Escape key to dismiss
@@ -166,6 +172,7 @@ export function WhileYouWereGone() {
     overlayPendingRef.current = false;
     if (userId !== undefined) setLastVisit(userId);
     setVisible(false);
+    setRecapState('closed');
   }, [userId]);
   // Back closes the overlay where the player is, like Escape (Equoria-j37s6).
   useBackClosesDialog(visible, close);
