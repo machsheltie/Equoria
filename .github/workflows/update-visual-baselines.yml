@@ -136,9 +136,7 @@ jobs:
         # CI=true makes webServer start fresh servers (reuseExistingServer:false)
         # and sets workers:1, retries:2.
         run: |
-          npx playwright test "${{ github.event.inputs.spec || 'tests/e2e/glass-panel-surface.spec.ts' }}" \
-            --update-snapshots \
-            --project=chromium
+          npx playwright test tests/e2e/zz-erliz-pictures.spec.ts tests/e2e/stable-page-live.spec.ts tests/e2e/stable-pieces.spec.ts tests/e2e/stable-accessibility.spec.ts --project=chromium
         env:
           CI: 'true'
 

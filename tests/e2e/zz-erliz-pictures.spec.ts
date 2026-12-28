@@ -28,6 +28,10 @@ for (const screen of [
     await expect(page.getByTestId('horse-card').first()).toBeVisible();
     const shot = async (name: string) => {
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      if (screen.text > 16) {
+        const part = name.includes('refused') ? '.stable-plate__refused' : '.stable-plate__body';
+        await page.locator(part).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      }
       await page.waitForTimeout(800);
       await page.screenshot({ path: `shots/${screen.width}-${name}.png` });
     };
