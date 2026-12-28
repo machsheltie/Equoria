@@ -35,6 +35,19 @@ const tag = randomBytes(4).toString('hex');
 const nameOf = label => `${fixturePrefix}-${label}-${tag}`;
 const pictureOf = label => `/images/breeds/fixture/${label}.webp`;
 const breedName = nameOf('breed');
+// Invented, level numbers, taken from no real breed: enough for a horse without parents to get
+// its hidden records the way a horse of a seeded breed does.
+const inventedMean = { value: 500, status: 'derived' };
+const breedGeneticProfile = {
+  appearanceTendencyMeans: {
+    modelVersion: 1,
+    bayBlackDistribution: inventedMean,
+    sooty: inventedMean,
+    pangare: inventedMean,
+    flaxen: inventedMean,
+  },
+  booleanModifiersPrevalence: { rabicano: 0.2 },
+};
 // Given outright: a made-up breed has no temperament or gait tables to roll them from.
 const rolled = {
   temperament: 'Calm',
@@ -169,7 +182,7 @@ beforeAll(async () => {
   ownerToken = owner.token;
   visitorToken = (await person('visitor')).token;
 
-  const breed = await prisma.breed.create({ data: { name: breedName } });
+  const breed = await prisma.breed.create({ data: { name: breedName, breedGeneticProfile } });
   const coatOf = label => ({
     name: nameOf(label),
     colorGenotype: genes[label],
