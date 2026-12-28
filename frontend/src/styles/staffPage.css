@@ -18,6 +18,8 @@
     flex-wrap: wrap;
     align-items: flex-start;
     column-gap: 1.5rem;
+    /* Pay that wraps under the name, and the warning under both (Equoria-w0x9k). */
+    row-gap: 0.5rem;
   }
 
   .staff-row > .staff-row__who {
@@ -33,5 +35,7 @@
 
   .staff-row > .staff-row__note {
     flex-basis: 100%;
+    /* The row gap is the note's distance here; its own margin would double it. */
+    margin-top: 0;
   }
 }
