@@ -261,8 +261,7 @@ export const register = async (req, res, next) => {
       });
     }
 
-    // Set httpOnly cookies for security (prevents XSS attacks)
-    // Using centralized cookie configuration for consistency
+    // httpOnly cookies (no script can read them), from the one shared cookie configuration
     res.cookie('accessToken', tokenPair.accessToken, cookieOptions.accessToken);
     res.cookie('refreshToken', tokenPair.refreshToken, cookieOptions.refreshToken);
 
