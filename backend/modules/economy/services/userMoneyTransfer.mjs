@@ -62,6 +62,8 @@ function isInteractiveTransaction(tx) {
  * @param {string} [params.creditDescription] - ledger text of the payee's row
  * @param {object} [params.metadata] - shared ledger metadata; each row also
  *   records the other player as `counterpartyId`
+ * @param {object} [params.payeeMetadata] - the whole metadata of the payee's row, in place of the
+ *   shared one: for a payment whose payee must not learn who paid (Equoria-omqzc.5)
  * @returns {Promise<{ fromBalanceAfter: number, toBalanceAfter: number }>}
  * @throws {InsufficientFundsError} the payer's balance is below `amount` at
  *   write time
@@ -78,6 +80,7 @@ export async function transferUserMoneyOrThrow(
     debitDescription = '',
     creditDescription = '',
     metadata = {},
+    payeeMetadata = { ...metadata, counterpartyId: fromUserId },
   } = {},
 ) {
   if (!isInteractiveTransaction(tx)) {
@@ -137,7 +140,7 @@ export async function transferUserMoneyOrThrow(
     amount,
     category: creditCategory,
     description: creditDescription,
-    metadata: { ...metadata, counterpartyId: fromUserId },
+    metadata: payeeMetadata,
   });
 
   return { fromBalanceAfter: paid.balanceAfter, toBalanceAfter: received.balanceAfter };

@@ -96,10 +96,14 @@ function savedHorse(row, now) {
   };
 }
 
+/** The ids of every horse a saved report names: the pair, then the shared ancestors. */
+export const savedHorseIds = ({ mare, stallion, sharedAncestors }) =>
+  [mare, stallion, ...sharedAncestors].map(({ id }) => id);
+
 /** One saved horse as a player reads it. */
-function shownHorse(saved) {
+function shownHorse(saved, nameOf) {
   return {
-    name: saved.name,
+    name: nameOf(saved),
     breed: saved.breed,
     sex: saved.sex,
     age: saved.age,
@@ -172,17 +176,20 @@ export async function buildPairingReport(client, { mareId, stallionId, specialis
  * @param {object} snapshot - from buildPairingReport
  * @param {{ specialistName?: string|null }} [current] - the specialist's name today, if they are
  *   still here; else the name saved with the report is shown
+ * @param {Map<number, string>} [current.namesById] - the names today of the horses still here, by
+ *   id (savedHorseIds); a horse that is not in it keeps the name saved with the report
  */
-export function pairingReportView(snapshot, { specialistName } = {}) {
+export function pairingReportView(snapshot, { specialistName, namesById } = {}) {
   if (snapshot?.version !== reportVersion) {
     throw new Error(`A pairing report cannot be read in version ${snapshot?.version}`);
   }
   const { mare, stallion, sharedAncestors } = snapshot;
+  const nameOf = ({ id, name }) => namesById?.get(id) ?? name;
   return {
     preparedBy: specialistName ?? snapshot.specialistName,
-    mare: shownHorse(mare),
-    stallion: shownHorse(stallion),
-    sharedAncestors: sharedAncestors.map(({ name, places }) => ({ name, places })),
+    mare: shownHorse(mare, nameOf),
+    stallion: shownHorse(stallion, nameOf),
+    sharedAncestors: sharedAncestors.map(saved => ({ name: nameOf(saved), places: saved.places })),
     foalNote: sharedAncestors.length > 0 ? weakerFoalLine : null,
   };
 }

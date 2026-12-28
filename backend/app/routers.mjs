@@ -61,6 +61,7 @@ import competitionResultsRoutes from '../modules/competition/routes/competitionR
 import showRoutes from '../modules/competition/shows/showRoutes.mjs';
 import foalRoutes from '../modules/breeding/routes/foalRoutes.mjs';
 import studBookingRoutes from '../modules/breeding/routes/studBookingRoutes.mjs';
+import breedingSpecialistRoutes from '../modules/breeding/routes/breedingSpecialistRoutes.mjs';
 import traitRoutes from '../modules/traits/routes/traitRoutes.mjs';
 import groomRoutes from '../modules/grooms/routes/groomRoutes.mjs';
 import groomCareRoutes from '../modules/grooms/routes/groomCareRoutes.mjs';
@@ -299,6 +300,8 @@ export function buildRouters() {
   authRouter.use('/foals', foalRoutes);
   // Equoria-q4uem.9: stud bookings (public stud; private requests follow).
   authRouter.use('/studs', studBookingRoutes);
+  // Equoria-omqzc.5: no page calls it, and the job stays closed, until Equoria-omqzc.7.
+  authRouter.use('/breeding-specialists', breedingSpecialistRoutes);
   authRouter.use('/traits', traitRoutes);
 
   // Rider and trainer systems

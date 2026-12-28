@@ -1055,6 +1055,83 @@ paths:
       responses:
         '200': { description: 'Interaction recorded' }
 
+  /breeding-specialists:
+    get:
+      tags: [Breeding]
+      summary: 'The Breeding Specialists who take orders now, A to Z'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: page, in: query, schema: { type: integer, default: 1, minimum: 1 } }
+        - { name: limit, in: query, schema: { type: integer, default: 50, maximum: 100 } }
+      responses:
+        '200':
+          description: >-
+            specialists (id, name, price, isYou) and pagination. A specialist who is closed is listed
+            only to themselves
+
+  '/breeding-specialists/{id}/reports':
+    post:
+      tags: [Breeding]
+      summary: 'Order a report on a mare and a stallion, and pay for it'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 100 }
+          description: >-
+            Names one press of the button. A repeat for the same specialist, mare and stallion brings
+            the same report, and nothing is charged again
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mareId, stallionId, price]
+              properties:
+                mareId: { type: integer }
+                stallionId: { type: integer }
+                price: { type: integer, description: 'The price shown to the player' }
+      responses:
+        '201': { description: 'report, as GET /breeding-specialists/reports/{reportId} shows it' }
+        '400': { description: 'Not a pair to compare, or too few EQ (insufficientFunds)' }
+        '403': { description: 'A block between the two players (data.code notTakingYourRequests)' }
+        '404': { description: "Not the player's mare, or a stallion neither theirs nor at stud" }
+        '409':
+          description: >-
+            data.code priceChanged (with currentPrice), notTakingOrders, or requestKeyUsed (the key
+            already named another order)
+        '428': { description: 'No usable Idempotency-Key' }
+
+  /breeding-specialists/reports:
+    get:
+      tags: [Breeding]
+      summary: "The reports on a mare, newest first, for the mare's owner"
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: mareId, in: query, required: true, schema: { type: integer } }
+        - { name: page, in: query, schema: { type: integer, default: 1, minimum: 1 } }
+        - { name: limit, in: query, schema: { type: integer, default: 50, maximum: 100 } }
+      responses:
+        '200': { description: 'reports (id, createdAt, preparedBy, stallionName) and pagination' }
+        '404': { description: "Not the player's mare" }
+
+  '/breeding-specialists/reports/{reportId}':
+    get:
+      tags: [Breeding]
+      summary: "One report, for the mare's owner"
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: reportId, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: >-
+            report: id, createdAt, preparedBy, mare, stallion, sharedAncestors (name, places) and
+            foalNote
+        '404': { description: "No such report, or not on the player's mare" }
+
   # ── Grooms ───────────────────────────────────────────────────────────────────
   /grooms/interact:
     post:

@@ -26,7 +26,7 @@ export {
 } from './feedShop/services/herbGiving.mjs';
 export { lockInventoryTx, writeInventoryTx } from './shopShelf/services/shelfInventory.mjs';
 export { withoutStoredCareRecords } from './services/storedCareRecords.mjs';
-export { holdsJob } from './membership/services/playerJobs.mjs';
+export { holdsJob, jobHoldersWhere } from './membership/services/playerJobs.mjs';
 export {
   InsufficientFundsError,
   systemAccountBurn,
