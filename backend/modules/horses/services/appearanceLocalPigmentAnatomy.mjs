@@ -52,7 +52,7 @@ function ordinaryIris(irisBackgroundBlock) {
   return ordinaryIrisSteps[ordinaryIrisCuts.filter(cut => hue >= cut).length];
 }
 
-function molecularIris(molecular, iris, paleCream, ageDays, ordinaryBackground) {
+function molecularIris(molecular, iris, paleCream, ordinaryBackground) {
   const tigerEye =
     (iris?.tigerEye1?.copies ?? 0) >= 2 ||
     (iris?.tigerEye2?.copies ?? 0) >= 2 ||
@@ -64,7 +64,7 @@ function molecularIris(molecular, iris, paleCream, ageDays, ordinaryBackground) 
     return 'paleBlueGreen';
   }
   if (dosageOf(molecular, 'SLC36A1_Ch') > 0) {
-    return ageDays < 7 ? 'blueGreen' : 'amber';
+    return 'amber';
   }
   return ordinaryBackground;
 }
@@ -137,7 +137,6 @@ export function resolveLocalPigmentAnatomy({
     molecular,
     interpretation?.iris,
     paleCream,
-    safeAgeDays,
     ordinaryIris(irisBackgroundBlock),
   );
   const irisPigmentation = irisPigmentationOf(pigmentVector);
