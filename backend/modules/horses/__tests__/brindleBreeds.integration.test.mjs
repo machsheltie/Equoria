@@ -40,6 +40,11 @@ const migrationPath = join(
 const migrationFile = existsSync(migrationPath) ? readFileSync(migrationPath, 'utf8') : 'SELECT 1;';
 // The file wraps itself in BEGIN/COMMIT; the tests already run it inside a transaction.
 const migrationSql = migrationFile.replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, '');
+const checkPath = join(
+  repoRoot,
+  'packages/database/prisma/migrations/20261228150000_breed_gene_move_is_complete/migration.sql',
+);
+const checkSql = existsSync(checkPath) ? readFileSync(checkPath, 'utf8') : 'SELECT 1;';
 const copyOf = value => JSON.parse(JSON.stringify(value));
 const readSeed = file => parseBreedSourceFile(readFileSync(join(breedsDir, file), 'utf8'), file);
 const seeds = new Map(breedNames.map(name => [name, readSeed(`${name}.txt`)]));
@@ -177,14 +182,22 @@ describe('the breeds that can be brindle, in the real database (Equoria-nmnbp)',
     ).rejects.toThrow(RollBack);
   });
 
-  it.each(breedNames)('%s: a row without a proper profile is left alone', async name => {
-    await prisma.$transaction(async tx => {
-      await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("id" int, "name" text, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
-      await tx.$executeRaw`INSERT INTO "breeds" VALUES
+  it.each(breedNames)(
+    '%s: the move leaves a row without a proper profile alone, and the check after it stops the deploy',
+    async name => {
+      await prisma.$transaction(async tx => {
+        await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("id" int, "name" text, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
+        await tx.$executeRaw`INSERT INTO "breeds" VALUES
         (1, ${name}, NULL), (2, ${name}, 'null'::jsonb), (3, ${name}, '[]'::jsonb),
         (4, ${name}, '{}'::jsonb), (5, ${name}, '{"alleleWeights":{}}'::jsonb),
         (6, ${name}, '{"allowedAlleles":{},"alleleWeights":[]}'::jsonb)`;
-      expect(await tx.$executeRawUnsafe(migrationSql)).toBe(0);
-    });
-  });
+        expect(await tx.$executeRawUnsafe(migrationSql)).toBe(0);
+        await tx.$executeRaw`SAVEPOINT "beforeCheck"`;
+        await expect(tx.$executeRawUnsafe(checkSql)).rejects.toMatchObject({
+          message: expect.stringContaining(`${name}: `),
+        });
+        await tx.$executeRaw`ROLLBACK TO SAVEPOINT "beforeCheck"`;
+      });
+    },
+  );
 });
