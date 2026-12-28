@@ -749,6 +749,40 @@ for (const [what, screen, isTouch] of [
   });
 }
 
+test('on a phone no edge shows from the foot of the barn scene to the end of the pinned row', async ({
+  page,
+}) => {
+  await open(page, { width: 390, height: 844 });
+  const [scene, bar] = await Promise.all([
+    page.locator('.stable-scene__band').boundingBox(),
+    page.locator('.stable-bar').boundingBox(),
+  ]);
+  const top = Math.round(scene!.y + scene!.height) - 4;
+  // Down the free margin at the left, where nothing but the ground is drawn.
+  const clip = { x: 2, y: top, width: 1, height: Math.round(bar!.y + bar!.height) - top };
+  const png = (await page.screenshot({ clip, animations: 'disabled' })).toString('base64');
+  const steps = await page.evaluate(async (data) => {
+    const picture = new Image();
+    picture.src = `data:image/png;base64,${data}`;
+    await picture.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = picture.width;
+    canvas.height = picture.height;
+    const pen = canvas.getContext('2d')!;
+    pen.drawImage(picture, 0, 0);
+    const pixels = pen.getImageData(0, 0, picture.width, picture.height).data;
+    const row = picture.width * 4;
+    return Array.from({ length: picture.height - 1 }, (_, y) =>
+      [0, 1, 2].reduce(
+        (sum, color) => sum + Math.abs(pixels[(y + 1) * row + color] - pixels[y * row + color]),
+        0
+      )
+    );
+  }, png);
+  expect(steps.length).toBeGreaterThan(100);
+  expect(Math.max(...steps)).toBeLessThan(40);
+});
+
 for (const screen of [
   { width: 1440, height: 900 },
   { width: 1280, height: 720 },
