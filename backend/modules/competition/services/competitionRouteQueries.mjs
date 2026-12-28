@@ -5,12 +5,12 @@
  * no longer imports prisma directly (Equoria-becrm).
  *
  * `enterShowDeferredTx` is this route's name for the one show-entry
- * transaction, shows/showEscrowTx.enterShowTx (consolidated in Equoria-mwjst).
+ * transaction, shows/showEntryTx.enterShowTx (consolidated in Equoria-mwjst).
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { withoutUnsettledStatGains } from '../../users/index.mjs';
-import { enterShowTx } from '../shows/showEscrowTx.mjs';
+import { enterShowTx } from '../shows/showEntryTx.mjs';
 import { toShowListItem } from './showListView.mjs';
 import { findKeysetPage } from '../../../utils/paginationHelper.mjs';
 
@@ -122,6 +122,10 @@ function findEntriesWithHorseStats(db, showId) {
 export const conformationEntryOnlyMessage =
   'Conformation shows take entries through the conformation entry, where a groom presents the horse.';
 
+// A club team event is entered as one part of a team (Equoria-t6jpd), never horse by horse.
+export const teamEntryOnlyMessage =
+  'This is a club team event. Horses enter it with a club team, not one by one.';
+
 export function getShowForEntry(showId) {
   return prisma.show.findUnique({
     where: { id: showId },
@@ -151,7 +155,7 @@ export async function hasExistingShowEntry(showId, horseId) {
 
 /**
  * POST /api/v1/competition/enter's (and the conformation entry's) name for the
- * one show-entry transaction, showEscrowTx.enterShowTx (Equoria-mwjst: both
+ * one show-entry transaction, showEntryTx.enterShowTx (Equoria-mwjst: both
  * entry routes run the same body, so wallet debit, escrow credit, feeEscrow,
  * feePaid, the ShowEntry and both ledger rows are identical on either path).
  *

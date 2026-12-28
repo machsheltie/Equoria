@@ -35,6 +35,7 @@ import { hasBadHealth } from './horseHealth.mjs';
 import { breedAllowsDiscipline } from './gaitedBreed.mjs';
 import { maxActiveAgeYears, minActiveAgeYears } from '../constants/horseAgePolicy.mjs';
 import { prestigeRankAtLeast } from '../constants/prestigeRanks.mjs';
+import { partShowOf, teamShowType } from '../constants/teamEvents.mjs';
 
 // The ridden entry window is the horse age policy's active window (Equoria-2nacc).
 export const minEntryAgeYears = minActiveAgeYears;
@@ -165,16 +166,22 @@ export function entryRefusalMessage(code, { activeTypes, show, horseLevel, rankR
 
 /**
  * A show's discipline type for the 3-type limit (C13): conformation and parade
- * each count as one type; a ridden show's type is its discipline.
+ * each count as one type; a ridden show's type is its discipline. In a club team
+ * event it is the discipline of the part the horse rides (Equoria-t6jpd.8).
  * @param {{ showType?: string|null, discipline?: string|null }} show
+ * @param {string|null} [teamPart] - the entry's ShowEntry.teamPart; needed only for a team show
  * @returns {string}
+ * @throws {Error} for a team show without one of its parts
  */
-export function disciplineTypeOf(show) {
+export function disciplineTypeOf(show, teamPart = null) {
   if (show.showType === 'conformation') {
     return 'Conformation';
   }
   if (show.showType === 'parade') {
     return 'Parade';
+  }
+  if (show.showType === teamShowType) {
+    return partShowOf(show, teamPart).discipline;
   }
   return show.discipline;
 }
@@ -204,10 +211,14 @@ export async function loadActiveDisciplineTypes(db, horseIds) {
           OR: [{ closeDate: { not: null } }, { showType: 'conformation' }],
         },
       },
-      select: { horseId: true, show: { select: { showType: true, discipline: true } } },
+      select: {
+        horseId: true,
+        teamPart: true,
+        show: { select: { showType: true, discipline: true } },
+      },
     });
     for (const row of rows) {
-      byHorse.get(row.horseId)?.add(disciplineTypeOf(row.show));
+      byHorse.get(row.horseId)?.add(disciplineTypeOf(row.show, row.teamPart));
     }
   }
   return new Map([...byHorse].map(([id, types]) => [id, [...types].sort()]));

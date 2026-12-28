@@ -15,6 +15,7 @@
  * to that level (Equoria-i33ow).
  */
 
+import { teamShowType } from '../../../constants/teamEvents.mjs';
 import logger from '../../../utils/logger.mjs';
 import {
   InvalidCursorError,
@@ -241,7 +242,8 @@ export async function listOpenShows(req, res) {
     }
 
     const andConditions = [];
-    const where = { status: 'open' };
+    // Club team events are entered as a team, never from this list (Equoria-t6jpd.8).
+    const where = { status: 'open', showType: { not: teamShowType } };
     if (level !== null) {
       where.levelMin = { lte: level };
       where.levelMax = { gte: level };

@@ -11,12 +11,14 @@
  * Request body: { horseId, showId }.
  */
 
+import { teamShowType } from '../../../constants/teamEvents.mjs';
 import logger from '../../../utils/logger.mjs';
 import { sendEntryRefusal } from '../services/entryEligibility.mjs';
 import {
   getShowForEntry,
   conformationEntryOnlyMessage,
   enterShowDeferredTx,
+  teamEntryOnlyMessage,
 } from '../services/competitionRouteQueries.mjs';
 
 export async function enterCompetitionShow(req, res) {
@@ -38,7 +40,7 @@ export async function enterCompetitionShow(req, res) {
     // (violating nx8t1 R7). The frontend `competitionsApi.enter` still
     // calls this route, so per the 21R doctrine it must keep working — but
     // on the CORRECT semantics. We now perform the exact canonical
-    // deferred-entry transaction (showEscrowTx.enterShowTx): open +
+    // deferred-entry transaction (showEntryTx.enterShowTx): open +
     // window guards, ShowEntry row (the table the cron executes), entrant
     // debited, creator credited. NO instant execution, NO results returned.
     const show = await getShowForEntry(showId);
@@ -53,6 +55,13 @@ export async function enterCompetitionShow(req, res) {
         success: false,
         code: 'conformationEntryOnly',
         message: conformationEntryOnlyMessage,
+      });
+    }
+    if (show.showType === teamShowType) {
+      return res.status(400).json({
+        success: false,
+        code: 'teamEntryOnly',
+        message: teamEntryOnlyMessage,
       });
     }
 

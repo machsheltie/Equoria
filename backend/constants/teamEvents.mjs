@@ -28,6 +28,12 @@ const teamEvents = Object.freeze(
 );
 
 /**
+ * The Show.showType of a team event. The scorer's own list (rules/disciplineRules showTypes)
+ * leaves it out on purpose: a team's horses are scored one part at a time, as partShowOf.
+ */
+export const teamShowType = 'team';
+
+/**
  * @param {string} discipline - a team show's discipline, 'Jousting' or 'Chariot Racing'
  * @returns {{ discipline: string, format: 'knockout'|'relay', parts: ReadonlyArray<{ key: string, name: string, discipline: string }> }}
  * @throws {Error} for any other name

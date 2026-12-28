@@ -22,6 +22,7 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { teamShowType } from '../../../constants/teamEvents.mjs';
 import { themeShowMaterialCounts } from '../../../constants/themedMaterials.mjs';
 import {
   entryRefusalMessage,
@@ -43,6 +44,7 @@ import { horseLevelForShow, horseLevelSelect } from '../rules/competitionLevels.
 import { scheduledRunDayIndex } from '../rules/conformationShowRules.mjs';
 import { isGameRunParade, isThemeShow } from '../rules/competitionRewards.mjs';
 import { rankRuleOf, showEventSelect } from '../rules/majorEventRules.mjs';
+import { teamEntryOnlyMessage } from './competitionRouteQueries.mjs';
 
 /** Thrown for a show this screen does not serve; carries a stable code. */
 export class ShowEntryOptionsError extends Error {
@@ -150,7 +152,8 @@ async function loadActiveRiderNames(db, horseIds) {
  *
  * @param {{ showId: number, userId: string, db?: object, now?: Date }} input
  * @returns {Promise<{ show: object, horses: object[] }>}
- * @throws {ShowEntryOptionsError} showNotFound (404), conformationEntryOnly (400)
+ * @throws {ShowEntryOptionsError} showNotFound (404), conformationEntryOnly (400),
+ *   teamEntryOnly (400)
  */
 export async function getShowEntryOptions({ showId, userId, db = prisma, now = new Date() }) {
   const show = await db.show.findUnique({ where: { id: showId }, select: showSelect });
@@ -163,6 +166,9 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
       400,
       'Conformation shows take entries through the conformation entry, where a groom presents the horse.',
     );
+  }
+  if (show.showType === teamShowType) {
+    throw new ShowEntryOptionsError('teamEntryOnly', 400, teamEntryOnlyMessage);
   }
   const entryOpen =
     show.status === 'open' && show.closeDate !== null && new Date(show.closeDate) > now;

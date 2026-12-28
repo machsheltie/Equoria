@@ -60,6 +60,7 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { teamShowType } from '../../../constants/teamEvents.mjs';
 import logger from '../../../utils/logger.mjs';
 import {
   entryRuleHorseSelect,
@@ -238,8 +239,9 @@ export async function getNextActions(req, res, rules) {
     try {
       openShows = await prisma.show.findMany({
         // Ridden and conformation shows (Equoria-576c0.2): a conformation show is
-        // offered only for a horse with a groom ready to handle it (below).
-        where: { status: 'open', closeDate: { gt: now } },
+        // offered only for a horse with a groom ready to handle it (below). Never a club
+        // team event: a horse enters it with a team (Equoria-t6jpd.8).
+        where: { status: 'open', closeDate: { gt: now }, showType: { not: teamShowType } },
         select: {
           id: true,
           name: true,
