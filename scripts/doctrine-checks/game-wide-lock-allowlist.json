@@ -1447,7 +1447,6 @@
       "backend/modules/news/services/dailyNewsEntries.mjs",
       "backend/modules/riders/services/riderBonus.mjs",
       "backend/modules/riders/services/riderPayWeek.mjs",
-      "backend/modules/riders/services/riderPoolNewcomers.mjs",
       "backend/modules/riders/services/riderRetirementScheduleService.mjs",
       "backend/modules/riders/services/riderUnpaidService.mjs",
       "backend/modules/staff/capabilities.mjs",
