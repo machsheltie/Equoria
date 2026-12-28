@@ -1,0 +1,26 @@
+/*
+ * A place title: PageHeader with titleVariant="announcer" (Equoria-vmr27). The
+ * announcer face is wide, so on a narrow screen with large text a long word such
+ * as "Leathersmith" would be cut in two. Widths here are measured against the
+ * header in em and cqi, so they follow the player's text size, not the screen
+ * alone. Ordinary page headers have none of this.
+ */
+.page-header--place {
+  container-type: inline-size;
+}
+
+/* Too narrow for the icon and the title side by side: the icon goes above. */
+@container (max-width: 17.5em) {
+  .page-header--place .page-header__title-group {
+    flex-direction: column;
+  }
+}
+
+/*
+ * The page title's size, unless the longest word would not fit the header (a
+ * letter of Basteleur Bold is under 0.75em wide in the place names). Never below
+ * the 30px the title has at ordinary text size.
+ */
+.page-header--place .page-header__title {
+  font-size: min(var(--text-3xl), max(30px, 100cqi / (var(--page-title-longest-word) * 0.75)));
+}

@@ -20,6 +20,7 @@
 
 import React from 'react';
 import { cn } from '@/lib/utils';
+import './PageHeader.css';
 
 export interface PageHeaderProps {
   /** Page title — rendered as h1. Required. */
@@ -57,7 +58,8 @@ export interface PageHeaderProps {
   /**
    * Lettering of the title. Left out, a page is an ordinary one (Proda Sans).
    * "announcer" is for the titles of places in the game world, which DESIGN.md
-   * gives Basteleur Bold; size and color stay the page title's.
+   * gives Basteleur Bold; size and color stay the page title's, except that the
+   * title is held small enough for its longest word to stay whole (PageHeader.css).
    */
   titleVariant?: 'announcer';
 
@@ -90,9 +92,19 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   titleVariant,
   className,
 }) => {
+  const isPlace = titleVariant === 'announcer';
+  const longestWord = Math.max(...title.split(/\s+/).map((word) => word.length));
+
   return (
     <header
-      className={cn('py-6 md:py-8 border-b border-[var(--glass-border)]', className)}
+      className={cn(
+        'py-6 md:py-8 border-b border-[var(--glass-border)]',
+        isPlace && 'page-header--place',
+        className
+      )}
+      style={
+        isPlace ? ({ '--page-title-longest-word': longestWord } as React.CSSProperties) : undefined
+      }
       data-testid="page-header"
     >
       {/* Breadcrumbs slot — sits above the title row */}
@@ -107,7 +119,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
 
       {/* Title row: icon + title/subtitle block + actions */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div className="flex items-start gap-3 min-w-0">
+        <div className="page-header__title-group flex items-start gap-3 min-w-0">
           {/* Plain icon — no glow container per DECISIONS.md §2 */}
           {icon && (
             <span
@@ -126,8 +138,8 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                 Typography via .type-page-title role class (Equoria-o5hub.8). */}
             <h1
               className={cn(
-                'type-page-title break-words',
-                titleVariant === 'announcer' && 'type-announcer-title'
+                'page-header__title type-page-title break-words',
+                isPlace && 'type-announcer-title'
               )}
             >
               {title}
