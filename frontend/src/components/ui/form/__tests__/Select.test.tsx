@@ -62,4 +62,15 @@ describe('Select', () => {
     );
     expect(screen.getByRole('option', { name: 'Alpha' })).toBeInTheDocument();
   });
+
+  // Equoria-nb0tr: background-image takes only the picture. With anything after
+  // url(...) the browser drops the whole line and the box shows no arrow.
+  it('draws its arrow with a background picture the browser accepts', () => {
+    render(<Select data-testid="sel" options={options} />);
+    const { style } = screen.getByTestId('sel');
+    expect(style.backgroundImage).toMatch(/^url\(.*\)$/);
+    expect(style.backgroundImage).toContain('svg');
+    expect(style.backgroundRepeat).toBe('no-repeat');
+    expect(style.backgroundPosition).toBe('right 0.75rem center');
+  });
 });
