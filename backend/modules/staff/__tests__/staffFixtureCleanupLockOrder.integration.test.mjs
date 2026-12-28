@@ -83,7 +83,7 @@ describe('Accounts removed while a ticket is being filed', () => {
     const file = await preparePost(
       `${staffApi}/tickets`,
       mod,
-      { targetType: 'post', targetId: String(subject.id), category: 'Lock order', note: `n ${uid()}` },
+      { targetType: 'post', targetId: String(subject.id), category: 'Filed during a removal', note: `n ${uid()}` },
       modDevice,
     );
 
