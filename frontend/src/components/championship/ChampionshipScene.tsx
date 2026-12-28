@@ -8,7 +8,7 @@
  *
  * It waits for "While you were away" to be dismissed, see momentStage.
  */
-import { useEffect, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   useChampionshipScenes,
@@ -67,6 +67,15 @@ export function ChampionshipScene() {
     return () => setChampionshipSceneOpen(false);
   }, [open]);
 
+  // Continue is disabled while it saves, and a browser takes focus off a disabled button: give
+  // it back, for the retry or for the next horse.
+  const button = useRef<HTMLButtonElement>(null);
+  const saving = markSeen.isPending;
+  const horseId = scene?.horseId;
+  useEffect(() => {
+    if (!saving && horseId !== undefined) button.current?.focus();
+  }, [saving, horseId]);
+
   const goOn = () => {
     if (scene && !markSeen.isPending) markSeen.mutate(scene.horseId);
   };
@@ -105,6 +114,7 @@ export function ChampionshipScene() {
             </div>
             <div className="championship-scene__actions">
               <Button
+                ref={button}
                 size="lg"
                 pending={markSeen.isPending}
                 onClick={onPress}
