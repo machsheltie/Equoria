@@ -417,6 +417,30 @@ describe('genes that cannot be read', () => {
     expect(horseHairLines(horseWith(founderRecord(richScores)), options)).toEqual(richLines);
   });
 
+  it.each([
+    [
+      'a null brindle entry',
+      genes => ({ patterns: { ...genes.patterns, brindle: { present: true, variants: [null] } } }),
+    ],
+    [
+      'a brindle entry with no variant id',
+      genes => ({ patterns: { ...genes.patterns, brindle: { present: true, variants: [{ copies: 1 }] } } }),
+    ],
+    [
+      'brindle present with nothing listed',
+      genes => ({ patterns: { ...genes.patterns, brindle: { present: true, variants: [] } } }),
+    ],
+    ['a damaged list of unread channels', () => ({ unresolvedChannels: [null] })],
+    ['no list of unread channels', () => ({ unresolvedChannels: undefined })],
+  ])('%s is not read as Straight, nor as Curly', (_case, damage) => {
+    for (const copies of [[], [fineHaired]]) {
+      const { interpretation } = genesOf(copies);
+      const options = { interpretation: { ...interpretation, ...damage(interpretation) } };
+      expect(horseHairLines(horseWith(founderRecord(richScores), curly), options)).toEqual([]);
+      expect(horseHairLines(horseWith(founderRecord(richScores)), options)).toEqual(richLines);
+    }
+  });
+
   it('readable genes give no lines to a horse with no readable hair', () => {
     const genes = genesOf([fineHaired]);
     for (const horse of [undefined, null, {}, horseWith(null, curly), horseWith({ status: 'current' }, curly)]) {

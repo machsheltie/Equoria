@@ -10,13 +10,15 @@
 import { describe, it, expect } from '@jest/globals';
 import {
   appearanceGenomeRecordVersion,
+  buildAppearanceGenomeRecord,
   legacyGenotypeFingerprint,
   sexChromosomesFor,
 } from '../services/appearanceGenomeRecord.mjs';
 import { createEmptyAppearanceGenome, validateAppearanceGenome } from '../services/appearanceGenome.mjs';
 import { registryCallRepresentation } from '../services/appearanceCallRecord.mjs';
 import { variantRegistry } from '../services/appearanceVariantRegistry.mjs';
-import { resolveAppearanceGenome } from '../services/appearanceMolecularResolver.mjs';
+import { legacyLocusKeys } from '../services/legacyColorGenotypeConversion.mjs';
+import { channelForVariant, resolveAppearanceGenome } from '../services/appearanceMolecularResolver.mjs';
 import { buildFoundationHairBlock, hairScorePerLatent, hairTraits } from '../services/appearanceHairModel.mjs';
 import {
   brindleStripeField,
@@ -541,5 +543,175 @@ describe('a gene count the resolver cannot give is unread, never used (Equoria-a
     expectUnread(withBrindle(undefined));
     expectUnread(withBrindle('MBTPS2_BR1'));
     expectUnread({ ...interpret([]), patterns: undefined });
+  });
+});
+
+describe('damaged genes are unread, never read as none found (Equoria-aferp)', () => {
+  const br1 = { variantId: 'MBTPS2_BR1', copies: 1 };
+  const curlyMare = interpret([['CURLY_KRT25', 1]]);
+  const withBrindle = brindle => ({ ...curlyMare, patterns: { ...curlyMare.patterns, brindle } });
+  const lookOf = interpretation => hairObservation({ hairBlock: blockWith(), interpretation });
+  const toldOf = (interpretation, breedName = 'American Bashkir Curly') =>
+    playerHairDisclosure({ hairBlock: blockWith(), interpretation, colorGeneticsTested: true, breedName });
+
+  /** Told exactly what a horse with no genes on record is told. */
+  const expectNothingTold = interpretation => {
+    expect(toldOf(interpretation)).toEqual(toldOf(null));
+    expect(toldOf(interpretation).dna).toEqual([]);
+  };
+  const expectUnread = interpretation => {
+    expect(lookOf(interpretation)).toEqual(lookOf(null));
+    expectNothingTold(interpretation);
+  };
+
+  it.each([
+    ['null', [null]],
+    ['a hole', new Array(1)],
+    ['a word', ['MBTPS2_BR1']],
+    ['a number', [1]],
+    ['a list', [[]]],
+    ['an empty object', [{}]],
+    ['no variant id', [{ copies: 1 }]],
+    ['a null variant id', [{ variantId: null, copies: 1 }]],
+    ['an unknown variant id', [{ variantId: 'anotherBrindle', copies: 1 }]],
+    ['the id of another gene', [{ variantId: 'KIT_TO', copies: 1 }]],
+    ['no copies', [{ variantId: 'MBTPS2_BR1' }]],
+    ['a good entry and a null', [br1, null]],
+    ['a good entry and one with no id', [br1, { copies: 1 }]],
+    ['the same variant twice', [br1, br1]],
+  ])('a brindle entry that is %s', (_case, variants) => {
+    expectUnread(withBrindle({ present: true, variants }));
+    expectUnread(withBrindle({ present: false, variants }));
+    expectUnread(withBrindle({ variants }));
+  });
+
+  it.each([
+    ['present with nothing listed', { present: true, variants: [] }],
+    ['absent with a copy listed', { present: false, variants: [br1] }],
+    ['a word for present', { present: 'false', variants: [] }],
+    ['null for present', { present: null, variants: [] }],
+    ['no list', { present: false }],
+    ['a null list', { present: false, variants: null }],
+    ['an object for the list', { present: false, variants: {} }],
+    ['a list for the whole record', []],
+    ['null for the whole record', null],
+  ])('a brindle record with %s', (_case, brindle) => {
+    expectUnread(withBrindle(brindle));
+  });
+
+  it.each([
+    ['null', null],
+    ['a word', 'brindle'],
+    ['an object', {}],
+    ['a number', 1],
+    ['a list with null', [null]],
+    ['a list with a hole', new Array(1)],
+    ['a list with an empty word', ['']],
+    ['a list with a number', [1]],
+    ['a list with an unknown channel', ['agouti', 'brindel']],
+    ['a list naming a channel twice', ['agouti', 'agouti']],
+  ])('a list of unread channels that is %s', (_case, unresolvedChannels) => {
+    expectUnread({ ...curlyMare, unresolvedChannels });
+  });
+
+  it('a player is told nothing from genes with a missing part', () => {
+    // The dark family preview asks only for the look and leaves both parts out.
+    const { unresolvedChannels: _channels, ...withoutChannels } = curlyMare;
+    for (const partial of [withoutChannels, withBrindle({ variants: [] })]) {
+      expect(lookOf(partial).coatTexture).toBe('curly');
+      expectNothingTold(partial);
+    }
+  });
+
+  it.each([[[]], ['XX'], [1], [true], [{}]])('genes that are %j', interpretation => {
+    expectUnread(interpretation);
+  });
+
+  it.each([null, 'XX/XY', 'xx', 1, undefined])('sex chromosomes that are %j', sexChromosomes => {
+    expectUnread({ ...curlyMare, sexChromosomes });
+  });
+
+  it.each([null, [], 'curly', { curlyKrt25: null, curlySp6: null }])('curl genes that are %j', hairStructure => {
+    expectUnread({ ...curlyMare, hairStructure });
+  });
+});
+
+describe('everything the resolver gives stays readable (Equoria-aferp)', () => {
+  const sexes = ['Mare', 'Filly', 'Stallion', 'Colt', 'Unknown', null];
+  const isMale = sex => sex === 'Stallion' || sex === 'Colt';
+  const wild = { E_Extension: 'E/e', A_Agouti: 'A/a', W_DominantWhite: 'w/w' };
+
+  /** An older horse: its record converted from the old color pairs, then stored and read back. */
+  const convertedGenes = (colorGenotype, sex) => {
+    const stored = JSON.parse(JSON.stringify(buildAppearanceGenomeRecord(colorGenotype, sex)));
+    expect(stored.status).toBe('converted');
+    const read = resolveAppearanceGenome(stored, { colorGenotype, sex });
+    expect(read.status).toBe('resolved');
+    return read.interpretation;
+  };
+  const read = interpretation => ({
+    status: hairObservation({ hairBlock: blockWith(), interpretation }).molecularStatus,
+    dna: playerHairDisclosure({
+      hairBlock: blockWith(),
+      interpretation,
+      colorGeneticsTested: true,
+      breedName: 'American Bashkir Curly',
+    }).dna.map(row => row.value),
+  });
+  const none = 'Not found';
+
+  it.each(sexes)('older records with any brindle pair (%s)', sex => {
+    const male = isMale(sex);
+    for (const [pair, brindle] of [
+      [undefined, [none]],
+      ['n/n', [none]],
+      ['br1/n', ['One copy']],
+      ['BR1/n', ['One copy']],
+      ['br1/br1', [male ? 'One copy' : 'Two copies']],
+      // Read in part: only a male's one X can still give the whole answer.
+      ['br1/zz', male ? ['One copy'] : []],
+      ['zz/n', []],
+      ['br1', []],
+      [null, []],
+    ]) {
+      const genes = convertedGenes(pair === undefined ? wild : { ...wild, BR1_Brindle1: pair }, sex);
+      expect([pair, read(genes)]).toEqual([pair, { status: 'resolved', dna: [none, none, ...brindle] }]);
+    }
+  });
+
+  it.each(sexes)('every count of the three hair genes together (%s)', sex => {
+    const words = [none, 'One copy', 'Two copies'];
+    for (const krt25 of [0, 1, 2]) {
+      for (const sp6 of [0, 1, 2]) {
+        for (const brindle of isMale(sex) ? [0, 1] : [0, 1, 2]) {
+          const calls = [
+            ['CURLY_KRT25', krt25],
+            ['CURLY_SP6', sp6],
+            ['MBTPS2_BR1', brindle],
+          ].filter(([, copies]) => copies > 0);
+          expect(read(interpret(calls, sex))).toEqual({
+            status: 'resolved',
+            dna: [words[krt25], words[sp6], words[brindle]],
+          });
+        }
+      }
+    }
+  });
+
+  it('a record with every old color pair unreadable names every channel there is', () => {
+    const loci = legacyLocusKeys;
+    for (const sex of sexes) {
+      for (const locus of loci) {
+        expect(read(convertedGenes({ ...wild, [locus]: 'damaged' }, sex)).status).toBe('resolved');
+      }
+      const all = convertedGenes(Object.fromEntries(loci.map(locus => [locus, 'damaged'])), sex);
+      expect(all.unresolvedChannels).toContain('brindle');
+      expect(read(all)).toEqual({ status: 'resolved', dna: [none, none] });
+    }
+  });
+
+  it('brindle has one variant in the registry', () => {
+    // A second one needs its own rule for the look and the DNA row.
+    expect(Object.keys(variantRegistry).filter(id => channelForVariant(id) === 'brindle')).toEqual(['MBTPS2_BR1']);
   });
 });
