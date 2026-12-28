@@ -26,6 +26,13 @@ describe('movedLines', () => {
     ]);
   });
 
+  it('names moved spray and grooming product dates in words (Equoria-4d2a9)', () => {
+    expect(movedLines({ 'Horse.tack.glitterSpray': 2, 'Horse.tack.groomingProducts': 5 })).toEqual([
+      '2 Glitter Spray uses',
+      '5 grooming product uses',
+    ]);
+  });
+
   it('never shows a field name, even for one it does not know', () => {
     const lines = movedLines({ 'Horse.lastGroomed': 3, 'Mystery.field': 1 });
     expect(lines).toEqual(['3 groomings', '1 other dates']);
