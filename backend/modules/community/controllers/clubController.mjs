@@ -184,6 +184,10 @@ export async function joinClub(req, res) {
     });
     return res.status(201).json({ success: true, data: { membership } });
   } catch (error) {
+    // Two joins at once both pass the check above; the one-membership constraint stops the second.
+    if (error.code === 'P2002') {
+      return res.status(409).json({ success: false, message: 'Already a member' });
+    }
     logger.error(`[clubController.joinClub] ${error.message}`);
     return res.status(500).json({ success: false, message: 'Failed to join club' });
   }
