@@ -43,6 +43,8 @@ export { registerGroomPayrollRun } from './services/groomPayrollPort.mjs';
 export { registerHorseNameRule } from './services/contentRulesPort.mjs';
 // Equoria-nsgsk: the owner creates a club through the community module's own function, by port.
 export { registerClubCreation } from './services/clubCreationPort.mjs';
+// Equoria-x2tx5: a steward who becomes a player again loses the friends an old block forbids, by port.
+export { registerBlockedFriendshipEnding } from './services/blockedFriendshipsPort.mjs';
 export { registerHorseTraitView } from './services/horseTraitViewPort.mjs';
 // Equoria-wa1ze: a time-back that takes a stallion off stud declines his pending requests by port.
 export { registerStudRequestDecline } from './services/studRequestPort.mjs';

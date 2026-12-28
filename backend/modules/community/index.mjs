@@ -26,6 +26,9 @@ export { blockKindBetween } from './services/playerBlocks.mjs';
 
 // Equoria-korit.3: who a player's friends are, for the Friends leaderboards.
 export { friendIdsOf } from './services/friendships.mjs';
+// Equoria-x2tx5: what a steward's old blocks end when they become a player again, for the staff
+// module's role change (by port).
+export { endBlockedFriendshipsTx } from './services/friendships.mjs';
 
 // Equoria-yu25a: the club treasury. The weekly pay is run by the job in
 // services/jobs/clubTreasuryWeeklyPayJob.mjs; the competition module takes a club

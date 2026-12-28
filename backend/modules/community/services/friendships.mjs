@@ -92,6 +92,45 @@ export async function endFriendshipForBlockTx(tx, blockerId, blockedId) {
   });
 }
 
+/**
+ * A steward's old blocks are ignored, so they can have a friend, or a request, that a block forbids.
+ * They are about to become a player again and the blocks to count: end each of those as a new block
+ * would. Call it in the role change's transaction, before the role is written.
+ *
+ * Every friend action takes this player's lock and reads the roles after it, so it falls wholly
+ * before this or wholly after the role change. A block with someone still on the staff stays
+ * ignored; the first lock lets one steward step down at a time, or two could each see the other as
+ * staff.
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ */
+export async function endBlockedFriendshipsTx(tx, userId) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('stewardStepsDown'))`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`friendList:${userId}`}))`;
+  const rows = await tx.friendship.findMany({
+    where: {
+      status: { in: ['friends', ...unanswered] },
+      OR: [{ playerAId: userId }, { playerBId: userId }],
+    },
+    select: { playerAId: true, playerBId: true },
+  });
+  const known = new Set(rows.flatMap(row => [row.playerAId, row.playerBId]));
+  const blocks = await tx.playerBlock.findMany({
+    where: { kind: 'block', OR: [{ blockerId: userId }, { blockedId: userId }] },
+    select: {
+      blockerId: true,
+      blockedId: true,
+      blocker: { select: { role: true } },
+      blocked: { select: { role: true } },
+    },
+  });
+  for (const { blockerId, blockedId, blocker, blocked } of blocks) {
+    const [otherId, other] = blockerId === userId ? [blockedId, blocked] : [blockerId, blocker];
+    if (known.has(otherId) && !isStaffRole(other.role)) {
+      await endFriendshipForBlockTx(tx, blockerId, blockedId);
+    }
+  }
+}
+
 /** The id of the player with exactly this name. */
 async function playerIdNamed(tx, username) {
   const possible =

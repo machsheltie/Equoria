@@ -29,6 +29,21 @@ import { recordRouteTiming, routeKeyFor } from '../utils/answerTimings.mjs';
 import { recordCacheAnswer } from '../modules/staff/services/responsePerformanceMetrics.mjs';
 
 /**
+ * The field names in a query parameter. One sent more than once arrives as an array of texts and
+ * counts as one list; anything else that is not a text (`?fields[a]=b`) names no fields.
+ * @returns {string[] | null}
+ */
+function fieldNamesIn(parameter) {
+  const texts = [parameter].flat().filter(text => typeof text === 'string' && text !== '');
+  return texts.length > 0
+    ? texts
+        .join(',')
+        .split(',')
+        .map(name => name.trim())
+    : null;
+}
+
+/**
  * Response optimization middleware
  */
 export function responseOptimization(options = {}) {
@@ -47,10 +62,11 @@ export function responseOptimization(options = {}) {
     res.json = function (data) {
       try {
         let optimizedData = data;
+        const fields = enableFieldSelection ? fieldNamesIn(req.query.fields) : null;
+        const excludeFields = enableFieldSelection ? fieldNamesIn(req.query.exclude) : null;
 
         // Apply field selection if requested
-        if (enableFieldSelection && req.query.fields) {
-          const fields = req.query.fields.split(',').map(f => f.trim());
+        if (fields) {
           if (data && data.data) {
             optimizedData = {
               ...data,
@@ -60,8 +76,7 @@ export function responseOptimization(options = {}) {
         }
 
         // Apply field exclusion if requested
-        if (enableFieldSelection && req.query.exclude) {
-          const excludeFields = req.query.exclude.split(',').map(f => f.trim());
+        if (excludeFields) {
           if (data && data.data) {
             optimizedData = {
               ...data,
@@ -138,8 +153,8 @@ export function responseOptimization(options = {}) {
             ...optimizedData.meta,
             optimization: {
               processingTime: `${processingTime}ms`,
-              fieldsSelected: !!req.query.fields,
-              fieldsExcluded: !!req.query.exclude,
+              fieldsSelected: !!fields,
+              fieldsExcluded: !!excludeFields,
               compressed: req.query.compress !== 'false',
               cached: !!res.getHeader('ETag'),
             },
@@ -149,6 +164,10 @@ export function responseOptimization(options = {}) {
         return originalJson.call(this, optimizedData);
       } catch (error) {
         logger.error(`[ResponseOptimization] Error optimizing response: ${error.message}`);
+        // The whole answer still goes out, so it needs the same default as above.
+        if (!res.headersSent && !res.getHeader('Cache-Control')) {
+          res.setHeader('Cache-Control', 'no-store');
+        }
         return originalJson.call(this, data);
       }
     };

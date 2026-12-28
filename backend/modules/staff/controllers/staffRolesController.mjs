@@ -14,15 +14,16 @@
  *
  * The role write, the target's trusted-device revocation, the retirement of
  * their outstanding check-in codes, on demotion the deletion of their unread
- * staff-ticket bells, and the log entry commit in one transaction. The role
- * write is conditional on the role read beforehand, so of two racing requests
- * exactly one succeeds.
+ * staff-ticket bells and the end of the friendships their old blocks forbid,
+ * and the log entry commit in one transaction. The role write is conditional
+ * on the role read beforehand, so of two racing requests exactly one succeeds.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { deleteUnreadNotificationsTx } from '../../../utils/notificationService.mjs';
 import { staffRoles, staffTargetRefusal } from '../capabilities.mjs';
+import { endBlockedFriendships } from '../services/blockedFriendshipsPort.mjs';
 import { recordStaffActionTx } from '../services/staffActionLogService.mjs';
 import { isText } from '../services/staffContentAction.mjs';
 import { retireStaffCheckinCodesTx } from '../services/staffChallengeRetirement.mjs';
@@ -134,6 +135,11 @@ export async function setUserRole(req, res, next) {
 
     const fromRole = target.role;
     await prisma.$transaction(async tx => {
+      // Equoria-x2tx5: before the role write, because it takes the player's friends lock, which
+      // every friend action takes before it reads a role.
+      if (toRole === 'user') {
+        await endBlockedFriendships(tx, target.id);
+      }
       const { count } = await tx.user.updateMany({
         where: {
           id: target.id,

@@ -21,7 +21,7 @@ import { randomUUID } from 'node:crypto';
 
 import prisma from '../../packages/database/prismaClient.mjs';
 import { declinePendingRequestsForSire, horseNameRejectionReason } from '../modules/horses/index.mjs';
-import { createClubTx } from '../modules/community/index.mjs';
+import { createClubTx, endBlockedFriendshipsTx } from '../modules/community/index.mjs';
 import { publicTraitModifiers } from '../modules/traits/index.mjs';
 import { processWeeklySalaries, replayGroomPayrollTx } from '../modules/grooms/index.mjs';
 import { replayRiderPayrollTx } from '../modules/riders/index.mjs';
@@ -96,6 +96,17 @@ describe('staff start-up ports fail closed until registered (Equoria-masgo)', ()
     ).rejects.toBe(undo);
     expect(created).toEqual({ id: expect.any(Number), ...input });
     expect(await prisma.club.count({ where: { name: input.name } })).toBe(0);
+  });
+
+  it('ending blocked friendships: throws unregistered; registered, runs the community function in the transaction', async () => {
+    const port = await freshPort('blockedFriendshipsPort.mjs');
+    const userId = randomUUID(); // no such player
+    await expect(prisma.$transaction(tx => port.endBlockedFriendships(tx, userId))).rejects.toThrow(
+      'Ending blocked friendships was not registered at start-up',
+    );
+
+    port.registerBlockedFriendshipEnding(endBlockedFriendshipsTx);
+    await expect(prisma.$transaction(tx => port.endBlockedFriendships(tx, userId))).resolves.toBeUndefined();
   });
 
   it('groom payday: throws unregistered; registered, hands back the registered payday', async () => {
