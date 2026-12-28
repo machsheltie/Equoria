@@ -7,7 +7,7 @@
  * foal shows at birth. It is shown once per foal per owner. Nothing else rides
  * on it: no odds, no genotype, and never a hidden trait (hidden traits are inert
  * and unnamed until revealed), so the traits come only through the public trait
- * view.
+ * view. A foal that wears a bought shade is shown as it was born (Equoria-li9s4.3).
  *
  * Two operations, so that a read never writes:
  *  - getBirthCard: returns the card while this owner has not dismissed it. A
@@ -19,6 +19,7 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { playerTraitLabel, visibleTraitKeys } from '../../traits/index.mjs';
+import { coatImageUrl } from './coatImageService.mjs';
 import { isFoalByBirthDate } from './foalAgeUtils.mjs';
 import { storedMarkingsOf } from './storedMarkings.mjs';
 
@@ -40,6 +41,8 @@ const foalHorseSelect = {
   imageUrl: true,
   phenotype: true,
   epigeneticModifiers: true,
+  breed: { select: { name: true } },
+  birthShade: { select: { colorName: true } },
   sire: { select: { name: true } },
   dam: { select: { name: true } },
 };
@@ -90,10 +93,15 @@ export async function getBirthCard(horseId, userId, now = new Date()) {
     return null;
   }
 
+  // With a bought shade the row holds that shade and its picture; the birth's are kept or looked up.
+  const { birthShade } = horse;
+  const imageUrl = birthShade ? coatImageUrl(horse.breed?.name, birthShade) : horse.imageUrl;
+  const { colorName } = birthShade ?? horse.phenotype ?? {};
+
   return {
-    imageUrl: horse.imageUrl ?? null,
+    imageUrl: imageUrl ?? null,
     sex: horse.sex,
-    colorName: typeof horse.phenotype?.colorName === 'string' ? horse.phenotype.colorName : null,
+    colorName: typeof colorName === 'string' ? colorName : null,
     markings: cardMarkings(horse.phenotype),
     sire: horse.sire ? { name: horse.sire.name } : null,
     dam: horse.dam ? { name: horse.dam.name } : null,
