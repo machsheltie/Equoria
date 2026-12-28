@@ -84,9 +84,15 @@ function sweetCloverRefusal({ name, hunger }) {
     : { code: 'wellFed', message: `${name} isn't hungry, so this would do nothing.` };
 }
 
-function pregnancyHerbRefusal(herb, { inFoal, feedTier, firstFeedingToday }) {
+function pregnancyHerbRefusal(herb, { inFoal, feedingDaysOver, feedTier, firstFeedingToday }) {
   if (!inFoal) {
     return { code: 'notInFoal', message: 'Only a mare in foal can have this.' };
+  }
+  if (feedingDaysOver) {
+    return {
+      code: 'feedingDaysOver',
+      message: 'Her seven feeding days are over, so this would do nothing.',
+    };
   }
   if (herbFeedingEffects(herb, feedTier).pregnancyPoints === 0) {
     return { code: 'eliteFeed', message: 'Elite Feed already gives her all she can use.' };
@@ -104,9 +110,10 @@ function pregnancyHerbRefusal(herb, { inFoal, feedTier, firstFeedingToday }) {
  * Why a horse cannot have this herb now, or null. The day's mark comes before every other reason.
  *
  * @param {{ itemId: string }} herb
- * @param {{ name: string, tack: unknown, hunger: string, inFoal: boolean, feedTier: string|null,
- *   firstFeedingToday: boolean, bondFull: boolean }} horse `hunger` is the horse's hunger word,
- *   not its shown health, which the vet can lower.
+ * @param {{ name: string, tack: unknown, hunger: string, inFoal: boolean, feedingDaysOver: boolean,
+ *   feedTier: string|null, firstFeedingToday: boolean, bondFull: boolean }} horse `hunger` is the
+ *   horse's hunger word, not its shown health, which the vet can lower. `feedingDaysOver` matters
+ *   only for a mare in foal.
  * @param {Date} now
  * @returns {{ code: string, message: string }|null}
  */

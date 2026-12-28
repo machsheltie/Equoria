@@ -59,12 +59,12 @@ its feeding (Q-DESK-959 A to 963 A; Equoria-t4ekc.3, .4). Four go with a feeding
 (`POST /horses/:id/feed` with `herbItemId`); the Rosehip Treat is given by hand
 (`POST /horses/:id/give-treat`). A refusal uses up neither herb nor feed.
 
-| Good                                   | Effect                                                                   | Refused when                                                            |
-| -------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| Sweet Clover Bundle                    | hunger rises two levels, at most to Excellent                            | hunger is Excellent or Very Good (one feeding is enough)                |
-| Golden Oat Tonic                       | that feeding's stat-roll chance is 5 points higher, at most 30%          | never                                                                   |
-| Raspberry Leaf Blend, Mare's Gold Mash | that day's pregnancy weight is 5 or 10 points higher, at most Elite's 20 | not in foal; Elite Feed equipped; not the mare's first feeding that day |
-| Rosehip Treat                          | bond +2, at most 100; not a grooming                                     | the bond is full                                                        |
+| Good                                   | Effect                                                                   | Refused when                                                                                     |
+| -------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| Sweet Clover Bundle                    | hunger rises two levels, at most to Excellent                            | hunger is Excellent or Very Good (one feeding is enough)                                         |
+| Golden Oat Tonic                       | that feeding's stat-roll chance is 5 points higher, at most 30%          | never                                                                                            |
+| Raspberry Leaf Blend, Mare's Gold Mash | that day's pregnancy weight is 5 or 10 points higher, at most Elite's 20 | not in foal; her seven days are over; Elite Feed equipped; not the mare's first feeding that day |
+| Rosehip Treat                          | bond +2, at most 100; not a grooming                                     | the bond is full                                                                                 |
 
 - The day's mark is `Horse.tack.herb.givenOn`, an Eastern day's name. A sale and a
   change of tack keep it, so a new owner cannot give a second one that day.
@@ -130,12 +130,14 @@ pregnancy negative-trait chance as it stands).
 
 ## Pregnancy-care contract
 
-Gestation lasts seven days. At most one daily feeding per Eastern game day while
-a mare is in foal increments `pregnancyFeedingsByTier` for the equipped tier
+Gestation lasts seven days. At most one daily feeding on each of those seven Eastern
+game days increments `pregnancyFeedingsByTier` for the equipped tier
 (same-day catch-up feedings restore hunger without double-counting gestation
 days). The breeding day is one of the seven: a feed the mare had earlier that day
 counts as soon as she is bred, at the tier of that day's first feed
-(`lastFedTier`; Equoria-kwdrn). At foaling (`Equoria-6euf8` / BF-13, owner rulings 2026-12-04):
+(`lastFedTier`; Equoria-kwdrn). From midnight of the day the foal is due, a mare still
+in foal is fed like any other horse and nothing more counts, however late the foaling
+job is (Equoria-t7nit). At foaling (`Equoria-6euf8` / BF-13, owner rulings 2026-12-04):
 
 ```text
 totalFeedings     = sum(recognized tier counts)

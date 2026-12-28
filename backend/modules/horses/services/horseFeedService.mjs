@@ -40,6 +40,7 @@ import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
 import { updateUserSettingsPaths } from '../../../utils/userSettingsPaths.mjs';
 import { gameDateKey } from '../../../utils/gameTime.mjs';
 import { herbError, takeHerbFor } from './horseHerbService.mjs';
+import { isPregnancyFeedingDay } from './pregnancyBonus.mjs';
 
 // Stat boost pool. Names match Horse schema fields exactly. The retired numeric
 // endurance and boldness stats are not in it (CHAT-1208-TEN-STAT, Equoria-10u77.2 and
@@ -223,7 +224,10 @@ export async function feedHorse({ userId, horseId, herbItemId, rng = Math.random
       // past midnight would be written down under yesterday (Equoria-t4ekc.3). So wait for it here,
       // with the lock the claim takes anyway, and read the time once, after both locks. The horse
       // read above stays the claim's operand: a feed clock that moved during the wait is refused there.
-      await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horse.id} FOR NO KEY UPDATE`;
+      // Whether today counts for her foal is asked of the held row: Time Back can move the pregnancy
+      // and leave the feed clock (Equoria-t7nit).
+      const [held] = await tx.$queryRaw`
+        SELECT "inFoalSinceDate" FROM "horses" WHERE "id" = ${horse.id} FOR NO KEY UPDATE`;
       const feedNow = new Date();
       // Equoria-66qkj: the live age (a pending 21st birthday already counts).
       const retired = liveHorseAgeYears(horse, feedNow) >= retirementAgeYears;
@@ -296,7 +300,7 @@ export async function feedHorse({ userId, horseId, herbItemId, rng = Math.random
       //   - <stat> := <stat> + 1        (stat boost, when rolled)
       //   - lastFedTier := tier         (the day's first feed only)
       //   - equippedFeedType := NULL    (when inventory hit 0)
-      //   - pregnancyFeedingsByTier[tier] += 1  (when in-foal — JSONB increment)
+      //   - pregnancyFeedingsByTier[tier] += 1  (on her seven days in foal — JSONB increment)
       //   - tack.herb := today          (when an herb is given)
       //
       // The WHERE clause is a compare-and-swap on the feed clock exactly as this
@@ -350,7 +354,7 @@ export async function feedHorse({ userId, horseId, herbItemId, rng = Math.random
         setFragments.push(Prisma.sql`"lastFedTier" = ${tier.id}`);
       }
 
-      if (horse.inFoalSinceDate && firstFeedToday) {
+      if (firstFeedToday && isPregnancyFeedingDay(held?.inFoalSinceDate, feedNow)) {
         // pregnancyFeedingsByTier[tier.id] += 1 at most once per Eastern game day
         // (Equoria-6euf8 / BF-13): same-day catch-up feeds restore hunger but must
         // not double-count gestation days toward the all-7-days stat boost.

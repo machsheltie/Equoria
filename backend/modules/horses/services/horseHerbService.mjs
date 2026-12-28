@@ -23,6 +23,7 @@ import {
 } from '../../economy/index.mjs';
 import { detectAndRecordFoalMilestonesCore } from './foalMilestoneService.mjs';
 import { isFoalByBirthDate } from './foalAgeUtils.mjs';
+import { isPregnancyFeedingDay } from './pregnancyBonus.mjs';
 
 const horseGone = 'That horse is no longer yours. Please reload your stable.';
 
@@ -37,6 +38,7 @@ const herbFactsOf = (horse, now) => ({
   tack: horse.tack,
   hunger: getFeedHealth(horse, now),
   inFoal: Boolean(horse.inFoalSinceDate),
+  feedingDaysOver: !isPregnancyFeedingDay(horse.inFoalSinceDate, now),
   feedTier: horse.equippedFeedType,
   firstFeedingToday: !alreadyFedToday(horse.lastFedDate, now),
   bondFull: horse.bondScore >= bondScoreMax,

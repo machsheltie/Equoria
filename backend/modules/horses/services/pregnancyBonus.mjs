@@ -28,6 +28,8 @@
  *      inbreeding only.
  */
 
+import { gameDayIndex } from '../../../utils/gameTime.mjs';
+
 /**
  * Per-feeding positive-trait inheritance bonus weight (percentage points) by tier.
  * Unknown tier keys are ignored.
@@ -86,6 +88,20 @@ export const negPerMissedDay = 0;
  * Length of an Equoria gestation, in days. Doubles as the divisor floor.
  */
 export const gestationDays = 7;
+
+/**
+ * Is this one of the seven Eastern days whose feeding counts for the foal? The breeding day is the
+ * first. The foal is born on the day after the last, at 00:25 or whenever the job gets to her, and
+ * a feed before that fills in for no missed day (BF-13-FINAL, Equoria-t7nit).
+ *
+ * @param {Date|string|null|undefined} inFoalSinceDate
+ * @param {Date} now
+ */
+export function isPregnancyFeedingDay(inFoalSinceDate, now) {
+  return (
+    Boolean(inFoalSinceDate) && gameDayIndex(now) - gameDayIndex(inFoalSinceDate) < gestationDays
+  );
+}
 
 /**
  * Calculate the pregnancy nutrition adjustments at foaling from real
