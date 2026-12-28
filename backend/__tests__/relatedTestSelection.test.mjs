@@ -109,6 +109,39 @@ describe('tests that read a changed file from disk', () => {
     expect(selectFrom(tree, [picture]).tests).toEqual([]);
   });
 
+  it('counts every file under frontend/public as data, script files too', () => {
+    const tree = { [reader]: `${fs}readdirSync('frontend/public');` };
+    expect(selectFrom(tree, ['frontend/public/sw.js']).tests).toEqual([reader]);
+  });
+
+  it('chooses a test that reads a changed code file from disk by its name', () => {
+    const tree = {
+      // As HorsePage.test.tsx reads them.
+      'frontend/src/pages/a/__tests__/route.test.tsx': `${fs}const read = f => readFileSync(join(dir, f));
+        read('nav-items.tsx') + read('App.tsx') + read('pages/HorseDetailPage.tsx');`,
+      // Names it, but reads nothing from disk.
+      'frontend/src/__tests__/words.test.ts': "expect(label).toBe('App.tsx');",
+    };
+    for (const changed of ['App.tsx', 'nav-items.tsx', 'pages/HorseDetailPage.tsx']) {
+      expect(selectFrom(tree, [`frontend/src/${changed}`]).tests).toEqual([
+        'frontend/src/pages/a/__tests__/route.test.tsx',
+      ]);
+    }
+  });
+
+  it('does not take an import or a mock for a read by name, so a hub stays a hub', () => {
+    const service = 'backend/a/services/shared.mjs';
+    const tree = Object.fromEntries(
+      Array.from({ length: 41 }, (_, n) => [
+        `backend/a/hub${n}.test.mjs`,
+        `${fs}import a from './services/shared.mjs';
+         jest.unstable_mockModule('./services/shared.mjs', () => ({}));
+         await import('./services/shared.mjs'); vi.mock('./services/shared.mjs');`,
+      ]),
+    );
+    expect(selectFrom(tree, [service]).tests).toEqual([]);
+  });
+
   it('chooses schema readers for a model, and leaves out tests of one named migration', () => {
     const tree = {
       'backend/__tests__/models.test.mjs': `${fs}readdirSync(join(root, 'packages/database/prisma', 'models'));`,
@@ -208,6 +241,13 @@ describe('where the choice is used', () => {
     expect(backend.dropped).toEqual(changedTests.slice(1));
   });
 
+  it("runs the check of this repository's test names when a test is deleted or renamed", () => {
+    const own = 'backend/__tests__/relatedTestSelection.test.mjs';
+    const gone = 'frontend/src/old.test.tsx';
+    expect(selectFrom({ [own]: '' }, [gone], { deleted: [gone] }).tests).toEqual([own]);
+    expect(selectFrom({ [own]: '', [gone]: '' }, [gone]).tests).toEqual([gone]);
+  });
+
   let tempRepo;
   afterAll(() => {
     if (tempRepo) {
@@ -302,6 +342,8 @@ describe('the tests of this repository', () => {
         ...['noWeatherOrStressBounds', 'prismaSchemaDoctrine', 'staffTimeBackClassificationParity'],
       ],
     ],
+    ['frontend/src/App.tsx', ['HorsePage']],
+    ['frontend/src/nav-items.tsx', ['HorsePage']],
     ['frontend/src/lib/__tests__/horseCutOutChecks.ts', ['horseCutOuts.part1', 'horseCutOuts.part11']],
     [
       'backend/modules/horses/services/birthAppearance.mjs',
