@@ -31,7 +31,7 @@ import {
   getSettledShowIds,
   getShowResultsView,
 } from '../../modules/competition/index.mjs';
-import { getPublicCrestsWithNames } from '../../modules/users/index.mjs';
+import { getPublicCrestsWithNames, toPublicCrest } from '../../modules/users/index.mjs';
 
 /** `{ entrantName, crest }` for an entrant id read from a result row (null for none). */
 async function describeEntrants(entrantIds, client) {
@@ -70,6 +70,32 @@ export async function getShowResultCrests(showId, viewerId, { client = prisma } 
   return Object.fromEntries(
     resultIds.map(resultId => [resultId, describe(entrantByResult.get(resultId) ?? null)]),
   );
+}
+
+/**
+ * The club that held a show, for the head of its results (Equoria-0npnn.2; owner ruling
+ * Q-DESK-914): its name and its crest as they are now. `null` for a show no club made, a cancelled
+ * show, and a show or club that does not exist. Which club made a show is no secret while it is
+ * still paying, so the settled check above does not apply. Two statements at most, whatever the
+ * number of results.
+ *
+ * @param {number} showId
+ * @param {{ client?: object }} [options]
+ * @returns {Promise<{clubName: string, crest: object|null}|null>}
+ */
+export async function getShowHostClub(showId, { client = prisma } = {}) {
+  const show = await client.show.findUnique({
+    where: { id: showId },
+    select: { createdByClubId: true, status: true },
+  });
+  if (!show?.createdByClubId || show.status === 'cancelled') {
+    return null;
+  }
+  const club = await client.club.findUnique({
+    where: { id: show.createdByClubId },
+    select: { name: true, crest: true },
+  });
+  return club ? { clubName: club.name, crest: toPublicCrest(club.crest) } : null;
 }
 
 /**
