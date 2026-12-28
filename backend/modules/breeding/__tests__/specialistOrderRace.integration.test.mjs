@@ -1,5 +1,6 @@
 /**
- * A Breeding Specialist's report ordered while something else happens (Equoria-omqzc.5).
+ * A Breeding Specialist's report ordered, or their desk saved, while something else happens
+ * (Equoria-omqzc.5, .6).
  *
  * Each case holds a real row lock on a second connection, sends the orders one at a time so the
  * order they queue in is known, then lets them through. Real routes, sign-in, CSRF and database.
@@ -12,7 +13,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { studStatuses } from '../../../constants/schema.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { blockedSessionPids, createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
-import { answer, specialistOffice } from './helpers/specialistOffice.mjs';
+import { answer, lapsedPremium, specialistOffice } from './helpers/specialistOffice.mjs';
 
 const { specialist, mare, stallion, atStud, office, stateOf, savedReports, cleanUp } =
   specialistOffice('TestFixture-omqzc5race');
@@ -166,6 +167,86 @@ describe('something changes while the order waits', () => {
     expect(await client.moneyNow()).toBe(1000);
     expect(await client.ledger()).toEqual([]);
     expect(await savedReports(her)).toEqual([]);
+  }, 60000);
+});
+
+describe('the specialist saves their desk', () => {
+  const deskRow = id => prisma.breedingSpecialist.findUnique({ where: { id } });
+
+  it('before a waiting order: the order sees the new price, and no coin moves', async () => {
+    const made = await office();
+    const { client, breeder, her, him } = made;
+    const before = await stateOf(made);
+    const [saved, ordered] = await inOrder(
+      playerRow(breeder.id),
+      () => breeder.saveDesk({ price: 90, isOpen: true }),
+      () => client.order(breeder, her, him),
+    );
+    expect(saved.status).toBe(200);
+    expect(answer(ordered)).toMatchObject({ status: 409, code: 'priceChanged' });
+    expect(ordered.body.data.currentPrice).toBe(90);
+    expect(await stateOf(made)).toEqual(before);
+  }, 60000);
+
+  it('after a waiting order: the order keeps the price it showed, and the count has it', async () => {
+    const { client, breeder, her, him } = await office();
+    const [ordered, saved] = await inOrder(
+      playerRow(breeder.id),
+      () => client.order(breeder, her, him),
+      () => breeder.saveDesk({ price: 90, isOpen: false }),
+    );
+    expect(ordered.status).toBe(201);
+    expect(saved.body.data).toEqual({ price: 90, isOpen: false, reportsWritten: 1 });
+    expect([await client.moneyNow(), await breeder.moneyNow()]).toEqual([920, 1080]);
+  }, 60000);
+
+  it('for the first time twice at once: both are answered, and the last one stands', async () => {
+    const own = await specialist({ desk: false });
+    const [first, second] = await inOrder(
+      playerRow(own.id),
+      () => own.saveDesk({ price: 10, isOpen: true }),
+      () => own.saveDesk({ price: 20, isOpen: false }),
+    );
+    expect([first.status, second.status]).toEqual([200, 200]);
+    expect((await own.desk()).body.data).toEqual({ price: 20, isOpen: false, reportsWritten: 0 });
+  }, 60000);
+
+  it.each([
+    ['Premium ends', userId => tx => tx.premiumMembership.update({ where: { userId }, data: lapsedPremium })],
+    ['the job goes', userId => tx => tx.playerJob.delete({ where: { userId } })],
+  ])(
+    'while %s: refused, and the desk stays as it was',
+    async (_label, change) => {
+      const own = await specialist();
+      const before = await deskRow(own.specialistId);
+      const [res] = await inOrder(
+        async tx => {
+          await playerRow(own.id)(tx);
+          await change(own.id)(tx);
+        },
+        () => own.saveDesk({ price: 1, isOpen: false }),
+      );
+      expect(answer(res)).toMatchObject({ status: 403, code: 'notSpecialist' });
+      expect(await deskRow(own.specialistId)).toEqual(before);
+    },
+    60000,
+  );
+
+  it('waiting for their own row, it does not hold the desk: players come first', async () => {
+    const own = await specialist();
+    const held = await holdLock(barrierClient, playerRow(own.id));
+    const inFlight = Promise.resolve(own.saveDesk({ price: 1, isOpen: true }));
+    let free;
+    try {
+      await held.waitForQueued(1);
+      free = await prisma.$queryRaw`
+        SELECT "id" FROM "breeding_specialists" WHERE "id" = ${own.specialistId}
+        FOR UPDATE SKIP LOCKED`;
+    } finally {
+      await held.release();
+    }
+    expect(free).toHaveLength(1);
+    expect((await inFlight).status).toBe(200);
   }, 60000);
 });
 

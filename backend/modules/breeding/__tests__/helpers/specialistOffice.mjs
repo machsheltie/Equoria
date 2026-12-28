@@ -1,7 +1,7 @@
 /**
  * Players and horses for the tests of a Breeding Specialist's orders and reports
- * (Equoria-omqzc.5): real rows, real sign-in and CSRF. Nobody can take the job on a page yet, so
- * its row, the Premium row and the specialist's price are written directly.
+ * (Equoria-omqzc.5, .6): real rows, real sign-in and CSRF. Nobody can take the job on a page yet,
+ * so its row, the Premium row and the specialist's price are written directly.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -21,7 +21,7 @@ const origin = 'http://localhost:3000';
 const atStud = Object.freeze({ studStatus: studStatuses.public, studFee: 500 });
 
 /** Premium that covers every date these tests use. */
-const alwaysPremium = Object.freeze({
+export const alwaysPremium = Object.freeze({
   startsAt: new Date('2026-06-01T04:00:00Z'),
   endsAt: new Date('2036-06-01T04:00:00Z'),
 });
@@ -65,15 +65,16 @@ export function specialistOffice(prefix) {
         .get(`/api/v1${path}`)
         .set('Origin', origin)
         .set('Authorization', `Bearer ${token}`);
-    const post = (path, body, headers = {}) =>
-      request(app)
-        .post(`/api/v1${path}`)
+    const signed = (req, body, headers = {}) =>
+      req
         .set('Authorization', `Bearer ${token}`)
         .set('Origin', origin)
         .set('Cookie', csrf.cookieHeader)
         .set('X-CSRF-Token', csrf.csrfToken)
         .set(headers)
         .send(body);
+    const post = (path, body, headers) =>
+      signed(request(app).post(`/api/v1${path}`), body, headers);
     return {
       id,
       username,
@@ -85,6 +86,14 @@ export function specialistOffice(prefix) {
           `/breeding-specialists/${specialist.specialistId}/reports`,
           { mareId: mare.id, stallionId: stallion.id, price },
           key === null ? {} : { 'Idempotency-Key': key },
+        ),
+      /** The specialist's own desk: their price, open or closed, and their count. */
+      desk: () => get('/breeding-specialists/mine'),
+      saveDesk: (desk, { csrf: withCsrf = true } = {}) =>
+        signed(
+          request(app).put('/api/v1/breeding-specialists/mine'),
+          desk,
+          withCsrf ? {} : { 'X-CSRF-Token': 'none' },
         ),
       reportsOf: mare => get(`/breeding-specialists/reports?mareId=${mare.id}`),
       report: reportId => get(`/breeding-specialists/reports/${reportId}`),
@@ -107,12 +116,13 @@ export function specialistOffice(prefix) {
     };
   }
 
-  /** A player who holds the job and has a price. */
+  /** A player who holds the job and has a price; without a `desk` they have not saved one yet. */
   async function specialist({
     price = 80,
     isOpen = true,
     job = 'breeder',
     premium = alwaysPremium,
+    desk = true,
     ...options
   } = {}) {
     const made = await player(options);
@@ -123,6 +133,9 @@ export function specialistOffice(prefix) {
     }
     if (job) {
       await prisma.playerJob.create({ data: { userId: made.id, job, pickedAt: new Date() } });
+    }
+    if (!desk) {
+      return made;
     }
     const { id: specialistId } = await prisma.breedingSpecialist.create({
       data: { userId: made.id, price, isOpen },
