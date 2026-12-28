@@ -7,7 +7,7 @@
  *   - Q-DESK-636: the list says a name and a price, nothing else about them.
  *
  * Real routes, sign-in, CSRF and database. Reading is in specialistReports, two requests at once in
- * specialistOrderRace.
+ * specialistOrderRace, the specialist's own price and count in specialistDesk.
  */
 
 import { randomUUID } from 'node:crypto';

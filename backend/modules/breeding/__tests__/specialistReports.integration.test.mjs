@@ -2,7 +2,8 @@
  * Reading a Breeding Specialist's saved reports (Equoria-omqzc.5).
  *
  *   - Q-DESK-637: a report stays with the mare, and only her owner of today reads it.
- *   - Q-DESK-633 B: no client, and nothing for the specialist.
+ *   - Q-DESK-633 B: no client, and nothing for the specialist; the count they may see is in
+ *     specialistDesk.
  *   - q274, S-Q9, Q-DESK-1042 A: no odds, genes, hidden trait or number. The answers are held
  *     against exact lists, so a new field fails here before a player sees it.
  *   - A horse is named as it is called today while it is there, else as it was saved.
