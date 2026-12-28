@@ -33,19 +33,41 @@ type Stable = ReturnType<typeof useStablePage>;
 const blankCount = 16;
 /** How long after the view turns a second click belongs to the first. */
 const doubleClickMs = 400;
+/** How long a press where the player has just opened Tonight's Care still belongs to that. */
+const samePlaceMs = 1000;
+const samePlacePx = 8;
 
 /**
  * The view switch moves as the view turns, and Refine, a sort list or a horse comes to
  * stand under the pointer, as it does when Tonight's Care folds away: the second half of
- * a double click must not press that. A key's press has no click count, and always counts.
+ * a double click must not press that, however slow the player's computer lets it be. Where
+ * the folded strip was pressed, a care link comes to stand (Equoria-f0wo0): a second press
+ * there is not for the link either. A key's press has no click count, and always counts.
  */
-function useSecondClickGuard(look: string) {
-  const turned = React.useRef<{ look: string; at: number }>({ look, at: -Infinity });
+function useSecondClickGuard(look: string, isCareFolded: boolean) {
+  const turned = React.useRef({ look, isCareFolded, at: -Infinity, careOpenedAt: -Infinity });
+  const first = React.useRef({ at: -Infinity, x: 0, y: 0 });
   React.useLayoutEffect(() => {
-    if (turned.current.look !== look) turned.current = { look, at: performance.now() };
-  }, [look]);
+    const was = turned.current;
+    if (was.look === look) return;
+    const at = performance.now();
+    const hasOpened = was.isCareFolded && !isCareFolded;
+    turned.current = { look, isCareFolded, at, careOpenedAt: hasOpened ? at : -Infinity };
+  }, [look, isCareFolded]);
   return (event: React.MouseEvent) => {
-    if (event.detail === 0 || performance.now() - turned.current.at >= doubleClickMs) return;
+    if (event.detail === 0) return;
+    const now = performance.now();
+    const { at, careOpenedAt } = turned.current;
+    const isSecondHalf = event.detail > 1 && at > first.current.at;
+    const isSamePlace =
+      now - careOpenedAt < samePlaceMs &&
+      Math.hypot(event.clientX - first.current.x, event.clientY - first.current.y) < samePlacePx;
+    if (now - at >= doubleClickMs && !isSecondHalf && !isSamePlace) {
+      if (event.type === 'mousedown' && event.detail === 1) {
+        first.current = { at: now, x: event.clientX, y: event.clientY };
+      }
+      return;
+    }
     if ((event.target as Element).closest('.stable-switch')) return;
     event.preventDefault();
     event.stopPropagation();
@@ -264,7 +286,7 @@ const StablePage = () => {
   const barnName = view.ownBarn?.name;
   const hasHorsesInPanel = !stable.isWaiting && !view.arrival.error && stable.shown.length > 0;
 
-  const guard = useSecondClickGuard(`${view.mode} ${isCareFolded}`);
+  const guard = useSecondClickGuard(`${view.mode} ${isCareFolded}`, isCareFolded);
   useFocusOpenedHorse(view, panel, !!horses && !stable.isWaiting);
   // The pressed button leaves with its message: the horses take focus.
   const onRetry = (read: () => void) => () => {
