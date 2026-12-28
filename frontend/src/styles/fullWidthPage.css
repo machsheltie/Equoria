@@ -1,6 +1,6 @@
 /**
  * A page that runs from edge to edge (DashboardLayout, Equoria-7ho8q.6.4): its
- * own ground behind everything, no gutters, and no room kept at the foot,
+ * own ground or painting behind everything, no gutters, and no room kept at the foot,
  * because the footer under it already keeps clear of the bottom menu.
  *
  * The stable page's night is here, not with the page, so that the shell can draw it
@@ -18,14 +18,18 @@
     radial-gradient(circle at 45% 84%, rgba(188, 212, 255, 0.6) 0 0.5px, transparent 1px) 0 0 /
       520px 340px;
 
-  /* The night behind the whole page */
+  /* The strip Tonight's Care folds away to (Equoria-7ho8q.6.14) */
+  --care-strip: 2.75rem;
+
+  /* A plain night, for a page of this kind without a painting */
   --stable-night:
     var(--stable-stars), radial-gradient(60% 26rem at 50% 0, #0b2a63, transparent),
     linear-gradient(#051334, #030b20 32rem, #020817 60rem);
 }
 
+/* Over a painting it has none: that lies behind the shell (PageBackground). */
 .full-width-shell {
-  background: var(--page-ground);
+  background: var(--page-ground, none);
 }
 
 /* Over the footer, which comes after it: what stands at the right of the page to the
@@ -41,4 +45,8 @@
 /* The footer's own words keep clear of it: both are this wide. */
 .full-width-shell:has(.care-side, .refine-board) footer {
   margin-right: 320px;
+}
+
+.full-width-shell:has(.care-side[data-folded]):not(:has(.refine-board)) footer {
+  margin-right: var(--care-strip);
 }

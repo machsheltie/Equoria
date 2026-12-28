@@ -14,7 +14,7 @@
 import React, { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import MainNavigation from './MainNavigation';
-import { usePageBackground } from './PageBackground';
+import { PageBackground, usePageBackground } from './PageBackground';
 import { BottomNav } from './BottomNav';
 import { RealmSubmenu } from './RealmSubmenu';
 import { NavPanel } from './NavPanel';
@@ -67,18 +67,23 @@ function getSceneForPath(pathname: string): SceneKey {
 }
 
 /**
- * Pages that run from edge to edge (Equoria-7ho8q.6.4), each with the CSS
- * background of its own ground. Null keeps the gutters and the painted
- * background. The stable page is one (Q-DESK-1108 A); /stable, which only leads there,
- * stands on the same ground so that no other picture flashes. The horse page
- * (Equoria-mz0at.5) adds itself here.
+ * Pages that run from edge to edge (Equoria-7ho8q.6.4), each on its own ground: a CSS
+ * background, or a painting that stays put behind the page. Null keeps the gutters and
+ * the painted background. The stable page is one (Q-DESK-1108 A), on Stacey's painting
+ * of the stable (Equoria-7ho8q.6.14); /stable, which only leads there, stands on the
+ * same one so that no other picture flashes. The horse page (Equoria-mz0at.5) adds
+ * itself here.
  */
-function groundOf(pathname: string): string | null {
-  return ['/', '/stable', '/stable/'].includes(pathname) ? 'var(--stable-night)' : null;
+type PageGround = string | { painting: string };
+
+const stableGround: PageGround = { painting: '/images/bg-stable.webp' };
+
+function groundOf(pathname: string): PageGround | null {
+  return ['/', '/stable', '/stable/'].includes(pathname) ? stableGround : null;
 }
 
 export interface DashboardLayoutProps {
-  fullWidthGround?: (_pathname: string) => string | null;
+  fullWidthGround?: (_pathname: string) => PageGround | null;
 }
 
 const DashboardLayout: React.FC<DashboardLayoutProps> = ({ fullWidthGround = groundOf }) => {
@@ -113,7 +118,9 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ fullWidthGround = gro
     (location.pathname.startsWith('/horses/') ? '/images/bg-horse-detail.webp' : undefined);
   const scene = staticSrc ? undefined : getSceneForPath(location.pathname);
   const sceneStyle = usePageBackground({ scene, src: staticSrc });
-  const bgStyle = ground ? ({ '--page-ground': ground } as React.CSSProperties) : sceneStyle;
+  const painting = ground && typeof ground === 'object' ? ground.painting : undefined;
+  const ownStyle = painting ? undefined : ({ '--page-ground': ground } as React.CSSProperties);
+  const bgStyle = ground ? ownStyle : sceneStyle;
 
   return (
     <ContextualBottomActionsProvider value={bottomActions.contextValue}>
@@ -125,6 +132,8 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ fullWidthGround = gro
         )}
         style={bgStyle}
       >
+        {painting && <PageBackground src={painting} />}
+
         {/* Skip-to-content link — visible on focus (WCAG 2.1 §13) */}
         <a
           href="#main-content"

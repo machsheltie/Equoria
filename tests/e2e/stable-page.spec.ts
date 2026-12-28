@@ -653,6 +653,102 @@ for (const [way, leave, address] of [
   });
 }
 
+/* ─── Tonight's Care folded away, and Stacey's painting (Equoria-7ho8q.6.14) ─── */
+
+for (const screen of [
+  { width: 1920, height: 1080 },
+  { width: 1440, height: 900 },
+  { width: 1200, height: 800 },
+]) {
+  test(`folded away, Tonight's Care gives its room to the horses, also after a reload, at ${screenName(screen)}`, async ({
+    page,
+  }) => {
+    await open(page, screen);
+    const across = () =>
+      cards(page).evaluateAll((all) => {
+        const top = all[0].getBoundingClientRect().top;
+        return all.filter((one) => Math.abs(one.getBoundingClientRect().top - top) < 2).length;
+      });
+    const side = page.getByRole('complementary', { name: "Tonight's Care" });
+    const gap = async () => {
+      const [strip, last] = await Promise.all([
+        side.boundingBox(),
+        page.locator('.stable-cards').boundingBox(),
+      ]);
+      return strip!.x - (last!.x + last!.width);
+    };
+    const before = await across();
+    await page.getByRole('button', { name: /^Hide Tonight's Care/ }).click();
+    const show = page.getByRole('button', { name: /^Show Tonight's Care/ });
+    await expect(show).toBeFocused();
+    expect(await across()).toBeGreaterThan(before);
+    expect(Math.abs(await gap())).toBeLessThan(1);
+    expect(await slidesBy(page)).toBe(0);
+    // Its three parts stand apart, whole, on the strip.
+    const faults = await side.evaluate((strip) => {
+      const own = strip.getBoundingClientRect();
+      const parts = ['.care-side__fold', '.care-side__left', '.care-title'].map((query) =>
+        strip.querySelector(query)!.getBoundingClientRect()
+      );
+      return [
+        ...parts.filter(({ left, right }) => left < own.left || right > own.right),
+        ...parts.slice(1).filter(({ top }, index) => top < parts[index].bottom),
+        ...parts.filter(({ bottom }) => bottom > own.bottom + 1),
+      ].length;
+    });
+    expect(faults).toBe(0);
+
+    await page.reload();
+    await expect(show).toBeVisible();
+    await expect(cards(page).first()).toBeVisible();
+    expect(await across()).toBeGreaterThan(before);
+    // Pressed anywhere on the strip, and one press is enough.
+    const strip = (await side.boundingBox())!;
+    await page.mouse.click(strip.x + strip.width / 2, strip.y + strip.height * 0.8);
+    await expect(page.getByRole('heading', { name: 'The Almanac' })).toBeVisible();
+    expect(await across()).toBe(before);
+  });
+}
+
+for (const [what, screen, isTouch] of [
+  ['a computer', { width: 1440, height: 900 }, false],
+  ['a tablet', { width: 820, height: 1180 }, true],
+  ['a phone', { width: 390, height: 844 }, true],
+] as const) {
+  test.describe(`on ${what}`, () => {
+    test.use({ hasTouch: isTouch, isMobile: isTouch });
+    test('the stable painting lies behind the whole page and stays put', async ({ page }) => {
+      const painting = page.waitForResponse((answer) => answer.url().endsWith('/bg-stable.webp'));
+      await open(page, screen);
+      expect((await painting).ok()).toBe(true);
+      const seen = () =>
+        page.evaluate(() => {
+          const layer = document.querySelector('[data-testid="page-background"]')!;
+          const { left, top, right, bottom } = layer.getBoundingClientRect();
+          return {
+            covers:
+              left <= 0 &&
+              top <= 0 &&
+              right >= document.documentElement.clientWidth &&
+              bottom >= innerHeight,
+            picture: getComputedStyle(layer).backgroundImage.includes('/images/bg-stable.webp'),
+            // Nothing between it and the horses is painted over all of it.
+            hidden: ['.app-shell', '.full-width-page', '.stable-page', '.stable-panel']
+              .map((query) => getComputedStyle(document.querySelector(query)!))
+              .filter(
+                (own) =>
+                  own.backgroundImage !== 'none' || own.backgroundColor !== 'rgba(0, 0, 0, 0)'
+              ).length,
+          };
+        });
+      const whole = { covers: true, picture: true, hidden: 0 };
+      expect(await seen()).toEqual(whole);
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      expect(await seen()).toEqual(whole);
+    });
+  });
+}
+
 for (const screen of [
   { width: 1440, height: 900 },
   { width: 1280, height: 720 },

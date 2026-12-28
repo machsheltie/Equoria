@@ -2,7 +2,8 @@
  * The stable page around its pieces (Equoria-7ho8q.6.13; Q-DESK-1108 A). The colors
  * shared with the name plate are stableScene.css's, the pills stableTools.css's.
  *
- *   stable-page            the page; leaves room for Tonight's Care beside the horses
+ *   stable-page            the page; leaves room for Tonight's Care beside the horses,
+ *                          or for its strip when it is folded away
  *   stable-skip            its first stop, seen only while it has focus
  *   stable-panel           what the open tab holds
  *   stable-blank (__arch), stable-blank-list      while the horses are on their way
@@ -23,6 +24,10 @@
 
 .stable-page[data-care-beside] {
   padding-right: 320px;
+}
+
+.stable-page[data-care-folded] {
+  padding-right: var(--care-strip);
 }
 
 .stable-skip {
@@ -97,11 +102,22 @@
 
 /* ── No horses, and why ────────────────────────────────────────────── */
 
+/* Words stand on a panel of their own, never on the painting. */
+.stable-message,
+.stable-panel .refine-nomatch {
+  box-sizing: border-box;
+  width: min(100% - 1.25rem, 44rem);
+  margin: 1rem auto 1.5rem;
+  border: 1px solid var(--stable-line-soft);
+  border-radius: 12px;
+  background: var(--stable-tabs-ground);
+}
+
 .stable-message {
   display: grid;
   justify-items: center;
   gap: 0.75rem;
-  padding: 2.5rem 1rem 3rem;
+  padding: 2rem 1rem 2.25rem;
   color: var(--stable-words);
   font-size: 1rem;
   line-height: 1.5;

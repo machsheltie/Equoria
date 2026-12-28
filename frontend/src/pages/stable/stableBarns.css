@@ -23,6 +23,7 @@
   align-items: center;
   gap: 0.625rem 0.375rem; /* two lines, each pressed 44px tall */
   padding: 0.6875rem 1rem 0.3125rem;
+  background: var(--stable-bar-ground); /* one ground with the pinned row under it */
   color: var(--text-primary);
   font: 400 0.8125rem / 1.2 var(--font-body);
 }

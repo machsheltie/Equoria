@@ -15,7 +15,7 @@ import { rosterBarnWords } from '@/lib/rosterRefine';
 import { RosterLedger } from '@/pages/stable-roster/RosterLedger';
 import { RosterNoMatch } from '@/pages/stable-roster/RosterNoMatch';
 import { CareSheet } from './CareSheet';
-import { CareSide, careTitleId } from './CareSide';
+import { careFoldId, CareSide, careTitleId } from './CareSide';
 import { FirstVisitCard } from './FirstVisitCard';
 import { careSideMedia } from './stableArt';
 import { StableBarns } from './StableBarns';
@@ -23,6 +23,7 @@ import { StableHorseCard } from './StableHorseCard';
 import { StablePlate } from './StablePlate';
 import { StableScene } from './StableScene';
 import { StableTools } from './StableTools';
+import { useCareFold } from './useCareFold';
 import { useStablePage } from './useStablePage';
 import './stablePage.css';
 
@@ -35,14 +36,14 @@ const doubleClickMs = 400;
 
 /**
  * The view switch moves as the view turns, and Refine, a sort list or a horse comes to
- * stand under the pointer: the second half of a double click must not press that. A
- * key's press has no click count, and always counts.
+ * stand under the pointer, as it does when Tonight's Care folds away: the second half of
+ * a double click must not press that. A key's press has no click count, and always counts.
  */
-function useSecondClickGuard(mode: string) {
-  const turned = React.useRef<{ mode: string; at: number }>({ mode, at: -Infinity });
+function useSecondClickGuard(look: string) {
+  const turned = React.useRef<{ look: string; at: number }>({ look, at: -Infinity });
   React.useLayoutEffect(() => {
-    if (turned.current.mode !== mode) turned.current = { mode, at: performance.now() };
-  }, [mode]);
+    if (turned.current.look !== look) turned.current = { look, at: performance.now() };
+  }, [look]);
   return (event: React.MouseEvent) => {
     if (event.detail === 0 || performance.now() - turned.current.at >= doubleClickMs) return;
     if ((event.target as Element).closest('.stable-switch')) return;
@@ -257,12 +258,13 @@ const StablePage = () => {
   const hasNoHorses = horses?.length === 0;
   const hasCare = !horsesFailed && !hasNoHorses;
   const isCareBeside = hasCare && hasCareRoom && !isList;
+  const [isCareFolded, foldCare] = useCareFold(user?.id);
   // On a wide screen the list has the whole width, and the sheet does not open.
   const hasSkip = hasCare && !view.refineOpen && (isCareBeside || !hasCareRoom);
   const barnName = view.ownBarn?.name;
   const hasHorsesInPanel = !stable.isWaiting && !view.arrival.error && stable.shown.length > 0;
 
-  const guard = useSecondClickGuard(view.mode);
+  const guard = useSecondClickGuard(`${view.mode} ${isCareFolded}`);
   useFocusOpenedHorse(view, panel, !!horses && !stable.isWaiting);
   // The pressed button leaves with its message: the horses take focus.
   const onRetry = (read: () => void) => () => {
@@ -293,6 +295,8 @@ const StablePage = () => {
     <div
       className="stable-page"
       data-care-beside={isCareBeside || undefined}
+      // Refine is as wide as the open side: while it is open, the horses make room.
+      data-care-folded={(isCareBeside && isCareFolded && !view.refineOpen) || undefined}
       onMouseDownCapture={guard}
       onClickCapture={guard}
     >
@@ -304,7 +308,7 @@ const StablePage = () => {
             onClick={(event) => {
               // The address holds the page's choices: it stays as it is.
               event.preventDefault();
-              document.getElementById(careTitleId)?.focus();
+              document.getElementById(isCareFolded ? careFoldId : careTitleId)?.focus();
             }}
           >
             Skip to Tonight&apos;s Care
@@ -400,7 +404,9 @@ const StablePage = () => {
         )}
       </Tabs>
 
-      {isCareBeside && <CareSide {...care} inert={view.refineOpen} />}
+      {isCareBeside && (
+        <CareSide {...care} inert={view.refineOpen} isFolded={isCareFolded} onFold={foldCare} />
+      )}
       <CareSheet {...care} open={sheetOf === player} onClose={closeSheet} />
     </div>
   );

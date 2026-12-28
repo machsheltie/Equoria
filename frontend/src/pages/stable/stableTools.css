@@ -312,6 +312,9 @@ button.stable-pill {
   align-items: center;
   gap: 0.25rem 0.75rem;
   padding: 0 1.125rem;
+  /* The pinned row's ground goes on under these words, up into the row's faded edge. */
+  background: var(--stable-bar-ground);
+  box-shadow: 0 -0.75rem var(--stable-bar-ground);
   color: var(--stable-words);
   font: 500 0.84375rem / 1.4 var(--font-body);
 }

@@ -5,6 +5,7 @@
  * used here are --care-* below.
  *
  *   care-side (__lead, __quiet, __all, __failed, __retry, __spoken)   beside the horses
+ *   care-side (__top, __fold, __left)   its title row, or the strip it folds away to
  *   care-sheet (__shade, __top, __close)   the same, opened on narrower screens
  *   care-title (--almanac), care-counts (__box)
  *   care-rows, care-row (__arch, __words, __name, __reason, __link)
@@ -46,6 +47,141 @@
   scrollbar-color: var(--stable-line) transparent;
   border-left: 1px solid var(--stable-line-soft);
   background: var(--care-ground);
+}
+
+/* Its title, and the button that folds it away. */
+.care-side__top {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.care-side__top .care-title {
+  flex: 1;
+}
+
+.care-side__fold {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.25rem 0.375rem 0.25rem 0.625rem;
+  border: 1px solid var(--care-link-line);
+  border-radius: 99px;
+  background: var(--care-link-ground);
+  color: var(--care-link);
+  font: 600 0.8125rem / 1.25 var(--font-body);
+  cursor: pointer;
+}
+
+/* Drawn small, pressed 44px tall. */
+.care-side__fold::before {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: var(--touch-target-min);
+  transform: translateY(-50%);
+  content: '';
+}
+
+.care-side__fold svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.care-side__fold:hover {
+  border-color: var(--gold-bright);
+  color: var(--stable-name);
+}
+
+/* Folded away: a strip at the edge of the screen, pressed anywhere. From the top: the
+   button, how many horses need care, and the title down its side. */
+.care-side[data-folded] {
+  width: var(--care-strip);
+  padding: 0;
+  overflow: clip;
+}
+
+.care-side[data-folded]:hover {
+  border-left-color: var(--stable-gilt);
+}
+
+.care-side[data-folded] .care-side__top {
+  flex-direction: column;
+  gap: 0.75rem;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0.75rem 0;
+}
+
+.care-side[data-folded] .care-side__fold {
+  position: static;
+  flex-direction: column-reverse;
+  order: -2;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.75rem;
+}
+
+.care-side[data-folded] .care-side__fold::before {
+  inset: 0;
+  height: auto;
+  transform: none;
+}
+
+.care-side[data-folded] .care-side__fold svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  transform: scaleX(-1);
+}
+
+/* The ring goes round the whole strip, which is what is pressed. */
+.care-side[data-folded] .care-side__fold:focus-visible {
+  outline: none;
+}
+
+.care-side[data-folded] .care-side__fold:focus-visible::before {
+  border-radius: 6px;
+  outline: 2px solid var(--gold-bright);
+  outline-offset: -3px;
+}
+
+.care-side__left {
+  display: grid;
+  order: -1;
+  justify-items: center;
+  gap: 0.125rem;
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.care-side__left svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: var(--care-all);
+}
+
+.care-side[data-folded] .care-title {
+  min-height: 0;
+  writing-mode: vertical-rl;
+}
+
+.care-side[data-folded] .care-title::after {
+  width: 1px;
+  height: auto;
+  background: linear-gradient(var(--stable-gilt), transparent);
 }
 
 .care-side,
@@ -261,6 +397,7 @@
 }
 
 .care-row__link:focus-visible,
+.care-side__fold:focus-visible,
 .care-side__retry:focus-visible,
 .care-side__all:focus-visible,
 .care-sheet__close:focus-visible {

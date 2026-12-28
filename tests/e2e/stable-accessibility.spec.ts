@@ -125,6 +125,15 @@ const states: State[] = [
     },
   },
   {
+    name: "Tonight's Care folded away",
+    only: wide,
+    reach: async (page) => {
+      await button(page, /^Hide Tonight's Care/).click();
+      await expect(button(page, /^Show Tonight's Care/)).toBeVisible();
+      await secondClickIsOver(page);
+    },
+  },
+  {
     name: 'care sheet open',
     only: phone,
     covers: '[role="dialog"]',
