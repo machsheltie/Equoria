@@ -161,6 +161,34 @@ describe('createHorse and the sex a finished coat was made for (Equoria-5xoej)',
     const horse = await createHorse(horseData(`${sex}_as_${madeFor}`, { sex }), prisma, { birthAppearance });
     expect(coatOf(await storedRow(horse.id))).toEqual(coatOf(birthAppearance));
   });
+
+  // The hidden record says the sex twice: on itself and on the genome inside it.
+  it.each([
+    ['Mare', 'XX', 'XY'],
+    ['Stallion', 'XY', 'XX'],
+  ])('refuses for a %s a record that says %s around a genome that says %s', async (sex, outer, inner) => {
+    const birthAppearance = founderCoat(0x818, { sex });
+    const { appearanceGenome } = birthAppearance;
+    expect(appearanceGenome.sexChromosomes).toBe(outer);
+    expect(appearanceGenome.genome.sexChromosomes).toBe(outer);
+    const mixed = {
+      ...birthAppearance,
+      appearanceGenome: { ...appearanceGenome, genome: { ...appearanceGenome.genome, sexChromosomes: inner } },
+    };
+    const data = horseData(`mixed_${sex}`, { sex });
+    await expect(createHorse(data, prisma, { birthAppearance: mixed })).rejects.toThrow(
+      /birthAppearance was made for another sex/,
+    );
+    expect(await prisma.horse.count({ where: { name: data.name } })).toBe(0);
+  });
+
+  it.each(['Mare', 'Stallion'])('saves for a %s a record that holds no genome', async sex => {
+    const made = founderCoat(0x819, { sex });
+    const appearanceGenome = { ...made.appearanceGenome, status: 'quarantined', genome: null };
+    const birthAppearance = { ...made, appearanceGenome };
+    const horse = await createHorse(horseData(`noGenome_${sex}`, { sex }), prisma, { birthAppearance });
+    expect(coatOf(await storedRow(horse.id))).toEqual(coatOf(birthAppearance));
+  });
 });
 
 describe('createHorse with a finished coat inside a transaction (Equoria-5xoej)', () => {
