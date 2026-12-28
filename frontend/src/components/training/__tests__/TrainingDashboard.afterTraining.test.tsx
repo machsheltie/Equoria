@@ -22,6 +22,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect } from 'vitest';
 import { server } from '@/test/msw/server';
 import TrainingDashboard from '../TrainingDashboard';
+import { actionMessageFor, trainRefused, trainRefusalCodes } from '@/lib/http/actionMessage';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const userId = '11111111-1111-4111-8111-111111111111';
@@ -124,4 +125,100 @@ it('shows the refusal for the selected horse without suggesting another horse', 
   const dialog = within(await screen.findByRole('dialog', { name: 'Fit Filly' }));
   expect(await dialog.findByText('This horse has already trained this week.')).toBeVisible();
   expect(dialog.queryByRole('button', { name: 'Ready Mare' })).not.toBeInTheDocument();
+});
+
+/**
+ * A press the server never answered properly (Equoria-sqgjl): the list is not read
+ * again at once, because that read fails too and the error page would take the
+ * popup and its message away. The next visit reads it.
+ */
+describe('Training Center when the server is down (Equoria-sqgjl)', () => {
+  const failures = [
+    {
+      what: 'a 503',
+      statusCode: 503,
+      reply: () => HttpResponse.json({ message: 'Unavailable', status: 'error' }, { status: 503 }),
+    },
+    { what: 'no answer', statusCode: 0, reply: () => HttpResponse.error() },
+  ];
+
+  /** The press takes, its answer does not arrive, and the list cannot be read until `back`. */
+  function serverGoesDown(reply: () => Response) {
+    const state = { down: false, listReads: 0, back: () => void (state.down = false) };
+    let trained = false;
+    server.use(
+      http.get(`${base}/api/v1/training/trainable/${userId}`, () => {
+        state.listReads += 1;
+        return state.down
+          ? HttpResponse.json({ message: 'Unavailable', status: 'error' }, { status: 503 })
+          : HttpResponse.json({ success: true, data: [filly(trained)] });
+      }),
+      http.post(`${base}/api/v1/training/train`, () => {
+        trained = true;
+        state.down = true;
+        return reply();
+      })
+    );
+    return state;
+  }
+
+  async function pressTrain(queryClient: QueryClient) {
+    const user = userEvent.setup();
+    const view = render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <TrainingDashboard userId={userId} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    await user.click(await screen.findByTestId('train-button-1'));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /start training|train horse/i }));
+    return view;
+  }
+
+  const client = () =>
+    new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+
+  it.each(failures)('keeps the popup and its message after $what', async (failure) => {
+    const down = serverGoesDown(failure.reply);
+    const queryClient = client();
+    await pressTrain(queryClient);
+
+    const message = actionMessageFor(
+      { statusCode: failure.statusCode },
+      trainRefused,
+      trainRefusalCodes
+    );
+    expect(await screen.findByText(message)).toBeVisible();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+    expect(screen.queryByTestId('error-state')).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByText(message)).toBeVisible();
+    expect(down.listReads).toBe(1);
+  });
+
+  it.each(failures)('reads the list on the next visit after $what', async (failure) => {
+    const down = serverGoesDown(failure.reply);
+    const queryClient = client();
+    const view = await pressTrain(queryClient);
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    view.unmount();
+    down.back();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <TrainingDashboard userId={userId} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    const cooldown = await screen.findByTestId('section-cooldown');
+    expect(within(cooldown).getByText('Fit Filly')).toBeInTheDocument();
+  });
 });

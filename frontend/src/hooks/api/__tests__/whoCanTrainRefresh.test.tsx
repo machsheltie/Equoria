@@ -32,7 +32,7 @@ import {
   useDismissTrainer,
   useHireTrainer,
 } from '../useTrainers';
-import { trainingQueryKeys, useTrainHorse } from '../useTraining';
+import { trainingQueryKeys, useTrainableHorses, useTrainHorse } from '../useTraining';
 import { nextActionsKeys } from '../useNextActions';
 import { useBookVetAppointment } from '../useVet';
 import { useFeedHorse } from '../useFeedHorse';
@@ -176,5 +176,80 @@ describe('changes to who can train (Equoria-k219j)', () => {
     await act(() => client.refetchQueries({ queryKey: trainingQueryKeys.all }));
 
     await waitFor(() => expect(card('Blaze')).not.toHaveAccessibleName(/ready to train/i));
+  });
+});
+
+/**
+ * A failed press reads again only after a refusal (Equoria-sqgjl). Old contract:
+ * after every failure, so with the server down the read failed too and the Training
+ * Center's error page replaced the popup. With no answer or a 5xx the press may
+ * have worked: the answers are marked out of date and read on the next visit.
+ */
+describe('a failed press and who can train (Equoria-sqgjl)', () => {
+  const presses = [
+    {
+      what: 'training',
+      path: 'training/train',
+      useChange: () => useTrainHorse('user-1'),
+      input: { horseId: 7, discipline: 'Dressage' },
+    },
+    { what: 'feeding', path: 'horses/7/feed', useChange: () => useFeedHorse(7), input: undefined },
+  ];
+  const failed = (status: number) => () =>
+    HttpResponse.json({ message: 'Unavailable', status: 'error' }, { status });
+
+  async function press(
+    { path, useChange, input }: (typeof presses)[number],
+    reply: () => Response
+  ) {
+    let reads = 0;
+    server.use(
+      http.get(`${base}/api/v1/training/trainable/user-1`, () => {
+        reads += 1;
+        return HttpResponse.json({ success: true, data: [] });
+      }),
+      http.post(`${base}/api/v1/${path}`, reply)
+    );
+    const { client, wrapper } = setUp();
+    client.setQueryData(nextActionsKeys.all, []);
+    const { result } = renderHook(
+      () => ({ answers: useTrainableHorses('user-1'), change: useChange() }),
+      { wrapper }
+    );
+    await waitFor(() => expect(result.current.answers.isSuccess).toBe(true));
+
+    await act(async () => {
+      // Each row passes its own hook's argument shape.
+      await expect(
+        (result.current.change.mutateAsync as (_input: unknown) => Promise<unknown>)(input)
+      ).rejects.toBeDefined();
+    });
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+
+    return {
+      reads: () => reads,
+      outOfDate: () => [
+        client.getQueryState(trainingQueryKeys.trainable('user-1'))?.isInvalidated,
+        client.getQueryState(nextActionsKeys.all)?.isInvalidated,
+      ],
+    };
+  }
+
+  const unanswered = presses.flatMap((row) => [
+    { ...row, failure: 'a 503', reply: failed(503) },
+    { ...row, failure: 'no answer', reply: () => HttpResponse.error() },
+  ]);
+
+  it.each(unanswered)('$what: $failure marks them out of date without a read', async (row) => {
+    const after = await press(row, row.reply);
+
+    expect(after.reads()).toBe(1);
+    expect(after.outOfDate()).toEqual([true, true]);
+  });
+
+  it.each(presses)('$what: a 409 still reads them again', async (row) => {
+    const after = await press(row, failed(409));
+
+    await waitFor(() => expect(after.reads()).toBe(2));
   });
 });
