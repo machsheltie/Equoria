@@ -13,6 +13,7 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { checkMemory } from '../../../__tests__/helpers/prestigeRankStore.mjs';
 import { createBarrierClient, raceBehindLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { studStatuses } from '../../../constants/schema.mjs';
+import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { createFoalFromPregnancy, nameBreederStandings } from '../../horses/index.mjs';
 import { executeConformationShow } from '../services/conformationShowService.mjs';
@@ -135,6 +136,9 @@ describe('what a standing changes in the game', () => {
     breedingValueBoost: true,
   };
 
+  // One coat for every parent: a made horse is given one at random, and a foal inherits it.
+  const coat = fixtureColor();
+
   /** A breeder's own stallion wins a show, and then has a foal with a mare they bred. */
   async function season({ named }) {
     const breeder = await fx.makePlayer();
@@ -143,12 +147,12 @@ describe('what a standing changes in the game', () => {
       expect(await run(breeder)).toEqual({ named: 1 });
     }
 
-    const stud = { sex: 'Stallion', studStatus: studStatuses.public, studFee: 750 };
+    const stud = { ...coat, sex: 'Stallion', studStatus: studStatuses.public, studFee: 750 };
     const { show, entrants } = await dueShow(breeder, 1, { owner: breeder, horse: stud });
     await settle(show);
     const sireId = entrants[0].horse.id;
 
-    const { horse: dam } = await fx.makeEntrant({ owner: breeder, horse: bredBy(breeder) });
+    const { horse: dam } = await fx.makeEntrant({ owner: breeder, horse: { ...coat, ...bredBy(breeder) } });
     await prisma.horse.update({
       where: { id: dam.id },
       data: {

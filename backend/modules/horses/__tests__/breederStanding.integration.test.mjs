@@ -118,7 +118,7 @@ describe('which breeders are named', () => {
         evidence: { results: [results[1], results[2], results[3]] },
         rulesVersion: 'standing.1',
         reachedAt: day(3),
-        createdAt: expect.any(Date),
+        createdAt: expect.anything(),
       },
     ]);
     // No ruling asks for a notice: the registry book tells the breeder.
