@@ -601,7 +601,7 @@ describe('Security Attack Simulation Tests', () => {
     });
 
     describe('XSS (Cross-Site Scripting) Attempts', () => {
-      it('should sanitize XSS payloads in bio field', async () => {
+      it('should keep XSS payloads in the bio field as plain text', async () => {
         const xssPayloads = [
           '<script>alert("XSS")</script>',
           '<img src=x onerror=alert(1)>',
@@ -621,21 +621,19 @@ describe('Security Attack Simulation Tests', () => {
               bio: payload,
             });
 
-          // Should either reject or sanitize, but never return raw script.
-          // Equoria-pnd1z: the canonical envelope is { data: { user } } — read
-          // data.user.bio (the prior response.body.user path was always
-          // undefined, so this branch never actually asserted sanitization; it
-          // only passed because bio-only updates used to be rejected at 400).
-          if (response.status === 200) {
-            // If accepted, should be sanitized
-            const savedBio = response.body.data?.user?.bio;
-            expect(savedBio).not.toContain('<script>');
-            expect(savedBio).not.toContain('javascript:');
-            expect(savedBio).not.toContain('onerror=');
-          } else {
-            // Or rejected with validation error
-            expect([400, 404]).toContain(response.status);
-          }
+          // Owner ruling Q-DESK-1185 (Equoria-usyx5): a bio is saved and returned
+          // exactly as typed, as letters in a JSON answer, also when it looks like
+          // code. It is stored escaped, and the pages show it as text
+          // (PlayerSearchAndProfile.test.tsx, profile-edit.spec.ts).
+          expect(response.status).toBe(200);
+          expect(response.headers['content-type']).toMatch(/^application\/json/);
+          expect(response.body.data.user.bio).toBe(payload);
+
+          const { settings } = await prisma.user.findUnique({
+            where: { id: userA.id },
+            select: { settings: true },
+          });
+          expect(settings.bio).not.toMatch(/[<>"']/);
         }
       });
 
