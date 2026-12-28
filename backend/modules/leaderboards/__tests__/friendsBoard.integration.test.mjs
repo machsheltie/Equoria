@@ -320,6 +320,23 @@ describe('every board ranks only the viewer and their friends', () => {
     expect(await friendsReply(me, 'playerXp')).toEqual(friendsFirst);
   });
 
+  it('a repeated or nested fields or exclude is still no-store', async () => {
+    // `reply` asserts the no-store on each.
+    const { me } = players;
+    const whole = await friendsReply(me, 'playerXp');
+    expect(await friendsReply(me, 'playerXp', '&fields=entries&fields=friendCount')).toEqual({
+      entries: whole.entries,
+      friendCount: 2,
+    });
+    expect(await friendsReply(me, 'playerXp', '&exclude=entries&exclude=friendCount')).toEqual({
+      currentPage: 1,
+      totalPages: 1,
+      totalEntries: 3,
+    });
+    expect(await friendsReply(me, 'playerXp', '&fields[a]=entries')).toEqual(whole);
+    expect(await friendsReply(me, 'playerXp', '&exclude[a]=entries')).toEqual(whole);
+  });
+
   it('refuses any other scope, and a friends view of the club board', async () => {
     const answerTo = async (name, query) => {
       const res = await get(boardUrl(name, query), players.me);

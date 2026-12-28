@@ -93,6 +93,25 @@ describe('responseOptimization opt-in contract (Equoria-cmw85.28)', () => {
       res.setHeader('Cache-Control', 'private, max-age=5');
       res.json({ success: true });
     });
+    // Answers that cannot be optimized: reading the field throws the first time only.
+    const failsOnce = () => {
+      let reads = 0;
+      return {
+        success: true,
+        get data() {
+          reads += 1;
+          if (reads === 1) {
+            throw new Error('unreadable once');
+          }
+          return { secret: 'player-state' };
+        },
+      };
+    };
+    probe.get('/fails', (_req, res) => res.json(failsOnce()));
+    probe.get('/fails-handler-set', (_req, res) => {
+      res.setHeader('Cache-Control', 'private, max-age=5');
+      res.json(failsOnce());
+    });
     return probe;
   }
 
@@ -114,6 +133,19 @@ describe('responseOptimization opt-in contract (Equoria-cmw85.28)', () => {
 
   it('a handler-set Cache-Control is honoured verbatim', async () => {
     const res = await request(probeApp()).get('/handler-set');
+    expect(res.headers['cache-control']).toBe('private, max-age=5');
+  });
+
+  it('an answer that fails to be optimized is still no-store', async () => {
+    const res = await request(probeApp()).get('/fails');
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ secret: 'player-state' });
+    expect(res.headers['cache-control']).toBe('no-store');
+  });
+
+  it("a handler's own Cache-Control stays when its answer fails to be optimized", async () => {
+    const res = await request(probeApp()).get('/fails-handler-set');
+    expect(res.body.data).toEqual({ secret: 'player-state' });
     expect(res.headers['cache-control']).toBe('private, max-age=5');
   });
 });
