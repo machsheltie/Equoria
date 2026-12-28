@@ -10,9 +10,14 @@
  * active rider by one game-year) does two things, in this order:
  *
  *   1. RETIRE every rider whose age has reached the retirement age AND whose
- *      notice was sent in an EARLIER pass. A rider who is already past the age
- *      when first seen (a backfilled veteran) is therefore noticed this pass and
- *      retired the next, so nobody ever retires without a week's warning.
+ *      notice was sent at least SEVEN GAME DAYS ago. A rider who is already past
+ *      the age when first seen (a backfilled veteran) is therefore noticed this
+ *      pass and retired a week later, so nobody ever retires without a week's
+ *      warning. An earlier pass is not enough: a second run in the same week would
+ *      retire a rider told seconds before (Equoria-kf5im). Nor is "told before this
+ *      game week began", the career-week rule of Equoria-bvddn.18: a pass run late,
+ *      on a Friday, would leave three days. A notice sent late in a week therefore
+ *      runs to the second Monday after.
  *   2. NOTIFY every rider who will reach the retirement age at the next tick
  *      (age + 1 >= retirementAge) and has no notice yet. The notice row is
  *      claimed with a guarded `updateMany` on `noticeSentAt: null`, so a repeat
@@ -42,10 +47,17 @@ import {
   createNotificationTx,
   finalizeNotificationAfterCommit,
 } from '../../../utils/notificationService.mjs';
+import { gameDayIndex } from '../../../utils/gameTime.mjs';
 import { riderAgeYears } from './riderRetirementScheduleService.mjs';
 
 /** The notification type players receive a week before a rider retires. */
 export const riderRetiringNotificationType = 'riderRetiring';
+
+/**
+ * How long the notice lasts, in Eastern calendar days: Monday's to the next Monday's
+ * pass is always 7, whichever starts a few seconds sooner and whatever the clocks did.
+ */
+const noticeGameDays = 7;
 
 /**
  * Riders with a schedule, with the hidden age read for this pass only. The age
@@ -65,17 +77,19 @@ async function loadScheduledRiders() {
 }
 
 /**
- * Retire riders who have reached their retirement age and were noticed in an
- * earlier pass. Deactivates their active assignments.
+ * Retire riders who have reached their retirement age and have had their week's
+ * notice. Deactivates their active assignments.
  *
  * @returns {Promise<{retiredCount: number, deactivatedAssignmentCount: number, retiredIds: number[]}>}
  */
 export async function retireRidersAtTheirAge() {
+  const today = gameDayIndex(new Date());
   const scheduled = await loadScheduledRiders();
   const ids = scheduled
     .filter(
       r =>
         r.riderRetirementSchedule.noticeSentAt !== null &&
+        today - gameDayIndex(r.riderRetirementSchedule.noticeSentAt) >= noticeGameDays &&
         riderAgeYears(r) >= r.riderRetirementSchedule.retirementAge,
     )
     .map(r => r.id)

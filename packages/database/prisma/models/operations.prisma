@@ -40,7 +40,9 @@ model CronRunLog {
   /// 'success' | 'error' | 'skipped-locked' (Equoria-iot0h: skipped-locked is
   /// recorded when the replica lost a pg_try_advisory_xact_lock race and
   /// yielded to a peer replica that ran the side-effect) | 'skipped-held'
-  /// (Equoria-puj1e.5: the owner held nightly jobs, GameControl.jobsHeld).
+  /// (Equoria-puj1e.5: the owner held nightly jobs, GameControl.jobsHeld)
+  /// | 'skipped-late' (Equoria-k8gaf: the run was noticed too late to start,
+  /// cronJobStart.mjs; startedAt is when it was noticed).
   status                String
   horsesProcessed       Int?
   birthdaysFound        Int?
