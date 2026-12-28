@@ -423,7 +423,7 @@ describe('molecular state plus saved local masks resolve eyes, skin, and each ho
         savedMaskAnatomy: plainMasks,
         ageDays: 0,
       }).eyes.left.baseIris,
-    ).toBe('blueGreen');
+    ).toBe('amber');
     expect(
       resolveLocalPigmentAnatomy({
         molecular: molecular({ SLC36A1_Ch: 1 }),
@@ -454,7 +454,35 @@ describe('molecular state plus saved local masks resolve eyes, skin, and each ho
     });
   });
 
-  it('matures champagne eyes from blue-green to amber and keeps double-dilute eyes pale', () => {
+  it.each([0, 6, 7, 3650])('gives a champagne horse two amber eyes at %i days old', ageDays => {
+    const result = resolveLocalPigmentAnatomy({
+      molecular: molecular({ SLC36A1_Ch: 1 }),
+      irisBackgroundBlock: irisBackground(1.75),
+      savedMaskAnatomy: {},
+      ageDays,
+    });
+
+    expect(result.eyes.left.baseIris).toBe('amber');
+    expect(result.eyes.right.baseIris).toBe('amber');
+  });
+
+  it.each([
+    ['teTrans', 'tigerEye'],
+    ['doubleCream', 'paleBlueGreen'],
+  ])('keeps the %s iris effect above champagne', (name, expected) => {
+    const resolved = resolvedGenome(eyeCases[name]);
+    const result = resolveLocalPigmentAnatomy({
+      molecular: { ...resolved.molecular, dosages: { ...resolved.molecular.dosages, SLC36A1_Ch: 1 } },
+      interpretation: resolved.interpretation,
+      savedMaskAnatomy: {},
+      ageDays: 0,
+    });
+
+    expect(result.eyes.left.baseIris).toBe(expected);
+    expect(result.eyes.right.baseIris).toBe(expected);
+  });
+
+  it('gives champagne amber eyes from birth and keeps double-dilute eyes pale', () => {
     const champagneBirth = resolveLocalPigmentAnatomy({
       molecular: molecular({ SLC36A1_Ch: 1 }),
       savedMaskAnatomy: {
@@ -471,7 +499,7 @@ describe('molecular state plus saved local masks resolve eyes, skin, and each ho
       savedMaskAnatomy: champagneBirth.savedMasks,
       ageDays: 14,
     });
-    expect(champagneBirth.eyes.left.baseIris).toBe('blueGreen');
+    expect(champagneBirth.eyes.left.baseIris).toBe('amber');
     expect(champagneMature.eyes.left.baseIris).toBe('amber');
 
     for (const name of ['doubleCream', 'creamPearlTrans']) {

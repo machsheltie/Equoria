@@ -272,7 +272,7 @@ describe('Equoria-8xxnf.44 | dark family appearance preview', () => {
       molecular: { dosages: { SLC36A1_Ch: 1 } },
     });
     expect(appearanceFamilyPreviewObservation({ ...champagneBase, ageDays: 0 }).localPigment.eyes.left.baseIris).toBe(
-      'blueGreen',
+      'amber',
     );
     expect(appearanceFamilyPreviewObservation({ ...champagneBase, ageDays: 14 }).localPigment.eyes.left.baseIris).toBe(
       'amber',
