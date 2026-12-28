@@ -136,7 +136,8 @@ async function visit(page: Page, width: number, height: number, text = 16) {
   await page.setViewportSize({ width, height });
   const session = await page.context().newCDPSession(page);
   await session.send('Page.setFontSizes', { fontSizes: { standard: text } });
-  await page.goto('/stable', { waitUntil: 'domcontentloaded' });
+  // The stable page, where a returning player lands.
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
 }
 
 const sceneOf = (page: Page) => page.getByTestId('championship-scene');
@@ -223,7 +224,7 @@ test('two wins, two tabs, a refused save and a new visit', async ({ player }, te
   await expect(goOn).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(sceneOf(page)).toHaveCount(0, { timeout: 20_000 });
-  await expect(page).toHaveURL(/\/stable$/);
+  await expect(page).toHaveURL('/');
   await page.screenshot({ path: testInfo.outputPath('stable-afterwards.png') });
 
   // The other tab may still press: nothing breaks and nothing is shown twice.
