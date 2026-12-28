@@ -6,8 +6,11 @@
  * a title comes to be, and who sees its scene, is proved in
  * backend/modules/competition/__tests__/championshipScene.integration.test.mjs.
  *
- * Checked at computer width (1366), 390 and 320 px, and 320 px with double text: nothing runs off the
- * side and the one button can be reached. Then two wins, two tabs, a refused save and a new visit.
+ * Checked at computer width (1366), 390 and 320 px, 320 px with double text and a phone held
+ * sideways (844 x 390): nothing runs off the side, the scene opens at its top, and the one button
+ * has the keyboard and can be reached. A horse with its own picture, one its breed's picture
+ * stands in for, and one of a breed not painted yet. Then two wins, two tabs, a refused save and
+ * a new visit.
  */
 import { test as base, expect, type Page } from '@playwright/test';
 import { seedOwnedHorse } from './fixtures/ownedHorses';
@@ -30,7 +33,9 @@ const test = base.extend<{ player: Player }>({
 
 interface Win {
   name: string;
-  imageUrl: string;
+  imageUrl: string | null;
+  /** Make the horse this breed, when the picture depends on it. */
+  breedName?: string;
   discipline: string;
   daysAgo: number;
 }
@@ -77,9 +82,12 @@ async function winChampionship(player: Player, horseId: number, win: Win) {
   const prisma = await loadE2ePrisma();
   const { discipline } = win;
   const settledAt = new Date(Date.now() - win.daysAgo * dayMs);
+  const breed = win.breedName
+    ? await prisma.breed.findFirstOrThrow({ where: { name: win.breedName } })
+    : null;
   await prisma.horse.update({
     where: { id: horseId },
-    data: { name: win.name, imageUrl: win.imageUrl },
+    data: { name: win.name, imageUrl: win.imageUrl, ...(breed && { breedId: breed.id }) },
   });
   const show = await createShow(discipline, settledAt);
   player.showIds.push(show.id);
@@ -153,14 +161,45 @@ const revealed = (page: Page) =>
     )
   );
 
-for (const { label, width, height, text, name } of [
-  { label: 'computer', width: 1366, height: 768, text: 16, name: 'Moonflower' },
-  { label: '390', width: 390, height: 844, text: 16, name: 'Moonflower' },
-  { label: '320', width: 320, height: 640, text: 16, name: 'Moonflower' },
-  { label: '320-double', width: 320, height: 640, text: 32, name: 'Starlight Meadows Moonflower' },
+/** How far down the scene stands, and how far it could. */
+const scrolled = (page: Page) =>
+  sceneOf(page).evaluate((el) => ({ top: el.scrollTop, room: el.scrollHeight - el.clientHeight }));
+
+const computer = { width: 1366, height: 768, text: 16 };
+const phone = { width: 390, height: 844, text: 16 };
+const smallPhone = { width: 320, height: 640, text: 16 };
+const doubleText = { width: 320, height: 640, text: 32 };
+const sideways = { width: 844, height: 390, text: 16 };
+
+const ownPicture = { horse: {}, src: moonflower.imageUrl, note: null };
+const standIn = {
+  horse: { imageUrl: null, breedName: 'Thoroughbred' },
+  src: '/images/breeds/cutout/thoroughbred.webp',
+  note: "This picture stands in until this horse's own portrait is painted.",
+};
+const unpainted = {
+  horse: { imageUrl: null, breedName: 'American Quarter Horse' },
+  src: null,
+  note: "This horse's portrait is still being painted.",
+};
+
+for (const { label, size, kind, name = 'Moonflower' } of [
+  { label: 'computer', size: computer, kind: ownPicture },
+  { label: '390', size: phone, kind: ownPicture },
+  { label: '320', size: smallPhone, kind: ownPicture },
+  { label: '320-double', size: doubleText, kind: ownPicture, name: 'Starlight Meadows Moonflower' },
+  { label: 'sideways', size: sideways, kind: ownPicture },
+  { label: 'standin-computer', size: computer, kind: standIn },
+  { label: 'standin-390', size: phone, kind: standIn },
+  { label: 'unpainted-computer', size: computer, kind: unpainted },
+  { label: 'unpainted-390', size: phone, kind: unpainted },
+  { label: 'unpainted-sideways', size: sideways, kind: unpainted },
 ]) {
-  test(`the scene fits and its button is reached: ${label}`, async ({ player }, testInfo) => {
-    await winChampionship(player, player.starterHorseId, { ...moonflower, name });
+  test(`the scene opens at its top and its button is reached: ${label}`, async ({
+    player,
+  }, testInfo) => {
+    const { width, height, text } = size;
+    await winChampionship(player, player.starterHorseId, { ...moonflower, ...kind.horse, name });
     const page = await player.context.newPage();
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await visit(page, width, height, text);
@@ -170,28 +209,68 @@ for (const { label, width, height, text, name } of [
     await expect(scene).toHaveAccessibleName(name);
     await expect(scene.getByRole('img', { name: 'Gold ribbon' })).toBeVisible();
     const picture = scene.locator('.championship-scene__horse');
-    await expect(picture).toBeVisible();
-    await expect
-      .poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
-      .toBeGreaterThan(0);
+    if (kind.src) {
+      await expect(picture).toHaveAttribute('src', kind.src);
+      await expect
+        .poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+        .toBeGreaterThan(0);
+    } else {
+      await expect(picture).toHaveCount(0);
+    }
+    if (kind.note) await expect(scene).toContainText(kind.note);
 
     const box = await scene.boundingBox();
     expect(box).toEqual({ x: 0, y: 0, width, height });
     expect(await scene.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-    await scene.evaluate((el) => el.scrollTo(0, 0));
-    await page.screenshot({ path: testInfo.outputPath(`scene-${label}.png`) });
-
     const button = scene.getByRole('button', { name: 'Continue' });
     await expect(scene.getByRole('button')).toHaveCount(1);
     await expect(button).toBeFocused();
-    await button.scrollIntoViewIfNeeded();
+
+    // The first view, as the player gets it: nothing is scrolled before the picture.
+    await revealed(page);
+    const first = await scrolled(page);
+    console.log(`first view ${label}: scrolled ${first.top} of ${first.room} px`);
+    await page.screenshot({ path: testInfo.outputPath(`scene-${label}.png`) });
+    expect(first.top).toBe(0);
+
+    // The keyboard has the button from the start; Tab brings it into sight.
+    await page.keyboard.press('Tab');
+    await expect(button).toBeFocused();
     await expect(button).toBeInViewport({ ratio: 1 });
     expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    if (label === '320-double') {
+    if (first.room > 0) {
       await page.screenshot({ path: testInfo.outputPath(`scene-${label}-button.png`) });
     }
   });
 }
+
+test('on a sideways phone the next horse opens at its top too', async ({ player }) => {
+  const prisma = await loadE2ePrisma();
+  const starter = await prisma.horse.findUniqueOrThrow({ where: { id: player.starterHorseId } });
+  await winChampionship(player, starter.id, moonflower);
+  const second = await seedOwnedHorse(player, {
+    breedId: starter.breedId!,
+    name: 'Juniper',
+    sex: 'Mare',
+    age: 4,
+  });
+  await winChampionship(player, second.id, {
+    name: 'Juniper',
+    imageUrl: '/images/breeds/abacoBarb/blueroan.webp',
+    discipline: 'Racing',
+    daysAgo: 1,
+  });
+  const page = await player.context.newPage();
+  await visit(page, sideways.width, sideways.height);
+  await expect(sceneOf(page)).toHaveAccessibleName('Moonflower', { timeout: 20_000 });
+  const goOn = sceneOf(page).getByRole('button', { name: 'Continue' });
+  // Reaching the button scrolls down to it.
+  await goOn.click();
+  await expect(sceneOf(page)).toHaveAccessibleName('Juniper', { timeout: 20_000 });
+  await expect(goOn).toBeFocused();
+  await expect(goOn).toBeEnabled();
+  expect((await scrolled(page)).top).toBe(0);
+});
 
 test('two wins, two tabs, a refused save and a new visit', async ({ player }, testInfo) => {
   const prisma = await loadE2ePrisma();

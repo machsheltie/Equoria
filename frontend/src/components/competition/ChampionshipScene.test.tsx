@@ -222,17 +222,49 @@ describe('ChampionshipScene', () => {
     expect(marked).toEqual([1]);
   });
 
-  it.each([
-    ['its own color picture', '/images/breeds/abacoBarb/bloodbay.webp', 'Abaco Barb'],
-    ['its breed painting', null, 'Thoroughbred'],
-  ])('stands the horse in the scene with %s', async (_what, imageUrl, breed) => {
-    waiting = [{ ...win(1, 'Moonflower'), imageUrl, breed }];
+  it('stands a painted horse in the scene in its own coat, with nothing to explain', async () => {
+    const imageUrl = '/images/breeds/abacoBarb/bloodbay.webp';
+    waiting = [{ ...win(1, 'Moonflower'), imageUrl, breed: 'Abaco Barb' }];
+    visit();
+    const scene = await theScene();
+    expect(scene.querySelector('.championship-scene__horse')).toHaveAttribute('src', imageUrl);
+    expect(scene).not.toHaveTextContent(/portrait/);
+  });
+
+  it("stands the breed's picture in for the horse's own coat, and says so", async () => {
+    waiting = [{ ...win(1, 'Moonflower'), breed: 'Thoroughbred' }];
     visit();
     const scene = await theScene();
     expect(scene.querySelector('.championship-scene__horse')).toHaveAttribute(
       'src',
-      imageUrl ?? '/images/breeds/cutout/thoroughbred.webp'
+      '/images/breeds/cutout/thoroughbred.webp'
     );
+    expect(scene).toHaveAccessibleDescription(
+      /First Championship win.*Dressage Championship.*This picture stands in until this horse's own portrait is painted\./
+    );
+  });
+
+  it('shows no horse for a breed not painted yet: the ribbon, the name and why', async () => {
+    waiting = [{ ...win(1, 'Moonflower'), breed: 'American Quarter Horse' }];
+    visit();
+    const scene = await theScene();
+    expect(scene.querySelector('img')).toBeNull();
+    // Nothing stands in for the horse: no letter, no other breed.
+    expect(scene.querySelector('.championship-scene__stand')).toBeNull();
+    expect(screen.getByRole('img', { name: 'Gold ribbon' })).toBeInTheDocument();
+    expect(scene).toHaveAccessibleName('Moonflower');
+    expect(scene).toHaveAccessibleDescription(
+      /First Championship win.*Dressage Championship.*This horse's portrait is still being painted\./
+    );
+  });
+
+  it('says so when the picture will not load, and shows no broken one', async () => {
+    waiting = [{ ...win(1, 'Moonflower'), breed: 'Thoroughbred' }];
+    visit();
+    const scene = await theScene();
+    fireEvent.error(scene.querySelector('.championship-scene__horse')!);
+    expect(scene.querySelector('img')).toBeNull();
+    expect(scene).toHaveAccessibleDescription(/This horse's picture did not load\./);
   });
 
   it('shows two wins one after the other, and a double-click does not skip the second', async () => {
