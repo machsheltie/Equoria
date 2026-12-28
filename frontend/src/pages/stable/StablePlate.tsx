@@ -6,8 +6,8 @@
  * It fills whatever width it is given: one row on a computer, the drawn phone
  * plate when narrow. A number that has not arrived is a dash, never 0.
  */
-import { Link } from 'react-router';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { StableName } from './StableName';
 import { careSideMedia, stableArt } from './stableArt';
 import './stableScene.css';
 
@@ -22,12 +22,6 @@ export interface StablePlateProps {
   fed?: { fedToday: number; canBeFed: number };
   /** Opens Tonight's Care on screens too narrow to show it beside the horses. */
   onOpenCare: () => void;
-}
-
-/** Long names step down in size instead of being cut. */
-function nameLength(name: string) {
-  if (name.length <= 18) return 'short';
-  return name.length <= 26 ? 'long' : 'veryLong';
 }
 
 function HayIcon() {
@@ -87,8 +81,6 @@ export function StablePlate({
   onOpenCare,
 }: StablePlateProps) {
   const careIsBeside = useMediaQuery(careSideMedia);
-  const ownName = stableName?.trim() ?? '';
-  const name = ownName || 'My Stable';
   const { playerPortrait } = stableArt;
   const hasHorses = horseCount !== 0;
   const fedShare =
@@ -113,17 +105,7 @@ export function StablePlate({
           )}
         </div>
 
-        <div className="stable-plate__title">
-          <h1 className="stable-plate__name" data-name-length={nameLength(name)}>
-            <span>{name}</span>{' '}
-            {!/stable/i.test(name) && <span className="stable-plate__spoken">stable</span>}
-          </h1>
-          {!ownName && (
-            <Link to="/profile" className="stable-plate__naming stable-plate__press">
-              Name your stable
-            </Link>
-          )}
-        </div>
+        <StableName stableName={stableName} />
         <StarRule />
 
         <p className="stable-plate__count">

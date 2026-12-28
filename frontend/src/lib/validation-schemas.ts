@@ -196,6 +196,9 @@ export const bioSchema = z
   .optional()
   .or(z.literal(''));
 
+/** The longest stable name, for the schema and every field that takes one. */
+export const stableNameMaxLength = 40;
+
 /**
  * Stable name validation schema (Equoria-kgush, owner ruling 2026-10-28 q250)
  *
@@ -206,7 +209,7 @@ export const stableNameSchema = z
   .string()
   .trim()
   .min(3, 'Stable name must be at least 3 characters')
-  .max(40, 'Stable name must be at most 40 characters')
+  .max(stableNameMaxLength, `Stable name must be at most ${stableNameMaxLength} characters`)
   .optional()
   .or(z.literal(''));
 
