@@ -43,7 +43,11 @@ import StatisticsCard from '../components/common/StatisticsCard';
 import ActivityFeed from '../components/common/ActivityFeed';
 import { StatisticType } from '../lib/statistics-utils';
 import { ActivityType, type Activity } from '../lib/activity-utils';
-import { profileSchema, type ProfileFormData } from '../lib/validation-schemas';
+import {
+  profileSchema,
+  stableNameMaxLength,
+  type ProfileFormData,
+} from '../lib/validation-schemas';
 import { validationRules, uiText } from '../lib/constants';
 import { useProfile, useUpdateProfile } from '../hooks/useAuth';
 import { userMessageFor } from '@/lib/http/userMessage';
@@ -379,7 +383,7 @@ const ProfilePage: React.FC = () => {
                       placeholder="Name your stable"
                       value={formData.stableName ?? ''}
                       onChange={handleChange}
-                      maxLength={40}
+                      maxLength={stableNameMaxLength}
                       autoComplete="off"
                       className="pl-10"
                     />

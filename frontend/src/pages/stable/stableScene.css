@@ -5,7 +5,7 @@
  * everything else is a token.
  *
  *   Plate   stable-plate (__body, __portrait, __level, __title, __name, __naming,
- *           __rule, __count, __meter, __fill, __fed, __hay, __press, __spoken)
+ *           __rename, __form, __field, __choices, __refused, __rule, __count, __meter, __fill, __fed, __hay, __press, __spoken)
  *   Scene   stable-scene (__band, __painting)
  *
  * Both follow the width they are given, not the screen's: beside Tonight's Care
@@ -150,12 +150,107 @@
   font-size: 1.0625rem;
 }
 
-.stable-plate__naming {
+.stable-plate__naming,
+.stable-plate__rename {
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--stable-link);
-  font-size: 0.75rem;
-  font-weight: 600;
+  cursor: pointer;
+}
+
+.stable-plate__naming {
+  font: 600 0.75rem / 1.5 var(--font-body);
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+
+/* The quill after a name: quiet until it is looked for */
+.stable-plate__rename {
+  align-self: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 4px;
+  color: var(--stable-words);
+}
+
+.stable-plate__rename:hover {
+  color: var(--stable-gilt);
+}
+
+.stable-plate__rename svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Small to look at, and as wide to press as it is tall */
+.stable-plate__rename::after {
+  right: calc(50% - var(--touch-target-min) / 2);
+  left: calc(50% - var(--touch-target-min) / 2);
+}
+
+/* The field stands where the name stood */
+.stable-plate__title[data-editing] {
+  align-items: center;
+}
+
+.stable-plate__form {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.stable-plate__field {
+  box-sizing: border-box;
+  flex: 1 1 11rem;
+  width: 100%;
+  min-width: 0;
+  padding: 2px 8px;
+  border: 1px solid var(--stable-line);
+  border-radius: var(--radius-md);
+  background: var(--stable-meter);
+  color: var(--stable-name);
+  font-family: var(--font-entity);
+  font-size: clamp(1rem, calc(10cqi - 19px), 1.25rem);
+  line-height: 1.5;
+}
+
+.stable-plate__field::placeholder {
+  color: var(--stable-words);
+  opacity: 0.7;
+}
+
+.stable-plate__field:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.stable-plate__field[aria-invalid='true'] {
+  border-color: var(--role-danger-text);
+}
+
+.stable-plate__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.stable-plate__refused {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--role-danger-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
 }
 
 .stable-plate__rule {
@@ -335,6 +430,14 @@ button.stable-plate__fed:hover {
   }
 }
 
+/* While the name is being written the star rule gives up its room */
+.stable-plate__title[data-editing] + .stable-plate__rule {
+  visibility: hidden;
+  height: 6px;
+  margin: 0;
+  overflow: hidden;
+}
+
 /* One row across the page */
 @container (min-width: 45rem) {
   .stable-plate__body {
@@ -382,6 +485,26 @@ button.stable-plate__fed:hover {
 
   .stable-plate__naming {
     font-size: 0.875rem;
+  }
+
+  .stable-plate__form {
+    flex-wrap: nowrap;
+  }
+
+  .stable-plate__field {
+    flex: 0 1 auto;
+    width: min(20rem, 26cqi);
+    font-size: 1.25rem;
+  }
+
+  .stable-plate__choices {
+    flex: none;
+  }
+
+  .stable-plate__form:has(.stable-plate__refused) {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    max-width: min(34rem, 46cqi);
   }
 
   .stable-plate__rule {
