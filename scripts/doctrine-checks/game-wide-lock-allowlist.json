@@ -692,6 +692,16 @@
       "reason": "refundUnpaidPrizeShareInTx(tx, { showId, creatorId, amount }): refunds one show's host."
     },
     {
+      "name": "burnUnwonPrizeTx",
+      "files": ["backend/modules/competition/shows/gamePaidPrize.mjs"],
+      "reason": "burnUnwonPrizeTx(tx, showId): burns what the one named show still holds in prize escrow."
+    },
+    {
+      "name": "withEventClassTx",
+      "files": ["backend/modules/competition/shows/gamePaidPrize.mjs"],
+      "reason": "withEventClassTx(tx, show): reads the event class of the one show handed."
+    },
+    {
       "name": "takeEscrowedPrizeInTx",
       "files": ["backend/modules/competition/shows/showEscrowTx.mjs"],
       "reason": "takeEscrowedPrizeInTx(tx, show, prize, staged): takes one placement's prize from the one show's escrow."

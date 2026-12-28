@@ -58,7 +58,8 @@ import {
 // gap (it paid prize + rider XP but zero player/horse progression). Tx-aware helper
 // so the awards run INSIDE the per-entry tx below without a nested transaction.
 import { awardPlacementProgression } from '../services/competitionAwards.mjs';
-import { isThemeShow, paradePlacementAwardOptions } from '../rules/competitionRewards.mjs';
+import { isThemeShow, placementAwardOptions } from '../rules/competitionRewards.mjs';
+import { burnUnwonPrizeTx, withEventClassTx } from './gamePaidPrize.mjs';
 import { recordedRanking } from '../rules/stagedRanking.mjs';
 import {
   buildRiddenResultRow,
@@ -129,7 +130,9 @@ export async function settleEntryInTx(
     resultsAt: now,
   });
 
-  if (isThemeShow(show)) {
+  // Equoria-4m2ca.6: what makes a theme show is its class, which a recovery's show does not carry.
+  const classed = await withEventClassTx(tx, show);
+  if (isThemeShow(classed)) {
     // Equoria-hmm14.2: the month's material, for the entrant. The notice reads it off `staged`.
     staged.material = await grantThemeShowMaterialTx(tx, { show, userId, horseId, placement });
   }
@@ -187,8 +190,8 @@ export async function settleEntryInTx(
     discipline: show.discipline,
     horseName,
     showId: show.id,
-    // A Parade: no stat roll (P-16a), double Horse Points when game-run (P-16b).
-    ...paradePlacementAwardOptions(show),
+    // A theme show: double Horse Points. A Parade: no stat roll (P-16a).
+    ...placementAwardOptions(classed),
     ...(statGainRng ? { rng: statGainRng } : {}),
   });
   // Equoria-q4uem.10 (owner ruling R6): the result records what it awarded.
@@ -281,7 +284,8 @@ async function finalEntriesAndOrdering(show, claimedOrdering, scoreRng, now) {
 
 /**
  * Pay the placings of `plan` (pending and vanished), settle the fee escrow,
- * and discard the staged ordering once nothing failed. Returns the errors of
+ * and once nothing failed burn a game-paid show's unwon prize and discard the
+ * staged ordering. Returns the errors of
  * the entries whose transaction rolled back (a placing a concurrent run paid
  * first is not one, Equoria-ifnhc).
  *
@@ -327,6 +331,8 @@ async function payOutPlacements(show, plan, opts) {
 
   // Equoria-c7mx0: only a fully settled show discards its staged ordering.
   if (failures.length === 0) {
+    // Equoria-4m2ca.6: everyone is paid, so what a game-paid show still holds was won by nobody.
+    await prisma.$transaction(tx => burnUnwonPrizeTx(tx, show.id));
     await clearStagedOrdering(show.id);
   } else {
     // Equoria-o1vns: a run that left a placing unpaid is one failed try; the third quarantines.

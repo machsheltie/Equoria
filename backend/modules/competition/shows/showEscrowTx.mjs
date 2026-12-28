@@ -16,6 +16,7 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { paysFeesToPlacings } from '../rules/competitionRewards.mjs';
+import { burnUnwonPrizeTx } from './gamePaidPrize.mjs';
 import {
   systemAccountShowEscrow,
   systemAccountBurn,
@@ -101,13 +102,17 @@ export async function settleShowFeeEscrow(showId, client = prisma) {
  * (Equoria-mwjst). The conformation settlement pays the escrow in the same
  * transaction as its claim and rewards, so a failure anywhere in it leaves the
  * escrow unsettled and the show open — never paid-but-unscored. Settles
- * whatever the locked show row holds (Equoria-mwjst.1).
+ * whatever the locked show row holds (Equoria-mwjst.1). Its callers have paid
+ * every placing by then, so a game-paid show's unwon prize is burned here too
+ * (Equoria-4m2ca.6). settleShowFeeEscrow must not: it runs after a failed
+ * placing as well, whose share is still held.
  *
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  * @param {number} showId
  */
 export async function settleShowFeeEscrowInTx(tx, showId) {
   await settleLockedFeeEscrow(tx, showId, Number.POSITIVE_INFINITY);
+  await burnUnwonPrizeTx(tx, showId);
 }
 
 /**

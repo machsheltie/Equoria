@@ -1,4 +1,5 @@
 import { ownerPlacementXp } from '../../../constants/ownerPlacementXp.mjs';
+import { teamShowType } from '../../../constants/teamEvents.mjs';
 import logger from '../../../utils/logger.mjs';
 import { getDisciplineStats } from './disciplineRules.mjs';
 
@@ -56,16 +57,6 @@ export function isGameRunParade(show) {
 }
 
 /**
- * True for a show of a month's theme: its top three take home pieces of the month's material
- * (Q-DESK-981 A, Equoria-hmm14.2). Today those are the game's own Parades.
- *
- * @param {{ showType?: string, createdByUserId?: string|null, createdByClubId?: number|null }} show
- */
-export function isThemeShow(show) {
-  return isGameRunParade(show);
-}
-
-/**
  * True for a Conformation Show the game itself holds: no host, no creator and no club. The
  * entry fees it holds go back out to its top three (Q-DESK-986, Equoria-cjz1j.1).
  *
@@ -78,6 +69,59 @@ export function isGameHeldConformationShow(show) {
 
 /** No host, no creator and no club: the game's own show, or an old one whose host is gone. */
 const nobodyMade = show => !show.hostUserId && !show.createdByUserId && !show.createdByClubId;
+
+/** The show types whose theme shows the game pays a prize of its own: ridden and team events. */
+const gamePaidShowTypes = Object.freeze(['ridden', teamShowType]);
+
+/**
+ * True when a show of a type that can be game-paid was made by nobody and its Prestige event
+ * class was not read (the shared client leaves it out of every read). Its class is what tells a
+ * theme show from an old show whose host is gone, so it must be read before either rule is asked.
+ *
+ * @param {{ showType?: string, prestigeEventClass?: string, hostUserId?: string|null,
+ *   createdByUserId?: string|null, createdByClubId?: number|null }} show
+ */
+export function lacksEventClass(show) {
+  return (
+    gamePaidShowTypes.includes(show.showType) &&
+    nobodyMade(show) &&
+    show.prestigeEventClass === undefined
+  );
+}
+
+/** True for a show nobody made of the class seasonalEvent: one the game holds for a theme. */
+function isGameSeasonalShow(show) {
+  if (lacksEventClass(show)) {
+    throw new Error(`Show ${show.id} has no host and its Prestige event class was not read`);
+  }
+  return nobodyMade(show) && show.prestigeEventClass === 'seasonalEvent';
+}
+
+/**
+ * True for a show of a month's theme: its top three take home pieces of the month's material
+ * (Q-DESK-981 A, Equoria-hmm14.2) and its placings earn double Horse Points. These are the game's
+ * own Parades and the shows of the class seasonalEvent the game holds. Never a test for how a show
+ * pays: see isGamePaidShow and paysFeesToPlacings.
+ *
+ * @param {{ showType?: string, prestigeEventClass?: string, hostUserId?: string|null,
+ *   createdByUserId?: string|null, createdByClubId?: number|null }} show
+ */
+export function isThemeShow(show) {
+  return isGameRunParade(show) || isGameSeasonalShow(show);
+}
+
+/**
+ * True for a ridden or team theme show (Equoria-4m2ca.6, Q-DESK-583 A): the game pays its prize
+ * from coins held when it opens, its entry fees leave the game and what nobody wins is burned.
+ * A Parade and a Conformation theme show pay out their own entry fees instead. A theme show must
+ * never be listed in majorEventClasses, or its fees would be paid out on top of the prize.
+ *
+ * @param {{ showType?: string, prestigeEventClass?: string, hostUserId?: string|null,
+ *   createdByUserId?: string|null, createdByClubId?: number|null }} show
+ */
+export function isGamePaidShow(show) {
+  return gamePaidShowTypes.includes(show.showType) && isGameSeasonalShow(show);
+}
 
 /** The event classes whose entry fees are their prize (Q-DESK-1062). */
 export const majorEventClasses = Object.freeze([
@@ -122,28 +166,27 @@ export function paysWholePot(show) {
 }
 
 /**
- * Design P-16 / P-16b (Equoria-k1p62.10): Horse Points are doubled at the game's
- * monthly-theme events, and every game-run Parade is part of one, so it pays
- * 20/10/6 and 2 for every other finisher. A club Parade pays the normal 10/5/3/1.
- * Player experience is never doubled (Q-DESK-487: 20/15/10).
+ * Design P-16 / P-16b (Equoria-k1p62.10) and Q-DESK-487: Horse Points are doubled at the game's
+ * monthly-theme shows, so a theme show pays 20/10/6 and 2 for every other finisher. A club Parade
+ * pays the normal 10/5/3/1. Player experience is never doubled (20/15/10).
  */
-export const gameRunParadeHorsePointsMultiplier = 2;
+export const themeShowHorsePointsMultiplier = 2;
 
 /**
- * How a Parade placement's awards differ from a ridden show's (empty for every other show):
- * no post-show stat roll (P-16a, Equoria-giu86) and double Horse Points when game-run (P-16b).
+ * How a placement's awards differ from an ordinary ridden show's (empty for every such show): a
+ * theme show doubles Horse Points, and a Parade, whoever runs it, has no post-show stat roll
+ * (P-16a, Equoria-giu86).
  *
- * @param {{ showType?: string, createdByUserId?: string|null, createdByClubId?: number|null }} show
+ * @param {{ showType?: string, prestigeEventClass?: string, hostUserId?: string|null,
+ *   createdByUserId?: string|null, createdByClubId?: number|null }} show
  * @returns {{ skipStatGain?: boolean, horsePointsMultiplier?: number }}
  */
-export function paradePlacementAwardOptions(show) {
-  if (show.showType !== 'parade') {
-    return {};
+export function placementAwardOptions(show) {
+  const horsePointsMultiplier = isThemeShow(show) ? themeShowHorsePointsMultiplier : 1;
+  if (show.showType === 'parade') {
+    return { skipStatGain: true, horsePointsMultiplier };
   }
-  return {
-    skipStatGain: true,
-    horsePointsMultiplier: isGameRunParade(show) ? gameRunParadeHorsePointsMultiplier : 1,
-  };
+  return horsePointsMultiplier === 1 ? {} : { horsePointsMultiplier };
 }
 
 /** Design P-18: the ribbons of 1st, 2nd and 3rd at a Parade. */

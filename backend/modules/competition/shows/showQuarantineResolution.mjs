@@ -205,12 +205,13 @@ function settlementUserIds(show, plan) {
  * its User rows and its show claim (Equoria-mwjst.2). FOR NO KEY UPDATE, the
  * lock the payout's own horse updates take (they change no key column): a row
  * that only references the horse, such as a conformation result, is not held up.
+ * The escrow account before the burn account, as the nightly run takes them.
  */
 async function lockHorseAndAccountRows(tx, plan) {
   for (const horseId of plan.pending.map(p => p.staged.horseId).sort((a, b) => a - b)) {
     await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horseId} FOR NO KEY UPDATE`;
   }
-  for (const name of [systemAccountBurn, systemAccountShowEscrow].sort()) {
+  for (const name of [systemAccountShowEscrow, systemAccountBurn]) {
     await tx.$queryRaw`SELECT "name" FROM "system_accounts" WHERE "name" = ${name} FOR UPDATE`;
   }
 }

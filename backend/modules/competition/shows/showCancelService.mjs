@@ -17,9 +17,9 @@
  *     that fee (Equoria-p23de);
  *   - the prize is never paid: a club show's held prize goes back to the club's
  *     treasury (returnClubShowPrizeInTx); a player-hosted show's held prize goes
- *     back to its host, as an unentered show's does; a game-paid show has no
- *     host or club to return it to and keeps its held amount as it is, as the
- *     overnight run leaves it for a show nobody entered.
+ *     back to its host, as an unentered show's does; a game-paid theme show's is
+ *     burned (burnUnwonPrizeTx, Equoria-4m2ca.6), as the overnight run burns it
+ *     for one nobody entered; any other show with no host or club keeps it.
  *
  * Lock order, as the entry, settlement and Run Show take theirs: the nightly-job
  * barrier (shared) first, then the User rows (creator and entrants, ascending),

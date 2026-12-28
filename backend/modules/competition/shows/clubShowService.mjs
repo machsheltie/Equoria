@@ -65,6 +65,7 @@ import {
 } from '../rules/clubShowRules.mjs';
 import { showTextProblem } from '../../../constants/showTextRules.mjs';
 import { lockUserRowsTx, refundUnpaidPrizeShareInTx } from './showEscrowTx.mjs';
+import { burnUnwonPrizeTx } from './gamePaidPrize.mjs';
 
 // The show settlements take the club's lock from here (Equoria-yu25a).
 export { lockClubRowTx };
@@ -390,6 +391,11 @@ export async function settleUnenteredShowPrizeInTx(tx, showId) {
   });
   if (live.createdByClubId) {
     await returnClubShowPrizeInTx(tx, { showId });
+    return;
+  }
+  if (!live.createdByUserId) {
+    // Equoria-4m2ca.6: nobody to give it back to. A game-paid show burns it; any other keeps it.
+    await burnUnwonPrizeTx(tx, showId);
     return;
   }
   await refundUnpaidPrizeShareInTx(tx, {

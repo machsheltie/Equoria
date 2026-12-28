@@ -14,6 +14,7 @@ import { systemAccountShowEscrow, debitSystemAccountOrThrow } from '../../econom
 import { addXpToUserCore } from '../../users/index.mjs';
 import { grantThemeShowMaterialTx } from '../../crafting/index.mjs';
 import { computePlacementAwards, isThemeShow } from '../rules/competitionRewards.mjs';
+import { withEventClassTx } from './gamePaidPrize.mjs';
 import { ownerPlacementXpReason } from '../services/competitionAwards.mjs';
 import { lockUserRowsTx, takeEscrowedPrizeInTx } from './showEscrowTx.mjs';
 import { lockClubRowTx, refundUnpaidPrizeShareToPayerInTx } from './clubShowService.mjs';
@@ -190,7 +191,7 @@ export async function payVanishedShareInTx(tx, show, staged, prize, unpaidPrizeS
   const gaveXp =
     (paid > 0 || !(await ordinaryOwnerXpGivenInTx(tx, show, staged))) &&
     (await grantVanishedOwnerXpInTx(tx, placing));
-  if (isThemeShow(show)) {
+  if (isThemeShow(await withEventClassTx(tx, show))) {
     const { userId, horseId, placement } = staged;
     staged.material = await grantThemeShowMaterialTx(tx, { show, userId, horseId, placement });
   }
