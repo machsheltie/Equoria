@@ -515,12 +515,13 @@ test.describe('in a contrast theme of Windows', () => {
     });
   }
 
-  // The theme recolors words and edges, but not the lines inside a drawing. These three
-  // hold every sign the page has.
+  // The theme recolors words and edges, but not the lines inside a drawing. These four
+  // states hold every sign the page has.
   for (const theme of ['light', 'dark'] as const) {
     for (const [size, name] of [
       [wide, 'cards'],
       [wide, 'list'],
+      [wide, "Tonight's Care folded away"],
       [phone, 'cards'],
       [phone, 'list'],
       [phone, 'care sheet open'],
@@ -534,6 +535,18 @@ test.describe('in a contrast theme of Windows', () => {
         expect(await faintSigns(page, state.covers ?? '.stable-page')).toEqual([]);
       });
     }
+
+    test(`${theme}: the heart on the folded strip is filled in the theme's color`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ forcedColors: 'active', colorScheme: theme });
+      await reach(page, states.find((one) => one.name === "Tonight's Care folded away")!, wide);
+      const words = await page
+        .locator('.care-side__left')
+        .first()
+        .evaluate((line) => getComputedStyle(line).color);
+      await expect(page.locator('.care-side__left svg').first()).toHaveCSS('fill', words);
+    });
   }
 });
 
