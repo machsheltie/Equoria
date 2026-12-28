@@ -66,7 +66,13 @@ export default function StewardsOfficePage() {
   const showCheckIn = !trusted || checkinLapsed || isCheckinRequired(me.error);
 
   return (
-    <PageContainer variant="content" className="pb-12" data-testid="stewards-office">
+    // On a narrow screen every button in the Office may wrap: with large text a
+    // one-line label is wider than the page.
+    <PageContainer
+      variant="content"
+      className="pb-12 max-sm:[&_button]:h-auto max-sm:[&_button]:min-h-11 max-sm:[&_button]:whitespace-normal max-sm:[&_button]:text-balance"
+      data-testid="stewards-office"
+    >
       <header className="mb-8">
         <h1 className="font-[family-name:var(--font-announcer)] text-[length:min(1.875rem,14vw)] font-bold leading-[1.2] text-[var(--text-primary)]">
           The Steward&apos;s Office

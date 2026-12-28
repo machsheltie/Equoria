@@ -345,12 +345,7 @@ function OverdueFoals() {
   return (
     <div className="flex flex-col gap-2">
       <div>
-        <Button
-          variant="secondary"
-          className="h-auto min-h-11 whitespace-normal text-balance"
-          pending={deliver.isPending}
-          onClick={() => deliver.mutate()}
-        >
+        <Button variant="secondary" pending={deliver.isPending} onClick={() => deliver.mutate()}>
           Deliver overdue foals now
         </Button>
       </div>
