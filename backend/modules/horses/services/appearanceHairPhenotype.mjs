@@ -100,27 +100,40 @@ export function brindleStripeField(seed) {
   }));
 }
 
-function copiesOfBr1(interpretation) {
+/** Whether a value is a number of copies the resolver can give: whole, from least to most. */
+const isCopyCount = (value, most, least = 0) =>
+  Number.isInteger(value) && value >= least && value <= most;
+
+/**
+ * BR1 copies, or null when they cannot be read. BR1 sits on the X, so a male
+ * has at most one; a listed variant always has at least one.
+ */
+function copiesOfBr1(interpretation, sex) {
   const variants = interpretation?.patterns?.brindle?.variants;
-  return Array.isArray(variants)
-    ? variants
-        .filter(entry => entry?.variantId === 'MBTPS2_BR1')
-        .reduce((sum, entry) => sum + (Number.isInteger(entry.copies) ? entry.copies : 0), 0)
-    : 0;
+  if (!Array.isArray(variants)) {
+    return null;
+  }
+  const most = sex === 'XY' ? 1 : 2;
+  const counts = variants
+    .filter(entry => entry?.variantId === 'MBTPS2_BR1')
+    .map(entry => entry.copies);
+  if (!counts.every(count => isCopyCount(count, most, 1))) {
+    return null;
+  }
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  return total <= most ? total : null;
 }
 
+/** The hair genes of an interpretation, or null when any of them cannot be read. */
 function molecularFacts(interpretation) {
   const krt25 = interpretation?.hairStructure?.curlyKrt25?.copies;
   const sp6 = interpretation?.hairStructure?.curlySp6?.copies;
   const sex = interpretation?.sexChromosomes;
-  if (
-    !Number.isInteger(krt25) ||
-    !Number.isInteger(sp6) ||
-    !['XX', 'XY', 'UNKNOWN'].includes(sex)
-  ) {
+  if (!['XX', 'XY', 'UNKNOWN'].includes(sex) || !isCopyCount(krt25, 2) || !isCopyCount(sp6, 2)) {
     return null;
   }
-  return { krt25, sp6, br1: copiesOfBr1(interpretation), sex };
+  const br1 = copiesOfBr1(interpretation, sex);
+  return br1 === null ? null : { krt25, sp6, br1, sex };
 }
 
 const stepDown = step => densitySteps[Math.max(0, densitySteps.indexOf(step) - 1)];
@@ -366,7 +379,7 @@ function dnaOf(interpretation, breedName) {
   };
   return hairDnaTargets
     .filter(([id]) => copies[id] !== null && isEstablishedVariant(getVariant(id)))
-    .map(([id, label]) => ({ label, value: copyWords[Math.min(2, copies[id])] }));
+    .map(([id, label]) => ({ label, value: copyWords[copies[id]] }));
 }
 
 /**
