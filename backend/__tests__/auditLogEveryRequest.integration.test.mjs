@@ -10,10 +10,12 @@ import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import http from 'node:http';
 import { Writable } from 'node:stream';
+import express from 'express';
 import winston from 'winston';
 import app from '../app.mjs';
 import prisma from '../../packages/database/prismaClient.mjs';
-import { storeAuditLog } from '../middleware/auditLog.mjs';
+import { globalAuditTrail, storeAuditLog } from '../middleware/auditLog.mjs';
+import { createCompressionMiddleware } from '../services/apiResponseOptimizationService.mjs';
 import logger from '../utils/logger.mjs';
 import { generateTestToken } from '../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../tests/helpers/csrfHelper.mjs';
@@ -233,6 +235,91 @@ describe('audit log: every audited request leaves its record (Equoria-8lbew)', (
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ id: early[0].id, statusCode: 200, success: true });
     expect(await stableNameOf(player.id)).toBe('Moonlight');
+  });
+
+  it('a player who leaves while the finished answer is being compressed keeps what the game answered', async () => {
+    // The line is full and closes at the first compressed piece, so compression never completes.
+    let sent;
+    server.prependOnceListener('request', (req, res) => {
+      const { write } = res;
+      res.write = function writeThenLeave(...args) {
+        sent = { encoding: res.getHeader('content-encoding'), complete: res.writableEnded };
+        write.apply(this, args);
+        req.socket.destroy();
+        return false;
+      };
+    });
+    const bio = 'é'.repeat(500); // makes the answer long enough to compress
+    change({ stableName: 'Moonlight', bio }, { headers: { 'Accept-Encoding': 'gzip' }, leave: true });
+    const rows = await recordsOf();
+    expect(sent).toEqual({ encoding: 'gzip', complete: false });
+    expect(await stableNameOf(player.id)).toBe('Moonlight');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ statusCode: 200, success: true });
+  });
+});
+
+describe('audit log: an answer sent in pieces counts once it is complete (Equoria-8lbew)', () => {
+  /**
+   * No audited address answers in pieces today, so this serves one that does, behind the real
+   * compression and audit steps in the app's order. `work` gets the answer after its first piece.
+   */
+  async function answerInPieces(encoding, work) {
+    const pieces = express();
+    pieces.set('env', 'test'); // Express prints no stack
+    pieces.use(createCompressionMiddleware(), globalAuditTrail);
+    pieces.put(profilePath, (req, res, next) => {
+      req.user = { id: player.id, email: player.email, role: 'user' };
+      res.type('json').write('{"first":true,');
+      res.flush();
+      work(req, res, next);
+    });
+    const piecesServer = http.createServer(pieces).listen(0, '127.0.0.1');
+    await once(piecesServer, 'listening');
+    cleanup.add(async () => {
+      piecesServer.closeAllConnections();
+      piecesServer.close();
+      await once(piecesServer, 'close');
+    }, 'server that answers in pieces');
+    const req = http.request({
+      host: '127.0.0.1',
+      port: piecesServer.address().port,
+      method: 'PUT',
+      path: profilePath,
+      agent: false,
+      headers: { 'Accept-Encoding': encoding },
+    });
+    req.on('error', () => {}); // the line is cut on purpose
+    req.end();
+    return req;
+  }
+
+  it.each(['identity', 'gzip'])('left half way, then completed (%s)', async encoding => {
+    let answer;
+    const req = await answerInPieces(encoding, (_req, res) => {
+      answer = res;
+    });
+    const [incoming] = await once(req, 'response');
+    incoming.on('error', () => {});
+    expect(incoming.statusCode).toBe(200);
+    const gone = once(answer, 'close');
+    req.destroy();
+    await gone;
+    const early = await recordsOf();
+    expect(early).toHaveLength(1);
+    expect(early[0]).toMatchObject({ statusCode: 0, success: false });
+
+    answer.end('"last":true}');
+    const rows = await recordsOf({ userId: player.id, statusCode: { gt: 0 } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: early[0].id, statusCode: 200, success: true });
+  });
+
+  it.each(['identity', 'gzip'])('broken off by an error is no success (%s)', async encoding => {
+    await answerInPieces(encoding, (_req, _res, next) => next(new Error('broken off')));
+    const rows = await recordsOf();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ statusCode: 0, success: false });
   });
 });
 
