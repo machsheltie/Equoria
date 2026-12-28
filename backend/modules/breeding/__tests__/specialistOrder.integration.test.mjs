@@ -3,7 +3,7 @@
  *
  *   - Q-DESK-631 A: any whole price, free included, and the specialist keeps all of it.
  *   - Q-DESK-633 B: the specialist never learns who ordered or on which horses.
- *   - Q-DESK-634 A: only a pair that could breed, his owner's or at stud.
+ *   - Q-DESK-634 A: only a pair that could breed: the player's own mare, and a stallion of theirs or at stud.
  *   - Q-DESK-636: the list says a name and a price, nothing else about them.
  *
  * Real routes, sign-in, CSRF and database. Reading is in specialistReports, two requests at once in
