@@ -1,7 +1,8 @@
 /**
  * The Staff page keeps every name whole beside the longest pay warnings (Equoria-fg5s6).
  * Pay that drops under the name keeps a gap from it, and the page does not scroll sideways
- * (Equoria-w0x9k). At 320 px with large text the Pay buttons stay inside their row.
+ * (Equoria-w0x9k). At 320 px with large text the Pay buttons stay inside their row, and the
+ * amount and "EQ" on them stay on one line.
  *
  * A warning used to sit in the same unwrapping row as the name and the pay, so it squeezed the
  * name to "Nell A…" and pulled the pay column left. This is layout, so only a browser can see it.
@@ -162,6 +163,32 @@ async function rowLayout(row: Locator, name: string, wide: boolean, textSize: nu
         const r = box(el);
         if (r.left < box(li).left - 1 || r.right > box(li).right + 1) {
           problems.push(`outside the row: ${el.textContent}`);
+        }
+      }
+      for (const button of Array.from(li.querySelectorAll('button'))) {
+        const chars: Array<{ node: Text; at: number }> = [];
+        const collect = (node: Node) => {
+          if (node instanceof Text) {
+            for (let at = 0; at < node.data.length; at += 1) chars.push({ node, at });
+          } else node.childNodes.forEach(collect);
+        };
+        collect(button);
+        const amount = /[\d,]+\sEQ/.exec(button.textContent ?? '');
+        if (!amount) {
+          problems.push(`no amount on the button: ${button.textContent}`);
+          continue;
+        }
+        const tops = chars
+          .slice(amount.index, amount.index + amount[0].length)
+          .filter(({ node, at }) => node.data[at].trim())
+          .map(({ node, at }) => {
+            const range = document.createRange();
+            range.setStart(node, at);
+            range.setEnd(node, at + 1);
+            return range.getBoundingClientRect().top;
+          });
+        if (Math.max(...tops) - Math.min(...tops) > 2) {
+          problems.push(`"${amount[0]}" breaks onto two lines`);
         }
       }
       return { problems: problems.map((problem) => `${name}: ${problem}`), wrapped };
