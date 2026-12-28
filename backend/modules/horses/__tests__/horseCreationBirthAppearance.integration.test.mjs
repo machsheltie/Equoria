@@ -118,6 +118,81 @@ describe('createHorse with a finished coat', () => {
   });
 });
 
+/** A coat made for `sex`: by the new genetics, or today's when they fail. */
+const coatFor = {
+  'a founder': sex => foundBirthAppearance(founderInput(breedName, sex, 0x810)),
+  'a founder that fell back': sex =>
+    foundBirthAppearance(founderInput(breedName, sex, 0x811, { breedName: undefined })),
+  'a foal': sex => foalBirthAppearance(foalInput(breedName, founderPair(breedName, 0x812), 0x814, { sex })),
+};
+
+describe('createHorse and the sex a finished coat was made for (Equoria-5xoej)', () => {
+  it.each(Object.keys(coatFor))('refuses the coat of %s of the other sex and saves no horse', async kind => {
+    for (const [sex, madeFor] of [
+      ['Mare', 'Stallion'],
+      ['Stallion', 'Mare'],
+      ['Filly', 'Colt'],
+      ['Colt', 'Filly'],
+    ]) {
+      const data = horseData(`${kind}_${sex}`, { sex });
+      const birthAppearance = coatFor[kind](madeFor);
+      await expect(createHorse(data, prisma, { birthAppearance })).rejects.toThrow(
+        /birthAppearance was made for another sex/,
+      );
+      expect(await prisma.horse.count({ where: { name: data.name } })).toBe(0);
+    }
+  });
+
+  it('refuses it for a horse whose sex its caller left out', async () => {
+    const data = horseData('noSex', { sex: undefined });
+    await expect(createHorse(data, prisma, { birthAppearance: founderCoat(0x815) })).rejects.toThrow(
+      /birthAppearance was made for another sex/,
+    );
+    expect(await prisma.horse.count({ where: { name: data.name } })).toBe(0);
+  });
+
+  it.each([
+    ['Mare', 'Filly'],
+    ['Filly', 'Mare'],
+    ['Stallion', 'Colt'],
+    ['Colt', 'Stallion'],
+  ])('saves for a %s the coat made for a %s: age changes the word, not the sex', async (sex, madeFor) => {
+    const birthAppearance = coatFor['a founder'](madeFor);
+    const horse = await createHorse(horseData(`${sex}_as_${madeFor}`, { sex }), prisma, { birthAppearance });
+    expect(coatOf(await storedRow(horse.id))).toEqual(coatOf(birthAppearance));
+  });
+});
+
+describe('createHorse with a finished coat inside a transaction (Equoria-5xoej)', () => {
+  it('saves it with the transaction: nobody else sees the horse before the end', async () => {
+    const birthAppearance = founderCoat(0x816);
+    const data = horseData('committed');
+    const seenOutside = await prisma.$transaction(async tx => {
+      const { id } = await createHorse(data, tx, { birthAppearance });
+      expect(coatOf(await tx.horse.findUniqueOrThrow({ where: { id } }))).toEqual(coatOf(birthAppearance));
+      return prisma.horse.count({ where: { name: data.name } });
+    });
+    expect(seenOutside).toBe(0);
+    const row = await prisma.horse.findFirstOrThrow({ where: { name: data.name } });
+    expect(coatOf(row)).toEqual(coatOf(birthAppearance));
+  });
+
+  it('leaves no horse when the transaction is rolled back', async () => {
+    const birthAppearance = founderCoat(0x817);
+    const data = horseData('rolledBack');
+    let savedInside;
+    await expect(
+      prisma.$transaction(async tx => {
+        const { id } = await createHorse(data, tx, { birthAppearance });
+        savedInside = await tx.horse.findUniqueOrThrow({ where: { id } });
+        throw new Error('the purchase failed afterwards');
+      }),
+    ).rejects.toThrow('the purchase failed afterwards');
+    expect(coatOf(savedInside)).toEqual(coatOf(birthAppearance));
+    expect(await prisma.horse.count({ where: { name: data.name } })).toBe(0);
+  });
+});
+
 describe('createHorse without the option', () => {
   it('a finished coat in the horse’s data does nothing: the horse is made as today', async () => {
     const birthAppearance = founderCoat(0x809);
