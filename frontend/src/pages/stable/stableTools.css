@@ -437,7 +437,7 @@ button.stable-pill {
     row-gap: 0.5rem;
     padding: 0 0.625rem 0.5rem;
     background: linear-gradient(
-      transparent 1.25rem,
+      transparent,
       var(--stable-bar-ground) 1.25rem,
       var(--stable-bar-ground) 92%,
       transparent
