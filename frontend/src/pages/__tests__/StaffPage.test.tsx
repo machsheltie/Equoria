@@ -380,29 +380,70 @@ describe('StaffPage', () => {
     );
   });
 
-  it('a last day that has passed, or comes before the week ends: names it, never the end of this week', async () => {
+  it('a last day that has passed: names it, never the end of this week', async () => {
     const unpaid = { weeklyFee: 100, owed: 100, feeUnpaid: true };
     serveStaff({
-      grooms: [groom(1, 'Alice Thornton'), groom(2, 'Ben Marsh')],
-      groomLines: [
-        groomPay(1, { ...unpaid, lastDayToPay: '2031-03-01' }),
-        groomPay(2, { ...unpaid, lastDayToPay: '2031-03-04' }),
-      ],
+      grooms: [groom(1, 'Alice Thornton')],
+      groomLines: [groomPay(1, { ...unpaid, lastDayToPay: '2031-03-01' })],
     });
     renderPage();
 
     const warning = await screen.findByTestId('staff-leaving-warning');
-    const later = 'leaves your stable if still unpaid after';
     expect(warning).toHaveTextContent(
-      `Alice Thornton cannot work until paid, and ${later} Saturday, March 1.`
-    );
-    expect(warning).toHaveTextContent(
-      `Ben Marsh cannot work until paid, and ${later} Tuesday, March 4.`
+      'Alice Thornton cannot work until paid, and leaves your stable if still unpaid after Saturday, March 1.'
     );
     expect(warning).not.toHaveTextContent('this week ends unpaid');
     expect(screen.getByTestId('staff-groom-1')).toHaveTextContent(
       'Alice Thornton leaves if still unpaid after Saturday, March 1.'
     );
+  });
+
+  it.each([
+    ['loads', () => delay('infinite'), 'Checking pay…'],
+    ['fails', () => HttpResponse.json({ success: false }, { status: 500 }), null],
+  ])(
+    'while the rider pay read %s: no week is named for an unpaid rider',
+    async (_how, answer, side) => {
+      serveStaff({
+        grooms: [groom(1, 'Alice Thornton')],
+        groomLines: [groomPay(1, { weeklyFee: 100, owed: 100, feeUnpaid: true })],
+        riders: [{ ...rider, feeUnpaidSince: '2031-02-23T05:00:00.000Z' }],
+      });
+      server.use(http.get(`${base}/api/v1/riders/pay-status`, answer));
+      renderPage();
+
+      const row = await screen.findByTestId('staff-rider-5');
+      expect(await within(row).findByText(side ?? 'Pay status unavailable')).toBeInTheDocument();
+      expect(row).not.toHaveTextContent('leaves if');
+      const warning = await screen.findByTestId('staff-leaving-warning');
+      expect(warning).toHaveTextContent('Alice Thornton');
+      expect(warning).not.toHaveTextContent('Mara Quill');
+    }
+  );
+
+  it('this week paid and older weeks owed: the groom row names the last day for the older pay', async () => {
+    serveStaff({
+      grooms: [groom(1, 'Alice Thornton')],
+      groomLines: [
+        groomPay(1, {
+          weeklyFee: 300,
+          owed: 300,
+          owedDue: 300,
+          amountDue: 300,
+          feeUnpaid: true,
+          lastDayToPay: '2031-03-15',
+        }),
+      ],
+    });
+    renderPage();
+
+    const row = await screen.findByTestId('staff-groom-1');
+    expect(
+      await within(row).findByText('Alice Thornton cannot work until the older pay is paid.')
+    ).toBeInTheDocument();
+    expect(
+      within(row).getByText('Alice Thornton leaves if still unpaid after Saturday, March 15.')
+    ).toBeInTheDocument();
   });
 
   it('warns about an unpaid rider: not riding until paid, and leaves if this week ends unpaid', async () => {

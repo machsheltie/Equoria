@@ -25,6 +25,7 @@ import cronJobService from '../../services/cronJobs.mjs';
 import { cronJobRegistry } from '../../services/jobs/index.mjs';
 import { payWeeksLookedAt, settleStaffPayWeeks } from '../../services/jobs/impl/staffPayWeeks.mjs';
 import { gameDateKey, startOfGameWeek } from '../../utils/gameTime.mjs';
+import { atInstant } from '../helpers/atInstant.mjs';
 import * as grooms from '../../modules/grooms/__tests__/helpers/groomPayFixtures.mjs';
 import * as riders from '../../modules/riders/__tests__/helpers/riderPayFixtures.mjs';
 import { riderNewcomerWhere } from '../../modules/riders/services/riderPoolNewcomers.mjs';
@@ -321,14 +322,19 @@ describe.each(Object.keys(kinds))('a %s whose player pays', name => {
     const staff = await kind.make(player, hiredInWeek(4));
     await kind.paidWeek(player, staff, weeksAgo(2));
 
-    await dailyJob();
+    // Told that Sunday at noon, also when this test runs in the first minutes of a Sunday.
+    const late = await atInstant(dayOf(thisWeek(), 0), () => settleStaffPayWeeks(new Date(), { userId: player.id }));
+    expect(late.failed).toEqual([]);
+    await gameRan(dayOf(thisWeek(), 0));
     expect(await stateOf(kind, staff)).toEqual(unpaidSince(weeksAgo(3)));
     expect(await noticesOf(player)).toEqual([kind.unpaidNotice]);
 
-    await settleStaffPayWeeks(dayOf(weeksAgo(-1), 0), { userId: player.id });
+    const nextSunday = await settleStaffPayWeeks(dayOf(weeksAgo(-1), 0), { userId: player.id });
+    expect(nextSunday.failed).toEqual([]);
     expect((await stateOf(kind, staff)).onStaff).toBe(true);
     const nextWeeksRun = await gameRan(dayOf(weeksAgo(-1), 0));
-    await settleStaffPayWeeks(dayOf(weeksAgo(-2), 0), { userId: player.id });
+    const sundayAfter = await settleStaffPayWeeks(dayOf(weeksAgo(-2), 0), { userId: player.id });
+    expect(sundayAfter.failed).toEqual([]);
     await prisma.cronRunLog.delete({ where: { id: nextWeeksRun.id } });
     expect(await stateOf(kind, staff)).toEqual(left);
     expect(await noticesOf(player)).toEqual([kind.unpaidNotice, kind.leftNotice]);

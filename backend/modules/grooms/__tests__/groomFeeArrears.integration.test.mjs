@@ -47,6 +47,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { processWeeklySalaries, getPayWeekStart, calculateWeeklyFee } from '../services/groomSalaryService.mjs';
+import { settleEndedGroomPayWeek } from '../services/groomPlayerPayService.mjs';
 import {
   engagementEndReasons,
   groomFeeUnpaidNotificationType,
@@ -65,6 +66,7 @@ const tag = () => randomBytes(6).toString('hex');
 // real cron run's pay week. Mondays, per SALARY_CONFIG.PAYMENT_DAY.
 const weekOne = new Date('2026-03-02T09:00:00.000Z'); // a Monday
 const weekTwo = new Date('2026-03-09T09:00:00.000Z'); // the next Monday
+const weekThree = new Date('2026-03-16T09:00:00.000Z'); // the Monday after week two ended
 
 function fakeRes() {
   const res = {
@@ -468,9 +470,29 @@ describe('Equoria-ypb7d.3 — one week of grace, then release to the pool', () =
     // millisecond based — the reason the release cannot turn on cron jitter.
     expect(hasFullUnpaidWeek(getPayWeekStart(weekOne), getPayWeekStart(weekTwo))).toBe(true);
 
-    const result = await processWeeklySalaries(weekTwo, { userId: user.id });
-    expect(result.released).toBe(1);
-    expect(result.terminated).toBe(1);
+    // Q-DESK-1202 A (2026-12-28): a payday inside week two sends nobody away; the groom leaves when that
+    // week ends. Old contract: this payday released the groom itself.
+    const payday = await processWeeklySalaries(weekTwo, { userId: user.id });
+    expect(payday.failed).toBe(1);
+    expect(payday.released).toBe(0);
+    expect(payday.terminated).toBe(0);
+    const during = await prisma.groom.findUnique({
+      where: { id: groom.id },
+      select: { userId: true, feeUnpaidSince: true },
+    });
+    expect(during).toEqual({ userId: user.id, feeUnpaidSince: getPayWeekStart(weekOne) });
+    expect(await prisma.notification.count({ where: { userId: user.id, type: groomReleasedNotificationType } })).toBe(
+      0,
+    );
+
+    // On staff since before both weeks: the fixture dates the engagement at the test's own run.
+    await prisma.groomEngagement.updateMany({
+      where: { groomId: groom.id },
+      data: { startedAt: new Date('2026-02-01T12:00:00.000Z') },
+    });
+    const weekEnd = await settleEndedGroomPayWeek(weekThree, { userId: user.id });
+    expect(weekEnd.errors).toEqual([]);
+    expect(weekEnd.released).toBe(1);
 
     const row = await prisma.groom.findUnique({
       where: { id: groom.id },

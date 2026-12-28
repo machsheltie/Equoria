@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { hadFullWeekToPay, lastDayToPay, paydayLeavesFrom, weekCosts } from '../services/unpaidStaffWarning.mjs';
+import { hadFullWeekToPay, lastDayToPay, weekCosts } from '../services/unpaidStaffWarning.mjs';
 
 /** Midnight Eastern of Sundays in the summer of 2026. */
 const may3 = new Date('2026-05-03T04:00:00Z');
@@ -59,23 +59,19 @@ describe('does an unpaid week cost the player the groom or rider', () => {
   });
 });
 
-describe('the owner’s own payday', () => {
-  const byPayday = { unpaidSince: may3, owed: [owed(may3, minutesAfter(may3, 60))], hasPayday: true };
+describe('marked by the owner’s own payday, inside the unpaid week', () => {
+  const byPayday = { unpaidSince: may3, owed: [owed(may3, minutesAfter(may3, 60))] };
 
-  it('may take the groom a payday marked the week before, seven days by the clock later', () => {
-    expect(paydayLeavesFrom(byPayday, may10)).toEqual(minutesAfter(may10, 60));
-    expect(lastDayToPay(byPayday, { now: minutesAfter(may3, 60) })).toBe('2026-05-09');
-    expect(lastDayToPay(byPayday, { now: minutesAfter(may10, 3 * 24 * 60) })).toBe('2026-05-09');
+  it('the Saturday of the next week, as for one marked when the week ended (Q-DESK-1202 A)', () => {
+    const onTime = { ...byPayday, owed: [owed(may3, minutesAfter(may10, 7))] };
+    for (const state of [byPayday, onTime]) {
+      expect(lastDayToPay(state, { now: minutesAfter(may3, 60) })).toBe('2026-05-16');
+      expect(lastDayToPay(state, { now: minutesAfter(may10, 3 * 24 * 60) })).toBe('2026-05-16');
+    }
   });
 
-  it('nobody else: marked at a week’s end, a later week, a mark a time-back moved, or a rider', () => {
-    const onTime = { ...byPayday, owed: [owed(may3, minutesAfter(may10, 7))] };
+  it('a time-back that moved the mark on moves the day with it', () => {
     const moved = { ...byPayday, unpaidSince: may10 };
-    expect(paydayLeavesFrom(onTime, may10)).toBeNull();
-    expect(paydayLeavesFrom(byPayday, may17)).toBeNull();
-    expect(paydayLeavesFrom(moved, may17)).toBeNull();
-    expect(paydayLeavesFrom({ ...byPayday, hasPayday: false }, may10)).toBeNull();
-    expect(lastDayToPay(onTime, { now: minutesAfter(may10, 60) })).toBe('2026-05-16');
     expect(lastDayToPay(moved, { now: minutesAfter(may10, 60) })).toBe('2026-05-23');
   });
 });

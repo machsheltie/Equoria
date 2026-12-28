@@ -63,6 +63,7 @@ import {
   arrearsSettledStatus,
   arrearsWrittenOffStatus,
 } from '../services/groomSalaryService.mjs';
+import { settleEndedGroomPayWeek } from '../services/groomPlayerPayService.mjs';
 import { checkGroomMayWork } from '../services/groomEngagementService.mjs';
 import { processRetirement } from '../services/groomRetirementService.mjs';
 import { ensureRetirementSchedule } from '../services/groomRetirementScheduleService.mjs';
@@ -274,8 +275,22 @@ describe('Equoria-bgdfb — a debt does not outlive the groom it was owed for', 
     const graceRun = await processWeeklySalaries(weekOne, { userId: user.id });
     expect(graceRun.graced).toBe(1);
 
-    const releaseRun = await processWeeklySalaries(weekTwo, { userId: user.id });
-    expect(releaseRun.released).toBe(1);
+    // Q-DESK-1202 A (2026-12-28): a payday inside week two sends nobody away, and week two is owed too; the
+    // groom leaves when that week ends. Old contract: this payday released the groom itself.
+    const payday = await processWeeklySalaries(weekTwo, { userId: user.id });
+    expect(payday.failed).toBe(1);
+    expect(payday.released).toBe(0);
+    const during = await prisma.groom.findUnique({ where: { id: groom.id }, select: { userId: true } });
+    expect(during.userId).toBe(user.id);
+
+    // On staff since before both weeks: the fixture dates the engagement at the test's own run.
+    await prisma.groomEngagement.updateMany({
+      where: { groomId: groom.id },
+      data: { startedAt: new Date('2026-03-01T12:00:00.000Z') },
+    });
+    const weekEnd = await settleEndedGroomPayWeek(weekThree, { userId: user.id });
+    expect(weekEnd.errors).toEqual([]);
+    expect(weekEnd.released).toBe(1);
 
     // The groom is gone from this player's staff...
     const row = await prisma.groom.findUnique({
@@ -297,8 +312,9 @@ describe('Equoria-bgdfb — a debt does not outlive the groom it was owed for', 
     const writtenOff = await prisma.groomSalaryPayment.findMany({
       where: { userId: user.id, groomId: groom.id, status: arrearsWrittenOffStatus },
     });
-    expect(writtenOff).toHaveLength(1);
-    expect(writtenOff[0].amount).toBe(oneGroomFee);
+    // Both owed weeks: the first, and the one its payday failed in.
+    expect(writtenOff.map(row => row.weekKey).sort()).toEqual(['2026-04-05', '2026-04-12']);
+    expect(writtenOff.map(row => row.amount)).toEqual([oneGroomFee, oneGroomFee]);
   }, 90000);
 });
 

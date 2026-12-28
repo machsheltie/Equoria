@@ -391,22 +391,50 @@ describe("the Owner's own payday, short of coins, keeps the day the page named",
     expect(await life.isHere()).toBe(false);
   }, 60_000);
 
-  // Two older tests (groomFeeArrears, groomFeeArrearsOwed) say a payday sends away the groom it
-  // marked a week before, so that is the day named.
-  it('marked by a payday on Monday: the page and the message name the seventh day, and a payday after it takes the groom', async () => {
+  // Owner ruling Q-DESK-1202 A: a groom only ever leaves when a pay week ends, like a rider.
+  it('marked by a payday on Monday: the page and the message name the next Saturday, and no payday takes the groom sooner', async () => {
     const life = await groomLife();
     await life.payday(time(0, 1, 9));
-    const seventhDay = gameDateKey(dayStart(1, 0));
-    expect(await life.dayAt(time(0, 1, 10))).toBe(seventhDay);
+    expect(await life.dayAt(time(0, 1, 10))).toBe(saturday(1));
     const [notice] = await prisma.notification.findMany({ where: { userId: life.player.id } });
-    expect(notice.payload).toMatchObject({ lastDayToPay: seventhDay });
+    expect(notice.payload).toMatchObject({ lastDayToPay: saturday(1) });
 
     await life.settle(sunday(1));
-    await life.payday(time(1, 0, 23, 50));
-    await life.payday(time(1, 1, 8, 59));
-    expect([await life.isHere(), await life.dayAt(time(1, 1, 9))]).toEqual([true, seventhDay]);
+    // Seven days after the first one, midweek, and in the week's last minutes.
+    for (const instant of [time(1, 1, 9), time(1, 3, 9), time(1, 6, 23, 50)]) {
+      await life.payday(instant);
+      expect([await life.isHere(), await life.dayAt(instant)]).toEqual([true, saturday(1)]);
+    }
+    await life.expectLeavesOnSunday(2, 2);
+  }, 60_000);
+
+  it('unpaid since last week, a payday midweek: leaves once when the week ends, told once, and owes nothing', async () => {
+    const life = await groomLife();
+    await life.settle(sunday(1));
     await life.payday(time(1, 3, 9));
-    expect(await life.isHere()).toBe(false);
+    expect(await life.isHere()).toBe(true);
+    await life.settle(sunday(2));
+
+    const after = async () => ({
+      here: await life.isHere(),
+      told: (await prisma.notification.findMany({ where: { userId: life.player.id }, orderBy: { id: 'asc' } })).map(
+        row => row.type,
+      ),
+      rows: await groomPay.payRows(life.player),
+    });
+    const [firstWeek, secondWeek] = [0, 1].map(week => gameDateKey(dayStart(week)));
+    const gone = {
+      here: false,
+      told: ['groomFeeUnpaid', 'groomReleased'],
+      rows: [
+        ['arrearsWrittenOff', firstWeek],
+        ['arrearsWrittenOff', secondWeek],
+        ['terminatedNonPayment', secondWeek],
+      ],
+    };
+    expect(await after()).toEqual(gone);
+    await life.settle(time(2, 1, 0, 17));
+    expect(await after()).toEqual(gone);
   }, 60_000);
 
   it('marked by a payday, and no other one is run: leaves when the next week ends', async () => {
