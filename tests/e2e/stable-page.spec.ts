@@ -83,6 +83,47 @@ async function doubleTextSize(page: Page) {
 /** Longer than the page holds back the second half of a double click. */
 const secondClickIsOver = (page: Page) => page.waitForTimeout(450);
 
+test("opening Tonight's Care again, a second press never follows the link that comes under the pointer", async ({
+  page,
+}) => {
+  await open(page, { width: 1440, height: 900 });
+  const fold = (word: string) => viewButton(page, `${word} Tonight's Care and the Almanac`);
+  const link = page.locator('.care-side .care-row__link').first();
+  const box = (await link.boundingBox({ timeout: 10_000 }))!;
+  const place = { x: box.x + box.width - 6, y: box.y + box.height / 2 };
+  const pressAt = async (clickCount: number) => {
+    await page.mouse.down({ clickCount });
+    await page.mouse.up({ clickCount });
+  };
+  // A slow double click, as Windows still counts one; then two presses of their own.
+  for (const [pause, count] of [
+    [440, 2],
+    [550, 1],
+  ]) {
+    await fold('Hide').click();
+    await expect(fold('Show')).toBeVisible();
+    await secondClickIsOver(page);
+    await page.mouse.move(place.x, place.y);
+    await pressAt(1);
+    await expect(fold('Hide')).toBeVisible();
+    await page.waitForTimeout(pause);
+    // The link is what lies there: without it this would prove nothing.
+    expect(
+      await page.evaluate(
+        ({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.care-row__link'),
+        place
+      )
+    ).toBe(true);
+    await pressAt(count);
+    await page.waitForTimeout(300);
+    await expect(page).toHaveURL('/');
+    await expect(fold('Hide')).toBeVisible();
+  }
+  await page.waitForTimeout(1000);
+  await link.click();
+  await expect(page).not.toHaveURL('/');
+});
+
 test.describe('at every size', () => {
   for (const screen of [
     { width: 1920, height: 1080 },
