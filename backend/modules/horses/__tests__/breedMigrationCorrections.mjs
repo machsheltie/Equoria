@@ -451,6 +451,12 @@ export const correctingMigrations = {
     'Connemara pony',
     'Gypsy horse',
   ],
+  '20261228170000_breed_white_patterns_are_complete': [
+    'American Miniature Horse',
+    'Chincoteague pony',
+    'Connemara pony',
+    'Gypsy horse',
+  ],
 };
 
 /**
