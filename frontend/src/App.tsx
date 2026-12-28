@@ -35,7 +35,7 @@ const OnboardingSpotlight = lazy(() => import('@/components/onboarding/Onboardin
 // One-time welcome note after the signup wizard (Equoria-kd2dd)
 const WelcomeDialog = lazy(() => import('@/components/onboarding/WelcomeDialog'));
 // The scene of a horse's first Championship win (Equoria-km1aw)
-const ChampionshipScene = lazy(() => import('@/components/championship/ChampionshipScene'));
+const ChampionshipScene = lazy(() => import('@/components/competition/ChampionshipScene'));
 
 // Auth pages — lazy loaded
 const OnboardingPage = lazy(() => import('./pages/OnboardingPage'));

@@ -29,7 +29,7 @@ import { userMessageFor } from '@/lib/http/userMessage';
 import { mustConfirmEmail } from '@/lib/utils/mustConfirmEmail';
 import { useBackClosesDialog } from '@/hooks/useBackClosesDialog';
 import { useDialogFocus } from '@/hooks/useDialogFocus';
-import { setRecapState } from '@/components/championship/momentStage';
+import { setRecapState } from '@/components/competition/momentStage';
 import { useWhileYouWereGone, type WYAGItem } from '@/hooks/api/useWhileYouWereGone';
 
 const absenceThresholdMs = 4 * 60 * 60 * 1000; // 4 hours

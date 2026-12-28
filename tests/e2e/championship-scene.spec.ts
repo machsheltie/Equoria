@@ -6,7 +6,7 @@
  * a title comes to be, and who sees its scene, is proved in
  * backend/modules/competition/__tests__/championshipScene.integration.test.mjs.
  *
- * Checked at computer width, 390 and 320 px, and 320 px with double text: nothing runs off the
+ * Checked at computer width (1366), 390 and 320 px, and 320 px with double text: nothing runs off the
  * side and the one button can be reached. Then two wins, two tabs, a refused save and a new visit.
  */
 import { test as base, expect, type Page } from '@playwright/test';
@@ -143,7 +143,7 @@ async function visit(page: Page, width: number, height: number, text = 16) {
 const sceneOf = (page: Page) => page.getByTestId('championship-scene');
 
 for (const { label, width, height, text, name } of [
-  { label: 'computer', width: 1280, height: 800, text: 16, name: 'Moonflower' },
+  { label: 'computer', width: 1366, height: 768, text: 16, name: 'Moonflower' },
   { label: '390', width: 390, height: 844, text: 16, name: 'Moonflower' },
   { label: '320', width: 320, height: 640, text: 16, name: 'Moonflower' },
   { label: '320-double', width: 320, height: 640, text: 32, name: 'Starlight Meadows Moonflower' },
@@ -195,7 +195,7 @@ test('two wins, two tabs, a refused save and a new visit', async ({ player }, te
   });
   await winChampionship(player, second.id, {
     name: 'Juniper',
-    imageUrl: '/images/breeds/abacoBarb/bloodbay.webp',
+    imageUrl: '/images/breeds/abacoBarb/blueroan.webp',
     discipline: 'Racing',
     daysAgo: 1,
   });
@@ -222,6 +222,12 @@ test('two wins, two tabs, a refused save and a new visit', async ({ player }, te
   await page.keyboard.press('Enter');
   await expect(sceneOf(page)).toHaveAccessibleName('Juniper', { timeout: 20_000 });
   await expect(goOn).toBeFocused();
+  // The second horse, of another color.
+  const picture = sceneOf(page).locator('.championship-scene__horse');
+  await expect
+    .poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+    .toBeGreaterThan(0);
+  await page.screenshot({ path: testInfo.outputPath('scene-second-horse.png') });
   await page.keyboard.press('Escape');
   await expect(sceneOf(page)).toHaveCount(0, { timeout: 20_000 });
   await expect(page).toHaveURL('/');

@@ -5,10 +5,12 @@
  * for again when the connection comes back.
  */
 import { useEffect, useState } from 'react';
-import { getHorseStallImage, getStallStandIn } from '@/lib/horseStallImage';
+import { getHorseStallImage, getStallStandIn, type HorseBreed } from '@/lib/horseStallImage';
 import type { HorseListItemDto } from '@/lib/api-client';
 
-export function useStallPicture(horse: Pick<HorseListItemDto, 'imageUrl' | 'breed'>) {
+export function useStallPicture(
+  horse: Pick<HorseListItemDto, 'imageUrl'> & { breed?: HorseBreed }
+) {
   const [failed, setFailed] = useState<string[]>([]);
   const hasFailed = failed.length > 0;
   useEffect(() => {

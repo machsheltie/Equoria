@@ -8,6 +8,9 @@
  * entry is removed again with one history.back(), but only while it is still
  * the current entry, so a link that navigated away is never undone.
  *
+ * A pop-up that stays open after a Back (the next item, a refused save) takes a
+ * new `rearm` value, and gets its entry again.
+ *
  * A router push or replace made while standing on pop-up entries is a
  * navigation away: it ends as [prev, page, new] with no pop-up entry left, also
  * when two pop-ups are stacked (Equoria-h66pl).
@@ -245,7 +248,11 @@ function patchHistory() {
   h.replaceState = through('replaceState');
 }
 
-export function useBackClosesDialog(open: boolean, close: () => void): void {
+export function useBackClosesDialog(
+  open: boolean,
+  close: () => void,
+  rearm?: string | number
+): void {
   const closeRef = useRef(close);
   closeRef.current = close;
 
@@ -300,7 +307,7 @@ export function useBackClosesDialog(open: boolean, close: () => void): void {
         }, 0)
       );
     };
-  }, [open]);
+  }, [open, rearm]);
 }
 
 /**

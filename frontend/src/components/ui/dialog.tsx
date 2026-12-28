@@ -96,6 +96,8 @@ export interface DialogProps {
   onOpenChange?: (open: boolean) => void;
   /** When true (default), pressing outside / Escape closes; overlay is modal. */
   modal?: boolean;
+  /** A new value lets Back close a pop-up again that stayed open after a Back. */
+  backKey?: string | number;
   children?: React.ReactNode;
 }
 
@@ -116,6 +118,7 @@ const Dialog = ({
   defaultOpen = false,
   onOpenChange,
   modal = true,
+  backKey,
   children,
 }: DialogProps) => {
   const isControlled = openProp !== undefined;
@@ -140,7 +143,8 @@ const Dialog = ({
   // Back closes the pop-up before leaving the page (Equoria-j37s6).
   useBackClosesDialog(
     open,
-    React.useCallback(() => setOpen(false), [setOpen])
+    React.useCallback(() => setOpen(false), [setOpen]),
+    backKey
   );
 
   // Presence keeps the portal subtree mounted for one close-animation frame

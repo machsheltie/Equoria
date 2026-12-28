@@ -87,7 +87,11 @@ async function winShow(
       runDate: settledAt,
       status: 'completed',
       ...(staged ? { stagedOrdering: [{ horseId: horse.id, placement: 1 }] } : {}),
-      ...majorEventColumns({ eventClass, showType: 'ridden', discipline }),
+      // majorEventKey writes keys for Championships and Qualifiers only; the other titled
+      // classes need any key of their own for settlement to trust the class.
+      ...(['championship', 'qualifier'].includes(eventClass)
+        ? majorEventColumns({ eventClass, showType: 'ridden', discipline })
+        : { prestigeEventClass: eventClass, prestigeOccurrenceKey: `${eventClass}/${uid()}` }),
     },
   });
   showIds.push(show.id);
@@ -271,6 +275,19 @@ describe('the scene of a first Championship win', () => {
     const titled = await winShow(horse, player.id, { daysAgo: 0 });
     expect((await scenesOf(player)).map(scene => scene.championshipName)).toEqual([titled.name]);
   });
+
+  it.each(['registryChampionship', 'seasonalChampionship', 'prestigeInvitational'])(
+    'gives no scene for the title of a %s',
+    async eventClass => {
+      const player = await makeUser();
+      const horse = await makeHorse(player.id, 'OtherTitle');
+      await winShow(horse, player.id, { eventClass });
+      // It is a title, but not the Championship title the scene is for.
+      expect(await prisma.horsePrestigeAward.count({ where: { horseId: horse.id, kind: 'title' } })).toBe(1);
+      expect(await scenesOf(player)).toEqual([]);
+      expect((await markSeen(player, horse.id)).status).toBe(404);
+    },
+  );
 
   it('waits until every placing of the show is paid', async () => {
     const player = await makeUser();

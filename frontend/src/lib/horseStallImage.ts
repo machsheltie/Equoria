@@ -17,7 +17,12 @@ import {
   type BreedCategory,
 } from './breed-images';
 
-type HorseBreed = string | { id?: number; name?: string; description?: string } | null | undefined;
+/** A horse's breed as the pictures take it: its name, or the breed object. */
+export type HorseBreed =
+  | string
+  | { id?: number; name?: string; description?: string }
+  | null
+  | undefined;
 
 export type HorseStallImage =
   | { kind: 'cutOut'; src: string }

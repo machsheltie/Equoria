@@ -1184,3 +1184,19 @@
     --roster-control-reach: 2px;
   }
 }
+
+/* ────────────────────────────────────────────────────────────────────────── */
+/*  CHAMPIONSHIP SCENE (Equoria-km1aw): the drawn winners' yard at night      */
+/*  Used only by components/competition/championshipScene.css.                */
+/* ────────────────────────────────────────────────────────────────────────── */
+:root {
+  --championship-pine: #0e1c36;
+  --championship-meadow-far: #1a3354;
+  --championship-meadow-near: #081620;
+  --championship-rail: #8796c0;
+  --championship-footing-lit: #9a7750;
+  --championship-footing-mid: #5d4532;
+  --championship-footing-edge: #2a2630;
+  --championship-rake: rgba(245, 230, 163, 0.16);
+  --championship-tuft: #0d2629;
+}

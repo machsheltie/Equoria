@@ -24,6 +24,8 @@ export function useMarkChampionshipSceneSeen(userId: string | number | undefined
   const queryKey = scenesKey(userId);
   return useMutation<{ horseId: number }, ApiError, number>({
     mutationFn: championshipScenesApi.markSeen,
+    // Offline, fail at once and say so; a paused save leaves a dead button and no word.
+    networkMode: 'always',
     onSuccess: async (_data, horseId) => {
       // An answer asked for before the save would bring the scene back.
       await queryClient.cancelQueries({ queryKey });

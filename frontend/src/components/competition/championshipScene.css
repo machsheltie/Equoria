@@ -1,0 +1,550 @@
+/**
+ * The scene of a first Championship win (Equoria-km1aw): the painted night over the whole
+ * screen, and in a gilded arch the horse standing in the lantern-lit winners' yard, its gold
+ * rosette hung on the frame and its name on the plaque. Celestial Night tokens and the game's
+ * own paintings. The reveal is short and calm, one part after another, and is not played under
+ * Reduced Motion.
+ */
+
+/* The attributes outrank the shared dialog's centered-panel utilities. */
+.championship-scene[role='dialog'][data-state] {
+  inset: 0;
+  z-index: var(--z-celebration);
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+  transform: none;
+  translate: none;
+  background:
+    linear-gradient(var(--alpha-bg-deep-space-70), var(--alpha-bg-midnight-50)),
+    url('/images/bg-16.9.webp') center bottom / cover no-repeat,
+    var(--gradient-night-sky);
+  animation: none;
+}
+
+@media (orientation: portrait) {
+  .championship-scene[role='dialog'][data-state] {
+    background:
+      linear-gradient(var(--alpha-bg-deep-space-70), var(--alpha-bg-midnight-50)),
+      url('/images/bg-9.16.webp') center bottom / cover no-repeat,
+      var(--gradient-night-sky);
+  }
+}
+
+.championship-scene[role='dialog'][data-state='open'] {
+  animation: championship-scene-arrive var(--duration-reveal) var(--ease-reward);
+}
+
+.championship-scene__stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 100%;
+  padding: 16px 16px 20px;
+  text-align: center;
+}
+
+/* ── The arch and what stands in it ────────────────────────────────── */
+
+/* Sizes of art are in px and screen shares: larger text must not spread them over the horse. */
+.championship-scene__winner {
+  --moulding: 20px; /* half the width of the frame's outer stroke */
+  position: relative;
+  flex: none;
+  width: min(100%, 680px);
+  height: clamp(340px, 100dvh - 260px, 560px);
+  animation: championship-scene-rise var(--duration-reveal) var(--ease-reward) var(--duration-fast)
+    backwards;
+}
+
+@media (max-width: 639px) {
+  .championship-scene__winner {
+    height: clamp(340px, 58dvh, 520px);
+  }
+}
+
+.championship-scene__window {
+  position: absolute;
+  inset: var(--moulding);
+  overflow: hidden;
+  border-radius: 50% 50% 0 0 / 36% 36% 0 0;
+  background: var(--bg-night-sky);
+  container-type: size;
+}
+
+/*
+ * The sky and hills of the game's own night painting, its foot hidden behind the drawn yard.
+ * The painting is square and stays square; the yard is in WinnersGround.tsx.
+ */
+.championship-scene__painting {
+  --side: max(100cqw, 117cqh);
+  position: absolute;
+  inset: 0;
+  background: url('/images/bg-1.1.webp') center calc(70cqh - 0.6 * var(--side)) / var(--side)
+    var(--side) no-repeat;
+}
+
+.championship-ground {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 38cqh;
+}
+
+.championship-ground__pine {
+  fill: var(--championship-pine);
+}
+
+.championship-ground__meadow-far {
+  stop-color: var(--championship-meadow-far);
+}
+
+.championship-ground__meadow-near {
+  stop-color: var(--championship-meadow-near);
+}
+
+.championship-ground__rail {
+  stroke: var(--championship-rail);
+  stroke-width: 4;
+}
+
+.championship-ground__post {
+  stroke: var(--championship-rail);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.championship-ground__footing-lit {
+  stop-color: var(--championship-footing-lit);
+}
+
+.championship-ground__footing-mid {
+  stop-color: var(--championship-footing-mid);
+}
+
+.championship-ground__footing-edge {
+  stop-color: var(--championship-footing-edge);
+  stop-opacity: 0.55;
+}
+
+.championship-ground__rake {
+  fill: none;
+  stroke: var(--championship-rake);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.championship-ground__lamp-near {
+  stop-color: var(--horse-stall-lantern-glow);
+}
+
+.championship-ground__lamp-far {
+  stop-color: var(--horse-stall-lantern-glow);
+  stop-opacity: 0;
+}
+
+.championship-ground__lamp-iron {
+  fill: var(--horse-stall-screw);
+}
+
+.championship-ground__lamp-glass {
+  fill: var(--horse-stall-gold-light);
+  stroke: var(--horse-stall-screw-slot);
+  stroke-width: 1.5;
+}
+
+.championship-ground__tuft {
+  fill: var(--championship-tuft);
+}
+
+.championship-ground__petal {
+  fill: var(--electric-blue-300);
+}
+
+.championship-ground__eye {
+  fill: var(--horse-stall-gold-light);
+}
+
+.championship-scene__stand {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--moulding) + 3cqh);
+  left: 0;
+  width: fit-content;
+  margin-inline: auto;
+}
+
+.championship-scene__shadow {
+  position: absolute;
+  right: 2%;
+  bottom: -14px;
+  left: 2%;
+  height: 34px;
+  background: radial-gradient(closest-side, var(--horse-stall-cast) 40%, transparent);
+}
+
+/* The horse's own picture, whole and unaltered; only its shadow on the air behind it. */
+.championship-scene__horse {
+  position: relative;
+  display: block;
+  width: auto;
+  height: 74cqh;
+  max-width: 92cqw;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 8px 14px var(--horse-stall-cast));
+  animation: championship-scene-arrive var(--duration-reveal) var(--ease-reward)
+    var(--duration-slow) backwards;
+}
+
+.championship-scene__initial {
+  display: block;
+  padding-bottom: 8cqh;
+  font-family: var(--font-announcer);
+  font-size: 30cqh;
+  line-height: 1;
+  color: var(--gold-light);
+}
+
+/* ── The frame ─────────────────────────────────────────────────────── */
+
+.championship-arch {
+  position: absolute;
+  top: var(--moulding);
+  left: var(--moulding);
+  width: calc(100% - 2 * var(--moulding));
+  height: calc(100% - 2 * var(--moulding));
+  overflow: visible;
+  fill: none;
+  filter: drop-shadow(0 14px 22px var(--horse-stall-cast));
+  pointer-events: none;
+}
+
+.championship-arch__edge {
+  stroke: var(--gold-dim);
+  stroke-width: 40px;
+}
+
+.championship-arch__wood {
+  stroke: var(--horse-stall-frame);
+  stroke-width: 36px;
+}
+
+.championship-arch__gilt {
+  stroke: url('#championship-gilt');
+  stroke-width: 27px;
+}
+
+.championship-arch__groove {
+  stroke: var(--horse-stall-frame);
+  stroke-width: 17px;
+}
+
+.championship-arch__bed {
+  stroke: var(--horse-stall-frame-lit);
+  stroke-width: 13px;
+}
+
+.championship-arch__beads {
+  stroke: var(--gold-light);
+  stroke-width: 7px;
+  stroke-linecap: round;
+  stroke-dasharray: 0 13px;
+}
+
+.championship-arch__lit {
+  stop-color: var(--gold-bright);
+}
+
+.championship-arch__mid {
+  stop-color: var(--gold-primary);
+}
+
+.championship-arch__dim {
+  stop-color: var(--gold-dim);
+}
+
+.championship-arch__crest {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 150px;
+  translate: -50% 0;
+  filter: drop-shadow(0 4px 6px var(--horse-stall-cast));
+}
+
+.championship-arch__block {
+  position: absolute;
+  bottom: -2px;
+  width: 44px;
+  filter: drop-shadow(0 3px 6px var(--horse-stall-cast));
+}
+
+.championship-arch__block--left {
+  left: -2px;
+}
+
+.championship-arch__block--right {
+  right: -2px;
+}
+
+.championship-arch__plate {
+  fill: var(--horse-stall-frame-lit);
+  stroke: var(--gold-primary);
+  stroke-width: 3;
+}
+
+.championship-arch__inlay {
+  fill: var(--horse-stall-frame);
+  stroke: var(--gold-dim);
+  stroke-width: 1.5;
+}
+
+.championship-arch__petal,
+.championship-arch__boss,
+.championship-arch__star {
+  fill: var(--gold-light);
+  stroke: var(--gold-dim);
+}
+
+.championship-arch__boss {
+  fill: var(--gold-bright);
+}
+
+.championship-arch__scroll {
+  fill: none;
+  stroke: var(--gold-primary);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.championship-arch__leaf {
+  fill: var(--gold-primary);
+  stroke: var(--gold-dim);
+}
+
+/* ── The rosette, on the frame's left shoulder ─────────────────────── */
+
+.championship-scene__ribbon {
+  position: absolute;
+  top: 7%;
+  left: -40px;
+  width: clamp(64px, 19vw, 128px);
+  filter: drop-shadow(0 8px 10px var(--horse-stall-cast));
+  animation: championship-scene-hang var(--duration-reveal) var(--ease-reward)
+    var(--duration-reveal) backwards;
+}
+
+@media (max-width: 759px) {
+  .championship-scene__ribbon {
+    top: 4%;
+    left: 0;
+  }
+}
+
+.gold-ribbon__tail {
+  fill: var(--horse-stall-gold);
+  stroke: var(--horse-stall-gold-shade);
+  stroke-width: 1.5;
+}
+
+.gold-ribbon__sheen {
+  fill: none;
+  stroke: var(--horse-stall-gold-light);
+  stroke-width: 3;
+  opacity: 0.6;
+}
+
+.gold-ribbon__pleat {
+  fill: var(--horse-stall-gold-light);
+  stroke: var(--horse-stall-gold-shade);
+}
+
+.gold-ribbon__fold {
+  fill: var(--horse-stall-gold);
+}
+
+.gold-ribbon__rim {
+  fill: var(--horse-stall-gold);
+  stroke: var(--horse-stall-gold-shade);
+  stroke-width: 2;
+}
+
+.gold-ribbon__beads {
+  fill: none;
+  stroke: var(--horse-stall-gold-light);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-dasharray: 0 7.854;
+}
+
+.gold-ribbon__heart {
+  fill: var(--bg-midnight);
+  stroke: var(--horse-stall-gold-shade);
+  stroke-width: 2;
+}
+
+.gold-ribbon__shoe {
+  fill: none;
+  stroke: var(--gold-bright);
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+
+.gold-ribbon__hole {
+  fill: var(--horse-stall-gold-shade);
+}
+
+.gold-ribbon__nail {
+  fill: var(--horse-stall-screw);
+  stroke: var(--horse-stall-screw-slot);
+  stroke-width: 2;
+}
+
+/* ── The plaque and the words ──────────────────────────────────────── */
+
+.championship-scene__words {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, 44rem);
+  margin-top: -30px;
+  animation: championship-scene-rise var(--duration-reveal) var(--ease-reward)
+    var(--duration-reveal) backwards;
+}
+
+/* A shaped wooden name plate with a gilt edge and a screw at each end. */
+.championship-scene__plaque {
+  --plate: polygon(
+    22px 0,
+    calc(100% - 22px) 0,
+    calc(100% - 14px) 20%,
+    100% 50%,
+    calc(100% - 14px) 80%,
+    calc(100% - 22px) 100%,
+    22px 100%,
+    14px 80%,
+    0 50%,
+    14px 20%
+  );
+  position: relative;
+  isolation: isolate;
+  min-width: min(100%, 300px);
+  max-width: 100%;
+  padding: 12px 34px 14px;
+  filter: drop-shadow(0 8px 12px var(--horse-stall-cast));
+}
+
+.championship-scene__plaque::before,
+.championship-scene__plaque::after {
+  position: absolute;
+  z-index: -1;
+  content: '';
+  clip-path: var(--plate);
+}
+
+.championship-scene__plaque::before {
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    var(--gold-bright),
+    var(--gold-dim) 35%,
+    var(--gold-light) 60%,
+    var(--gold-dim)
+  );
+}
+
+.championship-scene__plaque::after {
+  inset: 4px;
+  background:
+    radial-gradient(
+      circle at 18px 50%,
+      var(--horse-stall-screw) 0 4px,
+      var(--horse-stall-screw-slot) 5px,
+      transparent 6px
+    ),
+    radial-gradient(
+      circle at calc(100% - 18px) 50%,
+      var(--horse-stall-screw) 0 4px,
+      var(--horse-stall-screw-slot) 5px,
+      transparent 6px
+    ),
+    linear-gradient(180deg, var(--horse-stall-frame-lit), var(--horse-stall-frame));
+}
+
+.championship-scene__words .championship-scene__name {
+  font-family: var(--font-announcer);
+  /* The vw caps keep whole words on a narrow screen with large text. */
+  font-size: min(clamp(var(--text-h2), 6vw, 2.44rem), 10.5vw);
+  line-height: 1.15;
+  color: var(--gold-bright);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  text-shadow: 0 2px 2px var(--horse-stall-frame);
+}
+
+.championship-scene__words .championship-scene__event {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  font-size: var(--text-lg);
+  line-height: 1.35;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  text-shadow: 0 1px 8px var(--bg-deep-space);
+}
+
+.championship-scene__first {
+  font-family: var(--font-entity);
+  font-size: min(var(--text-h3), 9vw);
+  color: var(--gold-light);
+}
+
+.championship-scene__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── The reveal ────────────────────────────────────────────────────── */
+
+@keyframes championship-scene-arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes championship-scene-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes championship-scene-hang {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .championship-scene[role='dialog'][data-state='open'],
+  .championship-scene .championship-scene__winner,
+  .championship-scene .championship-scene__horse,
+  .championship-scene .championship-scene__ribbon,
+  .championship-scene .championship-scene__words {
+    animation: none;
+  }
+}

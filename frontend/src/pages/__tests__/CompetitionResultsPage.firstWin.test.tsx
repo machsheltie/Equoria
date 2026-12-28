@@ -17,6 +17,7 @@ import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Routes, Route, MockAuthProvider } from '@/test/utils';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { server } from '@/test/msw/server';
+import { setChampionshipSceneOpen } from '@/components/competition/momentStage';
 import CompetitionResultsPage from '../CompetitionResultsPage';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -99,6 +100,19 @@ describe('CompetitionResultsPage — first-ever win (Equoria-oey96.41)', () => {
     expect(screen.getByTestId('cinematic-moment-subtitle')).toHaveTextContent(
       'Moonflower won Halcyon Downs Classic 11'
     );
+  });
+
+  it('holds the moment while the Championship scene is open, then shows it', async () => {
+    act(() => setChampionshipSceneOpen(true));
+    stub([summary(11, [row({ isFirstWin: true, viewed: false })])]);
+    renderPage();
+
+    expect(await screen.findByText('Halcyon Downs Classic 11')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Moonflower')).toBeInTheDocument());
+    expect(screen.queryByTestId('cinematic-moment-overlay')).not.toBeInTheDocument();
+
+    act(() => setChampionshipSceneOpen(false));
+    expect(await screen.findByTestId('cinematic-moment-overlay')).toBeInTheDocument();
   });
 
   it('shows the moment once: dismissed, it does not return when the results refresh', async () => {

@@ -26,7 +26,7 @@
  */
 
 import React, { type JSX, memo, useCallback, useState, useEffect, useMemo, useRef } from 'react';
-import { useChampionshipSceneOpen } from '@/components/championship/momentStage';
+import { useChampionshipSceneOpen } from '@/components/competition/momentStage';
 import { Link, useParams } from 'react-router';
 import {
   Trophy,
