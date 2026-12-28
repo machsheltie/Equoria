@@ -143,6 +143,25 @@ describe('CI backend workload (Equoria-6w2ir)', () => {
   });
 });
 
+// Equoria-6ywww: the two-deploys check reads commit history. A one-commit checkout made the
+// suite fetch it from GitHub while running, and that fetch once passed the check's time limit.
+describe('CI backend history (Equoria-6ywww)', () => {
+  const twoDeploys = 'backend/__tests__/destructiveMigrationTwoDeploysDoctrine.test.mjs';
+
+  it('checks out full commit history on the shard that runs the two-deploys suite, and only there', () => {
+    const running = mainShards(twoDeploys);
+    expect(running).toHaveLength(1);
+    expect(matrix.filter(({ fullHistory }) => fullHistory === true).map(({ shard }) => shard)).toEqual(running);
+    const checkouts = backend.steps.filter(step => step.uses?.startsWith('actions/checkout@'));
+    expect(checkouts).toHaveLength(1);
+    // The quotes matter: a bare 0 is false in a GitHub expression, so the depth would stay 1.
+    expect(checkouts[0].with).toEqual({
+      'fetch-depth': "${{ matrix.fullHistory && '0' || '1' }}",
+      filter: "${{ matrix.fullHistory && 'blob:none' || '' }}",
+    });
+  });
+});
+
 describe('CI backend coverage', () => {
   it('requires per-shard uploads, downloads without overwriting, and gates the merged report', () => {
     const upload = backend.steps.find(step => step.with?.name === 'coverage-shard-${{ matrix.shard }}');
