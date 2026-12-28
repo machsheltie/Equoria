@@ -185,6 +185,7 @@ describe('Raspberry Leaf Blend and the Mash', () => {
 
   it.each([
     ['not in foal', {}, 'notInFoal'],
+    ['her seven days are over', inFoal({ inFoalSinceDate: daysAgo(7) }), 'feedingDaysOver'],
     ['Elite Feed', inFoal({ equippedFeedType: 'elite' }), 'eliteFeed'],
     ['fed earlier today', inFoal({ lastFedDate: new Date(), hungerSince: daysAgo(5) }), 'alreadyCounted'],
   ])('are refused: %s', async (_label, state, code) => {

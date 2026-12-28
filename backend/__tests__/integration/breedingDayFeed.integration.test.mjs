@@ -139,6 +139,30 @@ describe('Equoria-kwdrn: a feed given earlier on the breeding day counts toward 
     expect(breedingAnalysis.pregnancyBonus.birthStatBoostPct).toBe(4);
   });
 
+  it('a day was missed: a feed on the day she is due does not fill it in (Equoria-t7nit)', async () => {
+    await feed(owner.user.id, mare.id);
+    await breed200(breedOwnPair(owner.token, ownSire.id, mare.id));
+    for (let day = 2; day <= 7; day += 1) {
+      await moveDays(mare.id, -1);
+      if (day !== 4) {
+        await feed(owner.user.id, mare.id);
+      }
+    }
+    expect(await countsOf(mare.id)).toEqual({ elite: 6 });
+
+    // After midnight, before the foal is born.
+    await moveDays(mare.id, -1);
+    await feed(owner.user.id, mare.id);
+    expect(await countsOf(mare.id)).toEqual({ elite: 6 });
+
+    const { foal, breedingAnalysis } = await createFoalFromPregnancy({
+      damId: mare.id,
+      options: { statRng: () => 0.5, traitRng: () => 0.99 },
+    });
+    horseIds.push(foal.id);
+    expect(breedingAnalysis.pregnancyBonus.birthStatBoostPct).toBe(0);
+  });
+
   it('bred, then fed the same day: still counts once', async () => {
     await breed200(breedOwnPair(owner.token, ownSire.id, mare.id));
     expect(await countsOf(mare.id)).toEqual({});

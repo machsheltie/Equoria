@@ -23,6 +23,7 @@ const horse = (extra = {}) => ({
   tack: null,
   hunger: 'Good',
   inFoal: true,
+  feedingDaysOver: false,
   firstFeedingToday: true,
   feedTier: 'performance',
   bondFull: false,
@@ -86,6 +87,7 @@ describe('when it is refused', () => {
     wellFed: "Moonflower isn't hungry, so this would do nothing.",
     oneIsEnough: 'One ordinary feeding is enough today.',
     notInFoal: 'Only a mare in foal can have this.',
+    feedingDaysOver: 'Her seven feeding days are over, so this would do nothing.',
     eliteFeed: 'Elite Feed already gives her all she can use.',
     alreadyCounted: "Today's feeding already counts for her foal. Give this with tomorrow's first feeding.",
     bondFull: 'Your bond with Moonflower is already as strong as it can be.',
@@ -120,6 +122,7 @@ describe('when it is refused', () => {
   it.each([
     [{}, null],
     [{ inFoal: false, feedTier: 'elite' }, refusal('notInFoal')],
+    [{ feedingDaysOver: true, feedTier: 'elite' }, refusal('feedingDaysOver')],
     [{ feedTier: 'elite' }, refusal('eliteFeed')],
     [{ firstFeedingToday: false }, refusal('alreadyCounted')],
     [{ feedTier: null }, null],
