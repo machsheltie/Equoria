@@ -26,6 +26,7 @@ import type { StaffLogActor, StaffLogEntry } from '@/lib/api/staff';
 import { formatDateTime } from '@/lib/formatDate';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { formerSteward, staffTimeOptions, staffErrorMessage } from './staffMessages';
+import { tokenLedgerWords } from './premiumTokenWords';
 import RefreshFailedNotice from './RefreshFailedNotice';
 import StaffSection from './StaffSection';
 
@@ -55,6 +56,7 @@ const actionOptions = [
   { value: 'staff.checkin', label: 'Check-ins' },
   { value: 'thread.pin', label: 'Pinning threads' },
   { value: 'clubs.create', label: 'creating clubs' },
+  { value: 'premium.tokens', label: 'giving or taking back Premium Tokens' },
 ];
 
 // Owner ruling 2026-10-23 (Equoria-4tleh): three staff levels.
@@ -204,6 +206,8 @@ function describeEntry(
     }
     case 'clubs.create':
       return `${actor} created the club “${String(after.name ?? '')}”`;
+    case 'premium.tokens':
+      return tokenLedgerWords(actor, target, after);
     case 'report.review':
       if (after.status === 'resolved') {
         return `${actor} resolved forum ${target}`;

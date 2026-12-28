@@ -84,6 +84,7 @@ import farrierRoutes from '../modules/economy/farrier/routes/farrierRoutes.mjs';
 // Equoria-m1wpx: the player's weekly tasks and reward claim.
 import weeklyRewardRoutes from '../modules/economy/inventory/routes/weeklyRewardRoutes.mjs';
 import weeklyTaskAdminRoutes from '../modules/economy/inventory/routes/weeklyTaskAdminRoutes.mjs';
+import premiumTokenAdminRoutes from '../modules/economy/membership/routes/premiumTokenAdminRoutes.mjs';
 import feedShopRoutes from '../modules/economy/feedShop/routes/feedShopRoutes.mjs';
 import inventoryRoutes from '../modules/economy/inventory/routes/inventoryRoutes.mjs';
 import forumRoutes from '../modules/community/routes/forumRoutes.mjs';
@@ -389,6 +390,8 @@ export function buildRouters() {
   adminRouter.use('/custom-barns', adminCustomBarnRouter);
   // Equoria-m1wpx: the Head Admin's weekly task and theme publishing (owner only).
   adminRouter.use('/weekly-tasks', weeklyTaskAdminRoutes);
+  // Equoria-li9s4.2: the Owner gives a player Premium Tokens and takes them back (owner only).
+  adminRouter.use('/premium-tokens', premiumTokenAdminRoutes);
   adminRouter.use('/', adminRoutes);
 
   // STAFF ROUTES (Equoria-puj1e.1) — the Steward's Office API. Deliberately

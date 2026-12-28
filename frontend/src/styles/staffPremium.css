@@ -1,0 +1,66 @@
+/**
+ * Premium Tokens in the Steward's Office (Equoria-li9s4.2): authored CSS over Celestial Night
+ * tokens. Open rows with a ruled line between gifts.
+ */
+
+.staff-premium__stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 42rem;
+}
+
+.staff-premium__stack--roomy {
+  gap: var(--space-5);
+}
+
+.staff-premium__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.staff-premium__name {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.staff-premium__amount {
+  width: 11rem;
+}
+
+.staff-premium__heading {
+  color: var(--text-primary);
+  font-size: var(--text-h3);
+}
+
+.staff-premium__gifts {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.staff-premium__gift {
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border-muted);
+}
+
+.staff-premium__gift .staff-premium__line {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.staff-premium__words {
+  min-width: 0;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.staff-premium__note {
+  margin-top: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}

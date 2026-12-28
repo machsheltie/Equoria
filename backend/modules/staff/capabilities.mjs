@@ -103,6 +103,9 @@ const ownerOnly = [
   // Owner ruling chat-1224-club-founding (2026-12-24, Equoria-nsgsk): only the owner creates
   // clubs. Never admins, moderators or players.
   'clubs.create',
+  // Owner rulings Q-DESK-468, 618 and 619 (Equoria-li9s4.2): only the owner gives a player Premium
+  // Tokens or takes them back.
+  'premium.tokens',
 ];
 
 // Private and frozen (STAFF-CR-12): no importer can reach a mutable copy of
