@@ -282,6 +282,10 @@ export const saveProfileRefused: ActionCopy = {
   409: 'That username is already taken. Choose a different one.',
 };
 
+export const saveStableNameRefused: ActionCopy = {
+  400: 'Use 3 to 40 letters and try again.',
+};
+
 export const craftItemRefused: ActionCopy = {
   400: "You don't have the EQ or materials this recipe needs.",
   403: 'Not yet available at your workshop.',

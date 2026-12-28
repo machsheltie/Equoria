@@ -5,6 +5,11 @@
  * 'the night ground', changed by Equoria-7ho8q.6.15. Old: the plain night
  * (--stable-night) comes with the page shell. New: the stars (--stable-stars) do;
  * Stacey's painting stands where the night was (Q-DESK-1217 A).
+ *
+ * Equoria-erliz (owner ruling 2026-12-28: name the stable "right there on the
+ * page"). Old: with no name, "Name your stable" was a link to /profile. New: it
+ * is a button that opens a field on the plate (StableName.test.tsx); no link. A
+ * named plate now has a rename button too, so the Fed pill is asked for by name.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -90,10 +95,8 @@ describe('StablePlate name', () => {
   it.each([null, undefined, '', '   '])('with no name yet (%j) offers to name it', (stableName) => {
     renderPlate({ stableName });
     expect(heading()).toHaveAccessibleName('My Stable');
-    expect(screen.getByRole('link', { name: 'Name your stable' })).toHaveAttribute(
-      'href',
-      '/profile'
-    );
+    expect(screen.getByRole('button', { name: 'Name your stable' })).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('shows a 40-letter name whole, in the smaller lettering', () => {
@@ -159,7 +162,7 @@ describe('StablePlate counts', () => {
   it('says so when every horse is retired and none can be fed', () => {
     screenIs(390);
     const { container } = renderPlate({ horseCount: 2, fed: { fedToday: 0, canBeFed: 0 } });
-    expect(screen.getByRole('button')).toHaveTextContent('None to feed');
+    expect(screen.getByRole('button', { name: /None to feed/ })).toBeInTheDocument();
     expect(container.querySelector('.stable-plate__meter')).toBeNull();
   });
 });
@@ -179,7 +182,7 @@ describe('StablePlate Fed pill', () => {
   it.each([1200, 1920])('is plain text at %i px, beside the open care list', (width) => {
     screenIs(width);
     const { container } = renderPlate();
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Fed/ })).not.toBeInTheDocument();
     expect(container.querySelector('.stable-plate__fed')).toHaveTextContent('78/99 Fed');
     expect(container).not.toHaveTextContent('Open Tonight');
   });

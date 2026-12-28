@@ -73,6 +73,42 @@ describe('profile: the stable has its own name (Equoria-kgush)', () => {
     expect(read.body.data.user.username).toBe(user.username);
   }, 60000);
 
+  // Equoria-erliz: the stable page sends the name and nothing else.
+  it('saving the stable name alone leaves every other profile field as it was', async () => {
+    const { user, token } = await makePlayer();
+    cleanup.add(() => prisma.user.delete({ where: { id: user.id } }), 'user');
+    const settings = {
+      bio: 'Keeper of bays',
+      stableName: 'Old Barn',
+      completedOnboarding: true,
+      display: { reducedMotion: true },
+      notifications: { emailSystem: false },
+    };
+    const read = () =>
+      prisma.user.findUnique({
+        where: { id: user.id },
+        select: {
+          username: true,
+          email: true,
+          emailVerified: true,
+          firstName: true,
+          lastName: true,
+          money: true,
+          settings: true,
+        },
+      });
+    await prisma.user.update({ where: { id: user.id }, data: { settings } });
+    const before = await read();
+
+    const res = await putProfile(token, { stableName: 'Iron Gate Farm' });
+
+    expect(res.status).toBe(200);
+    expect(await read()).toEqual({
+      ...before,
+      settings: { ...settings, stableName: 'Iron Gate Farm' },
+    });
+  }, 60000);
+
   it('reads an unnamed stable as null, not a made-up name', async () => {
     const { user, token } = await makePlayer();
     cleanup.add(() => prisma.user.delete({ where: { id: user.id } }), 'user');

@@ -442,3 +442,75 @@ test('201 horses are all there, each once, about as soon as 12', async ({
   // The test game is not the built one, so this only catches a page that has become slow.
   expect(large).toBeLessThan(5000);
 });
+
+// Equoria-erliz, owner ruling 2026-12-28: the stable is named on the page itself.
+for (const screen of [
+  { width: 1366, height: 768 },
+  { width: 390, height: 844 },
+  { width: 320, height: 568, text: 32 },
+]) {
+  test(`the stable is named and renamed on the plate at ${screenName(screen)}`, async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(240_000);
+    const player = await playerWithHorses(browser, 2);
+    await player.context.close();
+    await page.setViewportSize(screen);
+    if (screen.text) {
+      const session = await page.context().newCDPSession(page);
+      await session.send('Page.enable');
+      await session.send('Page.setFontSizes', {
+        fontSizes: { standard: screen.text, fixed: 13 },
+      });
+    }
+    await signIn(page, player);
+    const plate = page.locator('.stable-plate__body');
+    const height = async () => (await plate.boundingBox())!.height;
+    const field = page.getByRole('textbox', { name: 'Stable name' });
+    /** What of the editor sticks out of the plate, and how far the page slides. */
+    const faults = () =>
+      page.evaluate(() => {
+        const box = document.querySelector('.stable-plate__body')!.getBoundingClientRect();
+        const parts = document.querySelectorAll('.stable-plate__form :is(input, button, p)');
+        const out = [...parts].filter((part) => {
+          const { left, right, bottom } = part.getBoundingClientRect();
+          return left < box.left || right > box.right || bottom > box.bottom;
+        });
+        const root = document.documentElement;
+        return [
+          ...out.map((part) => part.textContent || part.tagName),
+          ...(root.scrollWidth > root.clientWidth ? ['the page slides'] : []),
+        ];
+      });
+    const before = await height();
+
+    await page.getByRole('button', { name: 'Name your stable' }).click();
+    await expect(page).toHaveURL('/');
+    await expect(field).toBeFocused();
+    expect(await faults()).toEqual([]);
+    // One row across a computer: the field takes no more height than the name had.
+    if (screen.width >= 1200) expect((await height()) - before).toBeLessThanOrEqual(2);
+
+    await page.keyboard.type('ab');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('alert')).toContainText('at least 3 characters');
+    await expect(field).toHaveValue('ab');
+    expect(await faults()).toEqual([]);
+
+    await field.fill('Wildflower Hollow Moonlit Meadows Stable');
+    await page.getByRole('button', { name: 'Save' }).click();
+    const rename = page.getByRole('button', { name: 'Rename your stable' });
+    await expect(rename).toBeFocused();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Wildflower Hollow Moonlit Meadows Stable' })
+    ).toBeVisible();
+    // The server has it, not only this page.
+    await page.reload();
+    await rename.click();
+    await expect(field).toHaveValue('Wildflower Hollow Moonlit Meadows Stable');
+    expect(await faults()).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(rename).toBeFocused();
+  });
+}

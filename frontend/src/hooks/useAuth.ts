@@ -320,6 +320,8 @@ export function useUpdateProfile() {
           ? { ...old, user: { ...old.user, ...data.user } }
           : old
       );
+      // Her public page shows the stable name too.
+      queryClient.invalidateQueries({ queryKey: ['users', 'publicProfile'] });
       // q173: the saved values on the page are the feedback; no pop-up. Each
       // consumer shows a refusal beside its own Save button.
     },
