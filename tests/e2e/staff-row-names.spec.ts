@@ -10,6 +10,13 @@
  */
 
 import { test, expect, type Locator, type Page } from '@playwright/test';
+import { staffLevelFee } from '../../backend/constants/staffLevels.mjs';
+import {
+  gameDateKey,
+  gameDayIndex,
+  startOfGameDayIndex,
+  startOfGameWeek,
+} from '../../backend/utils/gameTime.mjs';
 import { csrfMutate, hirePoolRider, makeE2ePoolRider, removeE2ePoolRider } from './helpers/api';
 import { loadE2ePrisma } from './helpers/e2eTestStack.mjs';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
@@ -27,8 +34,8 @@ type StaffPrisma = {
   rider: { update: Write };
   trainer: { update: Write };
   groomEngagement: { updateMany: Write };
-  groomSalaryPayment: { create: Write; deleteMany: Write };
-  riderSalaryPayment: { create: Write; deleteMany: Write };
+  groomSalaryPayment: { create: Write; updateMany: Write };
+  riderSalaryPayment: { create: Write; updateMany: Write };
 };
 
 async function hire(
@@ -48,29 +55,48 @@ async function hire(
   return id as number;
 }
 
-/** A Monday `weeks` weeks ago, and the pay-week key for it. */
-function weeksAgo(weeks: number) {
-  const date = new Date(Date.now() - weeks * 7 * 86_400_000);
-  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
-  date.setUTCHours(12, 0, 0, 0);
-  return { paymentDate: date, weekKey: date.toISOString().slice(0, 10) };
+/** Eastern midnight of the Sunday that starts the pay week `weeks` before this one. */
+const payWeek = (weeks: number) =>
+  startOfGameDayIndex(gameDayIndex(startOfGameWeek(new Date(), 0)) - 7 * weeks);
+const minutesAfter = (instant: Date, minutes: number) =>
+  new Date(instant.getTime() + minutes * 60_000);
+
+/** The rows and what the page says of them belong to one pay week, so never start as it ends. */
+async function stayInsideOnePayWeek(testMs: number) {
+  const left = payWeek(-1).getTime() - Date.now();
+  if (left > testMs) return;
+  test.setTimeout(testMs + left + 1_000);
+  await new Promise((resolve) => setTimeout(resolve, left + 1_000));
 }
 
 /**
- * Both were hired three weeks ago, owe an older week, have not paid this one and have no coins:
- * every warning a row can carry is showing. The hire itself pays its own week, so that goes.
+ * As the game leaves them after it missed one Sunday (Q-DESK-1156 A): both were hired three weeks
+ * ago, which paid that week, and the two weeks since went unpaid. The run of this Sunday, 00:07
+ * Eastern, recorded both weeks and told the player, so this week is their full week to pay. A pay
+ * row's `createdAt` is when the player was told. With no coins, every warning a row can carry is
+ * showing, at the highest wage.
  */
 async function leaveUnpaid(userId: string, groomId: number, riderId: number, trainerId: number) {
   const prisma = (await loadE2ePrisma()) as StaffPrisma;
-  const feeUnpaidSince = weeksAgo(2).paymentDate;
-  const missed = { userId, amount: 12_500, status: 'missedInsufficientFunds', ...weeksAgo(2) };
+  const starLevel = 'expert';
+  const hiredAt = minutesAfter(payWeek(3), 12 * 60);
+  const weekKey = gameDateKey(payWeek(3));
+  const hireWeek = { paymentDate: hiredAt, createdAt: hiredAt, weekKey };
+  const feeUnpaidSince = payWeek(2);
+  const missed = [payWeek(2), payWeek(1)].map((paymentDate) => ({
+    userId,
+    amount: staffLevelFee(starLevel),
+    paymentDate,
+    weekKey: gameDateKey(paymentDate),
+    createdAt: minutesAfter(payWeek(0), 7),
+  }));
   await prisma.groom.update({
     where: { id: groomId },
-    data: { name: groomName, feeUnpaidSince },
+    data: { name: groomName, starLevel, feeUnpaidSince },
   });
   await prisma.rider.update({
     where: { id: riderId },
-    data: { firstName: riderFirst, lastName: riderLast, feeUnpaidSince },
+    data: { firstName: riderFirst, lastName: riderLast, starLevel, hiredAt, feeUnpaidSince },
   });
   await prisma.trainer.update({
     where: { id: trainerId },
@@ -78,13 +104,20 @@ async function leaveUnpaid(userId: string, groomId: number, riderId: number, tra
   });
   await prisma.groomEngagement.updateMany({
     where: { groomId, endedAt: null },
-    data: { startedAt: weeksAgo(3).paymentDate },
+    data: { startedAt: hiredAt },
   });
-  await prisma.groomSalaryPayment.deleteMany({ where: { groomId } });
-  await prisma.riderSalaryPayment.deleteMany({ where: { riderId, userId } });
-  await prisma.groomSalaryPayment.create({ data: { ...missed, groomId } });
-  await prisma.riderSalaryPayment.create({ data: { ...missed, riderId } });
-  await prisma.user.update({ where: { id: userId }, data: { money: 0 } });
+  await prisma.groomSalaryPayment.updateMany({ where: { groomId, userId }, data: hireWeek });
+  await prisma.riderSalaryPayment.updateMany({ where: { riderId, userId }, data: hireWeek });
+  for (const week of missed) {
+    await prisma.groomSalaryPayment.create({
+      data: { ...week, groomId, status: 'missedInsufficientFunds' },
+    });
+    await prisma.riderSalaryPayment.create({ data: { ...week, riderId, status: 'missed' } });
+  }
+  await prisma.user.update({
+    where: { id: userId },
+    data: { money: 0, groomSalaryGracePeriod: feeUnpaidSince },
+  });
 }
 
 /** What is wrong with one staff row as laid out. Empty when all is well. */
@@ -136,6 +169,7 @@ async function openStaff(page: Page, width: number, textSize: number) {
 
 test('staff names stay whole beside the longest pay warnings', async ({ browser }) => {
   test.setTimeout(180_000);
+  await stayInsideOnePayWeek(180_000);
   const player = await createSeededPlayerSession(browser);
   let fixtureId: number | undefined;
   try {
@@ -170,10 +204,13 @@ test('staff names stay whole beside the longest pay warnings', async ({ browser 
         await expect(groomRow).toContainText('leaves if this week ends unpaid as well');
         await expect(groomRow).toContainText('for older weeks is still owed');
         await expect(groomRow).toContainText('Not paid');
-        await expect(page.getByTestId(`staff-rider-${riderId}`)).toContainText('Not paid');
+        const riderRow = page.getByTestId(`staff-rider-${riderId}`);
+        await expect(riderRow).toContainText('leaves if this week ends unpaid as well');
+        await expect(riderRow).toContainText('owed from earlier weeks');
+        await expect(riderRow).toContainText('Not paid');
         const rows: Array<[Locator, string]> = [
           [groomRow, groomName],
-          [page.getByTestId(`staff-rider-${riderId}`), `${riderFirst} ${riderLast}`],
+          [riderRow, `${riderFirst} ${riderLast}`],
           [page.getByTestId(`staff-trainer-${trainerId}`), `${trainerFirst} ${trainerLast}`],
         ];
         for (const [row, name] of rows) {
