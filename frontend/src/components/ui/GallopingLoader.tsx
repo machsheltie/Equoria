@@ -8,11 +8,21 @@
  * Animation: horse silhouette travels left→right with a bobbing gait;
  *            3 dust particles trail behind using --celestial-primary.
  * Reduced motion: horse is static, only pulsing "Loading…" text shown.
+ * A wait that goes on too long becomes SlowPage's card (Equoria-f0wo0).
  */
 
 import React from 'react';
+import { SlowPage, useIsSlow } from '@/components/ui/SlowPage';
 
 export default function GallopingLoader() {
+  const isSlow = useIsSlow();
+  if (isSlow) {
+    return (
+      <div className="fixed inset-0 overflow-auto px-4" style={{ background: 'var(--bg-page)' }}>
+        <SlowPage />
+      </div>
+    );
+  }
   return (
     <div
       className="fixed inset-0 flex flex-col items-center justify-center"

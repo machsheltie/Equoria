@@ -13,6 +13,7 @@
 import React, { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { RenewalUnavailable } from './RenewalUnavailable';
+import { SlowPage, useIsSlow } from '../ui/SlowPage';
 import { useSessionGuard } from '../../hooks/useSessionGuard';
 import { subscribeSessionEnd, type SessionEndReason } from '../../lib/sessionEnd';
 import { pendingSignOut } from '../../lib/pendingSignOut';
@@ -24,14 +25,21 @@ export interface ProtectedRouteProps {
   children: ReactNode;
 }
 
-const DefaultLoading: React.FC = () => (
-  <div data-testid="protected-route-loading" className="auth-session">
-    <div className="auth-session__body">
-      <div className="auth-session__spinner animate-spin" />
-      <p className="fantasy-body auth-session__text">Verifying session...</p>
+const DefaultLoading: React.FC = () => {
+  const isSlow = useIsSlow();
+  return (
+    <div data-testid="protected-route-loading" className="auth-session">
+      {isSlow ? (
+        <SlowPage />
+      ) : (
+        <div className="auth-session__body">
+          <div className="auth-session__spinner animate-spin" />
+          <p className="fantasy-body auth-session__text">Verifying session...</p>
+        </div>
+      )}
     </div>
-  </div>
-);
+  );
+};
 
 const sessionEndMessages: Record<SessionEndReason, string> = {
   expired: 'Your session has expired. Please log in again.',

@@ -47,7 +47,84 @@
   </head>
 
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- A game that never starts must not leave only an empty page (Equoria-f0wo0).
+           Hidden for 15 seconds, then shown; React replaces all of this when it starts.
+           Styled here because the game's own stylesheet may be what never came. The words
+           are SlowPage.tsx's. -->
+      <style>
+        @font-face {
+          font-family: 'Proda Sans';
+          src: url('/fonts/proda-sans-400.woff2') format('woff2');
+          font-weight: 400;
+        }
+        @font-face {
+          font-family: 'Basteleur Moonlight';
+          src: url('/fonts/basteleur-moonlight-400.woff2') format('woff2');
+          font-weight: 400;
+        }
+        .boot-wait {
+          position: fixed;
+          inset: 0;
+          display: flex;
+          overflow: auto;
+          padding: 1rem;
+          background: linear-gradient(180deg, #0a0e1a 0%, #0a1628 50%, #0f2346 100%);
+          color: #dce6f7;
+          font:
+            400 1rem/1.6 'Proda Sans',
+            sans-serif;
+          text-align: center;
+          visibility: hidden;
+          animation: boot-wait-show 0s 15s forwards;
+        }
+        @keyframes boot-wait-show {
+          to {
+            visibility: visible;
+          }
+        }
+        .boot-wait__card {
+          box-sizing: border-box;
+          max-width: 24rem;
+          margin: auto;
+          padding: 1.5rem;
+          border: 1px solid rgba(200, 160, 78, 0.45);
+          border-radius: 16px;
+          background: #0d1832;
+        }
+        .boot-wait__card h1 {
+          margin: 0 0 0.5rem;
+          color: #f3e3b3;
+          font:
+            400 1.5rem/1.25 'Basteleur Moonlight',
+            serif;
+        }
+        .boot-wait__card p {
+          margin: 0 0 1.25rem;
+        }
+        .boot-wait__card a {
+          display: inline-block;
+          min-height: 44px;
+          box-sizing: border-box;
+          padding: 0.625rem 1.5rem;
+          border-radius: 12px;
+          background: linear-gradient(90deg, #c8a04e, #e8d48b);
+          color: #0a0e1a;
+          text-decoration: none;
+        }
+        .boot-wait__card a:focus-visible {
+          outline: 2px solid #f3e3b3;
+          outline-offset: 2px;
+        }
+      </style>
+      <div class="boot-wait">
+        <div class="boot-wait__card" role="alert">
+          <h1>This page is taking too long</h1>
+          <p>The stable has not answered. You can try again, or wait a little longer.</p>
+          <a href="">Try Again</a>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
