@@ -378,8 +378,11 @@ exactly its pre-time-back value (Codex r2 #8). A horse's birth date, age, sex an
 stud listing go back together or not at all (`restoreBirthDatesTx`,
 Equoria-wa1ze): if the birth date changed since, all four stay as they are; if it
 goes back, the sex is the word for the age that results. The listing comes back
-only if he is 3 or older again, still off stud and not sold since; declined
-requests stay declined. A listing the undo does not bring back stays ended, also
+only if he is 3 or older again, still off stud and not sold since, and only if
+his owner has neither listed him nor taken him off since: that is the owner's
+decision, so listing and unlisting leave a `studListingByOwner` mark on the
+time-back and undo leaves a marked stallion's listing alone (Equoria-bo6o4).
+Declined requests stay declined. A listing the undo does not bring back stays ended, also
 where the horse's stored age was still a day behind his 3rd birthday when the
 time was given back: his owner lists him again. It needs its own fresh emailed
 code, is recorded and linked to the original, and runs once.

@@ -468,8 +468,12 @@ export async function undoTimeBack({ actor, timeBackId, proof }) {
   // until the undo commits (the nightly-job barrier, first lock).
   return inJobHoldTransaction(
     async tx => {
+      // NO KEY: an owner changing a stud listing holds the horse this waits for, and marks
+      // this row's time-back (recordOwnerStudChangeTx). FOR UPDATE would refuse that mark's
+      // foreign key: a deadlock. Two undos of one time-back still wait for each other.
       const [row] = await tx.$queryRaw`
-        SELECT "id", "reversedAt", "applyLogId" FROM "time_backs" WHERE "id" = ${timeBackId} FOR UPDATE`;
+        SELECT "id", "reversedAt", "applyLogId" FROM "time_backs" WHERE "id" = ${timeBackId}
+        FOR NO KEY UPDATE`;
       if (!row) {
         throw new TimeBackError('No time-back has that number.', 404, 'timeBackNotFound');
       }

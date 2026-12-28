@@ -23,6 +23,7 @@ import {
 import { AppError } from '../../../errors/index.mjs';
 import { studStatuses } from '../../../constants/schema.mjs';
 import { finalizeNotificationAfterCommit } from '../../../utils/notificationService.mjs';
+import { recordOwnerStudChangeTx } from '../../staff/index.mjs';
 import { declinePendingRequestsForSire } from '../services/studRequestCleanup.mjs';
 import {
   isMaleHorse,
@@ -185,6 +186,7 @@ export async function listHorseAtStud(req, res) {
           if (claim.count !== 1) {
             throw horseNotFound();
           }
+          await recordOwnerStudChangeTx(tx, horseId);
           // The claim holds the row now: ask his age again, as staff may have changed it
           // since the check above (Equoria-wa1ze). Throwing rolls the listing back.
           const listed = await tx.horse.findUnique({
@@ -262,6 +264,7 @@ export async function unlistHorseAtStud(req, res) {
           if (claim.count !== 1) {
             throw horseNotFound();
           }
+          await recordOwnerStudChangeTx(tx, horseId);
           // Owner ruling S-Q2 (2026-10-16): unlisting declines pending requests.
           const declined = await declinePendingRequestsForSire(tx, {
             sireId: horseId,

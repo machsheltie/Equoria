@@ -26,6 +26,12 @@ const studStatusRule = Object.freeze({
   column: 'studStatus',
 });
 
+/**
+ * The mark an owner's own stud decision leaves on a time-back that ended the listing
+ * (Equoria-bo6o4). Not a column of horses: undo reads it and never restores it.
+ */
+const ownerStudChangeField = 'studListingByOwner';
+
 /** The summary key for the stud requests an apply declines, which no undo reopens. */
 const declinedRequestsKey = 'BreedingRecord.declined';
 
@@ -142,6 +148,29 @@ export async function applyDerivedRulesTx(tx, timeBackId, w, lockedAccounts) {
 }
 
 /**
+ * His owner has just listed this stallion or taken him off stud: mark every time-back
+ * that ended his listing and still stands, once each, so undoing it leaves his listing as
+ * the owner has it (Equoria-bo6o4). The values alone cannot show it: listed and taken off
+ * again, he looks exactly as the apply left him.
+ *
+ * Call it in the owner's transaction once that holds the horse. Apply and undo hold him
+ * too, so each is either seen here or sees this mark. The mark's foreign key takes a
+ * key-share lock on the time-back, which undoTimeBack's own lock on that row allows.
+ */
+export async function recordOwnerStudChangeTx(tx, horseId) {
+  await tx.$executeRaw`
+    INSERT INTO "time_back_changes" ("timeBackId", "tableName", "rowId", "field", "oldValue", "newValue")
+    SELECT c."timeBackId", c."tableName", c."rowId", ${ownerStudChangeField}, NULL, 'true'::jsonb
+    FROM "time_back_changes" c JOIN "time_backs" b ON b."id" = c."timeBackId"
+    WHERE c."tableName" = 'horses' AND c."field" = 'studStatus' AND c."rowId" = ${String(horseId)}
+      AND b."reversedAt" IS NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM "time_back_changes" m
+        WHERE m."timeBackId" = c."timeBackId" AND m."tableName" = c."tableName"
+          AND m."rowId" = c."rowId" AND m."field" = ${ownerStudChangeField})`;
+}
+
+/**
  * Undo the birth dates and everything that follows from them, horse by horse, all
  * or none (Equoria-wa1ze). A horse whose birth date still holds what the apply
  * wrote gets it back, and then:
@@ -149,9 +178,10 @@ export async function applyDerivedRulesTx(tx, timeBackId, w, lockedAccounts) {
  *    since, the age of the restored birth date, but never a new 21: turning 21
  *    releases the horse's staff, which is the nightly pass's to do.
  *  - sex: the word for the age that results.
- *  - stud listing: its recorded value if he is 3 or older again, is still off stud
- *    and has not been sold since (a listing is its owner's decision, so a buyer
- *    never gets the seller's). Requests declined by the apply stay declined.
+ *  - stud listing: its recorded value if he is 3 or older again, is still off stud,
+ *    and since the apply his owner has neither listed him nor taken him off
+ *    (recordOwnerStudChangeTx) nor sold him (a listing is its owner's decision, so a
+ *    buyer never gets the seller's). Requests declined by the apply stay declined.
  * A horse whose birth date changed since keeps all four as they are now.
  *
  * Two statements: the first takes the rows, the second reads them once held, so a
@@ -185,6 +215,9 @@ export async function restoreBirthDatesTx(tx, timeBackId, now = new Date()) {
           AND NOT EXISTS (
             SELECT 1 FROM "horse_sales" sale JOIN "time_backs" tb ON tb."id" = ${timeBackId}
             WHERE sale."horseId" = h."id" AND sale."soldAt" >= tb."appliedAt"
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM (${recorded(ownerStudChangeField)}) m WHERE m."horseId" = h."id"
           ) AS "stillOffStud"
       FROM "horses" h
       JOIN (${recorded('dateOfBirth')}) b ON b."horseId" = h."id"

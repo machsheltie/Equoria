@@ -46,6 +46,8 @@ export { registerClubCreation } from './services/clubCreationPort.mjs';
 export { registerHorseTraitView } from './services/horseTraitViewPort.mjs';
 // Equoria-wa1ze: a time-back that takes a stallion off stud declines his pending requests by port.
 export { registerStudRequestDecline } from './services/studRequestPort.mjs';
+// Equoria-bo6o4: an owner's own stud decision is marked, so undoing a time-back never overrides it.
+export { recordOwnerStudChangeTx } from './services/timeBackBirthDates.mjs';
 // Equoria-puj1e.3 (owner rulings q380/q381): the forum asks the word lists whether a
 // new thread or reply is refused (blocked) or held for a moderator (review).
 export { blockedWordRefusal, forumWordVerdict } from './services/forumWordService.mjs';
