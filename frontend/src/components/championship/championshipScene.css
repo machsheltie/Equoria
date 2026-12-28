@@ -70,7 +70,8 @@
   position: absolute;
   right: 4%;
   bottom: 0;
-  width: clamp(4rem, 18%, 7rem);
+  /* A decoration: larger text must not spread it over the horse. */
+  width: min(clamp(4rem, 18%, 7rem), 22vw);
   filter: drop-shadow(0 4px 12px var(--bg-deep-space));
 }
 
@@ -104,7 +105,8 @@
 
 .championship-scene__words .championship-scene__name {
   font-family: var(--font-announcer);
-  font-size: clamp(var(--text-h2), 6vw, 2.44rem);
+  /* The vw caps keep whole words on a narrow screen with large text. */
+  font-size: min(clamp(var(--text-h2), 6vw, 2.44rem), 12vw);
   line-height: 1.15;
   color: var(--gold-light);
   overflow-wrap: anywhere;
@@ -119,11 +121,12 @@
   line-height: 1.4;
   color: var(--text-primary);
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .championship-scene__first {
   font-family: var(--font-entity);
-  font-size: var(--text-h3);
+  font-size: min(var(--text-h3), 10vw);
   color: var(--gold-primary);
 }
 

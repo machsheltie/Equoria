@@ -124,7 +124,7 @@ export function ChampionshipScene() {
               </Button>
               {markSeen.isError && markSeen.variables === scene.horseId && (
                 <InlineError
-                  message={`${userMessageFor(markSeen.error).message} Press Continue to try again.`}
+                  message={`${userMessageFor(markSeen.error).title}. Press Continue to try again.`}
                 />
               )}
             </div>
