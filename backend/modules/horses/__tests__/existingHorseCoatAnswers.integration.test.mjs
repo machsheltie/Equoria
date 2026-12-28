@@ -27,6 +27,8 @@ import { studStatuses } from '../../../constants/schema.mjs';
 import { createTestUser, createTestHorse, cleanupTestData } from '../../../tests/helpers/testAuth.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { createHorse } from '../services/horseCreation.mjs';
+import { readAppearanceTendencyRecord } from '../services/appearanceTendencyRecord.mjs';
+import { readPigmentBlock } from '../services/appearancePigmentRecord.mjs';
 
 const fixturePrefix = 'TestFixture-existingCoat-5xoej';
 const tag = randomBytes(4).toString('hex');
@@ -221,7 +223,13 @@ describe('the horses are the ones described above', () => {
   it('two have a hidden genetics record made from their genes, the older mare has none', async () => {
     const rows = await prisma.horse.findMany({
       where: { id: { in: Object.values(ids) } },
-      select: { id: true, colorGenotype: true, phenotype: true, appearanceGenome: true },
+      select: {
+        id: true,
+        colorGenotype: true,
+        phenotype: true,
+        appearanceGenome: true,
+        appearanceTendencies: true,
+      },
     });
     const rowOf = label => rows.find(row => row.id === ids[label]);
     for (const label of labels) {
@@ -231,6 +239,15 @@ describe('the horses are the ones described above', () => {
     expect(rowOf('sire').appearanceGenome.status).toBe('converted');
     expect(rowOf('foal').appearanceGenome.status).toBe('converted');
     expect(rowOf('dam').appearanceGenome).toBeNull();
+    // The sire has current hidden records, as a living horse of a seeded breed does. A change
+    // that redoes coats only where those are current must reach him, or nothing below sees it.
+    const sire = readAppearanceTendencyRecord(rowOf('sire').appearanceTendencies);
+    expect([sire.state, readPigmentBlock(sire.record?.pigment).state]).toEqual(['current', 'current']);
+    // The dam has none, and that alone is why the foal's record could not be made.
+    expect(rowOf('dam').appearanceTendencies).toBeNull();
+    const foal = readAppearanceTendencyRecord(rowOf('foal').appearanceTendencies);
+    expect(foal.state).toBe('quarantined');
+    expect(foal.record.problems).toEqual([{ code: 'parentNotCurrent', parent: 'dam', state: 'missing' }]);
   });
 });
 
