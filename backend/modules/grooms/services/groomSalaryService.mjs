@@ -35,7 +35,8 @@
  *                          The groom stays on staff and CANNOT GROOM
  *                          (groomEngagementService.checkGroomMayWork). The player
  *                          is told, in the same transaction.
- *        week 2 unpaid  -> a full week has gone by unpaid: the engagement ends,
+ *        week 2 unpaid  -> when that week ENDS (the week-end settlement, never this
+ *                          payday: Q-DESK-1202 A) the engagement ends,
  *                          `Groom.userId` is cleared, active assignments are
  *                          ENDED (never deleted), and the groom joins the
  *                          grooms-for-hire pool where anyone may hire them. The
@@ -306,7 +307,7 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
             continue;
           }
           if (txError instanceof InsufficientFundsError) {
-            // Insufficient funds — enter grace, or release after a full week.
+            // Insufficient funds — enter grace. Nobody leaves inside a week (Q-DESK-1202 A).
             // The handler operates OUTSIDE the aborted tx and opens its own
             // per-groom transactions; its writes are independent of, and
             // idempotent with respect to, the rolled-back debit.

@@ -86,5 +86,5 @@ export { owedWeeklyClaimsKey } from './services/timeBackBankClaims.mjs';
 // Equoria-82zoc: the settlement of missed staff pay weeks passes over an outage given back.
 export { appliedTimeBackWindows, weekGivenBack } from './services/timeBackWindows.mjs';
 // Equoria-y4oni (owner ruling Q-DESK-1156 A): a full week to pay after the unpaid message.
-export { lastDayToPay, paydayLeavesFrom, weekCosts } from './services/unpaidStaffWarning.mjs';
+export { lastDayToPay, weekCosts } from './services/unpaidStaffWarning.mjs';
 export { lastStaffPaySettlement, unpaidStates } from './services/unpaidStaffState.mjs';

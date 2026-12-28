@@ -15,7 +15,8 @@
  * did not have in full after the game's message (unpaidStaffWarning.mjs in the staff module). When
  * the game was late with it (the server missed that Sunday, or the pass failed), every week that
  * ended meanwhile is owed and the groom stays; it leaves only when the whole week after the message
- * ends unpaid too. So one run never both marks a groom and sends it away.
+ * ends unpaid too. So one run never both marks a groom and sends it away. And it leaves only when a
+ * week ends: a payday the owner runs by hand never sends one away (Q-DESK-1202 A).
  *
  * THE UNPAID MARK, `Groom.feeUnpaidSince`: set means some week is owed and the groom cannot work.
  * What is written here only fills an EMPTY mark, with the week being settled; it never moves a set
@@ -38,7 +39,6 @@ import {
 import {
   appliedTimeBackWindows,
   lastDayToPay,
-  paydayLeavesFrom,
   unpaidStates,
   weekCosts,
   weekGivenBack,
@@ -129,7 +129,6 @@ export async function readUnpaidGroomStates(client, { userId, grooms }) {
       staffId: row.groomId,
       paid: status === 'paid',
     })),
-    hasPayday: true,
   });
 }
 const unpaidStateTx = async (tx, groom, userId) =>
@@ -288,22 +287,16 @@ export async function settleGroomWeekTx(
 }
 
 /**
- * The owner's manual payday could not take a RUNNING week's pay: mark the groom. One that a payday
- * marked in the week before leaves once seven days have passed (paydayLeavesFrom); any other that is
- * unpaid for an earlier week stays until a week ends and owes this one as well. A second failure in
- * the same week changes nothing and is recorded as `missedGracePeriod`, which is not a debt.
+ * The owner's manual payday could not take a RUNNING week's pay: mark the groom. It never sends one
+ * away (Q-DESK-1202 A): a groom unpaid for an earlier week owes this one as well and stays until the
+ * week ends. A second failure in the same week changes nothing and is recorded as
+ * `missedGracePeriod`, which is not a debt.
  */
 async function applyUnpaidPaydayTx(tx, { groom, userId, payWeekStart, now }) {
   if (!groom.isActive || (await weekIsCoveredTx(tx, groom, userId, payWeekStart))) {
     return nothingDone('covered');
   }
   const unpaidBefore = hasFullUnpaidWeek(groom.feeUnpaidSince, payWeekStart);
-  if (unpaidBefore) {
-    const leavesFrom = paydayLeavesFrom(await unpaidStateTx(tx, groom, userId), payWeekStart);
-    if (leavesFrom !== null && now >= leavesFrom) {
-      return sendUnpaidGroomAwayTx(tx, { groom, userId, payWeekStart });
-    }
-  }
   const notice = await markUnpaidTx(tx, { groom, userId, payWeekStart });
   await recordUnpaidWeekTx(tx, {
     groom,

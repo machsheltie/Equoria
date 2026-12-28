@@ -114,8 +114,8 @@ const onlyOlderPayLeft = (line: StaffPayLine) =>
 
 /**
  * The last day to pay someone for whom it is not this week's Saturday: the game was late to say they
- * were unpaid, so they have a later week to be paid in (owner ruling Q-DESK-1156 A), or their day
- * has just passed, or comes sooner after the owner's own payday. Null for everyone else.
+ * were unpaid, so they have a later week to be paid in (owner ruling Q-DESK-1156 A), or this week is
+ * paid and older ones are owed, or their day has just passed. Null for everyone else.
  */
 function laterLastDay(line?: StaffPayLine, weekEndsAt?: string): string | null {
   if (!line?.lastDayToPay || !weekEndsAt) return null;
@@ -146,18 +146,22 @@ const leavesLater = (name: string, work: 'work' | 'ride', laterDay: string | nul
  * not leave this Sunday (owner rulings Q-DESK-1017 B, Q-DESK-1075 A).
  */
 function groomPayNote(name: string, line: StaffPayLine, weekEndsAt?: string): React.ReactNode {
+  const laterDay = laterLastDay(line, weekEndsAt);
   if (onlyOlderPayLeft(line)) {
     return (
-      <p className="text-sm text-[var(--status-warning)]">
-        {name} cannot work until the older pay is paid.
-      </p>
+      <>
+        <p className="text-sm text-[var(--status-warning)]">
+          {name} cannot work until the older pay is paid.
+        </p>
+        {laterDay && leavesNote(name, laterDay)}
+      </>
     );
   }
   const owedAfterThisPress = line.owed - line.owedDue;
   if (!line.feeUnpaid && owedAfterThisPress <= 0) return undefined;
   return (
     <>
-      {line.feeUnpaid && leavesNote(name, laterLastDay(line, weekEndsAt))}
+      {line.feeUnpaid && leavesNote(name, laterDay)}
       {owedAfterThisPress > 0 && (
         <p className="text-sm text-[var(--status-warning)]">
           {coins(owedAfterThisPress)} EQ for older weeks is still owed. {name} cannot work until it
@@ -261,7 +265,9 @@ const StaffPage: React.FC = () => {
     const pay = groomPayFor(groom.id);
     return pay?.feeUnpaid && !onlyOlderPayLeft(pay);
   });
-  const unpaidRiders = (riders.data ?? []).filter((rider) => Boolean(rider.feeUnpaidSince));
+  // As for grooms: which week a rider has left is known only once their pay is read.
+  const riderUnpaid = (riderId: number) => Boolean(riderPayFor(riderId)?.feeUnpaid);
+  const unpaidRiders = (riders.data ?? []).filter((rider) => riderUnpaid(rider.id));
   const leavingSoon = unpaidGrooms.filter((groom) => !groomLaterDay(groom.id));
   const ridersLeavingSoon = unpaidRiders.filter((rider) => !riderLaterDay(rider.id));
   const leavingLater = [
@@ -485,7 +491,7 @@ const StaffPage: React.FC = () => {
                         )
                       }
                       note={
-                        rider.feeUnpaidSince
+                        riderUnpaid(rider.id)
                           ? leavesNote(rider.firstName, riderLaterDay(rider.id))
                           : undefined
                       }

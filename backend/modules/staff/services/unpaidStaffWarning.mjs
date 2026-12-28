@@ -12,8 +12,8 @@
  * settlement asks it before it sends anybody away, and `lastDayToPay` names the Saturday of the
  * first week for which the answer is yes. So the day named and the day they leave cannot differ.
  *
- * Only the owner's own payday can send a groom away inside a week, and only one that a payday
- * marked (`paydayLeavesFrom`): seven days later, so the day named is then the seventh day.
+ * Nobody leaves inside a week, whoever runs the payday (Q-DESK-1202 A): a payday the owner runs by
+ * hand only marks a groom, and the settlement sends it away once a later week has ended unpaid.
  *
  * The message and the pay row of an owed week are written in one transaction, so the row's
  * `createdAt` is when the player was told. No database access here: unpaidStaffState.mjs reads.
@@ -23,7 +23,6 @@
  * @property {Array<{paymentDate: Date, createdAt: Date}>} owed - the owed weeks, by their start
  * @property {Date|null} [paidAt] - the last time they were paid, by a payment or by the hire
  * @property {Array<{windowStart: Date, windowEnd: Date}>} [outages] - every outage ever given back
- * @property {boolean} [hasPayday] - the owner's payday can take this kind of staff: grooms
  */
 
 import {
@@ -39,7 +38,6 @@ import { weekGivenBack } from './timeBackWindows.mjs';
  * its first retry at 00:17.
  */
 const onTimeMs = 30 * 60 * 1000;
-const fullWeekMs = 7 * 24 * 60 * 60 * 1000;
 
 /** The start of the pay week holding `instant`, moved by `weeks`. Pay weeks start on Sunday. */
 const payWeekOf = (instant, weeks = 0) =>
@@ -97,27 +95,6 @@ export function weekCosts({ unpaidSince, owed, paidAt = null, outages = [] }, pa
 }
 
 /**
- * From when the owner's own payday, short of coins, may send this groom away: seven days after the
- * payday that marked it, in the week after that one. Null for a groom marked at a week's end, or
- * whose mark a time-back moved: they leave when a week ends.
- *
- * @param {UnpaidState} state
- * @param {Date} payWeekStart - the running week
- * @returns {Date|null}
- */
-export function paydayLeavesFrom({ unpaidSince, owed, hasPayday = false }, payWeekStart) {
-  if (!hasPayday || payWeekOf(unpaidSince, 1).getTime() !== payWeekStart.getTime()) {
-    return null;
-  }
-  // The oldest owed week is the one they were marked for, unless a time-back moved the mark on.
-  const [marked] = [...owed].sort(
-    (a, b) => a.paymentDate - b.paymentDate || a.createdAt - b.createdAt,
-  );
-  const byPayday = marked && marked.paymentDate >= unpaidSince && marked.createdAt < payWeekStart;
-  return byPayday ? new Date(marked.createdAt.getTime() + fullWeekMs) : null;
-}
-
-/**
  * The last day an unpaid groom or rider can be paid before they leave. The message and the Staff
  * page name it. A week that has ended but is not settled yet still decides: its Saturday is past,
  * and the next run takes them.
@@ -134,5 +111,5 @@ export function lastDayToPay(state, { now = new Date(), settledAt = null } = {})
   while (passedOver() || !weekCosts(state, week)) {
     week = payWeekOf(week, 1);
   }
-  return dayBefore(paydayLeavesFrom(state, week) ?? payWeekOf(week, 1));
+  return dayBefore(payWeekOf(week, 1));
 }

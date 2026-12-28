@@ -48,10 +48,9 @@ async function furthestMarks(client, tableName, staff) {
  * @param {Array<{id: number, unpaidSince: Date, hiredAt?: Date|null}>} params.staff
  * @param {Array<{staffId: number, paid: boolean, paymentDate: Date, createdAt: Date}>} params.rows -
  *   their paid and their owed weeks
- * @param {boolean} [params.hasPayday]
  * @returns {Promise<Map<number, import('./unpaidStaffWarning.mjs').UnpaidState>>}
  */
-export async function unpaidStates(client, { tableName, staff, rows, hasPayday = false }) {
+export async function unpaidStates(client, { tableName, staff, rows }) {
   if (staff.length === 0) {
     return new Map();
   }
@@ -69,7 +68,6 @@ export async function unpaidStates(client, { tableName, staff, rows, hasPayday =
         owed: own.filter(row => !row.paid),
         paidAt: paidOn.length > 0 ? new Date(Math.max(...paidOn)) : null,
         outages,
-        hasPayday,
       };
       return [id, state];
     }),
