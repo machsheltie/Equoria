@@ -2,6 +2,7 @@
 
 import logger from '../../../utils/logger.mjs';
 import { AppError, ValidationError } from '../../../errors/index.mjs';
+import { noteAuditedPlayer } from '../../../middleware/auditedPlayer.mjs';
 import { resetAuthRateLimit } from '../../../middleware/authRateLimiter.mjs';
 import { issueCsrfToken } from '../../../middleware/csrf.mjs';
 import { cookieOptions } from '../../../utils/cookieConfig.mjs';
@@ -37,6 +38,7 @@ export async function verifyPlayerLoginCode(req, res, next) {
   try {
     const { challengeToken, code } = req.body ?? {};
     const challenge = await findPlayerLoginChallenge(challengeToken);
+    noteAuditedPlayer(req, challenge.userId);
     // The password step checked these minutes ago, perhaps in another browser:
     // a ban or freeze since then refuses the sign-in here exactly as it does there.
     if (await refuseSignIn(req, res, { userId: challenge.userId })) {

@@ -25,6 +25,7 @@
  */
 
 import { AppError, ValidationError } from '../../../errors/index.mjs';
+import { noteAuditedPlayer } from '../../../middleware/auditedPlayer.mjs';
 import logger from '../../../utils/logger.mjs';
 // Equoria-5vyuh: errors here can name an address; log them masked.
 import { maskEmailsInText } from '../../../utils/emailIdentityPolicy.mjs';
@@ -180,6 +181,7 @@ export const confirmEmailChangeController = async (req, res, next) => {
         userAgent: req.headers['user-agent'] || null,
       },
     });
+    noteAuditedPlayer(req, updated.id);
 
     return res.status(200).json({
       success: true,

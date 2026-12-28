@@ -57,6 +57,7 @@ import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs'
 import emailService from '../../../utils/emailService.mjs';
 import { clearCookieOptions } from '../../../utils/cookieConfig.mjs';
 import { csrfCookieName, clearCsrfCookieOptions } from '../../../middleware/csrf.mjs';
+import { noteAuditedPlayer } from '../../../middleware/auditedPlayer.mjs';
 import { evictPasswordChangedAtCache } from '../../../middleware/auth.mjs';
 import { forgetSessionsOfUser } from '../../../utils/sessionFamilies.mjs';
 import { revokePendingEmailChanges } from '../services/emailChangeService.mjs';
@@ -432,6 +433,7 @@ export const forgotPassword = async (req, res, next) => {
     }
 
     if (tokenSaved) {
+      noteAuditedPlayer(req, user.id);
       // Equoria-dv1lv: the email-send was the dominant timing-side-channel
       // because the outbound SMTP/transactional-mail call adds tens to
       // hundreds of ms that the no-user branch never paid. Fire-and-forget
@@ -504,6 +506,7 @@ export const resetPassword = async (req, res, next) => {
     if (!resetToken) {
       throw new AppError('Password reset token is invalid or expired', 400);
     }
+    noteAuditedPlayer(req, resetToken.userId);
 
     // Apply writes atomically: update password, mark token used, invalidate sessions.
     // passwordChangedAt is stamped so the JWT-verify middleware (CWE-613) rejects

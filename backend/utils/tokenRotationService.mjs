@@ -275,6 +275,7 @@ export async function detectTokenReuse(token) {
 
     return {
       isReuse: true,
+      userId: tokenRecord.userId,
       familyId: tokenRecord.familyId,
       shouldInvalidateFamily: true,
       reason: 'Token already used',
@@ -327,6 +328,8 @@ export async function rotateRefreshToken(oldToken, { admitTx } = {}) {
         success: false,
         error: 'Token reuse detected - family invalidated',
         newTokenPair: null,
+        // Whose session ended; undefined when the token belongs to nobody.
+        userId: reuseDetection.userId,
         familyInvalidated: true,
       };
     }

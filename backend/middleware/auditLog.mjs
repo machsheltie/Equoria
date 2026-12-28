@@ -1,6 +1,8 @@
 import logger from '../utils/logger.mjs';
 import { maskEmailsInText } from '../utils/emailIdentityPolicy.mjs';
 import prisma from '../../packages/database/prismaClient.mjs';
+import { auditedPlayerOf } from './auditedPlayer.mjs';
+import { bracketedNames, plainFieldName } from './loggedFieldName.mjs';
 
 /**
  * Audit Logging Middleware
@@ -17,7 +19,8 @@ import prisma from '../../packages/database/prismaClient.mjs';
  * enforced globally by construction via `globalAuditTrail` — NOT opt-in
  * per-route. Read (GET/HEAD/OPTIONS) traffic is intentionally NOT persisted:
  * the audit trail scopes to state-changing verbs (POST/PUT/PATCH/DELETE) on
- * the sensitive prefixes enumerated in sensitiveAuditPrefixes. Audit writes
+ * the sensitive prefixes enumerated in sensitiveAuditPrefixes, and to the mailed
+ * links that change an account when opened (auditedLinks). Audit writes
  * are best-effort/fail-soft: a write failure logs and is swallowed — it must
  * never break, delay-block, or 500 the underlying request.
  */
@@ -178,9 +181,12 @@ const sensitiveLogFields = [
 const sensitiveLogExactFields = new Set(['code']);
 
 const isSensitiveLogField = key => {
-  // Characters nobody sees do not make it another name.
-  const name = key.replace(/\p{C}/gu, '').toLowerCase();
-  return sensitiveLogExactFields.has(name) || sensitiveLogFields.some(s => name.includes(s));
+  const name = plainFieldName(key);
+  return (
+    name === null ||
+    bracketedNames(name).some(part => sensitiveLogExactFields.has(part)) ||
+    sensitiveLogFields.some(s => name.includes(s))
+  );
 };
 
 // Equoria-oierg: only objects and arrays are walked. A tag check, not a
@@ -229,7 +235,8 @@ export function sanitizeLogData(data, depth = 0, ancestors = new Set()) {
  * AuditLog row for every state-changing request (POST/PUT/PATCH/DELETE) whose
  * path begins with a sensitive prefix. Reads (GET/HEAD/OPTIONS) are NOT
  * persisted by design — the trail scopes to mutations (documented in
- * SECURITY.md A09). The classifier maps the prefix to a stable `action`.
+ * SECURITY.md A09). The links in auditedLinks are opened with GET but are
+ * mutations. The classifier maps the prefix to a stable `action`.
  *
  * Path coverage rationale: auth (account/session), bank + transactions
  * (financial), breeding/breed/studs, training, admin, and groom mutations are the
@@ -238,6 +245,11 @@ export function sanitizeLogData(data, depth = 0, ancestors = new Set()) {
  * at BOTH in app.mjs.
  */
 const auditedMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+// Links from an email that change the account when opened (Equoria-8lbew). Express answers HEAD
+// with the GET route, so that changes it too.
+const linkMethods = new Set(['GET', 'HEAD']);
+const auditedLinks = new Set(['auth/verify-email', 'auth/email-change/confirm']);
 
 // Each entry: [pathTest, action]. pathTest runs against the request path with
 // any leading `/api` and `/api/v1` stripped (normalized form).
@@ -269,10 +281,10 @@ function normalizeAuditPath(path) {
  * Classify a request into an audit action, or null if it must not be audited.
  */
 export function classifyAuditAction(method, path) {
-  if (!auditedMethods.has(method)) {
+  const normalized = normalizeAuditPath(path);
+  if (!auditedMethods.has(method) && !(linkMethods.has(method) && auditedLinks.has(normalized))) {
     return null;
   }
-  const normalized = normalizeAuditPath(path);
   for (const { match, action } of sensitiveAuditPrefixes) {
     if (match(normalized)) {
       return action;
@@ -304,7 +316,8 @@ export const globalAuditTrail = (req, res, next) => {
   const persist = () => {
     const entry = {
       timestamp: new Date(),
-      userId: req.user?.id ?? null,
+      // Without a sign-in the role below stays 'anonymous': the player is the one it was done for.
+      userId: req.user?.id ?? auditedPlayerOf(req),
       userEmail: req.user?.email ?? null,
       userRole: req.user?.role ?? 'anonymous',
       operationType: action,

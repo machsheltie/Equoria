@@ -31,6 +31,7 @@ function getFakeBcryptHash() {
 import logger from '../../../utils/logger.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { resetAuthRateLimit } from '../../../middleware/authRateLimiter.mjs';
+import { noteAuditedPlayer } from '../../../middleware/auditedPlayer.mjs';
 import {
   SignInRefusedError,
   accountLimitRefusal,
@@ -224,6 +225,8 @@ export const register = async (req, res, next) => {
       return undefined;
     }
 
+    noteAuditedPlayer(req, user.id);
+
     // Equoria-vhv3i: starter-horse creation extracted to
     // services/onboardingService.mjs (AC item 2). Non-fatal by contract —
     // the service catches and logs failures so registration always succeeds.
@@ -330,6 +333,7 @@ export const login = async (req, res, next) => {
     if (!proven || !isPasswordValid) {
       throw new AppError('Invalid credentials', 401);
     }
+    noteAuditedPlayer(req, proven.id);
 
     // Equoria-w47x7: a banned IP or device, a frozen or banned account. After the
     // password check so a refusal never confirms that an account exists.
@@ -433,12 +437,15 @@ export const refreshToken = async (req, res, next) => {
     // inside the renewal, so a failed read leaves the player's cookie good.
     const rotationResult = await rotateRefreshToken(providedRefreshToken, {
       admitTx: async (tx, userId) => {
+        noteAuditedPlayer(req, userId);
         const refusal = standingRefusal(await accountStanding(tx, userId));
         if (refusal) {
           throw new SignInRefusedError(refusal);
         }
       },
     });
+
+    noteAuditedPlayer(req, rotationResult.userId);
 
     if (!rotationResult.success) {
       // Handle different types of failures

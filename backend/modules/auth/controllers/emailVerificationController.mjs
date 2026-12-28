@@ -14,6 +14,7 @@
  */
 
 import { AppError, ValidationError } from '../../../errors/index.mjs';
+import { noteAuditedPlayer } from '../../../middleware/auditedPlayer.mjs';
 import logger from '../../../utils/logger.mjs';
 // Equoria-5vyuh: errors here can name the recipient address; log them masked.
 import { maskEmailsInError } from '../../../utils/emailIdentityPolicy.mjs';
@@ -48,6 +49,7 @@ export const verifyEmail = async (req, res, next) => {
     if (!result.success) {
       throw new AppError(result.error, 400);
     }
+    noteAuditedPlayer(req, result.user.id);
 
     // Send welcome email (optional, don't block on failure)
     try {

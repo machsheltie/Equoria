@@ -1,5 +1,6 @@
 import logger from '../utils/logger.mjs';
 import { maskEmailsInText } from '../utils/emailIdentityPolicy.mjs';
+import { bracketedNames, plainFieldName } from './loggedFieldName.mjs';
 
 /**
  * 21R-OBS-2 (Equoria-2ns5): redact credential-class fields from values
@@ -109,7 +110,7 @@ export function maskSensitiveQueryInUrl(url) {
       } catch {
         // keep the raw key when it is not valid percent-encoding
       }
-      return redactedKeys.has(normaliseKey(key)) || (clubList && clubCategoryKey.test(key))
+      return isCredentialKey(key) || (clubList && clubCategoryKey.test(key))
         ? `${pair.slice(0, equals)}=${redactedMarker}`
         : pair;
     })
@@ -136,10 +137,15 @@ export function maskSensitiveQueryInUrl(url) {
  * happen to start with `password`, `token`, `auth`, etc. don't collapse to
  * one of those entries after normalisation.
  */
-function normaliseKey(key) {
-  return String(key)
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
+const normaliseKey = name => name.replace(/[^a-z0-9]/g, '');
+
+/** Whether a field, or a name in the brackets of an address key (`a[code]`), is a credential. */
+function isCredentialKey(key) {
+  const name = plainFieldName(key);
+  return (
+    name === null ||
+    [name, ...bracketedNames(name)].some(part => redactedKeys.has(normaliseKey(part)))
+  );
 }
 
 /**
@@ -183,7 +189,7 @@ function redactCredentialFields(value) {
 
   const out = {};
   for (const key of Object.keys(value)) {
-    if (redactedKeys.has(normaliseKey(key))) {
+    if (isCredentialKey(key)) {
       out[key] = redactedMarker;
     } else {
       out[key] = redactCredentialFields(value[key]);
