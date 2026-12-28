@@ -174,6 +174,10 @@ describe('staff capabilities (Equoria-puj1e.2)', () => {
       expect(rolesWithCapability('clubs.create')).toEqual(['owner']);
     });
 
+    it('lets only the owner give Premium Tokens or take them back (Q-DESK-468, Equoria-li9s4.2)', () => {
+      expect(rolesWithCapability('premium.tokens')).toEqual(['owner']);
+    });
+
     it('lets only the owner see hidden traits', () => {
       expect(hasCapability('owner', 'traits.hidden.view')).toBe(true);
       expect(hasCapability('admin', 'traits.hidden.view')).toBe(false);

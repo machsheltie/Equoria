@@ -222,6 +222,52 @@ describe('StaffActionLog: the steward filter lists everyone in the ledger (STAFF
     await waitFor(() => expect(capabilities).toContain('clubs.create'));
   });
 
+  it('tells of Premium Tokens given and taken back, and filters by them (Equoria-li9s4.2)', async () => {
+    const capabilities: (string | null)[] = [];
+    const tokens = (id: number, actorId: string, after: object) => ({
+      ...entry(id, actorId, 'owner', 'moon-1'),
+      capability: 'premium.tokens',
+      targetType: 'player',
+      reason: null,
+      after: { username: 'Moonrise', ...after },
+    });
+    server.use(
+      http.get(`${STAFF}/log`, ({ request }) => {
+        capabilities.push(new URL(request.url).searchParams.get('capability'));
+        return HttpResponse.json({
+          entries: [
+            tokens(34, 'admin-1', { action: 'tookBack', tokens: 2, writtenOff: 3 }),
+            tokens(33, 'admin-1', { action: 'tookBack', tokens: 5, writtenOff: 0 }),
+            tokens(32, 'admin-1', { action: 'gave', tokens: 1 }),
+            tokens(31, 'admin-1', { action: 'gave', tokens: 5 }),
+          ],
+          nextCursor: null,
+        });
+      }),
+      http.get(`${STAFF}/log/actors`, () => HttpResponse.json({ actors: [] })),
+      http.get(`${STAFF}/roles`, () =>
+        HttpResponse.json({ staff: [{ id: 'admin-1', username: 'Hazel', role: 'owner' }] })
+      )
+    );
+
+    const user = userEvent.setup();
+    renderAdminLedger();
+
+    for (const line of [
+      'You took back 2 Premium Tokens from Moonrise and wrote off 3.',
+      'You took back 5 Premium Tokens from Moonrise.',
+      'You gave Moonrise 1 Premium Token.',
+      'You gave Moonrise 5 Premium Tokens.',
+    ]) {
+      expect(await screen.findByText(line)).toBeInTheDocument();
+    }
+    await user.selectOptions(
+      screen.getByLabelText('Action'),
+      'giving or taking back Premium Tokens'
+    );
+    await waitFor(() => expect(capabilities).toContain('premium.tokens'));
+  });
+
   it('formats thread.pin entries and filters by Pinning threads (Equoria-g222x)', async () => {
     const capabilities: (string | null)[] = [];
     server.use(
