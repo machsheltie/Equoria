@@ -127,6 +127,19 @@ function stoppedPageCard(loadAgain: () => void): HTMLElement {
 }
 
 /**
+ * A hidden page hears no key: a menu or dialog left open on it would hold Tab, and
+ * the card's Try Again would be out of reach. The browser itself still moves by Tab and
+ * presses the button. Listening on the window from the start, before anything is drawn,
+ * comes before every listener of the page, whatever is opened on it later.
+ */
+function keepKeysFromHiddenPage(event: KeyboardEvent): void {
+  if (document.documentElement.dataset.hidePage) event.stopImmediatePropagation();
+}
+for (const type of ['keydown', 'keypress', 'keyup'] as const) {
+  window.addEventListener(type, keepKeysFromHiddenPage, true);
+}
+
+/**
  * Hide everything on this page at once, for good: it is only ever left by loading
  * a page anew. If that has not happened after a while, a card says so and its Try
  * Again asks once more. The card stands outside <body>, where everything is

@@ -8,7 +8,7 @@ import '@testing-library/jest-dom';
 import 'jest-canvas-mock';
 import { cleanup, configure } from '@testing-library/react';
 import { afterEach, beforeAll, afterAll } from 'vitest';
-import { noteSignedOut } from '@/lib/keptPage';
+import { noteSignedOut, showPageAgain } from '@/lib/keptPage';
 import { dropSignOut } from '@/lib/pendingSignOut';
 import { server } from './msw/server';
 
@@ -28,7 +28,7 @@ afterEach(() => {
   cleanup();
   noteSignedOut();
   dropSignOut();
-  delete document.documentElement.dataset.hidePage;
+  showPageAgain();
 });
 
 // Test Memory Budget (laptop-wide rule, 2026-12-02): on this 16 GB laptop a test
