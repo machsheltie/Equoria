@@ -6,6 +6,7 @@ import logger from '../utils/logger.mjs';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { msPerWeek } from '../constants/time.mjs';
 import { isSessionOpen } from '../utils/sessionFamilies.mjs';
+import { emailCheckSkipped } from '../modules/auth/index.mjs';
 import {
   cachedAccountStanding,
   requireStaffCheckin,
@@ -418,7 +419,7 @@ export const authenticateToken = async (req, res, next) => {
       }
     }
 
-    if (emailVerified === false && !emailGateAllows(req)) {
+    if (emailVerified === false && !emailGateAllows(req) && !emailCheckSkipped()) {
       logger.info(
         `[auth:${requestId}] Request refused: email not verified for user ${user.id} (${req.method} ${req.path})`,
       );

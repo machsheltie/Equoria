@@ -9,6 +9,7 @@
  *
  * Rules:
  *   - Only an explicit `false` redirects; a profile without the field does not.
+ *   - The local copy's server lifts the check (`mustConfirmEmail`, Equoria-8czo4).
  *   - Auth still loading, or nobody signed in → no redirect.
  *   - The verify page itself and the signed-out pages (login, register,
  *     password recovery, email-change confirmation) are never redirected away
@@ -18,6 +19,7 @@
 import React, { type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { useAuth } from '@/contexts/AuthContext';
+import { mustConfirmEmail } from '@/lib/utils/mustConfirmEmail';
 
 const openPaths = new Set([
   '/verify-email',
@@ -42,8 +44,7 @@ const EmailVerificationGuard: React.FC<{ children?: ReactNode }> = ({ children }
   const { user, isLoading } = useAuth();
   const location = useLocation();
 
-  const mustConfirm =
-    !isLoading && !!user && user.emailVerified === false && !isOpenPath(location.pathname);
+  const mustConfirm = !isLoading && mustConfirmEmail(user) && !isOpenPath(location.pathname);
 
   if (mustConfirm) return <Navigate to="/verify-email" replace />;
   return <>{children}</>;

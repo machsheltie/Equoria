@@ -43,6 +43,7 @@ import {
 import { rotateRefreshToken } from '../../../utils/tokenRotationService.mjs';
 import { endSession } from '../../../utils/sessionFamilies.mjs';
 import { finishPasswordSignIn, finishSignUp } from '../services/signInSession.mjs';
+import { emailCheckAnswer } from '../rules/emailCheck.mjs';
 // Equoria-vhv3i: starter-horse creation extracted into
 // services/onboardingService.mjs (AC item 2). register() now calls
 // createStarterHorseForNewUser() instead of inlining the breed lookup +
@@ -248,7 +249,12 @@ export const register = async (req, res, next) => {
         success: true,
         message: 'Your account is ready. Please sign in.',
         data: {
-          user: { id: user.id, username: user.username, emailVerified: user.emailVerified },
+          user: {
+            id: user.id,
+            username: user.username,
+            emailVerified: user.emailVerified,
+            ...emailCheckAnswer(),
+          },
           sessionIssued: false,
           emailVerificationSent: verificationEmailSent,
         },
@@ -281,6 +287,7 @@ export const register = async (req, res, next) => {
           level: user.level,
           xp: user.xp,
           emailVerified: user.emailVerified,
+          ...emailCheckAnswer(),
           isNewUser: true,
         },
         // Tokens now in httpOnly cookies, not in response body
@@ -386,6 +393,7 @@ export const login = async (req, res, next) => {
           xp: user.xp,
           role: user.role,
           emailVerified: user.emailVerified === true,
+          ...emailCheckAnswer(),
           emailLoginCodeEnabled: user.emailLoginCodeEnabled === true,
           completedOnboarding: loginCompletedOnboarding,
           onboardingStep: loginOnboardingStep,

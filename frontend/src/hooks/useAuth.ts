@@ -69,6 +69,8 @@ export interface User {
    * the server refuses all play and the client keeps her on /verify-email.
    */
   emailVerified?: boolean;
+  /** True only from the local copy's server, which does not ask for a confirmed email (Equoria-8czo4). */
+  emailCheckSkipped?: boolean;
   /** Whether this player asks for an emailed code on eligible sign-ins. */
   emailLoginCodeEnabled?: boolean;
   /** Whether the player has completed the new-user onboarding wizard. Undefined for legacy accounts. */

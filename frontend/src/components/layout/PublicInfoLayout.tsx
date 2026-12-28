@@ -12,6 +12,7 @@ import { AuthFooter } from '@/components/auth/AuthLayout';
 import { PageBackground, usePageBackground } from '@/components/layout/PageBackground';
 import { legalFooterLinks } from '@/components/layout/LegalFooterLinks';
 import { useOptionalAuth } from '@/contexts/AuthContext';
+import { mustConfirmEmail } from '@/lib/utils/mustConfirmEmail';
 import '@/styles/publicInfo.css';
 
 export interface PublicInfoLayoutProps {
@@ -42,7 +43,7 @@ export const PublicInfoLayout: React.FC<PublicInfoLayoutProps> = ({
     location.pathname.length > 1 ? location.pathname.replace(/\/+$/, '') : location.pathname;
   const auth = useOptionalAuth();
   const isAuthenticated = Boolean(auth?.isAuthenticated);
-  const needsEmailVerification = isAuthenticated && auth?.user?.emailVerified === false;
+  const needsEmailVerification = isAuthenticated && mustConfirmEmail(auth?.user);
   const needsOnboarding =
     isAuthenticated &&
     !needsEmailVerification &&

@@ -36,6 +36,7 @@ export interface AuthenticatedUser {
   email: string;
   username: string;
   emailVerified?: boolean;
+  emailCheckSkipped?: boolean;
   emailLoginCodeEnabled?: boolean;
 }
 
@@ -253,6 +254,7 @@ export const authApi = {
         role?: 'user' | 'owner' | 'admin' | 'moderator';
         /** Equoria-voasj: false until the player follows the emailed link. */
         emailVerified?: boolean;
+        emailCheckSkipped?: boolean;
         /** Whether eligible sign-ins require a short code sent by email. */
         emailLoginCodeEnabled?: boolean;
         completedOnboarding?: boolean;

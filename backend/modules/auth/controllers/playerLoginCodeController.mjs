@@ -13,6 +13,7 @@ import {
   setPlayerLoginCodeEnabled,
 } from '../services/playerLoginCodeService.mjs';
 import { finishCodeSignIn } from '../services/signInSession.mjs';
+import { emailCheckAnswer } from '../rules/emailCheck.mjs';
 
 function publicLoginUser(user) {
   const settings = typeof user.settings === 'object' && user.settings !== null ? user.settings : {};
@@ -25,6 +26,7 @@ function publicLoginUser(user) {
     xp: user.xp,
     role: user.role,
     emailVerified: user.emailVerified === true,
+    ...emailCheckAnswer(),
     emailLoginCodeEnabled: user.emailLoginCodeEnabled === true,
     completedOnboarding: settings.completedOnboarding === true,
     onboardingStep: typeof settings.onboardingStep === 'number' ? settings.onboardingStep : 0,

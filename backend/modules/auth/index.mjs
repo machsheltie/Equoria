@@ -10,3 +10,4 @@
  */
 
 export { starterCraftingMaterials } from './constants/authConstants.mjs';
+export { emailCheckSkipped } from './rules/emailCheck.mjs';

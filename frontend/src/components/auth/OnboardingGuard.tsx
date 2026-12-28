@@ -20,6 +20,7 @@
 import React, { type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { useAuth } from '@/contexts/AuthContext';
+import { mustConfirmEmail } from '@/lib/utils/mustConfirmEmail';
 
 /** Never redirected away from: the wizard itself (Equoria-bvddn.38) and public policy/support pages (Equoria-gg8nb). */
 const exemptPaths = new Set(['/onboarding', '/legal', '/terms', '/privacy', '/support']);
@@ -47,7 +48,7 @@ const OnboardingGuard: React.FC<{ children?: ReactNode }> = ({ children }) => {
     !carriesToken &&
     // Equoria-voasj: the email comes first; EmailVerificationGuard holds an
     // unconfirmed player on /verify-email, so the wizard waits.
-    user.emailVerified !== false &&
+    !mustConfirmEmail(user) &&
     user.completedOnboarding === false &&
     (user.onboardingStep ?? 0) === 0;
 

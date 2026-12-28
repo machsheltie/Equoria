@@ -38,6 +38,7 @@ import {
   stableNameMinLength,
   stableNameRawMaxLength,
 } from '../validators/stableName.mjs';
+import { emailCheckAnswer } from '../rules/emailCheck.mjs';
 import { toPublicCrest } from '../../users/index.mjs';
 import { assertNoDirectEmailWrite } from '../../../utils/emailIdentityPolicy.mjs';
 
@@ -188,6 +189,7 @@ export const getProfile = async (req, res, next) => {
           role: user.role,
           // Equoria-voasj: the client sends an unconfirmed player to /verify-email.
           emailVerified: user.emailVerified === true,
+          ...emailCheckAnswer(),
           emailLoginCodeEnabled: user.emailLoginCodeEnabled === true,
           createdAt: user.createdAt,
           updatedAt: user.updatedAt,

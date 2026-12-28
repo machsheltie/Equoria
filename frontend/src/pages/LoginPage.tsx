@@ -22,6 +22,7 @@ import type { LoginResult } from '../lib/api/auth';
 import { Button } from '@/components/ui/button';
 import { safeRedirectTarget } from '../lib/safeRedirect';
 import { rosterOwner } from '../lib/rosterPlace';
+import { mustConfirmEmail } from '../lib/utils/mustConfirmEmail';
 import { AuthLayout, AuthError } from '@/components/auth/AuthLayout';
 import { FormField, Input, PasswordInput } from '@/components/ui/form';
 import { InlineError } from '@/components/ui/state';
@@ -69,7 +70,7 @@ const LoginPage: React.FC = () => {
       setVerificationError(null);
       return;
     }
-    if (result.user.emailVerified === false) {
+    if (mustConfirmEmail(result.user)) {
       navigate('/verify-email', { replace: true, state: { fromLogin: true } });
       return;
     }

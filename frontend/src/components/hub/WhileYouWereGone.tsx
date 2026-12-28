@@ -26,6 +26,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/state';
 import { userMessageFor } from '@/lib/http/userMessage';
+import { mustConfirmEmail } from '@/lib/utils/mustConfirmEmail';
 import { useBackClosesDialog } from '@/hooks/useBackClosesDialog';
 import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { useWhileYouWereGone, type WYAGItem } from '@/hooks/api/useWhileYouWereGone';
@@ -139,7 +140,7 @@ export function WhileYouWereGone() {
   const userId = user?.id;
   useEffect(() => {
     // Equoria-voasj: an unconfirmed player is held on /verify-email; no recap.
-    if (!user?.completedOnboarding || user.emailVerified === false || userId === undefined) return;
+    if (!user?.completedOnboarding || mustConfirmEmail(user) || userId === undefined) return;
 
     const lastVisit = getLastVisit(userId);
     if (isLongAbsence(lastVisit)) {
