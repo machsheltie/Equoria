@@ -39,6 +39,8 @@ const get = (url, viewer) => request(app).get(url).set('Origin', ORIGIN).set('Au
 const reply = async (viewer, name, query = '') => {
   const res = await get(boardUrl(name, query), viewer);
   expect({ status: res.status, message: res.body.message }).toEqual({ status: 200 });
+  // No browser or proxy may keep it: the server's own cache is the only one.
+  expect(res.headers['cache-control']).toContain('no-store');
   return res.body.data;
 };
 
