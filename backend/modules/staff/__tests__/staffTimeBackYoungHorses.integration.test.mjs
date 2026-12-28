@@ -12,6 +12,11 @@
  * mare owner's account, as moving a horse to a barn does, and takes the mare's row only once
  * the apply is seen queued behind that account.
  *
+ * His owner's later decision (Equoria-bo6o4): listing or unlisting him after the apply leaves a
+ * mark, and undo leaves a marked stallion's listing alone. He has his 3rd birthday between the
+ * two by a clock moved forward (Date only) for the owner's requests: undo needs the birth date
+ * the apply wrote, so the test cannot age him by moving that.
+ *
  * Real HTTP, the Owner's real fresh codes, real DB. Apply moves every matching row in the
  * database, so each time-back is undone (the afterEach undoes one a failed test left).
  *
@@ -21,9 +26,10 @@
  * @gameWideLock exclusive
  */
 
-import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
+import { describe, it, expect, jest, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
 import { URLSearchParams } from 'node:url';
-import '../../../app.mjs';
+import request from 'supertest';
+import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
@@ -31,14 +37,19 @@ import {
   appPoolSessionPids,
   createBarrierClient,
   holdLock,
+  horseRowLock,
   waitForBlockedSessions,
 } from '../../../__tests__/helpers/rowLockBarrier.mjs';
+import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
+import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { checkFreshCode, requestFreshCode } from '../services/staffFreshCodeService.mjs';
 import { undoTimeBack } from '../services/timeBackService.mjs';
 import {
+  ORIGIN,
   checkIn,
+  cookiesFor,
   createUserFactory,
   get,
   post,
@@ -61,10 +72,12 @@ const cleanup = createCleanupTracker();
 const { makeUser, createdUserIds } = createUserFactory('sttbyoung');
 const day = 86_400_000;
 const now = Date.now();
-const windowBody = {
-  start: easternWall(toMinute(now - 29 * day)),
-  end: easternWall(toMinute(now - day)),
-};
+/** An outage from `from` days ago to `to` days ago. */
+const windowOf = (from, to) => ({
+  start: easternWall(toMinute(now - from * day)),
+  end: easternWall(toMinute(now - to * day)),
+});
+const windowBody = windowOf(29, 1);
 const fee = 250;
 const horseIds = [];
 
@@ -140,13 +153,13 @@ async function previewFields() {
   return res.body.data.fields;
 }
 
-async function prepareApply() {
+async function prepareApply(body = windowBody) {
   const code = await freshCode(owner, device, 'timeBackApply');
-  return preparePost(`${staffApi}/time-back/apply`, owner, { ...windowBody, code }, device);
+  return preparePost(`${staffApi}/time-back/apply`, owner, { ...body, code }, device);
 }
 
-async function applyWindow() {
-  const res = await (await prepareApply())();
+async function applyWindow(body) {
+  const res = await (await prepareApply(body))();
   expect([res.status, res.body.message]).toEqual([200, undefined]);
   return res.body.data;
 }
@@ -161,6 +174,67 @@ async function undo(timeBackId) {
   expect(res.status).toBe(200);
   return res.body.data.reverseSummary;
 }
+
+/** Every timer Prisma and pg rely on stays real; only Date moves. */
+const realExceptDate = [
+  'hrtime',
+  'nextTick',
+  'performance',
+  'queueMicrotask',
+  'requestAnimationFrame',
+  'cancelAnimationFrame',
+  'requestIdleCallback',
+  'cancelIdleCallback',
+  'setImmediate',
+  'clearImmediate',
+  'setInterval',
+  'clearInterval',
+  'setTimeout',
+  'clearTimeout',
+];
+
+/** Run `fn` 36 hours on: the next Eastern day or the one after, whatever the clocks do. */
+async function afterHisBirthday(fn) {
+  jest.useFakeTimers({ now: Date.now() + 1.5 * day, doNotFake: realExceptDate });
+  try {
+    return await fn();
+  } finally {
+    jest.useRealTimers();
+  }
+}
+
+/** The stallion's owner, signed in on the clock as it stands. */
+const signedIn = () => ({
+  ...player,
+  token: generateTestToken({ id: player.id, email: player.email, role: 'user' }),
+});
+
+/** His owner's own request, its CSRF pair fetched now: `post` lists him, `delete` takes him off. */
+async function prepareStudChange(method, horseId, body) {
+  const csrf = await fetchCsrf(app, { origin: ORIGIN, extraCookies: cookiesFor(signedIn()) });
+  const agent = request(app);
+  return () =>
+    agent[method](`/api/v1/horses/${horseId}/stud-listing`)
+      .set('Origin', ORIGIN)
+      .set('Cookie', csrf.cookieHeader)
+      .set('X-CSRF-Token', csrf.csrfToken)
+      .send(body);
+}
+
+async function changeStud(method, horseId, body) {
+  const res = await (await prepareStudChange(method, horseId, body))();
+  expect([res.status, res.body.message]).toEqual([200, expect.stringContaining('listed')]);
+}
+
+const list = (horseId, studFee, mode) => changeStud('post', horseId, { studFee, mode });
+const unlist = horseId => changeStud('delete', horseId);
+
+/** The marks his owner's decisions left on one time-back. */
+const ownerMarks = (timeBackId, horseId) =>
+  prisma.timeBackChange.findMany({
+    where: { timeBackId, rowId: String(horseId), field: 'studListingByOwner' },
+    select: { tableName: true, oldValue: true, newValue: true },
+  });
 
 beforeAll(async () => {
   holdBefore = await snapshotHold();
@@ -426,5 +500,100 @@ describe('a time-back that takes horses below 3 (Equoria-wa1ze)', () => {
       userId: mareOwner.id,
     });
     expect(res.body.data.reverseSummary.skippedRows['Horse.studStatus']).toEqual([String(sold.id)]);
+  }, 120_000);
+});
+
+/** 3 the day after an apply of the 28-day window: 48 days old today, 20 after it. */
+const daysOldBirthdayNext = 48;
+const offStud = { studStatus: 'Not at Stud', studFee: 0 };
+
+describe('undo never overrides what his owner decided since (Equoria-bo6o4)', () => {
+  it('leaves a stallion off stud when his owner listed him and took him off since', async () => {
+    const stallion = await listedStallion(daysOldBirthdayNext);
+    const applied = await applyWindow();
+    expect(await reload(stallion.id)).toMatchObject({ age: 2, sex: 'Colt', ...offStud });
+    await afterHisBirthday(async () => {
+      await list(stallion.id, 400, 'private');
+      await unlist(stallion.id);
+    });
+
+    const summary = await undo(applied.id);
+
+    // His birth date, age and sex go back; the listing does not.
+    expect(await reload(stallion.id)).toEqual({
+      dateOfBirth: stallion.dateOfBirth,
+      age: 6,
+      sex: 'Stallion',
+      ...offStud,
+      userId: player.id,
+    });
+    expect(summary.skippedRows['Horse.studStatus']).toEqual([String(stallion.id)]);
+  }, 120_000);
+
+  it('keeps the kind of stud and the fee his owner chose since, and marks him once', async () => {
+    const stallion = await listedStallion(daysOldBirthdayNext);
+    const untouched = await listedStallion(daysOldBirthdayNext);
+    const applied = await applyWindow();
+    expect(await ownerMarks(applied.id, stallion.id)).toEqual([]);
+    await afterHisBirthday(async () => {
+      await list(stallion.id, 400, 'private');
+      expect(await ownerMarks(applied.id, stallion.id)).toHaveLength(1);
+      await list(stallion.id, 450, 'private');
+    });
+    expect(await ownerMarks(applied.id, stallion.id)).toEqual([
+      { tableName: 'horses', oldValue: null, newValue: true },
+    ]);
+    expect(await ownerMarks(applied.id, untouched.id)).toEqual([]);
+
+    const summary = await undo(applied.id);
+
+    expect(await reload(stallion.id)).toMatchObject({ age: 6, studStatus: 'At Private Stud', studFee: 450 });
+    expect(await reload(untouched.id)).toMatchObject({ age: 6, studStatus: 'At Public Stud', studFee: fee });
+    expect(summary.skippedRows['Horse.studStatus']).toEqual([String(stallion.id)]);
+  }, 120_000);
+
+  it('two time-backs: undoing the later brings back the newer listing, undoing the earlier changes nothing', async () => {
+    const stallion = await listedStallion(34); // 20 days old after the first, 6 after the second
+    const first = await applyWindow(windowOf(29, 15));
+    expect(await reload(stallion.id)).toMatchObject({ age: 2, ...offStud });
+    await afterHisBirthday(() => list(stallion.id, 400, 'private'));
+    await prisma.horse.update({ where: { id: stallion.id }, data: { age: 3 } }); // that night's pass
+    const second = await applyWindow(windowOf(15, 1));
+    expect(await reload(stallion.id)).toMatchObject({ age: 0, ...offStud });
+    const ownersListing = { studStatus: 'At Private Stud', studFee: 400 };
+
+    const secondSummary = await undo(second.id);
+    expect(await reload(stallion.id)).toMatchObject({ age: 3, ...ownersListing });
+    expect(secondSummary.skippedRows['Horse.studStatus']).toBeUndefined();
+
+    const firstSummary = await undo(first.id);
+    expect(await reload(stallion.id)).toMatchObject({ dateOfBirth: stallion.dateOfBirth, ...ownersListing });
+    expect(firstSummary.skippedRows['Horse.studStatus']).toEqual([String(stallion.id)]);
+  }, 120_000);
+
+  it('an undo that holds its time-back and waits for him, and his owner taking him off, both finish', async () => {
+    const stallion = await listedStallion(35);
+    const applied = await applyWindow();
+    const sendUnlist = await prepareStudChange('delete', stallion.id);
+    const sendUndo = await prepareUndo(applied.id);
+    const ownPids = await appPoolSessionPids(prisma);
+    const barrier = await holdLock(barrierClient, horseRowLock(stallion.id));
+    let unlisting;
+    let undoing;
+    try {
+      // The owner's request is first in line for him; the undo, its time-back row taken, is next.
+      // So he goes to the request, which then marks the time-back the waiting undo holds.
+      unlisting = Promise.resolve(sendUnlist());
+      await waitForBlockedSessions(barrierClient, barrier.pid, 1, 15_000, { among: ownPids });
+      undoing = Promise.resolve(sendUndo());
+      await waitForBlockedSessions(barrierClient, barrier.pid, 2, 15_000, { among: ownPids });
+    } finally {
+      await barrier.release();
+    }
+    const [unlisted, undone] = await Promise.all([unlisting, undoing]);
+
+    expect([unlisted.status, undone.status]).toEqual([200, 200]);
+    expect(await reload(stallion.id)).toMatchObject({ age: 5, sex: 'Stallion', ...offStud });
+    expect(undone.body.data.reverseSummary.skippedRows['Horse.studStatus']).toEqual([String(stallion.id)]);
   }, 120_000);
 });
