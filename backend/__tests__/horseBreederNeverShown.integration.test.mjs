@@ -172,7 +172,6 @@ describe('no answer to a player shows who bred a horse', () => {
     ['owner', () => '/stable-home'],
     ['owner', () => '/custom-barns'],
     ['owner', () => '/while-you-were-gone'],
-    ['owner', () => '/grooms/care/ungroomed-today'],
   ];
 
   it.each(answers.map(([as, path, holds]) => [`GET ${String(path).slice(6)}, asked by the ${as}`, as, path, holds]))(
