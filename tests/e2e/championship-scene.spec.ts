@@ -142,6 +142,17 @@ async function visit(page: Page, width: number, height: number, text = 16) {
 
 const sceneOf = (page: Page) => page.getByTestId('championship-scene');
 
+/** Let the scene's short reveal finish, so a picture of it shows the finished scene. */
+const revealed = (page: Page) =>
+  sceneOf(page).evaluate((el) =>
+    Promise.all(
+      el
+        .getAnimations({ subtree: true })
+        .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+        .map((animation) => animation.finished)
+    )
+  );
+
 for (const { label, width, height, text, name } of [
   { label: 'computer', width: 1366, height: 768, text: 16, name: 'Moonflower' },
   { label: '390', width: 390, height: 844, text: 16, name: 'Moonflower' },
@@ -216,6 +227,7 @@ test('two wins, two tabs, a refused save and a new visit', async ({ player }, te
   await expect(sceneOf(page)).toHaveAccessibleName('Moonflower');
   const goOn = sceneOf(page).getByRole('button', { name: 'Continue' });
   await expect(goOn).toBeFocused();
+  await revealed(page);
   await page.screenshot({ path: testInfo.outputPath('scene-save-failed.png') });
   await page.unroute(seenPath);
 
@@ -227,6 +239,7 @@ test('two wins, two tabs, a refused save and a new visit', async ({ player }, te
   await expect
     .poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
     .toBeGreaterThan(0);
+  await revealed(page);
   await page.screenshot({ path: testInfo.outputPath('scene-second-horse.png') });
   await page.keyboard.press('Escape');
   await expect(sceneOf(page)).toHaveCount(0, { timeout: 20_000 });

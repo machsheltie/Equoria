@@ -3,12 +3,12 @@
  * no painting of an empty show yard exists yet: far pines, a moonlit paddock rail with two
  * lanterns, the raked footing the horse stands on, and grass with blue flowers in front.
  *
- * The drawing is cropped to fit the arch (xMidYMax slice) and never stretched. The middle 370
- * units are all a narrow phone shows, so the lanterns stand inside them.
+ * The drawing is cropped to fit the arch (xMidYMax slice) and never stretched. A narrow phone shows only
+ * the middle of it, where the horse fills the yard and the lanterns are not missed.
  */
 
 const posts = [0, 85, 170, 255, 340, 425, 510, 595, 680];
-const lanterns = [170, 510];
+const lanterns = [85, 595];
 
 /** Pines along the far side, as [x, height]. */
 const pines = [
@@ -34,31 +34,31 @@ const pines = [
   [674, 26],
 ];
 
-/** Tufts of grass along the front, as [x, y]. */
+/** Tufts of grass along the front, as [x, y]; the frame covers the lowest 20 or so units. */
 const tufts = [
-  [22, 186],
-  [74, 172],
-  [128, 190],
-  [176, 196],
-  [204, 188],
-  [478, 192],
-  [512, 184],
-  [552, 196],
-  [606, 170],
-  [656, 188],
+  [22, 168],
+  [74, 156],
+  [128, 172],
+  [176, 180],
+  [204, 172],
+  [478, 176],
+  [512, 166],
+  [552, 180],
+  [606, 154],
+  [656, 170],
 ];
 
 const flowers = [
-  [52, 180],
-  [64, 192],
-  [142, 183],
-  [188, 190],
-  [200, 197],
-  [492, 196],
-  [530, 189],
-  [540, 178],
-  [622, 184],
-  [638, 172],
+  [52, 160],
+  [64, 172],
+  [142, 163],
+  [188, 170],
+  [200, 177],
+  [492, 176],
+  [530, 169],
+  [540, 158],
+  [622, 164],
+  [638, 152],
 ];
 
 export function WinnersGround() {
@@ -100,8 +100,8 @@ export function WinnersGround() {
         <path key={x} className="championship-ground__post" d={`M${x} 49V92`} />
       ))}
       {lanterns.map((x) => (
-        <g key={x} transform={`translate(${x} 36)`}>
-          <circle r="46" fill="url(#championship-lamplight)" />
+        <g key={x} transform={`translate(${x} 44)`}>
+          <circle r="38" fill="url(#championship-lamplight)" />
           <path className="championship-ground__lamp-iron" d="M-7-9L0-16L7-9ZM-6 11H6V15H-6Z" />
           <path className="championship-ground__lamp-glass" d="M-6-9H6L4 11H-4Z" />
         </g>

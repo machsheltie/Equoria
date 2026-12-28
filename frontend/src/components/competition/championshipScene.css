@@ -63,9 +63,12 @@
     backwards;
 }
 
+/* A phone takes a slimmer frame, so the horse keeps its size. */
 @media (max-width: 639px) {
   .championship-scene__winner {
-    height: clamp(340px, 58dvh, 520px);
+    --moulding: 14px;
+
+    height: clamp(320px, 52dvh, 460px);
   }
 }
 
@@ -113,12 +116,14 @@
 .championship-ground__rail {
   stroke: var(--championship-rail);
   stroke-width: 4;
+  opacity: 0.7;
 }
 
 .championship-ground__post {
   stroke: var(--championship-rail);
   stroke-width: 7;
   stroke-linecap: round;
+  opacity: 0.8;
 }
 
 .championship-ground__footing-lit {
@@ -131,7 +136,7 @@
 
 .championship-ground__footing-edge {
   stop-color: var(--championship-footing-edge);
-  stop-opacity: 0.55;
+  stop-opacity: 0.25;
 }
 
 .championship-ground__rake {
@@ -196,7 +201,7 @@
   display: block;
   width: auto;
   height: 74cqh;
-  max-width: 92cqw;
+  max-width: calc(100cqw - 2 * var(--moulding) - 8px);
   object-fit: contain;
   object-position: center bottom;
   filter: drop-shadow(0 8px 14px var(--horse-stall-cast));
@@ -229,34 +234,34 @@
 
 .championship-arch__edge {
   stroke: var(--gold-dim);
-  stroke-width: 40px;
+  stroke-width: calc(var(--moulding) * 2);
 }
 
 .championship-arch__wood {
   stroke: var(--horse-stall-frame);
-  stroke-width: 36px;
+  stroke-width: calc(var(--moulding) * 1.8);
 }
 
 .championship-arch__gilt {
   stroke: url('#championship-gilt');
-  stroke-width: 27px;
+  stroke-width: calc(var(--moulding) * 1.35);
 }
 
 .championship-arch__groove {
   stroke: var(--horse-stall-frame);
-  stroke-width: 17px;
+  stroke-width: calc(var(--moulding) * 0.85);
 }
 
 .championship-arch__bed {
   stroke: var(--horse-stall-frame-lit);
-  stroke-width: 13px;
+  stroke-width: calc(var(--moulding) * 0.65);
 }
 
 .championship-arch__beads {
   stroke: var(--gold-light);
-  stroke-width: 7px;
+  stroke-width: calc(var(--moulding) * 0.35);
   stroke-linecap: round;
-  stroke-dasharray: 0 13px;
+  stroke-dasharray: 0 calc(var(--moulding) * 0.65);
 }
 
 .championship-arch__lit {
@@ -273,9 +278,9 @@
 
 .championship-arch__crest {
   position: absolute;
-  top: -12px;
+  top: calc(var(--moulding) * -0.6);
   left: 50%;
-  width: 150px;
+  width: calc(var(--moulding) * 7.5);
   translate: -50% 0;
   filter: drop-shadow(0 4px 6px var(--horse-stall-cast));
 }
@@ -283,7 +288,7 @@
 .championship-arch__block {
   position: absolute;
   bottom: -2px;
-  width: 44px;
+  width: calc(var(--moulding) * 2.2);
   filter: drop-shadow(0 3px 6px var(--horse-stall-cast));
 }
 
@@ -439,7 +444,7 @@
   isolation: isolate;
   min-width: min(100%, 300px);
   max-width: 100%;
-  padding: 12px 34px 14px;
+  padding: 12px clamp(24px, 8vw, 34px) 14px;
   filter: drop-shadow(0 8px 12px var(--horse-stall-cast));
 }
 
@@ -483,7 +488,7 @@
 .championship-scene__words .championship-scene__name {
   font-family: var(--font-announcer);
   /* The vw caps keep whole words on a narrow screen with large text. */
-  font-size: min(clamp(var(--text-h2), 6vw, 2.44rem), 10.5vw);
+  font-size: min(clamp(var(--text-h2), 6vw, 2.44rem), 9.5vw);
   line-height: 1.15;
   color: var(--gold-bright);
   overflow-wrap: anywhere;
