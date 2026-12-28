@@ -37,7 +37,8 @@ export default function NewsPage() {
         Fetching the news&hellip;
       </div>
     );
-  } else if (feed.isError) {
+  } else if (feed.isError && !feed.data) {
+    // Only a first load that failed: a later read that fails keeps the news shown (Equoria-9u1qi).
     content = (
       <ErrorState
         title="The news didn't arrive"
