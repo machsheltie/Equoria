@@ -50,3 +50,7 @@ export { openMonthlyPresidentVotes } from './services/clubMonthlyVote.mjs';
 
 // Equoria-nsgsk: creating a club, for the staff module's owner-only route (by port).
 export { createClubTx } from './services/clubCreation.mjs';
+
+// Equoria-0npnn.1: a club's crest, written for its president only. The users module, which owns
+// the crest document, brings the decision about it (its services/clubCrestService.mjs).
+export { changeClubCrestAsPresident } from './services/clubCrest.mjs';
