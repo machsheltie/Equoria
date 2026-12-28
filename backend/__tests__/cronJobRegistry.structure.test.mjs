@@ -35,6 +35,7 @@ import { cronJobRegistry } from '../services/jobs/index.mjs';
 import { runSalaryProcessing } from '../services/jobs/weeklySalariesJob.mjs';
 import { runStaffPayCatchUp } from '../services/jobs/staffPayCatchUpJob.mjs';
 import { runPrestigeRankCatchUp } from '../services/jobs/prestigeRankCatchUpJob.mjs';
+import { runBreederStandings } from '../services/jobs/breederStandingJob.mjs';
 import { runTokenCleanup } from '../services/jobs/tokenCleanupJob.mjs';
 import { runOwedWeeklyRewards } from '../services/jobs/owedWeeklyRewardsJob.mjs';
 import { runClubTreasuryWeeklyPay } from '../services/jobs/clubTreasuryWeeklyPayJob.mjs';
@@ -168,6 +169,9 @@ const expectedJobs = [
   // Equoria-jyf8c.5: gives horses the Prestige ranks they had already earned, nightly 05:25
   // Eastern (a free minute, after the shows have paid), appended last.
   { jobName: 'prestigeRankCatchUp', schedule: '25 5 * * *', staleAfterMs: 30 * 60 * 60 * 1000 },
+  // Equoria-2xni0.4: names breeders of standing in each breed, nightly 05:50 Eastern (a free
+  // minute, after the shows have paid), appended last.
+  { jobName: 'breederStandings', schedule: '50 5 * * *', staleAfterMs: 30 * 60 * 60 * 1000 },
 ];
 
 afterEach(() => {
@@ -256,6 +260,7 @@ describe('cron job registry structure (Equoria-fx4e7)', () => {
       monthlyPresidentVotes: runMonthlyPresidentVotes,
       staffPayCatchUp: runStaffPayCatchUp,
       prestigeRankCatchUp: runPrestigeRankCatchUp,
+      breederStandings: runBreederStandings,
     };
 
     for (const job of cronJobRegistry) {

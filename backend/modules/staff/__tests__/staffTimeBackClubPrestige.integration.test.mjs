@@ -3,7 +3,8 @@
  * Equoria-1zgbx.1) - real HTTP, real DB, the Owner's real fresh codes. Nothing is mocked.
  *
  * A quarter still open for pennants when the outage began gets the lost time. One already closed
- * never reopens. When the club was named does not move.
+ * never reopens. When the club was named does not move, and neither does a breeder's standing
+ * (Equoria-2xni0.4).
  *
  * The applied window (23-25 June 2026) is clear of the other time-back suites' windows. Apply moves
  * every matching row in the shared database, so the suite always undoes what it applied.
@@ -53,6 +54,7 @@ let holdBefore;
 let owner;
 let device;
 let applied;
+let standing;
 
 beforeAll(async () => {
   holdBefore = await snapshotHold();
@@ -80,6 +82,17 @@ beforeAll(async () => {
   for (const row of Object.values(quarters)) {
     row.id = (await rows.prestigeQuarter(null, '2026-Q1', { closesAt: row.closesAt, namedAt: before })).id;
   }
+  const [breeder, breed] = [await rows.player(), await rows.breed()];
+  standing = await prisma.breederStanding.create({
+    data: {
+      userId: breeder.id,
+      breedId: breed.id,
+      standing: 'established',
+      evidence: { results: [] },
+      rulesVersion: 'test',
+      reachedAt: during,
+    },
+  });
 }, 120_000);
 
 // Safety net: never leave a time-back applied in the shared database.
@@ -113,6 +126,8 @@ async function datesNow() {
   return now;
 }
 
+const standingNow = () => prisma.breederStanding.findUnique({ where: { id: standing.id } });
+
 /** The dates as first written, or as apply must leave them. */
 const datesExpected = ({ applied: moved }) =>
   Object.fromEntries(
@@ -131,6 +146,7 @@ describe('An outage and the last moment to make a pennant', () => {
     expect(res.status).toBe(200);
     applied = res.body.data;
     expect(await datesNow()).toEqual(datesExpected({ applied: true }));
+    expect(await standingNow()).toEqual(standing);
   }, 120_000);
 
   it('undo puts every one of them back', async () => {
@@ -143,5 +159,6 @@ describe('An outage and the last moment to make a pennant', () => {
     );
     expect(res.status).toBe(200);
     expect(await datesNow()).toEqual(datesExpected({ applied: false }));
+    expect(await standingNow()).toEqual(standing);
   }, 120_000);
 });

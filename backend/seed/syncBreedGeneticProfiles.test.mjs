@@ -14,6 +14,7 @@ import { randomBytes } from 'node:crypto';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../__tests__/helpers/failLoudCleanup.mjs';
 import { createTestHorse, cleanupTestHorses } from '../__tests__/helpers/createTestHorse.mjs';
+import { schemaRows } from '../__tests__/helpers/schemaRows.mjs';
 import { breedRosterCount } from '../__tests__/helpers/breedRosterCount.mjs';
 import {
   loadBreedSourceProfiles,
@@ -243,6 +244,46 @@ describe('syncBreedGeneticProfiles (Equoria-hxhqk)', () => {
 
       const second = await removeRetiredBreeds(prisma, { profiles: sources, retiredNames, apply: true });
       expect(second.removed).toEqual([]);
+    });
+
+    // Equoria-2xni0.4: a breeder standing is for good, and a Registry Championship names its breed.
+    it('keeps and reports a retired breed that a breeder standing or a Registry Championship names', async () => {
+      const rows = schemaRows(`TestFixture-BreedSync-${tag}-kept`);
+      try {
+        const [stood, shown, free] = [await rows.breed(), await rows.breed(), await rows.breed()];
+        const player = await rows.player();
+        await prisma.breederStanding.create({
+          data: {
+            userId: player.id,
+            breedId: stood.id,
+            standing: 'established',
+            evidence: { results: [] },
+            rulesVersion: 'test',
+            reachedAt: new Date(),
+          },
+        });
+        await rows.show({
+          prestigeEventClass: 'registryChampionship',
+          prestigeOccurrenceKey: rows.name(),
+          registryBreedId: shown.id,
+        });
+        const names = [stood.name, shown.name, free.name];
+        const kept = [
+          { name: stood.name, breederStandings: 1, registryShows: 0 },
+          { name: shown.name, breederStandings: 0, registryShows: 1 },
+        ].toSorted((a, b) => (a.name < b.name ? -1 : 1));
+
+        for (const apply of [false, true]) {
+          const found = await removeRetiredBreeds(prisma, { profiles: sources, retiredNames: names, apply });
+          expect(found.removed).toEqual([free.name]);
+          expect(found.inUse).toEqual([]);
+          expect(found.inRegistry.toSorted((a, b) => (a.name < b.name ? -1 : 1))).toEqual(kept);
+        }
+        const left = await prisma.breed.findMany({ where: { name: { in: names } }, select: { name: true } });
+        expect(left.map(({ name }) => name).toSorted()).toEqual([stood.name, shown.name].toSorted());
+      } finally {
+        await rows.cleanUp();
+      }
     });
 
     it('refuses a retired name that still has a breed file', async () => {
