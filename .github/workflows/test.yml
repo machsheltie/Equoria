@@ -412,6 +412,9 @@ jobs:
           - shard: 3
             pattern: '^(?!(?:backend/)?(?:modules|tests)/)(?:[^/:]+/)*__tests__/|^(?:backend/)?modules/(?:docs/__tests__/|riders/__tests__/riderRetirementHidden\.integration\.test\.mjs$|staff/__tests__/staffTicketTargetsAuthz\.integration\.test\.mjs$)'
             serial: true
+            # Equoria-6ywww: destructiveMigrationTwoDeploysDoctrine reads commit
+            # history; fetching it inside the suite timed out on a slow network.
+            fullHistory: true
           # Equoria-w6a5p: shards 4–18 and shard 1 split the breed sampling (the direct
           # horses/__tests__/*CoatColors suites) into 16 ranges of the first three letters of
           # the file name, weighted by measured suite time (docs/devops-cicd.md). Four module
@@ -463,6 +466,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
+        with:
+          # Equoria-6ywww: all commits, without old file contents, only where the
+          # matrix asks. The quotes matter: a bare 0 counts as false, giving '1'.
+          fetch-depth: ${{ matrix.fullHistory && '0' || '1' }}
+          filter: ${{ matrix.fullHistory && 'blob:none' || '' }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v6

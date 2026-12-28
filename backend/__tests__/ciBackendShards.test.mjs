@@ -129,7 +129,7 @@ describe('CI backend workload (Equoria-6w2ir)', () => {
 
   it('assigns the entire Jest inventory once, with exactly the canonical quiet suites', () => {
     const patterns = extractShardPatterns(workflow);
-    expect(patterns).toEqual(matrix.map(({ serial: _serial, ...selection }) => selection));
+    expect(patterns).toEqual(matrix.map(({ serial: _serial, fullHistory: _fullHistory, ...selection }) => selection));
     const inventory = { patterns, testFiles: files };
     expect(validateShardExclusivity(inventory)).toEqual([]);
     expect(validateShardExhaustiveness(inventory)).toEqual([]);
