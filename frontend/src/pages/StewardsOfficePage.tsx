@@ -68,7 +68,7 @@ export default function StewardsOfficePage() {
   return (
     <PageContainer variant="content" className="pb-12" data-testid="stewards-office">
       <header className="mb-8">
-        <h1 className="font-[family-name:var(--font-announcer)] text-3xl font-bold text-[var(--text-primary)]">
+        <h1 className="font-[family-name:var(--font-announcer)] text-[length:min(1.875rem,14vw)] font-bold leading-[1.2] text-[var(--text-primary)]">
           The Steward&apos;s Office
         </h1>
         <p className="mt-2 text-role-secondary">
