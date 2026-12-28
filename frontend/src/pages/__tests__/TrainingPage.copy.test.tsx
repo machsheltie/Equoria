@@ -43,3 +43,12 @@ describe('TrainingPage words (Equoria-mn7ld)', () => {
     expect(page.textContent).not.toMatch(/potential|ceiling|primary stats|stat stacking/i);
   });
 });
+
+describe('TrainingPage title (Equoria-vmr27)', () => {
+  it('is set in the announcer lettering of a place in the game world', async () => {
+    renderPage();
+    const title = await screen.findByRole('heading', { level: 1, name: 'Training Grounds' });
+
+    expect(title).toHaveClass('type-announcer-title');
+  });
+});

@@ -53,6 +53,22 @@ describe('PageHeader — titleVariant (Equoria-vmr27)', () => {
   });
 });
 
+describe('PageHeader — a place title keeps its words whole (Equoria-vmr27)', () => {
+  it('tells the style sheet how long the longest word is, so the title can fit it', () => {
+    render(<PageHeader title="Leathersmith Workshop" titleVariant="announcer" />);
+    const header = screen.getByTestId('page-header');
+    expect(header).toHaveClass('page-header--place');
+    expect(header.style.getPropertyValue('--page-title-longest-word')).toBe('12');
+  });
+
+  it('leaves an ordinary page header as it was', () => {
+    render(<PageHeader title="Leathersmith Workshop" />);
+    const header = screen.getByTestId('page-header');
+    expect(header).not.toHaveClass('page-header--place');
+    expect(header).not.toHaveAttribute('style');
+  });
+});
+
 describe('PageHeader — subtitle slot', () => {
   it('renders subtitle when provided', () => {
     render(<PageHeader title="Settings" subtitle="Manage your account." />);

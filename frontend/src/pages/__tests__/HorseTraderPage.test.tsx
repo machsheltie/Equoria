@@ -249,3 +249,13 @@ describe('HorseTraderPage — error path', () => {
     expect(errorBox).not.toHaveTextContent('connection reset by');
   });
 });
+
+describe('HorseTraderPage title (Equoria-vmr27)', () => {
+  it('is set in the announcer lettering of a place in the game world', async () => {
+    server.use(makeBreedsHandler(), makeProfileHandler(5000));
+    renderPage();
+    const title = await screen.findByRole('heading', { level: 1, name: 'Horse Trader' });
+
+    expect(title).toHaveClass('type-announcer-title');
+  });
+});
