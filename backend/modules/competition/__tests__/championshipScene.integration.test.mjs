@@ -87,6 +87,10 @@ async function winShow(
       runDate: settledAt,
       status: 'completed',
       ...(staged ? { stagedOrdering: [{ horseId: horse.id, placement: 1 }] } : {}),
+      // The database wants a breed on a registry Championship, and on no other show.
+      ...(eventClass === 'registryChampionship'
+        ? { registryBreedId: (await prisma.breed.findFirstOrThrow({ select: { id: true } })).id }
+        : {}),
       // majorEventKey writes keys for Championships and Qualifiers only; the other titled
       // classes need any key of their own for settlement to trust the class.
       ...(['championship', 'qualifier'].includes(eventClass)
