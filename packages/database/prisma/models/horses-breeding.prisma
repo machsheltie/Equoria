@@ -162,6 +162,7 @@ model Horse {
   groomInteractions       GroomInteraction[]
   horseXpEvents           HorseXpEvent[]
   birthCardsSeen          HorseBirthCardSeen[]
+  birthShade              HorseBirthShade?
   monthlyTotals           HorseMonthlyTotal[]
   traitHistoryLogs        TraitHistoryLog[]
   groomHorseSynergies     GroomHorseSynergy[]
@@ -567,4 +568,18 @@ model HorseBirthCardSeen {
   @@id([userId, horseId])
   @@index([horseId])
   @@map("horse_birth_card_seen")
+}
+
+/// Equoria-li9s4.3 (Q-DESK-1213): the coat name and shade a horse was born with, kept from the
+/// moment it first wears a bought one and never changed by a later one. No row: `phenotype` still
+/// holds the shade it was born with. Only for telling players about the birth: foals take after the
+/// shade the horse has now. A migration that renames a coat color renames it here too.
+model HorseBirthShade {
+  horseId   Int     @id
+  horse     Horse   @relation(fields: [horseId], references: [id], onDelete: Cascade)
+  colorName String
+  /// `phenotype.shade` as it was; null when it had none
+  shade     String?
+
+  @@map("horse_birth_shades")
 }
