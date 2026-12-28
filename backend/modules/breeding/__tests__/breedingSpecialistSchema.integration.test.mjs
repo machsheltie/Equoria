@@ -57,6 +57,13 @@ describe('a breeding specialist', () => {
     );
   });
 
+  it('must have a price', async () => {
+    const insert = (player, price) => prisma.$executeRaw`
+      INSERT INTO "breeding_specialists" ("userId", "price") VALUES (${player.id}, ${price}::int)`;
+    expect(await prismaRejectionOf(insert(await rows.player(), 0))).toBe(accepted);
+    expect(await prismaRejectionOf(insert(await rows.player(), null))).toBe('P2010 23502');
+  });
+
   it('is one to a player, and a real player', async () => {
     const player = await rows.player();
     await addSpecialist(player);
@@ -90,14 +97,26 @@ describe("a specialist's report", () => {
     );
   });
 
-  it('must hold what the client was shown', async () => {
-    const insert = shown => prisma.$executeRaw`
-      INSERT INTO "specialist_reports" ("mareId", "snapshot", "requestKey", "requestFingerprint")
-      VALUES (${pair.mare.id}, ${shown}::jsonb, 'schemaTest', 'schemaTest')`;
-    expect(await prismaRejectionOf(insert('{}'))).toBe(accepted);
-    // 23502: a required column is empty. Only the snapshot differs from the row just accepted.
-    expect(await prismaRejectionOf(insert(null))).toBe('P2010 23502');
-  });
+  it.each(['snapshot', 'mareId', 'requestKey', 'requestFingerprint'])(
+    'must hold what the client was shown: no row without its %s',
+    async column => {
+      const insert = change => {
+        const row = {
+          mareId: pair.mare.id,
+          snapshot: '{}',
+          requestKey: `schemaTest/${tag()}`,
+          requestFingerprint: 'schemaTest',
+          ...change,
+        };
+        return prisma.$executeRaw`
+          INSERT INTO "specialist_reports" ("mareId", "snapshot", "requestKey", "requestFingerprint")
+          VALUES (${row.mareId}::int, ${row.snapshot}::jsonb, ${row.requestKey}, ${row.requestFingerprint})`;
+      };
+      expect(await prismaRejectionOf(insert())).toBe(accepted);
+      // 23502: a required column is empty. Only that column differs in kind from the row just accepted.
+      expect(await prismaRejectionOf(insert({ [column]: null }))).toBe('P2010 23502');
+    },
+  );
 
   it('is by a real specialist, for a real client, about real horses', async () => {
     const refusedFor = extra => foreignKeyRefusing(writeReport(pair, extra));
