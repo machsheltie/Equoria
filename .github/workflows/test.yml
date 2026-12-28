@@ -57,7 +57,8 @@
 # failure stays red on its own job; it no longer hides test results.
 #   lint, db-preflight, burn-in-shard,
 #   frontend-tests-shard, performance-tests,
-#   load-contention, security-gate      -> (no needs)
+#   load-contention, security-tests-part -> (no needs)
+#   security-gate (Equoria-z0zk2)       -> [security-tests-part], if: always()
 #   frontend-tests (Equoria-orvio)      -> [frontend-tests-shard], if: always()
 #   backend-tests                       -> [db-preflight]   (unmigrated DB = wasted run)
 #   coverage-gate                       -> [backend-tests]
@@ -73,7 +74,7 @@
 #                                           beta-readiness-gate, e2e-tests,
 #                                           production-build]
 #   changes (Equoria-rhet)              -> (no needs) notes-only detection
-#   critical-jobs-ran (NEW)             -> all fifteen critical jobs, if: always()
+#   critical-jobs-ran (NEW)             -> all sixteen critical jobs, if: always()
 #
 # The `critical-jobs-ran` job ("Critical Jobs Ran") is the skip sentinel. A
 # skipped job satisfies a required status check and renders grey, so a cascade
@@ -1253,11 +1254,19 @@ jobs:
   # - Dependency audit is blocking at high severity
   # - Backend security suite is blocking
   # - Environment validation is blocking
+  #
+  # Equoria-z0zk2: the suite took 12 to 19 minutes on one runner, and a slow one
+  # ran out of the job's 20. Jest now deals the files out over two parts, each
+  # with its own database; security-gate (8b) stands for both.
   # ──────────────────────────────────────────────────────────────────────────────
-  security-gate:
-    name: 'Security Gate'
+  security-tests-part:
+    name: 'Security Tests (Part ${{ matrix.part }})'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     # Equoria-axyem.7 (owner ruling 2026-09-14): needs [lint] ONLY, no longer
     # [lint, db-preflight]. This job provisions its own postgres service and
     # runs its own `prisma migrate deploy` + seed below, so it never consumed
@@ -1341,7 +1350,66 @@ jobs:
 
       - name: Run backend security suite
         working-directory: ./backend
-        run: npm run test:security
+        # A part sees only its share of the coverage, so its thresholds are off
+        # here; the Security Gate below judges them on both parts together.
+        run: |
+          mkdir -p coverage-security
+          npm run test:security -- \
+            --shard=${{ matrix.part }}/${{ strategy.job-total }} \
+            --coverageThreshold='{}' \
+            --coverageReporters=json --coverageReporters=text-summary \
+            --json --outputFile=coverage-security/test-results.json
+
+      - name: Upload the results and coverage of this part
+        uses: actions/upload-artifact@v7
+        with:
+          name: security-part-${{ matrix.part }}
+          path: |
+            ./backend/coverage-security/test-results.json
+            ./backend/coverage-security/coverage-final.json
+          if-no-files-found: error
+          retention-days: 7
+
+  # ──────────────────────────────────────────────────────────────────────────────
+  # JOB 8b — Security Gate: the verdict on every part, and the audits
+  #
+  # Runs even when a part failed, was cancelled or was skipped, and then fails:
+  # its first check wants "success" from the parts, every selected test file run
+  # once, and the coverage thresholds met by the merged coverage.
+  # ──────────────────────────────────────────────────────────────────────────────
+  security-gate:
+    name: 'Security Gate'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [security-tests-part]
+    if: always()
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: ./backend
+        run: npm ci
+
+      - name: Download the results and coverage of every part
+        uses: actions/download-artifact@v8
+        with:
+          pattern: security-part-*
+          path: ./backend/security-parts
+          merge-multiple: false
+
+      - name: Fail unless every part passed, every file ran once and coverage holds
+        working-directory: ./backend
+        env:
+          PARTS_RESULT: ${{ needs.security-tests-part.result }}
+        run: node scripts/check-security-parts.mjs security-parts 2
 
       - name: Audit-allowlist sentinel — prove expiry check fires (Equoria-e7l2)
         # Mirror of the ci-cd.yml sentinel. Plants an expired allowlist
@@ -1884,6 +1952,7 @@ jobs:
       - coverage-gate
       - frontend-tests-shard
       - frontend-tests
+      - security-tests-part
       - security-gate
       - beta-readiness-gate
       - e2e-tests-shard
@@ -1903,6 +1972,7 @@ jobs:
           R_COVERAGE_GATE: ${{ needs.coverage-gate.result }}
           R_FRONTEND_SHARDS: ${{ needs.frontend-tests-shard.result }}
           R_FRONTEND_TESTS: ${{ needs.frontend-tests.result }}
+          R_SECURITY_PARTS: ${{ needs.security-tests-part.result }}
           R_SECURITY_GATE: ${{ needs.security-gate.result }}
           R_BETA_READINESS: ${{ needs.beta-readiness-gate.result }}
           R_E2E_SHARDS: ${{ needs.e2e-tests-shard.result }}
@@ -1954,6 +2024,7 @@ jobs:
           check coverage-gate       "$R_COVERAGE_GATE"   true
           check frontend-tests-shard "$R_FRONTEND_SHARDS" true
           check frontend-tests      "$R_FRONTEND_TESTS"  true
+          check security-tests-part "$R_SECURITY_PARTS"  true
           check security-gate       "$R_SECURITY_GATE"   true
           check beta-readiness-gate "$R_BETA_READINESS"  "$EXPECT_BETA_READINESS"
           check e2e-tests-shard     "$R_E2E_SHARDS"      "$EXPECT_E2E"

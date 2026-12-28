@@ -524,7 +524,7 @@ be dealt out the same way.
 
 `Frontend Tests (Vitest)` is the required check and stands for all six. It
 runs even when a shard fails or is cancelled (`if: always()`, which
-`check-critical-jobs-mirrors.mjs` accepts on this job only). First it runs
+`check-critical-jobs-mirrors.mjs` accepts on this job and `security-gate` only). First it runs
 `scripts/check-frontend-shards.mjs`, which fails closed unless the matrix
 succeeded, every shard sent its results and its list of files, and the lists
 together hold every `*.test.*`, `*.spec.*` and `*.stories.*` file git tracks
@@ -569,6 +569,30 @@ Vitest deals files out by a hash of their path and cannot weigh them, so the sha
 stay uneven: each of the eleven `horseCutOuts` parts takes about as long as thirty
 ordinary files, and where they land changes whenever a test file is added or removed.
 Runners differ too: shard 1 of five took from 2.8 to 4.4 minutes of Vitest in four gates.
+
+## Security suite parts (Equoria-z0zk2)
+
+The security suite (`backend/jest.config.security.mjs`) took 12 to 19 minutes in
+one job with a limit of 20, and run 52351321161 was cancelled at the limit after
+its last test file had passed. `test.yml` now runs it as two parts side by side
+(`Security Tests (Part n)`), each on its own runner and database with the same
+two workers. Jest's `--shard` deals the files out by a hash of their path.
+
+`Security Gate` keeps its name and stands for both parts; the Beta Readiness Gate
+and the Deployment Gate wait for it. It runs even when a part fails, is cancelled
+or is skipped (`if: always()`), and first runs
+`backend/scripts/check-security-parts.mjs`, which fails unless the parts ended
+`success`, both sent their results, together they ran every file the config
+selects exactly once, and their merged coverage meets the config's
+`coverageThreshold`. A part sees only its share of the coverage, so the parts
+switch the thresholds off on the command line and this is the only place that
+judges them. The check knows percentage limits on single files; a `global` or
+folder threshold added to the config fails it until it is taught. The allowlist
+sentinel and the two dependency audits then run in the same job.
+
+Add a part when one passes about 12 minutes: change the matrix list and the count
+on the check's command line together (`backend/__tests__/ciSecurityParts.test.mjs`
+holds them equal).
 
 ## Browser test shards (Equoria-obet7)
 

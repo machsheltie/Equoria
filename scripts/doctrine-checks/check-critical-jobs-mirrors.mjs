@@ -18,9 +18,9 @@
 // The check asserts, for every critical job named in the sentinel's `needs:`:
 //   1. it has a `check <job> "$R_*" <expectation>` line in the sentinel;
 //   2. if the expectation is literal `true`, the job has NO job-level `if:`.
-//      The one exception is `frontend-tests`, which may declare `if: always()`:
-//      it stands for the frontend shards and fails on their result itself
-//      (Equoria-orvio);
+//      The two exceptions are `frontend-tests` and `security-gate`, which may
+//      declare `if: always()`: each stands for its test shards and fails on their
+//      result itself (Equoria-orvio, Equoria-z0zk2);
 //   3. if the expectation is `"$EXPECT_FOO"`, the job HAS a job-level `if:`,
 //      and EXPECT_FOO's value is exactly `${{ <that same expression> }}`.
 //      The two exceptions are `e2e-tests` and `burn-in`, which must wrap it as
@@ -39,7 +39,7 @@ import { resolve } from 'node:path';
 
 const WORKFLOW = process.argv[2] ? resolve(process.argv[2]) : '.github/workflows/test.yml';
 const sentinelJob = 'critical-jobs-ran';
-const resultAfterShardsJob = 'frontend-tests';
+const resultAfterShardsJobs = ['frontend-tests', 'security-gate'];
 const conditionalResultAfterShardsJobs = ['e2e-tests', 'burn-in'];
 
 if (!existsSync(WORKFLOW)) {
@@ -157,9 +157,9 @@ for (const job of needs) {
 
   if (expectation === 'true') {
     // `always()` (exactly that) excludes no run, but it also runs a job after a
-    // failed dependency, so only the one job that checks its dependency's result
-    // itself may declare it (Equoria-orvio).
-    const allowedAlways = job === resultAfterShardsJob && realIf === 'always()';
+    // failed dependency, so only a job that checks its dependency's result itself
+    // may declare it (Equoria-orvio, Equoria-z0zk2).
+    const allowedAlways = resultAfterShardsJobs.includes(job) && realIf === 'always()';
     if (realIf !== undefined && !allowedAlways) {
       failures.push(
         `\`${job}\` is checked as unconditional (\`true\`) but declares a job-level \`if:\`:\n` +

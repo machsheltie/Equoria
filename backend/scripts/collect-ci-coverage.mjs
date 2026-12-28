@@ -10,7 +10,7 @@ import yaml from 'js-yaml';
 
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-function validateMap(text) {
+export function validateMap(text) {
   const data = JSON.parse(text);
   if (!isRecord(data) || Object.keys(data).length === 0) {
     throw new Error('Empty coverage map');

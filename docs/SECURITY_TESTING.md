@@ -91,6 +91,10 @@ covers.)
 
 To check the selection, ask Jest itself (`--listTests` with this config) what it selects.
 
+On GitHub the suite runs in two parts, and `Security Gate` checks that together they ran
+every selected file once and that their merged coverage meets the thresholds
+(`docs/devops-cicd.md`, "Security suite parts").
+
 Everything outside these three layers is a domain test and still runs, blocking, in the
 `Backend Tests` shard matrix. Selection is a scope, never a way to make a red gate green.
 
