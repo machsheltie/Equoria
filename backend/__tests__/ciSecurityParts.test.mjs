@@ -217,6 +217,7 @@ describe('the security parts check', () => {
     const inBackend = args => spawnSync(process.execPath, args, { cwd: backend, encoding: 'utf8', env: inherited });
     const listing = inBackend([
       '--experimental-vm-modules',
+      '--max-old-space-size=1536',
       'node_modules/jest/bin/jest.js',
       '--config=jest.config.security.mjs',
       '--listTests',

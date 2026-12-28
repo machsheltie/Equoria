@@ -160,6 +160,7 @@ function selectedFiles(backendDir) {
     process.execPath,
     [
       '--experimental-vm-modules',
+      '--max-old-space-size=1536',
       'node_modules/jest/bin/jest.js',
       '--config=jest.config.security.mjs',
       '--listTests',
