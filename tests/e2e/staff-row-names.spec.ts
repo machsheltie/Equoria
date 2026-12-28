@@ -1,5 +1,7 @@
 /**
  * The Staff page keeps every name whole beside the longest pay warnings (Equoria-fg5s6).
+ * Pay that drops under the name keeps a gap from it, and the page does not scroll sideways
+ * (Equoria-w0x9k).
  *
  * A warning used to sit in the same unwrapping row as the name and the pay, so it squeezed the
  * name to "Nell A…" and pulled the pay column left. This is layout, so only a browser can see it.
@@ -120,12 +122,13 @@ async function leaveUnpaid(userId: string, groomId: number, riderId: number, tra
   });
 }
 
-/** What is wrong with one staff row as laid out. Empty when all is well. */
-async function rowProblems(row: Locator, name: string, wide: boolean, normalText: boolean) {
+/** What is wrong with one staff row as laid out (empty when all is well), and if its pay wrapped. */
+async function rowLayout(row: Locator, name: string, wide: boolean, textSize: number) {
   await expect(row.getByText(name, { exact: true })).toBeVisible();
   return row.evaluate(
-    (li, { name, wide, normalText }) => {
+    (li, { name, wide, textSize }) => {
       const problems: string[] = [];
+      const normalText = textSize === 16;
       const box = (el: Element) => el.getBoundingClientRect();
       const [who, pay, note] = Array.from(li.children);
       const title = who.querySelector('p')!;
@@ -137,8 +140,20 @@ async function rowProblems(row: Locator, name: string, wide: boolean, normalText
       if (wide && Math.abs(box(pay).right - box(li).right) > 2) {
         problems.push(`pay column ${box(li).right - box(pay).right}px short of the row's edge`);
       }
-      if (note && box(note).top < Math.max(box(who).bottom, box(pay).bottom) - 1) {
-        problems.push('warning is beside the name or pay, not under them');
+      // Pay under the name, and any warning under both, stand half a line of text apart.
+      const halfLine = textSize / 2;
+      const wrapped = box(pay).top >= box(who).bottom - 1;
+      const payGap = box(pay).top - box(who).bottom;
+      if (wrapped && Math.abs(payGap - halfLine) > 1.5) {
+        problems.push(`pay is ${payGap}px under the name, not ${halfLine}px`);
+      }
+      if (note) {
+        const noteGap = box(note).top - Math.max(box(who).bottom, box(pay).bottom);
+        if (noteGap < -1) {
+          problems.push('warning is beside the name or pay, not under them');
+        } else if (Math.abs(noteGap - halfLine) > 1.5) {
+          problems.push(`warning is ${noteGap}px under the row, not ${halfLine}px`);
+        }
       }
       if (box(li).left < -1 || box(li).right > window.innerWidth + 1) {
         problems.push(`row runs off the screen: ${box(li).right} of ${window.innerWidth}px`);
@@ -149,9 +164,9 @@ async function rowProblems(row: Locator, name: string, wide: boolean, normalText
           problems.push(`outside the row: ${el.textContent}`);
         }
       }
-      return problems.map((problem) => `${name}: ${problem}`);
+      return { problems: problems.map((problem) => `${name}: ${problem}`), wrapped };
     },
-    { name, wide, normalText }
+    { name, wide, textSize }
   );
 }
 
@@ -196,8 +211,10 @@ test('staff names stay whole beside the longest pay warnings', async ({ browser 
 
     const page = await player.context.newPage();
     const problems: string[] = [];
+    let wrappedBesideRoom = 0;
     for (const textSize of [16, 32]) {
-      for (const width of [1280, 1366, 1440, 390]) {
+      // 640 to 1023: the widths where the row is side by side and large text makes the pay wrap.
+      for (const width of [1280, 1366, 1440, 390, 640, 768, 1023]) {
         await openStaff(page, width, textSize);
         const groomRow = page.getByTestId(`staff-groom-${groomId}`);
         await expect(page.getByTestId(`pay-rider-${riderId}`)).toBeVisible();
@@ -213,12 +230,20 @@ test('staff names stay whole beside the longest pay warnings', async ({ browser 
           [riderRow, `${riderFirst} ${riderLast}`],
           [page.getByTestId(`staff-trainer-${trainerId}`), `${trainerFirst} ${trainerLast}`],
         ];
+        const at = `${width}px, ${textSize}px text`;
         for (const [row, name] of rows) {
-          const found = await rowProblems(row, name, width >= 640, textSize === 16);
-          problems.push(...found.map((problem) => `${width}px, ${textSize}px text, ${problem}`));
+          const found = await rowLayout(row, name, width >= 640, textSize);
+          problems.push(...found.problems.map((problem) => `${at}, ${problem}`));
+          if (width >= 640 && found.wrapped) wrappedBesideRoom += 1;
         }
+        const over = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+        );
+        if (over > 0) problems.push(`${at}: the page scrolls ${over}px sideways`);
       }
     }
+    // Without a wrapped row the gap under the name was never looked at.
+    expect(wrappedBesideRoom).toBeGreaterThan(0);
     expect(problems).toEqual([]);
   } finally {
     try {
