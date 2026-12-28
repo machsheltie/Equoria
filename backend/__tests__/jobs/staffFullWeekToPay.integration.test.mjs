@@ -458,6 +458,35 @@ describe.each(Object.keys(kinds))('a %s let go owing and hired back', name => {
     expect(await typesOf(player)).toEqual([kind.unpaidNotice]);
     expect(nudges.types).toEqual([kind.unpaidNotice]);
   }, 60000);
+
+  it('a hire the database refuses at commit leaves no message and sends no nudge', async () => {
+    const [player, staff] = await hired();
+    expect(await press('letGo', time(0, 6, 12), player, staff)).toBe(200);
+    // Deferred to the commit: every statement of the hire has run, the debt's message among them.
+    const refuse = `refuseHireCommit_${randomBytes(4).toString('hex')}`;
+    const nudges = nudgesOf(player);
+    try {
+      try {
+        await prisma.$executeRawUnsafe(`
+          CREATE FUNCTION "${refuse}"() RETURNS trigger AS $$
+          BEGIN RAISE EXCEPTION 'hire refused at commit'; END $$ LANGUAGE plpgsql`);
+        await prisma.$executeRawUnsafe(`
+          CREATE CONSTRAINT TRIGGER "${refuse}" AFTER INSERT ON "user_transactions"
+          DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+          WHEN (NEW."userId" = '${player.id}' AND NEW."category" IN ('groomHire', 'riderHire'))
+          EXECUTE FUNCTION "${refuse}"()`);
+        expect(await press('hire', time(1, 4, 10), player, staff)).toBe(500);
+      } finally {
+        await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS "${refuse}" ON "user_transactions"`);
+        await prisma.$executeRawUnsafe(`DROP FUNCTION IF EXISTS "${refuse}"()`);
+      }
+      expect(nudges.types).toEqual([]);
+      expect(await noticesOf(player)).toEqual([]);
+      expect(await onStaff(staff)).toBe(false);
+    } finally {
+      nudges.stop();
+    }
+  }, 60000);
 });
 
 // Equoria-w3w36: a fix that did not work must not look as if it did.
@@ -508,5 +537,54 @@ describe.each(Object.keys(kinds))('the failure record of a %s', name => {
       'bbbb000000000000000000000000000000000002',
       'bbbb000000000000000000000000000000000002',
     ]);
+  }, 60000);
+});
+
+// Equoria-w3w36: one row is one failure. Ids and times are not what failed; codes and words are.
+describe('what makes two payroll failures one', () => {
+  const newStaffId = () => 2_000_000_000 + randomBytes(3).readUIntBE(0, 3);
+  /** The messages on file after each of these failed, in turn, for one groom. */
+  const onFileAfter = async messages => {
+    const staffId = newStaffId();
+    for (const message of messages) {
+      await recordPayrollFailure({
+        staffType: 'groom',
+        staffId,
+        source: 'weeklySettlement',
+        weekStart: dayStart(0),
+        weekKey: key(0),
+        error: new Error(message),
+        once: true,
+      });
+    }
+    return (await readPayrollFailures('groom', staffId)).map(row => row.message).reverse();
+  };
+
+  it.each([
+    ['an error code in a name', 'Database error P2002', 'Database error P2003'],
+    ['a database code given as one', 'Raw query failed. Code: `23505`.', 'Raw query failed. Code: `23503`.'],
+    ['a quoted database code', 'PostgresError { code: "40001" }', 'PostgresError { code: "57014" }'],
+    ['a database code with a letter', 'deadlock 40P01', 'exclusion 23P01'],
+  ])(
+    '%s tells them apart',
+    async (_label, first, second) => {
+      expect(await onFileAfter([first, second])).toEqual([first, second]);
+    },
+    60000,
+  );
+
+  it('messages that differ only past what is shown are two, and each is one', async () => {
+    const start = 'the pay could not be settled. '.repeat(80);
+    const shown = start.slice(0, 2000);
+    const [first, second] = [`${start}The groom is missing.`, `${start}The player is missing.`];
+    expect(await onFileAfter([first, second, first, second])).toEqual([shown, shown]);
+  }, 60000);
+
+  it('ids and times do not tell them apart', async () => {
+    const report = (id, userId, stamp, passed) =>
+      `Rider ${id} of user ${userId} not settled at ${stamp}: timeout 5000ms, ${passed} ms passed`;
+    const first = report(4471, '3f9a1c2b-7d4e-4a10-9b3c-1234567890ab', '2026-06-01T04:00:00.123Z', 5012);
+    const second = report(9, 'c04be77d-1a2f-4c9e-8d55-0fedcba98765', '2026-06-02T23:59:59-04:00', 6934);
+    expect(await onFileAfter([first, second])).toEqual([first]);
   }, 60000);
 });
