@@ -1,4 +1,5 @@
 import { PriceChangedError, requestKeyRefusal, sendPriceChanged } from '../../economy/index.mjs';
+import { readDesk, saveDesk } from '../services/specialistDesk.mjs';
 import { orderReport } from '../services/specialistOrder.mjs';
 import { listMareReports, listSpecialists, readReport } from '../services/specialistReports.mjs';
 import { BookingRefusal } from '../services/studBookingShared.mjs';
@@ -27,6 +28,14 @@ const pagingOf = ({ page = 1, limit = 50 }) => ({ page: Number(page), limit: Num
 
 /** GET /breeding-specialists */
 export const getSpecialists = answerWith(req => listSpecialists(req.user.id, pagingOf(req.query)));
+
+/** GET /breeding-specialists/mine */
+export const getDesk = answerWith(req => readDesk(req.user.id));
+
+/** PUT /breeding-specialists/mine  { price, isOpen } */
+export const putDesk = answerWith(req =>
+  saveDesk(req.user.id, { price: req.body.price, isOpen: req.body.isOpen }),
+);
 
 /** GET /breeding-specialists/reports?mareId= */
 export const getMareReports = answerWith(req =>

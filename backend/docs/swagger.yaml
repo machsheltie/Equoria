@@ -1069,6 +1069,36 @@ paths:
             specialists (id, name, price, isYou) and pagination. A specialist who is closed is listed
             only to themselves
 
+  /breeding-specialists/mine:
+    get:
+      tags: [Breeding]
+      summary: "The signed-in Breeding Specialist's own price, open or closed, and report count"
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: >-
+            price, isOpen and reportsWritten. Before the first save the price is 0 and the
+            specialist is closed
+        '403': { description: 'Not a Breeding Specialist now (data.code notSpecialist)' }
+    put:
+      tags: [Breeding]
+      summary: 'Save the price, and open or close to orders'
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [price, isOpen]
+              properties:
+                price: { type: integer, minimum: 0, maximum: 2147483647 }
+                isOpen: { type: boolean }
+      responses:
+        '200': { description: 'price, isOpen and reportsWritten, as saved' }
+        '400': { description: 'Not a whole price from 0 to 2147483647, or no isOpen' }
+        '403': { description: 'Not a Breeding Specialist now (data.code notSpecialist)' }
+
   '/breeding-specialists/{id}/reports':
     post:
       tags: [Breeding]

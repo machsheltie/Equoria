@@ -5,7 +5,7 @@
 **Last verified:** 2026-12-28
 **Load only when:** changing or reviewing the Breeding Specialist's list, price, orders, payment or saved reports
 **Do not load for:** breeding or foaling rules, stud bookings, the Vet Clinic's genetics tests, or visual design of the page
-**Live sources:** `backend/modules/breeding/routes/breedingSpecialistRoutes.mjs`, `backend/modules/breeding/services/specialistOrder.mjs`, `backend/modules/breeding/services/specialistReports.mjs`, `backend/modules/breeding/services/pairingReport.mjs`, `backend/modules/horses/rules/pairingReportRules.mjs`, `backend/modules/economy/services/userMoneyTransfer.mjs`, `packages/database/prisma/models/identity.prisma` (`BreedingSpecialist`, `SpecialistReport`), and the tests beside them
+**Live sources:** `backend/modules/breeding/routes/breedingSpecialistRoutes.mjs`, `backend/modules/breeding/services/specialistOrder.mjs`, `backend/modules/breeding/services/specialistReports.mjs`, `backend/modules/breeding/services/specialistDesk.mjs`, `backend/modules/breeding/services/pairingReport.mjs`, `backend/modules/horses/rules/pairingReportRules.mjs`, `backend/modules/economy/services/userMoneyTransfer.mjs`, `packages/database/prisma/models/identity.prisma` (`BreedingSpecialist`, `SpecialistReport`), and the tests beside them
 **Retire when:** the owner replaces the job, or every rule below is enforced by a named executable test
 
 A Premium player who holds the `breeder` job sets a price. Another player picks
@@ -37,6 +37,18 @@ The server side is live. No page calls it and the job is closed
 - **Leaving the job or losing Premium** takes a specialist off the list at once.
   Reports already written stay.
 
+## The specialist's own desk
+
+- `GET` and `PUT /breeding-specialists/mine`: the price, open or closed, and how
+  many reports they have written. The count stands nowhere else, and their own
+  free orders are in it.
+- Only who holds the job now reads or saves it (`holdsJob`). Choosing the job,
+  and changing it once in 4 weeks, is the job board's work (Q-DESK-978 A).
+- Before the first save the desk is free and closed, and nothing is stored.
+  Saving it open puts the specialist on the list.
+- Losing Premium or changing job writes nothing: price, switch and count are
+  kept, and are back when the job is.
+
 ## Orders
 
 - One press is one report and one charge. The page names a press in the
@@ -51,8 +63,8 @@ The server side is live. No page calls it and the job is closed
   do not count, and blocks do not touch staff.
 - Lock order in the one transaction: both `User` rows in ascending id (byte)
   order, the specialist's row, both horses with the lower id first. The job and
-  Premium are a plain read. Whatever later writes a price or the open switch
-  locks the player's `User` row first, then the specialist's row.
+  Premium are a plain read. Saving the desk locks the player's `User` row first,
+  then the specialist's row.
 - Coins move after every check. A refusal throws, so nothing of it stays.
 
 ## Saved reports
