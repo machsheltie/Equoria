@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { Link, MemoryRouter, Route, Routes, useNavigate, useParams } from 'react-router';
 import { useShoeHorse } from '@/hooks/api/useFarrier';
 import { useFeedHorse } from '@/hooks/api/useFeedHorse';
@@ -119,12 +119,20 @@ function openStable(useCare: UseCare) {
   return queries;
 }
 
-/** Open Aster, press, wait for the server's answer, and go home inside the game. */
-async function careAndGoHome(outcome: 'Done' | 'Refused') {
+/**
+ * Open Aster, press, wait for the server's answer, and go home inside the game.
+ * With `nothingReadIn`, nothing may be read between the answer and going home.
+ */
+async function careAndGoHome(outcome: 'Done' | 'Refused', nothingReadIn?: QueryClient) {
   const user = userEvent.setup();
   await user.click(card('Aster'));
+  if (nothingReadIn) expect(await screen.findByText('Her own page')).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Care' }));
   expect(await screen.findByText(outcome)).toBeInTheDocument();
+  if (nothingReadIn) {
+    await waitFor(() => expect(nothingReadIn.isFetching()).toBe(0));
+    expect(ownReads).toBe(1);
+  }
   await user.click(screen.getByRole('link', { name: 'Home' }));
 }
 
@@ -331,8 +339,8 @@ describe('a refused training, going home inside the game', () => {
 });
 
 /**
- * The press worked and its answer never came (Equoria-sqgjl): nothing is read at
- * once, and the card stops asking on the way back, once the server answers.
+ * The press worked and its answer never came (Equoria-sqgjl): nothing is read while
+ * her page is open, and the card stops asking on the way back, once the server answers.
  */
 describe('a care that worked but whose answer was lost, going home inside the game', () => {
   it('grooming, no answer: the card and the count stop asking', async () => {
@@ -343,10 +351,10 @@ describe('a care that worked but whose answer was lost, going home inside the ga
         return HttpResponse.error();
       })
     );
-    openStable(useGrooming);
+    const queries = openStable(useGrooming);
     await waitFor(() => expect(toDo('groomed')).toHaveTextContent('1'));
 
-    await careAndGoHome('Refused');
+    await careAndGoHome('Refused', queries);
 
     await waitFor(() => expect(toDo('groomed')).toHaveTextContent('0'));
     expect(card('Aster')).not.toHaveAccessibleName(/needs [^.]*groom/i);
@@ -363,13 +371,101 @@ describe('a care that worked but whose answer was lost, going home inside the ga
         return refuses(503, 'Unavailable');
       })
     );
-    openStable(useCheckUp);
+    const queries = openStable(useCheckUp);
     await waitFor(() => expect(toDo('vetted')).toHaveTextContent('1'));
 
-    await careAndGoHome('Refused');
+    await careAndGoHome('Refused', queries);
 
     await waitFor(() => expect(toDo('vetted')).toHaveTextContent('0'));
     expect(card('Aster')).not.toHaveAccessibleName(/needs [^.]*vet visit/i);
     await waitFor(() => expect(card('Aster')).toHaveAccessibleName(/ready to train/i));
+  });
+});
+
+/** The same, but the player is already home when the answer is lost (review 1, Minor 1). */
+describe('a care whose answer is lost after the player went home', () => {
+  const ready = /ready to train/i;
+  const hungry = { displayedHealth: 'Bad', feedHealth: 'Bad', lastFedDate: daysAgo(2) };
+  const needsVet = { ...inBadHealth, lastVettedDate: daysAgo(10) };
+  const well = [horse(1, 'Aster')];
+
+  /** Press, go Back, and only then lose the answer; from then on the server says `now`. */
+  async function loseTheAnswerAtHome(
+    useCare: UseCare,
+    path: string,
+    before: () => void,
+    now: Parameters<typeof nowSays>[0]
+  ) {
+    const answer = later();
+    server.use(http.post(`${base}/api/v1/${path}`, answer.answer));
+    const queries = openStable(useCare);
+    const user = userEvent.setup();
+    await waitFor(before);
+
+    await user.click(card('Aster'));
+    await user.click(screen.getByRole('button', { name: 'Care' }));
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(queries.isFetching()).toBe(0));
+    before();
+
+    nowSays(now);
+    await answer.fail();
+  }
+
+  it('training: the card stops saying Ready to Train', async () => {
+    serve({ horses: well, trainable: canTrain });
+    await loseTheAnswerAtHome(
+      useTraining,
+      'training/train',
+      () => expect(card('Aster')).toHaveAccessibleName(ready),
+      { trainable: cannotTrain }
+    );
+
+    await waitFor(() => expect(card('Aster')).not.toHaveAccessibleName(ready));
+  });
+
+  it('feeding: the count stops asking, and she can train', async () => {
+    serve({ horses: [horse(1, 'Aster', hungry)], trainable: cannotTrain });
+    await loseTheAnswerAtHome(
+      useFeeding,
+      'horses/1/feed',
+      () => {
+        expect(toDo('fed')).toHaveTextContent('1');
+        expect(card('Aster')).not.toHaveAccessibleName(ready);
+      },
+      { horses: well, trainable: canTrain }
+    );
+
+    await waitFor(() => expect(toDo('fed')).toHaveTextContent('0'));
+    await waitFor(() => expect(card('Aster')).toHaveAccessibleName(ready));
+  });
+
+  it('grooming: the card and the count stop asking', async () => {
+    serve({ horses: [horse(1, 'Aster', { lastGroomed: daysAgo(5) })] });
+    await loseTheAnswerAtHome(
+      useGrooming,
+      'grooms/care/1/groom',
+      () => expect(toDo('groomed')).toHaveTextContent('1'),
+      { horses: well }
+    );
+
+    await waitFor(() => expect(toDo('groomed')).toHaveTextContent('0'));
+    expect(card('Aster')).not.toHaveAccessibleName(/needs [^.]*groom/i);
+  });
+
+  it('vet visit: the vet is no longer asked for, and she can train', async () => {
+    serve({ horses: [horse(1, 'Aster', needsVet)], trainable: cannotTrain });
+    await loseTheAnswerAtHome(
+      useCheckUp,
+      'vet/book-appointment',
+      () => {
+        expect(toDo('vetted')).toHaveTextContent('1');
+        expect(card('Aster')).not.toHaveAccessibleName(ready);
+      },
+      { horses: well, trainable: canTrain }
+    );
+
+    await waitFor(() => expect(toDo('vetted')).toHaveTextContent('0'));
+    await waitFor(() => expect(card('Aster')).toHaveAccessibleName(ready));
   });
 });

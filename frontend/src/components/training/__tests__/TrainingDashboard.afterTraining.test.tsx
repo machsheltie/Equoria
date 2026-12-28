@@ -130,7 +130,7 @@ it('shows the refusal for the selected horse without suggesting another horse', 
 /**
  * A press the server never answered properly (Equoria-sqgjl): the list is not read
  * again at once, because that read fails too and the error page would take the
- * popup and its message away. The next visit reads it.
+ * popup and its message away. It is read once the popup is closed, or on the next visit.
  */
 describe('Training Center when the server is down (Equoria-sqgjl)', () => {
   const failures = [
@@ -199,6 +199,24 @@ describe('Training Center when the server is down (Equoria-sqgjl)', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByText(message)).toBeVisible();
     expect(down.listReads).toBe(1);
+  });
+
+  it.each(failures)('reads the list once the popup is closed after $what', async (failure) => {
+    const down = serverGoesDown(failure.reply);
+    const queryClient = client();
+    await pressTrain(queryClient);
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(down.listReads).toBe(1);
+    down.back();
+
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' })
+    );
+
+    const cooldown = await screen.findByTestId('section-cooldown');
+    expect(within(cooldown).getByText('Fit Filly')).toBeInTheDocument();
+    expect(screen.queryByTestId('error-state')).not.toBeInTheDocument();
   });
 
   it.each(failures)('reads the list on the next visit after $what', async (failure) => {
