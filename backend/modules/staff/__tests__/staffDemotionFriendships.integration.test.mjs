@@ -87,8 +87,9 @@ describe('a steward who becomes a player again', () => {
   it.each(['steward', 'player'])(
     'an old block by the %s ends their friendship on every list and board at once; other friends stay',
     async blocker => {
-      const steward = await f.makeUser('moderator');
-      const [player, other] = [await f.player(), await f.player()];
+      // The board shows only those with XP.
+      const steward = await f.makeUser('moderator', { xp: 20 });
+      const [player, other] = [await f.player({ xp: 30 }), await f.player({ xp: 10 })];
       await (blocker === 'steward' ? block(steward, player) : block(player, steward));
       await placeRow(player, steward, 'friends');
       await placeRow(steward, other, 'friends');
