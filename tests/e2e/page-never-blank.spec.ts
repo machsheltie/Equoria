@@ -4,7 +4,8 @@
  * and one answer or one file of the game is held back, as a server that has gone quiet
  * would hold it.
  */
-import { test, expect, type Page, type Route } from '@playwright/test';
+import { test, expect, type BrowserContext, type Page, type Route } from '@playwright/test';
+import { openNavPanel, openRealm } from './helpers/nav';
 import { answersOf, stablePageApp } from './helpers/stablePageApp';
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -36,9 +37,10 @@ const longWait = { timeout: 40_000 };
  * One card for every page that cannot be shown (index.html): the same size, in the
  * middle, its words and Try Again in Stacey's fonts, and no picture.
  */
-async function expectCard(page: Page, title: string) {
+async function expectCard(page: Page, title: string, sentence: string) {
   const card = page.locator('.wait-card');
   await expect(card.getByRole('heading', { name: title })).toBeVisible(longWait);
+  await expect(card.getByText(sentence, { exact: true })).toBeVisible();
   await expect(card.locator('svg, img')).toHaveCount(0);
   await expect
     .poll(() =>
@@ -69,7 +71,8 @@ async function expectCard(page: Page, title: string) {
       title: 'Basteleur Moonlight, Georgia, serif; 400 26px rgb(243, 227, 179)',
       words: 'Proda Sans, system-ui, sans-serif; 400 17px rgb(220, 230, 247)',
       action: 'Proda Sans, system-ui, sans-serif; 600 16px rgb(10, 14, 26)',
-      width: 416,
+      // On a phone the screen's width, less 16px on either side.
+      width: Math.min(416, page.viewportSize()!.width - 32),
       isCentred: true,
       loaded: expect.arrayContaining([
         'Basteleur Moonlight 400',
@@ -78,6 +81,15 @@ async function expectCard(page: Page, title: string) {
       ]),
     });
 }
+
+const expectSlowCard = (page: Page) =>
+  expectCard(
+    page,
+    'This page is taking too long',
+    'The stable has not answered. You can try again, or wait a little longer.'
+  );
+const expectStoppedCard = (page: Page) =>
+  expectCard(page, 'This page stopped loading', 'Try again to go on.');
 
 /** Holds back every request for `address` until it is let go. */
 async function hold(page: Page, address: RegExp) {
@@ -110,11 +122,50 @@ const stopAfter = (page: Page, event: 'storage' | 'click') =>
     window.addEventListener(name, stop, { once: true, capture: true });
   }, event);
 
+const navigationStopped = (page: Page) =>
+  page.waitForEvent('requestfailed', (request) => request.isNavigationRequest());
+
+/** The first player's open stable page; once `isTheirs`, the server answers for another one. */
+async function firstPlayersPage(page: Page) {
+  const given = answers();
+  const theirs = answersOf({ horses: [horse], user: { id: 'player-2' } });
+  const server = { isTheirs: false };
+  await stablePageApp(page, {
+    ...given,
+    '/auth/profile': (route) => (server.isTheirs ? theirs : given)['/auth/profile'](route),
+    '/training/trainable/player-2': given['/training/trainable/player-1'],
+  });
+  await page.goto('/');
+  await expect(stableCard(page)).toBeVisible(longWait);
+  return server;
+}
+
+/**
+ * Another tab of this browser names another player, the start page is too slow, and the
+ * wait is ended as the browser's Stop button ends it: the old page stays, hidden.
+ */
+async function hideForAnother(page: Page, context: BrowserContext, server: { isTheirs: boolean }) {
+  const other = await context.newPage();
+  await other.route('**/elsewhere', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><p>Elsewhere</p>' })
+  );
+  await other.goto('/elsewhere');
+  const start = await hold(page, /^https?:\/\/[^/]+\/$/);
+  server.isTheirs = true;
+  await stopAfter(page, 'storage');
+  const firstWait = navigationStopped(page);
+  await other.evaluate(() => localStorage.setItem('equoria:signedInPlayer', 'player-2'));
+  await page.bringToFront();
+  await firstWait;
+  await expect(page.locator('html')).toHaveAttribute('data-hide-page', 'true');
+  return start;
+}
+
 test('a page whose code never comes says so, and Try Again loads it', async ({ page }) => {
   await stablePageApp(page, answers());
   const code = await hold(page, pageCode);
   await page.goto('/', { waitUntil: 'commit' });
-  await expectCard(page, 'This page is taking too long');
+  await expectSlowCard(page);
   code.stop();
   await page.getByRole('button', { name: 'Try Again' }).click();
   await expect(stableCard(page)).toBeVisible(longWait);
@@ -139,7 +190,7 @@ test('a sign-in check that never answers says so, and Try Again asks again', asy
     '/auth/profile': (route) => (isQuiet ? undefined : given['/auth/profile'](route)),
   });
   await page.goto('/');
-  await expectCard(page, 'This page is taking too long');
+  await expectSlowCard(page);
   isQuiet = false;
   await page.getByRole('button', { name: 'Try Again' }).click();
   await expect(stableCard(page)).toBeVisible(longWait);
@@ -152,7 +203,7 @@ test('a game that never starts still says so, and Try Again starts it', async ({
     isMissing ? route.abort('connectionrefused') : route.fallback()
   );
   await page.goto('/');
-  await expectCard(page, 'This page is taking too long');
+  await expectSlowCard(page);
   isMissing = false;
   await page.getByRole('link', { name: 'Try Again' }).click();
   await expect(stableCard(page)).toBeVisible(longWait);
@@ -165,35 +216,10 @@ test('a page hidden for another player, left waiting, offers Try Again and stays
   page,
   context,
 }) => {
-  const given = answers();
-  const theirs = answersOf({ horses: [horse], user: { id: 'player-2' } });
-  let isTheirs = false;
-  await stablePageApp(page, {
-    ...given,
-    '/auth/profile': (route) => (isTheirs ? theirs : given)['/auth/profile'](route),
-    '/training/trainable/player-2': given['/training/trainable/player-1'],
-  });
-  await page.goto('/');
-  await expect(stableCard(page)).toBeVisible(longWait);
-
-  // Another tab of this browser names another player, the start page is too slow, and
-  // the wait is ended as the browser's Stop button ends it: the old page stays.
-  const other = await context.newPage();
-  await other.route('**/elsewhere', (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<!doctype html><p>Elsewhere</p>' })
-  );
-  await other.goto('/elsewhere');
-  const start = await hold(page, /^https?:\/\/[^/]+\/$/);
-  const stopped = () =>
-    page.waitForEvent('requestfailed', (request) => request.isNavigationRequest());
-  isTheirs = true;
+  const server = await firstPlayersPage(page);
   // The in-game Reduced Motion switch must not stop the card from coming.
   await page.evaluate(() => (document.documentElement.dataset.reducedMotion = 'true'));
-  await stopAfter(page, 'storage');
-  const firstWait = stopped();
-  await other.evaluate(() => localStorage.setItem('equoria:signedInPlayer', 'player-2'));
-  await page.bringToFront();
-  await firstWait;
+  const start = await hideForAnother(page, context, server);
 
   const root = page.locator('html');
   const title = page.getByText('This page stopped loading');
@@ -204,14 +230,14 @@ test('a page hidden for another player, left waiting, offers Try Again and stays
   await expect(title).toBeHidden();
   await expect(retry).toBeHidden();
 
-  await expectCard(page, 'This page stopped loading');
+  await expectStoppedCard(page);
   await expect(page.locator('.wait-screen')).toHaveCSS('animation-delay', '5s');
   await expect(root).toHaveAttribute('data-reduced-motion', 'true');
   await expect(stableCard(page)).toBeHidden();
 
   // Pressing it asks again; when that is too slow as well, the old page stays hidden.
   await stopAfter(page, 'click');
-  const secondWait = stopped();
+  const secondWait = navigationStopped(page);
   await retry.click();
   await secondWait;
   await expect(root).toHaveAttribute('data-hide-page', 'true');
@@ -224,3 +250,111 @@ test('a page hidden for another player, left waiting, offers Try Again and stays
   await expect(root).not.toHaveAttribute('data-hide-page', 'true');
   await expect(page.locator('.wait-card')).toHaveCount(0);
 });
+
+/* The keyboard alone reaches Try Again on every one of these cards, and presses it. */
+
+test('a page whose code never comes: Try Again by keyboard', async ({ page }) => {
+  await stablePageApp(page, answers());
+  const code = await hold(page, pageCode);
+  await page.goto('/', { waitUntil: 'commit' });
+  await expectSlowCard(page);
+  code.stop();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Try Again' })).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(stableCard(page)).toBeVisible(longWait);
+});
+
+test('a game that never starts: Try Again by keyboard', async ({ page }) => {
+  await stablePageApp(page, answers());
+  let isMissing = true;
+  await page.route(gameStart, (route) =>
+    isMissing ? route.abort('connectionrefused') : route.fallback()
+  );
+  await page.goto('/');
+  await expectSlowCard(page);
+  isMissing = false;
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Try Again' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(stableCard(page)).toBeVisible(longWait);
+});
+
+const leftOpen: {
+  what: string;
+  width: number;
+  dialogs: number;
+  /** Before the page is opened. */
+  prepare?: (page: Page) => Promise<unknown>;
+  open?: (page: Page) => Promise<unknown>;
+}[] = [
+  { what: 'nothing', width: 1366, dialogs: 0 },
+  { what: 'the menu', width: 390, dialogs: 1, open: openNavPanel },
+  {
+    what: 'the menu of one realm',
+    width: 1366,
+    dialogs: 1,
+    open: async (page) => openRealm(await openNavPanel(page), 'home'),
+  },
+  {
+    what: 'the welcome-back card',
+    width: 1366,
+    dialogs: 1,
+    prepare: (page) =>
+      page.addInitScript(() => {
+        const fiveHoursAgo = new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString();
+        localStorage.setItem('equoria-last-visit:player-1', fiveHoursAgo);
+      }),
+    open: (page) => expect(page.getByRole('dialog', { name: 'While you were away' })).toBeVisible(),
+  },
+];
+
+for (const { what, width, dialogs, prepare, open } of leftOpen) {
+  test(`a page hidden with ${what} open: Try Again by keyboard, and nothing else`, async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await prepare?.(page);
+    const server = await firstPlayersPage(page);
+    await open?.(page);
+    const openDialogs = page.locator('[role="dialog"]');
+    await expect(openDialogs).toHaveCount(dialogs);
+    const start = await hideForAnother(page, context, server);
+    await expectStoppedCard(page);
+
+    const root = page.locator('html');
+    const retry = page.getByRole('button', { name: 'Try Again' });
+    await page.keyboard.press('Tab');
+    await expect(retry).toBeFocused();
+    // No further press, either way, lands on anything of the old page or changes it.
+    const isOnOldPage = () =>
+      page.evaluate(() => {
+        const focused = document.activeElement;
+        return focused !== document.body && document.body.contains(focused);
+      });
+    for (const key of ['Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Escape']) {
+      await page.keyboard.press(key);
+      expect(await isOnOldPage(), key).toBe(false);
+    }
+    await expect(openDialogs).toHaveCount(dialogs);
+    await expect(stableCard(page)).toBeHidden();
+
+    // Enter asks again; when that is stopped too, Space still does.
+    await retry.focus();
+    await stopAfter(page, 'click');
+    const secondWait = navigationStopped(page);
+    await page.keyboard.press('Enter');
+    await secondWait;
+    await expect(root).toHaveAttribute('data-hide-page', 'true');
+    await expect(retry).toBeFocused();
+    start.stop();
+    await page.keyboard.press('Space');
+    await expect(stableCard(page)).toBeVisible(longWait);
+    await expect(root).not.toHaveAttribute('data-hide-page', 'true');
+    // The new page has its keys: a menu opened on it closes by Escape.
+    const menu = await openRealm(page.getByTestId('bottom-nav'), 'home');
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+  });
+}
