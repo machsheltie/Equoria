@@ -317,13 +317,13 @@ const StaffPage: React.FC = () => {
         <div
           role="alert"
           data-testid="staff-leaving-warning"
-          className="mt-6 flex gap-3 border-l-2 border-l-[var(--status-warning)] py-1 pl-4"
+          className="staff-warning mt-6 flex gap-3 border-l-2 border-l-[var(--status-warning)] py-1 pl-4"
         >
           <AlertTriangle
             className="mt-0.5 h-5 w-5 shrink-0 text-[var(--status-warning)]"
             aria-hidden="true"
           />
-          <div className="space-y-2 text-[var(--text-primary)]">
+          <div className="staff-warning__words space-y-2 text-[var(--text-primary)]">
             {leavingSoon.length > 0 && (
               <p>
                 <span className="font-semibold">

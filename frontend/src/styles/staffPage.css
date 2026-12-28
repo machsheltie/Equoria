@@ -12,6 +12,29 @@
   margin-top: 0.5rem;
 }
 
+/* On a 320px phone with large text the Pay button is wider than the row, so its words wrap. */
+.staff-row > .staff-row__pay > button {
+  max-width: 100%;
+  height: auto;
+  min-height: 2.25rem;
+  padding-block: 0.25rem;
+  white-space: normal;
+}
+
+/*
+ * The warning above the lists (Equoria-w0x9k): a long name in it must not push the page sideways.
+ * When 12rem of words cannot sit beside the icon (large text on a phone), they go under it.
+ */
+.staff-warning {
+  flex-wrap: wrap;
+}
+
+.staff-warning > .staff-warning__words {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 @media (min-width: 640px) {
   .staff-row {
     display: flex;
