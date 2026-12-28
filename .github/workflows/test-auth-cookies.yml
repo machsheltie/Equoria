@@ -5,6 +5,7 @@ on:
     branches: [master, develop]
     paths:
       - 'backend/modules/auth/controllers/authController.mjs'
+      - 'backend/modules/auth/controllers/sessionController.mjs'
       - 'backend/middleware/auth.mjs'
       - 'backend/app.mjs'
       - 'frontend/src/lib/api-client.ts'
