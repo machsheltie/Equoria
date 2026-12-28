@@ -398,6 +398,25 @@ describe('genes that cannot be read', () => {
     expect(horseHairLines(horseWith(founderRecord(richScores)), options)).toEqual(richLines);
   });
 
+  const withCurlCounts = (krt25, sp6) => {
+    const { interpretation } = genesOf();
+    const hairStructure = { ...interpretation.hairStructure, curlyKrt25: { copies: krt25 }, curlySp6: { copies: sp6 } };
+    return { interpretation: { ...interpretation, hairStructure } };
+  };
+
+  it.each([
+    [-1, 0],
+    [3, 0],
+    [1.5, 0],
+    [0, -1],
+    [0, 3],
+    [0, 1.5],
+  ])('curl counts of %p and %p are not read as Curly or Straight', (krt25, sp6) => {
+    const options = withCurlCounts(krt25, sp6);
+    expect(horseHairLines(horseWith(founderRecord(richScores), curly), options)).toEqual([]);
+    expect(horseHairLines(horseWith(founderRecord(richScores)), options)).toEqual(richLines);
+  });
+
   it('readable genes give no lines to a horse with no readable hair', () => {
     const genes = genesOf([fineHaired]);
     for (const horse of [undefined, null, {}, horseWith(null, curly), horseWith({ status: 'current' }, curly)]) {

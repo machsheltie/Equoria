@@ -467,3 +467,79 @@ describe('player disclosure separates the look, the estimate and the DNA result'
     expect(disclosure.looks).toContainEqual({ label: 'Hair stripes', value: 'Striped coat texture' });
   });
 });
+
+describe('a gene count the resolver cannot give is unread, never used (Equoria-aferp)', () => {
+  const impossible = [-1, 3, 1.5, '1', null, undefined, Number.NaN];
+  const read = interpretation => ({
+    look: hairObservation({ hairBlock: blockWith(), interpretation }),
+    dna: playerHairDisclosure({
+      hairBlock: blockWith(),
+      interpretation,
+      colorGeneticsTested: true,
+      breedName: 'American Bashkir Curly',
+    }).dna,
+  });
+  const expectUnread = interpretation => {
+    const { look, dna } = read(interpretation);
+    expect(look).toMatchObject({
+      molecularStatus: 'unresolved',
+      coatTexture: null,
+      curlType: null,
+      brindleHair: null,
+      maneDensity: 'full',
+      tailDensity: 'full',
+      forelockDensity: 'full',
+    });
+    expect(dna).toEqual([]);
+  };
+  const withCurl = (gene, entry) => {
+    const interpretation = interpret([]);
+    return { ...interpretation, hairStructure: { ...interpretation.hairStructure, [gene]: entry } };
+  };
+  const withBrindle = (variants, sex = 'Mare') => {
+    const interpretation = interpret([], sex);
+    return { ...interpretation, patterns: { ...interpretation.patterns, brindle: { variants } } };
+  };
+  const br1 = copies => ({ variantId: 'MBTPS2_BR1', copies });
+
+  it.each(['curlyKrt25', 'curlySp6'])('%s takes 0, 1 or 2 and nothing else', gene => {
+    for (const sex of ['Mare', 'Stallion']) {
+      for (const copies of [0, 1, 2]) {
+        const interpretation = interpret([], sex);
+        const hairStructure = { ...interpretation.hairStructure, [gene]: { copies } };
+        expect(read({ ...interpretation, hairStructure }).look.molecularStatus).toBe('resolved');
+      }
+    }
+    for (const copies of impossible) {
+      expectUnread(withCurl(gene, { copies }));
+    }
+    expectUnread(withCurl(gene, {}));
+    expectUnread(withCurl(gene, undefined));
+  });
+
+  it('brindle sits on the X: a mare holds up to two copies, a male only one', () => {
+    // The same limit the genome check applies to the stored calls.
+    const two = sex => genomeWith([['MBTPS2_BR1', 2]], sexChromosomesFor(sex));
+    expect(validateAppearanceGenome(two('Mare')).valid).toBe(true);
+    expect(validateAppearanceGenome(two('Stallion')).valid).toBe(false);
+
+    for (const variants of [[], [br1(1)], [br1(2)]]) {
+      expect(read(withBrindle(variants)).look.molecularStatus).toBe('resolved');
+    }
+    expect(read(withBrindle([br1(1)], 'Stallion')).look.molecularStatus).toBe('resolved');
+    expect(read({ ...withBrindle([br1(2)]), sexChromosomes: 'UNKNOWN' }).look.molecularStatus).toBe('resolved');
+    expectUnread(withBrindle([br1(2)], 'Stallion'));
+  });
+
+  it('a brindle count that is impossible or missing is unread', () => {
+    // A listed variant always has at least one copy.
+    for (const copies of [...impossible, 0]) {
+      expectUnread(withBrindle([br1(copies)]));
+    }
+    expectUnread(withBrindle([br1(-1), br1(2)]));
+    expectUnread(withBrindle([br1(2), br1(1)]));
+    expectUnread(withBrindle(undefined));
+    expectUnread(withBrindle('MBTPS2_BR1'));
+    expectUnread({ ...interpret([]), patterns: undefined });
+  });
+});
