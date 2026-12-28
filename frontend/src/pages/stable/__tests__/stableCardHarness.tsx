@@ -12,6 +12,7 @@ import type { HorseListItemDto } from '@/lib/api-client';
 import type { RosterTrainableHorse } from '@/lib/rosterStates';
 import '@/styles/fullWidthPage.css';
 import '@/styles/navigation.css';
+import { PageBackground } from '@/components/layout/PageBackground';
 import { careSideMedia } from '../stableArt';
 import { StableHorseCard } from '../StableHorseCard';
 import { StablePlate } from '../StablePlate';
@@ -36,13 +37,13 @@ export function mountStableCards({ horses, trainable }: CardStable) {
   const page = document.createElement('div');
   page.dataset.harness = 'page';
   page.style.padding = '0 0 calc(var(--bottom-nav-height) + var(--safe-area-bottom))';
-  page.style.background = 'var(--stable-night)';
   page.style.minHeight = '100vh';
   document.body.append(page);
   const beside = window.matchMedia(careSideMedia).matches;
   const now = Date.now();
   createRoot(page).render(
     <BrowserRouter>
+      <PageBackground src="/images/bg-stable.webp" />
       <div style={topBar} />
       <div style={{ marginRight: beside ? 320 : 0 }}>
         <StablePlate

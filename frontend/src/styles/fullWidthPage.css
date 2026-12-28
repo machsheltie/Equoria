@@ -3,8 +3,8 @@
  * own ground or painting behind everything, no gutters, and no room kept at the foot,
  * because the footer under it already keeps clear of the bottom menu.
  *
- * The stable page's night is here, not with the page, so that the shell can draw it
- * from the first moment (Equoria-7ho8q.6.12; Stacey's approved pictures, Q-DESK-1108 A).
+ * The stable page's stars are here, not with the page, so that they are there from
+ * the first moment (Equoria-7ho8q.6.12; Stacey's approved pictures, Q-DESK-1108 A).
  */
 :root {
   /* Four small sparkles among a few faint stars, repeated */
@@ -20,11 +20,6 @@
 
   /* The strip Tonight's Care folds away to (Equoria-7ho8q.6.14) */
   --care-strip: 2.75rem;
-
-  /* A plain night, for a page of this kind without a painting */
-  --stable-night:
-    var(--stable-stars), radial-gradient(60% 26rem at 50% 0, #0b2a63, transparent),
-    linear-gradient(#051334, #030b20 32rem, #020817 60rem);
 }
 
 /* Over a painting it has none: that lies behind the shell (PageBackground). */

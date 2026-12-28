@@ -143,10 +143,10 @@ export function mountStableList(stable: HarnessStable) {
   page.dataset.harness = 'page';
   // The room the page's shell keeps for the menu (DashboardLayout).
   page.style.padding = '0 0 calc(var(--bottom-nav-height) + var(--safe-area-bottom))';
-  page.style.background = 'var(--stable-night)';
   document.body.append(page);
   createRoot(page).render(
     <MemoryRouter>
+      <PageBackground src="/images/bg-stable.webp" />
       <div style={{ ...standIn, position: 'sticky', top: 0, height: 'var(--roster-pin-top)' }} />
       <StableList {...stable} />
       <BottomNav openRealm={null} onRealmClick={() => {}} />

@@ -1,6 +1,10 @@
 /**
  * The stable's name plate and painting (Equoria-7ho8q.6.4), built from Stacey's
  * approved pictures (Q-DESK-1108 A).
+ *
+ * 'the night ground', changed by Equoria-7ho8q.6.15. Old: the plain night
+ * (--stable-night) comes with the page shell. New: the stars (--stable-stars) do;
+ * Stacey's painting stands where the night was (Q-DESK-1217 A).
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -58,8 +62,11 @@ describe('the night ground', () => {
   it('comes with the page shell, before the page itself has loaded', () => {
     const read = (file: string) => readFileSync(path.resolve(process.cwd(), 'src', file), 'utf8');
     const shell = read('styles/fullWidthPage.css');
-    expect(shell).toContain('--stable-night:');
-    const used = [...shell.matchAll(/var\((--stable-[\w-]+)/g)].map((match) => match[1]);
+    expect(shell).toContain('--stable-stars:');
+    const drawn = ['pages/stable/stableCard.css', 'pages/stable/stableScene.css'].map(read);
+    const used = [...drawn.join('').matchAll(/var\((--stable-(?:stars|night))\b/g)].map(
+      (match) => match[1]
+    );
     expect(used).toContain('--stable-stars');
     expect(used.filter((name) => !shell.includes(`${name}:`))).toEqual([]);
     // Said in one place only.

@@ -11,6 +11,7 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import { BottomNav } from '@/components/layout/BottomNav';
+import { PageBackground } from '@/components/layout/PageBackground';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { customBarnKeys } from '@/hooks/api/useCustomBarns';
@@ -119,11 +120,11 @@ function newPage() {
 export function mountCareSide(stable: CareStable) {
   const { page, client } = newPage();
   page.style.padding = '0 0 calc(var(--bottom-nav-height) + var(--safe-area-bottom))';
-  page.style.background = 'var(--stable-night)';
   page.style.minHeight = '100vh';
   createRoot(page).render(
     <QueryClientProvider client={client}>
       <BrowserRouter>
+        <PageBackground src="/images/bg-stable.webp" />
         <Page {...stable} now={Date.now()} />
       </BrowserRouter>
     </QueryClientProvider>
@@ -134,12 +135,14 @@ export function mountCareSide(stable: CareStable) {
 export function mountInShell(stable: CareStable) {
   const { page, client } = newPage();
   const now = Date.now();
+  // The stable page's own address, where the shell gives its painting.
+  window.history.replaceState(null, '', `/${window.location.search}`);
   createRoot(page).render(
     <QueryClientProvider client={client}>
       <MockAuthProvider>
         <BrowserRouter>
           <Routes>
-            <Route element={<DashboardLayout fullWidthGround={() => 'var(--stable-night)'} />}>
+            <Route element={<DashboardLayout />}>
               <Route path="*" element={<Page {...stable} now={now} isInShell />} />
             </Route>
           </Routes>

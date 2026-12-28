@@ -1,6 +1,9 @@
 /**
  * The switch for pages that run from edge to edge (Equoria-7ho8q.6.4). The stable
  * page has it on (Equoria-7ho8q.6.9); the horse page (Equoria-mz0at.5) will.
+ *
+ * Sample ground, changed by Equoria-7ho8q.6.15. Old: var(--stable-night). New:
+ * var(--bg-midnight), because the plain night is gone (Q-DESK-1217 A).
  */
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -29,14 +32,14 @@ function renderAt(path: string, props: DashboardLayoutProps = {}) {
   return { space, shell: space.closest('.app-shell') as HTMLElement };
 }
 
-const nightOnBank = (pathname: string) => (pathname === '/bank' ? 'var(--stable-night)' : null);
+const nightOnBank = (pathname: string) => (pathname === '/bank' ? 'var(--bg-midnight)' : null);
 
 describe('DashboardLayout page width', () => {
   it('gives a full-width page the whole width on its own ground, with no picture behind it', () => {
     const { space, shell } = renderAt('/bank', { fullWidthGround: nightOnBank });
     expect(space).toHaveClass('full-width-page', { exact: true });
     expect(shell).toHaveClass('full-width-shell');
-    expect(shell.style.getPropertyValue('--page-ground')).toBe('var(--stable-night)');
+    expect(shell.style.getPropertyValue('--page-ground')).toBe('var(--bg-midnight)');
     expect(shell.getAttribute('style')).not.toMatch(/url\(/);
   });
 
@@ -48,7 +51,7 @@ describe('DashboardLayout page width', () => {
   });
 
   it('puts no summary side panel beside a full-width page', () => {
-    const { space } = renderAt('/', { fullWidthGround: () => 'var(--stable-night)' });
+    const { space } = renderAt('/', { fullWidthGround: () => 'var(--bg-midnight)' });
     expect(space.children).toHaveLength(1);
   });
 

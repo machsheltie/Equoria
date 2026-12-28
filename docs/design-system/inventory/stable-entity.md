@@ -20,7 +20,9 @@ stable life—not database inspection.
 
 - Stable is one page, at `/` (Q-DESK-1108 A): a name plate, the painted barn at
   night, and all of the player's horses under it, with Tonight's Care beside
-  them. It is an inhabited home and roster, not an index dashboard.
+  them. It is an inhabited home and roster, not an index dashboard. Tonight's
+  Care and the Almanac fold away to a thin strip, remembered for each player,
+  and Stacey's stable painting lies behind the whole page (Q-DESK-1217 A).
 - Horse and foal pages may share accessible behavior without sharing a rigid
   `EntityHeader + KPI strip + thirteen tabs` silhouette.
 - Genetics must preserve probability precision and non-color meaning while

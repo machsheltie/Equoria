@@ -179,11 +179,11 @@ export function mountStableTools(stable: ToolsStable) {
   const page = document.createElement('div');
   page.dataset.harness = 'page';
   page.style.padding = '0 0 calc(var(--bottom-nav-height) + var(--safe-area-bottom))';
-  page.style.background = 'var(--stable-night)';
   page.style.minHeight = '100vh';
   document.body.append(page);
   createRoot(page).render(
     <>
+      <PageBackground src="/images/bg-stable.webp" />
       <div style={{ ...standIn, position: 'sticky', top: 0, height: 'var(--roster-pin-top)' }} />
       <ToolsPage {...stable} isWholePage />
       <BrowserRouter>

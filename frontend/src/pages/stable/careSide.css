@@ -572,6 +572,11 @@
     background: Canvas;
   }
 
+  /* The folded strip's heart: filled like the words under it, not pale */
+  .care-side__left svg {
+    fill: currentColor;
+  }
+
   .care-counts dd::before {
     forced-color-adjust: none;
     background: CanvasText;
