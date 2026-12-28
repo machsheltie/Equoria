@@ -178,7 +178,10 @@ function finishedCoat(birthAppearance, sex) {
   if (missing.length > 0) {
     throw new Error(`birthAppearance is incomplete: ${missing.join(', ')}`);
   }
-  if (appearanceGenome.sexChromosomes !== sexChromosomesFor(sex)) {
+  // The record says the sex twice: on itself and, unless quarantined, on its genome.
+  const { genome } = appearanceGenome;
+  const said = [appearanceGenome.sexChromosomes, ...(genome ? [genome.sexChromosomes] : [])];
+  if (said.some(sexChromosomes => sexChromosomes !== sexChromosomesFor(sex))) {
     throw new Error('birthAppearance was made for another sex');
   }
   return coat;
