@@ -263,11 +263,14 @@ describe("creating a club in the Steward's Office", () => {
       await preparePost(staffRoute, owner.user, input, owner.device),
     ];
 
-    // Both are held at the name's own lock, so both have passed every check before it.
-    const answers = await raceUnderLock(
-      tx => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`clubName:${input.name}`}))`,
-      starters,
-    );
+    // The held transaction writes the name and deletes it again. A create cannot see that row, and
+    // cannot finish inserting the same name until the holder commits, so both are in flight at once.
+    // Without the name lock in createClubTx both would pass the "taken" check and one would fail
+    // (Equoria-r9gla: this test used to hold that lock itself and passed without it).
+    const answers = await raceUnderLock(async tx => {
+      const held = await tx.club.create({ data: input, select: { id: true } });
+      await tx.club.delete({ where: { id: held.id } });
+    }, starters);
 
     expect(answers.map(res => res.status).sort()).toEqual([200, 409]);
     expect(await clubsNamed(input.name)).toBe(1);

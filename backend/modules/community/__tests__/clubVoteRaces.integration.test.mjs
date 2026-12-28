@@ -1,6 +1,7 @@
 /**
  * Races on who leads a club (Equoria-eg6wa.1): the count of a President vote against a second
- * count, a hand-over, a member leaving, a vote, a candidacy and a club show.
+ * count, a hand-over, a member leaving, a vote, a candidacy and a club show. Also two joins of one
+ * player at once (Equoria-r9gla).
  *
  * Real database, real controllers, no mocks. A test holds one real row lock, starts the two
  * callers one at a time (each seen queued through pg_blocking_pids, not a timer), then releases:
@@ -17,7 +18,7 @@ import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { callController, clubVoteFixture } from '../../../__tests__/helpers/clubVoteFixture.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { blockedSessionPids, createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
-import { leaveClub, nominate, transferLeadership, vote } from '../controllers/clubController.mjs';
+import { joinClub, leaveClub, nominate, transferLeadership, vote } from '../controllers/clubController.mjs';
 import { decideClubElection } from '../services/clubElectionDecision.mjs';
 
 const origin = 'http://localhost:3000';
@@ -108,6 +109,22 @@ describe('two counts at once', () => {
 
     expect(outcomes).toEqual(['runoff', null]);
     expect(await f.runoffsOf(election)).toHaveLength(1);
+  }, 60_000);
+});
+
+describe('two joins of one player at once', () => {
+  it('make one membership, and tell the other they are already a member', async () => {
+    const { club } = await f.makeClub();
+    const joiner = await f.makePlayer('joiner');
+    const join = () => callController(joinClub, as(joiner, club.id));
+    // FOR UPDATE, not clubRow: a join's foreign key check does not wait for FOR NO KEY UPDATE.
+    const clubRowForUpdate = tx => tx.$queryRaw`SELECT "id" FROM "Club" WHERE "id" = ${club.id} FOR UPDATE`;
+
+    const answers = await inOrder(clubRowForUpdate, join, join);
+
+    expect(answers.map(answer => answer.status)).toEqual([201, 409]);
+    expect(answers[1].body).toEqual({ success: false, message: 'Already a member' });
+    expect(await prisma.clubMembership.count({ where: { clubId: club.id, userId: joiner.id } })).toBe(1);
   }, 60_000);
 });
 
