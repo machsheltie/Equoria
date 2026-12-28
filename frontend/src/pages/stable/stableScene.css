@@ -165,8 +165,14 @@
   text-underline-offset: 0.2em;
 }
 
+/* The quill stays beside a long name: the name wraps, not the quill */
+.stable-plate__title:has(.stable-plate__rename) {
+  flex-wrap: nowrap;
+}
+
 /* The quill after a name: quiet until it is looked for */
 .stable-plate__rename {
+  flex: none;
   align-self: center;
   width: 1.125rem;
   height: 1.125rem;
