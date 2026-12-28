@@ -12,7 +12,8 @@
  *   dam:  older than the hidden genetics records, so she has none; vet-tested;
  *   foal: theirs, one copy of Mushroom too, young enough for a birth card.
  *
- * Real app, real database, real auth; every row is this file's own.
+ * Real app, real database, real auth; every row is this file's own, the breed too: a made-up
+ * one, so that no real breed is tied to these genes. Every coat is handed over finished.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -31,6 +32,12 @@ const fixturePrefix = 'TestFixture-existingCoat-5xoej';
 const tag = randomBytes(4).toString('hex');
 const nameOf = label => `${fixturePrefix}-${label}-${tag}`;
 const pictureOf = label => `/images/breeds/fixture/${label}.webp`;
+const breedName = nameOf('breed');
+// Given outright: a made-up breed has no temperament or gait tables to roll them from.
+const rolled = {
+  temperament: 'Calm',
+  gaitScores: { walk: 50, trot: 50, canter: 50, gallop: 50, gaiting: null },
+};
 
 const plainGenes = {
   E_Extension: 'E/e',
@@ -160,7 +167,7 @@ beforeAll(async () => {
   ownerToken = owner.token;
   visitorToken = (await person('visitor')).token;
 
-  const breed = await prisma.breed.findUniqueOrThrow({ where: { name: 'Thoroughbred' } });
+  const breed = await prisma.breed.create({ data: { name: breedName } });
   const coatOf = label => ({
     name: nameOf(label),
     colorGenotype: genes[label],
@@ -170,6 +177,7 @@ beforeAll(async () => {
 
   const sire = await createHorse({
     ...coatOf('sire'),
+    ...rolled,
     sex: 'Stallion',
     age: 5,
     dateOfBirth: birthDateForAge(5),
@@ -181,6 +189,7 @@ beforeAll(async () => {
   // Written straight to the table: a horse from before the hidden records has none.
   const dam = await createTestHorse({
     ...coatOf('dam'),
+    breed: { connect: { id: breed.id } },
     sex: 'Mare',
     age: 6,
     userId: owner.user.id,
@@ -188,6 +197,7 @@ beforeAll(async () => {
   });
   const foal = await createHorse({
     ...coatOf('foal'),
+    ...rolled,
     sex: 'Filly',
     age: 0,
     dateOfBirth: birthDateForAge(0),
@@ -204,6 +214,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await prisma.horse.updateMany({ where: { name: nameOf('foal') }, data: { sireId: null, damId: null } });
   await cleanupTestData();
+  await prisma.breed.deleteMany({ where: { name: breedName } });
 }, 60000);
 
 describe('the horses are the ones described above', () => {
