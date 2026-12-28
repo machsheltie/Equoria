@@ -1,6 +1,7 @@
 /**
  * How many units an inventory record holds, and using one of them.
- * Shared by Glitter Spray and the grooming products (Equoria-7344q, Equoria-ool9i).
+ * Shared by Glitter Spray, the grooming products, herbs and the World shop shelves
+ * (Equoria-7344q, Equoria-ool9i, Equoria-pp0b6).
  */
 
 /**
@@ -15,7 +16,7 @@ export function usableUnits(record) {
   if (quantity === undefined) {
     return 1;
   }
-  return Number.isInteger(quantity) && quantity >= 1 ? quantity : 0;
+  return Number.isSafeInteger(quantity) && quantity >= 1 ? quantity : 0;
 }
 
 /**

@@ -11,6 +11,7 @@
 
 import prisma from '../../../../../packages/database/prismaClient.mjs';
 import { withRetryableTxMapping } from '../../../../utils/retryableTransaction.mjs';
+import { usableUnits } from '../../inventory/services/withoutOneItem.mjs';
 import { shelfGoodDefinition } from './shelfGoods.mjs';
 import {
   craftedInventoryRecord,
@@ -34,10 +35,9 @@ import {
  */
 function withoutOnePiece(inventory, index) {
   const record = inventory[index];
+  const units = usableUnits(record);
   const rest =
-    record.quantity > 1
-      ? [{ ...record, id: newRecordId(record.itemId), quantity: record.quantity - 1 }]
-      : [];
+    units > 1 ? [{ ...record, id: newRecordId(record.itemId), quantity: units - 1 }] : [];
   return [...inventory.slice(0, index), ...rest, ...inventory.slice(index + 1)];
 }
 
@@ -57,7 +57,8 @@ export async function listPiece({ sellerId, inventoryItemId, price }) {
   return withRetryableTxMapping(
     prisma.$transaction(async tx => {
       const inventory = await lockInventoryTx(tx, sellerId);
-      const asked = record => record?.id === inventoryItemId;
+      // A record that holds nothing is not a piece.
+      const asked = record => record?.id === inventoryItemId && usableUnits(record) > 0;
       // Two old records can share an id. Take the one no horse is wearing, if there is one.
       const free = inventory.findIndex(record => asked(record) && !isWorn(record));
       const index = free === -1 ? inventory.findIndex(asked) : free;

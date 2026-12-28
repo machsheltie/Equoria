@@ -8,6 +8,7 @@
 import prisma, { Prisma } from '../../../../../packages/database/prismaClient.mjs';
 import { withRetryableTxMapping } from '../../../../utils/retryableTransaction.mjs';
 import { tackCategoryLabel } from '../../tackShop/services/tackBonusLabels.mjs';
+import { usableUnits } from '../../inventory/services/withoutOneItem.mjs';
 import { tackEffectFields } from '../../tackShop/services/tackInventory.mjs';
 import { goodsAlwaysInView, shelfGoodDefinition } from './shelfGoods.mjs';
 import { inventoryOf } from './shelfInventory.mjs';
@@ -33,7 +34,8 @@ const offerFields = { id: true, price: true };
  *   anyone has listed it, an herb always, and stays there with `forSale: null` when it is sold out
  *   (Q-DESK-957 A).
  *   `forSale` is the cheapest piece that is not the viewer's, the one listed first at equal
- *   prices (Q-DESK-995 A). `sellable` is what the viewer owns that this shop takes.
+ *   prices (Q-DESK-995 A). `sellable` is what the viewer owns that this shop takes;
+ *   a record that holds nothing is left out.
  */
 export async function readShopShelves({ shop, viewerId }) {
   // One snapshot, so a piece on its way to the shelf is never in both lists or in neither.
@@ -96,7 +98,7 @@ export async function readShopShelves({ shop, viewerId }) {
 
   const sellable = inventoryOf(settings).flatMap(record => {
     const recipe = shelfGoodDefinition(record?.itemId);
-    return homeShopOf(recipe) === shop
+    return homeShopOf(recipe) === shop && usableUnits(record) > 0
       ? [
           {
             inventoryItemId: record.id,
