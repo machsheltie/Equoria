@@ -122,6 +122,10 @@ export {
   recordClassPrestigeTx,
   recordHorsePrestigeTx,
 } from './services/horsePrestige.mjs';
+// Equoria-1zgbx.1: the results a quarter's Prestige honors are judged on, and the rule, for naming
+// Prestige Clubs in community.
+export { latePrestigeResults, quarterPrestigeResults } from './services/quarterPrestigeResults.mjs';
+export { judgeQuarter, quarterlyPrestigeRulesVersion } from './rules/quarterlyPrestigeRules.mjs';
 // Equoria-jyf8c.5: ranks a horse had earned and was not given, for the nightly job.
 export { catchUpHorsePrestigeRanks } from './services/horsePrestigeRanks.mjs';
 export { generateMarkings } from './services/markingGenerationService.mjs';
