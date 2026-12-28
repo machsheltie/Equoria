@@ -25,10 +25,16 @@ const migrationsDir = resolve(here, '../../../../packages/database/prisma/migrat
 // The migration files wrap themselves in BEGIN/COMMIT; the test's own transaction replaces that.
 const withoutTransactionControl = sql => sql.replace(/^\s*(BEGIN|COMMIT);\s*$/gm, '');
 // A prepared statement takes one command, and a migration may hold several (Equoria-j6cg4 has two): run them in order.
-const statementsOf = sql =>
-  withoutTransactionControl(sql)
-    .split(/;[ \t]*\r?$/m)
-    .filter(statement => statement.replace(/^\s*--.*$/gm, '').trim() !== '');
+// A semicolon inside a $$ block does not end the statement (Equoria-0nmvf: its check is one DO block).
+const statementsOf = sql => {
+  const statements = [''];
+  for (const piece of withoutTransactionControl(sql).split(/;[ \t]*\r?$/m)) {
+    const statement = statements.pop() + piece;
+    const insideBlock = statement.split('$$').length % 2 === 0;
+    statements.push(...(insideBlock ? [`${statement};`] : [statement, '']));
+  }
+  return statements.filter(statement => statement.replace(/^\s*--.*$/gm, '').trim() !== '');
+};
 const readMigration = dir => readFileSync(join(migrationsDir, dir, 'migration.sql'), 'utf8');
 
 const setRowSql = 'UPDATE "breeds" SET "breedGeneticProfile" = $1::jsonb, "defaultTrait" = $2 WHERE "name" = $3';
