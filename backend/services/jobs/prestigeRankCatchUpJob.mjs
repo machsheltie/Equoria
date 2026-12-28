@@ -13,6 +13,7 @@
  */
 import { grantLaurelGold } from '../../modules/crafting/index.mjs';
 import { catchUpHorsePrestigeRanks } from '../../modules/horses/index.mjs';
+import logger from '../../utils/logger.mjs';
 
 /** What went wrong in one half of the job, naming the first horse; null when nothing did. */
 function problemOf(words, failed) {
@@ -21,6 +22,17 @@ function problemOf(words, failed) {
   }
   const [{ horseId, message }] = failed;
   return `${words}: ${failed.length}. First, horse ${horseId}: ${message}`;
+}
+
+/** What went wrong in the Laurel Gold half, also when it failed before its first horse. */
+async function laurelGoldProblem(input) {
+  try {
+    const { failed } = await grantLaurelGold(input);
+    return problemOf('Horses whose Laurel Gold could not be given', failed);
+  } catch (error) {
+    logger.error('[laurelGold] The run failed before its first horse', error);
+    return `Laurel Gold could not be given: ${error.message}`;
+  }
 }
 
 /**
@@ -35,10 +47,9 @@ export async function runPrestigeRankCatchUp(input) {
     return input.runPrestigeRankCatchUp();
   }
   const ranks = await catchUpHorsePrestigeRanks(input);
-  const laurelGold = await grantLaurelGold(input);
   const problems = [
     problemOf('Horses whose Prestige ranks could not be judged', ranks.failed),
-    problemOf('Horses whose Laurel Gold could not be given', laurelGold.failed),
+    await laurelGoldProblem(input),
   ].filter(Boolean);
   if (problems.length > 0) {
     throw new Error(problems.join('; '));
