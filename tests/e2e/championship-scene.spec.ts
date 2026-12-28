@@ -193,6 +193,7 @@ for (const { label, size, kind, name = 'Moonflower' } of [
   { label: 'standin-390', size: phone, kind: standIn },
   { label: 'unpainted-computer', size: computer, kind: unpainted },
   { label: 'unpainted-390', size: phone, kind: unpainted },
+  { label: 'unpainted-320-double', size: doubleText, kind: unpainted },
   { label: 'unpainted-sideways', size: sideways, kind: unpainted },
 ]) {
   test(`the scene opens at its top and its button is reached: ${label}`, async ({
@@ -232,6 +233,9 @@ for (const { label, size, kind, name = 'Moonflower' } of [
     console.log(`first view ${label}: scrolled ${first.top} of ${first.room} px`);
     await page.screenshot({ path: testInfo.outputPath(`scene-${label}.png`) });
     expect(first.top).toBe(0);
+    if (size === sideways) {
+      await expect(scene.locator('.championship-scene__plaque')).toBeInViewport({ ratio: 1 });
+    }
 
     // The keyboard has the button from the start; Tab brings it into sight.
     await page.keyboard.press('Tab');
