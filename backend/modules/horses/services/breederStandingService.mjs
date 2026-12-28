@@ -10,7 +10,8 @@
  * code may read them: they are recognition, not a benefit (Q-DESK-765).
  *
  * Locks: none on a horse, a show or a ledger row. Each breeder and breed is its own short
- * transaction, and its insert takes only the shared key locks on that player and that breed.
+ * transaction, which takes only the shared key locks on that player (before the ban is read) and
+ * on that breed (by the insert).
  */
 
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
@@ -73,11 +74,16 @@ async function readResults(tx, { userId, breedId }) {
  * named the first night after the ban ends, and keeps what they had (Q-DESK-1128 A). Two runs at
  * once both get here: the unique key lets one of them write.
  *
+ * The player is locked before the ban is read: a steward writes a ban under FOR UPDATE on that row
+ * (staffConductController runAction), so a ban still committing is waited for and then seen. The
+ * key lock is the one the insert takes anyway, so money actions on the player are not held up.
+ *
  * @returns {Promise<number>} how many were written now
  */
 const nameBreeder = ({ userId, breedId }) =>
   prisma.$transaction(
     async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR KEY SHARE`;
       if ((await bannedUserIds(tx, [userId])).has(userId)) {
         return 0;
       }

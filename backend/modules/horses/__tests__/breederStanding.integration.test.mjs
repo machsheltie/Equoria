@@ -290,8 +290,10 @@ describe('once each and for good', () => {
     await winners(again.breeder, again.breed, 1);
     expect(await run(again.breeder)).toEqual(none);
 
-    // Both runs have judged the breeder and queue on their row before either can finish.
-    const answers = await raceBehindLock(barrierClient, lockPlayer(raced.breeder), [
+    // Both runs have judged the breeder before either writes: the first to write waits on the
+    // breed's row, and the second waits on the first's row of the same standing.
+    const lockBreed = tx => tx.$queryRaw`SELECT "id" FROM "breeds" WHERE "id" = ${raced.breed.id} FOR UPDATE`;
+    const answers = await raceBehindLock(barrierClient, lockBreed, [
       () => run(raced.breeder),
       () => run(raced.breeder),
     ]);
@@ -303,7 +305,7 @@ describe('once each and for good', () => {
 
   it('names the other breeders when one fails, reports it, and makes it up the next night', async () => {
     const [failing, other] = [await breederWith(3), await breederWith(3)];
-    // The insert waits for this player's row, and there the database ends that statement.
+    // The run waits for this player's row, and there the database ends that statement.
     const barrier = await holdLock(barrierClient, lockPlayer(failing.breeder));
     const outcome = run(failing.breeder, other.breeder).catch(error => error);
     try {
