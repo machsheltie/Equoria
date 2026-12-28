@@ -168,4 +168,13 @@ test.describe('Prize history — four-state (Equoria-x6l44)', () => {
     await expect(page.getByTestId('stat-total-prize-money')).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId('prize-transaction-history')).toBeVisible({ timeout: 15000 });
   });
+
+  test('the shared drop-down paints its arrow (Equoria-nb0tr)', async ({ page }) => {
+    await page.goto('/prizes', { waitUntil: 'domcontentloaded' });
+    const dateRange = page.getByTestId('filter-date-range');
+    await expect(dateRange).toBeVisible({ timeout: 20000 });
+    // The browser drops an invalid background-image whole, leaving `none`.
+    await expect(dateRange).toHaveCSS('background-image', /^url\(.*svg.*\)$/);
+    await expect(dateRange).toHaveCSS('background-repeat', 'no-repeat');
+  });
 });
