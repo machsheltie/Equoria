@@ -7,7 +7,12 @@
  * on; a failed save keeps the scene and says so. Several wins follow one another in one scene.
  *
  * The horse stands in a drawn winners' yard inside a gilded arch, its rosette hung on the frame and its
- * name on the plaque below.
+ * name on the plaque below. Its picture is chosen as on the horse page (Q-DESK-984 C, 1051 A): a
+ * breed's picture standing in says so, and a breed not painted yet leaves the yard without a horse,
+ * the rosette in the middle of it, and says why.
+ *
+ * The scene opens at its top, so a low screen or large text shows the horse first. The one button
+ * has the keyboard all the same, and Tab brings it into sight.
  *
  * It waits for "While you were away" to be dismissed, see momentStage.
  */
@@ -31,43 +36,40 @@ import {
   GameDialogDescription,
   GameDialogTitle,
 } from '@/components/ui/game';
+import { useHorseStallPicture, type HorseStallPicture } from '@/hooks/useHorseStallPicture';
+import { focusInView } from '@/lib/focusInView';
 import { userMessageFor } from '@/lib/http/userMessage';
-import type { ChampionshipSceneView } from '@/lib/api/championshipScenes';
-import { crestInitial, useStallPicture } from '@/pages/stable-roster/stallPicture';
 import { CeremonyArch } from './CeremonyArch';
 import { GoldRibbon } from './GoldRibbon';
 import { setChampionshipSceneOpen, useRecapState } from './momentStage';
 import { WinnersGround } from './WinnersGround';
 import './championshipScene.css';
 
-function Winner({ scene }: { scene: ChampionshipSceneView }) {
-  const { src, isCutOut, handleError } = useStallPicture({
-    imageUrl: scene.imageUrl ?? undefined,
-    breed: scene.breed,
-  });
+function Winner({ picture }: { picture: HorseStallPicture }) {
+  const { src, onError } = picture;
   return (
-    <div className="championship-scene__winner">
+    <div
+      className={
+        src
+          ? 'championship-scene__winner'
+          : 'championship-scene__winner championship-scene__winner--empty'
+      }
+    >
       <div className="championship-scene__window">
         <span className="championship-scene__painting" aria-hidden="true" />
         <WinnersGround />
-        <span className="championship-scene__stand">
-          {src && isCutOut ? (
-            <>
-              <span className="championship-scene__shadow" aria-hidden="true" />
-              <img
-                className="championship-scene__horse"
-                src={src}
-                alt=""
-                draggable={false}
-                onError={handleError}
-              />
-            </>
-          ) : (
-            <span className="championship-scene__initial" aria-hidden="true">
-              {crestInitial(scene.horseName)}
-            </span>
-          )}
-        </span>
+        {src && (
+          <span className="championship-scene__stand">
+            <span className="championship-scene__shadow" aria-hidden="true" />
+            <img
+              className="championship-scene__horse"
+              src={src}
+              alt=""
+              draggable={false}
+              onError={onError}
+            />
+          </span>
+        )}
       </div>
       <CeremonyArch />
       <GoldRibbon className="championship-scene__ribbon" />
@@ -88,14 +90,24 @@ export function ChampionshipScene() {
     return () => setChampionshipSceneOpen(false);
   }, [open]);
 
-  // Continue is disabled while it saves, and a browser takes focus off a disabled button: give
-  // it back, for the retry or for the next horse.
-  const button = useRef<HTMLButtonElement>(null);
-  const saving = markSeen.isPending;
+  const picture = useHorseStallPicture(scene?.imageUrl, scene?.breed);
+
+  // A new horse is read from its top, however far down the last one's button was.
+  const content = useRef<HTMLDivElement>(null);
   const horseId = scene?.horseId;
   useEffect(() => {
-    if (!saving && horseId !== undefined) button.current?.focus();
-  }, [saving, horseId]);
+    if (content.current) content.current.scrollTop = 0;
+  }, [horseId]);
+
+  // The button has the keyboard from the start, without the screen scrolling down to it.
+  // Continue is disabled while it saves, and a browser takes focus off a disabled button: give
+  // it back, for the retry or for the next horse. After a refused save, show it and the reason.
+  const button = useRef<HTMLButtonElement>(null);
+  const saving = markSeen.isPending;
+  const refused = markSeen.isError && markSeen.variables === horseId;
+  useEffect(() => {
+    if (!saving && horseId !== undefined) button.current?.focus({ preventScroll: !refused });
+  }, [saving, horseId, refused]);
 
   // Escape and Back close the pop-up. It may stay open, for the next horse or for another try:
   // counting the closes gives Back its hold on the page again.
@@ -108,8 +120,9 @@ export function ChampionshipScene() {
   const onPress = (event: MouseEvent) => {
     if (event.detail <= 1) goOn();
   };
-  const onKeyDown = (event: ReactKeyboardEvent) => {
-    if (event.repeat && event.key !== 'Tab') event.preventDefault();
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === 'Tab') focusInView(event.currentTarget);
+    else if (event.repeat) event.preventDefault();
   };
 
   return (
@@ -124,7 +137,14 @@ export function ChampionshipScene() {
     >
       {scene && (
         <GameDialogContent
+          ref={content}
           hideCloseButton
+          // As the dialog opens, its content appears a moment after this component's effects
+          // have run, and its own focus would scroll down to the button.
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            button.current?.focus({ preventScroll: true });
+          }}
           className="championship-scene"
           onInteractOutside={(event) => event.preventDefault()}
           // A held Escape must not use up the next horse's scene.
@@ -134,7 +154,7 @@ export function ChampionshipScene() {
           data-testid="championship-scene"
         >
           <div className="championship-scene__stage">
-            <Winner key={scene.horseId} scene={scene} />
+            <Winner key={scene.horseId} picture={picture} />
             <div className="championship-scene__words" aria-live="polite">
               <div className="championship-scene__plaque">
                 <GameDialogTitle variant="ceremonial" className="championship-scene__name">
@@ -144,6 +164,7 @@ export function ChampionshipScene() {
               <GameDialogDescription className="championship-scene__event">
                 <span className="championship-scene__first">First Championship win</span>
                 <span>{scene.championshipName}</span>
+                {picture.note && <span className="championship-scene__note">{picture.note}</span>}
               </GameDialogDescription>
             </div>
             <div className="championship-scene__actions">
@@ -156,7 +177,7 @@ export function ChampionshipScene() {
               >
                 Continue
               </Button>
-              {markSeen.isError && markSeen.variables === scene.horseId && (
+              {refused && (
                 <InlineError
                   message={`${userMessageFor(markSeen.error).title}. Press Continue to try again.`}
                 />

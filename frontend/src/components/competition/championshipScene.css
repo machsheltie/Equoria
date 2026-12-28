@@ -209,15 +209,6 @@
     var(--duration-slow) backwards;
 }
 
-.championship-scene__initial {
-  display: block;
-  padding-bottom: 8cqh;
-  font-family: var(--font-announcer);
-  font-size: 30cqh;
-  line-height: 1;
-  color: var(--gold-light);
-}
-
 /* ── The frame ─────────────────────────────────────────────────────── */
 
 .championship-arch {
@@ -352,6 +343,17 @@
     top: 4%;
     left: 0;
   }
+}
+
+/* No picture of this horse yet: the yard stands ready, and the rosette has the place of honor. */
+.championship-scene__winner--empty .championship-scene__ribbon {
+  top: 16%;
+  left: 50%;
+  width: auto;
+  height: 64%;
+  translate: -50% 0;
+  filter: drop-shadow(0 8px 10px var(--horse-stall-cast))
+    drop-shadow(0 0 28px var(--horse-stall-lantern-glow));
 }
 
 .gold-ribbon__tail {
@@ -507,6 +509,14 @@
   overflow-wrap: anywhere;
   text-wrap: balance;
   text-shadow: 0 1px 8px var(--bg-deep-space);
+}
+
+/* Why the picture is a stand-in, or why there is none. */
+.championship-scene__note {
+  max-width: 34ch;
+  margin-top: 6px;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
 }
 
 .championship-scene__first {
