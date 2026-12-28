@@ -139,6 +139,21 @@ describe('transferUserMoneyOrThrow conserves money between two players (Equoria-
     expect(received.metadata).toEqual({ test: 'e7tgc3', counterpartyId: payer.id });
   });
 
+  it('gives the payee exactly `payeeMetadata` when it is named, so their row does not say who paid', async () => {
+    const [payer, payee] = await makePair(1000, 1000);
+    for (const payeeMetadata of [{}, { note: 'own' }]) {
+      await prisma.$transaction(tx =>
+        transferUserMoneyOrThrow(tx, transferArgs(payer.id, payee.id, 300, { payeeMetadata })),
+      );
+    }
+
+    const rows = await ledgerOf([payer.id, payee.id]);
+    const metadataOf = id => rows.filter(row => row.userId === id).map(row => row.metadata);
+    expect(metadataOf(payee.id)).toHaveLength(2);
+    expect(metadataOf(payee.id)).toEqual(expect.arrayContaining([{}, { note: 'own' }]));
+    expect(metadataOf(payer.id)).toEqual(Array(2).fill({ test: 'e7tgc3', counterpartyId: payee.id }));
+  });
+
   it('pays when the balance is exactly the amount', async () => {
     const [payer, payee] = await makePair(250, 0);
 
