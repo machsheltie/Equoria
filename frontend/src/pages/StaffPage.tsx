@@ -209,7 +209,8 @@ function PayAction({
         pending={pending}
         data-testid={testId}
       >
-        {label} · {coins(line.amountDue)} EQ
+        {label} · {coins(line.amountDue)}
+        {'\u00a0'}EQ
       </Button>
       {line.paidThisWeek ? (
         <p className="mt-1 flex items-center gap-1.5 text-[var(--status-success)] sm:justify-end">
