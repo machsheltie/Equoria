@@ -64,7 +64,16 @@ function layoutProblems(area: Locator) {
   return area.evaluate((root) => {
     const problems: string[] = [];
     const wider = document.documentElement.scrollWidth - document.documentElement.clientWidth;
-    if (wider > 0) problems.push(`the page scrolls sideways by ${wider}px`);
+    if (wider > 0) {
+      // Name the outermost things that stick out, so a failure says where to look.
+      const sticksOut = (el: Element) =>
+        el.getBoundingClientRect().right > document.documentElement.clientWidth + 1;
+      const culprits = Array.from(document.body.querySelectorAll('*'))
+        .filter((el) => sticksOut(el) && !(el.parentElement && sticksOut(el.parentElement)))
+        .slice(0, 4)
+        .map((el) => `${el.tagName}.${el.getAttribute('class')} "${el.textContent?.slice(0, 40)}"`);
+      problems.push(`the page scrolls sideways by ${wider}px: ${culprits.join(' | ')}`);
+    }
     const words = (el: Element) => el.textContent || el.getAttribute('aria-label') || el.tagName;
     const shown = Array.from(
       root.querySelectorAll<HTMLElement>('h2, h3, p, span, label, button, input')
