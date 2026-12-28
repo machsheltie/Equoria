@@ -10,11 +10,12 @@
  * gaps, rows that link into the game), the owner's letters and her large
  * seasonal-event format (kicker, Basteleur title, captioned tiles, signature),
  * the neutral "Equoria Staff" signature once an author's account is gone,
- * walking further back, and the staff-only desk link.
+ * walking further back, keeping what is shown when a later read fails
+ * (Equoria-9u1qi), and the staff-only desk link.
  */
 
 import React from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, afterEach } from 'vitest';
 import { http, HttpResponse, delay } from 'msw';
@@ -64,7 +65,7 @@ function stubFeed(handler: (before: string | null) => NewsPageData | Response | 
 
 function renderNews(role: 'user' | 'admin' = 'user') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <MockAuthProvider userOverrides={{ role }}>
         <BrowserRouter>
@@ -73,6 +74,7 @@ function renderNews(role: 'user' | 'admin' = 'user') {
       </MockAuthProvider>
     </QueryClientProvider>
   );
+  return { ...view, queryClient };
 }
 
 afterEach(() => {
@@ -323,6 +325,69 @@ describe('NewsPage — the Night Road', () => {
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Walk further back' })).not.toBeInTheDocument()
     );
+  });
+});
+
+describe('NewsPage — a later read that fails (Equoria-9u1qi)', () => {
+  const failed = () => HttpResponse.json({ success: false, message: 'boom' }, { status: 500 });
+
+  it('keeps the news shown when an older page fails, and walking back again loads it', async () => {
+    let olderCalls = 0;
+    stubFeed((before) => {
+      if (!before) {
+        return page({
+          items: [entry({ title: 'Tonight’s news' })],
+          nextCursor: '1792728120000.7',
+        });
+      }
+      olderCalls += 1;
+      return olderCalls === 1
+        ? failed()
+        : page({
+            items: [
+              entry({
+                title: 'An older night',
+                gameDate: '2026-10-01',
+                publishAt: '2026-10-01T04:02:00.000Z',
+              }),
+            ],
+            ahead: null,
+          });
+    });
+    renderNews();
+
+    await screen.findByText('Tonight’s news');
+    await userEvent.click(screen.getByRole('button', { name: 'Walk further back' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      "Earlier nights didn't load. Something went wrong on our end. Try again in a moment."
+    );
+    expect(screen.getByText('Tonight’s news')).toBeInTheDocument();
+    expect(screen.queryByText(/the news didn't arrive/i)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Walk further back' }));
+    expect(await screen.findByText('An older night')).toBeInTheDocument();
+    expect(screen.getByText('Tonight’s news')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(olderCalls).toBe(2);
+  });
+
+  it('keeps the news shown when reading it again fails', async () => {
+    let calls = 0;
+    stubFeed(() => {
+      calls += 1;
+      return calls === 1 ? page({ items: [entry({ title: 'Tonight’s news' })] }) : failed();
+    });
+    const { queryClient } = renderNews();
+
+    await screen.findByText('Tonight’s news');
+    await act(() => queryClient.refetchQueries());
+    await waitFor(() => expect(queryClient.getQueryCache().getAll()[0].state.status).toBe('error'));
+
+    expect(screen.getByText('Tonight’s news')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(calls).toBe(2);
   });
 });
 
