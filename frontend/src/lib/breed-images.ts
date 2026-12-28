@@ -52,14 +52,30 @@ const colorPictureFolders = new Map([
   ['adaev', '/images/breeds/adaev'],
   ['aegidienberger', '/images/breeds/aegidienberger'],
   ['akhal-teke', '/images/breeds/akhal-teke'],
+  ['albanian', '/images/breeds/albanian'],
+  ['altai', '/images/breeds/altai'],
   ['alter real', '/images/breeds/alterReal'],
+  ['altwürttemberger', '/images/breeds/altwurttemberger'],
+  ['american bashkir curly', '/images/breeds/americanBashkirCurly'],
+  ['american belgian draft', '/images/breeds/americanBelgianDraft'],
+  ['american cream draft', '/images/breeds/americanCreamDraft'],
+  ['american indian horse', '/images/breeds/americanIndianHorse'],
+  ['american miniature horse', '/images/breeds/americanMiniatureHorse'],
+  ['american paint horse', '/images/breeds/americanPaintHorse'],
+  ['american quarter horse', '/images/breeds/americanQuarterHorse'],
   ['american saddlebred', '/images/breeds/american_saddlebred'],
   ['hackney pony', '/images/breeds/hackneyPony'],
   ['morgan', '/images/breeds/morgan'],
 ]);
 
-/** Painted breeds with no Standard Bay (no Abaga carries bay): the color shown in its place. */
-const colorPicturesWithoutBay = new Map([['abaga', 'standardsealbrown']]);
+/**
+ * Painted breeds with no Standard Bay painting (no Abaga carries bay; the American Cream
+ * Draft is painted in its two champagnes): the color shown in its place.
+ */
+const colorPicturesWithoutBay = new Map([
+  ['abaga', 'standardsealbrown'],
+  ['american cream draft', 'goldchampagne'],
+]);
 
 /**
  * The one picture that stands for a breed painted in every color, its Standard Bay

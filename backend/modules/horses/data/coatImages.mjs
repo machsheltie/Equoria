@@ -65,15 +65,14 @@ const duns = [
   'Smoky Cream Dun',
   'Smoky Grulla',
 ];
-/** The Alter Real's White Grey has not been painted yet. */
-const greysButWhite = [
+const greys = [
   'Dapple Grey',
   'Fleabitten Grey',
   'Light Dapple Grey',
   'Rose Grey',
   'Steel Grey',
+  'White Grey',
 ];
-const greys = [...greysButWhite, 'White Grey'];
 const palominos = [
   'Chocolate Palomino',
   'Classic Palomino',
@@ -142,6 +141,63 @@ const silverChampagnes = [
   'Silver Sable Cream Champagne',
 ];
 
+const champagneDuns = [
+  'Amber Champagne Dun',
+  'Amber Cream Dun Champagne',
+  'Classic Champagne Dun',
+  'Classic Champagne Roan',
+  'Classic Cream Dun Champagne',
+  'Gold Champagne Dun',
+  'Gold Cream Dun Champagne',
+  'Ivory Dun Champagne',
+  'Sable Champagne Dun',
+  'Sable Cream Dun Champagne',
+];
+const silverChampagneDuns = [
+  'Silver Amber Cream Dun Champagne',
+  'Silver Amber Dun Champagne',
+  'Silver Classic Cream Dun Champagne',
+  'Silver Classic Dun Champagne',
+  'Silver Ivory Dun Champagne',
+  'Silver Sable Cream Dun Champagne',
+  'Silver Sable Dun Champagne',
+];
+const pearls = [
+  'Amber Champagne Pearl',
+  'Amber Cream Pearl Champagne',
+  'Bay Pearl',
+  'Bay Pearl Dun',
+  'Black Pearl',
+  'Black Pearl Dun',
+  'Black Pearl Roan',
+  'Buckskin Pearl',
+  'Chestnut Pearl',
+  'Chestnut Pearl Dun',
+  'Chestnut Pearl Roan',
+  'Classic Champagne Pearl',
+  'Classic Cream Pearl Champagne',
+  'Cremello Pearl',
+  'Gold Champagne Pearl',
+  'Gold Cream Pearl Champagne',
+  'Palomino Pearl',
+  'Perlino Pearl',
+  'Sable Champagne Pearl',
+  'Sable Cream Pearl Champagne',
+  'Seal Brown Pearl Cream',
+  'Seal Pearl',
+  'Seal Pearl Dun',
+  'Seal Perlino Pearl',
+  'Silver Bay Pearl',
+  'Silver Black Pearl',
+  'Smoky Black Pearl',
+  'Smoky Cream Pearl',
+  'Wild Amber Champagne Pearl',
+  'Wild Amber Cream Champagne Pearl',
+  'Wild Bay Pearl',
+  'Wild Buckskin Pearl',
+  'Wild Perlino Pearl',
+];
+
 const everyPlainColor = [
   ...bays,
   ...blacks,
@@ -154,6 +210,18 @@ const everyPlainColor = [
 ];
 const everyDunAndRoan = [...everyPlainColor, ...duns, ...roans];
 const everySilver = [...everyDunAndRoan, ...silvers, ...silverDunsAndRoans];
+/** The American Bashkir Curly and the American Indian Horse. */
+const everyChampagne = [
+  ...everySilver,
+  ...champagnes,
+  ...silverChampagnes,
+  ...champagneDuns,
+  ...silverChampagneDuns,
+];
+/** The American Paint Horse and the American Quarter Horse. */
+const everyPearl = [...everyChampagne, ...pearls];
+/** The Albanian and the Altwürttemberger. */
+const solidsAndGreys = [...bays, ...blacks, ...chestnuts, ...greys, ...seals];
 
 /** Blood Bay -> bloodbay.webp */
 function pictureOf(colorName) {
@@ -184,13 +252,96 @@ export const coatImages = Object.freeze({
   Adaev: paintedBreed('/images/breeds/adaev', everyDunAndRoan),
   Aegidienberger: paintedBreed('/images/breeds/aegidienberger', everySilver),
   'Akhal-Teke': paintedBreed('/images/breeds/akhal-teke', everyPlainColor),
-  'Alter Real': paintedBreed('/images/breeds/alterReal', [
+  Albanian: paintedBreed('/images/breeds/albanian', solidsAndGreys),
+  Altai: paintedBreed('/images/breeds/altai', [
+    ...solidsAndGreys,
+    'Bay Dun',
+    'Grulla',
+    'Red Dun',
+    'Seal Dun',
+    ...plainRoans,
+    'Bay Dun Roan',
+    'Grulla Roan',
+    'Red Dun Roan',
+  ]),
+  'Alter Real': paintedBreed('/images/breeds/alterReal', solidsAndGreys),
+  Altwürttemberger: paintedBreed('/images/breeds/altwurttemberger', solidsAndGreys),
+  'American Bashkir Curly': paintedBreed('/images/breeds/americanBashkirCurly', everyChampagne),
+  'American Belgian Draft': paintedBreed('/images/breeds/americanBelgianDraft', [
     ...bays,
     ...blacks,
     ...chestnuts,
-    ...greysButWhite,
+    ...plainRoans,
     ...seals,
   ]),
+  'American Cream Draft': paintedBreed('/images/breeds/americanCreamDraft', [
+    'Gold Champagne',
+    'Gold Cream Champagne',
+  ]),
+  'American Indian Horse': paintedBreed('/images/breeds/americanIndianHorse', everyChampagne),
+  'American Miniature Horse': paintedBreed('/images/breeds/americanMiniatureHorse', [
+    ...bays,
+    ...blacks,
+    ...buckskins,
+    ...chestnuts,
+    'Smoky Black',
+    ...greys,
+    ...palominos,
+    ...seals,
+    'Bay Dun',
+    'Dunalino',
+    'Dunskin',
+    'Grulla',
+    'Red Dun',
+    'Seal Brown Dunskin',
+    'Seal Dun',
+    'Smoky Grulla',
+    ...plainRoans,
+    'Bay Dun Roan',
+    'Buckskin Roan',
+    'Grulla Roan',
+    'Palomino Roan',
+    'Red Dun Roan',
+    'Silver Bay',
+    'Silver Black',
+    'Silver Buckskin',
+    'Silver Seal',
+    'Silver Smoky Black',
+    ...silverDunsAndRoans,
+    'Amber Champagne',
+    'Amber Cream Champagne',
+    'Classic Champagne',
+    'Classic Cream Champagne',
+    'Gold Champagne',
+    'Gold Cream Champagne',
+    'Sable Champagne',
+    'Sable Cream Champagne',
+    'Wild Amber Champagne',
+    'Wild Amber Cream Champagne',
+    'Silver Amber Champagne',
+    'Silver Amber Cream Champagne',
+    'Silver Classic Champagne',
+    'Silver Classic Cream Champagne',
+    'Silver Sable Champagne',
+    'Silver Sable Cream Champagne',
+    'Amber Champagne Dun',
+    'Amber Cream Dun Champagne',
+    'Classic Champagne Dun',
+    'Classic Champagne Roan',
+    'Classic Cream Dun Champagne',
+    'Gold Champagne Dun',
+    'Gold Cream Dun Champagne',
+    'Sable Champagne Dun',
+    'Sable Cream Dun Champagne',
+    'Silver Amber Cream Dun Champagne',
+    'Silver Amber Dun Champagne',
+    'Silver Classic Cream Dun Champagne',
+    'Silver Classic Dun Champagne',
+    'Silver Sable Cream Dun Champagne',
+    'Silver Sable Dun Champagne',
+  ]),
+  'American Paint Horse': paintedBreed('/images/breeds/americanPaintHorse', everyPearl),
+  'American Quarter Horse': paintedBreed('/images/breeds/americanQuarterHorse', everyPearl),
   'American Saddlebred': paintedBreed(
     '/images/breeds/american_saddlebred',
     [
