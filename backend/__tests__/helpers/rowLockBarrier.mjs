@@ -244,9 +244,12 @@ export async function holdLock(client, lock) {
  */
 export async function raceBehindLock(client, lock, senders) {
   const barrier = await holdLock(client, lock);
-  // A supertest request is thenable, not a Promise; Promise.resolve starts it.
-  const inFlight = senders.map(send => Promise.resolve(send()));
+  let inFlight;
   try {
+    // A supertest request is thenable, not a Promise; Promise.resolve starts it. Inside the try: a
+    // sender that throws must not leave the row locked, or the file's clean-up hangs behind it and
+    // the teardown failure hides every test result ("0 total", Equoria-li9s4.2).
+    inFlight = senders.map(send => Promise.resolve(send()));
     await barrier.waitForQueued(senders.length);
   } finally {
     await barrier.release();
