@@ -419,6 +419,7 @@ button.stable-pill {
   display: flex;
   gap: 0.3125rem;
   padding: 0.5rem 0.625rem;
+  background: var(--stable-bar-ground); /* one ground with the pinned row under it */
 }
 
 .stable-find .stable-search {
@@ -436,12 +437,7 @@ button.stable-pill {
   .stable-bar {
     row-gap: 0.5rem;
     padding: 0 0.625rem 0.5rem;
-    background: linear-gradient(
-      transparent,
-      var(--stable-bar-ground) 1.25rem,
-      var(--stable-bar-ground) 92%,
-      transparent
-    );
+    background: linear-gradient(var(--stable-bar-ground) 92%, transparent);
   }
 
   .stable-summary {
