@@ -240,6 +240,8 @@ describe('Equoria-6euf8: pregnant mare feed coverage improves foal traits and bi
       lastFedDate: new Date(Date.now() - 8 * dayMs), // Fair hunger -> allows multiple catch-up feeds today
       hungerSince: new Date(Date.now() - 8 * dayMs),
       equippedFeedType: 'elite',
+      // Bred today: only her seven Eastern days count (BF-13-FINAL, Equoria-t7nit).
+      inFoalSinceDate: new Date(),
       pregnancyFeedingsByTier: {},
     });
 

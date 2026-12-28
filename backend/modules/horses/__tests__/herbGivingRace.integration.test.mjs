@@ -65,7 +65,8 @@ describe('a mare who foals while her feeding waits', () => {
       const sire = await horse(owner, { sex: 'Stallion' });
       const mare = await horse(owner, {
         equippedFeedType: 'performance',
-        inFoalSinceDate: daysAgo(8),
+        // Her seventh day, the last that counts (BF-13-FINAL, Equoria-t7nit).
+        inFoalSinceDate: daysAgo(6),
         pregnancySireId: sire.id,
         pregnancyFeedingsByTier: { performance: 6 },
       });

@@ -162,7 +162,8 @@ describe('feedHorse — in-foal feed conservation, exact equality (Equoria-qi1ns
         userId: user.id,
         healthStatus: 'Good',
         equippedFeedType: 'basic',
-        inFoalSinceDate: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000),
+        // Bred today: only her seven Eastern days count (BF-13-FINAL, Equoria-t7nit).
+        inFoalSinceDate: new Date(),
         pregnancySireId: sire.id,
         pendingFoalName: `TestFixture-Qi1nsFoal_${ts}`,
         lastFedDate: null,

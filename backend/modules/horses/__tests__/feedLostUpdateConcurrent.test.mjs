@@ -225,7 +225,8 @@ describe('feedHorse — atomic-triple lost-update under concurrency (Equoria-kv2
         healthStatus: 'Good',
         equippedFeedType: feedTier,
         // In foal so each successful feed bumps pregnancyFeedingsByTier.
-        inFoalSinceDate: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000),
+        // Bred today: only her seven Eastern days count (BF-13-FINAL, Equoria-t7nit).
+        inFoalSinceDate: new Date(),
         pregnancySireId: sire.id,
         pendingFoalName: `TestFixture-Kv2gzFoal_${ts}`,
         // Never fed → first feed is not gated by alreadyFedToday.
