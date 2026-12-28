@@ -69,6 +69,12 @@
  * Light, standard and dark (Equoria-2zivy; owner rulings Q-DESK-810 and 2026-12-22, every shade; they authorise changing
  * the shade table this test reads). Old contract: Silver Seal, Silver Smoky Black and the seven Silver champagnes had older
  * words. New contract: light, standard and dark; the colors are as common as they were.
+ *
+ * Brindle (Equoria-nmnbp; owner ruling Q-DESK-1207 B with Q-DESK-946 C, the
+ * Quarab carries everything its two parents carry; it authorises changing this test). Old contract: this
+ * breed is never brindle. New contract: extremely rarely it is. Brindle replaces the coat name of a horse that is not white, so
+ * on the whole stream every coat and family that is not gray or white is 0.995 of what it was, and no tolerance moves. The
+ * forced streams keep Brindle off, as they keep Gray and White off, so their shares stand.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -112,6 +118,7 @@ const deviationsInTolerance = (percent, count, cap) =>
 const gray = { 'g/g': 1 };
 const noWhite = { 'w/w': 1 };
 const noSilver = { 'n/n': 1 };
+const noBrindle = { 'n/n': 1 };
 const streams = {
   whole: { rolls: 1000000, seeds: [20261901, 20261902], forced: {} },
   rare: {
@@ -126,6 +133,7 @@ const streams = {
       Rn_Roan: { 'rn/rn': 0.5, 'Rn/rn': 0.5 },
       Ch_Champagne: { 'n/n': 0.5, 'Ch/n': 0.5 },
       Prl_Pearl: { 'n/n': 0.5, 'n/prl': 0.5 },
+      BR1_Brindle1: noBrindle,
     },
   },
   seal: {
@@ -143,6 +151,7 @@ const streams = {
       Rn_Roan: { 'rn/rn': 1 },
       Ch_Champagne: { 'n/n': 1 },
       Prl_Pearl: { 'n/n': 1 },
+      BR1_Brindle1: noBrindle,
     },
   },
   silver: {
@@ -157,11 +166,12 @@ const streams = {
       Rn_Roan: { 'rn/rn': 0.5, 'Rn/rn': 0.5 },
       Ch_Champagne: { 'n/n': 0.5, 'Ch/n': 0.5 },
       Prl_Pearl: { 'n/n': 0.5, 'n/prl': 0.5 },
+      BR1_Brindle1: noBrindle,
     },
   },
 };
 
-const neverFlags = ['hasTobiano', 'isAppaloosa', 'isBrindle'];
+const neverFlags = ['hasTobiano', 'isAppaloosa'];
 
 const forcedProfile = (profile, forced) => {
   const copy = JSON.parse(JSON.stringify(profile));
@@ -234,12 +244,13 @@ describe('Quarab coat colors (Equoria-zztft, Q-DESK-946 C)', () => {
       const union = new Set([...quarterHorse.allowedAlleles[locus], ...(arabian.allowedAlleles[locus] ?? [])]);
       expect([locus, [...profile.allowedAlleles[locus]].sort()]).toEqual([locus, [...union].sort()]);
     }
-    // Neither parent carries Tobiano, Leopard Complex, Pattern 1, Brindle or Mushroom: the Quarab has none.
+    // Neither parent carries Tobiano, Leopard Complex, Pattern 1 or Mushroom: the Quarab has none. Brindle comes from the
+    // Quarter Horse (Equoria-nmnbp, Q-DESK-1207 B with Q-DESK-946 C); before that ruling neither parent carried it.
     // Silver comes from the Quarter Horse (Equoria-0r2eu): one copy only is listed.
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp']);
     expect(profile.allowedAlleles.Z_Silver).toEqual(['n/n', 'Z/n']);
-    expect(profile.allowedAlleles.BR1_Brindle1).toEqual(['n/n']);
+    expect(profile.allowedAlleles.BR1_Brindle1).toEqual(['n/n', 'br1/n']);
   });
 
   it('adds no lethal genetics: no allowed pair is lethal or disallowed, and the Quarter Horse W4/W4 rule is kept', () => {
@@ -266,6 +277,7 @@ describe('Quarab coat colors (Equoria-zztft, Q-DESK-946 C)', () => {
       SB1_Sabino1: ['SB1/n'],
       SW_SplashWhite: ['SW1/n', 'SW2/n', 'SW3/n', 'SW6/n'],
       Prl_Pearl: ['n/prl'],
+      BR1_Brindle1: ['br1/n'],
     };
     for (const [locus, pairs] of Object.entries(rareWeights)) {
       for (const pair of pairs) {
@@ -311,7 +323,7 @@ describe('Quarab coat colors (Equoria-zztft, Q-DESK-946 C)', () => {
     }
   });
 
-  it('rolls Frame, Sabino and Splash at their shares of founders that are not white, and never Tobiano, Appaloosa or Brindle', () => {
+  it('rolls Frame, Sabino, Splash and Brindle at their shares of founders that are not white, and never Tobiano or Appaloosa', () => {
     for (const [flag, percent] of flagShares) {
       near(flag, ((whole.flags.get(flag) ?? 0) / whole.rolls) * 100, percent, whole.rolls, familyCap);
     }
@@ -322,6 +334,9 @@ describe('Quarab coat colors (Equoria-zztft, Q-DESK-946 C)', () => {
         0,
         0,
       ]);
+    }
+    for (const stream of [rare, silver, seal]) {
+      expect(stream.flags.has('isBrindle')).toBe(false);
     }
   });
 

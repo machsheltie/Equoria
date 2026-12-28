@@ -456,9 +456,10 @@ describe('the name follows the genes', () => {
   });
 
   it('a brindle foal is named for its brindle, whatever its base color', () => {
-    const { sire, dam } = founderPair('Noriker horse', 0x292);
+    // Equoria-nmnbp (owner ruling Q-DESK-1207 B): the Noriker is no longer brindle and the Quarter Horse is.
+    const { sire, dam } = founderPair('American Quarter Horse', 0x292);
     const pair = { sire: olderHorse(sire, {}), dam: olderHorse(dam, { BR1_Brindle1: 'BR1/n' }) };
-    const foals = foalsOf('Noriker horse', pair, 20, 0x293);
+    const foals = foalsOf('American Quarter Horse', pair, 20, 0x293);
     foals.forEach(expectNew);
     const brindles = foals.filter(({ phenotype }) => phenotype.isBrindle);
     expect(brindles.length).toBeGreaterThan(0);

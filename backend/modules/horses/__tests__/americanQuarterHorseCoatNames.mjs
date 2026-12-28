@@ -6,7 +6,7 @@
 export const families = [
   {
     label: 'Dun',
-    percent: 7.55923,
+    percent: 7.521434,
     names: [
       'Bay Dun',
       'Cremello Dun',
@@ -23,7 +23,7 @@ export const families = [
   },
   {
     label: 'Pearl',
-    percent: 0.2047871,
+    percent: 0.2037632,
     names: [
       'Bay Pearl',
       'Bay Pearl Dun',
@@ -51,7 +51,7 @@ export const families = [
   { label: 'White', percent: 1.0, names: ['Dominant White Sabino'] },
   {
     label: 'Roan',
-    percent: 6.22354,
+    percent: 6.192422,
     names: [
       'Bay Dun Roan',
       'Bay Roan',
@@ -67,7 +67,7 @@ export const families = [
   },
   {
     label: 'Champagne',
-    percent: 1.377597,
+    percent: 1.370709,
     names: [
       'Amber Champagne',
       'Amber Champagne Dun',
@@ -104,7 +104,7 @@ export const families = [
   },
   {
     label: 'Chestnut',
-    percent: 31.43606,
+    percent: 31.27888,
     names: [
       'Dark Chestnut',
       'Golden Chestnut',
@@ -116,7 +116,7 @@ export const families = [
   },
   {
     label: 'Palomino',
-    percent: 6.090885,
+    percent: 6.060431,
     names: [
       'Chocolate Palomino',
       'Classic Palomino',
@@ -128,12 +128,12 @@ export const families = [
   },
   {
     label: 'Double Cream',
-    percent: 1.610935,
+    percent: 1.60288,
     names: ['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'],
   },
   {
     label: 'Silver',
-    percent: 0.2250512,
+    percent: 0.2239259,
     names: [
       'Silver Amber Champagne',
       'Silver Amber Cream Champagne',
@@ -167,11 +167,11 @@ export const families = [
       'Silver Smoky Cream',
     ],
   },
-  { label: 'Black', percent: 12.35516, names: ['Fading Black', 'Nonfading Black'] },
-  { label: 'Smoky Black', percent: 2.39387, names: ['Smoky Black'] },
+  { label: 'Black', percent: 12.29338, names: ['Fading Black', 'Nonfading Black'] },
+  { label: 'Smoky Black', percent: 2.381901, names: ['Smoky Black'] },
   {
     label: 'Bay',
-    percent: 16.23999,
+    percent: 16.15879,
     names: [
       'Blood Bay',
       'Copper Bay',
@@ -184,7 +184,7 @@ export const families = [
   },
   {
     label: 'Buckskin',
-    percent: 3.146575,
+    percent: 3.130842,
     names: [
       'Buttermilk Buckskin',
       'Classic Buckskin',
@@ -195,7 +195,7 @@ export const families = [
   },
   {
     label: 'Seal Brown',
-    percent: 2.683728,
+    percent: 2.670309,
     names: [
       'Black Seal Brown',
       'Chocolate Seal Brown',
@@ -205,7 +205,7 @@ export const families = [
       'Standard Seal Brown',
     ],
   },
-  { label: 'Seal Buckskin', percent: 0.5225979, names: ['Seal Buckskin'] },
+  { label: 'Seal Buckskin', percent: 0.5199849, names: ['Seal Buckskin'] },
 ];
 
 export const sealRolling = [
@@ -237,6 +237,7 @@ export const sealRolling = [
 ];
 
 export const allRollingNames = [
+  'Brindle',
   'Amber Champagne',
   'Amber Champagne Dun',
   'Amber Champagne Pearl',

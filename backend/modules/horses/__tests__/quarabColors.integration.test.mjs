@@ -206,13 +206,20 @@ const replayedShades = {
   'Silver Ivory Champagne': { ice: 0.5, peachy: 0.5 },
   'Dominant White': { white: 1 },
 };
+// Equoria-nmnbp (owner rulings Q-DESK-1207 B and Q-DESK-946 C; they authorise changing this test). Old contract: these
+// migrations leave today's brindle gene. New contract: a later migration lets the breed carry it, so these leave it absent.
 const replayed = {
   ...profile,
-  allowedAlleles: { ...profile.allowedAlleles, A_Agouti: ['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a'] },
+  allowedAlleles: {
+    ...profile.allowedAlleles,
+    A_Agouti: ['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a'],
+    BR1_Brindle1: ['n/n'],
+  },
   shadeBias: replayedShades,
   alleleWeights: {
     ...profile.alleleWeights,
     A_Agouti: { 'a/a': 0.25, 'A/a': 0.36, 'A/A': 0.192, 'A/At': 0.096, 'At/At': 0.012, 'At/a': 0.09 },
+    BR1_Brindle1: { 'n/n': 1 },
   },
 };
 

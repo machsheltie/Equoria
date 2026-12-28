@@ -123,6 +123,11 @@
  *   sabino shown      0.4955  0.030 (4.2 sd; worst 0.0109, 1.6 sd)
  *   W20/w                  5  0.092 (4.2 sd; worst 0.0208, 1.0 sd)
  *   splash shown     16.3515  0.155 (4.2 sd; worst 0.0636, 1.7 sd)
+ *
+ * Brindle (Equoria-nmnbp; owner ruling Q-DESK-1207 B; it authorises changing this test). Old contract: this
+ * breed is never brindle. New contract: extremely rarely it is. Brindle replaces the coat name of a horse that is not white, so
+ * on the whole stream every coat and family that is not gray or white is 0.995 of what it was, and no tolerance moves. The
+ * forced streams keep Brindle off, as they keep Gray and White off, so their shares stand.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -174,6 +179,7 @@ const streams = {
       Rn_Roan: { 'rn/rn': 0.5, 'Rn/rn': 0.5 },
       Ch_Champagne: { 'n/n': 0.5, 'Ch/n': 0.5 },
       Prl_Pearl: { 'n/n': 0.5, 'n/prl': 0.25, 'prl/prl': 0.25 },
+      BR1_Brindle1: { 'n/n': 1 },
     },
   },
   silver: {
@@ -188,6 +194,7 @@ const streams = {
       Rn_Roan: { 'rn/rn': 0.5, 'Rn/rn': 0.5 },
       Ch_Champagne: { 'n/n': 0.5, 'Ch/n': 0.5 },
       Prl_Pearl: { 'n/n': 0.5, 'n/prl': 0.25, 'prl/prl': 0.25 },
+      BR1_Brindle1: { 'n/n': 1 },
     },
   },
   seal: {
@@ -205,11 +212,12 @@ const streams = {
       Rn_Roan: { 'rn/rn': 1 },
       Ch_Champagne: { 'n/n': 1 },
       Prl_Pearl: { 'n/n': 1 },
+      BR1_Brindle1: { 'n/n': 1 },
     },
   },
 };
 
-const neverFlags = ['isAppaloosa', 'isBrindle'];
+const neverFlags = ['isAppaloosa'];
 // Evenly spaced shade rolls: the split is exact to 1/4200 of the color (0.024 points), with no sampling error.
 const shadeSteps = 4200;
 const shadeTolerance = 0.15;
@@ -289,6 +297,7 @@ describe('American Paint Horse coat colors (Equoria-r7v45)', () => {
 
   it('lists Silver, W22, SW3, SW5 and SW6, drops W4, and adds no lethal or disallowed pair', () => {
     expect(profile.allowedAlleles.Z_Silver).toEqual(['n/n', 'Z/n']);
+    expect(profile.allowedAlleles.BR1_Brindle1).toEqual(['n/n', 'br1/n']);
     expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W10/w', 'W22/w', 'W20/w', 'W20/W20']);
     expect(profile.allowedAlleles.SW_SplashWhite).toEqual([
       'n/n',
@@ -322,12 +331,15 @@ describe('American Paint Horse coat colors (Equoria-r7v45)', () => {
     }
   });
 
-  it('rolls Tobiano, Frame, Sabino and Splash at their shares of founders that are not white, and never Appaloosa or Brindle', () => {
+  it('rolls Tobiano, Frame, Sabino, Splash and Brindle at their shares of founders that are not white, and never Appaloosa', () => {
     for (const [flag, percent] of flagShares) {
       near(flag, ((whole.flags.get(flag) ?? 0) / whole.rolls) * 100, percent, whole.rolls, familyCap);
     }
     for (const stream of [whole, rare, silver, seal]) {
       expect(neverFlags.filter(flag => stream.flags.has(flag))).toEqual([]);
+    }
+    for (const stream of [rare, silver, seal]) {
+      expect(stream.flags.has('isBrindle')).toBe(false);
     }
   });
 
