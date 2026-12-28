@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -147,12 +147,74 @@ describe('CI backend workload (Equoria-6w2ir)', () => {
 // suite fetch it from GitHub while running, and that fetch once passed the check's time limit.
 describe('CI backend history (Equoria-6ywww)', () => {
   const twoDeploys = 'backend/__tests__/destructiveMigrationTwoDeploysDoctrine.test.mjs';
+  const workflows = path.join(repo, '.github/workflows');
+  const startsTests = /\bjest(\.js)?\s|remote-run\.mjs run\b|\bnpm (run )?test(?!:e2e)[\w:-]*/;
+  const checkoutsOf = job => job.steps.filter(step => step.uses?.startsWith('actions/checkout@'));
+
+  // Every workflow job that starts backend tests: 'suite' where its run can include the
+  // two-deploys suite, else what it runs instead. A new job fails here until it is listed.
+  const backendTestJobs = {
+    'changed-tests.yml changedTests': 'suite',
+    'ci-cd.yml session-lifetime-nightly': 'modules/health/__tests__/session-lifetime only',
+    'test-auth-cookies.yml backend-auth-tests': 'auth-cookies.test.mjs only',
+    'test.yml backend-tests': 'suite',
+    'test.yml burn-in-shard': 'tests/integration/ only',
+    'test.yml performance-tests': '*.perf.test.mjs only',
+    'test.yml security-gate': 'suite',
+  };
+
+  // A job that calls another workflow has no steps of its own, so it counts until listed.
+  function startsBackendTests(job) {
+    if (job.uses) {
+      return true;
+    }
+    return job.steps.some(step => {
+      const dir = step['working-directory'] ?? job.defaults?.run?.['working-directory'] ?? '.';
+      const commands = (step.run ?? '').split('\n').filter(line => !/^\s*#/.test(line));
+      return !/^(\.\/)?frontend\b/.test(dir) && commands.some(line => startsTests.test(line));
+    });
+  }
+
+  function workflowJobs() {
+    const files = readdirSync(workflows).filter(name => /\.ya?ml$/.test(name));
+    return Object.fromEntries(
+      files.flatMap(name => {
+        const parsed = yaml.load(readFileSync(path.join(workflows, name), 'utf8'));
+        return Object.entries(parsed.jobs).map(([id, job]) => [`${name} ${id}`, job]);
+      }),
+    );
+  }
+
+  // The path is typed in here and matched by patterns elsewhere: a moved suite must fail.
+  it('finds the two-deploys suite at the path this guard checks', () => {
+    expect(existsSync(path.join(repo, twoDeploys))).toBe(true);
+  });
+
+  it('lists every workflow job that starts backend tests', () => {
+    const all = workflowJobs();
+    const found = Object.keys(all).filter(id => startsBackendTests(all[id]));
+    expect(found.sort()).toEqual(Object.keys(backendTestJobs).sort());
+  });
+
+  // The shard matrix is checked below: only its one shard with the suite needs history.
+  it('checks out full commit history on every other job that runs the two-deploys suite', () => {
+    const all = workflowJobs();
+    const others = Object.keys(backendTestJobs).filter(
+      id => backendTestJobs[id] === 'suite' && id !== 'test.yml backend-tests',
+    );
+    expect(others).toEqual(['changed-tests.yml changedTests', 'test.yml security-gate']);
+    const oneCommit = others.filter(id => {
+      const checkouts = checkoutsOf(all[id]);
+      return checkouts.length === 0 || checkouts.some(step => String(step.with?.['fetch-depth']) !== '0');
+    });
+    expect(oneCommit).toEqual([]);
+  });
 
   it('checks out full commit history on the shard that runs the two-deploys suite, and only there', () => {
     const running = mainShards(twoDeploys);
     expect(running).toHaveLength(1);
     expect(matrix.filter(({ fullHistory }) => fullHistory === true).map(({ shard }) => shard)).toEqual(running);
-    const checkouts = backend.steps.filter(step => step.uses?.startsWith('actions/checkout@'));
+    const checkouts = checkoutsOf(backend);
     expect(checkouts).toHaveLength(1);
     // The quotes matter: a bare 0 is false in a GitHub expression, so the depth would stay 1.
     expect(checkouts[0].with).toEqual({
