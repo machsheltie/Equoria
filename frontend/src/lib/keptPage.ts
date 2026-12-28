@@ -100,17 +100,64 @@ export function isPageOfAnother(): boolean {
   return named !== null && named !== drawnFor.playerId;
 }
 
+/** The card of a hidden page that was not replaced; index.html holds its styles. */
+function stoppedPageCard(loadAgain: () => void): HTMLElement {
+  const part = <Tag extends keyof HTMLElementTagNameMap>(
+    tag: Tag,
+    className: string,
+    ...children: (Node | string)[]
+  ) => {
+    const element = document.createElement(tag);
+    element.className = className;
+    element.append(...children);
+    return element;
+  };
+  const retry = part('button', 'wait-card__action', 'Try Again');
+  retry.type = 'button';
+  retry.addEventListener('click', loadAgain);
+  const card = part(
+    'div',
+    'wait-card',
+    part('h1', 'wait-card__title', 'This page stopped loading'),
+    part('p', 'wait-card__words', 'Try again to go on.'),
+    retry
+  );
+  card.setAttribute('role', 'alert');
+  return part('div', 'wait-screen wait-screen--stopped', card);
+}
+
+/**
+ * Hide everything on this page at once, for good: it is only ever left by loading
+ * a page anew. If that has not happened after a while, a card says so and its Try
+ * Again asks once more. The card stands outside <body>, where everything is
+ * hidden (index.css), and holds nothing of anybody's.
+ */
+export function hidePage(loadAgain: () => void): void {
+  const root = document.documentElement;
+  root.dataset.hidePage = 'true'; // index.css
+  // A page brought back again waits anew before it speaks.
+  root.querySelector(':scope > .wait-screen--stopped')?.remove();
+  root.append(stoppedPageCard(loadAgain));
+}
+
+/** For a tree that is being taken down: no page it was drawn on stays hidden. */
+export function showPageAgain(): void {
+  const root = document.documentElement;
+  delete root.dataset.hidePage;
+  root.querySelector(':scope > .wait-screen--stopped')?.remove();
+}
+
 /**
  * Hide this page at once and open the start page for the player who is signed in
  * now. Once only, however many answers and events say so.
  */
 export function leaveToOtherPlayer(): void {
-  const { dataset } = document.documentElement;
-  if (dataset.hidePage) return;
-  dataset.hidePage = 'true'; // index.css
+  if (document.documentElement.dataset.hidePage) return;
+  const openStartPage = () => window.location.assign('/');
+  hidePage(openStartPage);
   // Hidden for good: Back must load it again, also for the player it was drawn for.
   if (drawnFor) drawnFor = { ...drawnFor, changedHands: true };
-  window.location.assign('/');
+  openStartPage();
 }
 
 /**

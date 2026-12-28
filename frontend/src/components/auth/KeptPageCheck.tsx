@@ -20,7 +20,7 @@ import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import type { User } from '@/hooks/useAuth';
-import { isAnotherPlayersPage, pagePlayer } from '@/lib/keptPage';
+import { hidePage, isAnotherPlayersPage, pagePlayer, showPageAgain } from '@/lib/keptPage';
 import { pendingSignOut } from '@/lib/pendingSignOut';
 
 export function KeptPageCheck(): null {
@@ -29,7 +29,7 @@ export function KeptPageCheck(): null {
 
   useEffect(() => {
     const loadAgain = () => {
-      document.documentElement.dataset.hidePage = 'true'; // index.css
+      hidePage(() => window.location.reload());
       navigate(0);
     };
     const handlePageShow = async (event: PageTransitionEvent) => {
@@ -51,7 +51,7 @@ export function KeptPageCheck(): null {
 
   // Apart from the above, which runs again when the address changes: a move
   // inside a page that is waiting to be loaded again must not show it.
-  useEffect(() => () => void delete document.documentElement.dataset.hidePage, []);
+  useEffect(() => showPageAgain, []);
 
   return null;
 }

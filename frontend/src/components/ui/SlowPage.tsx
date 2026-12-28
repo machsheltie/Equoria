@@ -4,10 +4,10 @@
  * player when a server has gone quiet: it says so and offers Try Again. The wait goes
  * on underneath, so a page that comes after all still takes this card's place.
  *
- * index.html says the same in the same words for a game that never starts at all.
+ * index.html says the same in the same words for a game that never starts at all, and
+ * holds the card's styles.
  */
-import { useEffect, useState } from 'react';
-import { ErrorState } from '@/components/ui/state/ErrorState';
+import { useEffect, useRef, useState } from 'react';
 
 /** As long as index.html waits before it says the same. */
 const slowPageMs = 15_000;
@@ -23,12 +23,29 @@ export function useIsSlow(): boolean {
 }
 
 export function SlowPage() {
+  const heading = useRef<HTMLHeadingElement>(null);
+  // As ErrorCard does: a keyboard or screen-reader player lands on what happened,
+  // unless another control already holds focus.
+  useEffect(() => {
+    if (document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
+  }, []);
   return (
-    <ErrorState
-      severity="page"
-      title="This page is taking too long"
-      message="The stable has not answered. You can try again, or wait a little longer."
-      retry={{ label: 'Try Again', onClick: () => window.location.reload() }}
-    />
+    <div className="wait-screen">
+      <div className="wait-card" role="alert">
+        <h1 ref={heading} tabIndex={-1} className="wait-card__title">
+          This page is taking too long
+        </h1>
+        <p className="wait-card__words">
+          The stable has not answered. You can try again, or wait a little longer.
+        </p>
+        <button
+          type="button"
+          className="wait-card__action"
+          onClick={() => window.location.reload()}
+        >
+          Try Again
+        </button>
+      </div>
+    </div>
   );
 }

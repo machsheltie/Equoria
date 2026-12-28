@@ -16,13 +16,7 @@ import { SlowPage, useIsSlow } from '@/components/ui/SlowPage';
 
 export default function GallopingLoader() {
   const isSlow = useIsSlow();
-  if (isSlow) {
-    return (
-      <div className="fixed inset-0 overflow-auto px-4" style={{ background: 'var(--bg-page)' }}>
-        <SlowPage />
-      </div>
-    );
-  }
+  if (isSlow) return <SlowPage />;
   return (
     <div
       className="fixed inset-0 flex flex-col items-center justify-center"
