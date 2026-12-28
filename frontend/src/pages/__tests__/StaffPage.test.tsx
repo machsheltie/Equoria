@@ -13,117 +13,22 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router';
-import StaffPage from '../StaffPage';
-import { MockAuthProvider } from '@/test/utils';
 import { server } from '@/test/msw/server';
-
-const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-const weekEndsAt = '2031-03-09T05:00:00.000Z';
-
-function renderPage() {
-  const qc = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={qc}>
-      <MockAuthProvider>
-        <MemoryRouter>
-          <StaffPage />
-        </MemoryRouter>
-      </MockAuthProvider>
-    </QueryClientProvider>
-  );
-}
-
-const groom = (id: number, name: string) => ({
-  id,
-  name,
-  starLevel: 'intermediate',
-  personality: 'gentle',
-  experience: 3,
-  sessionRate: 15,
-  isActive: true,
-});
-
-interface Line {
-  weeklyFee: number;
-  owed?: number;
-  owedDue?: number;
-  amountDue?: number;
-  paidThisWeek?: boolean;
-  canAfford?: boolean;
-  feeUnpaid?: boolean;
-  lastDayToPay?: string;
-}
-
-const payLine = ({
-  weeklyFee,
-  owed = 0,
-  owedDue,
-  amountDue,
-  paidThisWeek = false,
-  canAfford = true,
-  feeUnpaid = false,
-  lastDayToPay,
-}: Line) => ({
-  weeklyFee,
-  owed,
-  owedDue: owedDue ?? (paidThisWeek ? 0 : owed),
-  amountDue: amountDue ?? weeklyFee + (paidThisWeek ? 0 : owed),
-  paidThisWeek,
-  canAfford,
-  feeUnpaid,
-  lastDayToPay,
-});
-
-const groomPay = (groomId: number, line: Line) => ({ groomId, ...payLine(line) });
-const riderPay = (riderId: number, line: Line) => ({ riderId, ...payLine(line) });
-
-const rider = {
-  id: 5,
-  name: 'Mara Quill',
-  firstName: 'Mara',
-  lastName: 'Quill',
-  skillLevel: 'rookie',
-  weeklyRate: 200,
-};
-
-const trainer = {
-  id: 7,
-  name: 'Tomas Reed',
-  firstName: 'Tomas',
-  lastName: 'Reed',
-  starLevel: 'novice',
-  speciality: 'dressage',
-  sessionRate: 150,
-};
-
-function serveStaff({
-  grooms = [] as unknown[],
-  groomLines = [] as unknown[],
-  riders = [] as unknown[],
-  riderLines = [] as unknown[],
-  trainers = [] as unknown[],
-} = {}) {
-  server.use(
-    http.get(`${base}/api/v1/grooms/user/:userId`, () =>
-      HttpResponse.json({ success: true, grooms })
-    ),
-    http.get(`${base}/api/v1/groom-salaries/pay-status`, () =>
-      HttpResponse.json({ success: true, data: { weekEndsAt, money: 1000, grooms: groomLines } })
-    ),
-    http.get(`${base}/api/v1/riders/pay-status`, () =>
-      HttpResponse.json({ success: true, data: { weekEndsAt, money: 1000, riders: riderLines } })
-    ),
-    http.get(`${base}/api/v1/riders/user/:userId`, () => HttpResponse.json(riders)),
-    http.get(`${base}/api/v1/trainers/user/:userId`, () => HttpResponse.json(trainers))
-  );
-}
+import {
+  base,
+  weekEndsAt,
+  renderPage,
+  groom,
+  groomPay,
+  riderPay,
+  rider,
+  trainer,
+  serveStaff,
+  type Line,
+} from '@/test/fixtures/staffPage';
 
 describe('StaffPage', () => {
   it('says when the groom and rider pay week ends (Q-DESK-1077 A)', async () => {
@@ -420,6 +325,48 @@ describe('StaffPage', () => {
       expect(warning).not.toHaveTextContent('Mara Quill');
     }
   );
+
+  // Equoria-w3w36: keyed by name, one of the two lines stayed behind when the list moved up.
+  it('two riders with one name are listed once each, also after the list changes', async () => {
+    const joss = { name: 'Joss Hale', firstName: 'Joss', lastName: 'Hale' };
+    const late = { weeklyFee: 100, owed: 100, feeUnpaid: true, lastDayToPay: '2031-03-15' };
+    const unpaidSince = '2031-02-23T05:00:00.000Z';
+    serveStaff({
+      grooms: [groom(1, 'Alice Thornton')],
+      groomLines: [groomPay(1, late)],
+      riders: [
+        { ...rider, ...joss, id: 6, feeUnpaidSince: unpaidSince },
+        { ...rider, ...joss, id: 8, feeUnpaidSince: unpaidSince },
+      ],
+      riderLines: [riderPay(6, late), riderPay(8, { ...late, lastDayToPay: '2031-03-22' })],
+    });
+    server.use(
+      http.post(`${base}/api/v1/groom-salaries/grooms/:groomId/pay`, () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            weekEndsAt,
+            money: 800,
+            grooms: [groomPay(1, { weeklyFee: 100, paidThisWeek: true })],
+            paid: { groomId: 1, amount: 200 },
+          },
+        })
+      )
+    );
+    renderPage();
+
+    const warning = await screen.findByTestId('staff-leaving-warning');
+    await waitFor(() => expect(warning).toHaveTextContent('Alice Thornton cannot work'));
+    await waitFor(() => expect(warning).toHaveTextContent('Saturday, March 22.'));
+    await userEvent.click(screen.getByTestId('pay-groom-1'));
+    await waitFor(() => expect(warning).not.toHaveTextContent('Alice Thornton'));
+
+    const lines = within(warning).getAllByText('Joss Hale');
+    expect(lines.map((name) => name.parentElement?.textContent)).toEqual([
+      'Joss Hale cannot ride until paid, and leaves your stable if still unpaid after Saturday, March 15.',
+      'Joss Hale cannot ride until paid, and leaves your stable if still unpaid after Saturday, March 22.',
+    ]);
+  });
 
   it('this week paid and older weeks owed: the groom row names the last day for the older pay', async () => {
     serveStaff({

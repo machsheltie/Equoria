@@ -22,6 +22,8 @@ import { processWeeklySalaries } from '../../modules/grooms/services/groomSalary
 import { gameDateKey, gameDayIndex, startOfGameDayIndex } from '../../utils/gameTime.mjs';
 import * as grooms from '../../modules/grooms/__tests__/helpers/groomPayFixtures.mjs';
 import * as riders from '../../modules/riders/__tests__/helpers/riderPayFixtures.mjs';
+import { recordPayrollFailure, readPayrollFailures } from '../../modules/staff/services/payrollFailureLog.mjs';
+import { subscribeUserEvents } from '../../services/eventBus.mjs';
 import { atInstant as at } from '../helpers/atInstant.mjs';
 import { createBarrierClient, openRowLockBarrier, waitForBlockedSessions } from '../helpers/rowLockBarrier.mjs';
 
@@ -76,6 +78,15 @@ const kinds = {
     make: (player, startedOn) => groomSide.makeGroom(player, { startedAt: startedOn }),
     row: grooms.groomRow,
     rows: grooms.payRows,
+    hireBackPayload: (groom, payWeek, lastDayToPay) => ({
+      groomId: groom.id,
+      groomName: groom.name,
+      weeklyFee: 100,
+      payWeekStart: payWeek.toISOString(),
+      canWork: false,
+      graceWeeks: 1,
+      lastDayToPay,
+    }),
   },
   rider: {
     api: riders,
@@ -86,6 +97,15 @@ const kinds = {
     make: (player, startedOn) => riderSide.makeRider(player, { hiredAt: startedOn, createdAt: startedOn }),
     row: riders.riderRow,
     rows: riders.payRows,
+    hireBackPayload: (rider, payWeek, lastDayToPay) => ({
+      riderId: rider.id,
+      riderName: `${rider.firstName} ${rider.lastName}`,
+      weeklyRate: 200,
+      payWeekStart: payWeek.toISOString(),
+      canRide: false,
+      graceWeeks: 1,
+      lastDayToPay,
+    }),
   },
 };
 
@@ -310,5 +330,183 @@ describe('the owner’s own payday, short of coins', () => {
 
     await settle(player, sunday(3));
     expect((await grooms.groomRow(groom)).userId).toBeNull();
+  }, 60000);
+});
+
+// Equoria-w3w36: letting go writes the owed week with no message, so hiring back someone still
+// owed is when the player is told (Q-DESK-1156 A). Hired and let go by the real routes.
+describe.each(Object.keys(kinds))('a %s let go owing and hired back', name => {
+  const kind = kinds[name];
+  /** In the pool. A groom is listed there once somebody has had and let go of it. */
+  const waiting = async () => {
+    if (name === 'rider') {
+      return riderSide.makeRider();
+    }
+    const groom = await groomSide.makeGroom();
+    await groomSide.engage(await makePlayer(), groom, time(-9, 3, 12), time(-8, 3, 12));
+    return groom;
+  };
+  const onStaff = async staff => (await kind.row(staff)).userId !== null;
+  const press = async (route, instant, player, staff) => {
+    const { status } = await at(instant, () => kind.api[route](player, staff));
+    if (route === 'hire' && status === 201) {
+      // The hire's ledger row carries the database's clock, and the job corrects a rider's hire
+      // date from it: date it as the hire, as it is in the game.
+      await prisma.userTransaction.updateMany({
+        where: { userId: player.id, category: { in: ['groomHire', 'riderHire'] }, createdAt: { gte: startedAt } },
+        data: { createdAt: instant },
+      });
+    }
+    return status;
+  };
+  /** Hired on the Wednesday before week 0. */
+  const hired = async () => {
+    const [player, staff] = [await makePlayer(), await waiting()];
+    expect(await press('hire', time(-1, 3, 12), player, staff)).toBe(201);
+    return [player, staff];
+  };
+  const nudgesOf = player => {
+    const types = [];
+    const stop = subscribeUserEvents(player.id, event => types.push(event.type));
+    return { types, stop };
+  };
+  const histories = [
+    ['let go on the Saturday of the unpaid week, before the Sunday run', time(0, 6, 12)],
+    ['the Sunday run missed, let go and hired back on the Thursday', time(1, 4, 9)],
+  ];
+
+  it.each(histories)(
+    '%s: it has the whole next week, then leaves',
+    async (_label, letGoAt) => {
+      const [player, staff] = await hired();
+      expect(await press('letGo', letGoAt, player, staff)).toBe(200);
+      expect(await press('hire', time(1, 4, 12), player, staff)).toBe(201);
+      await settle(player, sunday(2));
+      await settle(player, time(2, 6, 23, 59));
+      expect(await onStaff(staff)).toBe(true);
+      await settle(player, sunday(3));
+      expect(await onStaff(staff)).toBe(false);
+    },
+    60000,
+  );
+
+  it.each(histories)(
+    '%s: one message names the week and the last day to pay',
+    async (_label, letGoAt) => {
+      const [player, staff] = await hired();
+      expect(await press('letGo', letGoAt, player, staff)).toBe(200);
+      expect(await noticesOf(player)).toEqual([]);
+      const nudges = nudgesOf(player);
+      try {
+        expect(await press('hire', time(1, 4, 12), player, staff)).toBe(201);
+      } finally {
+        nudges.stop();
+      }
+      const [notice, ...others] = await noticesOf(player);
+      expect(others).toEqual([]);
+      expect(notice.type).toBe(kind.unpaidNotice);
+      expect(notice.payload).toEqual(kind.hireBackPayload(staff, dayStart(0), saturday(2)));
+      expect(nudges.types).toEqual([kind.unpaidNotice]);
+      await settle(player, sunday(2));
+      expect(await typesOf(player)).toEqual([kind.unpaidNotice]);
+    },
+    60000,
+  );
+
+  it('hired back owing nothing: no message', async () => {
+    const [player, staff] = await hired();
+    expect((await at(time(0, 1, 12), () => kind.api.pay(player, staff))).status).toBe(200);
+    expect(await press('letGo', time(0, 6, 12), player, staff)).toBe(200);
+    expect(await press('hire', time(1, 4, 12), player, staff)).toBe(201);
+    expect((await kind.row(staff)).feeUnpaidSince).toBeNull();
+    expect(await noticesOf(player)).toEqual([]);
+  }, 60000);
+
+  it('a hire that fails or has to be retried leaves no message; the one that lands leaves one', async () => {
+    const [player, staff] = await hired();
+    expect(await press('letGo', time(0, 6, 12), player, staff)).toBe(200);
+    // The hire's last steps include its ledger row: the database refuses it, after the debt is read.
+    const refuse = `refuseHire_${randomBytes(4).toString('hex')}`;
+    const refuseWith = errcode =>
+      prisma.$executeRawUnsafe(`
+        CREATE OR REPLACE FUNCTION "${refuse}"() RETURNS trigger AS $$
+        BEGIN RAISE EXCEPTION 'hire refused' USING ERRCODE = '${errcode}'; END $$ LANGUAGE plpgsql`);
+    const nudges = nudgesOf(player);
+    try {
+      await refuseWith('P0001');
+      try {
+        await prisma.$executeRawUnsafe(`
+          CREATE TRIGGER "${refuse}" BEFORE INSERT ON "user_transactions" FOR EACH ROW
+          WHEN (NEW."userId" = '${player.id}' AND NEW."category" IN ('groomHire', 'riderHire'))
+          EXECUTE FUNCTION "${refuse}"()`);
+        expect(await press('hire', time(1, 4, 10), player, staff)).toBe(500);
+        // A serialization conflict: the player is told to try again.
+        await refuseWith('40001');
+        expect(await press('hire', time(1, 4, 11), player, staff)).toBe(503);
+      } finally {
+        await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS "${refuse}" ON "user_transactions"`);
+        await prisma.$executeRawUnsafe(`DROP FUNCTION IF EXISTS "${refuse}"()`);
+      }
+      expect(await noticesOf(player)).toEqual([]);
+      expect(nudges.types).toEqual([]);
+      expect(await onStaff(staff)).toBe(false);
+
+      expect(await press('hire', time(1, 4, 12), player, staff)).toBe(201);
+    } finally {
+      nudges.stop();
+    }
+    expect(await typesOf(player)).toEqual([kind.unpaidNotice]);
+    expect(nudges.types).toEqual([kind.unpaidNotice]);
+  }, 60000);
+});
+
+// Equoria-w3w36: a fix that did not work must not look as if it did.
+describe.each(Object.keys(kinds))('the failure record of a %s', name => {
+  const weekStart = dayStart(0);
+  const staffId = 2_000_000_000 + randomBytes(3).readUIntBE(0, 3);
+  const record = (message, once = true) =>
+    recordPayrollFailure({
+      staffType: name,
+      staffId,
+      source: 'weeklySettlement',
+      weekStart,
+      weekKey: key(0),
+      error: new Error(message),
+      once,
+    });
+  const onFile = async () => (await readPayrollFailures(name, staffId)).map(row => row.commitSha).reverse();
+  const savedCommitSha = process.env.RAILWAY_GIT_COMMIT_SHA;
+
+  afterAll(async () => {
+    if (savedCommitSha === undefined) {
+      delete process.env.RAILWAY_GIT_COMMIT_SHA;
+    } else {
+      process.env.RAILWAY_GIT_COMMIT_SHA = savedCommitSha;
+    }
+    await prisma.cronRunLog.deleteMany({
+      where: { jobName: 'payrollFailure', summary: { path: ['staffId'], equals: staffId } },
+    });
+  });
+
+  it('is one row per version of the game, also when the error text counts something', async () => {
+    delete process.env.RAILWAY_GIT_COMMIT_SHA;
+    await record('the timeout was 5000 ms, however 5012 ms passed');
+    await record('the timeout was 5000 ms, however 6934 ms passed');
+    expect(await onFile()).toEqual([null]);
+
+    process.env.RAILWAY_GIT_COMMIT_SHA = 'aaaa000000000000000000000000000000000001';
+    await record('the timeout was 5000 ms, however 5012 ms passed');
+    await record('the timeout was 5000 ms, however 7001 ms passed');
+    expect(await onFile()).toEqual([null, 'aaaa000000000000000000000000000000000001']);
+
+    process.env.RAILWAY_GIT_COMMIT_SHA = 'bbbb000000000000000000000000000000000002';
+    await record('the timeout was 5000 ms, however 5012 ms passed');
+    await record('the connection was lost');
+    expect(await onFile()).toEqual([
+      null,
+      'aaaa000000000000000000000000000000000001',
+      'bbbb000000000000000000000000000000000002',
+      'bbbb000000000000000000000000000000000002',
+    ]);
   }, 60000);
 });
