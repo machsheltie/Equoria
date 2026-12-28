@@ -8,6 +8,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { refreshWhoCanTrain } from './useTraining';
+import { isRefusal } from '@/lib/http/conflict';
 import { currentPriceOf } from './useMarketplace';
 import {
   vetApi,
@@ -77,6 +78,12 @@ export function useBookVetAppointment() {
         );
       }
       void queryClient.invalidateQueries({ queryKey: vetKeys.all });
+    },
+    // No answer or a 5xx: the visit may have been made. Read on the next visit (Equoria-sqgjl).
+    onSettled: (_result, error) => {
+      if (!error || isRefusal(error)) return;
+      void queryClient.invalidateQueries({ queryKey: ['horses'], refetchType: 'none' });
+      refreshWhoCanTrain(queryClient, 'none');
     },
   });
 }

@@ -18,6 +18,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { refreshWhoCanTrain } from './useTraining';
+import { isRefusal } from '@/lib/http/conflict';
 import { horseFeedApi, ApiError, FeedHorseResponse, HorseSummary } from '@/lib/api-client';
 
 export function useFeedHorse(horseId: number) {
@@ -50,7 +51,8 @@ export function useFeedHorse(horseId: number) {
       }
     },
     // A refusal can mean she was fed elsewhere, which lifts hunger's hold on training.
-    onError: () => refreshWhoCanTrain(queryClient),
+    // Any other failure only marks the answers out of date (Equoria-sqgjl).
+    onError: (error) => refreshWhoCanTrain(queryClient, isRefusal(error) ? 'active' : 'none'),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['inventory'], refetchType: 'none' });
       queryClient.invalidateQueries({ queryKey: ['horses', horseId], refetchType: 'none' });

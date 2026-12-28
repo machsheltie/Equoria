@@ -24,6 +24,7 @@ import {
 } from '@/lib/api-client';
 import { horseQueryKeys } from './useHorses';
 import { nextActionsKeys } from './useNextActions';
+import { isRefusal } from '@/lib/http/conflict';
 
 // Query Keys
 const trainingKeys = {
@@ -40,10 +41,14 @@ const trainingKeys = {
  * Read again who can train, and the Next Actions that name them (Equoria-k219j).
  * Call it after anything the server's training rule reads has changed: a horse's
  * health or age, its trainer, its weekly rest, or which horses the player has.
+ * With `refetchType: 'none'` they are only marked out of date, for the next visit.
  */
-export function refreshWhoCanTrain(queryClient: QueryClient): void {
-  void queryClient.invalidateQueries({ queryKey: trainingKeys.all });
-  void queryClient.invalidateQueries({ queryKey: nextActionsKeys.all });
+export function refreshWhoCanTrain(
+  queryClient: QueryClient,
+  refetchType: 'active' | 'none' = 'active'
+): void {
+  void queryClient.invalidateQueries({ queryKey: trainingKeys.all, refetchType });
+  void queryClient.invalidateQueries({ queryKey: nextActionsKeys.all, refetchType });
 }
 
 /**
@@ -178,7 +183,8 @@ export const useTrainHorse = (userIdForInvalidate?: string) => {
       queryClient.invalidateQueries({ queryKey: ['profile'] });
     },
     // A refusal can mean the horse has moved on (trained elsewhere): ask who can train.
-    onError: () => refreshWhoCanTrain(queryClient),
+    // Any other failure only marks the answers out of date (Equoria-sqgjl).
+    onError: (error) => refreshWhoCanTrain(queryClient, isRefusal(error) ? 'active' : 'none'),
   });
 };
 

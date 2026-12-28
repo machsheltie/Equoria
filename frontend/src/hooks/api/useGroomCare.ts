@@ -11,6 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchCareStatus, groomHorse, type CareStatus } from '@/lib/api/groomCare';
 import { nextActionsKeys } from '@/hooks/api/useNextActions';
 import { breedingKeys } from '@/hooks/api/useBreeding';
+import { isRefusal } from '@/lib/http/conflict';
 import type { ApiError } from '@/lib/api-client';
 
 export const groomCareKeys = {
@@ -43,6 +44,9 @@ export const useGroomHorse = (horseId: number) => {
       // card may still ask for grooming.
       if (error?.statusCode === 409) {
         queryClient.invalidateQueries({ queryKey: ['horses'] });
+      } else if (!isRefusal(error)) {
+        // No answer or a 5xx: the groom may have been done. Read on the next visit.
+        queryClient.invalidateQueries({ queryKey: ['horses'], refetchType: 'none' });
       }
     },
   });
