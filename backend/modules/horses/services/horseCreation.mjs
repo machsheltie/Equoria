@@ -13,7 +13,7 @@ import { generateGenotype } from './genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from './phenotypeCalculationService.mjs';
 import { generateMarkings } from './markingGenerationService.mjs';
 import { coatImageUrl, hasNoChosenPicture } from './coatImageService.mjs';
-import { appearanceGenomeWriteFields } from './appearanceGenomeRecord.mjs';
+import { appearanceGenomeWriteFields, sexChromosomesFor } from './appearanceGenomeRecord.mjs';
 import {
   buildBreedSeedTendencyRecord,
   buildInheritedTendencyRecord,
@@ -167,15 +167,19 @@ const isPlainObject = value => value !== null && typeof value === 'object' && !A
 /**
  * The four columns of a finished coat, by name: the rest of a birth result (`source`,
  * `fallbackReason`) is no column. A missing part would harm the horse's foals unseen, so
- * it is refused.
+ * it is refused. So is a coat made for the other sex (Equoria-5xoej): its hidden record
+ * would never match the horse, and every foal would silently fall back to today's rules.
  */
-function finishedCoat(birthAppearance) {
+function finishedCoat(birthAppearance, sex) {
   const { colorGenotype, phenotype, appearanceGenome, appearanceTendencies } =
     birthAppearance ?? {};
   const coat = { colorGenotype, phenotype, appearanceGenome, appearanceTendencies };
   const missing = Object.keys(coat).filter(field => !isPlainObject(coat[field]));
   if (missing.length > 0) {
     throw new Error(`birthAppearance is incomplete: ${missing.join(', ')}`);
+  }
+  if (appearanceGenome.sexChromosomes !== sexChromosomesFor(sex)) {
+    throw new Error('birthAppearance was made for another sex');
   }
   return coat;
 }
@@ -297,7 +301,7 @@ async function createHorse(horseData, client = prisma, { tendencyRng, birthAppea
       hidden: [],
     };
 
-    const birthCoat = birthAppearance === undefined ? null : finishedCoat(birthAppearance);
+    const birthCoat = birthAppearance === undefined ? null : finishedCoat(birthAppearance, sex);
 
     // Equoria-ennm: Auto-generate colorGenotype + phenotype when caller omits them.
     // createHorse is the GENERIC creation path called from horseRoutes POST /horses,
