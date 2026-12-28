@@ -44,6 +44,17 @@ async function signIn(page: Page, player: SeededPlayerSession, shown: string) {
 }
 const loseLogouts = (context: BrowserContext) => context.route(logout, (route) => route.abort());
 
+/**
+ * Does `what`, which makes the page send a log-out, and waits until that one is lost. A
+ * page loaded with the card sends one by itself, and the card shows before it is on its
+ * way: unless it is lost first, it gets through once the line is back.
+ */
+async function lose(page: Page, what: () => Promise<unknown>) {
+  const lost = page.waitForEvent('requestfailed', (r) => r.url().endsWith('/auth/logout'));
+  await what();
+  await lost;
+}
+
 async function expectCard(page: Page) {
   await expect(card(page)).toBeVisible();
   await expect(page.getByText(coinsText)).toHaveCount(0);
@@ -56,9 +67,9 @@ test('the card stays through a reload, and the log-out is finished when it gets 
 }) => {
   await signIn(page, player, coinsText);
   await loseLogouts(context);
-  await page.getByTestId('logout-button').click();
+  await lose(page, () => page.getByTestId('logout-button').click());
   await expectCard(page);
-  await page.reload();
+  await lose(page, () => page.reload());
   await expectCard(page);
   for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 800 });
@@ -86,7 +97,7 @@ test('two tabs: both show the card and both leave it', async ({ page, context, p
   await other.goto('/bank');
   await expect(coins(other)).toHaveText(`${coinsText} EQ`);
   await loseLogouts(context);
-  await page.getByTestId('logout-button').click();
+  await lose(page, () => page.getByTestId('logout-button').click());
   await expectCard(page);
   await expectCard(other);
 
@@ -104,12 +115,12 @@ test('the tab is closed on the card: the next page opened in the browser logs he
 }) => {
   await signIn(page, player, coinsText);
   await loseLogouts(context);
-  await page.getByTestId('logout-button').click();
+  await lose(page, () => page.getByTestId('logout-button').click());
   await expectCard(page);
   await page.close();
 
   const later = await context.newPage();
-  await later.goto('/bank');
+  await lose(later, () => later.goto('/bank'));
   await expectCard(later);
   await context.unroute(logout);
   await card(later).getByRole('button', { name: 'Try Again' }).click();
@@ -126,7 +137,7 @@ test('once it is finished it never touches the next player', async ({
 }) => {
   await signIn(page, player, coinsText);
   await loseLogouts(context);
-  await page.getByTestId('logout-button').click();
+  await lose(page, () => page.getByTestId('logout-button').click());
   await expectCard(page);
   await context.unroute(logout);
   await card(page).getByRole('button', { name: 'Try Again' }).click();
