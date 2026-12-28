@@ -6,6 +6,8 @@
  *
  *   folderReaders    tests that read files from disk and name the changed file or
  *                    a folder above it: a picture, a Prisma model, a workflow.
+ *                    Everything under `frontend/public` counts, script files too.
+ *                    A code file elsewhere counts by its file name.
  *   directImporters  tests that load the changed file themselves.
  *   oneHopImporters  frontend tests that load a file which loads the changed one.
  *
@@ -19,6 +21,8 @@
  *     `hubLimit` tests load. The hub and its tests are printed, not hidden;
  *   - tests that reach a changed code file through a longer chain of imports, or
  *     by scanning folders of code;
+ *   - a test that reads a code file from disk and builds its file name at run time,
+ *     or names it without its folder when more than 10 files share the name;
  *   - data that game code reads for a test which never names it;
  *   - a test that names other folders of this repository and builds the path to the
  *     changed one at run time, or names one folder of it alone (except `public`).
@@ -43,6 +47,9 @@ const readsDiskRe =
   /['"`](?:node:)?(?:fs|fs\/promises|child_process)['"`]|import\.meta\.glob|\?(?:raw|url)\b/;
 const listsFoldersRe = /readdir|opendir|glob|ls-files/i;
 const startsProgramsRe = /child_process|cross-spawn/;
+// An import or a mock loads a file; directImporters and its hub limit cover that.
+const loadRe =
+  /(?:\bfrom|\bimport|\b(?:import|require|mock|doMock|unstable_mockModule|importActual|requireActual)\s*(?:<[^<>()]*>)?\()\s*['"`][^'"`\n]*['"`]/g;
 const scriptPathRe = /(?:backend\/)?\bscripts\/[\w./-]+\.(?:mjs|cjs|js|ts|sh)\b/g;
 const migrationFolderRe = /^\d{14}_/;
 const frontendCodeRe = /^frontend\/src\/.+\.tsx?$/;
@@ -175,6 +182,8 @@ export function relatedTests({ changed, repoFiles, tests, readText }) {
   const textOf = memo((file) => (isTest.has(file) || isScanned(file) ? readText(file) : ''));
   const imports = memo((file) => importsOf(file, textOf(file), files));
   const pathText = memo((file) => readerText(textOf(file)));
+  const textWithoutLoads = memo((file) => readerText(textOf(file).replace(loadRe, ' ')));
+  const readsDisk = (file) => readsDiskRe.test(textOf(file));
   const startedScripts = memo((file) => {
     if (!file.endsWith('.sh') && !startsProgramsRe.test(textOf(file))) {
       return [];
@@ -205,7 +214,8 @@ export function relatedTests({ changed, repoFiles, tests, readText }) {
   };
   const chosenBy = (file, loads) => unlessHub(file, tests.filter(loads));
 
-  const data = targets.filter((file) => !codeRe.test(file));
+  const isData = (file) => !codeRe.test(file) || file.startsWith('frontend/public/');
+  const data = targets.filter(isData);
   const folderReaders = [];
   if (data.length > 0) {
     const changedData = new Set(data);
@@ -223,7 +233,6 @@ export function relatedTests({ changed, repoFiles, tests, readText }) {
         .map(([, name]) => name)
     );
     const usesConstant = constants.length > 0 && new RegExp(`\\b(?:${constants.join('|')})\\b`);
-    const readsDisk = (file) => readsDiskRe.test(textOf(file));
     const knownFolders = foldersOf(files);
     // Lists some folder without naming any in this repository: it could be ours.
     const listsUnnamed = (parts) =>
@@ -251,6 +260,13 @@ export function relatedTests({ changed, repoFiles, tests, readText }) {
   }
 
   const code = targets.filter((file) => codeRe.test(file));
+  const namesCode = namesOneOf(diskNames(code, files).own);
+  const codeReaders = namesCode
+    ? tests.filter((test) => {
+        const parts = partsOf(test);
+        return parts.some(readsDisk) && parts.some((f) => namesCode.test(textWithoutLoads(f)));
+      })
+    : [];
   const directImporters = code.flatMap((file) =>
     chosenBy(file, (test) =>
       supportRe.test(file) ? partsOf(test).includes(file) : imports(test).has(file)
@@ -266,7 +282,7 @@ export function relatedTests({ changed, repoFiles, tests, readText }) {
 
   const unique = (list) => [...new Set(list)].sort();
   return {
-    folderReaders: unique(folderReaders),
+    folderReaders: unique([...folderReaders, ...codeReaders]),
     directImporters: unique(directImporters),
     oneHopImporters: unique(oneHopImporters),
     hubs,

@@ -85,6 +85,11 @@ const zeroSha = /^0+$/;
 export const baseRef = 'refs/remotes/origin/master';
 export const backendCap = 30;
 export const frontendCap = 40;
+// Backend files in one Jest process, here and on GitHub: more than this can pass
+// the per-process memory guard.
+export const backendBatchSize = 10;
+// Holds the names of many tests of this repository, so a test that goes runs it.
+const testNamesCheck = 'backend/__tests__/relatedTestSelection.test.mjs';
 // Busy machine: wait this long for other test runs to finish, then refuse.
 const busyWaitMs = 10 * 60 * 1000;
 const busyPollMs = 15 * 1000;
@@ -325,6 +330,10 @@ export function selectTests({
     ...related.folderReaders,
     ...related.directImporters,
     ...related.oneHopImporters,
+    // --no-renames lists a moved test under its old path too.
+    ...(changed.map(norm).some((p) => /\.(?:test|spec)\.[^./]+$/.test(p) && !exists(p))
+      ? [testNamesCheck].filter((p) => allFiles.includes(p) && exists(p))
+      : []),
   ];
 
   for (const [name, pkg] of Object.entries(packages)) {
@@ -758,7 +767,7 @@ async function main() {
         return 1;
       }
     }
-    for (const files of inBatches(relTo('backend', chosen.backend.selected))) {
+    for (const files of inBatches(relTo('backend', chosen.backend.selected), backendBatchSize)) {
       ok =
         runStep(
           `backend jest on ${files.length} file(s)`,

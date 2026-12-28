@@ -37,7 +37,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { baseRef, profileArgv, withoutGitEnv } from './changed-checks.mjs';
+import { backendBatchSize, baseRef, profileArgv, withoutGitEnv } from './changed-checks.mjs';
 import {
   branchPrefix,
   evidenceSchema,
@@ -46,7 +46,6 @@ import {
   splitIntoParts,
 } from './remote-selection.mjs';
 
-const backendBatchSize = 10;
 const log = (msg) => console.error(`[changed-tests] ${msg}`);
 
 function gitSha(ref) {
