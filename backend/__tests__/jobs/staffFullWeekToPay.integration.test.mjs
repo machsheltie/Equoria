@@ -564,7 +564,7 @@ describe('what makes two payroll failures one', () => {
     ['an error code in a name', 'Database error P2002', 'Database error P2003'],
     ['a database code given as one', 'Raw query failed. Code: `23505`.', 'Raw query failed. Code: `23503`.'],
     ['a quoted database code', 'PostgresError { code: "40001" }', 'PostgresError { code: "57014" }'],
-    ['a database code with a letter', 'deadlock 40P01', 'exclusion 23P01'],
+    ['a database code with a letter', 'transaction failed: 40P01', 'transaction failed: 23P01'],
   ])(
     '%s tells them apart',
     async (_label, first, second) => {
