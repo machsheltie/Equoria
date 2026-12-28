@@ -100,6 +100,16 @@ async function hold(page: Page, address: RegExp) {
   };
 }
 
+/**
+ * The browser's Stop button, a moment after the next `event`. A navigation must be
+ * ended before the page it was leaving can be looked at again.
+ */
+const stopAfter = (page: Page, event: 'storage' | 'click') =>
+  page.evaluate((name) => {
+    const stop = () => setTimeout(() => window.stop(), 500);
+    window.addEventListener(name, stop, { once: true, capture: true });
+  }, event);
+
 test('a page whose code never comes says so, and Try Again loads it', async ({ page }) => {
   await stablePageApp(page, answers());
   const code = await hold(page, pageCode);
@@ -166,16 +176,24 @@ test('a page hidden for another player, left waiting, offers Try Again and stays
   await page.goto('/');
   await expect(stableCard(page)).toBeVisible(longWait);
 
-  // Another tab of this browser names another player while the start page is slow.
+  // Another tab of this browser names another player, the start page is too slow, and
+  // the wait is ended as the browser's Stop button ends it: the old page stays.
   const other = await context.newPage();
   await other.route('**/elsewhere', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><p>Elsewhere</p>' })
   );
   await other.goto('/elsewhere');
   const start = await hold(page, /^https?:\/\/[^/]+\/$/);
+  const stopped = () =>
+    page.waitForEvent('requestfailed', (request) => request.isNavigationRequest());
   isTheirs = true;
+  // The in-game Reduced Motion switch must not stop the card from coming.
+  await page.evaluate(() => (document.documentElement.dataset.reducedMotion = 'true'));
+  await stopAfter(page, 'storage');
+  const firstWait = stopped();
   await other.evaluate(() => localStorage.setItem('equoria:signedInPlayer', 'player-2'));
   await page.bringToFront();
+  await firstWait;
 
   const root = page.locator('html');
   const title = page.getByText('This page stopped loading');
@@ -188,12 +206,14 @@ test('a page hidden for another player, left waiting, offers Try Again and stays
 
   await expectCard(page, 'This page stopped loading');
   await expect(page.locator('.wait-screen')).toHaveCSS('animation-delay', '5s');
+  await expect(root).toHaveAttribute('data-reduced-motion', 'true');
   await expect(stableCard(page)).toBeHidden();
 
-  // Pressing it asks again; while that too is slow, the old page stays hidden.
-  const askedAgain = page.waitForRequest((request) => request.isNavigationRequest());
+  // Pressing it asks again; when that is too slow as well, the old page stays hidden.
+  await stopAfter(page, 'click');
+  const secondWait = stopped();
   await retry.click();
-  await askedAgain;
+  await secondWait;
   await expect(root).toHaveAttribute('data-hide-page', 'true');
   await expect(stableCard(page)).toBeHidden();
   await expect(title).toBeVisible();
