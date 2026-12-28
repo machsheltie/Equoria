@@ -53,7 +53,10 @@ function genomeWith(calls, sexChromosomes) {
 function interpret(calls, sex = 'Mare') {
   const genome = genomeWith(calls, sexChromosomesFor(sex));
   expect(validateAppearanceGenome(genome)).toEqual({ valid: true, errors: [] });
-  const colorGenotype = { probe: JSON.stringify(genome) };
+  // The old pair says the same brindle copies as the genome, as every stored horse's does (Equoria-cnrz2).
+  const brindleCopies = genome.chromosomes.ECAX?.unphasedCalls[0]?.dosage ?? 0;
+  const BR1_Brindle1 = ['n/n', 'br1/n', 'br1/br1'][brindleCopies];
+  const colorGenotype = { probe: JSON.stringify(genome), BR1_Brindle1 };
   const stored = {
     recordVersion: appearanceGenomeRecordVersion,
     status: 'converted',
