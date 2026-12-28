@@ -1,6 +1,8 @@
 -- Equoria-6k2jc. Haase et al. (10.1371/journal.pgen.0030195) traced W3 to an Arabian
 -- family. Keep W3/w in allowedAlleles for foals of existing carriers only. The
 -- documented Thoroughbred W2, W5 and linked W20+W22 lines have no approved founder odds.
+-- W20 alone (Equoria-0nmvf, Q-DESK-969 A): 35 of 69 tested Thoroughbreds carry it (PMC9498372), so W20/w rolls at
+-- 1 in 200 founders (0.005), one copy only. It adds white to the markings and never makes a white horse.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
@@ -37,7 +39,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     ],
     "W_DominantWhite": [
       "w/w",
-      "W3/w"
+      "W3/w",
+      "W20/w"
     ],
     "TO_Tobiano": [
       "to/to"
@@ -100,7 +103,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "rn/rn": 1
     },
     "W_DominantWhite": {
-      "w/w": 1
+      "w/w": 0.995,
+      "W20/w": 0.005
     },
     "TO_Tobiano": {
       "to/to": 1

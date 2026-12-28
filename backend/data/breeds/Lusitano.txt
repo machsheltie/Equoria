@@ -1,8 +1,9 @@
 -- Silver (Q-DESK-681 A, Equoria-ah1vv): Avila et al. 2022 (PMC9498372, Table 2) found molecular PMEL Silver in genotyped purebred
 -- Lusitanos. Known from only a few genotyped horses and a submitted sample, not a breed census, so one-copy Silver Z/n rolls at
--- about 1 in 200 founders (0.005), shown only on black-based coats, never homozygous at the start. W20 and double Cream are NOT added:
--- game W20 semantics and a named registered Cr/Cr horse with a genotype record are unconfirmed. Every other weight and the white
--- markings are unchanged (Q-DESK-783: nothing shows them smaller).
+-- about 1 in 200 founders (0.005), shown only on black-based coats, never homozygous at the start. Double Cream is NOT
+-- added: a named registered Cr/Cr horse with a genotype record is unconfirmed.
+-- W20 (Equoria-0nmvf, Q-DESK-969 A): 16 of 129 Lusitanos in the same study carry it, so W20/w rolls at 1 in 200 founders
+-- (0.005), one copy only. Every other weight and the white markings are unchanged (Q-DESK-783: nothing shows them smaller).
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
@@ -43,7 +44,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "rn/rn"
     ],
     "W_DominantWhite": [
-      "w/w"
+      "w/w",
+      "W20/w"
     ],
     "TO_Tobiano": [
       "to/to"
@@ -111,7 +113,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "rn/rn": 1
     },
     "W_DominantWhite": {
-      "w/w": 1
+      "w/w": 0.995,
+      "W20/w": 0.005
     },
     "TO_Tobiano": {
       "to/to": 1

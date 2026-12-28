@@ -195,7 +195,8 @@ const provenanceRules = Object.freeze({
   KIT_W20: broadRule('q327'),
   KIT_W20_W22: documentedRule(['Thoroughbred']),
   KIT_W21: documentedRule(['Icelandic horse']),
-  KIT_W22: documentedRule(['Thoroughbred', ...stockFamilyBreeds], {
+  // Equoria-0nmvf (Q-DESK-681 A): one tested Oldenburger carries W22 (PMC9498372).
+  KIT_W22: documentedRule(['Thoroughbred', 'Oldenburger', ...stockFamilyBreeds], {
     gameplayOnlyBreeds: ['Quarab', 'American Warmblood'],
   }),
   KIT_W23: documentedRule(['Arabian']),

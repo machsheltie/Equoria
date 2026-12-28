@@ -445,6 +445,12 @@ export const correctingMigrations = {
     'Barraquand horse',
     'Highland pony',
   ],
+  '20261228140000_breed_white_patterns_part_one': [
+    'American Miniature Horse',
+    'Chincoteague pony',
+    'Connemara pony',
+    'Gypsy horse',
+  ],
 };
 
 /**

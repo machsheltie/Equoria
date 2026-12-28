@@ -45,7 +45,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "Rn/rn"
     ],
     "W_DominantWhite": [
-      "w/w"
+      "w/w",
+      "W20/w"
     ],
     "TO_Tobiano": [
       "to/to"
@@ -110,7 +111,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "Rn/rn": 0.04
     },
     "W_DominantWhite": {
-      "w/w": 1
+      "w/w": 0.995,
+      "W20/w": 0.005
     },
     "TO_Tobiano": {
       "to/to": 1
