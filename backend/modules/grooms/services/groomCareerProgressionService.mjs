@@ -45,8 +45,9 @@ import {
  *   - advance `careerWeeks` by one, which advances the groom's age by one
  *     game-year, and write any one-week advance notice in that transaction. A
  *     groom already aged since `onceSince` gets no year, only a notice still due;
- *   - retire the groom if it has reached its retirement age, notifying the player
- *     inside the retirement transaction.
+ *   - retire the groom if it has reached its retirement age and any notice sent has
+ *     had its whole week (Equoria-b3511), notifying the player inside the retirement
+ *     transaction.
  *
  * Age is the only retirement trigger, and only two random draws decide when it
  * arrives — the start age and the retirement age. Level, experience, assignment
@@ -110,7 +111,7 @@ export async function processWeeklyCareerProgression(userId = null, { onceSince 
         await sendAdvanceRetirementNoticeIfDue(groom.id, { addCareerWeek: true, onceSince });
         results.processed++;
 
-        // Retire if the groom has reached its hidden retirement age.
+        // Retire if the groom has reached its hidden retirement age and had its notice week.
         const eligibility = await checkRetirementEligibility(groom.id);
         if (eligibility.eligible) {
           const retirement = await processRetirement(groom.id, eligibility.reason);

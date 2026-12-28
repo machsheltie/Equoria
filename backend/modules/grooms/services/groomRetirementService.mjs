@@ -78,6 +78,7 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
+import { noticeWeekIsOver } from '../../../constants/staffRetirementNotice.mjs';
 import {
   createNotificationTx,
   finalizeNotificationAfterCommit,
@@ -223,16 +224,15 @@ export async function ensureRetirementDrawn(groomId) {
 /**
  * Check whether the game will retire this groom.
  *
- * The ONLY rule is age: `age >= retirementAge`, where `age` is the groom's real
- * age — `startAge + careerWeeks` (Equoria-ypb7d.1) — and `retirementAge` is the
- * groom's hidden, once-drawn schedule value in 50..65.
+ * Age decides: `age >= retirementAge`, the groom's real age `startAge + careerWeeks`
+ * (Equoria-ypb7d.1) against its hidden, once-drawn schedule value in 50..65. A notice
+ * already sent must also be seven game days old (Equoria-b3511): one sent by a late pass
+ * runs to the second Monday after, a game-year past that age. With no notice, age alone.
  *
- * WHY THE COMPARISON CHANGED. Pre-ypb7d it was `careerWeeks >= retirementAge`, so
- * a groom hired today was age 0 and retired after 50-65 weekly passes — a
- * real-world year, effectively retiring at about 75-90 (Equoria-maeba). The owner
+ * WHY THE COMPARISON CHANGED. Pre-ypb7d it was `careerWeeks >= retirementAge`: a groom
+ * hired today was age 0, effectively retiring at about 75-90 (Equoria-maeba). The owner
  * ruled: "grooms should have a built in start age. Anywhere from 18-24 years old."
- * With that origin the wait is 26 to 47 weekly passes — still months of real time,
- * which is inherent to a year-per-week clock and is stated, not hidden.
+ * With that origin the wait is 26 to 47 weekly passes, inherent to a year-per-week clock.
  *
  * NOTHING BUT CHANCE DECIDES THE TIMING: two independent uniform draws (18..24 and
  * 50..65) and no other input. "Math.random determines when they retire between
@@ -290,7 +290,8 @@ export async function checkRetirementEligibility(groomId) {
     return { eligible: false, reason: 'ageUnknown', mandatory: false };
   }
 
-  if (age >= retirementAge) {
+  const { noticeSentAt } = groom.retirementSchedule;
+  if (age >= retirementAge && (noticeSentAt === null || noticeWeekIsOver(noticeSentAt))) {
     return { eligible: true, reason: retirementReasons.AGE, mandatory: true };
   }
 

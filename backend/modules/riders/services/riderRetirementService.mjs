@@ -47,17 +47,11 @@ import {
   createNotificationTx,
   finalizeNotificationAfterCommit,
 } from '../../../utils/notificationService.mjs';
-import { gameDayIndex } from '../../../utils/gameTime.mjs';
+import { noticeWeekIsOver } from '../../../constants/staffRetirementNotice.mjs';
 import { riderAgeYears } from './riderRetirementScheduleService.mjs';
 
 /** The notification type players receive a week before a rider retires. */
 export const riderRetiringNotificationType = 'riderRetiring';
-
-/**
- * How long the notice lasts, in Eastern calendar days: Monday's to the next Monday's
- * pass is always 7, whichever starts a few seconds sooner and whatever the clocks did.
- */
-const noticeGameDays = 7;
 
 /**
  * Riders with a schedule, with the hidden age read for this pass only. The age
@@ -83,13 +77,13 @@ async function loadScheduledRiders() {
  * @returns {Promise<{retiredCount: number, deactivatedAssignmentCount: number, retiredIds: number[]}>}
  */
 export async function retireRidersAtTheirAge() {
-  const today = gameDayIndex(new Date());
+  const now = new Date();
   const scheduled = await loadScheduledRiders();
   const ids = scheduled
     .filter(
       r =>
         r.riderRetirementSchedule.noticeSentAt !== null &&
-        today - gameDayIndex(r.riderRetirementSchedule.noticeSentAt) >= noticeGameDays &&
+        noticeWeekIsOver(r.riderRetirementSchedule.noticeSentAt, now) &&
         riderAgeYears(r) >= r.riderRetirementSchedule.retirementAge,
     )
     .map(r => r.id)
