@@ -11,6 +11,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createBarrierClient, holdLock, raceBehindLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { makeClubPrestigePiece } from '../services/clubPrestigePiece.mjs';
 import { clubPrestigeFixture, day, evidenceMarker, quarter, quarterEnd } from './helpers/clubPrestigeFixture.mjs';
+import { holdMovedClosesAt } from './helpers/holdMovedClosesAt.mjs';
 
 const memoryGuardBytes = 1.5 * 1024 * 1024 * 1024;
 const f = clubPrestigeFixture('TestFixture-1zgbx2make');
@@ -205,6 +206,28 @@ describe('two presses at once', () => {
   });
 });
 
+it('a press that waits too long is told to try again, and wrote nothing', async () => {
+  const { member, club, prestige } = await f.prestigeClub();
+  const as = await f.signIn(member);
+  const barrier = await holdLock(barrierClient, membershipLock(club, member));
+  let pressed;
+  try {
+    pressed = Promise.resolve(as.make(club, sent(prestige)));
+    await barrier.waitForQueued(1);
+    // Past the 5 seconds a Prisma transaction may last: that limit is what ends the press.
+    await new Promise(resolve => setTimeout(resolve, 5_500));
+  } finally {
+    await barrier.release();
+  }
+  const busy = await pressed;
+  expect([busy.status, busy.body]).toEqual([
+    503,
+    { success: false, message: 'Club service is busy right now, please retry in a moment.' },
+  ]);
+  expect(await f.piecesBy(member)).toEqual([]);
+  expect((await as.make(club, sent(prestige))).status).toBe(201);
+});
+
 describe('who was a member when the quarter ended', () => {
   // January to March ends in daylight time, October to December in standard time.
   it.each([
@@ -290,6 +313,26 @@ describe('the window', () => {
     }
     expect(await pressed).toEqual({ outcome: 'windowClosed' });
     expect(await f.piecesBy(named.member)).toEqual([]);
+  });
+
+  // Time Back saves a later end at the moment the press reads the clock.
+  it.each([
+    ['still open by the new end: made', closesAt, 'made', 1],
+    ['closed by the new end too: refused', new Date(closesAt.getTime() + day), 'windowClosed', 0],
+  ])('moved while a press reads the clock is judged by its new end, %s', async (_which, now, outcome, pieces) => {
+    const named = await f.prestigeClub({ closesAt });
+    const move = await holdMovedClosesAt(named.prestige.id, new Date(closesAt.getTime() + day));
+    let answer;
+    try {
+      answer = await makeAt(named, () => {
+        move.save();
+        return now;
+      });
+    } finally {
+      await move.close();
+    }
+    expect(answer).toMatchObject({ outcome });
+    expect(await f.piecesBy(named.member)).toHaveLength(pieces);
   });
 
   it('that has closed is refused in words', async () => {

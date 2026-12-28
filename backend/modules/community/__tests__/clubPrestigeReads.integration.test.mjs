@@ -144,7 +144,9 @@ describe('the named clubs among a list', () => {
     const player = await f.rows.player();
     const ids = count => Array.from({ length: count }, (_, i) => 2147483647 - i).join(',');
     expect((await named(player, ids(100))).body).toEqual({ success: true, data: { named: [] } });
-    for (const clubIds of [ids(101), '', '0', '1,', '1,2x', '99999999999', '1&clubIds=2']) {
+    // Short enough as text, so only the count of ids can refuse it.
+    const shortIds = Array(101).fill('1').join(',');
+    for (const clubIds of [ids(101), shortIds, '', '0', '1,', '1,2x', '99999999999', '1&clubIds=2']) {
       const res = await named(player, clubIds);
       expect([clubIds, res.status, res.body.success]).toEqual([clubIds, 400, false]);
     }
