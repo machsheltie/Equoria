@@ -160,7 +160,7 @@ describe('CI backend history (Equoria-6ywww)', () => {
     'test.yml backend-tests': 'suite',
     'test.yml burn-in-shard': 'tests/integration/ only',
     'test.yml performance-tests': '*.perf.test.mjs only',
-    'test.yml security-gate': 'suite',
+    'test.yml security-tests-part': 'suite',
   };
 
   // A job that calls another workflow has no steps of its own, so it counts until listed.
@@ -202,7 +202,7 @@ describe('CI backend history (Equoria-6ywww)', () => {
     const others = Object.keys(backendTestJobs).filter(
       id => backendTestJobs[id] === 'suite' && id !== 'test.yml backend-tests',
     );
-    expect(others).toEqual(['changed-tests.yml changedTests', 'test.yml security-gate']);
+    expect(others).toEqual(['changed-tests.yml changedTests', 'test.yml security-tests-part']);
     const oneCommit = others.filter(id => {
       const checkouts = checkoutsOf(all[id]);
       return checkouts.length === 0 || checkouts.some(step => String(step.with?.['fetch-depth']) !== '0');
