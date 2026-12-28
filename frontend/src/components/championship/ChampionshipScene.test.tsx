@@ -9,16 +9,17 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { WhileYouWereGone } from '@/components/hub/WhileYouWereGone';
 import { server } from '@/test/msw/server';
+import type { ChampionshipSceneView } from '@/lib/api/championshipScenes';
 import { ChampionshipScene } from './ChampionshipScene';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
-const win = (horseId: number, horseName: string) => ({
+const win = (horseId: number, horseName: string): ChampionshipSceneView => ({
   horseId,
   horseName,
   breed: null,
@@ -26,7 +27,7 @@ const win = (horseId: number, horseName: string) => ({
   championshipName: 'Dressage Championship, week of February 1',
 });
 
-let waiting: ReturnType<typeof win>[];
+let waiting: ChampionshipSceneView[];
 let marked: number[];
 let failure: number | null;
 let completedOnboarding: boolean;
@@ -78,7 +79,14 @@ beforeEach(() => {
   );
 });
 
-afterEach(() => queryClient.clear());
+afterEach(() => {
+  queryClient.clear();
+  onlineManager.setOnline(true);
+});
+
+/** The history entry the open pop-up holds, so that Back closes it and the page stays. */
+const holdsBack = () =>
+  waitFor(() => expect(window.history.state?.equoriaDialogEntry).toBeDefined());
 
 describe('ChampionshipScene', () => {
   it('shows the horse, its Championship, a gold ribbon and one button, then never again', async () => {
@@ -146,6 +154,85 @@ describe('ChampionshipScene', () => {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(marked).toEqual([1]);
+  });
+
+  it('does not let a held Escape use up the next horse', async () => {
+    waiting = [win(1, 'Moonflower'), win(2, 'Juniper')];
+    visit();
+    await theScene();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveAccessibleName('Juniper'));
+    fireEvent.keyDown(document, { key: 'Escape', repeat: true });
+    await settled();
+    expect(marked).toEqual([1]);
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('Juniper');
+  });
+
+  it('saves on every Back, for the next horse too, and never moves the page', async () => {
+    window.history.pushState(null, '', '/before');
+    window.history.pushState(null, '', '/here');
+    waiting = [win(1, 'Moonflower'), win(2, 'Juniper')];
+    visit();
+    await theScene();
+    await holdsBack();
+    window.history.back();
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveAccessibleName('Juniper'));
+    await holdsBack();
+    window.history.back();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(marked).toEqual([1, 2]);
+    expect(window.location.pathname).toBe('/here');
+  });
+
+  it('holds the page on a second Back after a failed save', async () => {
+    window.history.pushState(null, '', '/before');
+    window.history.pushState(null, '', '/here');
+    failure = 500;
+    visit();
+    await theScene();
+    await holdsBack();
+    window.history.back();
+    await screen.findByText(/Press Continue to try again/);
+    await holdsBack();
+    failure = null;
+    window.history.back();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(marked).toEqual([1]);
+    expect(window.location.pathname).toBe('/here');
+  });
+
+  it('says so when the browser is offline, and saves on a later press', async () => {
+    visit();
+    await theScene();
+    server.use(
+      http.post(`${base}/api/v1/championship-scenes/:horseId/seen`, () => HttpResponse.error(), {
+        once: true,
+      })
+    );
+    onlineManager.setOnline(false);
+    const button = screen.getByRole('button', { name: 'Continue' });
+    await userEvent.click(button);
+    expect(await screen.findByText(/Connection problem\. Press Continue/)).toBeInTheDocument();
+    expect(button).toBeEnabled();
+    expect(marked).toEqual([]);
+
+    onlineManager.setOnline(true);
+    await userEvent.click(button);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(marked).toEqual([1]);
+  });
+
+  it.each([
+    ['its own color picture', '/images/breeds/abacoBarb/bloodbay.webp', 'Abaco Barb'],
+    ['its breed painting', null, 'Thoroughbred'],
+  ])('stands the horse in the scene with %s', async (_what, imageUrl, breed) => {
+    waiting = [{ ...win(1, 'Moonflower'), imageUrl, breed }];
+    visit();
+    const scene = await theScene();
+    expect(scene.querySelector('.championship-scene__horse')).toHaveAttribute(
+      'src',
+      imageUrl ?? '/images/breeds/cutout/thoroughbred.webp'
+    );
   });
 
   it('shows two wins one after the other, and a double-click does not skip the second', async () => {
