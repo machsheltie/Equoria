@@ -519,7 +519,7 @@ was still logging passing files when it was cancelled. A third of its test time
 was one file, `horseStallImage.test.ts`, which decodes every coat painting
 pixel by pixel (about four times slower under coverage) and grew with each set
 of paintings. A shard cannot split a file, so those checks now sit in
-`horseCutOuts.part1.test.ts` to `part11`. A file that reads many pictures should
+`horseCutOuts.part1.test.ts` to `part27`. A file that reads many pictures should
 be dealt out the same way.
 
 `Frontend Tests (Vitest)` is the required check and stands for all six. It
@@ -566,7 +566,7 @@ Whole job, in minutes, over six shards (run 51585375308):
 | 2       | 5.4 | 5.3 | 3.6 | 4.3 | 4.4 | 3.4 |
 
 Vitest deals files out by a hash of their path and cannot weigh them, so the shards
-stay uneven: each of the eleven `horseCutOuts` parts takes about as long as thirty
+stay uneven: each of the 27 `horseCutOuts` parts takes about as long as thirty
 ordinary files, and where they land changes whenever a test file is added or removed.
 Runners differ too: shard 1 of five took from 2.8 to 4.4 minutes of Vitest in four gates.
 

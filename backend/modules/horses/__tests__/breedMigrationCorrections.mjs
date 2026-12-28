@@ -451,6 +451,8 @@ export const correctingMigrations = {
     'Connemara pony',
     'Gypsy horse',
   ],
+  // Names its breeds only to give their horses pictures (Equoria-gfhcu); it changes no breed.
+  '20261228200000_ten_more_breed_pictures': ['Altwürttemberger', 'American Miniature Horse'],
   '20261228210000_ruled_breed_genes_are_complete': [
     'American Miniature Horse',
     'Chincoteague pony',

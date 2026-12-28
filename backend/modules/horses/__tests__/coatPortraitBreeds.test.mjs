@@ -8,6 +8,10 @@
  * and ten breeds. Same day, second ruling: Sealskin is Seal Buckskin ("use seal buckskin. Eliminate sealskin").
  * Old: Sealskin had its own picture. New: a horse still named Sealskin shows Seal Buckskin. Equoria-jrqpy (same
  * rulings, with Q-DESK-1084) then took the name off every horse. New: no breed's list holds it.
+ *
+ * Stacey 2026-12-28 (Equoria-gfhcu): ten more breeds are painted and the Alter Real gains White Grey.
+ * Old contract: ten breeds, the Alter Real's White Grey unpainted. New: twenty. Unpainted on purpose
+ * for now: the leopard-spotting colors, Brindle, and Dominant White Sabino.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readdirSync } from 'node:fs';
@@ -18,11 +22,26 @@ import { rollableCoatColors } from '../../../__tests__/helpers/rollableCoatColor
 
 const publicDir = fileURLToPath(new URL('../../../../frontend/public', import.meta.url));
 
+const leopardSpotting = [
+  'Blanket',
+  'Fewspot Leopard',
+  'Heavy Frost Roan Varnish',
+  'Heavy Snowflake Leopard',
+  'Leopard',
+  'Light Frost Roan Varnish',
+  'Light Snowflake Leopard',
+  'Moderate Frost Roan Varnish',
+  'Moderate Snowflake Leopard',
+  'Snowcap',
+  'Varnish Roan',
+];
+const brindleAndSabino = ['Brindle', 'Dominant White Sabino'];
+
 /**
  * folder: hard-coded, because stored horses point at it. pictures: one per color she painted.
  * borrowed: colors that show another color's picture.
  * unpainted: colors the breed can have that she has not painted. waiting: painted colors no new horse
- * of the breed comes in today.
+ * of the breed comes in today. comesIn: every color, for a breed of too few to check by number.
  */
 const breeds = [
   { breed: 'Abaco Barb', folder: '/images/breeds/abacoBarb', pictures: 25 },
@@ -31,7 +50,47 @@ const breeds = [
   { breed: 'Adaev', folder: '/images/breeds/adaev', pictures: 66 },
   { breed: 'Aegidienberger', folder: '/images/breeds/aegidienberger', pictures: 80 },
   { breed: 'Akhal-Teke', folder: '/images/breeds/akhal-teke', pictures: 45 },
-  { breed: 'Alter Real', folder: '/images/breeds/alterReal', pictures: 26, unpainted: ['White Grey'] },
+  { breed: 'Albanian', folder: '/images/breeds/albanian', pictures: 27 },
+  { breed: 'Altai', folder: '/images/breeds/altai', pictures: 38, unpainted: leopardSpotting },
+  { breed: 'Alter Real', folder: '/images/breeds/alterReal', pictures: 27 },
+  { breed: 'Altwürttemberger', folder: '/images/breeds/altwurttemberger', pictures: 27 },
+  {
+    breed: 'American Bashkir Curly',
+    folder: '/images/breeds/americanBashkirCurly',
+    pictures: 115,
+    unpainted: leopardSpotting,
+  },
+  { breed: 'American Belgian Draft', folder: '/images/breeds/americanBelgianDraft', pictures: 25 },
+  {
+    breed: 'American Cream Draft',
+    folder: '/images/breeds/americanCreamDraft',
+    pictures: 2,
+    comesIn: ['Gold Champagne', 'Gold Cream Champagne'],
+  },
+  {
+    breed: 'American Indian Horse',
+    folder: '/images/breeds/americanIndianHorse',
+    pictures: 115,
+    unpainted: leopardSpotting,
+  },
+  {
+    breed: 'American Miniature Horse',
+    folder: '/images/breeds/americanMiniatureHorse',
+    pictures: 100,
+    unpainted: [...leopardSpotting, 'Dominant White Sabino'].sort(),
+  },
+  {
+    breed: 'American Paint Horse',
+    folder: '/images/breeds/americanPaintHorse',
+    pictures: 148,
+    unpainted: brindleAndSabino,
+  },
+  {
+    breed: 'American Quarter Horse',
+    folder: '/images/breeds/americanQuarterHorse',
+    pictures: 148,
+    unpainted: brindleAndSabino,
+  },
   {
     breed: 'American Saddlebred',
     folder: '/images/breeds/american_saddlebred',
@@ -51,7 +110,7 @@ it('covers every breed with coat pictures', () => {
 
 describe.each(breeds)(
   '$breed coat pictures',
-  ({ breed, folder, pictures, borrowed = {}, unpainted = [], waiting = [] }) => {
+  ({ breed, folder, pictures, borrowed = {}, unpainted = [], waiting = [], comesIn }) => {
     const colorNames = Object.keys(coatImages[breed].colors);
     const pictureOf = colorName => coatImageUrl(breed, { colorName, shade: 'standard' });
     let rolled;
@@ -70,7 +129,11 @@ describe.each(breeds)(
     });
 
     it('has a picture for every color the breed can have, but the ones named as unpainted', () => {
-      expect(rolled.length).toBeGreaterThan(5);
+      if (comesIn) {
+        expect(rolled).toEqual(comesIn);
+      } else {
+        expect(rolled.length).toBeGreaterThan(5);
+      }
       expect(rolled.filter(colorName => pictureOf(colorName) === null)).toEqual(unpainted);
       expect(colorNames.filter(colorName => !rolled.includes(colorName)).sort()).toEqual(waiting);
     });

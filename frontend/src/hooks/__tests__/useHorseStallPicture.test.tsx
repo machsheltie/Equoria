@@ -42,13 +42,18 @@ describe('useHorseStallPicture', () => {
     }
   );
 
-  it.each(['Shire', 'Altai', 'Hackney Horse', 'Anglo-Arabian', 'Friesian Sporthorse', '', null])(
-    'leaves the stall empty for a breed with no painting, never another breed (%j)',
-    (breed) => {
-      const { result } = stallPicture('/images/samplehorse.JPG', breed);
-      expect(result.current).toMatchObject({ src: null, state: 'none', note: notPaintedNote });
-    }
-  );
+  it.each([
+    'Shire',
+    'New Altai',
+    'Hackney Horse',
+    'Anglo-Arabian',
+    'Friesian Sporthorse',
+    '',
+    null,
+  ])('leaves the stall empty for a breed with no painting, never another breed (%j)', (breed) => {
+    const { result } = stallPicture('/images/samplehorse.JPG', breed);
+    expect(result.current).toMatchObject({ src: null, state: 'none', note: notPaintedNote });
+  });
 
   it.each([
     ['Adaev', '/images/breeds/adaev/standardbay.webp'],

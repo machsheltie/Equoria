@@ -10,6 +10,10 @@
  * each with a transparent copy in coatCutOuts for the stall. New: one transparent picture
  * per color (nonfadingblack.webp), which every page shows.
  *
+ * Stacey 2026-12-28 (Equoria-gfhcu): ten more breeds are painted. Old contract: they had the
+ * silhouette of their body type (the Curly and the Cream Draft their old breed picture). New: each
+ * has a breed picture from its colors.
+ *
  * The checks that look inside each cut-out (the horse is whole and nothing else
  * is left) are in horseCutOuts.part<n>.test.ts.
  */
@@ -264,6 +268,14 @@ describe('roster and shop pictures', () => {
     ['Akhal-Teke', 'akhal-teke'],
     ['Alter Real', 'alterReal'],
     ['Hackney Pony', 'hackneyPony'],
+    ['Albanian', 'albanian'],
+    ['Altai', 'altai'],
+    ['Altwürttemberger', 'altwurttemberger'],
+    ['American Belgian Draft', 'americanBelgianDraft'],
+    ['American Indian Horse', 'americanIndianHorse'],
+    ['American Miniature Horse', 'americanMiniatureHorse'],
+    ['American Paint Horse', 'americanPaintHorse'],
+    ['American Quarter Horse', 'americanQuarterHorse'],
   ])('a breed picture for the %s, and only for it', (breed, folder) => {
     const picture = `${breeds}/${folder}/standardbay.webp`;
     expect(getBreedColorPicture(breed)).toBe(picture);
@@ -281,6 +293,17 @@ describe('roster and shop pictures', () => {
     expect(existsSync(join(publicFolder, picture))).toBe(true);
     const others = breedNames.filter((name) => name !== 'Abaga');
     expect(others.filter((name) => getHorseImage(null, name) === picture)).toEqual([]);
+  });
+
+  // These two have an older breed picture, which keeps standing for the breed; the breed
+  // chooser shows one of its colors. The Cream Draft is painted in champagnes only.
+  it.each([
+    ['American Bashkir Curly', 'americanBashkirCurly/standardbay', 'american_bashkir_curly.webp'],
+    ['American Cream Draft', 'americanCreamDraft/goldchampagne', 'american_cream_draft.png'],
+  ])('a color for the breed chooser, the old breed picture elsewhere: %s', (breed, color, old) => {
+    expect(getBreedColorPicture(breed)).toBe(`${breeds}/${color}.webp`);
+    expect(existsSync(join(publicFolder, `${breeds}/${color}.webp`))).toBe(true);
+    expect(getHorseImage(null, breed)).toBe(`${breeds}/${old}`);
   });
 
   it('still get the original portraits', () => {

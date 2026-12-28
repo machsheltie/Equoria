@@ -48,16 +48,33 @@ const paintedBreeds = [
   ['Adaev', '/images/breeds/adaev'],
   ['Aegidienberger', '/images/breeds/aegidienberger'],
   ['Akhal-Teke', '/images/breeds/akhal-teke'],
+  ['Albanian', '/images/breeds/albanian'],
+  ['Altai', '/images/breeds/altai'],
   ['Alter Real', '/images/breeds/alterReal'],
+  ['Altwürttemberger', '/images/breeds/altwurttemberger'],
+  ['American Bashkir Curly', '/images/breeds/americanBashkirCurly'],
+  ['American Belgian Draft', '/images/breeds/americanBelgianDraft'],
+  ['American Cream Draft', '/images/breeds/americanCreamDraft'],
+  ['American Indian Horse', '/images/breeds/americanIndianHorse'],
+  ['American Miniature Horse', '/images/breeds/americanMiniatureHorse'],
+  ['American Paint Horse', '/images/breeds/americanPaintHorse'],
+  ['American Quarter Horse', '/images/breeds/americanQuarterHorse'],
   [saddlebred, '/images/breeds/american_saddlebred'],
   ['Hackney Pony', '/images/breeds/hackneyPony'],
   ['Morgan', '/images/breeds/morgan'],
 ];
 
+/**
+ * Colors Stacey has not painted yet (Equoria-gfhcu, 2026-12-28): the leopard spotting, Brindle and
+ * Dominant White Sabino of the breeds she painted then. Such a horse keeps the column default.
+ */
+const unpainted = /Leopard|Snowcap|Blanket|Varnish|^Brindle$|^Dominant White Sabino$/;
+
 /** The picture a new horse must have, from its color name alone. */
 function expectedPicture(breedName, folder, { colorName }) {
-  if (breedName === 'Alter Real' && colorName === 'White Grey') {
-    return defaultHorseImageUrl; // not painted yet
+  // The Saddlebred's Sabino borrows the Dominant White painting, below.
+  if (breedName !== saddlebred && unpainted.test(colorName)) {
+    return defaultHorseImageUrl;
   }
   // Dominant White Sabino has shared a picture since q315. Equoria-jrqpy (owner rulings 2026-12-23,
   // chat-1223-no-sealskin and Q-DESK-1084; they authorise this change). Old contract: a new horse could be named

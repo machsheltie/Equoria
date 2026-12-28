@@ -41,7 +41,17 @@ export const paintedBreeds: [folder: string, paintings: number][] = [
   ['/images/breeds/adaev', 66],
   ['/images/breeds/aegidienberger', 80],
   ['/images/breeds/akhal-teke', 45],
-  ['/images/breeds/alterReal', 26],
+  ['/images/breeds/albanian', 27],
+  ['/images/breeds/altai', 38],
+  ['/images/breeds/alterReal', 27],
+  ['/images/breeds/altwurttemberger', 27],
+  ['/images/breeds/americanBashkirCurly', 115],
+  ['/images/breeds/americanBelgianDraft', 25],
+  ['/images/breeds/americanCreamDraft', 2],
+  ['/images/breeds/americanIndianHorse', 115],
+  ['/images/breeds/americanMiniatureHorse', 100],
+  ['/images/breeds/americanPaintHorse', 148],
+  ['/images/breeds/americanQuarterHorse', 148],
   ['/images/breeds/american_saddlebred', 72],
   ['/images/breeds/hackneyPony', 21],
   ['/images/breeds/morgan', 80],
@@ -376,8 +386,11 @@ export const tailGaps: Record<string, number[][]> = paintedTailGaps;
 /** Ends every tail-gap failure message. */
 const lookFirst = 'look at the picture on a bright ground first, see tailGaps';
 
-/** How many part files share the pictures between them. */
-export const cutOutParts = 11;
+/**
+ * How many part files share the pictures between them. Twenty more breeds' worth of files came in
+ * on 2026-12-28 (Equoria-gfhcu), so there are more parts, each about as long as before.
+ */
+export const cutOutParts = 27;
 
 /** The checks for part `part` (1 to cutOutParts): every cutOutParts-th picture. */
 export function describeCutOutPart(part: number) {

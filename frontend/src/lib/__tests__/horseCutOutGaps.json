@@ -1,176 +1,25 @@
 {
-  "abacoBarb/bayroan.webp": [
-    [757, 41],
-    [669, 75],
-    [661, 80],
-    [606, 114],
-    [504, 198],
-    [805, 35]
-  ],
-  "abacoBarb/blacksealbrown.webp": [[469, 218]],
-  "abacoBarb/bloodbay.webp": [
-    [664, 76],
-    [568, 136],
-    [563, 142]
-  ],
-  "abacoBarb/blueroan.webp": [
-    [839, 62],
-    [570, 143],
-    [479, 212]
-  ],
-  "abacoBarb/chocolatesealbrown.webp": [
-    [733, 52],
-    [705, 59],
-    [509, 196],
-    [446, 232]
-  ],
-  "abacoBarb/copperbay.webp": [
-    [707, 56],
-    [833, 57],
-    [700, 58],
-    [574, 133],
-    [522, 185],
-    [519, 186]
-  ],
-  "abacoBarb/darkchestnut.webp": [
-    [662, 81],
-    [857, 92],
-    [634, 100],
-    [566, 142],
-    [577, 139],
-    [572, 144],
-    [537, 169],
-    [521, 182],
-    [510, 197]
-  ],
-  "abacoBarb/darksealbrown.webp": [
-    [832, 60],
-    [839, 68],
-    [663, 79],
-    [855, 81],
-    [654, 84],
-    [575, 142],
-    [511, 193],
-    [444, 234],
-    [769, 46]
-  ],
-  "abacoBarb/fadingblack.webp": [
-    [570, 141],
-    [568, 142],
-    [540, 169]
-  ],
-  "abacoBarb/goldenbay.webp": [
-    [818, 50],
-    [840, 71],
-    [661, 81]
-  ],
+  "abacoBarb/bayroan.webp": [[798, 95]],
+  "abacoBarb/bloodbay.webp": [[759, 26]],
+  "abacoBarb/blueroan.webp": [[799, 96]],
+  "abacoBarb/darksealbrown.webp": [[803, 100]],
+  "abacoBarb/fadingblack.webp": [[795, 85]],
   "abacoBarb/goldenchestnut.webp": [
-    [852, 81],
-    [655, 82],
-    [653, 83],
-    [533, 173],
-    [503, 197],
-    [502, 199]
-  ],
-  "abacoBarb/honeybay.webp": [
-    [845, 72],
-    [856, 91],
-    [858, 95],
-    [609, 113],
-    [521, 186],
-    [804, 34]
-  ],
-  "abacoBarb/lightchestnut.webp": [
-    [830, 58],
-    [835, 60],
-    [848, 75],
-    [617, 109],
-    [613, 111],
-    [599, 120]
+    [782, 69],
+    [802, 100]
   ],
   "abacoBarb/lightsealbrown.webp": [
-    [851, 86],
-    [577, 134],
-    [544, 168],
-    [522, 184],
-    [519, 186],
-    [491, 204]
-  ],
-  "abacoBarb/liverchestnut.webp": [
-    [736, 50],
-    [733, 51],
-    [856, 79],
-    [633, 96],
-    [562, 151],
-    [510, 199],
-    [494, 206]
-  ],
-  "abacoBarb/mahoganybay.webp": [
-    [857, 103],
-    [569, 139],
-    [562, 146]
-  ],
-  "abacoBarb/mahoganysealbrown.webp": [
-    [831, 59],
-    [576, 130],
-    [506, 190],
-    [467, 214],
-    [450, 228],
-    [448, 229],
-    [443, 233]
+    [801, 100],
+    [802, 103]
   ],
   "abacoBarb/nonfadingblack.webp": [
-    [844, 67],
-    [521, 182],
-    [478, 209],
-    [441, 234],
-    [766, 43]
+    [800, 98],
+    [802, 101],
+    [803, 104]
   ],
-  "abacoBarb/redchestnut.webp": [
-    [703, 58],
-    [836, 60],
-    [700, 59],
-    [843, 64],
-    [661, 83],
-    [545, 170]
-  ],
-  "abacoBarb/redroan.webp": [
-    [668, 74],
-    [665, 75],
-    [631, 96],
-    [606, 112]
-  ],
-  "abacoBarb/sealbrownroan.webp": [
-    [749, 39],
-    [754, 40],
-    [850, 78],
-    [661, 81],
-    [849, 88],
-    [851, 90],
-    [610, 108],
-    [607, 109],
-    [546, 165],
-    [468, 214]
-  ],
-  "abacoBarb/standardbay.webp": [
-    [534, 173],
-    [531, 174],
-    [470, 214]
-  ],
-  "abacoBarb/standardchestnut.webp": [
-    [662, 76],
-    [859, 106],
-    [520, 185]
-  ],
-  "abacoBarb/standardsealbrown.webp": [
-    [611, 111],
-    [571, 136],
-    [472, 214]
-  ],
-  "abacoBarb/wildbay.webp": [
-    [546, 166],
-    [445, 235]
-  ],
+  "abacoBarb/redchestnut.webp": [[442, 203]],
+  "abacoBarb/redroan.webp": [[798, 95]],
+  "abacoBarb/standardsealbrown.webp": [[797, 97]],
   "abaga/chocolatesealbrown.webp": [[731, 15]],
   "abaga/darksealbrown.webp": [[733, 13]],
   "abaga/fadingblack.webp": [[730, 17]],
@@ -1137,12 +986,1206 @@
   "akhal-teke/wildbay.webp": [[714, 16]],
   "akhal-teke/wildbuckskin.webp": [[720, 13]],
   "akhal-teke/wildperlino.webp": [[712, 20]],
+  "albanian/blacksealbrown.webp": [
+    [620, 61],
+    [618, 62],
+    [757, 79],
+    [764, 97],
+    [766, 102],
+    [491, 173],
+    [713, 20]
+  ],
+  "albanian/bloodbay.webp": [
+    [758, 96],
+    [713, 21]
+  ],
+  "albanian/chocolatesealbrown.webp": [[713, 21]],
+  "albanian/copperbay.webp": [[714, 20]],
+  "albanian/darkchestnut.webp": [[490, 170]],
+  "albanian/fadingblack.webp": [
+    [526, 136],
+    [718, 20]
+  ],
+  "albanian/goldenbay.webp": [
+    [757, 84],
+    [758, 99],
+    [714, 21]
+  ],
+  "albanian/goldenchestnut.webp": [
+    [736, 57],
+    [758, 102],
+    [519, 143],
+    [435, 222]
+  ],
+  "albanian/honeybay.webp": [[714, 21]],
+  "albanian/lightchestnut.webp": [[714, 21]],
+  "albanian/lightsealbrown.webp": [
+    [581, 79],
+    [427, 226],
+    [425, 227]
+  ],
+  "albanian/liverchestnut.webp": [
+    [665, 42],
+    [732, 50],
+    [631, 55],
+    [737, 56],
+    [612, 62],
+    [756, 101],
+    [527, 132],
+    [482, 181],
+    [450, 209],
+    [712, 21]
+  ],
+  "albanian/mahoganybay.webp": [[714, 20]],
+  "albanian/mahoganysealbrown.webp": [[600, 66]],
+  "albanian/nonfadingblack.webp": [
+    [669, 42],
+    [623, 58],
+    [621, 59],
+    [605, 68],
+    [600, 69],
+    [579, 80],
+    [504, 156],
+    [501, 158],
+    [465, 199],
+    [424, 227]
+  ],
+  "albanian/redchestnut.webp": [
+    [753, 68],
+    [759, 100]
+  ],
+  "albanian/rosegrey.webp": [
+    [594, 72],
+    [428, 226]
+  ],
+  "albanian/standardchestnut.webp": [
+    [620, 60],
+    [756, 82],
+    [579, 82],
+    [499, 159]
+  ],
+  "albanian/standardsealbrown.webp": [[520, 137]],
+  "albanian/steelgrey.webp": [[760, 98]],
+  "albanian/wildbay.webp": [
+    [594, 72],
+    [520, 139]
+  ],
+  "altai/blueroan.webp": [[777, 99]],
+  "altai/dapplegrey.webp": [
+    [760, 67],
+    [781, 107]
+  ],
+  "altai/darkchestnut.webp": [
+    [617, 73],
+    [762, 73],
+    [614, 75]
+  ],
+  "altai/lightchestnut.webp": [
+    [539, 132],
+    [502, 170]
+  ],
+  "altai/lightdapplegrey.webp": [
+    [538, 133],
+    [534, 138],
+    [506, 165],
+    [501, 171]
+  ],
+  "altai/lightsealbrown.webp": [[778, 99]],
+  "altai/mahoganysealbrown.webp": [
+    [680, 47],
+    [642, 63],
+    [636, 66],
+    [634, 67]
+  ],
+  "altai/reddunroan.webp": [
+    [759, 64],
+    [761, 67],
+    [780, 104]
+  ],
   "alterReal/fleabittengrey.webp": [[425, 252]],
   "alterReal/mahoganybay.webp": [[719, 83]],
   "alterReal/steelgrey.webp": [
     [557, 68],
     [720, 94]
   ],
+  "altwurttemberger/liverchestnut.webp": [[720, 26]],
+  "americanBashkirCurly/amberchampagne.webp": [
+    [643, 45],
+    [733, 52],
+    [608, 65],
+    [756, 93],
+    [520, 149],
+    [479, 196],
+    [454, 223],
+    [437, 232],
+    [411, 250]
+  ],
+  "americanBashkirCurly/amberchampagnedun.webp": [
+    [665, 41],
+    [663, 42],
+    [735, 49],
+    [560, 110],
+    [538, 137],
+    [534, 139],
+    [459, 222]
+  ],
+  "americanBashkirCurly/ambercreamchampagne.webp": [
+    [495, 178],
+    [452, 221]
+  ],
+  "americanBashkirCurly/ambercreamdunchampagne.webp": [[473, 209]],
+  "americanBashkirCurly/baydun.webp": [
+    [730, 50],
+    [737, 62],
+    [607, 63],
+    [740, 64],
+    [605, 64],
+    [748, 71],
+    [747, 79],
+    [754, 91],
+    [553, 112],
+    [543, 122],
+    [542, 124],
+    [536, 133],
+    [520, 151],
+    [513, 161],
+    [510, 162],
+    [476, 198],
+    [457, 214],
+    [458, 220]
+  ],
+  "americanBashkirCurly/baydunroan.webp": [
+    [741, 68],
+    [492, 182],
+    [452, 222],
+    [421, 245]
+  ],
+  "americanBashkirCurly/bayroan.webp": [
+    [604, 65],
+    [577, 84],
+    [576, 86],
+    [575, 89],
+    [545, 119],
+    [513, 159],
+    [495, 179],
+    [478, 194],
+    [477, 196],
+    [476, 198]
+  ],
+  "americanBashkirCurly/blacksealbrown.webp": [
+    [601, 66],
+    [747, 77],
+    [531, 136],
+    [471, 208]
+  ],
+  "americanBashkirCurly/bloodbay.webp": [[755, 93]],
+  "americanBashkirCurly/blueroan.webp": [[487, 182]],
+  "americanBashkirCurly/buckskinroan.webp": [
+    [658, 44],
+    [636, 50],
+    [746, 65],
+    [600, 71],
+    [563, 102],
+    [555, 113],
+    [535, 136],
+    [533, 139],
+    [498, 174],
+    [488, 184],
+    [481, 197],
+    [415, 249],
+    [401, 253]
+  ],
+  "americanBashkirCurly/buttermilkbuckskin.webp": [
+    [620, 59],
+    [749, 65],
+    [608, 64],
+    [570, 95],
+    [556, 111],
+    [538, 129],
+    [529, 138],
+    [502, 175],
+    [490, 185],
+    [483, 196],
+    [472, 213],
+    [459, 223]
+  ],
+  "americanBashkirCurly/classicbuckskin.webp": [
+    [725, 50],
+    [603, 63],
+    [594, 70],
+    [579, 82],
+    [752, 94],
+    [562, 99],
+    [558, 103],
+    [548, 112],
+    [544, 115],
+    [516, 150],
+    [507, 167],
+    [490, 180],
+    [447, 223]
+  ],
+  "americanBashkirCurly/classicchampagne.webp": [
+    [735, 65],
+    [754, 94],
+    [717, 44]
+  ],
+  "americanBashkirCurly/classicchampagnedun.webp": [
+    [725, 50],
+    [509, 166],
+    [492, 183],
+    [449, 224]
+  ],
+  "americanBashkirCurly/classicchampagneroan.webp": [
+    [607, 63],
+    [595, 71],
+    [477, 200]
+  ],
+  "americanBashkirCurly/classiccreamchampagne.webp": [
+    [659, 39],
+    [729, 50],
+    [624, 55],
+    [599, 69],
+    [749, 76],
+    [577, 87],
+    [561, 100],
+    [544, 122],
+    [495, 178],
+    [485, 186],
+    [470, 208],
+    [424, 243]
+  ],
+  "americanBashkirCurly/classiccreamdunchampagne.webp": [[600, 66]],
+  "americanBashkirCurly/classicpalomino.webp": [
+    [756, 93],
+    [494, 180]
+  ],
+  "americanBashkirCurly/copperbay.webp": [
+    [731, 54],
+    [607, 66],
+    [595, 74],
+    [512, 162],
+    [646, 46]
+  ],
+  "americanBashkirCurly/dapplegrey.webp": [
+    [580, 83],
+    [553, 111],
+    [496, 176],
+    [424, 244]
+  ],
+  "americanBashkirCurly/darkchestnut.webp": [
+    [530, 139],
+    [525, 141],
+    [505, 168],
+    [479, 193],
+    [448, 224],
+    [651, 44]
+  ],
+  "americanBashkirCurly/darkpalomino.webp": [
+    [755, 91],
+    [567, 96],
+    [497, 178],
+    [491, 181],
+    [469, 212]
+  ],
+  "americanBashkirCurly/darksealbrown.webp": [
+    [637, 46],
+    [635, 47],
+    [735, 63],
+    [605, 63],
+    [564, 95],
+    [548, 112],
+    [528, 134],
+    [504, 167],
+    [488, 179],
+    [450, 219]
+  ],
+  "americanBashkirCurly/dunskin.webp": [
+    [604, 65],
+    [527, 142],
+    [494, 181],
+    [469, 206],
+    [467, 207],
+    [464, 212],
+    [452, 217],
+    [452, 222]
+  ],
+  "americanBashkirCurly/fadingblack.webp": [
+    [607, 63],
+    [575, 83],
+    [757, 96],
+    [565, 98],
+    [558, 101],
+    [540, 120],
+    [525, 134],
+    [513, 156],
+    [503, 172],
+    [494, 181],
+    [452, 221],
+    [455, 222]
+  ],
+  "americanBashkirCurly/goldcreamchampagne.webp": [[463, 209]],
+  "americanBashkirCurly/goldcreamdunchampagne.webp": [
+    [723, 48],
+    [488, 179],
+    [436, 228],
+    [420, 240]
+  ],
+  "americanBashkirCurly/goldenbay.webp": [[732, 52]],
+  "americanBashkirCurly/goldenbuckskin.webp": [
+    [576, 94],
+    [556, 114],
+    [432, 242],
+    [661, 42],
+    [725, 46]
+  ],
+  "americanBashkirCurly/goldenchestnut.webp": [[491, 181]],
+  "americanBashkirCurly/goldenpalomino.webp": [
+    [724, 48],
+    [727, 49],
+    [522, 140],
+    [490, 177]
+  ],
+  "americanBashkirCurly/grulla.webp": [
+    [644, 41],
+    [611, 59],
+    [609, 60],
+    [591, 72],
+    [742, 73],
+    [743, 80],
+    [749, 92],
+    [539, 121],
+    [537, 124],
+    [526, 138],
+    [516, 157],
+    [493, 179]
+  ],
+  "americanBashkirCurly/grullaroan.webp": [[719, 45]],
+  "americanBashkirCurly/honeybay.webp": [
+    [639, 44],
+    [644, 43],
+    [606, 62],
+    [597, 66],
+    [563, 96],
+    [526, 132],
+    [470, 201]
+  ],
+  "americanBashkirCurly/ivorychampagne.webp": [
+    [659, 38],
+    [723, 48],
+    [752, 90],
+    [491, 181]
+  ],
+  "americanBashkirCurly/lightchestnut.webp": [
+    [736, 56],
+    [753, 82],
+    [494, 180]
+  ],
+  "americanBashkirCurly/lightdapplegrey.webp": [
+    [748, 77],
+    [492, 179],
+    [451, 222]
+  ],
+  "americanBashkirCurly/lightsealbrown.webp": [
+    [612, 60],
+    [490, 180],
+    [448, 223]
+  ],
+  "americanBashkirCurly/liverchestnut.webp": [
+    [609, 65],
+    [598, 74],
+    [523, 151],
+    [495, 182],
+    [438, 236],
+    [427, 244]
+  ],
+  "americanBashkirCurly/mahoganybay.webp": [
+    [733, 54],
+    [758, 96],
+    [761, 101],
+    [458, 220]
+  ],
+  "americanBashkirCurly/mahoganysealbrown.webp": [
+    [728, 52],
+    [624, 53],
+    [729, 56],
+    [609, 62],
+    [737, 64],
+    [753, 92],
+    [513, 160],
+    [492, 180],
+    [450, 222]
+  ],
+  "americanBashkirCurly/nonfadingblack.webp": [
+    [748, 71],
+    [750, 79],
+    [575, 92],
+    [561, 100],
+    [506, 167],
+    [467, 212],
+    [465, 215],
+    [448, 223]
+  ],
+  "americanBashkirCurly/perlino.webp": [
+    [753, 76],
+    [493, 177],
+    [491, 180]
+  ],
+  "americanBashkirCurly/perlinodun.webp": [
+    [492, 177],
+    [436, 225],
+    [435, 227]
+  ],
+  "americanBashkirCurly/perlinoroan.webp": [
+    [608, 65],
+    [605, 66]
+  ],
+  "americanBashkirCurly/redchestnut.webp": [
+    [477, 196],
+    [452, 219],
+    [435, 233]
+  ],
+  "americanBashkirCurly/reddun.webp": [
+    [583, 82],
+    [531, 138]
+  ],
+  "americanBashkirCurly/reddunroan.webp": [
+    [605, 64],
+    [530, 136],
+    [507, 165],
+    [490, 181],
+    [466, 211],
+    [464, 213],
+    [446, 223]
+  ],
+  "americanBashkirCurly/redroan.webp": [
+    [641, 44],
+    [550, 107],
+    [450, 221],
+    [448, 222]
+  ],
+  "americanBashkirCurly/rosegrey.webp": [
+    [470, 211],
+    [725, 44]
+  ],
+  "americanBashkirCurly/sablechampagne.webp": [
+    [721, 55],
+    [597, 65],
+    [735, 76],
+    [552, 104],
+    [526, 137],
+    [523, 139],
+    [506, 163],
+    [485, 180],
+    [446, 226]
+  ],
+  "americanBashkirCurly/sablechampagnedun.webp": [
+    [652, 43],
+    [637, 52],
+    [634, 53],
+    [616, 63],
+    [762, 90],
+    [768, 102],
+    [549, 119],
+    [548, 121],
+    [519, 164],
+    [488, 193],
+    [476, 209],
+    [461, 221],
+    [448, 231],
+    [436, 238]
+  ],
+  "americanBashkirCurly/sablecreamchampagne.webp": [
+    [553, 115],
+    [552, 117],
+    [510, 169],
+    [481, 201],
+    [639, 50]
+  ],
+  "americanBashkirCurly/sealbrowndunskin.webp": [
+    [658, 40],
+    [568, 96],
+    [531, 136],
+    [509, 167],
+    [492, 181],
+    [451, 220]
+  ],
+  "americanBashkirCurly/sealbrownroan.webp": [[434, 231]],
+  "americanBashkirCurly/sealbuckskin.webp": [
+    [726, 50],
+    [608, 62],
+    [755, 93],
+    [545, 122],
+    [496, 179],
+    [494, 180],
+    [452, 221]
+  ],
+  "americanBashkirCurly/sealdun.webp": [
+    [753, 93],
+    [721, 45]
+  ],
+  "americanBashkirCurly/sealperlino.webp": [
+    [639, 47],
+    [626, 55],
+    [751, 77],
+    [552, 114],
+    [496, 178]
+  ],
+  "americanBashkirCurly/silveramberdunchampagne.webp": [
+    [732, 55],
+    [742, 69],
+    [543, 122],
+    [484, 190]
+  ],
+  "americanBashkirCurly/silverbay.webp": [[501, 179]],
+  "americanBashkirCurly/silverbaydun.webp": [[548, 112]],
+  "americanBashkirCurly/silverbayroan.webp": [
+    [749, 76],
+    [495, 179],
+    [435, 236]
+  ],
+  "americanBashkirCurly/silverblack.webp": [
+    [553, 111],
+    [490, 184],
+    [419, 247]
+  ],
+  "americanBashkirCurly/silverblueroan.webp": [[746, 76]],
+  "americanBashkirCurly/silverbuckskin.webp": [
+    [581, 85],
+    [580, 87],
+    [532, 133],
+    [489, 180],
+    [449, 223]
+  ],
+  "americanBashkirCurly/silverclassicchampagne.webp": [
+    [750, 94],
+    [501, 170],
+    [500, 172]
+  ],
+  "americanBashkirCurly/silverclassiccreamchampagne.webp": [
+    [723, 48],
+    [728, 49],
+    [741, 66],
+    [561, 98],
+    [544, 119]
+  ],
+  "americanBashkirCurly/silverclassicdunchampagne.webp": [
+    [626, 54],
+    [623, 56],
+    [611, 62],
+    [751, 77],
+    [760, 93],
+    [570, 95],
+    [565, 98],
+    [534, 133],
+    [531, 136],
+    [530, 138],
+    [511, 163],
+    [495, 179],
+    [480, 195],
+    [478, 199],
+    [466, 214],
+    [431, 236],
+    [646, 44]
+  ],
+  "americanBashkirCurly/silverdapplegrulla.webp": [
+    [526, 141],
+    [508, 168],
+    [651, 43]
+  ],
+  "americanBashkirCurly/silverdunskin.webp": [
+    [725, 50],
+    [474, 207],
+    [421, 244]
+  ],
+  "americanBashkirCurly/silvergrulla.webp": [
+    [732, 49],
+    [734, 52],
+    [751, 77],
+    [757, 93],
+    [452, 222],
+    [423, 246],
+    [641, 41]
+  ],
+  "americanBashkirCurly/silverivorychampagne.webp": [
+    [605, 63],
+    [551, 108],
+    [526, 136],
+    [490, 180],
+    [464, 210],
+    [446, 222]
+  ],
+  "americanBashkirCurly/silverivorydunchampagne.webp": [
+    [605, 63],
+    [584, 79],
+    [508, 163],
+    [506, 165]
+  ],
+  "americanBashkirCurly/silversablechampagne.webp": [
+    [453, 217],
+    [437, 233],
+    [426, 244]
+  ],
+  "americanBashkirCurly/silversablecreamchampagne.webp": [
+    [753, 93],
+    [489, 182]
+  ],
+  "americanBashkirCurly/silversablecreamdunchampagne.webp": [
+    [606, 63],
+    [742, 77],
+    [750, 92],
+    [530, 133],
+    [504, 165],
+    [491, 181]
+  ],
+  "americanBashkirCurly/silversabledunchampagne.webp": [[447, 222]],
+  "americanBashkirCurly/silverseal.webp": [
+    [630, 52],
+    [479, 196],
+    [450, 224],
+    [425, 245],
+    [724, 45]
+  ],
+  "americanBashkirCurly/silversealbrowndun.webp": [
+    [737, 61],
+    [749, 77],
+    [578, 88],
+    [753, 92],
+    [564, 96],
+    [493, 181]
+  ],
+  "americanBashkirCurly/smokycream.webp": [[488, 180]],
+  "americanBashkirCurly/smokycreamdun.webp": [
+    [651, 43],
+    [640, 48],
+    [616, 60],
+    [613, 62],
+    [536, 137],
+    [456, 224]
+  ],
+  "americanBashkirCurly/smokygrulla.webp": [
+    [750, 91],
+    [563, 100],
+    [477, 201]
+  ],
+  "americanBashkirCurly/standardbay.webp": [
+    [726, 51],
+    [735, 64],
+    [752, 90],
+    [571, 95],
+    [509, 165],
+    [491, 182],
+    [466, 212]
+  ],
+  "americanBashkirCurly/standardchestnut.webp": [
+    [612, 64],
+    [742, 62],
+    [751, 78],
+    [576, 90],
+    [758, 93],
+    [563, 102],
+    [529, 139],
+    [495, 181],
+    [455, 223]
+  ],
+  "americanBashkirCurly/standardsealbrown.webp": [
+    [643, 45],
+    [732, 54],
+    [747, 75],
+    [748, 78],
+    [760, 100],
+    [551, 114],
+    [530, 138],
+    [509, 165],
+    [492, 181],
+    [464, 215],
+    [449, 226]
+  ],
+  "americanBashkirCurly/steelgrey.webp": [
+    [647, 43],
+    [755, 94]
+  ],
+  "americanBashkirCurly/whitegrey.webp": [
+    [489, 179],
+    [445, 222]
+  ],
+  "americanBashkirCurly/wildamberchampagne.webp": [
+    [746, 65],
+    [593, 72],
+    [753, 77],
+    [762, 100],
+    [522, 147],
+    [724, 45]
+  ],
+  "americanBashkirCurly/wildambercreamchampagne.webp": [[724, 44]],
+  "americanBashkirCurly/wildbay.webp": [
+    [748, 87],
+    [554, 104],
+    [541, 119],
+    [502, 170],
+    [464, 215],
+    [435, 233],
+    [434, 237],
+    [419, 247],
+    [728, 49]
+  ],
+  "americanBashkirCurly/wildbuckskin.webp": [
+    [654, 40],
+    [600, 64],
+    [577, 82],
+    [557, 100],
+    [538, 125],
+    [517, 147],
+    [479, 187]
+  ],
+  "americanBashkirCurly/wildperlino.webp": [[513, 158]],
+  "americanBelgianDraft/bayroan.webp": [
+    [543, 109],
+    [502, 155],
+    [449, 213],
+    [755, 19]
+  ],
+  "americanBelgianDraft/blacksealbrown.webp": [[743, 19]],
+  "americanBelgianDraft/bloodbay.webp": [[413, 243]],
+  "americanBelgianDraft/blueroan.webp": [[751, 19]],
+  "americanBelgianDraft/chocolatesealbrown.webp": [[415, 239]],
+  "americanBelgianDraft/copperbay.webp": [
+    [672, 41],
+    [670, 42],
+    [643, 51],
+    [423, 234],
+    [753, 21]
+  ],
+  "americanBelgianDraft/darkchestnut.webp": [
+    [423, 232],
+    [420, 233],
+    [753, 20]
+  ],
+  "americanBelgianDraft/darksealbrown.webp": [
+    [418, 237],
+    [740, 19]
+  ],
+  "americanBelgianDraft/fadingblack.webp": [[752, 20]],
+  "americanBelgianDraft/goldenchestnut.webp": [[493, 169]],
+  "americanBelgianDraft/honeybay.webp": [[416, 238]],
+  "americanBelgianDraft/lightchestnut.webp": [[752, 19]],
+  "americanBelgianDraft/lightsealbrown.webp": [[752, 20]],
+  "americanBelgianDraft/liverchestnut.webp": [
+    [646, 51],
+    [462, 213],
+    [421, 240],
+    [419, 241]
+  ],
+  "americanBelgianDraft/mahoganybay.webp": [
+    [772, 69],
+    [524, 125],
+    [415, 233],
+    [752, 20]
+  ],
+  "americanBelgianDraft/mahoganysealbrown.webp": [[735, 18]],
+  "americanBelgianDraft/redchestnut.webp": [[417, 232]],
+  "americanBelgianDraft/redroan.webp": [[751, 21]],
+  "americanBelgianDraft/standardbay.webp": [
+    [645, 49],
+    [640, 50],
+    [581, 80],
+    [446, 222],
+    [752, 17]
+  ],
+  "americanBelgianDraft/standardchestnut.webp": [[414, 242]],
+  "americanBelgianDraft/standardsealbrown.webp": [
+    [419, 234],
+    [417, 235],
+    [414, 237],
+    [755, 20]
+  ],
+  "americanBelgianDraft/wildbay.webp": [
+    [626, 61],
+    [624, 62],
+    [622, 63],
+    [620, 64],
+    [785, 93],
+    [753, 21]
+  ],
+  "americanCreamDraft/goldchampagne.webp": [[792, 18]],
+  "americanCreamDraft/goldcreamchampagne.webp": [[793, 17]],
+  "americanIndianHorse/amberchampagne.webp": [
+    [556, 105],
+    [460, 200],
+    [458, 201],
+    [455, 203],
+    [452, 205],
+    [448, 209]
+  ],
+  "americanIndianHorse/ambercreamchampagne.webp": [
+    [690, 60],
+    [406, 237],
+    [400, 240]
+  ],
+  "americanIndianHorse/baydun.webp": [[524, 134]],
+  "americanIndianHorse/bayroan.webp": [[523, 132]],
+  "americanIndianHorse/blacksealbrown.webp": [[716, 90]],
+  "americanIndianHorse/buttermilkbuckskin.webp": [[503, 156]],
+  "americanIndianHorse/classicchampagnedun.webp": [[504, 158]],
+  "americanIndianHorse/classicchampagneroan.webp": [[698, 62]],
+  "americanIndianHorse/classiccreamchampagne.webp": [[396, 242]],
+  "americanIndianHorse/classiccreamdunchampagne.webp": [[404, 239]],
+  "americanIndianHorse/classicpalomino.webp": [[415, 235]],
+  "americanIndianHorse/copperbuckskin.webp": [[695, 56]],
+  "americanIndianHorse/dunskin.webp": [
+    [710, 79],
+    [550, 109],
+    [420, 227]
+  ],
+  "americanIndianHorse/goldchampagne.webp": [
+    [389, 244],
+    [387, 245]
+  ],
+  "americanIndianHorse/goldenbuckskin.webp": [[407, 234]],
+  "americanIndianHorse/goldenpalomino.webp": [
+    [408, 233],
+    [402, 238]
+  ],
+  "americanIndianHorse/grulla.webp": [[701, 68]],
+  "americanIndianHorse/grullaroan.webp": [
+    [526, 129],
+    [523, 133],
+    [501, 158],
+    [498, 162],
+    [454, 202]
+  ],
+  "americanIndianHorse/ivorychampagne.webp": [[692, 58]],
+  "americanIndianHorse/lightchestnut.webp": [[452, 206]],
+  "americanIndianHorse/lightsealbrown.webp": [[612, 50]],
+  "americanIndianHorse/mahoganysealbrown.webp": [
+    [707, 63],
+    [710, 67]
+  ],
+  "americanIndianHorse/palominoroan.webp": [
+    [601, 58],
+    [406, 237],
+    [404, 238]
+  ],
+  "americanIndianHorse/redchestnut.webp": [[406, 234]],
+  "americanIndianHorse/reddunroan.webp": [
+    [703, 74],
+    [503, 163],
+    [498, 169],
+    [468, 199],
+    [463, 202],
+    [460, 204],
+    [404, 241]
+  ],
+  "americanIndianHorse/redroan.webp": [[689, 52]],
+  "americanIndianHorse/rosegrey.webp": [
+    [405, 237],
+    [402, 239],
+    [399, 240]
+  ],
+  "americanIndianHorse/sealbrowndunskin.webp": [
+    [710, 79],
+    [405, 236]
+  ],
+  "americanIndianHorse/sealperlino.webp": [[404, 239]],
+  "americanIndianHorse/silverbay.webp": [[405, 237]],
+  "americanIndianHorse/silverblack.webp": [
+    [406, 238],
+    [399, 241]
+  ],
+  "americanIndianHorse/silverbuckskin.webp": [[726, 91]],
+  "americanIndianHorse/silverclassicchampagne.webp": [[717, 90]],
+  "americanIndianHorse/silverivorychampagne.webp": [[716, 96]],
+  "americanIndianHorse/silverivorydunchampagne.webp": [
+    [717, 91],
+    [718, 94]
+  ],
+  "americanIndianHorse/silverperlino.webp": [
+    [439, 218],
+    [435, 220]
+  ],
+  "americanIndianHorse/silversablechampagne.webp": [[400, 235]],
+  "americanIndianHorse/silversabledunchampagne.webp": [[507, 149]],
+  "americanIndianHorse/silverseal.webp": [
+    [409, 232],
+    [407, 233],
+    [405, 234]
+  ],
+  "americanIndianHorse/silversealbrowndun.webp": [[409, 235]],
+  "americanIndianHorse/standardbay.webp": [[416, 231]],
+  "americanIndianHorse/standardchestnut.webp": [
+    [437, 222],
+    [412, 234],
+    [404, 239],
+    [401, 241]
+  ],
+  "americanIndianHorse/wildambercreamchampagne.webp": [[399, 241]],
+  "americanIndianHorse/wildperlino.webp": [[717, 94]],
+  "americanMiniatureHorse/baydunroan.webp": [
+    [713, 59],
+    [714, 62],
+    [401, 246]
+  ],
+  "americanMiniatureHorse/bayroan.webp": [
+    [474, 183],
+    [470, 189],
+    [417, 233]
+  ],
+  "americanMiniatureHorse/blueroan.webp": [
+    [707, 54],
+    [555, 83],
+    [535, 102],
+    [528, 109],
+    [470, 189],
+    [469, 191]
+  ],
+  "americanMiniatureHorse/buttermilkbuckskin.webp": [[435, 222]],
+  "americanMiniatureHorse/copperbay.webp": [[582, 64]],
+  "americanMiniatureHorse/darkchestnut.webp": [
+    [576, 71],
+    [572, 74]
+  ],
+  "americanMiniatureHorse/fadingblack.webp": [[528, 112]],
+  "americanMiniatureHorse/goldchampagne.webp": [
+    [717, 67],
+    [420, 230]
+  ],
+  "americanMiniatureHorse/goldchampagnedun.webp": [[410, 245]],
+  "americanMiniatureHorse/goldcreamdunchampagne.webp": [
+    [723, 67],
+    [724, 69]
+  ],
+  "americanMiniatureHorse/goldenbay.webp": [
+    [493, 159],
+    [490, 163],
+    [482, 175],
+    [479, 179]
+  ],
+  "americanMiniatureHorse/goldenbuckskin.webp": [
+    [544, 99],
+    [385, 258],
+    [383, 259]
+  ],
+  "americanMiniatureHorse/goldenchestnut.webp": [
+    [389, 253],
+    [387, 254]
+  ],
+  "americanMiniatureHorse/grulla.webp": [
+    [715, 67],
+    [716, 70]
+  ],
+  "americanMiniatureHorse/grullaroan.webp": [
+    [721, 76],
+    [722, 78]
+  ],
+  "americanMiniatureHorse/liverchestnut.webp": [
+    [585, 62],
+    [461, 204],
+    [423, 231]
+  ],
+  "americanMiniatureHorse/mahoganysealbrown.webp": [
+    [723, 89],
+    [529, 109],
+    [510, 132],
+    [501, 142],
+    [450, 210]
+  ],
+  "americanMiniatureHorse/nonfadingblack.webp": [[720, 83]],
+  "americanMiniatureHorse/reddunroan.webp": [
+    [723, 80],
+    [725, 84],
+    [417, 241]
+  ],
+  "americanMiniatureHorse/sablecreamdunchampagne.webp": [[706, 55]],
+  "americanMiniatureHorse/sealbrowndunskin.webp": [
+    [712, 63],
+    [424, 227],
+    [422, 228]
+  ],
+  "americanMiniatureHorse/sealbuckskin.webp": [[417, 235]],
+  "americanMiniatureHorse/sealdun.webp": [[423, 232]],
+  "americanMiniatureHorse/silverbuckskin.webp": [[708, 56]],
+  "americanMiniatureHorse/silverclassicchampagne.webp": [[470, 196]],
+  "americanMiniatureHorse/silverclassiccreamdunchampagne.webp": [[711, 58]],
+  "americanMiniatureHorse/silverdunskin.webp": [[715, 70]],
+  "americanMiniatureHorse/silversablechampagne.webp": [[719, 75]],
+  "americanMiniatureHorse/silverseal.webp": [
+    [703, 54],
+    [720, 86],
+    [402, 251]
+  ],
+  "americanMiniatureHorse/silversmokyblack.webp": [
+    [474, 182],
+    [470, 188],
+    [425, 227]
+  ],
+  "americanMiniatureHorse/standardsealbrown.webp": [
+    [429, 225],
+    [426, 227],
+    [424, 228]
+  ],
+  "americanMiniatureHorse/wildbuckskin.webp": [[389, 252]],
+  "americanPaintHorse/amberchampagne.webp": [[470, 214]],
+  "americanPaintHorse/baypearldun.webp": [
+    [575, 127],
+    [572, 131]
+  ],
+  "americanPaintHorse/fadingblack.webp": [[797, 58]],
+  "americanPaintHorse/sealdun.webp": [
+    [497, 193],
+    [494, 195],
+    [492, 196]
+  ],
+  "americanPaintHorse/silverbaydun.webp": [[809, 74]],
+  "americanPaintHorse/silverdunskin.webp": [
+    [818, 88],
+    [470, 215]
+  ],
+  "americanPaintHorse/silversabledunchampagne.webp": [[719, 49]],
+  "americanPaintHorse/silversmokycream.webp": [[768, 32]],
+  "americanQuarterHorse/amberchampagne.webp": [[823, 14]],
+  "americanQuarterHorse/amberchampagnedun.webp": [[822, 14]],
+  "americanQuarterHorse/amberchampagnepearl.webp": [[823, 13]],
+  "americanQuarterHorse/ambercreamchampagne.webp": [[822, 14]],
+  "americanQuarterHorse/ambercreamdunchampagne.webp": [[822, 14]],
+  "americanQuarterHorse/ambercreampearlchampagne.webp": [[824, 14]],
+  "americanQuarterHorse/baydun.webp": [[823, 14]],
+  "americanQuarterHorse/baydunroan.webp": [[822, 14]],
+  "americanQuarterHorse/baypearl.webp": [[823, 12]],
+  "americanQuarterHorse/baypearldun.webp": [[824, 14]],
+  "americanQuarterHorse/bayroan.webp": [[819, 13]],
+  "americanQuarterHorse/blackpearl.webp": [[822, 12]],
+  "americanQuarterHorse/blackpearldun.webp": [[823, 14]],
+  "americanQuarterHorse/blackpearlroan.webp": [[825, 13]],
+  "americanQuarterHorse/blacksealbrown.webp": [[821, 14]],
+  "americanQuarterHorse/bloodbay.webp": [[823, 15]],
+  "americanQuarterHorse/blueroan.webp": [[822, 15]],
+  "americanQuarterHorse/buckskinpearl.webp": [[823, 12]],
+  "americanQuarterHorse/buckskinroan.webp": [[823, 13]],
+  "americanQuarterHorse/buttermilkbuckskin.webp": [[825, 13]],
+  "americanQuarterHorse/chestnutpearl.webp": [[823, 14]],
+  "americanQuarterHorse/chestnutpearldun.webp": [[825, 12]],
+  "americanQuarterHorse/chestnutpearlroan.webp": [[824, 16]],
+  "americanQuarterHorse/chocolatepalomino.webp": [[821, 14]],
+  "americanQuarterHorse/chocolatesealbrown.webp": [[821, 15]],
+  "americanQuarterHorse/classicchampagne.webp": [[822, 15]],
+  "americanQuarterHorse/classicchampagnedun.webp": [[822, 15]],
+  "americanQuarterHorse/classicchampagnepearl.webp": [[822, 15]],
+  "americanQuarterHorse/classicchampagneroan.webp": [[824, 15]],
+  "americanQuarterHorse/classiccreamchampagne.webp": [[821, 13]],
+  "americanQuarterHorse/classiccreamdunchampagne.webp": [[824, 14]],
+  "americanQuarterHorse/classiccreampearlchampagne.webp": [[821, 15]],
+  "americanQuarterHorse/classicpalomino.webp": [[821, 14]],
+  "americanQuarterHorse/copperbay.webp": [[819, 16]],
+  "americanQuarterHorse/copperbuckskin.webp": [[820, 13]],
+  "americanQuarterHorse/cremello.webp": [[822, 15]],
+  "americanQuarterHorse/cremellodun.webp": [[825, 15]],
+  "americanQuarterHorse/cremellopearl.webp": [[825, 14]],
+  "americanQuarterHorse/dapplegrey.webp": [[818, 15]],
+  "americanQuarterHorse/darkchestnut.webp": [[811, 15]],
+  "americanQuarterHorse/darkpalomino.webp": [[825, 14]],
+  "americanQuarterHorse/darksealbrown.webp": [[821, 14]],
+  "americanQuarterHorse/dunalino.webp": [[824, 15]],
+  "americanQuarterHorse/dunskin.webp": [[820, 14]],
+  "americanQuarterHorse/fadingblack.webp": [[822, 14]],
+  "americanQuarterHorse/fleabittengrey.webp": [[825, 13]],
+  "americanQuarterHorse/goldchampagne.webp": [[826, 15]],
+  "americanQuarterHorse/goldchampagnedun.webp": [[829, 15]],
+  "americanQuarterHorse/goldchampagnepearl.webp": [[822, 15]],
+  "americanQuarterHorse/goldcreamchampagne.webp": [[823, 14]],
+  "americanQuarterHorse/goldcreampearlchampagne.webp": [[823, 14]],
+  "americanQuarterHorse/goldenbay.webp": [[822, 14]],
+  "americanQuarterHorse/goldenbuckskin.webp": [[821, 13]],
+  "americanQuarterHorse/goldenchestnut.webp": [[822, 15]],
+  "americanQuarterHorse/goldenpalomino.webp": [[826, 12]],
+  "americanQuarterHorse/grulla.webp": [[824, 15]],
+  "americanQuarterHorse/grullaroan.webp": [[822, 15]],
+  "americanQuarterHorse/honeybay.webp": [[824, 15]],
+  "americanQuarterHorse/isabellapalomino.webp": [[826, 14]],
+  "americanQuarterHorse/ivorychampagne.webp": [[826, 13]],
+  "americanQuarterHorse/ivorydunchampagne.webp": [[822, 16]],
+  "americanQuarterHorse/lightchestnut.webp": [[824, 15]],
+  "americanQuarterHorse/lightdapplegrey.webp": [[827, 14]],
+  "americanQuarterHorse/lightpalomino.webp": [[823, 14]],
+  "americanQuarterHorse/lightsealbrown.webp": [[823, 15]],
+  "americanQuarterHorse/liverchestnut.webp": [[823, 15]],
+  "americanQuarterHorse/mahoganybay.webp": [[822, 14]],
+  "americanQuarterHorse/mahoganysealbrown.webp": [[820, 15]],
+  "americanQuarterHorse/nonfadingblack.webp": [[823, 14]],
+  "americanQuarterHorse/palominopearl.webp": [[825, 14]],
+  "americanQuarterHorse/palominoroan.webp": [[821, 14]],
+  "americanQuarterHorse/perlino.webp": [[827, 15]],
+  "americanQuarterHorse/perlinodun.webp": [[823, 15]],
+  "americanQuarterHorse/perlinopearl.webp": [[819, 20]],
+  "americanQuarterHorse/perlinoroan.webp": [[825, 15]],
+  "americanQuarterHorse/redchestnut.webp": [[823, 12]],
+  "americanQuarterHorse/reddun.webp": [[824, 12]],
+  "americanQuarterHorse/reddunroan.webp": [[821, 15]],
+  "americanQuarterHorse/redroan.webp": [[823, 15]],
+  "americanQuarterHorse/rosegrey.webp": [[823, 14]],
+  "americanQuarterHorse/sablechampagne.webp": [[824, 14]],
+  "americanQuarterHorse/sablechampagnedun.webp": [[824, 15]],
+  "americanQuarterHorse/sablechampagnepearl.webp": [[821, 15]],
+  "americanQuarterHorse/sablecreamchampagne.webp": [[821, 14]],
+  "americanQuarterHorse/sablecreamdunchampagne.webp": [[822, 16]],
+  "americanQuarterHorse/sablecreampearlchampagne.webp": [[824, 13]],
+  "americanQuarterHorse/sealbrowndunskin.webp": [[821, 12]],
+  "americanQuarterHorse/sealbrownpearlcream.webp": [[822, 15]],
+  "americanQuarterHorse/sealbrownroan.webp": [[821, 14]],
+  "americanQuarterHorse/sealbuckskin.webp": [[821, 14]],
+  "americanQuarterHorse/sealpearl.webp": [[822, 15]],
+  "americanQuarterHorse/sealpearldun.webp": [[823, 15]],
+  "americanQuarterHorse/sealperlino.webp": [[824, 14]],
+  "americanQuarterHorse/sealperlinopearl.webp": [[820, 14]],
+  "americanQuarterHorse/silveramberchampagne.webp": [[828, 15]],
+  "americanQuarterHorse/silverambercreamchampagne.webp": [[822, 15]],
+  "americanQuarterHorse/silverambercreamdunchampagne.webp": [[826, 15]],
+  "americanQuarterHorse/silveramberdunchampagne.webp": [[828, 14]],
+  "americanQuarterHorse/silverbay.webp": [[824, 14]],
+  "americanQuarterHorse/silverbaydun.webp": [[821, 14]],
+  "americanQuarterHorse/silverbaypearl.webp": [[823, 15]],
+  "americanQuarterHorse/silverbayroan.webp": [[825, 11]],
+  "americanQuarterHorse/silverblack.webp": [[822, 15]],
+  "americanQuarterHorse/silverblackpearl.webp": [[823, 13]],
+  "americanQuarterHorse/silverblueroan.webp": [[825, 12]],
+  "americanQuarterHorse/silverbuckskin.webp": [[826, 14]],
+  "americanQuarterHorse/silverclassicchampagne.webp": [[824, 15]],
+  "americanQuarterHorse/silverclassiccreamchampagne.webp": [[823, 15]],
+  "americanQuarterHorse/silverclassiccreamdunchampagne.webp": [[824, 14]],
+  "americanQuarterHorse/silverclassicdunchampagne.webp": [[825, 14]],
+  "americanQuarterHorse/silverdapplegrulla.webp": [[823, 14]],
+  "americanQuarterHorse/silverdunskin.webp": [[828, 13]],
+  "americanQuarterHorse/silvergrulla.webp": [[825, 14]],
+  "americanQuarterHorse/silverivorychampagne.webp": [[825, 15]],
+  "americanQuarterHorse/silverivorydunchampagne.webp": [[822, 14]],
+  "americanQuarterHorse/silverperlino.webp": [[812, 16]],
+  "americanQuarterHorse/silversablechampagne.webp": [[825, 15]],
+  "americanQuarterHorse/silversablecreamchampagne.webp": [[824, 15]],
+  "americanQuarterHorse/silversablecreamdunchampagne.webp": [[824, 13]],
+  "americanQuarterHorse/silversabledunchampagne.webp": [[821, 14]],
+  "americanQuarterHorse/silverseal.webp": [[825, 18]],
+  "americanQuarterHorse/silversealbrowndun.webp": [[824, 14]],
+  "americanQuarterHorse/silversmokyblack.webp": [[823, 14]],
+  "americanQuarterHorse/silversmokycream.webp": [[823, 16]],
+  "americanQuarterHorse/smokyblack.webp": [[820, 17]],
+  "americanQuarterHorse/smokyblackpearl.webp": [[825, 14]],
+  "americanQuarterHorse/smokycream.webp": [[822, 19]],
+  "americanQuarterHorse/smokycreamdun.webp": [[822, 12]],
+  "americanQuarterHorse/smokycreampearl.webp": [[822, 14]],
+  "americanQuarterHorse/smokygrulla.webp": [[819, 15]],
+  "americanQuarterHorse/standardbay.webp": [[823, 15]],
+  "americanQuarterHorse/standardchestnut.webp": [[824, 15]],
+  "americanQuarterHorse/standardsealbrown.webp": [[825, 14]],
+  "americanQuarterHorse/steelgrey.webp": [[823, 13]],
+  "americanQuarterHorse/whitegrey.webp": [[830, 13]],
+  "americanQuarterHorse/wildamberchampagne.webp": [[825, 14]],
+  "americanQuarterHorse/wildamberchampagnepearl.webp": [[824, 14]],
+  "americanQuarterHorse/wildambercreamchampagne.webp": [[828, 14]],
+  "americanQuarterHorse/wildambercreamchampagnepearl.webp": [[826, 13]],
+  "americanQuarterHorse/wildbay.webp": [[820, 16]],
+  "americanQuarterHorse/wildbaypearl.webp": [[822, 15]],
+  "americanQuarterHorse/wildbuckskin.webp": [[822, 14]],
+  "americanQuarterHorse/wildbuckskinpearl.webp": [[822, 13]],
+  "americanQuarterHorse/wildperlino.webp": [[824, 14]],
+  "americanQuarterHorse/wildperlinopearl.webp": [[827, 17]],
   "american_saddlebred/classicpalomino.webp": [[703, 79]],
   "american_saddlebred/copperbuckskin.webp": [
     [412, 292],

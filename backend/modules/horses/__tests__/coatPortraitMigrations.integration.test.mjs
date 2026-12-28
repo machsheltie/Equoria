@@ -27,6 +27,7 @@ import { birthDateForAge } from '../../../utils/horseAge.mjs';
 const saddlebredFolder = '/images/breeds/american_saddlebred';
 const publicDir = fileURLToPath(new URL('../../../../frontend/public', import.meta.url));
 const onePicture = '20261223110000_one_picture_per_coat_color';
+const tenMoreBreeds = '20261228200000_ten_more_breed_pictures';
 
 function expectOnDisk(pictures) {
   for (const picture of pictures) {
@@ -350,17 +351,17 @@ describe('portrait migrations', () => {
     120000,
   );
 
-  describe('one picture per color (Equoria-6877c)', () => {
-    /** Runs the migration over [color, stored picture, expected picture] rows. */
-    async function expectMoves(breedName, rows) {
-      const pictures = await migrate(
-        [onePicture],
-        breedName,
-        rows.map(([colorName, stored]) => [colorName, stored]),
-      );
-      expect(rows.map(([colorName, stored], i) => [colorName, stored, pictures[i]])).toEqual(rows);
-    }
+  /** Runs the migration over [color, stored picture, expected picture] rows. */
+  async function expectMoves(breedName, rows, migration = onePicture) {
+    const pictures = await migrate(
+      [migration],
+      breedName,
+      rows.map(([colorName, stored]) => [colorName, stored]),
+    );
+    expect(rows.map(([colorName, stored], i) => [colorName, stored, pictures[i]])).toEqual(rows);
+  }
 
+  describe('one picture per color (Equoria-6877c)', () => {
     it('moves every horse to the picture of its color, and leaves a chosen picture alone', async () => {
       const morgan = '/images/breeds/morgan';
       const chosen = ['/images/breeds/arabian.png', '/uploads/horse-42.png', 'https://example.com/horse1.webp'];
@@ -420,19 +421,26 @@ describe('portrait migrations', () => {
       120000,
     );
 
+    // Stacey 2026-12-28 (Equoria-gfhcu): ten more breeds and the Alter Real's White Grey are painted.
+    // Old contract: this migration's list was every picture of the game. New: it and the later one are.
     it('uses the same pictures as a new horse, for every breed and color, all of them on disk', async () => {
-      const statements = statementsOf(onePicture);
-      const firstUpdate = statements.findIndex(statement => statement.startsWith('UPDATE'));
-      let rows;
-      await expect(
-        prisma.$transaction(async tx => {
-          for (const statement of statements.slice(0, firstUpdate)) {
-            await tx.$executeRawUnsafe(statement);
-          }
-          rows = await tx.$queryRaw`SELECT "breedName", "colorName", url FROM "coatPictures"`;
-          throw keepsNothing;
-        }),
-      ).rejects.toBe(keepsNothing);
+      const rows = [];
+      for (const [migration, table] of [
+        [onePicture, 'coatPictures'],
+        [tenMoreBreeds, 'newCoatPictures'],
+      ]) {
+        const statements = statementsOf(migration);
+        const firstUpdate = statements.findIndex(statement => statement.startsWith('UPDATE'));
+        await expect(
+          prisma.$transaction(async tx => {
+            for (const statement of statements.slice(0, firstUpdate)) {
+              await tx.$executeRawUnsafe(statement);
+            }
+            rows.push(...(await tx.$queryRawUnsafe(`SELECT "breedName", "colorName", url FROM "${table}"`)));
+            throw keepsNothing;
+          }),
+        ).rejects.toBe(keepsNothing);
+      }
       const inMigration = rows.map(row => `${row.breedName}|${row.colorName}|${row.url}`);
       const inGame = Object.entries(coatImages).flatMap(([breedName, { folder, colors }]) =>
         Object.entries(colors).map(([colorName, file]) => `${breedName}|${colorName}|${folder}/${file}`),
@@ -441,5 +449,53 @@ describe('portrait migrations', () => {
       expect(inMigration.sort()).toEqual([...inGame, ...retiredSealskin].sort());
       expectOnDisk(rows.map(row => row.url));
     }, 120000);
+  });
+
+  describe('ten more painted breeds (Equoria-gfhcu)', () => {
+    const paint = '/images/breeds/americanPaintHorse';
+
+    it('gives a horse without a picture the one of its color, and leaves a chosen picture alone', async () => {
+      const chosen = ['/images/breeds/arabian.png', '/uploads/horse-42.png', `${paint}/wildbay.webp`];
+      const rows = [
+        ['Blood Bay', null, `${paint}/bloodbay.webp`],
+        ['Blood Bay', '', `${paint}/bloodbay.webp`],
+        ['Blood Bay', '/images/samplehorse.jpg', `${paint}/bloodbay.webp`],
+        ['Wild Perlino Pearl', defaultHorseImageUrl, `${paint}/wildperlinopearl.webp`],
+        // Not painted, or no recorded coat: nothing is invented.
+        ['Brindle', defaultHorseImageUrl, defaultHorseImageUrl],
+        [null, defaultHorseImageUrl, defaultHorseImageUrl],
+        ...chosen.map(url => ['Blood Bay', url, url]),
+      ];
+      const pictures = await migrate([tenMoreBreeds], 'American Paint Horse', rows);
+      expect(rows.map(([colorName, stored], i) => [colorName, stored, pictures[i]])).toEqual(rows);
+      expectOnDisk(pictures.filter(url => url?.startsWith(paint)));
+    }, 120000);
+
+    it.each([
+      ['Albanian', 'White Grey', '/images/breeds/albanian/whitegrey.webp'],
+      ['Altai', 'Grulla Roan', '/images/breeds/altai/grullaroan.webp'],
+      ['Altai', 'Snowcap', defaultHorseImageUrl],
+      ['Altwürttemberger', 'Steel Grey', '/images/breeds/altwurttemberger/steelgrey.webp'],
+      ['American Bashkir Curly', 'Ivory Dun Champagne', '/images/breeds/americanBashkirCurly/ivorydunchampagne.webp'],
+      ['American Belgian Draft', 'Red Roan', '/images/breeds/americanBelgianDraft/redroan.webp'],
+      ['American Cream Draft', 'Gold Champagne', '/images/breeds/americanCreamDraft/goldchampagne.webp'],
+      ['American Indian Horse', 'Silver Grulla', '/images/breeds/americanIndianHorse/silvergrulla.webp'],
+      ['American Miniature Horse', 'Smoky Black', '/images/breeds/americanMiniatureHorse/smokyblack.webp'],
+      ['American Quarter Horse', 'Black Pearl Roan', '/images/breeds/americanQuarterHorse/blackpearlroan.webp'],
+      ['Alter Real', 'White Grey', '/images/breeds/alterReal/whitegrey.webp'],
+      // Only the White Grey of the Alter Real is new: its other horses had theirs already.
+      ['Alter Real', 'Dapple Grey', defaultHorseImageUrl],
+      // A breed with no color pictures is not touched.
+      ['Thoroughbred', 'Blood Bay', defaultHorseImageUrl],
+    ])(
+      '%s, %s',
+      async (breedName, colorName, expected) => {
+        await expectMoves(breedName, [[colorName, defaultHorseImageUrl, expected]], tenMoreBreeds);
+        if (expected !== defaultHorseImageUrl) {
+          expectOnDisk([expected]);
+        }
+      },
+      120000,
+    );
   });
 });
