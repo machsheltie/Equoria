@@ -12,16 +12,19 @@
  * Stored in cron_run_logs, one row per staff member per failure, under its own
  * job name (the show tools do the same; no migration). The cron health view
  * reads only registered job names, so these rows never appear there. `summary`
- * holds { staffType, staffId, userId, source, weekKey, weekStart, stack,
+ * holds { staffType, staffId, userId, source, weekKey, messageKey, weekStart, stack,
  * commitSha, detail }. Kept 90 days like every cron row.
  *
  * The settlement tries again every day and at each server start, so the same failure of the same
  * staff member, week and message is one row, not one a day (`once`, Equoria-y4oni). The job's own
  * run is recorded as failed each time all the same. A new version of the game starts a new row, so
- * a fix that did not work shows; numbers in the message do not count (Equoria-w3w36).
+ * a fix that did not work shows. The whole message is compared, not the part kept for display, and
+ * only its ids and times do not count: error codes do (Equoria-w3w36).
  *
  * Writing is fail-soft: a failure log must never break the pass it describes.
  */
+
+import { createHash } from 'node:crypto';
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
@@ -41,25 +44,33 @@ const maxStackLength = 8000;
 /** How many failures of one staff member are read, newest first. */
 export const payrollFailureReadLimit = 25;
 
-/** An error text without its numbers: a timeout that names its milliseconds is one failure. */
-const withoutNumbers = text => text.replace(/\d+/g, '#');
+/** What changes from one report of a failure to the next: ids and times. */
+const volatileParts = [
+  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
+  /\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?/g,
+  // A number alone or with its time unit. Not one that is part of a name (P2002, 40P01), nor one
+  // given as a code (Code: `23505`).
+  /(?<![a-z\d]|(?:code|sqlstate)\W{0,5})\d+(?=(?:ms|s)?(?![a-z\d]))/gi,
+];
+
+/** A short key for the whole of a message, its ids and times left out. */
+const failureMessageKey = text =>
+  createHash('sha256')
+    .update(volatileParts.reduce((rest, part) => rest.replace(part, '#'), text))
+    .digest('hex');
 
 /** Is this failure of the running version already on record? */
-async function alreadyRecorded(same, errorMessage) {
+async function alreadyRecorded(same) {
   const rows = await prisma.cronRunLog.findMany({
     where: {
       jobName: payrollFailureJobName,
       AND: Object.entries(same).map(([key, equals]) => ({ summary: { path: [key], equals } })),
     },
-    select: { errorMessage: true, summary: true },
+    select: { summary: true },
   });
   // Compared here: a commit that is null, as on a laptop, is no value to search JSON for.
   const commitSha = deployedCommitSha();
-  return rows.some(
-    row =>
-      (row.summary?.commitSha ?? null) === commitSha &&
-      withoutNumbers(row.errorMessage ?? '') === withoutNumbers(errorMessage),
-  );
+  return rows.some(row => (row.summary?.commitSha ?? null) === commitSha);
 }
 
 function describeError(error, message) {
@@ -95,11 +106,9 @@ export async function recordPayrollFailure({
   try {
     const now = new Date();
     const { text, stack } = describeError(error, message);
-    const errorMessage = text.slice(0, 2000);
-    if (
-      once &&
-      (await alreadyRecorded({ staffType, staffId, userId, source, weekKey }, errorMessage))
-    ) {
+    const messageKey = failureMessageKey(text);
+    const same = { staffType, staffId, userId, source, weekKey, messageKey };
+    if (once && (await alreadyRecorded(same))) {
       return;
     }
     await prisma.cronRunLog.create({
@@ -109,13 +118,14 @@ export async function recordPayrollFailure({
         finishedAt: now,
         status: 'error',
         errorsCount: 1,
-        errorMessage,
+        errorMessage: text.slice(0, 2000),
         summary: {
           staffType,
           staffId,
           userId,
           source,
           weekKey,
+          messageKey,
           weekStart: weekStart ? new Date(weekStart).toISOString() : null,
           stack,
           commitSha: deployedCommitSha(),

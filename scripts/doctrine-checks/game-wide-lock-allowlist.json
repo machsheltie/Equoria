@@ -1164,7 +1164,7 @@
     {
       "name": "readUnpaidRiderStates",
       "files": ["backend/modules/riders/services/riderUnpaidNotice.mjs"],
-      "reason": "Equoria-y4oni: readUnpaidRiderStates(client, { userId, riders }): reads one player's pay rows for the riders it is handed; no writes."
+      "reason": "Equoria-y4oni: readUnpaidRiderStates(client, { userId, riders }): reads the pay rows of the riders it is handed: the weeks any player paid and this player's owed weeks; no writes."
     },
     {
       "name": "createGroomUnpaidNoticeTx",
@@ -1184,7 +1184,7 @@
     {
       "name": "unpaidRiderStateTx",
       "files": ["backend/modules/riders/services/riderUnpaidNotice.mjs"],
-      "reason": "Equoria-w3w36: unpaidRiderStateTx(tx, rider, userId): reads one player's pay rows for the one rider handed; no writes."
+      "reason": "Equoria-w3w36: unpaidRiderStateTx(tx, rider, userId): reads the pay rows of the one rider handed: the weeks any player paid and the owed weeks of the player named; no writes."
     },
     {
       "name": "nameLastDayTx",
