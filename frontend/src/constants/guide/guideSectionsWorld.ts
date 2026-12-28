@@ -332,7 +332,7 @@ export const guideSectionsWorld: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
-        text: "**Themed materials.** Every month has a crafting material of its own, such as Snowflake Lace. The top three in each of the month's theme Parades bring some home: **3 pieces** for 1st, **2** for 2nd and **1** for 3rd. The pieces never expire, and they are only won, never sold.",
+        text: "**Themed materials.** Every month has a crafting material of its own, such as Snowflake Lace. The top three in each of the month's theme Parades bring some home: **3 pieces** for 1st, **2** for 2nd and **1** for 3rd. A horse that reaches a new Prestige rank brings home Laurel Gold. The pieces never expire, and they are only won, never sold.",
       },
       {
         kind: 'paragraph',

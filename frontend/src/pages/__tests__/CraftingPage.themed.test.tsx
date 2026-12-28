@@ -222,6 +222,9 @@ describe('Themed materials at the Leathersmith', () => {
     expect(within(gold).getByText(origin)).toBeInTheDocument();
     expect(within(words).getAllByText(origin)).toHaveLength(1);
     expect(words).not.toHaveTextContent(/laurelGold|prestigeRank|recognized/i);
+    expect(words).toHaveTextContent(
+      'Made from the special materials you brought home: one material alone for each item, with nothing taken from your ordinary supply.'
+    );
   });
 
   it('shows what is short: too few pieces, a workshop that cannot make it, too few EQ', async () => {

@@ -236,7 +236,8 @@ function catchUpOneHorse(horseId) {
  *
  * One horse at a time, never two at once: the live game has three database connections and the
  * job's lock holds one of them. A horse that cannot be judged is logged and reported in `failed`,
- * and the others go on; the scheduled job then ends as a failed run (services/cronJobs.mjs).
+ * and the others go on; the scheduled job then ends as a failed run
+ * (services/jobs/prestigeRankCatchUpJob.mjs).
  *
  * @param {{ horseIds?: number[], pageSize?: number }} [options] only these horses. An empty list
  *   is nobody; only leaving `horseIds` out means every horse in the game.

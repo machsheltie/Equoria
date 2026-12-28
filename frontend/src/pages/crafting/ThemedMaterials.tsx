@@ -102,8 +102,8 @@ export const ThemedMaterials: React.FC<ThemedMaterialsProps> = ({ coins }) => {
         </p>
       ) : (
         <p className="themed-materials__intro">
-          Made from what you brought home from the theme shows: one material alone for each item,
-          with nothing taken from your ordinary supply.
+          Made from the special materials you brought home: one material alone for each item, with
+          nothing taken from your ordinary supply.
         </p>
       )}
 
