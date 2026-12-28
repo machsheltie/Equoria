@@ -32,6 +32,53 @@ const stableCard = (page: Page) => page.locator('.stable-card');
 /** Longer than the game waits before it says a page is slow. */
 const longWait = { timeout: 40_000 };
 
+/**
+ * One card for every page that cannot be shown (index.html): the same size, in the
+ * middle, its words and Try Again in Stacey's fonts, and no picture.
+ */
+async function expectCard(page: Page, title: string) {
+  const card = page.locator('.wait-card');
+  await expect(card.getByRole('heading', { name: title })).toBeVisible(longWait);
+  await expect(card.locator('svg, img')).toHaveCount(0);
+  await expect
+    .poll(() =>
+      card.evaluate((element) => {
+        const look = (part: string) => {
+          const style = getComputedStyle(element.querySelector(part)!);
+          const family = style.fontFamily.replace(/"/g, '');
+          return `${family}; ${style.fontWeight} ${style.fontSize} ${style.color}`;
+        };
+        const box = element.getBoundingClientRect();
+        // The faces the browser has really fetched, not only the ones asked for.
+        const loaded = [...document.fonts]
+          .filter((face) => face.status === 'loaded')
+          .map((face) => `${face.family.replace(/"/g, '')} ${face.weight}`);
+        return {
+          title: look('h1'),
+          words: look('p'),
+          action: look('a, button'),
+          width: Math.round(box.width),
+          isCentred:
+            Math.abs(box.x + box.width / 2 - document.documentElement.clientWidth / 2) < 2 &&
+            Math.abs(box.y + box.height / 2 - document.documentElement.clientHeight / 2) < 2,
+          loaded,
+        };
+      })
+    )
+    .toEqual({
+      title: 'Basteleur Moonlight, Georgia, serif; 400 26px rgb(243, 227, 179)',
+      words: 'Proda Sans, system-ui, sans-serif; 400 17px rgb(220, 230, 247)',
+      action: 'Proda Sans, system-ui, sans-serif; 600 16px rgb(10, 14, 26)',
+      width: 416,
+      isCentred: true,
+      loaded: expect.arrayContaining([
+        'Basteleur Moonlight 400',
+        'Proda Sans 400',
+        'Proda Sans 600',
+      ]),
+    });
+}
+
 /** Holds back every request for `address` until it is let go. */
 async function hold(page: Page, address: RegExp) {
   const held: Route[] = [];
@@ -57,7 +104,7 @@ test('a page whose code never comes says so, and Try Again loads it', async ({ p
   await stablePageApp(page, answers());
   const code = await hold(page, pageCode);
   await page.goto('/', { waitUntil: 'commit' });
-  await expect(words(page)).toBeVisible(longWait);
+  await expectCard(page, 'This page is taking too long');
   code.stop();
   await page.getByRole('button', { name: 'Try Again' }).click();
   await expect(stableCard(page)).toBeVisible(longWait);
@@ -82,7 +129,7 @@ test('a sign-in check that never answers says so, and Try Again asks again', asy
     '/auth/profile': (route) => (isQuiet ? undefined : given['/auth/profile'](route)),
   });
   await page.goto('/');
-  await expect(words(page)).toBeVisible(longWait);
+  await expectCard(page, 'This page is taking too long');
   isQuiet = false;
   await page.getByRole('button', { name: 'Try Again' }).click();
   await expect(stableCard(page)).toBeVisible(longWait);
@@ -95,11 +142,65 @@ test('a game that never starts still says so, and Try Again starts it', async ({
     isMissing ? route.abort('connectionrefused') : route.fallback()
   );
   await page.goto('/');
-  await expect(words(page)).toBeVisible(longWait);
+  await expectCard(page, 'This page is taking too long');
   isMissing = false;
   await page.getByRole('link', { name: 'Try Again' }).click();
   await expect(stableCard(page)).toBeVisible(longWait);
   // Gone with the game's start, also once its time has passed.
   await page.waitForTimeout(16_000);
   await expect(words(page)).toHaveCount(0);
+});
+
+test('a page hidden for another player, left waiting, offers Try Again and stays hidden', async ({
+  page,
+  context,
+}) => {
+  const given = answers();
+  const theirs = answersOf({ horses: [horse], user: { id: 'player-2' } });
+  let isTheirs = false;
+  await stablePageApp(page, {
+    ...given,
+    '/auth/profile': (route) => (isTheirs ? theirs : given)['/auth/profile'](route),
+    '/training/trainable/player-2': given['/training/trainable/player-1'],
+  });
+  await page.goto('/');
+  await expect(stableCard(page)).toBeVisible(longWait);
+
+  // Another tab of this browser names another player while the start page is slow.
+  const other = await context.newPage();
+  await other.route('**/elsewhere', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><p>Elsewhere</p>' })
+  );
+  await other.goto('/elsewhere');
+  const start = await hold(page, /^https?:\/\/[^/]+\/$/);
+  isTheirs = true;
+  await other.evaluate(() => localStorage.setItem('equoria:signedInPlayer', 'player-2'));
+  await page.bringToFront();
+
+  const root = page.locator('html');
+  const title = page.getByText('This page stopped loading');
+  const retry = page.getByRole('button', { name: 'Try Again' });
+  await expect(root).toHaveAttribute('data-hide-page', 'true');
+  // At first only the night sky.
+  await expect(stableCard(page)).toBeHidden();
+  await expect(title).toBeHidden();
+  await expect(retry).toBeHidden();
+
+  await expectCard(page, 'This page stopped loading');
+  await expect(page.locator('.wait-screen')).toHaveCSS('animation-delay', '5s');
+  await expect(stableCard(page)).toBeHidden();
+
+  // Pressing it asks again; while that too is slow, the old page stays hidden.
+  const askedAgain = page.waitForRequest((request) => request.isNavigationRequest());
+  await retry.click();
+  await askedAgain;
+  await expect(root).toHaveAttribute('data-hide-page', 'true');
+  await expect(stableCard(page)).toBeHidden();
+  await expect(title).toBeVisible();
+
+  start.stop();
+  await retry.click();
+  await expect(stableCard(page)).toBeVisible(longWait);
+  await expect(root).not.toHaveAttribute('data-hide-page', 'true');
+  await expect(page.locator('.wait-card')).toHaveCount(0);
 });

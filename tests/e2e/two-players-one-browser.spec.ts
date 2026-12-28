@@ -210,7 +210,7 @@ keptPageTest(
   }
 );
 
-test('a stopped navigation leaves the previous page hidden and shows a reload message after five seconds', async ({
+test('a stopped navigation leaves the previous page hidden and offers Try Again after five seconds', async ({
   browser,
   baseURL,
   first,
@@ -240,12 +240,11 @@ test('a stopped navigation leaves the previous page hidden and shows a reload me
             sessionStorage.setItem('spec:earlyFrames', 'blank');
             return;
           }
-          const message = getComputedStyle(document.body, '::after');
+          // The card stands outside the body, so it is looked at by itself.
+          const card = document.querySelector('html > .wait-screen');
           if (
             document.body.innerText.trim() !== '' ||
-            (message.content !== 'none' &&
-              message.content !== 'normal' &&
-              message.visibility === 'visible')
+            (card !== null && getComputedStyle(card).visibility === 'visible')
           ) {
             sessionStorage.setItem('spec:earlyFrames', 'visible');
             return;
@@ -293,19 +292,17 @@ test('a stopped navigation leaves the previous page hidden and shows a reload me
         .poll(() => page.evaluate(() => sessionStorage.getItem('spec:earlyFrames')))
         .toBe('blank');
 
-      await expect
-        .poll(() =>
-          page.evaluate(() => {
-            const message = getComputedStyle(document.body, '::after');
-            return message.visibility === 'visible'
-              ? { content: message.content, delay: message.animationDelay }
-              : null;
-          })
-        )
-        .toEqual({ content: '"This page stopped loading. Reload it to go on."', delay: '5s' });
+      await expect(page.getByRole('heading', { name: 'This page stopped loading' })).toBeVisible();
+      await expect(page.locator('html > .wait-screen')).toHaveCSS('animation-delay', '5s');
       await expect(coins(page)).toBeHidden();
       expect(page.url()).toBe(oldAddress);
       expect(loads).toEqual(['/']);
+
+      // Try Again loads the start page for the player who is signed in now.
+      await page.getByRole('button', { name: 'Try Again' }).click();
+      await expect(coins(page)).toHaveText(`${secondCoins} EQ`);
+      await expect(page.getByText(firstCoins)).toHaveCount(0);
+      expect(loads).toEqual(['/', '/']);
     } finally {
       held.release();
     }
