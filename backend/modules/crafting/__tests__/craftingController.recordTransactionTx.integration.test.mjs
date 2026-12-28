@@ -18,8 +18,8 @@
  *      ledger row would persist while the settings update rolled back.
  *
  * Real DB only. No mocks. Scoped TestFixture- prefix + scoped cleanup.
- * Mirrors the Equoria-ye2r3 / Equoria-jmn75 patterns from the trainer +
- * rider marketplace controller migrations.
+ * Mirrors the Equoria-ye2r3 / Equoria-jmn75 patterns from the trainer
+ * marketplace and rider hire controller migrations.
  */
 
 import { describe, it, expect, beforeAll, afterAll, afterEach } from '@jest/globals';

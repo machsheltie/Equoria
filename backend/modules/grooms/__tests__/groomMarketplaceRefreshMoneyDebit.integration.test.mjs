@@ -14,8 +14,8 @@
  *   - Off-ledger: no ledger row, no systemAccountBurn pairing -> breaks
  *     conservation (total = sum(User.money) + sum(SystemAccount.balance)).
  *
- * The fix mirrors the hardened siblings refreshTrainerMarketplace /
- * refreshRiderMarketplace (Equoria-t65fh): the conditional debit and the
+ * The fix mirrors the hardened sibling refreshTrainerMarketplace
+ * (Equoria-t65fh): the conditional debit and the
  * upsert run in ONE `prisma.$transaction` via `debitMoneyOrThrow` (atomic
  * `updateMany where money >= cost` predicate + paired burn credit), a principal
  * `recordTransactionTx` debit row is written in the same tx, and

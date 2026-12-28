@@ -45,8 +45,9 @@
  *   - No bypass headers, no test.skip / conditional skip on this beta path.
  *   - The mutation under test is the real DELETE, asserted via waitForResponse.
  *   - Cleanup is scoped: the assignment created here is unassigned and the rider
- *     made for this test is removed; the hired trainer is left on the account (a benign owned record, the
- *     same residue a real player's hire leaves) — no broad deleteMany.
+ *     made for this test is removed; the hired trainer is left on the account (a
+ *     benign owned record, the same residue a real player's hire leaves) — no
+ *     broad deleteMany.
  */
 
 import { test, expect, type APIRequestContext, type Browser } from '@playwright/test';

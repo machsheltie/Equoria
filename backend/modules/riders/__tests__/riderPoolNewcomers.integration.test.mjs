@@ -22,6 +22,7 @@ import request from 'supertest';
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createBarrierClient, holdLock, raceBehindLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
+import { disciplineValues } from '../../../constants/schema.mjs';
 import { newRidersPerPersonality, riderPersonalities } from '../config/riderConfig.mjs';
 import { createNewcomerTx, fillRiderPool, riderNewcomerWhere } from '../services/riderPoolNewcomers.mjs';
 import { createRiderPayFixtures, discovery, hire, letGo, moneyOf, riderRow } from './helpers/riderPayFixtures.mjs';
@@ -129,6 +130,35 @@ describe('hiring a new rider puts another in its place (Equoria-cs5sh.4)', () =>
     expect((await addedSince(before)).map(row => row.personality)).toEqual(['competitive']);
   }, 60000);
 
+  // Equoria-cs5sh.9: the same guarantee the private offers had (Equoria-bvddn.19). The
+  // player has coins and roster room for both presses, so only the claim can stop the second.
+  it('one player pressing Hire twice on the same new rider: one hire, one refusal, one charge, one replacement', async () => {
+    const player = await makePlayer();
+    const rider = await makeNewRider('daring');
+    const before = await newRiders();
+    const playerRow = tx => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${player.id} FOR UPDATE`;
+
+    const answers = await raceBehindLock(barrierClient, playerRow, [
+      () => hire(player, rider),
+      () => hire(player, rider),
+    ]);
+
+    expect(statusesOf(answers)).toEqual([201, 404]);
+    expect(answers.find(res => res.status === 404).body).toEqual({
+      success: false,
+      message: 'That rider is not available for hire',
+      data: null,
+    });
+    expect(await prisma.rider.count({ where: { userId: player.id } })).toBe(1);
+    expect((await riderRow(rider)).userId).toBe(player.id);
+    expect(await moneyOf(player)).toBe(900);
+    const charges = await prisma.userTransaction.findMany({
+      where: { userId: player.id, category: 'riderHire' },
+    });
+    expect(charges.map(row => [row.type, Number(row.amount)])).toEqual([['debit', 100]]);
+    expect((await addedSince(before)).map(row => row.personality)).toEqual(['daring']);
+  }, 60000);
+
   it('a hire refused for too few coins or a full roster: no replacement, no charge, the rider still new', async () => {
     const poor = await makePlayer(99);
     const full = await makePlayer();
@@ -220,6 +250,21 @@ describe('fillRiderPool', () => {
 
     expect(await fillRiderPool()).toBe(0);
     expect(idsOf(await newRiders())).toEqual(idsOf(pool));
+  }, 60000);
+
+  // Equoria-cs5sh.9: what the private offers promised of every new rider (q282, q283).
+  it('every new rider is a Rookie with a name and a bio about them that names no discipline', async () => {
+    await fillRiderPool();
+    const riders = await newRiders();
+    expect(riders).toHaveLength(20);
+    for (const rider of riders) {
+      expect(rider.starLevel).toBe('rookie');
+      expect(rider.firstName).toMatch(/\S/);
+      expect(rider.lastName).toMatch(/\S/);
+      expect(rider.bio).toContain(rider.firstName);
+      expect(rider.bio.length).toBeGreaterThan(20);
+      expect(disciplineValues.filter(discipline => rider.bio.includes(discipline))).toEqual([]);
+    }
   }, 60000);
 
   it('a new rider never takes the name of one waiting, new or returned', async () => {

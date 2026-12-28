@@ -12,8 +12,8 @@
  * player has accumulated maxGroomsPerUser (10) grooms total, retired or
  * not, every hire path refuses them even if every retired groom is doing
  * nothing and most of the roster is empty. Riders and trainers already guard
- * against this (riderMarketplaceController.mjs:255,
- * trainerMarketplaceController.mjs:256 both filter `retired: false`); grooms
+ * against this (riderFreeAgentController.mjs and
+ * trainerMarketplaceController.mjs both filter `retired: false`); grooms
  * did not.
  *
  * THE FIX: add `retired: false` to all six counts, matching the rider/trainer

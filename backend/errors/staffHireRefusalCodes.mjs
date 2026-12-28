@@ -1,7 +1,7 @@
 /**
- * Machine-readable `code` for a refused staff-marketplace hire (Equoria-dosig).
+ * Machine-readable `code` for a refused staff hire (Equoria-dosig).
  *
- * The rider, trainer and groom marketplace hires answer a full roster and an
+ * The rider pool hire and the trainer and groom hires answer a full roster and an
  * unaffordable hire with the same 400, so the hire dialog could not tell the
  * player which one stopped them. The response body now carries one of these
  * beside its existing `message` and `data`. Codes are camelCase like every

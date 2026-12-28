@@ -55,7 +55,7 @@ import { Prisma } from '../../packages/database/prismaClient.mjs';
  *   protect, reintroducing the exact defect this closes.
  * @param {object} options
  * @param {string} options.userId
- * @param {string} options.staffType - 'groom' | 'rider' | 'trainer'
+ * @param {string} options.staffType - 'groom' | 'trainer'
  * @param {unknown[]} options.expectedOffers - The offer array exactly as read
  *   before the hire transaction opened (the precondition).
  * @param {unknown[]} options.updatedOffers - `expectedOffers` with the hired

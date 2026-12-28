@@ -2,9 +2,9 @@
  * Rider module configuration (Equoria-oey96.8).
  *
  * SINGLE source of truth for the rider roster cap. Enforced on the hire path
- * (riderMarketplaceController.hireRiderFromMarketplace) via a pre-tx fast-path
- * count PLUS an authoritative post-lock in-tx re-count of NON-retired riders,
- * mirroring the landed groom pattern (Equoria-n4m5j / hduc5).
+ * (riderFreeAgentController.hireFreeAgentRider) by an authoritative post-lock
+ * in-tx count of NON-retired riders, mirroring the landed groom pattern
+ * (Equoria-n4m5j / hduc5).
  *
  * The cap SCALES BY STABLE LEVEL (owner decision 2026-07-07). Stable level
  * derives from User.level via the single exported getStableLevel() in the users module

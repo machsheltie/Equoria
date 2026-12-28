@@ -7,7 +7,7 @@
  * modules (riders AND trainers) — no single module owns it, and a cross-module
  * import of another module's internal error would violate the module-barrel
  * boundary (backend/eslint.config.mjs, Equoria-v8l96.4). Both
- * riderMarketplaceController and trainerMarketplaceController throw this ONE
+ * riderFreeAgentController and trainerMarketplaceController throw this ONE
  * type from inside their hire `$transaction` after the authoritative post-lock
  * re-count; the local catch maps it to the roster-cap HTTP 400.
  *

@@ -2,12 +2,12 @@
  * The shared staff star-level table (owner ruling 2026-10-28, Equoria-nawn5): five levels,
  * stars 1-5, prices 100-500; offers cached from before star levels placed from their old
  * skill word and price. Owner ruling q226 (2026-10-28): every hire, old or new, pays its
- * star level's price.
+ * star level's price. Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2): a new trainer draws
+ * its star level directly, at the odds the retired two-step draw gave each level.
  *
  * Equoria-cs5sh.9: the rider cases went with the private rider offers (Q-DESK-873 B,
  * owner ruling 2026-12-18). A rider has no offer to place; the pool charges
- * hiredStaffFee of the rider's own star level. Owner ruling 2026-12-03 #1 (Equoria-2yb2b.2): a new trainer draws
- * its star level directly, at the odds the retired two-step draw gave each level.
+ * hiredStaffFee of the rider's own star level.
  */
 
 import { describe, it, expect } from '@jest/globals';

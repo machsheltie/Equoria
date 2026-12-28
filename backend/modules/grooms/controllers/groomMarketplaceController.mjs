@@ -179,7 +179,7 @@ export async function refreshMarketplace(req, res) {
     // `updateMany where money >= cost` predicate + paired burn credit), a
     // principal debit ledger row is written via recordTransactionTx, and
     // InsufficientFundsError surfaces as a 400. Mirrors refreshTrainerMarketplace
-    // / refreshRiderMarketplace (Equoria-t65fh / kl16c).
+    // (Equoria-t65fh / kl16c).
     const grooms = generateMarketplace();
     const refreshCount = (record?.refreshCount ?? 0) + 1;
     let updated;
