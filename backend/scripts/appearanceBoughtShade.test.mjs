@@ -11,6 +11,7 @@
  * Real database; every run is scoped to the horses this file creates.
  */
 
+import { isDeepStrictEqual } from 'node:util';
 import { describe, it, expect, beforeAll, afterEach } from '@jest/globals';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { alignAppearanceShades } from './align-appearance-shades.mjs';
@@ -93,7 +94,10 @@ async function wearBought(id, colorName) {
   await show(id, { ...phenotype, colorName, shade: 'standard' });
 }
 
-const runOf = script => horseIds => script({ horseIds, seed, apply: true, log: () => {} });
+const runOf =
+  script =>
+  (horseIds, runSeed = seed) =>
+    script({ horseIds, seed: runSeed, apply: true, log: () => {} });
 const align = runOf(alignAppearanceShades);
 const fillPigment = runOf(backfillAppearancePigment);
 const fillTendencies = runOf(backfillAppearanceTendencies);
@@ -166,22 +170,34 @@ describe('a horse that bought another shade', () => {
     const id = await saveHorse({ colorGenotype: chestnutGenes, phenotype: born, tendencies: null });
 
     /** What the script saves for this horse, as it looks now, into an empty record. */
-    const fill = async () => {
+    const fill = async runSeed => {
       await setRecord(id, null);
-      const summary = await fillTendencies([id]);
+      const summary = await fillTendencies([id], runSeed);
       expect(summary).toMatchObject({ scanned: 1, seeded: 1, written: 1, failed: 0 });
       return { evidence: summary.evidence, saved: await recordOf(id) };
     };
 
-    const ofBirthName = await fill();
-    await show(id, shown);
-    const ofShownName = await fill();
-    // The two names leave different records, so the comparison below can tell them apart.
+    // Two names may draw the same record, depending on the seed and the horse's id. The
+    // comparison below needs a seed for which this horse's two records differ.
+    let runSeed;
+    let ofBirthName;
+    let ofShownName;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      runSeed = `${seed}${attempt}`;
+      await show(id, born);
+      ofBirthName = await fill(runSeed);
+      await show(id, shown);
+      ofShownName = await fill(runSeed);
+      if (!isDeepStrictEqual(ofShownName.saved, ofBirthName.saved)) {
+        break;
+      }
+    }
+    // Fails when no seed told the two names apart.
     expect(ofShownName.saved).not.toEqual(ofBirthName.saved);
 
     await show(id, born);
     await wearBought(id, shown.colorName);
-    const bought = await fill();
+    const bought = await fill(runSeed);
     expect(bought.evidence.flaxen).toEqual({ upper: 0, lower: 1, none: 0 });
     expect(bought.saved).toEqual(ofShownName.saved);
   });
