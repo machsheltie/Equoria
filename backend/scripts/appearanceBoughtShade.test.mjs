@@ -161,14 +161,29 @@ describe('a horse that bought another shade', () => {
   // This script asks of the name only whether it is a chestnut, which no sold shade can
   // change. Two unlike names are the only way to see which of the two it reads.
   it('backfill-appearance-tendencies reads the shown name, not the kept one', async () => {
-    const id = await saveHorse({
-      colorGenotype: chestnutGenes,
-      phenotype: coat('Golden Bay'),
-      tendencies: null,
-    });
-    await wearBought(id, 'Red Chestnut');
-    const { evidence } = await fillTendencies([id]);
-    expect(evidence.flaxen).toEqual({ upper: 0, lower: 1, none: 0 });
+    const born = coat('Golden Bay');
+    const shown = coat('Red Chestnut');
+    const id = await saveHorse({ colorGenotype: chestnutGenes, phenotype: born, tendencies: null });
+
+    /** What the script saves for this horse, as it looks now, into an empty record. */
+    const fill = async () => {
+      await setRecord(id, null);
+      const summary = await fillTendencies([id]);
+      expect(summary).toMatchObject({ scanned: 1, seeded: 1, written: 1, failed: 0 });
+      return { evidence: summary.evidence, saved: await recordOf(id) };
+    };
+
+    const ofBirthName = await fill();
+    await show(id, shown);
+    const ofShownName = await fill();
+    // The two names leave different records, so the comparison below can tell them apart.
+    expect(ofShownName.saved).not.toEqual(ofBirthName.saved);
+
+    await show(id, born);
+    await wearBought(id, shown.colorName);
+    const bought = await fill();
+    expect(bought.evidence.flaxen).toEqual({ upper: 0, lower: 1, none: 0 });
+    expect(bought.saved).toEqual(ofShownName.saved);
   });
 });
 
