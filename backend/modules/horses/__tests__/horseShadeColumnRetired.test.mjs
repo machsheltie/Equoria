@@ -4,7 +4,8 @@
  * sole stored shade.
  *
  *   1. The Horse model in the Prisma schema has no `shade` field, and the newest
- *      migration that touches the column drops it.
+ *      migration that touches the column drops it. A shade column of another
+ *      table is not that column (horse_birth_shades, Q-DESK-1213).
  *   2. No source file under backend/, frontend/src/, scripts/, tests/ or
  *      packages/database/ (migrations aside) reads or writes the column: raw
  *      SQL on it, a Prisma select of it, a horse row's `.shade`, a
@@ -52,6 +53,17 @@ const detectors = {
   createHorseWrite: /\.\.\.\(\s*shade\s*&&/,
 };
 
+/** True when a migration creates, changes or drops the shade column of the horses table itself. */
+function touchesHorsesShade(sql) {
+  const onHorses =
+    /\b(?:CREATE|ALTER)\s+TABLE\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?(?:ONLY\s+)?(?:"?public"?\.)?"?horses"?(?![\w"])/i;
+  return sql
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/--[^\n]*/g, ' ')
+    .split(';')
+    .some(statement => onHorses.test(statement) && /(?<![\w"'])(?:"shade"|shade)(?![\w"'])/i.test(statement));
+}
+
 function sourceFiles(dir) {
   const out = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -95,13 +107,39 @@ describe('Equoria-u7xr5.3: the standalone Horse.shade column is retired', () => 
       .sort()
       .filter(name => {
         const file = path.join(MIGRATIONS, name, 'migration.sql');
-        return fs.existsSync(file) && /"shade"\s+TEXT|DROP COLUMN\s+"shade"/.test(fs.readFileSync(file, 'utf8'));
+        return fs.existsSync(file) && touchesHorsesShade(fs.readFileSync(file, 'utf8'));
       });
     const newest = touching.at(-1);
     expect(newest).toBe('20261208100000_retire_horse_shade_column');
     expect(fs.readFileSync(path.join(MIGRATIONS, newest, 'migration.sql'), 'utf8')).toMatch(
       /"horses"\s+DROP COLUMN\s+"shade"/,
     );
+  });
+
+  it('the migration check follows the shade column of the horses table and of no other table', () => {
+    const onTheColumn = [
+      'ALTER TABLE "horses" ADD COLUMN "shade" TEXT;',
+      'ALTER TABLE "horses" ADD COLUMN     "height" INTEGER,\nADD COLUMN     "shade" VARCHAR(40);',
+      'ALTER TABLE IF EXISTS ONLY public.horses ADD COLUMN IF NOT EXISTS shade text;',
+      'ALTER TABLE "public"."horses" RENAME COLUMN "tint" TO "shade";',
+      'CREATE TABLE "horses" (\n    "id" SERIAL NOT NULL,\n    "shade" TEXT\n);',
+      'DO $$ BEGIN\n  ALTER TABLE "horses" ADD COLUMN "shade" TEXT;\nEND $$;',
+      'ALTER TABLE "horses" DROP COLUMN "shade";',
+    ];
+    for (const sql of onTheColumn) {
+      expect({ sql, touches: touchesHorsesShade(sql) }).toEqual({ sql, touches: true });
+    }
+
+    const elsewhere = [
+      'CREATE TABLE "horse_birth_shades" (\n    "horseId" INTEGER NOT NULL,\n    "shade" TEXT\n);',
+      'CREATE TABLE "horse_birth_shades" ("shade" TEXT);\nALTER TABLE "horses" ADD COLUMN "height" INTEGER;',
+      'ALTER TABLE "horse_birth_shades" ADD FOREIGN KEY ("horseId") REFERENCES "horses"("id");',
+      '-- the old shade; kept elsewhere\nALTER TABLE "horses" ADD COLUMN "height" INTEGER;',
+      'UPDATE "horses" SET "phenotype" = jsonb_set("phenotype", \'{shade}\', \'"dark"\');',
+    ];
+    for (const sql of elsewhere) {
+      expect({ sql, touches: touchesHorsesShade(sql) }).toEqual({ sql, touches: false });
+    }
   });
 
   it('no source file reads or writes the column', () => {
