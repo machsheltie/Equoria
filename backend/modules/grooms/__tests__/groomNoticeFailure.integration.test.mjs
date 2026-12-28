@@ -8,6 +8,7 @@ import {
   openRowLockBarrier,
   waitForBlockedSessions,
 } from '../../../__tests__/helpers/rowLockBarrier.mjs';
+import { sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
 import { processWeeklyCareerProgression } from '../services/groomCareerProgressionService.mjs';
 
 const cleanup = createCleanupTracker();
@@ -116,6 +117,11 @@ it('retries a blocked retirement notice on the next weekly pass before retiring 
     }),
   ]);
 
+  // The week between the two passes: told seven game days ago (Equoria-b3511).
+  await prisma.groomRetirementSchedule.update({
+    where: { groomId: nearingRetirement.id },
+    data: { noticeSentAt: sameGameClockDaysLater(new Date(), -7) },
+  });
   const retirement = await processWeeklyCareerProgression(owner.id);
   expect(retirement).toMatchObject({ processed: 2, retired: 1, errors: [] });
   expect(await readProgress(nearingRetirement.id)).toEqual({

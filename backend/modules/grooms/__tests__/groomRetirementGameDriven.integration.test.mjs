@@ -73,6 +73,7 @@ import request from 'supertest';
 
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
@@ -525,6 +526,11 @@ describe('Equoria-m9lz1 — the game path retires, preserves history, and notifi
     expect(afterRetry.body.data.notifications.filter(n => n.type === 'groomRetiring')).toHaveLength(1);
 
     // Next weekly pass reaches retirementAge: retires normally and emits groomRetired.
+    // The week between the two passes: told seven game days ago (Equoria-b3511).
+    await prisma.groomRetirementSchedule.update({
+      where: { groomId: groom.id },
+      data: { noticeSentAt: sameGameClockDaysLater(new Date(), -7) },
+    });
     const retiredPass = await processWeeklyCareerProgression(owner.id);
     expect(retiredPass.errors).toEqual([]);
     expect(retiredPass.retired).toBe(1);

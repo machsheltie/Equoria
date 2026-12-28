@@ -38,7 +38,7 @@ import {
   toMinute,
   untilRecordCoversThisMinute,
 } from '../modules/staff/__tests__/helpers/timeBackFixtures.mjs';
-import { gameDayIndex, startOfGameDayIndex, startOfGameWeek } from '../utils/gameTime.mjs';
+import { gameDayIndex, sameGameClockDaysLater, startOfGameDayIndex, startOfGameWeek } from '../utils/gameTime.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
 import { createBarrierClient, raceBehindLock } from './helpers/rowLockBarrier.mjs';
 import { waitUntilClock } from './helpers/waitUntilClock.mjs';
@@ -180,7 +180,9 @@ describe('a second run in the same game week', () => {
   });
 
   it('still retires a groom who reached the age, once, and reports that age', async () => {
-    const groom = await makeGroom({ careerWeeks: 30, retirementAge: 50, noticeSentAt: new Date() });
+    // Told seven game days ago: its week of notice is over (Equoria-b3511).
+    const noticeSentAt = sameGameClockDaysLater(new Date(), -7);
+    const groom = await makeGroom({ careerWeeks: 30, retirementAge: 50, noticeSentAt });
     await recordWeek('groom', groom);
 
     const { retirements } = await runJob(groomJob);
