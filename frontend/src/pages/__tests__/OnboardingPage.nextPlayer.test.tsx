@@ -1,3 +1,10 @@
+/**
+ * The next player on the same browser tab starts onboarding afresh (Equoria-eo9ac, Equoria-eo9ac.1).
+ *
+ * Contract change: a roster place used to come back with its page number, so the first-claim
+ * test expected `page: 2`. Commit 34145236f (Equoria-7ho8q.6.10) took the numbered pages out:
+ * a place saved with `page` is still read, without it. Everything else is kept.
+ */
 import { beforeEach, expect, it } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -66,9 +73,10 @@ it('discards an unowned legacy wizard draft on the first claim and keeps the ros
   sessionStorage.setItem(stepKey, 'horse');
   sessionStorage.setItem(horseKey, JSON.stringify({ horseName: 'Midnight Comet' }));
   sessionStorage.setItem('equoria-day1', 'true');
-  const place = { search: 'breed=Thoroughbred', page: 2, scroll: 50 };
+  const place = { search: 'breed=Thoroughbred', scroll: 50 };
   const generation = rosterPlaceGeneration();
-  saveRosterPlace(place);
+  const savedWithPage = { ...place, page: 2 };
+  saveRosterPlace(savedWithPage);
 
   claimRosterPlace(secondPlayer);
 
