@@ -173,6 +173,17 @@ const stateOf = async (kind, staff) => {
 const left = { onStaff: false, unpaidSince: null };
 const unpaidSince = week => ({ onStaff: true, unpaidSince: keyOf(week) });
 const inGoodStanding = { onStaff: true, unpaidSince: null };
+/** Still on staff once next Sunday is settled, gone once the one after it is. */
+async function staysNextSundayThenLeaves(kind, player, staff) {
+  const settle = async sunday =>
+    expect((await settleStaffPayWeeks(dayOf(sunday, 0), { userId: player.id })).failed).toEqual([]);
+  await settle(weeksAgo(-1));
+  expect((await stateOf(kind, staff)).onStaff).toBe(true);
+  const nextWeeksRun = await gameRan(dayOf(weeksAgo(-1), 0));
+  await settle(weeksAgo(-2));
+  await prisma.cronRunLog.delete({ where: { id: nextWeeksRun.id } });
+  expect(await stateOf(kind, staff)).toEqual(left);
+}
 
 describe.each(Object.keys(kinds))('a %s nobody pays', name => {
   const kind = kinds[name];
@@ -329,14 +340,7 @@ describe.each(Object.keys(kinds))('a %s whose player pays', name => {
     expect(await stateOf(kind, staff)).toEqual(unpaidSince(weeksAgo(3)));
     expect(await noticesOf(player)).toEqual([kind.unpaidNotice]);
 
-    const nextSunday = await settleStaffPayWeeks(dayOf(weeksAgo(-1), 0), { userId: player.id });
-    expect(nextSunday.failed).toEqual([]);
-    expect((await stateOf(kind, staff)).onStaff).toBe(true);
-    const nextWeeksRun = await gameRan(dayOf(weeksAgo(-1), 0));
-    const sundayAfter = await settleStaffPayWeeks(dayOf(weeksAgo(-2), 0), { userId: player.id });
-    expect(sundayAfter.failed).toEqual([]);
-    await prisma.cronRunLog.delete({ where: { id: nextWeeksRun.id } });
-    expect(await stateOf(kind, staff)).toEqual(left);
+    await staysNextSundayThenLeaves(kind, player, staff);
     expect(await noticesOf(player)).toEqual([kind.unpaidNotice, kind.leftNotice]);
   }, 60000);
 
@@ -347,12 +351,7 @@ describe.each(Object.keys(kinds))('a %s whose player pays', name => {
     await kind.paidWeek(player, staff, ended());
     await dailyJob();
 
-    await settleStaffPayWeeks(dayOf(weeksAgo(-1), 0), { userId: player.id });
-    expect((await stateOf(kind, staff)).onStaff).toBe(true);
-    const nextWeeksRun = await gameRan(dayOf(weeksAgo(-1), 0));
-    await settleStaffPayWeeks(dayOf(weeksAgo(-2), 0), { userId: player.id });
-    await prisma.cronRunLog.delete({ where: { id: nextWeeksRun.id } });
-    expect(await stateOf(kind, staff)).toEqual(left);
+    await staysNextSundayThenLeaves(kind, player, staff);
   }, 60000);
 
   it('the game was down for whole weeks: nobody could pay them, so they are not charged', async () => {
