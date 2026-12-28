@@ -116,7 +116,7 @@ async function lookAt(page: Page, where: Locator, state: string, problems: strin
     if (shots) {
       // Tall enough for the whole area, between the bars that stay on the screen.
       const tall = await where.evaluate((el) => el.getBoundingClientRect().height);
-      const height = Math.max(size.height, Math.ceil(tall) + (index === 2 ? 460 : 260));
+      const height = Math.max(size.height, Math.ceil(tall) + (index === 2 ? 600 : 260));
       await page.setViewportSize({ width: size.width, height });
       // The bars at the top are taller with double text: stop short enough to show the heading.
       await where.evaluate(
