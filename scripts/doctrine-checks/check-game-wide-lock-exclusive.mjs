@@ -290,6 +290,10 @@ export const scopableEntryPoints = {
   // job's run passes none.
   catchUpHorsePrestigeRanks: /\bhorseIds\b/,
   runPrestigeRankCatchUp: /\bhorseIds\b/,
+  // Equoria-2xni0.4: every breeder's standing in every breed, unless handed the players; the
+  // nightly job's run passes none.
+  nameBreederStandings: /\buserIds\b/,
+  runBreederStandings: /\buserIds\b/,
 };
 
 /** Call shapes that are not a plain `name(`: the payroll port returns the run. */

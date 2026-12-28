@@ -1160,9 +1160,30 @@
         "backend/services/jobs/riderPoolFillJob.mjs",
         "backend/services/jobs/monthlyPresidentVotesJob.mjs",
         "backend/services/jobs/staffPayCatchUpJob.mjs",
-        "backend/services/jobs/prestigeRankCatchUpJob.mjs"
+        "backend/services/jobs/prestigeRankCatchUpJob.mjs",
+        "backend/services/jobs/breederStandingJob.mjs"
       ],
       "reason": "The run of a cron registry job descriptor (reached through cronJobRegistry). A test that runs one calls job.run(...), which the scanner counts as the cron registry job run entry point; the bare name run is too common to catalogue."
+    },
+    {
+      "name": "judgeBreederStandings",
+      "files": ["backend/modules/horses/rules/breederStandingRules.mjs"],
+      "reason": "Equoria-2xni0.4: judgeBreederStandings(rows): works out the standings the rows it is handed have earned; no database. The game-wide pass is nameBreederStandings, catalogued on its own."
+    },
+    {
+      "name": "isInBreedRegistry",
+      "files": ["backend/modules/horses/services/breedRegistryService.mjs"],
+      "reason": "Equoria-2xni0.4: isInBreedRegistry(horse): whether the one horse it is handed is in its breed's registry; no database."
+    },
+    {
+      "name": "camarilloRegistrationStatus",
+      "files": ["backend/modules/horses/services/camarilloRegistration.mjs"],
+      "reason": "Equoria-2xni0.4: camarilloRegistrationStatus(horse): reads the breed and coat of the one horse it is handed; no database."
+    },
+    {
+      "name": "isCamarilloBreedName",
+      "files": ["backend/modules/horses/services/camarilloRegistration.mjs"],
+      "reason": "Equoria-2xni0.4: isCamarilloBreedName(name): compares the breed name it is handed; no database."
     },
     {
       "name": "decideClubElection",

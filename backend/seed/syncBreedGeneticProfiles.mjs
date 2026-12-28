@@ -24,7 +24,8 @@
  * 'Tennessee Walking Horse' and remove the duplicate 'Tennessee Walking'"):
  * deletes the DB rows for the breed names in retiredBreedNames. A retired name
  * that still has a .txt file is refused (the files must go first), and a row
- * that any horse still points at is never deleted; it is reported instead.
+ * that any horse, breeder standing or Registry Championship still points at is
+ * never deleted; it is reported instead (a standing is for good, Equoria-2xni0.4).
  * The delete is one guarded statement, so a second run deletes 0.
  *
  * Source of the profile: backend/data/breeds/*.txt — the files
@@ -265,7 +266,8 @@ export async function syncBreedGeneticProfiles(
 export const retiredBreedNames = Object.freeze(['Tennessee Walking']);
 
 /**
- * Delete the DB rows of retired breed names that no horse references.
+ * Delete the DB rows of retired breed names that no horse, breeder standing or
+ * Registry Championship references.
  *
  * @param {object} db - a Prisma client (or interactive transaction client)
  * @param {object} opts
@@ -277,6 +279,8 @@ export const retiredBreedNames = Object.freeze(['Tennessee Walking']);
  *   apply: boolean,
  *   removed: string[],                              // deleted (apply) or would delete (dry run)
  *   inUse: Array<{ name: string, horses: number }>, // kept: horses still point at it
+ *   // kept: its registry holds breeder standings or Registry Championships
+ *   inRegistry: Array<{ name: string, breederStandings: number, registryShows: number }>,
  * }>}
  */
 export async function removeRetiredBreeds(
@@ -294,25 +298,38 @@ export async function removeRetiredBreeds(
   }
   const names = [...retiredNames];
   const rows = await db.$queryRawUnsafe(
-    `SELECT b.name, (SELECT count(*)::int FROM horses h WHERE h."breedId" = b.id) AS horses
+    `SELECT b.name,
+            (SELECT count(*)::int FROM horses h WHERE h."breedId" = b.id) AS horses,
+            (SELECT count(*)::int FROM breeder_standings t WHERE t."breedId" = b.id) AS "breederStandings",
+            (SELECT count(*)::int FROM shows s WHERE s."registryBreedId" = b.id) AS "registryShows"
        FROM breeds b WHERE b.name = ANY($1::text[]) ORDER BY b.name`,
     names,
   );
   const inUse = rows.filter(r => r.horses > 0).map(r => ({ name: r.name, horses: r.horses }));
+  const inRegistry = rows
+    .filter(r => r.breederStandings > 0 || r.registryShows > 0)
+    .map(({ name, breederStandings, registryShows }) => ({
+      name,
+      breederStandings,
+      registryShows,
+    }));
   let removed;
   if (apply) {
     const deleted = await db.$queryRawUnsafe(
       `DELETE FROM breeds b
         WHERE b.name = ANY($1::text[])
           AND NOT EXISTS (SELECT 1 FROM horses h WHERE h."breedId" = b.id)
+          AND NOT EXISTS (SELECT 1 FROM breeder_standings t WHERE t."breedId" = b.id)
+          AND NOT EXISTS (SELECT 1 FROM shows s WHERE s."registryBreedId" = b.id)
         RETURNING b.name`,
       names,
     );
     removed = deleted.map(r => r.name);
   } else {
-    removed = rows.filter(r => r.horses === 0).map(r => r.name);
+    const kept = new Set([...inUse, ...inRegistry].map(r => r.name));
+    removed = rows.map(r => r.name).filter(name => !kept.has(name));
   }
-  return { apply, removed: removed.sort(), inUse };
+  return { apply, removed: removed.sort(), inUse, inRegistry };
 }
 
 function describeTarget() {
@@ -342,6 +359,14 @@ async function main() {
       gone.removed.forEach(n => console.log(`    x ${n}`));
       console.log(`  retired breed rows kept, horses still use them: ${gone.inUse.length}`);
       gone.inUse.forEach(u => console.log(`    ! ${u.name} (${u.horses} horses)`));
+      console.log(
+        `  retired breed rows kept, their registry names them: ${gone.inRegistry.length}`,
+      );
+      gone.inRegistry.forEach(r =>
+        console.log(
+          `    ! ${r.name} (${r.breederStandings} breeder standings, ${r.registryShows} Registry Championships)`,
+        ),
+      );
     }
     const r = await syncBreedGeneticProfiles(prisma, {
       profiles,

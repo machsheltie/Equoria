@@ -20,6 +20,7 @@ import { runSalaryProcessing } from './jobs/weeklySalariesJob.mjs';
 import { requireStaffPaySettled } from './jobs/impl/staffPayWeeks.mjs';
 import staffPayCatchUpJob, { runStaffPayCatchUp } from './jobs/staffPayCatchUpJob.mjs';
 import { runPrestigeRankCatchUp } from './jobs/prestigeRankCatchUpJob.mjs';
+import { runBreederStandings } from './jobs/breederStandingJob.mjs';
 import { runTokenCleanup } from './jobs/tokenCleanupJob.mjs';
 import { runFoalingJobScheduled } from './jobs/foalingJob.mjs';
 import { runRiderTrainerRetirement } from './jobs/riderTrainerRetirementJob.mjs';
@@ -373,6 +374,14 @@ class CronJobService {
       );
     }
     return report;
+  }
+
+  /**
+   * Rejects when a breeder could not be judged, after every other one was (Equoria-2xni0.4).
+   * @param {{ userIds: string[] }} [options] only these breeders; the nightly run passes nothing
+   */
+  async runBreederStandings(options) {
+    return runBreederStandings(options);
   }
 
   /**
