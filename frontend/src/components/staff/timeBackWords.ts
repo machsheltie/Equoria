@@ -15,6 +15,8 @@ const fieldWords: Record<string, string> = {
   'Horse.lastGroomed': 'groomings',
   'Horse.lastShod': 'shoeings',
   'Horse.lastFedDate': 'feedings',
+  'Horse.tack.glitterSpray': 'Glitter Spray uses',
+  'Horse.tack.groomingProducts': 'grooming product uses',
   'Horse.trainingCooldown': 'training waits',
   'TrainingLog.trainedAt': 'training sessions',
   'GroomAssignment.createdAt': 'groom assignments',

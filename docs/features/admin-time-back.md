@@ -3,9 +3,10 @@
 - **Status:** Active contract — implemented 2026-11-18 (Equoria-puj1e.5); the
   newer clocks move too since owner ruling q383 (2026-11-18)
 - **Owner:** Project owner (Stacey)
-- **Last verified:** 2026-12-07 (a waiting hold, apply or undo keeps no
-  transaction open; each career week given back at most once; apply and reverse
-  lock rows in a show entry's order)
+- **Last verified:** 2026-12-28 (the spray and grooming product dates move too;
+  2026-12-07: a waiting hold, apply or undo keeps no transaction open; each
+  career week given back at most once; apply and reverse lock rows in a show
+  entry's order)
 - **Load only when:** designing, planning, implementing, or reviewing the admin
   "give time back after an outage" operation, the durable nightly-job hold, or
   the overdue-only foaling control
@@ -61,7 +62,9 @@ the 8-day world-wide foaling fast-forward does not.
    with its reason. JSON clocks have no registry and no automated check (the
    schema does not say which JSON keys hold a time): the known ones are
    classified in the Rulebook text below (`User.settings.lastWeeklyClaimDate`
-   through owed weekly claims; `User.settings` milestones, crafted
+   through owed weekly claims; `Horse.tack.glitterSpray.sprayedAt` and
+   `Horse.tack.groomingProducts.*.usedAt` moved as past events;
+   `User.settings` milestones, crafted
    timestamps and `herbGatheredOn`, and `Horse.tack.herb.givenOn`, never moved), and a new one is added there by hand.
 
 ## Rulebook
@@ -74,7 +77,8 @@ raw `Date` binds — Equoria-7uphu).
 Apply and reverse lock the rows they change `FOR NO KEY UPDATE` (no moved
 column is a key), so a player write that only references a row — a show entry
 naming the horse — is not held up by it. They take player accounts first (owed
-bank claims), then Premium memberships and jobs (reverse
+bank claims, and the owners of horses with a spray or grooming product date),
+then Premium memberships and jobs (reverse
 takes those after the horses), then horses, shows, then grooms, riders and trainers, then
 their assignments: the order a show entry takes its account, its show and its groom, and
 letting a groom or trainer go takes them and their assignments, so none of them deadlock
@@ -137,7 +141,9 @@ horse that turned 21 inside the window returns to 20), `Horse.lastBredDate`,
 (daily gates, 7/14/30/60-day windows, and DOB-relative developmental windows —
 interactions must move with the birth date or a foal's care history shifts
 earlier in its life), `StaffMarketplaceState.lastRefresh`, `PlayerJob.pickedAt`
-(when a player took a premium job; the wait to change it runs from there).
+(when a player took a premium job; the wait to change it runs from there),
+`Horse.tack.glitterSpray.sprayedAt` and `Horse.tack.groomingProducts.*.usedAt`
+(the week a spray or a grooming product lasts).
 
 **Rule 2 — pending deadlines:** `Horse.trainingCooldown`, `Show.closeDate` and
 `Show.runDate` (status `open` only), `ClubElection.startsAt` / `endsAt` (status
@@ -230,9 +236,18 @@ timestamps, `User.settings.herbGatheredOn` (the Eastern day of a Herbalist's las
 gather, a day's name and not a clock, Equoria-t4ekc.1), `Horse.tack.herb.givenOn`
 (the Eastern day a horse last had an herb, likewise a day's name, Equoria-t4ekc.3), MFA recovery codes.
 
-**Not moved yet (Equoria-4d2a9):** `Horse.tack.glitterSpray.sprayedAt` and
-`Horse.tack.groomingProducts.*.usedAt`. Both are past events (rule 1), so after an
-outage a week on a horse can end before the show whose closing date moved.
+**Spray and grooming product dates (Equoria-4d2a9):**
+`Horse.tack.glitterSpray.sprayedAt` and `Horse.tack.groomingProducts.*.usedAt` are
+past events (rule 1), so a horse keeps the days it had left before a show whose
+closing date moved; a week already run out before the outage moves too, and stays
+run out. They sit inside one JSON column, so `timeBackTackClocks.mjs` moves and
+restores them, not the rulebook: only a value that reads as a time, each recorded
+as one change under `horses` (field `tack.…`). An equip writes the whole tack
+back under its owner's account lock alone, so apply's account pass also takes
+every owner of a horse with either date, and reverse's the present owner of every
+horse whose tack it moved. A horse sold while apply or reverse waited for the
+accounts, to one it did not lock, keeps its dates as they are; reverse counts it
+as skipped.
 
 **Weekly bank claim — owner ruling 2026-10-12: players get a lost week back.**
 `User.settings.lastWeeklyClaimDate` is a calendar-week marker, so no shift rule

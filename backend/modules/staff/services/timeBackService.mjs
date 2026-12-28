@@ -51,6 +51,12 @@ import {
   restoreBirthDatesTx,
   studRequestPlayers,
 } from './timeBackBirthDates.mjs';
+import {
+  countTackClocks,
+  moveTackClocksTx,
+  restoreTackClocksTx,
+  tackClockPlayers,
+} from './timeBackTackClocks.mjs';
 import { lockHorsesForApplyTx, lockHorsesForUndoTx } from './timeBackHorseLocks.mjs';
 import {
   applyCounterRuleTx,
@@ -278,6 +284,7 @@ export async function previewTimeBack(input, now = new Date()) {
   fields[owedClaimsSummaryKey] = await countOwedWeeklyClaims(prisma, window);
   fields[owedRewardsSummaryKey] = await countOwedWeeklyRewards(prisma, window);
   Object.assign(fields, await countStudEndings(prisma, w));
+  Object.assign(fields, await countTackClocks(prisma, window));
   const overlap = await findOverlap(prisma, window);
   return {
     windowStart: window.start,
@@ -325,6 +332,7 @@ async function applyOnce({ actor, input, proof }, now) {
         window,
         await owedWeeklyRewardPlayers(tx, window),
         studRequestPlayers(w),
+        tackClockPlayers(),
       );
       const owner = await consumeFreshCodeTx(tx, actor, proof);
       const horsesUnretired = await countHorsesUnretired(tx, w);
@@ -364,6 +372,12 @@ async function applyOnce({ actor, input, proof }, now) {
         }
       };
       await moveFields(rulesBeforeCounters);
+      // The spray and product dates sit inside tack: moved on the horses already held.
+      heldHorseIds ??= await lockHorsesForApplyTx(tx);
+      Object.assign(
+        fields,
+        await moveTackClocksTx(tx, record.id, window, heldHorseIds, lockedAccounts),
+      );
       for (const rule of jobCounterRules) {
         fields[rule.key] = unprovable.includes(rule.key)
           ? 0
@@ -467,7 +481,7 @@ export async function undoTimeBack({ actor, timeBackId, proof }) {
       }
       // Accounts first, the Owner's included, in one ascending-id pass
       // (Equoria-puj1e.5.4), in the order apply and a show entry take them.
-      await lockUndoAccountsTx(tx, actor.id, timeBackId);
+      const lockedAccounts = await lockUndoAccountsTx(tx, actor.id, timeBackId);
       const owner = await consumeFreshCodeTx(tx, actor, proof);
       const owed = await removeOwedWeeklyClaimsTx(tx, timeBackId);
       const owedRewards = await removeOwedWeeklyRewardsTx(tx, timeBackId);
@@ -484,6 +498,10 @@ export async function undoTimeBack({ actor, timeBackId, proof }) {
       // The horses first, all of them lowest id first, as apply takes them.
       await lockHorsesForUndoTx(tx, timeBackId);
       for (const [key, outcome] of Object.entries(await restoreBirthDatesTx(tx, timeBackId))) {
+        record(key, outcome);
+      }
+      const tackClocks = await restoreTackClocksTx(tx, timeBackId, lockedAccounts);
+      for (const [key, outcome] of Object.entries(tackClocks)) {
         record(key, outcome);
       }
       for (const column of restorableColumns) {

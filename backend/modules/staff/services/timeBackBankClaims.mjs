@@ -118,10 +118,12 @@ async function lockAccountsInIdOrderTx(tx, ownerId, players) {
 /**
  * Apply: the Owner, every player owed a claim for a week inside `window`, every
  * player owed a weekly task reward (`weeklyRewardPlayers`, a condition on alias u from
- * timeBackWeeklyRewards, or null), and every player told that a stud request was declined
- * (`studRequestPlayers`, the same from timeBackBirthDates): one ascending-id pass for all
- * of them. The first two can only shrink while this waits; the third can grow, so the
- * decline checks each player against the accounts returned here (Equoria-wa1ze).
+ * timeBackWeeklyRewards, or null), every player told that a stud request was declined
+ * (`studRequestPlayers`, the same from timeBackBirthDates), and every owner of a horse with
+ * a spray or grooming product date (`tackClockPlayers`, from timeBackTackClocks): one
+ * ascending-id pass for all of them. The first two can only shrink while this waits; the
+ * last two can grow (a request sent, a horse sold), so the decline and the tack clocks
+ * check each player against the accounts returned here (Equoria-wa1ze, Equoria-4d2a9).
  * @returns {Promise<Set<string>>} the accounts locked
  */
 export function lockApplyAccountsTx(
@@ -130,11 +132,12 @@ export function lockApplyAccountsTx(
   window,
   weeklyRewardPlayers = null,
   studRequestPlayers = null,
+  tackClockPlayers = null,
 ) {
   const conditions = bankWeeksInside(window.start, window.end).map(
     week => Prisma.sql`(${owedCondition(week)})`,
   );
-  for (const players of [weeklyRewardPlayers, studRequestPlayers]) {
+  for (const players of [weeklyRewardPlayers, studRequestPlayers, tackClockPlayers]) {
     if (players) {
       conditions.push(Prisma.sql`(${players})`);
     }
@@ -147,6 +150,9 @@ export function lockApplyAccountsTx(
  * Undo: the Owner and every player this time-back granted an owed claim or an owed weekly task
  * reward (Equoria-m1wpx). Locking the second group is what makes undo and a player's
  * own claim of an owed reward serialise: the claim takes the same account lock first.
+ * Also the present owner of each horse whose tack clocks it moved, so an equip cannot
+ * write the moved dates back over the restored ones (Equoria-4d2a9).
+ * @returns {Promise<Set<string>>} the accounts locked
  */
 export function lockUndoAccountsTx(tx, ownerId, timeBackId) {
   return lockAccountsInIdOrderTx(
@@ -155,7 +161,11 @@ export function lockUndoAccountsTx(tx, ownerId, timeBackId) {
     Prisma.sql`u."id" IN (
       SELECT "rowId" FROM "time_back_changes"
       WHERE "timeBackId" = ${timeBackId} AND "tableName" = 'User' AND "field" = ${owedWeeklyClaimsKey})
-    OR u."id" IN (SELECT "userId" FROM "WeeklyRewardOwed" WHERE "timeBackId" = ${timeBackId})`,
+    OR u."id" IN (SELECT "userId" FROM "WeeklyRewardOwed" WHERE "timeBackId" = ${timeBackId})
+    OR u."id" IN (
+      SELECT h."userId" FROM "horses" h WHERE h."id" IN (
+        SELECT "rowId"::int FROM "time_back_changes"
+        WHERE "timeBackId" = ${timeBackId} AND "tableName" = 'horses' AND "field" LIKE 'tack.%'))`,
   );
 }
 
