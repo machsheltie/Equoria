@@ -62,6 +62,9 @@ export function makeClubPrestigePiece({
       if (!membership) {
         return { outcome: pennantNotMember };
       }
+      // The clock before the deadline: under READ COMMITTED the next query sees everything saved
+      // by the time it starts, so a deadline Time Back moved by `now` is the one that counts.
+      const now = clock();
       const named = await tx.clubPrestigeQuarter.findFirst({
         where: { id: prestigeQuarterId, clubId },
         select: { quarter: true, closesAt: true },
@@ -70,7 +73,6 @@ export function makeClubPrestigePiece({
         return { outcome: pennantNotNamed };
       }
       const { quarter } = named;
-      const now = clock();
       if (!isWindowOpen(named, now)) {
         return { outcome: pennantWindowClosed };
       }
