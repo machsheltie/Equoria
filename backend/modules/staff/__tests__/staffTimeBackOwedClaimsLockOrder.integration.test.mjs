@@ -32,6 +32,7 @@ import { randomUUID } from 'node:crypto';
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import { createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { transferUserMoneyOrThrow } from '../../economy/index.mjs';
 import { gameDayIndex, startOfGameDayIndex, startOfGameWeek } from '../../../utils/gameTime.mjs';
@@ -89,7 +90,7 @@ beforeAll(async () => {
   cleanup.add(() => prisma.staffCheckinCode.deleteMany({ where: { userId: scope() } }), 'checkin codes');
   cleanup.add(() => prisma.staffTrustedDevice.deleteMany({ where: { userId: scope() } }), 'devices');
   cleanup.add(() => prisma.refreshToken.deleteMany({ where: { userId: scope() } }), 'refresh tokens');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: scope() } }), 'users');
+  cleanup.add(() => deleteUsersInLockOrder(createdUserIds), 'users');
 
   await prisma.gameControl.deleteMany({ where: { id: 1 } });
   startEmailCapture();
@@ -181,7 +182,7 @@ async function laterIdFirstInTable() {
     if (l.page < e.page || (l.page === e.page && l.item < e.item)) {
       return { later, earlier };
     }
-    await prisma.user.deleteMany({ where: { id: { in: [later.id, earlier.id] } } });
+    await deleteUsersInLockOrder([later.id, earlier.id]);
   }
   throw new Error('Could not lay the later id before the earlier one in the User table');
 }

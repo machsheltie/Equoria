@@ -26,6 +26,7 @@ import { createTestUser } from '../../../tests/helpers/testAuth.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { hiddenTraitResponseGuard } from '../../../middleware/hiddenTraitResponseGuard.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
@@ -86,7 +87,7 @@ describe('Only the game owner sees hidden traits (Equoria-w4bvy)', () => {
     const cleanup = createCleanupTracker();
     const userIds = roles.map(role => actors[role]?.user?.id).filter(Boolean);
     cleanup.add(() => prisma.horse.deleteMany({ where: { userId: { in: userIds } } }), 'fixture horses');
-    cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'fixture users');
+    cleanup.add(() => deleteUsersInLockOrder(userIds), 'fixture users');
     cleanup.add(() => {
       if (breed) {
         return prisma.breed.deleteMany({ where: { id: breed.id } });

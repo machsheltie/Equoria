@@ -12,6 +12,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import {
   createBarrierClient,
   openRowLockBarrier,
@@ -66,7 +67,7 @@ beforeAll(async () => {
   cleanup.add(() => prisma.staffTrustedDevice.deleteMany({ where: { userId: scope() } }), 'devices');
   cleanup.add(() => prisma.refreshToken.deleteMany({ where: { userId: scope() } }), 'refresh tokens');
   cleanup.add(() => removeTargets(), 'horses, shows and posts');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: scope() } }), 'users');
+  cleanup.add(() => deleteUsersInLockOrder(createdUserIds), 'users');
 
   startEmailCapture();
   admin = await makeUser('admin');

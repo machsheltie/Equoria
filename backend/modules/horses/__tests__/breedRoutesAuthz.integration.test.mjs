@@ -29,6 +29,7 @@ import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import config from '../../../config/config.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { checkedInDeviceCookie } from '../../../tests/helpers/staffDeviceFixture.mjs';
@@ -89,9 +90,7 @@ afterAll(async () => {
   await prisma.breed.deleteMany({
     where: { name: { startsWith: `TestFixture-breed-7p4xe-${UNIQUE}` } },
   });
-  await prisma.user.deleteMany({
-    where: { id: { in: [adminUser?.id, normalUser?.id].filter(Boolean) } },
-  });
+  await deleteUsersInLockOrder([adminUser?.id, normalUser?.id].filter(Boolean));
 }, 120000);
 
 describe('Breed routes authorization (Equoria-7p4xe)', () => {

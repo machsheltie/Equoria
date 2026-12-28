@@ -61,6 +61,7 @@ import app from '../../app.mjs';
 import prisma from '../../../packages/database/prismaClient.mjs';
 import cronJobService from '../../services/cronJobs.mjs';
 import { createCleanupTracker } from '../helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../helpers/deleteUsersInLockOrder.mjs';
 import { generateTestToken } from '../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../tests/helpers/csrfHelper.mjs';
 import { fixtureColor } from '../../tests/helpers/fixtureColor.mjs';
@@ -125,7 +126,7 @@ describe('retired duplicate and unused routes (Equoria-s6cd0)', () => {
     }, 'assignments');
     cleanup.add(() => prisma.horse.deleteMany({ where: { id: horse?.id ?? -1 } }), 'horse');
     cleanup.add(() => prisma.groom.deleteMany({ where: { id: groom?.id ?? -1 } }), 'groom');
-    cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: users() } } }), 'users');
+    cleanup.add(() => deleteUsersInLockOrder(users()), 'users');
 
     const breed = await prisma.breed.upsert({
       where: { name: 'Thoroughbred' },
@@ -247,7 +248,7 @@ describe('retired documentation reports and duplicate doors (Equoria-xfzxz)', ()
     cleanup.add(() => prisma.showEntry.deleteMany({ where: { showId: show?.id ?? -1 } }), 'entries');
     cleanup.add(() => prisma.show.deleteMany({ where: { id: show?.id ?? -1 } }), 'show');
     cleanup.add(() => prisma.horse.deleteMany({ where: { id: horse?.id ?? -1 } }), 'horse');
-    cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: users() } } }), 'users');
+    cleanup.add(() => deleteUsersInLockOrder(users()), 'users');
 
     const breed = await prisma.breed.upsert({
       where: { name: 'Thoroughbred' },

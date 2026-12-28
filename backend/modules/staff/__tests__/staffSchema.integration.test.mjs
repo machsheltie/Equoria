@@ -10,6 +10,7 @@
 import { randomBytes } from 'crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 
 describe('Staff foundation schema (Equoria-puj1e.1)', () => {
   const ts = `${randomBytes(4).toString('hex')}_${randomBytes(4).toString('hex')}`;
@@ -53,7 +54,7 @@ describe('Staff foundation schema (Equoria-puj1e.1)', () => {
     );
     cleanup.add(() => prisma.staffCheckinCode.deleteMany({ where: { userId: scope } }), 'staffCheckinCode');
     cleanup.add(() => prisma.staffTrustedDevice.deleteMany({ where: { userId: scope } }), 'staffTrustedDevice');
-    cleanup.add(() => prisma.user.deleteMany({ where: { id: scope } }), 'user');
+    cleanup.add(() => deleteUsersInLockOrder(createdUserIds), 'user');
     await cleanup.run();
   }, 60000);
 

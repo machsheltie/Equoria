@@ -40,6 +40,7 @@ import {
 } from '../modules/staff/__tests__/helpers/timeBackFixtures.mjs';
 import { gameDayIndex, sameGameClockDaysLater, startOfGameDayIndex, startOfGameWeek } from '../utils/gameTime.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from './helpers/deleteUsersInLockOrder.mjs';
 import { createBarrierClient, raceBehindLock } from './helpers/rowLockBarrier.mjs';
 import { waitUntilClock } from './helpers/waitUntilClock.mjs';
 
@@ -95,7 +96,7 @@ beforeEach(async () => {
     const mine = { in: createdUserIds };
     await prisma.staffActionLog.deleteMany({ where: { actorId: mine } });
     await prisma.staffCheckinCode.deleteMany({ where: { userId: mine } });
-    await prisma.user.deleteMany({ where: { id: mine } });
+    await deleteUsersInLockOrder(createdUserIds);
   }, 'players and their notices');
 }, 3 * minute);
 

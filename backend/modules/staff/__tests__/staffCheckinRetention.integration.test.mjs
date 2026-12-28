@@ -17,6 +17,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import cronJobService from '../../../services/cronJobs.mjs';
 import { cronJobRegistry } from '../../../services/jobs/index.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import {
   checkinCodeRetentionMs,
   trustedDeviceRetentionMs,
@@ -31,7 +32,7 @@ beforeAll(() => {
   const scope = () => ({ in: createdUserIds });
   cleanup.add(() => prisma.staffCheckinCode.deleteMany({ where: { userId: scope() } }), 'checkin codes');
   cleanup.add(() => prisma.staffTrustedDevice.deleteMany({ where: { userId: scope() } }), 'devices');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: scope() } }), 'users');
+  cleanup.add(() => deleteUsersInLockOrder(createdUserIds), 'users');
 });
 
 afterAll(() => cleanup.run(), 60_000);

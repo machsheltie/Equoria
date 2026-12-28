@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import '../app.mjs';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from './helpers/deleteUsersInLockOrder.mjs';
 import { gameDateKey } from '../utils/gameTime.mjs';
 import { recordPayrollFailure } from '../modules/staff/services/payrollFailureLog.mjs';
 import { recordShowFailure } from '../modules/competition/index.mjs';
@@ -190,7 +191,7 @@ beforeAll(() => {
   cleanup.add(() => prisma.staffCheckinCode.deleteMany({ where: { userId: staffScope() } }), 'checkin codes');
   cleanup.add(() => prisma.staffTrustedDevice.deleteMany({ where: { userId: staffScope() } }), 'devices');
   cleanup.add(() => prisma.refreshToken.deleteMany({ where: { userId: staffScope() } }), 'refresh tokens');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: staffScope() } }), 'staff users');
+  cleanup.add(() => deleteUsersInLockOrder(staff.createdUserIds), 'staff users');
   stubDir = mkdtempSync(path.join(tmpdir(), 'brh8c-bd-'));
   writeStubBd(stubDir);
 });

@@ -17,6 +17,7 @@ import { generateTestToken } from '../../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../../tests/helpers/csrfHelper.mjs';
 import { checkedInDeviceCookie } from '../../../../tests/helpers/staffDeviceFixture.mjs';
 import { createCleanupTracker } from '../../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import {
   makeWeeklySet,
   removeWeeklyFixtures,
@@ -106,7 +107,7 @@ beforeAll(async () => {
     await prisma.staffActionLog.deleteMany({ where: { actorId: { in: ids } } });
     await removeWeeklyFixtures(prisma, { setIds, themeMonthKey: publishedMonth });
     await removeWeeklyFixtures(prisma, { setIds, themeMonthKey: draftMonth });
-    await prisma.user.deleteMany({ where: { id: { in: ids } } });
+    await deleteUsersInLockOrder(ids);
   }, 'weekly admin fixtures');
   const draft = await prisma.seasonalTheme.create({
     data: { monthKey: draftMonth, name: 'Draft Fair' },

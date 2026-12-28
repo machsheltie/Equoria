@@ -19,6 +19,7 @@ import { generateTestToken } from '../../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../../tests/helpers/csrfHelper.mjs';
 import { checkedInDeviceCookie } from '../../../../tests/helpers/staffDeviceFixture.mjs';
 import { createCleanupTracker } from '../../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import {
   removeWeeklyFixtures,
   removeLeftoverWeeklyFixtures,
@@ -104,7 +105,7 @@ beforeAll(async () => {
   const ids = Object.values(accounts).map(account => account.user.id);
   cleanup.add(async () => {
     await removeMonth();
-    await prisma.user.deleteMany({ where: { id: { in: ids } } });
+    await deleteUsersInLockOrder(ids);
   }, 'one-step fixtures');
 }, 60000);
 

@@ -32,6 +32,7 @@ import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { checkedInDeviceCookie } from '../../../tests/helpers/staffDeviceFixture.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import { withAgeYears } from '../../../utils/horseAge.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 
@@ -122,7 +123,7 @@ beforeAll(async () => {
   const users = [owner.id, admin.id];
   cleanup.add(() => prisma.userTransaction.deleteMany({ where: { userId: owner.id } }), 'ledger');
   cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: users } } }), 'users');
+  cleanup.add(() => deleteUsersInLockOrder(users), 'users');
 }, 60000);
 
 afterEach(() => {

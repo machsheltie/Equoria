@@ -16,6 +16,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import {
   getThreads,
   getThread,
@@ -109,7 +110,7 @@ async function cleanupSuite() {
   // ForumPost.thread has onDelete: Cascade.
   await prisma.forumThread.deleteMany({ where: { authorId: { in: userIds } } });
   await prisma.staffActionLog.deleteMany({ where: { actorId: { in: userIds } } });
-  await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+  await deleteUsersInLockOrder(userIds);
 }
 
 describe('forumController (real DB)', () => {

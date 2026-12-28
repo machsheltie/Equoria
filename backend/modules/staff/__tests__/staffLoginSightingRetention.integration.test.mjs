@@ -18,6 +18,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import cronJobService from '../../../services/cronJobs.mjs';
 import retentionJob from '../../../services/jobs/staffCheckinRetentionJob.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import { loginSightingRetentionMs, purgeStaleStaffCheckinRecords } from '../services/staffCheckinRetentionService.mjs';
 import { createUserFactory, uid } from './helpers/staffFixtures.mjs';
 
@@ -26,7 +27,7 @@ const { makeUser, createdUserIds } = createUserFactory('sightret');
 
 beforeAll(() => {
   // Sightings go with their users (ON DELETE CASCADE).
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: createdUserIds } } }), 'users');
+  cleanup.add(() => deleteUsersInLockOrder(createdUserIds), 'users');
 });
 
 afterAll(() => cleanup.run(), 60_000);

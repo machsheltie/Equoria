@@ -17,6 +17,7 @@ import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import { createTestHorse, cleanupTestHorses } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { checkedInDeviceCookie } from '../../../tests/helpers/staffDeviceFixture.mjs';
 import { recordHorsePrestigeTx } from '../../horses/index.mjs';
@@ -67,7 +68,7 @@ describe('GET /api/v1/admin/horses/:id/prestige-ledger', () => {
     const userIds = Object.values(accounts).map(a => a.user.id);
     cleanup.add(() => prisma.show.deleteMany({ where: { id: { in: showIds } } }), 'shows');
     cleanup.add(() => cleanupTestHorses(prisma, horseIds), 'fixture horses');
-    cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'accounts');
+    cleanup.add(() => deleteUsersInLockOrder(userIds), 'accounts');
 
     horse = await createTestHorse(prisma, { name: `${fixturePrefix}-horse-${tag()}`, sex: 'Mare' }, horseIds);
     emptyHorse = await createTestHorse(prisma, { name: `${fixturePrefix}-empty-${tag()}`, sex: 'Mare' }, horseIds);

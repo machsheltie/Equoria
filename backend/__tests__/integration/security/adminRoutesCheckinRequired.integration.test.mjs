@@ -30,6 +30,7 @@ import { isStaffRole } from '../../../modules/staff/capabilities.mjs';
 import { staffCheckinGuardMarker } from '../../../modules/staff/middleware/requireStaffCheckin.mjs';
 import { revokeStaffTrustedDevicesTx } from '../../../modules/staff/index.mjs';
 import { createCleanupTracker } from '../../helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../helpers/deleteUsersInLockOrder.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import {
@@ -134,7 +135,7 @@ beforeAll(() => {
   cleanup.add(() => prisma.staffActionLog.deleteMany({ where: { actorId: scope() } }), 'action log');
   cleanup.add(() => prisma.staffCheckinCode.deleteMany({ where: { userId: scope() } }), 'checkin codes');
   cleanup.add(() => prisma.staffTrustedDevice.deleteMany({ where: { userId: scope() } }), 'devices');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: scope() } }), 'users');
+  cleanup.add(() => deleteUsersInLockOrder(createdUserIds), 'users');
 });
 
 afterAll(() => cleanup.run(), 60_000);

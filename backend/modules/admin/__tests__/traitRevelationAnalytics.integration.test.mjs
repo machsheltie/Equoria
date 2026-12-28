@@ -33,6 +33,7 @@ import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { checkedInDeviceCookie } from '../../../tests/helpers/staffDeviceFixture.mjs';
@@ -143,7 +144,7 @@ describe('Admin trait-revelation analytics (Equoria-yznve)', () => {
       await prisma.horse.deleteMany({ where: { id: { in: createdHorseIds } } });
     }
     if (createdUserIds.length > 0) {
-      await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
+      await deleteUsersInLockOrder(createdUserIds);
     }
   }, 60000);
 

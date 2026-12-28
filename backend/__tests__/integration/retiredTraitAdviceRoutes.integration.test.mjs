@@ -62,6 +62,7 @@ import request from 'supertest';
 import app from '../../app.mjs';
 import prisma from '../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../helpers/deleteUsersInLockOrder.mjs';
 import { generateTestToken } from '../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../tests/helpers/csrfHelper.mjs';
 import { fixtureColor } from '../../tests/helpers/fixtureColor.mjs';
@@ -161,7 +162,7 @@ describe('retired trait and advice routes (Equoria-a7f1p)', () => {
     const users = () => [owner?.user.id, other?.user.id, admin?.user.id].filter(Boolean);
     cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horses() } } }), 'horses');
     cleanup.add(() => prisma.groom.deleteMany({ where: { id: { in: grooms() } } }), 'grooms');
-    cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: users() } } }), 'users');
+    cleanup.add(() => deleteUsersInLockOrder(users()), 'users');
     const breed = await prisma.breed.upsert({
       where: { name: 'Thoroughbred' },
       update: {},

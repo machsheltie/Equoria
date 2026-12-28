@@ -28,6 +28,7 @@ import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { checkedInDeviceCookie } from '../../../tests/helpers/staffDeviceFixture.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import {
   createBarrierClient,
   openRowLockBarrier,
@@ -98,7 +99,7 @@ afterAll(async () => {
   const cleanup = createCleanupTracker();
   cleanup.add(clearFixtures, 'shows and themes');
   cleanup.add(() => prisma.staffActionLog.deleteMany({ where: { actorId: { in: userIds } } }), 'staffActionLog');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'user');
+  cleanup.add(() => deleteUsersInLockOrder(userIds), 'user');
   cleanup.add(() => barrierClient.$disconnect(), 'barrier client');
   await cleanup.run();
 }, 60000);

@@ -12,6 +12,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import { helpConversationOpenMs, helpDuplicateWindowMs, helpMessageCooldownMs } from '../services/helpGuardrails.mjs';
 import { helpOnlineWindowMs } from '../services/helpDirectory.mjs';
 
@@ -95,7 +96,7 @@ afterAll(async () => {
     'directMessage',
   );
   cleanup.add(() => prisma.userPresence.deleteMany({ where: { userId: { in: created } } }), 'userPresence');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: created } } }), 'users');
+  cleanup.add(() => deleteUsersInLockOrder(created), 'users');
   await cleanup.run();
 }, 30000);
 

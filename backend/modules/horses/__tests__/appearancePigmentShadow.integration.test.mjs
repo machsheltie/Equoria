@@ -17,6 +17,7 @@ import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { createHorse } from '../services/horseCreation.mjs';
 import { buildInheritedTendencyRecord, readAppearanceTendencyRecord } from '../services/appearanceTendencyRecord.mjs';
@@ -83,7 +84,7 @@ beforeAll(async () => {
 afterAll(async () => {
   cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
   cleanup.add(() => prisma.refreshToken.deleteMany({ where: { userId: { in: userIds } } }), 'refreshTokens');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'users');
+  cleanup.add(() => deleteUsersInLockOrder(userIds), 'users');
   await cleanup.run();
 }, 60000);
 

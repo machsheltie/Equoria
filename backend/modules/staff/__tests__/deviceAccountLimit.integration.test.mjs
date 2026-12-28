@@ -19,6 +19,7 @@ import request from 'supertest';
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import { createTestUser } from '../../../tests/helpers/authHelper.mjs';
 import { signupDeviceLockKey } from '../services/deviceAccountLimitService.mjs';
 import { ORIGIN, createUserFactory, sha256 } from './helpers/staffFixtures.mjs';
@@ -33,7 +34,7 @@ cleanup.add(() => prisma.refreshToken.deleteMany({ where: { userId: scope() } })
 cleanup.add(() => prisma.emailVerificationToken.deleteMany({ where: { userId: scope() } }), 'verification tokens');
 cleanup.add(() => prisma.horse.deleteMany({ where: { userId: scope() } }), 'starter horses');
 // login_sightings go with their users (ON DELETE CASCADE).
-cleanup.add(() => prisma.user.deleteMany({ where: { id: scope() } }), 'users');
+cleanup.add(() => deleteUsersInLockOrder(createdUserIds), 'users');
 afterAll(() => cleanup.run(), 60_000);
 
 const octet = () => crypto.randomInt(1, 254);

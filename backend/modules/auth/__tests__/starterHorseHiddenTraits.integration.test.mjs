@@ -26,6 +26,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import { isRosterTrait } from '../../traits/index.mjs';
 
 const ORIGIN = 'http://localhost:3000';
@@ -39,7 +40,7 @@ cleanup.add(
   'emailVerificationTokens',
 );
 cleanup.add(() => prisma.auditLog.deleteMany({ where: { userId: { in: createdUserIds } } }), 'auditLogs');
-cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: createdUserIds } } }), 'users');
+cleanup.add(() => deleteUsersInLockOrder(createdUserIds), 'users');
 
 let wizardBreed;
 

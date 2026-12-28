@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from '@jest/gl
 import { setTimeout as delay } from 'node:timers/promises';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import {
   createBarrierClient,
   openRowLockBarrier,
@@ -56,7 +57,7 @@ beforeAll(async () => {
   cleanup.add(() => prisma.staffTrustedDevice.deleteMany({ where: { userId: users } }), 'devices');
   cleanup.add(() => prisma.refreshToken.deleteMany({ where: { userId: users } }), 'refresh tokens');
   cleanup.add(removeTargets, 'target post');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: users } }), 'users');
+  cleanup.add(() => deleteUsersInLockOrder(createdUserIds), 'users');
   cleanup.add(() => barrierClient.$disconnect(), 'barrier client');
 
   admin = await makeUser('admin');

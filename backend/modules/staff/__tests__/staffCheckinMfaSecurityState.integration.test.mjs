@@ -26,6 +26,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import { readFileSync, existsSync } from 'node:fs';
 import {
   ORIGIN,
@@ -65,7 +66,7 @@ beforeAll(() => {
     'password reset tokens',
   );
   cleanup.add(() => prisma.refreshToken.deleteMany({ where: { userId: scope() } }), 'refresh tokens');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: scope() } }), 'users');
+  cleanup.add(() => deleteUsersInLockOrder(createdUserIds), 'users');
 });
 
 afterAll(() => cleanup.run(), 60_000);

@@ -15,6 +15,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import { createStarterHorseForNewUser } from '../services/onboardingService.mjs';
 
 const ORIGIN = 'http://localhost:3000';
@@ -81,7 +82,7 @@ beforeAll(async () => {
 afterAll(async () => {
   cleanup.add(() => prisma.horse.deleteMany({ where: { userId: { in: userIds } } }), 'horses');
   cleanup.add(() => prisma.refreshToken.deleteMany({ where: { userId: { in: userIds } } }), 'refreshTokens');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'users');
+  cleanup.add(() => deleteUsersInLockOrder(userIds), 'users');
   cleanup.add(
     () =>
       prisma.breed.update({

@@ -21,6 +21,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from
 import '../app.mjs';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from './helpers/deleteUsersInLockOrder.mjs';
 import { testHorseData } from './helpers/createTestHorse.mjs';
 import {
   checkIn,
@@ -56,7 +57,7 @@ beforeAll(async () => {
   cleanup.add(() => prisma.staffCheckinCode.deleteMany({ where: { userId: scope() } }), 'checkin codes');
   cleanup.add(() => prisma.staffTrustedDevice.deleteMany({ where: { userId: scope() } }), 'devices');
   cleanup.add(() => prisma.refreshToken.deleteMany({ where: { userId: scope() } }), 'refresh tokens');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: scope() } }), 'users');
+  cleanup.add(() => deleteUsersInLockOrder(createdUserIds), 'users');
   await prisma.gameControl.deleteMany({ where: { id: 1 } });
   startEmailCapture();
   owner = await makeUser('owner');

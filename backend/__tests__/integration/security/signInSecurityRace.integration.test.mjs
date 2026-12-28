@@ -25,6 +25,7 @@ import request from 'supertest';
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../helpers/deleteUsersInLockOrder.mjs';
 import { createBarrierClient, holdLock } from '../../helpers/rowLockBarrier.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import {
@@ -60,7 +61,7 @@ beforeAll(async () => {
   cleanup.add(() => prisma.staffCheckinCode.deleteMany({ where: { userId: scope() } }), 'checkin codes');
   cleanup.add(() => prisma.staffTrustedDevice.deleteMany({ where: { userId: scope() } }), 'devices');
   cleanup.add(() => prisma.refreshToken.deleteMany({ where: { userId: scope() } }), 'refresh tokens');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: scope() } }), 'users');
+  cleanup.add(() => deleteUsersInLockOrder(createdUserIds), 'users');
 
   passwordHash = await bcrypt.hash(PASSWORD, 4);
   startEmailCapture();

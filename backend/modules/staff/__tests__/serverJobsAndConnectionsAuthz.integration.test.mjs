@@ -34,6 +34,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import cronJobService from '../../../services/cronJobs.mjs';
 import { userListenerCount } from '../../../services/eventBus.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import { hasCapability } from '../capabilities.mjs';
 import { capabilityRequiredCode, checkinRequiredCode } from '../middleware/requireStaffCapability.mjs';
 import { checkIn, createUserFactory, get, startEmailCapture, stopEmailCapture } from './helpers/staffFixtures.mjs';
@@ -103,7 +104,7 @@ beforeAll(async () => {
   cleanup.add(() => prisma.staffCheckinCode.deleteMany({ where: { userId: staffScope() } }), 'checkin codes');
   cleanup.add(() => prisma.staffTrustedDevice.deleteMany({ where: { userId: staffScope() } }), 'devices');
   cleanup.add(() => prisma.refreshToken.deleteMany({ where: { userId: staffScope() } }), 'refresh tokens');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: staffScope() } }), 'staff users');
+  cleanup.add(() => deleteUsersInLockOrder(staff.createdUserIds), 'staff users');
 }, 60_000);
 
 afterAll(async () => {

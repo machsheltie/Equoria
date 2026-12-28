@@ -18,6 +18,7 @@ import crypto from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { capabilityRequiredCode } from '../middleware/requireStaffCapability.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import {
   checkIn,
   createUserFactory,
@@ -50,7 +51,7 @@ beforeAll(async () => {
   cleanup.add(() => prisma.staffCheckinCode.deleteMany({ where: { userId: scope() } }), 'checkin codes');
   cleanup.add(() => prisma.staffTrustedDevice.deleteMany({ where: { userId: scope() } }), 'devices');
   // login_sightings go with their users (ON DELETE CASCADE).
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: scope() } }), 'users');
+  cleanup.add(() => deleteUsersInLockOrder(createdUserIds), 'users');
   startEmailCapture();
   const staff = async role => {
     const user = await makeUser(role);

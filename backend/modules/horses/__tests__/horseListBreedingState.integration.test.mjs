@@ -43,6 +43,7 @@ const { default: app } = await import('../../../app.mjs');
 const { generateTestToken } = await import('../../../tests/helpers/authHelper.mjs');
 const { checkedInDeviceCookie } = await import('../../../tests/helpers/staffDeviceFixture.mjs');
 const { createCleanupTracker } = await import('../../../__tests__/helpers/failLoudCleanup.mjs');
+const { deleteUsersInLockOrder } = await import('../../../__tests__/helpers/deleteUsersInLockOrder.mjs');
 const { testHorseData } = await import('../../../__tests__/helpers/createTestHorse.mjs');
 const { birthDateForAge } = await import('../../../utils/horseAge.mjs');
 const { gameCalendarDate } = await import('../../../utils/gameTime.mjs');
@@ -57,7 +58,7 @@ let seq = 0;
 cleanup.add(() => prisma.breedingRecord.deleteMany({ where: { damId: { in: horseIds } } }), 'stud requests');
 cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
 cleanup.add(() => prisma.breed.deleteMany({ where: { id: { in: breedIds } } }), 'breeds');
-cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'users');
+cleanup.add(() => deleteUsersInLockOrder(userIds), 'users');
 
 afterAll(async () => {
   try {

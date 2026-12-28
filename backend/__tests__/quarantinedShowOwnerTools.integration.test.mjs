@@ -26,6 +26,7 @@ import prisma from '../../packages/database/prismaClient.mjs';
 import { fixtureColor } from '../tests/helpers/fixtureColor.mjs';
 import { competitionDateOfBirth, giveEligibleRider } from './helpers/eligibleCompetitor.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from './helpers/deleteUsersInLockOrder.mjs';
 import { createShow } from '../modules/competition/shows/showController.mjs';
 import { enterCompetitionShow } from '../modules/competition/controllers/competitionEntryController.mjs';
 import {
@@ -216,7 +217,7 @@ beforeAll(async () => {
   cleanup.add(() => prisma.staffCheckinCode.deleteMany({ where: { userId: staffScope() } }), 'checkin codes');
   cleanup.add(() => prisma.staffTrustedDevice.deleteMany({ where: { userId: staffScope() } }), 'devices');
   cleanup.add(() => prisma.refreshToken.deleteMany({ where: { userId: staffScope() } }), 'refresh tokens');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: staffScope() } }), 'staff users');
+  cleanup.add(() => deleteUsersInLockOrder(staff.createdUserIds), 'staff users');
 
   entrant = await makeUser(12 * entryFee, 'entrant'); // enough for every show this suite enters
   entrantHorse = await prisma.horse.create({

@@ -38,6 +38,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import { checkedInDeviceCookie } from '../../../tests/helpers/staffDeviceFixture.mjs';
 import { traitRosterIds } from '../../traits/index.mjs';
 
@@ -98,7 +99,7 @@ describe('Q-DESK-509: the trait list, the reveal totals and the trait pass are t
       accounts[role] = await makeAccount(role);
     }
     const ids = Object.values(accounts).map(a => a.user.id);
-    cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: ids } } }), 'trait tool accounts');
+    cleanup.add(() => deleteUsersInLockOrder(ids), 'trait tool accounts');
   }, 60000);
 
   afterAll(() => cleanup.run(), 60000);

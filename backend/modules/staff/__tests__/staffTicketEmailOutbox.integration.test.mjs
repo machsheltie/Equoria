@@ -26,6 +26,7 @@ import http from 'node:http';
 import net from 'node:net';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import {
   createBarrierClient,
   openRowLockBarrier,
@@ -175,7 +176,7 @@ beforeAll(async () => {
   cleanup.add(() => prisma.staffTrustedDevice.deleteMany({ where: { userId: scope() } }), 'devices');
   cleanup.add(() => prisma.refreshToken.deleteMany({ where: { userId: scope() } }), 'refresh tokens');
   cleanup.add(() => removeTargets(), 'posts');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: scope() } }), 'users');
+  cleanup.add(() => deleteUsersInLockOrder(createdUserIds), 'users');
   fixturePostId = (await makePost(await makeUser('user'))).id;
 });
 

@@ -17,6 +17,7 @@ import request from 'supertest';
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import {
   ORIGIN,
   checkIn,
@@ -65,7 +66,7 @@ beforeAll(() => {
   cleanup.add(() => prisma.refreshToken.deleteMany({ where: { userId: scope() } }), 'refresh tokens');
   // Horses cascade-delete their TraitHistoryLog rows.
   cleanup.add(() => removeTargets(), 'horses and posts');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: scope() } }), 'users');
+  cleanup.add(() => deleteUsersInLockOrder(createdUserIds), 'users');
 });
 
 afterAll(() => cleanup.run(), 60_000);

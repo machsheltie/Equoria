@@ -23,6 +23,7 @@ import { executeClosedShows } from '../modules/competition/shows/showExecutionSe
 import { generateTestToken } from '../tests/helpers/authHelper.mjs';
 import { createTestHorse } from './helpers/createTestHorse.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from './helpers/deleteUsersInLockOrder.mjs';
 import {
   checkIn,
   createUserFactory,
@@ -104,7 +105,7 @@ beforeAll(async () => {
   cleanup.add(() => prisma.staffCheckinCode.deleteMany({ where: { userId: staffScope() } }), 'checkin codes');
   cleanup.add(() => prisma.staffTrustedDevice.deleteMany({ where: { userId: staffScope() } }), 'devices');
   cleanup.add(() => prisma.refreshToken.deleteMany({ where: { userId: staffScope() } }), 'refresh tokens');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: staffScope() } }), 'staff users');
+  cleanup.add(() => deleteUsersInLockOrder(staff.createdUserIds), 'staff users');
   owner = await prisma.user.create({
     data: {
       emailVerified: true,

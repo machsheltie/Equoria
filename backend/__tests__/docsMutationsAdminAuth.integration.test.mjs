@@ -26,6 +26,7 @@ import prisma from '../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from './helpers/deleteUsersInLockOrder.mjs';
 import { checkedInDeviceCookie } from '../tests/helpers/staffDeviceFixture.mjs';
 import { getDocumentationCoverageTrend } from '../services/apiDocumentationService.mjs';
 
@@ -44,13 +45,7 @@ describe('API-documentation mutation access control (Equoria-7osu4)', () => {
   const cleanup = createCleanupTracker();
 
   // Scoped, fail-loud cleanup — deletes only the users this suite made.
-  cleanup.add(
-    () =>
-      prisma.user.deleteMany({
-        where: { id: { in: [admin?.id, member?.id].filter(Boolean) } },
-      }),
-    'user',
-  );
+  cleanup.add(() => deleteUsersInLockOrder([admin?.id, member?.id].filter(Boolean)), 'user');
 
   beforeAll(async () => {
     const pw = await bcrypt.hash('AdminPassword123!', 1);

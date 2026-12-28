@@ -19,6 +19,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach } from '@jest/globals';
 
 import prisma from '../../../packages/database/prismaClient.mjs';
+import { deleteUsersInLockOrder } from '../helpers/deleteUsersInLockOrder.mjs';
 import { settleStaffPayWeeks } from '../../services/jobs/impl/staffPayWeeks.mjs';
 import { gameDateKey, gameDayIndex, startOfGameDayIndex } from '../../utils/gameTime.mjs';
 import * as groomPay from '../../modules/grooms/__tests__/helpers/groomPayFixtures.mjs';
@@ -78,7 +79,7 @@ beforeAll(async () => {
   cleanup.add(removeTimeBacks, 'time-backs');
   cleanup.add(() => prisma.staffActionLog.deleteMany({ where: { actorId: scope } }), 'action log');
   cleanup.add(() => prisma.staffCheckinCode.deleteMany({ where: { userId: scope } }), 'codes');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: scope } }), 'owners');
+  cleanup.add(() => deleteUsersInLockOrder(createdUserIds), 'owners');
   await prisma.gameControl.deleteMany({ where: { id: 1 } });
   await setJobHold({ actor: await makeUser('owner'), held: true, reason: 'Outage test' });
   // The game ran in every week a run here looks at.

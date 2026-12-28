@@ -19,6 +19,7 @@ import { randomBytes } from 'node:crypto';
 
 import prisma from '../../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import { createBarrierClient, holdLock } from '../../../../__tests__/helpers/rowLockBarrier.mjs';
 import {
   removeLeftoverWeeklyFixtures,
@@ -125,7 +126,7 @@ beforeAll(async () => {
     await removeWeeklyFixtures(prisma, { setIds, themeMonthKey: claimedMonth });
     await prisma.timeBack.deleteMany({ where: { id: { in: timeBackIds } } });
     await prisma.staffActionLog.deleteMany({ where: { actorId: owner.id } });
-    await prisma.user.deleteMany({ where: { id: { in: [owner.id, player.id] } } });
+    await deleteUsersInLockOrder([owner.id, player.id]);
   }, 'freeze fixtures');
   const theme = await prisma.seasonalTheme.create({
     data: { monthKey: themeMonth, name: 'Frozen Fair', status: 'published', publishedAt: new Date() },

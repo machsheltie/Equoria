@@ -34,6 +34,7 @@ import { describe, it, expect, afterAll, beforeEach } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import prisma from '../../../packages/database/prismaClient.mjs';
+import { deleteUsersInLockOrder } from '../helpers/deleteUsersInLockOrder.mjs';
 import {
   authenticateToken,
   requireRole,
@@ -96,7 +97,7 @@ describe('auth.mjs middleware — real-DB coverage (Equoria-fzt5)', () => {
 
   afterAll(async () => {
     if (createdUserIds.length > 0) {
-      await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
+      await deleteUsersInLockOrder(createdUserIds);
     }
   });
 

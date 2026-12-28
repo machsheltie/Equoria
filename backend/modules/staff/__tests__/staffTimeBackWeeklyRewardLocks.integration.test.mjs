@@ -15,6 +15,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from '@jest/glob
 import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import {
   makeWeeklySet,
   removeLeftoverWeeklyFixtures,
@@ -103,7 +104,7 @@ beforeAll(async () => {
   player = await makeUser('player', new Date('2019-01-05T12:00:00Z'));
   cleanup.add(async () => {
     await removeWeeklyFixtures(prisma, { setIds, themeMonthKey });
-    await prisma.user.deleteMany({ where: { id: { in: [owner.id, player.id] } } });
+    await deleteUsersInLockOrder([owner.id, player.id]);
   }, 'weekly lock fixtures');
   const theme = await prisma.seasonalTheme.create({
     data: { monthKey: themeMonthKey, name: 'Latch Fair', status: 'published', publishedAt: new Date() },

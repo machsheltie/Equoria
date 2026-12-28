@@ -18,6 +18,7 @@ import { randomBytes } from 'node:crypto';
 
 import prisma from '../../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import {
   makeWeeklySet,
   removeWeeklyFixtures,
@@ -114,7 +115,7 @@ beforeAll(async () => {
   cleanup.add(async () => {
     await removeMonth();
     await prisma.timeBack.deleteMany({ where: { id: { in: timeBackIds } } });
-    await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+    await deleteUsersInLockOrder(userIds);
   }, 'gate fixtures');
 }, 60000);
 

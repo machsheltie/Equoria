@@ -26,6 +26,7 @@ import jwt from 'jsonwebtoken';
 
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import { createTestHorse, cleanupTestHorses } from '../../../__tests__/helpers/createTestHorse.mjs';
 import config from '../../../config/config.mjs';
 import { checkedInDeviceCookie } from '../../../tests/helpers/staffDeviceFixture.mjs';
@@ -108,7 +109,7 @@ afterAll(async () => {
   // Scoped cleanup — only the rows this suite created
   await cleanupTestHorses(prisma, createdHorseIds);
   if (createdUserIds.length > 0) {
-    await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
+    await deleteUsersInLockOrder(createdUserIds);
     createdUserIds.length = 0;
   }
 });

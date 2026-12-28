@@ -25,6 +25,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import { createTestHorse, cleanupTestHorses } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { checkedInDeviceCookie } from '../../../tests/helpers/staffDeviceFixture.mjs';
 import { hasCapability } from '../../staff/capabilities.mjs';
@@ -80,7 +81,7 @@ describe('q341: the horse-age tools are Owner only', () => {
     }
     const ids = Object.values(accounts).map(a => a.user.id);
     cleanup.add(() => cleanupTestHorses(prisma, horseIds), 'fixture horse');
-    cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: ids } } }), 'staff accounts');
+    cleanup.add(() => deleteUsersInLockOrder(ids), 'staff accounts');
     horse = await createTestHorse(
       prisma,
       {

@@ -18,6 +18,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { withoutHiddenGenotype } from '../services/publicGenotypeView.mjs';
 import { withoutBreedTendencyMeans } from '../../../utils/publicBreedProfileView.mjs';
@@ -101,7 +102,7 @@ afterAll(async () => {
   cleanup.add(() => prisma.horse.deleteMany({ where: { userId: { in: userIds } } }), 'owned horses');
   cleanup.add(() => prisma.breed.deleteMany({ where: { id: { in: breedIds } } }), 'breeds');
   cleanup.add(() => prisma.refreshToken.deleteMany({ where: { userId: { in: userIds } } }), 'refreshTokens');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'users');
+  cleanup.add(() => deleteUsersInLockOrder(userIds), 'users');
   await cleanup.run();
 }, 60000);
 

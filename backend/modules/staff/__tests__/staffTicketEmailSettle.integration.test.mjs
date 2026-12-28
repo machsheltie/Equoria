@@ -18,6 +18,7 @@
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import {
   appPoolSessionPids,
   createBarrierClient,
@@ -41,7 +42,7 @@ beforeAll(() => {
   const tickets = () => ({ id: { in: ticketIds } });
   cleanup.add(() => removeTicketEmails(tickets()), 'ticket emails');
   cleanup.add(() => prisma.staffTicket.deleteMany({ where: tickets() }), 'tickets');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: createdUserIds } } }), 'users');
+  cleanup.add(() => deleteUsersInLockOrder(createdUserIds), 'users');
   cleanup.add(() => barrierClient.$disconnect(), 'barrier client');
 });
 

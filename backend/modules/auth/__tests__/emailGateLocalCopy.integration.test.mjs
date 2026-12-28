@@ -18,6 +18,7 @@ import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 
 const origin = 'http://localhost:3000';
 const password = 'LocalCopyPass123!';
@@ -127,7 +128,7 @@ describe('email gate on the local development copy', () => {
     cleanup.add(async () => prisma.emailVerificationToken.deleteMany(await mine()), 'emailVerificationToken');
     cleanup.add(async () => prisma.refreshToken.deleteMany(await mine()), 'refreshToken');
     cleanup.add(async () => prisma.horse.deleteMany(await mine()), 'horse');
-    cleanup.add(() => prisma.user.deleteMany({ where: { email: { in: emails } } }), 'user');
+    cleanup.add(async () => deleteUsersInLockOrder(await ownedUserIds()), 'user');
 
     player = await makeAccount();
     const signedIn = await login(player);
