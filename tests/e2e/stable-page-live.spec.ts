@@ -83,7 +83,7 @@ test("opening Tonight's Care again, a second press never follows the link that c
   // A slow double click, as Windows still counts one; then two presses of their own.
   for (const [pause, count] of [
     [440, 2],
-    [600, 1],
+    [550, 1],
   ]) {
     await fold('Hide').click();
     await expect(fold('Show')).toBeVisible();

@@ -33,6 +33,8 @@ async function openPage() {
   await waitFor(() => expect(beside()).toBeInTheDocument());
 }
 
+const wait = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+
 /** With the keyboard: focus and all. */
 async function press(button: HTMLElement | null) {
   button!.focus();
@@ -132,13 +134,13 @@ describe('a second press as it opens again (Equoria-f0wo0)', () => {
     fireEvent.mouseDown(target, { detail, ...place });
     fireEvent.click(target, { detail, ...place });
   };
-  const wait = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
   /** The strip pressed once: the vet's link now stands under the pointer. */
   async function opened() {
     serve({ horses: [horse(1, 'Aster', { displayedHealth: 'Bad', vetHealth: 'Bad' })] });
     open();
     await waitFor(() => expect(hide()).toBeInTheDocument());
     await press(hide());
+    await wait(420); // the fold's own double click is over
     pressAt(show()!, 1);
     expect(hide()).toBeInTheDocument();
     return care()
@@ -155,7 +157,7 @@ describe('a second press as it opens again (Equoria-f0wo0)', () => {
 
   it('is no press of the vet link when the pointer has not moved', async () => {
     const vet = await opened();
-    await wait(700);
+    await wait(550);
     pressAt(vet, 1);
     expect(seen.address).toBe('/');
   });
@@ -172,6 +174,33 @@ describe('a second press as it opens again (Equoria-f0wo0)', () => {
     pressAt(again, 1);
     expect(seen.address).toBe('/vet?horseId=1');
   });
+});
+
+it('counts a press again, though the one before came too soon after the turn', async () => {
+  await openPage();
+  await press(hide());
+  const refine = screen.getByRole('button', { name: 'Refine' });
+  const place = { clientX: 700, clientY: 437 };
+  fireEvent.mouseDown(refine, { detail: 1, ...place });
+  fireEvent.click(refine, { detail: 1, ...place });
+  expect(refine).toHaveAttribute('aria-expanded', 'false');
+  await wait(450);
+  fireEvent.mouseDown(refine, { detail: 2, ...place });
+  fireEvent.click(refine, { detail: 2, ...place });
+  await waitFor(() => expect(refine).toHaveAttribute('aria-expanded', 'true'));
+});
+
+it('can be folded again at once where it was opened', async () => {
+  await openPage();
+  await press(hide());
+  await wait(420);
+  const place = { clientX: 1238, clientY: 80 };
+  fireEvent.mouseDown(show()!, { detail: 1, ...place });
+  fireEvent.click(show()!, { detail: 1, ...place });
+  await wait(450);
+  fireEvent.mouseDown(hide()!, { detail: 1, ...place });
+  fireEvent.click(hide()!, { detail: 1, ...place });
+  expect(show()).toBeInTheDocument();
 });
 
 describe('the choice is remembered', () => {

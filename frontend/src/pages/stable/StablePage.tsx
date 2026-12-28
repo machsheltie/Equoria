@@ -33,7 +33,7 @@ type Stable = ReturnType<typeof useStablePage>;
 const blankCount = 16;
 /** How long after the view turns a second click belongs to the first. */
 const doubleClickMs = 400;
-/** How long a press where the player has just opened Tonight's Care still belongs to that. */
+/** How long a press on a link, where the player has just opened Tonight's Care, belongs to that. */
 const samePlaceMs = 1000;
 const samePlacePx = 8;
 
@@ -45,29 +45,33 @@ const samePlacePx = 8;
  * there is not for the link either. A key's press has no click count, and always counts.
  */
 function useSecondClickGuard(look: string, isCareFolded: boolean) {
-  const turned = React.useRef({ look, isCareFolded, at: -Infinity, careOpenedAt: -Infinity });
+  const turned = React.useRef({ look, isCareFolded, at: -Infinity });
+  /** The first press of the click, double or not, that is under way, held back or not. */
   const first = React.useRef({ at: -Infinity, x: 0, y: 0 });
+  /** The press that last opened Tonight's Care. */
+  const opening = React.useRef({ at: -Infinity, x: 0, y: 0 });
   React.useLayoutEffect(() => {
     const was = turned.current;
     if (was.look === look) return;
     const at = performance.now();
+    turned.current = { look, isCareFolded, at };
     const hasOpened = was.isCareFolded && !isCareFolded;
-    turned.current = { look, isCareFolded, at, careOpenedAt: hasOpened ? at : -Infinity };
+    opening.current = { ...first.current, at: hasOpened ? at : -Infinity };
   }, [look, isCareFolded]);
   return (event: React.MouseEvent) => {
     if (event.detail === 0) return;
     const now = performance.now();
-    const { at, careOpenedAt } = turned.current;
+    if (event.type === 'mousedown' && event.detail === 1) {
+      first.current = { at: now, x: event.clientX, y: event.clientY };
+    }
+    const { at } = turned.current;
+    const { x, y, at: openedAt } = opening.current;
     const isSecondHalf = event.detail > 1 && at > first.current.at;
     const isSamePlace =
-      now - careOpenedAt < samePlaceMs &&
-      Math.hypot(event.clientX - first.current.x, event.clientY - first.current.y) < samePlacePx;
-    if (now - at >= doubleClickMs && !isSecondHalf && !isSamePlace) {
-      if (event.type === 'mousedown' && event.detail === 1) {
-        first.current = { at: now, x: event.clientX, y: event.clientY };
-      }
-      return;
-    }
+      now - openedAt < samePlaceMs &&
+      Math.hypot(event.clientX - x, event.clientY - y) < samePlacePx &&
+      (event.target as Element).closest('a') !== null;
+    if (now - at >= doubleClickMs && !isSecondHalf && !isSamePlace) return;
     if ((event.target as Element).closest('.stable-switch')) return;
     event.preventDefault();
     event.stopPropagation();
