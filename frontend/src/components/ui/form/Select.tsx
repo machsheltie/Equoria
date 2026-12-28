@@ -26,7 +26,7 @@ export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElemen
 
 // SVG chevron data-URI for the custom dropdown arrow (gold, 12×12)
 const chevronBg =
-  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' stroke='%23c8a84e' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E\") no-repeat right 0.75rem center";
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' stroke='%23c8a84e' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E\")";
 
 const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
   ({ className, style, children, options, placeholder, ...props }, ref) => (
@@ -43,7 +43,11 @@ const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
       style={{
         // The chevron is injected here to keep it from conflicting with
         // bg-[var(--glass-bg)] in Tailwind class merging.
+        // Three longhands: background-image takes only the picture, and the
+        // `background` shorthand would wipe the field's own colour.
         backgroundImage: chevronBg,
+        backgroundRepeat: 'no-repeat',
+        backgroundPosition: 'right 0.75rem center',
         ...style,
       }}
       {...props}
