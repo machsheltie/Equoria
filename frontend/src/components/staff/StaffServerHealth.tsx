@@ -70,7 +70,7 @@ function HealthFacts({ health }: { health: ServerHealth }) {
             <ol className="mt-1 divide-y divide-[var(--border-muted)]">
               {speed.slowestRoutes.map((route) => (
                 <li key={route.route} className="flex flex-wrap justify-between gap-2 py-1 text-sm">
-                  <span className="font-mono text-xs text-[var(--text-primary)]">
+                  <span className="min-w-0 font-mono text-xs text-[var(--text-primary)] [overflow-wrap:anywhere]">
                     {route.route}
                   </span>
                   <span className="text-role-secondary">

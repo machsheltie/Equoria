@@ -65,7 +65,7 @@ function RoleControl({
   ) : null;
   if (member.role === 'moderator') {
     return (
-      <span className="flex gap-2">
+      <span className="flex flex-wrap gap-2">
         {appoint}
         <Button
           variant="destructive"
@@ -79,7 +79,7 @@ function RoleControl({
     );
   }
   return (
-    <span className="flex gap-2">
+    <span className="flex flex-wrap gap-2">
       <Button
         variant="secondary"
         size="sm"
@@ -149,7 +149,7 @@ export function StaffRoles({ onCheckinRequired, canAppointAdmin = false }: Staff
     list = (
       <ul className="divide-y divide-[var(--border-muted)]">
         {staff.data.staff.map((member) => (
-          <li key={member.id} className="flex items-center justify-between gap-3 py-3">
+          <li key={member.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <span className="text-[var(--text-primary)]">
               {member.username}{' '}
               <span className="text-sm text-role-secondary">

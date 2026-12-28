@@ -76,7 +76,7 @@ export default function StewardsOfficePage() {
         </p>
         <div
           aria-hidden="true"
-          className="mt-4 h-0.5 w-40"
+          className="mt-4 h-0.5 w-40 max-w-full"
           style={{ background: 'var(--gradient-gold-divider)' }}
         />
       </header>
