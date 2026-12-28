@@ -3,6 +3,10 @@
  * old and new contract in breedWhitePatternsContract.mjs). The rows equal the seed files, and the data-only migration turns
  * the rows from before the rulings into those seeds, once, without touching another gene, another breed or a horse.
  * Real database (equoria_test or its private lane) and real SQL, no mocks.
+ *
+ * Equoria-5faem (Q-DESK-681 A; authorises this change). Old contract: this migration leaves today's breed files. New
+ * contract: a later migration gives one of the 20 breeds one more gene, so this one leaves the `after` of part one. For the
+ * other 19 breeds that is still the seed file.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -12,7 +16,7 @@ import { calculatePhenotype } from '../services/phenotypeCalculationService.mjs'
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { readBreed } from './coatStreamSuite.mjs';
-import { whitePatternBreeds, whitePatternContract } from './breedWhitePatternsContract.mjs';
+import { whitePatternBreeds, whitePatternContract, whitePatternSeedState } from './breedWhitePatternsContract.mjs';
 
 const migrationFile = new URL(
   '../../../../packages/database/prisma/migrations/20261228140000_breed_white_patterns_part_one/migration.sql',
@@ -25,12 +29,13 @@ const migrationSql = readFileSync(migrationFile, 'utf8')
 const copyOf = value => JSON.parse(JSON.stringify(value));
 const seeds = new Map(whitePatternBreeds.map(name => [name, readBreed(name)]));
 
-/** The breed's profile with its ruled genes as they were before the rulings, or as they are after them. */
+/** The breed's profile with its ruled genes as they were before part one, as part one leaves them, or as the seed has them. */
 const profileAt = (name, moment, base = seeds.get(name).profile) => {
   const profile = copyOf(base);
   for (const [locus, contract] of Object.entries(whitePatternContract[name])) {
-    profile.allowedAlleles[locus] = copyOf(contract[moment].pairs);
-    profile.alleleWeights[locus] = copyOf(contract[moment].weights);
+    const { pairs, weights } = moment === 'seed' ? whitePatternSeedState(name, locus) : contract[moment];
+    profile.allowedAlleles[locus] = copyOf(pairs);
+    profile.alleleWeights[locus] = copyOf(weights);
   }
   return profile;
 };
@@ -55,11 +60,18 @@ describe('the white pattern genes of 20 breeds, in the real database (Equoria-0n
   it.each(whitePatternBreeds)('%s: the database row is exactly the seed, with the genes as ruled', name => {
     const { profile, defaultTrait } = seeds.get(name);
     expect(rows.get(name).breedGeneticProfile).toEqual(profile);
-    expect(rows.get(name).breedGeneticProfile).toEqual(profileAt(name, 'after'));
+    expect(rows.get(name).breedGeneticProfile).toEqual(profileAt(name, 'seed'));
     expect(rows.get(name).defaultTrait).toBe(defaultTrait);
   });
 
-  it('turns the older rows into the seeds, changes nothing the second time, and no horse or other breed ever', async () => {
+  it('one of the 20 breeds has a newer gene; for the other 19 this migration still ends at the seed', () => {
+    const newer = whitePatternBreeds.filter(
+      name => JSON.stringify(profileAt(name, 'after')) !== JSON.stringify(profileAt(name, 'seed')),
+    );
+    expect(newer).toEqual(['Freiberger']);
+  });
+
+  it('turns the older rows into the ruled ones, changes nothing the second time, and no horse or other breed ever', async () => {
     const thoroughbred = rows.get('Thoroughbred');
     const colorGenotype = {
       ...generateGenotype(thoroughbred.breedGeneticProfile, seededRng(20281420)),
@@ -94,7 +106,7 @@ describe('the white pattern genes of 20 breeds, in the real database (Equoria-0n
             expect(await tx.$executeRawUnsafe(migrationSql)).toBe(pass === 0 ? 20 : 0);
             for (const row of rows.values()) {
               const stored = await tx.breed.findUnique({ where: { id: row.id } });
-              expect(stored.breedGeneticProfile).toEqual(seeds.get(row.name).profile);
+              expect(stored.breedGeneticProfile).toEqual(profileAt(row.name, 'after'));
               expect(stored.defaultTrait).toBe(row.defaultTrait);
             }
           }

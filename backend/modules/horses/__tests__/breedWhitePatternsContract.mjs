@@ -5,6 +5,9 @@
  * breedWhitePatterns.integration.test.mjs.
  *
  * Old contract: `before`. New contract: `after`. One copy only in a founder; foals may have two.
+ *
+ * Part two (Equoria-5faem; Q-DESK-681 A) is whitePatternPartTwo below. One breed is in both parts: the first migration
+ * leaves it at the `after` of part one, and its seed file now holds the `after` of part two (whitePatternSeedState).
  */
 const dominantWhite = 'W_DominantWhite';
 const none = { pairs: ['w/w'], weights: { 'w/w': 1 } };
@@ -63,3 +66,28 @@ export const whitePatternContract = {
 };
 
 export const whitePatternBreeds = Object.keys(whitePatternContract);
+
+export const whitePatternPartTwo = {
+  Freiberger: {
+    [dominantWhite]: {
+      before: w20Rarely,
+      after: {
+        pairs: ['w/w', 'W20/w', 'W1/w'],
+        weights: { 'w/w': 0.99, 'W20/w': 0.005, 'W1/w': 0.005 },
+      },
+    },
+  },
+  'Icelandic horse': {
+    [dominantWhite]: {
+      before: none,
+      after: {
+        pairs: ['w/w', 'W8/w', 'W21/w'],
+        weights: { 'w/w': 0.99, 'W8/w': 0.005, 'W21/w': 0.005 },
+      },
+    },
+  },
+};
+
+/** What the seed file of a part one breed holds today for one of its genes: the newest ruling. */
+export const whitePatternSeedState = (breed, locus) =>
+  (whitePatternPartTwo[breed]?.[locus] ?? whitePatternContract[breed][locus]).after;

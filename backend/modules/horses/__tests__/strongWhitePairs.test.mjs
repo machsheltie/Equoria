@@ -7,6 +7,11 @@
  * sabino (SB1). Horses already in the game keep their genes, name and picture. A pair
  * that is refused is bred again, so a birth always ends in a foal (q394).
  *
+ * Equoria-5faem adds W1, W8 and W21 to the strong ones: they came into the game after
+ * the ruling (Q-DESK-681 A), and no horse with two of them is on record. Old contract:
+ * the ruling did not name them, so W1 with W3 was born in the live game and bred again
+ * in the hidden one. New contract: one answer in both.
+ *
  * The live game and the hidden genetics must give the same answer for every pair. Two
  * differences are meant to stay, both from linkage (Q-GEN-LINKAGE): a stored W20/W22
  * parent hands on both or neither in the hidden genetics, and a parent with a strong
@@ -61,6 +66,28 @@ const strongPairs = [
   ['W10', 'W13'],
   ['W10', 'W22'],
   ['W13', 'W22'],
+  // Equoria-5faem
+  ['W1', 'W3'],
+  ['W1', 'W4'],
+  ['W1', 'W5'],
+  ['W1', 'W8'],
+  ['W1', 'W10'],
+  ['W1', 'W13'],
+  ['W1', 'W21'],
+  ['W1', 'W22'],
+  ['W3', 'W8'],
+  ['W3', 'W21'],
+  ['W4', 'W8'],
+  ['W4', 'W21'],
+  ['W5', 'W8'],
+  ['W5', 'W21'],
+  ['W8', 'W10'],
+  ['W8', 'W13'],
+  ['W8', 'W21'],
+  ['W8', 'W22'],
+  ['W10', 'W21'],
+  ['W13', 'W21'],
+  ['W21', 'W22'],
 ];
 const strongWithMildPairs = [
   ['W3', 'W20'],
@@ -81,6 +108,16 @@ const strongWithMildPairs = [
   ['W10', 'SB1'],
   ['W13', 'SB1'],
   ['W22', 'SB1'],
+  // Equoria-5faem
+  ['W1', 'W20'],
+  ['W1', 'TO'],
+  ['W1', 'SB1'],
+  ['W8', 'W20'],
+  ['W8', 'TO'],
+  ['W8', 'SB1'],
+  ['W21', 'W20'],
+  ['W21', 'TO'],
+  ['W21', 'SB1'],
 ];
 
 const isW = allele => /^W\d+$/.test(allele);
@@ -177,7 +214,7 @@ describe('the ruling, pair by pair', () => {
   });
 
   it('leaves two copies of one gene, and the genes the ruling does not name, as they were', () => {
-    for (const allele of ['W3', 'W5', 'W10', 'W13', 'W22']) {
+    for (const allele of ['W1', 'W3', 'W5', 'W8', 'W10', 'W13', 'W21', 'W22']) {
       expect(liveReRolls([allele, allele])).toBe(true);
       expect(hiddenAnswer([allele, allele]).rerollRequired).toBe(true);
     }
@@ -190,7 +227,7 @@ describe('the ruling, pair by pair', () => {
     for (const pair of [
       ['W31', 'TO'],
       ['W31', 'W20'],
-      ['W1', 'W3'],
+      ['W2', 'W3'],
     ]) {
       expect(hiddenAnswer(pair)).toMatchObject({ rerollRequired: true, reason: 'unprovenSameGeneCompound' });
       expect(liveReRolls(pair)).toBe(false);
@@ -222,6 +259,7 @@ describe('the breed files', () => {
     // The pairs known when this was written: an empty search must fail.
     const known = [
       ...['W10+W22', 'W3+W10', 'W3+W22', 'W10+W20', 'W13+TO', 'W13+SB1', 'W3+W20', 'W3+SB1'],
+      ...['W1+W20', 'W8+W21', 'W8+TO', 'W21+TO', 'W8+SB1', 'W21+SB1'],
       ...['W10+SB1', 'W22+SB1', 'W10+TO', 'W22+TO', 'W20+W22', 'W20+TO', 'W20+SB1', 'TO+SB1'],
     ].map(name => pairName(name.split('+')));
     expect([...reachable.keys()]).toEqual(expect.arrayContaining(known));
@@ -234,6 +272,8 @@ describe('foals of two carriers', () => {
       ['W10', 'W22'],
       ['W3', 'W10'],
       ['W22', 'W3'],
+      ['W8', 'W21'],
+      ['W1', 'W10'],
     ])('%s with %s gives one or neither, never both', (a, b) => {
       const born = foals(breedOne, horse('Stallion', carrierOf(a)), horse('Mare', carrierOf(b)), 201, 120);
       expect(seen(born)).toEqual([a, b, 'none'].sort());
@@ -245,6 +285,9 @@ describe('foals of two carriers', () => {
       ['W10', 'TO'],
       ['W13', 'TO'],
       ['W13', 'SB1'],
+      ['W1', 'W20'],
+      ['W8', 'TO'],
+      ['W21', 'SB1'],
     ])('%s with %s can give both together', (a, b) => {
       const born = foals(breedOne, horse('Stallion', carrierOf(a)), horse('Mare', carrierOf(b)), 202, 120);
       expect(seen(born)).toEqual([a, b, 'none', pairName([a, b])].sort());

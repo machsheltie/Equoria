@@ -299,10 +299,13 @@ describe("owner's coat color names (Equoria-7woyj)", () => {
   // Owner 2026-12-07 (Equoria-a5x2w): W20 adds white and no longer names a horse
   // white, so W20/w left this list and every W20 pair below; W20 is covered in
   // w20WhiteEnhancer.test.mjs. The other alleles keep the q315 names.
+  // Equoria-5faem (Q-DESK-681 A): W1, W8 and W21 are new to the game. Old contract: W8 and W21 were not on the sabino
+  // list. New contract: they are, because the real horses have large white patches and are not all white; W1 is plain.
   it('dominant white: plain, sabino for one spotting allele, compound for two (q315)', () => {
     expect(calculatePhenotype(genes('bay', { W_DominantWhite: 'W4/w' })).colorName).toBe('Dominant White');
     expect(calculatePhenotype(genes('bay', { W_DominantWhite: 'W3/w' })).colorName).toBe('Dominant White');
-    expect(spottedDominantWhiteAlleles).toEqual(['W5', 'W10', 'W13', 'W19', 'W22', 'W31', 'W32', 'W35']);
+    expect(calculatePhenotype(genes('bay', { W_DominantWhite: 'W1/w' })).colorName).toBe('Dominant White');
+    expect(spottedDominantWhiteAlleles).toEqual(['W5', 'W8', 'W10', 'W13', 'W19', 'W21', 'W22', 'W31', 'W32', 'W35']);
     for (const allele of spottedDominantWhiteAlleles) {
       const phenotype = calculatePhenotype(genes('bay', { W_DominantWhite: `${allele}/w` }));
       expect(phenotype).toMatchObject({ colorName: 'Dominant White Sabino', isWhite: true });

@@ -106,6 +106,12 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two rare white pattern genes (Equoria-5faem, Q-DESK-681 A; authorises changing this test). Old contract: W_DominantWhite
+ * is w/w for every horse and no horse is white. New contract: w/w 0.99, W8/w 0.005, W21/w 0.005, so 1% of horses are
+ * Dominant White Sabino. White hides every other coat, also Grey, and the genes are independent, so every other name and
+ * family keeps exactly 99% of the share it had. The tables below still hold the shares of the horses that are not white.
+ * No tolerance moved. The seal brown lockstep check asks for horses without a white gene.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -141,7 +147,10 @@ const deviationsInTolerance = (percent, count, cap) =>
 // Percent of the whole breed, hard-coded (header: how they were worked). A key 'name|shade' is the engine's own
 // shade for that named coat; a plain name is the coat name (plain Chestnut, Bay, Black and Seal Brown carry their shade
 // in the name).
-const shareTargets = [
+// Equoria-5faem: these are percent of the horses that are not white; shareTargets below turns them into the whole breed.
+const notWhite = 0.99;
+const ofWholeBreed = target => ({ ...target, percent: target.percent * notWhite });
+const coloredShareTargets = [
   { key: 'Red Chestnut', percent: 6.5117 },
   { key: 'Standard Bay', percent: 9.4585 },
   { key: 'Light Chestnut', percent: 2.2384 },
@@ -258,6 +267,8 @@ const shareTargets = [
   { key: 'Wild Buckskin', percent: 0.0255 },
   { key: 'Wild Perlino', percent: 0.0039 },
 ];
+const whiteName = 'Dominant White Sabino';
+const shareTargets = [...coloredShareTargets.map(ofWholeBreed), { key: whiteName, percent: 1 }];
 // Within-family shade shares (percent of the family), hard-coded from the engine's slot counts on the seed's weights
 // (weights are multiples of 0.05, so selectShade scales them to 10 slots and rounds: Red Roan 0.45 : 0.35 : 0.20 is
 // 5 : 4 : 2 slots, 45.4545 : 36.3636 : 18.1818 percent). Every family here is under 5% of founders and has a shade split.
@@ -348,7 +359,7 @@ const familyShareTargets = [
   { label: 'Grey (all six names)', names: greyNames, percent: 20 },
   { label: 'Named Roan (every name with Roan)', names: roanNames, percent: 3.9112 },
   { label: 'Visible Silver (every name with Silver)', names: silverNames, percent: 4.0885 },
-];
+].map(ofWholeBreed);
 // Percent of the whole breed, from the generator weights (independent loci), hard-coded.
 const genotypeShareTargets = [
   { label: 'Roan carriers', percent: 5 },
@@ -357,6 +368,7 @@ const genotypeShareTargets = [
   { label: 'Cream carriers (one or two copies)', percent: 15 },
   { label: 'True Dun (D/nd1 or D/nd2)', percent: 10 },
   { label: 'Chestnut carriers (e/e)', percent: 35 },
+  { label: 'White pattern carriers (W8 or W21)', percent: 1 },
 ];
 // Every seal brown name the real namer can produce besides the plain family (Seal Brown, named by shade): the seven
 // the breed's Cream, Dun, Roan and Silver genes roll, and all the rest, which it has no gene for. The namer lockstep
@@ -407,7 +419,7 @@ describe('Icelandic horse coat colors (Equoria-p6wbk, Q-DESK-682 B)', () => {
   let sealTallies;
   let sealLockstepMismatches = 0;
   const familyTallies = new Map();
-  const genotypeCounts = { roan: 0, grey: 0, silver: 0, cream: 0, dun: 0, 'e/e': 0 };
+  const genotypeCounts = { roan: 0, grey: 0, silver: 0, cream: 0, dun: 0, 'e/e': 0, white: 0 };
   const nameCounts = new Map();
   const shadeCounts = new Map();
   const flags = new Set();
@@ -439,6 +451,9 @@ describe('Icelandic horse coat colors (Equoria-p6wbk, Q-DESK-682 B)', () => {
       }
       if (genotype.E_Extension === 'e/e') {
         genotypeCounts['e/e']++;
+      }
+      if (genotype.W_DominantWhite !== 'w/w') {
+        genotypeCounts.white++;
       }
       const phenotype = calculateBreedPhenotype(genotype, profile, rng);
       for (const flag of [
@@ -478,6 +493,7 @@ describe('Icelandic horse coat colors (Equoria-p6wbk, Q-DESK-682 B)', () => {
       Z_Silver: 'n/n',
       G_Gray: 'g/g',
       Rn_Roan: 'rn/rn',
+      W_DominantWhite: 'w/w',
     };
     for (let i = 0; i < lockstepRolls; i++) {
       const genotype = { ...generateGenotype(profile, genotypeRng), ...forced };
@@ -552,9 +568,10 @@ describe('Icelandic horse coat colors (Equoria-p6wbk, Q-DESK-682 B)', () => {
       'Cream carriers (one or two copies)': genotypeCounts.cream,
       'True Dun (D/nd1 or D/nd2)': genotypeCounts.dun,
       'Chestnut carriers (e/e)': genotypeCounts['e/e'],
+      'White pattern carriers (W8 or W21)': genotypeCounts.white,
     })[label] / wholeRolls;
 
-  it('rolls the genotypes at the hard-coded shares (Roan 5, Grey 20, Silver 8, Cream 15, true Dun 10, e/e 35)', () => {
+  it('rolls the genotypes at the hard-coded shares (Roan 5, Grey 20, Silver 8, Cream 15, true Dun 10, e/e 35, white 1)', () => {
     for (const { label, percent } of genotypeShareTargets) {
       const limit = shareTolerance(percent, wholeRolls, familyCap);
       expect([label, Math.abs(genotypeShare(label) * 100 - percent) < limit]).toEqual([label, true]);
@@ -594,18 +611,21 @@ describe('Icelandic horse coat colors (Equoria-p6wbk, Q-DESK-682 B)', () => {
     }
   });
 
-  it('rolls classic Roan at the new Roan weight: the Roan names total 3.9112 percent, and fail at the old weight (7.8222)', () => {
+  it('rolls classic Roan at the new Roan weight: the Roan names total 3.8721 percent, and fail at the old weight (7.8222)', () => {
     // Old contract (Rn/rn 0.10) rolled the same names at 7.8222 percent of horses, 3.9110 points above the new share and
     // 94 sampling deviations away from it, so this check, and the Red Roan and Bay Roan name checks above, fail on the old seed.
+    // Equoria-5faem: 3.9112 of the horses that are not white is 3.8721 of all.
     const rollsPercent = shareOf(roanNames) * 100;
-    expect(Math.abs(rollsPercent - 3.9112)).toBeLessThan(shareTolerance(3.9112, wholeRolls, familyCap));
+    expect(Math.abs(rollsPercent - 3.8721)).toBeLessThan(shareTolerance(3.8721, wholeRolls, familyCap));
     expect(Math.abs(rollsPercent - 7.8222)).toBeGreaterThan(3);
     expect(Math.abs(shareOf(['Red Roan']) * 100 - 2.1784)).toBeGreaterThan(1);
   });
 
-  it('pins white patterns to what the breed carries: Tobiano, Splash and Sabino appear; leopard, frame, white and brindle never', () => {
-    expect([...flags].sort()).toEqual(['hasSabino', 'hasSplash', 'hasTobiano']);
-    for (const locus of ['LP_LeopardComplex', 'O_FrameOvero', 'W_DominantWhite', 'Ch_Champagne', 'BR1_Brindle1']) {
+  it('pins white patterns to what the breed carries: Tobiano, Splash, Sabino and rarely white appear; leopard, frame and brindle never', () => {
+    expect([...flags].sort()).toEqual(['hasSabino', 'hasSplash', 'hasTobiano', 'isWhite']);
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W8/w', 'W21/w']);
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.99, 'W8/w': 0.005, 'W21/w': 0.005 });
+    for (const locus of ['LP_LeopardComplex', 'O_FrameOvero', 'Ch_Champagne', 'BR1_Brindle1']) {
       expect([locus, profile.allowedAlleles[locus].length]).toEqual([locus, 1]);
     }
   });

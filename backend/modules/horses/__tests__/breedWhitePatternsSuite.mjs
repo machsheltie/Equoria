@@ -15,7 +15,7 @@ import {
 } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { foalPairs, misses, readBreed, rollMarkings, runStream } from './coatStreamSuite.mjs';
-import { whitePatternContract } from './breedWhitePatternsContract.mjs';
+import { whitePatternContract, whitePatternSeedState } from './breedWhitePatternsContract.mjs';
 
 const rolls = 100000;
 const markingRolls = 20000;
@@ -82,7 +82,8 @@ export function describeWhitePatternBreeds(group) {
     it.each(breeds)('%s: the seed allows and weighs each gene as ruled', breed => {
       const { name, profile } = readBreed(breed);
       expect(name).toBe(breed);
-      for (const [locus, { after }] of Object.entries(whitePatternContract[breed])) {
+      for (const locus of Object.keys(whitePatternContract[breed])) {
+        const after = whitePatternSeedState(breed, locus);
         expect([locus, profile.allowedAlleles[locus]]).toEqual([locus, after.pairs]);
         expect([locus, profile.alleleWeights[locus]]).toEqual([locus, after.weights]);
       }

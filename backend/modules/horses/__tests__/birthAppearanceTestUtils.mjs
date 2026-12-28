@@ -73,6 +73,9 @@ export function founderPair(breedName, seed) {
   return { sire, dam };
 }
 
+/** The sex of the foal born from this seed. Its row must say the same, or its hidden record counts as out of date. */
+export const foalSexOf = seed => (seed % 2 === 0 ? 'Filly' : 'Colt');
+
 /** Everything a foal of these parents needs; `changes` replaces parts of it. */
 export function foalInput(breedName, { sire, dam }, seed, changes = {}) {
   return {
@@ -81,7 +84,7 @@ export function foalInput(breedName, { sire, dam }, seed, changes = {}) {
     breedId: breedIdOf(breedName),
     breedName,
     breedGeneticProfile: profiles.get(breedName),
-    sex: seed % 2 === 0 ? 'Filly' : 'Colt',
+    sex: foalSexOf(seed),
     relatedness: { sireInbreeding: 0, damInbreeding: 0 },
     rng: seededRng(seed),
     hiddenRng: seededRng(seed + 0x10000),

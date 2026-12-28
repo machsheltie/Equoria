@@ -122,12 +122,18 @@ describe('what the ruling leaves alone', () => {
       expect(isLethalCombination(locus, `n/${allele}`)).toBe(false);
       expect(isLethalCombination(locus, `SW/${allele}`)).toBe(false);
     }
-    // Q-DESK-1161 A (Equoria-8xxnf.47) added the 15 pairs of two different strong whites.
+    // Q-DESK-1161 A (Equoria-8xxnf.47) added the pairs of two different strong whites, 15 at that time. Old contract: those
+    // 15 and 5 two-copy pairs. New contract (Equoria-5faem): W1, W8 and W21 join, with 3 two-copy and 21 strong pairs more.
     expect([...lethalCombinations.W_DominantWhite].sort()).toEqual(
       [
         ...['W3/W3', 'W5/W5', 'W10/W10', 'W13/W13', 'W22/W22'],
         ...['W3/W4', 'W3/W5', 'W3/W10', 'W3/W13', 'W3/W22', 'W4/W5', 'W4/W10', 'W4/W13'],
         ...['W4/W22', 'W5/W10', 'W5/W13', 'W5/W22', 'W10/W13', 'W10/W22', 'W13/W22'],
+        // Equoria-5faem
+        ...['W1/W1', 'W8/W8', 'W21/W21'],
+        ...['W1/W3', 'W1/W4', 'W1/W5', 'W1/W8', 'W1/W10', 'W1/W13', 'W1/W21', 'W1/W22'],
+        ...['W3/W8', 'W4/W8', 'W5/W8', 'W8/W10', 'W8/W13', 'W8/W21', 'W8/W22'],
+        ...['W3/W21', 'W4/W21', 'W5/W21', 'W10/W21', 'W13/W21', 'W21/W22'],
       ].sort(),
     );
     expect([...lethalCombinations.O_FrameOvero]).toEqual(['O/O']);

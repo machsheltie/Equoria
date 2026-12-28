@@ -51,6 +51,11 @@
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
+ *
+ * One rare white pattern gene (Equoria-5faem, Q-DESK-681 A; authorises changing this test). Old contract: no gene for
+ * white, so no white horse rolls. New contract: W1/w 0.005 beside W20/w 0.005 (which names no coat), so 0.5% of horses are
+ * Dominant White. White hides every other coat and the genes are independent, so every other name and family keeps exactly
+ * 99.5% of the share it had. The tables below still hold the shares of the horses that are not white. No tolerance moved.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -93,7 +98,10 @@ const rollingSealModifierNames = [];
 // 'Sable' alone is not a name the namer has; its check was here before and stays.
 const absentSealModifierNames = [...absentSealBrownModifierNames(rollingSealModifierNames), 'Sable'];
 // Equoria-8iuxn: percent of the whole breed, hard-coded (see the header for the arithmetic).
-const shadeTargets = [
+// Equoria-5faem: these are percent of the horses that are not white; shadeTargets below turns them into the whole breed.
+const notWhite = 0.995;
+const ofWholeBreed = target => ({ ...target, percent: target.percent * notWhite });
+const coloredShadeTargets = [
   { names: ['Standard Bay'], percent: 23.9239 },
   { names: ['Golden Bay'], percent: 4.3942 },
   { names: ['Mahogany Bay'], percent: 7.8119 },
@@ -110,6 +118,7 @@ const shadeTargets = [
   { names: ['Fading Black'], percent: 3.9975 },
   ...sealNames.map(name => ({ names: [name], percent: 1.2935 })),
 ];
+const shadeTargets = [...coloredShadeTargets.map(ofWholeBreed), { names: ['Dominant White'], percent: 0.5 }];
 const familyShareTargets = [
   {
     label: 'Chestnut',
@@ -130,7 +139,7 @@ const familyShareTargets = [
   },
   { label: 'Seal Brown', names: sealNames, percent: 7.761 },
   { label: 'Black', names: ['Nonfading Black', 'Fading Black'], percent: 7.995 },
-];
+].map(ofWholeBreed);
 
 describe('Freiberger coat colors (Equoria-8iuxn)', () => {
   let profile;
@@ -222,7 +231,7 @@ describe('Freiberger coat colors (Equoria-8iuxn)', () => {
       true,
     ]);
 
-  it('rolls only the named coats: no Grey, Roan, Dun, Cream, Silver, Champagne, pattern or white', () => {
+  it('rolls only the named coats: no Grey, Roan, Dun, Cream, Silver, Champagne or pattern, and one white name', () => {
     const known = new Set(shadeTargets.flatMap(target => target.names));
     expect([...shadeCounts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect(shadeCounts.get('Liver Chestnut')).toBeGreaterThan(0);
