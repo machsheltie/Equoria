@@ -9,6 +9,7 @@ import { describe, beforeAll, afterAll, expect, it } from '@jest/globals';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import dotenv from 'dotenv';
+import { randomBytes } from 'node:crypto';
 // Equoria-odjt: spread a CI-proven valid colorGenotype+phenotype so fixture
 // horses can never leak as NULL-phenotype rows.
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
@@ -53,10 +54,10 @@ describe('Training Model', () => {
       },
     });
 
-    breed = await prisma.breed.findFirst();
-    if (!breed) {
-      breed = await prisma.breed.create({ data: { name: 'TestFixture-TM-Breed', description: 'test' } });
-    }
+    // Its own breed: a borrowed one can be deleted by a file running beside this one (Equoria-zvib4).
+    breed = await prisma.breed.create({
+      data: { name: `TestFixture-zvib4-TM-breed-${randomBytes(6).toString('hex')}`, description: 'test' },
+    });
 
     testHorse = await prisma.horse.create({
       data: await testHorseData(prisma, {
@@ -77,6 +78,9 @@ describe('Training Model', () => {
     });
     await prisma.horse.deleteMany({ where: { name: { startsWith: 'TestFixture-TM-' } } });
     await prisma.user.deleteMany({ where: { email: 'training-model-test@fixture.test' } });
+    if (breed) {
+      await prisma.breed.deleteMany({ where: { id: breed.id } });
+    }
   });
 
   describe('logTrainingSession', () => {

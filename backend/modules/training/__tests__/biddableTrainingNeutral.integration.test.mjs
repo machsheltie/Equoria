@@ -62,13 +62,11 @@ describe('INTEGRATION: Biddable leaves training gain, cooldown and stats alone (
         settings: { theme: 'light' },
       },
     });
-    breed = await prisma.breed.findFirst();
-    if (!breed) {
-      breed = await prisma.breed.create({
-        data: { name: `TestFixture-hvvt5-breed-${SUFFIX}`, description: 'biddable training breed' },
-      });
-      breedIds.push(breed.id);
-    }
+    // Its own breed: a borrowed one can be deleted by a file running beside this one (Equoria-zvib4).
+    breed = await prisma.breed.create({
+      data: { name: `TestFixture-hvvt5-breed-${SUFFIX}`, description: 'biddable training breed' },
+    });
+    breedIds.push(breed.id);
   });
 
   afterAll(async () => {
@@ -77,7 +75,7 @@ describe('INTEGRATION: Biddable leaves training gain, cooldown and stats alone (
     await cleanupTestHorses(prisma, createdHorseIds);
     await prisma.xpEvent.deleteMany({ where: { userId: testUser.id } });
     await prisma.user.deleteMany({ where: { id: testUser.id } });
-    // Only a breed this file created (by id); a pre-existing breed is never touched.
+    // The breed this file created, by id, after the horses that use it.
     await prisma.breed.deleteMany({ where: { id: { in: breedIds } } });
   });
 

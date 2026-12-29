@@ -92,15 +92,13 @@ describe('🏋️ INTEGRATION: POST /train response contract (Equoria-o1x6g)', (
       },
     });
 
-    breed = await prisma.breed.findFirst();
-    if (!breed) {
-      breed = await prisma.breed.create({
-        data: {
-          name: `TestFixture-o1x6g-breed-${suffix}`,
-          description: 'Test breed for train response contract',
-        },
-      });
-    }
+    // Its own breed: a borrowed one can be deleted by a file running beside this one (Equoria-zvib4).
+    breed = await prisma.breed.create({
+      data: {
+        name: `TestFixture-o1x6g-breed-${suffix}`,
+        description: 'Test breed for train response contract',
+      },
+    });
   });
 
   afterAll(async () => {
@@ -110,6 +108,9 @@ describe('🏋️ INTEGRATION: POST /train response contract (Equoria-o1x6g)', (
     await cleanupTestHorses(prisma, createdHorseIds);
     await prisma.xpEvent.deleteMany({ where: { userId: testUser.id } });
     await prisma.user.deleteMany({ where: { id: testUser.id } });
+    if (breed) {
+      await prisma.breed.deleteMany({ where: { id: breed.id } });
+    }
   });
 
   /**

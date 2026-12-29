@@ -50,12 +50,10 @@ describe('INTEGRATION: training cooldown is seven days whatever the horse traits
         settings: { theme: 'light' },
       },
     });
-    breed = await prisma.breed.findFirst();
-    if (!breed) {
-      breed = await prisma.breed.create({
-        data: { name: `TestFixture-fjgzp-breed-${SUFFIX}`, description: 'cooldown test breed' },
-      });
-    }
+    // Its own breed: a borrowed one can be deleted by a file running beside this one (Equoria-zvib4).
+    breed = await prisma.breed.create({
+      data: { name: `TestFixture-fjgzp-breed-${SUFFIX}`, description: 'cooldown test breed' },
+    });
   });
 
   afterAll(async () => {
@@ -64,6 +62,9 @@ describe('INTEGRATION: training cooldown is seven days whatever the horse traits
     await cleanupTestHorses(prisma, createdHorseIds);
     await prisma.xpEvent.deleteMany({ where: { userId: testUser.id } });
     await prisma.user.deleteMany({ where: { id: testUser.id } });
+    if (breed) {
+      await prisma.breed.deleteMany({ where: { id: breed.id } });
+    }
   });
 
   async function cooldownDaysAfterTraining(label, positiveTraits) {

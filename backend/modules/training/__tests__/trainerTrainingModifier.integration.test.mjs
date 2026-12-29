@@ -77,15 +77,13 @@ describe('🏋️ INTEGRATION: trainer training modifier — real DB (Equoria-oe
       },
     });
 
-    breed = await prisma.breed.findFirst();
-    if (!breed) {
-      breed = await prisma.breed.create({
-        data: {
-          name: `TestFixture-oey967-breed-${SUFFIX}`,
-          description: 'Test breed for trainer training modifier',
-        },
-      });
-    }
+    // Its own breed: a borrowed one can be deleted by a file running beside this one (Equoria-zvib4).
+    breed = await prisma.breed.create({
+      data: {
+        name: `TestFixture-oey967-breed-${SUFFIX}`,
+        description: 'Test breed for trainer training modifier',
+      },
+    });
   });
 
   afterAll(async () => {
@@ -101,6 +99,9 @@ describe('🏋️ INTEGRATION: trainer training modifier — real DB (Equoria-oe
     await prisma.trainer.deleteMany({ where: { id: { in: createdTrainerIds } } });
     await prisma.xpEvent.deleteMany({ where: { userId: testUser.id } });
     await prisma.user.deleteMany({ where: { id: testUser.id } });
+    if (breed) {
+      await prisma.breed.deleteMany({ where: { id: breed.id } });
+    }
   });
 
   /**

@@ -7,7 +7,7 @@
  * Competitive trainer gains the same flat +5 and waits the same seven days as a horse with
  * no trait, and no stat moves.
  *
- * Real train path, real DB, scoped fixtures: every row this file creates (user, breed if it
+ * Real train path, real DB, scoped fixtures: every row this file creates (user, breed it
  * had to make one, horses, trainers, logs, XP events) is removed by id afterwards.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -64,13 +64,11 @@ describe('INTEGRATION: Competitive leaves training gain, cooldown and stats alon
         settings: { theme: 'light' },
       },
     });
-    breed = await prisma.breed.findFirst();
-    if (!breed) {
-      breed = await prisma.breed.create({
-        data: { name: `TestFixture-8fvwf-breed-${suffix}`, description: 'competitive training breed' },
-      });
-      breedIds.push(breed.id);
-    }
+    // Its own breed: a borrowed one can be deleted by a file running beside this one (Equoria-zvib4).
+    breed = await prisma.breed.create({
+      data: { name: `TestFixture-8fvwf-breed-${suffix}`, description: 'competitive training breed' },
+    });
+    breedIds.push(breed.id);
   }, 60000);
 
   afterAll(() => cleanup.run(), 60000);
