@@ -14,12 +14,12 @@
  */
 
 import { disciplineValues, horseTemperamentValues } from '../constants/schema.mjs';
+import { groomItemsWithSkills } from '../constants/groomSkills.mjs';
 import { staffLevelLabel, staffLevelStars } from '../constants/staffLevels.mjs';
 import {
   applyGrowthShows,
   drawGrowthItems,
   growthItemCounts,
-  growthItemKinds,
   growthItemTotal,
   growthRevealedCountForLevel,
   revealAllGrowthItems,
@@ -54,9 +54,17 @@ function tablesFor(staffType) {
 const kindLabels = Object.freeze({
   trait: 'Horse traits',
   discipline: 'Disciplines',
+  skill: 'Skills',
   temperament: 'Temperaments',
   breed: 'Favorite breeds',
 });
+
+/**
+ * A stored profile's items as they are read everywhere here: a groom profile from before
+ * Equoria-ywieu.2 has its disciplines turned into skills (`ensureGrowthProfileTx` saves that).
+ */
+const readItems = (staffType, items) =>
+  staffType === 'groom' ? groomItemsWithSkills(items) : items;
 
 /** The authored name of one growth item, or null when it has none (never a stored code). */
 function growthItemLabel(item, breedNames) {
@@ -78,7 +86,7 @@ function growthItemNote(item) {
  * Draw a full set of hidden items for a staff member at `starLevel`, with as many
  * revealed as that level shows (none for a Rookie).
  */
-async function drawProfileItems(client, starLevel, random) {
+async function drawProfileItems(client, staffType, starLevel, random) {
   const breeds = await client.breed.findMany({ select: { id: true }, orderBy: { id: 'asc' } });
   const items = drawGrowthItems(
     {
@@ -88,6 +96,7 @@ async function drawProfileItems(client, starLevel, random) {
       breedIds: breeds.map(b => b.id),
     },
     random,
+    staffType,
   );
   const revealCount = growthRevealedCountForLevel(starLevel);
   return revealCount >= growthItemTotal
@@ -98,7 +107,8 @@ async function drawProfileItems(client, starLevel, random) {
 /**
  * Make sure a rider or groom has its growth profile, drawing one if not, and return it
  * locked FOR UPDATE for the rest of the caller's transaction. A staff member made
- * before growth existed gets a profile whose reveals match its current level.
+ * before growth existed gets a profile whose reveals match its current level. A groom
+ * profile that still holds disciplines is saved with skills, once, under that lock.
  *
  * @param {Object} tx - Prisma transaction client
  * @param {'rider'|'groom'} staffType
@@ -117,7 +127,7 @@ export async function ensureGrowthProfileTx(tx, staffType, staffId, { random = M
   }
   const existing = await tx[t.profile].findUnique({ where: { [t.key]: staffId } });
   if (!existing) {
-    const items = await drawProfileItems(tx, staff.starLevel, random);
+    const items = await drawProfileItems(tx, staffType, staff.starLevel, random);
     // skipDuplicates: a concurrent first read may have drawn it already; theirs stands.
     await tx[t.profile].createMany({
       data: [{ [t.key]: staffId, items }],
@@ -131,8 +141,12 @@ export async function ensureGrowthProfileTx(tx, staffType, staffId, { random = M
   if (locked.length !== 1) {
     throw new Error(`${staffType} ${staffId} growth profile could not be read`);
   }
+  const items = readItems(staffType, locked[0].items);
+  if (items !== locked[0].items) {
+    await tx[t.profile].update({ where: { [t.key]: staffId }, data: { items } });
+  }
   return {
-    items: locked[0].items,
+    items,
     showsAtLevel: locked[0].showsAtLevel,
     starLevel: staff.starLevel,
   };
@@ -228,10 +242,12 @@ export async function revealedGrowthViews(client, staffType, staffRows) {
   const ids = staffRows.map(s => s.id);
   const profiles =
     ids.length > 0 ? await client[t.profile].findMany({ where: { [t.key]: { in: ids } } }) : [];
-  const byId = new Map(profiles.map(p => [p[t.key], p]));
+  const itemsById = new Map(
+    profiles.map(p => [p[t.key], Array.isArray(p.items) ? readItems(staffType, p.items) : []]),
+  );
   const breedIds = new Set();
-  for (const p of profiles) {
-    for (const item of Array.isArray(p.items) ? p.items : []) {
+  for (const items of itemsById.values()) {
+    for (const item of items) {
       if (item.kind === 'breed' && item.revealed) {
         breedIds.add(item.value);
       }
@@ -248,8 +264,8 @@ export async function revealedGrowthViews(client, staffType, staffRows) {
 
   const views = new Map();
   for (const staff of staffRows) {
-    const items = Array.isArray(byId.get(staff.id)?.items) ? byId.get(staff.id).items : [];
-    const categories = growthItemKinds.map(kind => {
+    const items = itemsById.get(staff.id) ?? [];
+    const categories = Object.entries(growthItemCounts[staffType]).map(([kind, total]) => {
       const revealed = items
         .filter(item => item.kind === kind && item.revealed)
         .map(item => ({
@@ -259,7 +275,7 @@ export async function revealedGrowthViews(client, staffType, staffRows) {
         }))
         .filter(item => item.label !== null);
       // Only authored words reach the player: no stored kind or value codes.
-      return { label: kindLabels[kind], total: growthItemCounts[kind], revealed };
+      return { label: kindLabels[kind], total, revealed };
     });
     const revealedCount = categories.reduce((n, c) => n + c.revealed.length, 0);
     views.set(staff.id, {
@@ -292,7 +308,7 @@ export async function revealedGrowthView(client, staffType, staffRow) {
  * dormant; Equoria-suky9). Hidden items never appear, and a trait hidden or dormant on
  * the horse is never matched, even on a malformed row that also lists it, so the
  * answer names neither an unrevealed like or dislike nor a trait that does nothing.
- * Disciplines are about shows, not horses, and are left out. Authored words only, in
+ * Disciplines and skills are not about one horse and are left out. Authored words only, in
  * the same words as the staff member's profile; no numbers, no stored codes. Read-only:
  * a staff member without a profile yet has nothing revealed.
  *
@@ -321,7 +337,7 @@ export async function revealedGrowthMatchesForHorse(client, staffType, staffId, 
     : null;
   const breedNames = new Map(breed ? [[breed.id, breed.name]] : []);
 
-  return growthItemKinds.flatMap(kind =>
+  return Object.keys(growthItemCounts[staffType]).flatMap(kind =>
     matches
       .filter(item => item.kind === kind)
       .map(item => ({

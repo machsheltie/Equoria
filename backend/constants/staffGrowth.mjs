@@ -41,11 +41,15 @@
  *     temperament -1.
  * See `riderGrowthPoints` and `groomGrowthBondPoints`.
  *
+ * Owner ruling Q-DESK-871 A (2026-12-18, Equoria-ywieu.2): a groom's 4 disciplines are its 4
+ * skills instead, each strong (+) or weak (-). See groomSkills.mjs. Riders keep disciplines.
+ *
  * Trainers are not covered by this ruling and do not grow.
  *
  * This file is pure data and arithmetic: no database.
  */
 
+import { groomSkillNames } from './groomSkills.mjs';
 import { staffLevels, isStaffLevel } from './staffLevels.mjs';
 
 /** Flat show-score points a rider's matching hidden item gives (owner ruling q331). */
@@ -59,19 +63,14 @@ export const riderGrowthEffectPoints = Object.freeze({
 /** Extra bond per grooming a groom's matching hidden item gives (owner ruling q331). */
 export const groomGrowthBondPointsPerItem = 1;
 
-/** How many hidden items of each kind a new rider or groom is drawn with. */
+/** How many hidden items of each kind a new rider or groom is drawn with, in display order. */
 export const growthItemCounts = Object.freeze({
-  trait: 4,
-  discipline: 4,
-  temperament: 2,
-  breed: 2,
+  rider: Object.freeze({ trait: 4, discipline: 4, temperament: 2, breed: 2 }),
+  groom: Object.freeze({ trait: 4, skill: groomSkillNames.length, temperament: 2, breed: 2 }),
 });
 
-/** The kinds in display order. */
-export const growthItemKinds = Object.freeze(['trait', 'discipline', 'temperament', 'breed']);
-
-/** Total hidden items: 12. */
-export const growthItemTotal = Object.values(growthItemCounts).reduce((a, b) => a + b, 0);
+/** Total hidden items: 12, for a rider and a groom alike. */
+export const growthItemTotal = Object.values(growthItemCounts.rider).reduce((a, b) => a + b, 0);
 
 /** Hidden items revealed by each level-up. */
 export const growthRevealsPerLevelUp = 3;
@@ -141,17 +140,22 @@ const randomSign = random => (random() < 0.5 ? 'positive' : 'negative');
  * @param {{ traits: string[], disciplines: string[], temperaments: string[],
  *   breedIds: number[] }} pools - what each kind is drawn from
  * @param {() => number} [random]
+ * @param {'rider'|'groom'} [staffType] - a groom draws the four skills, not disciplines
  * @returns {Array<{ kind: string, value: string|number, sign: string, revealed: boolean }>}
  */
-export function drawGrowthItems(pools, random = Math.random) {
+export function drawGrowthItems(pools, random = Math.random, staffType = 'rider') {
   const items = [];
   const add = (kind, pool, signed) => {
-    for (const value of pickDistinct(pool, growthItemCounts[kind], random)) {
+    for (const value of pickDistinct(pool, growthItemCounts[staffType][kind], random)) {
       items.push({ kind, value, sign: signed ? randomSign(random) : 'positive', revealed: false });
     }
   };
   add('trait', pools.traits, true);
-  add('discipline', pools.disciplines, true);
+  if (staffType === 'groom') {
+    add('skill', groomSkillNames, true);
+  } else {
+    add('discipline', pools.disciplines, true);
+  }
   add('temperament', pools.temperaments, true);
   add('breed', pools.breedIds, false);
   return items;
@@ -259,7 +263,7 @@ export function riderGrowthPoints(items, { discipline, temperament, breedId, tra
 /**
  * The extra bond a groom's hidden items give on one grooming (owner ruling q331): +1 for
  * each + temperament item the horse has and each favorite breed it is, -1 for each -
- * temperament item. Traits and disciplines do nothing for a groom.
+ * temperament item. Traits and skills do nothing here.
  *
  * @param {Array<{ kind: string, value: string|number, sign: string }>} items
  * @param {{ temperament: string|null, breedId: number|null }} horse
