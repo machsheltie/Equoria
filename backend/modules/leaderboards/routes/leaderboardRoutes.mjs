@@ -16,6 +16,8 @@ const router = express.Router();
  * { entries, currentPage, totalPages, totalEntries }; clubWins adds yourClubs.
  * Every board but clubWins also takes ?scope=friends, the viewer and their friends
  * alone, which adds friendCount (Equoria-korit.3).
+ * ?page and ?limit give a page. ?from=<place>&take=<1 to 50> gives a turn instead, the
+ * places from that one on, as { champions, from, entries, totalEntries } (Equoria-yaagy.1).
  *
  * The older ranked lists (/players/xp, /players/horse-earnings, /horses/earnings,
  * /horses/performance, /recent-winners, /stats, /competition) copied what these

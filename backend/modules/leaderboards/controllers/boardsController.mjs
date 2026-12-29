@@ -4,8 +4,13 @@
  *
  * One handler serves every board of the redesign (owner rulings q10, q11, q40):
  * the page reads `{ entries, currentPage, totalPages, totalEntries }`, each
- * entry `{ rank, horseId?, horseName?, ownerId, ownerName, primaryStat,
- * secondaryStats, isCurrentUser }`. The ranking itself is boardService.
+ * entry `{ rank, horseId?, horseName?, imageUrl?, breedName?, ownerId, ownerName,
+ * primaryStat, secondaryStats, isCurrentUser }`. The ranking itself is boardService.
+ *
+ * With `from=<place>&take=<1 to 50>` (Equoria-yaagy.1) the reply is a turn of the board,
+ * `{ champions, from, entries, totalEntries }`: `entries` starts at that place and
+ * `champions` is always places 1 to 3. `page` and `limit` then count for nothing. Turns are
+ * cut from cached blocks of 100 places (boardTurns).
  *
  * The clubWins board's entries carry `clubId, clubName, clubCategory, memberCount`
  * and name no player. Its reply also holds `yourClubs`, the viewer's own clubs
@@ -21,8 +26,9 @@
  * `scope=friends` ranks only the viewer and their friends (horse boards: the horses
  * those players own now) and adds `friendCount`; with no friend there is no entry, not
  * a board of one. The club board has no such view. A friends page is one viewer's own:
- * its cache key names the viewer and a digest of the friend list, which is read before
- * the cache on every request, so a removal or a block counts at once.
+ * its cache key, and that of every block of a turn, names the viewer and a digest of the
+ * friend list, which is read before the cache on every request, so a removal or a block
+ * counts at once.
  */
 
 import { createHash } from 'node:crypto';
@@ -40,9 +46,16 @@ import {
   loadBoard,
   loadYourClubs,
 } from '../services/boardService.mjs';
+import { blockSize, maxTurn, readTurn } from '../services/boardTurns.mjs';
 
 const cacheTtl = 300; // 5 minutes, the leaderboard convention
 const boardScopes = ['everyone', 'friends'];
+
+/** A query value that is a whole number from 1 to `max`, or null. */
+const wholeNumber = (value, max) => {
+  const number = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : 0;
+  return number >= 1 && number <= max ? number : null;
+};
 
 const digestOf = ids => createHash('sha256').update(ids.join(',')).digest('hex');
 
@@ -72,45 +85,56 @@ export async function boardHandler(req, res) {
     return res.status(400).json({ success: false, message: 'A known discipline is required' });
   }
 
-  const { page, limit, skip } = parsePaginationParams(req, { defaultLimit: 50, maxLimit: 100 });
+  const byPlace = req.query.from !== undefined;
+  const from = byPlace ? wholeNumber(req.query.from, Number.MAX_SAFE_INTEGER) : null;
+  const take = wholeNumber(req.query.take ?? String(maxTurn), maxTurn);
+  if (byPlace && (from === null || take === null)) {
+    return res.status(400).json({
+      success: false,
+      message: `From must be a place on the board, and take a number from 1 to ${maxTurn}`,
+    });
+  }
+
   const monthKey = period === 'monthly' ? gameMonthKey() : '-';
-  const cacheKey = `leaderboard:board:${board}:${period}:${monthKey}:${
+  const boardKey = `leaderboard:board:${board}:${period}:${monthKey}:${
     board === 'discipline' ? discipline : '-'
-  }:${limit}:${skip}`;
-  const rank = (key, playerIds) =>
-    getCachedQuery(
-      key,
-      () => loadBoard(board, period, { take: limit, skip }, { discipline, playerIds }),
-      cacheTtl,
-    );
+  }`;
   try {
     const friendIds = friendsOnly ? await friendIdsOf(prisma, req.user.id) : null;
-    let ranked;
-    if (!friendIds) {
-      ranked = await rank(cacheKey);
-    } else if (friendIds.length === 0) {
-      ranked = { entries: [], total: 0 };
-    } else {
-      ranked = await rank(`${cacheKey}:friends:${req.user.id}:${digestOf(friendIds)}`, [
-        req.user.id,
-        ...friendIds,
-      ]);
-    }
+    const viewKey = friendIds ? `:friends:${req.user.id}:${digestOf(friendIds)}` : '';
+    const playerIds = friendIds ? [req.user.id, ...friendIds] : undefined;
+    /** Places skip + 1 to skip + limit of the board this viewer asked for, cached. */
+    const readPlaces = async (limit, skip) =>
+      friendIds?.length === 0
+        ? { entries: [], total: 0 }
+        : getCachedQuery(
+            `${boardKey}:${limit}:${skip}${viewKey}`,
+            () => loadBoard(board, period, { take: limit, skip }, { discipline, playerIds }),
+            cacheTtl,
+          );
+    const turn = byPlace
+      ? await readTurn(skip => readPlaces(blockSize, skip), { from, take })
+      : null;
+    const { page, limit, skip } = parsePaginationParams(req, { defaultLimit: 50, maxLimit: 100 });
+    const ranked = turn ?? (await readPlaces(limit, skip));
+
     const yourClubs = isClubBoard(board) ? await loadYourClubs(req.user.id, period) : null;
     const yourClubIds = new Set(yourClubs?.map(club => club.clubId));
+    const forViewer = entries =>
+      entries.map(entry => ({
+        ...entry,
+        isCurrentUser: yourClubs
+          ? yourClubIds.has(entry.clubId)
+          : entry.ownerId !== null && entry.ownerId === req.user?.id,
+      }));
     return res.json({
       success: true,
       data: {
-        entries: ranked.entries.map(entry => ({
-          ...entry,
-          isCurrentUser: yourClubs
-            ? yourClubIds.has(entry.clubId)
-            : entry.ownerId !== null && entry.ownerId === req.user?.id,
-        })),
+        ...(turn && { champions: forViewer(turn.champions), from }),
+        entries: forViewer(ranked.entries),
         ...(yourClubs && { yourClubs }),
         ...(friendIds && { friendCount: friendIds.length }),
-        currentPage: page,
-        totalPages: Math.ceil(ranked.total / limit),
+        ...(!turn && { currentPage: page, totalPages: Math.ceil(ranked.total / limit) }),
         totalEntries: ranked.total,
       },
     });

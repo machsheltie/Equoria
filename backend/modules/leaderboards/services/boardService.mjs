@@ -146,9 +146,10 @@ export async function loadYourClubs(userId, period, options = {}) {
 const toPercent = ratio => Math.round(ratio * 1000) / 10;
 
 /**
- * Names for a page of subjects: player usernames, horse names with their owners, or club
- * names with what each club is for and how many players it has. A club names no player,
- * and nothing about its leader or its coins is read.
+ * Names for a page of subjects: player usernames, horse names with their owners, picture
+ * and breed, or club names with what each club is for and how many players it has. Nothing
+ * else of a horse is read. A club names no player, and nothing about its leader or its
+ * coins is read.
  */
 async function readSubjects(db, kind, ids) {
   const people = new Map();
@@ -181,13 +182,22 @@ async function readSubjects(db, kind, ids) {
   }
   const found = await db.horse.findMany({
     where: { id: { in: ids } },
-    select: { id: true, name: true, userId: true, user: { select: { username: true } } },
+    select: {
+      id: true,
+      name: true,
+      userId: true,
+      imageUrl: true,
+      user: { select: { username: true } },
+      breed: { select: { name: true } },
+    },
   });
   for (const horse of found) {
     people.set(horse.id, {
       horseName: horse.name,
       ownerId: horse.userId,
       ownerName: horse.user?.username ?? null,
+      imageUrl: horse.imageUrl,
+      breedName: horse.breed?.name ?? null,
     });
   }
   return people;
@@ -258,6 +268,8 @@ export async function loadBoard(boardName, period, { take, skip }, options = {})
     if (board.kind === 'horse') {
       entry.horseId = row.subjectId;
       entry.horseName = subject?.horseName ?? null;
+      entry.imageUrl = subject?.imageUrl ?? null;
+      entry.breedName = subject?.breedName ?? null;
     }
     if (board.kind === 'club') {
       entry.clubId = row.subjectId;
