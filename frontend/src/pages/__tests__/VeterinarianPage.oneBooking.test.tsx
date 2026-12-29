@@ -170,7 +170,11 @@ describe('VeterinarianPage and two presses before a redraw (Equoria-pwx0m)', () 
   });
 
   it('a booking refused before the returned page starts listening leaves no button waiting', async () => {
-    const { sent, answer } = holdFirst(refused);
+    // A 400: the Vet's 409 also marks the service list out of date, and a returned page
+    // that hears that redraws at once, which counts again and hides the fault.
+    const { sent, answer } = holdFirst(() =>
+      HttpResponse.json({ success: false, message: 'short', data: null }, { status: 400 })
+    );
     const page = renderPage('/vet?horseId=1');
     pressAtOnce(await button('health-check'));
     await waitFor(() => expect(sent).toHaveLength(1));
