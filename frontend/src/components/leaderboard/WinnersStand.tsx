@@ -88,19 +88,21 @@ function Winner({
 
   const standing = (
     <>
-      <span className="stand-winner__glow" />
       <span className="sr-only">{name} place: </span>
-      {isHorse ? (
-        <>
-          <HorseOnPlinth picture={picture} onFail={() => setFailedPicture(picture)} />
-          <span className="stand-winner__medal">{rosette}</span>
-        </>
-      ) : (
-        <span className="stand-winner__prize">
-          {place === 0 && <img src={cup} alt="" />}
-          {rosette}
-        </span>
-      )}{' '}
+      <span className="stand-winner__picture">
+        <span className="stand-winner__glow" />
+        {isHorse ? (
+          <>
+            <HorseOnPlinth picture={picture} onFail={() => setFailedPicture(picture)} />
+            <span className="stand-winner__medal">{rosette}</span>
+          </>
+        ) : (
+          <span className="stand-winner__prize">
+            {place === 0 && <img src={cup} alt="" />}
+            {rosette}
+          </span>
+        )}
+      </span>{' '}
       <span className="stand-plinth">
         {entry.isCurrentUser && (
           <span className="standings-you">{isClub ? 'Your club' : 'You'}</span>
@@ -140,14 +142,16 @@ const EmptyPlinth = ({ place }: { place: number }) => {
   const { name, metal } = places[place];
   return (
     <div className="stand-winner__body">
-      <span className="stand-winner__glow" />
-      {place === 0 && (
-        <span className="stand-winner__waiting">
-          <img src={cup} alt="" />
+      <span className="stand-winner__picture">
+        <span className="stand-winner__glow" />
+        {place === 0 && (
+          <span className="stand-winner__waiting">
+            <img src={cup} alt="" />
+          </span>
+        )}
+        <span className="stand-winner__medal">
+          <Rosette metal={metal} text={name} />
         </span>
-      )}
-      <span className="stand-winner__medal">
-        <Rosette metal={metal} text={name} />
       </span>
       <span className="stand-plinth">
         <span className="sr-only">{name} place: nobody yet</span>

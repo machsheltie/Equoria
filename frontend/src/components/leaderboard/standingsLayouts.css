@@ -1,85 +1,21 @@
 /*
- * The Leaderboards' signs and winners' stand in other widths (Equoria-yaagy.3).
- * standings.css has the parts themselves, arranged for a phone.
+ * The Leaderboards' winners' stand in other widths (Equoria-yaagy.3).
+ * standings.css has the stand itself, arranged for a phone.
  */
-
-/* ---------- room enough: a computer ---------- */
-
-@container boardSigns (min-width: 44rem) {
-  .board-signs__row {
-    gap: 18px;
-    padding: 0 34px;
-  }
-
-  .board-sign {
-    padding-top: 17px;
-  }
-
-  .board-sign::before,
-  .board-sign::after {
-    width: 7px;
-    height: 26px;
-  }
-
-  .board-sign::before {
-    left: 24px;
-  }
-
-  .board-sign::after {
-    right: 24px;
-  }
-
-  .board-sign__face {
-    flex-direction: row;
-    gap: 8px;
-    min-height: 66px;
-    padding: 0 10px 0 7px;
-    border-radius: 22px 22px 8px 8px;
-  }
-
-  .board-sign__emblem {
-    width: 52px;
-    height: 52px;
-  }
-
-  .board-sign__name {
-    flex: 1;
-    font-size: 1rem;
-  }
-
-  /* The plates hang under the lit sign, but never past the ends of the row. */
-  .board-plates {
-    --plates-width: max(340px, 21.25rem);
-
-    width: var(--plates-width);
-    margin-top: 7px;
-    margin-left: clamp(
-      14px,
-      25px + (100% - 50px) / 4 * (var(--board-sign-index) + 0.5) - var(--plates-width) / 2,
-      100% - var(--plates-width) - 14px
-    );
-  }
-
-  /* A mouse needs less room. */
-  @media (pointer: fine) {
-    .board-plates .brass-plate,
-    .board-discipline select.board-discipline__choice {
-      min-height: 34px;
-    }
-  }
-}
 
 /* All three on one platform, first in the middle */
 @container winnersStand (min-width: 40rem) {
   .winners-stand__ground {
     grid-template-columns: 268fr 296fr 268fr;
-    gap: 0;
+    grid-template-rows: auto 1fr;
+    column-gap: 0;
     padding: 0 18px 33px;
+    --stand-tallest: 128px;
   }
 
   .stand-platform--wide {
     display: block;
-    grid-row: 1;
+    grid-row: 2;
     width: calc(100% + 36px);
     height: 79px;
     margin: 0 -18px -33px;
@@ -96,17 +32,19 @@
 
   .stand-winner--2 {
     z-index: 3;
-    grid-row: 1;
+    grid-row: 1 / span 2;
     grid-column: 1;
+    --stand-step: 16px;
   }
 
   .stand-winner--3 {
-    grid-row: 1;
+    grid-row: 1 / span 2;
     grid-column: 3;
+    --stand-step: 23px;
   }
 
   .stand-winner__glow {
-    bottom: 80px;
+    bottom: calc(80px - var(--stand-tallest) + var(--stand-step));
   }
 
   .stand-winner__horse {
@@ -147,16 +85,7 @@
   .stand-plinth,
   .stand-winner--1 .stand-plinth {
     width: 95%;
-    min-height: 100px;
     padding: 31px 7px 6px;
-  }
-
-  .stand-winner--1 .stand-plinth {
-    min-height: 128px;
-  }
-
-  .stand-winner--2 .stand-plinth {
-    min-height: 112px;
   }
 
   .stand-plinth::before {
@@ -195,39 +124,23 @@
   }
 }
 
-/* The smallest phone: "Disciplines" keeps to one line. */
-@container boardSigns (max-width: 21rem) {
-  .board-sign__name {
-    font-size: 0.75rem;
-  }
-}
-
 /* ---------- hardly any: a narrow phone with very large text ---------- */
-
-@container boardSigns (max-width: 16rem) {
-  .board-signs__row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .board-plates .brass-plate {
-    min-width: 0;
-    padding-inline: 10px;
-  }
-}
 
 /* Each place has its own row and platform */
 @container winnersStand (max-width: 16rem) {
   .winners-stand__ground {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr 22px auto 1fr 22px auto 1fr;
+    --stand-tallest: 76px;
   }
 
   .stand-platform--row-3 {
     display: block;
-    grid-row: 3;
+    grid-row: 8;
   }
 
   .stand-winner--3 {
-    grid-row: 3;
+    grid-row: 7 / span 2;
     grid-column: 1;
   }
 
@@ -250,7 +163,6 @@
   .stand-plinth,
   .stand-winner--1 .stand-plinth {
     width: 100%;
-    min-height: 60px;
   }
 
   .stand-winner .stand-tuft--left {
@@ -261,8 +173,9 @@
     right: -18px;
   }
 
+  /* With very large text an ordinary player name still fits on one line. */
   .stand-plaque__name {
-    font-size: 1rem;
+    font-size: clamp(0.75rem, 8cqw, 1rem);
   }
 
   .stand-plaque__about {

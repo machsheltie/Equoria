@@ -57,12 +57,8 @@ export default function RosetteRail({
   const renderPlaces = () => {
     if (isLoading) {
       return (
-        <LoadingRegion label="Loading your rosettes" className="rosette-rail__places">
-          {playerBoards.map(({ category }) => (
-            <span key={category} className="rosette-rail__place">
-              <Hook />
-            </span>
-          ))}
+        <LoadingRegion label="Loading your rosettes" announceText={false}>
+          <p className="rosette-rail__loading">Loading your rosettes…</p>
         </LoadingRegion>
       );
     }

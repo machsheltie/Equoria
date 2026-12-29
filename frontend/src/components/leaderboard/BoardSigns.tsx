@@ -9,7 +9,7 @@ import { Select } from '@/components/ui/form';
 import { DISCIPLINES } from '@/lib/utils/training-utils';
 import type { LeaderboardCategory } from './LeaderboardCategorySelector';
 import './standings.css';
-import './standingsLayouts.css';
+import './boardSigns.css';
 
 export interface BoardSignsProps {
   category: LeaderboardCategory;
@@ -79,16 +79,18 @@ export default function BoardSigns({
 }: BoardSignsProps) {
   const id = useId();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  const lastDiscipline = useRef(discipline);
+  // An address can name a discipline that does not exist: then none is chosen.
+  const known = DISCIPLINES.some(({ id: value }) => value === discipline);
+  const shownDiscipline = discipline === undefined ? DISCIPLINES[0].id : known ? discipline : '';
+  const lastDiscipline = useRef(known ? discipline : undefined);
   useEffect(() => {
-    if (discipline) lastDiscipline.current = discipline;
-  }, [discipline]);
+    if (known) lastDiscipline.current = discipline;
+  }, [discipline, known]);
 
   const openIndex = signs.findIndex(({ boards }) => boards.some((b) => b.category === category));
   // An address can name a board that does not exist: no sign is lit, but the keyboard
   // still reaches them.
   const focusIndex = Math.max(openIndex, 0);
-  const shownDiscipline = discipline ?? DISCIPLINES[0].id;
 
   const open = (next: LeaderboardCategory) => {
     if (next !== category) {
@@ -150,7 +152,7 @@ export default function BoardSigns({
       >
         {category === 'discipline' ? (
           <div className="board-discipline">
-            {!drivingDisciplines.has(shownDiscipline) && (
+            {shownDiscipline && !drivingDisciplines.has(shownDiscipline) && (
               <img src={`/images/leaderboard/saddles/${shownDiscipline}.webp`} alt="" />
             )}
             <Select
@@ -162,6 +164,7 @@ export default function BoardSigns({
               aria-label="Choose a discipline"
               value={shownDiscipline}
               onChange={(event) => onDisciplineChange(event.target.value)}
+              placeholder={shownDiscipline ? undefined : 'Choose a discipline'}
               options={DISCIPLINES.map(({ id: value, name }) => ({ value, label: name }))}
             />
           </div>

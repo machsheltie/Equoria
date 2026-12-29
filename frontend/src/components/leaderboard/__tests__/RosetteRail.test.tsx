@@ -80,6 +80,15 @@ describe('RosetteRail', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
+  it('says in words on the board that it is loading, and hangs no "no place" hooks', () => {
+    const { container } = render(<RosetteRail rankings={[]} isLoading onOpenBoard={vi.fn()} />);
+    const inSight = screen
+      .getAllByText(/Loading your rosettes/)
+      .filter((words) => !words.classList.contains('sr-only'));
+    expect(inSight).toHaveLength(1);
+    expect(container.querySelector('.rosette-rail__hook')).toBeNull();
+  });
+
   it('says it could not load and tries again, and never says "no place"', async () => {
     const onRetry = vi.fn();
     render(

@@ -150,6 +150,17 @@ describe('BoardSigns', () => {
     expect(screen.getByRole('combobox')).toHaveValue('polo');
   });
 
+  it('asks for a choice, with no broken picture, when the address names no discipline', async () => {
+    const user = userEvent.setup();
+    const props = show({ category: 'discipline', discipline: 'bogus' });
+    const choice = screen.getByRole('combobox', { name: 'Choose a discipline' });
+    expect(choice).toHaveDisplayValue('Choose a discipline');
+    expect(screen.getByRole('tabpanel').querySelector('img')).toBeNull();
+    // The first discipline is a real change from here, so it can be chosen.
+    await user.selectOptions(choice, DISCIPLINES[0].id);
+    expect(props.onDisciplineChange).toHaveBeenCalledWith(DISCIPLINES[0].id);
+  });
+
   it('has the small picture of every saddle it shows, and none for the driving disciplines', () => {
     const without: string[] = [];
     for (const { id } of DISCIPLINES) {

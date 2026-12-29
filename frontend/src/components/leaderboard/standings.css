@@ -1,7 +1,7 @@
 /*
- * The hanging signs, the winners' stand and the rosettes of the Leaderboards
+ * The rosettes, brass plates and winners' stand of the Leaderboards
  * (Equoria-yaagy.3; Stacey's approved pictures, Q-DESK-1249), arranged for a phone.
- * standingsLayouts.css arranges them for other widths.
+ * standingsLayouts.css arranges the stand for other widths; boardSigns.css has the signs.
  *
  * Every part measures itself, not the window, and in rem: larger text gives the
  * narrow arrangement in good time. Ornament keeps its size in pixels.
@@ -127,165 +127,6 @@
   color: var(--standings-ink);
 }
 
-/* ---------- the hanging signs ---------- */
-
-.board-signs {
-  container: boardSigns / inline-size;
-}
-
-.board-signs__row {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  padding: 0 2px;
-}
-
-.board-sign {
-  position: relative;
-  min-width: 0;
-  padding: 12px 0 0;
-  text-align: center;
-}
-
-/* The chains it hangs from */
-.board-sign::before,
-.board-sign::after {
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  left: 14px;
-  width: 5px;
-  height: 18px;
-  border-radius: 3px;
-  background: var(--standings-chain);
-  content: '';
-}
-
-.board-sign::after {
-  right: 14px;
-  left: auto;
-}
-
-.board-sign__face {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  min-height: 76px;
-  padding: 6px 4px;
-  border: 2px solid var(--standings-wood-edge);
-  border-radius: 18px 18px 8px 8px;
-  background: var(--standings-grain), var(--standings-sign);
-  background-blend-mode: multiply;
-  box-shadow: var(--standings-sign-shadow);
-}
-
-.board-sign__emblem {
-  display: grid;
-  flex: none;
-  place-items: center;
-  overflow: hidden;
-  width: 42px;
-  height: 42px;
-  border: 2px solid var(--gold-primary);
-  border-radius: 50%;
-  background: var(--standings-emblem);
-  box-shadow: 0 0 0 2px var(--standings-wood-dark);
-}
-
-.board-sign__emblem img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.board-sign__name {
-  max-width: 100%;
-  color: var(--standings-sign-words);
-  font: 700 0.8125rem/1.15 var(--font-body);
-  overflow-wrap: anywhere;
-}
-
-.board-sign:hover .board-sign__face {
-  border-color: var(--gold-primary);
-}
-
-.board-sign[aria-selected='true'] .board-sign__face {
-  border-color: var(--gold-bright);
-  background: var(--standings-grain), var(--standings-sign-lit);
-  background-blend-mode: multiply;
-  box-shadow: var(--standings-sign-shadow-lit);
-}
-
-.board-sign[aria-selected='true'] .board-sign__name {
-  color: var(--gold-bright);
-  text-shadow: 0 1px 3px var(--standings-shadow-small);
-}
-
-.board-sign:focus-visible {
-  outline: none;
-}
-
-.board-sign:focus-visible .board-sign__face {
-  outline: 2px solid var(--gold-bright);
-  outline-offset: 2px;
-}
-
-.board-plates {
-  display: flex;
-  justify-content: center;
-  width: fit-content;
-  max-width: 100%;
-  margin: 5px auto 0;
-  padding: 5px 8px;
-  border: 1px solid var(--standings-wood-edge);
-  border-radius: 4px 4px 14px 14px;
-  background: var(--standings-wood-panel);
-  box-shadow: 0 6px 12px var(--standings-shadow-small);
-}
-
-.board-plates__group {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-}
-
-.board-discipline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  max-width: 100%;
-}
-
-.board-discipline img {
-  width: 52px;
-  height: 52px;
-  margin-block: -6px;
-  object-fit: contain;
-}
-
-.board-discipline select.board-discipline__choice {
-  width: auto;
-  max-width: 100%;
-  min-height: 44px;
-  field-sizing: content; /* as wide as the discipline shown */
-  padding: 3px 2rem 3px 12px;
-  border-color: var(--gold-bright);
-  border-radius: 5px;
-  background-color: var(--gold-primary);
-  color: var(--standings-ink);
-  font: 700 0.875rem var(--font-body);
-}
-
-.board-discipline select.board-discipline__choice:focus-visible {
-  outline: 2px solid var(--gold-bright);
-  outline-offset: 2px;
-}
-
 /* ---------- the winners' stand ---------- */
 
 .winners-stand {
@@ -296,13 +137,19 @@
 /*
  * One grid holds the platforms and the places, so a platform lies under its own row
  * without any measuring. On a phone first has a row, second and third share the next.
+ *
+ * A row is a line for what stands there and a line for the plinths. The plinth lines
+ * are always equally tall (1fr), as tall as the longest plaque needs, and each plinth
+ * starts its own step lower in its line. So first is always highest, then second, then
+ * third, whatever the names.
  */
 .winners-stand__ground {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 22px 8px;
-  align-items: end;
+  grid-template-rows: auto 1fr 22px auto 1fr;
+  column-gap: 8px;
   padding: 0 8px 22px;
+  --stand-tallest: 112px;
 }
 
 .winners-stand__places {
@@ -322,11 +169,11 @@
 }
 
 .stand-platform--row-1 {
-  grid-row: 1;
+  grid-row: 2;
 }
 
 .stand-platform--row-2 {
-  grid-row: 2;
+  grid-row: 5;
 }
 
 .stand-platform--wide,
@@ -421,22 +268,28 @@
 .stand-winner {
   position: relative;
   z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid;
   min-width: 0;
 }
 
 .stand-winner--1 {
-  grid-row: 1;
+  grid-row: 1 / span 2;
   grid-column: 1 / -1;
+  --stand-step: 0px;
 }
 
 .stand-winner--2 {
-  grid-row: 2;
+  grid-row: 4 / span 2;
   grid-column: 1;
+  --stand-step: 8px;
 }
 
 .stand-winner--3 {
-  grid-row: 2;
+  grid-row: 4 / span 2;
   grid-column: 2;
+  --stand-step: 16px;
 }
 
 /* Lantern light on the planks, and the plinth's own shadow */
@@ -454,17 +307,30 @@
 
 .stand-winner__body {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid;
+  justify-items: center;
   width: 100%;
   color: inherit;
   text-align: center;
 }
 
+/* The horse, or the prize: it comes down with its plinth's step. */
+.stand-winner__picture {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: end;
+  width: 100%;
+  margin-bottom: calc(-1 * var(--stand-step));
+}
+
 .stand-winner__glow {
   position: absolute;
-  inset: 8% 0 50px;
+  inset: 8% 0 calc(50px - var(--stand-tallest) + var(--stand-step));
   background: var(--standings-moonlight);
   pointer-events: none;
 }
@@ -582,7 +448,8 @@
   z-index: 2;
   display: block;
   width: 100%;
-  min-height: 96px;
+  min-height: calc(var(--stand-tallest) - var(--stand-step));
+  margin-top: var(--stand-step);
   padding: 17px 4px 4px;
   border: 1px solid var(--standings-wood-edge);
   border-radius: 4px;
@@ -593,7 +460,6 @@
 
 .stand-winner--1 .stand-plinth {
   width: 86%;
-  min-height: 80px;
 }
 
 /* Its brass top */

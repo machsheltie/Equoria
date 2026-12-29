@@ -1,0 +1,249 @@
+/*
+ * The Leaderboards' hanging signs and their brass plates (Equoria-yaagy.3): first as
+ * on a phone, then for other widths. standings.css has the plates themselves.
+ */
+
+/* ---------- the hanging signs ---------- */
+
+.board-signs {
+  container: boardSigns / inline-size;
+}
+
+.board-signs__row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 0 2px;
+}
+
+.board-sign {
+  position: relative;
+  min-width: 0;
+  padding: 12px 0 0;
+  text-align: center;
+}
+
+/* The chains it hangs from */
+.board-sign::before,
+.board-sign::after {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 14px;
+  width: 5px;
+  height: 18px;
+  border-radius: 3px;
+  background: var(--standings-chain);
+  content: '';
+}
+
+.board-sign::after {
+  right: 14px;
+  left: auto;
+}
+
+.board-sign__face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 76px;
+  padding: 6px 4px;
+  border: 2px solid var(--standings-wood-edge);
+  border-radius: 18px 18px 8px 8px;
+  background: var(--standings-grain), var(--standings-sign);
+  background-blend-mode: multiply;
+  box-shadow: var(--standings-sign-shadow);
+}
+
+.board-sign__emblem {
+  display: grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  width: 42px;
+  height: 42px;
+  border: 2px solid var(--gold-primary);
+  border-radius: 50%;
+  background: var(--standings-emblem);
+  box-shadow: 0 0 0 2px var(--standings-wood-dark);
+}
+
+.board-sign__emblem img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.board-sign__name {
+  max-width: 100%;
+  color: var(--standings-sign-words);
+  font: 700 0.8125rem/1.15 var(--font-body);
+  overflow-wrap: anywhere;
+}
+
+.board-sign:hover .board-sign__face {
+  border-color: var(--gold-primary);
+}
+
+.board-sign[aria-selected='true'] .board-sign__face {
+  border-color: var(--gold-bright);
+  background: var(--standings-grain), var(--standings-sign-lit);
+  background-blend-mode: multiply;
+  box-shadow: var(--standings-sign-shadow-lit);
+}
+
+.board-sign[aria-selected='true'] .board-sign__name {
+  color: var(--gold-bright);
+  text-shadow: 0 1px 3px var(--standings-shadow-small);
+}
+
+.board-sign:focus-visible {
+  outline: none;
+}
+
+.board-sign:focus-visible .board-sign__face {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.board-plates {
+  display: flex;
+  justify-content: center;
+  width: fit-content;
+  max-width: 100%;
+  margin: 5px auto 0;
+  padding: 5px 8px;
+  border: 1px solid var(--standings-wood-edge);
+  border-radius: 4px 4px 14px 14px;
+  background: var(--standings-wood-panel);
+  box-shadow: 0 6px 12px var(--standings-shadow-small);
+}
+
+.board-plates__group {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.board-discipline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.board-discipline img {
+  width: 52px;
+  height: 52px;
+  margin-block: -6px;
+  object-fit: contain;
+}
+
+.board-discipline select.board-discipline__choice {
+  width: auto;
+  max-width: 100%;
+  min-height: 44px;
+  field-sizing: content; /* as wide as the discipline shown */
+  padding: 3px 2rem 3px 12px;
+  border-color: var(--gold-bright);
+  border-radius: 5px;
+  background-color: var(--gold-primary);
+  color: var(--standings-ink);
+  font: 700 0.875rem var(--font-body);
+}
+
+.board-discipline select.board-discipline__choice:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+/* ---------- room enough: a computer ---------- */
+
+@container boardSigns (min-width: 44rem) {
+  .board-signs__row {
+    gap: 18px;
+    padding: 0 34px;
+  }
+
+  .board-sign {
+    padding-top: 17px;
+  }
+
+  .board-sign::before,
+  .board-sign::after {
+    width: 7px;
+    height: 26px;
+  }
+
+  .board-sign::before {
+    left: 24px;
+  }
+
+  .board-sign::after {
+    right: 24px;
+  }
+
+  .board-sign__face {
+    flex-direction: row;
+    gap: 8px;
+    min-height: 66px;
+    padding: 0 10px 0 7px;
+    border-radius: 22px 22px 8px 8px;
+  }
+
+  .board-sign__emblem {
+    width: 52px;
+    height: 52px;
+  }
+
+  .board-sign__name {
+    flex: 1;
+    font-size: 1rem;
+  }
+
+  /* The plates hang under the lit sign, but never past the ends of the row. */
+  .board-plates {
+    --plates-width: max(340px, 21.25rem);
+
+    width: var(--plates-width);
+    margin-top: 7px;
+    margin-left: clamp(
+      14px,
+      25px + (100% - 50px) / 4 * (var(--board-sign-index) + 0.5) - var(--plates-width) / 2,
+      100% - var(--plates-width) - 14px
+    );
+  }
+
+  /* A mouse needs less room. */
+  @media (pointer: fine) {
+    .board-plates .brass-plate,
+    .board-discipline select.board-discipline__choice {
+      min-height: 34px;
+    }
+  }
+}
+
+/* The smallest phone: "Disciplines" keeps to one line. */
+@container boardSigns (max-width: 21rem) {
+  .board-sign__name {
+    font-size: 0.75rem;
+  }
+}
+
+/* ---------- hardly any: a narrow phone with very large text ---------- */
+
+@container boardSigns (max-width: 16rem) {
+  .board-signs__row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .board-plates .brass-plate {
+    min-width: 0;
+    padding-inline: 10px;
+  }
+}
