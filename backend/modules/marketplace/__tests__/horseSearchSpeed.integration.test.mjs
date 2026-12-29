@@ -101,7 +101,8 @@ beforeAll(async () => {
   const fees = [null, 300, 300, 0, null, 300, 700, 100];
   const made = [new Date('2026-03-01T12:00:00Z'), new Date('2026-05-01T12:00:00Z'), null];
   for (let i = 0; i < 26; i += 1) {
-    const forSale = i % 3 !== 0;
+    // Two old horses have no sale flag at all: they come after every other horse.
+    const forSale = i === 12 || i === 15 ? null : i % 3 !== 0;
     const atStud = i % 2 === 0;
     await makeHorse({
       forSale,
