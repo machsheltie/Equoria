@@ -273,17 +273,23 @@ describe('twelve horses of two friends, three of them mine', () => {
     expect(await mine(some)).toEqual({ horses: [], total: 0, notRanked: 1 });
   });
 
-  it('with no friend there is no board of one, and a removal counts at once', async () => {
-    const [xia, yan] = [await f.player(), await f.player()];
+  it('a removal counts at once, and with no friend there is no board of one', async () => {
+    const [xia, yan, zed] = [await f.player(), await f.player(), await f.player()];
     await placeRow(xia, yan, 'friends');
-    await horse('xias', xia, { totalEarnings: 100 });
-    const yans = await horse('yans', yan, { totalEarnings: 300 });
-    expect((await friendsMine(xia)).horses).toEqual([
-      expect.objectContaining({ rank: 2, ahead: { horseId: yans.id, horseName: yans.name, difference: 200 } }),
-    ]);
+    await placeRow(xia, zed, 'friends');
+    const xias = await horse('xias', xia, { totalEarnings: 100 });
+    await horse('yans', yan, { totalEarnings: 300 });
+    const zeds = await horse('zeds', zed, { totalEarnings: 200 });
+    const placed = async () => (await friendsMine(xia)).horses.map(h => [h.horseId, h.rank, h.ahead]);
+    const behindZeds = { horseId: zeds.id, horseName: zeds.name, difference: 100 };
+    expect(await placed()).toEqual([[xias.id, 3, behindZeds]]);
     expect((await remove(xia, yan)).status).toBe(200);
+    expect(await placed()).toEqual([[xias.id, 2, behindZeds]]);
+    expect((await remove(xia, zed)).status).toBe(200);
     expect(await friendsMine(xia)).toEqual({ horses: [], total: 0, notRanked: 1 });
-    expect((await mine(xia)).total).toBe(1);
+    // The whole game still has the other two ahead.
+    const [whole] = (await mine(xia)).horses;
+    expect(whole.rank).toBeGreaterThan(2);
   });
 
   it('is kept for a while, but a sold horse leaves and a bought one comes at once', async () => {
