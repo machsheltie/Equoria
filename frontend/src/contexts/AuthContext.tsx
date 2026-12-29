@@ -24,7 +24,7 @@ import {
   useReducer,
 } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useProfile, useLogout, useVerificationStatus, User, UserRole } from '../hooks/useAuth';
+import { useProfile, useLogout, useEmailConfirmation, User, UserRole } from '../hooks/useAuth';
 import { useRenewalHold } from '../hooks/useRenewalHold';
 import type { ApiError } from '../lib/api-client';
 import { isPageOfAnother, leaveToOtherPlayer, noteOnPage, signedInKey } from '../lib/keptPage';
@@ -228,15 +228,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, [userId]);
   const isAuthenticated = !!user;
 
-  // Fetch email verification status
-  const { data: verificationData } = useVerificationStatus(isAuthenticated);
+  const { confirmed } = useEmailConfirmation(user);
 
   // Logout mutation
   const { mutate: logoutMutate, isPending: isLoggingOut } = useLogout();
 
   const renewalError = useRenewalHold(isAuthenticated, profileError);
   const isRenewing = renewalError !== null && isProfileFetching;
-  const isEmailVerified = verificationData?.verified ?? false;
+  const isEmailVerified = confirmed ?? false;
 
   // Role helpers (Story 1-6)
   const userRole: UserRole = user?.role ?? 'user';
