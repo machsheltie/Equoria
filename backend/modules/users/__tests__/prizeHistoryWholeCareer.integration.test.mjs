@@ -340,19 +340,22 @@ describe('Prize History over a whole career (Equoria-qwq3t)', () => {
     );
 
     it('keeps every row all day, so pages read hours apart skip and repeat nothing', async () => {
-      // The seven days that end on 28 December begin on the 22nd.
+      // The seven days that end on 16 November begin on the 10th. Counted back in
+      // hours, the two results of the 9th are listed at midnight and gone by evening.
       const { user, resultIds } = await playerWithResultsAt('paging', [
-        new Date('2026-12-22T05:00:00Z'), // midnight Eastern
-        new Date('2026-12-22T08:00:00Z'), // 3 AM
-        new Date('2026-12-22T17:00:00Z'), // noon
-        new Date('2026-12-23T04:59:59.999Z'), // that day's last moment
-        new Date('2026-12-28T05:00:00Z'),
+        new Date('2026-11-09T08:00:00Z'), // 3 AM Eastern
+        new Date('2026-11-09T17:00:00Z'), // noon
+        new Date('2026-11-10T05:00:00Z'), // midnight
+        new Date('2026-11-10T08:00:00Z'), // 3 AM
+        new Date('2026-11-10T17:00:00Z'), // noon
+        new Date('2026-11-11T04:59:59.999Z'), // that day's last moment
+        new Date('2026-11-16T05:00:00Z'),
       ]);
       const read = [];
       for (const [page, now] of [
-        '2026-12-28T05:00:00Z', // midnight Eastern
-        '2026-12-28T14:00:00Z', // 9 AM
-        '2026-12-29T04:59:59.999Z', // that day's last moment
+        '2026-11-16T05:00:00Z', // midnight Eastern
+        '2026-11-16T14:00:00Z', // 9 AM
+        '2026-11-17T04:59:59.999Z', // that day's last moment
       ].entries()) {
         const { total, results } = await getUserPrizeHistory(user.id, {
           limit: 2,
@@ -364,7 +367,7 @@ describe('Prize History over a whole career (Equoria-qwq3t)', () => {
         expect(total).toBe(5);
         read.push(...results.map(result => result.id));
       }
-      expect(read).toEqual(resultIds);
+      expect(read).toEqual(resultIds.slice(2));
     }, 60000);
   });
 
