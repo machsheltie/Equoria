@@ -38,6 +38,7 @@ import {
   stableNameRawMaxLength,
 } from '../validators/stableName.mjs';
 import { emailCheckAnswer } from '../rules/emailCheck.mjs';
+import { isChampionshipSceneWaiting } from '../../competition/index.mjs';
 import { readBio, storedBio, toPublicCrest } from '../../users/index.mjs';
 import { assertNoDirectEmailWrite } from '../../../utils/emailIdentityPolicy.mjs';
 import { readStoredText } from '../../../constants/storedText.mjs';
@@ -161,6 +162,9 @@ export const getProfile = async (req, res, next) => {
         ? settings.preferences
         : {};
 
+    // Equoria-km1aw: only then does the page ask for the scenes.
+    const championshipSceneWaiting = await isChampionshipSceneWaiting(user.id, user.settings);
+
     // Auth state changes (onboarding, balance, role) must never be served from
     // browser HTTP cache — a stale cached response causes OnboardingGuard to
     // redirect incorrectly on full-page navigations (e.g. page.goto('/bank')).
@@ -191,6 +195,7 @@ export const getProfile = async (req, res, next) => {
           completedOnboarding,
           onboardingStep,
           welcomeSeen,
+          championshipSceneWaiting,
           milestones,
           notifications,
           display,

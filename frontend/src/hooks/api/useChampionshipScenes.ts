@@ -1,25 +1,68 @@
 /**
  * The first Championship wins a player has still to see (Equoria-km1aw), earliest first.
+ *
+ * The profile, which every page load reads, says whether one is waiting. Without one the list
+ * starts empty and nothing is asked: the browser suite counts every request, and so does a player's
+ * allowance.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import type { User } from '@/hooks/useAuth';
 import type { ApiError } from '@/lib/api-client';
 import { championshipScenesApi, type ChampionshipSceneView } from '@/lib/api/championshipScenes';
 
 type Scenes = { scenes: ChampionshipSceneView[] };
-const scenesKey = (userId: string | number | undefined) => ['championship-scenes', userId];
+const scenesKey = (userId: string | undefined) => ['championship-scenes', userId];
 
-/** Asked again whenever the player returns to the tab: another tab may have shown the scene. */
-export const useChampionshipScenes = (userId: string | number | undefined, enabled: boolean) =>
-  useQuery<Scenes, ApiError>({
+/**
+ * The list is empty now, so the kept profile must not go on saying that a scene waits: the next
+ * win is noticed by its answer turning from no to yes.
+ */
+function noteNoneWaiting(queryClient: QueryClient, userId: string | undefined) {
+  const profile = queryClient.getQueryState<{ user: User }>(['profile']);
+  const user = profile?.data?.user;
+  if (!user?.championshipSceneWaiting || user.id !== userId) return;
+  queryClient.setQueryData<{ user: User }>(
+    ['profile'],
+    { ...profile?.data, user: { ...user, championshipSceneWaiting: false } },
+    // Not read again just now: the rest of the profile is as old as it was.
+    { updatedAt: profile?.dataUpdatedAt }
+  );
+}
+
+/**
+ * Asked when the profile says that a scene is waiting, and whenever the player returns to the tab:
+ * another tab may have shown the scene, or a win may have been settled since.
+ */
+export function useChampionshipScenes(user: User | null, enabled: boolean) {
+  const queryClient = useQueryClient();
+  const userId = user?.id;
+  const waiting = user?.championshipSceneWaiting === true;
+  const isOn = enabled && userId !== undefined;
+  const query = useQuery<Scenes, ApiError>({
     queryKey: scenesKey(userId),
-    queryFn: championshipScenesApi.get,
-    enabled: enabled && userId !== undefined,
-    staleTime: 0,
-    refetchOnWindowFocus: true,
+    queryFn: async () => {
+      const answer = await championshipScenesApi.get();
+      if (answer.scenes.length === 0) noteNoneWaiting(queryClient, userId);
+      return answer;
+    },
+    enabled: isOn,
+    initialData: waiting ? undefined : { scenes: [] },
+    staleTime: waiting ? 0 : Infinity,
+    refetchOnWindowFocus: 'always',
   });
 
+  // The profile turned to yes while the player is on a page. When the query above is asking
+  // already, this joins it.
+  const { refetch } = query;
+  useEffect(() => {
+    if (isOn && waiting) void refetch({ cancelRefetch: false });
+  }, [isOn, waiting, refetch]);
+  return query;
+}
+
 /** The scene leaves the list only once the server has saved that it was seen. */
-export function useMarkChampionshipSceneSeen(userId: string | number | undefined) {
+export function useMarkChampionshipSceneSeen(userId: string | undefined) {
   const queryClient = useQueryClient();
   const queryKey = scenesKey(userId);
   return useMutation<{ horseId: number }, ApiError, number>({
@@ -33,6 +76,9 @@ export function useMarkChampionshipSceneSeen(userId: string | number | undefined
         queryKey,
         (now) => now && { scenes: now.scenes.filter((scene) => scene.horseId !== horseId) }
       );
+      if (queryClient.getQueryData<Scenes>(queryKey)?.scenes.length === 0) {
+        noteNoneWaiting(queryClient, userId);
+      }
     },
     onError: (error) => {
       // The horse is gone, so its scene is too: never hold the player on it.

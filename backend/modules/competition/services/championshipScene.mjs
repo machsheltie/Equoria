@@ -11,8 +11,12 @@
  *
  * Who has seen it is kept in the player's own settings, as horse id to true. Marking merges one
  * horse into that object in one statement, so two marks at once both stay.
+ *
+ * The page asks for the scenes only when the player's profile answer says that one is waiting, so
+ * a page load without one costs no request of its own.
  */
 
+import logger from '../../../utils/logger.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { updateUserSettingsPaths } from '../../../utils/userSettingsPaths.mjs';
 import { getSettledShowIds, settledShowIdsLimit } from '../shows/showSettlementRecovery.mjs';
@@ -35,18 +39,25 @@ function seenHorseIds(settings) {
 }
 
 /**
- * The first Championship wins that belong to this player, seen or not, earliest first.
+ * The first Championship wins that belong to this player, earliest first.
  *
  * @param {string} userId
- * @param {number} [onlyHorseId]
+ * @param {{ onlyHorseId?: number, seen?: Set<string> }} [options] - `seen`: horse ids to leave out
  * @returns {Promise<object[]>} award rows with the horse and the show
  */
-async function firstChampionshipsOf(userId, onlyHorseId) {
-  const won = await prisma.horsePrestigeAward.findMany({
-    where: { ...championshipTitle, horseId: onlyHorseId, prestigeEvent: { runOwnerId: userId } },
+async function firstChampionshipsOf(userId, { onlyHorseId, seen = new Set() } = {}) {
+  // The event class is the first part of a title's key: with it the index on the player's own
+  // Championship results serves this read.
+  const titles = await prisma.horsePrestigeAward.findMany({
+    where: {
+      ...championshipTitle,
+      horseId: onlyHorseId,
+      prestigeEvent: { runOwnerId: userId, eventClass: 'championship' },
+    },
     select: { horseId: true },
     distinct: ['horseId'],
   });
+  const won = titles.filter(({ horseId }) => !seen.has(String(horseId)));
   if (won.length === 0) {
     return [];
   }
@@ -84,24 +95,39 @@ async function firstChampionshipsOf(userId, onlyHorseId) {
  *   imageUrl: string|null, championshipName: string }>>}
  */
 export async function getChampionshipScenes(userId) {
-  const firsts = await firstChampionshipsOf(userId);
-  if (firsts.length === 0) {
-    return [];
-  }
   const player = await prisma.user.findUnique({
     where: { id: userId },
     select: { settings: true },
   });
-  const seen = seenHorseIds(player?.settings);
-  return firsts
-    .filter(({ horseId }) => !seen.has(String(horseId)))
-    .map(({ horseId, horse, prestigeEvent }) => ({
-      horseId,
-      horseName: horse.name,
-      breed: horse.breed?.name ?? null,
-      imageUrl: horse.imageUrl ?? null,
-      championshipName: prestigeEvent.show.name,
-    }));
+  const firsts = await firstChampionshipsOf(userId, { seen: seenHorseIds(player?.settings) });
+  return firsts.map(({ horseId, horse, prestigeEvent }) => ({
+    horseId,
+    horseName: horse.name,
+    breed: horse.breed?.name ?? null,
+    imageUrl: horse.imageUrl ?? null,
+    championshipName: prestigeEvent.show.name,
+  }));
+}
+
+/**
+ * Whether getChampionshipScenes would return a scene, for the player's own profile answer. A
+ * player with no unseen Championship title costs one indexed read.
+ *
+ * A failed read says yes: the page then asks for the scenes themselves, and the profile, which
+ * the whole game waits for, is still answered.
+ *
+ * @param {string} userId - the signed-in player
+ * @param {unknown} settings - that player's stored settings
+ * @returns {Promise<boolean>}
+ */
+export async function isChampionshipSceneWaiting(userId, settings) {
+  try {
+    const firsts = await firstChampionshipsOf(userId, { seen: seenHorseIds(settings) });
+    return firsts.length > 0;
+  } catch (error) {
+    logger.error(`[championshipScene] could not tell whether a scene waits: ${error.message}`);
+    return true;
+  }
 }
 
 /**
@@ -112,7 +138,7 @@ export async function getChampionshipScenes(userId) {
  * @returns {Promise<boolean>} false, and nothing written, when the scene is not this player's
  */
 export async function markChampionshipSceneSeen(userId, horseId) {
-  const [first] = await firstChampionshipsOf(userId, horseId);
+  const [first] = await firstChampionshipsOf(userId, { onlyHorseId: horseId });
   if (!first) {
     return false;
   }

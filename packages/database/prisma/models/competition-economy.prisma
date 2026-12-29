@@ -308,6 +308,8 @@ model HorsePrestigeEvent {
   @@unique([showId, horseId])
   /// The streak read (latest row of a horse) and the horse's totals.
   @@index([horseId, settledAt, id])
+  /// A player's Championship results, read with every profile answer (Equoria-km1aw).
+  @@index([runOwnerId, eventClass])
   @@map("horse_prestige_events")
 }
 

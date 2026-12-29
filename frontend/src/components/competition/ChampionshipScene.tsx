@@ -15,7 +15,8 @@
  * has the keyboard all the same, and Tab brings it into sight. When the scene opens over a page the
  * player is already using, it takes no press for a short moment.
  *
- * It waits for "While you were away" to be dismissed, see momentStage.
+ * It waits for "While you were away" to be dismissed, see momentStage. When nothing is waiting it
+ * makes no request on a page load, see useChampionshipScenes.
  */
 import {
   useEffect,
@@ -85,7 +86,7 @@ function Winner({ picture }: { picture: HorseStallPicture }) {
 export function ChampionshipScene() {
   const { user } = useAuth();
   const recap = useRecapState();
-  const { data } = useChampionshipScenes(user?.id, recap === 'closed');
+  const { data } = useChampionshipScenes(user, recap === 'closed');
   const markSeen = useMarkChampionshipSceneSeen(user?.id);
 
   const scene = user && recap === 'closed' ? data?.scenes[0] : undefined;

@@ -81,6 +81,11 @@ export interface User {
   onboardingStep?: number;
   /** Whether the one-time welcome note has been shown (Equoria-kd2dd). Always a boolean from the server. */
   welcomeSeen?: boolean;
+  /**
+   * Whether the scene of a horse's first Championship win waits for this player (Equoria-km1aw).
+   * Only the profile answer says it; absent (just signed in) means not known yet.
+   */
+  championshipSceneWaiting?: boolean;
   /** Backend-persisted notification preferences (see SettingsPage). */
   notifications?: Record<string, boolean | string | number> | null;
   /** Backend-persisted display/accessibility preferences (see SettingsPage). */

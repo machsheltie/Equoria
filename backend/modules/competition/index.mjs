@@ -13,6 +13,8 @@
 // scorer's own flat-score function: the horse page's Discipline Scores read it
 // (app layer, Equoria-a0fim).
 export { disciplineStandingScore } from './services/competitionScoring.mjs';
+// Equoria-km1aw: the profile answer says whether a first-Championship-win scene is waiting.
+export { isChampionshipSceneWaiting } from './services/championshipScene.mjs';
 export { levelForScore } from './rules/competitionLevels.mjs';
 // Equoria-eb13w: the level a show judges a horse on. The app layer hands these to
 // the users module's Home suggestions, which cannot import competition.
