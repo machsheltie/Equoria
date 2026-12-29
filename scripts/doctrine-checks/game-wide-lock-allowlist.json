@@ -1490,6 +1490,7 @@
       "backend/modules/horses/services/horseXpModelService.mjs",
       "backend/modules/horses/services/legacyColorGenotypeConversion.mjs",
       "backend/modules/horses/services/legacyColorPhaseWriteBack.mjs",
+      "backend/modules/horses/services/leopardPattern.mjs",
       "backend/modules/horses/services/markingBooleanModifiers.mjs",
       "backend/modules/horses/services/markingGenerationService.mjs",
       "backend/modules/horses/services/markingWhiteEnhancer.mjs",
