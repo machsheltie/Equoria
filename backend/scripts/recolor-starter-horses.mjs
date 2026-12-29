@@ -67,6 +67,26 @@ const dryRun = args.has('--dry-run');
 // with the canonical single-source implementation.
 export { isDefaultSignature };
 
+/**
+ * The new genes and coat of one starter: the no-profile starter distribution (the post-mvrvb
+ * diverse path).
+ *
+ * @param {string} sex
+ * @param {() => number} [rng]
+ * @returns {{ colorGenotype: object, phenotype: object, appearanceGenome: object }}
+ */
+export function recoloredStarter(sex, rng = Math.random) {
+  const colorGenotype = generateGenotype(null, rng);
+  const baseColor = calculatePhenotype(colorGenotype, null);
+  const markings = generateMarkings(null, baseColor.colorName, rng, colorGenotype, sex);
+  return {
+    colorGenotype,
+    phenotype: { ...baseColor, ...markings },
+    // Genetics slice 2: the phased genome is written with the genotype, in the same UPDATE.
+    appearanceGenome: buildAppearanceGenomeRecord(colorGenotype, sex),
+  };
+}
+
 /** Distinct colorName counts for the starter ("First Horse") population only. */
 async function countStarterColors() {
   const rows = await prisma.$queryRaw`
@@ -117,19 +137,7 @@ async function run() {
       continue;
     }
     try {
-      // Breedless → no-profile starter distribution (the post-mvrvb diverse path).
-      const colorGenotype = generateGenotype(null);
-      const baseColor = calculatePhenotype(colorGenotype, null);
-      const markings = generateMarkings(
-        null,
-        baseColor.colorName,
-        Math.random,
-        colorGenotype,
-        horse.sex,
-      );
-      const phenotype = { ...baseColor, ...markings };
-      // Genetics slice 2: the phased genome is written with the genotype, in the same UPDATE.
-      const appearanceGenome = buildAppearanceGenomeRecord(colorGenotype, horse.sex);
+      const { colorGenotype, phenotype, appearanceGenome } = recoloredStarter(horse.sex);
 
       if (!dryRun) {
         // id-scoped single-row update — never bulk/unscoped.

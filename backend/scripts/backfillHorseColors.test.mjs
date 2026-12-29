@@ -17,6 +17,7 @@ import {
 import { fixtureColor } from '../tests/helpers/fixtureColor.mjs';
 import { gameCalendarDate } from '../utils/gameTime.mjs';
 import { testHorseData } from '../__tests__/helpers/createTestHorse.mjs';
+import { twoCopyGenes } from '../modules/horses/__tests__/leopardFamilyFixtures.mjs';
 
 const stamp = `k0d28_${Date.now()}`;
 
@@ -46,7 +47,7 @@ let genelessId;
 // is the same breed-odds roll, not an unweighted name.
 const shadeRng = () => 0;
 
-async function createHorse(name, colorGenotype) {
+async function createHorse(name, colorGenotype, extra = {}) {
   const horse = await prisma.horse.create({
     data: await testHorseData(prisma, {
       ...fixtureColor(),
@@ -55,6 +56,7 @@ async function createHorse(name, colorGenotype) {
       age: 0,
       dateOfBirth: gameCalendarDate(new Date(), 0),
       colorGenotype,
+      ...extra,
     }),
   });
   // The pre-31E state the backfill exists for: no phenotype.
@@ -104,5 +106,55 @@ describe('backfill-horse-colors (Equoria-k0d28)', () => {
     const after = await prisma.horse.findUnique({ where: { id: inheritedId } });
     expect(after.colorGenotype).toEqual(before.colorGenotype);
     expect(after.phenotype).toEqual(before.phenotype);
+  });
+});
+
+describe('a leopard foal without a coat (Q-DESK-1252, Equoria-2shnm)', () => {
+  const ids = [];
+  const make = async (...args) => {
+    const id = await createHorse(...args);
+    ids.push(id);
+    return id;
+  };
+
+  afterAll(async () => {
+    // Children first: a foal row names its parents.
+    let count = 0;
+    for (const id of [...ids].reverse()) {
+      count += (await prisma.horse.deleteMany({ where: { id } })).count;
+    }
+    expect(count).toBe(ids.length);
+  });
+
+  it('leans toward its family, also when a parent gets its own coat in the same run', async () => {
+    const sireId = await make(`${stamp}_leopardSire`, twoCopyGenes(), { sex: 'stallion' });
+    const colorName = 'Fewspot Leopard';
+    await prisma.horse.update({
+      where: { id: sireId },
+      data: { phenotype: { colorName, shade: 'standard', isAppaloosa: true } },
+    });
+    const damId = await make(`${stamp}_leopardDam`, twoCopyGenes());
+    const foalId = await make(`${stamp}_leopardFoal`, twoCopyGenes(), { sireId, damId });
+    const orphanId = await make(`${stamp}_leopardOrphan`, twoCopyGenes());
+
+    const result = await backfillHorseColors({
+      horseIds: [foalId, orphanId, damId],
+      log: () => {},
+      // The same roll names a horse without known parents Snowcap and one of this family Fewspot Leopard.
+      shadeRng: () => 0.9,
+    });
+    expect(result).toMatchObject({ found: 3, updated: 3, keptGenotype: 3, failed: 0 });
+
+    const coatOf = async id =>
+      (await prisma.horse.findUnique({ where: { id }, select: { phenotype: true } })).phenotype;
+    for (const id of [damId, orphanId]) {
+      const phenotype = await coatOf(id);
+      expect(phenotype.colorName).toBe('Snowcap');
+      expect(phenotype).not.toHaveProperty('familyWhite');
+    }
+    const foal = await coatOf(foalId);
+    expect(foal.colorName).toBe('Fewspot Leopard');
+    // The sire passes on 1 (much white), the dam 0.2: her Snowcap from this run is a little above the usual.
+    expect(foal.familyWhite).toBeCloseTo(0.6, 10);
   });
 });

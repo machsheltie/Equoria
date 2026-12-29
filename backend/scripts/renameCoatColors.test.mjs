@@ -4,14 +4,33 @@
  * The one-time rename of stored horse colors to the owner's 2026-10-29 names:
  * each old name maps to the new one, a color family folds its stored shade into
  * the name, a stored name always ends equal to what the name calculation gives
- * the same genes, isGray becomes isGrey, and a second run changes nothing.
+ * the same genes, isGray becomes isGrey, and a second run changes nothing. A leopard
+ * pattern name was drawn for its horse (Q-DESK-1252, Equoria-2shnm) and is never changed.
  * Real database; the rename is scoped to the horses this file creates.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { randomBytes } from 'node:crypto';
+import request from 'supertest';
+import app from '../app.mjs';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { renamedPhenotype, renameStoredCoatColors } from './rename-coat-colors.mjs';
-import { calculatePhenotype } from '../modules/horses/services/phenotypeCalculationService.mjs';
+import {
+  calculateBreedPhenotype,
+  calculatePhenotype,
+} from '../modules/horses/services/phenotypeCalculationService.mjs';
+import { generateGenotype } from '../modules/horses/services/genotypeGenerationService.mjs';
+import { createFoalFromPregnancy } from '../modules/horses/services/foalingService.mjs';
+import {
+  createLeopardOwner,
+  createLeopardParent,
+  readyToFoal,
+} from '../modules/horses/__tests__/leopardFamilyFixtures.mjs';
+import { readBreed } from '../modules/horses/__tests__/coatStreamSuite.mjs';
+import { createCleanupTracker } from '../__tests__/helpers/failLoudCleanup.mjs';
+import { seededRng } from '../__tests__/helpers/seededRng.mjs';
+import { generateTestToken } from '../tests/helpers/authHelper.mjs';
+import { fetchCsrf } from '../tests/helpers/csrfHelper.mjs';
 import { fixtureColor } from '../tests/helpers/fixtureColor.mjs';
 import { gameCalendarDate } from '../utils/gameTime.mjs';
 import { testHorseData } from '../__tests__/helpers/createTestHorse.mjs';
@@ -170,4 +189,135 @@ describe('renameStoredCoatColors on stored horses (Equoria-7woyj)', () => {
     const again = await renameStoredCoatColors({ apply: true, horseIds: ids, log: () => {} });
     expect(again).toMatchObject({ checked: 3, renamed: 0, unchanged: 3 });
   });
+});
+
+const leopardNames = [
+  'Blanket',
+  'Leopard',
+  'Snowcap',
+  'Fewspot Leopard',
+  'Varnish Roan',
+  'Light Snowflake Leopard',
+  'Moderate Snowflake Leopard',
+  'Heavy Snowflake Leopard',
+  'Light Frost Roan Varnish',
+  'Moderate Frost Roan Varnish',
+  'Heavy Frost Roan Varnish',
+];
+
+describe('a stored leopard pattern name (Q-DESK-1252, Equoria-2shnm)', () => {
+  const geneSets = [
+    { LP_LeopardComplex: 'LP/lp' },
+    { LP_LeopardComplex: 'LP/LP' },
+    { LP_LeopardComplex: 'LP/lp', PATN1_Pattern1: 'PATN1/patn1' },
+    { LP_LeopardComplex: 'LP/LP', PATN1_Pattern1: 'PATN1/PATN1' },
+    {},
+  ].map(genes);
+
+  it.each(leopardNames)('%s is kept with any genes or none, and so is its shade', colorName => {
+    for (const genotype of [...geneSets, {}, null]) {
+      const stored = { colorName, shade: 'dark', isGrey: false, isAppaloosa: true };
+      expect(renamedPhenotype(stored, genotype)).toBeNull();
+      // The spelling of an older horse is still mended.
+      const older = { colorName, shade: 'cool gray', isGray: false };
+      expect(renamedPhenotype(older, genotype)).toEqual({ colorName, shade: 'cool grey', isGrey: false });
+    }
+  });
+
+  it.each(['Appaloosa', 'Knabstrupper', 'Walkaloosa'])('no new %s would be renamed', breed => {
+    const { profile } = readBreed(breed);
+    const rng = seededRng(20281229);
+    const seen = new Set();
+    const renamed = [];
+    for (let i = 0; i < 3000; i++) {
+      const genotype = generateGenotype(profile, rng);
+      const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+      const next = renamedPhenotype(phenotype, genotype);
+      seen.add(phenotype.colorName);
+      if (next) {
+        renamed.push([phenotype.colorName, next.colorName]);
+      }
+    }
+    expect(renamed).toEqual([]);
+    expect(leopardNames.filter(name => !seen.has(name))).toEqual([]);
+  });
+});
+
+describe('leopard horses from the real foaling and store paths (Equoria-2shnm)', () => {
+  const tag = randomBytes(5).toString('hex');
+  const prefix = `TestFixture-rename2shnm-${tag}`;
+  const origin = 'http://localhost:3000';
+  const cleanup = createCleanupTracker();
+  const ids = [];
+  let owner;
+  const storedCoats = () =>
+    prisma.horse.findMany({
+      where: { id: { in: ids } },
+      orderBy: { id: 'asc' },
+      select: { id: true, phenotype: true, colorGenotype: true },
+    });
+
+  beforeAll(async () => {
+    owner = await createLeopardOwner(tag, { money: 1000000 });
+    const breedIdOf = async name =>
+      (await prisma.breed.findUniqueOrThrow({ where: { name }, select: { id: true } })).id;
+    const family = { breedId: await breedIdOf('Appaloosa'), userId: owner.id };
+    const sire = await createLeopardParent({
+      ...family,
+      name: `${prefix}-Sire`,
+      sex: 'Stallion',
+      colorName: 'Fewspot Leopard',
+    });
+    for (let i = 0; i < 4; i++) {
+      const mare = await createLeopardParent({
+        ...family,
+        name: `${prefix}-Mare${i}`,
+        sex: 'Mare',
+        colorName: 'Snowcap',
+        extra: readyToFoal(sire.id, `${prefix}-Foal${i}`),
+      });
+      const { foal } = await createFoalFromPregnancy({ damId: mare.id, options: {} });
+      ids.push(foal.id);
+    }
+    const token = generateTestToken({ id: owner.id, email: owner.email, role: 'user' });
+    const csrf = await fetchCsrf(app, { origin, extraCookies: [`accessToken=${token}`] });
+    // Nearly every Walkaloosa is a leopard horse.
+    const breedId = await breedIdOf('Walkaloosa');
+    for (let i = 0; i < 6; i++) {
+      const res = await request(app)
+        .post('/api/v1/marketplace/store/buy')
+        .set('Origin', origin)
+        .set('Authorization', `Bearer ${token}`)
+        .set('Cookie', csrf.cookieHeader)
+        .set('X-CSRF-Token', csrf.csrfToken)
+        .send({ breedId, sex: 'Mare' });
+      expect(res.status).toBe(201);
+      ids.push(res.body.data.horse.id);
+    }
+  }, 90000);
+
+  afterAll(async () => {
+    if (owner) {
+      const mine = { userId: owner.id };
+      cleanup.add(() => prisma.notification.deleteMany({ where: mine }), 'notifications');
+      cleanup.add(() => prisma.horse.deleteMany({ where: { ...mine, age: 0 } }), 'foals');
+      cleanup.add(() => prisma.horse.deleteMany({ where: mine }), 'horses');
+      cleanup.add(() => prisma.user.deleteMany({ where: { id: owner.id } }), 'user');
+    }
+    await cleanup.run();
+  }, 60000);
+
+  it('a run, and a run after it, change none of them', async () => {
+    const before = await storedCoats();
+    expect(before).toHaveLength(10);
+    // The four foals always are leopard horses.
+    const spotted = before.filter(({ phenotype }) => leopardNames.includes(phenotype.colorName));
+    expect(spotted.length).toBeGreaterThanOrEqual(4);
+    for (let run = 0; run < 2; run++) {
+      const result = await renameStoredCoatColors({ apply: true, horseIds: ids, log: () => {} });
+      expect(result.renames).toEqual({});
+      expect(result).toMatchObject({ checked: 10, renamed: 0, unchanged: 10, skippedChanged: 0 });
+      expect(await storedCoats()).toEqual(before);
+    }
+  }, 60000);
 });

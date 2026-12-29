@@ -55,6 +55,34 @@ export const plainMarkings = {
 /** The breeds of the 20 that have leopard complex horses. */
 const leopardBreeds = ['American Miniature Horse', 'Appaloosa', 'Knabstrupper'];
 
+/** The scattered patterns, open to one copy and to two: Varnish Roan takes half of their share, the other six a twelfth. */
+const scattered = percent => [
+  ['Varnish Roan', percent / 2],
+  ...[
+    'Light Snowflake Leopard',
+    'Moderate Snowflake Leopard',
+    'Heavy Snowflake Leopard',
+    'Light Frost Roan Varnish',
+    'Moderate Frost Roan Varnish',
+    'Heavy Frost Roan Varnish',
+  ].map(name => [name, percent / 12]),
+];
+/** Percent of new horses by copies of LP and by PATN1 (owner ruling Q-DESK-1252). */
+const oneCopyGroups = [
+  ['LP/lp', false, [...scattered(35), ['Blanket', 60], ['Leopard', 5]]],
+  ['LP/lp', true, [...scattered(5), ['Blanket', 15], ['Leopard', 80]]],
+];
+const twoCopyGroups = [
+  ['LP/LP', false, [...scattered(25), ['Snowcap', 70], ['Fewspot Leopard', 5]]],
+  ['LP/LP', true, [...scattered(5), ['Snowcap', 15], ['Fewspot Leopard', 80]]],
+];
+/** The American Miniature Horse has no horse with two copies. */
+const leopardGroups = {
+  'American Miniature Horse': oneCopyGroups,
+  Appaloosa: [...oneCopyGroups, ...twoCopyGroups],
+  Knabstrupper: [...oneCopyGroups, ...twoCopyGroups],
+};
+
 /** Five breeds for each test file. */
 export const whitePatternGroups = {
   A: ['Adaev', 'American Miniature Horse', 'Andalusian', 'Kustanai', 'Oldenburger'],
@@ -116,20 +144,15 @@ export function describeWhitePatternBreeds(group) {
       const { horses, leopards } = rollHorses(profile);
       const changed = [];
       for (const [i, genotype] of horses.entries()) {
-        // The same shade rolls for both: a gray without rolls takes its name from a hash of all its genes (q311).
+        // The same rolls for both. A new gray and a new leopard horse draw their names from them (Q-DESK-1252), so W20
+        // must leave those names alone as well.
         const plain = calculateBreedPhenotype(genotype, profile, seededRng(i + 1));
         const carrier = calculateBreedPhenotype(
           { ...genotype, [dominantWhite]: 'W20/w' },
           profile,
           seededRng(i + 1),
         );
-        // The name of a leopard horse has its own check below; everything else about it is held here.
-        const namePart = leopards.has(genotype) ? { colorName: null, shade: null } : {};
-        const seen = [
-          { ...plain, ...namePart },
-          { ...carrier, ...namePart },
-        ];
-        if (JSON.stringify(seen[0]) !== JSON.stringify(seen[1]) || carrier.isWhite) {
+        if (JSON.stringify(plain) !== JSON.stringify(carrier) || carrier.isWhite) {
           changed.push([plain.colorName, carrier.colorName]);
         }
       }
@@ -139,14 +162,49 @@ export function describeWhitePatternBreeds(group) {
 
     const leopardHere = breeds.filter(breed => leopardBreeds.includes(breed));
     if (leopardHere.length > 0) {
+      it.each(leopardHere)(
+        '%s: W20 leaves a new leopard horse the pattern names of its genes at their shares',
+        breed => {
+          const { profile } = readBreed(breed);
+          const leopards = [...rollHorses(profile).leopards];
+          for (const [lp, pattern1, shares] of leopardGroups[breed]) {
+            const horses = leopards.filter(
+              horse =>
+                horse.LP_LeopardComplex === lp &&
+                (horse.PATN1_Pattern1 !== 'patn1/patn1') === pattern1,
+            );
+            expect(horses.length).toBeGreaterThan(100);
+            for (const [seed, pair] of ['w/w', 'W20/w'].entries()) {
+              const rng = seededRng(20281410 + seed);
+              const met = new Map();
+              for (let i = 0; i < nameDraws; i++) {
+                const genotype = { ...horses[i % horses.length], [dominantWhite]: pair };
+                const { colorName } = calculateBreedPhenotype(genotype, profile, rng);
+                met.set(colorName, (met.get(colorName) ?? 0) + 1);
+              }
+              const group = [lp, pattern1, pair];
+              expect([...group, misses(met, shares, nameDraws, markingCap)]).toEqual([
+                ...group,
+                [],
+              ]);
+              const names = shares.map(([name]) => name).sort();
+              expect([...group, [...met.keys()].sort()]).toEqual([...group, names]);
+            }
+          }
+          // No leopard horse of the breed is outside the groups above.
+          const listed = leopardGroups[breed].map(([lp]) => lp);
+          expect(leopards.filter(horse => !listed.includes(horse.LP_LeopardComplex))).toEqual([]);
+        },
+      );
+
       /*
-       * The game draws the pattern name of a leopard horse from a hash of all its genes, so any change of any gene draws
-       * again (Equoria-mgw17). Comparing one draw with one draw therefore says nothing about W20. This check adds a key
+       * A coat read back without a roll takes the pattern name from a hash of all its genes, so any change of any gene
+       * draws again (Equoria-mgw17). No new horse is named this way. Comparing one draw with one draw therefore says nothing about W20. This check adds a key
        * that is no gene and changes it for every draw, so each horse draws many times: with and without W20 every name of
        * the horse's own pattern list has the same even share, and no name of another list or of a white horse is met.
        */
       it.each(leopardHere)(
-        '%s: W20 leaves a leopard horse the same pattern names at the same shares',
+        '%s: W20 leaves a leopard coat read back without a roll the same names at the same shares',
         breed => {
           const { profile } = readBreed(breed);
           const leopards = [...rollHorses(profile).leopards];

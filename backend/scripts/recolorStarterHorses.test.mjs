@@ -11,7 +11,8 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { isDefaultSignature } from './recolor-starter-horses.mjs';
+import { isDefaultSignature, recoloredStarter } from './recolor-starter-horses.mjs';
+import { seededRng } from '../__tests__/helpers/seededRng.mjs';
 import { genericDefaults } from '../modules/horses/services/genotypeGenerationService.mjs';
 
 // The 17-locus all-Bay signature a legacy "First Horse" carries (pre-color-system
@@ -60,5 +61,37 @@ describe('recolor-starter-horses isDefaultSignature (Equoria-wvdya)', () => {
     expect(isDefaultSignature(null)).toBe(false);
     expect(isDefaultSignature('E/e')).toBe(false);
     expect(isDefaultSignature([])).toBe(false);
+  });
+});
+
+describe('recoloredStarter (Q-DESK-1252, Equoria-2shnm)', () => {
+  it('gives a leopard starter only a pattern its genes allow, as every new horse', () => {
+    const oneCopyOnly = ['Blanket', 'Leopard'];
+    const twoCopiesOnly = ['Snowcap', 'Fewspot Leopard'];
+    const rng = seededRng(20281230);
+    const wrong = [];
+    const met = new Set();
+    for (let i = 0; i < 20000; i++) {
+      const { colorGenotype, phenotype } = recoloredStarter('Mare', rng);
+      const copies = { 'LP/lp': 1, 'LP/LP': 2 }[colorGenotype.LP_LeopardComplex];
+      if (!copies || phenotype.isGrey || phenotype.isWhite || phenotype.isBrindle) {
+        continue;
+      }
+      met.add(phenotype.colorName);
+      if ((copies === 1 ? twoCopiesOnly : oneCopyOnly).includes(phenotype.colorName)) {
+        wrong.push([copies, phenotype.colorName]);
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect([...met]).toEqual(expect.arrayContaining(oneCopyOnly));
+  });
+
+  it('keeps the genes, the genome and the markings of one horse together', () => {
+    const { colorGenotype, phenotype, appearanceGenome } = recoloredStarter('Mare', seededRng(20281231));
+    expect(Object.keys(colorGenotype).length).toBeGreaterThan(0);
+    expect(appearanceGenome).toBeTruthy();
+    expect(phenotype).toEqual(
+      expect.objectContaining({ colorName: expect.any(String), faceMarking: expect.any(String) }),
+    );
   });
 });

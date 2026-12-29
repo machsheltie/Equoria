@@ -10,14 +10,12 @@ import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
-import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
-import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { createFoalFromPregnancy } from '../services/foalingService.mjs';
+import { createHorseFromRequest } from '../services/createHorseService.mjs';
+import { createLeopardOwner, createLeopardParent, readyToFoal } from './leopardFamilyFixtures.mjs';
 
-const dayMs = 24 * 60 * 60 * 1000;
 const tag = randomBytes(5).toString('hex');
 const prefix = `TestFixture-leopard2shnm-${tag}`;
 const twoCopyNames = [
@@ -35,59 +33,35 @@ const cleanup = createCleanupTracker();
 let owner;
 let token;
 let sire;
+let breedId;
 const mares = [];
 const coat = { id: true, name: true, phenotype: true, colorGenotype: true, imageUrl: true };
 const stored = id => prisma.horse.findUnique({ where: { id }, select: coat });
-
-/** A parent with two copies of the leopard gene and a pattern name from before the ruling. */
-async function leopardParent(label, sex, colorName, breedId, extra = {}) {
-  const { colorGenotype, phenotype } = fixtureColor();
-  const data = await testHorseData(prisma, {
-    name: `${prefix}-${label}`,
-    sex,
-    age: 5,
-    dateOfBirth: gameCalendarDate(new Date(), -5 * 365),
-    breedId,
-    userId: owner.id,
-    healthStatus: 'Good',
-    colorGenotype: {
-      ...colorGenotype,
-      G_Gray: 'g/g',
-      W_DominantWhite: 'w/w',
-      BR1_Brindle1: 'n/n',
-      LP_LeopardComplex: 'LP/LP',
-      PATN1_Pattern1: 'patn1/patn1',
-    },
-    phenotype: { ...phenotype, colorName, shade: 'standard', isGrey: false, isWhite: false, isAppaloosa: true },
-    ...extra,
-  });
-  return prisma.horse.create({ data });
-}
 
 beforeAll(async () => {
   const breed = await prisma.breed.findUnique({ where: { name: 'Appaloosa' }, select: { id: true } });
   if (!breed) {
     throw new Error('Seeded breed "Appaloosa" is missing; seed the breeds first.');
   }
-  owner = await prisma.user.create({
-    data: {
-      email: `leopard-${tag}@test.invalid`,
-      username: `leopard${tag}`,
-      password: 'irrelevant-hash',
-      firstName: 'Leopard',
-      lastName: 'Fixture',
-      emailVerified: true,
-    },
-  });
+  owner = await createLeopardOwner(tag);
   token = generateTestToken({ id: owner.id, email: owner.email, role: 'user' });
-  sire = await leopardParent('Sire', 'Stallion', 'Fewspot Leopard', breed.id);
+  breedId = breed.id;
+  const family = { breedId, userId: owner.id };
+  sire = await createLeopardParent({
+    ...family,
+    name: `${prefix}-Sire`,
+    sex: 'Stallion',
+    colorName: 'Fewspot Leopard',
+  });
   for (let i = 0; i < 3; i++) {
     mares.push(
       // A Leopard with two copies cannot be made any more; this mare has the name from before.
-      await leopardParent(`Mare${i}`, 'Mare', 'Leopard', breed.id, {
-        inFoalSinceDate: new Date(Date.now() - 8 * dayMs),
-        pregnancySireId: sire.id,
-        pendingFoalName: `${prefix}-Foal${i}`,
+      await createLeopardParent({
+        ...family,
+        name: `${prefix}-Mare${i}`,
+        sex: 'Mare',
+        colorName: 'Leopard',
+        extra: readyToFoal(sire.id, `${prefix}-Foal${i}`),
       }),
     );
   }
@@ -132,5 +106,19 @@ describe('a leopard foal through the real routes', () => {
       expect(await stored(foal.id)).toEqual(born);
     }
     expect(await Promise.all(parentIds.map(stored))).toEqual(parentsBefore);
+  }, 60000);
+  it('made by the horse-creation service gets its family’s lean as well', async () => {
+    const { status } = await createHorseFromRequest(
+      { breedId, name: `${prefix}-Made`, sex: 'Mare', age: 0, sireId: sire.id, damId: mares[0].id },
+      owner.id,
+    );
+    expect(status).toBe(201);
+    const made = await prisma.horse.findFirst({
+      where: { userId: owner.id, name: `${prefix}-Made` },
+      select: coat,
+    });
+    expect(made.colorGenotype.LP_LeopardComplex).toBe('LP/LP');
+    expect(twoCopyNames).toContain(made.phenotype.colorName);
+    expect(made.phenotype.familyWhite).toBe(1);
   }, 60000);
 });
