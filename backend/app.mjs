@@ -41,7 +41,7 @@ import logger from './utils/logger.mjs';
 import { createNotFoundHandler } from './middleware/notFoundHandler.mjs';
 
 // Static asset configuration (dir selection + cache headers)
-import { staticAssetDirs, spaPublicDir, setStaticCacheHeaders } from './config/staticAssets.mjs';
+import { staticAssetDirs, spaPublicDir, serveStaticDir } from './config/staticAssets.mjs';
 
 // CORS + no-origin policy
 import { enforceNoOriginPolicy, corsOptionsDelegate } from './config/corsPolicy.mjs';
@@ -380,7 +380,7 @@ app.use('/api/v1', authRouter);
 // Must come before the 404 handler so asset requests are served, not rejected.
 // Cache-Control policy lives in config/staticAssets.mjs (ZAP rule 10049).
 for (const staticAssetDir of staticAssetDirs) {
-  app.use(express.static(staticAssetDir, { setHeaders: setStaticCacheHeaders }));
+  app.use(serveStaticDir(staticAssetDir));
 }
 
 // Cache index.html in memory at startup to avoid sendFile streaming issues

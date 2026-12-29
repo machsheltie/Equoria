@@ -11,6 +11,7 @@
  * the existsSync checks that previously ran at module top-level in app.mjs.
  */
 
+import express from 'express';
 import { existsSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
@@ -77,3 +78,6 @@ export const setStaticCacheHeaders = (res, filePath) => {
     res.setHeader('Cache-Control', 'public, max-age=3600, must-revalidate');
   }
 };
+
+/** Serves one directory of built files under the policy above. */
+export const serveStaticDir = dir => express.static(dir, { setHeaders: setStaticCacheHeaders });

@@ -53,11 +53,17 @@ export function answersOf(stable: StableAnswers): AnswerMap {
   };
 }
 
+/** The answer to one call of the game; undefined when there is none. */
+export function answerFor(answers: AnswerMap, method: string, pathname: string) {
+  const path = pathname.replace(/^\/api\/v1/, '');
+  return answers[`${method} ${path}`] ?? answers[path];
+}
+
 /** The game with its answers in place; go to an address after it. */
 export async function stablePageApp(page: Page, answers: AnswerMap) {
   await page.route(/^https?:\/\/[^/]+\/api\//, (route) => {
-    const path = new URL(route.request().url()).pathname.replace(/^\/api\/v1/, '');
-    const answer = answers[`${route.request().method()} ${path}`] ?? answers[path];
+    const { pathname } = new URL(route.request().url());
+    const answer = answerFor(answers, route.request().method(), pathname);
     return answer ? answer(route) : json(route, { success: false, message: 'None' }, 404);
   });
 }

@@ -397,8 +397,11 @@ for (const { what, width, dialogs, prepare, open } of leftOpen) {
 test.describe('the built game', () => {
   const game = builtGame();
 
-  /** The built game under the headers the real server sends with everything. */
-  async function playUnderLiveHeaders(page: Page) {
+  /**
+   * The headers the real server sends with everything and a browser acts on. How long it
+   * may keep a file (Cache-Control) differs by file: the built game's helper adds that.
+   */
+  async function liveHeaders(page: Page) {
     const sent = (await page.request.get('/api/v1/auth/csrf-token')).headers();
     expect(sent['content-security-policy']).toContain("script-src 'self';");
     const names = [
@@ -406,14 +409,25 @@ test.describe('the built game', () => {
       'cross-origin-embedder-policy',
       'cross-origin-opener-policy',
       'cross-origin-resource-policy',
+      'origin-agent-cluster',
+      'permissions-policy',
       'referrer-policy',
       'x-content-type-options',
+      'x-dns-prefetch-control',
+      'x-frame-options',
     ];
+    for (const name of names) expect(sent[name], name).toBeTruthy();
+    return Object.fromEntries(names.map((name) => [name, sent[name]]));
+  }
+
+  /** The built game under the headers of the real server, Cache-Control included. */
+  async function playUnderLiveHeaders(page: Page) {
+    const headers = await liveHeaders(page);
     const refused: string[] = [];
     page.on('console', (message) => {
       if (/content security policy|integrity/i.test(message.text())) refused.push(message.text());
     });
-    await game.play(page, Object.fromEntries(names.map((name) => [name, sent[name]])));
+    await game.play(page, headers);
     await stablePageApp(page, answers());
     return refused;
   }
@@ -456,6 +470,23 @@ test.describe('the built game', () => {
     await page.goto('/', { waitUntil: 'commit' });
     await expectSlowCard(page);
     await expect(stableCard(page)).toHaveCount(0);
+  });
+
+  test('an old page whose files are gone after a deploy: Try Again opens the new game', async ({
+    page,
+  }) => {
+    // No page.route here: it would turn off the browser's own store of files.
+    const server = await game.serveOldPage(await liveHeaders(page), answers());
+    try {
+      await page.goto(server.address, { waitUntil: 'commit' });
+      await expectSlowCard(page);
+      server.finishDeploy();
+      await page.getByRole('link', { name: 'Try Again' }).click();
+      await expect(stableCard(page)).toBeVisible(longWait);
+      await expect(page.locator('.wait-card')).toHaveCount(0);
+    } finally {
+      await server.close();
+    }
   });
 
   test('until the main stylesheet is here there is only the night sky, and the game starts in its looks', async ({
