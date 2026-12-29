@@ -201,7 +201,7 @@ describe("Hidden names match the game's words (Equoria-8xxnf.35)", () => {
       expect(names).toContain(rolled.baseColorName);
       expect(Object.keys(shadeBias[rolled.baseColorName])).toContain(rolled.shade);
       expect([unrolled.baseColorName, unrolled.shade]).toEqual([rolled.baseColorName, rolled.shade]);
-      expect(shadeRng.taken).toBe(1);
+      expect(shadeRng.taken).toBe(loci.LP_LeopardComplex ? 2 : 1);
     }
   });
 
@@ -219,8 +219,9 @@ describe("Hidden names match the game's words (Equoria-8xxnf.35)", () => {
       [{ G_Gray: 'G/g' }, 2],
       [{ G_Gray: 'G/g', BR1_Brindle1: 'BR1/n' }, 2],
       [{ G_Gray: 'G/g', W_DominantWhite: 'W3/w' }, 1],
-      [{ LP_LeopardComplex: 'LP/lp', PATN1_Pattern1: 'PATN1/patn1' }, 1],
-      [{ LP_LeopardComplex: 'LP/lp' }, 1],
+      // Q-DESK-1252 (Equoria-2shnm). Old contract: 1, the shade. New: a leopard horse draws its pattern too.
+      [{ LP_LeopardComplex: 'LP/lp', PATN1_Pattern1: 'PATN1/patn1' }, 2],
+      [{ LP_LeopardComplex: 'LP/lp' }, 2],
       [{ BR1_Brindle1: 'BR1/n' }, 1],
       [{ E_Extension: 'e/e', Rn_Roan: 'Rn/rn' }, 1],
     ]) {

@@ -57,6 +57,12 @@
  * Where this header says the genotype or its hash picks a Grey name, or Dark or Liver Chestnut, that is the old
  * contract: a new horse rolls them.
  * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
+ *
+ * Leopard patterns (Equoria-2shnm; owner ruling Q-DESK-1252, which authorises changing this test). Old contract: a hash
+ * of all the genes picked the pattern name. New contract: a new horse draws it by its LP copies and PATN1, so a horse
+ * with one copy is never a Snowcap or a Fewspot Leopard. The shares are worked out from the breed's gene shares and the
+ * approved pattern shares, not from a run; the share of all leopard horses together is unchanged. This replaces any
+ * line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -96,8 +102,6 @@ const sealNames = [
 ];
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
 const appaloosaNames = [
-  'Snowcap',
-  'Fewspot Leopard',
   'Varnish Roan',
   'Moderate Frost Roan Varnish',
   'Moderate Snowflake Leopard',
@@ -135,17 +139,15 @@ const shadeTargets = [
   { names: ['White Grey'], percent: 2.22222 },
   { names: ['Fleabitten Grey'], percent: 2.22222 },
   { names: ['Light Dapple Grey'], percent: 2.22222 },
-  { names: ['Snowcap'], percent: 1.59888 },
-  { names: ['Fewspot Leopard'], percent: 1.14175 },
-  { names: ['Varnish Roan'], percent: 0.85937 },
-  { names: ['Moderate Frost Roan Varnish'], percent: 0.11959 },
-  { names: ['Moderate Snowflake Leopard'], percent: 0.06996 },
-  { names: ['Heavy Snowflake Leopard'], percent: 0.04877 },
-  { names: ['Light Frost Roan Varnish'], percent: 0.04628 },
-  { names: ['Blanket'], percent: 0.04138 },
-  { names: ['Heavy Frost Roan Varnish'], percent: 0.03615 },
-  { names: ['Leopard'], percent: 0.02506 },
-  { names: ['Light Snowflake Leopard'], percent: 0.01282 },
+  { names: ['Blanket'], percent: 2.22 },
+  { names: ['Varnish Roan'], percent: 0.64 },
+  { names: ['Leopard'], percent: 0.5 },
+  { names: ['Light Snowflake Leopard'], percent: 0.10667 },
+  { names: ['Moderate Snowflake Leopard'], percent: 0.10667 },
+  { names: ['Heavy Snowflake Leopard'], percent: 0.10667 },
+  { names: ['Light Frost Roan Varnish'], percent: 0.10667 },
+  { names: ['Moderate Frost Roan Varnish'], percent: 0.10667 },
+  { names: ['Heavy Frost Roan Varnish'], percent: 0.10667 },
 ];
 const familyShareTargets = [
   {
@@ -172,23 +174,21 @@ const familyShareTargets = [
 ];
 // Forced LP/lp stream: percent of that stream, hard-coded from the same enumeration.
 const lpTargets = [
-  { name: 'Snowcap', percent: 31.97755 },
-  { name: 'Fewspot Leopard', percent: 22.83501 },
-  { name: 'Varnish Roan', percent: 17.18743 },
+  { name: 'Blanket', percent: 44.4 },
+  { name: 'Varnish Roan', percent: 12.8 },
+  { name: 'Leopard', percent: 10 },
+  { name: 'Light Snowflake Leopard', percent: 2.13333 },
+  { name: 'Moderate Snowflake Leopard', percent: 2.13333 },
+  { name: 'Heavy Snowflake Leopard', percent: 2.13333 },
+  { name: 'Light Frost Roan Varnish', percent: 2.13333 },
+  { name: 'Moderate Frost Roan Varnish', percent: 2.13333 },
+  { name: 'Heavy Frost Roan Varnish', percent: 2.13333 },
   { name: 'Rose Grey', percent: 6.66667 },
   { name: 'Dapple Grey', percent: 4.44444 },
-  { name: 'Moderate Frost Roan Varnish', percent: 2.39179 },
   { name: 'Steel Grey', percent: 2.22222 },
   { name: 'White Grey', percent: 2.22222 },
   { name: 'Fleabitten Grey', percent: 2.22222 },
   { name: 'Light Dapple Grey', percent: 2.22222 },
-  { name: 'Moderate Snowflake Leopard', percent: 1.39911 },
-  { name: 'Heavy Snowflake Leopard', percent: 0.97534 },
-  { name: 'Light Frost Roan Varnish', percent: 0.92553 },
-  { name: 'Blanket', percent: 0.82767 },
-  { name: 'Heavy Frost Roan Varnish', percent: 0.723 },
-  { name: 'Leopard', percent: 0.50125 },
-  { name: 'Light Snowflake Leopard', percent: 0.25632 },
 ];
 const genotypeShareTargets = [
   { label: 'Chestnut carriers (e/e)', percent: 22.5 },

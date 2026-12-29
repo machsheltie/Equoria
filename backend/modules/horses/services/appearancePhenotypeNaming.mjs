@@ -52,6 +52,7 @@ import {
   spottedDominantWhiteAlleles,
 } from './coatColorNaming.mjs';
 import { selectShade } from './coatShade.mjs';
+import { leopardGenes } from './leopardPattern.mjs';
 import {
   appaloosaMinimalNames,
   appaloosaPatternNames,
@@ -260,11 +261,20 @@ function resolveExplicitFamilyShade(familyName, explicitShade, bayDistributionCl
  * genotype reading decides; when it does not read the horse as grey (or this
  * appaloosa pattern), the hash picks both and nothing more is rolled.
  */
-function resolveOverlayNameAndShade(names, colorGenotype, { shadeBias, shadeRng, hash }) {
+function resolveOverlayNameAndShade(
+  { isGrey, hasPattern1 },
+  colorGenotype,
+  { shadeBias, shadeRng, hash },
+) {
   const live = calculatePhenotype(colorGenotype, shadeBias, shadeRng);
-  if (names.includes(live.colorName)) {
+  const readAlike = isGrey
+    ? live.isGrey
+    : live.isAppaloosa && !live.isGrey && leopardGenes(colorGenotype).hasPattern1 === hasPattern1;
+  if (readAlike) {
     return { colorName: live.colorName, shade: live.shade };
   }
+  const appaloosaNames = hasPattern1 ? appaloosaPatternNames : appaloosaMinimalNames;
+  const names = isGrey ? greyColorNames : appaloosaNames;
   const colorName = names[hash % names.length];
   return { colorName, shade: selectShade(colorName, shadeBias, hash) };
 }
@@ -425,11 +435,8 @@ export function resolveMolecularPhenotypeName(
     let baseColorName = underlyingColorName;
     let shade = 'standard';
     if ((isGrey || isAppaloosa) && !isWhite && !isBrindle) {
-      const appaloosaNames = patterns.patternOne.present
-        ? appaloosaPatternNames
-        : appaloosaMinimalNames;
       const overlay = resolveOverlayNameAndShade(
-        isGrey ? greyColorNames : appaloosaNames,
+        { isGrey, hasPattern1: patterns.patternOne.present === true },
         source.colorGenotype,
         { shadeBias, shadeRng, hash },
       );

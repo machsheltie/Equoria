@@ -168,7 +168,11 @@ export async function createHorseFromRequest(reqBody, userId) {
   }
 
   // Calculate phenotype (display color name + pattern flags) from genotype (31E-1b)
-  const baseColor = calculateBreedPhenotype(colorGenotype, breedGeneticProfile);
+  // A foal's leopard pattern leans toward its family's amount of white (Q-DESK-1252).
+  const baseColor = calculateBreedPhenotype(colorGenotype, breedGeneticProfile, Math.random, {
+    sire: sireHorse,
+    dam: damHorse,
+  });
 
   // Generate markings (31E-3): face, leg, advanced, modifiers
   // When sireId+damId: inherit markings from parent phenotypes (40/40/20 rule)

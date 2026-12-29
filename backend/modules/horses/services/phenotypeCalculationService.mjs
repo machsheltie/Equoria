@@ -10,6 +10,7 @@
 
 import { pickShade } from './coatShade.mjs';
 import { dilutedColorName, dominantWhiteName, familyShadeName } from './coatColorNaming.mjs';
+import { drawLeopardName, familyWhiteOf, leopardGenes } from './leopardPattern.mjs';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -44,7 +45,11 @@ function djb2Hash(str) {
 // Pattern overlays
 // ---------------------------------------------------------------------------
 
-/** Appaloosa names for the full LP pattern (LP + PATN1), chosen by genotype hash. */
+/**
+ * Appaloosa names for the full LP pattern (LP + PATN1), chosen by genotype hash. This list and the
+ * next one only read back a coat without a roll. A new horse draws its name by its genes and its
+ * family (leopardPattern.mjs, owner ruling Q-DESK-1252).
+ */
 export const appaloosaPatternNames = Object.freeze([
   'Blanket',
   'Leopard',
@@ -83,10 +88,11 @@ export const greyColorNames = Object.freeze([
  *
  * @param {Object} genotype
  * @param {number} genotypeHash - deterministic hash for subtype selection
- * @param {(() => number)|null} [rng] - rolls the grey instead (new horses)
+ * @param {(() => number)|null} [rng] - rolls the grey or the leopard pattern instead (new horses)
+ * @param {number} [familyWhite] - a foal's family lean, for the leopard pattern
  * @returns {Object} { colorName, isGrey, isRoan, isAppaloosa, isWhite, hasTobiano, hasFrameOvero, hasSabino, hasSplash, isBrindle, isFemaleOnly }
  */
-function applyPatterns(genotype, genotypeHash, rng = null) {
+function applyPatterns(genotype, genotypeHash, rng = null, familyWhite = 0) {
   const result = {
     colorName: 'Unknown',
     isGrey: false,
@@ -113,10 +119,8 @@ function applyPatterns(genotype, genotypeHash, rng = null) {
   }
 
   // --- Appaloosa (LP_LeopardComplex) ---
-  const lp = genotype.LP_LeopardComplex ?? 'lp/lp';
-  const patn1 = genotype.PATN1_Pattern1 ?? 'patn1/patn1';
-  const hasLP = lp === 'LP/lp' || lp === 'LP/LP';
-  const hasPATN1 = patn1 === 'PATN1/patn1' || patn1 === 'PATN1/PATN1';
+  const leopard = leopardGenes(genotype);
+  const hasLP = leopard.lpCopies > 0;
 
   // --- Grey --- (equal-weighted subtypes via hash)
   const g = genotype.G_Gray ?? 'g/g';
@@ -138,8 +142,11 @@ function applyPatterns(genotype, genotypeHash, rng = null) {
     result.colorName = greyColorNames[greyIndex];
   } else if (hasLP) {
     result.isAppaloosa = true;
-    const names = hasPATN1 ? appaloosaPatternNames : appaloosaMinimalNames;
-    result.colorName = names[genotypeHash % names.length];
+    const names = leopard.hasPattern1 ? appaloosaPatternNames : appaloosaMinimalNames;
+    result.colorName =
+      typeof rng === 'function'
+        ? drawLeopardName(leopard, familyWhite, rng)
+        : names[genotypeHash % names.length];
   } else {
     result.colorName = dilutedColorName(genotype, result.isRoan);
   }
@@ -188,14 +195,16 @@ function applyPatterns(genotype, genotypeHash, rng = null) {
 /**
  * Calculate the full coat color phenotype from a horse's color genotype.
  * Deterministic: same genotype + same shadeBias always returns identical output,
- * unless a shadeRng is passed, which rolls the shade by its shadeBias weights.
+ * unless a shadeRng is passed, which rolls the shade by its shadeBias weights, and the name of a
+ * grey or leopard-spotted horse.
  *
  * @param {Object} genotype - colorGenotype from genotypeGenerationService
  * @param {Object|null} shadeBias - breed's shadeBias map (from breedGeneticProfile.shadeBias)
  * @param {(() => number)|null} [shadeRng] - rolls the shade by weight (new horses)
+ * @param {number} [familyWhite] - a foal's family lean (familyWhiteOf), used only with a shadeRng
  * @returns {Object} phenotype
  */
-export function calculatePhenotype(genotype, shadeBias = null, shadeRng = null) {
+export function calculatePhenotype(genotype, shadeBias = null, shadeRng = null, familyWhite = 0) {
   // Equoria-liy7c: full four-part JSONB guard. Adding the !Array.isArray check
   // (typeof [] === 'object') ensures an array-shaped colorGenotype on a legacy
   // row resolves to the safe 'Unknown' phenotype rather than silently reading
@@ -231,7 +240,7 @@ export function calculatePhenotype(genotype, shadeBias = null, shadeRng = null) 
   const genotypeHash = djb2Hash(JSON.stringify(sortedGenotype));
 
   // 1. Name the color: base, dilutions and pattern overlays
-  const patterns = applyPatterns(genotype, genotypeHash, shadeRng);
+  const patterns = applyPatterns(genotype, genotypeHash, shadeRng, familyWhite);
 
   // 2. Select shade; a color family's shade picks the owner's name (Bay + dark = Mahogany Bay)
   const rolled = pickShade(patterns.colorName, shadeBias, genotypeHash, shadeRng);
@@ -262,12 +271,28 @@ export function calculatePhenotype(genotype, shadeBias = null, shadeRng = null) 
  * calculatePhenotype for a new horse of a breed: its shade is rolled by the breed's
  * shade weights (owner ruling q277, 2026-10-29: every breed rolls shades by its
  * stated odds; the genotype hash followed a breed's few common genotypes instead).
+ * A foal's leopard pattern leans toward its family's amount of white (Q-DESK-1252), and
+ * the lean, when there is one, is kept as `familyWhite` for the foal's own foals.
  *
  * @param {Object} genotype
  * @param {Object|null} breedGeneticProfile
  * @param {() => number} [rng]
+ * @param {{ sire?: object|null, dam?: object|null }|null} [parents] - a foal's parents, each with
+ *   `colorGenotype` and `phenotype`
  * @returns {Object} phenotype
  */
-export function calculateBreedPhenotype(genotype, breedGeneticProfile, rng = Math.random) {
-  return calculatePhenotype(genotype, breedGeneticProfile?.shadeBias ?? null, rng);
+export function calculateBreedPhenotype(
+  genotype,
+  breedGeneticProfile,
+  rng = Math.random,
+  parents = null,
+) {
+  const familyWhite = familyWhiteOf(parents);
+  const phenotype = calculatePhenotype(
+    genotype,
+    breedGeneticProfile?.shadeBias ?? null,
+    rng,
+    familyWhite,
+  );
+  return familyWhite === 0 ? phenotype : { ...phenotype, familyWhite };
 }

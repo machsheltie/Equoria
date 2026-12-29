@@ -45,7 +45,7 @@ import { inheritColorGenotype } from './breedingColorInheritanceService.mjs';
 import { dilutedColorName, familyShadeNames } from './coatColorNaming.mjs';
 import { coreLoci, generateGenotype } from './genotypeGenerationService.mjs';
 import { generateMarkings, inheritMarkings, limitFaceToSex } from './markingGenerationService.mjs';
-import { calculateBreedPhenotype, calculatePhenotype } from './phenotypeCalculationService.mjs';
+import { calculateBreedPhenotype } from './phenotypeCalculationService.mjs';
 
 /** The new genetics cannot make this coat; `reason` is a code, safe to log. */
 class BirthRefusal extends Error {
@@ -62,10 +62,9 @@ function need(condition, reason) {
 }
 
 /**
- * The genes as the namer reads them. Eden White never changes the base color (q420). An
- * appaloosa's pattern name is picked from the text of its genes, so a gene today's game does
- * not write for this breed stays out while the horse has no copy of it: with it, the names
- * of new appaloosas would come in other shares than today.
+ * The genes as the namer reads them. Eden White never changes the base color (q420). A gene
+ * today's game does not write for this breed stays out while the horse has no copy of it, so a
+ * name picked from the text of the genes comes out as it does today.
  */
 function namingGenes(colorGenotype, breedGeneticProfile) {
   const writtenToday = [...coreLoci, ...Object.keys(breedGeneticProfile?.allowedAlleles ?? {})];
@@ -128,10 +127,10 @@ function newFounder({ breedName, breedGeneticProfile, sex, rng, hiddenRng }) {
  * A foal's color. The six families take their shade from its hidden values, which it has
  * from its parents; every other coat keeps the live name and shade.
  */
-function foalColor(coat, tendencies, { sex, breedGeneticProfile, rng }) {
+function foalColor(coat, tendencies, { sire, dam, sex, breedGeneticProfile, rng }) {
   const shadeBias = breedGeneticProfile?.shadeBias ?? null;
   const genes = namingGenes(coat.colorGenotype, breedGeneticProfile);
-  const color = calculatePhenotype(genes, shadeBias, rng);
+  const color = calculateBreedPhenotype(genes, breedGeneticProfile, rng, { sire, dam });
   const named = resolveMolecularPhenotypeName(
     coat.appearanceGenome,
     { colorGenotype: coat.colorGenotype, sex },
@@ -242,7 +241,7 @@ function todaysFoal(input) {
   const { sire, dam, breedName, breedGeneticProfile, sex, relatedness, rng, hiddenRng } = input;
   const genesOf = { sire: sire?.colorGenotype ?? null, dam: dam?.colorGenotype ?? null };
   const colorGenotype = inheritColorGenotype(genesOf.sire, genesOf.dam, breedGeneticProfile, rng);
-  const color = calculateBreedPhenotype(colorGenotype, breedGeneticProfile, rng);
+  const color = calculateBreedPhenotype(colorGenotype, breedGeneticProfile, rng, { sire, dam });
   const markingArgs = [breedGeneticProfile, color.colorName, rng, colorGenotype];
   const markings =
     sire?.phenotype && dam?.phenotype

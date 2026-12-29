@@ -64,6 +64,12 @@
  * Varnish Roan, Light and Dark Varnish Roan (Equoria-2x8b5; owner rulings Q-DESK-1080 and Q-DESK-1105 B; they authorise
  * changing the shade shares this test reads). Old contract: roan wash, faded and peppered. New contract: standard, light
  * and dark, each as common as the word it replaced.
+ *
+ * Leopard patterns (Equoria-2shnm; owner ruling Q-DESK-1252, which authorises changing this test). Old contract: a hash
+ * of all the genes picked the pattern name. New contract: a new horse draws it by its LP copies and PATN1, so a horse
+ * with one copy is never a Snowcap or a Fewspot Leopard. The shares are worked out from the breed's gene shares and the
+ * approved pattern shares, not from a run; the share of all leopard horses together is unchanged. This replaces any
+ * line above that says otherwise.
  */
 import { describeBreedCoats, sealLoci } from './coatStreamSuite.mjs';
 import { expected } from './ponyOfTheAmericasCoatShares.mjs';

@@ -33,6 +33,12 @@
  * Varnish Roan, Light and Dark Varnish Roan (Equoria-2x8b5; owner rulings Q-DESK-1080 and Q-DESK-1105 B; they authorise
  * changing the shade shares this test reads). Old contract: roan wash, faded and peppered. New contract: standard, light
  * and dark, each as common as the word it replaced.
+ *
+ * Leopard patterns (Equoria-2shnm; owner ruling Q-DESK-1252, which authorises changing this test). Old contract: a hash
+ * of all the genes picked the pattern name. New contract: a new horse draws it by its LP copies and PATN1, so a horse
+ * with one copy is never a Snowcap or a Fewspot Leopard. The shares are worked out from the breed's gene shares and the
+ * approved pattern shares, not from a run; the share of all leopard horses together is unchanged. This replaces any
+ * line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -87,26 +93,26 @@ const fixedPairs = {
 
 /** Share of all founders, per cent, of each leopard-complex name and shade (lp/lp 0.05 leaves 95). */
 const leopardShares = {
-  'Blanket|light blanket': 3.6336,
-  'Blanket|mottled blanket': 3.6336,
-  'Blanket|spotted blanket': 1.8168,
-  'Fewspot Leopard|frosted': 4.7516,
-  'Fewspot Leopard|porcelain': 7.1274,
-  'Heavy Frost Roan Varnish|heavy frost': 4.4803,
-  'Heavy Snowflake Leopard|heavy snowflake': 6.319,
-  'Leopard|bold spotted': 1.1463,
-  'Leopard|freckled': 2.2927,
-  'Leopard|light spotted': 2.2927,
-  'Light Frost Roan Varnish|light frost': 6.5563,
-  'Light Snowflake Leopard|light snowflake': 5.1754,
-  'Moderate Frost Roan Varnish|moderate frost': 10.2823,
-  'Moderate Snowflake Leopard|moderate snowflake': 9.3709,
-  'Snowcap|cream': 6.5682,
-  'Snowcap|ivory': 3.2841,
-  'Snowcap|porcelain': 6.5682,
-  'Varnish Roan|dark': 3.8802,
-  'Varnish Roan|light': 1.9401,
-  'Varnish Roan|standard': 3.8802,
+  'Blanket|light blanket': 7.92,
+  'Blanket|mottled blanket': 7.92,
+  'Blanket|spotted blanket': 3.96,
+  'Fewspot Leopard|frosted': 7,
+  'Fewspot Leopard|porcelain': 10.5,
+  'Heavy Frost Roan Varnish|heavy frost': 1.22917,
+  'Heavy Snowflake Leopard|heavy snowflake': 1.22917,
+  'Leopard|bold spotted': 6,
+  'Leopard|freckled': 12,
+  'Leopard|light spotted': 12,
+  'Light Frost Roan Varnish|light frost': 1.22917,
+  'Light Snowflake Leopard|light snowflake': 1.22917,
+  'Moderate Frost Roan Varnish|moderate frost': 1.22917,
+  'Moderate Snowflake Leopard|moderate snowflake': 1.22917,
+  'Snowcap|cream': 5.18,
+  'Snowcap|ivory': 2.59,
+  'Snowcap|porcelain': 5.18,
+  'Varnish Roan|dark': 2.95,
+  'Varnish Roan|light': 1.475,
+  'Varnish Roan|standard': 2.95,
 };
 /** Share of the non-leopard horses, per cent, of each name and shade. */
 const nonLeopardShares = {

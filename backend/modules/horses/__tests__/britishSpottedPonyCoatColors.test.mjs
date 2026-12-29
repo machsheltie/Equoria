@@ -181,10 +181,20 @@ describe('British Spotted Pony coat colors (Equoria-g008u)', () => {
     }
   });
 
-  it('rolls leopard-complex coats 75 percent in the patterned family and 25 in the minimal family', () => {
-    const patternedCount = patterned.reduce((sum, name) => sum + (family.leopardNames.get(name) ?? 0), 0);
-    // PATN1 carriers are 0.75 of the breed (documented default, Q-DESK-710)
-    expect(Math.abs(patternedCount / family.leopard - 0.75)).toBeLessThan(0.02);
+  // Owner ruling Q-DESK-1252 (Equoria-2shnm; it authorises changing this check). Old contract: PATN1 alone chose
+  // between eight patterned names and three others. New: one LP copy gives dark spots, two copies few or none,
+  // and PATN1 much white. Percent of the leopard horses, from the breed's own gene shares.
+  it('rolls leopard-complex coats by what LP and PATN1 give: Leopard 51.0, Blanket 21.9, Fewspot 10.2, Snowcap 4.8', () => {
+    for (const [name, percent] of [
+      ['Leopard', 51.042],
+      ['Blanket', 21.875],
+      ['Fewspot Leopard', 10.208],
+      ['Snowcap', 4.792],
+      ['Varnish Roan', 6.042],
+    ]) {
+      const got = ((family.leopardNames.get(name) ?? 0) / family.leopard) * 100;
+      expect([name, Math.abs(got - percent) < 0.8]).toEqual([name, true]);
+    }
     expect(
       [...family.leopardNames.keys()].filter(name => !patterned.includes(name) && !minimal.includes(name)),
     ).toEqual([]);

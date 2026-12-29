@@ -131,17 +131,17 @@ export const shadeTable = [
   ],
   [
     'Fewspot Leopard',
-    { A_Agouti: 'a/a', LP_LeopardComplex: 'LP/lp' },
+    { A_Agouti: 'a/a', LP_LeopardComplex: 'LP/LP' },
     { 'Fewspot Leopard / porcelain': 60, 'Fewspot Leopard / frosted': 40 },
   ],
   [
     'Snowcap',
-    { LP_LeopardComplex: 'LP/lp' },
+    { LP_LeopardComplex: 'LP/LP' },
     { 'Snowcap / cream': 40, 'Snowcap / porcelain': 40, 'Snowcap / ivory': 20 },
   ],
   [
     'Leopard',
-    { LP_LeopardComplex: 'LP/LP', PATN1_Pattern1: 'PATN1/patn1' },
+    { LP_LeopardComplex: 'LP/lp', PATN1_Pattern1: 'PATN1/patn1' },
     { 'Leopard / light spotted': 40, 'Leopard / freckled': 40, 'Leopard / bold spotted': 20 },
   ],
   [
@@ -160,7 +160,7 @@ export const shadeTable = [
   ],
   [
     'Light Snowflake Leopard',
-    { A_Agouti: 'a/a', LP_LeopardComplex: 'LP/LP', PATN1_Pattern1: 'PATN1/patn1' },
+    { A_Agouti: 'a/a', LP_LeopardComplex: 'LP/lp', PATN1_Pattern1: 'PATN1/patn1' },
     { 'Light Snowflake Leopard / light snowflake': 100 },
   ],
   [
@@ -170,7 +170,7 @@ export const shadeTable = [
   ],
   [
     'Heavy Snowflake Leopard',
-    { A_Agouti: 'At/a', LP_LeopardComplex: 'LP/LP', PATN1_Pattern1: 'PATN1/PATN1' },
+    { A_Agouti: 'At/a', LP_LeopardComplex: 'LP/lp', PATN1_Pattern1: 'PATN1/PATN1' },
     { 'Heavy Snowflake Leopard / heavy snowflake': 100 },
   ],
   [
@@ -185,7 +185,7 @@ export const shadeTable = [
   ],
   [
     'Heavy Frost Roan Varnish',
-    { LP_LeopardComplex: 'LP/LP', PATN1_Pattern1: 'PATN1/PATN1' },
+    { LP_LeopardComplex: 'LP/lp', PATN1_Pattern1: 'PATN1/PATN1' },
     { 'Heavy Frost Roan Varnish / heavy frost': 100 },
   ],
   // The coats that gained their own shades on 2026-12-22: 30 light, 40 standard, 30 dark in every hundred.

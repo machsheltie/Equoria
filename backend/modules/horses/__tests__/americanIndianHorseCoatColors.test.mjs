@@ -100,6 +100,12 @@
  * Varnish Roan, Light and Dark Varnish Roan (Equoria-2x8b5; owner rulings Q-DESK-1080 and Q-DESK-1105 B; they authorise
  * changing the shade shares this test reads). Old contract: roan wash, faded and peppered. New contract: standard, light
  * and dark, each as common as the word it replaced.
+ *
+ * Leopard patterns (Equoria-2shnm; owner ruling Q-DESK-1252, which authorises changing this test). Old contract: a hash
+ * of all the genes picked the pattern name. New contract: a new horse draws it by its LP copies and PATN1, so a horse
+ * with one copy is never a Snowcap or a Fewspot Leopard. The shares are worked out from the breed's gene shares and the
+ * approved pattern shares, not from a run; the share of all leopard horses together is unchanged. This replaces any
+ * line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -112,6 +118,7 @@ import { generateMarkings } from '../services/markingGenerationService.mjs';
 import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
 import { isLethalCombination } from '../services/allelePairRules.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { shadeRollsFor } from './leopardShadeRolls.mjs';
 import {
   grayShare,
   genotypeShares,
@@ -347,8 +354,8 @@ describe('American Indian Horse coat colors (Equoria-eawdh)', () => {
     expect(unlisted(seal, firstNames(sealShades))).toEqual([]);
   });
 
-  it('rolls all eleven leopard coats at their shares when every founder carries Leopard', () => {
-    expect(leopardNames).toHaveLength(11);
+  it('rolls all nine coats one Leopard copy can give at their shares, and no other', () => {
+    expect(leopardNames).toHaveLength(9);
     for (const [name, percent] of leopardNames) {
       near(name, shareOf(leopard, [name]), percent, leopard.rolls, shadeCap);
     }
@@ -368,8 +375,9 @@ describe('American Indian Horse coat colors (Equoria-eawdh)', () => {
     (color, loci, expected) => {
       const genotype = { ...genericDefaults, ...loci };
       const counts = new Map();
+      const rollsAt = shadeRollsFor(color, genotype, profile);
       for (let i = 0; i < shadeSteps; i++) {
-        const phenotype = calculateBreedPhenotype(genotype, profile, () => (i + 0.5) / shadeSteps);
+        const phenotype = calculateBreedPhenotype(genotype, profile, rollsAt((i + 0.5) / shadeSteps));
         // Dark Chestnut has two owner names; where the roll lands inside that shade picks between them.
         const name = phenotype.colorName === 'Liver Chestnut' ? 'Dark Chestnut' : phenotype.colorName;
         const key = phenotype.shade === 'standard' ? name : `${name} / ${phenotype.shade}`;

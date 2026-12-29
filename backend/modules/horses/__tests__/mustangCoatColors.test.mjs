@@ -62,6 +62,12 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Leopard patterns (Equoria-2shnm; owner ruling Q-DESK-1252, which authorises changing this test). Old contract: a hash
+ * of all the genes picked the pattern name. New contract: a new horse draws it by its LP copies and PATN1, so a horse
+ * with one copy is never a Snowcap or a Fewspot Leopard. The shares are worked out from the breed's gene shares and the
+ * approved pattern shares, not from a run; the share of all leopard horses together is unchanged. This replaces any
+ * line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -118,14 +124,20 @@ const wholeTargets = [
   { names: ['Honey Bay'], percent: 1.2823 },
   { names: ['Blue Roan'], percent: 1.1374 },
   { names: ['Golden Buckskin'], percent: 1.0873 },
-  { names: ['Snowcap'], percent: 1.0243 },
+  { names: ['Blanket'], percent: 1.61874 },
+  { names: ['Varnish Roan'], percent: 0.47058 },
+  { names: ['Leopard'], percent: 0.2001 },
+  { names: ['Light Snowflake Leopard'], percent: 0.07843 },
+  { names: ['Moderate Snowflake Leopard'], percent: 0.07843 },
+  { names: ['Heavy Snowflake Leopard'], percent: 0.07843 },
+  { names: ['Light Frost Roan Varnish'], percent: 0.07843 },
+  { names: ['Moderate Frost Roan Varnish'], percent: 0.07843 },
+  { names: ['Heavy Frost Roan Varnish'], percent: 0.07843 },
   { names: ['Classic Palomino'], percent: 0.9993 },
   { names: ['Steel Grey'], percent: 0.8889 },
   { names: ['White Grey'], percent: 0.8889 },
   { names: ['Fleabitten Grey'], percent: 0.8889 },
   { names: ['Light Dapple Grey'], percent: 0.8889 },
-  { names: ['Fewspot Leopard'], percent: 0.8886 },
-  { names: ['Varnish Roan'], percent: 0.7643 },
   { names: ['Standard Seal Brown'], percent: 0.7186 },
   { names: ['Dark Seal Brown'], percent: 0.7186 },
   { names: ['Light Seal Brown'], percent: 0.7186 },
@@ -182,19 +194,16 @@ const wholeTargets = [
   { names: ['Silver Blue Roan'], percent: 0.0229 },
   { names: ['Gold Champagne Dun'], percent: 0.0228 },
   { names: ['Classic Cream Champagne'], percent: 0.0213 },
-  { names: ['Moderate Frost Roan Varnish'], percent: 0.0196 },
   { names: ['Ivory Champagne'], percent: 0.0158 },
   { names: ['Classic Champagne Dun'], percent: 0.0156 },
   { names: ['Silver Perlino'], percent: 0.0147 },
-  { names: ['Moderate Snowflake Leopard'], percent: 0.0143 },
-  { names: ['Heavy Snowflake Leopard'], percent: 0.0115 },
   { names: ['Silver Seal Brown Dun'], percent: 0.0105 },
   { names: ['Classic Champagne Roan'], percent: 0.0098 },
   {
     names: tail(
-      'Amber Cream Dun Champagne|Amber Cream Pearl Champagne|Blanket|Classic Cream Dun Champagne|Classic Cream Pearl Champagne|Cremello Pearl|Gold Cream Dun Champagne|Gold Cream Pearl Champagne|Heavy Frost Roan Varnish|Ivory Dun Champagne|Leopard|Light Frost Roan Varnish|Light Snowflake Leopard|Perlino Pearl|Sable Champagne Dun|Sable Cream Champagne|Sable Cream Dun Champagne|Sable Cream Pearl Champagne|Seal Brown Pearl Cream|Seal Perlino Pearl|Silver Amber Champagne|Silver Amber Cream Champagne|Silver Amber Cream Dun Champagne|Silver Amber Dun Champagne|Silver Classic Champagne|Silver Classic Cream Champagne|Silver Classic Cream Dun Champagne|Silver Classic Dun Champagne|Silver Dapple Grulla|Silver Dunskin|Silver Ivory Champagne|Silver Ivory Dun Champagne|Silver Sable Champagne|Silver Sable Cream Champagne|Silver Sable Cream Dun Champagne|Silver Sable Dun Champagne|Silver Smoky Cream|Smoky Cream Pearl|Wild Amber Champagne|Wild Amber Cream Champagne|Wild Amber Cream Champagne Pearl|Wild Buckskin Pearl|Wild Perlino|Wild Perlino Pearl',
+      'Amber Cream Dun Champagne|Amber Cream Pearl Champagne|Classic Cream Dun Champagne|Classic Cream Pearl Champagne|Cremello Pearl|Gold Cream Dun Champagne|Gold Cream Pearl Champagne|Ivory Dun Champagne|Perlino Pearl|Sable Champagne Dun|Sable Cream Champagne|Sable Cream Dun Champagne|Sable Cream Pearl Champagne|Seal Brown Pearl Cream|Seal Perlino Pearl|Silver Amber Champagne|Silver Amber Cream Champagne|Silver Amber Cream Dun Champagne|Silver Amber Dun Champagne|Silver Classic Champagne|Silver Classic Cream Champagne|Silver Classic Cream Dun Champagne|Silver Classic Dun Champagne|Silver Dapple Grulla|Silver Dunskin|Silver Ivory Champagne|Silver Ivory Dun Champagne|Silver Sable Champagne|Silver Sable Cream Champagne|Silver Sable Cream Dun Champagne|Silver Sable Dun Champagne|Silver Smoky Cream|Smoky Cream Pearl|Wild Amber Champagne|Wild Amber Cream Champagne|Wild Amber Cream Champagne Pearl|Wild Buckskin Pearl|Wild Perlino|Wild Perlino Pearl',
     ),
-    percent: 0.1313,
+    percent: 0.0939,
   },
 ];
 const wholeFamilies = [
@@ -223,27 +232,29 @@ const sealTargets = [
   { names: ['Seal Brown Roan'], percent: 6.4646 },
   { names: ['Seal Perlino'], percent: 1.9014 },
   { names: ['Silver Seal'], percent: 1.4693 },
-  { names: ['Snowcap'], percent: 1.3126 },
-  { names: ['Varnish Roan'], percent: 1.2581 },
+  { names: ['Blanket'], percent: 1.7595 },
+  { names: ['Varnish Roan'], percent: 0.5115 },
+  { names: ['Leopard'], percent: 0.2175 },
+  { names: ['Light Snowflake Leopard'], percent: 0.08525 },
+  { names: ['Moderate Snowflake Leopard'], percent: 0.08525 },
+  { names: ['Heavy Snowflake Leopard'], percent: 0.08525 },
+  { names: ['Light Frost Roan Varnish'], percent: 0.08525 },
+  { names: ['Moderate Frost Roan Varnish'], percent: 0.08525 },
+  { names: ['Heavy Frost Roan Varnish'], percent: 0.08525 },
   { names: ['Seal Brown Dunskin'], percent: 1.1494 },
   { names: ['Sable Champagne'], percent: 0.7272 },
-  { names: ['Fewspot Leopard'], percent: 0.3393 },
   { names: ['Silver Seal Brown Dun'], percent: 0.1633 },
   { names: ['Seal Brown Pearl Cream'], percent: 0.1248 },
   { names: ['Sable Cream Champagne'], percent: 0.1101 },
   { names: ['Sable Champagne Dun'], percent: 0.0808 },
-  { names: ['Heavy Snowflake Leopard'], percent: 0.0231 },
-  { names: ['Heavy Frost Roan Varnish'], percent: 0.0218 },
   { names: ['Seal Perlino Pearl'], percent: 0.0192 },
   { names: ['Ivory Champagne'], percent: 0.0171 },
   { names: ['Silver Sable Champagne'], percent: 0.0148 },
-  { names: ['Blanket'], percent: 0.0132 },
-  { names: ['Sable Cream Dun Champagne'], percent: 0.0122 },
   {
     names: tail(
-      'Ivory Dun Champagne|Leopard|Light Frost Roan Varnish|Light Snowflake Leopard|Moderate Frost Roan Varnish|Moderate Snowflake Leopard|Sable Cream Pearl Champagne|Silver Ivory Champagne|Silver Ivory Dun Champagne|Silver Sable Cream Champagne|Silver Sable Cream Dun Champagne|Silver Sable Dun Champagne',
+      'Ivory Dun Champagne|Sable Cream Dun Champagne|Sable Cream Pearl Champagne|Silver Ivory Champagne|Silver Ivory Dun Champagne|Silver Sable Cream Champagne|Silver Sable Cream Dun Champagne|Silver Sable Dun Champagne',
     ),
-    percent: 0.0395,
+    percent: 0.0198,
   },
 ];
 const sealFamilies = [
@@ -257,23 +268,21 @@ const sealFamilies = [
   { label: 'Pearl', percent: 0.144 },
 ];
 const lpTargets = [
-  { names: ['Snowcap'], percent: 34.1425 },
-  { names: ['Fewspot Leopard'], percent: 29.6213 },
-  { names: ['Varnish Roan'], percent: 25.4762 },
+  { names: ['Blanket'], percent: 53.958 },
+  { names: ['Varnish Roan'], percent: 15.686 },
+  { names: ['Leopard'], percent: 6.67 },
+  { names: ['Light Snowflake Leopard'], percent: 2.61433 },
+  { names: ['Moderate Snowflake Leopard'], percent: 2.61433 },
+  { names: ['Heavy Snowflake Leopard'], percent: 2.61433 },
+  { names: ['Light Frost Roan Varnish'], percent: 2.61433 },
+  { names: ['Moderate Frost Roan Varnish'], percent: 2.61433 },
+  { names: ['Heavy Frost Roan Varnish'], percent: 2.61433 },
   { names: ['Rose Grey'], percent: 2.6667 },
   { names: ['Dapple Grey'], percent: 1.7778 },
   { names: ['Steel Grey'], percent: 0.8889 },
   { names: ['White Grey'], percent: 0.8889 },
   { names: ['Fleabitten Grey'], percent: 0.8889 },
   { names: ['Light Dapple Grey'], percent: 0.8889 },
-  { names: ['Moderate Frost Roan Varnish'], percent: 0.6536 },
-  { names: ['Moderate Snowflake Leopard'], percent: 0.477 },
-  { names: ['Heavy Snowflake Leopard'], percent: 0.3828 },
-  { names: ['Blanket'], percent: 0.3024 },
-  { names: ['Light Frost Roan Varnish'], percent: 0.2931 },
-  { names: ['Heavy Frost Roan Varnish'], percent: 0.2668 },
-  { names: ['Leopard'], percent: 0.2158 },
-  { names: ['Light Snowflake Leopard'], percent: 0.1685 },
 ];
 const lpFamilies = [
   { label: 'Grey', percent: 8 },

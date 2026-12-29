@@ -53,6 +53,12 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Leopard patterns (Equoria-2shnm; owner ruling Q-DESK-1252, which authorises changing this test). Old contract: a hash
+ * of all the genes picked the pattern name. New contract: a new horse draws it by its LP copies and PATN1, so a horse
+ * with one copy is never a Snowcap or a Fewspot Leopard. The shares are worked out from the breed's gene shares and the
+ * approved pattern shares, not from a run; the share of all leopard horses together is unchanged. This replaces any
+ * line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -122,13 +128,18 @@ const wholeTargets = [
   { names: ['Black Seal Brown'], percent: 0.6649 },
   { names: ['Mahogany Seal Brown'], percent: 0.6649 },
   { names: ['Chocolate Seal Brown'], percent: 0.6649 },
-  { names: ['Snowcap'], percent: 0.6211 },
-  { names: ['Fewspot Leopard'], percent: 0.5777 },
+  { names: ['Blanket'], percent: 1.0152 },
+  { names: ['Varnish Roan'], percent: 0.2934 },
+  { names: ['Leopard'], percent: 0.198 },
+  { names: ['Moderate Snowflake Leopard'], percent: 0.0489 },
+  { names: ['Heavy Snowflake Leopard'], percent: 0.0489 },
+  { names: ['Light Frost Roan Varnish'], percent: 0.0489 },
+  { names: ['Moderate Frost Roan Varnish'], percent: 0.0489 },
+  { names: ['Heavy Frost Roan Varnish'], percent: 0.0489 },
   { names: ['Red Dun Roan'], percent: 0.5416 },
   { names: ['Perlino'], percent: 0.5332 },
   { names: ['Grulla Roan'], percent: 0.4875 },
   { names: ['Classic Palomino'], percent: 0.4706 },
-  { names: ['Varnish Roan'], percent: 0.4573 },
   { names: ['Buttermilk Buckskin'], percent: 0.4079 },
   { names: ['Dunalino'], percent: 0.4017 },
   { names: ['Smoky Grulla'], percent: 0.3615 },
@@ -150,17 +161,10 @@ const wholeTargets = [
   { names: ['Smoky Cream Dun'], percent: 0.0913 },
   { names: ['Perlino Roan'], percent: 0.0733 },
   { names: ['Isabella Palomino'], percent: 0.0672 },
-  { names: ['Moderate Frost Roan Varnish'], percent: 0.033 },
-  { names: ['Moderate Snowflake Leopard'], percent: 0.0251 },
-  { names: ['Heavy Snowflake Leopard'], percent: 0.021 },
   { names: ['Wild Buckskin'], percent: 0.021 },
-  { names: ['Light Frost Roan Varnish'], percent: 0.0155 },
-  { names: ['Heavy Frost Roan Varnish'], percent: 0.0151 },
-  { names: ['Blanket'], percent: 0.0144 },
-  { names: ['Leopard'], percent: 0.0111 },
   {
     names: ['Light Snowflake Leopard', 'Wild Perlino'],
-    percent: 0.0135,
+    percent: 0.0537,
   },
 ];
 const wholeFamilies = [
@@ -291,17 +295,15 @@ const sealTargets = [
   { names: ['Seal Buckskin'], percent: 5.9764 },
   { names: ['Seal Perlino'], percent: 1.96 },
   { names: ['Seal Brown Dunskin'], percent: 1.7852 },
-  { names: ['Snowcap'], percent: 0.8096 },
-  { names: ['Varnish Roan'], percent: 0.7749 },
-  { names: ['Fewspot Leopard'], percent: 0.2554 },
-  { names: ['Heavy Snowflake Leopard'], percent: 0.0373 },
-  { names: ['Heavy Frost Roan Varnish'], percent: 0.0331 },
-  { names: ['Moderate Frost Roan Varnish'], percent: 0.0221 },
-  { names: ['Light Frost Roan Varnish'], percent: 0.0203 },
-  { names: ['Blanket'], percent: 0.0172 },
-  { names: ['Light Snowflake Leopard'], percent: 0.0132 },
-  { names: ['Moderate Snowflake Leopard'], percent: 0.0089 },
-  { names: ['Leopard'], percent: 0.0079 },
+  { names: ['Blanket'], percent: 1.128 },
+  { names: ['Varnish Roan'], percent: 0.326 },
+  { names: ['Leopard'], percent: 0.22 },
+  { names: ['Light Snowflake Leopard'], percent: 0.05433 },
+  { names: ['Moderate Snowflake Leopard'], percent: 0.05433 },
+  { names: ['Heavy Snowflake Leopard'], percent: 0.05433 },
+  { names: ['Light Frost Roan Varnish'], percent: 0.05433 },
+  { names: ['Moderate Frost Roan Varnish'], percent: 0.05433 },
+  { names: ['Heavy Frost Roan Varnish'], percent: 0.05433 },
 ];
 const sealFamilies = [
   {
@@ -351,23 +353,21 @@ const sealFamilies = [
 ];
 // Percent of the lp-forced stream (every horse carries LP/lp).
 const lpTargets = [
-  { names: ['Snowcap'], percent: 31.0527 },
-  { names: ['Fewspot Leopard'], percent: 28.8846 },
-  { names: ['Varnish Roan'], percent: 22.8627 },
+  { names: ['Blanket'], percent: 50.76 },
+  { names: ['Varnish Roan'], percent: 14.67 },
+  { names: ['Leopard'], percent: 9.9 },
+  { names: ['Light Snowflake Leopard'], percent: 2.445 },
+  { names: ['Moderate Snowflake Leopard'], percent: 2.445 },
+  { names: ['Heavy Snowflake Leopard'], percent: 2.445 },
+  { names: ['Light Frost Roan Varnish'], percent: 2.445 },
+  { names: ['Moderate Frost Roan Varnish'], percent: 2.445 },
+  { names: ['Heavy Frost Roan Varnish'], percent: 2.445 },
   { names: ['Rose Grey'], percent: 3.3333 },
   { names: ['Dapple Grey'], percent: 2.2222 },
-  { names: ['Moderate Frost Roan Varnish'], percent: 1.6475 },
-  { names: ['Moderate Snowflake Leopard'], percent: 1.2574 },
   { names: ['Steel Grey'], percent: 1.1111 },
   { names: ['White Grey'], percent: 1.1111 },
   { names: ['Fleabitten Grey'], percent: 1.1111 },
   { names: ['Light Dapple Grey'], percent: 1.1111 },
-  { names: ['Heavy Snowflake Leopard'], percent: 1.0514 },
-  { names: ['Light Frost Roan Varnish'], percent: 0.7726 },
-  { names: ['Heavy Frost Roan Varnish'], percent: 0.7551 },
-  { names: ['Blanket'], percent: 0.7211 },
-  { names: ['Leopard'], percent: 0.5544 },
-  { names: ['Light Snowflake Leopard'], percent: 0.4406 },
 ];
 // Percent of the whole-breed stream showing each pattern flag.
 const flagTargets = [

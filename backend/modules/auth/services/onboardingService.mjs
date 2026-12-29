@@ -63,7 +63,7 @@ import { horseArrivalCare } from '../../../utils/horseArrivalCare.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import {
   generateGenotype,
-  calculatePhenotype,
+  calculateBreedPhenotype,
   generateMarkings,
   generateTemperament,
   generateStoreStats,
@@ -226,7 +226,7 @@ export async function createStarterHorseForNewUser(
       // Apply coat color via raw SQL — bypasses stale Prisma client schema that uses old
       // field names (genotype/phenotypicMarkings) instead of current (colorGenotype/phenotype).
       const starterGenotype = generateGenotype(null);
-      const starterBaseColor = calculatePhenotype(starterGenotype, null);
+      const starterBaseColor = calculateBreedPhenotype(starterGenotype, null);
       const starterMarkings = generateMarkings(
         null,
         starterBaseColor.colorName,

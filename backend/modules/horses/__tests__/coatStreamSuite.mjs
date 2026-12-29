@@ -28,6 +28,7 @@ import { inheritColorGenotype } from '../services/breedingColorInheritanceServic
 import { generateMarkings } from '../services/markingGenerationService.mjs';
 import { isLethalCombination } from '../services/allelePairRules.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { shadeRollsFor } from './leopardShadeRolls.mjs';
 
 const breedDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'data', 'breeds');
 const sigmas = 4.2;
@@ -311,11 +312,12 @@ export function describeBreedCoats({ breed, bead, discipline, streams, expected 
       (color, loci, split) => {
         const genotype = { ...genericDefaults, ...loci };
         const counts = new Map();
+        const rollsAt = shadeRollsFor(color, genotype, profile);
         for (let i = 0; i < shadeSteps; i++) {
           const { colorName, shade } = calculateBreedPhenotype(
             genotype,
             profile,
-            () => (i + 0.5) / shadeSteps,
+            rollsAt((i + 0.5) / shadeSteps),
           );
           const key = shade === 'standard' ? colorName : `${colorName} / ${shade}`;
           counts.set(key, (counts.get(key) ?? 0) + 1);

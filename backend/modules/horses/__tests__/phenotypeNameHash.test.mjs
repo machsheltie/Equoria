@@ -49,12 +49,17 @@ describe('names picked from the genotype hash (Equoria-mgw17)', () => {
     for (const name of appaloosaMinimalNames) {
       expect(names.get(name) ?? 0).toBeGreaterThan(0);
     }
-    // No single pattern name takes most of the patterned horses (it was 14538 of 15000). A name's
-    // share still follows how many genotypes the breed has (36 behind these patterned horses), so
-    // this bounds the collapse and does not ask for an even split.
-    const patterned = appaloosaPatternNames.reduce((sum, name) => sum + (names.get(name) ?? 0), 0);
-    for (const name of appaloosaPatternNames) {
-      expect(names.get(name) / patterned).toBeLessThan(0.4);
+    // Q-DESK-1252 (Equoria-2shnm; it authorises changing this check). Old contract: the hash spread the
+    // patterned names, none above 40 in 100. New: the genes do. Of the 86 leopards in 100, 70 have one
+    // LP copy and 16 two, and 85 in 100 have PATN1.
+    const share = name => ((names.get(name) ?? 0) / rolls) * 100;
+    for (const [name, percent] of [
+      ['Leopard', 70 * (0.85 * 0.8 + 0.15 * 0.05)],
+      ['Blanket', 70 * (0.85 * 0.15 + 0.15 * 0.6)],
+      ['Fewspot Leopard', 16 * (0.85 * 0.8 + 0.15 * 0.05)],
+      ['Snowcap', 16 * (0.85 * 0.15 + 0.15 * 0.7)],
+    ]) {
+      expect([name, Math.abs(share(name) - percent) < 1.5]).toEqual([name, true]);
     }
   });
 

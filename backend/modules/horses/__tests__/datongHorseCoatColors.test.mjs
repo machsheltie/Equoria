@@ -37,6 +37,12 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Leopard patterns (Equoria-2shnm; owner ruling Q-DESK-1252, which authorises changing this test). Old contract: a hash
+ * of all the genes picked the pattern name. New contract: a new horse draws it by its LP copies and PATN1, so a horse
+ * with one copy is never a Snowcap or a Fewspot Leopard. The shares are worked out from the breed's gene shares and the
+ * approved pattern shares, not from a run; the share of all leopard horses together is unchanged. This replaces any
+ * line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -96,17 +102,15 @@ const shadeTargets = [
   { names: ['White Grey'], percent: 1.6667 },
   { names: ['Fleabitten Grey'], percent: 1.6667 },
   { names: ['Light Dapple Grey'], percent: 1.6667 },
-  { names: ['Fewspot Leopard'], percent: 0.9092 },
-  { names: ['Snowcap'], percent: 1.0291 },
-  { names: ['Varnish Roan'], percent: 0.5352 },
-  { names: ['Leopard'], percent: 0.004 },
-  { names: ['Blanket'], percent: 0.0074 },
-  { names: ['Light Snowflake Leopard'], percent: 0.003 },
-  { names: ['Moderate Snowflake Leopard'], percent: 0.0134 },
-  { names: ['Heavy Snowflake Leopard'], percent: 0.0079 },
-  { names: ['Light Frost Roan Varnish'], percent: 0.0071 },
-  { names: ['Moderate Frost Roan Varnish'], percent: 0.0281 },
-  { names: ['Heavy Frost Roan Varnish'], percent: 0.0056 },
+  { names: ['Blanket'], percent: 1.49557 },
+  { names: ['Varnish Roan'], percent: 0.43477 },
+  { names: ['Leopard'], percent: 0.18488 },
+  { names: ['Light Snowflake Leopard'], percent: 0.07246 },
+  { names: ['Moderate Snowflake Leopard'], percent: 0.07246 },
+  { names: ['Heavy Snowflake Leopard'], percent: 0.07246 },
+  { names: ['Light Frost Roan Varnish'], percent: 0.07246 },
+  { names: ['Moderate Frost Roan Varnish'], percent: 0.07246 },
+  { names: ['Heavy Frost Roan Varnish'], percent: 0.07246 },
 ];
 const familyShareTargets = [
   {

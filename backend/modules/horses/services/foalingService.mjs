@@ -348,7 +348,11 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
       : generateGenotype(breedGeneticProfile, rng);
 
   // Phenotype: base color + markings (31E-1b / 31E-3).
-  const baseColor = calculateBreedPhenotype(colorGenotype, breedGeneticProfile);
+  // Its leopard pattern leans toward its family's amount of white (Q-DESK-1252).
+  const baseColor = calculateBreedPhenotype(colorGenotype, breedGeneticProfile, Math.random, {
+    sire: { colorGenotype: sireColorGenotype, phenotype: sirePhenotype },
+    dam: { colorGenotype: damColorGenotype, phenotype: damPhenotype },
+  });
   const markingArgs = [breedGeneticProfile, baseColor.colorName, rng, colorGenotype];
   // Sex: direct callers may pass options.sex; the foaling job does not (50/50 via rng).
   const drawSex = () => (options.sex ? options.sex : rng() < 0.5 ? 'Filly' : 'Colt');

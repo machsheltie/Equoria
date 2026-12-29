@@ -25,6 +25,12 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Leopard patterns (Equoria-2shnm; owner ruling Q-DESK-1252, which authorises changing this test). Old contract: a hash
+ * of all the genes picked the pattern name. New contract: a new horse draws it by its LP copies and PATN1, so a horse
+ * with one copy is never a Snowcap or a Fewspot Leopard. The shares are worked out from the breed's gene shares and the
+ * approved pattern shares, not from a run; the share of all leopard horses together is unchanged. This replaces any
+ * line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -153,7 +159,10 @@ describe('AraAppaloosa coat colors (Equoria-plm6c)', () => {
     nearTarget(['Fading Black'], 0.69, 0.12);
   });
 
-  it('rolls leopard-complex coats 85 percent in the patterned family and 15 in the minimal family', () => {
+  // Owner ruling Q-DESK-1252 (Equoria-2shnm; it authorises changing this check). Old contract: PATN1 alone chose
+  // between eight patterned names and three others. New: one LP copy gives dark spots, two copies few or none,
+  // and PATN1 much white. Percent of the leopard horses, from the breed's own gene shares.
+  it('rolls leopard-complex coats by what LP and PATN1 give: Leopard 56.0, Blanket 17.7, Fewspot 12.8, Snowcap 4.3', () => {
     const patterned = [
       'Blanket',
       'Leopard',
@@ -165,9 +174,16 @@ describe('AraAppaloosa coat colors (Equoria-plm6c)', () => {
       'Moderate Frost Roan Varnish',
     ];
     const minimal = ['Varnish Roan', 'Fewspot Leopard', 'Snowcap'];
-    const patternedCount = patterned.reduce((sum, name) => sum + (leopardNames.get(name) ?? 0), 0);
-    // PATN1 carriers are 0.85 of the breed, so the patterned family is about 85 of every 100 leopards
-    expect(Math.abs(patternedCount / leopard - 0.85)).toBeLessThan(0.02);
+    for (const [name, percent] of [
+      ['Leopard', 55.959],
+      ['Blanket', 17.703],
+      ['Fewspot Leopard', 12.791],
+      ['Snowcap', 4.326],
+      ['Varnish Roan', 4.61],
+    ]) {
+      const got = ((leopardNames.get(name) ?? 0) / leopard) * 100;
+      expect([name, Math.abs(got - percent) < 0.8]).toEqual([name, true]);
+    }
     // every leopard coat is a real Appaloosa name from the shared lists
     expect([...leopardNames.keys()].filter(name => !patterned.includes(name) && !minimal.includes(name))).toEqual([]);
   });
