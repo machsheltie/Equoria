@@ -22,6 +22,7 @@ export const farrierKeys = {
   all: ['farrier'] as const,
   services: () => [...farrierKeys.all, 'services'] as const,
   horses: () => [...farrierKeys.all, 'horses'] as const,
+  shoe: () => [...farrierKeys.all, 'shoe'] as const,
 };
 
 export function useFarrierServices() {
@@ -43,6 +44,7 @@ export function useShoeHorse() {
   const queryClient = useQueryClient();
 
   return useMutation<FarrierShoeingResult, ApiError, { horseId: number; serviceId: string }>({
+    mutationKey: farrierKeys.shoe(),
     mutationFn: (data) => farrierApi.shoeHorse(data),
     onSuccess: () => {
       // The shod state of the dropdown changed

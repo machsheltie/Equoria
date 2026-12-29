@@ -22,6 +22,7 @@
 
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { Activity, Leaf } from 'lucide-react';
 import PageHero from '@/components/layout/PageHero';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -32,7 +33,7 @@ import { ServiceHorseBox } from '@/components/world/ServiceHorseBox';
 import type { ServiceHorseOption } from '@/components/world/ServiceHorseBox';
 import { actionMessageFor, priceChangedCopy } from '@/lib/http/actionMessage';
 import { userMessageFor } from '@/lib/http/userMessage';
-import { useVetServices, useVetHorses, useBookVetAppointment } from '@/hooks/api/useVet';
+import { useVetServices, useVetHorses, useBookVetAppointment, vetKeys } from '@/hooks/api/useVet';
 import type { VetAppointmentResult, VetHorse, VetService } from '@/hooks/api/useVet';
 
 /** Why a horse is greyed out for a service, or undefined when it can take it. */
@@ -68,9 +69,12 @@ const VeterinarianPage: React.FC = () => {
   const services = useVetServices();
   const horses = useVetHorses();
   const book = useBookVetAppointment();
+  const queryClient = useQueryClient();
   const bookingServiceId = book.isPending ? book.variables?.serviceId : undefined;
 
   const handleBook = (service: VetService, horseId: number, price: number) => {
+    // Asked of the cache, not the last render: a second press can come before the redraw.
+    if (queryClient.isMutating({ mutationKey: vetKeys.book() }) > 0) return;
     setOutcome(null);
     book.mutate(
       { horseId, serviceId: service.id, price },

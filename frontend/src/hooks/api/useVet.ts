@@ -26,6 +26,7 @@ export const vetKeys = {
   all: ['vet'] as const,
   services: () => [...vetKeys.all, 'services'] as const,
   horses: () => [...vetKeys.all, 'horses'] as const,
+  book: () => [...vetKeys.all, 'book'] as const,
 };
 
 export function useVetServices() {
@@ -48,6 +49,7 @@ export function useBookVetAppointment() {
   const readOnceGone = useReadOnceGone();
 
   return useMutation<VetAppointmentResult, ApiError, VetBooking>({
+    mutationKey: vetKeys.book(),
     mutationFn: (data) => vetApi.bookAppointment(data),
     onSuccess: () => {
       // The vetted / tested state of the dropdowns changed

@@ -19,6 +19,7 @@
 
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { Wrench, Leaf } from 'lucide-react';
 import PageHero from '@/components/layout/PageHero';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -28,7 +29,12 @@ import EmptyState from '@/components/ui/EmptyState';
 import { ServiceHorseBox } from '@/components/world/ServiceHorseBox';
 import { actionMessageFor } from '@/lib/http/actionMessage';
 import { userMessageFor } from '@/lib/http/userMessage';
-import { useFarrierServices, useFarrierHorses, useShoeHorse } from '@/hooks/api/useFarrier';
+import {
+  useFarrierServices,
+  useFarrierHorses,
+  useShoeHorse,
+  farrierKeys,
+} from '@/hooks/api/useFarrier';
 import type { FarrierService } from '@/hooks/api/useFarrier';
 
 const titleCase = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
@@ -49,9 +55,12 @@ const FarrierPage: React.FC = () => {
   const services = useFarrierServices();
   const horses = useFarrierHorses();
   const shoe = useShoeHorse();
+  const queryClient = useQueryClient();
   const shoeingServiceId = shoe.isPending ? shoe.variables?.serviceId : undefined;
 
   const handleShoe = (service: FarrierService, horseId: number) => {
+    // Asked of the cache, not the last render: a second press can come before the redraw.
+    if (queryClient.isMutating({ mutationKey: farrierKeys.shoe() }) > 0) return;
     setOutcome(null);
     shoe.mutate(
       { horseId, serviceId: service.id },
