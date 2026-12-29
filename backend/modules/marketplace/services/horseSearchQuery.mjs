@@ -107,17 +107,13 @@ function text(query, key) {
  * The one search box: "#123" is that horse number, bare digits are the number or a part of
  * a name, anything else is a part of a name. A number past the column's range is no horse's.
  */
-function findWhere(value) {
+function parseFind(value) {
   if (value === undefined) {
     return undefined;
   }
   const [, hash, digits] = /^(#?)(\d+)$/.exec(value) ?? [];
-  const byName = { name: { contains: value, mode: 'insensitive' } };
-  if (digits === undefined) {
-    return byName;
-  }
-  const byNumber = { id: { in: Number(digits) <= int4Limit ? [Number(digits)] : [] } };
-  return hash ? byNumber : { OR: [byNumber, byName] };
+  const id = digits !== undefined && Number(digits) <= int4Limit ? Number(digits) : undefined;
+  return { id, name: hash ? undefined : value };
 }
 
 /** Validate the whole query up front. */
@@ -145,7 +141,7 @@ export function parseHorseSearch(query) {
     studStatuses: studMode
       ? [ownValue(studModes, studMode, 'stud mode')]
       : Object.values(studModes),
-    find: findWhere(text(query, 'find')),
+    find: parseFind(text(query, 'find')),
     name: text(query, 'name'),
     breedId: boundedInt(query, 'breedId', int4Limit),
     color: coatColor(query),
@@ -169,7 +165,8 @@ const range = (min, max) => ({
 });
 
 /**
- * The Prisma `where` for a parsed search, as seen by `viewerId`.
+ * The Prisma `where` for a parsed search, as seen by `viewerId`. A filter added here is also
+ * added to offersWhereSql (offerPriceOrder.mjs), which orders the same horses by price.
  *
  * Owner ruling 2026-12-04 (Equoria-h3b6u / BF-02): when neither `forSale` nor
  * `atStud` is ticked, the search spans ALL owned horses in Equoria (regardless
@@ -189,7 +186,15 @@ export function horseSearchWhere(p, viewerId) {
     and.push({ id: p.horseId });
   }
   if (p.find) {
-    and.push(p.find);
+    // An empty OR matches no horse.
+    and.push({
+      OR: [
+        ...(p.find.id !== undefined ? [{ id: p.find.id }] : []),
+        ...(p.find.name !== undefined
+          ? [{ name: { contains: p.find.name, mode: 'insensitive' } }]
+          : []),
+      ],
+    });
   }
   if (p.name) {
     and.push({ name: { contains: p.name, mode: 'insensitive' } });
@@ -257,17 +262,15 @@ export function horseSearchPage(params, viewerId, { client = prisma } = {}) {
   const limit = clampLimit(params.limit);
   return client.$transaction(
     async tx => {
-      const spec = {
-        where: horseSearchWhere(params, viewerId),
-        limit,
-        cursor: params.cursor,
-        skip: (Math.max(1, params.page || 1) - 1) * limit,
-      };
+      const skip = (Math.max(1, params.page || 1) - 1) * limit;
       const { items, pageInfo } = params.offerPriceDir
-        ? await findOfferPricePage(tx, { ...spec, dir: params.offerPriceDir, include: rowInclude })
+        ? await findOfferPricePage(tx, { params, viewerId, limit, skip, include: rowInclude })
         : await findKeysetPage(args => tx.horse.findMany(args), {
-            ...spec,
+            where: horseSearchWhere(params, viewerId),
             sort: params.sort,
+            limit,
+            cursor: params.cursor,
+            skip,
             extra: { include: rowInclude },
           });
       const horses = await withoutUnsettledStatGains(tx, items, { exceptOwnerId: viewerId });

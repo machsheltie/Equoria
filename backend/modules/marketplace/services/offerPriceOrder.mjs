@@ -2,13 +2,14 @@
  * All offers in one price order (Equoria-aqxv4.1, Q-DESK-1251 A): sale prices and stud fees
  * mixed, a horse offered both ways placed once at the lower of the two.
  *
- * The two prices are two columns, which one ORDER BY cannot mix. So every offer belongs to
- * exactly one of two lists, each already ordered by its own column, and the page is merged
- * from their heads. Ties go by id. A missing price or fee is a legacy 0: it stands just below 0.
+ * The two prices are two columns, which a Prisma orderBy cannot mix, so the database computes
+ * the one price, sorts and pages. Node receives the places of one page (and one more, to know
+ * whether another follows), however deep the page is.
  */
+import { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { studStatuses } from '../../../constants/schema.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
-import { decodeCursor, encodeCursor, keysetWhere } from '../../../utils/paginationHelper.mjs';
+import { decodeCursor, encodeCursor } from '../../../utils/paginationHelper.mjs';
 import { minBreedingAgeYears, maxBreedingAgeYears } from '../../horses/index.mjs';
 import { horseSexFilterValues } from '../../../../packages/database/horseSexCanonical.mjs';
 
@@ -16,8 +17,6 @@ const liveStudStatuses = Object.freeze([studStatuses.public, studStatuses.privat
 // On his 3rd birthday a stallion may still be stored as a Colt (Equoria-wa1ze); the ages
 // keep younger colts out.
 const maleSexes = horseSexFilterValues('Stallion');
-const cursorTypes = ['int?', 'int'];
-const int4Limit = 2147483647;
 
 /**
  * The horses standing at stud now, the `where` twin of marketTermsOf's rule: stallions
@@ -34,104 +33,118 @@ export function atStudWhere(statuses = liveStudStatuses) {
   };
 }
 
-/** The exact opposite of atStudWhere(), written out because a null status is neither in nor not in. */
-function notAtStudWhere() {
-  return {
-    OR: [
-      { studStatus: null },
-      { studStatus: { notIn: liveStudStatuses } },
-      { sex: { notIn: maleSexes } },
-      { dateOfBirth: { gt: birthDateForAge(minBreedingAgeYears) } },
-      { dateOfBirth: { lte: birthDateForAge(maxBreedingAgeYears + 1) } },
-    ],
-  };
-}
+const { sql } = Prisma;
+/** A birth date for a date-only column, free of the connection's time zone. */
+const bornFor = ageYears => sql`${birthDateForAge(ageYears).toISOString().slice(0, 10)}::date`;
+const containsName = value => sql`h."name" ILIKE ${`%${value}%`}`;
 
-/** The two lists: offers placed by their sale price, and offers placed by their stud fee. */
-function offerLists(horseFields) {
-  const salePrice = horseFields.salePrice;
+/** atStudWhere() in SQL. */
+const atStudSql = statuses => sql`(
+  h."studStatus" IN (${Prisma.join(statuses)})
+  AND h."sex" IN (${Prisma.join(maleSexes)})
+  AND h."dateOfBirth" <= ${bornFor(minBreedingAgeYears)}
+  AND h."dateOfBirth" > ${bornFor(maxBreedingAgeYears + 1)}
+)`;
+
+function within(column, min, max) {
   return [
-    {
-      column: 'salePrice',
-      where: {
-        forSale: true,
-        OR: [
-          notAtStudWhere(),
-          { salePrice: null },
-          { studFee: { gte: salePrice } },
-          { studFee: null, salePrice: { lte: 0 } },
-        ],
-      },
-    },
-    {
-      column: 'studFee',
-      where: {
-        AND: [
-          atStudWhere(),
-          {
-            OR: [
-              { forSale: null },
-              { forSale: false },
-              { studFee: { lt: salePrice } },
-              { studFee: null, salePrice: { gt: 0 } },
-            ],
-          },
-        ],
-      },
-    },
+    ...(min !== undefined ? [sql`${column} >= ${min}`] : []),
+    ...(max !== undefined ? [sql`${column} <= ${max}`] : []),
   ];
 }
 
-/** Lowest first with a missing price first, or the reverse; equal prices by id either way. */
-function comparePlaces(dir) {
-  const sign = dir === 'asc' ? 1 : -1;
-  return (a, b) => {
-    if (a.price === b.price) {
-      return a.id - b.id;
-    }
-    if (a.price === null || b.price === null) {
-      return a.price === null ? -sign : sign;
-    }
-    return sign * (a.price - b.price);
-  };
+/**
+ * horseSearchWhere() in SQL, for a search with both sides ticked. The two must name the same
+ * horses; horseSearch.integration compares them filter by filter.
+ */
+function offersWhereSql(p, viewerId) {
+  const saleSide = [sql`h."forSale"`, ...within(sql`h."salePrice"`, p.minPrice, p.maxPrice)];
+  const studSide = [
+    atStudSql(p.studStatuses),
+    ...within(sql`COALESCE(h."studFee", 0)`, p.minStudFee, p.maxStudFee),
+  ];
+  const and = [
+    sql`h."userId" <> ${viewerId}`, // never an ownerless horse either: its owner is null
+    sql`((${Prisma.join(saleSide, ' AND ')}) OR (${Prisma.join(studSide, ' AND ')}))`,
+  ];
+  if (p.horseId !== undefined) {
+    and.push(sql`h."id" = ${p.horseId}`);
+  }
+  if (p.find) {
+    const either = [
+      ...(p.find.id !== undefined ? [sql`h."id" = ${p.find.id}`] : []),
+      ...(p.find.name !== undefined ? [containsName(p.find.name)] : []),
+    ];
+    and.push(either.length ? sql`(${Prisma.join(either, ' OR ')})` : sql`FALSE`);
+  }
+  if (p.name) {
+    and.push(containsName(p.name));
+  }
+  if (p.breedId !== undefined) {
+    and.push(sql`h."breedId" = ${p.breedId}`);
+  }
+  if (p.color) {
+    and.push(sql`h."phenotype"->>'colorName' = ${p.color}`);
+  }
+  if (p.sexValues) {
+    and.push(sql`LOWER(h."sex") IN (${Prisma.join(p.sexValues.map(sex => sex.toLowerCase()))})`);
+  }
+  if (p.minAge !== undefined) {
+    and.push(sql`h."dateOfBirth" <= ${bornFor(p.minAge)}`);
+  }
+  if (p.maxAge !== undefined) {
+    and.push(sql`h."dateOfBirth" > ${bornFor(p.maxAge + 1)}`);
+  }
+  return Prisma.join(and, ' AND ');
 }
 
 /**
- * One page of offers in price order, the same answer shape as findKeysetPage.
+ * The price a horse is placed by: the lower of the offers it stands for now (LEAST skips the
+ * null of an offer not made). A missing price or fee is a legacy 0, placed just below 0; a
+ * missing fee beside a sale price of 0 leaves the horse at that 0.
+ */
+const placePriceSql = () => sql`LEAST(
+  CASE WHEN h."forSale" THEN COALESCE(h."salePrice", -1) END,
+  CASE WHEN ${atStudSql(liveStudStatuses)} THEN COALESCE(
+    h."studFee",
+    CASE WHEN h."forSale" AND h."salePrice" <= 0 THEN h."salePrice" ELSE -1 END
+  ) END
+)`;
+
+/** The places after the cursor's: a later price, or the same price and a higher id. */
+function afterSql(cursor, descending) {
+  const [price, id] = decodeCursor(cursor, ['int', 'int']);
+  const beyond = descending ? sql`o."price" < ${price}` : sql`o."price" > ${price}`;
+  return sql`WHERE (${beyond} OR (o."price" = ${price} AND o."id" > ${id}))`;
+}
+
+/**
+ * One page of offers in price order, equal prices by id, the same answer shape as
+ * findKeysetPage. A cursor wins over `skip`.
  *
- * A numbered page reads the prices and ids of every offer before it, never their whole rows.
- *
- * @param {object} tx - a transaction client: every read must see one snapshot
- * @param {{ where: object, dir: 'asc'|'desc', limit: number, cursor?: string, skip?: number, include: object }} spec
- *   `where` must hold only horses for sale or at stud.
+ * @param {object} tx - a transaction client: both reads must see one snapshot
+ * @param {{ params: object, viewerId: string, limit: number, skip?: number, include: object }} spec
+ *   `params` from parseHorseSearch with both sides ticked
  * @returns {Promise<{ items: object[], pageInfo: { nextCursor: string|null, hasMore: boolean } }>}
  * @throws {InvalidCursorError}
  */
-export async function findOfferPricePage(tx, { where, dir, limit, cursor, skip = 0, include }) {
-  const after = cursor ? decodeCursor(cursor, cursorTypes) : null;
-  const passed = after ? 0 : skip;
-  const nulls = dir === 'asc' ? 'first' : 'last';
+export async function findOfferPricePage(tx, { params, viewerId, limit, skip = 0, include }) {
+  const descending = params.offerPriceDir === 'desc';
+  const after = params.cursor ? afterSql(params.cursor, descending) : Prisma.empty;
+  const places = await tx.$queryRaw`
+    SELECT o."id", o."price"
+    FROM (
+      SELECT h."id", ${placePriceSql()} AS "price"
+      FROM "horses" h
+      WHERE ${offersWhereSql(params, viewerId)}
+    ) o
+    ${after}
+    ORDER BY o."price" ${descending ? sql`DESC` : sql`ASC`}, o."id" ASC
+    LIMIT ${limit + 1}
+    OFFSET ${BigInt(params.cursor ? 0 : skip)}`;
 
-  const places = [];
-  for (const list of offerLists(tx.horse.fields)) {
-    const sort = [
-      { key: list.column, dir, nullable: true, nulls },
-      { key: 'id', dir: 'asc' },
-    ];
-    const rows = await tx.horse.findMany({
-      where: { AND: [where, list.where, ...(after ? [keysetWhere(sort, after)] : [])] },
-      orderBy: [{ [list.column]: { sort: dir, nulls } }, { id: 'asc' }],
-      take: Math.min(passed + limit + 1, int4Limit),
-      select: { id: true, [list.column]: true },
-    });
-    for (const row of rows) {
-      places.push({ id: row.id, price: row[list.column] });
-    }
-  }
-  places.sort(comparePlaces(dir));
-
-  const page = places.slice(passed, passed + limit);
-  const hasMore = places.length > passed + limit;
+  const hasMore = places.length > limit;
+  const page = places.slice(0, limit);
   const horses = await tx.horse.findMany({
     where: { id: { in: page.map(place => place.id) } },
     include,
@@ -140,9 +153,6 @@ export async function findOfferPricePage(tx, { where, dir, limit, cursor, skip =
   const last = page.at(-1);
   return {
     items: page.map(place => byId.get(place.id)),
-    pageInfo: {
-      nextCursor: hasMore && last ? encodeCursor([last.price, last.id]) : null,
-      hasMore,
-    },
+    pageInfo: { nextCursor: hasMore ? encodeCursor([last.price, last.id]) : null, hasMore },
   };
 }

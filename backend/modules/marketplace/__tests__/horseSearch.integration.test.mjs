@@ -22,6 +22,7 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { studStatuses } from '../../../constants/schema.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { horseSearchPage, parseHorseSearch } from '../services/horseSearchQuery.mjs';
 
 const PREFIX = 'TestFixture-q4uem91-search';
 const SECRET = 'q4uem91SearchSecretTrait';
@@ -451,6 +452,73 @@ describe('marketplace all-horses search (Equoria-q4uem.9.1)', () => {
         expect(byCursor).toEqual(expected);
       },
     );
+
+    it('reads no more than one page and one row from the database, however deep the page', async () => {
+      const ids = [];
+      for (let i = 0; i < 12; i += 1) {
+        ids.push((await horse({ label: `d${i}`, ...(i % 2 ? atStud(500) : forSale(500)) })).id);
+      }
+      let mostRows = 0;
+      const counting = prisma.$extends({
+        query: {
+          async $allOperations({ args, query }) {
+            const answer = await query(args);
+            mostRows = Math.max(mostRows, Array.isArray(answer) ? answer.length : 0);
+            return answer;
+          },
+        },
+      });
+      const deep = async page => {
+        const query = { name: run, forSale: 'true', atStud: 'true', sort: 'priceAsc', limit: '2', page };
+        const { items } = await horseSearchPage(parseHorseSearch(query), viewer.user.id, { client: counting });
+        return items.map(h => h.id);
+      };
+
+      expect(await deep('5')).toEqual(ids.slice(8, 10));
+      expect(mostRows).toBe(3);
+      expect(await deep('6')).toEqual(ids.slice(10));
+      expect(await deep('2147483647')).toEqual([]);
+      expect(mostRows).toBe(3);
+    });
+
+    it('finds the same horses in price order as in any other order, whatever the filter', async () => {
+      const grey = { phenotype: { colorName: 'Steel Grey' } };
+      const first = await horse({ label: 'first', ageYears: 3, ...forSale(100), ...grey });
+      await horse({ label: 'mare', ageYears: 6, sex: 'Mare', breedId: otherBreed.id, ...forSale(300) });
+      await horse({ label: 'filly', ageYears: 1, sex: 'Filly', ...forSale(900) });
+      await horse({ label: 'private', ageYears: 20, ...atStud(400, studStatuses.private), ...grey });
+      await horse({ label: 'free', ageYears: 12, ...atStud(null) });
+      await horse({ label: 'both', ageYears: 9, breedId: otherBreed.id, ...forSale(700), ...atStud(50) });
+      await horse({ label: 'retired', ageYears: 21, ...atStud(100) });
+      await horse({ label: 'mine', ownerId: viewer.user.id, ...forSale(100) });
+      const filters = [
+        ['', 6],
+        [`&horseId=${first.id}`, 1],
+        [`&find=%23${first.id}`, 1],
+        ['&find=%2399999999999', 0],
+        ['&find=-PRIV', 1],
+        [`&breedId=${otherBreed.id}`, 2],
+        ['&color=Steel%20Grey', 2],
+        ['&sex=Mare', 2],
+        ['&sex=Stallion', 4],
+        ['&minAge=9', 3],
+        ['&maxAge=6', 3],
+        ['&minAge=6&maxAge=12', 3],
+        ['&minPrice=300', 5],
+        ['&maxPrice=300', 5],
+        ['&minStudFee=50', 5],
+        ['&maxStudFee=0', 5],
+        ['&studMode=private', 5],
+        ['&studMode=public&maxPrice=100&minStudFee=1', 2],
+      ];
+      for (const [filter, count] of filters) {
+        const byPrice = await search(`${allOffers}&sort=priceAsc${filter}`);
+        const newest = await search(`${allOffers}&sort=newest${filter}`);
+        expect([filter, byPrice.status]).toEqual([filter, 200]);
+        expect([filter, labels(byPrice).sort()]).toEqual([filter, labels(newest).sort()]);
+        expect([filter, labels(byPrice).length]).toEqual([filter, count]);
+      }
+    });
 
     it('answers a far-off page with no horses and a broken cursor with a 400', async () => {
       await horse({ label: 'one', ...forSale(100) });
