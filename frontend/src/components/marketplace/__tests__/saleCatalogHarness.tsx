@@ -1,12 +1,20 @@
 /**
  * The Sale Catalog's parts put together as a page puts them together, with the search
  * kept in the address (Equoria-aqxv4.5). Only the network edge is answered here.
+ * After each test the pages are closed, a read left unanswered is answered, and every
+ * query client and query timer is cleared.
  */
 import { useState } from 'react';
-import { QueryClient, QueryClientProvider, type DefaultOptions } from '@tanstack/react-query';
-import { render } from '@testing-library/react';
+import {
+  QueryClient,
+  QueryClientProvider,
+  timeoutManager,
+  type DefaultOptions,
+} from '@tanstack/react-query';
+import { cleanup, render } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, useLocation } from 'react-router';
+import { afterEach } from 'vitest';
 import { CatalogBook } from '../CatalogBook';
 import { CatalogModes } from '../CatalogModes';
 import { CatalogSearch } from '../CatalogSearch';
@@ -35,6 +43,52 @@ export function saleHorse(over: Partial<MarketplaceSearchHorse> = {}): Marketpla
     stud: null,
     ...over,
   };
+}
+
+// A retry wait outlives the client that started it, so the query library's timers are
+// kept here to be cleared.
+const timers = new Set<ReturnType<typeof setTimeout>>();
+timeoutManager.setTimeoutProvider<ReturnType<typeof setTimeout>>({
+  setTimeout: (run, ms) => {
+    const id = setTimeout(() => {
+      timers.delete(id);
+      run();
+    }, ms);
+    timers.add(id);
+    return id;
+  },
+  clearTimeout: (id) => {
+    if (id === undefined) return;
+    timers.delete(id);
+    clearTimeout(id);
+  },
+  setInterval: (run, ms) => setInterval(run, ms),
+  clearInterval: (id) => clearInterval(id),
+});
+
+const clients: QueryClient[] = [];
+/** Ends the wait of every search the test never answered. */
+const unanswered = new Set<() => void>();
+
+afterEach(async () => {
+  cleanup();
+  for (const client of clients) await client.cancelQueries();
+  unanswered.forEach((end) => end());
+  unanswered.clear();
+  clients.splice(0).forEach((client) => client.clear());
+  timers.forEach((id) => clearTimeout(id));
+  timers.clear();
+});
+
+/** The test's answer, or nothing at all once the test is over. */
+function whileTestRuns(answer: Answer | Promise<Answer>) {
+  return new Promise<Answer | null>((resolve, reject) => {
+    const end = () => resolve(null);
+    unanswered.add(end);
+    Promise.resolve(answer)
+      .then(resolve, reject)
+      .finally(() => unanswered.delete(end));
+  });
 }
 
 /** What the server was asked, oldest first. */
@@ -67,8 +121,9 @@ export function answerSearch(
     http.get('*/api/v1/marketplace/search', async ({ request }) => {
       const query = new URL(request.url).searchParams;
       asked.push(query);
-      const { horses = [saleHorse()], total = horses.length } =
-        typeof answer === 'function' ? await answer(query) : answer;
+      const given = await whileTestRuns(typeof answer === 'function' ? answer(query) : answer);
+      if (!given) return HttpResponse.error();
+      const { horses = [saleHorse()], total = horses.length } = given;
       const limit = Number(query.get('limit'));
       return HttpResponse.json({
         success: true,
@@ -122,6 +177,7 @@ function Catalog() {
 
 export function openCatalog(address = '', queries: DefaultOptions['queries'] = { retry: false }) {
   const client = new QueryClient({ defaultOptions: { queries } });
+  clients.push(client);
   const page = render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[`/marketplace/horses${address}`]}>

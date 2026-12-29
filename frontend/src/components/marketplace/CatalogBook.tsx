@@ -3,7 +3,8 @@
  * match, their order, a page of thirty of them, and the pages.
  *
  * On a computer the list scrolls inside the book; on a phone the page scrolls. The
- * page before stays in the book, dimmed, until the next one is read.
+ * horses before stay in the book, dimmed, until the next ones are read. A new search
+ * opens at the top of the list; only a page turn moves the page itself.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useReadCatalogAgain, type useSaleCatalog } from '@/hooks/api/useMarketplace';
@@ -55,7 +56,8 @@ export function CatalogBook({
   const count = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const again = useRef<HTMLButtonElement>(null);
-  const hasTurned = useRef(false);
+  /** The search a page was turned in, until that page is read. */
+  const turnedIn = useRef<string>(undefined);
   const holdsKeyboard = useRef(false);
   const page = filters.page ?? 1;
   const total = data?.pagination.total ?? 0;
@@ -75,14 +77,22 @@ export function CatalogBook({
     }
   }, [isPastEnd, filters, lastPage, onChange]);
 
-  // A page the player turned to starts at its top.
+  // A new search starts at the top of the list, once its horses are there. The list
+  // stays in the book while they are read, and would keep the old place.
+  useLayoutEffect(() => {
+    if (list.current) list.current.scrollTop = 0;
+  }, [arrived]);
+
+  // A page the player turned to starts at its top, and the book comes back into sight.
+  // A turn left for another search is forgotten: the page must not move for that one.
   useEffect(() => {
-    if (!hasTurned.current || !data || isPlaceholderData) return;
-    hasTurned.current = false;
+    if (turnedIn.current !== search) turnedIn.current = undefined;
+    if (turnedIn.current === undefined || !data || isPlaceholderData) return;
+    turnedIn.current = undefined;
     if (list.current) list.current.scrollTop = 0;
     const heading = count.current;
     if (heading && heading.getBoundingClientRect().top < 0) heading.scrollIntoView();
-  }, [data, isPlaceholderData]);
+  }, [search, data, isPlaceholderData]);
 
   // What was under the keyboard can go: Next when its page fails, Try again when it is
   // pressed. The keyboard then waits at the count, and at Try again when there is one.
@@ -205,9 +215,10 @@ export function CatalogBook({
             <CatalogPages
               page={page}
               lastPage={lastPage}
+              search={arrived}
               isWaiting={isWaiting}
               onPage={(next) => {
-                hasTurned.current = true;
+                turnedIn.current = search;
                 onChange((before) => withPage(before, filters, next));
               }}
             />

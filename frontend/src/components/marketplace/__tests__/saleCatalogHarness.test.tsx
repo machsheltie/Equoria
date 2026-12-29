@@ -46,7 +46,7 @@ describe('after a test that left a read and a retry waiting', () => {
     answerSearch();
     server.use(http.get('*/api/v1/marketplace/search', () => HttpResponse.error()));
     openCatalog('', { retry: 1, retryDelay: retryWaitMs });
-    await screen.findByRole('heading', { name: 'Connection problem' });
+    await screen.findByRole('alert');
     await waitFor(() => expect(retryWaits.size).toBe(1));
   });
 

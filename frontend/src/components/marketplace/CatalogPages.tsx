@@ -9,15 +9,17 @@ import { useState, type FormEvent } from 'react';
 export interface CatalogPagesProps {
   page: number;
   lastPage: number;
+  /** The search whose horses are in the book. A number typed for another is dropped. */
+  search: string | undefined;
   isWaiting: boolean;
   onPage: (page: number) => void;
 }
 
-export function CatalogPages({ page, lastPage, isWaiting, onPage }: CatalogPagesProps) {
+export function CatalogPages({ page, lastPage, search, isWaiting, onPage }: CatalogPagesProps) {
   const [text, setText] = useState(String(page));
-  const [seen, setSeen] = useState(page);
-  if (page !== seen) {
-    setSeen(page);
+  const [seen, setSeen] = useState({ page, search });
+  if (page !== seen.page || search !== seen.search) {
+    setSeen({ page, search });
     setText(String(page));
   }
   const isFirst = isWaiting || page <= 1;
