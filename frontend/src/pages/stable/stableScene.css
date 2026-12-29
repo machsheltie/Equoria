@@ -166,12 +166,13 @@
   text-underline-offset: 0.2em;
 }
 
-/* The quill of a named stable: quiet until it is looked for. It stands at the
-   end of the star rule, so it takes no room from the name or from the plate. */
+/* The quill of a named stable: quiet until it is looked for. It stands before the
+   star rule: no room taken from the name or the plate, and clear of the pill, whose
+   press area reaches over the rule's other end. */
 .stable-plate__title .stable-plate__rename {
   position: absolute;
-  top: calc(100% - 1px);
-  left: min(190px + 0.5rem, 100% - 1.125rem);
+  top: calc(100% - 3px);
+  left: 0;
 }
 
 .stable-plate__rename {
@@ -197,7 +198,7 @@
 }
 
 .stable-plate__title:has(.stable-plate__rename) + .stable-plate__rule {
-  max-width: min(190px, 100% - 1.625rem);
+  margin-left: 1.625rem;
 }
 
 /* The field stands where the name stood */
@@ -380,7 +381,7 @@ button.stable-plate__fed:hover {
 }
 
 /* The quill is small to look at and as wide to press as it is tall. Its area
-   sits higher, clear of the pill under it. */
+   reaches up over the name, which is what it changes. */
 .stable-plate__rename::after {
   top: calc(50% - var(--touch-target-min) / 2 - 14px);
   right: calc(50% - var(--touch-target-min) / 2);
