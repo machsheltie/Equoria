@@ -286,6 +286,46 @@ describe('a legacy horse (the markings backfill)', () => {
     expect(built.ordinaryWhite.problems).toEqual([{ code: 'liveMarkingsMissing' }]);
     expect(built.development).toBeNull();
   });
+
+  it('never returns -0 for rounded mask geometry or latent values, keeping JSON round-trips and mask ids intact', () => {
+    const blazeAndLegs = phenotypeShowing('blaze', ['stocking', 'sock', 'stocking', 'pastern']);
+    const genotype = { E_Extension: 'E/e', A_Agouti: 'A/a', TO_Tobiano: 'TO/to' };
+
+    // Fixed ids whose draws round a small negative to zero:
+    // 113 -> hindRight.medialLateralSkew, 1483 -> face.sideBias, 1088 -> breedingValues.hindLeft.
+    const skewBuilt = buildLegacySeedOrdinaryWhite({
+      horseId: 113,
+      markingBias: morganLike,
+      colorGenotype: genotype,
+      phenotype: blazeAndLegs,
+    });
+    expect(JSON.parse(JSON.stringify(skewBuilt))).toEqual(skewBuilt);
+    expect(Object.is(skewBuilt.development.ordinaryWhiteMasks.legMarkingMasks.hindRight.medialLateralSkew, 0)).toBe(
+      true,
+    );
+    expect(skewBuilt.development.ordinaryWhiteMasks.legMarkingMasks.hindRight.maskId).toBe(
+      'hindRightMask29ce6fe1a4094930ef03',
+    );
+
+    const sideBiasBuilt = buildLegacySeedOrdinaryWhite({
+      horseId: 1483,
+      markingBias: morganLike,
+      colorGenotype: genotype,
+      phenotype: blazeAndLegs,
+    });
+    expect(JSON.parse(JSON.stringify(sideBiasBuilt))).toEqual(sideBiasBuilt);
+    expect(Object.is(sideBiasBuilt.development.ordinaryWhiteMasks.faceMarkingMask.sideBias, 0)).toBe(true);
+    expect(sideBiasBuilt.development.ordinaryWhiteMasks.faceMarkingMask.maskId).toBe('faceMask446e63e567d8eb5d7feb');
+
+    const latentBuilt = buildLegacySeedOrdinaryWhite({
+      horseId: 1088,
+      markingBias: morganLike,
+      colorGenotype: genotype,
+      phenotype: blazeAndLegs,
+    });
+    expect(JSON.parse(JSON.stringify(latentBuilt))).toEqual(latentBuilt);
+    expect(Object.is(latentBuilt.ordinaryWhite.breedingValues.hindLeft, 0)).toBe(true);
+  });
 });
 
 /**
