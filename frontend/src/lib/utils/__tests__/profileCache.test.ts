@@ -95,6 +95,22 @@ describe('the profile cache after a change (Equoria-8czo4)', () => {
     expect(cachedStep()).toBe(1);
   });
 
+  // Asked for after the cancel began, and answered before or just after the write.
+  it.each([0, 1, 2, 3, 4, 5, 6])(
+    'wins over a read started during the cancel and answered %i turns later',
+    async (turns) => {
+      void client.invalidateQueries({ queryKey: profileKey });
+      const committed = commitProfile(client, { onboardingStep: 1 });
+      void client.refetchQueries({ queryKey: profileKey });
+      for (let turn = 0; turn < turns; turn += 1) await Promise.resolve();
+      reads[1](atStep(0));
+
+      await committed;
+      await settle();
+      expect(cachedStep()).toBe(1);
+    }
+  );
+
   it('writes nothing for a player who is gone, but reads the profile again', async () => {
     void client.invalidateQueries({ queryKey: profileKey });
     expect(await commitProfile(client, { onboardingStep: 1 }, () => false)).toBe(false);
