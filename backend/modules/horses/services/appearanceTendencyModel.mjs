@@ -24,6 +24,7 @@
  */
 
 import { createHash, randomBytes } from 'node:crypto';
+import { roundWhole } from './appearanceRounding.mjs';
 
 export const appearanceTendencyModelVersion = 1;
 
@@ -197,7 +198,7 @@ export function drawTendencyAround(
     if (!(u > 0 && u < 1)) {
       continue;
     }
-    const value = Math.round(center + sd * inverseStandardNormal(u));
+    const value = roundWhole(center + sd * inverseStandardNormal(u));
     if (value >= low && value <= high) {
       return value;
     }

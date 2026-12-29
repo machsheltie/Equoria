@@ -6,6 +6,8 @@
  * Adding 0 turns -0 into 0 and changes no other value.
  */
 
+export const roundWhole = value => Math.round(value) + 0;
+
 export const round3 = value => Math.round(value * 1000) / 1000 + 0;
 
 export const round4 = value => Math.round(value * 10000) / 10000 + 0;
