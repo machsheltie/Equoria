@@ -1,0 +1,496 @@
+/**
+ * The Hall of Fame's picture wall and engraved roll (Equoria-r7nhc.3;
+ * Q-DESK-1035 A). The wall's own values stay here, not in tokens.css.
+ *
+ *   hall-wall   __rail, __list > __item > __hanging (__cords, __frame), __caption
+ *     __caption __name, __line, __note (quiet line under the name, never in the frame)
+ *   hall-roll   __years > __year (--open | --archive) > __year-heading | __summary, __list
+ *     __entry   __horse (__name, __meta), __date
+ *
+ * There is never a box around a wall horse's picture and words together: only
+ * the portrait itself wears a slim gilt frame, and words sit directly on slate.
+ */
+
+/* ── The Picture Wall ──────────────────────────────────────────────── */
+
+.hall-wall {
+  --hall-wall-rail: linear-gradient(
+    180deg,
+    var(--gold-bright) 0%,
+    var(--gold-primary) 42%,
+    var(--gold-dim) 100%
+  );
+  --hall-wall-cord: linear-gradient(90deg, var(--gold-dim), var(--gold-primary), var(--gold-dim));
+  --hall-wall-drop: 1rem;
+  --hall-wall-frame-width: 100%;
+  --hall-wall-frame-aspect: 5 / 4;
+  --hall-wall-pad-x: var(--space-3);
+
+  color: var(--text-primary);
+  font-family: var(--font-body);
+}
+
+/* Full-width gilt rail above the wall on phones. Desktop switches to per-row
+   rail segments joined edge to edge so the second row hangs cleanly too. */
+.hall-wall__rail {
+  height: 6px;
+  border-top: 1px solid var(--gold-bright);
+  border-bottom: 1px solid var(--horse-page-groove);
+  background: var(--hall-wall-rail);
+  box-shadow: 0 3px 8px var(--horse-page-groove);
+}
+
+.hall-wall__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  margin: 0;
+  padding: var(--space-4) 0 0;
+  list-style: none;
+}
+
+/* No border, card fill or shadow around picture and words together. */
+.hall-wall__item {
+  display: grid;
+  grid-template-columns: clamp(6rem, 36vw, 9.5rem) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* Phones alternate sides visually while DOM and Tab order stay newest first. */
+.hall-wall__item:nth-child(even) {
+  grid-template-columns: minmax(0, 1fr) clamp(6rem, 36vw, 9.5rem);
+}
+
+.hall-wall__item:nth-child(even) .hall-wall__hanging {
+  order: 2;
+}
+
+.hall-wall__item:nth-child(even) .hall-wall__caption {
+  order: 1;
+  text-align: right;
+}
+
+.hall-wall__item:nth-child(even) .hall-wall__caption .horse-page-link--standalone {
+  justify-content: flex-end;
+}
+
+.hall-wall__item:nth-child(even) .hall-wall__line {
+  justify-content: flex-end;
+}
+
+.hall-wall__hanging {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+/* Two hanging cords above each frame, anchored with tiny brass pins. */
+.hall-wall__cords {
+  position: relative;
+  width: 68%;
+  height: var(--hall-wall-drop);
+}
+
+.hall-wall__cords::before,
+.hall-wall__cords::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--hall-wall-cord);
+  content: '';
+}
+
+.hall-wall__cords::before {
+  left: 0;
+}
+
+.hall-wall__cords::after {
+  right: 0;
+}
+
+.hall-wall__frame {
+  position: relative;
+  width: var(--hall-wall-frame-width);
+  max-width: 100%;
+  aspect-ratio: var(--hall-wall-frame-aspect);
+  overflow: hidden;
+  border: 2px solid var(--gold-primary);
+  background: var(--horse-page-slate);
+  box-shadow:
+    inset 0 0 0 3px var(--horse-page-groove),
+    inset 0 0 0 4px var(--gold-dim),
+    var(--shadow-raised);
+}
+
+.hall-wall__frame .hall-portrait {
+  padding: 5px;
+}
+
+.hall-wall__frame--star .hall-portrait {
+  padding: 4px;
+}
+
+.hall-wall__caption {
+  min-width: 0;
+  padding-top: var(--hall-wall-drop);
+  overflow-wrap: anywhere;
+}
+
+.hall-wall__name {
+  margin: 0;
+  font-family: var(--font-entity);
+  font-size: var(--text-lg);
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: var(--leading-tight);
+  text-shadow: var(--horse-page-engraved);
+}
+
+.hall-wall__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.hall-wall__note {
+  margin-top: var(--space-1);
+}
+
+/* Tablet (2 columns) and desktop (4 columns): gallery rail with varied drops
+   and frame proportions by position, words directly beneath each frame. */
+@media (min-width: 768px) {
+  .hall-wall__rail {
+    display: none;
+  }
+
+  .hall-wall__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6) 0;
+    padding-top: 0;
+  }
+
+  .hall-wall__item,
+  .hall-wall__item:nth-child(even) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+    padding-inline: 0;
+  }
+
+  .hall-wall__item:nth-child(even) .hall-wall__hanging,
+  .hall-wall__item:nth-child(even) .hall-wall__caption {
+    order: 0;
+    text-align: center;
+  }
+
+  .hall-wall__item:nth-child(even) .hall-wall__caption .horse-page-link--standalone,
+  .hall-wall__item:nth-child(even) .hall-wall__line {
+    justify-content: center;
+  }
+
+  .hall-wall__hanging {
+    padding: 6px var(--hall-wall-pad-x) 0;
+  }
+
+  /* Seamless per-row gilt rail spanning each cell edge to edge. */
+  .hall-wall__hanging::before {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 6px;
+    border-top: 1px solid var(--gold-bright);
+    border-bottom: 1px solid var(--horse-page-groove);
+    background: var(--hall-wall-rail);
+    box-shadow: 0 3px 8px var(--horse-page-groove);
+    content: '';
+  }
+
+  .hall-wall__cords {
+    width: min(64%, calc(var(--hall-wall-frame-width) * 0.68));
+  }
+
+  /* Brass pin dots where each cord meets the rail. */
+  .hall-wall__cords::before,
+  .hall-wall__cords::after {
+    box-shadow: 0 -4px 0 1px var(--gold-bright);
+  }
+
+  .hall-wall__caption {
+    padding: 0 var(--hall-wall-pad-x);
+    text-align: center;
+  }
+
+  .hall-wall__caption .horse-page-link--standalone,
+  .hall-wall__line {
+    justify-content: center;
+  }
+
+  .hall-wall__note {
+    margin-inline: auto;
+  }
+
+  /* Fixed hand-hung gallery pattern by position (visual only). */
+  .hall-wall__item:nth-child(8n + 1) {
+    --hall-wall-drop: 1.5rem;
+    --hall-wall-frame-width: 92%;
+    --hall-wall-frame-aspect: 5 / 4;
+  }
+
+  .hall-wall__item:nth-child(8n + 2) {
+    --hall-wall-drop: 2.5rem;
+    --hall-wall-frame-width: 78%;
+    --hall-wall-frame-aspect: 1 / 1;
+  }
+
+  .hall-wall__item:nth-child(8n + 3) {
+    --hall-wall-drop: 1rem;
+    --hall-wall-frame-width: 98%;
+    --hall-wall-frame-aspect: 4 / 3;
+  }
+
+  .hall-wall__item:nth-child(8n + 4) {
+    --hall-wall-drop: 2rem;
+    --hall-wall-frame-width: 82%;
+    --hall-wall-frame-aspect: 1 / 1;
+  }
+
+  .hall-wall__item:nth-child(8n + 5) {
+    --hall-wall-drop: 2.25rem;
+    --hall-wall-frame-width: 80%;
+    --hall-wall-frame-aspect: 1 / 1;
+  }
+
+  .hall-wall__item:nth-child(8n + 6) {
+    --hall-wall-drop: 1.25rem;
+    --hall-wall-frame-width: 96%;
+    --hall-wall-frame-aspect: 4 / 3;
+  }
+
+  .hall-wall__item:nth-child(8n + 7) {
+    --hall-wall-drop: 2.5rem;
+    --hall-wall-frame-width: 84%;
+    --hall-wall-frame-aspect: 5 / 4;
+  }
+
+  .hall-wall__item:nth-child(8n + 8) {
+    --hall-wall-drop: 1.5rem;
+    --hall-wall-frame-width: 90%;
+    --hall-wall-frame-aspect: 6 / 5;
+  }
+}
+
+@media (min-width: 1024px) {
+  .hall-wall__list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* ── The Engraved Roll ─────────────────────────────────────────────── */
+
+.hall-roll {
+  color: var(--text-primary);
+  font-family: var(--font-body);
+}
+
+.hall-roll__years {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.hall-roll__year-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-2);
+  color: var(--gold-light);
+  font-family: var(--font-entity);
+  font-size: var(--text-xl);
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: var(--leading-tight);
+  text-shadow: var(--horse-page-engraved);
+}
+
+.hall-roll__year-heading::after {
+  flex: 1 1 var(--space-5);
+  height: 1px;
+  background: linear-gradient(90deg, var(--gold-dim), transparent);
+  content: '';
+}
+
+.hall-roll__year--archive {
+  border-top: 1px solid var(--horse-page-ridge);
+}
+
+.hall-roll__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+  min-height: var(--touch-target-min);
+  padding: var(--space-2) var(--space-1);
+  color: var(--gold-light);
+  font-family: var(--font-entity);
+  font-size: var(--text-lg);
+  line-height: var(--leading-tight);
+  list-style: none;
+  cursor: pointer;
+}
+
+.hall-roll__summary::-webkit-details-marker {
+  display: none;
+}
+
+.hall-roll__summary::before {
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: var(--space-2);
+  border-top: 2px solid var(--gold-light);
+  border-right: 2px solid var(--gold-light);
+  transform: rotate(45deg);
+  transition: transform var(--duration-fast) var(--ease-default);
+  content: '';
+}
+
+.hall-roll__year--archive[open] > .hall-roll__summary::before {
+  transform: rotate(135deg);
+}
+
+.hall-roll__summary:hover {
+  color: var(--gold-bright);
+}
+
+.hall-roll__summary:focus-visible {
+  border-radius: var(--horse-page-focus-radius);
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.hall-roll__summary-sep,
+.hall-roll__summary-count {
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+}
+
+.hall-roll__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hall-roll__entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-4);
+  min-width: 0;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--horse-page-ridge);
+  overflow-wrap: anywhere;
+}
+
+.hall-roll__horse {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hall-roll__name {
+  font-family: var(--font-entity);
+  font-size: var(--text-base);
+  font-weight: 400;
+  font-synthesis: none;
+  text-shadow: var(--horse-page-engraved);
+}
+
+.hall-roll__meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.hall-roll__date {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  white-space: normal;
+}
+
+@media (min-width: 768px) {
+  .hall-roll__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-6);
+  }
+}
+
+/* ── Reduced motion ────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .hall-roll__summary::before {
+    transition: none;
+  }
+}
+
+:root[data-reduced-motion='true'] .hall-roll__summary::before {
+  transition: none !important;
+}
+
+/* ── Forced colors (Windows contrast themes) ───────────────────────── */
+
+@media (forced-colors: active) {
+  .hall-wall__rail,
+  .hall-wall__hanging::before,
+  .hall-wall__cords::before,
+  .hall-wall__cords::after {
+    border-color: CanvasText;
+    background: CanvasText;
+    box-shadow: none;
+  }
+
+  .hall-wall__frame {
+    border-color: CanvasText;
+    background: Canvas;
+    box-shadow: none;
+  }
+
+  .hall-roll__year-heading::after {
+    background: CanvasText;
+  }
+
+  .hall-roll__summary::before {
+    border-color: CanvasText;
+  }
+
+  .hall-roll__summary:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .hall-roll__summary-sep,
+  .hall-roll__summary-count,
+  .hall-roll__meta,
+  .hall-roll__date {
+    color: CanvasText;
+  }
+}
