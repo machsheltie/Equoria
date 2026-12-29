@@ -20,13 +20,13 @@ const tokens = readFileSync(path.resolve(__dirname, '../../../styles/tokens.css'
   ''
 );
 
-/** The style rules in the document that apply to this element. */
+/** The style rules in the document that apply to this element itself, not to a `::` part. */
 const rulesFor = (element: Element) =>
   Array.from(document.styleSheets)
     .filter((sheet) => !sheet.disabled)
     .flatMap((sheet) => Array.from(sheet.cssRules))
     .filter((rule): rule is CSSStyleRule => 'selectorText' in rule)
-    .filter((rule) => element.matches(rule.selectorText));
+    .filter(({ selectorText }) => !selectorText.includes('::') && element.matches(selectorText));
 
 /** Only the shared switched-off rule names both gold buttons. */
 const offRulesFor = (element: Element) =>
