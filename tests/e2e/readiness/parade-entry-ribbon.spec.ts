@@ -7,7 +7,7 @@
  * the horse's show record.
  *
  * Real backend and database, no interception. The starting state is made the way
- * the game makes it: the player registers through the UI, hires and assigns a
+ * the game makes it: the player registers over the real sign-up routes, hires and assigns a
  * rider and a groom and buys the decoration over the player routes, and the
  * Parade is opened by createEventParade (only the game and clubs hold Parades).
  * Parade night is executeClosedShows, the function the nightly job calls, narrowed
@@ -24,7 +24,7 @@ import {
   csrfRequest,
   expectOk,
   installProductionParityNetworkGuard,
-  registerAndCompleteOnboarding,
+  registerThroughRoutes,
   unwrapData,
 } from './support/prodParity';
 
@@ -144,7 +144,7 @@ test('a horse enters an open Parade from the Parades tab and wins its ribbon', a
   // Keep the signup identity even if registration or onboarding fails.
   seeded.player = { email: `readiness_${suffix}@example.com`, username: `rd_${suffix}` };
 
-  const player = await registerAndCompleteOnboarding(page, suffix, horseName);
+  const player = await registerThroughRoutes(page, suffix, horseName);
   seeded.player = { email: player.email, username: player.username };
   const horseId = Number(player.horse.id);
 

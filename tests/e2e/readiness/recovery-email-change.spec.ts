@@ -10,7 +10,7 @@
  * change her recovery address through a browser at all.
  *
  * Everything here is production behaviour:
- *  - accounts are registered and onboarded through the real UI;
+ *  - accounts are registered over the real routes the sign-up pages call;
  *  - the confirmation link is read out of the real email capture sink the
  *    backend writes in non-production (`EMAIL_CAPTURE_FILE`), never fabricated;
  *  - the link is opened in a SEPARATE browser context, which is how a player
@@ -34,7 +34,7 @@ import {
   installProductionParityNetworkGuard,
   latestCapturedEmail,
   loginViaUi,
-  registerAndCompleteOnboarding,
+  registerThroughRoutes,
   unwrapData,
   visitLiveRoute,
 } from './support/prodParity';
@@ -122,11 +122,7 @@ test.describe('Recovery address — Settings to a moved identity', () => {
     browser,
   }) => {
     const guard = installProductionParityNetworkGuard(page);
-    const player = await registerAndCompleteOnboarding(
-      page,
-      `${Date.now()}_move`,
-      'Keeper Recmove'
-    );
+    const player = await registerThroughRoutes(page, `${Date.now()}_move`, 'Keeper Recmove');
     const replacement = newAddressFor('move');
 
     const section = await openRecoveryAddress(page);
@@ -230,11 +226,7 @@ test.describe('Recovery address — Settings to a moved identity', () => {
 
   test('a wrong password is refused inline and stages nothing', async ({ page }) => {
     const guard = installProductionParityNetworkGuard(page);
-    const player = await registerAndCompleteOnboarding(
-      page,
-      `${Date.now()}_wrong`,
-      'Keeper Recwrong'
-    );
+    const player = await registerThroughRoutes(page, `${Date.now()}_wrong`, 'Keeper Recwrong');
     const replacement = newAddressFor('wrong');
 
     await openRecoveryAddress(page);
@@ -270,11 +262,7 @@ test.describe('Recovery address — Settings to a moved identity', () => {
     browser,
   }) => {
     const guard = installProductionParityNetworkGuard(page);
-    const player = await registerAndCompleteOnboarding(
-      page,
-      `${Date.now()}_once`,
-      'Keeper Reconce'
-    );
+    const player = await registerThroughRoutes(page, `${Date.now()}_once`, 'Keeper Reconce');
     const replacement = newAddressFor('once');
 
     await openRecoveryAddress(page);
@@ -317,11 +305,7 @@ test.describe('Recovery address — Settings to a moved identity', () => {
 
   test('a player opens the link where she is signed in: it stays confirmed', async ({ page }) => {
     const guard = installProductionParityNetworkGuard(page);
-    const player = await registerAndCompleteOnboarding(
-      page,
-      `${Date.now()}_same`,
-      'Keeper Recsame'
-    );
+    const player = await registerThroughRoutes(page, `${Date.now()}_same`, 'Keeper Recsame');
     const replacement = newAddressFor('same');
 
     await openRecoveryAddress(page);
@@ -358,7 +342,7 @@ test.describe('Recovery address — Settings to a moved identity', () => {
 
   test('Settings no longer offers the email field that could not work', async ({ page }) => {
     const guard = installProductionParityNetworkGuard(page);
-    await registerAndCompleteOnboarding(page, `${Date.now()}_field`, 'Keeper Recfield');
+    await registerThroughRoutes(page, `${Date.now()}_field`, 'Keeper Recfield');
 
     const section = await openRecoveryAddress(page);
     // The old control submitted `email` through PUT /auth/profile, which the

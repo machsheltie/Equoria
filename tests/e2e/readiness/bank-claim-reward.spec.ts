@@ -1,8 +1,5 @@
 import { test, expect } from '@playwright/test';
-import {
-  installProductionParityNetworkGuard,
-  registerAndCompleteOnboarding,
-} from './support/prodParity';
+import { installProductionParityNetworkGuard, registerThroughRoutes } from './support/prodParity';
 
 // Equoria-jhz6r: OLD CONTRACT (this spec, pre-ruling) — weekly claim credited
 // +500 coins. NEW RULING — commit 18287a273 (economy ruling, see
@@ -20,7 +17,7 @@ test('bank claim reward updates displayed balance by 5000 coins', async ({ page 
   const suffix = `${Date.now()}_bank`;
 
   // Fresh user has settings.lastWeeklyClaimDate = null, so claim is immediately available.
-  await registerAndCompleteOnboarding(page, suffix, `BankTest Horse ${suffix}`);
+  await registerThroughRoutes(page, suffix, `BankTest Horse ${suffix}`);
 
   // Set up listener before navigation so we don't miss the claim-status response.
   const claimStatusSettled = page.waitForResponse(
