@@ -33,7 +33,10 @@ const { kinds, lifeOf, giveBack, undo, logRun, settledJob } = createUnpaidStaffL
 );
 
 describe.each(Object.keys(kinds))('walks through the weeks of an unpaid %s', name => {
-  const seeds = Array.from({ length: 16 }, (_, n) => n + 1);
+  // 268: a groom's day fell under the rule before this one, which followed the mark's moves from the
+  // oldest owed week, when a week older than where the mark began had been written down since. Of 300
+  // walks of each kind it was the only one that failed there.
+  const seeds = [...Array.from({ length: 15 }, (_, n) => n + 1), 268];
 
   it.each(seeds)(
     'seed %i: never gone before the furthest day shown for the debt, and no day later than the rules name',
