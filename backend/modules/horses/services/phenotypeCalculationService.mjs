@@ -10,7 +10,14 @@
 
 import { pickShade } from './coatShade.mjs';
 import { dilutedColorName, dominantWhiteName, familyShadeName } from './coatColorNaming.mjs';
-import { drawLeopardName, familyWhiteOf, leopardGenes } from './leopardPattern.mjs';
+import {
+  drawLeopardName,
+  familyRecord,
+  familyWhiteOf,
+  leopardGenes,
+  leopardPatternNames,
+  withUsualLeopardPairs,
+} from './leopardPattern.mjs';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -39,6 +46,15 @@ function djb2Hash(str) {
   hash = Math.imul(hash, 0xc2b2ae35);
   hash ^= hash >>> 16;
   return hash >>> 0;
+}
+
+/** The hash of a genotype's text, whatever the order of its genes. */
+function genotypeHashOf(genotype) {
+  const sorted = {};
+  for (const locus of Object.keys(genotype).sort()) {
+    sorted[locus] = genotype[locus];
+  }
+  return djb2Hash(JSON.stringify(sorted));
 }
 
 // ---------------------------------------------------------------------------
@@ -87,12 +103,12 @@ export const greyColorNames = Object.freeze([
  * or appaloosa hides it.
  *
  * @param {Object} genotype
- * @param {number} genotypeHash - deterministic hash for subtype selection
+ * @param {{ general: number, leopard: number }} hashes - pick a grey, or a leopard pattern, without a roll
  * @param {(() => number)|null} [rng] - rolls the grey or the leopard pattern instead (new horses)
  * @param {number} [familyWhite] - a foal's family lean, for the leopard pattern
  * @returns {Object} { colorName, isGrey, isRoan, isAppaloosa, isWhite, hasTobiano, hasFrameOvero, hasSabino, hasSplash, isBrindle, isFemaleOnly }
  */
-function applyPatterns(genotype, genotypeHash, rng = null, familyWhite = 0) {
+function applyPatterns(genotype, hashes, rng = null, familyWhite = 0) {
   const result = {
     colorName: 'Unknown',
     isGrey: false,
@@ -138,15 +154,15 @@ function applyPatterns(genotype, genotypeHash, rng = null, familyWhite = 0) {
     const greyIndex =
       typeof rng === 'function'
         ? Math.min(greyColorNames.length - 1, Math.floor(rng() * greyColorNames.length))
-        : genotypeHash % greyColorNames.length;
+        : hashes.general % greyColorNames.length;
     result.colorName = greyColorNames[greyIndex];
   } else if (hasLP) {
     result.isAppaloosa = true;
-    const names = leopard.hasPattern1 ? appaloosaPatternNames : appaloosaMinimalNames;
+    // Without a roll the hash draws from the same table, for a family that leans neither way.
     result.colorName =
       typeof rng === 'function'
         ? drawLeopardName(leopard, familyWhite, rng)
-        : names[genotypeHash % names.length];
+        : drawLeopardName(leopard, 0, () => hashes.leopard / 2 ** 32);
   } else {
     result.colorName = dilutedColorName(genotype, result.isRoan);
   }
@@ -231,19 +247,23 @@ export function calculatePhenotype(genotype, shadeBias = null, shadeRng = null, 
     };
   }
 
-  // Deterministic hash from sorted genotype for subtype selection
-  const sortedKeys = Object.keys(genotype).sort();
-  const sortedGenotype = {};
-  for (const k of sortedKeys) {
-    sortedGenotype[k] = genotype[k];
-  }
-  const genotypeHash = djb2Hash(JSON.stringify(sortedGenotype));
+  // Deterministic hashes for whatever is not rolled. A leopard pattern and its shade take the hash
+  // of the genes with the leopard pairs in the usual order, so `lp/LP` reads as `LP/lp` does
+  // (Equoria-yew2m); every other pick keeps the hash of the genes as they are stored.
+  const genotypeHash = genotypeHashOf(genotype);
+  const leopardHash = genotypeHashOf(withUsualLeopardPairs(genotype));
 
   // 1. Name the color: base, dilutions and pattern overlays
-  const patterns = applyPatterns(genotype, genotypeHash, shadeRng, familyWhite);
+  const patterns = applyPatterns(
+    genotype,
+    { general: genotypeHash, leopard: leopardHash },
+    shadeRng,
+    familyWhite,
+  );
 
   // 2. Select shade; a color family's shade picks the owner's name (Bay + dark = Mahogany Bay)
-  const rolled = pickShade(patterns.colorName, shadeBias, genotypeHash, shadeRng);
+  const shadeHash = leopardPatternNames.includes(patterns.colorName) ? leopardHash : genotypeHash;
+  const rolled = pickShade(patterns.colorName, shadeBias, shadeHash, shadeRng);
   const { colorName, shade } = familyShadeName(
     patterns.colorName,
     rolled.shade,
@@ -271,8 +291,9 @@ export function calculatePhenotype(genotype, shadeBias = null, shadeRng = null, 
  * calculatePhenotype for a new horse of a breed: its shade is rolled by the breed's
  * shade weights (owner ruling q277, 2026-10-29: every breed rolls shades by its
  * stated odds; the genotype hash followed a breed's few common genotypes instead).
- * A foal's leopard pattern leans toward its family's amount of white (Q-DESK-1252), and
- * the lean, when there is one, is kept as `familyWhite` for the foal's own foals.
+ * A foal's leopard pattern leans toward its family's amount of white (Q-DESK-1252). The lean is
+ * kept as `leopardFamily` for the horse's own foals when its coat shows a pattern or its family
+ * leans; every other coat is stored without it.
  *
  * @param {Object} genotype
  * @param {Object|null} breedGeneticProfile
@@ -294,5 +315,9 @@ export function calculateBreedPhenotype(
     rng,
     familyWhite,
   );
-  return familyWhite === 0 ? phenotype : { ...phenotype, familyWhite };
+  const isDrawn = typeof rng === 'function';
+  if (isDrawn && (familyWhite !== 0 || leopardPatternNames.includes(phenotype.colorName))) {
+    return { ...phenotype, leopardFamily: familyRecord(familyWhite) };
+  }
+  return phenotype;
 }
