@@ -28,6 +28,8 @@
 -- gray keep their own categories, and no roan, dun, silver, champagne or leopard allele is allowed,
 -- so there is no Seal Brown Roan or Seal Dun. W20, which only adds white to the
 -- markings, is on 1 in 200 founders (0.005, one copy; Equoria-0nmvf, Q-DESK-969 A). No other dominant white is used.
+-- Splash White 1 (Equoria-bbxnj, Q-DESK-969 A): 3 of 82 tested Gypsy Cobs carry it (PMC9498372), so SW1/n is on 1 in 200
+-- founders (0.005), one copy only; the Gypsy Horse Association accepts every pattern. The coat keeps its own color name.
 -- Wild Bay has no shade weight (zero unless the low black-point pattern is sourced). Dark Chestnut
 -- never rolls on its own: the engine names the dark chestnut shade Dark or Liver by genotype, so the
 -- bead's 1.05 + 0.42 is one 0.21 weight. Looks only: genetics carry no health effect and no foal
@@ -57,7 +59,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "TO_Tobiano": ["to/to", "TO/to"],
     "O_FrameOvero": ["n/n"],
     "SB1_Sabino1": ["n/n", "SB1/n"],
-    "SW_SplashWhite": ["n/n"],
+    "SW_SplashWhite": ["n/n", "SW1/n"],
     "LP_LeopardComplex": ["lp/lp"],
     "PATN1_Pattern1": ["patn1/patn1"],
     "EDXW": ["n/n"],
@@ -80,7 +82,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "TO_Tobiano": {"to/to": 0.5, "TO/to": 0.5},
     "O_FrameOvero": {"n/n": 1.0},
     "SB1_Sabino1": {"n/n": 0.9, "SB1/n": 0.1},
-    "SW_SplashWhite": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 0.995, "SW1/n": 0.005},
     "LP_LeopardComplex": {"lp/lp": 1.0},
     "PATN1_Pattern1": {"patn1/patn1": 1.0},
     "EDXW": {"n/n": 1.0},

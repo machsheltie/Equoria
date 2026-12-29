@@ -1,8 +1,11 @@
 -- Equoria-6k2jc. Haase et al. (10.1371/journal.pgen.0030195) traced W3 to an Arabian
 -- family. Keep W3/w in allowedAlleles for foals of existing carriers only. The
--- documented Thoroughbred W2, W5 and linked W20+W22 lines have no approved founder odds.
+-- documented Thoroughbred W2 and linked W20+W22 lines have no approved founder odds.
 -- W20 alone (Equoria-0nmvf, Q-DESK-969 A): 35 of 69 tested Thoroughbreds carry it (PMC9498372), so W20/w rolls at
 -- 1 in 200 founders (0.005), one copy only. It adds white to the markings and never makes a white horse.
+-- W5, W22 and frame (Equoria-bbxnj, Q-DESK-969 A): each was found in tested Thoroughbreds (PMC9498372: 2, 2 and 5 of 69),
+-- so each is on 1 in 200 founders (0.005), one copy only. W5 and W22 make a Dominant White Sabino horse; W5 with W22, two
+-- copies of either and two copies of frame are bred again. The Jockey Club registers white horses and bars no pattern.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
@@ -40,13 +43,16 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "W_DominantWhite": [
       "w/w",
       "W3/w",
-      "W20/w"
+      "W20/w",
+      "W5/w",
+      "W22/w"
     ],
     "TO_Tobiano": [
       "to/to"
     ],
     "O_FrameOvero": [
-      "n/n"
+      "n/n",
+      "O/n"
     ],
     "SB1_Sabino1": [
       "n/n"
@@ -103,14 +109,17 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "rn/rn": 1
     },
     "W_DominantWhite": {
-      "w/w": 0.995,
-      "W20/w": 0.005
+      "w/w": 0.985,
+      "W20/w": 0.005,
+      "W5/w": 0.005,
+      "W22/w": 0.005
     },
     "TO_Tobiano": {
       "to/to": 1
     },
     "O_FrameOvero": {
-      "n/n": 1
+      "n/n": 0.995,
+      "O/n": 0.005
     },
     "SB1_Sabino1": {
       "n/n": 1

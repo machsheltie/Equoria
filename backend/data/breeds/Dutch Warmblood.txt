@@ -2,6 +2,8 @@
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
+-- Splash White 1 (Equoria-bbxnj, Q-DESK-969 A): 1 of 30 tested Dutch Warmbloods carries it (PMC9498372), so SW1/n is on 1 in 200
+-- founders (0.005), one copy only. The KWPN North America handbook (2021) names no color bar.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Dutch Warmblood', 'Dressage', $json${
   "allowedAlleles": {
@@ -49,7 +51,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n"
     ],
     "SW_SplashWhite": [
-      "n/n"
+      "n/n",
+      "SW1/n"
     ],
     "LP_LeopardComplex": [
       "lp/lp"
@@ -116,7 +119,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "n/n": 1
     },
     "SW_SplashWhite": {
-      "n/n": 1
+      "n/n": 0.995,
+      "SW1/n": 0.005
     },
     "LP_LeopardComplex": {
       "lp/lp": 1

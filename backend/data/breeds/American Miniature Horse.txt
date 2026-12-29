@@ -8,7 +8,7 @@
 -- (sums to 100, no unknown share, so nothing is spread). The loci roll independently and the overlays
 -- are solved in this order, each from the horses the earlier ones left: pinto (tobiano TO 0.12, frame
 -- overo O 0.05, sabino SB1 0.067; any one flag makes a horse pinto, and a pinto horse keeps its base
--- coat; splash white is not used, so no splash allele joins the roster), then gray (G/g 0.0769 of the
+-- coat; splash white has its own paragraph below and is not counted here), then gray (G/g 0.0769 of the
 -- rest, hides everything under it), leopard complex (LP/lp 0.125 of the rest, names the coat by
 -- pattern and hides base colour, dun, silver and roan), champagne (Ch/n), roan (Rn/rn), dun (D/nd2)
 -- and silver (Z/n, seen only on a non-chestnut base). What is left is the plain base mix: E/A roll
@@ -33,7 +33,7 @@
 -- Dominant White Sabino coat and leave every coat target above 1.25 percent short in proportion. Not
 -- changed (Dot: no breed-wide estimate, testing bias unknown): Sabino 1 stays 0.067 (6.0 percent of
 -- 416 tested carry it, so the old rate is inside the cohort figure), and Splash White 1 (17.1 percent of
--- 357 tested) remains absent. W20 (7.7 percent of 415 tested; Equoria-0nmvf, Q-DESK-969 A) is on 1 in 200
+-- 357 tested) is on 1 in 200 founders (SW1/n 0.005, one copy; Equoria-bbxnj, Q-DESK-969 A: never more). W20 (7.7 percent of 415 tested; Equoria-0nmvf, Q-DESK-969 A) is on 1 in 200
 -- founders (W20/w 0.005, one copy); it only adds white to the markings, so no coat share moves.
 --
 -- Looks only: genetics carry no health or dwarfism effect here (owner ruling), and no foal dies:
@@ -61,7 +61,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "TO_Tobiano": ["to/to", "TO/to", "TO/TO"],
     "O_FrameOvero": ["n/n", "O/n"],
     "SB1_Sabino1": ["n/n", "SB1/n"],
-    "SW_SplashWhite": ["n/n"],
+    "SW_SplashWhite": ["n/n", "SW1/n"],
     "LP_LeopardComplex": ["lp/lp", "LP/lp"],
     "PATN1_Pattern1": ["patn1/patn1", "PATN1/patn1"],
     "EDXW": ["n/n"],
@@ -85,7 +85,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "TO_Tobiano": {"to/to": 0.88, "TO/to": 0.11, "TO/TO": 0.01},
     "O_FrameOvero": {"n/n": 0.95, "O/n": 0.05},
     "SB1_Sabino1": {"n/n": 0.933, "SB1/n": 0.067},
-    "SW_SplashWhite": {"n/n": 1.0},
+    "SW_SplashWhite": {"n/n": 0.995, "SW1/n": 0.005},
     "LP_LeopardComplex": {"lp/lp": 0.875, "LP/lp": 0.125},
     "PATN1_Pattern1": {"patn1/patn1": 0.4, "PATN1/patn1": 0.6},
     "EDXW": {"n/n": 1.0},
