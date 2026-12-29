@@ -75,7 +75,7 @@ for (const screen of [
 
     const shot = async (place: string, heading: Locator) => {
       await expect(heading).toBeVisible({ timeout: 30000 });
-      await page.waitForLoadState('networkidle');
+      await page.waitForFunction(() => [...document.images].filter((i) => { const b = i.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight && b.width > 0; }).every((i) => i.complete), undefined, { timeout: 30000 });
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       await heading.evaluate((el) => {
         el.scrollIntoView({ block: 'center' });
