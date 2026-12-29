@@ -48,14 +48,16 @@ describe('shadesOnOffer', () => {
   });
 
   it('offers a grey only the greys with a finished picture', () => {
-    // The Alter Real has no White Grey picture; the Abaga has no grey picture at all.
+    // The Alter Real has all the greys painted; the Abaga and the Hackney Pony have none.
     expect(namesFor('Steel Grey', {}, 'Alter Real')).toEqual([
       'Dapple Grey',
       'Rose Grey',
+      'White Grey',
       'Fleabitten Grey',
       'Light Dapple Grey',
     ]);
     expect(namesFor('Steel Grey', {}, 'Abaga')).toEqual([]);
+    expect(namesFor('Steel Grey', {}, 'Hackney Pony')).toEqual([]);
   });
 
   it('offers a shade only with its picture', () => {
