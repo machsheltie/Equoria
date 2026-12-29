@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { onlineManager } from '@tanstack/react-query';
 import { server } from '@/test/msw/server';
-import { answerSearch, lastAsked, openCatalog, saleHorse } from './saleCatalogHarness';
+import { answerSearch, asked, lastAsked, openCatalog, saleHorse } from './saleCatalogHarness';
 
 const address = () => screen.getByTestId('address').textContent;
 const pageBox = () => screen.getByRole('textbox', { name: 'Page' });
@@ -196,6 +196,7 @@ describe('the pages', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(row).toBeInTheDocument();
     expect(list).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('heading', { name: '60 horses' })).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByRole('status')).toHaveTextContent('Looking for horses…');
     await waitFor(() => {
       release();
@@ -204,6 +205,29 @@ describe('the pages', () => {
     expect(screen.getByRole('list', { name: 'Horses' })).toHaveAttribute('aria-busy', 'false');
     expect(screen.getByRole('list', { name: 'Horses' }).scrollTop).toBe(0);
     expect(screen.getByRole('status')).toHaveTextContent('60 horses, page 2 of 2');
+  });
+});
+
+describe('a slow new search', () => {
+  it('marks the count of the search before busy, as its horses are', async () => {
+    let answer = () => undefined as void;
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    answerSearch(async (query) => {
+      if (query.get('sort') !== 'priceAsc') return { total: 185389 };
+      await answered;
+      return { total: 12 };
+    });
+    openCatalog();
+    const count = await screen.findByRole('heading', { name: '185,389 horses' });
+    expect(count).toHaveAttribute('aria-busy', 'false');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Order' }), {
+      target: { value: 'priceAsc' },
+    });
+    await waitFor(() => expect(count).toHaveAttribute('aria-busy', 'true'));
+    expect(screen.getByRole('list', { name: 'Horses' })).toHaveAttribute('aria-busy', 'true');
+    answer();
+    await waitFor(() => expect(count).toHaveTextContent('12 horses'));
+    expect(count).toHaveAttribute('aria-busy', 'false');
   });
 });
 
@@ -252,6 +276,62 @@ describe('with no connection', () => {
     answerSearch({ horses: [saleHorse({ name: 'Elegant Beauty' })] });
     await user.click(within(trouble).getByRole('button', { name: 'Try again' }));
     await rowOf('Elegant Beauty');
+  });
+
+  // As the app does: a connection error is tried again a few times, over seconds.
+  const appRetries = { retry: 3, retryDelay: 60_000 };
+  const again = () => screen.findByRole('button', { name: 'Try again' });
+
+  it('Try again reads the book at once, though the next try by itself is far off', async () => {
+    const user = userEvent.setup();
+    loseConnection();
+    openCatalog('', appRetries);
+    await findTrouble();
+    answerSearch({ horses: [saleHorse({ name: 'Elegant Beauty' })] });
+    await user.click(await again());
+    await rowOf('Elegant Beauty');
+    expect(asked).toHaveLength(1);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['while it still tries', appRetries],
+    ['after the last try', { retry: false }],
+  ])('keeps the keyboard in the book when Next fails, %s', async (_, queries) => {
+    const user = userEvent.setup();
+    answerSearch({ horses: [saleHorse({ name: 'Page One' })], total: 90 });
+    openCatalog('', queries);
+    await rowOf('Page One');
+    loseConnection();
+    screen.getByRole('button', { name: 'Next' }).focus();
+    await user.keyboard('{Enter}');
+    await findTrouble();
+    expect(await again()).toHaveFocus();
+
+    // Still no connection: the keyboard comes back to the button.
+    await user.keyboard('{Enter}');
+    await waitFor(async () => expect(await again()).toHaveFocus());
+
+    answerSearch({ horses: [saleHorse({ name: 'Page Two' })], total: 90 });
+    await user.keyboard('{Enter}');
+    await rowOf('Page Two');
+    expect(screen.getByRole('heading', { name: '90 horses' })).toHaveFocus();
+  });
+
+  it('does not take the keyboard from a player who is elsewhere', async () => {
+    answerSearch({ horses: [saleHorse({ name: 'Page One' })], total: 90 });
+    openCatalog();
+    await rowOf('Page One');
+    loseConnection();
+    const order = screen.getByRole('combobox', { name: 'Order' });
+    order.focus();
+    fireEvent.change(order, { target: { value: 'priceAsc' } });
+    await findTrouble();
+    expect(order).toHaveFocus();
+    act(() => order.blur());
+    fireEvent.click(await again());
+    await findTrouble();
+    expect(document.body).toHaveFocus();
   });
 
   it('says that the coat colors could not be read', async () => {

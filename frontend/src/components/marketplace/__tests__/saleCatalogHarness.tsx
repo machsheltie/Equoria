@@ -47,7 +47,9 @@ export interface Answer {
 }
 
 /** Answers the search as the server does: the page asked for, 30 horses to a page. */
-export function answerSearch(answer: Answer | ((query: URLSearchParams) => Answer) = {}) {
+export function answerSearch(
+  answer: Answer | ((query: URLSearchParams) => Answer | Promise<Answer>) = {}
+) {
   asked.length = 0;
   server.use(
     http.get('*/api/v1/breeds', () =>
@@ -62,11 +64,11 @@ export function answerSearch(answer: Answer | ((query: URLSearchParams) => Answe
     http.get('*/api/v1/marketplace/colors', () =>
       HttpResponse.json({ success: true, data: ['Red Chestnut', 'Standard Bay'] })
     ),
-    http.get('*/api/v1/marketplace/search', ({ request }) => {
+    http.get('*/api/v1/marketplace/search', async ({ request }) => {
       const query = new URL(request.url).searchParams;
       asked.push(query);
       const { horses = [saleHorse()], total = horses.length } =
-        typeof answer === 'function' ? answer(query) : answer;
+        typeof answer === 'function' ? await answer(query) : answer;
       const limit = Number(query.get('limit'));
       return HttpResponse.json({
         success: true,

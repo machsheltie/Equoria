@@ -242,6 +242,22 @@ describe.each([
     await expectAll('?find=Moon&sex=Mare', 'Moon', '');
   });
 
+  it.each(['Next', 'Prev'])('%s opens the first page of the words, not another', async (name) => {
+    openCatalog('?page=3');
+    await screen.findByRole('button', { name });
+    type(findBox(), 'Storm');
+    tap(press(name));
+    await expectAll('?find=Storm', 'Storm', '');
+    expect(lastAsked().get('page')).toBe('1');
+  });
+
+  it('Next after a choice opens the first page of the choice', async () => {
+    openCatalog('?page=3');
+    await screen.findByRole('button', { name: 'Next' });
+    tap(press('For sale'), press('Next'));
+    await expectAll('?atStud=0', '', '');
+  });
+
   it('More filters does not lose the limit that was just typed', async () => {
     openCatalog('?atStud=0');
     type(capBox()!, '4000');
@@ -253,6 +269,25 @@ describe.each([
     fireEvent.click(refine.getByRole('button', { name: 'See horses' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expectAll('?atStud=0&minAge=3&maxPrice=4000', '', '4000');
+  });
+});
+
+describe('the step back from a page past the end', () => {
+  it('leaves words that still wait as they are, and they start at page 1', async () => {
+    let answer = () => undefined as void;
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    answerSearch(async () => {
+      await answered;
+      return { total: 61 };
+    });
+    openCatalog('?page=9');
+    await waitFor(() => expect(asked).toHaveLength(1));
+    fireEvent.change(findBox(), { target: { value: 'Storm ' } });
+    answer();
+    await waitFor(() => expect(address()).toBe('?page=3'));
+    expect(findBox()).toHaveValue('Storm ');
+    await waitFor(() => expect(address()).toBe('?find=Storm'));
+    expect(findBox()).toHaveValue('Storm ');
   });
 });
 
