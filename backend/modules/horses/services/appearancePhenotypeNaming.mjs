@@ -34,6 +34,9 @@
  *     horse's roll, consumed as the live engine consumes it (a family shade takes
  *     none). The individual seed only picks a shade when nothing is rolled, and
  *     one of two names for an explicit shade.
+ *   - Equoria-yew2m: a leopard name always fits the horse's copies of LP and PATN1
+ *     (leopardPattern.mjs is the only table), and `options.familyWhite` is a new
+ *     foal's family lean, used as the live engine uses it.
  *
  * Pure: no database access, never throws.
  */
@@ -52,13 +55,8 @@ import {
   spottedDominantWhiteAlleles,
 } from './coatColorNaming.mjs';
 import { selectShade } from './coatShade.mjs';
-import { leopardGenes } from './leopardPattern.mjs';
-import {
-  appaloosaMinimalNames,
-  appaloosaPatternNames,
-  calculatePhenotype,
-  greyColorNames,
-} from './phenotypeCalculationService.mjs';
+import { drawLeopardName, leopardGenes } from './leopardPattern.mjs';
+import { calculatePhenotype, greyColorNames } from './phenotypeCalculationService.mjs';
 import {
   bayProfileClassifierVersion,
   buildBayAppearanceProfile,
@@ -256,26 +254,37 @@ function resolveExplicitFamilyShade(familyName, explicitShade, bayDistributionCl
   return { colorName: mapped.colorName, shadeKey: explicitShade };
 }
 
+/** The copies of LP in the genome record, 0 to 2. */
+const leopardCopiesOf = ({ variants }) =>
+  Math.min(
+    2,
+    (variants ?? []).reduce((sum, { copies }) => sum + (copies ?? 0), 0),
+  );
+
 /**
  * A grey or appaloosa name and shade, exactly as the live engine gives them. Its
- * genotype reading decides; when it does not read the horse as grey (or this
- * appaloosa pattern), the hash picks both and nothing more is rolled.
+ * genotype reading decides; when it does not read the horse as grey (or not with
+ * these leopard genes), the hash picks both and nothing more is rolled.
  */
 function resolveOverlayNameAndShade(
-  { isGrey, hasPattern1 },
+  { isGrey, leopard },
   colorGenotype,
-  { shadeBias, shadeRng, hash },
+  { shadeBias, shadeRng, familyWhite, hash },
 ) {
-  const live = calculatePhenotype(colorGenotype, shadeBias, shadeRng);
+  const live = calculatePhenotype(colorGenotype, shadeBias, shadeRng, familyWhite);
+  const read = leopardGenes(colorGenotype);
   const readAlike = isGrey
     ? live.isGrey
-    : live.isAppaloosa && !live.isGrey && leopardGenes(colorGenotype).hasPattern1 === hasPattern1;
+    : live.isAppaloosa &&
+      !live.isGrey &&
+      read.lpCopies === leopard.lpCopies &&
+      read.hasPattern1 === leopard.hasPattern1;
   if (readAlike) {
     return { colorName: live.colorName, shade: live.shade };
   }
-  const appaloosaNames = hasPattern1 ? appaloosaPatternNames : appaloosaMinimalNames;
-  const names = isGrey ? greyColorNames : appaloosaNames;
-  const colorName = names[hash % names.length];
+  const colorName = isGrey
+    ? greyColorNames[hash % greyColorNames.length]
+    : drawLeopardName(leopard, 0, () => hash / 2 ** 32);
   return { colorName, shade: selectShade(colorName, shadeBias, hash) };
 }
 
@@ -312,6 +321,7 @@ export function resolveMolecularPhenotypeName(
     const hash = stableHashUint32(seed);
     const shadeBias = isPlainObject(safeOptions.shadeBias) ? safeOptions.shadeBias : null;
     const shadeRng = typeof safeOptions.shadeRng === 'function' ? safeOptions.shadeRng : null;
+    const familyWhite = Number.isFinite(safeOptions.familyWhite) ? safeOptions.familyWhite : 0;
 
     // Equoria-8xxnf.9: the stored pigment axes (explicit shadeAxes still win).
     const pigmentScores =
@@ -362,7 +372,11 @@ export function resolveMolecularPhenotypeName(
     const dominantWhiteName = resolveMolecularDominantWhiteName(patterns.dominantWhite);
     const isWhite = dominantWhiteName !== null;
     const isGrey = gray.present === true;
-    const isAppaloosa = patterns.leopardComplex.present === true;
+    const leopard = {
+      lpCopies: leopardCopiesOf(patterns.leopardComplex),
+      hasPattern1: patterns.patternOne.present === true,
+    };
+    const isAppaloosa = leopard.lpCopies > 0;
     const isRoan = patterns.classicRoan.present === true && !isWhite && !isGrey && !isAppaloosa;
     const isBrindle = patterns.brindle.present === true && !isWhite;
 
@@ -435,11 +449,12 @@ export function resolveMolecularPhenotypeName(
     let baseColorName = underlyingColorName;
     let shade = 'standard';
     if ((isGrey || isAppaloosa) && !isWhite && !isBrindle) {
-      const overlay = resolveOverlayNameAndShade(
-        { isGrey, hasPattern1: patterns.patternOne.present === true },
-        source.colorGenotype,
-        { shadeBias, shadeRng, hash },
-      );
+      const overlay = resolveOverlayNameAndShade({ isGrey, leopard }, source.colorGenotype, {
+        shadeBias,
+        shadeRng,
+        familyWhite,
+        hash,
+      });
       baseColorName = overlay.colorName;
       shade = overlay.shade;
     } else if (isWhite || isBrindle || !Object.hasOwn(familyShadeNames, familyOrDilutedName)) {
@@ -447,8 +462,8 @@ export function resolveMolecularPhenotypeName(
         baseColorName = dominantWhiteName;
       } else if (isBrindle) {
         baseColorName = 'Brindle';
-        if (isGrey && shadeRng) {
-          shadeRng(); // the live engine rolls the grey name before brindle hides it
+        if ((isGrey || isAppaloosa) && shadeRng) {
+          shadeRng(); // the live engine rolls the grey or leopard name before brindle hides it
         }
       }
       shade = selectShade(baseColorName, shadeBias, hash, shadeRng);
@@ -516,7 +531,8 @@ export function resolveMolecularPhenotypeName(
             variant => variant.variantId === 'KIT_W20' && variant.copies > 0,
           ),
           hasEdenWhite: patterns.edenWhite.present === true,
-          hasPatternOne: patterns.patternOne.present === true,
+          hasPatternOne: leopard.hasPattern1,
+          leopardCopies: leopard.lpCopies,
         },
         continuousAxes: vectorAxes,
         pigmentVector,

@@ -10,12 +10,8 @@
  * Pure: no database access, never throws.
  */
 
-import {
-  appaloosaMinimalNames,
-  appaloosaPatternNames,
-  calculatePhenotype,
-  greyColorNames,
-} from './phenotypeCalculationService.mjs';
+import { leopardGenes, leopardNameFits, leopardPatternNames } from './leopardPattern.mjs';
+import { calculatePhenotype, greyColorNames } from './phenotypeCalculationService.mjs';
 import {
   resolveMolecularPhenotypeName,
   resolveOrdinaryBayFounderName,
@@ -23,8 +19,6 @@ import {
 import { familyShadeNames } from './coatColorNaming.mjs';
 
 const greySet = new Set(greyColorNames);
-const appaloosaFullSet = new Set(appaloosaPatternNames);
-const appaloosaMinimalSet = new Set(appaloosaMinimalNames);
 const darkChestnutSet = new Set(['Dark Chestnut', 'Liver Chestnut']);
 
 function isPlainObject(value) {
@@ -50,8 +44,10 @@ function isSameSubtypePool(live, molecularPhenotype, family, explicitShade) {
     !live.isBrindle &&
     !molecularPhenotype.patterns.isBrindle
   ) {
-    const pool = molecularPhenotype.patterns.hasPatternOne ? appaloosaFullSet : appaloosaMinimalSet;
-    return pool.has(liveName) && pool.has(molName);
+    const { leopardCopies } = molecularPhenotype.patterns;
+    return [liveName, molName].every(
+      name => leopardPatternNames.includes(name) && leopardNameFits(name, leopardCopies),
+    );
   }
   if (family === 'Chestnut' && explicitShade === 'dark') {
     return darkChestnutSet.has(liveName) && darkChestnutSet.has(molName);
@@ -72,6 +68,35 @@ function matchesLiveWithGenotypePatch(
     adjustedLive.colorName === molecularPhenotype.baseColorName ||
     isSameSubtypePool(adjustedLive, molecularPhenotype, family, explicitShade)
   );
+}
+
+/**
+ * The first comparison of one horse's two names. Each is checked against its own reading of the
+ * genes before the two are compared, so two engines with the same fault are not a match
+ * (Equoria-yew2m).
+ *
+ * @returns {{ outcome: string, reason: string|null }|null} null when the names differ
+ */
+export function compareNames({
+  colorGenotype,
+  live,
+  molecular,
+  family = null,
+  explicitShade = null,
+}) {
+  if (
+    !leopardNameFits(live.colorName, leopardGenes(colorGenotype).lpCopies) ||
+    !leopardNameFits(molecular.baseColorName, molecular.patterns.leopardCopies)
+  ) {
+    return { outcome: 'unexpectedMismatch', reason: 'leopardNameDoesNotFit' };
+  }
+  if (
+    molecular.baseColorName === live.colorName ||
+    isSameSubtypePool(live, molecular, family, explicitShade)
+  ) {
+    return { outcome: 'match', reason: null };
+  }
+  return null;
 }
 
 /**
@@ -113,16 +138,15 @@ export function auditMolecularPhenotypeNaming(input = {}) {
       molecularName: phenotype.baseColorName,
     };
   }
-  if (
-    phenotype.baseColorName === live.colorName ||
-    isSameSubtypePool(live, phenotype, family, explicitShade)
-  ) {
-    return {
-      outcome: 'match',
-      reason: null,
-      liveName: live.colorName,
-      molecularName: phenotype.baseColorName,
-    };
+  const compared = compareNames({
+    colorGenotype,
+    live,
+    molecular: phenotype,
+    family,
+    explicitShade,
+  });
+  if (compared) {
+    return { ...compared, liveName: live.colorName, molecularName: phenotype.baseColorName };
   }
   // Verified counterfactual gap 1: heterozygous M/N mushroom is recessive (Mu/Mu) in molecular.
   const mPair = colorGenotype?.MFSD12_Mushroom;

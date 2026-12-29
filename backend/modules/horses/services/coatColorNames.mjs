@@ -5,18 +5,14 @@
  * every coat color in the game. Every horse's color comes from calculatePhenotype,
  * so the list is derived from it rather than typed out a second time: each
  * dilution combination on each base color, each with and without roan, plus the
- * hash-chosen grey and appaloosa names and the dominant white and brindle
+ * grey and appaloosa names and the dominant white and brindle
  * overrides. A color family (Bay, Chestnut...) is listed as each of its owner
  * names (Standard Bay, Mahogany Bay...), never as the family word (Equoria-7woyj).
  * 'Unknown' (no color genetics) is not a coat color and is left out.
  */
 import { familyShadeNames } from './coatColorNaming.mjs';
-import {
-  appaloosaMinimalNames,
-  appaloosaPatternNames,
-  calculatePhenotype,
-  greyColorNames,
-} from './phenotypeCalculationService.mjs';
+import { leopardPatternNames } from './leopardPattern.mjs';
+import { calculatePhenotype, greyColorNames } from './phenotypeCalculationService.mjs';
 
 // One allele pair per state each locus can be in, as calculatePhenotype reads them.
 const bases = [
@@ -47,7 +43,7 @@ function* genotypes() {
 }
 
 function buildCoatColorNames() {
-  const names = new Set([...greyColorNames, ...appaloosaPatternNames, ...appaloosaMinimalNames]);
+  const names = new Set([...greyColorNames, ...leopardPatternNames]);
   for (const genotype of genotypes()) {
     names.add(calculatePhenotype(genotype).colorName);
   }
