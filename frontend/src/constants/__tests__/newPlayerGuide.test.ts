@@ -460,6 +460,34 @@ describe('NEW_PLAYER_GUIDE horse rulings of 2026-10-28', () => {
     expect(breeding).toContain('A foal of a gaited breed is always born **Gaited**.');
   });
 
+  // Old contract: "Each missed day adds a small chance of a negative trait."
+  // Owner rulings BF-13 / BF-13-FINAL (2026-12-04) and 2026-10-29 (no odds):
+  // missed pregnancy feeding days never cause a negative trait (Fragile comes
+  // from inbreeding only); a missed day counts for nothing toward inheriting
+  // positive traits and loses the extra birth stats for feeding all 7 days.
+  // A mare in Fair or Bad health at foaling scales negative-trait rolls from
+  // parents or inbreeding.
+  it('describes pregnancy feeding, missed days and mare health accurately without odds (Equoria-0covc)', () => {
+    const pregnancy = blocksOf('breeding')
+      .flatMap(textOf)
+      .find((text) => text.startsWith('**Pregnancy lasts 7 days.**'));
+
+    expect(pregnancy).toBeDefined();
+    expect(joined).not.toMatch(/missed day adds a small chance of a negative trait/i);
+    expect(joined).not.toMatch(/missed day.*adds.*negative trait/i);
+    expect(pregnancy).toContain("inherit its parents' positive traits");
+    expect(pregnancy).toContain('all 7 days also earns extra birth stats');
+    expect(pregnancy).toContain('A missed day never causes a negative trait');
+    expect(pregnancy).toContain('counts for nothing toward positive traits');
+    expect(pregnancy).toContain('loses those extra birth stats');
+    expect(pregnancy).toContain(
+      'A mare in Fair or Bad health when she foals makes a negative trait from the parents or inbreeding more likely.'
+    );
+    expect(pregnancy).not.toContain('also makes a negative trait more likely');
+    // Owner ruling 2026-10-29: no odds or percentage figures in the pregnancy copy.
+    expect(pregnancy).not.toMatch(/%|×|\d+\.\d+|\bodds\b/i);
+  });
+
   it('says Horse Trader horses arrive Excellent and fed with one to five hidden traits (Equoria-fd3f2, i366a)', () => {
     expect(joined).toContain('They arrive in Excellent health and fully fed');
     expect(joined).toContain('between one and five hidden traits');

@@ -32,7 +32,7 @@ export const guideSectionsWorld: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
-        text: "**Pregnancy lasts 7 days.** A mare bred on one day foals in the nightly run 7 days later. Feed her every day while she's in foal: each feeding counts toward her foal's chance of a positive trait, and better feed counts for more. Each missed day adds a small chance of a negative trait. A mare in Fair or Bad health when she foals also makes a negative trait more likely.",
+        text: "**Pregnancy lasts 7 days.** A mare bred on one day foals in the nightly run 7 days later. Feed her every day while she's in foal: better feed helps her foal inherit its parents' positive traits, and feeding her on all 7 days also earns extra birth stats, with better feed counting for more. A missed day never causes a negative trait; it counts for nothing toward positive traits and loses those extra birth stats. A mare in Fair or Bad health when she foals makes a negative trait from the parents or inbreeding more likely.",
       },
       {
         kind: 'paragraph',
