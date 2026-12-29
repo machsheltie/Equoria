@@ -4,7 +4,7 @@
  */
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router';
@@ -293,11 +293,23 @@ describe('a stallion at stud', () => {
     answerStud(409);
     const { user } = await openRing([{ ...stallion, stud: { mode: 'public', fee: 500 } }]);
     await user.click(screen.getByRole('button', { name: 'Breed · 500 EQ' }));
-    await user.selectOptions(await screen.findByLabelText('Choose one of your mares'), '11');
+    const list = await screen.findByLabelText('Choose one of your mares');
+    await user.selectOptions(list, '11');
+    // A browser takes the keyboard's place from a disabled list; jsdom does not.
+    await waitFor(() => expect(list).toBeDisabled());
+    act(() => list.blur());
+    expect(document.body).toHaveFocus();
     expect(await screen.findByText(/stud terms or your mare changed/)).toBeInTheDocument();
-    const list = screen.getByLabelText('Choose one of your mares');
     expect(list).toBeEnabled();
     expect(list).toHaveFocus();
+  });
+
+  it('puts the keyboard on the mare once she is accepted', async () => {
+    answerStud();
+    const { user } = await openRing([stallion]);
+    await user.click(screen.getByRole('button', { name: 'Request · 500 EQ' }));
+    await user.selectOptions(await screen.findByLabelText('Choose one of your mares'), '11');
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Open Wren' })).toHaveFocus());
   });
 
   it("keeps the horse page's words for the player's own stallion, free", async () => {
