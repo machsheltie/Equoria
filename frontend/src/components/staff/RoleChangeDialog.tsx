@@ -101,7 +101,8 @@ export function RoleChangeDialog({ change, onClose, onChanged }: RoleChangeDialo
         }}
       >
         <GameDialogHeader>
-          <GameDialogTitle>
+          {/* The dialog is outside the Office page, so it needs its own wrap for a long username. */}
+          <GameDialogTitle className="max-sm:[overflow-wrap:anywhere]">
             {toRole === 'admin' && `Make ${member.username} an admin?`}
             {toRole === 'moderator' && `Make ${member.username} a moderator?`}
             {toRole === 'user' && `Revoke ${member.username}'s moderator role?`}
