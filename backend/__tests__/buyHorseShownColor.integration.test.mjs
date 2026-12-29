@@ -13,15 +13,28 @@
 import { describe, it, expect, afterAll, afterEach } from '@jest/globals';
 
 import prisma from '../../packages/database/prismaClient.mjs';
+import { createBarrierClient, raceBehindLock } from './helpers/rowLockBarrier.mjs';
 import { buy as buyShade, post, shadeShop } from '../modules/horses/__tests__/shadePurchaseTestUtils.mjs';
 import { __TESTING_ONLY_setMarketplaceRaceBarrier as setRaceBarrier } from '../modules/marketplace/services/marketplaceRaceBarrier.mjs';
 
 const shop = shadeShop('TestFixture-li9s45c');
 const price = 400;
 const listed = { forSale: true, salePrice: price };
+const lockHolder = createBarrierClient();
+
+/** The two refusals a buyer can get when the horse is not sold. Only the first is about its color. */
+const colorChanged = {
+  success: false,
+  code: 'colorChanged',
+  message: 'This horse has changed color. Reload the page to see it as it is now.',
+};
+const listingChanged = { success: false, message: 'This listing changed before your purchase completed' };
 
 afterEach(() => setRaceBarrier(null));
-afterAll(() => shop.cleanUp(), 60000);
+afterAll(async () => {
+  await lockHolder.$disconnect();
+  await shop.cleanUp();
+}, 60000);
 
 const buyHorse = (buyer, horse, body) => post(buyer, `/marketplace/buy/${horse.id}`, body);
 
@@ -35,13 +48,25 @@ async function seenBy(buyer, horse) {
   return { price: row.sale.price, color: row.color };
 }
 
-/** Off the market, another shade, and back on it. */
-async function relistInShade(seller, horse, colorName, newPrice = price) {
+async function takeOff(seller, horse) {
   const off = await post(seller, `/marketplace/list/${horse.id}`, undefined, { method: 'delete' });
   expect(off.status).toBe(200);
-  expect((await buyShade(seller, horse.id, colorName)).status).toBe(200);
+}
+
+async function putOn(seller, horse, newPrice = price) {
   const on = await post(seller, '/marketplace/list', { horseId: horse.id, price: newPrice });
   expect(on.status).toBe(200);
+}
+
+async function giveShade(seller, horse, colorName) {
+  expect((await buyShade(seller, horse.id, colorName)).status).toBe(200);
+}
+
+/** Off the market, another shade, and back on it. */
+async function relistInShade(seller, horse, colorName, newPrice = price) {
+  await takeOff(seller, horse);
+  await giveShade(seller, horse, colorName);
+  await putOn(seller, horse, newPrice);
 }
 
 async function goldenBayForSale() {
@@ -132,7 +157,59 @@ describe('a horse that got another shade after the buyer looked', () => {
       () => relistInShade(seller, horse, 'Copper Bay'),
     );
     expect(answer.status).toBe(409);
+    expect(answer.body).toEqual(colorChanged);
     await expectNotSold({ seller, buyer, horse }, 'Copper Bay');
+  });
+
+  it('is sold when it got its shown shade back during the purchase', async () => {
+    const { seller, buyer, horse } = await goldenBayForSale();
+    const answer = await whileBuying(
+      buyer,
+      () => buyHorse(buyer, horse, { price, color: 'Golden Bay' }),
+      async () => {
+        await relistInShade(seller, horse, 'Copper Bay');
+        await relistInShade(seller, horse, 'Golden Bay');
+      },
+    );
+    expect(answer.status).toBe(200);
+    expect(await coins(buyer)).toBe(1000 - price);
+  });
+});
+
+describe('a purchase refused because something else about the listing changed meanwhile', () => {
+  it.each([
+    ['taken off the market', takeOff],
+    [
+      'taken off the market and given another shade, not listed again',
+      async (seller, horse) => {
+        await takeOff(seller, horse);
+        await giveShade(seller, horse, 'Copper Bay');
+      },
+    ],
+    [
+      'listed again at another price',
+      async (seller, horse) => {
+        await takeOff(seller, horse);
+        await putOn(seller, horse, 500);
+      },
+    ],
+    [
+      'sold to someone else',
+      async (_seller, horse) => {
+        const other = await shop.player(0, 1000);
+        expect((await buyHorse(other, horse, { price, color: 'Golden Bay' })).status).toBe(200);
+      },
+    ],
+  ])('%s: the answer says nothing of a color', async (_what, meanwhile) => {
+    const { seller, buyer, horse } = await goldenBayForSale();
+    const answer = await whileBuying(
+      buyer,
+      () => buyHorse(buyer, horse, { price, color: 'Golden Bay' }),
+      () => meanwhile(seller, horse),
+    );
+    expect(answer.status).toBe(409);
+    expect(answer.body).toEqual(listingChanged);
+    expect(await coins(buyer)).toBe(1000);
   });
 });
 
@@ -144,6 +221,53 @@ describe('a purchase that does not say which color it saw (a page opened before 
     expect(answer.status).toBe(409);
     expect(answer.body.code).toBe('colorChanged');
     await expectNotSold({ seller, buyer, horse }, 'Copper Bay');
+  });
+
+  it('is refused when the horse got another shade and its first one back during the purchase', async () => {
+    const { seller, buyer, horse } = await goldenBayForSale();
+    const answer = await whileBuying(
+      buyer,
+      () => buyHorse(buyer, horse, { price }),
+      async () => {
+        await relistInShade(seller, horse, 'Copper Bay');
+        await relistInShade(seller, horse, 'Golden Bay');
+      },
+    );
+    expect(answer.status).toBe(409);
+    expect(answer.body).toEqual(colorChanged);
+    await expectNotSold({ seller, buyer, horse }, 'Golden Bay');
+  });
+
+  // A condition inside the claim's own UPDATE would miss this: after a wait for the row, PostgreSQL
+  // reads the horse again but other tables as they were when the statement began.
+  it('is refused when the birth shade is kept while the purchase waits for the horse', async () => {
+    const { seller, buyer, horse } = await goldenBayForSale();
+    const [answer] = await raceBehindLock(
+      lockHolder,
+      async tx => {
+        await tx.horse.update({ where: { id: horse.id }, data: { forSale: true } });
+        await tx.horseBirthShade.create({
+          data: { horseId: horse.id, colorName: 'Golden Bay', shade: 'standard' },
+        });
+      },
+      [() => buyHorse(buyer, horse, { price })],
+    );
+    expect(answer.status).toBe(409);
+    expect(answer.body).toEqual(colorChanged);
+    await expectNotSold({ seller, buyer, horse }, 'Golden Bay');
+  });
+
+  it('is served when the horse was only listed again during the purchase', async () => {
+    const { seller, buyer, horse } = await goldenBayForSale();
+    const answer = await whileBuying(
+      buyer,
+      () => buyHorse(buyer, horse, { price }),
+      async () => {
+        await takeOff(seller, horse);
+        await putOn(seller, horse);
+      },
+    );
+    expect(answer.status).toBe(200);
   });
 
   it('is served for a horse that still has the shade it was born with', async () => {
