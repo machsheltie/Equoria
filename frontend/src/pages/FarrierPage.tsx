@@ -165,6 +165,8 @@ const FarrierPage: React.FC = () => {
               }))}
               initialHorseId={linkedHorseId}
               pending={shoeingServiceId === service.id}
+              // One shoeing at a time: a second would lose the first one's answer.
+              waiting={shoe.isPending && shoeingServiceId !== service.id}
               onConfirm={(horseId) => handleShoe(service, horseId)}
               confirmation={mine?.confirmation}
               failure={mine?.failure}

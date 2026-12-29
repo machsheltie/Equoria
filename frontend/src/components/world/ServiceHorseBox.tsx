@@ -40,7 +40,10 @@ interface ServiceHorseBoxProps {
   horses: ServiceHorseOption[];
   /** Horse to start with, from a link; ignored unless it is listed and available. */
   initialHorseId?: number;
+  /** This service is being bought now. */
   pending: boolean;
+  /** Another service on the page is being bought: this one waits its turn. */
+  waiting?: boolean;
   /** The horse chosen, and the price the button showed when it was pressed. */
   onConfirm: (_horseId: number, _shownCost: number) => void;
   /** Confirmation for the last purchase, shown under the button. */
@@ -60,6 +63,7 @@ export const ServiceHorseBox: React.FC<ServiceHorseBoxProps> = ({
   horses,
   initialHorseId,
   pending,
+  waiting = false,
   onConfirm,
   confirmation,
   failure,
@@ -135,8 +139,10 @@ export const ServiceHorseBox: React.FC<ServiceHorseBoxProps> = ({
       <Button
         type="button"
         className="w-full mt-4"
-        disabled={selected === '' || pending}
+        disabled={selected === '' || waiting}
         pending={pending}
+        // The keyboard stays here while the purchase runs and if it is refused (Equoria-pwx0m).
+        keepFocusWhilePending
         onClick={() => selected !== '' && onConfirm(Number(selected), shownCost)}
         data-testid={`service-confirm-${serviceId}`}
         data-onboarding-target={onboardingTarget}

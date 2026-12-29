@@ -202,6 +202,8 @@ const VeterinarianPage: React.FC = () => {
               horses={options}
               initialHorseId={linkedHorseId}
               pending={bookingServiceId === service.id}
+              // One booking at a time: a second would lose the first one's answer.
+              waiting={book.isPending && bookingServiceId !== service.id}
               onConfirm={(horseId, shownCost) => handleBook(service, horseId, shownCost)}
               confirmation={mine?.confirmation}
               failure={mine?.failure}
