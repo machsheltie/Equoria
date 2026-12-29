@@ -693,12 +693,12 @@ jobs:
     timeout-minutes: 15
     # Equoria-zstml: no needs. A lint failure must not skip the suite.
     # Equoria-orvio: one job ran out of its 15 minutes, so Vitest deals the test
-    # files out over six. Add a shard when one passes about 8 minutes. The
+    # files out over seven. Add a shard when one passes about 8 minutes. The
     # list below and the count in frontend-tests' shard check change together.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7]
 
     steps:
       - uses: actions/checkout@v6
@@ -828,7 +828,7 @@ jobs:
           SHARD_RESULT: ${{ needs.frontend-tests-shard.result }}
         run: >-
           node scripts/check-frontend-shards.mjs
-          frontend/vitest-blobs 6 frontend/vitest-shard-files
+          frontend/vitest-blobs 7 frontend/vitest-shard-files
 
       - name: Install root dependencies
         run: npm ci --no-audit --no-fund

@@ -52,7 +52,7 @@ steps. A branch other than `master` is pushed untested, and the hook says so.
 | Check                                | Laptop, `.husky/pre-push`                                                                                                                          | GitHub Actions, every push to `master` and every PR                          |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | Backend Jest                         | Not run: `master` needs GitHub's passing result for this commit. With `EQUORIA_CHANGED_TESTS=local`: related test files only, serial, capped at 30 | Whole suite, 18 shards (`test.yml` Backend Tests) + Coverage Gate            |
-| Frontend Vitest                      | The same; with `local`: 2 workers, capped at 40                                                                                                    | Whole suite with coverage, 6 shards (`test.yml` Frontend Tests)              |
+| Frontend Vitest                      | The same; with `local`: 2 workers, capped at 40                                                                                                    | Whole suite with coverage, 7 shards (`test.yml` Frontend Tests)              |
 | ESLint + Prettier                    | Changed backend/frontend files only, CI's rules                                                                                                    | Whole tree (`test.yml` Lint & Format; Doctrine Gate's lint-and-format check) |
 | Typecheck                            | Not run                                                                                                                                            | `tsc` inside the frontend build (`ci-cd.yml` Build Validation)               |
 | Doctrine checks                      | `run-all.sh --fast`: all but the whole-tree lint check (~45s)                                                                                      | `run-all.sh`, every check (`doctrine-gate.yml`)                              |
@@ -419,10 +419,11 @@ letters fall in; shards 4, 5, 6 and 7 have the most room
 (Equoria-cecf7 predictions). Eighteen shards run eight at a
 time (Equoria-2rtli; two before). The repository is public and the plan allows 20
 concurrent jobs. A push to `master` starts other jobs in this and other workflows: up to
-11 were still running as the shards started (12 gate runs sampled 2026-12-21), plus the fifth
-and sixth frontend shards added since (Equoria-peyl9, Equoria-vf5xx), plus two
+11 were still running as the shards started (12 gate runs sampled 2026-12-21), plus the fifth,
+sixth and seventh frontend shards added since (Equoria-peyl9, Equoria-vf5xx,
+Equoria-gfhcu), plus two
 from the path-filtered cookie authentication workflow, which runs its four jobs in two
-pairs. The worst case is therefore 23 jobs, or 24 with a changed-tests run
+pairs. The worst case is therefore 24 jobs, or 25 with a changed-tests run
 (Equoria-0frao): GitHub queues the ones over 20 until a job ends. About three minutes
 later four were left. Each shard repeats about 1.4 minutes of setup.
 
@@ -512,7 +513,7 @@ every shard. Only the merged map goes to `nyc report`, which enforces
 
 ## Frontend shards (Equoria-orvio)
 
-`test.yml` runs the frontend Vitest suite as six shards
+`test.yml` runs the frontend Vitest suite as seven shards
 (`Frontend Tests (Shard n)`), each on its own runner with the same two workers
 as before. One job had run out of its 15 minutes: Quality Gate run 51143101526
 was still logging passing files when it was cancelled. A third of its test time
@@ -522,7 +523,7 @@ of paintings. A shard cannot split a file, so those checks now sit in
 `horseCutOuts.part1.test.ts` to `part27`. A file that reads many pictures should
 be dealt out the same way.
 
-`Frontend Tests (Vitest)` is the required check and stands for all six. It
+`Frontend Tests (Vitest)` is the required check and stands for all seven. It
 runs even when a shard fails or is cancelled (`if: always()`, which
 `check-critical-jobs-mirrors.mjs` accepts on this job and `security-gate` only). First it runs
 `scripts/check-frontend-shards.mjs`, which fails closed unless the matrix
@@ -532,7 +533,7 @@ under `frontend/src` exactly once, at this commit.
 
 That file comparison is there because a shard can pass while leaving files out.
 `RequireAllProjectsReporter` (Equoria-bnwip) stands down inside a shard, and
-the merge only asks that each project ran something in one of the six. Each
+the merge only asks that each project ran something in one of the seven. Each
 shard writes its list with `frontend/src/test/shardFilesReporter.ts`. The check
 lists the expected files from git, not from Vitest, so it cannot repeat what
 Vitest dropped. A new kind of test file, or a new Vitest project, has to be
@@ -557,7 +558,8 @@ Add a shard when one passes about 8 minutes: change the matrix list and the
 count on the check's command line together
 (`backend/__tests__/ciFrontendShards.test.mjs` holds them equal). The fifth was
 added when shard 2 of four took 9.3 minutes (run 51482537946), the sixth when one of
-five reached 7.3 in gates 51563434454 (shard 2) and 51555251783 (shard 4) (Equoria-vf5xx).
+five reached 7.3 in gates 51563434454 (shard 2) and 51555251783 (shard 4) (Equoria-vf5xx),
+the seventh when shard 4 of six took 8.7 in gate 52413835754 (Equoria-gfhcu).
 Whole job, in minutes, over six shards (run 51585375308):
 
 | Attempt | 1   | 2   | 3   | 4   | 5   | 6   |
