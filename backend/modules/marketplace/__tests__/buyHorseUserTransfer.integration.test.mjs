@@ -110,7 +110,7 @@ async function buy(buyer, horseId) {
     .set('Origin', origin)
     .set('Cookie', csrf.cookieHeader)
     .set('X-CSRF-Token', csrf.csrfToken)
-    .send({});
+    .send({ price });
 }
 
 async function money(userId) {

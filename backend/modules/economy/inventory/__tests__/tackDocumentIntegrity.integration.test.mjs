@@ -156,7 +156,9 @@ describe('Horse.tack document integrity around equip/unequip (Equoria-6p398.12)'
     }
     expect((await readTack(listedHorse.id)).decorations).toEqual([RIBBON, BROWBAND]);
 
-    expect((await post(`/api/v1/marketplace/buy/${listedHorse.id}`, buyer.token)).status).toBe(200);
+    expect((await post(`/api/v1/marketplace/buy/${listedHorse.id}`, buyer.token, { price: listPrice })).status).toBe(
+      200,
+    );
 
     // Returned to the seller, off the buyer's horse.
     expect((await readTack(listedHorse.id)).decorations ?? []).toEqual([]);

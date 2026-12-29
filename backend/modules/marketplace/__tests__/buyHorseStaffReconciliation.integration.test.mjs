@@ -182,7 +182,7 @@ async function buyRequest(token, horseId) {
     .set('Origin', ORIGIN)
     .set('Cookie', csrf.cookieHeader)
     .set('X-CSRF-Token', csrf.csrfToken)
-    .send({});
+    .send({ price: listPrice });
 }
 
 /** Settled-safe: a rejected supertest promise must not surface as an unhandled rejection. */

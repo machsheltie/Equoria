@@ -74,7 +74,7 @@ describe('spending a stat point around a sale (Equoria-8t08u)', () => {
       .send(body);
   };
   const spend = player => post(player, `/horses/${horse.id}/allocate-stat`, { statName: 'speed' });
-  const buy = () => post(buyer, `/marketplace/buy/${horse.id}`, {});
+  const buy = () => post(buyer, `/marketplace/buy/${horse.id}`, { price });
 
   const horseNow = () =>
     prisma.horse.findUnique({

@@ -95,7 +95,7 @@ async function makePlayer(money = 10000) {
     assign: (trainer, horse) =>
       signed(request(app).post('/api/v1/trainers/assignments')).send({ trainerId: trainer.id, horseId: horse.id }),
     unassign: assignment => signed(request(app).delete(`/api/v1/trainers/assignments/${assignment.id}`)),
-    buy: horse => signed(request(app).post(`/api/v1/marketplace/buy/${horse.id}`)).send({}),
+    buy: (horse, price) => signed(request(app).post(`/api/v1/marketplace/buy/${horse.id}`)).send({ price }),
   };
 }
 
@@ -369,7 +369,7 @@ describe('a sold horse', () => {
     const { horse } = seller;
     const buyer = await makePlayer();
 
-    const bought = await buyer.buy(horse);
+    const bought = await buyer.buy(horse, 400);
 
     expect(bought.status).toBe(200);
     expect((await stateOf(horse, buyer)).carry).toBe(36);

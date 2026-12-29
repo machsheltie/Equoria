@@ -283,7 +283,7 @@ describe('Equoria-kwdrn: a feed given earlier on the breeding day counts toward 
       where: { id: mare.id },
       data: { forSale: true, salePrice: 1000 },
     });
-    expect((await buyHorseHttp(studOwner.token, mare.id)).status).toBe(200);
+    expect((await buyHorseHttp(studOwner.token, mare.id, 1000)).status).toBe(200);
 
     await breed200(breedOwnPair(studOwner.token, buyerSire.id, mare.id));
     expect(await countsOf(mare.id)).toEqual({ elite: 1 });

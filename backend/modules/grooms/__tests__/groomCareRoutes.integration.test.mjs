@@ -584,7 +584,7 @@ describe('groom horse: foals follow the band schedule', () => {
       barrierClient,
       tx => tx.$queryRaw`SELECT "id" FROM "groom_assignments" WHERE "id" = ${assignment.id} FOR UPDATE`,
     );
-    const purchase = Promise.resolve(post(bob, `/api/v1/marketplace/buy/${foal.id}`));
+    const purchase = Promise.resolve(post(bob, `/api/v1/marketplace/buy/${foal.id}`, { price: 100 }));
     let sellerRead;
     try {
       await barrier.waitForQueued(1, 4000);

@@ -100,7 +100,7 @@ describe('who bred a horse', () => {
   });
 
   it('stays the same when the horse is sold, and the sale does not show it', async () => {
-    const bought = await send('post', `/marketplace/buy/${horses.sold.id}`, 'buyer');
+    const bought = await send('post', `/marketplace/buy/${horses.sold.id}`, 'buyer', { price });
     expect(bought.status).toBe(200);
     expectNoBreeder(bought.body);
     const now = await prisma.horse.findUnique({

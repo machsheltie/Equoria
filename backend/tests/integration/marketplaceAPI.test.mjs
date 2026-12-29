@@ -257,7 +257,8 @@ describe('🛒 INTEGRATION: Marketplace API', () => {
         .set('Authorization', `Bearer ${brokeUser.token}`)
         .set('Origin', 'http://localhost:3000')
         .set('Cookie', __csrf__.cookieHeader)
-        .set('X-CSRF-Token', __csrf__.csrfToken);
+        .set('X-CSRF-Token', __csrf__.csrfToken)
+        .send({ price: 2500 });
 
       expect(res.status).toBe(400);
       expect(res.body.message).toMatch(/insufficient/i);
@@ -275,7 +276,8 @@ describe('🛒 INTEGRATION: Marketplace API', () => {
         .set('Authorization', `Bearer ${buyerToken}`)
         .set('Origin', 'http://localhost:3000')
         .set('Cookie', __csrf__.cookieHeader)
-        .set('X-CSRF-Token', __csrf__.csrfToken);
+        .set('X-CSRF-Token', __csrf__.csrfToken)
+        .send({ price: 2500 });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);

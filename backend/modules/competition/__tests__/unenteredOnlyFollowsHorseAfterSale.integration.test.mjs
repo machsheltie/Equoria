@@ -67,7 +67,7 @@ async function buy(user, horseId) {
     .set('Origin', origin)
     .set('Cookie', csrf.cookieHeader)
     .set('X-CSRF-Token', csrf.csrfToken)
-    .send({});
+    .send({ price: salePrice });
 }
 
 beforeAll(async () => {

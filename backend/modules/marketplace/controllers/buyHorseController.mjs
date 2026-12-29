@@ -45,10 +45,9 @@ export async function buyHorse(req, res) {
       return res.status(400).json({ success: false, message: 'Invalid horseId' });
     }
 
-    // Equoria-b6zb2: the buyer pays the price on the button. The game client
-    // always sends it. A request with NO price field (a caller older than this
-    // change) is still served at the current price; a price that is present
-    // but not a whole number >= 0 is refused.
+    // Equoria-b6zb2: the buyer pays the price on the button. A price that is present
+    // but not a whole number >= 0 is a bad request; no price at all is refused below
+    // like any other price the listing does not say (Equoria-6ylxn.6).
     const shownPrice = req.body?.price;
     if (shownPrice !== undefined && (!Number.isInteger(shownPrice) || shownPrice < 0)) {
       return res.status(400).json({
@@ -105,7 +104,7 @@ export async function buyHorse(req, res) {
           // Equoria-b6zb2: the listing as read in this transaction must still
           // say the price the buyer saw. The claim below pins this same price,
           // so what is compared here is exactly what would be charged.
-          if (shownPrice !== undefined && salePrice !== shownPrice) {
+          if (salePrice !== shownPrice) {
             throw Object.assign(new Error('The price changed'), {
               statusCode: 409,
               refusalCode: 'priceChanged',

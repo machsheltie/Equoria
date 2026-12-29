@@ -132,14 +132,14 @@ describe('SENTINEL: marketplace purchase TOCTOU (Equoria-alei5)', () => {
         .set('Authorization', `Bearer ${tokenA}`)
         .set('Origin', ORIGIN),
       csrf,
-    );
+    ).send({ price: 500 });
     const purchaseB = attachCsrf(
       request(app)
         .post(`/api/v1/marketplace/buy/${horse.id}`)
         .set('Authorization', `Bearer ${tokenB}`)
         .set('Origin', ORIGIN),
       csrf,
-    );
+    ).send({ price: 500 });
 
     const [resA, resB] = await Promise.all([purchaseA, purchaseB]);
 

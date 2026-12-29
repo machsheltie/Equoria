@@ -144,7 +144,7 @@ describe('pending stud requests follow listing changes, sales and erasure (Equor
     const buyer = await player('stallionBuyer', 5000);
     await prisma.horse.update({ where: { id: stud.id }, data: { forSale: true, salePrice: 1000 } });
 
-    const sale = await buyHorseHttp(buyer.token, stud.id);
+    const sale = await buyHorseHttp(buyer.token, stud.id, 1000);
 
     expect(sale.status).toBe(200);
     const sold = await prisma.horse.findUnique({ where: { id: stud.id } });
@@ -160,7 +160,7 @@ describe('pending stud requests follow listing changes, sales and erasure (Equor
     const buyer = await player('mareBuyer', 5000);
     await prisma.horse.update({ where: { id: mare.id }, data: { forSale: true, salePrice: 1000 } });
 
-    const sale = await buyHorseHttp(buyer.token, mare.id);
+    const sale = await buyHorseHttp(buyer.token, mare.id, 1000);
 
     expect(sale.status).toBe(200);
     expect(await recordOf(requestId)).toMatchObject({ status: 'CANCELLED', declineReason: 'mareTransferred' });

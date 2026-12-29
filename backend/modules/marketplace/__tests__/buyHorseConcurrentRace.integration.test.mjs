@@ -126,7 +126,7 @@ describe('POST /api/v1/marketplace/buy/:horseId — concurrent-race sentinel (Eq
           .set('Authorization', `Bearer ${token}`)
           .set('Cookie', csrfPerBuyer[i].cookieHeader)
           .set('X-CSRF-Token', csrfPerBuyer[i].csrfToken)
-          .send({})
+          .send({ price: salePrice })
           .then(res => ({ status: res.status, body: res.body }))
           .catch(err => ({ status: 0, error: err.message })),
       ),

@@ -591,7 +591,7 @@ describe('a sold horse keeps its riding history', () => {
     const { horse, prior } = earned.sold;
     const listed = await send('post', '/api/v1/marketplace/list', { horseId: horse.id, price: 400 });
     expect(listed.status).toBe(200);
-    const bought = await send('post', `/api/v1/marketplace/buy/${horse.id}`, {}, buyerToken);
+    const bought = await send('post', `/api/v1/marketplace/buy/${horse.id}`, { price: 400 }, buyerToken);
     expect(bought.status).toBe(200);
     expect(await prisma.horse.findUnique({ where: { id: horse.id }, select: { userId: true } })).toEqual({
       userId: buyer.id,

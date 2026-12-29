@@ -92,7 +92,7 @@ describe('SENTINEL: marketplace purchase → horsePurchased + horseSold Notifica
         .set('Authorization', `Bearer ${buyerToken}`)
         .set('Origin', ORIGIN),
       csrf,
-    );
+    ).send({ price: 500 });
 
     expect(res.status).toBe(200);
 

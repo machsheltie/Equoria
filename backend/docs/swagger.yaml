@@ -2016,10 +2016,30 @@ paths:
       security: [{ bearerAuth: [] }]
       parameters:
         - { name: horseId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [price]
+              properties:
+                price: { type: integer, minimum: 0, description: 'The price shown to the buyer' }
+                color:
+                  type: string
+                  nullable: true
+                  description: 'The color shown to the buyer; null for a horse shown without one'
       responses:
         '200': { description: 'Horse purchased' }
-        '402': { description: 'Insufficient funds' }
+        '400':
+          {
+            description: 'Not for sale, own horse, not enough coins, or a malformed price or color',
+          }
         '404': { description: 'Listing not found' }
+        '409':
+          {
+            description: 'Nothing was charged: the price is missing or not the current one (code priceChanged, data.currentPrice), the color changed (code colorChanged), or the listing changed during the purchase',
+          }
 
   # ── Services ──────────────────────────────────────────────────────────────────
   /bank/claim:

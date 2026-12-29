@@ -369,7 +369,7 @@ describe('use a grooming product on a horse (Equoria-ool9i)', () => {
     const { groomingProducts } = await tackOf();
     await setHorse({ forSale: true, salePrice: 400 });
 
-    expect((await post(buyer, `/marketplace/buy/${horse.id}`)).status).toBe(200);
+    expect((await post(buyer, `/marketplace/buy/${horse.id}`, { price: 400 })).status).toBe(200);
     expect((await tackOf()).groomingProducts).toEqual(groomingProducts);
     expect(await inventoryOf()).toEqual([product('coat-oil', 'inv-b')]);
     const read = await get(buyer, `/horses/${horse.id}`);

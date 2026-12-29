@@ -128,14 +128,14 @@ async function scenesOf(user) {
 
 const horsesOf = async user => (await scenesOf(user)).map(({ horseId }) => horseId);
 
-const post = (user, path) =>
+const post = (user, path, body = {}) =>
   request(app)
     .post(path)
     .set('Origin', origin)
     .set('Authorization', `Bearer ${tokenOf(user)}`)
     .set('Cookie', csrf.cookieHeader)
     .set('X-CSRF-Token', csrf.csrfToken)
-    .send({});
+    .send(body);
 
 const markSeen = (user, horseId) => post(user, `/api/v1/championship-scenes/${horseId}/seen`);
 
@@ -243,7 +243,7 @@ describe('the scene of a first Championship win', () => {
     const horse = await makeHorse(seller.id, 'Sold', { forSale: true, salePrice: 100 });
     await winShow(horse, seller.id, { daysAgo: 2 });
 
-    const bought = await post(buyer, `/api/v1/marketplace/buy/${horse.id}`);
+    const bought = await post(buyer, `/api/v1/marketplace/buy/${horse.id}`, { price: 100 });
     expect(bought.status).toBe(200);
     const now = await prisma.horse.findUniqueOrThrow({ where: { id: horse.id } });
     expect(now.userId).toBe(buyer.id);

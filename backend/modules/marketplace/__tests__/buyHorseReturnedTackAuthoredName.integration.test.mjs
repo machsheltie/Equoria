@@ -94,7 +94,7 @@ describe('tack returned to the seller on a sale carries its authored name (Equor
       .set('Origin', origin)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({});
+      .send({ price: 400 });
     expect(res.status).toBe(200);
     return sellerInventory(seller.id);
   }

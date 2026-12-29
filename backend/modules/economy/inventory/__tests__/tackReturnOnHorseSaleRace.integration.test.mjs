@@ -267,7 +267,7 @@ describe('tack return on sale vs a concurrent inventory write (Equoria-6p398.12)
     let equip;
     try {
       // 1. The sale queues first, at `creditSeller`.
-      sale = settled(post(`/api/v1/marketplace/buy/${listedHorse.id}`, buyer.token));
+      sale = settled(post(`/api/v1/marketplace/buy/${listedHorse.id}`, buyer.token, { price: listPrice }));
       await waitForBlockedSessions(barrier.pid, 1);
 
       // 2. The seller's equip reads the PRE-sale inventory, then queues behind.

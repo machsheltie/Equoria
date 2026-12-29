@@ -349,7 +349,7 @@ export function unlistAtStud(token, horseId) {
   return sendJson('delete', `/api/v1/horses/${horseId}/stud-listing`, token);
 }
 
-/** POST /api/v1/marketplace/buy/:horseId. Settled. */
-export function buyHorseHttp(token, horseId) {
-  return sendJson('post', `/api/v1/marketplace/buy/${horseId}`, token, {});
+/** POST /api/v1/marketplace/buy/:horseId at the price on the listing. Settled. */
+export function buyHorseHttp(token, horseId, price) {
+  return sendJson('post', `/api/v1/marketplace/buy/${horseId}`, token, { price });
 }

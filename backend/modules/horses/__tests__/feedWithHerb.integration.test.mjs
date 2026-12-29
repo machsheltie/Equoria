@@ -268,7 +268,7 @@ describe('one per horse per Eastern day', () => {
     expect((await horseNow(mount.id)).tack).toMatchObject({ herb: markOf(), saddle: expect.anything() });
 
     await prisma.horse.update({ where: { id: mount.id }, data: { forSale: true, salePrice: 400 } });
-    expect((await buyer.post(`/marketplace/buy/${mount.id}`)).status).toBe(200);
+    expect((await buyer.post(`/marketplace/buy/${mount.id}`, { price: 400 })).status).toBe(200);
     expect((await horseNow(mount.id)).tack.herb).toEqual(markOf());
     await prisma.horse.update({ where: { id: mount.id }, data: { equippedFeedType: 'basic' } });
     const send = () => buyer.feed(mount, 'goldenOatTonic');

@@ -116,7 +116,7 @@ function buyRequest(token, horseId) {
       .set('Origin', ORIGIN)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({}),
+      .send({ price: listPrice }),
   );
 }
 

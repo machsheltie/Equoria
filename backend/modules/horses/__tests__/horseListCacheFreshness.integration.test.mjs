@@ -165,7 +165,7 @@ describe('the horse list reflects changes immediately (Equoria-gf4kd, Equoria-34
     expect(await stableNames(buyer.token)).not.toContain(horse.name);
 
     soldHorseIds.push(horse.id);
-    const bought = await post(`/api/v1/marketplace/buy/${horse.id}`, buyer.token).send();
+    const bought = await post(`/api/v1/marketplace/buy/${horse.id}`, buyer.token).send({ price: 500 });
     expect(bought.status).toBe(200);
 
     expect(await stableNames(buyer.token)).toContain(horse.name);

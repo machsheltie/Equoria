@@ -93,7 +93,7 @@ function registerCleanup() {
   cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: users } } }), 'users');
 }
 
-function buy(token, horseId) {
+function buy(token, horseId, price) {
   return fetchCsrf(app).then(csrf =>
     request(app)
       .post(`/api/v1/marketplace/buy/${horseId}`)
@@ -101,7 +101,7 @@ function buy(token, horseId) {
       .set('Origin', ORIGIN)
       .set('Cookie', csrf.cookieHeader)
       .set('X-CSRF-Token', csrf.csrfToken)
-      .send({})
+      .send({ price })
       .then(
         res => ({ status: res.status, body: res.body }),
         err => ({ status: 0, body: { message: String(err?.message ?? err) } }),
@@ -132,7 +132,7 @@ describe('buyHorse — sale integrity invariants (finding 4)', () => {
     const horse = await makeListedHorse(seller.user.id, price);
     const buyers = [await makeUser('b0', price), await makeUser('b1', price), await makeUser('b2', price)];
 
-    const results = await Promise.all(buyers.map(b => buy(b.token, horse.id)));
+    const results = await Promise.all(buyers.map(b => buy(b.token, horse.id, price)));
 
     expect(results.filter(r => r.status === 200)).toHaveLength(1);
     for (const failed of results.filter(r => r.status !== 200)) {
@@ -172,7 +172,7 @@ describe('buyHorse — sale integrity invariants (finding 4)', () => {
     const horse = await makeListedHorse(seller.user.id, price);
     const buyer = await makeUser('poor', price - 1);
 
-    const res = await buy(buyer.token, horse.id);
+    const res = await buy(buyer.token, horse.id, price);
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/insufficient funds/i);
 
@@ -199,7 +199,7 @@ describe('buyHorse — sale integrity invariants (finding 4)', () => {
     const horseTwo = await makeListedHorse(sellerTwo.user.id, price);
     const buyer = await makeUser('spender', price);
 
-    const results = await Promise.all([buy(buyer.token, horseOne.id), buy(buyer.token, horseTwo.id)]);
+    const results = await Promise.all([buy(buyer.token, horseOne.id, price), buy(buyer.token, horseTwo.id, price)]);
 
     // EXACTLY one must win — the buyer holds exactly one horse's worth. A
     // "<= 1" assertion would pass vacuously if BOTH requests failed for an
@@ -243,7 +243,7 @@ describe('buyHorse — sale integrity invariants (finding 4)', () => {
     const buyer = await makeUser('richBuyer', price);
     expect(2_000_000_000 + price).toBeGreaterThan(int4Max);
 
-    const res = await buy(buyer.token, horse.id);
+    const res = await buy(buyer.token, horse.id, price);
     // 500, describing reality: an int4 overflow is an UNHANDLED Prisma error
     // path. `withRetryableTxMapping` only maps P2028, and the controller's
     // catch has no `statusCode` to read, so it falls through to the generic
