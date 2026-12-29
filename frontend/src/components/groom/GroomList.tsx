@@ -258,8 +258,9 @@ const GroomList: React.FC<GroomListProps> = ({
   // sends force:false; a paid one sends force:true. Old contract: a paid
   // refresh opened a confirmation dialog first.
   const isFreeRefresh = Boolean(marketplaceData?.canRefreshFree);
-  // The browser drops the keyboard's place when the pressed button is switched off; it gets it
-  // back when the refresh is over (Equoria-4ixyu.2).
+  // The browser drops the keyboard's place when the pressed button is switched off. A keyboard
+  // press gets it back when the refresh is over; a mouse press never leaves it on this button,
+  // where a later Space or Enter would pay again (Equoria-4ixyu.2).
   const pressedRefresh = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
     const button = pressedRefresh.current;
@@ -271,7 +272,10 @@ const GroomList: React.FC<GroomListProps> = ({
 
   const handleRefresh = (event: React.MouseEvent<HTMLButtonElement>) => {
     if (running(groomKeys.refresh())) return;
-    pressedRefresh.current = event.currentTarget;
+    // A click made by Enter or Space counts no mouse clicks (detail 0); a mouse or a tap does.
+    const byKeyboard = event.detail === 0;
+    pressedRefresh.current = byKeyboard ? event.currentTarget : null;
+    if (!byKeyboard) event.currentTarget.blur();
     clearAttempt();
     refreshMutation.mutate(!isFreeRefresh);
   };
