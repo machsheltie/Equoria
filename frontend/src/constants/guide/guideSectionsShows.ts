@@ -76,7 +76,7 @@ export const guideSectionsShows: readonly GuideSection[] = [
       {
         kind: 'list',
         items: [
-          '**Training:** +5 for every week the horse has trained in that discipline, and any extra points its trainers drew out along the way.',
+          '**Training:** +5 for every week the horse has trained in that discipline, and any extra points it earned in training along the way.',
           '**Tack:** a horse wears one saddle and one bridle. A **discipline saddle** or **discipline bridle** (a Hunter Saddle, for example) adds **+5 each, but only in its own discipline**. **All Purpose** tack adds **+2 each** in any discipline.',
           "**Driving:** in Combined Driving, Fine Harness, Harness Racing and Pleasure Driving a **harness** takes the saddle's place, so a saddle adds nothing there. Each driving discipline's own harness adds **+5** in it; the **All Purpose Harness** adds **+2** in all four.",
         ],

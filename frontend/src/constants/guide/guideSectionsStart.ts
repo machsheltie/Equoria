@@ -257,7 +257,7 @@ export const guideSectionsStart: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
-        text: "**What training does:** each session adds **+5 to the horse's training score in that discipline.** It doesn't change the horse's stats, and it doesn't help any other discipline. A horse trained in Hunter is no better at Racing. Five weeks of Hunter training adds at least +25 to its Hunter training score.",
+        text: "**What training does:** each session adds at least **+5 to the horse's training score in that discipline.** It adds no training score in other disciplines, and only a trait can make it raise a stat. A horse trained in Hunter is no better at Racing. Five weeks of Hunter training adds at least +25 to its Hunter training score.",
       },
       { kind: 'paragraph', text: '**Trainers:**' },
       {
@@ -267,7 +267,7 @@ export const guideSectionsStart: readonly GuideSection[] = [
           '**How many trainers:** 2 at player level 1, and one more for each level after that, up to 10.',
           '**One trainer, many horses:** a trainer can train any number of your horses. Each horse has one trainer at a time.',
           "Each trainer's **session fee** comes from their star level, 100 to 500 EQ. You pay it **once**, when you press **Train** at the **Training Center**. You're never charged twice for the same session.",
-          "**Stars tell, slowly.** Now and then, a trainer with two or more stars draws one extra point out of a session, and it goes to the discipline your horse trained that day. The more stars, the more often it comes. A Rookie's sessions stay at a steady +5.",
+          '**Stars tell, slowly.** Now and then, a trainer with two or more stars draws one extra point out of a session, and it goes to the discipline your horse trained that day. The more stars, the more often it comes. A Rookie draws out no extra points.',
           '**The work stays with the horse.** If a new trainer takes over, they pick up where the last one left off.',
         ],
       },

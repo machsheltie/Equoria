@@ -108,8 +108,8 @@ const TrainersPage: React.FC = () => {
         <ul className="space-y-1 list-disc list-inside">
           <li>A horse needs an assigned trainer before it can train</li>
           <li>
-            Every session adds +5, and a trainer with more stars now and then draws out one point
-            more
+            Every session adds at least +5. Now and then, a trainer with two or more stars draws out
+            one point more
           </li>
           <li>A trainer can train any number of your horses. Each horse has one trainer</li>
           <li>Each trainer has hidden specialties</li>
