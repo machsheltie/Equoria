@@ -1392,6 +1392,7 @@
   "cronModulesWithoutDatabase": {
     "reason": "Modules whose functions the cron walk reaches. A function of a listed module that the walk reached and that reaches no database operation (no Prisma model or raw call, no use of the database client) cannot change a row, so it needs no entry of its own; one that does reach a database operation must still be catalogued or listed in cronNamesNotAllRow. The check computes this on every run.",
     "modules": [
+      "backend/constants/groomSkills.mjs",
       "backend/constants/prestigeRanks.mjs",
       "backend/constants/schema.mjs",
       "backend/constants/staffGrowth.mjs",
