@@ -130,6 +130,8 @@ describe('Sale Catalog shortlist reads (Equoria-aqxv4.3)', () => {
     await star(10);
     const long = [await measure('shortlist', 12), await measure(`search?name=${run}`, 12)];
 
+    // Nothing counted would make the two lists match without proving anything.
+    expect(Math.min(...short)).toBeGreaterThan(0);
     expect(long).toEqual(short);
   }, 60_000);
 });

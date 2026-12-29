@@ -4,8 +4,8 @@
  *
  * A show's results count once every placement is paid, then all together (owner ruling
  * Q-DESK-1053 A), and the stat point a top-three finish can bring is part of them. The visit
- * page, the leaderboard profile, the Marketplace search and a show's entered field all follow
- * that; the horse's own owner sees it at once. Real settlement, real routes, real database.
+ * page, the leaderboard profile, the Marketplace search and shortlist and a show's entered
+ * field all follow that; the horse's own owner sees it at once. Real settlement, real routes, real database.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -65,6 +65,11 @@ async function get(user, path) {
 }
 
 const searchRow = async (user, horseId) => (await get(user, `/marketplace/search?horseId=${horseId}`)).data.horses[0];
+/** The horse's row on this player's shortlist, starring it first if it is not on it. */
+const shortlistRow = async (user, horseId) => {
+  await prisma.horseShortlist.createMany({ data: [{ userId: user.id, horseId }], skipDuplicates: true });
+  return (await get(user, '/marketplace/shortlist')).data.horses.find(horse => horse.id === horseId);
+};
 const fieldRow = async (user, showId, horseId) => {
   const { entries } = await get(user, `/competition/show/${showId}/entries`);
   const { level, topStats } = entries.find(e => e.horseId === horseId);
@@ -77,6 +82,7 @@ async function publicPages(viewer, horseId, showId) {
     visit: (await get(viewer, `/horses/${horseId}/visit`)).data.stats,
     leaderboard: (await get(viewer, `/leaderboards/horse/${horseId}`)).data.stats,
     search: (await searchRow(viewer, horseId)).stats,
+    shortlist: (await shortlistRow(viewer, horseId)).stats,
     field: await fieldRow(viewer, showId, horseId),
   };
 }
@@ -85,6 +91,7 @@ const pagesWith = (shown, level) => ({
   visit: shown,
   leaderboard: shown,
   search: searchStats(shown),
+  shortlist: searchStats(shown),
   field: {
     level,
     topStats: [
@@ -184,6 +191,8 @@ describe('a show the game runs, whose payout stops part of the way', () => {
     const [{ owner, horse }] = paid;
     expect((await get(owner, `/horses/${horse.id}`)).data).toMatchObject(raised);
     expect((await searchRow(owner, horse.id)).stats).toEqual(searchStats(raised));
+    // A horse its owner starred before buying it stays on the list, shown as the owner sees it.
+    expect((await shortlistRow(owner, horse.id)).stats).toEqual(searchStats(raised));
     expect(await fieldRow(owner, showId, horse.id)).toEqual(pagesWith(raised, 2).field);
     expect(await fieldRow(owner, showId, paid[1].horse.id)).toEqual(before[1].field);
 
