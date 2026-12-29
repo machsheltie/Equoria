@@ -37,8 +37,10 @@ function noteNoneWaiting(queryClient: QueryClient, userId: string | undefined) {
 export function useChampionshipScenes(user: User | null, enabled: boolean) {
   const queryClient = useQueryClient();
   const userId = user?.id;
-  const waiting = user?.championshipSceneWaiting === true;
-  const isOn = enabled && userId !== undefined;
+  // Not known (undefined) before the profile's answer, also just after signing in: then there is
+  // no list at all, because an empty one means a page in use with nothing waiting.
+  const waiting = user?.championshipSceneWaiting;
+  const isOn = enabled && waiting !== undefined;
   const query = useQuery<Scenes, ApiError>({
     queryKey: scenesKey(userId),
     queryFn: async () => {
@@ -47,8 +49,8 @@ export function useChampionshipScenes(user: User | null, enabled: boolean) {
       return answer;
     },
     enabled: isOn,
-    initialData: waiting ? undefined : { scenes: [] },
-    staleTime: waiting ? 0 : Infinity,
+    initialData: waiting === false ? { scenes: [] } : undefined,
+    staleTime: waiting === false ? Infinity : 0,
     refetchOnWindowFocus: 'always',
   });
 

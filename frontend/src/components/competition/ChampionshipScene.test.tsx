@@ -35,8 +35,15 @@ let failure: number | null;
 let completedOnboarding: boolean;
 let queryClient: QueryClient;
 
-function visit() {
+const rider = { id: 'u-1', username: 'Rider', email: 'r@example.com', completedOnboarding: true };
+
+/** `signedIn`: the profile as a sign-in on this page leaves it, about to be read again. */
+function visit(signedIn?: { user: typeof rider }) {
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  if (signedIn) {
+    queryClient.setQueryData(['profile'], signedIn);
+    void queryClient.invalidateQueries({ queryKey: ['profile'] });
+  }
   return render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
@@ -382,6 +389,38 @@ describe('what the scene asks of the server', () => {
     await settled();
     expect(asked).toBe(0);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('waits for the profile answer after signing in, which leaves the yes/no out', async () => {
+    const waits = [false, true];
+    for (const championshipSceneWaiting of waits) {
+      asked = 0;
+      waiting = championshipSceneWaiting ? [win(1, 'Moonflower')] : [];
+      let answer = () => {};
+      server.use(
+        http.get(`${base}/api/v1/auth/profile`, async () => {
+          await new Promise<void>((resolve) => {
+            answer = resolve;
+          });
+          return HttpResponse.json({ data: { user: { ...rider, championshipSceneWaiting } } });
+        })
+      );
+      const page = visit({ user: rider });
+      await waitFor(() => expect(queryClient.isFetching()).toBe(1));
+      // The one read under way is the profile's own.
+      expect(asked).toBe(0);
+      answer();
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      if (championshipSceneWaiting) {
+        // The scene was there from the start: its first press counts.
+        await theScene();
+        await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+        await waitFor(() => expect(marked).toEqual([1]));
+      }
+      expect(asked).toBe(championshipSceneWaiting ? 1 : 0);
+      page.unmount();
+      queryClient.clear();
+    }
   });
 
   it('makes one request when a scene is waiting, and none more once it is seen', async () => {
