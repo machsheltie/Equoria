@@ -29,7 +29,8 @@
  *
  * A player or horse board can be narrowed to a group of players (the Friends view,
  * Equoria-korit.3, owner ruling Q-DESK-883): the players themselves, or the horses
- * they own now. Places then count within the group.
+ * they own now. Places then count within the group. A cached answer for a group is keyed
+ * by the horses the group owns (digestOfGroupHorses), so no sale leaves it standing.
  */
 
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
@@ -40,6 +41,26 @@ export const boardPeriods = ['overall', 'monthly'];
 
 // Wait for a free connection as a plain read does; Prisma's own limit is 2 seconds.
 const oneSnapshot = { isolationLevel: 'RepeatableRead', maxWait: 10_000 };
+
+/** Runs `read` in a transaction that sees the database as it was at its first statement. */
+export const inOneSnapshot = (read, client = prisma) => client.$transaction(read, oneSnapshot);
+
+/**
+ * A fingerprint of the horses these players own now; `withOwners` also tells which of them
+ * owns each, for an answer that names owners (Equoria-yaagy.2).
+ *
+ * It goes in the key of every cached answer about a group of players, so a horse sold, bought
+ * or made by any path gives a new key: no path has to remember to clear anything. It reads
+ * only these players' horses (index on userId), however many the game holds. Read it in the
+ * same snapshot as the answer it keys.
+ */
+export async function digestOfGroupHorses(db, playerIds, { withOwners = false } = {}) {
+  const horse = withOwners ? Prisma.sql`"id"::text || ':' || "userId"` : Prisma.sql`"id"::text`;
+  const [{ digest }] = await db.$queryRaw(Prisma.sql`
+    SELECT md5(COALESCE(string_agg(${horse}, ',' ORDER BY "id"), '')) AS "digest"
+    FROM "horses" WHERE "userId" IN (${Prisma.join(playerIds)})`);
+  return digest;
+}
 
 /** The boards that rank a player or a horse. The club board ranks groups of players. */
 export const boardNames = Object.keys(boards).filter(name => boards[name].kind !== 'club');
@@ -221,14 +242,15 @@ export function secondaryStatsOf(board, period, row, percent) {
 
 /**
  * One page of a board, with its total, as page entries. The page, the total and the names
- * are read from one snapshot.
+ * are read from one snapshot: that of `tx` when the caller already holds one (inOneSnapshot).
  *
  * @param {string} boardName - a key in boards, including clubWins.
  * @param {'overall'|'monthly'} period
  * @param {{ take: number, skip: number }} window
- * @param {{ discipline?: string, playerIds?: string[], now?: Date, client?: object }} [options]
- *   discipline for the discipline board; playerIds narrows a player or horse board to those
- *   players (at least one); now picks the game month of the monthly boards; a Prisma client.
+ * @param {{ discipline?: string, playerIds?: string[], now?: Date, client?: object,
+ *   tx?: object }} [options] discipline for the discipline board; playerIds narrows a player
+ *   or horse board to those players (at least one); now picks the game month of the monthly
+ *   boards; a Prisma client; the transaction to read in.
  * @returns {Promise<{ entries: object[], total: number }>}
  */
 export async function loadBoard(boardName, period, { take, skip }, options = {}) {
@@ -236,9 +258,7 @@ export async function loadBoard(boardName, period, { take, skip }, options = {})
   const month = gameMonthKey(options.now ?? new Date());
   const whole = board.records(period, { month, discipline: options.discipline });
   const records = options.playerIds ? ofPlayers(board.kind, whole, options.playerIds) : whole;
-  const client = options.client ?? prisma;
-
-  const { rows, total, people } = await client.$transaction(async tx => {
+  const read = async tx => {
     const rows = await tx.$queryRaw(Prisma.sql`
       SELECT * FROM (${records}) AS "board"
       ORDER BY "value" DESC, "subjectId" ASC
@@ -252,7 +272,10 @@ export async function loadBoard(boardName, period, { take, skip }, options = {})
       rows.map(row => row.subjectId),
     );
     return { rows, total: Number(totals[0]?.total ?? 0), people };
-  }, oneSnapshot);
+  };
+  const { rows, total, people } = await (options.tx
+    ? read(options.tx)
+    : inOneSnapshot(read, options.client));
 
   const entries = rows.map((row, index) => {
     const subject = people.get(row.subjectId);

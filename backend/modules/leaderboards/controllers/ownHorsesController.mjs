@@ -13,15 +13,18 @@
  * friend no horse has a place.
  *
  * The player is always the one signed in. The answer is theirs alone: the key names them,
- * and digests of their friend list and of the horses they own, both read before the cache
- * on every request. So a sold horse leaves at once. The places are kept for 300 seconds
- * like the board's.
+ * and digests of the horses they own and, for Friends, of their friend list and of the
+ * horses that group owns. Every request reads these before the cache, so a sale by or to
+ * any of them counts at once. The places are kept for 300 seconds like the board's.
+ *
+ * All of it is read in one snapshot: a sale that commits while a reply is being read does
+ * not show in part of it, and what is kept under a key is what those owners had.
  */
 
-import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { getCachedQuery } from '../../../utils/cacheHelper.mjs';
 import { friendIdsOf } from '../../community/index.mjs';
+import { digestOfGroupHorses, inOneSnapshot } from '../services/boardService.mjs';
 import { isHorseBoard, loadOwnHorseStandings } from '../services/ownHorseStandings.mjs';
 import { cacheTtl, digestOf, readBoardChoice, wholeNumber } from './boardsController.mjs';
 
@@ -46,24 +49,35 @@ export async function ownHorsesHandler(req, res) {
 
   try {
     const viewerId = req.user.id;
-    const owned = await prisma.horse.findMany({
-      where: { userId: viewerId },
-      select: { id: true },
-      orderBy: { id: 'asc' },
+    const { horseIds, standings } = await inOneSnapshot(async tx => {
+      const owned = await tx.horse.findMany({
+        where: { userId: viewerId },
+        select: { id: true },
+        orderBy: { id: 'asc' },
+      });
+      const horseIds = owned.map(horse => horse.id);
+      const friendIds = friendsOnly ? await friendIdsOf(tx, viewerId) : null;
+      if (horseIds.length === 0 || friendIds?.length === 0) {
+        return { horseIds, standings: [] };
+      }
+      const playerIds = friendIds ? [viewerId, ...friendIds] : undefined;
+      // No owner is named in the list, so which friend owns a horse makes no difference.
+      const group = friendIds
+        ? `friends:${digestOf(friendIds)}:${await digestOfGroupHorses(tx, playerIds)}`
+        : 'everyone';
+      const standings = await getCachedQuery(
+        `leaderboard:myHorses:${viewerId}:${choice.key}:${group}:${digestOf(horseIds)}`,
+        () =>
+          loadOwnHorseStandings(board, period, horseIds, {
+            month,
+            discipline,
+            playerIds,
+            client: tx,
+          }),
+        cacheTtl,
+      );
+      return { horseIds, standings };
     });
-    const horseIds = owned.map(horse => horse.id);
-    const friendIds = friendsOnly ? await friendIdsOf(prisma, viewerId) : null;
-    const playerIds = friendIds ? [viewerId, ...friendIds] : undefined;
-    const group = friendIds ? `friends:${digestOf(friendIds)}` : 'everyone';
-
-    const standings =
-      horseIds.length === 0 || friendIds?.length === 0
-        ? []
-        : await getCachedQuery(
-            `leaderboard:myHorses:${viewerId}:${choice.key}:${group}:${digestOf(horseIds)}`,
-            () => loadOwnHorseStandings(board, period, horseIds, { month, discipline, playerIds }),
-            cacheTtl,
-          );
     return res.json({
       success: true,
       data: {

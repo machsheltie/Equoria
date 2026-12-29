@@ -15,14 +15,20 @@ export const isHorseBoard = name => boards[name]?.kind === 'horse';
 
 /**
  * How far ahead the next horse is, in the board's own unit. Win % is in points to one
- * decimal; a gap too small for that is told in words, because 0 means level.
+ * decimal, halves up, worked from both horses' wins and shows in whole numbers: subtracted
+ * as fractions, a gap of exactly 1.25 comes out a hair under it. A gap too small for one
+ * decimal is told in words, because 0 means level.
  */
 function differenceOf(board, ahead, own) {
   if (board.stat !== 'winPercentage') {
-    return ahead - own;
+    return Number(ahead.value) - Number(own.value);
   }
-  const points = toPercent(ahead - own);
-  return points === 0 && ahead !== own ? 'less than 0.1' : points;
+  // ahead.wins / ahead.shows - own.wins / own.shows, as `over` / `under`; never below 0.
+  const over = BigInt(ahead.wins) * BigInt(own.shows) - BigInt(own.wins) * BigInt(ahead.shows);
+  const under = BigInt(ahead.shows) * BigInt(own.shows);
+  // Tenths of a percentage point: over / under * 1000, plus a half, rounded down.
+  const tenths = Number((over * 2000n + under) / (under * 2n));
+  return tenths === 0 && over !== 0n ? 'less than 0.1' : tenths / 10;
 }
 
 /**
@@ -48,7 +54,9 @@ export async function loadOwnHorseStandings(boardName, period, horseIds, options
       SELECT "subjectId", "value", "wins", "shows",
              (ROW_NUMBER() OVER "inOrder")::int AS "rank",
              LAG("subjectId") OVER "inOrder" AS "aheadId",
-             LAG("value") OVER "inOrder" AS "aheadValue"
+             LAG("value") OVER "inOrder" AS "aheadValue",
+             LAG("wins") OVER "inOrder" AS "aheadWins",
+             LAG("shows") OVER "inOrder" AS "aheadShows"
       FROM (${records}) AS "board"
       WINDOW "inOrder" AS (ORDER BY "value" DESC, "subjectId" ASC)
     ), "own" AS MATERIALIZED (
@@ -75,7 +83,11 @@ export async function loadOwnHorseStandings(boardName, period, horseIds, options
           : {
               horseId: row.aheadId,
               horseName: row.aheadName,
-              difference: differenceOf(board, Number(row.aheadValue), value),
+              difference: differenceOf(
+                board,
+                { value: row.aheadValue, wins: row.aheadWins, shows: row.aheadShows },
+                row,
+              ),
             },
     };
   });

@@ -26,13 +26,13 @@
  * `scope=friends` ranks only the viewer and their friends (horse boards: the horses
  * those players own now) and adds `friendCount`; with no friend there is no entry, not
  * a board of one. The club board has no such view. A friends page is one viewer's own:
- * its cache key, and that of every block of a turn, names the viewer and a digest of the
- * friend list, which is read before the cache on every request, so a removal or a block
- * counts at once.
+ * its cache key, and that of every block of a turn, names the viewer, a digest of the
+ * friend list and one of the horses the group owns, both read before the cache on every
+ * request, so a removal, a block or a sale counts at once (Equoria-yaagy.2). The list, the
+ * horses and whatever is not cached are read in one snapshot.
  */
 
 import { createHash } from 'node:crypto';
-import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { getCachedQuery } from '../../../utils/cacheHelper.mjs';
 import { parsePaginationParams } from '../../../utils/paginationHelper.mjs';
@@ -41,6 +41,8 @@ import { friendIdsOf } from '../../community/index.mjs';
 import { isKnownDiscipline } from '../../competition/index.mjs';
 import {
   boardPeriods,
+  digestOfGroupHorses,
+  inOneSnapshot,
   isBoardName,
   isClubBoard,
   loadBoard,
@@ -111,23 +113,35 @@ export async function boardHandler(req, res) {
 
   const boardKey = `leaderboard:board:${choice.key}`;
   try {
-    const friendIds = friendsOnly ? await friendIdsOf(prisma, req.user.id) : null;
-    const viewKey = friendIds ? `:friends:${req.user.id}:${digestOf(friendIds)}` : '';
-    const playerIds = friendIds ? [req.user.id, ...friendIds] : undefined;
-    /** Places skip + 1 to skip + limit of the board this viewer asked for, cached. */
-    const readPlaces = async (limit, skip) =>
-      friendIds?.length === 0
-        ? { entries: [], total: 0 }
-        : getCachedQuery(
-            `${boardKey}:${limit}:${skip}${viewKey}`,
-            () => loadBoard(board, period, { take: limit, skip }, { discipline, playerIds }),
-            cacheTtl,
-          );
-    const turn = byPlace
-      ? await readTurn(skip => readPlaces(blockSize, skip), { from, take })
-      : null;
     const { page, limit, skip } = parsePaginationParams(req, { defaultLimit: 50, maxLimit: 100 });
-    const ranked = turn ?? (await readPlaces(limit, skip));
+    /** A source of places skip + 1 to skip + limit of one view of the board, cached. */
+    const cached =
+      (viewKey, group = {}) =>
+      (limit, skip) =>
+        getCachedQuery(
+          `${boardKey}:${limit}:${skip}${viewKey}`,
+          () => loadBoard(board, period, { take: limit, skip }, { discipline, ...group }),
+          cacheTtl,
+        );
+    /** The turn or the page asked for, from such a source. */
+    const askedFrom = readPlaces =>
+      byPlace
+        ? readTurn(skip => readPlaces(blockSize, skip), { from, take })
+        : readPlaces(limit, skip);
+    const askedOfFriends = () =>
+      inOneSnapshot(async tx => {
+        const friendIds = await friendIdsOf(tx, req.user.id);
+        if (friendIds.length === 0) {
+          return { friendIds, ranked: await askedFrom(async () => ({ entries: [], total: 0 })) };
+        }
+        const playerIds = [req.user.id, ...friendIds];
+        const horses = await digestOfGroupHorses(tx, playerIds, { withOwners: true });
+        const viewKey = `:friends:${req.user.id}:${digestOf(friendIds)}:${horses}`;
+        return { friendIds, ranked: await askedFrom(cached(viewKey, { playerIds, tx })) };
+      });
+    const { friendIds, ranked } = friendsOnly
+      ? await askedOfFriends()
+      : { friendIds: null, ranked: await askedFrom(cached('')) };
 
     const yourClubs = isClubBoard(board) ? await loadYourClubs(req.user.id, period) : null;
     const yourClubIds = new Set(yourClubs?.map(club => club.clubId));
@@ -141,11 +155,11 @@ export async function boardHandler(req, res) {
     return res.json({
       success: true,
       data: {
-        ...(turn && { champions: forViewer(turn.champions), from }),
+        ...(byPlace && { champions: forViewer(ranked.champions), from }),
         entries: forViewer(ranked.entries),
         ...(yourClubs && { yourClubs }),
         ...(friendIds && { friendCount: friendIds.length }),
-        ...(!turn && { currentPage: page, totalPages: Math.ceil(ranked.total / limit) }),
+        ...(!byPlace && { currentPage: page, totalPages: Math.ceil(ranked.total / limit) }),
         totalEntries: ranked.total,
       },
     });
