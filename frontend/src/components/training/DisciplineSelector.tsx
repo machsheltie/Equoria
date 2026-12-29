@@ -7,8 +7,8 @@
  *  - The primary/secondary/tertiary stats each discipline uses
  *
  * Owner ruling 2026-10-07 (Stacey): the game never recommends or ranks
- * disciplines for a horse, and shows no predicted gain ranges (training is a
- * flat +5). The "Recommended for this horse" section, match-score badges and
+ * disciplines for a horse, and shows no predicted gain ranges (training is +5,
+ * now and then +6 with a trainer of two or more stars). The "Recommended for this horse" section, match-score badges and
  * per-stat gain ranges were removed.
  *  - Backward compatible: same selectedDiscipline / onDisciplineChange interface
  *

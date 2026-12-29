@@ -107,6 +107,10 @@ const TrainersPage: React.FC = () => {
         <h3 className="font-semibold text-[var(--text-primary)] mb-2">About Trainers</h3>
         <ul className="space-y-1 list-disc list-inside">
           <li>A horse needs an assigned trainer before it can train</li>
+          <li>
+            Every session adds +5, and a trainer with more stars now and then draws out one point
+            more
+          </li>
           <li>A trainer can train any number of your horses. Each horse has one trainer</li>
           <li>Each trainer has hidden specialties</li>
           <li>Only an Expert trainer&apos;s specialization is shown</li>

@@ -204,8 +204,9 @@ export function temperamentPercent(discipline, temperament) {
 /**
  * The flat score points a horse's training adds in a ridden discipline show
  * (owner ruling 2026-10-23, decision B, epic Equoria-k1p62): its trained
- * value in that discipline, which every week of training there raises by +5
- * (five weeks of Saddleseat = +25 in a Saddleseat show). It is the score
+ * value in that discipline, which every week of training there raises by +5,
+ * now and then +6 with a trainer of two or more stars (five weeks of Saddleseat
+ * = at least +25 in a Saddleseat show). It is the score
  * training writes, Horse.disciplineScores[discipline]; training in another
  * discipline adds nothing. A missing, non-numeric or negative value is 0.
  *
