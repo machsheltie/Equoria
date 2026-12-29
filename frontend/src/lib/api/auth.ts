@@ -282,15 +282,19 @@ export const authApi = {
    * 403 (Finding 5, Equoria-6p398.5). Keeping the field typed here only invited
    * callers to write a request that can never succeed.
    */
-  updateProfile: (updates: {
-    username?: string;
-    bio?: string;
-    /** The stable's own name (Equoria-kgush); never renames the account. */
-    stableName?: string;
-    avatarUrl?: string;
-    notifications?: Record<string, boolean | string | number>;
-    display?: Record<string, boolean | string | number>;
-  }) => {
+  updateProfile: (
+    updates: {
+      username?: string;
+      bio?: string;
+      /** The stable's own name (Equoria-kgush); never renames the account. */
+      stableName?: string;
+      avatarUrl?: string;
+      notifications?: Record<string, boolean | string | number>;
+      display?: Record<string, boolean | string | number>;
+    },
+    /** Stops a save that has not gone out from going later (Equoria-erliz). */
+    signal?: AbortSignal
+  ) => {
     return apiClient.put<{
       user: {
         id: string;
@@ -302,7 +306,7 @@ export const authApi = {
         notifications?: Record<string, boolean | string | number> | null;
         display?: Record<string, boolean | string | number> | null;
       };
-    }>('/api/v1/auth/profile', updates);
+    }>('/api/v1/auth/profile', updates, { signal });
   },
 
   /**

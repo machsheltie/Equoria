@@ -6,11 +6,12 @@
  * is sent, so nothing else about the player is touched.
  */
 import { useEffect, useId, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { stableNameMaxLength } from '@/constants/profileTextLimits';
 import { useUpdateProfile } from '@/hooks/useAuth';
 import { useLimitedText } from '@/hooks/useLimitedText';
-import { actionMessageFor, saveStableNameRefused } from '@/lib/http/actionMessage';
+import { actionMessageFor, notSavedWords, saveStableNameRefused } from '@/lib/http/actionMessage';
 import { stableNameCount } from '@/lib/utils/textLength';
 import { stableNameSchema } from '@/lib/validation-schemas';
 
@@ -30,6 +31,7 @@ function QuillIcon() {
 
 function StableNameForm({ current, onDone }: { current: string; onDone: () => void }) {
   const { mutate, isPending, isError, error, reset } = useUpdateProfile();
+  const queryClient = useQueryClient();
   const [draft, setDraft] = useState(current);
   const [problem, setProblem] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -50,7 +52,7 @@ function StableNameForm({ current, onDone }: { current: string; onDone: () => vo
   const message =
     problem ??
     (isError
-      ? `Your stable name was not saved. ${actionMessageFor(error, saveStableNameRefused)}`
+      ? `${notSavedWords('Your stable name', error)} ${actionMessageFor(error, saveStableNameRefused)}`
       : null);
 
   useEffect(() => {
@@ -71,9 +73,12 @@ function StableNameForm({ current, onDone }: { current: string; onDone: () => vo
       setProblem(checked.error.issues[0].message);
       return;
     }
-    // As on the profile page, an empty field leaves the name as it was.
+    // As on the profile page, an empty field leaves the name as it was. After a save
+    // that got no answer the server may hold another name than the plate's: then even
+    // the plate's own name is sent.
     const name = checked.data;
-    if (!name || name === current) {
+    const isUnsure = queryClient.getQueryState(['profile'])?.isInvalidated;
+    if (!name || (name === current && !isUnsure)) {
       onDone();
       return;
     }

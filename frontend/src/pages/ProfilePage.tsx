@@ -57,7 +57,7 @@ import { useLimitedText } from '../hooks/useLimitedText';
 import { useProfile, useUpdateProfile } from '../hooks/useAuth';
 import type { ApiError } from '@/lib/http/types';
 import { userMessageFor } from '@/lib/http/userMessage';
-import { actionMessageFor, saveProfileRefused } from '@/lib/http/actionMessage';
+import { actionMessageFor, notSavedWords, saveProfileRefused } from '@/lib/http/actionMessage';
 import { Button } from '@/components/ui/button';
 import { useActivityFeed, useUserProgress } from '../hooks/api/useUserProgress';
 import { useUserCompetitionStats } from '../hooks/api/useUserCompetitionStats';
@@ -465,7 +465,9 @@ const ProfilePage: React.FC = () => {
                 </Button>
               </div>
               {isSaveError && (
-                <InlineError message={`Your profile was not saved. ${whyNotSaved(saveError)}`} />
+                <InlineError
+                  message={`${notSavedWords('Your profile', saveError)} ${whyNotSaved(saveError)}`}
+                />
               )}
             </form>
           </Surface>

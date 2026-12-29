@@ -15,6 +15,7 @@
  */
 
 import { userMessageFor } from './userMessage.js';
+import { noAnswer } from './answerInTime.js';
 import { minActiveAgeYears, retirementAgeYears } from '../horseAgePolicy.js';
 
 /** Copy an action supplies for the statuses it can name, keyed by HTTP status. */
@@ -285,6 +286,14 @@ export const saveProfileRefused: ActionCopy = {
 export const saveStableNameRefused: ActionCopy = {
   400: 'Use 3 to 40 letters and try again.',
 };
+
+/**
+ * How a failed profile or stable name save begins (Equoria-erliz). When no answer
+ * came in time the server may still have kept it, so "was not saved" is not sure.
+ */
+export function notSavedWords(what: string, error: unknown): string {
+  return `${what} ${error === noAnswer ? 'may not have been saved' : 'was not saved'}.`;
+}
 
 export const craftItemRefused: ActionCopy = {
   400: "You don't have the EQ or materials this recipe needs.",

@@ -152,6 +152,22 @@ const states: State[] = [
     },
   },
   {
+    // The name editor on the plate, with what it says when a save fails (Equoria-erliz).
+    name: 'naming the stable, not saved',
+    answers: () => ({
+      ...answers({ user: { stableName: null } }),
+      'PUT /auth/profile': failed,
+    }),
+    reach: async (page) => {
+      await button(page, 'Name your stable').click();
+      await page.getByRole('textbox', { name: 'Stable name' }).fill('Moonlit Meadow');
+      await button(page, 'Save').click();
+      await expect(page.locator('.stable-plate__form').getByRole('alert')).toContainText(
+        'Your stable name was not saved.'
+      );
+    },
+  },
+  {
     name: 'nothing found',
     address: '/?search=nobody',
     reach: (page) => expect(page.locator('.refine-nomatch')).toBeVisible(),
