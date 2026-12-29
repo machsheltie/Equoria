@@ -222,6 +222,11 @@
   ],
   "cronNamesNotAllRow": [
     {
+      "name": "readSettledGrooms",
+      "files": ["backend/modules/grooms/services/groomFeeCollection.mjs"],
+      "reason": "readSettledGrooms(client, { userId, groomIds, payWeekStart }): reads one player's pay rows of one pay week and answers which of those grooms have nothing left to pay for it; no writes (Equoria-10snx)."
+    },
+    {
       "name": "payWeekGivenBackTx",
       "files": ["backend/modules/grooms/services/groomFeeArrearsService.mjs"],
       "reason": "payWeekGivenBackTx(tx, payWeekStart): reads the applied time-backs and answers whether one gave the pay week back; no writes (Equoria-xylza)."
