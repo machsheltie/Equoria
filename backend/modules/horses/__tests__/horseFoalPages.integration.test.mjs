@@ -216,4 +216,37 @@ describe('a horse’s foals, 24 names at a time (Equoria-vdsgk.2)', () => {
 
     expect(res.status).toBe(401);
   });
+
+  it('reads another horse’s cursor as a position only, never as its foals', async () => {
+    const first = await get(`${sire.id}/offspring`, ownerToken);
+    const cursor = first.body.pageInfo.nextCursor;
+
+    const childless = await later(barren.id, cursor, visitorToken);
+    expect(childless.status).toBe(200);
+    expect(childless.body.data).toEqual([]);
+    expect(childless.body.total).toBe(0);
+
+    // The dam has every foal but the sire's oldest, so only the last one is past this position.
+    const other = await later(dam.id, cursor, visitorToken);
+    expect(other.body.data).toEqual(sireFoals.slice(24));
+    expect(other.body.total).toBe(24);
+  });
+
+  it('puts a foal born between two pages on the later one', async () => {
+    const first = await get(`${sire.id}/offspring`, ownerToken);
+    const born = await makeHorse(owner.id, 'foal-late', {
+      sireId: sire.id,
+      dateOfBirth: new Date('2026-02-01'),
+      age: 0,
+    });
+    foalIds.push(born.id);
+
+    try {
+      const res = await later(sire.id, first.body.pageInfo.nextCursor, ownerToken);
+      expect(res.body.data).toEqual([...sireFoals.slice(24), { id: born.id, name: born.name }]);
+      expect(res.body.total).toBe(26);
+    } finally {
+      await prisma.horse.delete({ where: { id: born.id } });
+    }
+  });
 });

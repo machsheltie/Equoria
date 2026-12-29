@@ -273,3 +273,91 @@ describe('each foal is followed by what it went on to do', () => {
     expect(screen.queryByText(/couldn't look up/)).not.toBeInTheDocument();
   });
 });
+
+describe('when the lookup of what the foals went on to do fails', () => {
+  const failingHonors = http.get(`${base}/api/v1/horses/41/progeny-honors`, () =>
+    HttpResponse.json({ success: false, message: 'boom' }, { status: 500 })
+  );
+
+  it('speaks of one foal when there is only one', async () => {
+    server.use(firstPage(foals(1, 1), 1, null), failingHonors);
+    renderList();
+
+    expect(
+      await screen.findByText("We couldn't look up what this foal went on to do.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/these foals/)).not.toBeInTheDocument();
+  });
+
+  it('says so in a status region that was on the page before the words', async () => {
+    server.use(
+      firstPage(foals(1, 2), 2, null),
+      http.get(`${base}/api/v1/horses/41/progeny-honors`, async () => {
+        await delay(80);
+        return HttpResponse.json({ success: false, message: 'boom' }, { status: 500 });
+      })
+    );
+    renderList();
+
+    await screen.findByRole('link', { name: 'Foal 2' });
+    const region = screen.getByRole('status');
+    expect(region).toBeEmptyDOMElement();
+
+    await waitFor(() =>
+      expect(region).toHaveTextContent("We couldn't look up what these foals went on to do.")
+    );
+  });
+
+  it('keeps the keyboard in the list when Try Again is pressed', async () => {
+    server.use(firstPage(foals(1, 2), 2, null), failingHonors);
+    const user = userEvent.setup();
+    renderList();
+
+    await user.click(await screen.findByRole('button', { name: 'Try Again' }));
+
+    expect(screen.getByRole('link', { name: 'Foal 1' })).toHaveFocus();
+  });
+});
+
+describe('changing horse while more foals load', () => {
+  it("shows only the new horse's foals and leaves the keyboard alone", async () => {
+    let answered = false;
+    server.use(
+      firstPage(foals(1, 24), 25, 'c1:next'),
+      laterPage(async () => {
+        await delay(80);
+        answered = true;
+        return lastOfTwentyFive();
+      }),
+      http.get(`${base}/api/v1/horses/42/offspring`, () =>
+        HttpResponse.json({
+          success: true,
+          data: [{ id: 900, name: 'Other Foal' }],
+          total: 1,
+          pageInfo: { hasMore: false, nextCursor: null },
+        })
+      )
+    );
+    honors();
+    const user = userEvent.setup();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const page = (shown: Horse) => (
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <HorseOffspringList horse={shown} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(page(horse));
+
+    await screen.findByRole('link', { name: 'Foal 24' });
+    await user.click(moreButton()!);
+    rerender(page({ id: 42, name: 'Second Horse' } as unknown as Horse));
+
+    await screen.findByRole('link', { name: 'Other Foal' });
+    await waitFor(() => expect(answered).toBe(true));
+    await delay(30);
+    expect(names()).toEqual(['Other Foal']);
+    expect(document.body).toHaveFocus();
+  });
+});
