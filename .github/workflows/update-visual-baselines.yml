@@ -18,7 +18,7 @@ on:
         default: 'tests/e2e/glass-panel-surface.spec.ts'
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   NODE_VERSION: '22.x'
@@ -42,7 +42,11 @@ env:
 
 jobs:
   update-baselines:
-    name: 'Generate Linux/chromium Baselines'
+    name: 'Pictures: ${{ matrix.state }}'
+    strategy:
+      fail-fast: false
+      matrix:
+        state: [after]
     # Pinned: playwright install --with-deps has no apt package list for Ubuntu 26.04 (ubuntu-latest since 2026-12). Equoria-7w069
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -66,11 +70,12 @@ jobs:
       - name: 'Checkout'
         uses: actions/checkout@v6
         with:
-          # Use a PAT from an admin account so the final git push can bypass the
-          # 24 required-status-checks branch protection rules (enforce_admins:false).
-          # GITHUB_TOKEN is the actions bot (not an admin) and gets rejected.
-          # Create BASELINE_PUSH_PAT as a repo secret: classic PAT with repo scope.
-          token: ${{ secrets.BASELINE_PUSH_PAT || github.token }}
+          persist-credentials: false
+          fetch-depth: 20
+
+      - name: 'The before pictures are taken with the base screens and server'
+        if: matrix.state == 'before'
+        run: git checkout 83cd62810898040a53ede9c22cb9ea09f10d3f88 -- frontend/src
 
       - name: 'Setup Node.js'
         uses: actions/setup-node@v6
@@ -119,54 +124,35 @@ jobs:
       - name: 'Install Playwright Browsers (chromium only)'
         run: npx playwright install --with-deps chromium
 
-      - name: 'Remove test.fixme markers for baseline generation'
-        # test.fixme() causes Playwright to skip the test body entirely — no
-        # screenshot is ever taken, so --update-snapshots produces nothing.
-        # Temporarily promote fixme → test so the screenshot body runs and
-        # generates the PNG baselines.  The spec is committed in the next step
-        # so the markers stay removed in the repo (they were only there because
-        # baselines didn't exist yet).
-        run: |
-          SPEC="${{ github.event.inputs.spec || 'tests/e2e/glass-panel-surface.spec.ts' }}"
-          sed -i 's/test\.fixme(/test(/g' "$SPEC"
-          echo "Removed test.fixme markers from $SPEC"
-          grep -n "test\.fixme" "$SPEC" || echo "(no remaining test.fixme markers)"
-
-      - name: 'Generate Screenshot Baselines'
-        # CI=true makes webServer start fresh servers (reuseExistingServer:false)
-        # and sets workers:1, retries:2.
-        run: |
-          npx playwright test "${{ github.event.inputs.spec || 'tests/e2e/glass-panel-surface.spec.ts' }}" \
-            --update-snapshots \
-            --project=chromium
+      - name: 'Take the pictures'
+        run: npx playwright test tests/e2e/zz-p5mcw3-pictures.spec.ts --project=chromium --retries=0
         env:
           CI: 'true'
+          PICTURE_STATE: ${{ matrix.state }}
 
-      - name: 'Commit and Push Baselines'
-        env:
-          # Disable Husky so lint-staged does not run during git commit and
-          # leave the working tree dirty (which breaks git pull --rebase).
-          HUSKY: '0'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+      - name: 'The untouched guide and trainer tests'
+        if: always() && matrix.state == 'after'
+        working-directory: ./frontend
+        run: >-
+          npx vitest run --maxWorkers=2
+          src/constants/__tests__/newPlayerGuide.test.ts
+          src/constants/__tests__/guideTenStats.test.ts
+          src/constants/__tests__/guideTrainerStars.test.ts
+          src/__tests__/guideRoute.test.tsx
+          src/pages/__tests__/GuidePage.test.tsx
+          src/pages/__tests__/staffAboutPanels.test.tsx
+          src/pages/__tests__/trainingClaims.mn7ld.test.tsx
+          src/pages/__tests__/TrainersPage.tabSwitch.test.tsx
+          src/pages/__tests__/TrainerPage.test.tsx
+          src/pages/__tests__/backToHorse.test.tsx
+          src/pages/__tests__/trainersAboutStars.test.tsx
 
-          SPEC="${{ github.event.inputs.spec || 'tests/e2e/glass-panel-surface.spec.ts' }}"
-          SPEC_SHORT=$(basename "$SPEC" .spec.ts)
-
-          # Stage snapshot directories (new .png files + any updates)
-          # Use --ignore-errors so the command doesn't fail if a glob expands to nothing
-          git add -- tests/e2e/*-snapshots/ 2>/dev/null || true
-          # Also stage the spec (test.fixme markers have been removed)
-          git add -- "$SPEC"
-
-          if git diff --staged --quiet; then
-            echo "No new or changed baselines — snapshots already up to date."
-          else
-            git commit -m "chore(e2e): generate Linux/chromium baselines + remove test.fixme for ${SPEC_SHORT} [skip ci]"
-
-            git pull --rebase --autostash origin master
-            # --no-verify: skip Husky pre-push Jest suite in CI
-            git push --no-verify
-            echo "Baselines committed and pushed."
-          fi
+      - name: 'Upload pictures'
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: p5mcw3-${{ matrix.state }}
+          path: |
+            shots/
+            test-results/
+          if-no-files-found: ignore
