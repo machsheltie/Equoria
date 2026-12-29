@@ -214,6 +214,7 @@ describe('ParadeEntryDialog: which horse can go (server verdicts)', () => {
     stubParade({ horses: [comet, willow] });
     renderDialog();
     await screen.findByTestId('parade-horse-8');
+    expect(screen.queryByRole('radio', { checked: true })).not.toBeInTheDocument();
     expect(screen.getByTestId('parade-enter')).toBeDisabled();
   });
 

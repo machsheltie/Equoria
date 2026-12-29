@@ -183,14 +183,16 @@ const CompetitionBrowserPage = (): JSX.Element => {
     setPage(1);
   }, []);
   const [selectedCompetition, setSelectedCompetition] = useState<ModalCompetition | null>(null);
-  const [selectedHorseId, setSelectedHorseId] = useState<number | ''>('');
+  // The horse the player picked, and at which show; a link names one for every show.
+  const [pick, setPick] = useState<{ horseId: number; showId: number | null } | null>(null);
   const [entryError, setEntryError] = useState<string | undefined>();
   const [hostDialogOpen, setHostDialogOpen] = useState(false);
 
   // Equoria-eb13w: the server's verdict per horse for the open show, read before
-  // any coins move. The default is the first horse that can enter; a horse the
-  // player picked (or a link named) is kept, and its reason is shown. A horse with
-  // no verdict (bought after the list was read) cannot enter and is never the default.
+  // any coins move. The default is the first horse that can enter, else none. A
+  // horse picked for this show (or named by a link) is kept, and its reason is
+  // shown; one picked at another show is kept only if it can enter this one. A
+  // horse with no verdict (bought after the list was read) cannot enter.
   const entryList = useShowEntryOptions(selectedCompetition?.id ?? null);
   const entryListState = entryList.data ? 'ready' : entryList.error ? 'error' : 'loading';
   const judgedHorses = useMemo(() => {
@@ -202,14 +204,16 @@ const CompetitionBrowserPage = (): JSX.Element => {
       const verdict = verdicts.get(id);
       // While the list loads or has failed, the window says so once for every horse.
       const reason = verdict ? verdict.reason : entryList.data ? uncheckedHorse : null;
-      return { id, name, judged: !!verdict, eligible: verdict?.eligible === true, reason };
+      return { id, name, eligible: verdict?.eligible === true, reason };
     });
   }, [horses, entryHorses, entryList.data]);
   const activeBarn = customBarnRoster?.barns.find((barn) => barn.isActive);
-  const defaultHorse = judgedHorses.find((h) => h.eligible) ?? judgedHorses.find((h) => h.judged);
-  const chosenHorseId: number | '' = judgedHorses.some((h) => h.id === selectedHorseId)
-    ? selectedHorseId
-    : (defaultHorse?.id ?? '');
+  const picked = judgedHorses.find((h) => h.id === pick?.horseId);
+  const keepPick =
+    picked &&
+    (picked.eligible || pick?.showId === null || pick?.showId === selectedCompetition?.id);
+  const chosenHorseId: number | '' =
+    (keepPick ? picked : judgedHorses.find((h) => h.eligible))?.id ?? '';
 
   // Equoria-lfkw1: real scouting field for the open detail modal. Fetched
   // here (container) and passed into the presentational modal so the modal
@@ -237,7 +241,7 @@ const CompetitionBrowserPage = (): JSX.Element => {
     const targetId = Number(horseQueryParam);
     if (!Number.isFinite(targetId)) return;
     if (horses.some((h) => h.id === targetId)) {
-      setSelectedHorseId(targetId);
+      setPick({ horseId: targetId, showId: null });
       autoSelectedRef.current = true;
       // Equoria-ocn9 re-review fix: only delete `horse`, preserve any other
       // params the URL was carrying (analytics utm_*, filters, etc.).
@@ -356,6 +360,12 @@ const CompetitionBrowserPage = (): JSX.Element => {
         setEntryError('Choose a horse before entering this competition.');
         return;
       }
+      // The horse sent stays on screen if the entry is refused, with its new reason.
+      setPick((prev) =>
+        prev?.horseId === chosenHorseId && prev.showId === null
+          ? prev
+          : { horseId: chosenHorseId, showId: competitionId }
+      );
       enterCompetition.mutate({ competitionId, horseId: chosenHorseId });
     },
     [enterCompetition, chosenHorseId]
@@ -566,7 +576,9 @@ const CompetitionBrowserPage = (): JSX.Element => {
         onRetryEntryList={() => void entryList.refetch()}
         selectedHorseId={chosenHorseId}
         selectedHorseNote={chosenHorseId ? <ActiveDisciplineTypes horseId={chosenHorseId} /> : null}
-        onSelectedHorseIdChange={setSelectedHorseId}
+        onSelectedHorseIdChange={(horseId) =>
+          setPick({ horseId, showId: selectedCompetition?.id ?? null })
+        }
         isSubmitting={enterCompetition.isPending}
         error={entryError}
         fieldData={fieldData ?? null}

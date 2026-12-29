@@ -481,6 +481,13 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
                       </Button>
                     </div>
                   )}
+                  {entryHorses.length > 0 &&
+                    entryListState === 'ready' &&
+                    entryHorses.every((horse) => horse.eligible === false) && (
+                      <p className="show-entry__note" role="status">
+                        None of your horses can enter this show. The list says why for each one.
+                      </p>
+                    )}
                   {refusedReason && (
                     <p
                       className="show-entry__note show-entry__note--refused"
