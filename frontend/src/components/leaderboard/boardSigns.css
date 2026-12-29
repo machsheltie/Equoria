@@ -246,4 +246,10 @@
     min-width: 0;
     padding-inline: 10px;
   }
+
+  /* "Choose a discipline" stays whole beside the arrow. */
+  .board-discipline select.board-discipline__choice {
+    padding-right: 36px;
+    padding-left: 8px;
+  }
 }

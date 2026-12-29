@@ -504,9 +504,15 @@ button.stand-winner__body:hover .stand-plinth {
 
 .stand-plinth .standings-you {
   position: absolute;
-  z-index: 6;
+  z-index: 4; /* over the horse, under the rosette */
   top: -9px;
   right: -2px;
+}
+
+/* A horse stands in front of her plinth, but never of its ribbon: with no layer of
+   its own the plinth lets the ribbon pass her. A cup stays behind its plinth. */
+.stand-winner--you .stand-winner__picture:has(.stand-winner__horse) ~ .stand-plinth {
+  z-index: auto;
 }
 
 .stand-plaque {
@@ -535,6 +541,8 @@ button.stand-winner__body:hover .stand-plinth {
 
 .stand-plaque__name {
   font: 400 0.9375rem/1.15 var(--font-entity);
+  /* Lines are broken by unkerned widths: kerned, a wall of W spills off the plaque. */
+  font-kerning: none;
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
