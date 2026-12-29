@@ -12,6 +12,7 @@ import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { decodeCursor, encodeCursor } from '../../../utils/paginationHelper.mjs';
 import { minBreedingAgeYears, maxBreedingAgeYears } from '../../horses/index.mjs';
 import { horseSexFilterValues } from '../../../../packages/database/horseSexCanonical.mjs';
+import { escapeLike } from './listingQueryParams.mjs';
 
 const liveStudStatuses = Object.freeze([studStatuses.public, studStatuses.private]);
 // On his 3rd birthday a stallion may still be stored as a Colt (Equoria-wa1ze); the ages
@@ -36,7 +37,7 @@ export function atStudWhere(statuses = liveStudStatuses) {
 const { sql } = Prisma;
 /** A birth date for a date-only column, free of the connection's time zone. */
 const bornFor = ageYears => sql`${birthDateForAge(ageYears).toISOString().slice(0, 10)}::date`;
-const containsName = value => sql`h."name" ILIKE ${`%${value}%`}`;
+const containsName = value => sql`h."name" ILIKE ${`%${escapeLike(value)}%`}`;
 
 /** atStudWhere() in SQL. */
 const atStudSql = statuses => sql`(

@@ -23,7 +23,7 @@ import { clampLimit, findKeysetPage } from '../../../utils/paginationHelper.mjs'
 import { canonicalCoatColorName } from '../../horses/index.mjs';
 import { withoutUnsettledStatGains } from '../../users/index.mjs';
 import { horseSexFilterValues } from '../../../../packages/database/horseSexCanonical.mjs';
-import { BadQuery, boundedInt, ownValue, single } from './listingQueryParams.mjs';
+import { BadQuery, boundedInt, escapeLike, ownValue, single } from './listingQueryParams.mjs';
 import { atStudWhere, findOfferPricePage } from './offerPriceOrder.mjs';
 
 const maxText = 100;
@@ -99,6 +99,10 @@ function text(query, key) {
   const value = single(query, key)?.trim();
   if (value && value.length > maxText) {
     throw new BadQuery(`${key} is too long`);
+  }
+  // The database refuses any text with a NUL in it.
+  if (value?.includes('\0')) {
+    throw new BadQuery(`${key} holds a character no name can have`);
   }
   return value || undefined;
 }
@@ -191,13 +195,13 @@ export function horseSearchWhere(p, viewerId) {
       OR: [
         { id: { in: p.find.id !== undefined ? [p.find.id] : [] } },
         ...(p.find.name !== undefined
-          ? [{ name: { contains: p.find.name, mode: 'insensitive' } }]
+          ? [{ name: { contains: escapeLike(p.find.name), mode: 'insensitive' } }]
           : []),
       ],
     });
   }
   if (p.name) {
-    and.push({ name: { contains: p.name, mode: 'insensitive' } });
+    and.push({ name: { contains: escapeLike(p.name), mode: 'insensitive' } });
   }
   if (p.breedId !== undefined) {
     and.push({ breedId: p.breedId });

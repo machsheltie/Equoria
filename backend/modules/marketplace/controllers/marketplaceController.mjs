@@ -18,6 +18,7 @@ import {
   findSaleListings,
   parseListingsPage,
 } from '../services/saleListingPages.mjs';
+import { isSalePriceInRange, salePriceRangeMessage } from '../services/salePriceRange.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { recordTransactionTx, debitMoneyOrThrow, systemAccountBurn } from '../../economy/index.mjs';
@@ -70,11 +71,8 @@ export async function listHorse(req, res) {
     }
 
     const parsedPrice = parseInt(price, 10);
-    if (isNaN(parsedPrice) || parsedPrice < 100 || parsedPrice > 9_999_999) {
-      return res.status(400).json({
-        success: false,
-        message: 'Price must be between 100 and 9,999,999 EQ',
-      });
+    if (!isSalePriceInRange(parsedPrice)) {
+      return res.status(400).json({ success: false, message: salePriceRangeMessage });
     }
 
     if (horse.forSale) {
@@ -138,7 +136,7 @@ export async function delistHorse(req, res) {
     if (claim.count === 0) {
       return res.status(409).json({
         success: false,
-        message: 'Horse state changed (already sold or delisted)',
+        message: 'Horse state changed (already sold or delisted, or its price changed)',
       });
     }
 

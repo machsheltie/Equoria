@@ -24,6 +24,7 @@ import {
   saleHistory,
   buyStoreHorse,
 } from '../controllers/marketplaceController.mjs';
+import { changeSalePrice } from '../controllers/salePriceController.mjs';
 import { listCoatColors, searchHorses } from '../controllers/horseSearchController.mjs';
 
 const router = express.Router();
@@ -41,6 +42,7 @@ router.get('/colors', queryRateLimiter, listCoatColors);
 // returning 404 for both not-found and not-owned to prevent enumeration.
 router.post('/list', requireOwnership('horse', { idParam: 'horseId', from: 'body' }), listHorse);
 router.delete('/list/:horseId', requireOwnership('horse', { idParam: 'horseId' }), delistHorse);
+router.patch('/list/:horseId', requireOwnership('horse', { idParam: 'horseId' }), changeSalePrice);
 
 // My listings and history (static segments before :horseId)
 router.get('/my-listings', myListings);

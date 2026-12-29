@@ -1843,6 +1843,51 @@ paths:
       responses:
         '200': { description: 'List of marketplace listings' }
 
+  /marketplace/search:
+    get:
+      tags: [Marketplace]
+      summary: 'Search horses: for sale, at stud, both, or every owned horse when neither is ticked'
+      description: 'For sale or at stud never shows the own horses of the player.'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: forSale, in: query, schema: { type: boolean, default: false } }
+        - { name: atStud, in: query, schema: { type: boolean, default: false } }
+        - name: find
+          in: query
+          description: '"#123" is that horse number, digits are the number or a part of a name, the rest is a part of a name'
+          schema: { type: string, maxLength: 100 }
+        - { name: name, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: horseId, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: breedId, in: query, schema: { type: integer } }
+        - name: color
+          in: query
+          description: 'One coat color, as /marketplace/colors names it'
+          schema: { type: string }
+        - { name: sex, in: query, schema: { type: string } }
+        - { name: minAge, in: query, schema: { type: integer, minimum: 0, maximum: 1000 } }
+        - { name: maxAge, in: query, schema: { type: integer, minimum: 0, maximum: 1000 } }
+        - { name: minPrice, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: maxPrice, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: minStudFee, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: maxStudFee, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: studMode, in: query, schema: { type: string, enum: [public, private] } }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [newest, youngest, priceAsc, priceDesc], default: newest }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - {
+            name: limit,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 100, default: 20 },
+          }
+        - name: cursor
+          in: query
+          description: 'pageInfo.nextCursor of the page before; wins over page'
+          schema: { type: string }
+      responses:
+        '200': { description: 'data.horses, data.pagination and data.pageInfo' }
+        '400': { description: 'A filter that cannot be read' }
+
   /marketplace/list:
     post:
       tags: [Marketplace]
@@ -1872,6 +1917,28 @@ paths:
       responses:
         '200': { description: 'Horse delisted' }
         '403': { description: 'Not the owner' }
+    patch:
+      tags: [Marketplace]
+      summary: 'Change the sale price of a listed horse'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: horseId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [price, expectedPrice]
+              properties:
+                price: { type: integer, minimum: 100, maximum: 9999999 }
+                expectedPrice: { type: integer, description: 'The price the seller was shown' }
+      responses:
+        '200': { description: 'data.horseId and data.salePrice, the new price' }
+        '400': { description: 'Not a whole number, or outside the price range' }
+        '404': { description: "Not a horse of the player's" }
+        '409':
+          { description: 'code priceChanged (data.currentPrice is the price now) or listingGone' }
 
   /marketplace/my-listings:
     get:

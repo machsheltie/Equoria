@@ -21,6 +21,11 @@ export function single(query, key) {
   return value;
 }
 
+/** `value` as the part of a name it is: %, _ and \ are pattern signs in the database's LIKE. */
+export function escapeLike(value) {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
 /** A non-negative whole number within `max`, or undefined when absent (strict). */
 export function boundedInt(query, key, max) {
   const value = single(query, key);
