@@ -31,6 +31,9 @@ export const groomKeys = {
   assignmentsForHorse: (horseId: number) => [...groomKeys.assignments(), 'horse', horseId] as const,
   salaries: () => [...groomKeys.all, 'salaries'] as const,
   marketplace: () => [...groomKeys.all, 'marketplace'] as const,
+  // Mutation keys: one payment at a time (Equoria-4ixyu.2). A hire of either kind shares one.
+  hire: () => [...groomKeys.all, 'hire'] as const,
+  refresh: () => [...groomKeys.all, 'refresh'] as const,
   // Equoria-cbkw
   profile: (groomId: number) => [...groomKeys.all, 'profile', groomId] as const,
   assignmentLogs: (groomId: number) => [...groomKeys.all, 'assignment-logs', groomId] as const,
@@ -88,6 +91,7 @@ export function useHireGroom() {
   const queryClient = useQueryClient();
 
   return useMutation<{ groom: Groom; cost: number; remainingMoney: number }, ApiError, string>({
+    mutationKey: groomKeys.hire(),
     mutationFn: (marketplaceId) => groomsApi.hireGroom(marketplaceId),
     onSuccess: async (_result, marketplaceId) => {
       await takeFromList<MarketplaceData>(queryClient, groomKeys.marketplace(), (old) => ({
@@ -110,6 +114,7 @@ export function useRefreshMarketplace() {
   const queryClient = useQueryClient();
 
   return useMutation<MarketplaceData, ApiError, boolean | undefined>({
+    mutationKey: groomKeys.refresh(),
     mutationFn: (force) => groomsApi.refreshMarketplace(force),
     onSuccess: async () => {
       // A paid refresh spends EQ: refresh the live balance (nav + Bank) — Equoria-7rh8m

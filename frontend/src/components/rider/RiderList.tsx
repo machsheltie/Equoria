@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { useIsMutating, useQueryClient } from '@tanstack/react-query';
 import { Users, AlertCircle, Wallet } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import RiderPersonalityBadge from './RiderPersonalityBadge';
@@ -31,7 +32,7 @@ import StaffJoinedSlip from '@/components/common/StaffJoinedSlip';
 import { useFocusAfterHire } from '@/hooks/useFocusAfterHire';
 import type { HorseToReturnTo } from '@/hooks/useCameFromHorse';
 import ReturningStaffCard from '@/components/common/ReturningStaffCard';
-import { useHireRiderFromPool, useRiderPool } from '@/hooks/api/useStaffPool';
+import { riderHireKey, useHireRiderFromPool, useRiderPool } from '@/hooks/api/useStaffPool';
 import type { PoolRider } from '@/lib/api/staffPoolTypes';
 import { staffLevelLabel, staffLevelOrder } from '@/lib/staffLevels';
 import '@/styles/returningStaff.css';
@@ -71,6 +72,9 @@ const RiderList: React.FC<RiderListProps> = ({ backTo }) => {
   const { hasNextPage, isFetching, isFetchNextPageError, showMore } = pool;
 
   const poolHire = useHireRiderFromPool();
+  const queryClient = useQueryClient();
+  // Also true for a hire started before the player left this page and came back.
+  const hirePending = useIsMutating({ mutationKey: riderHireKey }) > 0;
   // The last Hire click: its card shows "Hiring..." and any refusal.
   const [attempt, setAttempt] = useState<Pressed | null>(null);
   const [joined, setJoined] = useState<Pressed | null>(null);
@@ -118,7 +122,7 @@ const RiderList: React.FC<RiderListProps> = ({ backTo }) => {
   // A refusal belongs to the click that earned it; don't carry it to the next choice.
   // A hire still on its way keeps its card: its answer has yet to come.
   const clearAttempt = () => {
-    if (poolHire.isPending) return;
+    if (hirePending) return;
     poolHire.reset();
     setAttempt(null);
     setJoined(null);
@@ -126,6 +130,8 @@ const RiderList: React.FC<RiderListProps> = ({ backTo }) => {
 
   // One click hires, the weekly price on the button (q230).
   const handleHire = (rider: PoolRider) => {
+    // Asked of the cache, not the last render: a second press can come before the redraw.
+    if (queryClient.isMutating({ mutationKey: riderHireKey }) > 0) return;
     // Where the card will stand once this click has cleared an earlier refused card: its
     // place in the list itself. Only a kept card that the list lacks counts in `shown`.
     const at = riders.indexOf(rider);
@@ -163,7 +169,7 @@ const RiderList: React.FC<RiderListProps> = ({ backTo }) => {
       weeklyPrice={rider.weeklyRate}
       affordable={(user?.money ?? 0) >= rider.weeklyRate}
       hiring={poolHire.isPending && attempt?.rider.id === rider.id}
-      disabled={poolHire.isPending}
+      disabled={hirePending}
       onHire={() => handleHire(rider)}
       errorMessage={attempt?.rider.id === rider.id ? refusal : null}
       taken={taken?.rider.id === rider.id}

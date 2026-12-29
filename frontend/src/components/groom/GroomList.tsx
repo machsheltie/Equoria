@@ -21,8 +21,10 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { formatTime } from '@/lib/formatDate';
+import { useIsMutating, useQueryClient } from '@tanstack/react-query';
 import { Users, RefreshCw, Clock, AlertCircle, Wallet } from 'lucide-react';
 import {
+  groomKeys,
   useGroomMarketplace,
   useHireGroom,
   useRefreshMarketplace,
@@ -121,8 +123,13 @@ const GroomList: React.FC<GroomListProps> = ({
   // The returning groom the last Hire click was for: its card shows "Hiring..." and any refusal.
   const [poolAttempt, setPoolAttempt] = useState<PoolGroom | null>(null);
   const [joined, setJoined] = useState<Joined | null>(null);
-  // Either kind of hire on its way switches every Hire button off.
-  const hirePending = hireMutation.isPending || poolHire.isPending;
+  // Either kind of hire on its way switches every Hire button off, and a refresh its button.
+  // Both are also true for one started before the player left this page and came back.
+  const queryClient = useQueryClient();
+  const hirePending = useIsMutating({ mutationKey: groomKeys.hire() }) > 0;
+  const refreshing = useIsMutating({ mutationKey: groomKeys.refresh() }) > 0;
+  // Asked of the cache, not the last render: a second press can come before the redraw.
+  const running = (mutationKey: readonly unknown[]) => queryClient.isMutating({ mutationKey }) > 0;
 
   // One message for whichever list failed to load. It never says that grooms are missing
   // while they are on screen (Equoria-srgmd).
@@ -210,6 +217,7 @@ const GroomList: React.FC<GroomListProps> = ({
 
   // One click hires a groom back for hire, the weekly price on the button (q230).
   const handlePoolHire = (groom: PoolGroom) => {
+    if (running(groomKeys.hire())) return;
     const place = placeOf({ kind: 'returning', groom });
     clearAttempt();
     setPoolAttempt(groom);
@@ -229,6 +237,7 @@ const GroomList: React.FC<GroomListProps> = ({
 
   // Owner ruling 2026-10-28 (q230): one click hires; the fee is on the button.
   const handleHireClick = (groom: MarketplaceGroom) => {
+    if (running(groomKeys.hire())) return;
     const place = placeOf({ kind: 'offer', groom });
     clearAttempt();
     setSelectedGroom(groom);
@@ -250,6 +259,7 @@ const GroomList: React.FC<GroomListProps> = ({
   // refresh opened a confirmation dialog first.
   const isFreeRefresh = Boolean(marketplaceData?.canRefreshFree);
   const handleRefresh = () => {
+    if (running(groomKeys.refresh())) return;
     clearAttempt();
     refreshMutation.mutate(!isFreeRefresh);
   };
@@ -385,13 +395,11 @@ const GroomList: React.FC<GroomListProps> = ({
           data-testid="refresh-button"
           variant="secondary"
           onClick={handleRefresh}
-          disabled={refreshMutation.isPending}
-          className="mt-4 lg:mt-0"
+          // aria-disabled, so the pressed button keeps the keyboard (Equoria-4ixyu.2).
+          aria-disabled={refreshing || undefined}
+          className="returning-staff__refresh-button mt-4 lg:mt-0"
         >
-          <RefreshCw
-            className={`w-4 h-4 ${refreshMutation.isPending ? 'animate-spin' : ''}`}
-            aria-hidden="true"
-          />
+          <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
           {refreshLabel}
         </Button>
       </div>
@@ -497,7 +505,11 @@ const GroomList: React.FC<GroomListProps> = ({
             <p className="text-[var(--text-secondary)] mb-6">
               Try refreshing the marketplace to see new grooms
             </p>
-            <Button onClick={handleRefresh} disabled={refreshMutation.isPending}>
+            <Button
+              onClick={handleRefresh}
+              aria-disabled={refreshing || undefined}
+              className="returning-staff__refresh-button"
+            >
               {refreshLabel}
             </Button>
           </Surface>

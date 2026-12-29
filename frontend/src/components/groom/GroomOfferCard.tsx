@@ -85,7 +85,10 @@ const GroomOfferCard: React.FC<GroomOfferCardProps> = ({
       {!gone && (
         <Button
           onClick={onHire}
-          disabled={!affordable || disabled}
+          // The pressed button keeps the keyboard while its hire runs: aria-disabled, as a
+          // disabled button loses it (Equoria-4ixyu.2). The page refuses a second press.
+          disabled={!hiring && (!affordable || disabled)}
+          aria-disabled={hiring || undefined}
           variant={affordable ? 'default' : 'outline'}
           className="returning-staff__hire-button"
           aria-label={`Hire ${groom.firstName} ${groom.lastName}`}

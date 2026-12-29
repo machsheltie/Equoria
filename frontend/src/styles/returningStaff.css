@@ -116,6 +116,15 @@
   white-space: normal;
 }
 
+/* A button whose payment is running keeps the keyboard, so it is aria-disabled and not
+   disabled. It looks as a disabled button does (Equoria-4ixyu.2). */
+.returning-staff__hire-button[aria-disabled='true'],
+.returning-staff__refresh-button[aria-disabled='true'] {
+  opacity: 0.4;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
 .returning-staff__price {
   display: inline-flex;
   flex-wrap: wrap;

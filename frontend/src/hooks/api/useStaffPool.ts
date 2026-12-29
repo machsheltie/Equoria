@@ -32,6 +32,8 @@ import { takeFromList } from './takeFromList';
 
 export const riderPoolKey = [...riderKeys.all, 'freeAgents'] as const;
 export const groomPoolKey = [...groomKeys.all, 'freeAgents'] as const;
+/** Mutation key: one rider hire at a time (Equoria-4ixyu.2). */
+export const riderHireKey = [...riderKeys.all, 'hire'] as const;
 
 function statusOf(error: unknown): number | undefined {
   if (typeof error !== 'object' || error === null || !('statusCode' in error)) return undefined;
@@ -118,6 +120,7 @@ export function useRiderPool(filters: PoolRiderFilters = {}) {
 export function useHireRiderFromPool() {
   const queryClient = useQueryClient();
   return useMutation<Awaited<ReturnType<typeof ridersApi.hireFreeAgent>>, ApiError, number>({
+    mutationKey: riderHireKey,
     mutationFn: (riderId) => ridersApi.hireFreeAgent(riderId),
     onSuccess: async (result, riderId) => {
       settleBalance(queryClient, result?.remainingMoney);
@@ -143,6 +146,7 @@ export function useGroomPool() {
 export function useHireGroomFromPool() {
   const queryClient = useQueryClient();
   return useMutation<Awaited<ReturnType<typeof groomsApi.hireFreeAgent>>, ApiError, number>({
+    mutationKey: groomKeys.hire(),
     mutationFn: (groomId) => groomsApi.hireFreeAgent(groomId),
     onSuccess: async (result, groomId) => {
       settleBalance(queryClient, result?.remainingMoney);
