@@ -9,8 +9,10 @@
 -- load brings the others later with the right values. Any other breed in the table proves that the seed load has begun; from
 -- then on all six must be there. The two that migrations insert must be there as soon as the table holds anything.
 -- breedsAddedByMigrations.test.mjs compares the list with the migrations. The list only names breeds; it changes none of them.
--- A name stored in another spelling (accents, capitals, outer spaces) counts as absent; the message prints its rename, which
--- keeps the id that horses point at.
+-- A name stored in another spelling (accents, capitals, spaces) counts as absent; the message prints its rename, which keeps
+-- the id that horses point at. Where the right name and another spelling are both stored, horses of the second row would keep
+-- breeding from its old genes. That is a fault too: the message prints the steps that move everything to the right row and
+-- delete the other.
 -- The values equal the seed files in backend/data/breeds. Data only; no schema change. No horse row is touched, so a living
 -- horse keeps its genes and its look. One statement, so it applies whole or not at all.
 
@@ -70,6 +72,7 @@ DECLARE
   "seedLoadHasBegun" CONSTANT boolean := EXISTS (SELECT 1 FROM "breeds" WHERE NOT ("addedByMigrations" ? "name"));
   "faults" text;
   "renames" text;
+  "merges" text;
 BEGIN
   UPDATE "breeds"
   SET "breedGeneticProfile" = "breeds"."breedGeneticProfile" || jsonb_build_object(
@@ -89,18 +92,26 @@ BEGIN
         IS DISTINCT FROM "breeds"."breedGeneticProfile" -> 'alleleWeights'
     );
 
-  -- Two names are close when only accents, capitals or outer spaces differ, as in backend/seed/syncBreedGeneticProfiles.mjs.
+  -- Two names are the same breed when only accents, capitals or spaces differ. The rule is foldBreedNameSql in
+  -- backend/seed/syncBreedGeneticProfiles.mjs; breedNameSpelling.integration.test.mjs keeps the two alike.
   WITH "folded" AS (
     SELECT "names"."id", "names"."name",
-      btrim(
-        lower(regexp_replace(normalize("names"."name", NFD), '[\u0300-\u036f]', '', 'g')),
-        E' \t\r\n\u00a0'
-      ) AS "plain"
+      lower(regexp_replace(normalize("names"."name", NFD), '[\u0300-\u036f\u0009-\u000d\u0020\u0085\u00a0\u1680\u180e\u2000-\u200d\u2028\u2029\u202f\u205f\u2060\u3000\ufeff]', '', 'g')) AS "plain"
     FROM (
       SELECT "breeds"."id", "breeds"."name" FROM "breeds"
       UNION ALL
       SELECT NULL, "target"."name" FROM jsonb_object_keys("targets") AS "target" ("name")
     ) AS "names"
+  ),
+  -- One UPDATE for every table that points at a breed; %1$s is the row to keep, %2$s the extra one.
+  "moves" AS (
+    SELECT string_agg(
+      format('UPDATE %s SET %I = %%1$s WHERE %I = %%2$s; ', "key"."conrelid"::regclass, "column"."attname", "column"."attname"),
+      '' ORDER BY "key"."conrelid"::regclass::text, "column"."attname"
+    ) AS "template"
+    FROM "pg_constraint" AS "key"
+    JOIN "pg_attribute" AS "column" ON "column"."attrelid" = "key"."conrelid" AND "column"."attnum" = "key"."conkey"[1]
+    WHERE "key"."contype" = 'f' AND "key"."confrelid" = '"breeds"'::regclass
   ),
   "nearMatches" AS (
     SELECT "wanted"."name",
@@ -108,20 +119,30 @@ BEGIN
       string_agg(
         format('UPDATE "breeds" SET "name" = %L WHERE "id" = %s;', "wanted"."name", "stored"."id"),
         ' ' ORDER BY "stored"."id"
-      ) AS "renames"
+      ) AS "renames",
+      string_agg(
+        'BEGIN; ' || format(coalesce("moves"."template", ''), "kept"."id", "stored"."id")
+          || format('DELETE FROM "breeds" WHERE "id" = %s; COMMIT;', "stored"."id"),
+        ' ' ORDER BY "stored"."id"
+      ) AS "merges"
     FROM "folded" AS "wanted"
+    CROSS JOIN "moves"
     JOIN "folded" AS "stored" ON "stored"."plain" = "wanted"."plain" AND "stored"."id" IS NOT NULL
+      AND "stored"."name" <> "wanted"."name"
+    LEFT JOIN "breeds" AS "kept" ON "kept"."name" = "wanted"."name"
     WHERE "wanted"."id" IS NULL
     GROUP BY "wanted"."name"
   )
   SELECT
     string_agg("checked"."name" || ': ' || "checked"."fault", '; ' ORDER BY "checked"."name"),
-    string_agg("checked"."renames", ' ' ORDER BY "checked"."name")
-  INTO "faults", "renames"
+    string_agg("checked"."renames", ' ' ORDER BY "checked"."name"),
+    string_agg("checked"."merges", ' ' ORDER BY "checked"."name")
+  INTO "faults", "renames", "merges"
   FROM (
     SELECT "target"."name",
       CASE WHEN "breeds"."name" IS NULL THEN "nearMatches"."renames" END AS "renames",
-      CASE
+      CASE WHEN "breeds"."name" IS NOT NULL THEN "nearMatches"."merges" END AS "merges",
+      nullif(concat_ws(', ', CASE
         WHEN "breeds"."name" IS NULL THEN CASE
           WHEN "seedLoadHasBegun" OR ("tableHoldsBreeds" AND "addedByMigrations" ? "target"."name")
             THEN 'no breed has this name' || coalesce(', but ' || "nearMatches"."rows", '')
@@ -146,7 +167,10 @@ BEGIN
             ('alleleWeights', "breeds"."breedGeneticProfile" -> 'alleleWeights', "target"."ruled" -> 'alleleWeights')
           ) AS "section" ("label", "stored", "ruled")
         )
-      END AS "fault"
+      END, CASE
+        WHEN "breeds"."name" IS NOT NULL
+          THEN 'the breed is also stored under another spelling: ' || "nearMatches"."rows"
+      END), '') AS "fault"
     FROM jsonb_each("targets") AS "target" ("name", "ruled")
     LEFT JOIN "breeds" ON "breeds"."name" = "target"."name"
     LEFT JOIN "nearMatches" ON "nearMatches"."name" = "target"."name"
@@ -157,8 +181,12 @@ BEGIN
     RAISE EXCEPTION 'Stored breeds differ from their seed files. %. To repair: %(1) in backend, node seed/syncBreedGeneticProfiles.mjs --apply --insert-missing; (2) in packages/database, npx prisma migrate resolve --rolled-back 20261229120000_breed_white_patterns_part_three; (3) deploy again. If it stops again for a breed that no longer has a file in backend/data/breeds, repeat (2) with --applied instead of --rolled-back, then (3).',
       "faults",
       coalesce(
-        'first rename the row that is spelled differently and keep its id, because horses point at it (of two rows for one breed, only the one its horses use): '
-          || "renames" || ' Then ',
+        'first ' || nullif(concat_ws(' Also ',
+          'rename the row that is spelled differently and keep its id, because horses point at it (of two rows for one breed, only the one its horses use): '
+            || "renames",
+          'move everything from the extra row to the row with the right name and delete the extra row (if a line is refused, the whole step is undone: ask before going on): '
+            || "merges"
+        ), '') || ' Then ',
         ''
       );
   END IF;
