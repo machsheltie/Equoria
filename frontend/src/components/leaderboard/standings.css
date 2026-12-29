@@ -487,6 +487,7 @@ button.stand-winner__body:hover .stand-plinth {
   outline: none;
 }
 
+.stand-winner--marked .stand-plinth,
 .stand-winner__body:focus-visible .stand-plinth {
   outline: 2px solid var(--gold-bright);
   outline-offset: 4px;

@@ -1,0 +1,677 @@
+/*
+ * The champions' board and "My horses in the running" (Equoria-yaagy.4; Stacey's approved
+ * pictures, Q-DESK-1249): a wooden board with brass, dark inside, one line for each place.
+ * Sizes follow the board's own width, so very large text gets a narrow board's layout.
+ */
+
+.champions-board {
+  container: championsBoard / inline-size;
+  position: relative;
+  margin-top: 34px; /* room for the horseshoe */
+  padding: 13px;
+  border: 1px solid var(--gold-dim);
+  border-radius: 16px;
+  background: var(--standings-grain), var(--standings-board-frame);
+  background-blend-mode: multiply;
+  box-shadow: var(--standings-board-shadow);
+  color: var(--standings-cream);
+  font-family: var(--font-body);
+}
+
+.board-horseshoe {
+  position: absolute;
+  z-index: 2;
+  top: -34px;
+  left: 50%;
+  width: min(190px, 70%);
+  transform: translateX(-50%);
+  filter: drop-shadow(0 4px 4px var(--standings-shadow-small));
+  pointer-events: none;
+}
+
+.board-horseshoe__leaf,
+.board-horseshoe__iron {
+  stroke: var(--standings-brass-line);
+  stroke-width: 1;
+}
+
+.board-horseshoe__nail {
+  fill: var(--standings-brass-line);
+}
+
+.board-horseshoe__star {
+  fill: var(--standings-brass-light);
+}
+
+.board-corner {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  fill: var(--standings-brass-line);
+  pointer-events: none;
+}
+
+.board-corner path {
+  fill: var(--gold-primary);
+  stroke: var(--gold-bright);
+  stroke-width: 1;
+}
+
+.board-corner--tl {
+  top: -3px;
+  left: -3px;
+}
+
+.board-corner--tr {
+  top: -3px;
+  right: -3px;
+  transform: scaleX(-1);
+}
+
+.board-corner--bl {
+  bottom: -3px;
+  left: -3px;
+  transform: scaleY(-1);
+}
+
+.board-corner--br {
+  right: -3px;
+  bottom: -3px;
+  transform: scale(-1);
+}
+
+.champions-board__inner {
+  border-radius: 8px;
+  background: var(--standings-grain), var(--standings-board-inside);
+  background-blend-mode: multiply;
+  box-shadow: var(--standings-board-inset);
+}
+
+/* ---------- the title and the choices ---------- */
+
+.champions-board__head {
+  padding: 24px 12px 3px;
+  text-align: center;
+}
+
+.champions-board__head h1 {
+  margin: 0;
+  color: var(--gold-primary);
+  font: 400 0.875rem/1.2 var(--font-entity);
+  letter-spacing: 0.5px;
+}
+
+.champions-board__head h2 {
+  margin: 0;
+  color: var(--gold-bright);
+  font: 700 1.5rem/1.15 var(--font-announcer);
+  text-shadow: 0 2px 0 var(--standings-wood-shadow);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.champions-board__head p {
+  margin: 0;
+  color: var(--standings-cream-quiet);
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+
+.champions-board__choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 3px 12px 6px;
+  border-bottom: 3px double var(--standings-board-rule);
+}
+
+.champions-board__pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.board-ribbon {
+  min-height: 44px;
+  padding: 4px 22px;
+  background: var(--standings-ribbon);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%, 10px 50%);
+  box-shadow: var(--standings-ribbon-edge);
+  color: var(--standings-cream);
+  font: 700 0.8125rem var(--font-body);
+}
+
+.board-ribbon[aria-pressed='true'] {
+  background: var(--standings-brass-choice);
+  color: var(--standings-ink);
+}
+
+.board-ribbon:hover {
+  filter: brightness(1.12);
+}
+
+/* A ribbon's corners are cut away, so its keyboard highlight sits inside it. */
+.board-ribbon:focus-visible,
+.fingerpost:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: -5px;
+}
+
+.board-ribbon[aria-pressed='true']:focus-visible {
+  outline-color: var(--standings-ink);
+}
+
+/* ---------- the places ---------- */
+
+.board-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.board-rows,
+.board-rows tbody {
+  display: block;
+  width: 100%;
+}
+
+.board-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  position: relative;
+  min-height: 45px;
+  padding: 0 12px 0 9px;
+}
+
+.board-row + .board-row {
+  border-top: 1px solid var(--standings-board-seam);
+  box-shadow: inset 0 1px 0 var(--standings-board-seam-lit);
+}
+
+.board-row:nth-child(even) {
+  background: var(--standings-board-stripe);
+}
+
+.board-row.board-row--you {
+  z-index: 1;
+  background: var(--standings-board-you);
+  box-shadow: var(--standings-board-you-glow);
+}
+
+.board-row--marked,
+.board-row:has(.board-row__press:focus-visible) {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: -4px;
+}
+
+.board-row:has(.board-row__press):hover {
+  background-color: var(--standings-board-stripe);
+}
+
+.board-row__place {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+}
+
+.board-row__stall {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  min-height: 25px;
+  padding: 0 7px;
+  border-radius: 6px / 10px;
+  background: var(--standings-brass-stall);
+  box-shadow: var(--standings-plate-shadow);
+  color: var(--standings-ink);
+  font: 600 0.8125rem var(--standings-figure-font);
+}
+
+.board-row__picture {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 54px;
+  height: 44px;
+  background: var(--standings-board-lamp);
+}
+
+.board-row__picture img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  filter: var(--standings-lamp-rim);
+}
+
+.board-row__picture .standings-rosette {
+  align-self: center;
+  width: 29px;
+  height: auto;
+}
+
+.board-row__picture .crest-badge {
+  align-self: center;
+}
+
+.board-row__who {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  font-weight: 400;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.board-row__name {
+  display: block;
+  color: var(--standings-cream);
+  font: 700 0.875rem/1.2 var(--font-body);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* The whole line is the press target. */
+.board-row__press::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.board-row__press:focus-visible {
+  outline: none;
+}
+
+.board-row__under {
+  display: block;
+  color: var(--standings-cream-quiet);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.board-row__value {
+  padding: 0;
+  text-align: right;
+}
+
+.board-row__value b {
+  display: block;
+  color: var(--gold-light);
+  font: 600 0.9375rem var(--standings-figure-font);
+  white-space: nowrap;
+}
+
+.board-row__value small {
+  display: block;
+  color: var(--standings-cream-quiet);
+  font: 400 0.6875rem var(--standings-figure-font);
+  white-space: nowrap;
+}
+
+/* ---------- turning the board ---------- */
+
+.champions-board__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-top: 3px double var(--standings-board-rule);
+}
+
+.champions-board__count {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--standings-cream-quiet);
+  font: 400 0.75rem var(--standings-figure-font);
+}
+
+.fingerpost--back ~ .champions-board__count {
+  text-align: center;
+}
+
+.fingerpost {
+  flex: none;
+  max-width: 100%;
+  min-height: 44px;
+  background: var(--standings-grain), var(--standings-fingerpost);
+  background-blend-mode: multiply;
+  box-shadow: inset 0 0 0 1px var(--gold-primary);
+  color: var(--standings-cream);
+  font: 700 0.8125rem var(--font-body);
+}
+
+.fingerpost:hover {
+  filter: brightness(1.15);
+}
+
+.fingerpost--on {
+  margin-left: auto;
+  padding: 4px 22px 4px 10px;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%);
+}
+
+.fingerpost--back {
+  padding: 4px 10px 4px 22px;
+  clip-path: polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 0 50%);
+}
+
+/* A mouse needs less room. */
+@media (pointer: fine) {
+  .champions-board .brass-plate,
+  .board-ribbon,
+  .fingerpost {
+    min-height: 34px;
+  }
+}
+
+/* ---------- loading, errors, empty boards and the invitation ---------- */
+
+.champions-board__words {
+  padding: 24px 16px;
+  text-align: center;
+}
+
+.champions-board__words h3 {
+  margin: 0 0 8px;
+  color: var(--standings-cream);
+  font: 400 1.25rem/1.35 var(--font-entity);
+  text-wrap: balance;
+}
+
+.champions-board__words p {
+  margin: 0 0 12px;
+  color: var(--standings-cream-quiet);
+  font-size: 0.875rem;
+}
+
+.champions-board__loading {
+  margin: 0;
+  padding: 12px;
+  color: var(--standings-cream-quiet);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.champions-board__waiting {
+  display: block;
+  height: 30px;
+  margin: 8px 12px;
+  border-radius: 6px;
+  background: var(--standings-board-stripe);
+}
+
+.champions-board .friends-invitation {
+  border: 0;
+  background: none;
+}
+
+.champions-board .friends-invitation__words {
+  color: var(--standings-cream);
+  font: 400 1.375rem/1.4 var(--font-entity);
+}
+
+.champions-board .friends-invitation__link {
+  justify-content: center;
+  padding: 0 20px;
+  border-radius: 5px;
+  background: var(--standings-brass-choice);
+  color: var(--standings-ink);
+  text-decoration: none;
+}
+
+.champions-board [data-testid='your-clubs'] {
+  padding: 8px 12px 0;
+}
+
+/* ---------- my horses in the running ---------- */
+
+.own-horses {
+  container: ownHorses / inline-size;
+  color: var(--standings-cream);
+  font-family: var(--font-body);
+}
+
+.own-horses__board {
+  padding: 8px;
+  border: 1px solid var(--standings-wood-edge);
+  border-radius: 6px;
+  background: var(--standings-grain), var(--standings-rail);
+  background-blend-mode: multiply;
+  box-shadow: 0 8px 14px var(--standings-shadow-small);
+}
+
+.own-horses h2 {
+  margin: 0 0 6px;
+  color: var(--gold-bright);
+  font: 400 1.25rem/1.2 var(--font-entity);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.own-horses__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.own-horses__list li + li {
+  border-top: 1px solid var(--standings-board-seam-lit);
+}
+
+.own-horses__horse {
+  display: grid;
+  grid-template-columns: minmax(3.25rem, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 4px 6px;
+  color: var(--standings-cream);
+  text-align: left;
+}
+
+.own-horses__horse:hover,
+.own-horses__horse[aria-current='true'] {
+  background: var(--standings-board-you);
+}
+
+.own-horses__horse:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: -2px;
+}
+
+.own-horses__place {
+  color: var(--gold-light);
+  font: 600 0.9375rem var(--standings-figure-font);
+}
+
+.own-horses__who {
+  min-width: 0;
+}
+
+.own-horses__name {
+  display: block;
+  font: 400 1rem/1.25 var(--font-entity);
+  overflow-wrap: anywhere;
+}
+
+.own-horses__gap {
+  display: block;
+  color: var(--standings-cream-quiet);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.own-horses__figure {
+  color: var(--gold-light);
+  font: 600 0.875rem var(--standings-figure-font);
+  white-space: nowrap;
+}
+
+.own-horses__words {
+  margin: 0;
+  padding: 12px 6px;
+  color: var(--standings-cream-quiet);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.own-horses__words p {
+  margin: 0 0 8px;
+}
+
+/* ---------- a phone: the horse's name takes a whole line ---------- */
+
+@container championsBoard (max-width: 27rem) {
+  .champions-board__head h2 {
+    font-size: 1.375rem;
+  }
+
+  .champions-board__choices {
+    justify-content: center;
+    padding-inline: 6px;
+  }
+
+  .board-ribbon {
+    padding-inline: 18px;
+  }
+
+  .board-row {
+    column-gap: 6px;
+    min-height: 52px;
+    padding: 4px 8px 4px 4px;
+    grid-template-rows: auto auto;
+  }
+
+  .board-row__place {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    gap: 6px;
+  }
+
+  .board-row__picture {
+    width: 50px;
+  }
+
+  /* The name runs across both columns; the owner and the figure share the next line. */
+  .board-row__who {
+    display: grid;
+    grid-column: 2 / 4;
+    grid-row: 1 / 3;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+    align-items: baseline;
+  }
+
+  .board-row__name {
+    grid-column: 1 / -1;
+  }
+
+  .board-row__under {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .board-row__value {
+    grid-column: 3;
+    grid-row: 2;
+    align-self: baseline;
+  }
+
+  .board-row__value small {
+    display: inline;
+  }
+
+  .champions-board__foot {
+    justify-content: center;
+  }
+
+  .champions-board__count {
+    order: -1;
+    flex-basis: 100%;
+    text-align: center;
+  }
+
+  .fingerpost--on {
+    margin-left: 0;
+  }
+}
+
+/* ---------- hardly any: a narrow phone with very large text ---------- */
+
+@container championsBoard (max-width: 17rem) {
+  .board-corner {
+    display: none;
+  }
+
+  .champions-board__head {
+    padding-inline: 4px;
+  }
+
+  .champions-board__head h2 {
+    font-size: 1.125rem;
+  }
+
+  .champions-board__choices,
+  .champions-board__pair {
+    justify-content: center;
+  }
+
+  .champions-board .brass-plate {
+    min-width: 0;
+    padding-inline: 10px;
+  }
+
+  .board-row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    row-gap: 3px;
+    padding: 8px 6px;
+  }
+
+  .board-row__place,
+  .board-row__who,
+  .board-row__value {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .board-row__who {
+    display: block;
+  }
+
+  .board-row__picture {
+    width: 76px;
+    height: 64px;
+  }
+
+  .board-row__value {
+    text-align: left;
+  }
+
+  .board-row__value b,
+  .board-row__value small {
+    display: block;
+    white-space: normal;
+  }
+}
+
+@container ownHorses (max-width: 17rem) {
+  .own-horses__horse {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .own-horses__figure {
+    white-space: normal;
+  }
+}

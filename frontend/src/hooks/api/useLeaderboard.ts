@@ -47,8 +47,14 @@ export interface UseLeaderboardParams {
   discipline?: string;
   page?: number;
   limit?: number;
+  /** A turn of the board instead of a page: see fetchLeaderboard. */
+  from?: number;
+  take?: number;
   enabled?: boolean;
 }
+
+/** The end of a turn's key. A page's key is as it was before turns. */
+const turnKey = (from?: number, take?: number) => (from === undefined ? [] : [from, take]);
 
 /**
  * Query keys for leaderboard queries.
@@ -71,15 +77,29 @@ export const leaderboardQueryKeys = {
     period: TimePeriod,
     discipline?: string,
     page?: number,
-    limit?: number
-  ) => ['leaderboards', category, period, discipline, page, limit] as const,
+    limit?: number,
+    from?: number,
+    take?: number
+  ) => ['leaderboards', category, period, discipline, page, limit, ...turnKey(from, take)] as const,
   friends: (
     category: LeaderboardCategory,
     period: TimePeriod,
     discipline?: string,
     page?: number,
-    limit?: number
-  ) => ['friends', 'board', category, period, discipline, page, limit] as const,
+    limit?: number,
+    from?: number,
+    take?: number
+  ) =>
+    [
+      'friends',
+      'board',
+      category,
+      period,
+      discipline,
+      page,
+      limit,
+      ...turnKey(from, take),
+    ] as const,
 };
 
 /**
@@ -96,19 +116,20 @@ export const leaderboardQueryKeys = {
  */
 export function useLeaderboard(params: UseLeaderboardParams) {
   const { category, period, scope, discipline, page = 1, limit = 50, enabled = true } = params;
+  const { from, take } = params;
   const amongFriends = scope === 'friends';
   const boardKey = amongFriends ? leaderboardQueryKeys.friends : leaderboardQueryKeys.list;
 
   return useQuery<LeaderboardResponse, ApiError>({
-    queryKey: boardKey(category, period, discipline, page, limit),
+    queryKey: boardKey(category, period, discipline, page, limit, from, take),
     queryFn: () =>
       fetchLeaderboard({
         category,
         period,
         scope,
         discipline,
-        page,
-        limit,
+        // A turn is asked for by place; page and limit would count for nothing.
+        ...(from === undefined ? { page, limit } : { from, take }),
       }),
     // The club board's reply also says which clubs the viewer is in today, so it is
     // read again each time the board is opened: a club just joined or left shows.

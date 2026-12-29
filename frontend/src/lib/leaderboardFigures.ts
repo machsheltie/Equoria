@@ -32,7 +32,9 @@ export function formatBoardBacking(
   category: LeaderboardCategory,
   { wins, totalCompetitions }: { wins?: number; totalCompetitions?: number }
 ): string | null {
-  if (totalCompetitions === undefined) return null;
+  // No board ranks a record from no shows: the monthly discipline board sends 0 of 0 for
+  // "not counted", beside a real number of wins.
+  if (!totalCompetitions) return null;
   const shows = `from ${counted(totalCompetitions, 'show')}`;
   switch (category) {
     case 'player-wins':

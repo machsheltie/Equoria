@@ -4,12 +4,12 @@
  * there herself; players and clubs have the cup and rosettes (Q-DESK-1246). A place
  * nobody holds is an empty plinth.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CrestBadge } from '@/components/crest/CrestBadge';
 import type { CrestCatalogReady, StoredCrest } from '@/lib/api/crest';
 import { getHorseStallImage } from '@/lib/horseStallImage';
 import { counted, formatBoardBacking, formatBoardFigure } from '@/lib/leaderboardFigures';
-import type { LeaderboardCategory, LeaderboardEntryData } from '@/types/leaderboard';
+import type { BoardMark, LeaderboardCategory, LeaderboardEntryData } from '@/types/leaderboard';
 import Rosette, { type RosetteMetal } from './Rosette';
 import { PlinthStraw, StandPlatform } from './StandPlatform';
 import './standings.css';
@@ -30,6 +30,8 @@ export interface WinnersStandProps {
   /** Small crests by player id, as usePlayerCrests gives them. */
   crests?: Record<string, StoredCrest | null>;
   crestCatalog?: CrestCatalogReady | null;
+  /** The horse whose plinth is marked and focused, when she is one of the three. */
+  mark?: BoardMark | null;
 }
 
 const places: { name: string; metal: RosetteMetal }[] = [
@@ -42,6 +44,9 @@ const cup = '/images/leaderboard/cup.webp';
 const halter = '/images/leaderboard/halter.webp';
 
 const joined = (parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' · ');
+
+const isMarked = (entry: StandEntry, mark: BoardMark | null | undefined) =>
+  mark != null && entry.horseId === mark.horseId;
 
 const clubWords = ({ clubCategory, memberCount }: StandEntry) =>
   joined([clubCategory, memberCount === undefined ? null : counted(memberCount, 'member')]);
@@ -67,8 +72,14 @@ function Winner({
   onHorseClick,
   crests,
   crestCatalog = null,
+  mark,
 }: Omit<WinnersStandProps, 'champions'> & { entry: StandEntry; place: number }) {
   const [failedPicture, setFailedPicture] = useState<string | null>(null);
+  const press = useRef<HTMLButtonElement>(null);
+  const marked = isMarked(entry, mark);
+  useEffect(() => {
+    if (marked) press.current?.focus();
+  }, [marked, mark]);
   const { name, metal } = places[place];
   const isClub = category === 'club-wins';
   const isHorse = category === 'discipline' || category.startsWith('horse-');
@@ -128,7 +139,12 @@ function Winner({
   );
 
   return isHorse && onHorseClick ? (
-    <button type="button" className="stand-winner__body" onClick={() => onHorseClick(entry)}>
+    <button
+      ref={press}
+      type="button"
+      className="stand-winner__body"
+      onClick={() => onHorseClick(entry)}
+    >
       {standing}
     </button>
   ) : (
@@ -175,8 +191,9 @@ export default function WinnersStand({ champions, ...rest }: WinnersStandProps) 
           {places.map(({ name }, place) => {
             const entry = champions[place];
             const yours = entry?.isCurrentUser ? ' stand-winner--you' : '';
+            const found = entry && isMarked(entry, rest.mark) ? ' stand-winner--marked' : '';
             return (
-              <li key={name} className={`stand-winner stand-winner--${place + 1}${yours}`}>
+              <li key={name} className={`stand-winner stand-winner--${place + 1}${yours}${found}`}>
                 {entry ? (
                   <Winner entry={entry} place={place} {...rest} />
                 ) : (

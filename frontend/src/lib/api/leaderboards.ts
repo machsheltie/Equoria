@@ -17,6 +17,7 @@ import type {
   LeaderboardCategory,
   LeaderboardEntryData,
   LeaderboardScope,
+  OwnHorseStandings,
   TimePeriod,
 } from '@/types/leaderboard';
 
@@ -35,9 +36,13 @@ export interface YourClubStanding {
  */
 export interface LeaderboardResponse {
   entries: LeaderboardEntryData[];
-  currentPage: number;
-  totalPages: number;
+  /** A page of a board only (`page`, `limit`). */
+  currentPage?: number;
+  totalPages?: number;
   totalEntries?: number;
+  /** A turn of a board only (`from`, `take`): places 1 to 3, and the first place of `entries`. */
+  champions?: LeaderboardEntryData[];
+  from?: number;
   /** The club board only: the viewer's clubs, those with a win first. */
   yourClubs?: YourClubStanding[];
   /** The Friends view only: how many friends the viewer has now. */
@@ -140,6 +145,9 @@ export interface FetchLeaderboardParams {
   discipline?: string;
   page?: number;
   limit?: number;
+  /** A turn of the board: its first place, and how many places (1 to 50). */
+  from?: number;
+  take?: number;
 }
 
 /**
@@ -181,12 +189,50 @@ export async function fetchLeaderboard(
     queryParams.append('limit', params.limit.toString());
   }
 
+  if (params.from != null) {
+    queryParams.append('from', params.from.toString());
+  }
+
+  if (params.take != null) {
+    queryParams.append('take', params.take.toString());
+  }
+
   if (params.scope === 'friends') {
     queryParams.append('scope', params.scope);
   }
 
   const queryString = queryParams.toString() ? `?${queryParams.toString()}` : '';
   return apiClient.get<LeaderboardResponse>(`${path}${queryString}`);
+}
+
+/** The boards that rank horses: only they can say where the player's own horses stand. */
+export function isHorseBoard(category: LeaderboardCategory): boolean {
+  return category === 'discipline' || category.startsWith('horse-');
+}
+
+export interface FetchOwnHorseStandingsParams {
+  category: LeaderboardCategory;
+  period: TimePeriod;
+  scope?: LeaderboardScope;
+  discipline?: string;
+  /** The server gives 3 from the best place unless told otherwise, 30 at most. */
+  skip?: number;
+  take?: number;
+}
+
+/** Where the signed-in player's own horses stand on a horse board (Equoria-yaagy.2). */
+export async function fetchOwnHorseStandings(
+  params: FetchOwnHorseStandingsParams
+): Promise<OwnHorseStandings> {
+  const queryParams = new URLSearchParams({ period: params.period });
+  if (params.discipline) queryParams.append('discipline', params.discipline);
+  if (params.skip != null) queryParams.append('skip', params.skip.toString());
+  if (params.take != null) queryParams.append('take', params.take.toString());
+  if (params.scope === 'friends') queryParams.append('scope', params.scope);
+
+  return apiClient.get<OwnHorseStandings>(
+    `/api/v1/leaderboards/boards/${boardNames[params.category]}/myHorses?${queryParams}`
+  );
 }
 
 /**

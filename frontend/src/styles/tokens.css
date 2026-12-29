@@ -1328,6 +1328,40 @@
   --standings-plum-shade: #38183f;
   --standings-rosette-star: #fff6d0;
   --standings-hook-edge: #6d5720;
+
+  /* The champions' board: its frame, dark inside, brass, ribbons and posts */
+  --standings-board-frame: linear-gradient(120deg, #6a4223, #33200f 50%, #5a371d);
+  --standings-board-inside: linear-gradient(#24160c, #170e08);
+  --standings-board-shadow:
+    0 0 0 1px rgba(245, 230, 163, 0.35), 0 0 46px 12px rgba(3, 6, 16, 0.72),
+    0 18px 34px rgba(0, 0, 0, 0.7), inset 0 0 0 2px #1a0e06,
+    inset 0 2px 3px 2px rgba(255, 220, 150, 0.18);
+  --standings-board-inset: inset 0 4px 14px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(200, 168, 78, 0.55);
+  --standings-board-rule: rgba(200, 168, 78, 0.6);
+  --standings-board-seam: rgba(0, 0, 0, 0.75);
+  --standings-board-seam-lit: rgba(255, 214, 150, 0.13);
+  --standings-board-stripe: rgba(255, 200, 130, 0.055);
+  --standings-board-you: radial-gradient(
+    ellipse at 12% 50%,
+    rgba(255, 188, 74, 0.6),
+    rgba(255, 160, 50, 0.24) 45%,
+    rgba(255, 160, 50, 0.14)
+  );
+  --standings-board-you-glow: inset 0 0 0 1.5px #f5e6a3, 0 0 20px 3px rgba(255, 176, 60, 0.55);
+  --standings-board-lamp: radial-gradient(
+    ellipse at 50% 62%,
+    rgba(255, 196, 110, 0.3),
+    rgba(255, 196, 110, 0.08) 55%,
+    transparent 72%
+  );
+  --standings-brass-light: #fbeeb4;
+  --standings-brass-deep: #6d5720;
+  --standings-brass-line: #4a3710;
+  --standings-brass-stall: linear-gradient(#f0da8e, #c3a24c 60%, #9a7d34);
+  --standings-ribbon: linear-gradient(#2a3b66, #172346);
+  --standings-ribbon-edge:
+    inset 0 2px 0 rgba(200, 168, 78, 0.55), inset 0 -2px 0 rgba(200, 168, 78, 0.55);
+  --standings-fingerpost: linear-gradient(#80532a, #4a2b14);
 }
 
 /* ─────────────────────────────────────────────────────────────────────────── */
