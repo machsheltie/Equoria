@@ -112,9 +112,10 @@ async function onLoginPage() {
   await screen.findByRole('heading', { name: 'Welcome Back' });
   await settled();
 }
+/** The page draws the status element empty and fills it in the next step: wait for the words. */
 async function expectReason() {
   await onLoginPage();
-  expect(screen.getByRole('status')).toHaveTextContent(sentence);
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(sentence));
 }
 async function expectNoReason() {
   await onLoginPage();
