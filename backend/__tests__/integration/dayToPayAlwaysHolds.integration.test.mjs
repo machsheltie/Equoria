@@ -461,3 +461,79 @@ describe("the Owner's own payday, short of coins, keeps the day the page named",
     await life.expectLeavesOnSunday(3, 3);
   }, 90_000);
 });
+
+// Equoria-ws6so. The time-back moves the mark of the first unpaid week onto the running one, which
+// has no pay row of its own: a payday that falls short in it used to write one that is no debt.
+describe("a week the Owner's payday could not collect is owed, once", () => {
+  const owedStatus = 'missedInsufficientFunds';
+  const rowsOf = async (life, week) =>
+    (await groomPay.payRows(life.player))
+      .filter(([, key]) => key === gameDateKey(dayStart(week)))
+      .map(([status]) => status);
+  const told = life => prisma.notification.count({ where: { userId: life.player.id } });
+
+  it.each([
+    [1, 1],
+    [1, 2],
+    [2, 1],
+  ])(
+    '%i week(s) given back, then %i payday(s) short of coins',
+    async (weeks, paydays) => {
+      const life = await lifeOf('groom');
+      await life.settle(sunday(1));
+      await life.act(time(1, 3, 13), () => giveBack(time(-1, 3, 12), time(weeks - 1, 3, 12)));
+      expect((await life.kind.row(life.staff)).feeUnpaidSince).toEqual(dayStart(weeks));
+      for (let day = 4; day < 4 + paydays; day++) {
+        await life.payday(time(1, day, 9));
+      }
+
+      expect(await rowsOf(life, 1)).toEqual([owedStatus, 'missedGracePeriod'].slice(0, paydays));
+      await life.settle(sunday(2));
+      expect((await rowsOf(life, 1)).filter(status => status === owedStatus)).toHaveLength(1);
+      // Told once, for the first week, and here until a later week than the marked one ends unpaid.
+      expect(await told(life)).toBe(1);
+      await life.expectLeavesOnSunday(2 + weeks, 2);
+    },
+    90_000,
+  );
+
+  it('Pay Groom takes that week once, with the first one', async () => {
+    const life = await lifeOf('groom');
+    const { player, staff, kind } = life;
+    await life.settle(sunday(1));
+    // The week before the first unpaid one is given back, so both weeks since are owed.
+    await life.act(time(1, 3, 13), () => giveBack(time(-1, 3, 12), time(0, 3, 12)));
+    await life.payday(time(1, 4, 9));
+    await life.payday(time(1, 5, 9));
+    await life.settle(sunday(2));
+    await groomPay.setMoney(player, 1000);
+
+    await life.act(time(2, 1, 9), () => kind.pay(player.id, staff.id));
+    expect(await groomPay.moneyOf(player)).toBe(1000 - 3 * kind.weekPrice);
+    expect(await rowsOf(life, 1)).toEqual(['arrearsSettled', 'missedGracePeriod']);
+    expect((await kind.row(staff)).feeUnpaidSince).toBeNull();
+
+    await life.settle(sunday(3));
+    await life.act(time(3, 1, 9), () => kind.pay(player.id, staff.id));
+    expect(await groomPay.moneyOf(player)).toBe(1000 - 4 * kind.weekPrice);
+  }, 90_000);
+
+  it.each([
+    ['nothing owed before', false],
+    ['the week before is owed', true],
+  ])(
+    'no time given back, %s: two paydays in the week are one debt',
+    async (_, owedBefore) => {
+      const life = await lifeOf('groom');
+      if (owedBefore) {
+        await life.settle(sunday(1));
+      }
+      await life.payday(time(1, 1, 9));
+      expect(await rowsOf(life, 1)).toEqual([owedStatus]);
+      await life.payday(time(1, 2, 9));
+      expect(await rowsOf(life, 1)).toEqual([owedStatus, 'missedGracePeriod']);
+      expect(await told(life)).toBe(1);
+    },
+    60_000,
+  );
+});
