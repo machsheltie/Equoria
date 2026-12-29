@@ -18,68 +18,94 @@ const payWeekOf = instant => startOfGameWeek(instant, 0).getTime();
 const recordedWeek = value => payWeekOf(new Date(`${value}Z`));
 
 /**
- * How far on time-backs ever moved each unpaid mark, by id. The page named a day counted from there,
- * and that day holds: also when the time-back was undone, or the groom or rider was let go and
- * hired back, which both put the older mark back. Every move is followed, not only those from where
- * the mark is now: undone and then moved less far, it is no longer where the further one began
- * (Equoria-mcazm). The mark began at the oldest owed week, whose row no time-back moves.
- *
- * Only the present debt's moves: a time-back given before the player was told of any week still owed
- * moved the mark of a debt paid since, and the days named for that one went with it.
+ * Since when this player has owed this groom or rider something without a break, in milliseconds.
+ * The oldest record of a week still owed says so, or of a week paid since then: the two were owed
+ * together (an Owner's payday can take the running week and leave an older one). With no owed week
+ * on record nothing tells, and it is always.
  */
-async function furthestMarks(client, tableName, staff) {
+function owedSince({ owed, settled }) {
+  if (owed.length === 0) {
+    return -Infinity;
+  }
+  const oldest = Math.min(...owed.map(week => week.createdAt));
+  const together = settled.filter(week => week.settledAt > oldest);
+  return Math.min(oldest, ...together.map(week => week.createdAt));
+}
+
+/** Was the last hire by `instant` this player's? With none on record they never left the player. */
+function withPlayer(hires, userId, instant) {
+  const before = hires.filter(hire => hire.at <= instant).sort((a, b) => b.at - a.at);
+  return before.length === 0 || before[0].userId === userId;
+}
+
+/**
+ * How far on time-backs ever moved each unpaid mark, by id. The page named a day counted from there,
+ * and while that debt is owed the day holds: also when the time-back was undone, or the groom or
+ * rider was let go and hired back, which both put an older mark back. So every value a time-back
+ * gave the mark counts, wherever the mark is now (Equoria-mcazm). Nor is it ever before the oldest
+ * week owed, though undoing a time-back given for an older debt can put the mark there.
+ *
+ * Only for the present debt: given since the player began to owe, and not while another player had
+ * the groom or rider. The days named for a debt that was paid went with it.
+ */
+async function furthestMarks(client, { tableName, userId, staff, readHires }) {
   const changes = await client.timeBackChange.findMany({
     where: { tableName, field: 'feeUnpaidSince', rowId: { in: staff.map(one => String(one.id)) } },
-    select: {
-      rowId: true,
-      oldValue: true,
-      newValue: true,
-      timeBack: { select: { appliedAt: true } },
-    },
+    select: { rowId: true, newValue: true, timeBack: { select: { appliedAt: true } } },
   });
+  const hires = changes.length > 0 ? await readHires() : [];
   return new Map(
-    staff.map(({ id, unpaidSince, owed }) => {
-      const ofPaidDebt = ({ timeBack }) =>
-        owed.length > 0 && owed.every(week => timeBack.appliedAt < week.createdAt);
-      const moves = changes
-        .filter(change => change.rowId === String(id) && !ofPaidDebt(change))
-        .map(change => [recordedWeek(change.oldValue), recordedWeek(change.newValue)]);
-      const marks = new Set([payWeekOf(unpaidSince)]);
-      if (owed.length > 0) {
-        marks.add(Math.min(...owed.map(week => payWeekOf(week.paymentDate))));
+    staff.map(one => {
+      const since = owedSince(one);
+      const itsHires = hires.filter(hire => hire.staffId === one.id);
+      const moves = changes.filter(
+        ({ rowId, timeBack: { appliedAt } }) =>
+          rowId === String(one.id) && appliedAt >= since && withPlayer(itsHires, userId, appliedAt),
+      );
+      const marks = [payWeekOf(one.unpaidSince), ...moves.map(move => recordedWeek(move.newValue))];
+      if (one.owed.length > 0) {
+        marks.push(Math.min(...one.owed.map(week => payWeekOf(week.paymentDate))));
       }
-      // A Set also visits what is added on the way.
-      for (const mark of marks) {
-        moves.filter(([old]) => old === mark).forEach(([, moved]) => marks.add(moved));
-      }
-      return [id, new Date(Math.max(...marks))];
+      return [one.id, new Date(Math.max(...marks))];
     }),
   );
 }
 
 /**
- * The state of each unpaid groom or rider, by id (UnpaidState in unpaidStaffWarning.mjs).
+ * The state of each unpaid groom or rider of one player, by id (UnpaidState in
+ * unpaidStaffWarning.mjs).
  *
  * @param {Object} client - Prisma, or a transaction client to read under its locks
  * @param {Object} params
  * @param {'grooms'|'riders'} params.tableName
+ * @param {string} params.userId - the player
  * @param {Array<{id: number, unpaidSince: Date, hiredAt?: Date|null}>} params.staff
- * @param {Array<{staffId: number, paid: boolean, paymentDate: Date, createdAt: Date}>} params.rows -
- *   their paid and their owed weeks
+ * @param {Array<{staffId: number, paid: boolean, paymentDate: Date, createdAt: Date,
+ *   settledAt?: Date|null}>} params.rows - their paid and their owed weeks, and those once owed that
+ *   could be paid with another still owed (`settledAt`: when)
+ * @param {() => Promise<Array<{staffId: number, userId: string, at: Date}>>} params.readHires - every
+ *   hire of them on record, by whichever player; asked only when a time-back moved a mark
  * @returns {Promise<Map<number, import('./unpaidStaffWarning.mjs').UnpaidState>>}
  */
-export async function unpaidStates(client, { tableName, staff, rows }) {
+export async function unpaidStates(client, { tableName, userId, staff, rows, readHires }) {
   if (staff.length === 0) {
     return new Map();
   }
   const oldest = new Date(Math.min(...staff.map(one => one.unpaidSince.getTime())));
   const outages = await outagesEverGivenBack(oldest, client);
-  const rowsOf = (id, paid) => rows.filter(row => row.staffId === id && row.paid === paid);
-  const unpaid = staff.map(one => ({ ...one, owed: rowsOf(one.id, false) }));
-  const marks = await furthestMarks(client, tableName, unpaid);
+  const unpaid = staff.map(one => {
+    const its = rows.filter(row => row.staffId === one.id);
+    return {
+      ...one,
+      paid: its.filter(row => row.paid),
+      settled: its.filter(row => row.settledAt),
+      owed: its.filter(row => !row.paid && !row.settledAt),
+    };
+  });
+  const marks = await furthestMarks(client, { tableName, userId, staff: unpaid, readHires });
   return new Map(
-    unpaid.map(({ id, owed, hiredAt = null }) => {
-      const paidOn = [hiredAt, ...rowsOf(id, true).map(row => row.paymentDate)]
+    unpaid.map(({ id, owed, paid, hiredAt = null }) => {
+      const paidOn = [hiredAt, ...paid.map(row => row.paymentDate)]
         .filter(at => at !== null)
         .map(at => at.getTime());
       const state = {

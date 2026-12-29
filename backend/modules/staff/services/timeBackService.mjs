@@ -416,9 +416,11 @@ async function applyOnce({ actor, input, proof }, now) {
           fields,
         },
       });
+      // Dated once its rows are moved and still held: a debt made while this ran, and moved with the
+      // rest, is the older of the two (unpaidStaffState.mjs, Equoria-mcazm).
       return tx.timeBack.update({
         where: { id: record.id },
-        data: { summary, applyLogId: log.id },
+        data: { summary, applyLogId: log.id, appliedAt: new Date() },
       });
     },
     { timeout: applyTimeoutMs, maxWait: 10_000 },

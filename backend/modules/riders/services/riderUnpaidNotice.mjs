@@ -17,6 +17,25 @@ export const riderArrearsOwedStatus = 'missed';
 export const riderName = rider => `${rider.firstName} ${rider.lastName}`.trim();
 
 /**
+ * Every hire of these riders, by whichever player: each writes one line in the ledger naming the
+ * rider (riderHireDateRepair.mjs). A rider has no other record of who had them.
+ */
+async function readRiderHires(client, riderIds) {
+  const lines = await client.userTransaction.findMany({
+    where: {
+      category: 'riderHire',
+      OR: riderIds.map(id => ({ metadata: { path: ['riderId'], equals: id } })),
+    },
+    select: { userId: true, createdAt: true, metadata: true },
+  });
+  return lines.map(line => ({
+    staffId: line.metadata.riderId,
+    userId: line.userId,
+    at: line.createdAt,
+  }));
+}
+
+/**
  * What decides when each of these unpaid riders of one player leaves, by rider id (unpaidStates in
  * the staff module). One reading for the settlement, the message and the Staff page.
  */
@@ -25,9 +44,10 @@ export async function readUnpaidRiderStates(client, { userId, riders }) {
   if (unpaid.length === 0) {
     return new Map();
   }
+  const riderIds = unpaid.map(rider => rider.id);
   const rows = await client.riderSalaryPayment.findMany({
     where: {
-      riderId: { in: unpaid.map(rider => rider.id) },
+      riderId: { in: riderIds },
       // Whoever paid a week; the owed ones are this player's own.
       OR: [{ status: 'paid' }, { status: riderArrearsOwedStatus, userId }],
     },
@@ -35,16 +55,19 @@ export async function readUnpaidRiderStates(client, { userId, riders }) {
   });
   return unpaidStates(client, {
     tableName: 'riders',
+    userId,
     staff: unpaid.map(rider => ({
       id: rider.id,
       unpaidSince: rider.feeUnpaidSince,
       hiredAt: rider.hiredAt ?? rider.createdAt,
     })),
+    // Pay Rider takes every owed week or none, so no settled week was ever owed with these.
     rows: rows.map(({ status, ...row }) => ({
       ...row,
       staffId: row.riderId,
       paid: status === 'paid',
     })),
+    readHires: () => readRiderHires(client, riderIds),
   });
 }
 

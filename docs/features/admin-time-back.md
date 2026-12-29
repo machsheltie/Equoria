@@ -128,8 +128,9 @@ only in part is charged. Settled late, a week never costs the player the groom o
 rider at once: they have one full pay week after the message to pay (owner ruling
 Q-DESK-1156 A, `unpaidStaffWarning.mjs`). The Staff page names the last day to pay, and
 a time-back moves that day on. Undoing it puts the unpaid mark back but not the day: a
-groom or rider never leaves before a day the page has named. Once everything owed is paid,
-those days are done with, and a later unpaid week has its own. A week the undone time-back
+groom or rider never leaves before a day the page has named, whatever time-backs come after
+and also when let go and hired back with the debt. Once everything owed is paid, those days
+are done with, and a later unpaid week has its own. A week the undone time-back
 had given back is owed again, but costs nobody. The same holds when a later time-back meets
 an earlier one and the two, as one, give other weeks back than the first did alone
 (`outagesEverGivenBack`, Equoria-mcazm).

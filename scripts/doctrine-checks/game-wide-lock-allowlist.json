@@ -1179,17 +1179,17 @@
     {
       "name": "unpaidStates",
       "files": ["backend/modules/staff/services/unpaidStaffState.mjs"],
-      "reason": "Equoria-y4oni: unpaidStates(client, { tableName, staff, rows }): reads the time-backs that moved the marks of the staff it is handed; no writes."
+      "reason": "Equoria-y4oni: unpaidStates(client, { tableName, userId, staff, rows, readHires }): reads the time-backs that moved the marks of the one player's staff it is handed; no writes."
     },
     {
       "name": "readUnpaidGroomStates",
       "files": ["backend/modules/grooms/services/groomFeeArrearsService.mjs"],
-      "reason": "Equoria-y4oni: readUnpaidGroomStates(client, { userId, grooms }): reads one player's pay rows for the grooms it is handed; no writes."
+      "reason": "Equoria-y4oni: readUnpaidGroomStates(client, { userId, grooms }): reads one player's pay rows for the grooms it is handed, and who hired those grooms; no writes."
     },
     {
       "name": "readUnpaidRiderStates",
       "files": ["backend/modules/riders/services/riderUnpaidNotice.mjs"],
-      "reason": "Equoria-y4oni: readUnpaidRiderStates(client, { userId, riders }): reads the pay rows of the riders it is handed: the weeks any player paid and this player's owed weeks; no writes."
+      "reason": "Equoria-y4oni: readUnpaidRiderStates(client, { userId, riders }): reads the pay rows of the riders it is handed: the weeks any player paid and this player's owed weeks, and who hired those riders; no writes."
     },
     {
       "name": "createGroomUnpaidNoticeTx",
