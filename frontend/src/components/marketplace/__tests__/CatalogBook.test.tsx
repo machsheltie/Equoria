@@ -229,6 +229,63 @@ describe('a slow new search', () => {
     await waitFor(() => expect(count).toHaveTextContent('12 horses'));
     expect(count).toHaveAttribute('aria-busy', 'false');
   });
+
+  it('keeps the page controls waiting until the horses of the new search have arrived', async () => {
+    const user = userEvent.setup();
+    let answer = () => undefined as void;
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    answerSearch(async (query) => {
+      if (query.get('sort') !== 'priceAsc') return { total: 185389 };
+      await answered;
+      return { total: 90 };
+    });
+    openCatalog();
+    await screen.findByRole('heading', { name: '185,389 horses' });
+    const next = screen.getByRole('button', { name: 'Next' });
+    const go = screen.getByRole('button', { name: 'Go' });
+    expect(next).toHaveAttribute('aria-disabled', 'false');
+    expect(go).toHaveAttribute('aria-disabled', 'false');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Order' }), {
+      target: { value: 'priceAsc' },
+    });
+    await waitFor(() => expect(lastAsked().get('sort')).toBe('priceAsc'));
+
+    for (const name of ['Prev', 'Next', 'Go']) {
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
+    }
+    expect(screen.getByText('of 6,180')).toHaveAttribute('aria-busy', 'true');
+    await user.click(next);
+    expect(next).toHaveFocus();
+    await user.clear(pageBox());
+    await user.type(pageBox(), '7{Enter}');
+    await user.click(go);
+    expect(address()).toBe('?sort=priceAsc');
+    // What was typed waits in the box with the keyboard's place.
+    expect(pageBox()).toHaveValue('7');
+
+    answer();
+    await waitFor(() => expect(next).toHaveAttribute('aria-disabled', 'false'));
+    expect(go).toHaveAttribute('aria-disabled', 'false');
+    expect(screen.getByText('of 3')).toHaveAttribute('aria-busy', 'false');
+    await user.click(next);
+    expect(address()).toBe('?sort=priceAsc&page=2');
+  });
+
+  it('turns page after page of one search without waiting for the horses', async () => {
+    const user = userEvent.setup();
+    answerSearch(async (query) => {
+      if (query.get('page') !== null) await new Promise<void>(() => undefined);
+      return { total: 185389 };
+    });
+    openCatalog();
+    await screen.findByRole('heading', { name: '185,389 horses' });
+    const next = screen.getByRole('button', { name: 'Next' });
+    await user.click(next);
+    await user.click(next);
+    expect(address()).toBe('?page=3');
+    expect(next).toHaveAttribute('aria-disabled', 'false');
+    expect(screen.getByText('of 6,180')).toHaveAttribute('aria-busy', 'false');
+  });
 });
 
 describe('the order', () => {
