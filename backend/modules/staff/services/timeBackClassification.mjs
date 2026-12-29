@@ -204,6 +204,8 @@ export const neverMovedFields = Object.freeze([
   // expiry; the dates only say since when it stands (the block list's "since").
   'PlayerBlock.createdAt',
   'PlayerBlock.updatedAt',
+  // Equoria-aqxv4.3: when a player starred a horse for sale only orders their own list.
+  'HorseShortlist.createdAt',
   // Equoria-0p4lt (for Equoria-korit.1): when a friend request was sent and since when two players
   // are friends are records.
   'Friendship.requestedAt',

@@ -20,11 +20,12 @@ import {
   horseSearchWhere,
   parseHorseSearch,
 } from '../services/horseSearchQuery.mjs';
+import { shortlistedAmong } from '../services/horseShortlist.mjs';
 
 /** A parent as a search row names it. Horse pages and pedigrees are public (BF-05-06). */
 const parentOf = parent => (parent ? { id: parent.id, name: parent.name } : null);
 
-function toSearchRow(view, viewerId) {
+function toSearchRow(view, viewerId, isShortlisted) {
   const traits = view.epigeneticModifiers ?? {};
   return {
     id: view.id,
@@ -37,6 +38,7 @@ function toSearchRow(view, viewerId) {
     sire: parentOf(view.sire),
     dam: parentOf(view.dam),
     isOwnHorse: view.userId === viewerId,
+    isShortlisted,
     stats: {
       speed: view.speed ?? 0,
       stamina: view.stamina ?? 0,
@@ -55,6 +57,18 @@ function toSearchRow(view, viewerId) {
   };
 }
 
+/**
+ * The one way to a search row, which the shortlist answers with too (Equoria-aqxv4.3):
+ * unrevealed traits are removed before anything is read.
+ *
+ * @param {object} horse - read with rowInclude (horseSearchQuery.mjs)
+ * @param {string} viewerId - the signed-in player
+ * @param {boolean} isShortlisted - whether that player has starred the horse
+ */
+export function searchRowOf(horse, viewerId, isShortlisted) {
+  return toSearchRow(withoutUnrevealedTraits(horse), viewerId, isShortlisted);
+}
+
 export async function searchHorses(req, res) {
   try {
     const { params, sent } = parseOr400(res, parseHorseSearch, req.query);
@@ -70,10 +84,15 @@ export async function searchHorses(req, res) {
         : prisma.horse.count({ where: horseSearchWhere(params, req.user.id) }),
     ]);
 
+    const starred = await shortlistedAmong(
+      req.user.id,
+      items.map(h => h.id),
+    );
+
     return res.json({
       success: true,
       data: {
-        horses: items.map(h => toSearchRow(withoutUnrevealedTraits(h), req.user.id)),
+        horses: items.map(h => searchRowOf(h, req.user.id, starred.has(h.id))),
         pagination: {
           page: pageNum,
           limit: pageSize,

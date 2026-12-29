@@ -1892,6 +1892,38 @@ paths:
       responses:
         '200': { description: 'Sale history' }
 
+  /marketplace/shortlist:
+    get:
+      tags: [Marketplace]
+      summary: "The player's own starred horses, newest star first, 30 a page"
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: 'data.horses (search rows) and data.pagination' }
+        '400': { description: 'A page that cannot be read' }
+
+  /marketplace/shortlist/{horseId}:
+    put:
+      tags: [Marketplace]
+      summary: 'Star a horse; starring it again changes nothing'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: horseId, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: 'data.horseId and data.isShortlisted' }
+        '400': { description: 'Not a horse number, or code shortlistOwnHorse' }
+        '404': { description: 'code shortlistHorse' }
+    delete:
+      tags: [Marketplace]
+      summary: 'Remove a star; there may be none'
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: horseId, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: 'data.horseId and data.isShortlisted' }
+        '400': { description: 'Not a horse number' }
+
   /marketplace/store/buy:
     post:
       tags: [Marketplace]

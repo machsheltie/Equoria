@@ -85,6 +85,7 @@ model User {
   hallOfFameVotes         HallOfFameVote[]         @relation("HallOfFameVotes")
   horsesSold              HorseSale[]              @relation("HorseSalesSold")
   horsesBought            HorseSale[]              @relation("HorseSalesBought")
+  horseShortlist          HorseShortlist[]
   showsCreated            Show[]                   @relation("ShowCreator")
   themesPublished         SeasonalTheme[]          @relation("SeasonalThemePublisher")
   weeklyProgress          WeeklyTaskProgress[]
@@ -495,4 +496,19 @@ model SpecialistReport {
   @@index([specialistId])
   @@index([mareId, createdAt])
   @@map("specialist_reports")
+}
+
+/// Equoria-aqxv4.3 (Q-DESK-1251 A): a horse a player starred in the Sale Catalog. Only that
+/// player ever reads the row; the horse's owner is told nothing.
+model HorseShortlist {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  horseId   Int
+  horse     Horse    @relation(fields: [horseId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, horseId])
+  @@index([userId, createdAt, horseId])
+  @@index([horseId])
+  @@map("horse_shortlists")
 }

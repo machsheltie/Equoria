@@ -242,7 +242,8 @@ export function horseSearchWhere(p, viewerId) {
 
 // Of a parent, only what the row names: its number and its name.
 const parentSelect = { select: { id: true, name: true } };
-const rowInclude = {
+/** The relations a search row is made from; the shortlist reads them too. */
+export const rowInclude = {
   breed: { select: { name: true } },
   user: { select: { username: true } },
   sire: parentSelect,

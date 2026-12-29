@@ -96,6 +96,7 @@ import friendRoutes from '../modules/community/routes/friendRoutes.mjs';
 import clubRoutes from '../modules/community/routes/clubRoutes.mjs';
 import hallOfFameRoutes from '../modules/community/routes/hallOfFameRoutes.mjs';
 import marketplaceRoutes from '../modules/marketplace/routes/marketplaceRoutes.mjs';
+import shortlistRoutes from '../modules/marketplace/routes/shortlistRoutes.mjs';
 import bankRoutes from '../modules/bank/routes/bankRoutes.mjs';
 import craftingRoutes from '../modules/crafting/routes/craftingRoutes.mjs';
 import herbalistRoutes from '../modules/crafting/routes/herbalistRoutes.mjs';
@@ -335,6 +336,7 @@ export function buildRouters() {
   authRouter.use('/friends', friendRoutes);
   authRouter.use('/clubs', clubRoutes);
   authRouter.use('/hall-of-fame', hallOfFameRoutes);
+  authRouter.use('/marketplace/shortlist', shortlistRoutes);
   authRouter.use('/marketplace', marketplaceRoutes);
   // Who may train is the training module's rule, which users cannot import
   // (training already imports users), so it is handed in (Equoria-k219j).

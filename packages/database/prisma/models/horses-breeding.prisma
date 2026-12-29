@@ -188,6 +188,7 @@ model Horse {
   customBarn              CustomBarn?           @relation(fields: [customBarnId, userId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
   trainingLogs            TrainingLog[]
   horseSales              HorseSale[]
+  shortlistedBy           HorseShortlist[]
   showEntries             ShowEntry[]
   breedingRecordsAsSire   BreedingRecord[]      @relation("BreedingRecordSire")
   breedingRecordsAsDam    BreedingRecord[]      @relation("BreedingRecordDam")
