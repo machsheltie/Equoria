@@ -9,6 +9,7 @@
  */
 
 .ring-panel {
+  container-type: inline-size;
   min-width: 0;
   padding-inline: 4%;
   color: var(--text-primary);
@@ -64,7 +65,8 @@
   margin: 0 0 0.3125rem;
   color: var(--sale-gold-words);
   font-family: var(--font-entity);
-  font-size: 1.75rem;
+  /* Very large text on a small screen: a word of the name stays whole. */
+  font-size: min(1.75rem, 15cqi);
   font-weight: 400;
   line-height: 1.15;
 }
@@ -83,17 +85,17 @@
 .ring-panel__seller {
   display: flex;
   align-items: center;
-  gap: 0.6875rem;
+  gap: min(0.6875rem, 4cqi);
   margin: 0.75rem 0 0.4375rem;
   color: var(--sale-gold-words);
   font-family: var(--font-entity);
-  font-size: 1.1875rem;
+  font-size: min(1.1875rem, 11cqi);
   font-weight: 400;
 }
 
 .ring-panel__seller::before,
 .ring-panel__seller::after {
-  flex: 1 1 1rem;
+  flex: 1 1 min(1rem, 6cqi);
   height: 1px;
   background: linear-gradient(90deg, transparent, var(--sale-gold-line));
   content: '';
