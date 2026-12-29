@@ -264,6 +264,22 @@ describe('twelve horses of two friends, three of them mine', () => {
     expect(await friendsMine(me)).toEqual(mines);
     // No parameter names another player.
     expect(await friendsMine(eve, `userId=${me.id}&playerId=${me.id}&ownerId=${me.id}`)).toEqual(seen);
+
+    // The same horses and the same friends on both sides of a sale, so only the player's
+    // name tells the two cached answers apart (Codex yaagy.2-r1).
+    const [seller, buyer, friend] = [await f.player(), await f.player(), await f.player()];
+    await placeRow(seller, friend, 'friends');
+    await placeRow(buyer, friend, 'friends');
+    const moving = await horse('moving', seller, { totalEarnings: 10 });
+    const views = ['', 'scope=friends'];
+    for (const view of views) {
+      expect((await mine(seller, view)).horses.map(h => [h.horseId, h.primaryStat])).toEqual([[moving.id, 10]]);
+    }
+    await change(moving, { userId: buyer.id, totalEarnings: 20 });
+    for (const view of views) {
+      expect((await mine(buyer, view)).horses.map(h => [h.horseId, h.primaryStat])).toEqual([[moving.id, 20]]);
+      expect(await mine(seller, view)).toEqual({ horses: [], total: 0, notRanked: 0 });
+    }
   });
 
   it('a player with no horse, and one whose horses are not on the board', async () => {
@@ -416,6 +432,17 @@ describe('the win % difference', () => {
     ]);
     expect(horses[0].secondaryStats).toEqual({ wins: 6880, totalCompetitions: 10_000, winRate: 68.8 });
   });
+
+  // 70 of 100 leads 77 of 112 by exactly 1.25 points; subtracted as fractions it is a hair less.
+  it('rounds a half up, worked from the wins and shows', async () => {
+    const [xia, yan] = [await f.player(), await f.player()];
+    await placeRow(xia, yan, 'friends');
+    const leader = await horse('halfLead', yan);
+    await monthly(leader, { wins: 70, shows: 100 });
+    await monthly(await horse('halfBehind', xia), { wins: 77, shows: 112 });
+    const { horses } = await friendsMine(xia, 'period=monthly', 'horseWinPercentage');
+    expect(horses.map(h => h.ahead)).toEqual([{ horseId: leader.id, horseName: leader.name, difference: 1.3 }]);
+  });
 });
 
 describe('a board of more than one block', () => {
@@ -489,5 +516,101 @@ describe('a board of more than one block', () => {
     } finally {
       await change(horses[111], { totalEarnings: earningsAt(112) });
     }
+  });
+});
+
+describe('a sale', () => {
+  it('a horse a friend sells to a stranger is gone from my places at once, a bought one is there', async () => {
+    const [kim, lee, stranger] = [await f.player(), await f.player(), await f.player()];
+    await placeRow(kim, lee, 'friends');
+    const lees = await horse('lees', lee, { totalEarnings: 300 });
+    await horse('kims', kim, { totalEarnings: 200 });
+    const outsiders = await horse('outsiders', stranger, { totalEarnings: 500 });
+    const standing = async () => (await friendsMine(kim)).horses.map(h => [h.rank, h.ahead && h.ahead.horseId]);
+    expect(await standing()).toEqual([[2, lees.id]]);
+    await change(lees, { userId: stranger.id });
+    expect(await standing()).toEqual([[1, null]]);
+    await change(outsiders, { userId: lee.id });
+    expect(await standing()).toEqual([[2, outsiders.id]]);
+  });
+
+  it('the Friends board, page and turn, shows a sale at once and a horse’s new owner', async () => {
+    const [kim, lee, max, stranger] = [await f.player(), await f.player(), await f.player(), await f.player()];
+    await placeRow(kim, lee, 'friends');
+    await placeRow(kim, max, 'friends');
+    const lees = await horse('boardLees', lee, { totalEarnings: 300 });
+    const kims = await horse('boardKims', kim, { totalEarnings: 200 });
+    const rows = async query =>
+      (await reply(kim, `horseEarnings?scope=friends${query}`)).entries.map(e => [e.horseId, e.ownerName]);
+    const expectBoard = async expected =>
+      expect([await rows(''), await rows('&from=1&take=5')]).toEqual([expected, expected]);
+
+    await expectBoard([
+      [lees.id, lee.username],
+      [kims.id, kim.username],
+    ]);
+    await change(lees, { userId: max.id });
+    await expectBoard([
+      [lees.id, max.username],
+      [kims.id, kim.username],
+    ]);
+    await change(lees, { userId: stranger.id });
+    await expectBoard([[kims.id, kim.username]]);
+    await change(lees, { userId: lee.id });
+    await expectBoard([
+      [lees.id, lee.username],
+      [kims.id, kim.username],
+    ]);
+  });
+
+  /** Waits until a statement holding `marker` is queued behind this transaction's lock. */
+  const untilQueued = async (tx, marker) => {
+    for (let tries = 0; tries < 400; tries++) {
+      await tx.$executeRaw`SELECT pg_stat_clear_snapshot()`;
+      const [{ queued }] = await tx.$queryRaw`
+        SELECT COUNT(*)::int AS "queued" FROM pg_stat_activity
+        WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid)) AND query LIKE ${marker}`;
+      if (queued > 0) {
+        return;
+      }
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    throw new Error('the request never reached the ranking');
+  };
+
+  it.each([
+    ['the whole game', ''],
+    ['friends', 'scope=friends'],
+  ])('%s: a sale committing while the list is read leaves it all from one moment', async (_name, query) => {
+    const [kim, lee, stranger] = [await f.player(), await f.player(), await f.player()];
+    await placeRow(kim, lee, 'friends');
+    const going = await horse('going', kim, { totalEarnings: 300 });
+    await horse('staying', kim, { totalEarnings: 100 });
+    await horse('between', lee, { totalEarnings: 200 });
+    const before = await mine(kim, query);
+    expect(before.horses).toHaveLength(2);
+    await invalidateCachePattern('leaderboard:*');
+
+    // The ranking is held on a lock of the results table, after the request has read who
+    // owns what and before it reads the places; the sale commits there.
+    const { answer } = await prisma.$transaction(
+      async tx => {
+        await tx.$executeRawUnsafe('LOCK TABLE "competition_results" IN ACCESS EXCLUSIVE MODE');
+        // Settled into a value, so a failed reply waits to be read below.
+        const pending = mine(kim, query).then(
+          data => ({ data }),
+          error => ({ error }),
+        );
+        await untilQueued(tx, '%"aheadId"%');
+        await tx.horse.update({ where: { id: going.id }, data: { userId: stranger.id, totalEarnings: 9_000_000 } });
+        return { answer: pending };
+      },
+      { timeout: 30_000 },
+    );
+
+    expect(await answer).toEqual({ data: before });
+    const after = await mine(kim, query);
+    expect(after.horses.map(h => h.horseId)).not.toContain(going.id);
+    expect([after.total, after.notRanked]).toEqual([1, 0]);
   });
 });
