@@ -68,12 +68,13 @@ type Refusal = { status: number; code?: string; data?: object };
 /** Keeps the player's listings as the server would, and refuses what `refuse` names. */
 function answerListings(
   listings: SaleListing[],
-  refuse: (sent: Sent) => Refusal | undefined = () => undefined
+  refuse: (sent: Sent) => Refusal | undefined | Promise<Refusal | undefined> = () => undefined
 ) {
   const sent: Sent[] = [];
   const held = listings.map((each) => ({ ...each }));
+  // By name: the leading * of a path is a param too.
   const horse = (params: object) =>
-    held.find(({ id }) => id === Number(Object.values(params as Record<string, string>)[0]))!;
+    held.find(({ id }) => id === Number((params as { id: string }).id))!;
   const change =
     (apply: (body: Record<string, never>, params: object) => void) =>
     async ({ request, params }: { request: Request; params: object }) => {
@@ -81,7 +82,7 @@ function answerListings(
       const asked = { method: request.method, path: new URL(request.url).pathname, body };
       sent.push(asked);
       await delay(20);
-      const refused = refuse(asked);
+      const refused = await refuse(asked);
       if (refused) {
         const { status, ...rest } = refused;
         return HttpResponse.json({ success: false, message: 'server words', ...rest }, { status });
@@ -248,13 +249,22 @@ describe('Edit listing', () => {
 
   it('says which change was saved when the other fails, and sends only that one again', async () => {
     let isDown = true;
-    const sent = answerListings([listing()], ({ path }) =>
-      isDown && path.includes('stud-listing') ? { status: 500 } : undefined
-    );
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const sent = answerListings([listing()], async ({ path }) => {
+      await held;
+      return isDown && path.includes('stud-listing') ? { status: 500 } : undefined;
+    });
     const { user, edit, write, save } = await openEdit();
     await write('Sale price EQ', '2000');
     await write('Stud fee EQ', '500');
     await user.click(save);
+    // A browser takes the keyboard's place from a disabled button; jsdom does not.
+    await waitFor(() => expect(save).toHaveAttribute('aria-disabled', 'true'));
+    expect(save).toBeEnabled();
+    release();
     expect(await edit.findByText('The sale price is saved: 2,000 EQ.')).toBeInTheDocument();
     expect(edit.getByText(/^The stud listing was not saved/)).toBeInTheDocument();
     expect(save).toHaveFocus();
