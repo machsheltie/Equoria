@@ -2,6 +2,38 @@ import { http, HttpResponse } from 'msw';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
+interface CareerRow {
+  horseId: number;
+  horseName: string;
+  discipline: string;
+  placement: number | null;
+  prizeMoney: number;
+}
+
+/**
+ * What the prize-history route sends beside the rows (Equoria-qwq3t): the whole
+ * career's figures and the drop-down lists, neither changed by the filters.
+ * `career` is every result of the player, not only the page being answered.
+ */
+export function careerFields(career: CareerRow[]) {
+  const totalWins = career.filter((row) => row.placement === 1).length;
+  return {
+    summary: {
+      totalCompetitions: career.length,
+      totalWins,
+      winRate: career.length > 0 ? Math.round((totalWins / career.length) * 10000) / 100 : 0,
+      totalPrizeMoney: career.reduce((sum, row) => sum + row.prizeMoney, 0),
+    },
+    filterOptions: {
+      horses: [...new Map(career.map((row) => [row.horseId, row.horseName]))].map(([id, name]) => ({
+        id,
+        name,
+      })),
+      disciplines: [...new Set(career.map((row) => row.discipline))].sort(),
+    },
+  };
+}
+
 /**
  * Prize history / XP history handlers. (The horse prize-summary handler went with
  * its route: q151, Equoria-s6cd0.)
@@ -34,7 +66,11 @@ export const prizeHandlers = [
     if (userId === 'new-user') {
       return HttpResponse.json({
         success: true,
-        data: { prizeHistory: [], pagination: { total: 0, limit: 20, offset: 0, hasMore: false } },
+        data: {
+          prizeHistory: [],
+          pagination: { total: 0, limit: 20, offset: 0, hasMore: false },
+          ...careerFields([]),
+        },
       });
     }
 
@@ -88,6 +124,8 @@ export const prizeHandlers = [
       },
     ];
 
+    const career = careerFields(prizeHistory);
+
     // Apply filters (the real route filters server-side; mirror that here).
     if (horseId) {
       prizeHistory = prizeHistory.filter((p) => p.horseId === Number(horseId));
@@ -112,6 +150,7 @@ export const prizeHandlers = [
           offset: 0,
           hasMore: false,
         },
+        ...career,
       },
     });
   }),
