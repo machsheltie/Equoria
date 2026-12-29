@@ -188,12 +188,17 @@ export function shadeShop(prefix) {
   };
 }
 
-/** A signed-in POST. `headers` with an undefined value are left out. */
-export async function post(player, path, body, { headers = {}, csrf = true } = {}) {
+/** A signed-in POST (or another `method`). `headers` with an undefined value are left out. */
+export async function post(
+  player,
+  path,
+  body,
+  { headers = {}, csrf = true, method = 'post' } = {},
+) {
   const token = generateTestToken({ id: player.id, email: player.email, role: 'user' });
   const fetched = await fetchCsrf(app, { origin, extraCookies: [`accessToken=${token}`] });
-  const call = request(app)
-    .post(`/api/v1${path}`)
+  const client = request(app);
+  const call = client[method](`/api/v1${path}`)
     .set('Authorization', `Bearer ${token}`)
     .set('Origin', origin)
     .set('Cookie', fetched.cookieHeader);
