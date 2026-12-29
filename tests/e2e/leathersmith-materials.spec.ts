@@ -2,6 +2,7 @@
  * Buying materials at the Leathersmith, on the real server (Equoria-8kwrq.2).
  */
 import { test as base, expect, type Page } from '@playwright/test';
+import { addEarlierCrafts } from './fixtures/craftedPieces';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
 
 const test = base.extend<object, { crafter: SeededPlayerSession }>({
@@ -236,3 +237,38 @@ for (const width of [320, 390, 768, 1366]) {
     await page.screenshot({ path: testInfo.outputPath(`counter-${width}.png`) });
   });
 }
+
+test('the tenth piece made opens the Saddle Pad where the player stands (Equoria-gq7kj)', async ({
+  browser,
+}) => {
+  const maker = await createSeededPlayerSession(browser);
+  try {
+    await addEarlierCrafts(maker.userId, 9);
+    const page = await maker.context.newPage();
+    await openCounter(page);
+    const now = page.getByRole('region', { name: 'What you can make' });
+    const later = page.getByRole('region', { name: 'As your workshop grows' });
+    const craftPad = page.getByRole('button', { name: 'Craft for 280 EQ' });
+    await expect(later).toContainText(
+      'Make 1 more piece of tack here and your workshop can make this.'
+    );
+    await expect(craftPad).toHaveCount(0);
+    for (const width of [320, 390, 768, 1366]) {
+      await page.setViewportSize({ width, height: 900 });
+      const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      }));
+      expect.soft(scrollWidth, `page width at ${width} px`).toBeLessThanOrEqual(clientWidth);
+    }
+
+    await now.getByRole('button', { name: 'Craft for 75 EQ' }).click();
+    await expect(now.getByRole('heading', { name: 'Overlay Saddle Pad' })).toBeVisible();
+    await expect(craftPad).toBeVisible();
+    await expect(later).toContainText(
+      'Make 20 more pieces of tack here and your workshop can make this.'
+    );
+  } finally {
+    await maker.context.close();
+  }
+});
