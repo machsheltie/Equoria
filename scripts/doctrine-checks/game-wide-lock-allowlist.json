@@ -757,6 +757,11 @@
       "reason": "holdsClaim(showId, now): reads whether the one show handed is still under this run's claim; no writes."
     },
     {
+      "name": "finishPaidShow",
+      "files": ["backend/modules/competition/shows/showSettlementRecovery.mjs"],
+      "reason": "finishPaidShow(showId): burns the unwon prize and discards the ordering of the one show handed, under its row lock."
+    },
+    {
       "name": "holdsPayout",
       "files": ["backend/modules/competition/shows/showSettlementRecovery.mjs"],
       "reason": "holdsPayout(showId): reads whether the one show handed still has placings to pay; no writes."

@@ -28,10 +28,10 @@ import { settleDueConformationShows } from '../services/conformationShowService.
 import { lockClubRowTx, refundUnpaidPrizeShareToPayerInTx } from './clubShowService.mjs';
 import {
   claimUnsettledPlacementTx,
-  clearStagedOrdering,
   completeClaimedShow,
   completeUnenteredShow,
   findPartiallySettledShowIds,
+  finishPaidShow,
   payoutUserIds,
   planPlacementPayouts,
   holdsClaim,
@@ -63,7 +63,7 @@ import {
 // so the awards run INSIDE the per-entry tx below without a nested transaction.
 import { awardPlacementProgression } from '../services/competitionAwards.mjs';
 import { isThemeShow, placementAwardOptions } from '../rules/competitionRewards.mjs';
-import { burnUnwonPrizeTx, withEventClassTx } from './gamePaidPrize.mjs';
+import { withEventClassTx } from './gamePaidPrize.mjs';
 import { recordedRanking } from '../rules/stagedRanking.mjs';
 import {
   buildRiddenResultRow,
@@ -302,8 +302,7 @@ async function payOutPlacements(show, plan, opts) {
   // Equoria-c7mx0: only a fully settled show discards its staged ordering.
   if (failures.length === 0) {
     // Equoria-4m2ca.6: everyone is paid, so what a game-paid show still holds was won by nobody.
-    await prisma.$transaction(tx => burnUnwonPrizeTx(tx, show.id));
-    await clearStagedOrdering(show.id);
+    await finishPaidShow(show.id);
   } else {
     // Equoria-o1vns: a run that left a placing unpaid is one failed try; the third quarantines.
     await recordFailedSettlementAttempt(show.id);

@@ -26,6 +26,7 @@ import {
 } from '../rules/competitionRewards.mjs';
 import { runFactsOf, runOwnerOrEntrant } from '../rules/runOwner.mjs';
 import { stagedRankingProblem } from '../rules/stagedRanking.mjs';
+import { burnUnwonPrizeTx } from './gamePaidPrize.mjs';
 import {
   lockUserRowsTx,
   moveGameHeldFeesToPotInTx,
@@ -261,13 +262,27 @@ export function readRecoverableOrdering(show) {
  * belongs to the cached client and
  * backend/__tests__/prismaNamespaceMatchesSharedClient.integration.test.mjs
  * pins it; this raw SQL is kept as it is, unambiguous in every runtime.
- * Id-scoped by construction. A quarantined show keeps its ordering whoever asks: Run Show pays
- * from it, and a run that stalled until the quarantine must not take it away (Equoria-4m2ca.6).
+ * Id-scoped by construction. It clears whatever the show's status is: the caller has settled
+ * the show. A run that may have lost the show uses finishPaidShow.
  */
 export async function clearStagedOrdering(showId, client = prisma) {
-  await client.$executeRaw`
-    UPDATE "shows" SET "stagedOrdering" = NULL
-    WHERE "id" = ${showId} AND "status" <> 'quarantined'`;
+  await client.$executeRaw`UPDATE "shows" SET "stagedOrdering" = NULL WHERE "id" = ${showId}`;
+}
+
+/**
+ * Finish a show whose placings are all paid: burn a game-paid show's unwon prize and discard the
+ * staged ordering, together. A show quarantined while its last placing was paid keeps both for the
+ * owner's Run Show, which settles from them (Equoria-4m2ca.6).
+ */
+export async function finishPaidShow(showId) {
+  await prisma.$transaction(async tx => {
+    const [show] = await tx.$queryRaw`
+      SELECT "status" FROM "shows" WHERE "id" = ${showId} FOR NO KEY UPDATE`;
+    if (show?.status === 'completed') {
+      await burnUnwonPrizeTx(tx, showId);
+      await clearStagedOrdering(showId, tx);
+    }
+  });
 }
 
 /**
