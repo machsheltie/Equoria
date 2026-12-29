@@ -148,7 +148,7 @@ export function createUnpaidStaffLives(prefix, ownerTag) {
       ...(await ownerWithProof('timeBackApply')),
       input: { start: easternWall(start), end: easternWall(end) },
     });
-    // Dated by the database's clock, which these tests do not move.
+    // Dated by the real clock, not the one these tests set.
     await prisma.timeBack.update({ where: { id }, data: { appliedAt: new Date() } });
     return id;
   };
@@ -210,7 +210,7 @@ export function createUnpaidStaffLives(prefix, ownerTag) {
         (await getRiderPayStatus(player.id, now)).riders.find(line => line.riderId === rider.id),
       letGo: riderPay.letGo,
       hire: riderPay.hire,
-      // The hire's ledger line is dated by the database's clock, and the settlement reads the hire's
+      // The hire's ledger line is dated by the real clock, not the one these tests set, and the settlement reads the hire's
       // date back from it. An earlier hire keeps its own date.
       hiredNow: (rider, player) =>
         prisma.userTransaction.updateMany({

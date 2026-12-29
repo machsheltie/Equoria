@@ -187,6 +187,10 @@ export async function recordOwnerStudChangeTx(tx, horseId) {
  * Two statements: the first takes the rows, the second reads them once held, so a
  * sale or a staff change that committed while this waited is seen.
  *
+ * A sale after the time-back leaves the seller's stud listing off. Both dates come from the
+ * application's clock while the horse is held: Prisma sends `soldAt` when it writes the sale, and
+ * the time-back writes `appliedAt` before it lets the horse go.
+ *
  * @returns {Promise<Record<string, { restored: number, skipped: number, skippedRows: string[] }>>}
  */
 export async function restoreBirthDatesTx(tx, timeBackId, now = new Date()) {
