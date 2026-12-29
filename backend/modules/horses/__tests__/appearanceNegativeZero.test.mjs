@@ -20,6 +20,7 @@ import {
   foundationPatternExpressionGenome,
   inheritedPatternExpressionGenome,
 } from '../services/appearancePatternExpressionModel.mjs';
+import { drawTendencyAround } from '../services/appearanceTendencyModel.mjs';
 
 /** A uniform draw just under one half: a normal deviate just under zero. */
 const justUnderHalf = () => 0.499999;
@@ -58,6 +59,10 @@ describe('appearance records never hold -0', () => {
     ],
   ])('%s', (_label, draw) => {
     expect(negativeZeros(draw())).toBe(0);
+  });
+
+  it('a tendency drawn around zero', () => {
+    expect(drawTendencyAround(0, justUnderHalf)).toBe(0);
   });
 
   it('the developmental noise of a marking', () => {
