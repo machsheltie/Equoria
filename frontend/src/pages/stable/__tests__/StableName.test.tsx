@@ -9,11 +9,11 @@
  *
  * Real plate, real hooks and real apiClient; MSW only at the HTTP boundary.
  */
-import { describe, expect, it } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from '@/test/utils';
 import { server } from '@/test/msw/server';
 import { useProfile } from '@/hooks/useAuth';
@@ -274,5 +274,159 @@ describe('naming the stable on the plate', () => {
 
     await rename();
     expect(bodies).toEqual([{ stableName: '🐎'.repeat(40) }]);
+  });
+});
+
+const unreachable = "Can't reach the stable. Check your connection and try again.";
+const save = () => screen.getByRole('button', { name: 'Save' });
+const cancel = () => screen.getByRole('button', { name: 'Cancel' });
+
+describe('saving a name with no connection', () => {
+  afterEach(() => onlineManager.setOnline(true));
+
+  it('says it was not saved, keeps the text, and can be left', async () => {
+    const user = userEvent.setup();
+    const bodies = stubBoundary(null, () => HttpResponse.error());
+    renderPlate();
+
+    await user.click(await nameIt());
+    onlineManager.setOnline(false);
+    await user.keyboard('Moonlit Meadow{Enter}');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      `Your stable name was not saved. ${unreachable}`
+    );
+    expect(field()).toHaveValue('Moonlit Meadow');
+    expect(field()).not.toHaveAttribute('readonly');
+    expect(save()).toBeEnabled();
+    expect(cancel()).toBeEnabled();
+
+    // The signal comes back: the save that failed does not go by itself.
+    await act(async () => onlineManager.setOnline(true));
+    await user.click(cancel());
+    expect(await nameIt()).toHaveFocus();
+    expect(bodies).toHaveLength(1);
+  });
+
+  it('saves on the next try, once the connection is back', async () => {
+    const user = userEvent.setup();
+    let isUp = false;
+    const bodies = stubBoundary(null, (body) =>
+      isUp ? saved(body.stableName) : HttpResponse.error()
+    );
+    renderPlate();
+
+    await user.click(await nameIt());
+    onlineManager.setOnline(false);
+    await user.keyboard('Moonlit Meadow{Enter}');
+    await screen.findByRole('alert');
+
+    isUp = true;
+    await act(async () => onlineManager.setOnline(true));
+    await user.keyboard('{Enter}');
+
+    expect(await rename()).toHaveFocus();
+    expect(heading()).toHaveAccessibleName('Moonlit Meadow stable');
+    expect(bodies).toHaveLength(2);
+  });
+});
+
+describe('saving a name when the connection goes silent', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const pass = (seconds: number) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000));
+  const typist = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+  /** The server reads out the name it keeps; its answer to the first save never comes. */
+  function silentFirstSave(before: string | null, keepsIt: boolean) {
+    let kept = before;
+    const bodies: unknown[] = [];
+    server.use(
+      http.get(`${base}/api/v1/auth/profile`, () =>
+        HttpResponse.json({ status: 'success', data: { user: { ...player, stableName: kept } } })
+      ),
+      http.put(`${base}/api/v1/auth/profile`, async ({ request }) => {
+        const body = (await request.json()) as { stableName: string };
+        bodies.push(body);
+        if (bodies.length === 1) {
+          if (keepsIt) kept = body.stableName;
+          return new Promise<never>(() => {});
+        }
+        kept = body.stableName;
+        return saved(kept);
+      })
+    );
+    return bodies;
+  }
+
+  /** Renames to a new name, hears nothing back and leaves the field. */
+  async function renameUnanswered(user: ReturnType<typeof typist>, bodies: unknown[]) {
+    await user.click(await rename());
+    await user.keyboard('Iron Gate Farm{Enter}');
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    await pass(21);
+    await screen.findByRole('alert');
+    await user.click(cancel());
+  }
+
+  it('stops waiting after 20 seconds, says so, keeps the text and saves on the next try', async () => {
+    const user = typist();
+    const bodies = silentFirstSave(null, false);
+    renderPlate();
+
+    await user.click(await nameIt());
+    await user.keyboard('Moonlit Meadow{Enter}');
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    await pass(15);
+    expect(cancel()).toBeDisabled();
+    await pass(6);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      `Your stable name may not have been saved. ${unreachable}`
+    );
+    expect(field()).toHaveValue('Moonlit Meadow');
+    expect(field()).not.toHaveAttribute('readonly');
+    expect(field()).toHaveFocus();
+    expect(cancel()).toBeEnabled();
+
+    await user.click(save());
+    expect(await rename()).toHaveFocus();
+    expect(heading()).toHaveAccessibleName('Moonlit Meadow stable');
+    expect(bodies).toHaveLength(2);
+  });
+
+  it('shows the true name at the next reading when the server did keep it', async () => {
+    const user = typist();
+    const bodies = silentFirstSave('Starlight Meadows', true);
+    renderPlate();
+    await renameUnanswered(user, bodies);
+
+    await act(async () => {
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+    });
+
+    await waitFor(() => expect(heading()).toHaveAccessibleName('Iron Gate Farm stable'));
+  });
+
+  it('sends the old name too, since the server may hold the new one', async () => {
+    const user = typist();
+    const bodies = silentFirstSave('Starlight Meadows', true);
+    renderPlate();
+    await renameUnanswered(user, bodies);
+
+    // Still the old name on this page: saving it must reach the server.
+    await user.click(await rename());
+    await user.keyboard('{Enter}');
+
+    await waitFor(() =>
+      expect(bodies).toEqual([
+        { stableName: 'Iron Gate Farm' },
+        { stableName: 'Starlight Meadows' },
+      ])
+    );
   });
 });

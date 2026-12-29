@@ -9,11 +9,11 @@
  * Real page + real hooks + real apiClient; MSW only at the HTTP boundary.
  */
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from '@/test/utils';
 import { server } from '@/test/msw/server';
 import ProfilePage from '../ProfilePage';
@@ -240,5 +240,51 @@ describe('ProfilePage: why a save was refused (Equoria-usyx5)', () => {
     expect(await refusedWith('display must be an object of primitive values')).toHaveTextContent(
       'Your profile was not saved. Check your username, stable name and bio, then try again.'
     );
+  });
+});
+
+describe('ProfilePage: a save the server never answers (Equoria-erliz)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    onlineManager.setOnline(true);
+  });
+  const unreachable = "Can't reach the stable. Check your connection and try again.";
+
+  it('says so with no connection, keeps what was typed, and does not send it later', async () => {
+    const user = userEvent.setup();
+    const bodies = stubBoundary(() => HttpResponse.error());
+    renderPage();
+    const field = await screen.findByLabelText('Stable Name');
+    await user.type(field, 'Starlight Farm');
+    onlineManager.setOnline(false);
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+
+    expect(
+      await screen.findByText(`Your profile was not saved. ${unreachable}`)
+    ).toBeInTheDocument();
+    expect(field).toHaveValue('Starlight Farm');
+    expect(screen.getByRole('button', { name: /cancel/i })).toBeEnabled();
+
+    await act(async () => onlineManager.setOnline(true));
+    expect(screen.getByLabelText('Stable Name')).toHaveValue('Starlight Farm');
+    expect(bodies).toHaveLength(1);
+  });
+
+  it('stops waiting after 20 seconds and says so', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const bodies = stubBoundary(() => new Promise<never>(() => {}) as never);
+    renderPage();
+    const field = await screen.findByLabelText('Stable Name');
+    await user.type(field, 'Starlight Farm');
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    await act(() => vi.advanceTimersByTimeAsync(21_000));
+
+    expect(
+      await screen.findByText(`Your profile may not have been saved. ${unreachable}`)
+    ).toBeInTheDocument();
+    expect(field).toHaveValue('Starlight Farm');
+    expect(screen.getByRole('button', { name: /cancel/i })).toBeEnabled();
   });
 });

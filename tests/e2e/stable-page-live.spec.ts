@@ -498,6 +498,28 @@ for (const screen of [
     await expect(field).toHaveValue('ab');
     expect(await faults()).toEqual([]);
 
+    // With no connection the plate says so, keeps what was typed and can be left.
+    let saves = 0;
+    page.on('request', (request) => {
+      if (request.method() === 'PUT' && request.url().endsWith('/auth/profile')) saves += 1;
+    });
+    await field.fill('Moonlit Meadow');
+    await page.context().setOffline(true);
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('.stable-plate__form').getByRole('alert')).toHaveText(
+      "Your stable name was not saved. Can't reach the stable. Check your connection and try again."
+    );
+    await expect(field).toHaveValue('Moonlit Meadow');
+    await expect(field).toBeEditable();
+    expect(await faults()).toEqual([]);
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('button', { name: 'Name your stable' })).toBeFocused();
+    await page.context().setOffline(false);
+    // What failed does not go by itself once the signal is back.
+    await page.waitForTimeout(2000);
+    expect(saves).toBe(1);
+    await page.getByRole('button', { name: 'Name your stable' }).click();
+
     await field.fill('Wildflower Hollow Moonlit Meadows Stable');
     await page.getByRole('button', { name: 'Save' }).click();
     const rename = page.getByRole('button', { name: 'Rename your stable' });
