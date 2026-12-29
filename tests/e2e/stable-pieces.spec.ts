@@ -195,6 +195,24 @@ test.describe('the name plate', () => {
     });
   }
 
+  for (const screen of [
+    { width: 390, height: 844 },
+    { width: 390, height: 844, text: 24 },
+    { width: 390, height: 844, text: 32 },
+    { width: 320, height: 568, text: 32 },
+  ]) {
+    test(`the quill stands clear of the count at ${screenName(screen)}`, async ({ page }) => {
+      const stable = { horses: makeHorses(30), assignments: [] };
+      await open(page, screen, 'stableToolsHarness', 'mountStableTools', stable);
+      const gap = await page.evaluate(() => {
+        const drawn = document.querySelector('.stable-plate__rename path')!;
+        const count = document.querySelector('.stable-plate__count')!;
+        return count.getBoundingClientRect().top - drawn.getBoundingClientRect().bottom;
+      });
+      expect(gap).toBeGreaterThanOrEqual(0);
+    });
+  }
+
   const measure = (page: Page) =>
     page.evaluate(() => {
       const box = (query: string) => document.querySelector(query)!.getBoundingClientRect();

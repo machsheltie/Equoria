@@ -171,7 +171,7 @@
    press area reaches over the rule's other end. */
 .stable-plate__title .stable-plate__rename {
   position: absolute;
-  top: calc(100% - 3px);
+  top: calc(100% - 5px);
   left: 0;
 }
 
@@ -197,7 +197,10 @@
   stroke-linejoin: round;
 }
 
+/* The rule's line grows with the quill in larger text, or the quill would lie on
+   the count under it; at normal text it is the star's own 9px. */
 .stable-plate__title:has(.stable-plate__rename) + .stable-plate__rule {
+  min-height: calc(1.125rem - 9px);
   margin-left: 1.625rem;
 }
 
