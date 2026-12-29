@@ -195,7 +195,8 @@ describe.each(cases)('Hiring a $kind (Equoria-4ixyu.2)', ({ list, pressed, other
   );
 
   // StaffHire.places requires the pressed button to be switched off too. A browser then drops
-  // the keyboard; jsdom does not, so the test does it by hand. The refusal takes it.
+  // the keyboard; jsdom does not (nor can blur() on a disabled button), so the test does it by
+  // hand. The refusal takes it.
   it('switches off the pressed button too, and a refusal takes the keyboard', async () => {
     const { answer } = holdFirst(refused);
     const qc = newClient();
@@ -206,7 +207,9 @@ describe.each(cases)('Hiring a $kind (Equoria-4ixyu.2)', ({ list, pressed, other
     pressAtOnce(button);
     await waitFor(() => expect(button).toBeDisabled());
     await waitFor(() => expect(another).toBeDisabled());
-    act(() => button.blur());
+    const elsewhere = document.body.appendChild(document.createElement('input'));
+    act(() => elsewhere.focus());
+    elsewhere.remove();
     expect(document.body).toHaveFocus();
 
     answer();
