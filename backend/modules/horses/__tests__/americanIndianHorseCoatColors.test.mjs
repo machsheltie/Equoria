@@ -16,7 +16,7 @@
  *              (forced loci);
  *   silver     400,000 rolls, the rare stream with every founder carrying one Silver (forced loci);
  *   seal       900,000 rolls, forced Seal Brown loci, so the six shades roll at one sixth of the family each;
- *   leopard    900,000 rolls, every founder one Leopard copy, no Gray or White, PATN1 on 0.727 of them (forced loci);
+ *   leopard  1,750,000 rolls, every founder one Leopard copy, no Gray or White, PATN1 on 0.727 of them (forced loci);
  *   markings   100,000 starting horses through generateMarkings;
  *   shades     4,200 evenly spaced shade rolls of one fixed genotype per shade entry: exact to 0.024 points of the
  *              color, no sampling error, 0.15 allowed.
@@ -106,6 +106,8 @@
  * with one copy is never a Snowcap or a Fewspot Leopard. The shares are worked out from the breed's gene shares and the
  * approved pattern shares, not from a run; the share of all leopard horses together is unchanged. This replaces any
  * line above that says otherwise.
+ * Sample size: Leopard is now 59.525% of the leopard stream, and 0.15 points at 4 sampling deviations needs
+ * 1,713,262 rolls for that, so the stream has 1,750,000 (was 900,000). No tolerance changed.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -177,7 +179,7 @@ const streams = {
     },
   },
   leopard: {
-    rolls: 900000,
+    rolls: 1750000,
     seeds: [20262709, 20262710],
     forced: {
       G_Gray: { 'g/g': 1 },

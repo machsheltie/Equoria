@@ -6,7 +6,10 @@
  * and breed every result, so the switch can be undone.
  *
  * Owner rulings: Q-DESK-1052 A (every shade stays reachable), Q-DESK-1084 (no Sealskin),
- * 2026-12-22 (no Classic Bay), Q-DESK-1098 (rare Wild Bay foals), Q-DESK-1097 A.
+ * 2026-12-22 (no Classic Bay), Q-DESK-1098 (rare Wild Bay foals), Q-DESK-1097 A,
+ * Q-DESK-1252 A (leopard spotting is inherited with family likeness; it authorises changing
+ * the appaloosa check: old contract, the genes alone pick the name; new contract, the name
+ * is drawn once from those the horse's genes allow, leaning toward its family).
  *
  * Real code, the real breed files, seeded random sources, no database.
  */
@@ -23,7 +26,7 @@ import { coatColorNames } from '../services/coatColorNames.mjs';
 import { dilutedColorName, familyShadeNames, getBaseColor } from '../services/coatColorNaming.mjs';
 import { coreLoci, generateGenotype, genericDefaults } from '../services/genotypeGenerationService.mjs';
 import { inheritMarkings } from '../services/markingGenerationService.mjs';
-import { calculateBreedPhenotype, calculatePhenotype } from '../services/phenotypeCalculationService.mjs';
+import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { foalInput, foalsOf, founderInput, founderPair, profiles, rowOf } from './birthAppearanceTestUtils.mjs';
 
@@ -55,6 +58,20 @@ const foundersPerBreed = 24;
 const foalsPerPair = 4;
 const familyNames = new Set(Object.values(familyShadeNames).flatMap(Object.values).flat());
 const knownNames = new Set(coatColorNames);
+const scatteredPatterns = [
+  'Varnish Roan',
+  'Light Snowflake Leopard',
+  'Moderate Snowflake Leopard',
+  'Heavy Snowflake Leopard',
+  'Light Frost Roan Varnish',
+  'Moderate Frost Roan Varnish',
+  'Heavy Frost Roan Varnish',
+];
+/** The leopard names a horse can have by its copies of LP (Q-DESK-1252). */
+const patternsByLpCopies = {
+  1: [...scatteredPatterns, 'Blanket', 'Leopard'],
+  2: [...scatteredPatterns, 'Snowcap', 'Fewspot Leopard'],
+};
 
 /** Founders of a breed, half of them mares, and the foals of each pair. */
 function familiesOf(breedName, seed) {
@@ -70,7 +87,12 @@ function familiesOf(breedName, seed) {
     for (let i = 0; i < foalsPerPair; i++) {
       const input = foalInput(breedName, { sire, dam }, seed + 0x1000 + pairNumber * foalsPerPair + i);
       const birth = foalBirthAppearance(input);
-      births.push({ kind: 'foal', birth, row: rowOf(birth, { id: 1, sex: input.sex, breedName }) });
+      births.push({
+        kind: 'foal',
+        parents: { sire, dam },
+        birth,
+        row: rowOf(birth, { id: 1, sex: input.sex, breedName }),
+      });
     }
   }
   return births;
@@ -117,16 +139,22 @@ describe.each(breeds)('%s', breedName => {
     }
   });
 
-  it('an appaloosa has the pattern name today’s game gives the same genes', () => {
+  it('an appaloosa has a pattern its genes allow, and a foal the lean today’s game gives its family', () => {
     const writtenToday = new Set([...coreLoci, ...Object.keys(profile.allowedAlleles)]);
-    for (const { birth } of births) {
-      const { isAppaloosa, isGrey } = birth.phenotype;
+    for (const { birth, parents } of births) {
+      const genes = Object.fromEntries(
+        Object.entries(birth.colorGenotype).filter(([locus]) => writtenToday.has(locus)),
+      );
+      // The lean takes no roll, so today's game must give exactly the same one.
+      const today = calculateBreedPhenotype(genes, profile, seededRng(1), parents);
+      expect(birth.phenotype.familyWhite).toBe(today.familyWhite);
+      const { colorName, isAppaloosa, isGrey } = birth.phenotype;
+      expect([isAppaloosa, isGrey]).toEqual([today.isAppaloosa, today.isGrey]);
       if (!isAppaloosa || isGrey) {
         continue; // a grey's name is rolled
       }
-      const genes = Object.entries(birth.colorGenotype).filter(([locus]) => writtenToday.has(locus));
-      const today = calculatePhenotype(Object.fromEntries(genes), profile.shadeBias, seededRng(1));
-      expect(birth.phenotype.colorName).toBe(today.colorName);
+      const lpCopies = splitAlleles(birth.colorGenotype.LP_LeopardComplex).filter(allele => allele === 'LP').length;
+      expect(patternsByLpCopies[lpCopies]).toContain(colorName);
       seen.appaloosas += 1;
     }
   });
@@ -188,6 +216,21 @@ it('the breeds above held enough shades, appaloosas, and seal brown or wild bay 
   expect(seen.appaloosas).toBeGreaterThan(40);
   expect(seen.marked).toBeGreaterThan(40);
   expect(seen.foals).toBeGreaterThan(seen.marked);
+});
+
+it('full siblings with the same genes can have different leopard patterns (Q-DESK-1252)', () => {
+  const breedName = 'Appaloosa';
+  const namesByGenes = new Map();
+  for (const seed of [0x5000, 0x5100, 0x5200]) {
+    for (const birth of foalsOf(breedName, founderPair(breedName, seed), 80, seed + 0x10)) {
+      expect(birth.source).toBe('new');
+      if (birth.phenotype.isAppaloosa && !birth.phenotype.isGrey) {
+        const genes = `${seed} ${JSON.stringify(Object.entries(birth.colorGenotype).sort())}`;
+        namesByGenes.set(genes, (namesByGenes.get(genes) ?? new Set()).add(birth.phenotype.colorName));
+      }
+    }
+  }
+  expect(Math.max(...[...namesByGenes.values()].map(names => names.size))).toBeGreaterThan(1);
 });
 
 describe('founder colors keep today’s odds', () => {

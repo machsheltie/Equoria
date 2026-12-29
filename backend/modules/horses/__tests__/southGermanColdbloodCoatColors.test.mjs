@@ -11,7 +11,7 @@
  *
  * Streams (coatStreamSuite.mjs), through the real generator and namer:
  *   whole  1,300,000 rolls, the seed as it is;
- *   forced 800,000 rolls, forced loci: chestnut a quarter, black, bay, seal brown and wild bay each a quarter of
+ *   forced 950,000 rolls, forced loci: chestnut a quarter, black, bay, seal brown and wild bay each a quarter of
  *          the rest, gray off; each leopard complex and pattern pair at 30 in 100 (one and two copies) and none at 40;
  *   seal   1,100,000 rolls of plain seal browns, 0.15 allowed for each of the six shades;
  *   shades 4,200 evenly spaced rolls of one genotype per shade table, exact to 0.024 points, 0.15 allowed.
@@ -54,6 +54,8 @@
  * with one copy is never a Snowcap or a Fewspot Leopard. The shares are worked out from the breed's gene shares and the
  * approved pattern shares, not from a run; the share of all leopard horses together is unchanged. This replaces any
  * line above that says otherwise.
+ * Sample size: Leopard and Fewspot Leopard is now 15% of the forced stream, and 0.15 points at 4 sampling deviations needs
+ * 906,667 rolls for that, so the stream has 950,000 (was 800,000). No tolerance changed.
  */
 import { describeAllowedCoats, describeBreedCoats, sealLoci } from './coatStreamSuite.mjs';
 import { expected } from './southGermanColdbloodCoatShares.mjs';
@@ -66,7 +68,7 @@ describeBreedCoats({
   streams: {
     whole: { rolls: 1300000, seeds: [20263011, 20263012] },
     forced: {
-      rolls: 800000,
+      rolls: 950000,
       seeds: [20263013, 20263014],
       forced: {
         E_Extension: { 'e/e': 0.25, 'E/e': 0.75 },

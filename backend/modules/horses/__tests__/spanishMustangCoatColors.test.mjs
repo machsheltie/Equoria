@@ -59,6 +59,8 @@
  * with one copy is never a Snowcap or a Fewspot Leopard. The shares are worked out from the breed's gene shares and the
  * approved pattern shares, not from a run; the share of all leopard horses together is unchanged. This replaces any
  * line above that says otherwise.
+ * Sample size: Blanket is now 50.76% of the lp-forced stream, and 0.15 points at 4 sampling deviations needs
+ * 1,777,368 rolls for that, so the stream has 1,800,000 (was 1,600,000). No tolerance changed.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -76,7 +78,7 @@ const sealSeed = 20264202;
 const lpSeed = 20264203;
 const wholeRolls = 1000000;
 const sealRolls = 1100000;
-const lpRolls = 1600000;
+const lpRolls = 1800000;
 const shadeCap = 0.15;
 const familyCap = 0.3;
 const sigmas = 4.2;

@@ -6,7 +6,8 @@
  *
  * Owner rulings: Q-DESK-1097 A and Q-DESK-1100 A (a coat is fixed at birth), Q-DESK-1123 A
  * (today's marking words), Q-DESK-1143 A (marks a breed leaves out), Q-DESK-496 (hidden
- * Mushroom in Falabellas), Q-DESK-1052 A (every shade a breed carries stays reachable).
+ * Mushroom in Falabellas), Q-DESK-1052 A (every shade a breed carries stays reachable),
+ * Q-DESK-1252 A (leopard spotting is inherited with family likeness).
  *
  * Real code, the real breed files, seeded random sources, no database. The only spy
  * listens to the real logger and changes nothing.
@@ -75,7 +76,13 @@ const seeds = count => Array.from({ length: count }, (_, i) => i + 1);
 /** A coat the game can store and show, whichever way it was made. */
 function expectCompleteCoat(birth) {
   expect(Object.keys(birth).sort()).toEqual(resultKeys);
-  expect(Object.keys(birth.phenotype).sort()).toEqual(phenotypeKeys);
+  // A foal of a leopard family also keeps the family's lean for its own foals (Q-DESK-1252).
+  const { familyWhite, ...shown } = birth.phenotype;
+  expect(Object.keys(shown).sort()).toEqual(phenotypeKeys);
+  if (Object.hasOwn(birth.phenotype, 'familyWhite')) {
+    expect(Math.abs(familyWhite)).toBeGreaterThan(0);
+    expect(Math.abs(familyWhite)).toBeLessThanOrEqual(1);
+  }
   expect(birth.phenotype.colorName).toMatch(/^[A-Z]/);
   expect(birth.phenotype.colorName).not.toBe('Unknown');
   expect(Object.keys(birth.phenotype.legMarkings).sort()).toEqual(legNames);
@@ -254,6 +261,9 @@ describe('nothing the caller gives is dropped on the way', () => {
       const pair = founderPair(breedName, 0x248);
       const births = [foundBirthAppearance(founderInput(breedName, 'Mare', 1)), ...foalsOf(breedName, pair, 5, 0x249)];
       births.forEach(expectNew);
+      // Only a foal has a family, and only a leopard family has a lean.
+      const leans = births.map(({ phenotype }) => Object.hasOwn(phenotype, 'familyWhite'));
+      expect(leans).toEqual(births.map((_, i) => breedName === 'Appaloosa' && i > 0));
       expect(births.map(rolled)).toEqual(births.map(() => type));
     }
   });
@@ -598,13 +608,13 @@ describe('today’s path', () => {
   });
 
   describe('is exactly what the game does now', () => {
-    /** foalingService.mjs, written out: genes, name, markings, face limit. */
+    /** foalingService.mjs, written out: genes, name (with the parents, Q-DESK-1252), markings, face limit. */
     function gameFoal({ sire, dam, breedName, breedGeneticProfile, sex, rng }) {
       const colorGenotype =
         sire?.colorGenotype && dam?.colorGenotype
           ? inheritColorGenotype(sire.colorGenotype, dam.colorGenotype, breedGeneticProfile, rng)
           : generateGenotype(breedGeneticProfile, rng);
-      const baseColor = calculateBreedPhenotype(colorGenotype, breedGeneticProfile, rng);
+      const baseColor = calculateBreedPhenotype(colorGenotype, breedGeneticProfile, rng, { sire, dam });
       const args = [breedGeneticProfile, baseColor.colorName, rng, colorGenotype];
       const markings =
         sire?.phenotype && dam?.phenotype

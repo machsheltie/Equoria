@@ -8,7 +8,7 @@
  * Markings, rabicano and foals are tested in breedBatchOneMarkingsCoatColors.test.mjs.
  *
  * Streams (coatStreamSuite.mjs), through the real generator and namer:
- *   whole  1,050,000 rolls, the seed as it is;
+ *   whole  1,400,000 rolls, the seed as it is;
  *   forced   600,000 rolls, forced loci: chestnut a quarter, black, bay, seal brown and wild bay each a quarter of the
  *            rest, gray and the leopard complex off; Cream, true Dun and Silver on half;
  *   seal   1,100,000 rolls of plain seal browns, 0.15 allowed for each of the six shades;
@@ -70,6 +70,8 @@
  * with one copy is never a Snowcap or a Fewspot Leopard. The shares are worked out from the breed's gene shares and the
  * approved pattern shares, not from a run; the share of all leopard horses together is unchanged. This replaces any
  * line above that says otherwise.
+ * Sample size: Leopard is now 25.85% of the whole stream, and 0.15 points at 4 sampling deviations needs
+ * 1,363,042 rolls for that, so the stream has 1,400,000 (was 1,050,000). No tolerance changed.
  */
 import { describeBreedCoats, sealLoci } from './coatStreamSuite.mjs';
 import { expected } from './ponyOfTheAmericasCoatShares.mjs';
@@ -80,7 +82,7 @@ describeBreedCoats({
   discipline: 'Western Pleasure',
   expected,
   streams: {
-    whole: { rolls: 1050000, seeds: [20262261, 20262262] },
+    whole: { rolls: 1400000, seeds: [20262261, 20262262] },
     forced: {
       rolls: 600000,
       seeds: [20262263, 20262264],

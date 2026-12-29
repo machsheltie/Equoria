@@ -68,6 +68,10 @@
  * with one copy is never a Snowcap or a Fewspot Leopard. The shares are worked out from the breed's gene shares and the
  * approved pattern shares, not from a run; the share of all leopard horses together is unchanged. This replaces any
  * line above that says otherwise.
+ * Sample size: Blanket is now 53.958% of the lp-forced stream, and 0.15 points at 4 sampling deviations needs
+ * 1,766,638 rolls for that, so the stream has 1,800,000 (was 1,650,000). The seal-forced tail
+ * lost its leopard names, which have rows of their own now; the 0.0077% left in it needs more than 916,000 rolls to be
+ * told from half its share, so that stream has 1,050,000 (was 800,000). No tolerance changed.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -83,8 +87,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Mustang.txt');
 const streamSpecs = {
   whole: { seed: 20264301, rolls: 800000 },
-  seal: { seed: 20264302, rolls: 800000 },
-  lp: { seed: 20264303, rolls: 1650000 },
+  seal: { seed: 20264302, rolls: 1050000 },
+  lp: { seed: 20264303, rolls: 1800000 },
 };
 const tail = text => text.split('|');
 const shadeCap = 0.15;
@@ -250,11 +254,12 @@ const sealTargets = [
   { names: ['Seal Perlino Pearl'], percent: 0.0192 },
   { names: ['Ivory Champagne'], percent: 0.0171 },
   { names: ['Silver Sable Champagne'], percent: 0.0148 },
+  { names: ['Sable Cream Dun Champagne'], percent: 0.0122 },
   {
     names: tail(
-      'Ivory Dun Champagne|Sable Cream Dun Champagne|Sable Cream Pearl Champagne|Silver Ivory Champagne|Silver Ivory Dun Champagne|Silver Sable Cream Champagne|Silver Sable Cream Dun Champagne|Silver Sable Dun Champagne',
+      'Ivory Dun Champagne|Sable Cream Pearl Champagne|Silver Ivory Champagne|Silver Ivory Dun Champagne|Silver Sable Cream Champagne|Silver Sable Cream Dun Champagne|Silver Sable Dun Champagne',
     ),
-    percent: 0.0198,
+    percent: 0.0077,
   },
 ];
 const sealFamilies = [
