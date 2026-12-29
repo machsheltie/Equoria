@@ -3,6 +3,7 @@
  *
  * React Query hooks for the horse marketplace system.
  *   - useMarketplaceSearch(filters)    → the all-horses search (for sale and/or at stud)
+ *   - useSaleCatalog(filters)          → the same search, a Sale Catalog page at a time
  *   - useCoatColors()                  → every coat color in the game (color dropdown)
  *   - useMyListings()                  → seller's active listings
  *   - useSaleHistory()                 → user's buy + sell history, a page at a time
@@ -12,7 +13,13 @@
  */
 
 import { useState } from 'react';
-import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
 import {
   horseMarketplaceApi,
   MarketplaceSearchFilters,
@@ -28,6 +35,22 @@ export function useMarketplaceSearch(filters: MarketplaceSearchFilters, enabled 
     // Owner ruling 2026-12-04 (Equoria-h3b6u / BF-02): unticking both For sale
     // and At stud searches ALL horses in Equoria, so every combination is valid.
     enabled,
+    staleTime: 60_000,
+  });
+}
+
+/** How many horses a page of the Sale Catalog holds (Q-DESK-1251 A). */
+export const catalogPageSize = 30;
+
+/**
+ * One page of the Sale Catalog (Equoria-aqxv4.5). The page before stays in the book,
+ * as `isPlaceholderData`, until the next one is read.
+ */
+export function useSaleCatalog(filters: MarketplaceSearchFilters) {
+  return useQuery({
+    queryKey: ['marketplace', 'search', filters, { limit: catalogPageSize }],
+    queryFn: () => horseMarketplaceApi.search(filters, catalogPageSize),
+    placeholderData: keepPreviousData,
     staleTime: 60_000,
   });
 }

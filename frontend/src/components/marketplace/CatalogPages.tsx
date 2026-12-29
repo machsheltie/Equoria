@@ -1,0 +1,69 @@
+/**
+ * The foot of the Sale Catalog's book: Prev, "Page 12 of 6,180", Go and Next
+ * (Equoria-aqxv4.5). A button with nothing past it stays under the keyboard, so
+ * turning to the last page does not lose the player's place.
+ */
+import { useState, type FormEvent } from 'react';
+
+export interface CatalogPagesProps {
+  page: number;
+  lastPage: number;
+  onPage: (page: number) => void;
+}
+
+export function CatalogPages({ page, lastPage, onPage }: CatalogPagesProps) {
+  const [text, setText] = useState(String(page));
+  const [seen, setSeen] = useState(page);
+  if (page !== seen) {
+    setSeen(page);
+    setText(String(page));
+  }
+  const isFirst = page <= 1;
+  const isLast = page >= lastPage;
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    const wanted = text === '' ? page : Math.min(lastPage, Math.max(1, Number(text)));
+    setText(String(wanted));
+    if (wanted !== page) onPage(wanted);
+  };
+
+  return (
+    <nav className="catalog-pages" aria-label="Pages of the catalog">
+      <button
+        type="button"
+        className="catalog-pages__button"
+        aria-disabled={isFirst}
+        onClick={() => !isFirst && onPage(page - 1)}
+      >
+        <span aria-hidden="true">‹ </span>Prev
+      </button>
+      <form className="catalog-pages__find" onSubmit={handleSubmit}>
+        <label className="catalog-pages__label">
+          Page
+          <input
+            type="text"
+            inputMode="numeric"
+            aria-label="Page"
+            className="catalog-pages__box"
+            autoComplete="off"
+            value={text}
+            onChange={(event) => setText(event.target.value.replace(/\D/g, ''))}
+          />
+        </label>
+        <span>of {lastPage.toLocaleString('en-US')}</span>
+        <button type="submit" className="catalog-pages__button">
+          Go
+        </button>
+      </form>
+      <button
+        type="button"
+        className="catalog-pages__button"
+        aria-disabled={isLast}
+        onClick={() => !isLast && onPage(page + 1)}
+      >
+        Next<span aria-hidden="true"> ›</span>
+      </button>
+    </nav>
+  );
+}

@@ -26,7 +26,7 @@ const numberKeys = [
   'minStudFee',
   'maxStudFee',
 ] as const;
-const textKeys = ['name', 'sex', 'color'] as const;
+const textKeys = ['find', 'name', 'sex', 'color'] as const;
 const ownedKeys = [
   'forSale',
   'atStud',

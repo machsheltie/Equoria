@@ -42,6 +42,11 @@ export interface MarketplacePagination {
   totalPages: number;
 }
 
+export interface MarketplaceParent {
+  id: number;
+  name: string;
+}
+
 /** One horse in the all-horses search: for sale, at stud, or both (Equoria-q4uem.9.1). */
 export interface MarketplaceSearchHorse {
   id: number;
@@ -51,6 +56,9 @@ export interface MarketplaceSearchHorse {
   sex: string;
   color: string | null;
   owner: { username: string };
+  /** The parents; null for a store horse (Equoria-aqxv4.1). */
+  sire?: MarketplaceParent | null;
+  dam?: MarketplaceParent | null;
   /** True when the signed-in viewer owns this horse (all-horses search mode). */
   isOwnHorse?: boolean;
   stats: MarketplaceListing['stats'];
@@ -72,6 +80,8 @@ export interface MarketplaceSearchFilters {
   /** When both are false, searches ALL owned horses in Equoria (Equoria-h3b6u / BF-02). */
   forSale: boolean;
   atStud: boolean;
+  /** The Sale Catalog's one box: "#123" is that horse, anything else a name or a number. */
+  find?: string;
   horseId?: number;
   name?: string;
   breedId?: number;
@@ -123,11 +133,13 @@ export interface BuyHorseResult {
 }
 
 export const horseMarketplaceApi = {
-  search: (filters: MarketplaceSearchFilters) => {
+  /** `limit` is how many horses a page holds; without it the server decides. */
+  search: (filters: MarketplaceSearchFilters, limit?: number) => {
     const params = new URLSearchParams();
     params.set('forSale', String(filters.forSale));
     params.set('atStud', String(filters.atStud));
     const optional: Array<[string, string | number | undefined]> = [
+      ['find', filters.find],
       ['horseId', filters.horseId],
       ['name', filters.name],
       ['breedId', filters.breedId],
@@ -142,6 +154,7 @@ export const horseMarketplaceApi = {
       ['studMode', filters.atStud ? filters.studMode : undefined],
       ['sort', filters.sort],
       ['page', filters.page],
+      ['limit', limit],
     ];
     for (const [key, value] of optional) {
       if (value !== undefined && value !== '') params.set(key, String(value));

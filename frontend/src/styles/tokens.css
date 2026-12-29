@@ -1329,3 +1329,58 @@
   --standings-rosette-star: #fff6d0;
   --standings-hook-edge: #6d5720;
 }
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/*  THE SALE CATALOG (Equoria-aqxv4.5; Q-DESK-1251 A)                          */
+/*  A paper sale book under a strip of dark wood. Used by                      */
+/*  components/marketplace/saleCatalog.css. On the darkest paper: ink 9.2:1,   */
+/*  soft ink 6.2:1, star 4.3:1 (a drawing, not text).                          */
+/* ─────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  --sale-paper:
+    linear-gradient(92deg, rgba(204, 176, 132, 0.4), transparent 6% 96%, rgba(184, 144, 87, 0.33)),
+    repeating-linear-gradient(7deg, transparent 0 3px, rgba(85, 53, 8, 0.02) 4px),
+    radial-gradient(ellipse at top, #fff4d7, #ecdbb4 80%, #d6bb89);
+  --sale-ink: #33251b;
+  --sale-ink-soft: #553617;
+  --sale-rule: rgba(124, 78, 44, 0.28);
+  --sale-rule-strong: #9c754d;
+  --sale-chosen: rgba(163, 115, 41, 0.16);
+  --sale-chosen-edge: #985528;
+  --sale-star: #7c4923;
+  --sale-star-lit: #952b20;
+  --sale-cover: #553923;
+  --sale-cover-shadow: inset 0 0 0 2px #b28c4e, 0 0 0 1px #dbb877, 0 8px 20px rgba(2, 6, 16, 0.56);
+  --sale-wood:
+    repeating-linear-gradient(2deg, rgba(41, 25, 21, 0.2) 0 2px, rgba(88, 60, 41, 0.1) 3px 4px),
+    linear-gradient(#553322, #241918 60%, #362216);
+  --sale-wood-line: #a17a4c;
+  --sale-brown: #573721;
+  --sale-brown-words: #fff3ce;
+  --sale-box: #f8e8c6;
+  --sale-box-paper: rgba(255, 248, 218, 0.61);
+  --sale-box-line: rgba(135, 96, 49, 0.53);
+  --sale-box-hint: #705136;
+  --sale-gilt: linear-gradient(#fff0ba, #d5ad5b);
+  --sale-gilt-line: #f6d986;
+  --sale-gilt-ink: #21171a;
+  --sale-gold-words: #f4db92;
+  --sale-gold-line: #b39357;
+  --sale-night: #0e2039;
+  --sale-night-box: #0a182d;
+  --sale-night-line: #cdab67;
+  --sale-night-button: linear-gradient(#243449, #101b30);
+  --sale-shade: rgba(3, 8, 20, 0.83);
+  /* Behind a horse: night over the rails of the ring, and its sand */
+  --sale-ring:
+    linear-gradient(
+      transparent 31%,
+      #8f9cb3 31% 37%,
+      transparent 37% 50%,
+      #7f8ca3 50% 56%,
+      transparent 56%
+    ),
+    linear-gradient(#1b2f55, #3b4f73 58%, #75604b 66%, #9a7a53 100%);
+  --sale-ring-line: #a28351;
+}

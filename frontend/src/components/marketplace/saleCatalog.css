@@ -1,0 +1,750 @@
+/**
+ * The Sale Catalog's parts (Equoria-aqxv4.5, Q-DESK-1251 A). Colors are the --sale-
+ * tokens in styles/tokens.css.
+ *
+ *   catalog-modes (__mode)            the four choices
+ *   catalog-search, catalog-strip     the wooden strip; catalog-trouble under it
+ *   catalog-chips (__chip)            the filters the strip has no box for
+ *   catalog-refine                    More filters
+ *   catalog-select                    a list whose chosen name is read in full
+ *   catalog-book                      the paper: __top, __list, __none, __trouble
+ *   catalog-row, catalog-picture      one horse
+ *   catalog-pages                     the foot of the book
+ *
+ * The strip and the book ask how much room they have themselves, in rem, so very
+ * large text gets the narrow drawing at any width of screen.
+ */
+
+.catalog-modes,
+.catalog-search,
+.catalog-book,
+.catalog-refine {
+  --sale-control: 2.25rem;
+  --sale-small-control: 1.8125rem;
+
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+@media (pointer: coarse), (max-width: 42em) {
+  .catalog-modes,
+  .catalog-search,
+  .catalog-book,
+  .catalog-refine {
+    --sale-control: max(2.75rem, var(--touch-target-min));
+    --sale-small-control: var(--sale-control);
+  }
+}
+
+:where(.catalog-modes, .catalog-search, .catalog-book, .catalog-refine)
+  :where(button, input, select) {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  font: inherit;
+}
+
+:where(.catalog-modes, .catalog-search, .catalog-book, .catalog-refine) button {
+  cursor: pointer;
+}
+
+.catalog-spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── The four choices ──────────────────────────────────────────────── */
+
+.catalog-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.catalog-modes__mode {
+  flex: 1 1 auto;
+  min-height: var(--sale-control);
+  padding: 0.4375rem 0.75rem;
+  border: 1px solid var(--sale-wood-line);
+  border-radius: 8px;
+  background: var(--sale-wood);
+  color: var(--sale-gold-words);
+}
+
+.catalog-modes__mode[aria-pressed='true'] {
+  border-color: var(--sale-gilt-line);
+  background: var(--sale-gilt);
+  color: var(--sale-gilt-ink);
+}
+
+/* ── The strip ─────────────────────────────────────────────────────── */
+
+.catalog-search__room {
+  container-type: inline-size;
+}
+
+.catalog-strip {
+  display: grid;
+  grid-template-columns: 1.2fr 1.3fr 1fr 1fr auto;
+  gap: 0.4375rem;
+  align-items: stretch;
+  padding: 0.5625rem 0.75rem;
+  border-block: 1px solid var(--sale-wood-line);
+  background: var(--sale-wood);
+}
+
+.catalog-strip[data-price='false'] {
+  grid-template-columns: 1.2fr 1.3fr 1fr auto;
+}
+
+.catalog-strip__box {
+  width: 100%;
+  min-height: var(--sale-control);
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--sale-box-line);
+  border-radius: 4px;
+  background: var(--sale-box);
+  color: var(--sale-ink);
+}
+
+.catalog-strip__box::placeholder {
+  color: var(--sale-box-hint);
+  opacity: 1;
+}
+
+.catalog-strip__more {
+  min-height: var(--sale-control);
+  padding: 0.4375rem 0.875rem;
+  border: 1px solid var(--sale-wood-line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--sale-gold-words);
+}
+
+@container (max-width: 42rem) {
+  .catalog-strip,
+  .catalog-strip[data-price='false'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0.375rem;
+  }
+
+  .catalog-strip__more,
+  .catalog-strip[data-price='false'] > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@container (max-width: 17rem) {
+  .catalog-strip,
+  .catalog-strip[data-price='false'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.catalog-trouble {
+  margin: 0;
+  padding: 0.5rem 0 0;
+  color: var(--text-primary);
+}
+
+.catalog-trouble__again {
+  min-height: var(--sale-control);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sale-gold-words);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* ── A list whose chosen name is read in full ──────────────────────── */
+
+.catalog-select {
+  --sale-list-ink: var(--sale-ink);
+  --sale-list-ground: var(--sale-box);
+  --sale-list-line: var(--sale-box-line);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.catalog-select > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.catalog-select__list {
+  width: 100%;
+  min-height: var(--sale-control);
+  padding: 0;
+  appearance: none;
+  border: 1px solid var(--sale-list-line);
+  border-radius: 4px;
+  background: var(--sale-list-ground);
+  color: transparent;
+}
+
+.catalog-select__list option {
+  background: var(--sale-box);
+  color: var(--sale-ink);
+}
+
+.catalog-select__name {
+  align-self: center;
+  padding: 0.375rem 1.625rem 0.375rem 0.75rem;
+  color: var(--sale-list-ink);
+  overflow-wrap: anywhere;
+  /* A click on the name opens the list. */
+  pointer-events: none;
+}
+
+.catalog-select__arrow {
+  align-self: center;
+  justify-self: end;
+  width: 0.75rem;
+  margin-right: 0.5rem;
+  fill: none;
+  stroke: var(--sale-list-ink);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+/* High contrast paints the list's own words, so the written name covers them. */
+@media (forced-colors: active) {
+  .catalog-select__name {
+    margin: 2px 1.5rem 2px 2px;
+    padding-right: 0;
+    background: Canvas;
+    color: CanvasText;
+  }
+}
+
+/* ── The chips ─────────────────────────────────────────────────────── */
+
+.catalog-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0.5rem 0;
+  list-style: none;
+}
+
+.catalog-chips__chip {
+  min-height: var(--sale-small-control);
+  padding: 0.3125rem 0.625rem;
+  border: 1px solid var(--sale-gold-line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--sale-gold-words);
+  overflow-wrap: anywhere;
+}
+
+/* ── More filters ──────────────────────────────────────────────────── */
+
+.catalog-refine__shade {
+  position: fixed;
+  z-index: var(--z-modal);
+  inset: 0;
+  background: var(--sale-shade);
+}
+
+.catalog-refine {
+  position: fixed;
+  z-index: var(--z-modal);
+  inset: 0;
+  box-sizing: border-box;
+  width: min(94%, 30.5rem);
+  height: fit-content;
+  max-height: 92dvh;
+  margin: auto;
+  padding: 1.25rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--sale-night-line);
+  outline: none;
+  background: var(--sale-night);
+  color: var(--text-primary);
+}
+
+.catalog-refine__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.catalog-refine__title {
+  margin: 0;
+  color: var(--sale-gold-words);
+  font-family: var(--font-entity);
+  font-size: var(--text-2xl);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.catalog-refine__close {
+  min-height: max(2.5rem, var(--sale-control));
+  padding: 0.4375rem 0.875rem;
+  border: 1px solid var(--sale-wood-line);
+  border-radius: 4px;
+  background: var(--sale-night-button);
+  color: var(--sale-gold-words);
+}
+
+.catalog-refine__form {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.catalog-refine__pairs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.75rem;
+}
+
+.catalog-refine__field {
+  display: grid;
+  align-content: end;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.catalog-refine__box {
+  width: 100%;
+  min-height: max(2.625rem, var(--sale-control));
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--sale-wood-line);
+  border-radius: 4px;
+  background: var(--sale-night-box);
+  color: var(--text-primary);
+}
+
+.catalog-refine .catalog-select {
+  --sale-list-ink: var(--text-primary);
+  --sale-list-ground: var(--sale-night-box);
+  --sale-list-line: var(--sale-wood-line);
+}
+
+.catalog-refine .catalog-trouble {
+  padding: 0;
+}
+
+.catalog-refine__see {
+  justify-self: start;
+  min-height: max(2.5rem, var(--sale-control));
+  margin-top: 0.375rem;
+  padding: 0.4375rem 0.875rem;
+  border: 1px solid var(--sale-gilt-line);
+  border-radius: 4px;
+  background: var(--sale-gilt);
+  color: var(--sale-gilt-ink);
+}
+
+/* ── The book ──────────────────────────────────────────────────────── */
+
+.catalog-book {
+  container-type: inline-size;
+  min-width: 0;
+  color: var(--sale-ink);
+}
+
+.catalog-book__paper {
+  position: relative;
+  box-sizing: border-box;
+  padding: 0.6875rem 1.0625rem 0.625rem;
+  border: 5px solid var(--sale-cover);
+  background: var(--sale-paper);
+  box-shadow: var(--sale-cover-shadow);
+}
+
+/* The page's own ring is gold, which paper hides. */
+.catalog-book :focus-visible {
+  border-radius: 3px;
+  outline: 2px solid var(--sale-cover);
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 4px var(--sale-box);
+}
+
+.catalog-book__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3125rem 0.75rem;
+}
+
+.catalog-book__count {
+  margin: 0;
+  color: var(--sale-ink-soft);
+  font-family: var(--font-entity);
+  font-size: var(--text-2xl);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  scroll-margin-top: calc(var(--roster-pin-top) + 0.75rem);
+}
+
+.catalog-book__records,
+.catalog-book__order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.catalog-book__order .catalog-select {
+  --sale-list-ground: var(--sale-box-paper);
+
+  width: 8rem;
+}
+
+.catalog-book__record,
+.catalog-book__clear {
+  min-height: max(2rem, var(--sale-control));
+  padding: 0 0.375rem;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
+.catalog-book__record {
+  border-bottom: 1px solid var(--sale-rule-strong);
+  border-radius: 4px;
+  color: var(--sale-ink-soft);
+  font-size: var(--text-sm);
+}
+
+.catalog-book__list {
+  display: grid;
+  grid-template-columns: 4.75rem minmax(0, 1.5fr) minmax(0, 1fr) auto 2.75rem;
+  column-gap: 0.625rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  border-top: 2px solid var(--sale-rule-strong);
+  list-style: none;
+}
+
+.catalog-book__list[aria-busy='true'] {
+  opacity: 0.55;
+}
+
+/* A computer: the horses scroll inside the book, and the pages stay in sight. */
+@media (min-width: 60em) {
+  .catalog-book__list {
+    align-content: start;
+    max-height: max(18rem, calc(100dvh - var(--sale-book-room, 19.5rem)));
+    overflow: hidden auto;
+    overscroll-behavior: auto;
+    scrollbar-color: var(--sale-rule-strong) transparent;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+  }
+}
+
+.catalog-book__none,
+.catalog-book__trouble,
+.catalog-book__blank {
+  min-height: 16rem;
+  margin: 0.5rem 0 0;
+  padding: 2rem 0.5rem 0.5rem;
+  border-top: 2px solid var(--sale-rule-strong);
+}
+
+.catalog-book__trouble > * {
+  margin: 0 0 0.75rem;
+}
+
+.catalog-book__trouble-title {
+  color: var(--sale-ink-soft);
+  font-family: var(--font-entity);
+  font-size: var(--text-xl);
+  font-weight: 400;
+}
+
+.catalog-book__blank {
+  padding: 0;
+}
+
+.catalog-book__blank-row {
+  display: block;
+  height: 4.375rem;
+  border-bottom: 1px solid var(--sale-rule);
+  background: linear-gradient(var(--sale-chosen) 0 0) 0.5rem 50% / 4.25rem 3.5rem no-repeat;
+}
+
+/* ── One horse ─────────────────────────────────────────────────────── */
+
+.catalog-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  border-bottom: 1px solid var(--sale-rule);
+}
+
+.catalog-row:hover,
+.catalog-row[data-chosen] {
+  background: var(--sale-chosen);
+}
+
+.catalog-row[data-chosen] {
+  box-shadow: inset 3px 0 var(--sale-chosen-edge);
+}
+
+.catalog-row__horse {
+  display: grid;
+  grid-column: 1 / 5;
+  grid-template-columns: subgrid;
+  align-items: center;
+  align-self: stretch;
+  padding: 0.375rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: start;
+}
+
+.catalog-picture {
+  display: block;
+  box-sizing: border-box;
+  justify-self: center;
+  width: 4.1875rem;
+  aspect-ratio: 1.18;
+  overflow: hidden;
+  border: 1px solid var(--sale-ring-line);
+  border-radius: 22% 22% 3px 3px;
+  background: var(--sale-ring);
+}
+
+.catalog-picture > img {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 6% 3% 3%;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.catalog-picture--number {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: auto;
+  min-height: 2.25rem;
+  border: 1px dashed var(--sale-rule-strong);
+  border-radius: 0;
+  background: none;
+  color: var(--sale-ink-soft);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.catalog-row__words,
+.catalog-row__coat {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.catalog-row__name {
+  display: block;
+  font-family: var(--font-entity);
+  font-size: 1.0625rem;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.catalog-row__small {
+  display: block;
+  margin-top: 0.1875rem;
+  color: var(--sale-ink-soft);
+  font-size: 0.8125rem;
+}
+
+.catalog-row__terms {
+  padding-inline-end: 0.375rem; /* clear of the focus ring */
+  color: var(--sale-ink-soft);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.catalog-row__price,
+.catalog-row__own {
+  display: block;
+}
+
+.catalog-row__price,
+.catalog-row__fee {
+  white-space: nowrap;
+}
+
+.catalog-row__star {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  min-height: var(--touch-target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sale-star);
+}
+
+.catalog-row__star > svg {
+  width: 1.375rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  stroke-width: 1.4;
+}
+
+.catalog-row__star[aria-pressed='true'] {
+  color: var(--sale-star-lit);
+}
+
+.catalog-row__star[aria-pressed='true'] > svg {
+  fill: currentColor;
+}
+
+/* ── The pages ─────────────────────────────────────────────────────── */
+
+.catalog-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3125rem;
+  padding-top: 0.5625rem;
+  font-size: 0.8125rem;
+}
+
+.catalog-pages__button {
+  min-width: var(--sale-control);
+  min-height: max(2.0625rem, var(--sale-control));
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--sale-wood-line);
+  border-radius: 4px;
+  background: var(--sale-brown);
+  color: var(--sale-brown-words);
+}
+
+.catalog-pages__button[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.catalog-pages__find,
+.catalog-pages__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3125rem;
+}
+
+.catalog-pages__box {
+  width: 4rem;
+  min-height: var(--sale-small-control);
+  padding: 0.3125rem;
+  border: 1px solid var(--sale-box-line);
+  border-radius: 4px;
+  background: var(--sale-box-paper);
+  color: var(--sale-ink);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* ── Less room ─────────────────────────────────────────────────────── */
+
+@container (max-width: 42rem) {
+  .catalog-book__count {
+    font-size: var(--text-lg);
+  }
+
+  .catalog-book__records {
+    gap: 0.125rem;
+  }
+
+  .catalog-book__list {
+    grid-template-columns: 3.8125rem minmax(0, 1.4fr) minmax(0, 1fr) auto 2.75rem;
+    column-gap: 0.4375rem;
+  }
+
+  .catalog-picture:not(.catalog-picture--number) {
+    width: 3.4375rem;
+  }
+
+  .catalog-row__name {
+    font-size: 0.9375rem;
+  }
+
+  .catalog-row__small {
+    font-size: var(--text-xs);
+  }
+}
+
+/* A phone: color and seller are read in the ring. */
+@container (max-width: 33rem) {
+  .catalog-book__paper {
+    padding-inline: 0.4375rem;
+    border-width: 3px;
+  }
+
+  .catalog-book__list {
+    grid-template-columns: 3.125rem minmax(0, 1fr) minmax(auto, 5rem) 2.75rem;
+    column-gap: 0.25rem;
+  }
+
+  .catalog-row__horse {
+    grid-column: 1 / 4;
+  }
+
+  .catalog-row__coat {
+    display: none;
+  }
+
+  .catalog-picture:not(.catalog-picture--number) {
+    width: 2.875rem;
+  }
+
+  .catalog-row__price {
+    font-size: 0.8125rem;
+  }
+
+  .catalog-pages {
+    justify-content: center;
+  }
+}
+
+/* Very large text on a small screen: one thing under another. */
+@container (max-width: 15rem) {
+  .catalog-book__list {
+    grid-template-columns: minmax(0, 1fr) max(2rem, var(--touch-target-min));
+    column-gap: 0.125rem;
+  }
+
+  .catalog-row__horse {
+    grid-column: 1;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.1875rem;
+    padding-inline-start: 0.375rem;
+  }
+
+  .catalog-picture,
+  .catalog-picture--number {
+    justify-self: start;
+  }
+
+  .catalog-row__terms {
+    text-align: start;
+  }
+}

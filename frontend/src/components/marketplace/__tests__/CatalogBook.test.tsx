@@ -1,0 +1,255 @@
+/** The Sale Catalog's book: its rows, its pages, and what it says when it has none (Equoria-aqxv4.5). */
+import { describe, expect, it } from 'vitest';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { server } from '@/test/msw/server';
+import { answerSearch, lastAsked, openCatalog, saleHorse } from './saleCatalogHarness';
+
+const address = () => screen.getByTestId('address').textContent;
+const pageBox = () => screen.getByRole('textbox', { name: 'Page' });
+const rowOf = async (name: string) =>
+  (await screen.findByRole('button', { name: new RegExp(`^${name}`) })).closest('li')!;
+
+const stallion = saleHorse({
+  id: 100002,
+  name: 'Midnight Sovereign',
+  sex: 'Stallion',
+  sale: { price: 4700 },
+  stud: { mode: 'private', fee: 500 },
+});
+
+describe('a row', () => {
+  it('shows the horse, its facts, its seller and its price', async () => {
+    answerSearch({ horses: [saleHorse({ name: 'Elegant Beauty' })] });
+    openCatalog();
+    const row = await rowOf('Elegant Beauty');
+    expect(row).toHaveTextContent('American Saddlebred · 7 yr · Mare');
+    expect(row).toHaveTextContent('Red Chestnut');
+    expect(row).toHaveTextContent('Alder Hollow');
+    expect(row).toHaveTextContent('3,250 EQ');
+    expect(row.querySelector('img')).toHaveAttribute(
+      'src',
+      '/images/breeds/american_saddlebred/redchestnut.webp'
+    );
+  });
+
+  it('shows the number of a horse with no painting, and of one whose painting fails', async () => {
+    answerSearch({
+      horses: [
+        saleHorse({ id: 100004, name: 'Bold Heritage', breed: 'Standardbred', imageUrl: null }),
+        saleHorse({ id: 100005, name: 'Ivory Lullaby' }),
+      ],
+    });
+    openCatalog();
+    const unpainted = await rowOf('Bold Heritage');
+    expect(unpainted.querySelector('img')).toBeNull();
+    expect(unpainted).toHaveTextContent('№ 100004');
+
+    const failing = await rowOf('Ivory Lullaby');
+    fireEvent.error(failing.querySelector('img')!);
+    expect(failing.querySelector('img')).toBeNull();
+    expect(failing).toHaveTextContent('№ 100005');
+  });
+
+  it.each([
+    ['', ['4,700 EQ', 'Private stud · 500 EQ']],
+    ['?atStud=0', ['4,700 EQ']],
+    ['?forSale=0', ['Private stud · 500 EQ']],
+    ['?forSale=0&atStud=0', ['4,700 EQ', 'Private stud · 500 EQ']],
+  ])('shows the terms of the choice in "%s"', async (query, terms) => {
+    answerSearch({ horses: [stallion] });
+    openCatalog(query);
+    const row = await rowOf('Midnight Sovereign');
+    for (const each of ['4,700 EQ', 'Private stud · 500 EQ']) {
+      if (terms.includes(each)) expect(row).toHaveTextContent(each);
+      else expect(row).not.toHaveTextContent(each);
+    }
+  });
+
+  it('marks the player’s own horse in place of a price, without a star, and says "Unlisted"', async () => {
+    answerSearch({
+      horses: [
+        saleHorse({ id: 1, name: 'My Own', isOwnHorse: true }),
+        saleHorse({ id: 2, name: 'Not Listed', sale: null }),
+      ],
+    });
+    openCatalog('?forSale=0&atStud=0');
+    const own = await rowOf('My Own');
+    expect(own).toHaveTextContent('Your horse');
+    expect(own).not.toHaveTextContent('EQ');
+    expect(within(own).getAllByRole('button')).toHaveLength(1);
+    expect(await rowOf('Not Listed')).toHaveTextContent('Unlisted');
+  });
+
+  it('says what is not known instead of leaving it out', async () => {
+    answerSearch({ horses: [saleHorse({ name: 'Foundling', age: null, color: null })] });
+    openCatalog();
+    const row = await rowOf('Foundling');
+    expect(row).toHaveTextContent('Age unknown');
+    expect(row).toHaveTextContent('Color unknown');
+  });
+
+  it('is chosen with the keyboard, and its star is a button of its own', async () => {
+    const user = userEvent.setup();
+    answerSearch({
+      horses: [saleHorse({ id: 1, name: 'First' }), saleHorse({ id: 2, name: 'Second' })],
+    });
+    openCatalog();
+    const second = within(await rowOf('Second'));
+    const choose = second.getByRole('button', { name: /^Second/ });
+    choose.focus();
+    await user.keyboard('{Enter}');
+    expect(choose).toHaveAttribute('aria-current', 'true');
+    expect(
+      within(await rowOf('First')).getByRole('button', { name: /^First/ })
+    ).not.toHaveAttribute('aria-current');
+
+    await user.tab();
+    const star = second.getByRole('button', { name: 'Shortlist Second' });
+    expect(star).toHaveFocus();
+    expect(choose).not.toContainElement(star);
+    await user.keyboard('{Enter}');
+    expect(star).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
+describe('the pages', () => {
+  it('turns with Next and Prev, and stops at both ends', async () => {
+    const user = userEvent.setup();
+    answerSearch({ total: 61 });
+    openCatalog();
+    expect(await screen.findByRole('heading', { name: '61 horses' })).toBeInTheDocument();
+    const prev = screen.getByRole('button', { name: 'Prev' });
+    const next = screen.getByRole('button', { name: 'Next' });
+    expect(prev).toHaveAttribute('aria-disabled', 'true');
+    await user.click(prev);
+    expect(address()).toBe('');
+
+    await user.click(next);
+    expect(address()).toBe('?page=2');
+    await waitFor(() => expect(lastAsked().get('page')).toBe('2'));
+    await user.click(next);
+    expect(address()).toBe('?page=3');
+    // Still under the keyboard, though there is nothing after it.
+    expect(next).toHaveFocus();
+    expect(next).toHaveAttribute('aria-disabled', 'true');
+    await user.click(next);
+    expect(address()).toBe('?page=3');
+  });
+
+  it('goes to the page typed, kept between 1 and the last', async () => {
+    const user = userEvent.setup();
+    answerSearch({ total: 185389 });
+    openCatalog();
+    expect(await screen.findByText('of 6,180')).toBeInTheDocument();
+
+    await user.clear(pageBox());
+    await user.type(pageBox(), '3000{Enter}');
+    expect(address()).toBe('?page=3000');
+    await user.clear(pageBox());
+    await user.type(pageBox(), '99999');
+    await user.click(screen.getByRole('button', { name: 'Go' }));
+    expect(address()).toBe('?page=6180');
+    expect(pageBox()).toHaveValue('6180');
+    await user.clear(pageBox());
+    await user.type(pageBox(), '0{Enter}');
+    expect(address()).toBe('');
+    expect(pageBox()).toHaveValue('1');
+    await user.clear(pageBox());
+    await user.type(pageBox(), '{Enter}');
+    expect(pageBox()).toHaveValue('1');
+  });
+
+  it('opens the last page when the address asks for one past it', async () => {
+    answerSearch((query) => ({
+      total: 61,
+      horses: Number(query.get('page')) > 3 ? [] : [saleHorse({ name: 'Last One' })],
+    }));
+    openCatalog('?page=9');
+    await rowOf('Last One');
+    expect(address()).toBe('?page=3');
+    expect(screen.queryByText(/No horses match/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the page before in the book, marked busy, until the next is read', async () => {
+    const user = userEvent.setup();
+    let release = () => undefined as void;
+    answerSearch({ horses: [saleHorse({ name: 'Page One' })], total: 60 });
+    openCatalog();
+    const row = await rowOf('Page One');
+    server.use(
+      http.get('*/api/v1/marketplace/search', async () => {
+        await new Promise<void>((resolve) => (release = resolve));
+        return HttpResponse.json({
+          success: true,
+          data: {
+            horses: [saleHorse({ id: 9, name: 'Page Two' })],
+            pagination: { page: 2, limit: 30, total: 60, totalPages: 2 },
+          },
+        });
+      })
+    );
+    const list = row.closest('ul')!;
+    list.scrollTop = 500;
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(row).toBeInTheDocument();
+    expect(list).toHaveAttribute('aria-busy', 'true');
+    await waitFor(() => {
+      release();
+      expect(screen.getByRole('button', { name: /^Page Two/ })).toBeInTheDocument();
+    });
+    expect(screen.getByRole('list', { name: 'Horses' })).toHaveAttribute('aria-busy', 'false');
+    expect(screen.getByRole('list', { name: 'Horses' }).scrollTop).toBe(0);
+    expect(screen.getByRole('status')).toHaveTextContent('60 horses, page 2 of 2');
+  });
+});
+
+describe('the order', () => {
+  it('is sent to the server and starts at page 1', async () => {
+    const user = userEvent.setup();
+    answerSearch({ total: 200 });
+    openCatalog('?page=3');
+    const order = screen.getByRole('combobox', { name: 'Order' });
+    expect(
+      within(order)
+        .getAllByRole('option')
+        .map((each) => each.textContent)
+    ).toEqual(['Newest first', 'Lowest first', 'Highest first', 'Youngest first']);
+    await user.selectOptions(order, 'Lowest first');
+    expect(address()).toBe('?sort=priceAsc');
+    await waitFor(() => expect(lastAsked().get('sort')).toBe('priceAsc'));
+  });
+});
+
+describe('a book with no horses', () => {
+  it('says none match, and draws no pages', async () => {
+    answerSearch({ horses: [], total: 0 });
+    openCatalog('?find=nonexistent');
+    expect(
+      await screen.findByText('No horses match. Change a filter or clear the search.')
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '0 horses' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+
+  it('never calls a failed search empty, and reads it again', async () => {
+    const user = userEvent.setup();
+    answerSearch({ horses: [saleHorse({ name: 'Elegant Beauty' })] });
+    server.use(
+      http.get(
+        '*/api/v1/marketplace/search',
+        () => HttpResponse.json({ success: false, message: 'secret detail' }, { status: 500 }),
+        { once: true }
+      )
+    );
+    openCatalog();
+    expect(screen.getByRole('status')).toHaveTextContent('Looking for horses');
+    const trouble = await screen.findByRole('alert');
+    expect(trouble).not.toHaveTextContent('secret detail');
+    expect(screen.queryByText(/No horses match/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^\d/ })).not.toBeInTheDocument();
+    await user.click(within(trouble).getByRole('button', { name: 'Try again' }));
+    await rowOf('Elegant Beauty');
+  });
+});

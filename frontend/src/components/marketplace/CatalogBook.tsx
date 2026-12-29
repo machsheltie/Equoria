@@ -1,0 +1,189 @@
+/**
+ * The Sale Catalog's paper book (Equoria-aqxv4.5, Q-DESK-1251 A): how many horses
+ * match, their order, a page of thirty of them, and the pages.
+ *
+ * On a computer the list scrolls inside the book; on a phone the page scrolls. The
+ * page before stays in the book, dimmed, until the next one is read.
+ */
+import { useEffect, useRef } from 'react';
+import type { useSaleCatalog } from '@/hooks/api/useMarketplace';
+import type { MarketplaceSearchFilters, MarketplaceSearchHorse } from '@/lib/api-client';
+import { userMessageFor } from '@/lib/http/userMessage';
+import { defaultMarketplaceFilters } from '@/lib/utils/marketplaceSearchParams';
+import { catalogModeOf } from '@/lib/utils/saleCatalogFilters';
+import type { CatalogPartProps } from './CatalogModes';
+import { CatalogPages } from './CatalogPages';
+import { CatalogRow } from './CatalogRow';
+import { CatalogSelect } from './CatalogSelect';
+import './saleCatalog.css';
+
+const orderOptions = [
+  { value: 'newest', label: 'Newest first' },
+  { value: 'priceAsc', label: 'Lowest first' },
+  { value: 'priceDesc', label: 'Highest first' },
+  { value: 'youngest', label: 'Youngest first' },
+];
+
+const blankRows = Array.from({ length: 8 }, (_, index) => index);
+
+export interface CatalogBookProps extends CatalogPartProps {
+  /** What `useSaleCatalog(filters)` answered. */
+  catalog: ReturnType<typeof useSaleCatalog>;
+  /** The horse in the ring. */
+  chosenId: number | undefined;
+  onChoose: (horse: MarketplaceSearchHorse) => void;
+  starredIds: ReadonlySet<number>;
+  onStar: (horse: MarketplaceSearchHorse, isStarred: boolean) => void;
+  onOpenListings: () => void;
+  onOpenSalesBook: () => void;
+}
+
+export function CatalogBook({
+  filters,
+  onChange,
+  catalog,
+  chosenId,
+  onChoose,
+  starredIds,
+  onStar,
+  onOpenListings,
+  onOpenSalesBook,
+}: CatalogBookProps) {
+  const { data, isError, error, isPlaceholderData, refetch } = catalog;
+  const count = useRef<HTMLHeadingElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const hasTurned = useRef(false);
+  const page = filters.page ?? 1;
+  const total = data?.pagination.total ?? 0;
+  const lastPage = Math.max(1, data?.pagination.totalPages ?? 1);
+  // Horses were sold since, or the address asks for a page there never was.
+  const isPastEnd = data !== undefined && !isPlaceholderData && total > 0 && page > lastPage;
+
+  useEffect(() => {
+    if (isPastEnd) onChange((before) => ({ ...before, page: lastPage }));
+  }, [isPastEnd, lastPage, onChange]);
+
+  // A page the player turned to starts at its top.
+  useEffect(() => {
+    if (!hasTurned.current || !data || isPlaceholderData) return;
+    hasTurned.current = false;
+    if (list.current) list.current.scrollTop = 0;
+    const heading = count.current;
+    if (heading && heading.getBoundingClientRect().top < 0) heading.scrollIntoView();
+  }, [data, isPlaceholderData]);
+
+  // An empty page says nothing about the search that is being read now.
+  const isStale = isPlaceholderData && total === 0;
+  const isRead = data !== undefined && !isError && !isPastEnd && !isStale;
+  const countWords = `${total.toLocaleString('en-US')} ${total === 1 ? 'horse' : 'horses'}`;
+  const spoken = isError
+    ? ''
+    : !isRead
+      ? 'Looking for horses…'
+      : total === 0
+        ? countWords
+        : `${countWords}, page ${data.pagination.page.toLocaleString('en-US')} of ${lastPage.toLocaleString('en-US')}`;
+
+  return (
+    <section className="catalog-book" aria-label="Sale catalog">
+      <div className="catalog-book__paper">
+        <div className="catalog-book__top">
+          <h2 ref={count} className="catalog-book__count">
+            {isRead ? countWords : 'Horses'}
+          </h2>
+          <p className="catalog-spoken" role="status">
+            {spoken}
+          </p>
+          <div className="catalog-book__records">
+            <button type="button" className="catalog-book__record" onClick={onOpenListings}>
+              My listings
+            </button>
+            <button type="button" className="catalog-book__record" onClick={onOpenSalesBook}>
+              Sales book
+            </button>
+          </div>
+          <div className="catalog-book__order">
+            <CatalogSelect
+              aria-label="Order"
+              value={filters.sort ?? 'newest'}
+              options={orderOptions}
+              onChange={(value) =>
+                onChange((before) => ({
+                  ...before,
+                  sort: value as MarketplaceSearchFilters['sort'],
+                  page: 1,
+                }))
+              }
+            />
+            <button
+              type="button"
+              className="catalog-book__clear"
+              onClick={() => onChange(() => defaultMarketplaceFilters)}
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+
+        {isError ? (
+          <BookTrouble error={error} onRetry={() => void refetch()} />
+        ) : !isRead ? (
+          <div className="catalog-book__blank" aria-hidden="true">
+            {blankRows.map((each) => (
+              <span key={each} className="catalog-book__blank-row" />
+            ))}
+          </div>
+        ) : total === 0 ? (
+          <p className="catalog-book__none">
+            No horses match. Change a filter or clear the search.
+          </p>
+        ) : (
+          <>
+            <ul
+              ref={list}
+              className="catalog-book__list"
+              aria-label="Horses"
+              aria-busy={isPlaceholderData}
+            >
+              {data.horses.map((horse) => (
+                <CatalogRow
+                  key={horse.id}
+                  horse={horse}
+                  mode={catalogModeOf(filters)}
+                  isChosen={horse.id === chosenId}
+                  onChoose={onChoose}
+                  isStarred={starredIds.has(horse.id)}
+                  onStar={onStar}
+                />
+              ))}
+            </ul>
+            <CatalogPages
+              page={page}
+              lastPage={lastPage}
+              onPage={(next) => {
+                hasTurned.current = true;
+                onChange((before) => ({ ...before, page: next }));
+              }}
+            />
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** A search that failed is never shown as an empty book. */
+function BookTrouble({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const { title, message, retryable } = userMessageFor(error);
+  return (
+    <div className="catalog-book__trouble" role="alert">
+      {title && <h3 className="catalog-book__trouble-title">{title}</h3>}
+      <p>{message}</p>
+      {retryable && (
+        <button type="button" className="catalog-pages__button" onClick={onRetry}>
+          Try again
+        </button>
+      )}
+    </div>
+  );
+}
