@@ -307,7 +307,8 @@ const TrainerList: React.FC<TrainerListProps> = ({
       <div className="returning-staff__notice">
         <p>
           <strong>Only an Expert trainer&apos;s specialization is shown.</strong> Their level sets
-          the fee you pay each time you train.
+          the fee you pay each time you train. A trainer with two or more stars also draws out an
+          extra point now and then.
         </p>
       </div>
 
