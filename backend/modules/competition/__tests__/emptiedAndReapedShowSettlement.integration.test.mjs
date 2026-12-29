@@ -12,10 +12,8 @@
  *
  * Every show is entered through the live entry handler and settled by the real executor, reaper,
  * cancel and Run Show on a real database. The overlaps are forced with real row locks, never a
- * timer. A burn leaves no ledger row, so it is counted on the game's own accounts, which every show
- * pays into. This file therefore runs alone.
- *
- * @gameWideLock exclusive
+ * timer. A burn leaves no ledger row, so it is counted as the coins missing from everyone the show
+ * can pay and from its own escrow columns, never on the shared accounts other files move.
  */
 
 import { describe, it, expect, afterAll, afterEach } from '@jest/globals';
@@ -187,17 +185,21 @@ const walletsOf = async ({ players }) => {
   return wallets;
 };
 
-/** What `action` moved into the burn account and out of the show escrow account. */
-async function coinsMoved(action) {
-  const accounts = async () => {
-    const rows = await prisma.systemAccount.findMany({ where: { name: { in: ['showEscrow', 'burn'] } } });
-    const of = name => Number(rows.find(row => row.name === name)?.balance ?? 0);
-    return { escrow: of('showEscrow'), burn: of('burn') };
+/**
+ * What `action` took out of this show's escrow, and how much of it left the game: the coins of the
+ * show's players, host and club and of its own two escrow columns fall by exactly what is burned.
+ */
+async function coinsMoved(show, action) {
+  const count = async () => {
+    const { prize, fees } = await heldBy(show);
+    const paid = [...(await walletsOf(show)), await moneyOf(show.host.id)];
+    const club = show.club ? await treasuryOf(show.club) : 0;
+    return { held: prize + fees, all: paid.reduce((sum, money) => sum + money, prize + fees + club) };
   };
-  const before = await accounts();
+  const before = await count();
   const result = await action();
-  const after = await accounts();
-  return { result, burned: after.burn - before.burn, fromEscrow: before.escrow - after.escrow };
+  const after = await count();
+  return { result, burned: before.all - after.all, fromEscrow: before.held - after.held };
 }
 
 const outcomeOf = promise =>
@@ -257,12 +259,12 @@ describe('a show whose only entrant is gone before the run keeps no entry fee', 
     async (kind, coins) => {
       const show = await emptiedShow(kind);
 
-      const moved = await coinsMoved(() => runShow(show));
+      const moved = await coinsMoved(show, () => runShow(show));
 
       expect(moved.result).toBeNull();
       expect(await readShow(show)).toMatchObject({ status: 'completed', stagedOrdering: null, claimedAt: null });
       await expectEmptiedCoins(show, moved, coins);
-      expect((await coinsMoved(() => runShow(show))).fromEscrow).toBe(0);
+      expect((await coinsMoved(show, () => runShow(show))).fromEscrow).toBe(0);
     },
     180_000,
   );
@@ -274,7 +276,7 @@ describe('a show whose only entrant is gone before the run keeps no entry fee', 
       const options = await quarantined(show);
       expect(await testRunQuarantinedShow(show.id, options)).toMatchObject({ passed: true });
 
-      const moved = await coinsMoved(() => runQuarantinedShow(show.id, options));
+      const moved = await coinsMoved(show, () => runQuarantinedShow(show.id, options));
 
       expect(moved.result).toMatchObject({ status: 'completed' });
       await expectEmptiedCoins(show, moved, coins);
@@ -311,7 +313,7 @@ describe('an executor that lost its claim while it stalled settles nothing', () 
             reaping = outcomeOf(reapStaleExecutingShows({ showIds: [show.id] }));
             await rider.waitForQueued(1);
             seen.released = (await readShow(show)).status;
-            seen.cancel = await coinsMoved(() => cancelShowByOwner(show.id));
+            seen.cancel = await coinsMoved(show, () => cancelShowByOwner(show.id));
           } finally {
             await rider.release();
           }
@@ -336,7 +338,7 @@ describe('an executor that lost its claim while it stalled settles nothing', () 
     const show = await dueShow('theme', { entrants: 2 });
     await prisma.show.update({ where: { id: show.id }, data: { executionAttempts: 2 } });
 
-    const moved = await coinsMoved(() =>
+    const moved = await coinsMoved(show, () =>
       runShow(show, {
         now: claimedAt(),
         beforeCompletion: () => reapStaleExecutingShows({ showIds: [show.id] }),
@@ -499,7 +501,7 @@ describe('Run Show names where the coins go', () => {
     expect(report).toContain('No host: 400 of entry fees and unwon prize the placings do not take leaves the game');
     expect(report).toContain('Unpaid prize share back to host: 0; entry fees to host: 0');
 
-    const moved = await coinsMoved(() => runQuarantinedShow(show.id, options));
+    const moved = await coinsMoved(show, () => runQuarantinedShow(show.id, options));
 
     expect(moved.burned).toBe(400);
     expect(await lastUse(show)).toMatchObject({ action: 'runShow', ...noHost });
