@@ -339,6 +339,40 @@ describe('a run that stalled while it paid the placings', () => {
     expect(await walletsOf(show)).toEqual([500, 300]);
   }, 180_000);
 
+  it('leaves the order and the unwon prize of a show quarantined during its last payment', async () => {
+    const show = await dueShow({ entrants: 2 });
+    const { running, goOn } = await stallAfterWinner(show);
+    const second = await holdLock(barrierClient, lockUserRow(show.players[1]));
+    let held;
+    try {
+      goOn();
+      await second.waitForQueued(1);
+      held = await prisma.show.update({
+        where: { id: show.id },
+        data: { status: 'quarantined', executionAttempts: 3 },
+      });
+    } finally {
+      goOn();
+      await second.release();
+    }
+
+    // The payment that had begun is made, once; the owner's Run Show finishes the rest.
+    expect(await running).toBeNull();
+    expect(await readShow(show)).toMatchObject({
+      status: 'quarantined',
+      stagedOrdering: held.stagedOrdering,
+      executionAttempts: 3,
+      prizeEscrow: 200,
+    });
+    expect(await walletsOf(show)).toEqual([500, 300]);
+
+    const options = await ownerTools();
+    expect(await testRunQuarantinedShow(show.id, options)).toMatchObject({ passed: true, coinsBurned: 200 });
+    await runQuarantinedShow(show.id, options);
+    expect(await readShow(show)).toMatchObject({ status: 'completed', stagedOrdering: null, prizeEscrow: 0 });
+    expect(await walletsOf(show)).toEqual([500, 300]);
+  }, 180_000);
+
   it('a failed try is not counted on a show that is fully paid', async () => {
     const show = await dueShow({ entrants: 1 });
     expect(await runShow(show)).toBeNull();
