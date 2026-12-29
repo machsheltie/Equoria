@@ -12,6 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { server } from '@/test/msw/server';
+import { openBeforeListening } from '@/test/openBeforeListening';
 import { MockAuthProvider } from '@/test/utils';
 import GroomList from '../groom/GroomList';
 
@@ -74,7 +75,11 @@ function newClient() {
 }
 
 function open(qc: QueryClient) {
-  return render(
+  return render(tree(qc));
+}
+
+function tree(qc: QueryClient) {
+  return (
     <QueryClientProvider client={qc}>
       <MockAuthProvider userOverrides={{ money: 5000 }}>
         <GroomList />
@@ -209,6 +214,26 @@ describe('GroomList and two presses on Refresh before a redraw (Equoria-4ixyu.2)
 
     answer();
     await waitFor(() => expect(qc.isMutating()).toBe(0));
+    await waitFor(() => expect(button).toBeEnabled());
+    pressAtOnce(button);
+    await waitFor(() => expect(posts()).toBe(2));
+  });
+
+  it('a refresh refused before the returned page listens leaves no button waiting', async () => {
+    const { posts, answer } = holdFirst(refused);
+    const qc = newClient();
+    const page = open(qc);
+    pressAtOnce(await refreshButton());
+    await waitFor(() => expect(posts()).toBe(1));
+    page.unmount();
+
+    await openBeforeListening(tree(qc), async () => {
+      expect(await refreshButton()).toBeDisabled();
+      answer();
+      await waitFor(() => expect(qc.isMutating()).toBe(0));
+    });
+
+    const button = await refreshButton();
     await waitFor(() => expect(button).toBeEnabled());
     pressAtOnce(button);
     await waitFor(() => expect(posts()).toBe(2));

@@ -12,6 +12,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, MockAuthProvider } from '@/test/utils';
 import { server } from '@/test/msw/server';
+import { openBeforeListening } from '@/test/openBeforeListening';
 import VeterinarianPage from '../VeterinarianPage';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -47,18 +48,19 @@ function renderPage(
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
 ) {
-  return {
-    queryClient: qc,
-    ...render(
-      <QueryClientProvider client={qc}>
-        <MockAuthProvider>
-          <MemoryRouter initialEntries={[entry]}>
-            <VeterinarianPage />
-          </MemoryRouter>
-        </MockAuthProvider>
-      </QueryClientProvider>
-    ),
-  };
+  return { queryClient: qc, ...render(tree(entry, qc)) };
+}
+
+function tree(entry: string, qc: QueryClient) {
+  return (
+    <QueryClientProvider client={qc}>
+      <MockAuthProvider>
+        <MemoryRouter initialEntries={[entry]}>
+          <VeterinarianPage />
+        </MemoryRouter>
+      </MockAuthProvider>
+    </QueryClientProvider>
+  );
 }
 
 describe('VeterinarianPage and two presses before a redraw (Equoria-pwx0m)', () => {
@@ -162,6 +164,25 @@ describe('VeterinarianPage and two presses before a redraw (Equoria-pwx0m)', () 
 
     answer();
     await waitFor(() => expect(page.queryClient.isMutating()).toBe(0));
+    await button('genetic-testing');
+    pressAtOnce(await button('health-check'));
+    await waitFor(() => expect(sent).toHaveLength(2));
+  });
+
+  it('a booking refused before the returned page starts listening leaves no button waiting', async () => {
+    const { sent, answer } = holdFirst(refused);
+    const page = renderPage('/vet?horseId=1');
+    pressAtOnce(await button('health-check'));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    page.unmount();
+
+    await openBeforeListening(tree('/vet?horseId=1', page.queryClient), async () => {
+      // Drawn while the booking runs, and answered before the page hears of anything.
+      expect(await screen.findByTestId('service-confirm-genetic-testing')).toBeDisabled();
+      answer();
+      await waitFor(() => expect(page.queryClient.isMutating()).toBe(0));
+    });
+
     await button('genetic-testing');
     pressAtOnce(await button('health-check'));
     await waitFor(() => expect(sent).toHaveLength(2));

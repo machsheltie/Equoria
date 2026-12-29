@@ -14,6 +14,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { server } from '@/test/msw/server';
+import { openBeforeListening } from '@/test/openBeforeListening';
 import HorseTraderPage from '../HorseTraderPage';
 
 const breeds = [{ id: 1, name: 'Thoroughbred', description: 'A fast breed' }];
@@ -25,7 +26,11 @@ function newClient() {
 }
 
 function open(qc: QueryClient) {
-  return render(
+  return render(tree(qc));
+}
+
+function tree(qc: QueryClient) {
+  return (
     <QueryClientProvider client={qc}>
       <MemoryRouter>
         <HorseTraderPage />
@@ -159,6 +164,24 @@ describe('HorseTraderPage: one press, one payment (Equoria-4ixyu.1)', () => {
 
     answer();
     await waitFor(() => expect(qc.isMutating()).toBe(0));
+    pressAtOnce(await ready());
+    await waitFor(() => expect(posts()).toBe(2));
+  });
+
+  it('a purchase refused before the returned page listens leaves no button waiting', async () => {
+    const { posts, answer } = holdFirst(refused);
+    const qc = newClient();
+    const page = open(qc);
+    pressAtOnce(await ready());
+    await waitFor(() => expect(posts()).toBe(1));
+    page.unmount();
+
+    await openBeforeListening(tree(qc), async () => {
+      expect(await screen.findByTestId('buy-horse-button')).toHaveAttribute('aria-busy', 'true');
+      answer();
+      await waitFor(() => expect(qc.isMutating()).toBe(0));
+    });
+
     pressAtOnce(await ready());
     await waitFor(() => expect(posts()).toBe(2));
   });

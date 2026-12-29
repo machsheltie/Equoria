@@ -13,6 +13,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { server } from '@/test/msw/server';
+import { openBeforeListening } from '@/test/openBeforeListening';
 import { MockAuthProvider } from '@/test/utils';
 import GroomList from '../groom/GroomList';
 import RiderList from '../rider/RiderList';
@@ -114,7 +115,11 @@ function newClient() {
 }
 
 function open(qc: QueryClient, list: React.ReactElement) {
-  return render(
+  return render(tree(qc, list));
+}
+
+function tree(qc: QueryClient, list: React.ReactElement) {
+  return (
     <QueryClientProvider client={qc}>
       <MockAuthProvider userOverrides={{ money: 50000 }}>{list}</MockAuthProvider>
     </QueryClientProvider>
@@ -258,6 +263,26 @@ describe.each(cases)('Hiring a $kind (Equoria-4ixyu.2)', ({ list, pressed, other
 
     answer();
     await waitFor(() => expect(qc.isMutating()).toBe(0));
+    await waitFor(() => expect(second).toBeEnabled());
+    pressAtOnce(second);
+    await waitFor(() => expect(posts()).toBe(2));
+  });
+
+  it('a hire refused before the returned page listens leaves no button waiting', async () => {
+    const { posts, answer } = holdFirst(refused);
+    const qc = newClient();
+    const page = open(qc, list());
+    pressAtOnce(await pressed());
+    await waitFor(() => expect(posts()).toBe(1));
+    page.unmount();
+
+    await openBeforeListening(tree(qc, list()), async () => {
+      expect(await other()).toBeDisabled();
+      answer();
+      await waitFor(() => expect(qc.isMutating()).toBe(0));
+    });
+
+    const second = await other();
     await waitFor(() => expect(second).toBeEnabled());
     pressAtOnce(second);
     await waitFor(() => expect(posts()).toBe(2));

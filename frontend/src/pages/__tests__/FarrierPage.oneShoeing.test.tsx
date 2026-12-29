@@ -12,6 +12,7 @@ import { delay, http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { server } from '@/test/msw/server';
+import { openBeforeListening } from '@/test/openBeforeListening';
 import FarrierPage from '../FarrierPage';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -155,6 +156,35 @@ describe('FarrierPage and two presses before a redraw (Equoria-pwx0m)', () => {
 
     answer();
     await waitFor(() => expect(qc.isMutating()).toBe(0));
+    await button('other-shoes');
+    pressAtOnce(await button());
+    await waitFor(() => expect(posts()).toBe(2));
+  });
+
+  it('a shoeing refused before the returned page starts listening leaves no button waiting', async () => {
+    const { posts, answer } = holdFirst(refused);
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    const open = () => (
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/farrier?horseId=1']}>
+          <FarrierPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const page = render(open());
+    pressAtOnce(await button());
+    await waitFor(() => expect(posts()).toBe(1));
+    page.unmount();
+
+    await openBeforeListening(open(), async () => {
+      // Drawn while the shoeing runs, and answered before the page hears of anything.
+      expect(await screen.findByTestId('service-confirm-other-shoes')).toBeDisabled();
+      answer();
+      await waitFor(() => expect(qc.isMutating()).toBe(0));
+    });
+
     await button('other-shoes');
     pressAtOnce(await button());
     await waitFor(() => expect(posts()).toBe(2));
