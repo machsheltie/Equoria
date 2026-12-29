@@ -194,7 +194,9 @@ describe.each(cases)('Hiring a $kind (Equoria-4ixyu.2)', ({ list, pressed, other
     }
   );
 
-  it('the pressed button keeps the keyboard while the hire runs and when it is refused', async () => {
+  // StaffHire.places requires the pressed button to be switched off too. A browser then drops
+  // the keyboard; jsdom does not, so the test does it by hand. The refusal takes it.
+  it('switches off the pressed button too, and a refusal takes the keyboard', async () => {
     const { answer } = holdFirst(refused);
     const qc = newClient();
     open(qc, list());
@@ -202,15 +204,16 @@ describe.each(cases)('Hiring a $kind (Equoria-4ixyu.2)', ({ list, pressed, other
     const another = await other();
     button.focus();
     pressAtOnce(button);
-    await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'true'));
-    expect(button).not.toHaveAttribute('disabled');
-    expect(button).toHaveFocus();
+    await waitFor(() => expect(button).toBeDisabled());
     await waitFor(() => expect(another).toBeDisabled());
+    act(() => button.blur());
+    expect(document.body).toHaveFocus();
 
     answer();
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
-    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'));
-    expect(button).toHaveFocus();
+    const alert = await screen.findByRole('alert');
+    await waitFor(() => expect(document.activeElement).toContainElement(alert));
+    expect(document.body).not.toHaveFocus();
+    expect(button).toBeEnabled();
   });
 
   it.each([

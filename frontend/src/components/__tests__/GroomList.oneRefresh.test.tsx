@@ -8,6 +8,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { server } from '@/test/msw/server';
@@ -118,13 +119,14 @@ describe('GroomList and two presses on Refresh before a redraw (Equoria-4ixyu.2)
   it.each([
     ['success', refreshed],
     ['a refusal', refused],
-  ])('the pressed button has the keyboard again after %s', async (_ending, first) => {
+  ])('a keyboard press has the button back after %s', async (_ending, first) => {
     const { answer } = holdFirst(first);
     const qc = newClient();
+    const user = userEvent.setup();
     open(qc);
     const button = await refreshButton();
     button.focus();
-    pressAtOnce(button);
+    await user.keyboard('{Enter}');
     await waitFor(() => expect(button).toBeDisabled());
     dropKeyboard();
     expect(document.body).toHaveFocus();
@@ -132,6 +134,29 @@ describe('GroomList and two presses on Refresh before a redraw (Equoria-4ixyu.2)
     answer();
     await waitFor(() => expect(qc.isMutating()).toBe(0));
     await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  // A second Space or Enter would pay again, and a player who clicked was not using them.
+  it.each([
+    ['success', refreshed],
+    ['a refusal', refused],
+  ])('a mouse click leaves the keyboard off the paid button after %s', async (_ending, first) => {
+    const { posts, answer } = holdFirst(first);
+    const qc = newClient();
+    const user = userEvent.setup();
+    open(qc);
+    const button = await refreshButton();
+    await user.click(button);
+    await waitFor(() => expect(button).toBeDisabled());
+
+    answer();
+    await waitFor(() => expect(qc.isMutating()).toBe(0));
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(button).not.toHaveFocus();
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    await settle();
+    expect(posts()).toBe(1);
   });
 
   it('the button under an empty list sends one refresh too', async () => {
