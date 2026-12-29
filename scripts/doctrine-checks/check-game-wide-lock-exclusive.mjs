@@ -224,6 +224,8 @@ export const allRowEntryPoints = [
   // which gives them besides opening the month's Parades and posting their News.
   'giveThemeShowPrizes',
   'runSeasonalThemeParades',
+  // The same job's reminder to every Head Admin of an unpublished month (Equoria-4m2ca.2).
+  'remindOfUnpublishedTheme',
   // Club treasury weekly pay (Equoria-yu25a, Q-DESK-800): every club, as the job runs it.
   'runClubTreasuryWeeklyPay',
   // Premium members' monthly tokens (Equoria-hoawb.2): every member, as the job runs it.

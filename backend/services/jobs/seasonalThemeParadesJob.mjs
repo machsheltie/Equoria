@@ -10,8 +10,10 @@
  * the set at once (themeParadePort.mjs); if that fails, this job opens it.
  * Each run then gives the winners of settled theme shows their piece, once per show
  * (Equoria-4m2ca.7), and posts the News that is due (Equoria-4m2ca.1): a set opened, its last
- * call, its entries closed. Each is posted once, however often the job runs. Of these three
- * steps none holds back the next: a failure is thrown at the end (Equoria-4m2ca.13).
+ * call, its entries closed. Each is posted once, however often the job runs. From the 20th to
+ * the 22nd it also reminds the Head Admin when next month has no published theme
+ * (Equoria-4m2ca.2). None of these steps holds back the next: a failure is thrown at the end
+ * (Equoria-4m2ca.13).
  *
  * Advisory-locked so one replica runs it. 2h staleness, like the other hourly jobs.
  */
@@ -22,6 +24,7 @@ import {
   openThemeParades,
 } from '../../modules/competition/index.mjs';
 import { postGameNewsEntries } from '../../modules/news/index.mjs';
+import { remindOfUnpublishedTheme } from '../../modules/economy/index.mjs';
 
 /** A failure propagates, so the cron monitor records the run as an error. */
 export async function runSeasonalThemeParades(input) {
@@ -54,6 +57,12 @@ export async function runSeasonalThemeParades(input) {
   } catch (error) {
     failures.push(error);
     logger.error(`[seasonalThemeParades] could not give every theme show prize: ${error.message}`);
+  }
+  try {
+    await remindOfUnpublishedTheme({ now: runAt });
+  } catch (error) {
+    failures.push(error);
+    logger.error(`[seasonalThemeParades] could not remind the Head Admin: ${error.message}`);
   }
   const news = await collectSeasonalShowNews(runAt);
   for (const [postType, entries] of Object.entries(news)) {

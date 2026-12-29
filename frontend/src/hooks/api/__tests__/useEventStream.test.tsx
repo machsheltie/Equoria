@@ -208,6 +208,8 @@ describe('useEventStream', () => {
       // Equoria-korit.1: friendships tells a player of a request, and of a yes to theirs.
       'friendRequest',
       'friendAccepted',
+      // Equoria-4m2ca.2: themeReminder tells the Head Admin that next month has no published theme.
+      'themeReminder',
     ]);
   });
 

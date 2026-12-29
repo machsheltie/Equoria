@@ -141,3 +141,6 @@ export {
 // Equoria-ni6lx: the monthly theme's Parades reach the competition module through a port the
 // app layer fills (competition imports economy, so not the other way).
 export { registerThemeParades } from './inventory/services/themeParadePort.mjs';
+
+// Equoria-4m2ca.2: the hourly seasonal job reminds the Head Admin of an unpublished month.
+export { remindOfUnpublishedTheme } from './inventory/services/themeReminder.mjs';
