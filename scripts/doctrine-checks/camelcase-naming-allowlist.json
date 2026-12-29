@@ -106,6 +106,8 @@
     "EQUORIA_TEST_LANE": "environment variable name set per test lane by backend/scripts/run-suite-sharded.mjs",
     "GIT_NO_REPLACE_OBJECTS": "environment variable name read by git (scripts/preflight)",
     "GIT_GRAFT_FILE": "environment variable name read by git (scripts/preflight)",
+    "GIT_HTTP_LOW_SPEED_LIMIT": "environment variable name read by git (.github/workflows, checked by ciCheckoutStall.test.mjs)",
+    "GIT_HTTP_LOW_SPEED_TIME": "environment variable name read by git (.github/workflows, checked by ciCheckoutStall.test.mjs)",
     "RATE_LIMIT_ENABLED": "environment variable name (backend/__tests__/config/test-helpers.mjs rate-limit bypass env)",
     "GMAIL_OAUTH_URL": "environment variable name (backend/utils/gmailApiTransport.mjs endpoint override)",
     "GMAIL_API_URL": "environment variable name (backend/utils/gmailApiTransport.mjs endpoint override)",
