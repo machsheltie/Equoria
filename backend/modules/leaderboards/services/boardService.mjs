@@ -143,7 +143,7 @@ export async function loadYourClubs(userId, period, options = {}) {
 }
 
 /** Win percentage to one decimal place, for display only (ranking uses the exact ratio). */
-const toPercent = ratio => Math.round(ratio * 1000) / 10;
+export const toPercent = ratio => Math.round(ratio * 1000) / 10;
 
 /**
  * Names for a page of subjects: player usernames, horse names with their owners, picture
@@ -204,7 +204,7 @@ async function readSubjects(db, kind, ids) {
 }
 
 /** The secondary figures an entry shows beside its primary stat. */
-function secondaryStatsOf(board, period, row, percent) {
+export function secondaryStatsOf(board, period, row, percent) {
   if (board.kind === 'club') {
     return {};
   }

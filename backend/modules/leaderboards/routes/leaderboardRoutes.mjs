@@ -2,6 +2,7 @@ import express from 'express';
 import { query } from 'express-validator';
 import { getUserRankSummary } from '../controllers/leaderboardController.mjs';
 import { boardHandler } from '../controllers/boardsController.mjs';
+import { ownHorsesHandler } from '../controllers/ownHorsesController.mjs';
 import { getHorseAgeYears, liveHorseSex } from '../../../utils/horseAge.mjs';
 import auth from '../../../middleware/auth.mjs';
 import logger from '../../../utils/logger.mjs';
@@ -18,12 +19,15 @@ const router = express.Router();
  * alone, which adds friendCount (Equoria-korit.3).
  * ?page and ?limit give a page. ?from=<place>&take=<1 to 50> gives a turn instead, the
  * places from that one on, as { champions, from, entries, totalEntries } (Equoria-yaagy.1).
+ * On a horse board or a discipline, /myHorses gives the places of the signed-in player's own
+ * horses, ?skip=<0 or more>&take=<1 to 30>, as { horses, total, notRanked } (Equoria-yaagy.2).
  *
  * The older ranked lists (/players/xp, /players/horse-earnings, /horses/earnings,
  * /horses/performance, /recent-winners, /stats, /competition) copied what these
  * boards show and were removed (owner ruling 2026-10-28, q151, Equoria-a7f1p).
  */
 router.get('/boards/:board', auth, boardHandler);
+router.get('/boards/:board/myHorses', auth, ownHorsesHandler);
 
 /**
  * @swagger

@@ -48,42 +48,56 @@ import {
 } from '../services/boardService.mjs';
 import { blockSize, maxTurn, readTurn } from '../services/boardTurns.mjs';
 
-const cacheTtl = 300; // 5 minutes, the leaderboard convention
+export const cacheTtl = 300; // 5 minutes, the leaderboard convention
 const boardScopes = ['everyone', 'friends'];
 
-/** A query value that is a whole number from 1 to `max`, or null. */
-const wholeNumber = (value, max) => {
-  const number = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : 0;
-  return number >= 1 && number <= max ? number : null;
+/** A query value that is a whole number from `min` to `max`, or null. */
+export const wholeNumber = (value, max, min = 1) => {
+  const number = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN;
+  return number >= min && number <= max ? number : null;
 };
 
-const digestOf = ids => createHash('sha256').update(ids.join(',')).digest('hex');
+export const digestOf = ids => createHash('sha256').update(ids.join(',')).digest('hex');
 
-export async function boardHandler(req, res) {
+/**
+ * Which board a request asks for, or the refusal `[status, message]` of a request that names
+ * none. `key` is the board's part of a cache key: board, period, game month, discipline.
+ */
+export function readBoardChoice(req) {
   const { board } = req.params;
   if (!isBoardName(board)) {
-    return res.status(404).json({ success: false, message: 'Unknown leaderboard' });
+    return { refusal: [404, 'Unknown leaderboard'] };
   }
   const period = req.query.period ?? 'overall';
   if (!boardPeriods.includes(period)) {
-    return res
-      .status(400)
-      .json({ success: false, message: `Period must be one of: ${boardPeriods.join(', ')}` });
+    return { refusal: [400, `Period must be one of: ${boardPeriods.join(', ')}`] };
   }
   const scope = req.query.scope ?? 'everyone';
   if (!boardScopes.includes(scope)) {
-    return res
-      .status(400)
-      .json({ success: false, message: `Scope must be one of: ${boardScopes.join(', ')}` });
+    return { refusal: [400, `Scope must be one of: ${boardScopes.join(', ')}`] };
   }
   const friendsOnly = scope === 'friends';
   if (friendsOnly && isClubBoard(board)) {
-    return res.status(400).json({ success: false, message: 'The club board has no friends view' });
+    return { refusal: [400, 'The club board has no friends view'] };
   }
   const { discipline } = req.query;
   if (board === 'discipline' && !isKnownDiscipline(discipline)) {
-    return res.status(400).json({ success: false, message: 'A known discipline is required' });
+    return { refusal: [400, 'A known discipline is required'] };
   }
+  const month = gameMonthKey();
+  const key = `${board}:${period}:${period === 'monthly' ? month : '-'}:${
+    board === 'discipline' ? discipline : '-'
+  }`;
+  return { board, period, month, friendsOnly, discipline, key };
+}
+
+export async function boardHandler(req, res) {
+  const choice = readBoardChoice(req);
+  if (choice.refusal) {
+    const [status, message] = choice.refusal;
+    return res.status(status).json({ success: false, message });
+  }
+  const { board, period, friendsOnly, discipline } = choice;
 
   const byPlace = req.query.from !== undefined;
   const from = byPlace ? wholeNumber(req.query.from, Number.MAX_SAFE_INTEGER) : null;
@@ -95,10 +109,7 @@ export async function boardHandler(req, res) {
     });
   }
 
-  const monthKey = period === 'monthly' ? gameMonthKey() : '-';
-  const boardKey = `leaderboard:board:${board}:${period}:${monthKey}:${
-    board === 'discipline' ? discipline : '-'
-  }`;
+  const boardKey = `leaderboard:board:${choice.key}`;
   try {
     const friendIds = friendsOnly ? await friendIdsOf(prisma, req.user.id) : null;
     const viewKey = friendIds ? `:friends:${req.user.id}:${digestOf(friendIds)}` : '';
