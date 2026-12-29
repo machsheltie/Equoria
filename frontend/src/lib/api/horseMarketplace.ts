@@ -5,6 +5,7 @@
  *   GET    /api/v1/marketplace/search     → all-horses search (for sale and/or at stud)
  *   GET    /api/v1/marketplace/colors     → every coat color in the game (color dropdown)
  *   POST   /api/v1/marketplace/list       → list horse for sale
+ *   PATCH  /api/v1/marketplace/list/:id   → change the price of a listed horse
  *   DELETE /api/v1/marketplace/list/:id   → delist horse
  *   POST   /api/v1/marketplace/buy/:id    → purchase horse
  *   GET    /api/v1/marketplace/my-listings → seller's active listings
@@ -61,6 +62,8 @@ export interface MarketplaceSearchHorse {
   dam?: MarketplaceParent | null;
   /** True when the signed-in viewer owns this horse (all-horses search mode). */
   isOwnHorse?: boolean;
+  /** True when the viewer has starred this horse (Equoria-aqxv4.3). */
+  isShortlisted?: boolean;
   stats: MarketplaceListing['stats'];
   /** Revealed traits only; the server never sends a hidden one. */
   revealedTraits: { positive: string[]; negative: string[] };
@@ -109,8 +112,23 @@ export interface MyListing {
   imageUrl: string | null;
 }
 
+/** One of the player's horses for sale, at stud, or both (Equoria-aqxv4.1). */
+export type SaleListing = Pick<
+  MarketplaceSearchHorse,
+  'id' | 'name' | 'breed' | 'age' | 'sex' | 'imageUrl' | 'sale' | 'stud'
+>;
+
+export interface SaleListingsPage {
+  data: SaleListing[];
+  pagination: MarketplacePagination;
+}
+
 export interface SaleHistoryEntry {
   id: number;
+  /** All three null when the horse is gone (Equoria-aqxv4.1). */
+  horseId?: number | null;
+  breedName?: string | null;
+  imageUrl?: string | null;
   horseName: string;
   salePrice: number;
   soldAt: string;
@@ -165,13 +183,32 @@ export const horseMarketplaceApi = {
   },
   /** Every coat color in the game, alphabetical (Equoria-merxy). */
   coatColors: () => apiClient.get<string[]>('/api/v1/marketplace/colors'),
-  listHorse: (data: { horseId: number; price: number }) =>
-    apiClient.post<{ horseId: number; salePrice: number }>('/api/v1/marketplace/list', data),
-  delistHorse: (horseId: number) => apiClient.delete<void>(`/api/v1/marketplace/list/${horseId}`),
+  listHorse: (data: { horseId: number; price: number }, options?: RequestInit) =>
+    apiClient.post<{ horseId: number; salePrice: number }>(
+      '/api/v1/marketplace/list',
+      data,
+      options
+    ),
+  /** `expectedPrice` is the price the seller was shown; another one now is refused. */
+  changeSalePrice: (
+    horseId: number,
+    data: { price: number; expectedPrice: number },
+    options?: RequestInit
+  ) =>
+    apiClient.patch<{ horseId: number; salePrice: number }>(
+      `/api/v1/marketplace/list/${horseId}`,
+      data,
+      options
+    ),
+  delistHorse: (horseId: number, options?: RequestInit) =>
+    apiClient.delete<void>(`/api/v1/marketplace/list/${horseId}`, options),
   /** The request carries the price and color the buyer saw; the server refuses if the listing no longer says them (Equoria-b6zb2, Equoria-li9s4.5). */
   buyHorse: (horseId: number, price: number, color: string | null) =>
     apiClient.post<BuyHorseResult>(`/api/v1/marketplace/buy/${horseId}`, { price, color }),
   myListings: () => apiClient.get<MyListing[]>('/api/v1/marketplace/my-listings'),
+  /** Sale and stud listings together, 30 a page, newest horse first. */
+  myListingsPage: (page: number) =>
+    apiClient.getEnvelope<SaleListingsPage>(`/api/v1/marketplace/my-listings?page=${page}`),
   /** One page, newest first. Pass the previous page's `pageInfo.nextCursor` for older sales. */
   saleHistory: (cursor: string | null = null) =>
     apiClient.getEnvelope<SaleHistoryPage>(

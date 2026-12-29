@@ -265,6 +265,19 @@ export const delistHorseRefused: ActionCopy = {
   409: 'That listing changed. The horse may already be sold or off the Marketplace.',
 };
 
+/** A refused change of the price of a horse for sale (Equoria-aqxv4.2). */
+export const changeSalePriceRefused: ActionCopy = {
+  400: 'Set a price from 100 to 9,999,999 EQ.',
+  404: 'This horse is no longer yours to sell.',
+  409: 'This horse is no longer for sale. It was sold or taken off sale.',
+};
+
+/** A star that could not be set or taken away (Equoria-aqxv4.3). */
+export const starHorseRefused: ActionCopy = {
+  400: 'This horse is yours already.',
+  404: 'That horse could not be found.',
+};
+
 /** The seller changed the price (Equoria-b6zb2) or the horse's color (Equoria-li9s4.5) after the page loaded. */
 export const buyHorseRefusalCodes: ActionCodeCopy = {
   ...priceChangedCopy,

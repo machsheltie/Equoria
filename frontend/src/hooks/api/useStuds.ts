@@ -26,6 +26,7 @@ export const studKeys = {
   visit: (horseId: number) => ['horses', horseId, 'visit'] as const,
   requests: (query: StudRequestQuery) => ['stud-requests', query] as const,
   allRequests: ['stud-requests'] as const,
+  breed: () => ['stud-breeding'] as const,
 };
 
 /**
@@ -97,6 +98,7 @@ export interface BreedToStallionVars {
 export function useBreedToStallion() {
   const qc = useQueryClient();
   return useMutation<unknown, ApiError, BreedToStallionVars>({
+    mutationKey: studKeys.breed(),
     mutationFn: ({ kind, sireId, damId, fee }) => {
       if (kind === 'own') return studsApi.breedOwnPair(sireId, damId);
       if (kind === 'public') return studsApi.bookPublicStud(sireId, damId, fee);
