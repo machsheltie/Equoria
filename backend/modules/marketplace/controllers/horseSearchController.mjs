@@ -6,7 +6,6 @@
  * DTO carries only public facts: no owner id, no money, no hidden trait. It replaced
  * the sale browse (GET /marketplace) and the stud browse (GET /marketplace/studs), which are removed.
  */
-import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { InvalidCursorError, clampLimit } from '../../../utils/paginationHelper.mjs';
 import { liveHorseSex } from '../../../utils/horseAge.mjs';
@@ -15,11 +14,7 @@ import { playerTraitLabels } from '../../traits/index.mjs';
 import { withoutUnrevealedTraits } from '../../breeding/index.mjs';
 import { coatColorNames, marketTermsOf } from '../../horses/index.mjs';
 import { parseOr400 } from '../services/listingQueryParams.mjs';
-import {
-  horseSearchPage,
-  horseSearchWhere,
-  parseHorseSearch,
-} from '../services/horseSearchQuery.mjs';
+import { horseSearchPage, parseHorseSearch } from '../services/horseSearchQuery.mjs';
 import { shortlistedAmong } from '../services/horseShortlist.mjs';
 
 /** A parent as a search row names it. Horse pages and pedigrees are public (BF-05-06). */
@@ -77,12 +72,7 @@ export async function searchHorses(req, res) {
     }
     const pageNum = Math.max(1, params.page || 1);
     const pageSize = clampLimit(params.limit);
-    const [{ items, pageInfo }, total] = await Promise.all([
-      horseSearchPage(params, req.user.id),
-      params.cursor
-        ? Promise.resolve(undefined)
-        : prisma.horse.count({ where: horseSearchWhere(params, req.user.id) }),
-    ]);
+    const { items, total, pageInfo } = await horseSearchPage(params, req.user.id);
 
     const starred = await shortlistedAmong(
       req.user.id,

@@ -344,21 +344,50 @@ export function readKeysetParams(query, limits = {}) {
 }
 
 /**
+ * How to read one numbered page, with the row after it when there is one: from the nearer end,
+ * so that no page skips more than half of the rows (Equoria-aqxv4.4). A page read from the end
+ * is read in the reversed order and turned round. Without a `total` it is read from the start.
+ *
+ * @param {{ skip: number, limit: number, total?: number }} page - `total` counted in the same
+ *   snapshot as the read: one row more or fewer would move every row of a page read from the end
+ * @returns {{ skip: number, take: number, fromEnd: boolean }} `take` 0: the page is past the last
+ */
+export function pageWindow({ skip, limit, total = Infinity }) {
+  if (skip >= total) {
+    return { skip: 0, take: 0, fromEnd: false };
+  }
+  const take = Math.min(limit + 1, total - skip);
+  const after = total - skip - take;
+  return after < skip ? { skip: after, take, fromEnd: true } : { skip, take, fromEnd: false };
+}
+
+const otherEnd = { asc: 'desc', desc: 'asc', first: 'last', last: 'first' };
+
+/** The same order from its other end. Postgres turns an unnamed place for NULLs round itself. */
+const reversedSort = sort =>
+  sort.map(entry => ({
+    ...entry,
+    dir: otherEnd[entry.dir],
+    ...(entry.nulls ? { nulls: otherEnd[entry.nulls] } : {}),
+  }));
+
+/**
  * One keyset page. `sort` lists the order, id LAST (the unique tiebreak the
  * contract requires): `[{ key: 'createdAt', dir: 'desc', type: 'date' },
  * { key: 'id', dir: 'desc', type: 'int' }]`.
  *
  * `cursor` (when given) wins over `skip` (the legacy offset, kept while
- * endpoints migrate). Returns `{ items, pageInfo: { nextCursor, hasMore } }`.
+ * endpoints migrate). With a `total`, a page past the middle is read from the end (pageWindow).
+ * Returns `{ items, pageInfo: { nextCursor, hasMore } }`.
  *
  * @param {(args: object) => Promise<object[]>} findMany - e.g. `args => prisma.horse.findMany(args)`
- * @param {{ where?: object, sort: Array<{key:string,dir:'asc'|'desc',type:string,nullable?:boolean,nulls?:'first'|'last'}>, limit: number, cursor?: string|null, skip?: number, extra?: object }} spec
+ * @param {{ where?: object, sort: Array<{key:string,dir:'asc'|'desc',type:string,nullable?:boolean,nulls?:'first'|'last'}>, limit: number, cursor?: string|null, skip?: number, total?: number, extra?: object }} spec
  *   `extra` is spread into the findMany call (select / include).
  * @throws {InvalidCursorError}
  */
 export async function findKeysetPage(
   findMany,
-  { where = {}, sort, limit, cursor, skip = 0, extra = {} },
+  { where = {}, sort, limit, cursor, skip = 0, total, extra = {} },
 ) {
   if (sort.at(-1)?.key !== 'id') {
     throw new Error('findKeysetPage: the sort must end with the unique id');
@@ -372,13 +401,22 @@ export async function findKeysetPage(
         ),
       )
     : null;
-  const rows = await findMany({
-    ...extra,
-    where: after ? { AND: [where, after] } : where,
-    orderBy: sort.map(({ key, dir, nulls }) => ({ [key]: nulls ? { sort: dir, nulls } : dir })),
-    take: limit + 1,
-    ...(after || skip === 0 ? {} : { skip }),
-  });
+  const window = pageWindow(after ? { skip: 0, limit } : { skip, limit, total });
+  const order = window.fromEnd ? reversedSort(sort) : sort;
+  const rows = window.take
+    ? await findMany({
+        ...extra,
+        where: after ? { AND: [where, after] } : where,
+        orderBy: order.map(({ key, dir, nulls }) => ({
+          [key]: nulls ? { sort: dir, nulls } : dir,
+        })),
+        take: window.take,
+        ...(window.skip === 0 ? {} : { skip: window.skip }),
+      })
+    : [];
+  if (window.fromEnd) {
+    rows.reverse();
+  }
   const hasMore = rows.length > limit;
   const items = hasMore ? rows.slice(0, limit) : rows;
   const last = items.at(-1);

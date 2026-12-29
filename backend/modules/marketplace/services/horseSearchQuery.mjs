@@ -254,32 +254,50 @@ export const rowInclude = {
   dam: parentSelect,
 };
 
+/** The horses at these places of the order, whole. */
+async function horsesAt(tx, places) {
+  const horses = await tx.horse.findMany({
+    where: { id: { in: places.map(place => place.id) } },
+    include: rowInclude,
+  });
+  const byId = new Map(horses.map(horse => [horse.id, horse]));
+  return places.map(place => byId.get(place.id));
+}
+
 /**
  * One page of the search. A stat point of a show still paying its placements is left out
- * (Equoria-54vp8), except on the viewer's own horses. Both reads share one snapshot.
+ * (Equoria-54vp8), except on the viewer's own horses. All reads share one snapshot: a page past
+ * the middle is read from the end (Equoria-aqxv4.4), which is right only for the exact total.
+ * The order is read by its own columns first: whole horses are too wide to sort by the thousand.
  *
  * @param {object} params - from parseHorseSearch
  * @param {string} viewerId
  * @param {{ client?: object }} [options] a Prisma client
- * @returns {Promise<{ items: object[], pageInfo: { nextCursor: string|null, hasMore: boolean } }>}
+ * @returns {Promise<{ items: object[], total: number|undefined, pageInfo: { nextCursor: string|null, hasMore: boolean } }>}
+ *   `total` is how many horses match; a cursor page has none
  */
 export function horseSearchPage(params, viewerId, { client = prisma } = {}) {
   const limit = clampLimit(params.limit);
   return client.$transaction(
     async tx => {
       const skip = (Math.max(1, params.page || 1) - 1) * limit;
+      const where = horseSearchWhere(params, viewerId);
+      const total = params.cursor ? undefined : await tx.horse.count({ where });
       const { items, pageInfo } = params.offerPriceDir
-        ? await findOfferPricePage(tx, { params, viewerId, limit, skip, include: rowInclude })
+        ? await findOfferPricePage(tx, { params, viewerId, limit, skip, total })
         : await findKeysetPage(args => tx.horse.findMany(args), {
-            where: horseSearchWhere(params, viewerId),
+            where,
             sort: params.sort,
             limit,
             cursor: params.cursor,
             skip,
-            extra: { include: rowInclude },
+            total,
+            extra: { select: Object.fromEntries(params.sort.map(({ key }) => [key, true])) },
           });
-      const horses = await withoutUnsettledStatGains(tx, items, { exceptOwnerId: viewerId });
-      return { items: horses, pageInfo };
+      const horses = await withoutUnsettledStatGains(tx, await horsesAt(tx, items), {
+        exceptOwnerId: viewerId,
+      });
+      return { items: horses, total, pageInfo };
     },
     // Wait for a free connection as a plain read does; Prisma's own limit is 2 seconds.
     { isolationLevel: 'RepeatableRead', maxWait: 10_000 },

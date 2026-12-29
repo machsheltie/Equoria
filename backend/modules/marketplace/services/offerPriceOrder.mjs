@@ -9,7 +9,7 @@
 import { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { studStatuses } from '../../../constants/schema.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
-import { decodeCursor, encodeCursor } from '../../../utils/paginationHelper.mjs';
+import { decodeCursor, encodeCursor, pageWindow } from '../../../utils/paginationHelper.mjs';
 import { minBreedingAgeYears, maxBreedingAgeYears } from '../../horses/index.mjs';
 import { horseSexFilterValues } from '../../../../packages/database/horseSexCanonical.mjs';
 import { escapeLike } from './listingQueryParams.mjs';
@@ -121,16 +121,18 @@ function afterSql(cursor, descending) {
 
 /**
  * One page of offers in price order, equal prices by id, the same answer shape as
- * findKeysetPage. A cursor wins over `skip`.
+ * findKeysetPage. A cursor wins over `skip`. A page past the middle of `total` is read from
+ * the end (pageWindow).
  *
- * @param {object} tx - a transaction client: both reads must see one snapshot
- * @param {{ params: object, viewerId: string, limit: number, skip?: number, include: object }} spec
+ * @param {object} tx - a transaction client
+ * @param {{ params: object, viewerId: string, limit: number, skip?: number, total?: number }} spec
  *   `params` from parseHorseSearch with both sides ticked
- * @returns {Promise<{ items: object[], pageInfo: { nextCursor: string|null, hasMore: boolean } }>}
+ * @returns {Promise<{ items: { id: number, price: number }[], pageInfo: { nextCursor: string|null, hasMore: boolean } }>}
  * @throws {InvalidCursorError}
  */
-export async function findOfferPricePage(tx, { params, viewerId, limit, skip = 0, include }) {
+export async function findOfferPricePage(tx, { params, viewerId, limit, skip = 0, total }) {
   const descending = params.offerPriceDir === 'desc';
+  const window = pageWindow(params.cursor ? { skip: 0, limit } : { skip, limit, total });
   const after = params.cursor ? afterSql(params.cursor, descending) : Prisma.empty;
   const places = await tx.$queryRaw`
     SELECT o."id", o."price"
@@ -140,20 +142,19 @@ export async function findOfferPricePage(tx, { params, viewerId, limit, skip = 0
       WHERE ${offersWhereSql(params, viewerId)}
     ) o
     ${after}
-    ORDER BY o."price" ${descending ? sql`DESC` : sql`ASC`}, o."id" ASC
-    LIMIT ${limit + 1}
-    OFFSET ${BigInt(params.cursor ? 0 : skip)}`;
+    ORDER BY o."price" ${descending === window.fromEnd ? sql`ASC` : sql`DESC`},
+      o."id" ${window.fromEnd ? sql`DESC` : sql`ASC`}
+    LIMIT ${window.take}
+    OFFSET ${BigInt(window.skip)}`;
+  if (window.fromEnd) {
+    places.reverse();
+  }
 
   const hasMore = places.length > limit;
   const page = places.slice(0, limit);
-  const horses = await tx.horse.findMany({
-    where: { id: { in: page.map(place => place.id) } },
-    include,
-  });
-  const byId = new Map(horses.map(horse => [horse.id, horse]));
   const last = page.at(-1);
   return {
-    items: page.map(place => byId.get(place.id)),
+    items: page,
     pageInfo: { nextCursor: hasMore ? encodeCursor([last.price, last.id]) : null, hasMore },
   };
 }
