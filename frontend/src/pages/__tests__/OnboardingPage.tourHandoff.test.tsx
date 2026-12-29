@@ -106,7 +106,8 @@ describe('OnboardingPage finish -> spotlight tour hand-off (Equoria-bvddn.31)', 
     // The spotlight appears immediately from the cache write (step 1 of the tour).
     expect(await screen.findByText(/Step 1 of 10/)).toBeInTheDocument();
     expect(screen.getByText(/collecting your week.s pay/i)).toBeInTheDocument();
-    expect(screen.getByText('Stable page')).toBeInTheDocument();
+    // The card comes from the cache write, one render before the page change (Equoria-jle8q).
+    expect(await screen.findByText('Stable page')).toBeInTheDocument();
 
     const cached = queryClient.getQueryData<{ user: typeof newPlayer }>(['profile']);
     expect(cached?.user.completedOnboarding).toBe(false);
