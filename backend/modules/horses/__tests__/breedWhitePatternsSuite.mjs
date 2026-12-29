@@ -8,8 +8,6 @@
 import { describe, it, expect } from '@jest/globals';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import {
-  appaloosaMinimalNames,
-  appaloosaPatternNames,
   calculateBreedPhenotype,
   calculatePhenotype,
 } from '../services/phenotypeCalculationService.mjs';
@@ -67,13 +65,17 @@ const scattered = percent => [
     'Heavy Frost Roan Varnish',
   ].map(name => [name, percent / 12]),
 ];
-/** Percent of new horses by copies of LP and by PATN1 (owner ruling Q-DESK-1252). */
+/**
+ * Percent of new horses by copies of LP and by PATN1 (owner ruling Q-DESK-1252). Equoria-yew2m, the LP dosage plan Codex
+ * approved on 2026-12-29 (D1; it authorises the numbers of two copies without PATN1). Old contract: 25, 70 and 5. New:
+ * 35, 60 and 5, as for one copy: only PATN1 moves the amount of white.
+ */
 const oneCopyGroups = [
   ['LP/lp', false, [...scattered(35), ['Blanket', 60], ['Leopard', 5]]],
   ['LP/lp', true, [...scattered(5), ['Blanket', 15], ['Leopard', 80]]],
 ];
 const twoCopyGroups = [
-  ['LP/LP', false, [...scattered(25), ['Snowcap', 70], ['Fewspot Leopard', 5]]],
+  ['LP/LP', false, [...scattered(35), ['Snowcap', 60], ['Fewspot Leopard', 5]]],
   ['LP/LP', true, [...scattered(5), ['Snowcap', 15], ['Fewspot Leopard', 80]]],
 ];
 /** The American Miniature Horse has no horse with two copies. */
@@ -201,24 +203,24 @@ export function describeWhitePatternBreeds(group) {
        * A coat read back without a roll takes the pattern name from a hash of all its genes, so any change of any gene
        * draws again (Equoria-mgw17). No new horse is named this way. Comparing one draw with one draw therefore says nothing about W20. This check adds a key
        * that is no gene and changes it for every draw, so each horse draws many times: with and without W20 every name of
-       * the horse's own pattern list has the same even share, and no name of another list or of a white horse is met.
+       * the horse's own genes has the same share, and no name of other genes or of a white horse is met.
+       *
+       * Equoria-yew2m, the LP dosage plan Codex approved on 2026-12-29 under Stacey's directive of that day (enforce the
+       * approved matrix in naming); both authorise changing this check. Old contract: each name of a horse's PATN1 list
+       * evenly, which gave names of two copies to horses with one. New: the names of its LP copies and PATN1 at the
+       * approved shares above. What it protects is the same: W20 changes no coat name (Q-DESK-534 A).
        */
       it.each(leopardHere)(
         '%s: W20 leaves a leopard coat read back without a roll the same names at the same shares',
         breed => {
           const { profile } = readBreed(breed);
           const leopards = [...rollHorses(profile).leopards];
-          const lists = [
-            [
-              appaloosaPatternNames,
-              leopards.filter(horse => horse.PATN1_Pattern1 !== 'patn1/patn1'),
-            ],
-            [
-              appaloosaMinimalNames,
-              leopards.filter(horse => horse.PATN1_Pattern1 === 'patn1/patn1'),
-            ],
-          ];
-          for (const [names, horses] of lists) {
+          for (const [lp, pattern1, shares] of leopardGroups[breed]) {
+            const horses = leopards.filter(
+              horse =>
+                horse.LP_LeopardComplex === lp &&
+                (horse.PATN1_Pattern1 !== 'patn1/patn1') === pattern1,
+            );
             expect(horses.length).toBeGreaterThan(100);
             for (const pair of ['w/w', 'W20/w']) {
               const met = new Map();
@@ -231,11 +233,18 @@ export function describeWhitePatternBreeds(group) {
                 const { colorName } = calculatePhenotype(genotype);
                 met.set(colorName, (met.get(colorName) ?? 0) + 1);
               }
-              const even = names.map(name => [name, 100 / names.length]);
-              expect([pair, misses(met, even, nameDraws, markingCap)]).toEqual([pair, []]);
-              expect([pair, [...met.keys()].sort()]).toEqual([pair, [...names].sort()]);
+              const group = [lp, pattern1, pair];
+              expect([...group, misses(met, shares, nameDraws, markingCap)]).toEqual([
+                ...group,
+                [],
+              ]);
+              const names = shares.map(([name]) => name).sort();
+              expect([...group, [...met.keys()].sort()]).toEqual([...group, names]);
             }
           }
+          // No leopard horse of the breed is outside the groups above.
+          const listed = leopardGroups[breed].map(([lp]) => lp);
+          expect(leopards.filter(horse => !listed.includes(horse.LP_LeopardComplex))).toEqual([]);
         },
       );
     }

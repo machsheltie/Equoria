@@ -346,26 +346,31 @@ describe('calculatePhenotype — Appaloosa patterns', () => {
   const lpOnly = { LP_LeopardComplex: 'LP/lp', PATN1_Pattern1: 'patn1/patn1' };
   const lpPatn1 = { LP_LeopardComplex: 'LP/lp', PATN1_Pattern1: 'PATN1/patn1' };
 
-  it('LP/lp without PATN1 sets isAppaloosa = true and uses minimal pattern names', () => {
+  // Equoria-yew2m, the LP dosage plan Codex approved on 2026-12-29 under Stacey's directive of that day (enforce the
+  // approved matrix in naming); both authorise changing the next two checks. Old contract: PATN1 chose between two
+  // lists. New: one copy of LP has these nine names, with PATN1 or without.
+  const oneCopyNames = [
+    'Blanket',
+    'Leopard',
+    'Varnish Roan',
+    'Light Snowflake Leopard',
+    'Moderate Snowflake Leopard',
+    'Heavy Snowflake Leopard',
+    'Light Frost Roan Varnish',
+    'Moderate Frost Roan Varnish',
+    'Heavy Frost Roan Varnish',
+  ];
+
+  it('LP/lp without PATN1 sets isAppaloosa = true and uses the names of one copy', () => {
     const result = calculatePhenotype(buildGenotype(lpOnly));
     expect(result.isAppaloosa).toBe(true);
-    expect(['Varnish Roan', 'Fewspot Leopard', 'Snowcap']).toContain(result.colorName);
+    expect(oneCopyNames).toContain(result.colorName);
   });
 
-  it('LP/lp + PATN1/patn1 sets isAppaloosa = true and uses full pattern names', () => {
+  it('LP/lp + PATN1/patn1 sets isAppaloosa = true and uses the names of one copy', () => {
     const result = calculatePhenotype(buildGenotype(lpPatn1));
     expect(result.isAppaloosa).toBe(true);
-    const fullPatterns = [
-      'Blanket',
-      'Leopard',
-      'Heavy Snowflake Leopard',
-      'Light Snowflake Leopard',
-      'Moderate Snowflake Leopard',
-      'Heavy Frost Roan Varnish',
-      'Light Frost Roan Varnish',
-      'Moderate Frost Roan Varnish',
-    ];
-    expect(fullPatterns).toContain(result.colorName);
+    expect(oneCopyNames).toContain(result.colorName);
   });
 
   it('lp/lp leaves isAppaloosa = false', () => {

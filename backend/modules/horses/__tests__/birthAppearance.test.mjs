@@ -43,6 +43,7 @@ import {
   olderHorse,
   rowOf,
 } from './birthAppearanceTestUtils.mjs';
+import { elevenNames } from './leopardSpellings.mjs';
 
 const resultKeys = [
   'appearanceGenome',
@@ -76,12 +77,17 @@ const seeds = count => Array.from({ length: count }, (_, i) => i + 1);
 /** A coat the game can store and show, whichever way it was made. */
 function expectCompleteCoat(birth) {
   expect(Object.keys(birth).sort()).toEqual(resultKeys);
-  // A foal of a leopard family also keeps the family's lean for its own foals (Q-DESK-1252).
-  const { familyWhite, ...shown } = birth.phenotype;
+  // A horse drawn with a leopard pattern, or born to a family that leans, keeps a record for its own foals
+  // (Q-DESK-1252). Equoria-yew2m, the LP dosage plan Codex approved on 2026-12-29 (R2; it authorises this change and
+  // the one below). Old contract: a loose familyWhite key, on foals only. New: the versioned record, and a leopard
+  // founder has it too, leaning neither way.
+  const { leopardFamily, ...shown } = birth.phenotype;
   expect(Object.keys(shown).sort()).toEqual(phenotypeKeys);
-  if (Object.hasOwn(birth.phenotype, 'familyWhite')) {
-    expect(Math.abs(familyWhite)).toBeGreaterThan(0);
-    expect(Math.abs(familyWhite)).toBeLessThanOrEqual(1);
+  const leopard = elevenNames.includes(birth.phenotype.colorName);
+  if (leopard || leopardFamily !== undefined) {
+    expect(leopardFamily).toEqual({ version: 1, familyWhite: expect.any(Number) });
+    expect(Math.abs(leopardFamily.familyWhite)).toBeLessThanOrEqual(1);
+    expect(leopard || leopardFamily.familyWhite !== 0).toBe(true);
   }
   expect(birth.phenotype.colorName).toMatch(/^[A-Z]/);
   expect(birth.phenotype.colorName).not.toBe('Unknown');
@@ -262,7 +268,7 @@ describe('nothing the caller gives is dropped on the way', () => {
       const births = [foundBirthAppearance(founderInput(breedName, 'Mare', 1)), ...foalsOf(breedName, pair, 5, 0x249)];
       births.forEach(expectNew);
       // Only a foal has a family, and only a leopard family has a lean.
-      const leans = births.map(({ phenotype }) => Object.hasOwn(phenotype, 'familyWhite'));
+      const leans = births.map(({ phenotype }) => (phenotype.leopardFamily?.familyWhite ?? 0) !== 0);
       expect(leans).toEqual(births.map((_, i) => breedName === 'Appaloosa' && i > 0));
       expect(births.map(rolled)).toEqual(births.map(() => type));
     }

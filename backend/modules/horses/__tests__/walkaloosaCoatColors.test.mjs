@@ -93,26 +93,28 @@ const fixedPairs = {
 
 /** Share of all founders, per cent, of each leopard-complex name and shade (lp/lp 0.05 leaves 95). */
 const leopardShares = {
+  // Equoria-yew2m, the LP dosage plan Codex approved on 2026-12-29 (D1; it authorises these numbers). Old contract: two
+  // copies of LP without PATN1 gave 25, 70 and 5 in 100. New: 35, 60 and 5, so Snowcap gives to the scattered names.
   'Blanket|light blanket': 7.92,
   'Blanket|mottled blanket': 7.92,
   'Blanket|spotted blanket': 3.96,
   'Fewspot Leopard|frosted': 7,
   'Fewspot Leopard|porcelain': 10.5,
-  'Heavy Frost Roan Varnish|heavy frost': 1.22917,
-  'Heavy Snowflake Leopard|heavy snowflake': 1.22917,
+  'Heavy Frost Roan Varnish|heavy frost': 1.345833,
+  'Heavy Snowflake Leopard|heavy snowflake': 1.345833,
   'Leopard|bold spotted': 6,
   'Leopard|freckled': 12,
   'Leopard|light spotted': 12,
-  'Light Frost Roan Varnish|light frost': 1.22917,
-  'Light Snowflake Leopard|light snowflake': 1.22917,
-  'Moderate Frost Roan Varnish|moderate frost': 1.22917,
-  'Moderate Snowflake Leopard|moderate snowflake': 1.22917,
-  'Snowcap|cream': 5.18,
-  'Snowcap|ivory': 2.59,
-  'Snowcap|porcelain': 5.18,
-  'Varnish Roan|dark': 2.95,
-  'Varnish Roan|light': 1.475,
-  'Varnish Roan|standard': 2.95,
+  'Light Frost Roan Varnish|light frost': 1.345833,
+  'Light Snowflake Leopard|light snowflake': 1.345833,
+  'Moderate Frost Roan Varnish|moderate frost': 1.345833,
+  'Moderate Snowflake Leopard|moderate snowflake': 1.345833,
+  'Snowcap|cream': 4.62,
+  'Snowcap|ivory': 2.31,
+  'Snowcap|porcelain': 4.62,
+  'Varnish Roan|dark': 3.23,
+  'Varnish Roan|light': 1.615,
+  'Varnish Roan|standard': 3.23,
 };
 /** Share of the non-leopard horses, per cent, of each name and shade. */
 const nonLeopardShares = {

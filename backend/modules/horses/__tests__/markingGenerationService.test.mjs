@@ -30,11 +30,13 @@ import {
   carriesAppaloosaGene,
   limitFaceToSex,
 } from '../services/markingGenerationService.mjs';
+import { calculatePhenotype } from '../services/phenotypeCalculationService.mjs';
 import { createHorseFromRequest } from '../services/createHorseService.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import bcrypt from 'bcryptjs';
 import app from '../../../app.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { elevenNames } from './leopardSpellings.mjs';
 // ---------------------------------------------------------------------------
 // Deterministic RNG helper
 // ---------------------------------------------------------------------------
@@ -496,6 +498,33 @@ describe('snowflake and frost need the appaloosa gene (q252)', () => {
     expect(carriesAppaloosaGene({})).toBe(false);
     expect(carriesAppaloosaGene(null)).toBe(false);
     expect(carriesAppaloosaGene([])).toBe(false);
+  });
+
+  // Equoria-yew2m (V2): one reader for the pattern name, the flag and the markings.
+  it.each([
+    ['LP', false],
+    ['LP/', false],
+    ['/LP', false],
+    ['LP/LP/lp', false],
+    ['', false],
+    [7, false],
+    [['LP', 'lp'], false],
+    ['LP/lp', true],
+    ['lp/LP', true],
+    ['LP/LP', true],
+  ])('%j gives one answer for the name, the flag and the markings: %s', (pair, carries) => {
+    const genotype = { E_Extension: 'E/e', A_Agouti: 'A/a', LP_LeopardComplex: pair };
+    expect(carriesAppaloosaGene(genotype)).toBe(carries);
+    const { colorName, isAppaloosa } = calculatePhenotype(genotype);
+    expect(isAppaloosa).toBe(carries);
+    expect(elevenNames.includes(colorName)).toBe(carries);
+    const { snowflakePresent, frostPresent } = generateMarkings(
+      null,
+      colorName,
+      alwaysReturn(0),
+      genotype,
+    ).advancedMarkings;
+    expect([snowflakePresent, frostPresent]).toEqual([carries, carries]);
   });
 
   it('a horse without the gene never rolls snowflake or frost, even on a sure roll', () => {

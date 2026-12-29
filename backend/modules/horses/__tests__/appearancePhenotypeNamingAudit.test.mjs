@@ -18,7 +18,11 @@ import {
   molecularPhenotypeNamingVersion,
   resolveMolecularPhenotypeName,
 } from '../services/appearancePhenotypeNaming.mjs';
-import { auditMolecularPhenotypeNaming } from '../services/appearancePhenotypeNamingAudit.mjs';
+import * as namingAudit from '../services/appearancePhenotypeNamingAudit.mjs';
+import { calculatePhenotype } from '../services/phenotypeCalculationService.mjs';
+import { elevenNames, namesByLpCopies, spellings, copiesIn } from './leopardSpellings.mjs';
+
+const { auditMolecularPhenotypeNaming, compareNames } = namingAudit;
 
 function tendencyRecord(values) {
   return {
@@ -607,5 +611,70 @@ describe('Equivalence audit against live coatColorNaming.test.mjs (0 unexpected 
     );
     expect(appRes.phenotype.displayColorName).toBe(appRes.phenotype.baseColorName);
     expect(appRes.phenotype.modifiers.labels).toEqual([]);
+  });
+});
+
+describe('a leopard name must fit its own genes (Equoria-yew2m, V4)', () => {
+  /** What the audit compares for one horse, with the two names replaced by those of a faulty engine. */
+  function compareFaulty(genes, liveName, molecularName) {
+    const colorGenotype = { ...wildType, ...genes };
+    const { storedGenome, source } = molecularRecordFor(colorGenotype);
+    const molecular = resolveMolecularPhenotypeName(storedGenome, source).phenotype;
+    return compareNames({
+      colorGenotype,
+      live: { ...calculatePhenotype(colorGenotype), colorName: liveName },
+      molecular: { ...molecular, baseColorName: molecularName },
+    });
+  }
+  const misfit = { outcome: 'unexpectedMismatch', reason: 'leopardNameDoesNotFit' };
+  const oneCopy = { LP_LeopardComplex: 'LP/lp' };
+  const twoCopies = { LP_LeopardComplex: 'LP/LP' };
+  const pattern1 = { PATN1_Pattern1: 'PATN1/patn1' };
+
+  it.each([
+    ['Snowcap from both for one copy', oneCopy, 'Snowcap', 'Snowcap'],
+    ['Leopard from both for two copies', twoCopies, 'Leopard', 'Leopard'],
+    ['the same with PATN1', { ...twoCopies, ...pattern1 }, 'Leopard', 'Leopard'],
+    ['a leopard name from both without LP', {}, 'Varnish Roan', 'Varnish Roan'],
+    ['two names of the old list without PATN1', oneCopy, 'Snowcap', 'Fewspot Leopard'],
+    ['two names of the old list with PATN1', { ...twoCopies, ...pattern1 }, 'Blanket', 'Leopard'],
+    ['one misfit in the live name', oneCopy, 'Snowcap', 'Varnish Roan'],
+    ['one misfit in the hidden name', oneCopy, 'Varnish Roan', 'Snowcap'],
+  ])('rejects %s', (_label, genes, liveName, molecularName) => {
+    expect(compareFaulty(genes, liveName, molecularName)).toEqual(misfit);
+  });
+
+  it('accepts every fitting name and still sees two different coats', () => {
+    for (const [lp, pattern] of spellings(copies => copies > 0)) {
+      const genes = { LP_LeopardComplex: lp, PATN1_Pattern1: pattern };
+      for (const name of elevenNames) {
+        const fits = namesByLpCopies[copiesIn(lp)].includes(name);
+        expect([lp, name, compareFaulty(genes, name, name)]).toEqual([
+          lp,
+          name,
+          fits ? { outcome: 'match', reason: null } : misfit,
+        ]);
+      }
+      expect(compareFaulty(genes, 'Varnish Roan', 'Varnish Roan').outcome).toBe('match');
+    }
+    expect(compareFaulty({}, 'Standard Bay', 'Standard Chestnut')).toBeNull();
+  });
+
+  it('finds no misfit in any spelling, over the names the engines give now', () => {
+    for (const [lp, pattern] of spellings(() => true)) {
+      for (const E_Extension of ['E/E', 'E/e', 'e/e']) {
+        for (const A_Agouti of ['A/A', 'A/a', 'a/a']) {
+          const colorGenotype = { ...wildType, E_Extension, A_Agouti, LP_LeopardComplex: lp, PATN1_Pattern1: pattern };
+          const result = auditMolecularPhenotypeNaming({
+            storedGenome: buildAppearanceGenomeRecord(colorGenotype, 'Mare'),
+            colorGenotype,
+          });
+          expect([lp, pattern, result.outcome]).toEqual([lp, pattern, 'match']);
+          if (copiesIn(lp) > 0) {
+            expect(namesByLpCopies[copiesIn(lp)]).toContain(result.liveName);
+          }
+        }
+      }
+    }
   });
 });

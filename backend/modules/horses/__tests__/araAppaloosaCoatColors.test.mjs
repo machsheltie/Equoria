@@ -162,7 +162,7 @@ describe('AraAppaloosa coat colors (Equoria-plm6c)', () => {
   // Owner ruling Q-DESK-1252 (Equoria-2shnm; it authorises changing this check). Old contract: PATN1 alone chose
   // between eight patterned names and three others. New: one LP copy gives dark spots, two copies few or none,
   // and PATN1 much white. Percent of the leopard horses, from the breed's own gene shares.
-  it('rolls leopard-complex coats by what LP and PATN1 give: Leopard 56.0, Blanket 17.7, Fewspot 12.8, Snowcap 4.3', () => {
+  it('rolls leopard-complex coats by what LP and PATN1 give: Leopard 56.0, Blanket 17.7, Fewspot 12.8, Snowcap 4.0', () => {
     const patterned = [
       'Blanket',
       'Leopard',
@@ -178,8 +178,10 @@ describe('AraAppaloosa coat colors (Equoria-plm6c)', () => {
       ['Leopard', 55.959],
       ['Blanket', 17.703],
       ['Fewspot Leopard', 12.791],
-      ['Snowcap', 4.326],
-      ['Varnish Roan', 4.61],
+      // Equoria-yew2m, the LP dosage plan Codex approved on 2026-12-29 (D1; it authorises these numbers). Old contract: two
+      // copies of LP without PATN1 gave 25, 70 and 5 in 100. New: 35, 60 and 5, so Snowcap gives to the scattered names.
+      ['Snowcap', 4.047],
+      ['Varnish Roan', 4.75],
     ]) {
       const got = ((leopardNames.get(name) ?? 0) / leopard) * 100;
       expect([name, Math.abs(got - percent) < 0.8]).toEqual([name, true]);

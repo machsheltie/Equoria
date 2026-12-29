@@ -4,26 +4,42 @@
  * amount of white, with differing siblings and room for a surprise. Old contract: the name came
  * from a hash of all the horse's genes, so horses with the same genes always looked the same.
  *
+ * Equoria-yew2m, the LP dosage plan Codex approved on 2026-12-29 under Stacey's directive of that day (enforce the
+ * approved matrix in naming); both authorise the changed checks below. Old contract: names read back without a roll came
+ * from two PATN1 lists, a parent without a family record gave a lean, a neutral family stored nothing, and two copies
+ * without PATN1 gave 25, 70 and 5 in 100. New: every name fits the copies of LP, only a recorded parent gives a lean, a
+ * neutral leopard horse stores 0, and the shares follow PATN1 alone (35, 60 and 5 without it).
+ *
  * Drives the real color engine with seeded rolls, so every run checks the same sample. The bounds
  * are four standard deviations of a share of `rolls` horses.
  */
 import { describe, it, expect } from '@jest/globals';
 import { calculateBreedPhenotype, calculatePhenotype } from '../services/phenotypeCalculationService.mjs';
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
+import { legacyGenotypeFingerprint } from '../services/appearanceGenomeRecord.mjs';
+import * as leopardPattern from '../services/leopardPattern.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { coatsBeforeTheChange } from './leopardCoatsBeforeTheChange.mjs';
+import {
+  baseCoats,
+  copiesIn,
+  elevenNames,
+  madeUpShades,
+  markOf,
+  masks,
+  namesByLpCopies,
+  otherShades,
+  scatteredNames as scattered,
+  spellings,
+  withLeopardGenes,
+} from './leopardSpellings.mjs';
+import { readBreed } from './coatStreamSuite.mjs';
 
+const { drawLeopardName, familyWhiteOf, keepsStoredCoat, leopardGenes, leopardNameShares, leopardPatternNames } =
+  leopardPattern;
 const rolls = 20000;
 const bound = percent => 4 * Math.sqrt((percent * (100 - percent)) / rolls);
 
-const scattered = [
-  'Varnish Roan',
-  'Light Snowflake Leopard',
-  'Moderate Snowflake Leopard',
-  'Heavy Snowflake Leopard',
-  'Light Frost Roan Varnish',
-  'Moderate Frost Roan Varnish',
-  'Heavy Frost Roan Varnish',
-];
 const wildType = {
   E_Extension: 'E/e',
   A_Agouti: 'A/a',
@@ -38,12 +54,15 @@ const horseGenes = (lp, pattern1 = 'patn1/patn1', others = {}) => ({
   PATN1_Pattern1: pattern1,
   ...others,
 });
-/** A parent row as the database gives it. */
-const parent = (colorName, lp, pattern1, phenotype = {}) =>
+/** The family record of a horse drawn by the new rule. */
+const family = familyWhite => ({ leopardFamily: { version: 1, familyWhite } });
+/** A parent row as the database gives it; an old parent has no family record. */
+const oldParent = (colorName, lp, pattern1, phenotype = {}) =>
   Object.freeze({
     colorGenotype: Object.freeze(horseGenes(lp, pattern1)),
     phenotype: Object.freeze({ colorName, ...phenotype }),
   });
+const parent = (colorName, lp, pattern1) => oldParent(colorName, lp, pattern1, family(0));
 
 function namesOf(genotype, parents, seed = 20281452) {
   const rng = seededRng(seed);
@@ -61,7 +80,7 @@ const rows = [
   ['one copy', horseGenes('LP/lp'), 'Blanket', 'Leopard', [35, 60, 5]],
   ['one copy with PATN1', horseGenes('LP/lp', 'PATN1/patn1'), 'Blanket', 'Leopard', [5, 15, 80]],
   ['one copy with two PATN1', horseGenes('LP/lp', 'PATN1/PATN1'), 'Blanket', 'Leopard', [5, 15, 80]],
-  ['two copies', horseGenes('LP/LP'), 'Snowcap', 'Fewspot Leopard', [25, 70, 5]],
+  ['two copies', horseGenes('LP/LP'), 'Snowcap', 'Fewspot Leopard', [35, 60, 5]],
   ['two copies with PATN1', horseGenes('LP/LP', 'PATN1/patn1'), 'Snowcap', 'Fewspot Leopard', [5, 15, 80]],
   ['two copies with two PATN1', horseGenes('LP/LP', 'PATN1/PATN1'), 'Snowcap', 'Fewspot Leopard', [5, 15, 80]],
 ];
@@ -83,8 +102,8 @@ describe('a new leopard horse gets a pattern that fits its genes', () => {
   });
 
   it('a horse without the leopard gene never gets one, whatever its parents show or carry', () => {
-    const family = { sire: parent('Fewspot Leopard', 'LP/lp'), dam: parent('Leopard', 'LP/lp') };
-    const names = namesOf(horseGenes('lp/lp', 'PATN1/PATN1'), family);
+    const parents = { sire: parent('Fewspot Leopard', 'LP/lp'), dam: parent('Leopard', 'LP/lp') };
+    const names = namesOf(horseGenes('lp/lp', 'PATN1/PATN1'), parents);
     expect([...names.keys()]).toEqual(['Standard Bay']);
   });
 
@@ -135,8 +154,8 @@ describe('a foal leans toward its family’s amount of white', () => {
 
   it('white that the genes already explain is not counted again', () => {
     const lean = (name, lp, pattern1) => {
-      const family = { sire: parent(name, lp, pattern1), dam: parent(name, lp, pattern1) };
-      return calculateBreedPhenotype(horseGenes('LP/lp'), null, () => 0.5, family).familyWhite;
+      const parents = { sire: parent(name, lp, pattern1), dam: parent(name, lp, pattern1) };
+      return calculateBreedPhenotype(horseGenes('LP/lp'), null, () => 0.5, parents).leopardFamily.familyWhite;
     };
     expect(lean('Leopard', 'LP/lp', 'PATN1/patn1')).toBeGreaterThan(0);
     expect(lean('Leopard', 'LP/lp', 'PATN1/patn1')).toBeLessThan(lean('Leopard', 'LP/lp', 'patn1/patn1') / 2);
@@ -150,36 +169,110 @@ describe('a foal leans toward its family’s amount of white', () => {
     expect(solidFoal.colorName).toBe('Standard Bay');
     const mate = { colorGenotype: horseGenes('LP/LP'), phenotype: { colorName: 'Dapple Grey' } };
     const grandfoals = { sire: { colorGenotype: plain, phenotype: solidFoal }, dam: mate };
-    const lean = calculateBreedPhenotype(horseGenes('LP/lp'), null, () => 0.5, grandfoals).familyWhite;
-    expect(lean).toBeCloseTo(solidFoal.familyWhite / 2, 10);
+    const lean = calculateBreedPhenotype(horseGenes('LP/lp'), null, () => 0.5, grandfoals).leopardFamily.familyWhite;
+    expect(lean).toBeCloseTo(solidFoal.leopardFamily.familyWhite / 2, 10);
     expect(lean).toBeGreaterThan(0);
   });
 
-  it('a family that says nothing, or no parents, changes nothing and stores nothing', () => {
+  it('a family that says nothing, or no parents, leans neither way, and only a leopard horse stores that', () => {
     const genotype = horseGenes('LP/lp');
-    const plainParent = parent('Standard Bay', 'lp/lp');
+    const plainParent = oldParent('Standard Bay', 'lp/lp');
     const alone = calculateBreedPhenotype(genotype, null, () => 0.5);
-    expect(Object.keys(alone)).not.toContain('familyWhite');
+    expect(alone.leopardFamily).toEqual({ version: 1, familyWhite: 0 });
     for (const parents of [null, {}, { sire: null, dam: plainParent }, { sire: plainParent, dam: plainParent }]) {
       expect(calculateBreedPhenotype(genotype, null, () => 0.5, parents)).toEqual(alone);
     }
+    // No spots, or spots hidden under another coat: nothing to tell its foals.
+    for (const others of [{ LP_LeopardComplex: 'lp/lp' }, ...Object.values(masks)]) {
+      const coat = calculateBreedPhenotype({ ...genotype, ...others }, null, () => 0.5);
+      expect(coat).not.toHaveProperty('leopardFamily');
+    }
+    // A name worked out without a roll is never a family's draw.
+    expect(calculateBreedPhenotype(genotype, null, null, muchWhite)).not.toHaveProperty('leopardFamily');
+    expect(calculatePhenotype(genotype, null, () => 0.5)).not.toHaveProperty('leopardFamily');
+  });
+
+  it('two neutral Snowcaps without PATN1 lean 0.3', () => {
+    const snowcap = parent('Snowcap', 'LP/LP');
+    expect(familyWhiteOf({ sire: snowcap, dam: snowcap })).toBeCloseTo(0.3, 10);
+    expect(familyWhiteOf({ sire: snowcap, dam: null })).toBeCloseTo(0.15, 10);
+  });
+
+  it.each([
+    ['solid', { LP_LeopardComplex: 'lp/lp' }],
+    ['solid, carrying PATN1 unseen', { LP_LeopardComplex: 'lp/lp', PATN1_Pattern1: 'PATN1/PATN1' }],
+    ['grey', masks.grey],
+    ['brindle', masks.brindle],
+    ['white', masks.white],
+  ])('a %s generation keeps the family’s lean and passes it on whole', (_label, others) => {
+    const hidden = { ...horseGenes('LP/LP'), ...others };
+    const first = calculateBreedPhenotype(hidden, null, () => 0.5, muchWhite);
+    expect(elevenNames).not.toContain(first.colorName);
+    const lean = familyWhiteOf(muchWhite);
+    expect(lean).toBeGreaterThan(0.5);
+    expect(first.leopardFamily).toEqual({ version: 1, familyWhite: lean });
+    const row = { colorGenotype: hidden, phenotype: first };
+    expect(familyWhiteOf({ sire: row, dam: row })).toBe(lean);
+    const second = calculateBreedPhenotype(hidden, null, () => 0.5, { sire: row, dam: row });
+    expect(second.leopardFamily).toEqual({ version: 1, familyWhite: lean });
   });
 });
 
 describe('horses that are here already', () => {
-  // The names the game gave these genes before the ruling, read back without a roll.
+  // Equoria-yew2m. Old contract: these genes read back the name the old lists gave. New: a name that fits them.
   it.each([
-    ['LP/lp', 'patn1/patn1', 'Fewspot Leopard'],
-    ['LP/LP', 'patn1/patn1', 'Fewspot Leopard'],
-    ['LP/lp', 'PATN1/patn1', 'Moderate Frost Roan Varnish'],
-    ['LP/LP', 'PATN1/PATN1', 'Heavy Snowflake Leopard'],
-  ])('%s %s reads back as before', (lp, pattern1, name) => {
-    expect(calculatePhenotype(horseGenes(lp, pattern1)).colorName).toBe(name);
+    ['LP/lp', 'patn1/patn1', 1],
+    ['LP/LP', 'patn1/patn1', 2],
+    ['LP/lp', 'PATN1/patn1', 1],
+    ['LP/LP', 'PATN1/PATN1', 2],
+  ])('%s %s reads back a name that fits, the same one each time', (lp, pattern1, copies) => {
+    const { colorName } = calculatePhenotype(horseGenes(lp, pattern1));
+    expect(namesByLpCopies[copies]).toContain(colorName);
+    expect(calculatePhenotype(horseGenes(lp, pattern1)).colorName).toBe(colorName);
+  });
+
+  it('an old horse gives its foals no lean, whether its name fits its genes or not', () => {
+    for (const name of elevenNames) {
+      for (const lp of ['LP/lp', 'LP/LP', 'lp/LP']) {
+        for (const pattern1 of ['patn1/patn1', 'PATN1/patn1']) {
+          const old = oldParent(name, lp, pattern1);
+          expect([name, lp, familyWhiteOf({ sire: old, dam: old })]).toEqual([name, lp, 0]);
+        }
+      }
+    }
+    // The branch’s own first form of the record never reached a stored horse and is not read.
+    const loose = oldParent('Leopard', 'LP/lp', 'patn1/patn1', { familyWhite: 1 });
+    expect(familyWhiteOf({ sire: loose, dam: loose })).toBe(0);
+  });
+
+  it.each([
+    null,
+    0.5,
+    [1, 0.5],
+    {},
+    { familyWhite: 0.5 },
+    { version: 2, familyWhite: 0.5 },
+    { version: '1', familyWhite: 0.5 },
+    { version: 1 },
+    { version: 1, familyWhite: '0.5' },
+    { version: 1, familyWhite: null },
+    { version: 1, familyWhite: NaN },
+    { version: 1, familyWhite: Infinity },
+  ])('a damaged record or one of another version counts as none: %j', leopardFamily => {
+    const horse = oldParent('Leopard', 'LP/lp', 'patn1/patn1', { leopardFamily });
+    expect(familyWhiteOf({ sire: horse, dam: horse })).toBe(0);
+  });
+
+  it('a recorded horse whose name does not fit its genes passes on only its parents’ lean', () => {
+    const wrong = oldParent('Snowcap', 'LP/lp', 'patn1/patn1', family(0.4));
+    expect(familyWhiteOf({ sire: wrong, dam: wrong })).toBe(0.4);
+    const right = oldParent('Blanket', 'LP/lp', 'patn1/patn1', family(0.4));
+    expect(familyWhiteOf({ sire: right, dam: right })).toBeCloseTo(0.5, 10); // half of 0.4, and 0.3 of its own
   });
 
   it('a horse with a name its genes no longer give passes on its genes, not its name', () => {
-    const oldSnowcap = parent('Snowcap', 'LP/lp');
-    const plainMare = parent('Standard Bay', 'lp/lp');
+    const oldSnowcap = oldParent('Snowcap', 'LP/lp');
+    const plainMare = oldParent('Standard Bay', 'lp/lp');
     const rng = seededRng(20281453);
     const names = new Set();
     for (let i = 0; i < 4000; i++) {
@@ -190,5 +283,195 @@ describe('horses that are here already', () => {
     expect(names).toEqual(
       new Set(['Standard Bay', 'Nonfading Black', 'Standard Chestnut', 'Blanket', 'Leopard', ...scattered]),
     );
+  });
+});
+
+describe('one reader of the leopard genes', () => {
+  it.each([
+    ['LP/lp', 1],
+    ['lp/LP', 1],
+    ['LP/LP', 2],
+    ['lp/lp', 0],
+    ['LP', 0],
+    ['LP/', 0],
+    ['/LP', 0],
+    ['LP/LP/lp', 0],
+    ['LP /LP', 0],
+    ['', 0],
+    [7, 0],
+    [['LP', 'LP'], 0],
+    [null, 0],
+    [undefined, 0],
+  ])('%j is %i copies of LP', (pair, copies) => {
+    expect(leopardGenes({ LP_LeopardComplex: pair }).lpCopies).toBe(copies);
+    expect(keepsStoredCoat({ colorName: 'Standard Bay' }, { LP_LeopardComplex: pair })).toBe(copies > 0);
+  });
+
+  it.each([
+    ['PATN1/patn1', true],
+    ['patn1/PATN1', true],
+    ['PATN1/PATN1', true],
+    ['patn1/patn1', false],
+    ['PATN1', false],
+    ['PATN1/', false],
+    ['PATN1/PATN1/patn1', false],
+    [undefined, false],
+  ])('%j gives PATN1: %s', (pair, present) => {
+    expect(leopardGenes({ LP_LeopardComplex: 'LP/lp', PATN1_Pattern1: pair }).hasPattern1).toBe(present);
+  });
+
+  it('a stored leopard name keeps its coat with any genes', () => {
+    for (const colorName of elevenNames) {
+      for (const genotype of [horseGenes('lp/lp'), {}, null]) {
+        expect(keepsStoredCoat({ colorName }, genotype)).toBe(true);
+      }
+    }
+    expect(keepsStoredCoat({ colorName: 'Standard Bay' }, horseGenes('lp/lp'))).toBe(false);
+    expect(keepsStoredCoat(null, null)).toBe(false);
+  });
+
+  it('there are eleven names', () => {
+    expect([...leopardPatternNames].sort()).toEqual([...elevenNames].sort());
+  });
+});
+
+describe('the whole range of a roll', () => {
+  const usual = { true: [5, 15, 80], false: [35, 60, 5] };
+
+  it.each([1, 2])('%i copies: every name has its own range, and no roll gives another copy’s name', lpCopies => {
+    const [some, much] = namesByLpCopies[lpCopies].slice(-2);
+    for (const hasPattern1 of [false, true]) {
+      const genes = { lpCopies, hasPattern1 };
+      for (const lean of [-1, 0, 1]) {
+        const shares = leopardNameShares(genes, lean);
+        expect(shares.map(([name]) => name).sort()).toEqual([...namesByLpCopies[lpCopies]].sort());
+        let start = 0;
+        for (const [name, share] of shares) {
+          const edge = 1e-6;
+          expect(drawLeopardName(genes, lean, () => (start + edge) / 100)).toBe(name);
+          expect(drawLeopardName(genes, lean, () => (start + share - edge) / 100)).toBe(name);
+          start += share;
+        }
+        expect(start).toBeCloseTo(100, 9);
+        for (const roll of [0, 0.999999, 1 - 2 ** -53]) {
+          expect(namesByLpCopies[lpCopies]).toContain(drawLeopardName(genes, lean, () => roll));
+        }
+        const of = names => shares.filter(([name]) => names.includes(name)).reduce((sum, [, share]) => sum + share, 0);
+        const moved = [of(scattered), of([some]), of([much])].map((share, i) => share - usual[hasPattern1][i]);
+        expect(Math.max(...moved.map(Math.abs))).toBeLessThanOrEqual(10 + 1e-9);
+        if (lean === 0) {
+          moved.forEach(change => expect(change).toBeCloseTo(0, 9));
+        }
+      }
+    }
+  });
+});
+
+describe('every spelling of the leopard genes gives the same horse', () => {
+  const rollsOf = values => {
+    const rng = () => values[rng.taken++ % values.length];
+    rng.taken = 0;
+    return rng;
+  };
+  const flagsOf = ({ colorName: _name, shade: _shade, ...flags }) => flags;
+  const tables = { ...madeUpShades, 'the Appaloosa’s own table': readBreed('Appaloosa').profile.shadeBias };
+  const rollSets = [
+    [0.02, 0.9],
+    [0.55, 0.1],
+    [0.97, 0.5],
+  ];
+
+  /** Both spellings of every coat, with a proof that reading a horse rewrites nothing. */
+  function eachPair(wanted, others, check) {
+    for (const [lp, pattern1, usualLp, usualPattern1] of spellings(wanted)) {
+      for (const coat of baseCoats) {
+        const genotype = Object.freeze(withLeopardGenes(coat, lp, pattern1, others));
+        const [text, fingerprint] = [JSON.stringify(genotype), legacyGenotypeFingerprint(genotype)];
+        check(genotype, withLeopardGenes(coat, usualLp, usualPattern1, others), copiesIn(lp));
+        expect([JSON.stringify(genotype), legacyGenotypeFingerprint(genotype)]).toEqual([text, fingerprint]);
+      }
+    }
+  }
+  const sameWhenRolled = (genotype, usual, shadeBias) => {
+    for (const values of rollSets) {
+      const [rng, usualRng] = [rollsOf(values), rollsOf(values)];
+      expect(calculatePhenotype(genotype, shadeBias, rng)).toEqual(calculatePhenotype(usual, shadeBias, usualRng));
+      expect(rng.taken).toBe(usualRng.taken);
+    }
+  };
+
+  it.each(Object.entries(tables))('a leopard coat: name, shade and flags, rolled or not (%s)', (_label, shadeBias) => {
+    const shadesMet = new Map();
+    eachPair(
+      copies => copies > 0,
+      {},
+      (genotype, usual, copies) => {
+        sameWhenRolled(genotype, usual, shadeBias);
+        const read = calculatePhenotype(genotype, shadeBias);
+        expect(read).toEqual(calculatePhenotype(usual, shadeBias));
+        expect(read.isAppaloosa).toBe(true);
+        expect(namesByLpCopies[copies]).toContain(read.colorName);
+        shadesMet.set(read.colorName, (shadesMet.get(read.colorName) ?? new Set()).add(read.shade));
+      },
+    );
+    // With one shade for a name the check above would say nothing about shades.
+    for (const name of ['Blanket', 'Leopard', 'Snowcap', 'Fewspot Leopard']) {
+      expect([name, shadesMet.get(name).size >= 2]).toEqual([name, true]);
+    }
+  });
+
+  it.each([['white'], ['brindle'], ['grey']])('a pattern hidden by a %s coat', kind => {
+    eachPair(
+      copies => copies > 0,
+      masks[kind],
+      (genotype, usual) => {
+        sameWhenRolled(genotype, usual, otherShades);
+        const [read, usualRead] = [calculatePhenotype(genotype, otherShades), calculatePhenotype(usual, otherShades)];
+        expect(flagsOf(read)).toEqual(flagsOf(usualRead));
+        if (kind !== 'grey') {
+          expect(read.colorName).toBe(usualRead.colorName);
+        }
+      },
+    );
+  });
+
+  it('a horse without LP', () => {
+    eachPair(
+      copies => copies === 0,
+      {},
+      (genotype, usual) => {
+        sameWhenRolled(genotype, usual, otherShades);
+        expect(flagsOf(calculatePhenotype(genotype, otherShades))).toEqual(
+          flagsOf(calculatePhenotype(usual, otherShades)),
+        );
+        // Without a shade table the name is the color family's plain one.
+        expect(calculatePhenotype(genotype).colorName).toBe(calculatePhenotype(usual).colorName);
+      },
+    );
+  });
+
+  it('names and shades of coats that show no leopard pattern are what they were before the change', () => {
+    for (const [kind, marks] of Object.entries(coatsBeforeTheChange)) {
+      for (const [spelling, [before]] of Object.entries(marks)) {
+        const [lp, pattern1] = spelling.split(' ');
+        const coats = baseCoats.map(coat => {
+          const read = calculatePhenotype(withLeopardGenes(coat, lp, pattern1, masks[kind] ?? {}), otherShades);
+          return [read.colorName, read.shade];
+        });
+        expect([kind, spelling, markOf(coats)]).toEqual([kind, spelling, before]);
+      }
+    }
+  });
+
+  it('a malformed LP gene counts as none, and a malformed PATN1 as not there', () => {
+    for (const coat of baseCoats) {
+      for (const pair of ['LP', 'LP/', 'LP/LP/lp']) {
+        const none = calculatePhenotype(withLeopardGenes(coat, pair, 'PATN1/patn1'));
+        expect(none.isAppaloosa).toBe(false);
+        expect(elevenNames).not.toContain(none.colorName);
+      }
+    }
+    const names = namesOf(horseGenes('LP/lp', 'PATN1'));
+    expect(Math.abs(share(names, ['Leopard']) - 5)).toBeLessThan(bound(5));
   });
 });

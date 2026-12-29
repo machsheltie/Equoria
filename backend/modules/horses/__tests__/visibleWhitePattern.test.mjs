@@ -43,10 +43,13 @@ function horse(genes, faceMarking = 'none', rng = null) {
   };
 }
 
-/** The live engine's coat of that name: greys are rolled, leopard names go by the genotype. */
+/**
+ * The live engine's coat of that name: grey and leopard names are rolled, so 400 tries take 400 evenly spaced rolls
+ * (Equoria-yew2m: 97 rolls were enough while a leopard name went by the genotype).
+ */
 function horseNamed(colorName, genes, faceMarking) {
   for (let i = 0; i < 400; i += 1) {
-    const made = horse({ ...genes, unrelated: `${i}` }, faceMarking, () => (i % 97) / 97);
+    const made = horse({ ...genes, unrelated: `${i}` }, faceMarking, () => i / 400);
     if (made.phenotype.colorName === colorName) {
       return made;
     }

@@ -263,6 +263,18 @@ describe('variant means, KIT phase and W20 (spec §8.3 steps 1-3)', () => {
     expect(meansOf({ unphased: [['RFWD3_PATN1', 1]] }).byFamily.leopardComplex).toBeUndefined();
   });
 
+  // Equoria-yew2m (rule B5 of the approved LP dosage plan): the game counts one and two copies of PATN1 the same.
+  it('a second PATN1 copy adds no white, on one copy of LP or two', () => {
+    for (const lp of [{ copyA: ['TRPM1_LP'] }, { copyA: ['TRPM1_LP'], copyB: ['TRPM1_LP'] }]) {
+      const [one, two] = [1, 2].map(
+        dosage => meansOf({ ...lp, unphased: [['RFWD3_PATN1', dosage]] }).byFamily.leopardComplex,
+      );
+      const none = meansOf(lp).byFamily.leopardComplex;
+      expect(one.meanShift.whiteExtent).toBeGreaterThan(none.meanShift.whiteExtent);
+      expect(two.meanShift).toEqual(one.meanShift);
+    }
+  });
+
   it('carried families stay separate when a horse carries several', () => {
     const means = meansOf({
       copyA: ['KIT_TO'],

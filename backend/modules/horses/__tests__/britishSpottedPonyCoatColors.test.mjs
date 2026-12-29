@@ -184,13 +184,15 @@ describe('British Spotted Pony coat colors (Equoria-g008u)', () => {
   // Owner ruling Q-DESK-1252 (Equoria-2shnm; it authorises changing this check). Old contract: PATN1 alone chose
   // between eight patterned names and three others. New: one LP copy gives dark spots, two copies few or none,
   // and PATN1 much white. Percent of the leopard horses, from the breed's own gene shares.
-  it('rolls leopard-complex coats by what LP and PATN1 give: Leopard 51.0, Blanket 21.9, Fewspot 10.2, Snowcap 4.8', () => {
+  it('rolls leopard-complex coats by what LP and PATN1 give: Leopard 51.0, Blanket 21.9, Fewspot 10.2, Snowcap 4.4', () => {
     for (const [name, percent] of [
       ['Leopard', 51.042],
       ['Blanket', 21.875],
       ['Fewspot Leopard', 10.208],
-      ['Snowcap', 4.792],
-      ['Varnish Roan', 6.042],
+      // Equoria-yew2m, the LP dosage plan Codex approved on 2026-12-29 (D1; it authorises these numbers). Old contract: two
+      // copies of LP without PATN1 gave 25, 70 and 5 in 100. New: 35, 60 and 5, so Snowcap gives to the scattered names.
+      ['Snowcap', 4.375],
+      ['Varnish Roan', 6.25],
     ]) {
       const got = ((family.leopardNames.get(name) ?? 0) / family.leopard) * 100;
       expect([name, Math.abs(got - percent) < 0.8]).toEqual([name, true]);

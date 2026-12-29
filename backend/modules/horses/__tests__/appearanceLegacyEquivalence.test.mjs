@@ -583,11 +583,23 @@ describe('records that are not comparable or not current', () => {
 });
 
 describe('the harness catches a real disagreement', () => {
-  it('a spelling the live engine misreads (lp/LP) is an unexpected mismatch', () => {
+  // Equoria-yew2m, the LP dosage plan Codex approved on 2026-12-29 under Stacey's directive of that day; both authorise
+  // this change. Old contract: the game misread lp/LP, so it was the example here. New: it reads every spelling of LP,
+  // and g/G, which it still misreads, is the example.
+  it('the live engine reads lp/LP as one copy of LP, like the molecular side', () => {
     const result = compare({ LP_LeopardComplex: 'lp/LP' });
     expect(channel(result, 'leopardComplexPresent')).toMatchObject({
+      outcome: 'match',
+      legacy: true,
+      molecular: true,
+    });
+  });
+
+  it('a spelling the live engine misreads (g/G) is an unexpected mismatch', () => {
+    const result = compare({ G_Gray: 'g/G' });
+    expect(channel(result, 'grayPresent')).toMatchObject({
       outcome: 'unexpectedMismatch',
-      rule: 'leopardComplexPresent',
+      rule: 'grayPresent',
       legacy: false,
       molecular: true,
     });

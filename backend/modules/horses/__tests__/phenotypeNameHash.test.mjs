@@ -14,11 +14,10 @@ import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import {
   calculatePhenotype,
   calculateBreedPhenotype,
-  appaloosaPatternNames,
-  appaloosaMinimalNames,
   greyColorNames,
 } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { elevenNames } from './leopardSpellings.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedsDir = join(here, '..', '..', '..', 'data', 'breeds');
@@ -43,21 +42,23 @@ function rollBreed(fileName, seed) {
 describe('names picked from the genotype hash (Equoria-mgw17)', () => {
   it('names every Appaloosa pattern for an LP + PATN1 breed', () => {
     const { names } = rollBreed('AraAppaloosa.txt', 20261211);
-    for (const name of appaloosaPatternNames) {
-      expect(names.get(name) ?? 0).toBeGreaterThan(0);
-    }
-    for (const name of appaloosaMinimalNames) {
+    // Equoria-yew2m: the two lists are gone from the game, so the eleven names are written out by hand.
+    for (const name of elevenNames) {
       expect(names.get(name) ?? 0).toBeGreaterThan(0);
     }
     // Q-DESK-1252 (Equoria-2shnm; it authorises changing this check). Old contract: the hash spread the
     // patterned names, none above 40 in 100. New: the genes do. Of the 86 leopards in 100, 70 have one
     // LP copy and 16 two, and 85 in 100 have PATN1.
+    // Equoria-yew2m, the LP dosage plan Codex approved on 2026-12-29 (D1; it authorises the Snowcap number). Old
+    // contract: 70 in 100 of two copies without PATN1. New: 60, as Blanket has for one copy.
+    // Equoria-yew2m, the LP dosage plan Codex approved on 2026-12-29 (D1; it authorises the Snowcap number). Old
+    // contract: 70 in 100 of two copies without PATN1. New: 60, as Blanket has for one copy.
     const share = name => ((names.get(name) ?? 0) / rolls) * 100;
     for (const [name, percent] of [
       ['Leopard', 70 * (0.85 * 0.8 + 0.15 * 0.05)],
       ['Blanket', 70 * (0.85 * 0.15 + 0.15 * 0.6)],
       ['Fewspot Leopard', 16 * (0.85 * 0.8 + 0.15 * 0.05)],
-      ['Snowcap', 16 * (0.85 * 0.15 + 0.15 * 0.7)],
+      ['Snowcap', 16 * (0.85 * 0.15 + 0.15 * 0.6)],
     ]) {
       expect([name, Math.abs(share(name) - percent) < 1.5]).toEqual([name, true]);
     }

@@ -25,7 +25,9 @@ const stamp = `s3audit_${Date.now()}`;
 const bay = { ...genericDefaults, E_Extension: 'E/e', A_Agouti: 'A/a' };
 const edenWhiteChestnut = { ...bay, E_Extension: 'e/e', EDXW: 'EDXW1/n' };
 const pearlSlotCream = { ...bay, Cr_Cream: 'n/n', Prl_Pearl: 'cr/prl' };
-const misspelledLeopard = { ...bay, LP_LeopardComplex: 'lp/LP' };
+// Equoria-yew2m, the LP dosage plan Codex approved on 2026-12-29 under Stacey's directive of that day; both authorise
+// this change. Old contract: lp/LP was the spelling the game misreads. New: the game reads it, and g/G is the example.
+const misspelledGray = { ...bay, G_Gray: 'g/G' };
 const ids = {};
 
 async function horseWith(label, sex, colorGenotype, appearanceGenome) {
@@ -65,7 +67,7 @@ beforeAll(async () => {
   await horseWith('matching', 'Mare', bay, buildAppearanceGenomeRecord(bay, 'Mare'));
   await horseWith('edxw', 'Stallion', edenWhiteChestnut, buildAppearanceGenomeRecord(edenWhiteChestnut, 'Stallion'));
   await horseWith('pearlCream', 'Mare', pearlSlotCream, buildAppearanceGenomeRecord(pearlSlotCream, 'Mare'));
-  await horseWith('mismatch', 'Mare', misspelledLeopard, buildAppearanceGenomeRecord(misspelledLeopard, 'Mare'));
+  await horseWith('mismatch', 'Mare', misspelledGray, buildAppearanceGenomeRecord(misspelledGray, 'Mare'));
   await horseWith('missing', 'Mare', bay, null);
   await horseWith('stale', 'Mare', bay, buildAppearanceGenomeRecord({ ...bay, A_Agouti: 'a/a' }, 'Mare'));
   await horseWith('unreadable', 'Colt', bay, { recordVersion: 99 });
@@ -94,7 +96,7 @@ describe('audit-appearance-genome-equivalence', () => {
         edxwActsAsExtension: { horses: 1, horseIds: [ids.edxw] },
         pearlSlotCreamUnreadByLiveEngine: { horses: 1, horseIds: [ids.pearlCream] },
       },
-      unexpectedMismatches: { leopardComplexPresent: { horses: 1, horseIds: [ids.mismatch] } },
+      unexpectedMismatches: { grayPresent: { horses: 1, horseIds: [ids.mismatch] } },
       rejectedIds: {
         missing: [ids.missing],
         stale: [ids.stale],

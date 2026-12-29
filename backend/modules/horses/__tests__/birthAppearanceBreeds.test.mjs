@@ -147,7 +147,9 @@ describe.each(breeds)('%s', breedName => {
       );
       // The lean takes no roll, so today's game must give exactly the same one.
       const today = calculateBreedPhenotype(genes, profile, seededRng(1), parents);
-      expect(birth.phenotype.familyWhite).toBe(today.familyWhite);
+      // Equoria-yew2m (R2 of the approved LP dosage plan): the lean is in the versioned record. A coat with a pattern
+      // always has the record, so a horse without one leans neither way.
+      expect(birth.phenotype.leopardFamily?.familyWhite ?? 0).toBe(today.leopardFamily?.familyWhite ?? 0);
       const { colorName, isAppaloosa, isGrey } = birth.phenotype;
       expect([isAppaloosa, isGrey]).toEqual([today.isAppaloosa, today.isGrey]);
       if (!isAppaloosa || isGrey) {
