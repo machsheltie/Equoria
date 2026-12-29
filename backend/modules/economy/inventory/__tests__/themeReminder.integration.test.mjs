@@ -19,7 +19,7 @@ import { runSeasonalThemeParades } from '../../../../services/jobs/seasonalTheme
 const prefix = 'TestFixture-4m2ca2';
 const themeName = `${prefix} Thaw Fair`;
 const uid = () => randomBytes(5).toString('hex');
-const trigger = 'testfixture_4m2ca2_refuse_reminder';
+const trigger = 'testFixture4m2ca2RefuseReminder';
 const monthKeys = ['2038-03', '2038-04', '2039-01'];
 const userIds = [];
 
