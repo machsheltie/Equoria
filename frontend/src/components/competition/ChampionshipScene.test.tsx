@@ -6,6 +6,7 @@
  * is proved in backend/modules/competition/__tests__/championshipScene.integration.test.mjs.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -13,6 +14,8 @@ import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react
 import { MemoryRouter } from 'react-router';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { WhileYouWereGone } from '@/components/hub/WhileYouWereGone';
+import { useEventStream } from '@/hooks/api/useEventStream';
+import { endSession } from '@/lib/sessionEnd';
 import { server } from '@/test/msw/server';
 import type { ChampionshipSceneView } from '@/lib/api/championshipScenes';
 import { ChampionshipScene } from './ChampionshipScene';
@@ -34,11 +37,13 @@ let asked: number;
 let failure: number | null;
 let completedOnboarding: boolean;
 let queryClient: QueryClient;
+/** Who the server says is signed in. */
+let playerId: string;
 
 const rider = { id: 'u-1', username: 'Rider', email: 'r@example.com', completedOnboarding: true };
 
 /** `signedIn`: the profile as a sign-in on this page leaves it, about to be read again. */
-function visit(signedIn?: { user: typeof rider }) {
+function visit(signedIn?: { user: typeof rider }, besides?: ReactNode) {
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   if (signedIn) {
     queryClient.setQueryData(['profile'], signedIn);
@@ -50,6 +55,7 @@ function visit(signedIn?: { user: typeof rider }) {
         <MemoryRouter>
           <WhileYouWereGone />
           <ChampionshipScene />
+          {besides}
         </MemoryRouter>
       </AuthProvider>
     </QueryClientProvider>
@@ -58,6 +64,13 @@ function visit(signedIn?: { user: typeof rider }) {
 
 const theScene = () => screen.findByRole('dialog', { name: /Moonflower|Juniper/ });
 const settled = () => waitFor(() => expect(queryClient.isFetching()).toBe(0));
+/** Every save the page has started, one still under way too. */
+const savesStarted = () => queryClient.getMutationCache().getAll().length;
+/** The last save is over, so its wait no longer holds a press back. */
+const takesPresses = async () => {
+  await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled());
+};
 
 beforeEach(() => {
   waiting = [win(1, 'Moonflower')];
@@ -65,13 +78,14 @@ beforeEach(() => {
   asked = 0;
   failure = null;
   completedOnboarding = true;
+  playerId = 'u-1';
   localStorage.clear();
   server.use(
     http.get(`${base}/api/v1/auth/profile`, () =>
       HttpResponse.json({
         data: {
           user: {
-            id: 'u-1',
+            id: playerId,
             username: 'Rider',
             email: 'r@example.com',
             completedOnboarding,
@@ -179,7 +193,9 @@ describe('ChampionshipScene', () => {
     await theScene();
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.getByRole('dialog')).toHaveAccessibleName('Juniper'));
+    await takesPresses();
     fireEvent.keyDown(document, { key: 'Escape', repeat: true });
+    expect(savesStarted()).toBe(1);
     await settled();
     expect(marked).toEqual([1]);
     expect(screen.getByRole('dialog')).toHaveAccessibleName('Juniper');
@@ -291,7 +307,9 @@ describe('ChampionshipScene', () => {
     const button = screen.getByRole('button', { name: 'Continue' });
     fireEvent.click(button, { detail: 1 });
     await waitFor(() => expect(screen.getByRole('dialog')).toHaveAccessibleName('Juniper'));
+    await takesPresses();
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }), { detail: 2 });
+    expect(savesStarted()).toBe(1);
     await settled();
     expect(marked).toEqual([1]);
     expect(screen.getByRole('dialog')).toHaveAccessibleName('Juniper');
@@ -339,6 +357,42 @@ describe('ChampionshipScene', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(marked).toEqual([1]);
     clock.mockRestore();
+  });
+
+  it("does not hold the next player's button for a save the last one left unanswered", async () => {
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.post(
+        `${base}/api/v1/championship-scenes/1/seen`,
+        async () => {
+          await held;
+          return HttpResponse.json({ success: true, data: { horseId: 1 } });
+        },
+        { once: true }
+      )
+    );
+    const page = visit();
+    await theScene();
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled());
+
+    // The sign-in ends in another tab, and another player signs in on this page.
+    playerId = 'u-2';
+    waiting = [win(2, 'Juniper')];
+    await act(async () => endSession(queryClient, 'signed-out-elsewhere'));
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveAccessibleName('Juniper'));
+    answer();
+    await settled();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(marked).toEqual([2]);
+
+    page.unmount();
+    endSession(queryClient, 'expired'); // the next test's page starts with nobody
   });
 
   it('lets the player go when the horse no longer exists', async () => {
@@ -496,5 +550,162 @@ describe('what the scene asks of the server', () => {
     await profileAgain();
     expect(await theScene()).toHaveAccessibleName('Juniper');
     expect(asked).toBe(3);
+  });
+
+  it('is not misled by a list asked for before a win and answered after the profile told of it', async () => {
+    waiting = [];
+    visit();
+    await pageReady();
+    // The player returns to the tab: the list is read, and its answer is slow.
+    let answer = () => {};
+    server.use(
+      http.get(
+        `${base}/api/v1/championship-scenes`,
+        async () => {
+          asked += 1;
+          const scenes = waiting;
+          await new Promise<void>((resolve) => {
+            answer = resolve;
+          });
+          return HttpResponse.json({ success: true, data: { scenes } });
+        },
+        { once: true }
+      )
+    );
+    fireEvent(window, new Event('visibilitychange'));
+    await waitFor(() => expect(asked).toBe(1));
+
+    waiting = [win(1, 'Moonflower')];
+    await profileAgain();
+    answer();
+    expect(await theScene()).toHaveAccessibleName('Moonflower');
+    await settled();
+    expect(asked).toBe(2);
+  });
+
+  it('does not ask once more when that list has come again before the page is drawn', async () => {
+    waiting = [];
+    visit();
+    await pageReady();
+    let answer = () => {};
+    server.use(
+      http.get(
+        `${base}/api/v1/championship-scenes`,
+        async () => {
+          asked += 1;
+          await new Promise<void>((resolve) => {
+            answer = resolve;
+          });
+          return HttpResponse.json({ success: true, data: { scenes: [] } });
+        },
+        { once: true }
+      )
+    );
+    fireEvent(window, new Event('visibilitychange'));
+    await waitFor(() => expect(asked).toBe(1));
+
+    waiting = [win(1, 'Moonflower')];
+    // Inside one act nothing is drawn until its end: the profile's yes and the list come together.
+    await act(async () => {
+      await profileAgain();
+      answer();
+      await vi.waitFor(() => expect(asked).toBe(2));
+      await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    });
+    expect(await theScene()).toHaveAccessibleName('Moonflower');
+    await settled();
+    expect(asked).toBe(2);
+  });
+
+  it('shows a win the profile told of while the scene before it was open', async () => {
+    visit();
+    await theScene();
+    await settled();
+    waiting = [win(1, 'Moonflower'), win(2, 'Juniper')];
+    await profileAgain();
+    expect(asked).toBe(1);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveAccessibleName('Juniper'));
+    await settled();
+    expect(asked).toBe(2);
+  });
+
+  it('shows a win that only a list still under way at the save would have told of', async () => {
+    visit();
+    await theScene();
+    await settled();
+    let answer = () => {};
+    server.use(
+      http.get(
+        `${base}/api/v1/championship-scenes`,
+        async () => {
+          asked += 1;
+          await new Promise<void>((resolve) => {
+            answer = resolve;
+          });
+          return HttpResponse.json({ success: true, data: { scenes: [] } });
+        },
+        { once: true }
+      )
+    );
+    // The player returns to the tab; no live event told this page of the second win.
+    waiting = [win(1, 'Moonflower'), win(2, 'Juniper')];
+    fireEvent(window, new Event('visibilitychange'));
+    await waitFor(() => expect(asked).toBe(2));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(marked).toEqual([1]));
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveAccessibleName('Juniper'));
+    answer();
+    await settled();
+    expect(asked).toBe(3);
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('Juniper');
+  });
+});
+
+/** The browser's live connection, driven by hand; the server's half is proved in the backend. */
+class LiveConnection extends EventTarget {
+  static last: LiveConnection;
+  readyState = 1;
+  onmessage = null;
+  constructor() {
+    super();
+    LiveConnection.last = this;
+  }
+  close() {}
+}
+
+describe('a win that settles while the player stays on the page', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function LiveUpdates() {
+    useEventStream({ playerId: 'u-1' });
+    return null;
+  }
+  const hear = () =>
+    act(async () => {
+      LiveConnection.last.dispatchEvent(new Event('competitionPlacement'));
+    });
+
+  it('opens when the live event of the settled show comes, not at the one of the placing', async () => {
+    vi.stubGlobal('EventSource', LiveConnection);
+    waiting = [];
+    visit(undefined, <LiveUpdates />);
+    await waitFor(() => expect(queryClient.getQueryData(['profile'])).toBeDefined());
+    await settled();
+
+    // The placing is paid; the show still owes the others, so nothing waits yet.
+    await hear();
+    await settled();
+    expect(asked).toBe(0);
+
+    waiting = [win(1, 'Moonflower')];
+    await hear();
+    expect(await theScene()).toHaveAccessibleName('Moonflower');
+    await settled();
+    expect(asked).toBe(1);
   });
 });
