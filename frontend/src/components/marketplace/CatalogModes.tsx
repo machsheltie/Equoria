@@ -1,13 +1,10 @@
 /** The Sale Catalog's four choices: All offers, For sale, At stud, All horses (Q-DESK-1251 A). */
+import type { ChangeSearch } from '@/hooks/useCatalogSearch';
 import type { MarketplaceSearchFilters } from '@/lib/api-client';
 import { catalogModeOf, catalogModes, withCatalogMode } from '@/lib/utils/saleCatalogFilters';
 import './saleCatalog.css';
 
-/** Changes the search. Each part changes the search as it is now, not as it was drawn. */
-export type ChangeSearch = (
-  change: (before: MarketplaceSearchFilters) => MarketplaceSearchFilters
-) => void;
-
+/** Both from `useCatalogSearch`, which every part of the catalog shares. */
 export interface CatalogPartProps {
   filters: MarketplaceSearchFilters;
   onChange: ChangeSearch;

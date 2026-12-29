@@ -8,6 +8,7 @@
 import { useEffect, useRef } from 'react';
 import type { useSaleCatalog } from '@/hooks/api/useMarketplace';
 import type { MarketplaceSearchFilters, MarketplaceSearchHorse } from '@/lib/api-client';
+import { actionMessageFor } from '@/lib/http/actionMessage';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { defaultMarketplaceFilters } from '@/lib/utils/marketplaceSearchParams';
 import { catalogModeOf } from '@/lib/utils/saleCatalogFilters';
@@ -49,7 +50,7 @@ export function CatalogBook({
   onOpenListings,
   onOpenSalesBook,
 }: CatalogBookProps) {
-  const { data, isError, error, isPlaceholderData, refetch } = catalog;
+  const { data, isError, error, failureReason, isPlaceholderData, refetch } = catalog;
   const count = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const hasTurned = useRef(false);
@@ -72,13 +73,21 @@ export function CatalogBook({
     if (heading && heading.getBoundingClientRect().top < 0) heading.scrollIntoView();
   }, [data, isPlaceholderData]);
 
+  // A search with no page of its own says what is wrong at the first failure. It is tried
+  // again a few times, and the horses of another page must not stand under it meanwhile.
+  const hasOwnPage = data !== undefined && !isPlaceholderData;
+  const trouble = isError ? error : hasOwnPage ? null : failureReason;
   // An empty page says nothing about the search that is being read now.
-  const isStale = isPlaceholderData && total === 0;
-  const isRead = data !== undefined && !isError && !isPastEnd && !isStale;
+  const isStale = total === 0 && !hasOwnPage;
+  const isRead =
+    data !== undefined &&
+    !isPastEnd &&
+    !isStale &&
+    !(trouble && (isPlaceholderData || total === 0));
   const countWords = `${total.toLocaleString('en-US')} ${total === 1 ? 'horse' : 'horses'}`;
-  const spoken = isError
+  const spoken = trouble
     ? ''
-    : !isRead
+    : !isRead || isPlaceholderData
       ? 'Looking for horses…'
       : total === 0
         ? countWords
@@ -125,14 +134,15 @@ export function CatalogBook({
           </div>
         </div>
 
-        {isError ? (
-          <BookTrouble error={error} onRetry={() => void refetch()} />
-        ) : !isRead ? (
-          <div className="catalog-book__blank" aria-hidden="true">
-            {blankRows.map((each) => (
-              <span key={each} className="catalog-book__blank-row" />
-            ))}
-          </div>
+        {trouble && <BookTrouble error={trouble} onRetry={() => void refetch()} />}
+        {!isRead ? (
+          !trouble && (
+            <div className="catalog-book__blank" aria-hidden="true">
+              {blankRows.map((each) => (
+                <span key={each} className="catalog-book__blank-row" />
+              ))}
+            </div>
+          )
         ) : total === 0 ? (
           <p className="catalog-book__none">
             No horses match. Change a filter or clear the search.
@@ -172,9 +182,14 @@ export function CatalogBook({
   );
 }
 
+/** An address can hold a filter the server does not take, such as an age of 99,999. */
+const refusedSearch = 'The catalog cannot look for that. Change a filter or clear the search.';
+
 /** A search that failed is never shown as an empty book. */
 function BookTrouble({ error, onRetry }: { error: unknown; onRetry: () => void }) {
-  const { title, message, retryable } = userMessageFor(error);
+  const { title: usualTitle, retryable } = userMessageFor(error);
+  const message = actionMessageFor(error, { 400: refusedSearch });
+  const title = message === refusedSearch ? 'This search does not work' : usualTitle;
   return (
     <div className="catalog-book__trouble" role="alert">
       {title && <h3 className="catalog-book__trouble-title">{title}</h3>}

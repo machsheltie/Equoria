@@ -29,6 +29,10 @@ export function catalogModeOf({ forSale, atStud }: MarketplaceSearchFilters): Ca
   return atStud ? 'atStud' : 'allHorses';
 }
 
+/** A number as a box shows it, and back. An empty box is no filter. */
+export const textOf = (value: number | undefined) => (value === undefined ? '' : String(value));
+export const wholeOf = (text: string) => (text === '' ? undefined : Number(text));
+
 /** The limit in the strip's price box. None when All offers has two different limits. */
 export function priceCapOf(filters: MarketplaceSearchFilters): number | undefined {
   const { forSale, atStud, maxPrice, maxStudFee } = filters;

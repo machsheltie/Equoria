@@ -460,6 +460,12 @@
   border-top: 2px solid var(--sale-rule-strong);
 }
 
+/* The horses that were read before stay under it. */
+.catalog-book__trouble:not(:last-child) {
+  min-height: 0;
+  padding-block: 0.75rem 0;
+}
+
 .catalog-book__trouble > * {
   margin: 0 0 0.75rem;
 }

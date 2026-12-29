@@ -52,6 +52,11 @@ export function useSaleCatalog(filters: MarketplaceSearchFilters) {
     queryFn: () => horseMarketplaceApi.search(filters, catalogPageSize),
     placeholderData: keepPreviousData,
     staleTime: 60_000,
+    // Offline this read fails, so the catalog can say so with Try again. The default
+    // networkMode 'online' pauses it instead: no data, no error. With 'always' the read
+    // is made again by itself only when asked: once the connection is back.
+    networkMode: 'always',
+    refetchOnReconnect: true,
   });
 }
 
@@ -62,6 +67,9 @@ export function useCoatColors() {
     queryKey: ['coat-colors'],
     queryFn: () => horseMarketplaceApi.coatColors(),
     staleTime: Infinity,
+    // Offline: as in useSaleCatalog.
+    networkMode: 'always',
+    refetchOnReconnect: true,
   });
 }
 

@@ -11,7 +11,7 @@ import { CatalogBook } from '../CatalogBook';
 import { CatalogModes } from '../CatalogModes';
 import { CatalogSearch } from '../CatalogSearch';
 import { useSaleCatalog } from '@/hooks/api/useMarketplace';
-import { useMarketplaceSearchParams } from '@/hooks/useMarketplaceSearchParams';
+import { useCatalogSearch } from '@/hooks/useCatalogSearch';
 import type { MarketplaceSearchHorse } from '@/lib/api-client';
 import { server } from '@/test/msw/server';
 
@@ -87,17 +87,17 @@ export function answerSearch(answer: Answer | ((query: URLSearchParams) => Answe
 const noStars: ReadonlySet<number> = new Set();
 
 function Catalog() {
-  const [filters, setFilters] = useMarketplaceSearchParams();
+  const { filters, onChange, boxes } = useCatalogSearch();
   const catalog = useSaleCatalog(filters);
   const [chosenId, setChosenId] = useState<number>();
   const [starredIds, setStarredIds] = useState(noStars);
   return (
     <>
-      <CatalogModes filters={filters} onChange={setFilters} />
-      <CatalogSearch filters={filters} onChange={setFilters} />
+      <CatalogModes filters={filters} onChange={onChange} />
+      <CatalogSearch filters={filters} onChange={onChange} boxes={boxes} />
       <CatalogBook
         filters={filters}
-        onChange={setFilters}
+        onChange={onChange}
         catalog={catalog}
         chosenId={chosenId}
         onChoose={({ id }) => setChosenId(id)}

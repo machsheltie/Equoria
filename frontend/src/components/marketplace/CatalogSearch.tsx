@@ -5,19 +5,12 @@
  */
 import { useRef, useState } from 'react';
 import { useBreeds } from '@/hooks/api/useBreeds';
-import { useTypedFilter } from '@/hooks/useTypedFilter';
-import {
-  catalogModeOf,
-  findTextOf,
-  priceCapOf,
-  withFindText,
-  withPriceCap,
-  type CatalogMode,
-} from '@/lib/utils/saleCatalogFilters';
+import type { CatalogBoxes } from '@/hooks/useCatalogSearch';
+import { catalogModeOf, textOf, wholeOf, type CatalogMode } from '@/lib/utils/saleCatalogFilters';
 import type { CatalogPartProps } from './CatalogModes';
 import { CatalogSelect, withChosen } from './CatalogSelect';
 import { FilterChips } from './FilterChips';
-import { digitsOf, longestPrice, MoreFilters, textOf, wholeOf } from './MoreFilters';
+import { digitsOf, longestPrice, MoreFilters } from './MoreFilters';
 import './saleCatalog.css';
 
 /** The longest text the server reads in this box. */
@@ -37,7 +30,12 @@ const capWords: Partial<Record<CatalogMode, string>> = {
   atStud: 'Max fee',
 };
 
-export function CatalogSearch({ filters, onChange }: CatalogPartProps) {
+interface CatalogSearchProps extends CatalogPartProps {
+  boxes: CatalogBoxes;
+}
+
+export function CatalogSearch({ filters, onChange, boxes }: CatalogSearchProps) {
+  const { find, cap } = boxes;
   const [isRefining, setRefining] = useState(false);
   const moreFilters = useRef<HTMLButtonElement>(null);
   const breeds = useBreeds();
@@ -47,13 +45,7 @@ export function CatalogSearch({ filters, onChange }: CatalogPartProps) {
     ...(breeds.data ?? []).map(({ id, name }) => ({ value: String(id), label: name })),
   ];
 
-  const find = useTypedFilter(findTextOf(filters), (text) =>
-    onChange((before) => withFindText(before, text))
-  );
   const capWord = capWords[catalogModeOf(filters)];
-  const cap = useTypedFilter(textOf(priceCapOf(filters)), (text) =>
-    onChange((before) => withPriceCap(before, wholeOf(text)))
-  );
 
   return (
     <div className="catalog-search">
@@ -72,7 +64,7 @@ export function CatalogSearch({ filters, onChange }: CatalogPartProps) {
             maxLength={longestFind}
             autoComplete="off"
             value={find.value}
-            onChange={(event) => find.setText(event.target.value)}
+            onChange={(event) => find.onType(event.target.value)}
             onBlur={find.onBlur}
             onKeyDown={find.onKeyDown}
           />
@@ -101,7 +93,7 @@ export function CatalogSearch({ filters, onChange }: CatalogPartProps) {
               placeholder={`${capWord} · EQ`}
               autoComplete="off"
               value={cap.value}
-              onChange={(event) => cap.setText(digitsOf(event.target.value, longestPrice))}
+              onChange={(event) => cap.onType(digitsOf(event.target.value, longestPrice))}
               onBlur={cap.onBlur}
               onKeyDown={cap.onKeyDown}
             />

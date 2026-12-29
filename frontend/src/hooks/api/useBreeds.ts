@@ -95,5 +95,8 @@ export function useBreeds() {
     queryFn: fetchBreeds,
     staleTime: 10 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
+    // Offline: as in useSaleCatalog (useMarketplace.ts).
+    networkMode: 'always',
+    refetchOnReconnect: true,
   });
 }

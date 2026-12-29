@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dialog';
 import { useCoatColors } from '@/hooks/api/useMarketplace';
 import type { MarketplaceSearchFilters } from '@/lib/api-client';
+import { textOf, wholeOf } from '@/lib/utils/saleCatalogFilters';
 import type { CatalogPartProps } from './CatalogModes';
 import { CatalogSelect, withChosen } from './CatalogSelect';
 
@@ -26,8 +27,6 @@ export const digitsOf = (text: string, longest: number) =>
     .replace(/\D/g, '')
     .replace(/^0+(?=\d)/, '')
     .slice(0, longest);
-export const textOf = (value: number | undefined) => (value === undefined ? '' : String(value));
-export const wholeOf = (text: string) => (text === '' ? undefined : Number(text));
 
 const sale = [
   { key: 'minPrice', label: 'Min. sale price EQ', longest: longestPrice },
@@ -47,6 +46,9 @@ const accessOptions = [
   { value: 'public', label: 'Public' },
   { value: 'private', label: 'Private' },
 ];
+
+type NumberKey = (typeof sale | typeof stud | typeof ages)[number]['key'];
+type Draft = Partial<Record<NumberKey | 'studMode' | 'color', string>>;
 
 interface MoreFiltersProps extends CatalogPartProps {
   open: boolean;
@@ -85,11 +87,13 @@ export function MoreFilters({ open, onClose, ...search }: MoreFiltersProps) {
 function RefineForm({ filters, onChange, onClose }: Omit<MoreFiltersProps, 'open'>) {
   const id = useId();
   const fields = [...(filters.forSale ? sale : []), ...(filters.atStud ? stud : []), ...ages];
-  const [draft, setDraft] = useState(() => ({
-    numbers: Object.fromEntries(fields.map(({ key }) => [key, textOf(filters[key])])),
-    studMode: filters.studMode ?? '',
-    color: filters.color ?? '',
-  }));
+  // Only what the player changed here: the rest stays as the search has it, also when
+  // the last words typed in the strip reach the search after this window opened.
+  const [draft, setDraft] = useState<Draft>({});
+  const write = (key: keyof Draft, value: string) =>
+    setDraft((before) => ({ ...before, [key]: value }));
+  const studMode = draft.studMode ?? filters.studMode ?? '';
+  const color = draft.color ?? filters.color ?? '';
   const colors = useCoatColors();
   const colorOptions = [
     { value: '', label: 'Any color' },
@@ -101,11 +105,16 @@ function RefineForm({ filters, onChange, onClose }: Omit<MoreFiltersProps, 'open
     onClose();
     onChange((before) => ({
       ...before,
-      ...Object.fromEntries(fields.map(({ key }) => [key, wholeOf(draft.numbers[key])])),
-      ...(filters.atStud && {
+      ...Object.fromEntries(
+        fields.flatMap(({ key }) => {
+          const typed = draft[key];
+          return typed === undefined ? [] : [[key, wholeOf(typed)]];
+        })
+      ),
+      ...(draft.studMode !== undefined && {
         studMode: (draft.studMode || undefined) as MarketplaceSearchFilters['studMode'],
       }),
-      color: draft.color || undefined,
+      ...(draft.color !== undefined && { color: draft.color || undefined }),
       page: 1,
     }));
   };
@@ -121,14 +130,8 @@ function RefineForm({ filters, onChange, onClose }: Omit<MoreFiltersProps, 'open
               inputMode="numeric"
               className="catalog-refine__box"
               autoComplete="off"
-              value={draft.numbers[key]}
-              onChange={(event) => {
-                const typed = digitsOf(event.target.value, longest);
-                setDraft((before) => ({
-                  ...before,
-                  numbers: { ...before.numbers, [key]: typed },
-                }));
-              }}
+              value={draft[key] ?? textOf(filters[key])}
+              onChange={(event) => write(key, digitsOf(event.target.value, longest))}
             />
           </label>
         ))}
@@ -138,9 +141,9 @@ function RefineForm({ filters, onChange, onClose }: Omit<MoreFiltersProps, 'open
           <label htmlFor={`${id}-access`}>Stud availability</label>
           <CatalogSelect
             id={`${id}-access`}
-            value={draft.studMode}
+            value={studMode}
             options={accessOptions}
-            onChange={(studMode) => setDraft((before) => ({ ...before, studMode }))}
+            onChange={(value) => write('studMode', value)}
           />
         </div>
       )}
@@ -148,9 +151,9 @@ function RefineForm({ filters, onChange, onClose }: Omit<MoreFiltersProps, 'open
         <label htmlFor={`${id}-color`}>Coat color</label>
         <CatalogSelect
           id={`${id}-color`}
-          value={draft.color}
-          options={withChosen(colorOptions, draft.color, draft.color)}
-          onChange={(color) => setDraft((before) => ({ ...before, color }))}
+          value={color}
+          options={withChosen(colorOptions, color, color)}
+          onChange={(value) => write('color', value)}
         />
       </div>
       {colors.isError && (
