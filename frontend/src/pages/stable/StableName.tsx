@@ -7,9 +7,12 @@
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { stableNameMaxLength } from '@/constants/profileTextLimits';
 import { useUpdateProfile } from '@/hooks/useAuth';
+import { useLimitedText } from '@/hooks/useLimitedText';
 import { actionMessageFor, saveStableNameRefused } from '@/lib/http/actionMessage';
-import { stableNameMaxLength, stableNameSchema } from '@/lib/validation-schemas';
+import { stableNameCount } from '@/lib/utils/textLength';
+import { stableNameSchema } from '@/lib/validation-schemas';
 
 /** Long names step down in size instead of being cut. */
 function nameLength(name: string) {
@@ -33,6 +36,16 @@ function StableNameForm({ current, onDone }: { current: string; onDone: () => vo
   // A second press lands before the page knows the first is on its way.
   const isSending = useRef(false);
   const messageId = useId();
+  const box = useLimitedText(
+    draft,
+    (text) => {
+      setDraft(text);
+      setProblem(null);
+      if (isError) reset();
+    },
+    stableNameMaxLength,
+    stableNameCount
+  );
 
   const message =
     problem ??
@@ -91,14 +104,9 @@ function StableNameForm({ current, onDone }: { current: string; onDone: () => vo
         aria-describedby={message ? messageId : undefined}
         placeholder="Stable name"
         autoComplete="off"
-        maxLength={stableNameMaxLength}
         readOnly={isPending}
         value={draft}
-        onChange={(event) => {
-          setDraft(event.target.value);
-          setProblem(null);
-          if (isError) reset();
-        }}
+        {...box}
       />
       <span className="stable-plate__choices">
         <Button type="submit" size="sm" pending={isPending}>
