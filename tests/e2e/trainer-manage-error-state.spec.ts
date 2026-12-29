@@ -48,10 +48,17 @@ test.describe('Trainers Manage tab — error state (Equoria-u96fm)', () => {
     await page.goto('/trainers', { waitUntil: 'domcontentloaded' });
     await expect(page.getByText('Trainer Academy').first()).toBeVisible({ timeout: 20_000 });
     await firstReadOk;
+    // includeHidden: a page merely hidden while the next one loads is still
+    // mounted, and still holds the saved list.
+    const pageHeading = page.getByRole('heading', { name: 'Trainer Academy', includeHidden: true });
+    await expect(pageHeading).toBeVisible();
 
     try {
       await page.getByTestId('coins-display').click();
       await expect(page).toHaveURL(/\/bank$/);
+      // The address changes before the Vault's code has loaded. Until the
+      // trainers page has left, the saved list is in use and cannot expire.
+      await expect(pageHeading).toHaveCount(0);
       await page.clock.fastForward('06:00');
       await context.setOffline(true);
       await page.goBack();
