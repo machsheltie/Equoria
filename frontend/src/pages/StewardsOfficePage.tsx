@@ -67,10 +67,12 @@ export default function StewardsOfficePage() {
 
   return (
     // On a narrow screen every button in the Office may wrap: with large text a
-    // one-line label is wider than the page.
+    // one-line label is wider than the page. So may one long word, above all a
+    // username (30 letters, no space): without this it pushes the page sideways.
+    // The trait table keeps whole words and scrolls in its own box.
     <PageContainer
       variant="content"
-      className="pb-12 max-sm:[&_button]:h-auto max-sm:[&_button]:min-h-11 max-sm:[&_button]:whitespace-normal max-sm:[&_button]:text-balance"
+      className="pb-12 max-sm:[overflow-wrap:anywhere] max-sm:[&_table]:[overflow-wrap:normal] max-sm:[&_button]:h-auto max-sm:[&_button]:min-h-11 max-sm:[&_button]:whitespace-normal max-sm:[&_button]:text-balance"
       data-testid="stewards-office"
     >
       <header className="mb-8">
