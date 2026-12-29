@@ -339,6 +339,89 @@ describe.each(Object.keys(kinds))('an unpaid %s keeps the day the page named', n
       await logRun(prefix, week2.startedAt);
     }
   }, 60_000);
+
+  // Equoria-mcazm. Joined, outages that meet can give back other weeks than each did alone, and the
+  // page counted with every one of them while it stood.
+  describe('time given back in parts that meet', () => {
+    /** Given back at hour 13 of the noon each outage ended. */
+    const givenBackAt = (n, day) => time(n, day, 13);
+    const part = (life, from, to, at = givenBackAt(...to)) =>
+      life.act(at, () => giveBack(time(...from, 12), time(...to, 12)));
+
+    /** Told on May 10; down May 13 to 21; a run on May 22; down May 21 to 26, over a Sunday. */
+    async function twoThatMeet() {
+      const life = await lifeOf(name);
+      await life.settle(sunday(1));
+      const first = await part(life, [1, 3], [2, 4]);
+      await life.settle(time(2, 5, 0, 17));
+      expect(await life.dayAt(time(2, 5, 12))).toBe(saturday(2));
+      const second = await part(life, [2, 4], [3, 2]);
+      expect(await life.dayAt(time(3, 2, 14))).toBe('2026-05-30');
+      return { life, first, second };
+    }
+
+    it('two: nobody leaves before the day named after the second', async () => {
+      const { life } = await twoThatMeet();
+      await life.settle(time(3, 3, 0, 17));
+      expect([await life.isHere(), await life.dayAt(time(3, 3, 12))]).toEqual([true, '2026-05-30']);
+      await life.expectLeavesOnSunday(4, 4);
+    }, 90_000);
+
+    it.each(['first', 'second'])(
+      'two, and the %s is undone: the same',
+      async undone => {
+        const parts = await twoThatMeet();
+        const { life } = parts;
+        await life.act(time(3, 2, 15), () => undo(parts[undone]));
+        await life.settle(time(3, 3, 0, 17));
+        expect([await life.isHere(), await life.dayAt(time(3, 3, 12))]).toEqual([true, '2026-05-30']);
+        await life.expectLeavesOnSunday(4, 4);
+      },
+      90_000,
+    );
+
+    it('three: the day named while only two stood holds after the third', async () => {
+      const life = await lifeOf(name);
+      await life.settle(sunday(1));
+      await part(life, [1, 3], [1, 6]);
+      await part(life, [1, 6], [3, 5]);
+      await life.settle(time(3, 5, 14));
+      expect(await life.dayAt(time(3, 5, 15))).toBe(saturday(3));
+      await part(life, [3, 5], [4, 1]);
+      expect(await life.dayAt(time(4, 1, 14))).toBe(saturday(4));
+
+      await life.settle(time(4, 2, 0, 17));
+      expect([await life.isHere(), await life.dayAt(time(4, 2, 12))]).toEqual([true, saturday(4)]);
+      await life.expectLeavesOnSunday(5, 5);
+    }, 90_000);
+
+    it('an undone one that began where two others meet changes nothing for those two', async () => {
+      const life = await lifeOf(name);
+      await life.settle(sunday(1));
+      const at = minute => time(4, 1, 13, minute);
+      const first = await part(life, [1, 3], [1, 6], at(0));
+      const undone = await part(life, [1, 6], [4, 1], at(1));
+      await life.act(at(2), () => undo(undone));
+      await part(life, [1, 6], [3, 5], at(3));
+      await life.settle(at(4));
+      expect([await life.isHere(), await life.dayAt(at(5))]).toEqual([true, saturday(4)]);
+      await life.act(at(6), () => undo(first));
+
+      await life.settle(time(4, 2, 0, 17));
+      expect([await life.isHere(), await life.dayAt(time(4, 2, 12))]).toEqual([true, saturday(4)]);
+      await life.expectLeavesOnSunday(5, 5);
+    }, 90_000);
+
+    it('two with a day between them give back only what each does alone', async () => {
+      const life = await lifeOf(name);
+      await life.settle(sunday(1));
+      await part(life, [1, 3], [2, 4]);
+      await part(life, [2, 5], [3, 2]);
+      expect(await life.dayAt(time(3, 2, 14))).toBe(saturday(2));
+      await life.settle(time(3, 3, 0, 17));
+      expect(await life.isHere()).toBe(false);
+    }, 90_000);
+  });
 });
 
 describe("the Owner's own payday, short of coins, keeps the day the page named", () => {
