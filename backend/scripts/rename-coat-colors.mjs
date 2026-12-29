@@ -15,7 +15,9 @@
  * A horse without color genes is renamed by name alone.
  * Only names the game produced before this change are touched, so a second run,
  * or a horse with a hand-written color, changes nothing. The phenotype key isGray
- * becomes isGrey (q311: grey everywhere). Each UPDATE is guarded on the phenotype
+ * becomes isGrey (q311: grey everywhere). A leopard pattern name (Snowcap, Leopard ...)
+ * is never changed: those eleven names stayed the same in q309-q316, and a new horse draws
+ * its pattern once and keeps it for life (Q-DESK-1252), so its genes cannot give it back. Each UPDATE is guarded on the phenotype
  * it read, so a row changed since it was read is left alone.
  *
  * Usage (DATABASE_URL in the environment wins over backend/.env):
@@ -25,7 +27,11 @@
 
 import { fileURLToPath } from 'node:url';
 import prisma from '../../packages/database/prismaClient.mjs';
-import { calculatePhenotype } from '../modules/horses/services/phenotypeCalculationService.mjs';
+import {
+  appaloosaMinimalNames,
+  appaloosaPatternNames,
+  calculatePhenotype,
+} from '../modules/horses/services/phenotypeCalculationService.mjs';
 import { familyShadeName, familyShadeNames } from '../modules/horses/services/coatColorNaming.mjs';
 
 /** Every color name the game produced before Equoria-7woyj. */
@@ -170,6 +176,9 @@ const familyFoldNames = new Set(
   Object.values(familyShadeNames).flatMap(shades => Object.values(shades).flat()),
 );
 
+/** Drawn for the horse when it was made, never worked out from its genes again. */
+const leopardPatternNames = new Set([...appaloosaPatternNames, ...appaloosaMinimalNames]);
+
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -198,7 +207,9 @@ export function renamedPhenotype(phenotype, colorGenotype) {
       typeof phenotype.shade === 'string' && phenotype.shade !== 'sealskin'
         ? greySpelling(phenotype.shade)
         : 'standard';
-    if (isPlainObject(colorGenotype) && Object.keys(colorGenotype).length > 0) {
+    if (leopardPatternNames.has(oldName)) {
+      next.shade = oldShade;
+    } else if (isPlainObject(colorGenotype) && Object.keys(colorGenotype).length > 0) {
       // The stored shade stands in for the breed's roll, so a family folds the shade it has.
       const storedShade = new Proxy({}, { get: () => ({ [oldShade]: 1 }) });
       const fresh = calculatePhenotype(colorGenotype, storedShade);

@@ -48,7 +48,7 @@ import prisma from '../../packages/database/prismaClient.mjs';
 import {
   generateGenotype,
   isDefaultSignature,
-  calculatePhenotype,
+  calculateBreedPhenotype,
   generateMarkings,
   buildAppearanceGenomeRecord,
 } from '../modules/horses/index.mjs';
@@ -77,7 +77,8 @@ export { isDefaultSignature };
  */
 export function recoloredStarter(sex, rng = Math.random) {
   const colorGenotype = generateGenotype(null, rng);
-  const baseColor = calculatePhenotype(colorGenotype, null);
+  // Rolled as for any new horse: a leopard starter draws a pattern its genes allow (Q-DESK-1252).
+  const baseColor = calculateBreedPhenotype(colorGenotype, null, rng);
   const markings = generateMarkings(null, baseColor.colorName, rng, colorGenotype, sex);
   return {
     colorGenotype,

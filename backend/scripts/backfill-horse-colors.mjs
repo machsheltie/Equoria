@@ -41,6 +41,23 @@ function hasGenotype(colorGenotype) {
 }
 
 /**
+ * A horse's known parents as the family lean reads them (Q-DESK-1252). Read when the horse's own
+ * turn comes: horses are taken in id order, so a parent without a coat already has the one this
+ * run gave it.
+ */
+async function readParents({ sireId, damId }) {
+  const ids = [sireId, damId].filter(Boolean);
+  if (ids.length === 0) {
+    return null;
+  }
+  const rows = await prisma.$queryRaw`
+    SELECT id, phenotype, "colorGenotype" FROM horses WHERE id = ANY(${ids}::int[])
+  `;
+  const byId = id => rows.find(row => row.id === id) ?? null;
+  return { sire: byId(sireId), dam: byId(damId) };
+}
+
+/**
  * Give a phenotype to every horse without one (optionally only the given ids).
  *
  * The shade is rolled by the breed's shade odds (owner ruling q277, 2026-10-29);
@@ -57,11 +74,12 @@ export async function backfillHorseColors({
   // Prisma's JSON null filter is complex; use raw SQL instead for reliability
   const horses = Array.isArray(horseIds)
     ? await prisma.$queryRaw`
-        SELECT id, sex, "breedId", "colorGenotype" FROM horses
-        WHERE phenotype IS NULL AND id = ANY(${horseIds}::int[])
+        SELECT id, sex, "breedId", "colorGenotype", "sireId", "damId" FROM horses
+        WHERE phenotype IS NULL AND id = ANY(${horseIds}::int[]) ORDER BY id
       `
     : await prisma.$queryRaw`
-        SELECT id, sex, "breedId", "colorGenotype" FROM horses WHERE phenotype IS NULL
+        SELECT id, sex, "breedId", "colorGenotype", "sireId", "damId" FROM horses
+        WHERE phenotype IS NULL ORDER BY id
       `;
 
   log(`Found ${horses.length} horses without color data. Generating...`);
@@ -91,7 +109,13 @@ export async function backfillHorseColors({
         ? horse.colorGenotype
         : generateGenotype(breedGeneticProfile);
       // q277: the shade is rolled by the breed's odds, as for any new horse.
-      const baseColor = calculateBreedPhenotype(colorGenotype, breedGeneticProfile, shadeRng);
+      // Q-DESK-1252: a leopard pattern leans toward the horse's family, as for a new foal.
+      const baseColor = calculateBreedPhenotype(
+        colorGenotype,
+        breedGeneticProfile,
+        shadeRng,
+        await readParents(horse),
+      );
       // Equoria-9f1hr (Q-DESK-701 B): rolled from the breed, so the breed's
       // white-leg limit for the horse's sex applies.
       const markings = generateMarkings(
