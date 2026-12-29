@@ -18,6 +18,7 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { classifyAuditAction } from '../../../middleware/auditLog.mjs';
+import { requestEmailChange } from '../services/emailChangeService.mjs';
 import { createVerificationToken } from '../services/emailVerificationService.mjs';
 
 const origin = 'http://localhost:3000';
@@ -317,33 +318,117 @@ describe('audit log: only requests to real routes are recorded (Equoria-8lbew)',
     return { answers: answers.slice(0, -1), rows };
   }
 
-  const links = ['auth/verify-email', 'auth/email-change/confirm'];
-  const elsewhere = address => [
-    `/${address}`,
-    `/api/${address}`,
-    `/v1/${address}`,
-    `/api/v2/${address}`,
-    `/api/v1/${address.replace('/', '//')}`,
-    `/api/v1/${address}//`,
-  ];
+  /** Each link with a player whose own token it takes, and what shows that it did its work. */
+  const links = {
+    'auth/verify-email': async () => {
+      const player = await makePlayer({ emailVerified: false, emailVerifiedAt: null });
+      const { token } = await createVerificationToken(player.id, player.email);
+      const done = async () => (await prisma.user.findUniqueOrThrow({ where: { id: player.id } })).emailVerified;
+      return { player, token, done };
+    },
+    'auth/email-change/confirm': async () => {
+      const player = await makePlayer();
+      const requestedEmail = `${uniqueName()}@test.com`;
+      const { rawToken } = await requestEmailChange({ userId: player.id, requestedEmail, password });
+      const done = async () =>
+        (await prisma.user.findUniqueOrThrow({ where: { id: player.id } })).email === requestedEmail;
+      return { player, token: rawToken, done };
+    },
+  };
+  const eachLink = Object.keys(links).flatMap(address => ['get', 'head'].map(method => [method, address]));
 
-  it.each(['get', 'head'])('%s: a link address where no link is mounted leaves no record', async method => {
-    const { answers, rows } = await recorded(links.flatMap(elsewhere).map(url => [method, url]));
-    expect(answers).not.toContain(200);
-    expect(rows.map(row => row.path)).toEqual(['/api/v1/auth/verify-email']);
+  it.each(eachLink)(
+    '%s %s: an address where it is not mounted changes and records nothing',
+    async (method, address) => {
+      const { token, done } = await links[address]();
+      const elsewhere = [
+        `/${address}`,
+        `/api/${address}`,
+        `/v1/${address}`,
+        `/api/v2/${address}`,
+        `/api//v1/${address}`,
+        `/api/v1//${address}`,
+        `/api/v1/${address.replace('/', '///')}`,
+        `/api/v1/${address}//`,
+        `/api/v1/${address}%2F`,
+        `/api/v1/${address.replace('-', '%2D')}`,
+      ];
+      const { answers, rows } = await recorded(
+        elsewhere.map(url => [method, `${url}?token=${encodeURIComponent(token)}`]),
+      );
+      expect(answers).not.toContain(200);
+      expect(await done()).toBe(false);
+      expect(rows.map(row => row.path)).toEqual(['/api/v1/auth/verify-email']);
+    },
+  );
+
+  it.each(
+    eachLink.flatMap(([method, address]) =>
+      [
+        `/api/v1/${address}`,
+        `/api/v1/${address}/`,
+        `/API/V1/${address.toUpperCase()}`,
+        `/api/v1/${address.replace('/', '//')}`,
+        `/Api/v1/${address.replace('/', '//')}/`,
+      ].map(url => [method, url, address]),
+    ),
+  )('%s %s: a link that did its work is recorded', async (method, url, address) => {
+    const { player, token, done } = await links[address]();
+    const { answers, rows } = await recorded([[method, `${url}?token=${encodeURIComponent(token)}`]]);
+    expect(answers).toEqual([200]);
+    expect(await done()).toBe(true);
+    const own = rows.filter(row => row.userId === player.id);
+    expect(own).toHaveLength(1);
+    expect(own[0]).toMatchObject({ path: url, action: 'authentication', statusCode: 200, success: true });
   });
 
-  it.each(['get', 'head'])('%s: both mounted links are recorded, in every spelling the game accepts', async method => {
-    const urls = [
-      '/api/v1/auth/verify-email',
-      '/API/V1/Auth/Verify-Email/',
-      '/api/v1/auth/email-change/confirm/',
-      '/Api/v1/AUTH/Email-Change/Confirm',
-    ];
-    const { answers, rows } = await recorded(urls.map(url => [method, url]));
-    expect(answers).toEqual([400, 400, 400, 400]); // the link's own refusal: no token
-    expect(rows.map(row => row.path).sort()).toEqual([...urls, '/api/v1/auth/verify-email'].sort());
+  it.each(eachLink)('%s %s: a refused link is recorded as refused', async (method, address) => {
+    const url = `/api/v1/${address.replace('/', '//')}`;
+    const { answers, rows } = await recorded([
+      [method, url],
+      [method, `${url}?token=nothing`],
+    ]);
+    expect(answers).toEqual([400, 400]);
+    const own = rows.filter(row => row.path === url);
+    expect(own.map(({ statusCode, success }) => ({ statusCode, success }))).toEqual([
+      { statusCode: 400, success: false },
+      { statusCode: 400, success: false },
+    ]);
   });
+
+  it('a link whose work broke down is recorded as a failure', async () => {
+    const { player, token, done } = await links['auth/verify-email']();
+    const url = '/api/v1/auth//verify-email';
+    // Another change holds the player's row for longer than the link may wait for it.
+    let release;
+    const released = new Promise(resolve => {
+      release = resolve;
+    });
+    let holding;
+    const held = new Promise(resolve => {
+      holding = resolve;
+    });
+    const holder = prisma.$transaction(
+      async tx => {
+        await tx.user.update({ where: { id: player.id }, data: { lastName: 'Held' } });
+        holding();
+        await released;
+      },
+      { timeout: 20000 },
+    );
+    await held;
+    const timer = setTimeout(release, 7000);
+    try {
+      const { answers, rows } = await recorded([['get', `${url}?token=${encodeURIComponent(token)}`]]);
+      expect(answers).toEqual([503]);
+      expect(rows.filter(row => row.path === url)).toMatchObject([{ statusCode: 503, success: false }]);
+    } finally {
+      clearTimeout(timer);
+      release();
+      await holder;
+    }
+    expect(await done()).toBe(false);
+  }, 30000);
 
   it('a change sent to an address outside the game routes leaves no record', async () => {
     const { answers, rows } = await recorded(
@@ -354,5 +439,13 @@ describe('audit log: only requests to real routes are recorded (Equoria-8lbew)',
     );
     expect(answers).not.toContain(200);
     expect(rows.map(row => row.path)).toEqual(['/api/v1/auth/verify-email']);
+  });
+
+  it('a change stopped before its route is recorded, however its address is written', async () => {
+    const urls = ['/api/v1/bank/withdraw', '/API/v1//bank/withdraw/', '/api/v1/auth//change-password'];
+    const { answers, rows } = await recorded(urls.map(url => ['post', url]));
+    expect(answers).toEqual([401, 401, 401]);
+    const own = rows.filter(row => row.statusCode === 401);
+    expect(own.map(row => row.path).sort()).toEqual([...urls].sort());
   });
 });

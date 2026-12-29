@@ -2,6 +2,7 @@ import logger from '../utils/logger.mjs';
 import { maskEmailsInText } from '../utils/emailIdentityPolicy.mjs';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { auditedPlayerOf } from './auditedPlayer.mjs';
+import { auditedRouteOf } from './auditedRoute.mjs';
 import { bracketedNames, plainFieldName } from './loggedFieldName.mjs';
 
 /**
@@ -250,10 +251,10 @@ const auditedMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const mountedAddress = /^\/api\/v1\//i;
 
 // Links from an email that change the account when opened (Equoria-8lbew). Express answers HEAD
-// with the GET route, so that changes it too. The pattern is the two routes of authRoutes.mjs as
-// the router matches them: any letter case, at most one slash at the end.
+// with the GET route, so that changes it too. Their routes say so themselves (auditedRoute.mjs):
+// this list is compared with the address of the route that ran, not with the one asked for.
 const linkMethods = new Set(['GET', 'HEAD']);
-const auditedLinks = /^\/api\/v1\/auth\/(?:verify-email|email-change\/confirm)\/?$/i;
+const auditedLinks = new Set(['auth/verify-email', 'auth/email-change/confirm']);
 
 // Each entry: [pathTest, action]. pathTest runs against the request path with
 // the leading `/api/v1` stripped (normalized form).
@@ -285,12 +286,12 @@ function normalizeAuditPath(path) {
  * Classify a request into an audit action, or null if it must not be audited.
  */
 export function classifyAuditAction(method, path) {
+  const normalized = normalizeAuditPath(path);
   const audited =
-    auditedMethods.has(method) || (linkMethods.has(method) && auditedLinks.test(path));
+    auditedMethods.has(method) || (linkMethods.has(method) && auditedLinks.has(normalized));
   if (!audited || !mountedAddress.test(path)) {
     return null;
   }
-  const normalized = normalizeAuditPath(path);
   for (const { match, action } of sensitiveAuditPrefixes) {
     if (match(normalized)) {
       return action;
@@ -307,9 +308,12 @@ export function classifyAuditAction(method, path) {
 export const globalAuditTrail = (req, res, next) => {
   // The path the router matches, whichever way the address was written. Read now: a router
   // shortens it while it handles the request.
-  const { path } = req;
-  const action = classifyAuditAction(req.method, path);
-  if (!action) {
+  const { method, path } = req;
+  // A change is known by its address, so one that is stopped before its route is recorded too. A
+  // link is known only once its route has run: ask again when there is something to write.
+  const isLinkMethod = linkMethods.has(method);
+  const changeAction = isLinkMethod ? null : classifyAuditAction(method, path);
+  if (!changeAction && !isLinkMethod) {
     return next();
   }
 
@@ -320,6 +324,10 @@ export const globalAuditTrail = (req, res, next) => {
 
   // Fire-and-forget: storeAuditLog is fail-soft and never throws.
   const persist = () => {
+    const action = changeAction ?? classifyAuditAction(method, auditedRouteOf(req));
+    if (!action) {
+      return;
+    }
     const entry = {
       timestamp: new Date(),
       // Without a sign-in the role below stays 'anonymous': the player is the one it was done for.
@@ -328,7 +336,7 @@ export const globalAuditTrail = (req, res, next) => {
       userRole: req.user?.role ?? 'anonymous',
       operationType: action,
       sensitivityLevel: 'high',
-      method: req.method,
+      method,
       path,
       ip: req.ip,
       userAgent: req.get ? req.get('User-Agent') : undefined,
