@@ -294,11 +294,13 @@ function afterOnKey({ key, dir, nullable, nulls }, value) {
   if (value === null) {
     return nullsFirst ? { [key]: { not: null } } : null;
   }
-  if (typeof value === 'boolean') {
-    return desc === value ? { [key]: !value } : null;
+  const nullsFollow = nullable && !nullsFirst;
+  if (typeof value === 'boolean' && desc !== value) {
+    return nullsFollow ? { [key]: null } : null;
   }
-  const beyond = { [key]: { [desc ? 'lt' : 'gt']: value } };
-  return nullable && !nullsFirst ? { OR: [beyond, { [key]: null }] } : beyond;
+  const beyond =
+    typeof value === 'boolean' ? { [key]: !value } : { [key]: { [desc ? 'lt' : 'gt']: value } };
+  return nullsFollow ? { OR: [beyond, { [key]: null }] } : beyond;
 }
 
 /**
