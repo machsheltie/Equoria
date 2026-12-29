@@ -9,7 +9,8 @@
 import { describe, it, expect, beforeAll, afterAll, jest } from '@jest/globals';
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import prisma from '../../packages/database/prismaClient.mjs';
@@ -19,7 +20,7 @@ jest.setTimeout(120000);
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const probePath = path.join(here, './helpers/pageFallbackProductionProbe.mjs');
-const distDir = path.join(here, '../../frontend/dist');
+const realPage = path.join(here, '../../frontend/dist/index.html');
 
 const apiAddresses = [
   '/api',
@@ -33,33 +34,45 @@ const apiAddresses = [
   '/API/nothing',
   '/HEALTH/nothing',
   '/Api-Docs/nothing',
+  // Beside the mounted addresses: a mistyped health check must not look healthy.
+  '/healthz',
+  '/api-docs.json',
+  '/api-info/x',
+  // Forms only a hand-written request has; the routers read some of them as an API address.
+  '/api%2Fv1/x',
+  '//api/v1/auth/nothing',
+  '/api\\v1/auth/nothing',
+  '/api\\v1/auth/nothing#x',
+  'http://x/api/v1/auth/nothing',
+  'http://x/API/v1/auth/nothing',
 ];
-const pageAddresses = ['/apiary', '/Apiary', '/horses/5', '/healthy-horses'];
+const pageAddresses = ['/horses/5', '/Horses/5?from=/api/v1', '/my-stable/health', 'http://x/horses/5'];
+const unknownChanges = ['/API/V1/auth/nothing', 'http://x/api/v1/auth/nothing', '/api\\v1/auth/nothing#x'];
 
 const prefix = `fallback${randomBytes(5).toString('hex')}`;
+const ownPage = `<!doctype html><html><body>page of ${prefix}</body></html>`;
 const cleanup = createCleanupTracker();
+let realPageBefore;
+let realPageDuring;
 let player;
 let result;
 
-/** app.mjs needs a built page to fall back to; a checkout without a build gets a stand-in. */
-function ensureBuiltPage() {
-  const page = path.join(distDir, 'index.html');
-  if (existsSync(page)) {
-    return;
-  }
-  const madeDir = !existsSync(distDir);
-  mkdirSync(distDir, { recursive: true });
-  writeFileSync(page, '<!doctype html><html><body>stand-in page</body></html>\n');
-  cleanup.add(() => {
-    unlinkSync(page);
-    if (madeDir) {
-      rmdirSync(distDir);
-    }
-  }, 'stand-in page');
+/**
+ * A built page of this suite's own, in a temporary folder the app is pointed at. The real
+ * frontend/dist is never written to or cleaned, also when the run is stopped half-way.
+ */
+function makeBuiltPage() {
+  const dir = mkdtempSync(path.join(os.tmpdir(), `${prefix}-`));
+  cleanup.add(() => rmSync(dir, { recursive: true }), 'temporary page folder');
+  writeFileSync(path.join(dir, 'index.html'), ownPage);
+  return dir;
 }
 
+const stateOfRealPage = () => (existsSync(realPage) ? statSync(realPage).mtimeMs : null);
+
 beforeAll(async () => {
-  ensureBuiltPage();
+  realPageBefore = stateOfRealPage();
+  const pageDir = makeBuiltPage();
   player = await prisma.user.create({
     data: {
       username: prefix,
@@ -85,12 +98,15 @@ beforeAll(async () => {
       LOG_LEVEL: 'error',
       FALLBACK_PROBE_PLAYER: JSON.stringify({ id: player.id, email: player.email, role: 'user' }),
       FALLBACK_PROBE_AGENT: prefix,
+      FRONTEND_DIST_DIR: pageDir,
+      FALLBACK_PROBE_POSTS: JSON.stringify(unknownChanges),
       FALLBACK_PROBE_URLS: JSON.stringify([...apiAddresses, ...pageAddresses]),
     },
     encoding: 'utf-8',
     timeout: 90000,
     killSignal: 'SIGKILL',
   });
+  realPageDuring = stateOfRealPage();
   const match = child.stdout?.match(/__fallbackProbeJson__(.*?)__fallbackProbeJson__/);
   if (child.status !== 0 || !match) {
     throw new Error(
@@ -114,15 +130,26 @@ describe('production page fallback (Equoria-8lbew)', () => {
   });
 
   it.each(pageAddresses)('still gives the page at %s', url => {
-    expect(result.answers[`GET ${url}`]).toMatchObject({ status: 200, type: 'text/html' });
+    expect(result.answers[`GET ${url}`]).toEqual({
+      status: 200,
+      type: 'text/html',
+      message: ownPage,
+    });
   });
 
-  it('records a signed-in change to an unknown address as a failure', () => {
-    expect(result.answers['POST /API/V1/auth/nothing']).toEqual({
+  it.each(unknownChanges)('refuses a signed-in change to %s', url => {
+    expect(result.answers[`POST ${url}`]).toEqual({
       status: 404,
       type: 'application/json',
       message: 'Route not found',
     });
-    expect(result.records).toEqual([{ userId: player.id, statusCode: 404, success: false }]);
+  });
+
+  it('records each of those changes as a failure', () => {
+    expect(result.records).toEqual(unknownChanges.map(() => ({ userId: player.id, statusCode: 404, success: false })));
+  });
+
+  it('leaves the real built page alone', () => {
+    expect(realPageDuring).toBe(realPageBefore);
   });
 });

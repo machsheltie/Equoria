@@ -22,7 +22,10 @@ const __dirname = dirname(__filename);
 const backendRoot = join(__dirname, '..');
 
 const backendPublicDir = join(backendRoot, 'public');
-const frontendDistDir = join(backendRoot, '..', 'frontend', 'dist');
+// FRONTEND_DIST_DIR points the app at another built page: a test uses it so that it never touches
+// the real build (Equoria-8lbew). Unset everywhere else.
+const frontendDistDir =
+  process.env.FRONTEND_DIST_DIR || join(backendRoot, '..', 'frontend', 'dist');
 const frontendPublicDir = join(backendRoot, '..', 'frontend', 'public');
 
 // Assets that must all be present for a directory to count as a complete

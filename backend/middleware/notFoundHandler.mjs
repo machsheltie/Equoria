@@ -8,29 +8,22 @@
  * Mounting note: app.mjs mounts this with `app.use('*', ...)`. Under a mounted
  * path Express rewrites `req.path` relative to the mount point, so `req.path`
  * is '/' for every request that reaches the handler. The backend-path guard
- * therefore has to read `req.originalUrl`, never `req.path`. (Regression:
- * the original guard used `req.path`, so every unknown API route in
+ * therefore reads `req.baseUrl` and `req.path` together. (Regression: the
+ * original guard used `req.path` alone, so every unknown API route in
  * production was answered with index.html and the frontend failed with
- * `Unexpected token '<', "<!doctype "... is not valid JSON`.)
+ * `Unexpected token '<', "<!doctype "... is not valid JSON`.) Not
+ * `req.originalUrl`: that is the raw text, which may hold a host or other
+ * slashes than the address the routers read (Equoria-8lbew).
  */
 
 import { maskSensitiveQueryInUrl } from './requestLogger.mjs';
 
-const backendPathPrefixes = ['/api', '/health', '/api-docs'];
-
-/** Path portion of the request's original URL, without query or fragment. */
-function requestPathname(req) {
-  return String(req.originalUrl ?? req.url ?? '').split(/[?#]/)[0];
-}
-
 /**
- * True when the request targets the backend and must never receive SPA html. Any letter case,
- * as the routers match it, and whole path segments only: /apiary is a page (Equoria-8lbew).
+ * Addresses that must never receive SPA html: everything that begins with /api or /health, in any
+ * letter case, as the routers match it. Deliberately no list of the mounted addresses: a mistyped
+ * one (/healthz, /api-docs.json) must not look healthy, and no page of the game begins so.
  */
-function isBackendPath(pathname) {
-  const path = pathname.toLowerCase();
-  return backendPathPrefixes.some(prefix => path === prefix || path.startsWith(`${prefix}/`));
-}
+const backendAddress = /^[\\/]+(?:api|health)/i;
 
 /**
  * @param {object} options
@@ -40,7 +33,8 @@ function isBackendPath(pathname) {
  */
 export function createNotFoundHandler({ spaHtml, logger }) {
   return (req, res) => {
-    if (spaHtml && process.env.NODE_ENV === 'production' && !isBackendPath(requestPathname(req))) {
+    const address = `${req.baseUrl}${req.path}`;
+    if (spaHtml && process.env.NODE_ENV === 'production' && !backendAddress.test(address)) {
       // SPA HTML pins the current bundle hash — it must never be served from
       // a stale cache, otherwise users boot an old bundle whose chunks no
       // longer exist on the server (ZAP rule 10049).
