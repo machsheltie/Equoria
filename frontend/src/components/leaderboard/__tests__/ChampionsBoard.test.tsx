@@ -377,7 +377,7 @@ describe('ChampionsBoard', () => {
       const { redraw } = draw();
       await press(further);
 
-      redraw({ data: turn(15, 14, 3) });
+      redraw({ data: turn(4, 3, 3) });
 
       expect(screen.getByRole('heading', { level: 2 })).toHaveFocus();
     });
