@@ -14,8 +14,9 @@
 
 import { randomUUID } from 'crypto';
 import path from 'path';
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type CDPSession, type Locator, type Page } from '@playwright/test';
 import { loadE2ePrisma } from './helpers/e2eTestStack.mjs';
+import { safeAnswer } from './helpers/safeAnswer';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
 
 const names = { owner: 'Rowan_Steward', player: 'Moonrise', staff: 'Willow' };
@@ -45,7 +46,7 @@ async function signInCheckedIn(prisma: FixturePrisma, owner: SeededPlayerSession
   const login = await owner.request.post('/api/v1/auth/login', {
     data: { email: owner.email, password: 'Password123!' },
   });
-  expect(login.ok(), `owner login: ${await login.text()}`).toBe(true);
+  expect(await safeAnswer(login), 'the Owner signs in again').toEqual({ status: 200 });
   const { hashDeviceToken, staffDeviceCookie, trustedDeviceTtlMs } =
     await import('../../backend/modules/staff/services/staffCheckinService.mjs');
   const token = `${randomUUID()}${randomUUID()}`;
@@ -59,6 +60,45 @@ async function signInCheckedIn(prisma: FixturePrisma, owner: SeededPlayerSession
   await owner.context.addCookies([
     { name: staffDeviceCookie, value: token, domain: 'localhost', path: '/', httpOnly: true },
   ]);
+}
+
+const textSessions = new WeakMap<Page, CDPSession>();
+
+/**
+ * The browser's own text size on the open page, as a player sets it. Only Chromium can be told.
+ * Elsewhere the page's own size is set, which rem and em lengths follow, and the em and rem
+ * breakpoints, which only follow the browser's size, are written out in px for that size.
+ */
+async function setTextSize(page: Page, size: number) {
+  if (page.context().browser()?.browserType().name() === 'chromium') {
+    const session = textSessions.get(page) ?? (await page.context().newCDPSession(page));
+    textSessions.set(page, session);
+    await session.send('Page.setFontSizes', { fontSizes: { standard: size } });
+    return;
+  }
+  await page.evaluate((px) => {
+    document.documentElement.style.fontSize = px === 16 ? '' : `${px}px`;
+    const kept = window as unknown as { breakpointsAsWritten?: Map<CSSMediaRule, string> };
+    const asWritten = (kept.breakpointsAsWritten ??= new Map());
+    const visit = (rules: CSSRuleList) => {
+      for (const rule of Array.from(rules)) {
+        if (rule instanceof CSSMediaRule) {
+          const written = asWritten.get(rule) ?? rule.media.mediaText;
+          asWritten.set(rule, written);
+          const query =
+            px === 16
+              ? written
+              : written.replace(
+                  /(\d*\.?\d+)r?em\b/g,
+                  (_: string, length: string) => `${Number(length) * px}px`
+                );
+          if (query !== rule.media.mediaText) rule.media.mediaText = query;
+        }
+        if ('cssRules' in rule) visit(rule.cssRules as CSSRuleList);
+      }
+    };
+    for (const sheet of Array.from(document.styleSheets)) visit(sheet.cssRules);
+  }, size);
 }
 
 /** What is wrong with the area as laid out. Empty when all is well. */
@@ -110,10 +150,9 @@ async function lookAt(
   problems: string[],
   atEachSize?: (_size: string) => Promise<void>
 ) {
-  const client = await page.context().newCDPSession(page);
   const shots = process.env.E2E_SHOTS_DIR;
   for (const [index, size] of sizes.entries()) {
-    await client.send('Page.setFontSizes', { fontSizes: { standard: size.text } });
+    await setTextSize(page, size.text);
     await page.setViewportSize({ width: size.width, height: size.height });
     await page.evaluate(() => document.fonts.ready);
     await expect
@@ -139,8 +178,7 @@ async function lookAt(
       });
     }
   }
-  await client.send('Page.setFontSizes', { fontSizes: { standard: 16 } });
-  await client.detach();
+  await setTextSize(page, 16);
   await page.setViewportSize({ width: sizes[0].width, height: sizes[0].height });
 }
 
@@ -386,8 +424,7 @@ test('the longest usernames never push the Office sideways', async ({ browser })
     const traits = region('Traits');
     await expect(traits.getByRole('table')).toBeVisible();
     await page.setViewportSize({ width: 320, height: 700 });
-    const client = await page.context().newCDPSession(page);
-    await client.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+    await setTextSize(page, 32);
     const box = traits.getByRole('table').locator('xpath=..');
     await expect
       .poll(() => box.evaluate((el) => el.scrollWidth - el.clientWidth))
@@ -400,8 +437,7 @@ test('the longest usernames never push the Office sideways', async ({ browser })
       .poll(() => box.evaluate((el) => el.scrollWidth - el.clientWidth - el.scrollLeft))
       .toBeLessThanOrEqual(1);
     expect(await splitWords(page, 'label, th')).toEqual([]);
-    await client.send('Page.setFontSizes', { fontSizes: { standard: 16 } });
-    await client.detach();
+    await setTextSize(page, 16);
     await look('16-traits', traits);
 
     await region('Stewards')

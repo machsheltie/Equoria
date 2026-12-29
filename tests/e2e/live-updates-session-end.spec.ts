@@ -7,6 +7,7 @@ import { test as base, expect, type Page } from '@playwright/test';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
 import { startCuttableServer, streamPath, type CuttableServer } from './helpers/cuttableServer';
 import { resolveE2eBackendPort } from './helpers/e2eTestStack.mjs';
+import { safeAnswer } from './helpers/safeAnswer';
 
 const test = base.extend<{ game: CuttableServer; player: SeededPlayerSession }>({
   // Empty jar: this suite brings its own player (see session-lifetime.spec.ts).
@@ -49,7 +50,7 @@ test('a password change on another device brings the page to the login page', as
     const login = await elsewhere.request.post('/api/v1/auth/login', {
       data: { email: player.email, password: 'Password123!' },
     });
-    expect(login.status(), await login.text()).toBe(200);
+    expect(await safeAnswer(login), 'signing in elsewhere').toEqual({ status: 200 });
     const { csrfToken } = await (await elsewhere.request.get('/api/v1/auth/csrf-token')).json();
     const changed = await elsewhere.request.post('/api/v1/auth/change-password', {
       data: { oldPassword: 'Password123!', newPassword: 'Another456!Pass' },
@@ -67,7 +68,7 @@ test('a renewal changes nothing on the page', async ({ player, game }) => {
   const page = await openMessages(player, game);
 
   const renewed = await player.request.post('/api/v1/auth/refresh-token');
-  expect(renewed.status(), await renewed.text()).toBe(200);
+  expect(await safeAnswer(renewed), 'renewing the sign-in').toEqual({ status: 200 });
 
   // Longer than the browser's own 3 s before it opens a lost connection again.
   await new Promise((resolve) => setTimeout(resolve, 6_000));

@@ -90,6 +90,7 @@ import path from 'path';
 import { randomUUID } from 'crypto';
 import type { AuthedSession } from '../helpers/api';
 import { confirmEmailViaApi } from '../helpers/emailConfirmation';
+import { safeAnswer } from '../helpers/safeAnswer';
 
 export type SeededPlayerSession = AuthedSession & {
   userId: string;
@@ -173,10 +174,9 @@ export async function createSeededPlayerSession(
     headers: { 'Content-Type': 'application/json' },
   });
   expect(
-    registerResponse.status(),
-    `POST /api/v1/auth/register for the seeded player returned ${registerResponse.status()}: ` +
-      `${await registerResponse.text()}`
-  ).toBe(201);
+    await safeAnswer(registerResponse),
+    'POST /api/v1/auth/register for the seeded player'
+  ).toEqual({ status: 201 });
 
   const registerJson = (await registerResponse.json()) as {
     data?: { user?: { id?: string }; csrfToken?: string };

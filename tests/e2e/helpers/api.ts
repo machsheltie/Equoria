@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url';
 import { readTestCredentials } from './credentials';
 import { assertSharedSessionHealthy } from './sessionKeepAlive';
 import { loadE2ePrisma } from './e2eTestStack.mjs';
+import { safeAnswer } from './safeAnswer';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -40,10 +41,9 @@ async function ensureLiveSession(request: APIRequestContext): Promise<void> {
   const { email, password } = readTestCredentials();
   const login = await request.post('/api/v1/auth/login', { data: { email, password } });
   expect(
-    login.ok(),
-    `POST /api/v1/auth/login returned ${login.status()} while renewing the expired ` +
-      `global-setup session — ${await login.text()}`
-  ).toBe(true);
+    await safeAnswer(login),
+    'POST /api/v1/auth/login while renewing the expired global-setup session'
+  ).toEqual({ status: 200 });
 
   const recheck = await request.get('/api/v1/auth/profile');
   expect(
