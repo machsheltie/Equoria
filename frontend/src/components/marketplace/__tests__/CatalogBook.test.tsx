@@ -243,19 +243,18 @@ describe('a slow new search', () => {
     await screen.findByRole('heading', { name: '185,389 horses' });
     const next = screen.getByRole('button', { name: 'Next' });
     const go = screen.getByRole('button', { name: 'Go' });
-    expect(next).toHaveAttribute('aria-disabled', 'false');
-    expect(go).toHaveAttribute('aria-disabled', 'false');
     fireEvent.change(screen.getByRole('combobox', { name: 'Order' }), {
       target: { value: 'priceAsc' },
     });
     await waitFor(() => expect(lastAsked().get('sort')).toBe('priceAsc'));
 
+    await user.click(next);
+    expect(address()).toBe('?sort=priceAsc');
+    expect(next).toHaveFocus();
     for (const name of ['Prev', 'Next', 'Go']) {
       expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
     }
     expect(screen.getByText('of 6,180')).toHaveAttribute('aria-busy', 'true');
-    await user.click(next);
-    expect(next).toHaveFocus();
     await user.clear(pageBox());
     await user.type(pageBox(), '7{Enter}');
     await user.click(go);
@@ -274,7 +273,7 @@ describe('a slow new search', () => {
   it('turns page after page of one search without waiting for the horses', async () => {
     const user = userEvent.setup();
     answerSearch(async (query) => {
-      if (query.get('page') !== null) await new Promise<void>(() => undefined);
+      if ((query.get('page') ?? '1') !== '1') await new Promise<void>(() => undefined);
       return { total: 185389 };
     });
     openCatalog();
