@@ -10,6 +10,12 @@
  * W20 (Equoria-0nmvf, Q-DESK-969 A, 2026-12-28; authorises changing this test). Old contract: founders draw w/w only.
  * New contract: W20/w on 1 in 200 founders (w/w 0.995), in both founder paths. W20 only adds white to the markings, so no
  * founder is a white horse and no coat share moves.
+ *
+ * W5, W22 and frame (Equoria-bbxnj, Q-DESK-969 A, 2026-12-29; authorises changing this test). Old contract: founders draw w/w
+ * or W20/w and n/n only, no founder is a white horse. New contract: W5/w, W22/w and O/n on 1 in 200 founders each, in both
+ * founder paths. W5 and W22 make a Dominant White Sabino horse, 1% together, and hide every other coat, so each share below
+ * is 0.99 of what it was. Frame changes no coat name. No tolerance changed. The odds are in the breed file; the separate
+ * table of founder carrier rates still has none of these genes.
  */
 import { describe, expect, it } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -26,16 +32,20 @@ import { getApprovedFounderCarrierRate } from '../services/appearanceFounderCarr
 const file = new URL('../../../data/breeds/Thoroughbred.txt', import.meta.url);
 const { name, profile } = parseBreedSourceFile(readFileSync(file, 'utf8'), 'Thoroughbred.txt');
 
-// Of the non-grey 95%, 72% carry E. Their A locus splits into 70.72% Bay,
+// Dominant White Sabino is 1%. Grey is 5% of the rest, and of the other 95%, 72% carry E. Their A locus splits into 70.72% Bay,
 // 11.28% Seal Brown and 18% Black. Dark and Liver Chestnut share one roll.
-const bay = 95 * 0.72 * 0.7072;
-const sealShade = (95 * 0.72 * 0.1128) / 6;
+const plain = 99 * 0.95;
+const bay = plain * 0.72 * 0.7072;
+const sealShade = (plain * 0.72 * 0.1128) / 6;
+const chestnut = plain * 0.28;
+const black = plain * 0.72 * 0.18;
 const shadeTolerance = 0.25;
 // Wild Bay (the A+ pairs) is counted inside bay and has no shade weight, so the six weighted shades share the rest.
-const wildBay = 95 * 0.72 * 0.006;
+const wildBay = plain * 0.72 * 0.006;
 const shadedBay = bay - wildBay;
 const coatTargets = {
-  Grey: 5,
+  'Dominant White Sabino': 1,
+  Grey: 99 * 0.05,
   'Standard Bay': shadedBay * 0.49,
   'Golden Bay': shadedBay * 0.09,
   'Blood Bay': shadedBay * 0.12,
@@ -43,13 +53,13 @@ const coatTargets = {
   'Mahogany Bay': shadedBay * 0.16,
   'Honey Bay': shadedBay * 0.05,
   'Wild Bay': wildBay,
-  'Standard Chestnut': 26.6 * 0.29,
-  'Red Chestnut': 26.6 * 0.32,
-  'Light Chestnut': 26.6 * 0.11,
-  'Golden Chestnut': 26.6 * 0.07,
-  'Dark Chestnut': 26.6 * 0.21,
-  'Nonfading Black': 12.312 / 2,
-  'Fading Black': 12.312 / 2,
+  'Standard Chestnut': chestnut * 0.29,
+  'Red Chestnut': chestnut * 0.32,
+  'Light Chestnut': chestnut * 0.11,
+  'Golden Chestnut': chestnut * 0.07,
+  'Dark Chestnut': chestnut * 0.21,
+  'Nonfading Black': black / 2,
+  'Fading Black': black / 2,
   'Standard Seal Brown': sealShade,
   'Dark Seal Brown': sealShade,
   'Light Seal Brown': sealShade,
@@ -59,9 +69,15 @@ const coatTargets = {
 };
 
 describe('Thoroughbred founder and inherited white (Equoria-6k2jc)', () => {
-  it('keeps W3 out of the founder weights, allowed for foals only, and gives W20 to 1 founder in 200', () => {
-    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
-    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W3/w', 'W20/w']);
+  it('keeps W3 out of the founder weights, allowed for foals only, and gives W20, W5, W22 and frame to 1 founder in 200 each', () => {
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({
+      'w/w': 0.985,
+      'W20/w': 0.005,
+      'W5/w': 0.005,
+      'W22/w': 0.005,
+    });
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W3/w', 'W20/w', 'W5/w', 'W22/w']);
+    expect(profile.alleleWeights.O_FrameOvero).toEqual({ 'n/n': 0.995, 'O/n': 0.005 });
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 1 });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.95, 'G/g': 0.05 });
   });
@@ -74,8 +90,8 @@ describe('Thoroughbred founder and inherited white (Equoria-6k2jc)', () => {
     });
     for (const [family, percent] of Object.entries({
       Bay: shadedBay,
-      Chestnut: 26.6,
-      Black: 12.312,
+      Chestnut: chestnut,
+      Black: black,
       'Seal Brown': 6 * sealShade,
     })) {
       const weights = Object.values(profile.shadeBias[family]);
@@ -90,14 +106,16 @@ describe('Thoroughbred founder and inherited white (Equoria-6k2jc)', () => {
   });
 
   it.each([
-    [0, 'w/w'],
-    [0.99499, 'w/w'],
-    [0.99999, 'W20/w'],
-  ])('draws no white horse in either founder path at roll %s, only %s', (roll, whitePair) => {
+    [0, 'w/w', false],
+    [0.98499, 'w/w', false],
+    [0.98999, 'W20/w', false],
+    [0.99499, 'W5/w', true],
+    [0.99999, 'W22/w', true],
+  ])('draws the same pair in both founder paths at roll %s: %s, a white horse: %s', (roll, whitePair, isWhite) => {
     const rng = () => roll;
     const genotype = generateGenotype(profile, rng);
     expect(genotype.W_DominantWhite).toBe(whitePair);
-    expect(calculateBreedPhenotype(genotype, profile, rng).isWhite).toBe(false);
+    expect(calculateBreedPhenotype(genotype, profile, rng).isWhite).toBe(isWhite);
     const founder = generateFounderAppearanceGenome({
       breedName: name,
       breedGeneticProfile: profile,
@@ -120,7 +138,7 @@ describe('Thoroughbred founder and inherited white (Equoria-6k2jc)', () => {
     }
   });
 
-  it('rolls the same base colors and shades with no white horse or roan founders', () => {
+  it('rolls the base colors and shades at their shares, 1% white horses and no roan founders', () => {
     const genotypeRng = seededRng(20261211);
     const shadeRng = seededRng(20261212);
     // Equoria-j6cg4: 500,000 rolls, not 100,000. The tolerance is unchanged and now holds four sampling deviations.
@@ -134,7 +152,7 @@ describe('Thoroughbred founder and inherited white (Equoria-6k2jc)', () => {
       const coat = isGrey ? 'Grey' : colorName.replace('Liver Chestnut', 'Dark Chestnut');
       counts[coat] = (counts[coat] ?? 0) + 1;
     }
-    expect(whitePairs).toEqual(new Set(['w/w', 'W20/w']));
+    expect(whitePairs).toEqual(new Set(['w/w', 'W20/w', 'W5/w', 'W22/w']));
     expect(Object.keys(counts).sort()).toEqual(Object.keys(coatTargets).sort());
     for (const [coat, percent] of Object.entries(coatTargets)) {
       expect(Math.abs((100 * counts[coat]) / rolls - percent)).toBeLessThan(shadeTolerance);

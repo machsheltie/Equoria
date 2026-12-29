@@ -136,8 +136,13 @@ describe('the DB breed profiles agree with the seed files (owner ruling 2026-10-
   // Breed color batch 1 (2026-12-22): the Shetland pony gains SW1 (Equoria-rpdov, Q-DESK-969 A: a lab study typed it in the
   // breed); Racking (Equoria-swxqo) and the Tennessee Walking Horse (Equoria-a44iv) lose it (Q-DESK-760: no pure-breed
   // evidence), so the SW1 list goes 22 -> 21 by owner ruling.
-  it('21 breeds admit SW1/n and 6 admit SW2/n', () => {
-    expect(splashCarriers('SW1')).toHaveLength(21);
+  // White patterns, part three (Equoria-bbxnj, Q-DESK-969 A / Q-DESK-665 A, 2026-12-29): a lab study typed SW1 in four more
+  // breeds whose registries do not bar it, so the SW1 list goes 21 -> 25 by owner ruling.
+  it('25 breeds admit SW1/n and 6 admit SW2/n', () => {
+    expect(splashCarriers('SW1')).toHaveLength(25);
+    expect(splashCarriers('SW1')).toEqual(
+      expect.arrayContaining(['American Miniature Horse', 'Dutch Warmblood', 'Gypsy horse', 'Oldenburger']),
+    );
     expect(splashCarriers('SW1')).toContain('Shetland pony');
     expect(splashCarriers('SW1')).not.toContain('Racking');
     expect(splashCarriers('SW1')).not.toContain('Tennessee Walking Horse');

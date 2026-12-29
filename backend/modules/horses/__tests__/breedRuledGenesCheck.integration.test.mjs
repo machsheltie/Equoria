@@ -6,6 +6,9 @@
  * A new database holds only the breeds that migrations insert, and passes. As soon as it holds any other breed, the seed load
  * has begun, and every one of the 25 must be there. breedsAddedByMigrations.test.mjs keeps the migration's list of those
  * breeds complete.
+ * Equoria-bbxnj (Q-DESK-969 A; authorises this change). Old contract: the values this check rules are today's seed files. New
+ * contract: a later migration gives the Thoroughbred two more white genes, so this check leaves the values that hold at its
+ * place in the order ('ruled' below); for the other 24 breeds that is still the seed file.
  * Real database (equoria_test or its private lane), the real migration files, no mocks. Broken rows live in a temporary table
  * that hides the real one and goes away with its transaction.
  */
@@ -21,7 +24,7 @@ import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs'
 import { loadBreedSourceRows, syncBreedGeneticProfiles } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { breedsAddedBefore } from './breedMigrationCorrections.mjs';
 import { readBreed } from './coatStreamSuite.mjs';
-import { whitePatternContract, whitePatternPartTwo, whitePatternSeedState } from './breedWhitePatternsContract.mjs';
+import { whitePatternCheckedState, whitePatternContract, whitePatternPartTwo } from './breedWhitePatternsContract.mjs';
 
 const partOne = '20261228140000_breed_white_patterns_part_one';
 const partTwo = '20261228160000_breed_white_patterns_part_two';
@@ -52,7 +55,7 @@ const ruledContract = {
   ...brindleContract,
 };
 const ruledBreeds = Object.keys(ruledContract).sort();
-const seedState = (name, locus) => brindleContract[name]?.[locus].after ?? whitePatternSeedState(name, locus);
+const ruledState = (name, locus) => brindleContract[name]?.[locus].after ?? whitePatternCheckedState(name, locus);
 
 // What a new database holds before the seed load, read from the migrations that run before this one.
 const addedByMigrations = breedsAddedBefore(
@@ -67,11 +70,11 @@ const broughtBySeedLoad = ruledBreeds.filter(name => !addedByMigrations.includes
 const copyOf = value => JSON.parse(JSON.stringify(value));
 const seeds = new Map(ruledBreeds.map(name => [name, readBreed(name)]));
 
-/** The breed's profile with its ruled genes as they were before part one, or as the seed file has them. */
+/** The breed's profile with its ruled genes as they were before part one, or as this check rules them. */
 const profileAt = (name, moment, base = seeds.get(name).profile) => {
   const profile = copyOf(base);
   for (const [locus, contract] of Object.entries(ruledContract[name])) {
-    const { pairs, weights } = moment === 'seed' ? seedState(name, locus) : contract[moment];
+    const { pairs, weights } = moment === 'ruled' ? ruledState(name, locus) : contract[moment];
     profile.allowedAlleles[locus] = copyOf(pairs);
     profile.alleleWeights[locus] = copyOf(weights);
   }
@@ -79,9 +82,9 @@ const profileAt = (name, moment, base = seeds.get(name).profile) => {
 };
 const rowsAt = (moment, names = ruledBreeds) => new Map(names.map(name => [name, profileAt(name, moment)]));
 const emptyProfile = { allowedAlleles: {}, alleleWeights: {} };
-/** Rows for these breeds as the seed load writes them; the genes of a breed that is not ruled do not matter here. */
+/** Rows for these breeds as they are once this check has passed; the genes of a breed that is not ruled do not matter here. */
 const loadedRows = names =>
-  new Map(names.map(name => [name, seeds.has(name) ? profileAt(name, 'seed') : copyOf(emptyProfile)]));
+  new Map(names.map(name => [name, seeds.has(name) ? profileAt(name, 'ruled') : copyOf(emptyProfile)]));
 const asStored = rows => new Map([...rows].map(([name, profile]) => [name, profile ?? null]));
 
 class RollBack extends Error {}
@@ -169,12 +172,23 @@ describe('the check after the ruled genes of 25 breeds (Equoria-0nmvf, Equoria-n
     await prisma.$disconnect();
   });
 
-  it('accepts the real database and writes no row in it', async () => {
+  it('for 24 of the 25 breeds the values it rules are still the seed file', () => {
+    const newer = ruledBreeds.filter(
+      name => JSON.stringify(profileAt(name, 'ruled')) !== JSON.stringify(seeds.get(name).profile),
+    );
+    expect(newer).toEqual(['Thoroughbred']);
+  });
+
+  it('accepts the real tables as they are at its place in the order, and writes no row in them', async () => {
     expect(existsSync(join(migrationsDir, check))).toBe(true);
     expect(rows.size).toBe(25);
     await expect(
       prisma.$transaction(
         async tx => {
+          await tx.breed.update({
+            where: { id: rows.get('Thoroughbred').id },
+            data: { breedGeneticProfile: profileAt('Thoroughbred', 'ruled') },
+          });
           const before = await rowVersions(tx);
           await tx.$executeRawUnsafe(sqlOf(check));
           expect(await rowVersions(tx)).toBe(before);
@@ -185,7 +199,7 @@ describe('the check after the ruled genes of 25 breeds (Equoria-0nmvf, Equoria-n
     ).rejects.toThrow(RollBack);
   });
 
-  it('turns older rows in the real tables into the seeds, and changes no horse and no other breed', async () => {
+  it('turns older rows in the real tables into the ruled ones, and changes no horse and no other breed', async () => {
     const carrierBreed = rows.get('Thoroughbred');
     const colorGenotype = {
       ...generateGenotype(carrierBreed.breedGeneticProfile, seededRng(20281720)),
@@ -216,8 +230,8 @@ describe('the check after the ruled genes of 25 breeds (Equoria-0nmvf, Equoria-n
           expect(othersBefore[0].count).toBeGreaterThan(400);
           await tx.$executeRawUnsafe(sqlOf(check));
           const stored = await readRows(tx);
-          for (const [name, { profile }] of seeds) {
-            expect([name, stored.get(name)]).toEqual([name, profile]);
+          for (const name of ruledBreeds) {
+            expect([name, stored.get(name)]).toEqual([name, profileAt(name, 'ruled')]);
           }
           expect(await tx.horse.findUnique({ where: { id } })).toEqual(horseBefore);
           expect(await otherBreeds(tx)).toEqual(othersBefore);
@@ -230,7 +244,7 @@ describe('the check after the ruled genes of 25 breeds (Equoria-0nmvf, Equoria-n
 
   it('accepts what the earlier migrations leave, and writes no row there', async () => {
     const before = rowsAt('before');
-    const ruled = rowsAt('seed');
+    const ruled = rowsAt('ruled');
     const earlier = [move, partOne, moveCheck, partTwo];
     expect((await migrate(before, earlier)).after).toEqual(ruled);
     expect(await migrate(ruled)).toEqual(passed(ruled));
@@ -255,7 +269,7 @@ describe('the check after the ruled genes of 25 breeds (Equoria-0nmvf, Equoria-n
     };
     const before = new Map([...ruledBreeds, 'otherBreed'].map(name => [name, custom]));
     const after = new Map([...before].map(([name]) => [name, custom]));
-    ruledBreeds.forEach(name => after.set(name, profileAt(name, 'seed', custom)));
+    ruledBreeds.forEach(name => after.set(name, profileAt(name, 'ruled', custom)));
     expect(await migrate(before)).toEqual(passed(after));
   });
 

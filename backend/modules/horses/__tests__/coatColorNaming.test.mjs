@@ -398,7 +398,7 @@ describe('new alleles: dominance order and inheritance (Equoria-7woyj)', () => {
   });
 });
 
-describe('no breed rolls a new gene unless an owner ruling admits it (q313/q315; admitted: W13, A+ below)', () => {
+describe('no breed rolls a new gene unless an owner ruling admits it (q313/q315; admitted: W13, W5, A+ below)', () => {
   const newAlleles = ['A+', 'W5', 'W13', 'W19', 'W31', 'W32', 'W35', 'M', 'sdp', 'sun'];
   // Breeds an owner ruling has admitted to a new allele, by locus. Everything not listed stays forbidden.
   // To admit another breed, add one line here citing its bead and ruling.
@@ -413,10 +413,13 @@ describe('no breed rolls a new gene unless an owner ruling admits it (q313/q315;
   //  - Gypsy horse Snowdrop: Equoria-hu3w2; Shetland pony mushroom: Equoria-ohvry; owner ruling Q-DESK-1089 B
   //    (2026-12-23), within the breeds q322 and q324 name. Old contract: no breed had a Snowdrop or Sunshine locus, and
   //    the Shetland had no mushroom. Every other breed is still refused, and Sunshine is refused everywhere.
+  //  - Thoroughbred W5: Equoria-bbxnj, owner ruling Q-DESK-969 A (a gene that a lab study found in the breed). Old contract:
+  //    no breed had W5. Every other breed is still refused.
   const admittedNewAlleles = {
     'Gypsy horse': { Sdp_Snowdrop: ['sdp'] },
     'Shetland pony': { MFSD12_Mushroom: ['M'] },
     'American Miniature Horse': { W_DominantWhite: ['W13'] },
+    Thoroughbred: { W_DominantWhite: ['W5'] },
   };
   let bayBreeds = new Set();
   beforeAll(async () => {

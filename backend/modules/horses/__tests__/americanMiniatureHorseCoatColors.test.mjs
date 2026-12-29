@@ -38,6 +38,12 @@
  * New contract: W20/w on 1 in 200 founders (w/w 0.9825; 7.7 percent of 415 tested carry it). It only adds white to the
  * markings, so W13 stays 1.25 percent and no share moves.
  *
+ * Splash White 1 (Equoria-bbxnj, Q-DESK-969 A, 2026-12-29; authorises changing this test). Old contract: no splash, so the
+ * pinto category also counted a splash flag that never came. New contract: SW1/n on 1 in 200 founders, 0.4938 percent of all
+ * horses (0.5 x 0.9875; a white horse hides it). One copy leaves the coat its own color name and is never named to the player
+ * (Q-DESK-1139 A), so such a horse is counted by its coat; pinto stays tobiano, frame and sabino, as defined above. No share
+ * moves.
+ *
  * Targets are hard-coded constants, never read from the seed under test. The family and shade fits
  * below were measured once over 3000000 seeded rolls of the new seed (sd under 0.03 points), as
  * percent of all horses. Family stream: 400000 rolls on its own seed, tolerance at most 0.3 and at
@@ -174,7 +180,7 @@ function roll(profile, seed, rolls, generationProfile = profile) {
     }
     const name = phenotype.colorName;
     bump(named, name);
-    if (phenotype.hasTobiano || phenotype.hasFrameOvero || phenotype.hasSabino || phenotype.hasSplash) {
+    if (phenotype.hasTobiano || phenotype.hasFrameOvero || phenotype.hasSabino) {
       bump(categories, 'pinto');
     } else if (phenotype.isGrey) {
       bump(categories, 'gray');
@@ -214,12 +220,13 @@ describe('American Miniature Horse coat colors (Equoria-bgzgl, Equoria-tknio)', 
   const near = (stream, names, target, tolerance) =>
     expect([names, Math.abs(share(stream, names) * 100 - target) < tolerance]).toEqual([names, true]);
 
-  it('reads the seed and pins W13 at 1 in 80 and W20 at 1 in 200, with no other dominant white and no splash', () => {
+  it('reads the seed and pins W13 at 1 in 80 and W20 and SW1 at 1 in 200, with no other dominant white or splash', () => {
     expect(name).toBe('American Miniature Horse');
     expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W13/w', 'W20/w']);
     expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.9825, 'W13/w': 0.0125, 'W20/w': 0.005 });
     expect(profile.alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 0.933, 'SB1/n': 0.067 });
-    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
+    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n']);
+    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.995, 'SW1/n': 0.005 });
   });
 
   it('rolls Dominant White Sabino on 1.25 percent of starters (was 0), and no other white coat', () => {
@@ -239,13 +246,13 @@ describe('American Miniature Horse coat colors (Equoria-bgzgl, Equoria-tknio)', 
     expect(Math.abs(category(family, 'champagne') - 0.9875)).toBeLessThan(0.1);
   });
 
-  it('builds pinto from three patterns: tobiano 11.85, frame overo 4.9375, sabino 6.6163 of all horses, no splash', () => {
+  it('builds pinto from three patterns: tobiano 11.85, frame overo 4.9375, sabino 6.6163 of all horses; splash 0.4938 beside it', () => {
     const pct = count => (count / family.rolls) * 100;
     expect(Math.abs(pct(family.flagCounts.tobiano) - 11.85)).toBeLessThan(familyTolerance);
     expect(Math.abs(pct(family.flagCounts.frame) - 4.9375)).toBeLessThan(familyTolerance);
     expect(Math.abs(pct(family.flagCounts.sabino) - 6.6163)).toBeLessThan(familyTolerance);
-    expect(family.flagCounts.splash).toBe(0);
-    expect(shade.flagCounts.splash).toBe(0);
+    // 0.05 is 4.5 sampling deviations here, and a tenth of the share.
+    expect(Math.abs(pct(family.flagCounts.splash) - 0.4938)).toBeLessThan(0.05);
   });
 
   it('rolls bay, chestnut, black (with Smoky Black), palomino and buckskin at the measured fit', () => {
@@ -358,7 +365,7 @@ describe('American Miniature Horse coat colors (Equoria-bgzgl, Equoria-tknio)', 
 
   it('keeps the seed file honest: frame overo O/O is the only listed lethal, breeding may still give other pairs', () => {
     expect(profile.disallowedCombinations).toEqual({ O_FrameOvero: ['O/O'] });
-    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
+    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n']);
     expect(profile.allowedAlleles.O_FrameOvero.sort()).toEqual(['O/n', 'n/n']);
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
     expect(profile.allowedAlleles.LP_LeopardComplex.sort()).toEqual(['LP/lp', 'lp/lp']);

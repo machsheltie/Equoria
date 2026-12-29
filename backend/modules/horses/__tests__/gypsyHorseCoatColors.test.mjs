@@ -47,6 +47,9 @@
  * 4.39 -> 4.368, chestnut 7.27 -> 7.234, palomino 2.35 -> 2.338, buckskin 3.51 -> 3.492, plain Snowdrop 0 -> 0.21. Tobiano,
  * sabino and gray do not move. No tolerance changed.
  *
+ * Splash White 1 (Equoria-bbxnj, Q-DESK-969 A, 2026-12-29; authorises changing this test). Old contract: no horse has splash.
+ * New contract: SW1/n on 1 in 200 founders. One copy leaves the coat its own color name, so no share above moves.
+ *
  * Coverage, measured with the new gene (400,000 rolls; one more random draw per horse moved the genotype stream).
  * Share, tolerance and tolerance in sampling deviations; then the miss on this seed and the worst of five other seeds:
  *   tobiano 50          0.25   3.2   0.0315  0.1653     bay with seal 10.816   0.2    4.1   0.0333  0.0750
@@ -364,7 +367,7 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
     expect(Math.abs(category('gray') - 3)).toBeLessThan(0.15);
   });
 
-  it('rolls only the named plain coats, with no white, leopard, roan, frame, splash or brindle', () => {
+  it('rolls only the named plain coats, with rare splash and no white, leopard, roan, frame or brindle', () => {
     const known = new Set([
       'Wild Buckskin',
       'Wild Perlino',
@@ -379,7 +382,7 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
       ...snowdropNames,
     ]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
-    expect([...flags]).toEqual([]);
+    expect([...flags]).toEqual(['hasSplash']);
     expect(offList).toBe(0);
   });
 
@@ -503,7 +506,7 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
     }
   });
 
-  it('keeps the seed file to base color, cream, gray, tobiano, sabino, Snowdrop and W20: every other locus has one allowed pair', () => {
+  it('keeps the seed file to base color, cream, gray, tobiano, sabino, Snowdrop, W20 and SW1: every other locus has one allowed pair', () => {
     // W20 (Equoria-0nmvf, Q-DESK-969 A, 2026-12-28; authorises changing this test).
     // Old contract: w/w only. New contract: W20/w on 1 in 200 founders; it only adds white to the markings.
     const open = [
@@ -514,6 +517,7 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
       'TO_Tobiano',
       'SB1_Sabino1',
       'Sdp_Snowdrop',
+      'SW_SplashWhite',
       'W_DominantWhite',
     ];
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
@@ -531,6 +535,8 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w']);
     expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
+    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n']);
+    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.995, 'SW1/n': 0.005 });
     expect(Object.keys(profile.shadeBias).sort()).toEqual([
       'Bay',
       'Black',

@@ -10,6 +10,9 @@
  * Only earlier migrations count. One that sorts after the list runs after it on every database, so its breed is never there
  * when the list is read. A migration that is added to the repository later but sorts before the list does count.
  *
+ * Equoria-bbxnj (authorises this change). Old contract: one migration carries such a list. New contract: two do, and a gap is
+ * reported for each of them.
+ *
  * Reads the real migration files; no database, nothing mocked.
  */
 import { describe, it, expect } from '@jest/globals';
@@ -29,6 +32,9 @@ const migrations = readdirSync(migrationsDir)
   .sort()
   .map(dir => ({ dir, sql: readFileSync(join(migrationsDir, dir, 'migration.sql'), 'utf8') }));
 const check = '20261228210000_ruled_breed_genes_are_complete';
+const partThree = '20261229120000_breed_white_patterns_part_three';
+/** Every migration that carries a list, in order. */
+const withList = [check, partThree];
 
 /** What is wrong with the lists in these migrations; empty when each names exactly the breeds inserted before it. */
 const listProblems = all =>
@@ -65,17 +71,22 @@ describe('the breeds a migration knows to come from earlier migrations', () => {
     expect(breedInsertCount('-- INSERT INTO "breeds"\nINSERT INTO "breedsOther" VALUES (1);')).toBe(0);
   });
 
-  it('the check of the ruled genes carries a list, and every list is complete', () => {
-    const { sql } = migrations.find(({ dir }) => dir === check) ?? { sql: '' };
-    expect(addedByMigrationsListIn(sql)).toEqual(breedsAddedBefore(migrations, check));
+  it('the two migrations that need a list carry one, and every list is complete', () => {
+    expect(migrations.filter(({ sql }) => addedByMigrationsListIn(sql) !== null).map(({ dir }) => dir)).toEqual(
+      withList,
+    );
+    for (const dir of withList) {
+      const { sql } = migrations.find(migration => migration.dir === dir);
+      expect([dir, addedByMigrationsListIn(sql)]).toEqual([dir, breedsAddedBefore(migrations, dir)]);
+    }
     expect(listProblems(migrations)).toEqual([]);
   });
 
   it('fails when a migration that runs before the list inserts a breed the list misses', () => {
     const planted = { dir: '20261228190000_another_breed', sql: insertOf('Planted Horse') };
-    expect(listProblems([...migrations, planted])).toEqual([
-      `${check}: Planted Horse is inserted before it and not listed`,
-    ]);
+    expect(listProblems([...migrations, planted])).toEqual(
+      withList.map(dir => `${dir}: Planted Horse is inserted before it and not listed`),
+    );
   });
 
   it('fails for a later migration that copies the list and misses a breed inserted since', () => {
@@ -84,7 +95,7 @@ describe('the breeds a migration knows to come from earlier migrations', () => {
       { dir: '20270101000000_another_breed', sql: insertOf('Planted Horse') },
       { dir: '20270102000000_another_check', sql },
     ];
-    // The first list stays right: where the new breed is inserted, that check has already run.
+    // The first two lists stay right: where the new breed is inserted, those migrations have already run.
     expect(listProblems([...migrations, ...later])).toEqual([
       '20270102000000_another_check: Planted Horse is inserted before it and not listed',
     ]);
@@ -92,6 +103,6 @@ describe('the breeds a migration knows to come from earlier migrations', () => {
 
   it('fails when a listed breed is inserted by no earlier migration', () => {
     const without = migrations.filter(({ sql }) => !breedInsertsIn(sql).some(({ name }) => name === 'Guoxia'));
-    expect(listProblems(without)).toEqual([`${check}: Guoxia is listed, but not inserted before it`]);
+    expect(listProblems(without)).toEqual(withList.map(dir => `${dir}: Guoxia is listed, but not inserted before it`));
   });
 });

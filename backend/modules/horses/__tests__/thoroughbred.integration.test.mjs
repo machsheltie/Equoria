@@ -5,6 +5,9 @@
  * draws w/w at any roll, and this migration ends at the seed. New contract: W20/w at a high roll (1 founder in 200, not a
  * white horse), and this migration ends at the row it was written for; the later one, tested in
  * breedWhitePatterns.integration.test.mjs, brings that row to the seed.
+ *
+ * W5, W22 and frame (Equoria-bbxnj, Q-DESK-969 A, 2026-12-29; authorises changing this test). Old contract: no roll gives a
+ * white horse. New contract: the highest rolls give W5/w and W22/w, which are white horses; W3 still never comes.
  */
 import { describe, expect, it } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -32,17 +35,20 @@ const oldProfile = rowWith(oldWhite);
 const correctedProfile = rowWith({ 'w/w': 1 });
 
 describe('Thoroughbred starter correction (Equoria-6k2jc)', () => {
-  it('has the full seed in the database and draws no white horse at either boundary', async () => {
+  it('has the full seed in the database and draws W20, W5 and W22 only at the highest rolls', async () => {
     const row = await prisma.breed.findUniqueOrThrow({ where: { name: 'Thoroughbred' } });
     expect(row.defaultTrait).toBe(defaultTrait);
     expect(row.breedGeneticProfile).toEqual(profile);
-    for (const [roll, whitePair] of [
-      [0, 'w/w'],
-      [0.99999, 'W20/w'],
+    for (const [roll, whitePair, isWhite] of [
+      [0, 'w/w', false],
+      // The database keeps short keys first, so W5/w comes before W20/w here; each still has its own 0.005.
+      [0.98999, 'W5/w', true],
+      [0.99499, 'W20/w', false],
+      [0.99999, 'W22/w', true],
     ]) {
       const genotype = generateGenotype(row.breedGeneticProfile, () => roll);
       expect(genotype.W_DominantWhite).toBe(whitePair);
-      expect(calculateBreedPhenotype(genotype, row.breedGeneticProfile, () => roll).isWhite).toBe(false);
+      expect(calculateBreedPhenotype(genotype, row.breedGeneticProfile, () => roll).isWhite).toBe(isWhite);
     }
   });
 
