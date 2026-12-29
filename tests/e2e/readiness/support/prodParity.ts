@@ -1,7 +1,7 @@
 import { expect, type APIResponse, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
-import { openVerificationLinkInBrowser } from '../../helpers/emailConfirmation';
+import { confirmEmailViaApi, openVerificationLinkInBrowser } from '../../helpers/emailConfirmation';
 import { skipGuidedTourAfterWizard } from '../../helpers/guidedTour';
 
 const bannedHeaders = [
@@ -104,15 +104,84 @@ export async function csrfRequest(
   return send();
 }
 
+/** The account a test signs up with, the same whichever way the player is made. */
+function signUpDetails(suffix: string) {
+  const safeSuffix = suffix.replace(/[^a-zA-Z0-9_]/g, '_');
+  return {
+    email: `readiness_${safeSuffix}@example.com`,
+    username: `rd_${safeSuffix}`.slice(0, 30),
+    password: 'Password123!',
+  };
+}
+
+/**
+ * Make the page's player over the real routes the sign-up pages call, without walking
+ * them: register, open the emailed link, choose the starter horse, skip the tour. The
+ * page is then signed in as her and has opened nothing yet.
+ *
+ * Equoria-gjkrh: for a test that is not about signing up. The whole walk costs 35
+ * requests and this costs 5, of the 1,000 the suite shares. auth-onboarding.spec.ts and
+ * route-families.spec.ts walk the pages (registerAndCompleteOnboarding).
+ */
+export async function registerThroughRoutes(
+  page: Page,
+  suffix: string,
+  horseName = `Readiness Horse ${suffix}`
+): Promise<RegisteredPlayer> {
+  const { email, username, password } = signUpDetails(suffix);
+
+  const registered = await page.request.post('/api/v1/auth/register', {
+    data: {
+      firstName: 'Beta',
+      lastName: 'Readiness',
+      username,
+      email,
+      dateOfBirth: '1990-01-01',
+      password,
+      confirmPassword: password,
+    },
+  });
+  const { csrfToken } = unwrapData<{ csrfToken?: string }>(
+    await expectOk(registered, 'POST /api/v1/auth/register')
+  );
+  expect(registered.status()).toBe(201);
+  expect(csrfToken, 'sign-up must return the security token').toBeTruthy();
+  // The first token comes with the sign-up answer, so it is not asked for again.
+  keptTokens.set(page.context(), { signIn: await signInOf(page), token: csrfToken! });
+
+  await confirmEmailViaApi(page.request, email);
+
+  // The wizard's own list; its first breed is the one the full walk picks.
+  const [breed] = unwrapData<Array<{ id: number }>>(
+    await expectOk(await page.request.get('/api/v1/breeds'), 'GET /api/v1/breeds')
+  );
+  expect(breed, 'the wizard must offer a breed').toBeTruthy();
+  const { horse } = unwrapData<{ horse: Record<string, unknown> | null }>(
+    await expectOk(
+      await csrfRequest(page, 'POST', '/api/v1/auth/advance-onboarding', {
+        horseName,
+        breedId: breed.id,
+        gender: 'Mare',
+      }),
+      'POST /api/v1/auth/advance-onboarding'
+    )
+  );
+  expect(horse).toMatchObject({ name: horseName, breedId: breed.id, gender: 'Mare' });
+  await expectOk(
+    await csrfRequest(page, 'POST', '/api/v1/auth/complete-onboarding', {}),
+    'POST /api/v1/auth/complete-onboarding'
+  );
+
+  return { email, password, username, horse: horse! };
+}
+
+/** Sign up as a new player does, page by page, and end on the stable. */
 export async function registerAndCompleteOnboarding(
   page: Page,
   suffix: string,
   horseName = `Readiness Horse ${suffix}`
 ): Promise<RegisteredPlayer> {
-  const safeSuffix = suffix.replace(/[^a-zA-Z0-9_]/g, '_');
-  const email = `readiness_${safeSuffix}@example.com`;
-  const username = `rd_${safeSuffix}`.slice(0, 30);
-  const password = 'Password123!';
+  const { email, username, password } = signUpDetails(suffix);
 
   await page.goto('/register', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('h2')).toContainText('Join the Realm');
