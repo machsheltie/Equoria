@@ -100,6 +100,11 @@ describe('marketplace all-horses search (Equoria-q4uem.9.1)', () => {
     horseIds.length = 0;
     breedIds.length = 0;
     run = tag();
+    // A foal holds its parents in place, so the links go first.
+    cleanup.add(
+      () => prisma.horse.updateMany({ where: { id: { in: horseIds } }, data: { sireId: null, damId: null } }),
+      'parent links',
+    );
     cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
     cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'users');
     cleanup.add(() => prisma.breed.deleteMany({ where: { id: { in: breedIds } } }), 'breeds');
@@ -340,7 +345,9 @@ describe('marketplace all-horses search (Equoria-q4uem.9.1)', () => {
     expect((await request(app).get('/api/v1/marketplace/colors')).status).toBe(401);
   });
 
-  it('sorts by price both ways; both ticked puts horses for sale first, then studs, by their own price', async () => {
+  // Old contract (q104): with both ticked, horses for sale came first and studs after them.
+  // Q-DESK-1251 A (Equoria-aqxv4.1): All offers is one price order, sale prices and stud fees mixed.
+  it('sorts by price both ways; both ticked mixes sale prices and stud fees in one order', async () => {
     await horse({ label: 's100', ...forSale(100) });
     await horse({ label: 's900', ...forSale(900) });
     await horse({ label: 'f50', ...atStud(50) });
@@ -350,8 +357,200 @@ describe('marketplace all-horses search (Equoria-q4uem.9.1)', () => {
     expect(labels(await search('&forSale=true&sort=priceDesc'))).toEqual(['s900', 's100']);
     expect(labels(await search('&atStud=true&sort=priceAsc'))).toEqual(['f50', 'f800']);
     expect(labels(await search('&atStud=true&sort=priceDesc'))).toEqual(['f800', 'f50']);
-    expect(labels(await search('&forSale=true&atStud=true&sort=priceAsc'))).toEqual(['s100', 's900', 'f50', 'f800']);
-    expect(labels(await search('&forSale=true&atStud=true&sort=priceDesc'))).toEqual(['s900', 's100', 'f800', 'f50']);
+    expect(labels(await search('&forSale=true&atStud=true&sort=priceAsc'))).toEqual(['f50', 's100', 'f800', 's900']);
+    expect(labels(await search('&forSale=true&atStud=true&sort=priceDesc'))).toEqual(['s900', 'f800', 's100', 'f50']);
+  });
+
+  describe('All offers in price order (Equoria-aqxv4.1)', () => {
+    const allOffers = '&forSale=true&atStud=true';
+
+    it('places a horse offered both ways once, at the lower of its two prices', async () => {
+      await horse({ label: 's250', ...forSale(250) });
+      await horse({ label: 'feeLower', ...forSale(900), ...atStud(200) });
+      await horse({ label: 'priceLower', ...forSale(300), ...atStud(700) });
+      await horse({ label: 'f500', ...atStud(500) });
+
+      const lowest = ['feeLower', 's250', 'priceLower', 'f500'];
+      expect(labels(await search(`${allOffers}&sort=priceAsc`))).toEqual(lowest);
+      expect(labels(await search(`${allOffers}&sort=priceDesc`))).toEqual([...lowest].reverse());
+    });
+
+    it('never places a horse by a stud fee he is not standing for', async () => {
+      await horse({ label: 's500', ...forSale(500) });
+      await horse({ label: 'retired', ageYears: 21, ...forSale(900), ...atStud(10) });
+      await horse({ label: 'colt', ageYears: 2, sex: 'Colt', ...forSale(800), ...atStud(10) });
+      await horse({ label: 'mare', sex: 'Mare', ...forSale(700), ...atStud(10) });
+      await horse({ label: 'notStanding', ...forSale(600), studFee: 10, studStatus: null });
+
+      const res = await search(`${allOffers}&sort=priceAsc`);
+
+      expect(labels(res)).toEqual(['s500', 'notStanding', 'mare', 'colt', 'retired']);
+      expect(res.body.data.horses.every(h => h.stud === null)).toBe(true);
+    });
+
+    it('reads a missing price or stud fee as 0 and loses no horse', async () => {
+      await horse({ label: 's100', ...forSale(100) });
+      await horse({ label: 'noFee', ...atStud(null) });
+      await horse({ label: 'saleNoFee', ...forSale(900), ...atStud(null) });
+      await horse({ label: 'noPrice', ...forSale(null), ...atStud(50) });
+      await horse({ label: 'free', ...forSale(0), ...atStud(null) });
+
+      const res = await search(`${allOffers}&sort=priceAsc`);
+
+      expect(labels(res)).toEqual(['noFee', 'saleNoFee', 'noPrice', 'free', 's100']);
+      expect(res.body.data.pagination.total).toBe(5);
+      const highest = await search(`${allOffers}&sort=priceDesc`);
+      expect(labels(highest)).toEqual(['s100', 'free', 'noFee', 'saleNoFee', 'noPrice']);
+    });
+
+    it('keeps each price range on its own side', async () => {
+      await horse({ label: 's100', ...forSale(100) });
+      await horse({ label: 's900', ...forSale(900) });
+      await horse({ label: 'f50', ...atStud(50) });
+      await horse({ label: 'f800', ...atStud(800) });
+
+      const res = await search(`${allOffers}&sort=priceDesc&maxPrice=200&minStudFee=100`);
+
+      expect(labels(res)).toEqual(['f800', 's100']);
+      expect(res.body.data.pagination.total).toBe(2);
+    });
+
+    it.each(['priceAsc', 'priceDesc'])(
+      'walks equal sale prices and stud fees by page and by cursor, each horse once (%s)',
+      async sort => {
+        const created = [];
+        for (let i = 0; i < 7; i += 1) {
+          const terms = i % 2 ? atStud(500) : forSale(500);
+          created.push(await horse({ label: `t${i}`, ...terms }));
+        }
+        const cheap = await horse({ label: 'cheap', ...atStud(100) });
+        const dear = await horse({ label: 'dear', ...forSale(900) });
+        const tied = created.map(h => h.id).sort((a, b) => a - b);
+        const expected = sort === 'priceAsc' ? [cheap.id, ...tied, dear.id] : [dear.id, ...tied, cheap.id];
+        const page = query => pagedSearch(`atStud=true&sort=${sort}&limit=2&${query}`);
+
+        const byPage = [];
+        for (let n = 1; n <= 5; n += 1) {
+          const res = await page(`page=${n}`);
+          expect(res.status).toBe(200);
+          expect(res.body.data.pagination).toMatchObject({ page: n, total: 9, totalPages: 5 });
+          expect(res.body.data.pageInfo.hasMore).toBe(n < 5);
+          byPage.push(...res.body.data.horses.map(h => h.id));
+        }
+        expect(byPage).toEqual(expected);
+        expect((await page('page=6')).body.data.horses).toEqual([]);
+
+        const byCursor = [];
+        let cursor = '';
+        do {
+          const res = await page(`cursor=${encodeURIComponent(cursor)}`);
+          expect(res.status).toBe(200);
+          byCursor.push(...res.body.data.horses.map(h => h.id));
+          cursor = res.body.data.pageInfo.nextCursor;
+        } while (cursor && byCursor.length < 20);
+        expect(byCursor).toEqual(expected);
+      },
+    );
+
+    it('answers a far-off page with no horses and a broken cursor with a 400', async () => {
+      await horse({ label: 'one', ...forSale(100) });
+      const far = await search(`${allOffers}&sort=priceAsc&page=2147483647`);
+      expect(far.status).toBe(200);
+      expect(far.body.data.horses).toEqual([]);
+      expect((await search(`${allOffers}&sort=priceAsc&cursor=c1:nope`)).status).toBe(400);
+    });
+  });
+
+  // Equoria-aqxv4.1: the stored age is written once a night, so it can lag the birth date.
+  it('sorts youngest first by the birth date, not by the stored age', async () => {
+    await horse({ label: 'four', ageYears: 4, age: 3, ...forSale(100) });
+    await horse({ label: 'three', ageYears: 3, age: 5, ...forSale(100) });
+    await horse({ label: 'ten', ageYears: 10, age: 1, ...forSale(100) });
+
+    const youngest = query => pagedSearch(`sort=youngest&limit=2${query}`);
+    const first = await youngest('');
+    expect(labels(first)).toEqual(['three', 'four']);
+    const cursor = encodeURIComponent(first.body.data.pageInfo.nextCursor);
+    expect(labels(await youngest(`&cursor=${cursor}`))).toEqual(['ten']);
+  });
+
+  describe('parents (Equoria-aqxv4.1)', () => {
+    it('names the sire and the dam, by id and name only', async () => {
+      const secret = { epigeneticModifiers: { positive: [], negative: [], hidden: [SECRET] } };
+      const sire = await horse({ label: 'father', ageYears: 9, ...secret });
+      const dam = await horse({ label: 'mother', ageYears: 9, sex: 'Mare', ...secret });
+      await horse({ label: 'foal', ...forSale(500), sireId: sire.id, damId: dam.id });
+
+      const res = await search('&forSale=true');
+
+      expect(labels(res)).toEqual(['foal']);
+      expect(res.body.data.horses[0].sire).toEqual({ id: sire.id, name: sire.name });
+      expect(res.body.data.horses[0].dam).toEqual({ id: dam.id, name: dam.name });
+      expect(JSON.stringify(res.body)).not.toContain(SECRET);
+
+      const byPrice = await search('&forSale=true&atStud=true&sort=priceAsc');
+      expect(byPrice.body.data.horses).toEqual(res.body.data.horses);
+    });
+
+    it('answers null for each parent a horse does not have', async () => {
+      const dam = await horse({ label: 'mother', ageYears: 9, sex: 'Mare' });
+      await horse({ label: 'store', ageYears: 3, ...forSale(500) });
+      await horse({ label: 'half', ageYears: 4, ...forSale(500), damId: dam.id });
+
+      const res = await search('&forSale=true&sort=youngest');
+
+      expect(res.body.data.horses.map(h => [h.sire, h.dam])).toEqual([
+        [null, null],
+        [null, { id: dam.id, name: dam.name }],
+      ]);
+    });
+  });
+
+  describe('one box for a name or a number (Equoria-aqxv4.1)', () => {
+    const find = value =>
+      request(app)
+        .get('/api/v1/marketplace/search')
+        .query({ find: value, breedId: otherBreed.id })
+        .set('Authorization', `Bearer ${viewer.token}`);
+    const found = async value => {
+      const res = await find(value);
+      expect(res.status).toBe(200);
+      return res.body.data.horses.map(h => h.name).sort();
+    };
+    // Names of their own: the shared fixture prefix holds digits.
+    const named = name => horse({ label: name, name, breedId: otherBreed.id });
+
+    it('takes # and digits as that number, bare digits as the number or a name, the rest as a name', async () => {
+      const target = await named('Target');
+      const star = `Star ${target.id} Rising`;
+      await named(star);
+      await named('Bramble');
+
+      expect(await found(`#${target.id}`)).toEqual(['Target']);
+      expect(await found(` #${target.id} `)).toEqual(['Target']);
+      expect(await found(String(target.id))).toEqual([star, 'Target']);
+      expect(await found('bramBLE')).toEqual(['Bramble']);
+      expect(await found(`${target.id} rising`)).toEqual([star]);
+      expect(await found('#bramble')).toEqual([]);
+      expect(await found('')).toHaveLength(3);
+    });
+
+    it('answers a number no horse can have with no horses, not an error', async () => {
+      await named('Nine 99999999999');
+
+      expect(await found('#99999999999')).toEqual([]);
+      expect(await found('#0')).toEqual([]);
+      expect(await found('99999999999')).toEqual(['Nine 99999999999']);
+    });
+
+    it('narrows a market search too, and refuses a box that is sent twice or too long', async () => {
+      const target = await horse({ label: 'sale', ...forSale(500) });
+      await horse({ label: 'other', ...forSale(500) });
+
+      expect(labels(await search(`&forSale=true&find=%23${target.id}`))).toEqual(['sale']);
+      expect((await search('&find=a&find=b')).status).toBe(400);
+      expect((await search(`&find=${'a'.repeat(101)}`)).status).toBe(400);
+    });
   });
 
   it('pages by keyset cursor without repeating or skipping a horse', async () => {
