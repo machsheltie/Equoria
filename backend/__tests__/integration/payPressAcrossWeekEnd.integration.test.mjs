@@ -482,6 +482,22 @@ describe('a groom let go and hired back after midnight, while something of the o
   );
 });
 
+it('a groom another player hired and let go in the old week, hired back after midnight: that hire paid the week', async () => {
+  await atInstant(sundayMorning, async () => {
+    const [player, other] = [await groomSide.makePlayer(1000), await groomSide.makePlayer(1000)];
+    const groom = await groomSide.makeGroom(player, { startedAt: justAfter });
+    await groomSide.engage(player, groom, groomPay.longAgo, midnight(2));
+    await groomSide.engage(other, groom, midnight(3), midnight(4));
+
+    // Both fixed their week, and found the groom on the staff, before midnight.
+    await processWeeklySalaries(lastSecond, { userId: player.id });
+    await recordUncollectedFees(player.id, [{ groom }], pressedWeek, new Error('connection lost'));
+
+    expect(await groomPay.moneyOf(player)).toBe(1000);
+    expect([await groomPay.payRows(player), await groomPay.markOf(groom)]).toEqual([[], null]);
+  });
+}, 60_000);
+
 // Codex 10snx-r1, Equoria-ws6so: a payday writes its failure down in transactions of its own, after
 // the one that failed.
 describe("a payday's failure, written down after the player has paid that week", () => {

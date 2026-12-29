@@ -49,31 +49,58 @@ export async function readOwedWeeks(client, { userId, groomIds, payWeekStart }) 
   return owedWeeksByGroom(rows);
 }
 
+const insideWeek = payWeekStart => ({ gte: payWeekStart, lt: getPayWeekEnd(payWeekStart) });
+
+/** These grooms' present engagements, and those begun inside the week, ended since or not. */
+const readWeekEngagements = (client, { groomIds, payWeekStart }) =>
+  client.groomEngagement.findMany({
+    where: {
+      groomId: { in: groomIds },
+      OR: [{ endedAt: null }, { startedAt: insideWeek(payWeekStart) }],
+    },
+    select: { groomId: true, startedAt: true, endedAt: true },
+  });
+
+/**
+ * The grooms whose week was paid by the hire inside it, whoever hired (Q-DESK-1050 A). Never one
+ * whose present engagement is older than the week: it was not hired in it.
+ */
+function hiredInWeek(engagements, payWeekStart) {
+  const present = engagements.filter(row => row.endedAt === null);
+  const heldBefore = new Set(
+    present.filter(row => row.startedAt < payWeekStart).map(row => row.groomId),
+  );
+  return engagements
+    .filter(row => row.startedAt >= payWeekStart && row.startedAt < getPayWeekEnd(payWeekStart))
+    .map(row => row.groomId)
+    .filter(groomId => !heldBefore.has(groomId));
+}
+
 /**
  * The grooms among `groomIds` this player has nothing left to pay for the week, and why:
  *   'alreadyPaid': it was paid, in the week or later as a debt (Equoria-10snx), or the groom left
  *     for it and no debt stands;
- *   'hiredThatWeek': a hire inside the week paid it (Q-DESK-1050 A), also when the groom was let go
- *     since. A hire leaves no pay row, so a groom hired back has it only on the ended engagement.
+ *   'hiredThatWeek': a hire inside the week paid it, also when the groom was let go since. A hire
+ *     leaves no pay row, so for a groom hired back only the ended engagement tells of it.
  * The one rule for the collection, a payday's failure, the Staff page and hiring back: work that
  * waited past the week's end may find any of these.
  *
+ * @param {Object} client - Prisma, or a transaction client to read under its locks
+ * @param {{userId: string, groomIds: number[], payWeekStart: Date, engagements?: Array}} params -
+ *   `engagements`: readWeekEngagements of these grooms, when the caller has read them already
  * @returns {Promise<Map<number, 'alreadyPaid'|'hiredThatWeek'>>} by groom id
  */
-export async function readSettledGrooms(client, { userId, groomIds, payWeekStart }) {
-  const insideWeek = { gte: payWeekStart, lt: getPayWeekEnd(payWeekStart) };
+export async function readSettledGrooms(client, params) {
+  const { userId, groomIds, payWeekStart } = params;
+  const engagements = params.engagements ?? (await readWeekEngagements(client, params));
   const rows = await client.groomSalaryPayment.findMany({
     where: {
       userId,
       groomId: { in: groomIds },
       paymentType: 'weeklySalary',
-      paymentDate: insideWeek,
+      paymentDate: insideWeek(payWeekStart),
     },
     select: { groomId: true, status: true },
-  });
-  const hires = await client.groomEngagement.findMany({
-    where: { groomId: { in: groomIds }, startedAt: insideWeek },
-    select: { groomId: true },
   });
   const having = statuses =>
     new Set(rows.filter(row => statuses.includes(row.status)).map(row => row.groomId));
@@ -82,7 +109,7 @@ export async function readSettledGrooms(client, { userId, groomIds, payWeekStart
   const owed = having(arrearsOwedStatuses);
   const byRows = groomIds.filter(id => paid.has(id) || (closed.has(id) && !owed.has(id)));
   return new Map([
-    ...hires.map(({ groomId }) => [groomId, 'hiredThatWeek']),
+    ...hiredInWeek(engagements, payWeekStart).map(groomId => [groomId, 'hiredThatWeek']),
     ...byRows.map(groomId => [groomId, 'alreadyPaid']),
   ]);
 }
@@ -136,18 +163,20 @@ async function chooseUnpaidTx(tx, { userId, entries, payWeekStart }) {
 
   // Per-groom granularity heals partial-run recovery: a re-run pays ONLY the grooms the crashed
   // run never reached.
-  const settled = await readSettledGrooms(tx, { userId, groomIds: workingIds, payWeekStart });
-  const engagements = await tx.groomEngagement.findMany({
-    where: { groomId: { in: workingIds }, endedAt: null },
-    select: { groomId: true, startedAt: true },
-  });
+  const week = { groomIds: workingIds, payWeekStart };
+  const engagements = await readWeekEngagements(tx, week);
+  const settled = await readSettledGrooms(tx, { userId, ...week, engagements });
 
   const unpaid = working
     .filter(groom => !settled.has(groom.id))
     .map(groom => ({ groom, salary: calculateWeeklyFee(groom) }));
   const reasons = [...settled.values()];
   const reason = reasons.includes('alreadyPaid') ? 'alreadyPaid' : reasons[0];
-  return { unpaid, engagements, reason: reason ?? 'noLongerOnStaff' };
+  return {
+    unpaid,
+    engagements: engagements.filter(row => row.endedAt === null),
+    reason: reason ?? 'noLongerOnStaff',
+  };
 }
 
 /**
