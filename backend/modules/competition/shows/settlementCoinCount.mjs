@@ -41,11 +41,13 @@ export function checkConservation(before, after) {
   const total = c => c.players + c.escrowAccount + c.burnAccount;
   const escrowOut = before.escrowAccount - after.escrowAccount;
   const showEscrowOut = before.showEscrow - after.showEscrow;
+  const coinsBurned = after.burnAccount - before.burnAccount;
   const balanced = total(before) === total(after) && escrowOut === showEscrowOut;
   return {
     balanced,
     coinsIn: escrowOut,
-    coinsOut: after.players - before.players + (after.burnAccount - before.burnAccount),
+    coinsOut: after.players - before.players + coinsBurned,
+    coinsBurned,
     showEscrowOut,
   };
 }

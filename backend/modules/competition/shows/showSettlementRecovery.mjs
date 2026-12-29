@@ -26,7 +26,11 @@ import {
 } from '../rules/competitionRewards.mjs';
 import { runFactsOf, runOwnerOrEntrant } from '../rules/runOwner.mjs';
 import { stagedRankingProblem } from '../rules/stagedRanking.mjs';
-import { lockUserRowsTx, moveGameHeldFeesToPotInTx } from './showEscrowTx.mjs';
+import {
+  lockUserRowsTx,
+  moveGameHeldFeesToPotInTx,
+  settleShowFeeEscrowInTx,
+} from './showEscrowTx.mjs';
 import {
   lockClubRowTx,
   lockShowCreatorRowsTx,
@@ -263,26 +267,52 @@ export async function clearStagedOrdering(showId, client = prisma) {
 }
 
 /**
+ * Turn a run's own claim into 'completed'. A run that stalled for two hours has lost its claim to
+ * the reaper, and the show may since have been cancelled, quarantined or claimed by another run
+ * (Equoria-4m2ca.6, Codex round 1). So the update asks for the claim itself, its time included:
+ * when it matches nothing, the caller must settle nothing.
+ *
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx
+ * @param {number} showId
+ * @param {Date} now - the run's clock, which its claim wrote to claimedAt
+ * @returns {Promise<boolean>} false when the show is no longer this run's
+ */
+async function completeOwnClaimTx(tx, showId, now) {
+  const completed = await tx.show.updateMany({
+    where: { id: showId, status: 'executing', claimedAt: now },
+    data: { status: 'completed', executedAt: now, claimedAt: null },
+  });
+  if (completed.count !== 1) {
+    logger.warn(
+      `[showSettlementRecovery] Show ${showId}: this run lost its claim while it stalled; it settles nothing`,
+    );
+  }
+  return completed.count === 1;
+}
+
+/**
  * Complete a claimed show nobody entered (moved verbatim from the executor). Equoria-w7fnz
  * fix round 1 (owner ruling 2026-10-19): the full prize escrow goes back to the creator, in
  * the same tx as the completion; a club show's goes back to its club's treasury
- * (Equoria-yu25a, Q-DESK-812). The status-scoped claim (executing -> completed) and the live
- * prizeEscrow read make a re-run refund nothing more.
+ * (Equoria-yu25a, Q-DESK-812). The claim (completeOwnClaimTx) and the live prizeEscrow read make
+ * a re-run refund nothing more.
+ *
+ * An entrant whose horse was deleted before the run left a fee and no entry. It goes where that
+ * show's fees always go, as when other entries are left: to the host or the club, else out of the
+ * game (Equoria-4m2ca.6). The staged ordering is cleared in the same transaction: a completed show
+ * that still holds one reads as half-settled, and an empty one can never be recovered.
  */
 export async function completeUnenteredShow(show, now) {
   await prisma.$transaction(async tx => {
     // The creator's User (or the club's) row first, as in the entry (Equoria-ifnhc).
     await lockShowCreatorRowsTx(tx, show);
-    const completed = await tx.show.updateMany({
-      where: { id: show.id, status: 'executing' },
-      data: { status: 'completed', executedAt: now, claimedAt: null },
-    });
-    if (completed.count !== 1) {
+    if (!(await completeOwnClaimTx(tx, show.id, now))) {
       return;
     }
     await settleUnenteredShowPrizeInTx(tx, show.id);
+    await settleShowFeeEscrowInTx(tx, show.id);
+    await clearStagedOrdering(show.id, tx);
   });
-  await clearStagedOrdering(show.id);
 }
 
 /**
@@ -294,14 +324,16 @@ export async function completeUnenteredShow(show, now) {
  *
  * @param {{ id: number }} show
  * @param {Date} now
- * @returns {Promise<object>} the show to pay out
+ * @returns {Promise<object|null>} the show to pay out, or null when this run lost its claim
  */
 export async function completeClaimedShow(show, now) {
   return prisma.$transaction(async tx => {
+    if (!(await completeOwnClaimTx(tx, show.id, now))) {
+      return null;
+    }
     const pot = await moveGameHeldFeesToPotInTx(tx, show.id);
-    const { prestigeEventClass, ...money } = await tx.show.update({
+    const { prestigeEventClass, ...money } = await tx.show.findUnique({
       where: { id: show.id },
-      data: { status: 'completed', executedAt: now, claimedAt: null },
       select: { prestigeEventClass: true, prize: true, prizeEscrow: true, feeEscrow: true },
     });
     return { ...show, prestigeEventClass, ...(pot > 0 ? money : {}) };

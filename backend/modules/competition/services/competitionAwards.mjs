@@ -72,8 +72,8 @@ export function ownerPlacementXpReason(placementNumber, horseName, discipline, s
  *   show gave this place its XP) and in the unknown-discipline log.
  * @param {boolean} [params.skipStatGain] - True for a Parade (design P-16a): no stat roll at
  *   all; horse XP, owner XP and the awards table are unchanged.
- * @param {number} [params.horsePointsMultiplier] - 2 for a game-run Parade (design P-16b,
- *   Equoria-k1p62.10): the Horse Points of the place are doubled; owner XP never is.
+ * @param {number} [params.horsePointsMultiplier] - 2 for a theme show of the game (design P-16b,
+ *   Equoria-k1p62.10, Equoria-4m2ca.6): the Horse Points of the place are doubled; owner XP never is.
  * @param {Function} [params.rng] - Injectable RNG (defaults Math.random); tests
  *   pass () => 0 (always gain) / () => 0.999 (never gain).
  * @returns {Promise<{awards:object, statGain:{stat:string,gain:number}|null, statGainApplied:boolean}>}
@@ -95,7 +95,7 @@ export async function awardPlacementProgression(
 ) {
   const placeAwards = computePlacementAwards(placementNumber);
   // `awards.horseXp` is the Horse Points this placement actually pays, after the
-  // multiplier (doubled at a game-run Parade). It is what the horse receives below and
+  // multiplier (doubled at a theme show of the game). It is what the horse receives below and
   // what recordProgressionOnResult stores as `horsePointsAwarded`, so any log or
   // notification built from it shows the paid figure. The name stays `horseXp`
   // because the awards table and its callers use it.

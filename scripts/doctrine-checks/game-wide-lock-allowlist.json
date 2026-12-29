@@ -649,7 +649,7 @@
     {
       "name": "completeUnenteredShow",
       "files": ["backend/modules/competition/shows/showSettlementRecovery.mjs"],
-      "reason": "completeUnenteredShow(show, now): completes the one claimed show nobody entered and refunds its prize escrow to its creator or club; writes only that show's rows."
+      "reason": "completeUnenteredShow(show, now): completes the one claimed show nobody entered, refunds its prize escrow to its creator or club and settles the fees it still holds; writes only that show's rows."
     },
     {
       "name": "scoreOrdering",

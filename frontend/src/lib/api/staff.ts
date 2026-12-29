@@ -261,6 +261,10 @@ export type QuarantinedShowTestRun =
       prizeToPlacings: number;
       unpaidPrizeShareToHost: number;
       entryFeesToHost: number;
+      /** False for a show the game holds, and for one whose host is gone: nobody receives the rest. */
+      hasHost: boolean;
+      /** Entry fees and unwon prize that leave the game (Equoria-4m2ca.6). */
+      coinsBurned: number;
       coinsIn: number;
       coinsOut: number;
     }

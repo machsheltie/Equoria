@@ -176,6 +176,33 @@ describe('StaffQuarantinedShows', () => {
     expect(ran).toBe(true);
   });
 
+  it('a test run of a show with no host says its coins leave the game, not that a host gets them', async () => {
+    server.use(
+      http.post(`${STAFF}/shows/quarantined/41/test-run`, () =>
+        HttpResponse.json({
+          testRun: {
+            ...testRun,
+            unpaidPrizeShareToHost: 0,
+            entryFeesToHost: 0,
+            hasHost: false,
+            coinsBurned: 550,
+          },
+        })
+      )
+    );
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.click(await screen.findByRole('button', { name: 'Test run Autumn Classic' }));
+
+    expect(
+      await screen.findByText(
+        /This show has no host: 550 EQ of entry fees and unwon prize leaves the game/
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/The host receives/)).not.toBeInTheDocument();
+  });
+
   it('a failed test run says so in words, never the raw server error, and Run show stays locked', async () => {
     server.use(
       http.post(`${STAFF}/shows/quarantined/41/test-run`, () =>

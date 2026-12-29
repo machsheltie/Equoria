@@ -47,7 +47,7 @@ import {
   settleShowFeeEscrowInTx,
 } from './showEscrowTx.mjs';
 import { lockClubRowTx, refundUnpaidPrizeShareToPayerInTx } from './clubShowService.mjs';
-import { paysFeesToPlacings } from '../rules/competitionRewards.mjs';
+import { isGameHeldShow, paysFeesToPlacings } from '../rules/competitionRewards.mjs';
 import { announceSettledEntry, settleEntryInTx } from './showExecutionService.mjs';
 import { scoreOrdering, scoringHorseSelect, stageScoredOrdering } from './showOrdering.mjs';
 import {
@@ -125,12 +125,19 @@ function withFeesAsPot(show) {
 }
 
 /**
- * What settling this show would do, from the show as read. Pure over its input.
+ * What settling this show would do, from the show as read. Pure over its input. A show the game
+ * holds has no host, so nothing of it is planned for one: the settlement burns what is left.
  *
  * @returns {{ kind: string, ordering: Array|null, pending: Array<{ staged: object, prize: number }>,
  *   unpaidPrizeShare: number, prizeRefund: number, feesToCreator: number }}
  */
 export function planQuarantinedSettlement(liveShow) {
+  const plan = planSettlement(liveShow);
+  const nothingToHost = { unpaidPrizeShare: 0, prizeRefund: 0, feesToCreator: 0 };
+  return isGameHeldShow(liveShow) ? { ...plan, ...nothingToHost } : plan;
+}
+
+function planSettlement(liveShow) {
   const show = withFeesAsPot(liveShow);
   const results = show.competitionResults ?? [];
   const kind = show.executedAt || results.length > 0 ? 'halfSettled' : 'unexecuted';
@@ -185,8 +192,8 @@ function planDigest(show, plan) {
     vanished: (plan.vanished ?? []).map(p => [p.staged.horseId, p.staged.placement, p.prize]),
     unpaidPrizeShare: plan.unpaidPrizeShare,
     prizeRefund: plan.prizeRefund,
-    feesToCreator: plan.feesToCreator,
     prizeEscrow: show.prizeEscrow,
+    feeEscrow: show.feeEscrow,
   });
   return createHash('sha256').update(payload).digest('hex');
 }
@@ -288,8 +295,10 @@ async function settleQuarantinedInTx(
     throw refusal('This show was already run', 409, 'showNotQuarantined');
   }
   await lockHorseAndAccountRows(tx, plan);
-  // The pot the plan was made for (withFeesAsPot): the fees move in once the show is claimed.
-  await moveGameHeldFeesToPotInTx(tx, showId);
+  // The pot the plan was made for (withFeesAsPot); with nobody to pay, the fees settle as fees below.
+  if (plan.ordering.length > 0) {
+    await moveGameHeldFeesToPotInTx(tx, showId);
+  }
   const coinsBefore = await countCoins(tx, userIds, live);
 
   // Equoria-law5w: what each placing was really paid (escrow only).
@@ -369,6 +378,8 @@ async function describeSettlement({ live, plan, placings, conservation }, client
     prizeToPlacings: placings.reduce((sum, p) => sum + p.paid, 0),
     unpaidPrizeShareToHost: plan.unpaidPrizeShare + plan.prizeRefund,
     entryFeesToHost: plan.feesToCreator,
+    hasHost: Boolean(live.createdByUserId || live.createdByClubId),
+    coinsBurned: conservation.coinsBurned,
     coinsIn: conservation.coinsIn,
     coinsOut: conservation.coinsOut,
   };
@@ -461,6 +472,7 @@ export async function testRunQuarantinedShow(
       digest: outcome.settled.digest,
       prizeToPlacings: outcome.described.prizeToPlacings,
       entryFeesToHost: outcome.described.entryFeesToHost,
+      coinsBurned: outcome.described.coinsBurned,
     },
   });
   return {
@@ -553,6 +565,7 @@ export async function runQuarantinedShow(
               prize: p.paid,
             })),
             entryFeesToHost: result.plan.feesToCreator,
+            coinsBurned: result.conservation.coinsBurned,
             coinsIn: result.conservation.coinsIn,
             coinsOut: result.conservation.coinsOut,
             digest: result.digest,

@@ -272,7 +272,11 @@ async function finalEntriesAndOrdering(show, claimedOrdering, scoreRng, now) {
     include: { horse: { select: scoringHorseSelect } },
   });
   const scored = await scoreOrdering(show, entries, scoreRng, now);
-  const stagedOrdering = await stageScoredOrdering(show.id, scored, { from: 'executing', now });
+  const stagedOrdering = await stageScoredOrdering(show.id, scored, {
+    from: 'executing',
+    claimedAt: now,
+    now,
+  });
   if (!stagedOrdering) {
     throw new Error(`Show ${show.id} left 'executing' while its final entries were scored`);
   }
@@ -445,6 +449,9 @@ async function settleClaimedRiddenShow(show, claimedOrdering, opts) {
   // outlives the payout phase: a show that ends with it still set is half-settled
   // and recoverPartiallySettledShow finishes it (Equoria-cmw85.2).
   const live = await completeClaimedShow(show, now);
+  if (!live) {
+    return { executed: false, failures: [] }; // Equoria-4m2ca.6: the reaper took this run's claim
+  }
 
   // From `live`: a game-run Parade's prize is its fees, which only `live` carries.
   const plan = recorded

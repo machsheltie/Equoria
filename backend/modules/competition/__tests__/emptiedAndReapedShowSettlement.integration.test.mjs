@@ -100,6 +100,7 @@ async function makeClub(leader) {
       category: 'Dressage',
       description: 'settlement faults test club',
       leaderId: leader.id,
+      treasuryBalance: 0,
     },
   });
   f.ids.club.push(club.id);
@@ -495,8 +496,8 @@ describe('Run Show names where the coins go', () => {
     });
     expect(await lastUse(show)).toMatchObject({ action: 'testRun', prizeToPlacings: 800, ...noHost });
     const { report } = await diagnoseQuarantinedShow(show.id);
-    expect(report).toContain('No host is paid: entry fees 200 and unwon prize 200 leave the game');
-    expect(report).not.toMatch(/to host:/);
+    expect(report).toContain('No host: 400 of entry fees and unwon prize the placings do not take leaves the game');
+    expect(report).toContain('Unpaid prize share back to host: 0; entry fees to host: 0');
 
     const moved = await coinsMoved(() => runQuarantinedShow(show.id, options));
 

@@ -15,6 +15,7 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { deployedCommitSha } from '../../../utils/deployedCommitSha.mjs';
+import { isGameHeldShow } from '../rules/competitionRewards.mjs';
 import { readShowFailures } from './showFailureLog.mjs';
 import {
   fence,
@@ -96,6 +97,28 @@ function toolUseLine(use) {
   return `- ${iso(use.createdAt)} ${action}: ${use.outcome} on commit ${after.commitSha ?? 'not known'}${error}`;
 }
 
+/** Where the coins go that no placing takes (Equoria-4m2ca.6: not every show has a host). */
+function unplacedCoinsLines(show, plan) {
+  const share = plan.unpaidPrizeShare + plan.prizeRefund;
+  const toHost = (prize, fees) =>
+    `- Unpaid prize share back to host: ${prize}; entry fees to host: ${fees}`;
+  if (isGameHeldShow(show)) {
+    const placed = [...plan.pending, ...(plan.vanished ?? [])];
+    const left = show.prizeEscrow + show.feeEscrow - placed.reduce((sum, p) => sum + p.prize, 0);
+    return [
+      toHost(0, 0),
+      `- No host: ${left} of entry fees and unwon prize the placings do not take leaves the game`,
+    ];
+  }
+  if (!show.createdByUserId && !show.createdByClubId) {
+    return [
+      toHost(0, 0),
+      `- The host is gone: ${plan.feesToCreator} of entry fees leaves the game; ${share} of unpaid prize stays held`,
+    ];
+  }
+  return [toHost(share, plan.feesToCreator)];
+}
+
 /**
  * Build the report for a quarantined show.
  *
@@ -155,7 +178,7 @@ export async function diagnoseQuarantinedShow(showId) {
         p =>
           `- Placement ${p.staged.placement}: horse ${p.staged.horseId}${p.gone ? ' (gone)' : ''}, owner account ${p.staged.userId}, prize ${p.prize}`,
       ),
-    `- Unpaid prize share back to host: ${plan.unpaidPrizeShare + plan.prizeRefund}; entry fees to host: ${plan.feesToCreator}`,
+    ...unplacedCoinsLines(show, plan),
     '',
     `## Failed tries (${failures.length}, newest first)`,
     ...failureSection(failures),

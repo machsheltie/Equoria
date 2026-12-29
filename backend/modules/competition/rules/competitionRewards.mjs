@@ -158,6 +158,14 @@ export function paysFeesToPlacings(show) {
 }
 
 /**
+ * True for a show the game itself holds, whichever of the two ways it pays: nobody hosts it, so
+ * none of its coins ever go to a host, and what its placings do not take leaves the game.
+ */
+export function isGameHeldShow(show) {
+  return isGamePaidShow(show) || paysFeesToPlacings(show);
+}
+
+/**
  * True for a show that always pays its whole pot to the horses that placed, a short field too
  * (calculateParadePrize): any Parade (Q-DESK-525, Q-DESK-551) and a major event (Q-DESK-1062).
  */

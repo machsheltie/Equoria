@@ -95,10 +95,13 @@ function TestRunPanel({ testRun }: { testRun: QuarantinedShowTestRun }) {
         </ol>
       )}
       <p className="mt-2 text-sm text-role-secondary">
-        The host receives {eq(testRun.entryFeesToHost)} in entry fees
-        {testRun.unpaidPrizeShareToHost > 0
-          ? ` and ${eq(testRun.unpaidPrizeShareToHost)} of unpaid prize`
-          : ''}
+        {testRun.hasHost === false
+          ? `This show has no host: ${eq(testRun.coinsBurned)} of entry fees and unwon prize leaves the game`
+          : `The host receives ${eq(testRun.entryFeesToHost)} in entry fees${
+              testRun.unpaidPrizeShareToHost > 0
+                ? ` and ${eq(testRun.unpaidPrizeShareToHost)} of unpaid prize`
+                : ''
+            }`}
         . Money out of the show: {eq(testRun.coinsIn)}; money paid: {eq(testRun.coinsOut)}.
       </p>
     </div>

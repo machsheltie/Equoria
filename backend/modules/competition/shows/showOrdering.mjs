@@ -162,15 +162,17 @@ async function readRunFactsTx(tx, horseIds, now) {
  *
  * @param {number} showId
  * @param {Array<object>} ordering - scoreOrdering's result
- * @param {{ from: string, claim?: object, now: Date }} options `from` is the status the show
- *   must have; `claim` the columns a claim writes with the ordering; `now` the time of this run
+ * @param {{ from: string, claimedAt?: Date, claim?: object, now: Date }} options `from` is the status the show
+ *   must have; `claimedAt`, when given, the claim it must still be under, so a run that lost its
+ *   claim to the reaper never overwrites the next run's ordering (Equoria-4m2ca.6); `claim` the
+ *   columns a claim writes with the ordering; `now` the time of this run
  * @returns {Promise<Array<object>|null>} the ordering as saved, or null when the show has left
- *   `from` (nothing is written)
+ *   `from` or that claim (nothing is written)
  */
-export async function stageScoredOrdering(showId, ordering, { from, claim = {}, now }) {
+export async function stageScoredOrdering(showId, ordering, { from, claimedAt, claim = {}, now }) {
   return prisma.$transaction(async tx => {
     const held = await tx.show.updateMany({
-      where: { id: showId, status: from },
+      where: { id: showId, status: from, ...(claimedAt ? { claimedAt } : {}) },
       data: { status: from, ...claim },
     });
     if (held.count !== 1) {
