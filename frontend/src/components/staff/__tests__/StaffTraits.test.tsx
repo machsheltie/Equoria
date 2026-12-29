@@ -106,6 +106,10 @@ describe('StaffTraits', () => {
     renderWithClient(<StaffTraits onCheckinRequired={() => undefined} />);
 
     const table = await screen.findByRole('table', { name: 'Every trait a horse can carry' });
+    // On a narrow screen the table scrolls in its own box, which every browser's keyboard must reach.
+    const box = screen.getByRole('region', { name: 'Every trait a horse can carry' });
+    expect(box).toContainElement(table);
+    expect(box).toHaveAttribute('tabindex', '0');
     const rows = within(table).getAllByRole('row').slice(1);
     const cells = rows.map((row) =>
       within(row)
