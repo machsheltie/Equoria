@@ -31,6 +31,7 @@ import { collectRiderPayTx, lockRidersForPayTx } from './riderSalaryService.mjs'
 import {
   handleUnpaidRiders,
   hiredAfterPayWeek,
+  readSettledRiders,
   readUnpaidRiderStates,
   riderArrearsOwedStatus,
 } from './riderUnpaidService.mjs';
@@ -63,11 +64,11 @@ const riderName = rider => `${rider.firstName} ${rider.lastName}`.trim();
  * whoever paid it (Equoria-cs5sh.1): the week is paid per rider. A rider let go and hired
  * again in the same week keeps the earlier holder's row, and the new hire adds none.
  */
-async function paidRiderIds(riderIds, weekStart, client = prisma) {
+async function paidRiderIds(riderIds, weekStart) {
   if (riderIds.length === 0) {
     return new Set();
   }
-  const rows = await client.riderSalaryPayment.findMany({
+  const rows = await prisma.riderSalaryPayment.findMany({
     where: {
       riderId: { in: riderIds },
       status: 'paid',
@@ -100,9 +101,9 @@ export async function getRiderPayStatus(userId, now = new Date(), client = prism
     orderBy: { id: 'asc' },
   });
   const riderIds = roster.map(rider => rider.id);
-  const [user, paid, owedRows, unpaidStates] = await Promise.all([
+  const [user, settled, owedRows, unpaidStates] = await Promise.all([
     client.user.findUnique({ where: { id: userId }, select: { money: true } }),
-    paidRiderIds(riderIds, payWeekStart, client),
+    readSettledRiders(client, { userId, riderIds, payWeekStart }),
     client.riderSalaryPayment.findMany({
       where: {
         userId,
@@ -123,7 +124,7 @@ export async function getRiderPayStatus(userId, now = new Date(), client = prism
   const riders = roster.map(rider => {
     const weeklyFee = hiredStaffFee(rider);
     const owed = owedBy.get(rider.id) ?? 0;
-    const weekPaid = paid.has(rider.id);
+    const weekPaid = settled.has(rider.id);
     const paidThisWeek = weekPaid && owed === 0;
     const amountDue = weekPaid && owed > 0 ? owed : weeklyFee + owed;
     return {

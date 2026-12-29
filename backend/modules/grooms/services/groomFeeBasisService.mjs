@@ -53,6 +53,14 @@ export const arrearsOwedStatuses = Object.freeze([
 ]);
 export const arrearsSettledStatus = 'arrearsSettled';
 export const arrearsWrittenOffStatus = 'arrearsWrittenOff';
+/** The status of the row that records the week a groom left for not being paid. */
+export const leftUnpaidStatus = 'terminatedNonPayment';
+/** Statuses that close a missed week: paid later, or gone with the groom. */
+export const closedWeekStatuses = Object.freeze([
+  arrearsSettledStatus,
+  arrearsWrittenOffStatus,
+  leftUnpaidStatus,
+]);
 
 /**
  * The weekly fee for ONE groom on a player's staff. Owner ruling 2026-10-28 (q228,
@@ -213,6 +221,8 @@ export default {
   arrearsOwedStatuses,
   arrearsSettledStatus,
   arrearsWrittenOffStatus,
+  leftUnpaidStatus,
+  closedWeekStatuses,
   calculateWeeklyFee,
   countActiveAssignments,
   assertGroomHasRoomForAnotherHorse,

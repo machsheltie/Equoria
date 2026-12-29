@@ -36,7 +36,12 @@ import logger from '../../../utils/logger.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { assertShownPrice, InsufficientFundsError } from '../../economy/index.mjs';
 import { lastDayToPay, lastStaffPaySettlement } from '../../staff/index.mjs';
-import { collectGroomDebtTx, collectGroomFeesTx, readOwedWeeks } from './groomFeeCollection.mjs';
+import {
+  collectGroomDebtTx,
+  collectGroomFeesTx,
+  readOwedWeeks,
+  readSettledGrooms,
+} from './groomFeeCollection.mjs';
 import { handleUnpaidFees, readUnpaidGroomStates } from './groomFeeArrearsService.mjs';
 import { lockGroomsForPayTx } from './groomEngagementService.mjs';
 import { calculateWeeklyFee } from './groomFeeBasisService.mjs';
@@ -145,30 +150,20 @@ export async function getGroomPayStatus(userId, now = new Date(), client = prism
     orderBy: { id: 'asc' },
   });
   const groomIds = staff.map(groom => groom.id);
-  const [user, paidRows, owedWeeks, hired, unpaidStates] = await Promise.all([
+  const [user, settled, owedWeeks, hired, unpaidStates] = await Promise.all([
     client.user.findUnique({ where: { id: userId }, select: { money: true } }),
-    client.groomSalaryPayment.findMany({
-      where: {
-        userId,
-        groomId: { in: groomIds },
-        paymentType: 'weeklySalary',
-        status: 'paid',
-        paymentDate: { gte: payWeekStart, lt: payWeekEnd },
-      },
-      select: { groomId: true },
-    }),
+    readSettledGrooms(client, { userId, groomIds, payWeekStart }),
     readOwedWeeks(client, { userId, groomIds, payWeekStart }),
     hiredSince(client, userId, groomIds, payWeekStart),
     readUnpaidGroomStates(client, { userId, grooms: staff }),
   ]);
   const settledAt = unpaidStates.size > 0 ? await lastStaffPaySettlement(now, client) : null;
   const money = user?.money ?? 0;
-  const paid = new Set(paidRows.map(row => row.groomId));
 
   const grooms = staff.map(groom => {
     const weeklyFee = calculateWeeklyFee(groom);
     const owed = owedWeeks.get(groom.id)?.total ?? 0;
-    const weekPaid = paid.has(groom.id) || hired.has(groom.id);
+    const weekPaid = settled.has(groom.id) || hired.has(groom.id);
     const onlyDebtLeft = weekPaid && owed > 0;
     const owedDue = onlyDebtLeft || money >= weeklyFee + owed ? owed : 0;
     const amountDue = onlyDebtLeft ? owed : weeklyFee + owedDue;

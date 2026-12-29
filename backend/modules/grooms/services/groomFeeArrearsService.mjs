@@ -32,10 +32,12 @@ import logger from '../../../utils/logger.mjs';
 import { finalizeNotificationAfterCommit } from '../../../utils/notificationService.mjs';
 import {
   arrearsOwedStatuses,
-  arrearsSettledStatus,
   arrearsWrittenOffStatus,
   calculateWeeklyFee,
+  closedWeekStatuses,
+  leftUnpaidStatus,
 } from './groomFeeBasisService.mjs';
+import { readSettledGrooms } from './groomFeeCollection.mjs';
 import {
   appliedTimeBackWindows,
   lastDayToPay,
@@ -54,10 +56,6 @@ import {
 import { createGroomUnpaidNoticeTx } from './groomUnpaidNotice.mjs';
 import { getPayWeekEnd, isInPayWeek, payWeekKey } from './groomPayWeek.mjs';
 
-/** The status of the row that records the week a groom left for not being paid. */
-const leftUnpaidStatus = 'terminatedNonPayment';
-/** Statuses that close a missed week: paid later, or gone with the groom. */
-const closedWeekStatuses = [arrearsSettledStatus, arrearsWrittenOffStatus, leftUnpaidStatus];
 /** 30s, as for a payment: the settlement may wait for one to finish. */
 const transactionOptions = { timeout: 30000 };
 
@@ -134,9 +132,14 @@ export async function readUnpaidGroomStates(client, { userId, grooms }) {
 const unpaidStateTx = async (tx, groom, userId) =>
   (await readUnpaidGroomStates(tx, { userId, grooms: [groom] })).get(groom.id);
 
-/** Nothing to collect or mark for the week: it was paid, or the hire inside it paid it. */
+/**
+ * Nothing to collect or mark for the week: it was paid, or closed, or the hire inside it paid it. A
+ * payday writes its failure down after the transaction that failed, and the player may have paid
+ * the week in between, with the next one: written down again, it would be owed twice (Equoria-ws6so).
+ */
 async function weekIsCoveredTx(tx, groom, userId, payWeekStart) {
-  if (await paidForWeekTx(tx, groom, userId, payWeekStart)) {
+  const settled = await readSettledGrooms(tx, { userId, groomIds: [groom.id], payWeekStart });
+  if (settled.has(groom.id)) {
     return true;
   }
   const hiredAt = await hiredAtTx(tx, groom);
@@ -493,7 +496,7 @@ export async function handleUnpaidFees(
  * never LEAVES here, even when an earlier week is unpaid too: that is the penalty for a player
  * not paying, not for our fault.
  *
- * Skips a groom that is gone, was paid meanwhile, or was hired inside the week. A second failure
+ * Skips a groom that is gone, was paid for the week meanwhile, or was hired inside it. A second failure
  * in the same week adds a second row; the week is still owed once (groomPayWeek.owedWeeksByGroom).
  *
  * @param {string} userId

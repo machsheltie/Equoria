@@ -16,7 +16,9 @@ const recordedAt = value => new Date(`${value}Z`).getTime();
 /**
  * How far on time-backs ever moved each unpaid mark, by id. The page named a day counted from there,
  * and that day holds: also when the time-back was undone, or the groom or rider was let go and
- * hired back, which both put the older mark back.
+ * hired back, which both put the older mark back. Every move is followed, not only those from where
+ * the mark is now: undone and then moved less far, it is no longer where the further one began
+ * (Equoria-mcazm). The mark began at the oldest owed week, whose row no time-back moves.
  */
 async function furthestMarks(client, tableName, staff) {
   const changes = await client.timeBackChange.findMany({
@@ -24,17 +26,17 @@ async function furthestMarks(client, tableName, staff) {
     select: { rowId: true, oldValue: true, newValue: true },
   });
   return new Map(
-    staff.map(({ id, unpaidSince }) => {
+    staff.map(({ id, unpaidSince, owed }) => {
       const moves = changes
         .filter(change => change.rowId === String(id))
         .map(change => [recordedAt(change.oldValue), recordedAt(change.newValue)]);
-      const movedTo = from =>
-        Math.max(from, ...moves.filter(([old]) => old === from).map(([, moved]) => moved));
-      let mark = unpaidSince.getTime();
-      while (movedTo(mark) > mark) {
-        mark = movedTo(mark);
+      const began = Math.min(unpaidSince, ...owed.map(week => week.paymentDate));
+      const marks = new Set([began, unpaidSince.getTime()]);
+      // A Set also visits what is added on the way.
+      for (const mark of marks) {
+        moves.filter(([old]) => old === mark).forEach(([, moved]) => marks.add(moved));
       }
-      return [id, new Date(mark)];
+      return [id, new Date(Math.max(...marks))];
     }),
   );
 }
@@ -56,16 +58,17 @@ export async function unpaidStates(client, { tableName, staff, rows }) {
   }
   const oldest = new Date(Math.min(...staff.map(one => one.unpaidSince.getTime())));
   const outages = await outagesEverGivenBack(oldest, client);
-  const marks = await furthestMarks(client, tableName, staff);
+  const rowsOf = (id, paid) => rows.filter(row => row.staffId === id && row.paid === paid);
+  const unpaid = staff.map(one => ({ ...one, owed: rowsOf(one.id, false) }));
+  const marks = await furthestMarks(client, tableName, unpaid);
   return new Map(
-    staff.map(({ id, hiredAt = null }) => {
-      const own = rows.filter(row => row.staffId === id);
-      const paidOn = [hiredAt, ...own.filter(row => row.paid).map(row => row.paymentDate)]
+    unpaid.map(({ id, owed, hiredAt = null }) => {
+      const paidOn = [hiredAt, ...rowsOf(id, true).map(row => row.paymentDate)]
         .filter(at => at !== null)
         .map(at => at.getTime());
       const state = {
         unpaidSince: marks.get(id),
-        owed: own.filter(row => !row.paid),
+        owed,
         paidAt: paidOn.length > 0 ? new Date(Math.max(...paidOn)) : null,
         outages,
       };

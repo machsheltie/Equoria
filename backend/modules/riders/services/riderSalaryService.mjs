@@ -26,7 +26,11 @@
 
 import { debitMoneyOrThrow, lockSystemAccountTx, systemAccountBurn } from '../../economy/index.mjs';
 import { acquireRiderPayWeekLockTx, getRiderPayWeekEnd, riderPayWeekKey } from './riderPayWeek.mjs';
-import { riderArrearsOwedStatus, riderArrearsSettledStatus } from './riderUnpaidService.mjs';
+import {
+  readSettledRiders,
+  riderArrearsOwedStatus,
+  riderArrearsSettledStatus,
+} from './riderUnpaidService.mjs';
 
 /**
  * The locks of a Pay Rider press, in the order in riderUnpaidService.mjs. MUST be the first
@@ -59,7 +63,9 @@ export async function lockRidersForPayTx(tx, { userId, riderIds, payWeekStart })
  * A rider counts as paid for the week, whoever paid it (Equoria-cs5sh.1: a new holder
  * in the same week paid it as their hire fee), when it has a 'paid' row with this week's
  * key OR dated inside the week: rows written before the pay week moved from Monday to Sunday
- * carry the old Monday key, and must not let the same week be charged twice.
+ * carry the old Monday key, and must not let the same week be charged twice. So does a rider whose
+ * week was paid later as a debt: a press that waited past the week's end finds it settled by the
+ * press of the next week (Equoria-10snx; readSettledRiders).
  *
  * `notHeld`: a rider in the list left this player's roster, or retired, before its lock was
  * taken; `skipped`: nothing is due. Either way nothing is taken or written.
@@ -84,12 +90,8 @@ export async function collectRiderPayTx(tx, params) {
   if (held.length !== riders.length) {
     return { skipped: false, notHeld: true, amount: 0 };
   }
-  const paidRows = await tx.riderSalaryPayment.findMany({
-    where: { status: 'paid', riderId: { in: riderIds }, ...inThisWeek },
-    select: { riderId: true },
-  });
-  const paidIds = new Set(paidRows.map(row => row.riderId));
-  const unpaid = riders.filter(r => !paidIds.has(r.id));
+  const settled = await readSettledRiders(tx, { userId, riderIds, payWeekStart });
+  const unpaid = riders.filter(r => !settled.has(r.id));
   const total = unpaid.reduce((sum, r) => sum + r.weeklyRate, 0);
   // Earlier weeks these riders still owe. A missed row is dated with its own pay week's
   // start, so `lt: payWeekStart` can never pick up this week.

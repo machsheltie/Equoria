@@ -113,6 +113,41 @@ async function paidForWeekTx(tx, riderId, payWeekStart) {
   return row !== null;
 }
 
+/** The status of the row that records the week a rider left for not being paid. */
+const riderLeftUnpaidStatus = 'releasedNonPayment';
+
+/**
+ * The riders among `riderIds` this player has nothing left to pay for the week, by its rows: it was
+ * paid, by whoever held the rider or later as this player's debt (Equoria-10snx), or the rider left
+ * for it and no debt stands. Work that waited past the week's end may find any of these. As for
+ * grooms (readSettledGrooms).
+ */
+export async function readSettledRiders(client, { userId, riderIds, payWeekStart }) {
+  const rows = await client.riderSalaryPayment.findMany({
+    where: {
+      riderId: { in: riderIds },
+      AND: [
+        { OR: [{ status: 'paid' }, { userId }] },
+        {
+          OR: [
+            { weekKey: riderPayWeekKey(payWeekStart) },
+            { paymentDate: { gte: payWeekStart, lt: getRiderPayWeekEnd(payWeekStart) } },
+          ],
+        },
+      ],
+    },
+    select: { riderId: true, status: true },
+  });
+  const having = statuses =>
+    new Set(rows.filter(row => statuses.includes(row.status)).map(row => row.riderId));
+  const paid = having(['paid', riderArrearsSettledStatus]);
+  const closed = having([riderArrearsWrittenOffStatus, riderLeftUnpaidStatus]);
+  const owed = having([riderArrearsOwedStatus]);
+  return new Set(riderIds.filter(id => paid.has(id) || (closed.has(id) && !owed.has(id))));
+}
+const nothingToPayTx = async (tx, riderId, userId, payWeekStart) =>
+  (await readSettledRiders(tx, { userId, riderIds: [riderId], payWeekStart })).has(riderId);
+
 /**
  * Did the holder hire this rider only after the pay week starting `payWeekStart` ended? The
  * hire paid its own week, so the ended one is not theirs. A rider with no hire date was
@@ -209,7 +244,7 @@ async function leaveTx(tx, { rider, userId, payWeekStart, notify, now }) {
     orderBy: { horseId: 'asc' },
   });
   await returnToPoolTx(tx, { rider, userId, now });
-  await recordUnpaidWeekTx(tx, { rider, userId, payWeekStart, status: 'releasedNonPayment' });
+  await recordUnpaidWeekTx(tx, { rider, userId, payWeekStart, status: riderLeftUnpaidStatus });
   await tx.riderSalaryPayment.updateMany({
     where: { riderId: rider.id, userId, status: riderArrearsOwedStatus },
     data: { status: riderArrearsWrittenOffStatus },
@@ -478,7 +513,9 @@ export async function letRiderGoTx(tx, { riderId, userId, now = new Date() }) {
     return 'letGo';
   }
   const markedUnpaid = outcome === 'cannotRide' || rider.feeUnpaidSince !== null;
-  if (!markedUnpaid && !(await paidForWeekTx(tx, riderId, thisWeek))) {
+  // Not for a week the player paid with the next one while this waited: hiring the rider back would
+  // make it owed again (Equoria-10snx).
+  if (!markedUnpaid && !(await nothingToPayTx(tx, riderId, userId, thisWeek))) {
     await recordUnpaidWeekTx(tx, {
       rider,
       userId,
@@ -506,7 +543,8 @@ export async function letRiderGoTx(tx, { riderId, userId, now = new Date() }) {
 export async function riderDebtOnHireTx(tx, { riderId, userId, payWeekStart }) {
   const weekBefore = getPreviousRiderPayWeekStart(payWeekStart);
   const free =
-    (await paidForWeekTx(tx, riderId, weekBefore)) || (await weekGivenBackTx(tx, weekBefore));
+    (await nothingToPayTx(tx, riderId, userId, weekBefore)) ||
+    (await weekGivenBackTx(tx, weekBefore));
   if (!free) {
     await tx.riderSalaryPayment.updateMany({
       where: {
