@@ -12,12 +12,17 @@
  *
  * Safe to run multiple times — skips horses that already have phenotype set.
  *
- * Usage:
- *   node backend/scripts/backfill-horse-colors.mjs
+ * A dry run writes nothing and prints how many horses would get which color. The coats are
+ * rolled, so a real run gives similar coats, not these exact ones.
+ *
+ * Usage (any other option is refused):
+ *   Dry run:  node backend/scripts/backfill-horse-colors.mjs --dry-run
+ *   Write:    node backend/scripts/backfill-horse-colors.mjs
  */
 
 import prisma from '../../packages/database/prismaClient.mjs';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import {
   generateGenotype,
   calculateBreedPhenotype,
@@ -43,9 +48,9 @@ function hasGenotype(colorGenotype) {
 /**
  * A horse's known parents as the family lean reads them (Q-DESK-1252). Read when the horse's own
  * turn comes: horses are taken in id order, so a parent without a coat already has the one this
- * run gave it.
+ * run gave it, or, in a dry run, the one it has in `planned`.
  */
-async function readParents({ sireId, damId }) {
+async function readParents({ sireId, damId }, planned) {
   const ids = [sireId, damId].filter(Boolean);
   if (ids.length === 0) {
     return null;
@@ -53,7 +58,7 @@ async function readParents({ sireId, damId }) {
   const rows = await prisma.$queryRaw`
     SELECT id, phenotype, "colorGenotype" FROM horses WHERE id = ANY(${ids}::int[])
   `;
-  const byId = id => rows.find(row => row.id === id) ?? null;
+  const byId = id => planned.get(id) ?? rows.find(row => row.id === id) ?? null;
   return { sire: byId(sireId), dam: byId(damId) };
 }
 
@@ -63,10 +68,14 @@ async function readParents({ sireId, damId }) {
  * The shade is rolled by the breed's shade odds (owner ruling q277, 2026-10-29);
  * `shadeRng` is that roll's random source (Math.random unless a caller fixes it).
  *
- * @param {{ horseIds?: number[]|null, log?: (msg: string) => void, shadeRng?: () => number }} [options]
- * @returns {Promise<{ found: number, updated: number, keptGenotype: number, skipped: number, failed: number }>}
+ * With `dryRun` nothing is written; the counts and `colors` (horses by color name) say what a
+ * run with the same rolls would do.
+ *
+ * @param {{ dryRun?: boolean, horseIds?: number[]|null, log?: (msg: string) => void, shadeRng?: () => number }} [options]
+ * @returns {Promise<{ found: number, updated: number, keptGenotype: number, skipped: number, failed: number, colors: Record<string, number> }>}
  */
 export async function backfillHorseColors({
+  dryRun = false,
   horseIds = null,
   log = console.log,
   shadeRng = Math.random,
@@ -82,7 +91,9 @@ export async function backfillHorseColors({
         WHERE phenotype IS NULL ORDER BY id
       `;
 
-  log(`Found ${horses.length} horses without color data. Generating...`);
+  log(
+    `${dryRun ? 'DRY RUN (no writes). ' : ''}Found ${horses.length} horses without color data. Generating...`,
+  );
 
   // Batch-fetch breed genetic profiles via raw SQL (avoids stale Prisma client schema issues)
   const breedIds = [...new Set(horses.map(h => h.breedId).filter(Boolean))];
@@ -96,7 +107,16 @@ export async function backfillHorseColors({
     }
   }
 
-  const result = { found: horses.length, updated: 0, keptGenotype: 0, skipped: 0, failed: 0 };
+  const result = {
+    found: horses.length,
+    updated: 0,
+    keptGenotype: 0,
+    skipped: 0,
+    failed: 0,
+    colors: {},
+  };
+  /** The coats a dry run has given so far, by horse id. */
+  const planned = new Map();
 
   for (const horse of horses) {
     try {
@@ -114,7 +134,7 @@ export async function backfillHorseColors({
         colorGenotype,
         breedGeneticProfile,
         shadeRng,
-        await readParents(horse),
+        await readParents(horse, planned),
       );
       // Equoria-9f1hr (Q-DESK-701 B): rolled from the breed, so the breed's
       // white-leg limit for the horse's sex applies.
@@ -126,6 +146,16 @@ export async function backfillHorseColors({
         horse.sex,
       );
       const phenotype = { ...baseColor, ...markings };
+      const count = () => {
+        result.updated++;
+        result.keptGenotype += keepGenotype ? 1 : 0;
+        result.colors[phenotype.colorName] = (result.colors[phenotype.colorName] ?? 0) + 1;
+      };
+      if (dryRun) {
+        planned.set(horse.id, { id: horse.id, colorGenotype, phenotype });
+        count();
+        continue;
+      }
       const genotypeJson = JSON.stringify(colorGenotype);
       // Genetics slice 2: a generated genotype is written with its phased genome.
       const appearanceGenomeJson = JSON.stringify(
@@ -160,10 +190,7 @@ export async function backfillHorseColors({
         result.skipped++;
         continue;
       }
-      result.updated++;
-      if (keepGenotype) {
-        result.keptGenotype++;
-      }
+      count();
       if (result.updated % 50 === 0) {
         log(`  ${result.updated}/${horses.length} updated...`);
       }
@@ -174,16 +201,21 @@ export async function backfillHorseColors({
   }
 
   log(
-    `\nDone. Updated: ${result.updated} (kept inherited genotype: ${result.keptGenotype}), ` +
+    `\nDone. ${dryRun ? 'Would update' : 'Updated'}: ${result.updated} (kept inherited genotype: ${result.keptGenotype}), ` +
       `Skipped (changed since read): ${result.skipped}, Failed: ${result.failed}`,
   );
+  for (const [color, horsesOfIt] of Object.entries(result.colors).sort((a, b) => b[1] - a[1])) {
+    log(`  ${horsesOfIt}  ${color}`);
+  }
   return result;
 }
 
 // Equoria-5z0if: main-module guard. The backfill mutates Horse.colorGenotype/phenotype —
 // must NOT run on bare import.
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  backfillHorseColors()
+  // Any other option stops the script here, so a mistyped --dry-run never becomes a real run.
+  const { values } = parseArgs({ options: { 'dry-run': { type: 'boolean', default: false } } });
+  backfillHorseColors({ dryRun: values['dry-run'] })
     .then(() => prisma.$disconnect())
     .catch(err => {
       console.error('Fatal error:', err);

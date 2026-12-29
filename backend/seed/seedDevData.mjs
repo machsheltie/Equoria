@@ -19,6 +19,7 @@ import { dirname, join } from 'path';
 // dev databases never contain NULL-temperament horses.
 import {
   assertBreedProfilesLoaded,
+  founderAppearanceFields,
   generateGaitScores,
   generateTemperamentWithDefault,
   preloadBreedProfiles,
@@ -287,14 +288,14 @@ async function seedUsers() {
   return created;
 }
 
-async function seedHorses(users, breeds) {
+export async function seedHorses(users, breeds, horses = HORSES) {
   console.log('Seeding horses...');
   const breedMap = {};
   for (const b of breeds) {
     breedMap[b.name] = b.id;
   }
 
-  for (const horseData of HORSES) {
+  for (const horseData of horses) {
     const existing = await prisma.horse.findFirst({ where: { name: horseData.name } });
     if (existing) {
       // Re-link breedId in case it was nulled/corrupted by a migration cascade
@@ -314,13 +315,16 @@ async function seedHorses(users, breeds) {
     }
 
     const owner = users[horseData.userIdx];
+    const breedId = breedMap[horseData.breed] ?? null;
     const h = await prisma.horse.create({
       data: {
         name: horseData.name,
         sex: horseData.sex,
         dateOfBirth: gameYearsAgo(horseData.age),
-        breedId: breedMap[horseData.breed] ?? null,
+        breedId,
         userId: owner.id,
+        // Equoria-yew2m: genes and coat rolled from the breed, as for any new horse.
+        ...(await founderAppearanceFields(prisma, { breedId, sex: horseData.sex })),
         // Equoria-o7pnn: permanent breed-weighted temperament, assigned once at
         // creation (mirrors authController register/advanceOnboarding). Only set
         // here on create — never overwritten for an existing horse above.

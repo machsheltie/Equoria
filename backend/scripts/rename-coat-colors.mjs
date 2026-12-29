@@ -28,6 +28,7 @@
  */
 
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { calculatePhenotype } from '../modules/horses/services/phenotypeCalculationService.mjs';
 import { keepsStoredCoat } from '../modules/horses/services/leopardPattern.mjs';
@@ -281,7 +282,8 @@ export async function renameStoredCoatColors({
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const apply = process.argv.includes('--apply');
+  // Any other option stops the script here.
+  const { apply } = parseArgs({ options: { apply: { type: 'boolean', default: false } } }).values;
   renameStoredCoatColors({ apply })
     .then(result => {
       for (const [rename, count] of Object.entries(result.renames).sort((a, b) => b[1] - a[1])) {

@@ -128,34 +128,29 @@ export async function createHorseFromRequest(reqBody, userId) {
   let colorGenotype;
   const sireId = reqBody.sireId ? parseInt(reqBody.sireId, 10) : null;
   const damId = reqBody.damId ? parseInt(reqBody.damId, 10) : null;
-  let sireHorse = null;
-  let damHorse = null;
+  // Ownership validation of each parent that is named, one or both (CWE-284 + CWE-639).
+  // Mirrors POST /foals (horseRoutes.mjs:1197): same 404 'Sire not found' / 'Dam not found'
+  // for both not-found and cross-user cases to prevent ID-enumeration
+  // disclosure of other players' horses. Equoria-zrbc, 31E-2 follow-up.
+  const sireHorse = sireId ? await findOwnedResource('horse', sireId, userId) : null;
+  if (sireId && !sireHorse) {
+    return { status: 404, body: { success: false, message: 'Sire not found' } };
+  }
+  const damHorse = damId ? await findOwnedResource('horse', damId, userId) : null;
+  if (damId && !damHorse) {
+    return { status: 404, body: { success: false, message: 'Dam not found' } };
+  }
 
-  if (sireId && damId) {
-    // Dual ownership validation (CWE-284 + CWE-639). Mirrors POST /foals
-    // (horseRoutes.mjs:1197): same 404 'Sire not found' / 'Dam not found'
-    // for both not-found and cross-user cases to prevent ID-enumeration
-    // disclosure of other players' horses. Equoria-zrbc, 31E-2 follow-up.
-    const ownedSire = await findOwnedResource('horse', sireId, userId);
-    if (!ownedSire) {
-      return { status: 404, body: { success: false, message: 'Sire not found' } };
-    }
-    const ownedDam = await findOwnedResource('horse', damId, userId);
-    if (!ownedDam) {
-      return { status: 404, body: { success: false, message: 'Dam not found' } };
-    }
-    sireHorse = ownedSire;
-    damHorse = ownedDam;
+  // Validate biological sex roles. Sex is canonical Title Case
+  // post-Equoria-duz2 — see packages/database/horseSexCanonical.mjs.
+  if (sireHorse && sireHorse.sex !== 'Stallion') {
+    return { status: 400, body: { success: false, message: 'Sire must be a stallion' } };
+  }
+  if (damHorse && damHorse.sex !== 'Mare') {
+    return { status: 400, body: { success: false, message: 'Dam must be a mare' } };
+  }
 
-    // Validate biological sex roles. Sex is canonical Title Case
-    // post-Equoria-duz2 — see packages/database/horseSexCanonical.mjs.
-    if (sireHorse.sex !== 'Stallion') {
-      return { status: 400, body: { success: false, message: 'Sire must be a stallion' } };
-    }
-    if (damHorse.sex !== 'Mare') {
-      return { status: 400, body: { success: false, message: 'Dam must be a mare' } };
-    }
-
+  if (sireHorse && damHorse) {
     // Delegate entirely to the service — it handles missing/null genotypes internally
     // (logs a warning and falls back to random generation when a parent lacks a genotype).
     colorGenotype = inheritColorGenotype(
@@ -168,7 +163,8 @@ export async function createHorseFromRequest(reqBody, userId) {
   }
 
   // Calculate phenotype (display color name + pattern flags) from genotype (31E-1b)
-  // A foal's leopard pattern leans toward its family's amount of white (Q-DESK-1252).
+  // A foal's leopard pattern leans toward its family's amount of white (Q-DESK-1252); a single
+  // known parent counts too, as in createHorse's own fallback (Equoria-yew2m).
   const baseColor = calculateBreedPhenotype(colorGenotype, breedGeneticProfile, Math.random, {
     sire: sireHorse,
     dam: damHorse,

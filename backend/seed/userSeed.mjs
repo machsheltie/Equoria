@@ -6,6 +6,7 @@ import logger from '../utils/logger.mjs';
 // temperament so dev databases never contain NULL-temperament horses.
 import {
   assertBreedProfilesLoaded,
+  founderAppearanceFields,
   generateGaitScores,
   generateTemperamentWithDefault,
   preloadBreedProfiles,
@@ -63,7 +64,7 @@ async function seedUserWithHorses() {
     logger.info(`✅ Created test user: ${testUser.username} (ID: ${testUser.id})`);
 
     // Ensure we have a breed
-    let breed = await prisma.breed.findFirst();
+    let breed = await prisma.breed.findFirst({ orderBy: { id: 'asc' } });
     if (!breed) {
       breed = await prisma.breed.create({
         data: {
@@ -89,6 +90,8 @@ async function seedUserWithHorses() {
           breedId: breed.id,
           userId: testUser.id,
           sex: 'stallion',
+          // Equoria-yew2m: genes and coat rolled from the breed, as for any new horse.
+          ...(await founderAppearanceFields(prisma, { breedId: breed.id, sex: 'stallion' })),
           // Equoria-o7pnn: permanent breed-weighted temperament, assigned once.
           temperament: generateTemperamentWithDefault(breed.name),
           gaitScores: generateGaitScores(breed.name),
@@ -107,6 +110,8 @@ async function seedUserWithHorses() {
           breedId: breed.id,
           userId: testUser.id,
           sex: 'mare',
+          // Equoria-yew2m: genes and coat rolled from the breed, as for any new horse.
+          ...(await founderAppearanceFields(prisma, { breedId: breed.id, sex: 'mare' })),
           // Equoria-o7pnn: permanent breed-weighted temperament, assigned once.
           temperament: generateTemperamentWithDefault(breed.name),
           gaitScores: generateGaitScores(breed.name),
@@ -125,6 +130,8 @@ async function seedUserWithHorses() {
           breedId: breed.id,
           userId: testUser.id,
           sex: 'colt',
+          // Equoria-yew2m: genes and coat rolled from the breed, as for any new horse.
+          ...(await founderAppearanceFields(prisma, { breedId: breed.id, sex: 'colt' })),
           // Equoria-o7pnn: permanent breed-weighted temperament, assigned once.
           temperament: generateTemperamentWithDefault(breed.name),
           gaitScores: generateGaitScores(breed.name),

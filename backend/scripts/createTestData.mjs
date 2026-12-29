@@ -9,13 +9,14 @@ import { fileURLToPath } from 'node:url';
 // the register/advanceOnboarding creation paths).
 import {
   assertBreedProfilesLoaded,
+  founderAppearanceFields,
   generateGaitScores,
   generateTemperamentWithDefault,
   preloadBreedProfiles,
 } from '../modules/horses/index.mjs';
 import { birthDateForAge } from '../utils/horseAge.mjs';
 
-async function createTestData() {
+export async function createTestData() {
   try {
     console.log('🧪 Creating test data...');
 
@@ -41,7 +42,7 @@ async function createTestData() {
     console.log(`✅ Created user: ${testUser.username} (ID: ${testUser.id})`);
 
     // 2. Get first breed
-    const breed = await prisma.breed.findFirst();
+    const breed = await prisma.breed.findFirst({ orderBy: { id: 'asc' } });
     console.log(`✅ Using breed: ${breed.name} (ID: ${breed.id})`);
 
     // 3. Create test horses of different ages
@@ -54,6 +55,8 @@ async function createTestData() {
         dateOfBirth: birthDateForAge(1), // 1 game-year = 7 real days
         breedId: breed.id,
         userId: testUser.id,
+        // Equoria-yew2m: genes and coat rolled from the breed, as for any new horse.
+        ...(await founderAppearanceFields(prisma, { breedId: breed.id, sex: 'filly' })),
         // Equoria-o7pnn: permanent breed-weighted temperament, assigned once.
         temperament: generateTemperamentWithDefault(breed.name),
         gaitScores: generateGaitScores(breed.name),
@@ -76,6 +79,8 @@ async function createTestData() {
         dateOfBirth: birthDateForAge(2), // 2 game-years = 14 real days
         breedId: breed.id,
         userId: testUser.id,
+        // Equoria-yew2m: genes and coat rolled from the breed, as for any new horse.
+        ...(await founderAppearanceFields(prisma, { breedId: breed.id, sex: 'colt' })),
         // Equoria-o7pnn: permanent breed-weighted temperament, assigned once.
         temperament: generateTemperamentWithDefault(breed.name),
         gaitScores: generateGaitScores(breed.name),
@@ -100,6 +105,8 @@ async function createTestData() {
         dateOfBirth: birthDateForAge(4), // 4 game-years = 28 real days
         breedId: breed.id,
         userId: testUser.id,
+        // Equoria-yew2m: genes and coat rolled from the breed, as for any new horse.
+        ...(await founderAppearanceFields(prisma, { breedId: breed.id, sex: 'stallion' })),
         // Equoria-o7pnn: permanent breed-weighted temperament, assigned once.
         temperament: generateTemperamentWithDefault(breed.name),
         gaitScores: generateGaitScores(breed.name),

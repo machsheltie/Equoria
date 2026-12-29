@@ -347,9 +347,9 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
       ? inheritColorGenotype(sireColorGenotype, damColorGenotype, breedGeneticProfile, rng)
       : generateGenotype(breedGeneticProfile, rng);
 
-  // Phenotype: base color + markings (31E-1b / 31E-3).
-  // Its leopard pattern leans toward its family's amount of white (Q-DESK-1252).
-  const baseColor = calculateBreedPhenotype(colorGenotype, breedGeneticProfile, options.coatRng, {
+  // Phenotype: color + markings (31E-1b / 31E-3); a leopard leans to its family (Q-DESK-1252).
+  const coatRng = typeof options.coatRng === 'function' ? options.coatRng : Math.random;
+  const baseColor = calculateBreedPhenotype(colorGenotype, breedGeneticProfile, coatRng, {
     sire: { colorGenotype: sireColorGenotype, phenotype: sirePhenotype },
     dam: { colorGenotype: damColorGenotype, phenotype: damPhenotype },
   });

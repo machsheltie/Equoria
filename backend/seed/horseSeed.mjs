@@ -8,6 +8,7 @@ import logger from '../utils/logger.mjs';
 // o7pnn convention) so dev databases never contain non-canonical temperaments.
 import {
   assertBreedProfilesLoaded,
+  founderAppearanceFields,
   generateGaitScores,
   generateTemperamentWithDefault,
   preloadBreedProfiles,
@@ -233,7 +234,6 @@ const seedHorses = async (prisma, users) => {
       name: 'Lightning Bolt',
       age: 3,
       sex: 'Stallion',
-      phenotype: { colorName: 'Standard Bay' },
       // 1 game-year = 7 real days; a 3 game-year horse is born 21 real days ago.
       dateOfBirth: birthDateForAge(3),
       breedId: createdBreeds.find(b => b.name === 'Thoroughbred')?.id,
@@ -252,7 +252,6 @@ const seedHorses = async (prisma, users) => {
       name: 'Desert Rose',
       age: 5,
       sex: 'Mare',
-      phenotype: { colorName: 'Standard Chestnut' },
       // 1 game-year = 7 real days; a 5 game-year horse is born 35 real days ago.
       dateOfBirth: birthDateForAge(5),
       breedId: createdBreeds.find(b => b.name === 'Arabian')?.id,
@@ -281,8 +280,9 @@ const seedHorses = async (prisma, users) => {
       continue;
     }
     try {
+      // Equoria-yew2m: genes and coat rolled from the breed, as for any new horse.
       const horse = await prisma.horse.create({
-        data: horseData,
+        data: { ...horseData, ...(await founderAppearanceFields(prisma, horseData)) },
       });
       logger.info(`Created horse: ${horse.name} for user ID: ${user.id}`);
       createdHorses.push(horse);

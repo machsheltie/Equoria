@@ -48,6 +48,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import prisma from '../../packages/database/prismaClient.mjs';
 import {
   generateGenotype,
@@ -59,9 +60,6 @@ import {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-
-const args = new Set(process.argv.slice(2));
-const dryRun = args.has('--dry-run');
 
 // Equoria-kfgep: isDefaultSignature lives in the shared helper module
 // horses service defaultGenotypeSignature.mjs (with signatureOptionalLoci for
@@ -180,7 +178,7 @@ export async function recolorStarterHorses({
   return result;
 }
 
-async function run() {
+async function run({ dryRun }) {
   const startedAt = new Date();
   console.log('\n=== recolor-starter-horses.mjs (Equoria-wvdya) ===');
   console.log(`  Started: ${startedAt.toISOString()}`);
@@ -250,7 +248,9 @@ async function run() {
 
 // Run only when invoked directly (not when imported by a test).
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  run().catch(async err => {
+  // Any other option stops the script here, so a mistyped --dry-run never becomes a real run.
+  const { values } = parseArgs({ options: { 'dry-run': { type: 'boolean', default: false } } });
+  run({ dryRun: values['dry-run'] }).catch(async err => {
     console.error('Fatal:', err);
     await prisma.$disconnect();
     process.exit(1);

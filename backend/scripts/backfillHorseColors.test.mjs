@@ -226,7 +226,11 @@ describe('a dry run (Equoria-yew2m, Codex review 1, finding 1)', () => {
     await prisma.horse.update({ where: { id: foalId }, data: { sireId } });
   }, 60000);
   afterAll(async () => {
-    expect(await horses?.remove()).toBe(3);
+    if (horses) {
+      // The foal first: its row names its sire.
+      await prisma.horse.delete({ where: { id: horses.ids[1] } });
+      expect(await horses.remove()).toBe(2);
+    }
   });
 
   it('writes nothing, and names the coats a real run with the same rolls gives', async () => {

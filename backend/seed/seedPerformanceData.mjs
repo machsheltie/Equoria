@@ -27,6 +27,7 @@ import logger from '../utils/logger.mjs';
 // Equoria-94z3m: both symbols now resolve through the horses module barrel.
 import {
   assertBreedProfilesLoaded,
+  founderAppearanceFields,
   generateGaitScores,
   generateStoreStats,
   generateTemperamentWithDefault,
@@ -159,12 +160,15 @@ async function seedPerformanceHorses() {
       // approach — would skew perf numbers and hide breed-derived
       // computation costs.
       const starterStats = generateStoreStats(breed.name);
+      const sex = Math.random() > 0.5 ? 'Stallion' : 'Mare';
       horses.push({
         name: `PerfHorse${user.id}_${i}`,
-        sex: Math.random() > 0.5 ? 'Stallion' : 'Mare',
+        sex,
         dateOfBirth: birthDateForAge(age), // Age in weeks
         breedId: breed.id,
         userId: user.id,
+        // Equoria-yew2m: genes and coat rolled from the breed, as for any new horse.
+        ...(await founderAppearanceFields(prisma, { breedId: breed.id, sex })),
         // Equoria-o7pnn: permanent breed-weighted temperament mapped per row
         // before createMany (assigned once at creation).
         temperament: generateTemperamentWithDefault(breed.name),
@@ -549,4 +553,4 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     });
 }
 
-export { seedPerformanceData };
+export { seedPerformanceData, seedPerformanceHorses };

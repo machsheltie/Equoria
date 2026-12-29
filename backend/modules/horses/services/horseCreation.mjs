@@ -179,6 +179,96 @@ async function appearanceTendencyRecordFor(
   }
 }
 
+/**
+ * The genes and coat of a new horse whose maker brings none, or only one of the two
+ * (Equoria-ennm): whatever is missing is rolled from the breed, and a coat leans toward the
+ * parents that are known. The safety net of createHorse, which is the GENERIC creation path:
+ * without it any caller that forgets the color genetics makes a horse without a coat.
+ */
+async function rolledCoat(client, { breedId, sex, sireId, damId, colorGenotype, phenotype }) {
+  const genes = colorGenotype ?? null;
+  const coat = phenotype ?? null;
+  if (genes !== null && coat !== null) {
+    return { colorGenotype, phenotype };
+  }
+  // The breed's breedGeneticProfile via raw SQL because the Prisma DMMF may omit the JSONB column.
+  let breedGeneticProfile = null;
+  let breedName = null;
+  if (breedId !== null && breedId !== undefined) {
+    try {
+      const breedRows = await client.$queryRaw`
+        SELECT name, "breedGeneticProfile"
+        FROM breeds
+        WHERE id = ${breedId}
+      `;
+      breedGeneticProfile = breedRows?.[0]?.breedGeneticProfile ?? null;
+      // Equoria-41k97: the breed's name decides the sparse mane and tail roll.
+      breedName = breedRows?.[0]?.name ?? null;
+    } catch (lookupErr) {
+      logger.warn(
+        `[horseModel.createHorse] Failed to load breedGeneticProfile for breed ${breedId}: ${lookupErr.message}. Falling back to generic defaults.`,
+      );
+    }
+  }
+  const newGenes = genes ?? generateGenotype(breedGeneticProfile);
+  if (coat !== null) {
+    return { colorGenotype: newGenes, phenotype };
+  }
+  const baseColor = calculateBreedPhenotype(
+    newGenes,
+    breedGeneticProfile,
+    Math.random,
+    await coatParentsOf(client, sireId, damId),
+  );
+  const markings = generateMarkings(
+    breedGeneticProfile,
+    baseColor.colorName,
+    Math.random,
+    newGenes,
+    sireId || damId ? undefined : sex,
+    breedName,
+  );
+  return { colorGenotype: newGenes, phenotype: { ...baseColor, ...markings } };
+}
+
+/** The hidden records of a new horse's genes and tendencies, fixed at birth, for the same insert. */
+async function hiddenAppearanceFields(
+  client,
+  { breedId, sex, sireId, damId, colorGenotype, phenotype, tendencyRng },
+) {
+  return {
+    // Genetics slice 2: the phased genome is written with the genotype, in this same insert.
+    ...(colorGenotype && appearanceGenomeWriteFields(colorGenotype, sex)),
+    // Genetics slice 4: the hidden tendencies, fixed at birth, in this same insert.
+    appearanceTendencies: await appearanceTendencyRecordFor(client, {
+      breedId,
+      sireId,
+      damId,
+      colorGenotype,
+      phenotype: phenotype ?? null,
+      rng: tendencyRng,
+    }),
+  };
+}
+
+/**
+ * Everything about the looks of a new horse without parents, as createHorse stores it: genes,
+ * coat, hidden records and, for a breed that has them, the picture of its color. For a seed that
+ * inserts its horses itself (Equoria-yew2m), to spread into the same insert.
+ *
+ * @param {object} client - a Prisma client or transaction client
+ * @param {{ breedId: number|null, sex: string }} horse
+ */
+async function founderAppearanceFields(client, { breedId, sex }) {
+  const coat = await rolledCoat(client, { breedId, sex });
+  const imageUrl = await chooseCoatImageUrl(client, breedId, coat.phenotype);
+  return {
+    ...coat,
+    ...(await hiddenAppearanceFields(client, { breedId, sex, ...coat })),
+    ...(imageUrl && { imageUrl }),
+  };
+}
+
 const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /**
@@ -323,94 +413,43 @@ async function createHorse(horseData, client = prisma, { tendencyRng, birthAppea
 
     const birthCoat = birthAppearance === undefined ? null : finishedCoat(birthAppearance, sex);
 
-    // Equoria-ennm: Auto-generate colorGenotype + phenotype when caller omits them.
-    // createHorse is the GENERIC creation path called from horseRoutes POST /horses,
-    // marketplace tests, breeding tests, etc. Without this defence any caller that
-    // forgets to pass color genetics produces a NULL-phenotype horse. The horseRoutes
-    // POST /horses path already pre-computes these; this branch is the safety net for
-    // every other caller. Throws on generation failure so the model layer fails loud.
-    let resolvedColorGenotype = birthCoat ? birthCoat.colorGenotype : colorGenotype;
-    let resolvedPhenotype = birthCoat ? birthCoat.phenotype : phenotype;
-    if (
-      resolvedColorGenotype === null ||
-      resolvedColorGenotype === undefined ||
-      resolvedPhenotype === null ||
-      resolvedPhenotype === undefined
-    ) {
-      // Resolve the breed's breedGeneticProfile via raw SQL because the Prisma DMMF
-      // may omit the JSONB column. Both call-shapes are supported: scalar breedId
-      // or breed: { connect: { id } } / breed: number.
-      const resolvedBreedId = breedIdOf(breedId, breed);
-
-      let breedGeneticProfile = null;
-      let resolvedBreedName = null;
-      if (resolvedBreedId !== null && resolvedBreedId !== undefined) {
-        try {
-          const breedRows = await client.$queryRaw`
-            SELECT name, "breedGeneticProfile"
-            FROM breeds
-            WHERE id = ${resolvedBreedId}
-          `;
-          breedGeneticProfile = breedRows?.[0]?.breedGeneticProfile ?? null;
-          // Equoria-41k97: the breed's name decides the sparse mane and tail roll.
-          resolvedBreedName = breedRows?.[0]?.name ?? null;
-        } catch (lookupErr) {
-          logger.warn(
-            `[horseModel.createHorse] Failed to load breedGeneticProfile for breed ${resolvedBreedId}: ${lookupErr.message}. Falling back to generic defaults.`,
-          );
-          breedGeneticProfile = null;
-        }
-      }
-
-      if (resolvedColorGenotype === null || resolvedColorGenotype === undefined) {
-        resolvedColorGenotype = generateGenotype(breedGeneticProfile);
-      }
-      if (resolvedPhenotype === null || resolvedPhenotype === undefined) {
-        const baseColor = calculateBreedPhenotype(
-          resolvedColorGenotype,
-          breedGeneticProfile,
-          Math.random,
-          await coatParentsOf(client, sireId, damId),
-        );
-        const markings = generateMarkings(
-          breedGeneticProfile,
-          baseColor.colorName,
-          Math.random,
-          resolvedColorGenotype,
-          sireId || damId ? undefined : sex,
-          resolvedBreedName,
-        );
-        resolvedPhenotype = { ...baseColor, ...markings };
-      }
-    }
+    const resolvedBreedId = breedIdOf(breedId, breed);
+    const { colorGenotype: resolvedColorGenotype, phenotype: resolvedPhenotype } =
+      birthCoat ??
+      (await rolledCoat(client, {
+        breedId: resolvedBreedId,
+        sex,
+        sireId,
+        damId,
+        colorGenotype,
+        phenotype,
+      }));
 
     const rolled = await breedRolledTemperamentAndGaits(
       client,
-      breedIdOf(breedId, breed) ?? Number(breedId),
+      resolvedBreedId ?? Number(breedId),
       temperament,
       gaitScores,
     );
 
     const resolvedImageUrl = await chooseCoatImageUrl(
       client,
-      breedIdOf(breedId, breed),
+      resolvedBreedId,
       resolvedPhenotype,
       imageUrl,
     );
 
-    const hiddenAppearance = birthCoat ?? {
-      // Genetics slice 2: the phased genome is written with the genotype, in this same insert.
-      ...(resolvedColorGenotype && appearanceGenomeWriteFields(resolvedColorGenotype, sex)),
-      // Genetics slice 4: the hidden tendencies, fixed at birth, in this same insert.
-      appearanceTendencies: await appearanceTendencyRecordFor(client, {
-        breedId: breedIdOf(breedId, breed),
+    const hiddenAppearance =
+      birthCoat ??
+      (await hiddenAppearanceFields(client, {
+        breedId: resolvedBreedId,
+        sex,
         sireId,
         damId,
         colorGenotype: resolvedColorGenotype,
-        phenotype: resolvedPhenotype ?? null,
-        rng: tendencyRng,
-      }),
-    };
+        phenotype: resolvedPhenotype,
+        tendencyRng,
+      }));
 
     // Create horse on `client` — caller's tx if passed, else global prisma (Equoria-gumnp).
     const horse = await client.horse.create({
@@ -483,4 +522,4 @@ async function createHorse(horseData, client = prisma, { tendencyRng, birthAppea
   }
 }
 
-export { createHorse };
+export { createHorse, founderAppearanceFields };
