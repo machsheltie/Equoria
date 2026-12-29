@@ -2,9 +2,10 @@
  * StaffDiscoveryPanel — what a rider or groom has revealed about itself (Equoria-xlw03).
  *
  * Owner rulings 2026-10-28 (q160, q177): every rider and groom carries twelve hidden
- * items — 4 horse traits, 4 disciplines and 2 temperaments (each a strength or a
- * weakness) and 2 favorite breeds. A Rookie shows its personality only; each level-up
- * reveals 3; an Expert shows everything. The server sends only revealed items, as
+ * items — 4 horse traits, 4 disciplines (a groom has its 4 skills in their place) and
+ * 2 temperaments (each a strength or a weakness) and 2 favorite breeds. A Rookie shows its
+ * personality only; each level-up reveals 3; an Expert shows everything. The server sends
+ * only revealed items, as
  * authored labels; the rest appear here as "?" slots. There is no "N more shows" hint
  * (the old discovery hint line was removed by the same ruling).
  */

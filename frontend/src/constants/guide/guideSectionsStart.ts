@@ -327,7 +327,7 @@ export const guideSectionsStart: readonly GuideSection[] = [
         kind: 'list',
         items: [
           '**Riders and grooms grow with every show.** They start as Rookies and climb a level as they complete shows: Novice at 100 shows, Intermediate at 200, Advanced at 300 and Expert at 400. Every horse they ride or present counts, so three horses in one show count as three. A new level brings the new price.',
-          '**Every rider and groom has hidden likes and dislikes**: certain horse traits, disciplines and temperaments, and a couple of favorite breeds. A Rookie shows you only their personality. Each new level reveals a little more, and an Expert has nothing left to hide.',
+          '**Every rider and groom has hidden likes and dislikes**: certain horse traits and temperaments, and a couple of favorite breeds. Riders also like or dislike certain disciplines, and grooms are strong or weak in their skills. A Rookie shows you only their personality. Each new level reveals a little more, and an Expert has nothing left to hide.',
           "**Trainers don't grow.** A trainer keeps the level they came with.",
           'A rider or groom who leaves your staff goes back to the hiring list with their level, and with everything already revealed about them.',
           '**Grooms retire too.** As with riders, you hear a week before, and not earlier.',
@@ -335,7 +335,7 @@ export const guideSectionsStart: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
-        text: "A rider's stars set the weekly price, and more stars help a little in ridden shows. A groom's stars set the weekly price. A trainer's stars set the session fee. Likes and dislikes count even before you have seen them. A rider's count in ridden shows. A groom's temperaments and favorite breeds count in the horse's bond and in Conformation Shows, their traits count only in Conformation Shows, and their disciplines don't count.",
+        text: "A rider's stars set the weekly price, and more stars help a little in ridden shows. A groom's stars set the weekly price. A trainer's stars set the session fee. Likes and dislikes count even before you have seen them. A rider's count in ridden shows. A groom's temperaments and favorite breeds count in the horse's bond and in Conformation Shows, their traits count only in Conformation Shows, and their skills don't count.",
       },
     ],
   },
