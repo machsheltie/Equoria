@@ -21,7 +21,7 @@
  */
 
 import fs from 'fs';
-import { expect, type APIRequestContext, type Page, type Response } from '@playwright/test';
+import { expect, type APIRequestContext, type Page, type Request } from '@playwright/test';
 
 interface CapturedEmail {
   kind: string;
@@ -99,44 +99,31 @@ export async function confirmEmailViaApi(
 
 /**
  * Open an emailed verification link in the browser and wait until the page has
- * verified it. React StrictMode (dev server) runs the page's verify effect
- * twice, so two GETs for the same token race: one verifies (200) and the other
- * meets a used token (400, the page shows "Already Verified"). Either can
- * finish first, so this waits for the token's 200 rather than the first
- * response, and checks the token verified exactly once (Equoria-r9drt).
+ * verified it. The page sends the link once, also under React StrictMode on the
+ * dev server (Equoria-gjkrh), so this checks that the token was sent exactly
+ * once and that the answer was 200.
  */
 export async function openVerificationLinkInBrowser(page: Page, link: string): Promise<void> {
   const token = new URL(link).searchParams.get('token');
   expect(token, 'the emailed verification link must carry a token').toBeTruthy();
-  const isThisTokensVerify = (response: Response) =>
-    response.request().method() === 'GET' &&
-    response.url().includes('/api/v1/auth/verify-email') &&
-    new URL(response.url()).searchParams.get('token') === token;
-  const statuses: number[] = [];
-  const record = (response: Response) => {
-    if (isThisTokensVerify(response)) {
-      statuses.push(response.status());
-    }
+  const isThisTokensVerify = (request: Request) =>
+    request.method() === 'GET' &&
+    request.url().includes('/api/v1/auth/verify-email') &&
+    new URL(request.url()).searchParams.get('token') === token;
+  let sent = 0;
+  const record = (request: Request) => {
+    if (isThisTokensVerify(request)) sent += 1;
   };
-  page.on('response', record);
+  page.on('request', record);
   try {
-    const verified = page.waitForResponse(
-      (response) => isThisTokensVerify(response) && response.status() === 200
-    );
+    const verified = page.waitForResponse((response) => isThisTokensVerify(response.request()));
     await page.goto(link, { waitUntil: 'domcontentloaded' });
-    expect((await verified).status()).toBe(200);
+    expect((await verified).status(), 'the token verifies').toBe(200);
     await expect(page.locator('body')).toContainText(/Email Verified|Already Verified/);
   } finally {
-    page.off('response', record);
+    page.off('request', record);
   }
-  expect(
-    statuses.filter((status) => status === 200),
-    'the token verifies exactly once'
-  ).toHaveLength(1);
-  expect(
-    statuses.every((status) => status === 200 || status === 400),
-    `every other verify call meets the used token (got ${statuses.join(', ')})`
-  ).toBe(true);
+  expect(sent, 'the page sends the link exactly once').toBe(1);
 }
 
 /**
