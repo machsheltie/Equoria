@@ -2,7 +2,8 @@
  * Once the game has named a day to pay by, an unpaid groom or rider never leaves before that day
  * has ended, whatever takes them away: the Sunday settlement, the daily one, the Owner's own payday
  * or her re-run, and also after a time-back, its undo, or letting go and hiring back (owner ruling
- * Q-DESK-1156 A, Equoria-y4oni). Nor do they stay longer than it says.
+ * Q-DESK-1156 A, Equoria-y4oni). Nor do they stay longer than it says. A day named for a debt goes
+ * with it: once all of it is paid, a later unpaid week has a message and a day of its own.
  *
  * Every case is a short life of one groom or rider. After each step the page is read again and the
  * latest day it ever named is kept; the check in `act` fails when they are gone before it ended.
@@ -120,18 +121,22 @@ async function ownerWithProof(purpose) {
 }
 const undo = async timeBackId => undoTimeBack({ ...(await ownerWithProof('timeBackUndo')), timeBackId });
 /** The outage from `start` to `end`, given back; its number. */
-const giveBack = async (start, end) =>
-  (
-    await applyTimeBack({
-      ...(await ownerWithProof('timeBackApply')),
-      input: { start: easternWall(start), end: easternWall(end) },
-    })
-  ).id;
+const giveBack = async (start, end) => {
+  const { id } = await applyTimeBack({
+    ...(await ownerWithProof('timeBackApply')),
+    input: { start: easternWall(start), end: easternWall(end) },
+  });
+  // Dated by the database's clock, which these tests do not move.
+  await prisma.timeBack.update({ where: { id }, data: { appliedAt: new Date() } });
+  return id;
+};
 
 const kinds = {
   groom: {
     make: player => groomSide.makeGroom(player, { startedAt: time(-1, 3) }),
     row: groomPay.groomRow,
+    dateRows: (groom, paymentDate) =>
+      prisma.groomSalaryPayment.updateMany({ where: { groomId: groom.id }, data: { paymentDate } }),
     weekPrice: groomPay.weekPrice,
     pay: payGroom,
     replayTx: replayGroomPayrollTx,
@@ -144,6 +149,8 @@ const kinds = {
   rider: {
     make: player => riderSide.makeRider(player, { hiredAt: time(-1, 3), createdAt: time(-1, 3) }),
     row: riderPay.riderRow,
+    dateRows: (rider, paymentDate) =>
+      prisma.riderSalaryPayment.updateMany({ where: { riderId: rider.id }, data: { paymentDate } }),
     weekPrice: riderPay.weekPrice,
     pay: payRider,
     replayTx: replayRiderPayrollTx,
@@ -200,6 +207,13 @@ async function lifeOf(name, money = 10) {
       await logRun(settledJob, instant);
     });
   const payday = instant => act(instant, () => processWeeklySalaries(new Date(), { userId: player.id }));
+  /** All of it is paid: no day is named any more, and those named for it are done with. */
+  const payAll = async instant => {
+    await act(instant, () => kind.pay(player.id, staff.id));
+    expect((await kind.row(staff)).feeUnpaidSince).toBeNull();
+    expect(await dayAt(instant)).toBeUndefined();
+    latestShown = '';
+  };
   /** Settled each Sunday and the Wednesday after; the day stays `day`, and they go right after it. */
   const expectLeavesOnSunday = async (n, from) => {
     for (let week = from; week < n; week++) {
@@ -210,7 +224,7 @@ async function lifeOf(name, money = 10) {
     await settle(sunday(n));
     expect(await isHere()).toBe(false);
   };
-  return { kind, player, staff, isHere, dayAt, act, settle, payday, expectLeavesOnSunday };
+  return { kind, player, staff, isHere, dayAt, act, settle, payday, payAll, expectLeavesOnSunday };
 }
 
 describe.each(Object.keys(kinds))('an unpaid %s keeps the day the page named', name => {
@@ -276,6 +290,52 @@ describe.each(Object.keys(kinds))('an unpaid %s keeps the day the page named', n
     expect(await life.dayAt(at(7))).toBe(saturday(4));
     await life.expectLeavesOnSunday(5, 2);
   }, 90_000);
+
+  // Blind review r2: rows written before a missed week was dated with its own start.
+  it('the same, with the owed week dated on its Wednesday', async () => {
+    const life = await lifeOf(name);
+    await life.settle(sunday(1));
+    await life.kind.dateRows(life.staff, time(0, 3, 9));
+    const longer = await life.act(time(1, 3, 13), () => giveBack(time(-2, 3, 12), time(0, 3, 12)));
+    expect(await life.dayAt(time(1, 3, 14))).toBe(saturday(3));
+    await life.act(time(1, 3, 15), () => undo(longer));
+    await life.act(time(1, 3, 16), () => giveBack(time(-1, 3, 12), time(0, 3, 12)));
+
+    expect(await life.dayAt(time(1, 3, 17))).toBe(saturday(3));
+    await life.expectLeavesOnSunday(4, 2);
+  }, 90_000);
+
+  // Blind review r2: the new mark stood where the second time-back had begun to move the old one.
+  it.each([
+    ['', false],
+    [', also when those are undone later', true],
+  ])(
+    'time given back for a debt that was then paid does not move the day of the next one%s',
+    async (_, undoneLater) => {
+      const life = await lifeOf(name, 1000);
+      await life.settle(sunday(1));
+      const first = await life.act(time(1, 3, 13), () => giveBack(time(-2, 3, 12), time(0, 3, 12)));
+      const second = await life.act(time(1, 3, 14), () => giveBack(time(-3, 3, 12), time(-2, 3, 12)));
+      expect(await life.dayAt(time(1, 3, 15))).toBe(saturday(4));
+      await life.payAll(time(1, 4, 9));
+
+      await life.settle(sunday(2));
+      expect(await life.dayAt(time(2, 1))).toBeUndefined();
+      await life.settle(sunday(3));
+      expect((await life.kind.row(life.staff)).feeUnpaidSince).toEqual(dayStart(2));
+      expect(await life.dayAt(time(3, 1))).toBe(saturday(3));
+      if (undoneLater) {
+        // The undo finds the mark where it had put it, and moves it back.
+        await life.act(time(3, 1, 9), () => undo(second));
+        await life.act(time(3, 1, 10), () => undo(first));
+        expect((await life.kind.row(life.staff)).feeUnpaidSince).toEqual(dayStart(0));
+        expect(await life.dayAt(time(3, 1, 11))).toBe(saturday(3));
+      }
+      await life.settle(time(3, 3, 0, 17));
+      await life.expectLeavesOnSunday(4, 4);
+    },
+    90_000,
+  );
 
   it('the week to pay was given back, then the time-back was undone', async () => {
     const life = await lifeOf(name);

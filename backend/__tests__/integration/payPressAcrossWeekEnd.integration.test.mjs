@@ -308,11 +308,30 @@ describe.each(Object.keys(kinds))('a %s whose old week is closed while something
       });
 
       expect(await kind.moneyOf(player)).toBe(before);
-      expect(pressed.status).toBe(409);
+      expect([pressed.status, pressed.body.code]).toEqual([409, 'alreadyPaid']);
       expect(await rowsOf(player, pressedWeek)).toEqual([kind.left]);
       expect(await kind.unpaidSince(staff)).toBeNull();
     });
   }, 60_000);
+
+  it.each([
+    ['written off', () => 'arrearsWrittenOff'],
+    ['the one they left for', () => kind.left],
+  ])(
+    'a week that is %s costs nothing, whatever the press offers',
+    async (_, statusOf) => {
+      await inTheLastSecond(1000, async (player, staff) => {
+        await kind.payRow(player, staff, pressedWeek, statusOf());
+
+        const pressed = await kind.press(player, staff, { price: weekPrice });
+
+        expect([pressed.status, pressed.body.code]).toEqual([409, 'alreadyPaid']);
+        expect(await kind.moneyOf(player)).toBe(1000);
+        expect(await rowsOf(player, pressedWeek)).toEqual([statusOf()]);
+      });
+    },
+    60_000,
+  );
 
   it('let go in the last second, finishing after both weeks were paid: hired back, nothing is owed', async () => {
     await inTheLastSecond(2000, async (player, staff) => {
@@ -337,6 +356,130 @@ describe.each(Object.keys(kinds))('a %s whose old week is closed while something
       expect(await kind.payLine(player, staff)).toMatchObject({ owedDue: 0, paidThisWeek: true });
     });
   }, 60_000);
+});
+
+// Letting go no longer writes "let go unpaid" beside a paid week, but such rows were written before.
+describe('a rider let go unpaid last week is hired back', () => {
+  const { rider: kind } = kinds;
+
+  it.each([
+    ['nobody paid that week: it is owed', [], pressedWeek],
+    ['that week was paid with the next one: nothing is owed', ['arrearsSettled'], null],
+  ])(
+    '%s',
+    async (_, alsoRecorded, owedSince) => {
+      await atInstant(sundayMorning, async () => {
+        const player = await groomSide.makePlayer(1000);
+        const rider = await riderSide.makeRider();
+        await kind.payRow(player, rider, weekBefore, 'paid');
+        for (const status of ['letGoUnpaid', ...alsoRecorded]) {
+          await kind.payRow(player, rider, pressedWeek, status);
+        }
+
+        expect((await kind.hire(player, rider)).status).toBe(201);
+
+        expect(await kind.unpaidSince(rider)).toEqual(owedSince);
+        expect(await kind.payLine(player, rider)).toMatchObject({
+          owed: owedSince ? kind.weekPrice : 0,
+          paidThisWeek: owedSince === null,
+        });
+      });
+    },
+    60_000,
+  );
+});
+
+// Blind review r2. A hire pays its own week and leaves no pay row, so once the groom was let go and
+// hired back only the ended engagement tells of it. What is late fixed its week, and found the groom
+// on the staff, before midnight; it goes on only after the player has hired the groom back.
+describe('a groom let go and hired back after midnight, while something of the old week still waits', () => {
+  const { weekPrice, keyOf } = groomPay;
+  const wednesday = days => new Date(midnight(days + 3).getTime() + 12 * 60 * 60_000);
+  const payday = ({ id }) => processWeeklySalaries(new Date(), { userId: id });
+  const fault = ({ id }, groom) => recordUncollectedFees(id, [{ groom }], pressedWeek, new Error('connection lost'));
+  const press = (player, groom) => groomPay.press(player, groom, { price: weekPrice });
+
+  /** The old week's lock goes to the let go, then to the test while it hires, then to `late`. */
+  async function lateAfterHiredBack(player, groom, late) {
+    const lockWeek = kinds.groom.lockWeek(player, pressedWeek);
+    const first = await holdLock(barrierClient, lockWeek);
+    let lettingGo;
+    let week;
+    let running;
+    try {
+      setClock(justAfter);
+      lettingGo = groomPay.letGo(player, groom);
+      await first.waitForQueued(1);
+      week = await holdNext(first, 1, lockWeek);
+      setClock(lastSecond);
+      running = late(player, groom);
+      await first.waitForQueued(3);
+      setClock(sundayMorning);
+    } finally {
+      await first.release();
+    }
+    const held = await week();
+    try {
+      expect((await lettingGo).status).toBe(200);
+      expect((await groomPay.hire(player, groom)).status).toBe(201);
+      await held.waitForQueued(1);
+    } finally {
+      await held.release();
+    }
+    return running;
+  }
+  const lifeFrom = (startedAt, money, work) =>
+    atInstant(lastSecond, async () => {
+      const player = await groomSide.makePlayer(money);
+      await work(player, await groomSide.makeGroom(player, { startedAt }));
+    });
+
+  it.each([
+    ["the Owner's payday", 1000, payday],
+    ["the Owner's payday, short of coins", weekPrice + 10, payday],
+    ['a payday that failed by our own fault', 1000, fault],
+    ['a press of Pay Groom', 1000, press],
+  ])(
+    '%s: the week the first hire paid is neither charged nor owed',
+    async (_, money, late) => {
+      await lifeFrom(wednesday(0), money, async (player, groom) => {
+        await lateAfterHiredBack(player, groom, late);
+
+        // One hire, and nothing else.
+        expect(await groomPay.moneyOf(player)).toBe(money - weekPrice);
+        expect(await groomPay.payRows(player)).toEqual([]);
+        expect([await groomPay.markOf(groom), await groomPay.pointerOf(player)]).toEqual([null, null]);
+        expect(await groomPay.payLine(player, groom)).toMatchObject({ owed: 0, paidThisWeek: true });
+      });
+    },
+    60_000,
+  );
+
+  it.each([
+    ["the Owner's payday", 1000, payday, 0],
+    ["the Owner's payday, short of coins", weekPrice + 10, payday, weekPrice],
+    ['a payday that failed by our own fault', 1000, fault, weekPrice],
+    ['a press of Pay Groom', 1000, press, 0],
+  ])(
+    '%s: on the staff since the week before, the old week is still paid, once',
+    async (_, money, late, stillOwed) => {
+      await lifeFrom(wednesday(-7), money, async (player, groom) => {
+        await lateAfterHiredBack(player, groom, late);
+
+        expect(await groomPay.payLine(player, groom)).toMatchObject({ owed: stillOwed });
+        expect(await groomPay.markOf(groom)).toBe(stillOwed ? keyOf(pressedWeek) : null);
+        if (stillOwed) {
+          expect(await groomPay.moneyOf(player)).toBe(money - weekPrice);
+          await groomPay.setMoney(player, 1000 - weekPrice);
+          expect((await groomPay.pay(player, groom)).status).toBe(200);
+        }
+        // One hire and one week.
+        expect(await groomPay.moneyOf(player)).toBe(1000 - 2 * weekPrice);
+        expect(await groomPay.payLine(player, groom)).toMatchObject({ owed: 0, paidThisWeek: true });
+      });
+    },
+    60_000,
+  );
 });
 
 // Codex 10snx-r1, Equoria-ws6so: a payday writes its failure down in transactions of its own, after
