@@ -73,12 +73,25 @@ const read = (query, { client = prisma, limit = 3, ...rest } = {}) =>
   });
 const idsOf = page => page.items.map(horse => horse.id);
 
+/** The statement that reads the order of the horses, and picks the page out of it. */
+const orderStatement = events =>
+  events.find(({ query }) => /FROM\s+("public"\.)?"horses"/.test(query) && /OFFSET \$\d+\s*$/.test(query));
+
+/** The plan of a recorded statement when the database may neither sort nor read the whole table. */
+async function planWithoutSorting({ query, params }) {
+  const values = JSON.parse(params);
+  const statement = query.replace(/\$(\d+)/g, (_, n) => `'${String(values[n - 1]).replaceAll("'", "''")}'`);
+  return prisma.$transaction(async tx => {
+    await tx.$executeRawUnsafe('SET LOCAL enable_seqscan = off');
+    await tx.$executeRawUnsafe('SET LOCAL enable_sort = off');
+    const lines = await tx.$queryRawUnsafe(`EXPLAIN ${statement}`);
+    return lines.map(line => line['QUERY PLAN']).join('\n');
+  });
+}
+
 /** How many horses the statements of one page told the database to skip. */
 function rowsSkipped(events) {
-  const offsets = events
-    .filter(({ query }) => /FROM\s+("public"\.)?"horses"/.test(query) && /OFFSET \$\d+\s*$/.test(query))
-    .map(({ params }) => Number(/(\d+)\]$/.exec(params)[1]));
-  return Math.max(0, ...offsets);
+  return Number(/(\d+)\]$/.exec(orderStatement(events).params)[1]);
 }
 
 beforeAll(async () => {
@@ -134,6 +147,34 @@ describe('Sale Catalog pages past the middle (Equoria-aqxv4.4)', () => {
       if (page < lastPage) {
         const next = await read(query, { cursor: result.pageInfo.nextCursor });
         expect([page, idsOf(next)]).toEqual([page, front.slice(page * 3, (page + 1) * 3)]);
+      }
+    }
+  });
+
+  it('reads the order by its own columns, not by whole horses', async () => {
+    for (const [name, query] of everySearch) {
+      const { events } = await recorder.measure(() => read(query, { client: observed, page: '2' }));
+      const columns = /^\s*SELECT([\s\S]*?)FROM/.exec(orderStatement(events).query)[1];
+      expect([name, columns]).toEqual([name, expect.not.stringMatching(/"phenotype"|"name"/)]);
+    }
+  });
+
+  it('finds the newest horses by an index, from either end', async () => {
+    for (const [name, ticked] of Object.entries(ticks)) {
+      const query = { ...ticked, sort: 'newest' };
+      const lastPage = String(Math.ceil((await read(query)).total / 3));
+      for (const [page, scan] of [
+        ['1', 'Index Scan'],
+        [lastPage, 'Index Scan Backward'],
+      ]) {
+        const { events } = await recorder.measure(() => read(query, { client: observed, page }));
+        const plan = await planWithoutSorting(orderStatement(events));
+        expect([name, page, plan]).toEqual([
+          name,
+          page,
+          expect.stringContaining(`${scan} using "horses_createdAt_id_idx"`),
+        ]);
+        expect(plan).not.toContain('Sort Key');
       }
     }
   });
