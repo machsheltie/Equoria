@@ -24,15 +24,19 @@
  *     - breedId IS NULL (a real bred/purchased horse has a breed)
  *     - colorGenotype is the default signature (all GENERIC_DEFAULTS; legacy
  *       17-locus rows missing Prl/BR1 count as default — see isDefaultSignature)
+ *     - its stored color name is the old `Bay`, or it has no coat at all
  *   Any starter whose genotype is NOT default-signature (a tester/user already
- *   recolored it, or it carries real color data) is left UNTOUCHED.
+ *   recolored it, or it carries real color data) is left UNTOUCHED, and so is one
+ *   with any other name, whatever its genes say (Equoria-yew2m).
  *
  * Idempotency:
- *   After recolor, the genotype is no longer the default signature, so a second
- *   run's filter excludes it → zero net change on re-run.
+ *   A recolored starter is never called `Bay` (the game names every shade of bay),
+ *   so a second run's filter excludes it → zero net change on re-run.
  *
  * Safety:
- *   - All writes are id-scoped single-row UPDATEs (never a bulk unscoped update).
+ *   - All writes are id-scoped single-row UPDATEs (never a bulk unscoped update),
+ *     guarded on the coat and genes that were read: a starter changed since then
+ *     is left alone.
  *   - --dry-run reports the candidate count + sample without writing.
  *   - Records BEFORE/AFTER distinct colorName counts for the starter population.
  *
@@ -100,6 +104,82 @@ async function countStarterColors() {
   return rows;
 }
 
+/** The one name the old starters were stored with. */
+const oldStarterName = 'Bay';
+
+/**
+ * Recolor the stored starters the header names (optionally only among the given ids).
+ *
+ * @param {{ dryRun?: boolean, horseIds?: number[]|null, rng?: () => number, log?: (msg: string) => void }} [options]
+ * @returns {Promise<{ scanned: number, recolored: number, skippedNonDefault: number, skippedOtherName: number, skippedChanged: number, failed: number }>}
+ */
+export async function recolorStarterHorses({
+  dryRun = false,
+  horseIds = null,
+  rng = Math.random,
+  log = console.log,
+} = {}) {
+  const scoped = Array.isArray(horseIds);
+  // Candidate set: breedless starters with a non-null genotype. We filter to
+  // default-signature in-memory (raw JSON-equality in SQL is brittle).
+  const candidates = await prisma.$queryRaw`
+    SELECT id, sex, "colorGenotype", phenotype
+    FROM horses
+    WHERE name LIKE '%''s First Horse'
+      AND "breedId" IS NULL
+      AND "colorGenotype" IS NOT NULL
+      AND (${!scoped} OR id = ANY(${scoped ? horseIds : []}::int[]))
+    ORDER BY id
+  `;
+  log(`\n  Scanning ${candidates.length} breedless starter horses for default signature...`);
+  const result = {
+    scanned: candidates.length,
+    recolored: 0,
+    skippedNonDefault: 0,
+    skippedOtherName: 0,
+    skippedChanged: 0,
+    failed: 0,
+  };
+  for (const horse of candidates) {
+    if (!isDefaultSignature(horse.colorGenotype)) {
+      result.skippedNonDefault++;
+      continue;
+    }
+    if (horse.phenotype !== null && horse.phenotype.colorName !== oldStarterName) {
+      result.skippedOtherName++;
+      continue;
+    }
+    try {
+      const { colorGenotype, phenotype, appearanceGenome } = recoloredStarter(horse.sex, rng);
+      if (!dryRun) {
+        const read = horse.phenotype === null ? null : JSON.stringify(horse.phenotype);
+        // id-scoped single-row update — never bulk/unscoped.
+        const updated = await prisma.$executeRaw`
+          UPDATE horses
+          SET "colorGenotype" = ${JSON.stringify(colorGenotype)}::jsonb,
+              "appearanceGenome" = ${JSON.stringify(appearanceGenome)}::jsonb,
+              phenotype = ${JSON.stringify(phenotype)}::jsonb
+          WHERE id = ${horse.id}
+            AND phenotype IS NOT DISTINCT FROM ${read}::jsonb
+            AND "colorGenotype" = ${JSON.stringify(horse.colorGenotype)}::jsonb
+        `;
+        if (updated !== 1) {
+          result.skippedChanged++;
+          continue;
+        }
+      }
+      result.recolored++;
+      if (result.recolored % 500 === 0) {
+        log(`    ${result.recolored} recolored so far...`);
+      }
+    } catch (err) {
+      result.failed++;
+      console.error(`    [FAIL] horse ${horse.id}: ${err.message}`);
+    }
+  }
+  return result;
+}
+
 async function run() {
   const startedAt = new Date();
   console.log('\n=== recolor-starter-horses.mjs (Equoria-wvdya) ===');
@@ -115,55 +195,15 @@ async function run() {
     console.log(`    ${row.color}: ${row.cnt}`);
   }
 
-  // Candidate set: breedless starters with a non-null genotype. We filter to
-  // default-signature in-memory (raw JSON-equality in SQL is brittle).
-  const candidates = await prisma.$queryRaw`
-    SELECT id, sex, "colorGenotype"
-    FROM horses
-    WHERE name LIKE '%''s First Horse'
-      AND "breedId" IS NULL
-      AND "colorGenotype" IS NOT NULL
-  `;
-  console.log(
-    `\n  Scanning ${candidates.length} breedless starter horses for default signature...`,
-  );
-
-  let recolored = 0;
-  let skippedNonDefault = 0;
-  let failed = 0;
-
-  for (const horse of candidates) {
-    if (!isDefaultSignature(horse.colorGenotype)) {
-      skippedNonDefault++;
-      continue;
-    }
-    try {
-      const { colorGenotype, phenotype, appearanceGenome } = recoloredStarter(horse.sex);
-
-      if (!dryRun) {
-        // id-scoped single-row update — never bulk/unscoped.
-        await prisma.$executeRaw`
-          UPDATE horses
-          SET "colorGenotype" = ${JSON.stringify(colorGenotype)}::jsonb,
-              "appearanceGenome" = ${JSON.stringify(appearanceGenome)}::jsonb,
-              phenotype = ${JSON.stringify(phenotype)}::jsonb
-          WHERE id = ${horse.id}
-        `;
-      }
-      recolored++;
-      if (recolored % 500 === 0) {
-        console.log(`    ${recolored} recolored so far...`);
-      }
-    } catch (err) {
-      failed++;
-      console.error(`    [FAIL] horse ${horse.id}: ${err.message}`);
-    }
-  }
+  const { scanned, recolored, skippedNonDefault, skippedOtherName, skippedChanged, failed } =
+    await recolorStarterHorses({ dryRun });
 
   console.log(`\n  Recolored: ${recolored}${dryRun ? ' (would recolor — dry run)' : ''}`);
   console.log(
     `  Skipped (genotype already non-default — customization preserved): ${skippedNonDefault}`,
   );
+  console.log(`  Skipped (has a color name of its own): ${skippedOtherName}`);
+  console.log(`  Skipped (changed since it was read): ${skippedChanged}`);
   console.log(`  Failed: ${failed}`);
 
   const after = await countStarterColors();
@@ -180,9 +220,11 @@ async function run() {
     finishedAt: finishedAt.toISOString(),
     durationMs: finishedAt - startedAt,
     dryRun,
-    candidatesScanned: candidates.length,
+    candidatesScanned: scanned,
     recolored,
     skippedNonDefault,
+    skippedOtherName,
+    skippedChanged,
     failed,
     before,
     after,

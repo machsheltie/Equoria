@@ -62,23 +62,6 @@ function genotypeHashOf(genotype) {
 // ---------------------------------------------------------------------------
 
 /**
- * Appaloosa names for the full LP pattern (LP + PATN1), chosen by genotype hash. This list and the
- * next one only read back a coat without a roll. A new horse draws its name by its genes and its
- * family (leopardPattern.mjs, owner ruling Q-DESK-1252).
- */
-export const appaloosaPatternNames = Object.freeze([
-  'Blanket',
-  'Leopard',
-  'Heavy Snowflake Leopard',
-  'Light Snowflake Leopard',
-  'Moderate Snowflake Leopard',
-  'Heavy Frost Roan Varnish',
-  'Light Frost Roan Varnish',
-  'Moderate Frost Roan Varnish',
-]);
-/** Appaloosa names for the minimal LP pattern (LP without PATN1). */
-export const appaloosaMinimalNames = Object.freeze(['Varnish Roan', 'Fewspot Leopard', 'Snowcap']);
-/**
  * Grey names. A new horse rolls one of the nine slots; without a roll the genotype hash picks. Equoria-erfm: the first is the early-stage
  * default. Owner rulings q311 (2026-10-29): the owner's names, spelled grey; the
  * dark dapples merge into dapple grey and rose grey (portrait match q269). The
