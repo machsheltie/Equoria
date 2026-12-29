@@ -451,7 +451,7 @@ export const correctingMigrations = {
     'Connemara pony',
     'Gypsy horse',
   ],
-  '20261228170000_breed_white_patterns_are_complete': [
+  '20261228210000_ruled_breed_genes_are_complete': [
     'American Miniature Horse',
     'Chincoteague pony',
     'Connemara pony',
@@ -498,6 +498,35 @@ export function breedInsertsIn(sql) {
     });
   }
   return found;
+}
+
+const withoutComments = sql => sql.replace(/^\s*--.*$/gm, '');
+
+/** How many INSERTs into the breeds table one migration holds, however they are written; breedInsertsIn must read them all. */
+export function breedInsertCount(sql) {
+  const pattern = /\bINSERT\s+INTO\s+(?:ONLY\s+)?(?:"?public"?\s*\.\s*)?(?:"breeds"|breeds\b)/gi;
+  return [...withoutComments(sql).matchAll(pattern)].length;
+}
+
+/**
+ * The breeds a new database holds when migration `dir` runs: every breed an earlier migration ({ dir, sql }) inserts, except
+ * one that an earlier migration took out again. Sorted.
+ */
+export function breedsAddedBefore(migrations, dir) {
+  return migrations
+    .filter(migration => migration.dir < dir)
+    .flatMap(migration => breedInsertsIn(migration.sql).map(({ name }) => name))
+    .filter(name => !(removedBreeds[name] < dir))
+    .sort();
+}
+
+/**
+ * The list of those breeds that a migration carries to tell a new database from one that the seed load has begun to fill
+ * (Equoria-0nmvf), or null when it carries none.
+ */
+export function addedByMigrationsListIn(sql) {
+  const match = sql.match(/"addedByMigrations"\s+CONSTANT\s+jsonb\s*:=\s*'((?:[^']|'')*)'/);
+  return match ? JSON.parse(match[1].replace(/''/g, "'")) : null;
 }
 
 export function sortKeys(value) {

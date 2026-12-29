@@ -145,7 +145,7 @@ describe('the white pattern genes of 20 breeds, in the real database (Equoria-0n
     });
   });
 
-  // The migration that follows stops the deploy for such a row: breedWhitePatternsCheck.integration.test.mjs.
+  // The migration that follows stops the deploy for such a row: breedRuledGenesCheck.integration.test.mjs.
   it('leaves a row without a proper profile alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
