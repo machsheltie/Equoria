@@ -11,12 +11,37 @@ import type { User } from '@/hooks/useAuth';
 import type { ApiError } from '@/lib/api-client';
 import { championshipScenesApi, type ChampionshipSceneView } from '@/lib/api/championshipScenes';
 
-type Scenes = { scenes: ChampionshipSceneView[] };
+type Scenes = {
+  scenes: ChampionshipSceneView[];
+  /** How many profile answers there had been when this list was asked for. */
+  profileAnswers?: number;
+};
 const scenesKey = (userId: string | undefined) => ['championship-scenes', userId];
+
+const countProfileAnswers = (queryClient: QueryClient) =>
+  queryClient.getQueryState(['profile'])?.dataUpdateCount;
+
+/**
+ * Whether the profile says that a scene waits, in an answer that came after the list was asked
+ * for. A win can settle between the two questions, so such a list cannot say that none waits,
+ * however late its own answer comes: ask again.
+ */
+function mayMissAWin(
+  queryClient: QueryClient,
+  userId: string | undefined,
+  { profileAnswers }: Scenes
+) {
+  const user = queryClient.getQueryData<{ user: User }>(['profile'])?.user;
+  return (
+    user?.id === userId &&
+    user?.championshipSceneWaiting === true &&
+    countProfileAnswers(queryClient) !== profileAnswers
+  );
+}
 
 /**
  * The list is empty now, so the kept profile must not go on saying that a scene waits: the next
- * win is noticed by its answer turning from no to yes.
+ * win is noticed by its answer turning from no to yes. Not for a list that mayMissAWin.
  */
 function noteNoneWaiting(queryClient: QueryClient, userId: string | undefined) {
   const profile = queryClient.getQueryState<{ user: User }>(['profile']);
@@ -32,7 +57,8 @@ function noteNoneWaiting(queryClient: QueryClient, userId: string | undefined) {
 
 /**
  * Asked when the profile says that a scene is waiting, and whenever the player returns to the tab:
- * another tab may have shown the scene, or a win may have been settled since.
+ * another tab may have shown the scene, or a win may have been settled since. While the player
+ * stays on a page, the live event sent when the show has settled has the profile read again.
  */
 export function useChampionshipScenes(user: User | null, enabled: boolean) {
   const queryClient = useQueryClient();
@@ -44,9 +70,14 @@ export function useChampionshipScenes(user: User | null, enabled: boolean) {
   const query = useQuery<Scenes, ApiError>({
     queryKey: scenesKey(userId),
     queryFn: async () => {
-      const answer = await championshipScenesApi.get();
-      if (answer.scenes.length === 0) noteNoneWaiting(queryClient, userId);
-      return answer;
+      for (;;) {
+        const profileAnswers = countProfileAnswers(queryClient);
+        const list = { ...(await championshipScenesApi.get()), profileAnswers };
+        if (list.scenes.length > 0) return list;
+        if (mayMissAWin(queryClient, userId, list)) continue;
+        noteNoneWaiting(queryClient, userId);
+        return list;
+      }
     },
     enabled: isOn,
     initialData: waiting === false ? { scenes: [] } : undefined,
@@ -76,9 +107,13 @@ export function useMarkChampionshipSceneSeen(userId: string | undefined) {
       await queryClient.cancelQueries({ queryKey });
       queryClient.setQueryData<Scenes>(
         queryKey,
-        (now) => now && { scenes: now.scenes.filter((scene) => scene.horseId !== horseId) }
+        (now) => now && { ...now, scenes: now.scenes.filter((scene) => scene.horseId !== horseId) }
       );
-      if (queryClient.getQueryData<Scenes>(queryKey)?.scenes.length === 0) {
+      const now = queryClient.getQueryData<Scenes>(queryKey);
+      if (now?.scenes.length !== 0) return;
+      if (mayMissAWin(queryClient, userId, now)) {
+        void queryClient.invalidateQueries({ queryKey });
+      } else {
         noteNoneWaiting(queryClient, userId);
       }
     },

@@ -13,12 +13,15 @@
  * horse into that object in one statement, so two marks at once both stay.
  *
  * The page asks for the scenes only when the player's profile answer says that one is waiting, so
- * a page load without one costs no request of its own.
+ * a page load without one costs no request of its own. A page that is open when the show settles
+ * is told by announceChampionshipScenes to read the profile again.
  */
 
 import logger from '../../../utils/logger.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { updateUserSettingsPaths } from '../../../utils/userSettingsPaths.mjs';
+import { publishUserEvent } from '../../../services/eventBus.mjs';
+import { lockUserRowsTx } from '../shows/showEscrowTx.mjs';
 import { getSettledShowIds, settledShowIdsLimit } from '../shows/showSettlementRecovery.mjs';
 
 export const championshipScenesSeenKey = 'championshipScenesSeen';
@@ -42,13 +45,17 @@ function seenHorseIds(settings) {
  * The first Championship wins that belong to this player, earliest first.
  *
  * @param {string} userId
- * @param {{ onlyHorseId?: number, seen?: Set<string> }} [options] - `seen`: horse ids to leave out
+ * @param {{ onlyHorseId?: number, seen?: Set<string>, client?: object }} [options] - `seen`:
+ *   horse ids to leave out; `client`: the transaction to read in
  * @returns {Promise<object[]>} award rows with the horse and the show
  */
-async function firstChampionshipsOf(userId, { onlyHorseId, seen = new Set() } = {}) {
+async function firstChampionshipsOf(
+  userId,
+  { onlyHorseId, seen = new Set(), client = prisma } = {},
+) {
   // The event class is the first part of a title's key: with it the index on the player's own
   // Championship results serves this read.
-  const titles = await prisma.horsePrestigeAward.findMany({
+  const titles = await client.horsePrestigeAward.findMany({
     where: {
       ...championshipTitle,
       horseId: onlyHorseId,
@@ -62,11 +69,12 @@ async function firstChampionshipsOf(userId, { onlyHorseId, seen = new Set() } = 
     return [];
   }
   // Every owner's titles: a win under an earlier owner was the horse's first.
-  const firsts = await prisma.horsePrestigeAward.findMany({
+  const firsts = await client.horsePrestigeAward.findMany({
     where: { ...championshipTitle, horseId: { in: won.map(({ horseId }) => horseId) } },
     distinct: ['horseId'],
     orderBy: [{ awardedAt: 'asc' }, { id: 'asc' }],
     select: {
+      id: true,
       horseId: true,
       horse: { select: { name: true, imageUrl: true, breed: { select: { name: true } } } },
       // runOwnerId is left out by the shared client; it is compared here and never sent.
@@ -79,7 +87,8 @@ async function firstChampionshipsOf(userId, { onlyHorseId, seen = new Set() } = 
   const showIds = [...new Set(theirs.map(({ prestigeEvent }) => prestigeEvent.showId))];
   const settled = new Set();
   for (let i = 0; i < showIds.length; i += settledShowIdsLimit) {
-    for (const showId of await getSettledShowIds(showIds.slice(i, i + settledShowIdsLimit))) {
+    const page = showIds.slice(i, i + settledShowIdsLimit);
+    for (const showId of await getSettledShowIds(page, { client })) {
       settled.add(showId);
     }
   }
@@ -131,19 +140,65 @@ export async function isChampionshipSceneWaiting(userId, settings) {
 }
 
 /**
+ * Tell the open pages of a show's players that a first Championship win can be shown now.
+ *
+ * The notice of a placing goes out as soon as that placing is paid, while the show still owes the
+ * others, so the profile read it causes says that nothing waits. Called once the whole show has
+ * settled, this sends the same live event, competitionPlacement, once more to the player the scene
+ * is for; the page then reads its profile again. It writes no second notice. It asks for the
+ * committed, settled show itself, so a settlement that rolled back is never announced.
+ *
+ * Never throws: a show that is paid stays paid.
+ *
+ * @param {number} showId - a show whose settlement has just been committed
+ */
+export async function announceChampionshipScenes(showId) {
+  try {
+    const titles = await prisma.horsePrestigeAward.findMany({
+      where: { ...championshipTitle, prestigeEvent: { showId, runOwnerId: { not: null } } },
+      select: { horseId: true, prestigeEvent: { select: { runOwnerId: true } } },
+    });
+    for (const { horseId, prestigeEvent } of titles) {
+      const { runOwnerId } = prestigeEvent;
+      const [first] = await firstChampionshipsOf(runOwnerId, { onlyHorseId: horseId });
+      if (first?.prestigeEvent.showId === showId) {
+        publishUserEvent(runOwnerId, 'competitionPlacement', {
+          horseName: first.horse.name,
+          showName: first.prestigeEvent.show.name,
+        });
+      }
+    }
+  } catch (error) {
+    logger.error(`[championshipScene] show ${showId}: could not announce a win: ${error.message}`);
+  }
+}
+
+/**
  * Remember that this player has seen a horse's scene. Marking it again changes nothing.
+ *
+ * The check and the write are one transaction, and the title is held until it ends: a title being
+ * taken back at that moment (its horse or its show deleted) is waited for and then not marked.
+ * The player's row is locked first, as every payout does.
  *
  * @param {string} userId - the signed-in player
  * @param {number} horseId
  * @returns {Promise<boolean>} false, and nothing written, when the scene is not this player's
  */
 export async function markChampionshipSceneSeen(userId, horseId) {
-  const [first] = await firstChampionshipsOf(userId, { onlyHorseId: horseId });
-  if (!first) {
-    return false;
-  }
-  const updated = await updateUserSettingsPaths(prisma, userId, {
-    merge: { [championshipScenesSeenKey]: { [String(horseId)]: true } },
+  return prisma.$transaction(async tx => {
+    await lockUserRowsTx(tx, [userId]);
+    const [first] = await firstChampionshipsOf(userId, { onlyHorseId: horseId, client: tx });
+    if (!first) {
+      return false;
+    }
+    const held = await tx.$queryRaw`
+      SELECT "id" FROM "horse_prestige_awards" WHERE "id" = ${first.id} FOR KEY SHARE`;
+    if (held.length === 0) {
+      return false;
+    }
+    const updated = await updateUserSettingsPaths(tx, userId, {
+      merge: { [championshipScenesSeenKey]: { [String(horseId)]: true } },
+    });
+    return updated === 1;
   });
-  return updated === 1;
 }

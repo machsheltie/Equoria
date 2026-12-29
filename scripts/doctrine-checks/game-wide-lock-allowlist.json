@@ -647,6 +647,11 @@
       "reason": "paradeOrderingFromInputs(...): scores and ranks the inputs handed; no writes."
     },
     {
+      "name": "announceChampionshipScenes",
+      "files": ["backend/modules/competition/services/championshipScene.mjs"],
+      "reason": "announceChampionshipScenes(showId): reads the Championship titles of the one settled show and sends its winners a live event; no writes."
+    },
+    {
       "name": "completeClaimedShow",
       "files": ["backend/modules/competition/shows/showSettlementRecovery.mjs"],
       "reason": "completeClaimedShow(show, now): marks the one claimed show completed and, for a game-run Parade or a major event, moves its held fees into its prize columns; writes only that show's row."

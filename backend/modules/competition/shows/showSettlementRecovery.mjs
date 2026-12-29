@@ -273,15 +273,19 @@ export async function clearStagedOrdering(showId, client = prisma) {
  * Finish a show whose placings are all paid: burn a game-paid show's unwon prize and discard the
  * staged ordering, together. A show quarantined while its last placing was paid keeps both for the
  * owner's Run Show, which settles from them (Equoria-4m2ca.6).
+ *
+ * @returns {Promise<boolean>} true once the show is settled and that is committed
  */
 export async function finishPaidShow(showId) {
-  await prisma.$transaction(async tx => {
+  return prisma.$transaction(async tx => {
     const [show] = await tx.$queryRaw`
       SELECT "status" FROM "shows" WHERE "id" = ${showId} FOR NO KEY UPDATE`;
-    if (show?.status === 'completed') {
-      await burnUnwonPrizeTx(tx, showId);
-      await clearStagedOrdering(showId, tx);
+    if (show?.status !== 'completed') {
+      return false;
     }
+    await burnUnwonPrizeTx(tx, showId);
+    await clearStagedOrdering(showId, tx);
+    return true;
   });
 }
 

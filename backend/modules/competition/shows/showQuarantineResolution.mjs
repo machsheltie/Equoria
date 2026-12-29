@@ -24,9 +24,8 @@
  * Two kinds of quarantined show, told apart by what the show already did:
  *   - unexecuted: crashed before it paid anyone (no executedAt, no results). The
  *     staged ordering is replayed (a held Parade's recorded places whoever is gone
- *     since); with none usable it is scored fresh at test
- *     run time and staged then (the only write a test run keeps), so Run Show
- *     pays exactly the placings she saw instead of rolling luck again.
+ *     since); with none usable it is scored fresh at test run time and staged then (the only
+ *     write a test run keeps), so Run Show pays exactly the placings she saw, no new luck.
  *   - half-settled: it was 'completed' and paid some placings. Only the staged
  *     placements with no result row are paid, like the nightly re-drive.
  */
@@ -56,6 +55,7 @@ import {
   readRecoverableOrdering,
 } from './showSettlementRecovery.mjs';
 import { readStagedOrdering } from '../services/competitionScoring.mjs';
+import { announceChampionshipScenes } from '../services/championshipScene.mjs';
 import { recordedRanking } from '../rules/stagedRanking.mjs';
 import { checkConservation, countCoins } from './settlementCoinCount.mjs';
 import { recordShowFailure } from './showFailureLog.mjs';
@@ -595,5 +595,6 @@ export async function runQuarantinedShow(
   for (const { staged, paid } of settled.vanishedPaid) {
     await announceVanishedShare(settled.live, staged, paid);
   }
+  await announceChampionshipScenes(showId); // Equoria-km1aw
   return { showId, status: 'completed', settled: settled.placings.length };
 }

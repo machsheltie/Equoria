@@ -62,6 +62,7 @@ import {
 // gap (it paid prize + rider XP but zero player/horse progression). Tx-aware helper
 // so the awards run INSIDE the per-entry tx below without a nested transaction.
 import { awardPlacementProgression } from '../services/competitionAwards.mjs';
+import { announceChampionshipScenes } from '../services/championshipScene.mjs';
 import { isThemeShow, placementAwardOptions } from '../rules/competitionRewards.mjs';
 import { withEventClassTx } from './gamePaidPrize.mjs';
 import { recordedRanking } from '../rules/stagedRanking.mjs';
@@ -302,7 +303,9 @@ async function payOutPlacements(show, plan, opts) {
   // Equoria-c7mx0: only a fully settled show discards its staged ordering.
   if (failures.length === 0) {
     // Equoria-4m2ca.6: everyone is paid, so what a game-paid show still holds was won by nobody.
-    await finishPaidShow(show.id);
+    if (await finishPaidShow(show.id)) {
+      await announceChampionshipScenes(show.id); // Equoria-km1aw: after the commit
+    }
   } else {
     // Equoria-o1vns: a run that left a placing unpaid is one failed try; the third quarantines.
     await recordFailedSettlementAttempt(show.id);

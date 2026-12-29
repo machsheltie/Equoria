@@ -38,7 +38,8 @@ const streamUrl = `${apiBaseUrl}/api/v1/events/stream`;
  *
  *   - statGain               (horseFeedController — feed stat boost)
  *   - foalBorn               (foalingService — foal birth)
- *   - competitionPlacement   (competitionController; pending re-anchor onto executeClosedShows per Equoria-dfet1)
+ *   - competitionPlacement   (placementNotice — a top-three finish was paid; championshipScene — a first
+ *                             Championship win can be shown now that its show has settled, Equoria-km1aw)
  *   - competitionStatGain   (competitionController; pending re-anchor onto executeClosedShows per Equoria-dfet1)
  *   - horsePurchased         (marketplaceController — buyer side)
  *   - horseSold              (marketplaceController — seller side)

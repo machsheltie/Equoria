@@ -34,6 +34,7 @@ import { ensureGrowthProfileTx } from '../../../services/staffGrowthService.mjs'
 import { conformationShowConfig } from './conformationShowScoring.mjs';
 import { showHandlingFor } from './conformationShowInputs.mjs';
 import { announcePlacement } from '../shows/placementNotice.mjs';
+import { announceChampionshipScenes } from './championshipScene.mjs';
 import {
   ConformationEntrantsChangedError,
   ConformationShowAlreadySettledError,
@@ -343,6 +344,8 @@ async function executeConformationShowRun(showId, { now = new Date(), rng = Math
   for (const placing of run.placings ?? []) {
     await announcePlacement(show, placing, placing.prize);
   }
+  // Equoria-km1aw: the scene is for the owner on the night, who may not be the entrant.
+  await announceChampionshipScenes(showId);
   return run;
 }
 

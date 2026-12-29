@@ -27,6 +27,7 @@ import {
   type MouseEvent,
 } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import type { User } from '@/hooks/useAuth';
 import {
   useChampionshipScenes,
   useMarkChampionshipSceneSeen,
@@ -83,8 +84,16 @@ function Winner({ picture }: { picture: HorseStallPicture }) {
   );
 }
 
+/**
+ * Drawn anew for each player, as the first-visit card of the stable is: a save the last player's
+ * sign-in left without an answer never ends, and must not hold the next player's button.
+ */
 export function ChampionshipScene() {
   const { user } = useAuth();
+  return <PlayersScene key={user?.id} user={user} />;
+}
+
+function PlayersScene({ user }: { user: User | null }) {
   const recap = useRecapState();
   const { data } = useChampionshipScenes(user, recap === 'closed');
   const markSeen = useMarkChampionshipSceneSeen(user?.id);
