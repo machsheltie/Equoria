@@ -122,15 +122,15 @@
   margin: 0.75rem 0;
 }
 
-.ring-panel__offers > * {
+/* Both classes, to win over studBreeding.css in either load order. */
+.ring-panel .ring-panel__offers > * {
   min-width: 0;
   max-width: 100%;
   margin: 0;
 }
 
 .ring-panel__button,
-.sale-record__edit,
-.ring-panel .stud-breed > .horse-page-button {
+.sale-record__edit {
   box-sizing: border-box;
   min-height: 2.25rem;
   padding: 0.4375rem 0.875rem;
@@ -148,8 +148,7 @@
   color: var(--sale-gilt-ink);
 }
 
-.ring-panel__button[aria-disabled='true'],
-.ring-panel .stud-breed > .horse-page-button:disabled {
+.ring-panel__button:is(:disabled, [aria-disabled='true']) {
   cursor: default;
   opacity: 0.55;
 }
@@ -188,8 +187,7 @@
 @media (pointer: coarse), (max-width: 42em) {
   .ring-panel__button,
   .ring-panel__link,
-  .sale-record__edit,
-  .ring-panel .stud-breed > .horse-page-button {
+  .sale-record__edit {
     min-height: max(2.75rem, var(--touch-target-min));
   }
 }
