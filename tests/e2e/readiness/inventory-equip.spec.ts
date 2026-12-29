@@ -5,7 +5,7 @@
  * production parity (no bypass headers, real API calls).
  *
  * Flow:
- *   1. Register a new player and complete onboarding (provides a starter horse)
+ *   1. Register a new player over the real sign-up routes (provides a starter horse)
  *      — registration pre-seeds user inventory with starter-saddle + starter-bridle
  *   2. GET /api/v1/inventory to find a starter-kit item (already unequipped)
  *   3. POST /api/v1/inventory/equip — equip item to the starter horse
@@ -26,7 +26,7 @@ import {
   csrfRequest,
   expectOk,
   installProductionParityNetworkGuard,
-  registerAndCompleteOnboarding,
+  registerThroughRoutes,
   unwrapData,
 } from './support/prodParity';
 
@@ -56,7 +56,7 @@ test('inventory equip and unequip flow uses real API with no bypass headers', as
 
   // Step 1: Register fresh player — provides a starter mare (the onboarding horse).
   // Registration also pre-seeds the user's inventory with starter-saddle and starter-bridle.
-  const player = await registerAndCompleteOnboarding(page, suffix, `InvEquip Horse ${suffix}`);
+  const player = await registerThroughRoutes(page, suffix, `InvEquip Horse ${suffix}`);
   const starterHorseId = Number(player.horse.id);
   expect(starterHorseId).toBeGreaterThan(0);
 

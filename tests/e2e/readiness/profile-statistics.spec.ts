@@ -11,7 +11,7 @@
  * "Unknown/0 masquerading as real data").
  *
  * Flow:
- *   1. Register a new player + complete onboarding (provides a starter horse
+ *   1. Register a new player over the real sign-up routes (provides a starter horse
  *      → Horses Owned >= 1).
  *   2. Seed one competition result with a 1st-place finish for that horse via
  *      the real DB (→ Competitions Won >= 1, Win Rate > 0).
@@ -28,7 +28,7 @@ import { loadE2ePrisma } from '../helpers/e2eTestStack.mjs';
 import {
   expectOk,
   installProductionParityNetworkGuard,
-  registerAndCompleteOnboarding,
+  registerThroughRoutes,
   unwrapData,
 } from './support/prodParity';
 
@@ -66,7 +66,7 @@ test('profile Game-Statistics cards render real non-zero values with no bypass h
   const suffix = `${Date.now()}_stats`;
 
   // Step 1: Register fresh player + onboarding → 1 starter horse.
-  await registerAndCompleteOnboarding(page, suffix, `${horseNamePrefix} ${suffix}`);
+  await registerThroughRoutes(page, suffix, `${horseNamePrefix} ${suffix}`);
 
   // Step 2: Resolve the user id + starter horse id.
   const profileJson = await expectOk(

@@ -8,7 +8,7 @@
  * XpEvent rows. A fresh user who has trained at least once will have entries.
  *
  * Flow:
- *   1. Register a new player and complete onboarding (provides a starter horse)
+ *   1. Register a new player over the real sign-up routes (provides a starter horse)
  *   2. Train the horse via POST /api/v1/training/train to generate a real XP event
  *   3. Directly verify the API returns at least one activity entry with real fields
  *   4. Navigate to /profile
@@ -27,7 +27,7 @@ import {
   csrfRequest,
   expectOk,
   installProductionParityNetworkGuard,
-  registerAndCompleteOnboarding,
+  registerThroughRoutes,
   unwrapData,
 } from './support/prodParity';
 
@@ -58,7 +58,7 @@ test('profile activity feed renders real XP event data with no bypass headers', 
   const suffix = `${Date.now()}_act`;
 
   // Step 1: Register fresh player — also sets up a starter horse and an onboarding XP event
-  await registerAndCompleteOnboarding(page, suffix, `ActivityTest Horse ${suffix}`);
+  await registerThroughRoutes(page, suffix, `ActivityTest Horse ${suffix}`);
 
   // Step 2: Fetch the authenticated user's profile to get the user ID
   const profileJson = await expectOk(
