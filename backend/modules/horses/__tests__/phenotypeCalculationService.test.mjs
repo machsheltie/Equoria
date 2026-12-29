@@ -22,6 +22,7 @@ import { createHorseFromRequest } from '../services/createHorseService.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import bcrypt from 'bcryptjs';
 import app from '../../../app.mjs';
+import { namesByLpCopies } from './leopardSpellings.mjs';
 // ---------------------------------------------------------------------------
 // Helpers: minimal genotype builders
 // ---------------------------------------------------------------------------
@@ -348,18 +349,8 @@ describe('calculatePhenotype — Appaloosa patterns', () => {
 
   // Equoria-yew2m, the LP dosage plan Codex approved on 2026-12-29 under Stacey's directive of that day (enforce the
   // approved matrix in naming); both authorise changing the next two checks. Old contract: PATN1 chose between two
-  // lists. New: one copy of LP has these nine names, with PATN1 or without.
-  const oneCopyNames = [
-    'Blanket',
-    'Leopard',
-    'Varnish Roan',
-    'Light Snowflake Leopard',
-    'Moderate Snowflake Leopard',
-    'Heavy Snowflake Leopard',
-    'Light Frost Roan Varnish',
-    'Moderate Frost Roan Varnish',
-    'Heavy Frost Roan Varnish',
-  ];
+  // lists. New: one copy of LP has nine names (leopardSpellings.mjs), with PATN1 or without.
+  const oneCopyNames = namesByLpCopies[1];
 
   it('LP/lp without PATN1 sets isAppaloosa = true and uses the names of one copy', () => {
     const result = calculatePhenotype(buildGenotype(lpOnly));

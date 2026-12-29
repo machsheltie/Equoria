@@ -328,6 +328,64 @@ describe('who sees what', () => {
 });
 
 /**
+ * A leopard family's lean toward much or little white is stored inside the coat, also of a horse whose grey hides the
+ * pattern (Equoria-yew2m, the approved LP dosage plan, R2 and V1). It is for the horse's foals; no player is told.
+ */
+describe("a leopard family's record is never sent", () => {
+  const record = { version: 1, familyWhite: 0.4 };
+  const made = {};
+
+  beforeAll(async () => {
+    const tag = randomBytes(4).toString('hex');
+    const { colorGenotype, phenotype } = liveColor(coats.greyLeopard.genes);
+    for (const [label, extra] of Object.entries({
+      own: { equippedFeedType: 'elite' },
+      sold: { forSale: true, salePrice: 100 },
+      vetted: { colorGeneticsTested: true },
+    })) {
+      made[label] = await createTestHorse({
+        name: `${fixturePrefix}-record-${label}-${tag}`,
+        userId: owner.id,
+        colorGenotype,
+        phenotype: { ...phenotype, leopardFamily: record },
+        ...extra,
+      });
+    }
+  }, 60000);
+
+  const page = label => `/api/v1/horses/${made[label].id}`;
+  const list = () => `/api/v1/horses?userId=${owner.id}&limit=200`;
+  const market = () => `/api/v1/marketplace/search?${new URLSearchParams({ name: made.sold.name, forSale: 'true' })}`;
+
+  it.each([
+    ['her owner on the page', () => get(page('own'))],
+    ['her owner after feeding', () => post(`${page('own')}/feed`)],
+    ['her owner in the list', () => get(list())],
+    ['her owner after the vet’s test', () => get(page('vetted'))],
+    ['another player on a visit', () => get(`${page('own')}/visit`, otherToken)],
+    ['another player who visits a tested one', () => get(`${page('vetted')}/visit`, otherToken)],
+    ['another player at the Marketplace', () => get(market(), otherToken)],
+  ])('to %s', async (_who, answer) => {
+    const res = await answer();
+    expect(res.status).toBe(200);
+    // Her color is there, so the answer is about her.
+    expect(JSON.stringify(res.body)).toContain(made.own.phenotype.colorName);
+    const keys = [...allKeys(res.body)];
+    expect(keys).not.toContain('leopardFamily');
+    expect(keys).not.toContain('familyWhite');
+  });
+
+  it('though a tested owner still sees the genes, and the stored record stays as it was', async () => {
+    const res = await get(page('vetted'));
+    expect(res.body.data.colorGenotype).toEqual(made.vetted.colorGenotype);
+    for (const { id } of Object.values(made)) {
+      const { phenotype } = await prisma.horse.findUnique({ where: { id }, select: { phenotype: true } });
+      expect(phenotype.leopardFamily).toEqual(record);
+    }
+  });
+});
+
+/**
  * Owner ruling Q-DESK-1088 A (2026-12-23, Equoria-mxjkz): the horse page adds a white
  * pattern to the color name when it shows on the coat; a carried but unseen one stays a
  * vet secret. `whitePattern` is that word, in the three answers the page reads.

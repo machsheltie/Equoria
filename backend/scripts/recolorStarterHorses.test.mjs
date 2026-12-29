@@ -2,17 +2,26 @@
  * recolorStarterHorses.test.mjs (Equoria-wvdya)
  *
  * Unit coverage for the recolor scoping predicate. NO MOCKS; isDefaultSignature
- * is pure (string-map in, boolean out). The DB-touching run() is guarded behind
- * the direct-invocation check so importing here does not execute the backfill.
+ * is pure (string-map in, boolean out). The run over stored starters is checked on
+ * real rows of this file only (Equoria-yew2m); importing the script runs nothing.
  *
  * The scoping guarantee this protects: only TRUE all-default (all-Bay) starter
  * genotypes are recolored; any starter a tester/user already gave real color is
  * left untouched (CLAUDE.md Rule 2 — never overwrite real data).
  */
 
-import { describe, it, expect } from '@jest/globals';
-import { isDefaultSignature, recoloredStarter } from './recolor-starter-horses.mjs';
+import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import prisma from '../../packages/database/prismaClient.mjs';
+import { isDefaultSignature, recoloredStarter, recolorStarterHorses } from './recolor-starter-horses.mjs';
+import { createBarrierClient, raceBehindLock } from '../__tests__/helpers/rowLockBarrier.mjs';
 import { seededRng } from '../__tests__/helpers/seededRng.mjs';
+import { elevenNames } from '../modules/horses/__tests__/leopardSpellings.mjs';
+import {
+  genesWith,
+  oneCopySpellings,
+  storedCoat,
+  storeHorses,
+} from '../modules/horses/__tests__/leopardStoredCoats.mjs';
 import { genericDefaults } from '../modules/horses/services/genotypeGenerationService.mjs';
 
 // The 17-locus all-Bay signature a legacy "First Horse" carries (pre-color-system
@@ -94,4 +103,90 @@ describe('recoloredStarter (Q-DESK-1252, Equoria-2shnm)', () => {
       expect.objectContaining({ colorName: expect.any(String), faceMarking: expect.any(String) }),
     );
   });
+});
+
+describe('recolorStarterHorses on stored starters (Equoria-yew2m, plan R3)', () => {
+  const stamp = `yew2m${Date.now()}`;
+  const starter = (i, phenotype, colorGenotype) => ({
+    name: `${stamp}n${i}'s First Horse`,
+    phenotype,
+    colorGenotype,
+    breedless: true,
+  });
+  // The old all-Bay starters the script is for: the old name, or no coat at all, with untouched genes.
+  const recolored = [
+    [storedCoat('Bay', { isAppaloosa: false }), legacyAllBay],
+    [null, legacyAllBay],
+  ];
+  const kept = [
+    // A name she has now, whatever its genes say.
+    ...elevenNames.map(colorName => [storedCoat(colorName), legacyAllBay]),
+    ...['Standard Bay', 'Steel Grey', 'Dominant White'].map(colorName => [storedCoat(colorName), legacyAllBay]),
+    ...oneCopySpellings.flatMap(LP_LeopardComplex =>
+      [...elevenNames, 'Bay', 'Steel Grey', 'Dominant White'].map(colorName => [
+        storedCoat(colorName),
+        genesWith({ LP_LeopardComplex }),
+      ]),
+    ),
+  ];
+  const barrierClient = createBarrierClient();
+  let horses;
+  let raced;
+
+  beforeAll(async () => {
+    await barrierClient.$connect();
+    horses = await storeHorses(
+      stamp,
+      [...recolored, ...kept].map(([phenotype, genes], i) => starter(i, phenotype, genes)),
+    );
+    raced = await storeHorses(stamp, [starter('raced', ...recolored[0]), starter('racedGenes', ...recolored[0])]);
+  }, 60000);
+  afterAll(async () => {
+    await barrierClient.$disconnect();
+    expect(await horses?.remove()).toBe(recolored.length + kept.length);
+    expect(await raced?.remove()).toBe(2);
+  });
+
+  const run = (options = {}) => recolorStarterHorses({ horseIds: horses.ids, log: () => {}, ...options });
+
+  it('colors only the old Bay and the coatless ones, and a second run changes nothing', async () => {
+    const before = await horses.read();
+    expect(await run({ dryRun: true })).toMatchObject({ recolored: 2 });
+    expect(await horses.read()).toEqual(before);
+
+    expect(await run()).toMatchObject({ recolored: 2, skippedChanged: 0, failed: 0 });
+    const after = await horses.read();
+    expect(after.slice(2)).toEqual(before.slice(2));
+    for (const { phenotype, appearanceGenome } of after.slice(0, 2)) {
+      expect(phenotype.colorName).toEqual(expect.any(String));
+      expect(phenotype.colorName).not.toBe('Bay');
+      expect(appearanceGenome).toBeTruthy();
+    }
+
+    expect(await run()).toMatchObject({ recolored: 0, skippedChanged: 0, failed: 0 });
+    expect(await horses.read()).toEqual(after);
+  }, 60000);
+
+  const changedCoat = storedCoat('Copper Bay', { isAppaloosa: false });
+  const changedGenes = genesWith({ LP_LeopardComplex: 'LP/lp' });
+
+  it.each([
+    ['coat', 0, { phenotype: changedCoat }],
+    ['genes', 1, { colorGenotype: changedGenes }],
+  ])(
+    'leaves a starter whose %s changed since it was read',
+    async (what, i, changed) => {
+      const id = raced.ids[i];
+      const change = tx =>
+        what === 'coat'
+          ? tx.horse.update({ where: { id }, data: { phenotype: changedCoat } })
+          : tx.horse.update({ where: { id }, data: { colorGenotype: changedGenes } });
+      const [result] = await raceBehindLock(barrierClient, change, [
+        () => recolorStarterHorses({ horseIds: [id], log: () => {} }),
+      ]);
+      expect(result).toMatchObject({ recolored: 0, skippedChanged: 1, failed: 0 });
+      expect(await prisma.horse.findUnique({ where: { id } })).toMatchObject(changed);
+    },
+    60000,
+  );
 });

@@ -8,6 +8,13 @@ import prisma from '../../packages/database/prismaClient.mjs';
 import { backfillW20CoatColors, w20FixedPhenotype } from './backfill-w20-coat-colors.mjs';
 import { calculatePhenotype } from '../modules/horses/services/phenotypeCalculationService.mjs';
 import { inheritMarkings } from '../modules/horses/services/markingGenerationService.mjs';
+import { elevenNames } from '../modules/horses/__tests__/leopardSpellings.mjs';
+import {
+  genesWith,
+  oneCopySpellings,
+  storedCoat,
+  storeHorses,
+} from '../modules/horses/__tests__/leopardStoredCoats.mjs';
 import { gameCalendarDate } from '../utils/gameTime.mjs';
 import { testHorseData } from '../__tests__/helpers/createTestHorse.mjs';
 
@@ -332,4 +339,55 @@ describe('backfillW20CoatColors on stored horses (Equoria-a5x2w)', () => {
     const again = await backfillW20CoatColors({ apply: true, horseIds: [id], log: () => {} });
     expect(again).toMatchObject({ checked: 1, fixed: 0, unchanged: 1 });
   });
+});
+
+describe('a stored W20 horse that carries the leopard gene (Equoria-yew2m, plan R3)', () => {
+  const white = colorName => storedCoat(colorName, { isWhite: true, isAppaloosa: false });
+  const bodyWhite = coat => ({ ...coat, advancedMarkings: { ...coat.advancedMarkings, bodyWhitePresent: true } });
+  const coats = oneCopySpellings.flatMap(LP_LeopardComplex => {
+    const horse = (W_DominantWhite, phenotype, after = phenotype) => ({
+      phenotype,
+      colorGenotype: genesWith({ LP_LeopardComplex, W_DominantWhite }),
+      after,
+    });
+    return [
+      // Its white name would become a leopard one: the whole record stays, markings included.
+      horse('W20/w', white('Dominant White')),
+      horse('W20/W20', white('Compound Dominant White')),
+      // Named already: nothing to repair.
+      ...elevenNames.map(colorName => horse('W20/w', storedCoat(colorName))),
+      horse('W20/w', storedCoat('Standard Bay')),
+      horse('W20/w', storedCoat('Steel Grey', { isGrey: true })),
+      // The two repairs that give no leopard name are still made.
+      horse('W20/W20', storedCoat('Leopard'), bodyWhite(storedCoat('Leopard'))),
+      horse('W22/W20', white('Compound Dominant White'), {
+        ...white('Dominant White Sabino'),
+        faceMarking: 'blaze',
+        legMarkings: { frontLeft: 'sock', frontRight: 'none', hindLeft: 'stocking', hindRight: 'none' },
+      }),
+    ];
+  });
+  let horses;
+
+  beforeAll(async () => {
+    horses = await storeHorses(`yew2mW20_${Date.now()}`, coats);
+  }, 60000);
+  afterAll(async () => {
+    expect(await horses?.remove()).toBe(coats.length);
+  });
+
+  it('is never given a pattern name, is counted, and a second run changes nothing', async () => {
+    const run = () => backfillW20CoatColors({ apply: true, horseIds: horses.ids, log: () => {} });
+    expect(await run()).toMatchObject({
+      checked: coats.length,
+      fixed: 4,
+      keptLeopard: 4,
+      unchanged: coats.length - 8,
+      skippedChanged: 0,
+    });
+    const after = await horses.read();
+    expect(after.map(({ phenotype }) => phenotype)).toEqual(coats.map(coat => coat.after));
+    expect(await run()).toMatchObject({ fixed: 0, keptLeopard: 4, unchanged: coats.length - 4 });
+    expect(await horses.read()).toEqual(after);
+  }, 60000);
 });

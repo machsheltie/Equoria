@@ -20,7 +20,17 @@ import {
 import { alignAppearanceShades } from '../../../scripts/align-appearance-shades.mjs';
 import { coatImageUrl } from '../services/coatImageService.mjs';
 import { claimHorseOwnershipTx } from '../services/horseOwnershipService.mjs';
-import { buy, pigmentFits, post, shadePrice, shadeShop, stored, unpaintedShade } from './shadePurchaseTestUtils.mjs';
+import {
+  bayGenes,
+  buy,
+  coat,
+  pigmentFits,
+  post,
+  shadePrice,
+  shadeShop,
+  stored,
+  unpaintedShade,
+} from './shadePurchaseTestUtils.mjs';
 
 const shop = shadeShop('TestFixture-li9s45');
 const barrierClient = createBarrierClient();
@@ -126,6 +136,31 @@ describe('buying a new shade', () => {
     const after = await stored(owner, horse.id);
     expectOnlyTheShadeChanged(before.horse, after.horse, 'Steel Grey');
     expect(after.horse.appearanceTendencies).toEqual(before.horse.appearanceTendencies);
+  });
+
+  // Equoria-yew2m (the approved LP dosage plan, R2 and V1): the record is the family's, not the shade's.
+  it.each([
+    [
+      'a grey that carries the leopard gene',
+      'Dapple Grey',
+      'Steel Grey',
+      { G_Gray: 'G/g', LP_LeopardComplex: 'lp/LP' },
+    ],
+    ['an ordinary horse of a leopard family', 'Golden Bay', 'Copper Bay', { LP_LeopardComplex: 'lp/lp' }],
+  ])('keeps the leopard family record of %s', async (_label, born, bought, genes) => {
+    const leopardFamily = { version: 1, familyWhite: -0.35 };
+    const owner = await shop.player();
+    const horse = await shop.horse(owner, born, {
+      colorGenotype: { ...bayGenes, ...genes },
+      phenotype: { ...coat(born), leopardFamily },
+    });
+    const before = await stored(owner, horse.id);
+    const answer = await buy(owner, horse.id, bought);
+    expect(answer.status).toBe(200);
+    expect(JSON.stringify(answer.body)).not.toMatch(/leopardFamily|familyWhite/);
+    const after = await stored(owner, horse.id);
+    expect(after.horse.phenotype.leopardFamily).toEqual(leopardFamily);
+    expectOnlyTheShadeChanged(before.horse, after.horse, bought);
   });
 
   it('keeps the shade of its birth through later purchases, and can go back to it for the same price', async () => {

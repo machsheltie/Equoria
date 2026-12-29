@@ -26,6 +26,12 @@ import {
   createLeopardParent,
   readyToFoal,
 } from '../modules/horses/__tests__/leopardFamilyFixtures.mjs';
+import {
+  genesWith,
+  oneCopySpellings,
+  storedCoat,
+  storeHorses,
+} from '../modules/horses/__tests__/leopardStoredCoats.mjs';
 import { readBreed } from '../modules/horses/__tests__/coatStreamSuite.mjs';
 import { createCleanupTracker } from '../__tests__/helpers/failLoudCleanup.mjs';
 import { seededRng } from '../__tests__/helpers/seededRng.mjs';
@@ -241,6 +247,51 @@ describe('a stored leopard pattern name (Q-DESK-1252, Equoria-2shnm)', () => {
     expect(renamed).toEqual([]);
     expect(leopardNames.filter(name => !seen.has(name))).toEqual([]);
   });
+});
+
+describe('a stored horse that carries the leopard gene (Equoria-yew2m, plan R3)', () => {
+  // [stored name, stored shade, other genes and flags] -> [name, shade] after the run: the owner's new word for the
+  // same color, never another color worked out from its genes.
+  const notLeopardNames = [
+    ['Bay', 'dark', {}, {}, 'Mahogany Bay', 'standard'],
+    ['Standard Bay', 'standard', {}, {}, 'Standard Bay', 'standard'],
+    ['Rose Gray', 'rose', { G_Gray: 'G/g' }, { isGrey: true }, 'Rose Grey', 'standard'],
+    ['Steel Grey', 'standard', { G_Gray: 'G/g' }, { isGrey: true }, 'Steel Grey', 'standard'],
+    ['Dominant White', 'white', { W_DominantWhite: 'W20/w' }, { isWhite: true }, 'Dominant White', 'white'],
+    ['Dominant White', 'white', { W_DominantWhite: 'W22/w' }, { isWhite: true }, 'Dominant White', 'white'],
+  ];
+  const coats = oneCopySpellings.flatMap(LP_LeopardComplex => [
+    ...leopardNames.map(colorName => ({
+      phenotype: storedCoat(colorName),
+      colorGenotype: genesWith({ LP_LeopardComplex }),
+      after: storedCoat(colorName),
+    })),
+    ...notLeopardNames.map(([oldName, oldShade, others, flags, colorName, shade]) => ({
+      phenotype: storedCoat(oldName, { shade: oldShade, ...flags }),
+      colorGenotype: genesWith({ LP_LeopardComplex, ...others }),
+      after: storedCoat(colorName, { shade, ...flags }),
+    })),
+  ]);
+  let horses;
+
+  beforeAll(async () => {
+    horses = await storeHorses(`yew2mRename_${Date.now()}`, coats);
+  }, 60000);
+  afterAll(async () => {
+    expect(await horses?.remove()).toBe(coats.length);
+  });
+
+  it('keeps its color, and a second run changes nothing', async () => {
+    const before = await horses.read();
+    const run = () => renameStoredCoatColors({ apply: true, horseIds: horses.ids, log: () => {} });
+    // Bay and Rose Gray, in both spellings, get the new word.
+    expect(await run()).toMatchObject({ checked: coats.length, renamed: 4, skippedChanged: 0 });
+    const after = await horses.read();
+    expect(after.map(({ phenotype }) => phenotype)).toEqual(coats.map(coat => coat.after));
+    expect(after.map(({ colorGenotype }) => colorGenotype)).toEqual(before.map(({ colorGenotype }) => colorGenotype));
+    expect(await run()).toMatchObject({ checked: coats.length, renamed: 0, unchanged: coats.length });
+    expect(await horses.read()).toEqual(after);
+  }, 60000);
 });
 
 describe('leopard horses from the real foaling and store paths (Equoria-2shnm)', () => {

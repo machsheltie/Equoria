@@ -32,10 +32,22 @@ export const twoCopyGenes = () => ({
   PATN1_Pattern1: 'patn1/patn1',
 });
 
-/** A grown horse with those genes and a pattern name from before the ruling. */
-export async function createLeopardParent({ name, sex, colorName, breedId, userId, extra = {} }) {
+/**
+ * A grown horse with those genes and a pattern name from before the ruling. With `familyWhite` it was made after it:
+ * its coat has the family record every new leopard horse gets (Equoria-yew2m).
+ */
+export async function createLeopardParent({
+  name,
+  sex,
+  colorName,
+  breedId,
+  userId,
+  familyWhite,
+  client = prisma,
+  extra = {},
+}) {
   const { phenotype } = fixtureColor();
-  const data = await testHorseData(prisma, {
+  const data = await testHorseData(client, {
     name,
     sex,
     age: 5,
@@ -51,10 +63,11 @@ export async function createLeopardParent({ name, sex, colorName, breedId, userI
       isGrey: false,
       isWhite: false,
       isAppaloosa: true,
+      ...(familyWhite !== undefined && { leopardFamily: { version: 1, familyWhite } }),
     },
     ...extra,
   });
-  return prisma.horse.create({ data });
+  return client.horse.create({ data });
 }
 
 /** What makes a mare ready to foal. */

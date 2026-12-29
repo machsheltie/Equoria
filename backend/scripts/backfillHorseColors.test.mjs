@@ -18,6 +18,13 @@ import { fixtureColor } from '../tests/helpers/fixtureColor.mjs';
 import { gameCalendarDate } from '../utils/gameTime.mjs';
 import { testHorseData } from '../__tests__/helpers/createTestHorse.mjs';
 import { twoCopyGenes } from '../modules/horses/__tests__/leopardFamilyFixtures.mjs';
+import { elevenNames, namesByLpCopies } from '../modules/horses/__tests__/leopardSpellings.mjs';
+import {
+  genesWith,
+  oneCopySpellings,
+  storedCoat,
+  storeHorses,
+} from '../modules/horses/__tests__/leopardStoredCoats.mjs';
 
 const stamp = `k0d28_${Date.now()}`;
 
@@ -126,6 +133,10 @@ describe('a leopard foal without a coat (Q-DESK-1252, Equoria-2shnm)', () => {
     expect(count).toBe(ids.length);
   });
 
+  // Contract change (Equoria-yew2m, the approved LP dosage plan, R2 and R5; authority Q-DESK-1252 and Stacey's
+  // directive of 2026-12-29). Old: a sire named before the ruling gave a lean by its name, the foal had 0.6 under the
+  // key `familyWhite`, and a horse that leaned neither way stored no key. New: only a recorded coat gives a lean, so
+  // the sire says nothing and the dam coated in this run passes on 0.3; the foal has 0.15 and the other two store 0.
   it('leans toward its family, also when a parent gets its own coat in the same run', async () => {
     const sireId = await make(`${stamp}_leopardSire`, twoCopyGenes(), { sex: 'stallion' });
     const colorName = 'Fewspot Leopard';
@@ -141,7 +152,7 @@ describe('a leopard foal without a coat (Q-DESK-1252, Equoria-2shnm)', () => {
       horseIds: [foalId, orphanId, damId],
       log: () => {},
       // The same roll names a horse without known parents Snowcap and one of this family Fewspot Leopard.
-      shadeRng: () => 0.9,
+      shadeRng: () => 0.94,
     });
     expect(result).toMatchObject({ found: 3, updated: 3, keptGenotype: 3, failed: 0 });
 
@@ -150,11 +161,55 @@ describe('a leopard foal without a coat (Q-DESK-1252, Equoria-2shnm)', () => {
     for (const id of [damId, orphanId]) {
       const phenotype = await coatOf(id);
       expect(phenotype.colorName).toBe('Snowcap');
-      expect(phenotype).not.toHaveProperty('familyWhite');
+      expect(phenotype.leopardFamily).toEqual({ version: 1, familyWhite: 0 });
     }
     const foal = await coatOf(foalId);
     expect(foal.colorName).toBe('Fewspot Leopard');
-    // The sire passes on 1 (much white), the dam 0.2: her Snowcap from this run is a little above the usual.
-    expect(foal.familyWhite).toBeCloseTo(0.6, 10);
+    expect(foal.leopardFamily).toEqual({ version: 1, familyWhite: expect.closeTo(0.15, 10) });
   });
+});
+
+describe('horses that carry the leopard gene (Equoria-yew2m, plan R3)', () => {
+  const kept = oneCopySpellings.flatMap(LP_LeopardComplex => [
+    ...elevenNames.map(colorName => ({
+      phenotype: storedCoat(colorName),
+      colorGenotype: genesWith({ LP_LeopardComplex }),
+    })),
+    { phenotype: storedCoat('Standard Bay'), colorGenotype: genesWith({ LP_LeopardComplex }) },
+    {
+      phenotype: storedCoat('Steel Grey', { isGrey: true }),
+      colorGenotype: genesWith({ LP_LeopardComplex, G_Gray: 'G/g' }),
+    },
+    {
+      phenotype: storedCoat('Dominant White', { isWhite: true }),
+      colorGenotype: genesWith({ LP_LeopardComplex, W_DominantWhite: 'W4/w' }),
+    },
+  ]);
+  const coatless = oneCopySpellings.map(LP_LeopardComplex => ({
+    phenotype: null,
+    colorGenotype: genesWith({ LP_LeopardComplex }),
+  }));
+  let horses;
+
+  beforeAll(async () => {
+    horses = await storeHorses(`yew2mCoat_${Date.now()}`, [...kept, ...coatless]);
+  }, 60000);
+  afterAll(async () => {
+    expect(await horses?.remove()).toBe(kept.length + coatless.length);
+  });
+
+  it('keep the coat they have; one without a coat gets a fitting one, once', async () => {
+    const before = await horses.read();
+    const run = () => backfillHorseColors({ horseIds: horses.ids, log: () => {} });
+    expect(await run()).toMatchObject({ found: 2, updated: 2, keptGenotype: 2, failed: 0 });
+    const after = await horses.read();
+    expect(after.slice(0, kept.length)).toEqual(before.slice(0, kept.length));
+    for (const [i, { phenotype, colorGenotype }] of after.slice(kept.length).entries()) {
+      expect(colorGenotype).toEqual(coatless[i].colorGenotype);
+      expect(namesByLpCopies[1]).toContain(phenotype.colorName);
+      expect(phenotype.leopardFamily).toEqual({ version: 1, familyWhite: 0 });
+    }
+    expect(await run()).toMatchObject({ found: 0, updated: 0 });
+    expect(await horses.read()).toEqual(after);
+  }, 60000);
 });
