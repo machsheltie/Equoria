@@ -3,7 +3,7 @@
  * (Equoria-7ho8q.6.13): what only layout, real focus and real history can show. What
  * it says is in StablePage.test.tsx beside it.
  */
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import { gameCalendarDate } from '../../backend/utils/gameTime.mjs';
 import { screenName } from './helpers/rosterPage';
@@ -273,20 +273,12 @@ test.describe('a double click on the view switch', () => {
 });
 
 /**
- * How many of the list's arches on screen are drawn without their horse. A picture can
- * be loaded and still not be painted, so this reads the screen: an empty arch is an
- * even blue, with hardly a step between one pixel and the next.
+ * Which of these places on screen hold no drawing: an even blue, with hardly a step
+ * between one pixel and the next. Elements can be there and still not be painted, so
+ * this reads the screen.
  */
-async function emptyArches(page: Page): Promise<number> {
+async function evenPlaces(page: Page, places: number[][]): Promise<number[]> {
   const screen = (await page.screenshot()).toString('base64');
-  const arches = await page.locator('.roster-ledger__night').evaluateAll((all) => {
-    const list = document.querySelector('.roster-ledger__scroll')!.getBoundingClientRect();
-    return all
-      .map((arch) => arch.getBoundingClientRect())
-      .filter(({ bottom }) => bottom < list.bottom)
-      .map(({ x, y, width, height }) => [x + 5, y + 8, width - 10, height - 12].map(Math.round));
-  });
-  expect(arches.length).toBeGreaterThan(10);
   return page.evaluate(
     async ([png, boxes]) => {
       const picture = new Image();
@@ -297,7 +289,7 @@ async function emptyArches(page: Page): Promise<number> {
       canvas.height = picture.height;
       const pen = canvas.getContext('2d')!;
       pen.drawImage(picture, 0, 0);
-      const isEmpty = ([left, top, width, height]: number[]) => {
+      const isEven = ([left, top, width, height]: number[]) => {
         const { data } = pen.getImageData(left, top, width, height);
         for (let at = 4; at < data.length; at += 4) {
           if ((at / 4) % width === 0) continue;
@@ -309,10 +301,75 @@ async function emptyArches(page: Page): Promise<number> {
         }
         return true;
       };
-      return boxes.filter(isEmpty).length;
+      return boxes.flatMap((box, index) => (isEven(box) ? [index] : []));
     },
-    [screen, arches] as const
+    [screen, places] as const
   );
+}
+
+/** How many of the list's arches on screen are drawn without their horse. */
+async function emptyArches(page: Page): Promise<number> {
+  const arches = await page.locator('.roster-ledger__night').evaluateAll((all) => {
+    const list = document.querySelector('.roster-ledger__scroll')!.getBoundingClientRect();
+    return all
+      .map((arch) => arch.getBoundingClientRect())
+      .filter(({ bottom }) => bottom < list.bottom)
+      .map(({ x, y, width, height }) => [x + 5, y + 8, width - 10, height - 12].map(Math.round));
+  });
+  expect(arches.length).toBeGreaterThan(10);
+  return (await evenPlaces(page, arches)).length;
+}
+
+/** The parts of the page that are on screen by their place, and not drawn there. */
+async function undrawnParts(page: Page): Promise<string[]> {
+  const parts = [
+    '.equoria-top-hud',
+    '.stable-card',
+    '.care-side',
+    'nav[aria-label="Primary navigation"]',
+  ];
+  const places = await page.evaluate(
+    (queries) =>
+      queries.map((query) => {
+        const box = document.querySelector(query)!.getBoundingClientRect();
+        const [left, top] = [box.left, box.top].map((edge) => Math.ceil(Math.max(0, edge)));
+        const right = Math.floor(Math.min(document.documentElement.clientWidth, box.right));
+        return [left, top, right - left, Math.floor(Math.min(innerHeight, box.bottom)) - top];
+      }),
+    parts
+  );
+  return (await evenPlaces(page, places)).map((index) => parts[index]);
+}
+
+for (const screen of [
+  { width: 1440, height: 900 },
+  { width: 1280, height: 720 },
+]) {
+  // Equoria-ta49k: Chrome left the whole page undrawn, with every element in its place.
+  test(`Show and Hide on Tonight's Care leave the whole page drawn, at ${screenName(screen)}`, async ({
+    page,
+  }) => {
+    // The horse's picture comes with the answer, as one the browser has kept: one that
+    // is still to load has the page drawn again when it comes, and hides the fault.
+    const picture = readFileSync(
+      new URL('../../frontend/public/images/breeds/morgan/whitegrey.webp', import.meta.url)
+    ).toString('base64');
+    const [horse] = makeHorses(1);
+    const kept = { ...horse, imageUrl: `data:image/webp;base64,${picture}` };
+    await open(page, screen, answersOf({ horses: [kept] }));
+    expect(await undrawnParts(page), 'at first').toEqual([]);
+    for (const [press, then] of [
+      ['Hide', 'Show'],
+      ['Show', 'Hide'],
+      ['Hide', 'Show'],
+      ['Show', 'Hide'],
+    ]) {
+      await viewButton(page, `${press} Tonight's Care and the Almanac`).click();
+      await expect(viewButton(page, `${then} Tonight's Care and the Almanac`)).toBeVisible();
+      expect(await undrawnParts(page), `after ${press}`).toEqual([]);
+      await secondClickIsOver(page);
+    }
+  });
 }
 
 /** The horses, each with another picture, as in a real stable: one shared by all is painted at once. */
