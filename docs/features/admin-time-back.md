@@ -129,7 +129,9 @@ rider at once: they have one full pay week after the message to pay (owner rulin
 Q-DESK-1156 A, `unpaidStaffWarning.mjs`). The Staff page names the last day to pay, and
 a time-back moves that day on. Undoing it puts the unpaid mark back but not the day: a
 groom or rider never leaves before a day the page has named. A week the undone time-back
-had given back is owed again, but costs nobody.
+had given back is owed again, but costs nobody. The same holds when a later time-back meets
+an earlier one and the two, as one, give other weeks back than the first did alone
+(`outagesEverGivenBack`, Equoria-mcazm).
 
 ### Classification (2026-10-06 code survey)
 

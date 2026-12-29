@@ -7,15 +7,18 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
 import { wholeGameWeeks } from './timeBackWindow.mjs';
 
-/** The outages of these time-backs that ended after `since`; parts that meet are one. */
-async function outagesOf(where, since, client) {
-  const rows = await client.timeBack.findMany({
+/** The outages of these time-backs that ended after `since`, one for each, oldest first. */
+const outagesOf = (where, since, client) =>
+  client.timeBack.findMany({
     where: { ...where, windowEnd: { gt: since } },
     orderBy: { windowStart: 'asc' },
     select: { windowStart: true, windowEnd: true },
   });
+
+/** These outages, oldest first, with the ones that meet as one. */
+function joined(parts) {
   const outages = [];
-  for (const { windowStart, windowEnd } of rows) {
+  for (const { windowStart, windowEnd } of parts) {
     const before = outages.at(-1);
     if (before && windowStart <= before.windowEnd) {
       before.windowEnd = new Date(Math.max(before.windowEnd, windowEnd));
@@ -33,14 +36,32 @@ async function outagesOf(where, since, client) {
  * @param {Object} [client] - a transaction client
  * @returns {Promise<Array<{windowStart: Date, windowEnd: Date}>>}
  */
-export const appliedTimeBackWindows = (since, client = prisma) =>
-  outagesOf({ reversedAt: null }, since, client);
+export const appliedTimeBackWindows = async (since, client = prisma) =>
+  joined(await outagesOf({ reversedAt: null }, since, client));
 
 /**
- * The same with the time-backs that were undone: while one stood, the Staff page named a day to pay
- * that counted its weeks as given back, and that day holds (Equoria-y4oni).
+ * Every outage the Staff page can ever have counted with: each time-back alone, also an undone one,
+ * and every group of them that meet, as one. While it stood, the page named a day to pay that
+ * counted its weeks as given back, and that day holds (Equoria-y4oni). Not just the longest one: an
+ * outage joined with the next may give back other weeks than it did alone (Equoria-mcazm).
  */
-export const outagesEverGivenBack = (since, client = prisma) => outagesOf({}, since, client);
+export async function outagesEverGivenBack(since, client = prisma) {
+  const parts = await outagesOf({}, since, client);
+  // From each beginning to each end: an outage if the parts within it join into just that.
+  return parts.flatMap(from =>
+    parts.flatMap(to =>
+      joined(
+        parts.filter(
+          part => part.windowStart >= from.windowStart && part.windowEnd <= to.windowEnd,
+        ),
+      ).filter(
+        outage =>
+          outage.windowStart.getTime() === from.windowStart.getTime() &&
+          outage.windowEnd.getTime() === to.windowEnd.getTime(),
+      ),
+    ),
+  );
+}
 
 /**
  * Did one of these outages give the game week from `start` to `end` back? An outage gives back as
