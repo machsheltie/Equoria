@@ -11,12 +11,18 @@
  * server refuses it too (insufficientFunds). Her own pair is free.
  */
 
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { InlineError } from '@/components/ui/state';
 import { useAuth } from '@/contexts/AuthContext';
 import { useHorses } from '@/hooks/api/useHorses';
-import { useBreedToStallion, type BreedingKind } from '@/hooks/api/useStuds';
+import {
+  studKeys,
+  useBreedToStallion,
+  type BreedingKind,
+  type BreedToStallionVars,
+} from '@/hooks/api/useStuds';
 import { toBreedingHorses } from '@/lib/api/breedingHorse';
 import { userMessageFor } from '@/lib/http/userMessage';
 import SlateLoading from './SlateLoading';
@@ -30,15 +36,18 @@ export interface BreedToStallionProps {
   fee: number;
   /** The stallion owner's name, for the Private request line. */
   ownerName?: string | null;
+  /** Shorter words for the button, where the stallion is named beside it. They name the fee too. */
+  label?: string;
 }
 
 const MarePicker: React.FC<{
   selectId: string;
+  selectRef: React.Ref<HTMLSelectElement>;
   stallion: BreedToStallionProps['stallion'];
   value: string;
   disabled: boolean;
   onChoose: (damId: number) => void;
-}> = ({ selectId, stallion, value, disabled, onChoose }) => {
+}> = ({ selectId, selectRef, stallion, value, disabled, onChoose }) => {
   const horses = useHorses();
   if (horses.isPending) return <SlateLoading label="Fetching your mares" />;
   if (horses.isError) {
@@ -65,6 +74,7 @@ const MarePicker: React.FC<{
         Choose one of your mares
       </label>
       <select
+        ref={selectRef}
         id={selectId}
         className="horse-page-field"
         value={value}
@@ -86,11 +96,22 @@ const MarePicker: React.FC<{
   );
 };
 
-const BreedToStallion: React.FC<BreedToStallionProps> = ({ stallion, kind, fee, ownerName }) => {
+const BreedToStallion: React.FC<BreedToStallionProps> = ({
+  stallion,
+  kind,
+  fee,
+  ownerName,
+  label,
+}) => {
   const selectId = useId();
   const pickerId = useId();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const breed = useBreedToStallion();
+  const button = useRef<HTMLButtonElement>(null);
+  const select = useRef<HTMLSelectElement>(null);
+  const result = useRef<HTMLAnchorElement>(null);
+  const givesFocusBack = useRef(false);
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState('');
   const [done, setDone] = useState<{ damId: number; mareName: string } | null>(null);
@@ -99,7 +120,25 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({ stallion, kind, fee, 
   const balance = typeof user?.money === 'number' ? user.money : null;
   const cannotAfford = kind !== 'own' && balance !== null && balance < fee;
 
+  // The list is shut while the answer is awaited, and gone when it is yes: the keyboard's
+  // place goes with it. It comes back to the list, or to the mare in foal.
+  useEffect(() => {
+    if (breed.isPending || !givesFocusBack.current) return;
+    givesFocusBack.current = false;
+    const held = document.activeElement;
+    if (held && held !== document.body) return;
+    (select.current ?? result.current ?? button.current)?.focus();
+  }, [breed.isPending]);
+
   const choose = (damId: number) => {
+    // Asked of the cache, not the last render: a second press can come before the redraw.
+    const isRunning = queryClient.isMutating({
+      mutationKey: studKeys.breed(),
+      predicate: ({ state }) =>
+        (state.variables as BreedToStallionVars | undefined)?.sireId === stallion.id,
+    });
+    if (isRunning > 0) return;
+    givesFocusBack.current = true;
     setChosen(String(damId));
     const mareName = horses?.find((horse) => horse.id === damId)?.name ?? 'Your mare';
     breed.mutate(
@@ -117,6 +156,7 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({ stallion, kind, fee, 
   return (
     <div className="stud-breed">
       <button
+        ref={button}
         type="button"
         className="horse-page-button horse-page-button--primary"
         aria-expanded={open}
@@ -129,7 +169,7 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({ stallion, kind, fee, 
           breed.reset();
         }}
       >
-        {breedButtonLabel(stallion.name, kind, fee)}
+        {label ?? breedButtonLabel(stallion.name, kind, fee)}
       </button>
       {cannotAfford && (
         <p className="horse-page-quiet tack-room__words">
@@ -142,6 +182,7 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({ stallion, kind, fee, 
         <div className="stud-breed__picker" id={pickerId}>
           <MarePicker
             selectId={selectId}
+            selectRef={select}
             stallion={stallion}
             value={chosen}
             disabled={breed.isPending}
@@ -166,6 +207,7 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({ stallion, kind, fee, 
             {breedingDoneLine(kind, done.mareName, stallion.name, ownerName ?? null)}
           </p>
           <Link
+            ref={result}
             to={`/horses/${done.damId}`}
             className="horse-page-link horse-page-link--standalone"
           >
