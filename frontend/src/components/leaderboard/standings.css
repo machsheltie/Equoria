@@ -272,7 +272,8 @@
   width: auto;
   max-width: 100%;
   min-height: 44px;
-  padding: 3px 28px 3px 12px;
+  field-sizing: content; /* as wide as the discipline shown */
+  padding: 3px 2rem 3px 12px;
   border-color: var(--gold-bright);
   border-radius: 5px;
   background-color: var(--gold-primary);
@@ -299,7 +300,7 @@
 .winners-stand__ground {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 38px 8px;
+  gap: 22px 8px;
   align-items: end;
   padding: 0 8px 22px;
 }
@@ -392,16 +393,25 @@
 .stand-tuft {
   position: absolute;
   bottom: -10px;
-  left: -12px;
+  left: -34px;
   width: 68px;
   height: 20px;
   pointer-events: none;
 }
 
 .stand-tuft--right {
-  right: -12px;
+  right: -34px;
   left: auto;
   transform: scaleX(-1);
+}
+
+/* At the ends of the platform it lies further in, never past the edge. */
+.stand-winner--2 .stand-tuft--left {
+  left: -18px;
+}
+
+.stand-winner--3 .stand-tuft--right {
+  right: -18px;
 }
 
 .stand-tuft__bed {
@@ -490,7 +500,7 @@
   align-items: center;
   gap: 4px;
   max-width: 100%;
-  margin-bottom: 26px;
+  margin-bottom: 38px; /* its words stay clear of the rosette */
 }
 
 .stand-winner__unpainted img {
@@ -549,8 +559,10 @@
   filter: drop-shadow(0 10px 10px var(--standings-shadow-small));
 }
 
+/* The ribbons end just above the brass. */
 .stand-winner__prize .standings-rosette {
   width: 84px;
+  margin-bottom: 5px;
 }
 
 .stand-winner--1 .stand-winner__prize img {
@@ -560,8 +572,8 @@
 
 .stand-winner--1 .stand-winner__prize .standings-rosette {
   position: absolute;
-  right: 6px;
   bottom: -6px;
+  left: calc(50% + 42px);
   width: 74px;
 }
 

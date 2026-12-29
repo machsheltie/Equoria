@@ -15,9 +15,11 @@ describe('Rosette', () => {
     expect(new Set(ids).size).toBe(ids.length);
     for (const svg of container.querySelectorAll('svg')) {
       const own = [...svg.querySelectorAll('[id]')].map((el) => el.id);
-      const used = [...svg.querySelectorAll('[fill^="url("]')].map((el) =>
-        el.getAttribute('fill')?.replace(/^url\(#(.*)\)$/, '$1')
-      );
+      // Read by hand: jsdom's selectors cannot match a value with a "(" in it.
+      const used = [...svg.querySelectorAll('[fill]')]
+        .map((el) => el.getAttribute('fill') ?? '')
+        .filter((fill) => fill.startsWith('url('))
+        .map((fill) => fill.replace(/^url\(#(.*)\)$/, '$1'));
       expect(new Set(used)).toEqual(new Set(own));
     }
   });

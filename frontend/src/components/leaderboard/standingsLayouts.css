@@ -131,6 +131,11 @@
     width: 62%;
   }
 
+  .stand-winner--1 .stand-winner__prize .standings-rosette {
+    right: 6px;
+    left: auto;
+  }
+
   .stand-winner--2 .stand-winner__prize .standings-rosette {
     width: 126px;
   }
@@ -161,13 +166,12 @@
     height: 13px;
   }
 
-  .stand-tuft {
-    left: -30px;
+  .stand-winner--2 .stand-tuft--left {
+    left: -28px;
   }
 
-  .stand-tuft--right {
-    right: -30px;
-    left: auto;
+  .stand-winner--3 .stand-tuft--right {
+    right: -28px;
   }
 
   .stand-plaque {
@@ -191,15 +195,18 @@
   }
 }
 
+/* The smallest phone: "Disciplines" keeps to one line. */
+@container boardSigns (max-width: 21rem) {
+  .board-sign__name {
+    font-size: 0.75rem;
+  }
+}
+
 /* ---------- hardly any: a narrow phone with very large text ---------- */
 
 @container boardSigns (max-width: 16rem) {
   .board-signs__row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .board-sign__name {
-    font-size: 0.75rem;
   }
 
   .board-plates .brass-plate {
@@ -236,10 +243,22 @@
     width: 58%;
   }
 
+  .stand-winner--1 .stand-winner__prize img {
+    width: 44%;
+  }
+
   .stand-plinth,
   .stand-winner--1 .stand-plinth {
     width: 100%;
     min-height: 60px;
+  }
+
+  .stand-winner .stand-tuft--left {
+    left: -18px;
+  }
+
+  .stand-winner .stand-tuft--right {
+    right: -18px;
   }
 
   .stand-plaque__name {
