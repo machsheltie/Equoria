@@ -3,8 +3,10 @@
  * and the job "Security Gate" stands for all of them (Equoria-z0zk2). It runs this
  * and fails closed unless:
  *   - the part jobs, taken together, ended "success" (cancelled or skipped is not);
- *   - every part sent its test results and its coverage;
- *   - together the parts ran every file jest.config.security.mjs selects, once;
+ *   - every part sent its test results and its coverage, and that coverage is the
+ *     one its results carry, so it is from the same run;
+ *   - together the parts ran every file jest.config.security.mjs selects, once,
+ *     and every test in it: none skipped, left out by `.only` or only "todo";
  *   - the coverage of all parts, merged, meets that config's coverageThreshold.
  *
  * A part sees only its own share of the coverage, so the parts switch the
@@ -18,6 +20,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 // Jest's own coverage library, installed with it: the numbers are the ones Jest compares.
 import libCoverage from 'istanbul-lib-coverage';
 
@@ -32,8 +35,8 @@ function named(files) {
   return files.length > mostNamed ? `${shown} and ${files.length - mostNamed} more` : shown;
 }
 
-/** The files a part ran, from Jest's --json results. Throws when they are no proof of a pass. */
-function filesRun(text) {
+/** A part's Jest --json results. Throws when they are no proof of a pass. */
+function passingResults(text) {
   const results = JSON.parse(text);
   if (!Array.isArray(results?.testResults) || results.testResults.length === 0) {
     throw new Error('lists no test files');
@@ -41,7 +44,7 @@ function filesRun(text) {
   if (results.success !== true) {
     throw new Error('is from a run that did not pass');
   }
-  return results.testResults.map(({ name }) => name);
+  return results;
 }
 
 function fileProblems(ran, expected) {
@@ -119,15 +122,28 @@ export function securityPartsProblems({ result, sent, expected, thresholds, part
   }
 
   const ran = [];
+  const incomplete = [];
   const merged = libCoverage.createCoverageMap({});
   const names = Array.from({ length: parts }, (_, index) => partName(index + 1));
   for (const name of names) {
     const { results, coverage } = sent[name] ?? {};
+    let passing;
     if (results === undefined) {
       problems.push(`${name} sent no test results`);
     } else {
       try {
-        ran.push(...filesRun(results));
+        passing = passingResults(results);
+        for (const { name: file, status } of passing.testResults) {
+          ran.push(file);
+          // Jest calls the run a success with files "skipped" or "focused" (some tests left out).
+          if (status !== 'passed') {
+            incomplete.push(`${file} (${status || 'no status'})`);
+          }
+        }
+        if (passing.numTodoTests !== 0) {
+          const todo = passing.numTodoTests ?? 'no number of';
+          problems.push(`${name}: the test results count ${todo} todo tests, not 0`);
+        }
       } catch (error) {
         problems.push(`${name}: the test results are unusable: ${error.message}`);
       }
@@ -137,7 +153,13 @@ export function securityPartsProblems({ result, sent, expected, thresholds, part
     } else {
       try {
         validateMap(coverage);
-        merged.merge(JSON.parse(coverage));
+        const map = JSON.parse(coverage);
+        // Jest puts the run's coverage in its results too; a file that differs is from elsewhere.
+        if (passing && !isDeepStrictEqual(map, passing.coverageMap)) {
+          problems.push(`${name}: the coverage is not from the same run as its test results`);
+        } else {
+          merged.merge(map);
+        }
       } catch (error) {
         problems.push(`${name}: the coverage is unusable: ${error.message}`);
       }
@@ -145,6 +167,10 @@ export function securityPartsProblems({ result, sent, expected, thresholds, part
   }
   for (const name of Object.keys(sent).filter(name => !names.includes(name))) {
     problems.push(`unexpected part: ${name}`);
+  }
+
+  if (incomplete.length > 0) {
+    problems.push(`${incomplete.length} did not run every test: ${named(incomplete)}`);
   }
 
   return [

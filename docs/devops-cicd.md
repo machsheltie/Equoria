@@ -619,7 +619,9 @@ and the Deployment Gate wait for it. It runs even when a part fails, is cancelle
 or is skipped (`if: always()`), and first runs
 `backend/scripts/check-security-parts.mjs`, which fails unless the parts ended
 `success`, both sent their results, together they ran every file the config
-selects exactly once, and their merged coverage meets the config's
+selects exactly once and every test in it (a skipped, `.only` or todo test
+fails it), each part's coverage file equals the coverage map inside its own
+results, and their merged coverage meets the config's
 `coverageThreshold`. A part sees only its share of the coverage, so the parts
 switch the thresholds off on the command line and this is the only place that
 judges them. The check knows percentage limits on single files; a `global` or
