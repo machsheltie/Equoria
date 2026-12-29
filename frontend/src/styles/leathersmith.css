@@ -302,6 +302,7 @@
   color: var(--gold-light);
   font: 400 var(--text-h2) var(--font-entity);
   letter-spacing: 0.02em;
+  overflow-wrap: break-word;
 }
 
 /* The one line that matters on a piece still to come: full-strength text, never dimmed. */
