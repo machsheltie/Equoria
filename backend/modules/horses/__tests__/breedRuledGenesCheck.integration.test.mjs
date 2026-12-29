@@ -427,7 +427,7 @@ describe('the check after the ruled genes of 25 breeds (Equoria-0nmvf, Equoria-n
           expect(await runTwice(tx, check)).toEqual({ message: null, secondRunWrote: false });
           const [renamed] = await tx.$queryRaw`SELECT "id", "breedGeneticProfile" AS "profile"
             FROM "breeds" WHERE "name" = ${name}`;
-          expect(renamed).toEqual({ id, profile: seeds.get(name).profile });
+          expect(renamed).toEqual({ id, profile: profileAt(name, 'ruled') });
         },
         { timeout: 60000 },
       );
@@ -452,7 +452,7 @@ describe('the check after the ruled genes of 25 breeds (Equoria-0nmvf, Equoria-n
     });
 
     it('names a second spelling next to another fault of the same breed', async () => {
-      const before = rowsAt('seed').set('Adaev', {}).set('ADAEV', {});
+      const before = rowsAt('ruled').set('Adaev', {}).set('ADAEV', {});
       const { message } = await migrate(before);
       expect(message).toMatch(
         /Adaev: alleleWeights is missing, allowedAlleles is missing, the breed is also stored under another spelling: row \d+ is named 'ADAEV'\. To repair/,
