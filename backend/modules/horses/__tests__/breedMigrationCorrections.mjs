@@ -459,7 +459,7 @@ export const correctingMigrations = {
     'Connemara pony',
     'Gypsy horse',
   ],
-  // Its other three breeds came with the base seed load, so no migration inserts them (Equoria-bbxnj).
+  // Its other four breeds came with the base seed load, so no migration inserts them (Equoria-bbxnj).
   '20261229120000_breed_white_patterns_part_three': ['American Miniature Horse', 'Gypsy horse'],
 };
 

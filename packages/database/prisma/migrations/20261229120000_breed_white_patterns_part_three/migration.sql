@@ -1,13 +1,13 @@
--- Equoria-bbxnj (owner ruling Q-DESK-969 A): white pattern genes that a lab study found in five breeds come to those breeds,
+-- Equoria-bbxnj (owner ruling Q-DESK-969 A): white pattern genes that a lab study found in six breeds come to those breeds,
 -- each gene on about 1 in 200 new horses and always in one copy.
 --   1. Where both profile sections are proper objects, it writes only these genes. A row that already holds the values is
 --      skipped, so a second run writes nothing.
---   2. Then it checks all five breeds. If one is still wrong it stops the deploy, names every faulty breed and its fault, and
+--   2. Then it checks all six breeds. If one is still wrong it stops the deploy, names every faulty breed and its fault, and
 --      writes nothing. It never rebuilds a broken section: that needs the whole seed file, which the command in the message
 --      loads.
 -- An absent breed: a new database holds only the breeds that migrations insert, listed in "addedByMigrations", and the seed
 -- load brings the others later with the right values. Any other breed in the table proves that the seed load has begun; from
--- then on all five must be there. The two that migrations insert must be there as soon as the table holds anything.
+-- then on all six must be there. The two that migrations insert must be there as soon as the table holds anything.
 -- breedsAddedByMigrations.test.mjs compares the list with the migrations. The list only names breeds; it changes none of them.
 -- A name stored in another spelling (accents, capitals, outer spaces) counts as absent; the message prints its rename, which
 -- keeps the id that horses point at.
@@ -22,6 +22,10 @@ DECLARE
   }';
   "targets" CONSTANT jsonb := jsonb_build_object(
     'American Miniature Horse', "splashRarely",
+    'Arabian', '{
+      "allowedAlleles": {"O_FrameOvero": ["n/n", "O/n"]},
+      "alleleWeights": {"O_FrameOvero": {"n/n": 0.995, "O/n": 0.005}}
+    }'::jsonb,
     'Dutch Warmblood', "splashRarely",
     'Gypsy horse', "splashRarely",
     'Oldenburger', "splashRarely",
