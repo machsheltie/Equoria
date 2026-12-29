@@ -32,6 +32,7 @@ const VerifyEmailPage: React.FC = () => {
   const queryClient = useQueryClient();
   const {
     user,
+    isAuthenticated,
     isLoading: isAuthLoading,
     isEmailVerified,
     renewalError,
