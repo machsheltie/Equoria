@@ -49,6 +49,7 @@ describe('🛒 INTEGRATION: Marketplace API', () => {
   let buyer, buyerToken;
   let testHorse;
   const createdHorseIds = [];
+  let breed; // this file's own breed (Equoria-zvib4)
 
   beforeAll(async () => {
     const ts = Date.now();
@@ -67,13 +68,10 @@ describe('🛒 INTEGRATION: Marketplace API', () => {
     buyer = b.user;
     buyerToken = b.token;
 
-    // Find or create a breed
-    let breed = await prisma.breed.findFirst();
-    if (!breed) {
-      breed = await prisma.breed.create({
-        data: { name: 'TestFixture-TestBreed', description: 'Test breed' },
-      });
-    }
+    // Its own breed: a borrowed one can be deleted by a file running beside this one.
+    breed = await prisma.breed.create({
+      data: { name: `TestFixture-zvib4-market-${randomBytes(6).toString('hex')}`, description: 'Test breed' },
+    });
 
     // Create a horse owned by seller
     testHorse = await prisma.horse.create({
@@ -112,6 +110,10 @@ describe('🛒 INTEGRATION: Marketplace API', () => {
       });
     } catch {
       /* ignore */
+    }
+    // After the horses that use it, and not caught: a failed delete must be loud.
+    if (breed) {
+      await prisma.breed.deleteMany({ where: { id: breed.id } });
     }
     // prisma.$disconnect() removed — global teardown handles disconnection
   });
@@ -379,7 +381,6 @@ describe('🛒 INTEGRATION: Marketplace API', () => {
 
     beforeAll(async () => {
       // Create a fresh horse to delist (buyer now owns testHorse)
-      const breed = await prisma.breed.findFirst();
       delistHorse = await prisma.horse.create({
         data: await testHorseData(prisma, {
           ...fixtureColor(),

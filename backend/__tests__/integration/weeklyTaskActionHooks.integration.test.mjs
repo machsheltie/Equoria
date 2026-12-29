@@ -189,6 +189,8 @@ function expectInCurrentWeek(row) {
   expect(weeklyTaskWeekKey(row.occurredAt)).toBe(currentSet.weekKey);
 }
 
+let traineeBreedId;
+
 beforeAll(async () => {
   await removeLeftoverWeeklyFixtures(prisma, themeMonthKey);
   await prisma.$executeRawUnsafe(
@@ -232,6 +234,16 @@ beforeAll(async () => {
   cleanup.add(() => prisma.groom.deleteMany({ where: { id: { in: groomIds } } }), 'grooms');
   cleanup.add(() => prisma.rider.deleteMany({ where: { id: { in: riderIds } } }), 'riders');
   registerCleanup(cleanup, { userIds, horseIds });
+  // The trainee horses' own breed: a borrowed one can be deleted by a file running beside this one
+  // (Equoria-zvib4). Removed after the horses.
+  const traineeBreed = await prisma.breed.create({
+    data: {
+      name: `TestFixture-zvib4-weekly-${randomBytes(6).toString('hex')}`,
+      description: 'weekly task trainee breed',
+    },
+  });
+  traineeBreedId = traineeBreed.id;
+  cleanup.add(() => prisma.breed.deleteMany({ where: { id: traineeBreed.id } }), 'traineeBreed');
   cleanup.add(() => disconnectLockClient(), 'lockClient');
 }, 60000);
 
@@ -335,13 +347,12 @@ describe('the real actions record weekly task progress inside their own transact
   }, 60000);
 
   async function makeTrainable(owner) {
-    const breed = await prisma.breed.findFirst();
     const horse = await createTestHorse(
       prisma,
       {
         name: `${prefix}-trainee-${tag()}`,
         age: 5,
-        breedId: breed.id,
+        breedId: traineeBreedId,
         userId: owner.id,
         sex: 'Mare',
         dateOfBirth: birthDateForAge(5),

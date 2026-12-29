@@ -96,6 +96,7 @@ describe('🏆 INTEGRATION: Complete Competition Workflow', () => {
   });
 
   const riderIds = [];
+  const breedIds = [];
 
   afterAll(async () => {
     await cleanupTestData();
@@ -188,6 +189,7 @@ describe('🏆 INTEGRATION: Complete Competition Workflow', () => {
       'user-cs6wf',
     );
     cleanup.add(() => prisma.user.deleteMany({ where: { email: legacyEmail } }), 'user-legacy');
+    cleanup.add(() => prisma.breed.deleteMany({ where: { id: { in: breedIds } } }), 'breed');
 
     await cleanup.run();
   }
@@ -249,14 +251,14 @@ describe('🏆 INTEGRATION: Complete Competition Workflow', () => {
     // committed the horse, but the app's Prisma client (connection B) read
     // from a state where the horse hadn't yet propagated across pool slots.
     const competitionHorse = await prisma.$transaction(async tx => {
-      const breed =
-        (await tx.breed.findFirst()) ||
-        (await tx.breed.create({
-          data: {
-            name: 'TestFixture-Competition Integration Breed',
-            description: 'Test breed for competition integration',
-          },
-        }));
+      // Its own breed: a borrowed one can be deleted by a file running beside this one (Equoria-zvib4).
+      const breed = await tx.breed.create({
+        data: {
+          name: `TestFixture-Competition Integration Breed ${suffix}`,
+          description: 'Test breed for competition integration',
+        },
+      });
+      breedIds.push(breed.id);
 
       return tx.horse.create({
         data: await testHorseData(tx, {

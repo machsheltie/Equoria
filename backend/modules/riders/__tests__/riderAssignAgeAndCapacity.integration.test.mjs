@@ -75,7 +75,14 @@ async function assign(riderId, horseId) {
 }
 
 beforeAll(async () => {
-  breedId = (await prisma.breed.findFirst({ select: { id: true } })).id;
+  // Its own breed: a borrowed one can be deleted by a file running beside this one (Equoria-zvib4).
+  const breed = await prisma.breed.create({
+    data: {
+      name: `TestFixture-zvib4-riderassign-${randomBytes(6).toString('hex')}`,
+      description: 'rider assign breed',
+    },
+  });
+  breedId = breed.id;
   user = await prisma.user.create({
     data: {
       emailVerified: true,
@@ -91,6 +98,7 @@ beforeAll(async () => {
   cleanup.add(() => prisma.rider.deleteMany({ where: { userId: user.id } }), 'riders');
   cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
   cleanup.add(() => prisma.user.deleteMany({ where: { id: user.id } }), 'user');
+  cleanup.add(() => prisma.breed.deleteMany({ where: { id: breed.id } }), 'breed');
 }, 60000);
 
 afterAll(() => cleanup.run(), 60000);

@@ -33,10 +33,9 @@ describe('POST /auth/complete-onboarding — only after the welcome wizard (Equo
   let breedId;
 
   beforeAll(async () => {
-    const breed = await prisma.breed.findFirst({ select: { id: true } });
-    if (!breed) {
-      throw new Error('completeOnboardingRequiresWizard needs a seeded breed; refusing to skip.');
-    }
+    // A named seeded breed (Equoria-zvib4): the wizard rolls its ranges by breed name, and an
+    // unordered "any breed" can be one that a file running beside this one deletes.
+    const breed = await prisma.breed.findUniqueOrThrow({ where: { name: 'Thoroughbred' }, select: { id: true } });
     breedId = breed.id;
   });
 

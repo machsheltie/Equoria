@@ -131,6 +131,8 @@ describe('🏋️ INTEGRATION: Complete Training Progression Workflow', () => {
     // prisma.$disconnect() removed — global teardown handles disconnection
   });
 
+  const breedIds = [];
+
   async function cleanupTestData() {
     // Equoria-cfv3c: FK-ordered, scoped, fail-loud cleanup. The tracker runs
     // every task even if one throws (so partial cleanup still happens) and
@@ -170,6 +172,7 @@ describe('🏋️ INTEGRATION: Complete Training Progression Workflow', () => {
         }),
       'user',
     );
+    cleanup.add(() => prisma.breed.deleteMany({ where: { id: { in: breedIds.splice(0) } } }), 'breed');
     await cleanup.run();
   }
 
@@ -226,14 +229,14 @@ describe('🏋️ INTEGRATION: Complete Training Progression Workflow', () => {
     expect(testUser.level).toBe(1);
 
     // ── STEP 2: Horse Creation & Age Validation ─────────────────────────────
-    const breed =
-      (await prisma.breed.findFirst()) ||
-      (await prisma.breed.create({
-        data: {
-          name: 'TestFixture-Training Integration Breed',
-          description: 'Test breed for training integration',
-        },
-      }));
+    // Its own breed: a borrowed one can be deleted by a file running beside this one (Equoria-zvib4).
+    const breed = await prisma.breed.create({
+      data: {
+        name: `TestFixture-Training Integration Breed ${suffix}`,
+        description: 'Test breed for training integration',
+      },
+    });
+    breedIds.push(breed.id);
 
     // Calculate a date that's exactly 2 years ago from today
     const twoYearsAgo = birthDateForAge(2);

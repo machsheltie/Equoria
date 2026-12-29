@@ -74,6 +74,8 @@ beforeAll(async () => {
   );
   cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: createdHorseIds } } }), 'horse');
   cleanup.add(() => prisma.user.delete({ where: { id: fixtureUser.id } }), 'user');
+  const breedIds = [];
+  cleanup.add(() => prisma.breed.deleteMany({ where: { id: { in: breedIds } } }), 'breed');
 
   // Create fixture user with distinct first/last/username so the sentinel can
   // detect whether the response carries real names vs the username handle.
@@ -95,13 +97,17 @@ beforeAll(async () => {
 
   // Create a fixture horse owned by the fixture user with positive earnings
   // so it appears on the horseEarnings board.
-  const breed = await prisma.breed.findFirst();
+  // Its own breed: a borrowed one can be deleted by a file running beside this one (Equoria-zvib4).
+  const breed = await prisma.breed.create({
+    data: { name: `TestFixture-zvib4-pii-${randomBytes(6).toString('hex')}`, description: 'leaderboard breed' },
+  });
+  breedIds.push(breed.id);
   fixtureHorse = await prisma.horse.create({
     data: await testHorseData(prisma, {
       ...fixtureColor(),
       name: `TestFixture-PIISentinel-${RNG}`,
       userId: fixtureUser.id,
-      breedId: breed?.id ?? null,
+      breedId: breed.id,
       sex: 'Mare',
       dateOfBirth: new Date('2020-01-01'),
       age: 4,

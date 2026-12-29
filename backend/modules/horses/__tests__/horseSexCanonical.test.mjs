@@ -18,6 +18,7 @@
  */
 
 import { describe, it, expect, afterAll, afterEach } from '@jest/globals';
+import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import {
   canonicalizeHorseSex,
@@ -87,13 +88,19 @@ describe('Prisma $extends — canonicalizes sex on every horse write', () => {
 
   afterAll(async () => {
     await cleanupFixtures();
+    if (breed) {
+      await prisma.breed.deleteMany({ where: { id: breed.id } });
+    }
   });
 
   beforeAll(async () => {
-    breed = await prisma.breed.findFirst();
-    if (!breed) {
-      throw new Error('Cannot run sex-canonicalization sentinel: no Breed rows exist. Run breed seed first.');
-    }
+    // Its own breed: a borrowed one can be deleted by a file running beside this one (Equoria-zvib4).
+    breed = await prisma.breed.create({
+      data: {
+        name: `TestFixture-zvib4-sex-${randomBytes(6).toString('hex')}`,
+        description: 'sex canonicalization breed',
+      },
+    });
   });
 
   it('horse.create — lowercase "mare" persists as "Mare"', async () => {

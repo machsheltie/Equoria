@@ -14,12 +14,12 @@
  *     409 duplicate status (the controller throws ValidationError → 400).
  *
  * This version coexists with real production data:
- *   - unique TestFixture-Breed- names (never collide with seeded breeds),
+ *   - unique TestFixture-breedsApi- names (never collide with seeded breeds),
  *   - asserts the real controller contract ({ success, data, count }, 400 for
  *     duplicate/invalid),
  *   - GET-all asserts the fixture APPEARS in the list (not an absolute count);
  *     the impossible "empty DB" test is dropped,
- *   - scoped cleanup by the TestFixture-Breed- name prefix — never deleteMany({}),
+ *   - scoped cleanup by the ids it created — never deleteMany({}),
  *   - breed list/detail caches (10-min TTL) invalidated so fresh fixtures show.
  *
  * Equoria-mgcyd (owner ruling 2026-10-22, Stacey): the POST calls drive the create
@@ -58,7 +58,9 @@ import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { checkedInDeviceCookie } from '../../../tests/helpers/staffDeviceFixture.mjs';
 import { invalidateCachePattern } from '../../../utils/cacheHelper.mjs';
 
-const namePrefix = 'TestFixture-Breed-';
+// This file's own prefix (breedController.test.mjs has another), and the ids to remove (Equoria-zvib4).
+const namePrefix = 'TestFixture-breedsApi-';
+const createdBreedIds = [];
 const ORIGIN = 'http://localhost:3000';
 const adminTag = randomBytes(6).toString('hex');
 
@@ -87,12 +89,16 @@ async function adminCreateBreed(body) {
   // Equoria-n256i (owner ruling q289): admin tools need the emailed staff check-in.
   const device = await checkedInDeviceCookie(adminUser.id);
   const csrf = await fetchCsrf(app, { origin: ORIGIN, extraCookies: [cookie, device] });
-  return request(app)
+  const res = await request(app)
     .post('/api/v1/breeds')
     .set('Origin', ORIGIN)
     .set('Cookie', csrf.cookieHeader)
     .set('X-CSRF-Token', csrf.csrfToken)
     .send(body);
+  if (res.body?.data?.id) {
+    createdBreedIds.push(res.body.data.id);
+  }
+  return res;
 }
 
 beforeAll(async () => {
@@ -125,10 +131,10 @@ describe('Breeds API — /api/v1/breeds (canonical-DB safe)', () => {
   });
 
   afterEach(async () => {
-    // Scoped cleanup — only the TestFixture-Breed- rows this suite created.
+    // Scoped cleanup — only the rows this suite created, by id.
     // NEVER deleteMany({}) (CLAUDE.md §2 / Equoria-lkady). Real breeds (Arabian,
-    // Thoroughbred, …) do not match the prefix and are untouched.
-    await prisma.breed.deleteMany({ where: { name: { startsWith: namePrefix } } });
+    // Thoroughbred, …) are untouched.
+    await prisma.breed.deleteMany({ where: { id: { in: createdBreedIds.splice(0) } } });
     await invalidateCachePattern('breeds:*');
   });
 
@@ -212,8 +218,8 @@ describe('Breeds API — /api/v1/breeds (canonical-DB safe)', () => {
     it('sends no breedGeneticProfile on the list (no ratings, colour, stat or temperament keys)', async () => {
       const name = `${namePrefix}trim-${tag}`;
       // createBreed (POST) does not accept breedGeneticProfile, so seed the
-      // profile directly. Scoped by the TestFixture-Breed- name prefix → the
-      // afterEach scoped deleteMany cleans it up; real breeds are untouched.
+      // profile directly. The afterEach removes
+      // it by id; real breeds are untouched.
       const fullProfile = {
         ratingProfiles: {
           conformation: {
@@ -236,9 +242,10 @@ describe('Breeds API — /api/v1/breeds (canonical-DB safe)', () => {
         shadeBias: { dark: 0.4 },
         disallowedCombinations: [['LP', 'LP']],
       };
-      await prisma.breed.create({
+      const trimmed = await prisma.breed.create({
         data: { name, description: 'trim fixture', breedGeneticProfile: fullProfile },
       });
+      createdBreedIds.push(trimmed.id);
       await invalidateCachePattern('breeds:*');
 
       const res = await request(app).get('/api/v1/breeds');
@@ -272,6 +279,7 @@ describe('Breeds API — /api/v1/breeds (canonical-DB safe)', () => {
           },
         },
       });
+      createdBreedIds.push(created.id);
       await invalidateCachePattern('breeds:*');
 
       const res = await request(app).get(`/api/v1/breeds/${created.id}`);

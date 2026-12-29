@@ -29,6 +29,8 @@ const userIds = [];
 const horseIds = [];
 const showIds = [];
 const cleanup = createCleanupTracker();
+// Its own breed: a borrowed one can be deleted by a file running beside this one (Equoria-zvib4).
+let registryBreedId;
 let csrf;
 let rivals;
 
@@ -89,9 +91,7 @@ async function winShow(
       status: 'completed',
       ...(staged ? { stagedOrdering: [{ horseId: horse.id, placement: 1 }] } : {}),
       // The database wants a breed on a registry Championship, and on no other show.
-      ...(eventClass === 'registryChampionship'
-        ? { registryBreedId: (await prisma.breed.findFirstOrThrow({ select: { id: true } })).id }
-        : {}),
+      ...(eventClass === 'registryChampionship' ? { registryBreedId } : {}),
       // majorEventKey writes keys for Championships and Qualifiers only; the other titled
       // classes need any key of their own for settlement to trust the class.
       ...(['championship', 'qualifier'].includes(eventClass)
@@ -147,6 +147,14 @@ beforeAll(async () => {
   cleanup.add(() => prisma.show.deleteMany({ where: { id: { in: showIds } } }), 'shows');
   cleanup.add(() => cleanupTestHorses(prisma, horseIds), 'horses');
   cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'users');
+  const registryBreed = await prisma.breed.create({
+    data: {
+      name: `TestFixture-zvib4-scene-${randomBytes(6).toString('hex')}`,
+      description: 'registry championship breed',
+    },
+  });
+  registryBreedId = registryBreed.id;
+  cleanup.add(() => prisma.breed.deleteMany({ where: { id: registryBreed.id } }), 'breed');
   csrf = await fetchCsrf(app);
   rivals = [];
   for (let i = 0; i < 4; i += 1) {

@@ -45,10 +45,13 @@ describe('POST /auth/advance-onboarding — starter horse is chosen once (Equori
   let breeds;
 
   beforeAll(async () => {
-    breeds = await prisma.breed.findMany({ select: { id: true, name: true }, take: 2 });
-    if (breeds.length < 2) {
-      throw new Error('onboardingStarterHorseLocked needs two seeded breeds; refusing to skip.');
-    }
+    // Two named seeded breeds (Equoria-zvib4): the wizard rolls their ranges by breed name, and an
+    // unordered "any breed" can be one that a file running beside this one deletes.
+    breeds = await Promise.all(
+      ['Thoroughbred', 'Arabian'].map(name =>
+        prisma.breed.findUniqueOrThrow({ where: { name }, select: { id: true, name: true } }),
+      ),
+    );
   });
 
   afterAll(async () => {

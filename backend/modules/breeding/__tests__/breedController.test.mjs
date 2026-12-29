@@ -22,6 +22,7 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -31,7 +32,7 @@ const ORIGIN = 'http://localhost:3000';
 
 // Test fixture breed — cleaned up after all tests in this file
 let testBreedId;
-const testBreedName = `TestFixture-Breed-${Date.now()}`;
+const testBreedName = `TestFixture-breedController-${randomBytes(6).toString('hex')}`;
 const cleanup = createCleanupTracker();
 
 describe('breedController integration', () => {

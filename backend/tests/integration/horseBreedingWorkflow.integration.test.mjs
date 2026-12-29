@@ -101,8 +101,12 @@ describe('🐎 INTEGRATION: Complete Horse Breeding Workflow', () => {
     await cleanupTestData();
   });
 
+  const breedIds = [];
+
   afterAll(async () => {
     await cleanupTestData();
+    // This file's breed, by id, after its horses. Not caught: a failed delete must be loud.
+    await prisma.breed.deleteMany({ where: { id: { in: breedIds } } });
     // prisma.$disconnect() removed — global teardown handles disconnection
   });
 
@@ -180,15 +184,14 @@ describe('🐎 INTEGRATION: Complete Horse Breeding Workflow', () => {
 
     // ── STEP 2: Horse Creation (Breeding Stock) ─────────────────────────────
     // Ensure we have a breed
-    let breed = await prisma.breed.findFirst();
-    if (!breed) {
-      breed = await prisma.breed.create({
-        data: {
-          name: 'TestFixture-Integration Test Thoroughbred',
-          description: 'Test breed for integration testing',
-        },
-      });
-    }
+    // Its own breed: a borrowed one can be deleted by a file running beside this one (Equoria-zvib4).
+    const breed = await prisma.breed.create({
+      data: {
+        name: `TestFixture-Integration Test Thoroughbred ${randomBytes(6).toString('hex')}`,
+        description: 'Test breed for integration testing',
+      },
+    });
+    breedIds.push(breed.id);
 
     // Calculate dynamic date for 5-year-old mare
     const fiveYearsAgoForMare = new Date();

@@ -14,7 +14,7 @@
  * Real DB, real services. Fixtures are id-scoped with fail-loud cleanup.
  */
 
-import { describe, it, expect, beforeEach, afterAll } from '@jest/globals';
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createAssignment } from '../services/groomAssignmentService.mjs';
@@ -51,10 +51,18 @@ async function makeUser(role) {
   return user;
 }
 
+// Its own breed: a borrowed one can be deleted by a file running beside this one (Equoria-zvib4).
+let breed;
+
+beforeAll(async () => {
+  breed = await prisma.breed.create({
+    data: { name: `TestFixture-zvib4-9e5ff-${randomBytes(6).toString('hex')}`, description: 'sold horse breed' },
+  });
+});
+
 beforeEach(async () => {
   seller = await makeUser('seller');
   buyer = await makeUser('buyer');
-  const breed = await prisma.breed.findFirst({ select: { id: true } });
   horse = await prisma.horse.create({
     data: await testHorseData(prisma, {
       ...fixtureColor(),
@@ -83,6 +91,7 @@ afterAll(async () => {
   cleanup.add(() => prisma.groom.deleteMany({ where: { id: { in: groomIds } } }), 'grooms');
   cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
   cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'users');
+  cleanup.add(() => (breed ? prisma.breed.deleteMany({ where: { id: breed.id } }) : undefined), 'breed');
   await cleanup.run();
   await barrierClient.$disconnect();
 }, 60000);

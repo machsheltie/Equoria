@@ -48,21 +48,15 @@ describe('PUT /horses/:id — breedId mass-assignment guard (Equoria-tmyd2; clos
 
     const suffix = randomBytes(6).toString('hex');
 
-    // Reuse existing breeds if available so we don't bloat the canonical DB
-    // with throwaway breed rows. Fallback: create scoped test breeds.
-    const existingBreeds = await prisma.breed.findMany({ take: 2 });
-    if (existingBreeds.length >= 2) {
-      originalBreed = existingBreeds[0];
-      targetBreed = existingBreeds[1];
-    } else {
-      originalBreed = await prisma.breed.create({
-        data: { name: `TestFixture-tmyd2-orig-${suffix}`, description: 'sentinel' },
-      });
-      targetBreed = await prisma.breed.create({
-        data: { name: `TestFixture-tmyd2-target-${suffix}`, description: 'sentinel' },
-      });
-      createdBreedIds.push(originalBreed.id, targetBreed.id);
-    }
+    // Two breeds of its own: borrowed ones can be deleted by a file running beside this one (Equoria-zvib4).
+    originalBreed = await prisma.breed.create({
+      data: { name: `TestFixture-tmyd2-orig-${suffix}`, description: 'sentinel' },
+    });
+    createdBreedIds.push(originalBreed.id);
+    targetBreed = await prisma.breed.create({
+      data: { name: `TestFixture-tmyd2-target-${suffix}`, description: 'sentinel' },
+    });
+    createdBreedIds.push(targetBreed.id);
 
     user = await prisma.user.create({
       data: {
@@ -113,9 +107,7 @@ describe('PUT /horses/:id — breedId mass-assignment guard (Equoria-tmyd2; clos
       await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
     }
     if (createdBreedIds.length > 0) {
-      await prisma.breed
-        .deleteMany({ where: { id: { in: createdBreedIds } } })
-        .catch(err => console.warn(`[cleanup] ${err.message}`));
+      await prisma.breed.deleteMany({ where: { id: { in: createdBreedIds } } });
     }
   }, 120000);
 

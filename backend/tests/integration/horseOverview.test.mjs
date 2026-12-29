@@ -29,7 +29,7 @@
  *    complete workflow and actual business logic implementation
  */
 
-import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
+import { describe, it, expect, beforeEach, afterEach, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import app from '../../app.mjs';
@@ -112,15 +112,14 @@ describe('🏇 INTEGRATION: Horse Overview API - Real Database Integration', () 
     // Generate JWT token for authentication
     authToken = generateTestToken({ id: testUser.id, email: testUser.email });
 
-    // Create or find test breed
-    const testBreed =
-      (await prisma.breed.findFirst()) ||
-      (await prisma.breed.create({
-        data: {
-          name: 'Thoroughbred',
-          description: 'Test breed for horse overview integration',
-        },
-      }));
+    // Its own breed: a borrowed one can be deleted by a file running beside this one (Equoria-zvib4).
+    testBreed = await prisma.breed.create({
+      data: {
+        name: `TestFixture-zvib4-overview-${randomBytes(6).toString('hex')}`,
+        description: 'Test breed for horse overview integration',
+      },
+    });
+    breedIds.push(testBreed.id);
 
     // Create test horse with real data
     testHorse = await prisma.horse.create({
@@ -145,6 +144,14 @@ describe('🏇 INTEGRATION: Horse Overview API - Real Database Integration', () 
       }),
     });
   }, 120000); // 120s — cleanup + user/horse create can be slow under full-suite load
+
+  const breedIds = [];
+  let testBreed;
+
+  // After the last afterEach has removed the horses that use them.
+  afterAll(async () => {
+    await prisma.breed.deleteMany({ where: { id: { in: breedIds } } });
+  });
 
   afterEach(async () => {
     // Clean up test data (scoped by every fixture identity prefix this
@@ -327,16 +334,6 @@ describe('🏇 INTEGRATION: Horse Overview API - Real Database Integration', () 
     });
 
     it('should handle missing optional fields gracefully', async () => {
-      // Create or find test breed for minimal horse
-      const minimalBreed =
-        (await prisma.breed.findFirst()) ||
-        (await prisma.breed.create({
-          data: {
-            name: 'Quarter Horse',
-            description: 'Test breed for minimal horse',
-          },
-        }));
-
       // Create minimal horse with real data
       const minimalHorse = await prisma.horse.create({
         data: await testHorseData(prisma, {
@@ -344,7 +341,7 @@ describe('🏇 INTEGRATION: Horse Overview API - Real Database Integration', () 
           name: 'TestHorse Minimal',
           age: 3,
           sex: 'Stallion',
-          breed: { connect: { id: minimalBreed.id } },
+          breed: { connect: { id: testBreed.id } },
           user: { connect: { id: testUser.id } },
           dateOfBirth: new Date('2022-01-01'),
           healthStatus: 'Good',
