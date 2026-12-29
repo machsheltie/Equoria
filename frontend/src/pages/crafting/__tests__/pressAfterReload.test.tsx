@@ -12,6 +12,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
+import { defaultScheduler, notifyManager } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/msw/server';
@@ -347,5 +348,41 @@ describe('another player signs in on the page between a press and its retry', ()
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(u1.charges).toBe(1);
     expect(u2).toMatchObject({ charges: 0, keys: [] });
+  });
+
+  it('the page shows the second player, also when it hears of the lost purchase only after the change', async () => {
+    const workshop = openWorkshop();
+    workshop.hears = () => lost();
+    workshop.books.u2.leather = 4;
+    const client = newClient();
+    renderPage(client);
+    await screen.findByRole('button', { name: purchase.button });
+    await waitFor(() => expect(window.localStorage.getItem('equoria:signedInPlayer')).toBe('u1'));
+    server.use(
+      http.get(
+        MATERIALS,
+        () => {
+          endSession(client, 'signed-out-elsewhere');
+          workshop.signedIn = 'u2';
+          tellThePage();
+          return HttpResponse.error();
+        },
+        { once: true }
+      )
+    );
+    // Everything TanStack would tell the page waits, as when the answers beat its timer.
+    const untold: (() => void)[] = [];
+    const tellThePage = () => {
+      notifyManager.setScheduler(defaultScheduler);
+      untold.splice(0).forEach((tell) => defaultScheduler(tell));
+    };
+    notifyManager.setScheduler((tell) => untold.push(tell));
+    try {
+      await userEvent.click(screen.getByRole('button', { name: purchase.button }));
+      await waitFor(() => expect(workshop.signedIn).toBe('u2'));
+    } finally {
+      tellThePage();
+    }
+    expect(await screen.findByText('You have 4')).toBeInTheDocument();
   });
 });

@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { describe, it, expect } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MutationObserver, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { openBeforeListening } from '@/test/openBeforeListening';
 import { clothiersKeys, useClothiersBusy } from '../useClothiers';
@@ -42,5 +42,34 @@ describe('a busy hook whose action settles before it listens', () => {
 
     // Asked at once, before anything else can redraw it.
     expect(screen.getByText('free')).toBeInTheDocument();
+  });
+});
+
+describe('an action that starts and is gone before the page hears of it', () => {
+  it('still draws the page again, so that it shows what the action left behind', async () => {
+    const client = new QueryClient();
+    let stock = 3;
+    const Counter = () => (
+      <p>
+        {useCraftingBusy() ? 'busy' : 'free'}, {stock}
+      </p>
+    );
+    render(
+      <QueryClientProvider client={client}>
+        <Counter />
+      </QueryClientProvider>
+    );
+    expect(screen.getByText('free, 3')).toBeInTheDocument();
+
+    // TanStack tells its listeners on a later tick; the end of a sign-in clears the cache.
+    new MutationObserver(client, {
+      mutationKey: craftingKeys.buy(),
+      mutationFn: () => new Promise<never>(() => {}),
+    }).mutate();
+    expect(client.isMutating({ mutationKey: craftingKeys.buy() })).toBe(1);
+    stock = 4;
+    client.clear();
+
+    expect(await screen.findByText('free, 4')).toBeInTheDocument();
   });
 });
