@@ -23,6 +23,7 @@ import { claimRosterPlace } from '@/lib/rosterPlace';
 import { endSession, isSignInOverError } from '@/lib/sessionEnd';
 import { askSignOut, askUnnamedSignOut, finishSignOut, isSignOutCardUp } from '@/lib/signOut';
 import type { SignOutResult } from '@/lib/signOut';
+import { dropProfileReads } from '@/lib/utils/profileCache';
 import { authApi, ApiError } from '../lib/api-client';
 import type {
   AuthenticatedSessionResult,
@@ -361,8 +362,10 @@ export function useVerifyEmail() {
     string
   >({
     mutationFn: authApi.verifyEmail,
-    onSuccess: () => {
-      // Invalidate profile to get updated verification status
+    onSuccess: async () => {
+      // Get the updated verification status. The emailed link asks for the profile as it
+      // opens: that first read may be from before, and only dropping it asks again.
+      await dropProfileReads(queryClient);
       queryClient.invalidateQueries({ queryKey: ['profile'] });
       queryClient.invalidateQueries({ queryKey: ['verificationStatus'] });
     },

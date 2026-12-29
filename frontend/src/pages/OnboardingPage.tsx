@@ -23,7 +23,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Sparkles, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { authApi } from '@/lib/api-client';
-import type { User } from '@/hooks/useAuth';
+import { commitProfile } from '@/lib/utils/profileCache';
 import { onboardingHorseKey, onboardingStepKey, onboardingWriteGuard } from '@/lib/rosterPlace';
 import { usePageBackground } from '@/components/layout/PageBackground';
 import {
@@ -331,24 +331,17 @@ const OnboardingPage: React.FC = () => {
       }),
     onSuccess: async (result) => {
       if (!stillOwnsProgress()) return;
-      // Story 21S-2/21S-3: Synchronously patch the profile query cache so the
-      // next render has fresh flags (a fire-and-forget `invalidateQueries` raced
-      // OnboardingGuard and bounced the player back to /onboarding).
       // Owner ruling 2026-09-30 (Equoria-bvddn.31): finishing the wizard hands the
       // player into the guided spotlight tour, so the server answers step 1 /
       // completed false. Write exactly what the mutation returned (merged into
-      // the cached user, never replacing it) so the spotlight appears immediately.
-      const existingProfile = queryClient.getQueryData<{ user: User }>(['profile']);
-      if (existingProfile?.user) {
-        queryClient.setQueryData(['profile'], {
-          ...existingProfile,
-          user: {
-            ...existingProfile.user,
-            completedOnboarding: result.completed,
-            onboardingStep: result.step,
-          },
-        });
-      }
+      // the cached user, never replacing it) so the spotlight appears immediately,
+      // and before leaving, or OnboardingGuard sends her back here.
+      const written = await commitProfile(
+        queryClient,
+        { completedOnboarding: result.completed, onboardingStep: result.step },
+        stillOwnsProgress
+      );
+      if (!written) return;
       queryClient.invalidateQueries({ queryKey: ['horses'] });
       clearOnboardingStorage();
       // Signal hub dashboard to show Day-1 guided mode on first visit
