@@ -32,6 +32,7 @@ import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/state';
 import { EmptyState as EmptyStatePrimitive } from '@/components/ui/EmptyState';
+import { competitionDisciplineLabel } from '@/lib/utils/training-utils';
 import PrizeTransactionRow, { type PrizeTransaction } from './PrizeTransactionRow';
 
 // Re-export the PrizeTransaction type for external use
@@ -69,6 +70,12 @@ interface HorseOption {
  */
 export interface PrizeTransactionHistoryProps {
   transactions: PrizeTransaction[];
+  /**
+   * How many results there are in all. Given, `transactions` is the current page
+   * as the server filtered and sorted it, and is shown as it is (Equoria-qwq3t).
+   * Left out, `transactions` is everything and is filtered, sorted and paged here.
+   */
+  totalCount?: number;
   horses?: HorseOption[];
   disciplines?: string[];
   filters?: TransactionFilters;
@@ -344,7 +351,7 @@ const FilterControls = memo(
               <option value="all">All Disciplines</option>
               {disciplines?.map((discipline) => (
                 <option key={discipline} value={discipline}>
-                  {discipline}
+                  {competitionDisciplineLabel(discipline)}
                 </option>
               ))}
             </Select>
@@ -455,6 +462,7 @@ PaginationControls.displayName = 'PaginationControls';
  */
 const PrizeTransactionHistory: React.FC<PrizeTransactionHistoryProps> = ({
   transactions,
+  totalCount,
   horses,
   disciplines,
   filters: controlledFilters,
@@ -560,7 +568,10 @@ const PrizeTransactionHistory: React.FC<PrizeTransactionHistoryProps> = ({
   );
 
   // Filter and sort transactions
+  const isServerPage = totalCount !== undefined;
   const processedTransactions = useMemo(() => {
+    if (isServerPage) return transactions;
+
     let filtered = [...transactions];
 
     // Apply date range filter
@@ -603,16 +614,20 @@ const PrizeTransactionHistory: React.FC<PrizeTransactionHistoryProps> = ({
     });
 
     return filtered;
-  }, [transactions, filters, sortConfig]);
+  }, [transactions, isServerPage, filters, sortConfig]);
 
   // Calculate pagination
-  const totalPages = Math.max(1, Math.ceil(processedTransactions.length / pageSize));
+  const matchingCount = totalCount ?? processedTransactions.length;
+  const totalPages = Math.max(1, Math.ceil(matchingCount / pageSize));
   const startIndex = (currentPage - 1) * pageSize;
-  const paginatedTransactions = processedTransactions.slice(startIndex, startIndex + pageSize);
+  const paginatedTransactions = isServerPage
+    ? processedTransactions
+    : processedTransactions.slice(startIndex, startIndex + pageSize);
 
-  // Check if filtered results are empty but there are transactions
+  // Nothing matches the filters. A server page cannot tell whether there is
+  // anything without them, so the filters stay in reach.
   const isFilteredEmpty =
-    hasActiveFilters && transactions.length > 0 && processedTransactions.length === 0;
+    hasActiveFilters && matchingCount === 0 && (isServerPage || transactions.length > 0);
 
   // Render loading state
   if (isLoading) {
@@ -677,7 +692,7 @@ const PrizeTransactionHistory: React.FC<PrizeTransactionHistoryProps> = ({
   }
 
   // Render empty state
-  if (transactions.length === 0) {
+  if (matchingCount === 0 && !isFilteredEmpty) {
     return (
       <Surface
         variant="panel"
@@ -781,7 +796,7 @@ const PrizeTransactionHistory: React.FC<PrizeTransactionHistoryProps> = ({
             <PaginationControls
               currentPage={currentPage}
               totalPages={totalPages}
-              totalTransactions={processedTransactions.length}
+              totalTransactions={matchingCount}
               onPageChange={handlePageChange}
             />
           </>

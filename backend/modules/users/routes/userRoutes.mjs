@@ -4,7 +4,7 @@
  */
 
 import express from 'express';
-import { param, validationResult } from 'express-validator';
+import { param, query, validationResult } from 'express-validator';
 import {
   getUserProgressAPI,
   getUserActivity,
@@ -14,6 +14,11 @@ import {
   getGameNotifications,
   markGameNotificationsRead,
 } from '../controllers/userController.mjs';
+import {
+  getUserPrizeHistory,
+  prizeHistoryDateRanges,
+  prizeHistorySortFields,
+} from '../services/userPrizeHistoryService.mjs';
 import { getPublicPlayerProfileByUsername } from '../services/publicPlayerProfileService.mjs';
 import { refuseAccountDeletion } from '../controllers/gdprAccountController.mjs';
 import { authenticateToken } from '../../../middleware/auth.mjs';
@@ -242,7 +247,10 @@ router.get(
  * Retrieve paginated competition prize history for a user.
  * Returns competition results where a horse owned by the user placed.
  *
- * Query params: limit (default 20, max 100), offset (default 0)
+ * Query params: limit (default 20, max 100), offset (default 0), the filters
+ * dateRange, horseId and discipline, and sortBy with sortDirection.
+ * `summary` and `filterOptions` cover the whole career whatever the filters
+ * (Equoria-qwq3t).
  * Security: User can only access their own prize history.
  */
 router.get(
@@ -254,6 +262,26 @@ router.get(
       .withMessage('User ID must be a valid UUID')
       .notEmpty()
       .withMessage('User ID is required'),
+    query('dateRange')
+      .optional()
+      .isIn(prizeHistoryDateRanges)
+      .withMessage(`dateRange must be one of ${prizeHistoryDateRanges.join(', ')}`),
+    query('horseId')
+      .optional()
+      .isInt({ min: 1, max: 2147483647 })
+      .withMessage('horseId must be a horse id'),
+    query('discipline')
+      .optional()
+      .custom(value => typeof value === 'string' && value.length <= 100)
+      .withMessage('discipline must be one discipline'),
+    query('sortBy')
+      .optional()
+      .isIn(prizeHistorySortFields)
+      .withMessage(`sortBy must be one of ${prizeHistorySortFields.join(', ')}`),
+    query('sortDirection')
+      .optional()
+      .isIn(['asc', 'desc'])
+      .withMessage('sortDirection must be asc or desc'),
     (req, res, next) => {
       const errors = validationResult(req);
       if (!errors.isEmpty()) {
@@ -277,11 +305,17 @@ router.get(
       const limit = Math.min(parseInt(req.query.limit) || 20, 100);
       const offset = Math.max(parseInt(req.query.offset) || 0, 0);
 
-      // Dynamically import the prize-history service to keep parity with
-      // other dynamic deps in this module (Equoria-becrm).
-      const { getUserPrizeHistory } = await import('../services/userPrizeHistoryService.mjs');
+      const { dateRange, horseId, discipline, sortBy, sortDirection } = req.query;
 
-      const { total, results } = await getUserPrizeHistory(userId, { limit, offset });
+      const { total, results, summary, filterOptions } = await getUserPrizeHistory(userId, {
+        limit,
+        offset,
+        dateRange,
+        horseId: horseId && Number(horseId),
+        discipline,
+        sortBy,
+        sortDirection,
+      });
 
       const formatted = results.map(r => ({
         competitionResultId: r.id,
@@ -308,6 +342,8 @@ router.get(
             offset,
             hasMore: offset + limit < total,
           },
+          summary,
+          filterOptions,
         },
       });
     } catch (error) {

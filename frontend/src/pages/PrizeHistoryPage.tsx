@@ -25,7 +25,7 @@
  * via ErrorState with a real retry; skeletons via Skeleton primitives.
  */
 
-import React, { type JSX, memo, useCallback, useMemo } from 'react';
+import React, { type JSX, memo, useCallback, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Trophy, TrendingUp, ChevronRight, Home, Wallet } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -38,19 +38,15 @@ import { userMessageFor } from '@/lib/http/userMessage';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePrizeHistory } from '@/hooks/api/usePrizeHistory';
 import { type TransactionFilters } from '@/lib/api/prizes';
-import PrizeTransactionHistory from '@/components/competition/PrizeTransactionHistory';
+import PrizeTransactionHistory, {
+  type SortConfig,
+  type TransactionFilters as HistoryFilters,
+} from '@/components/competition/PrizeTransactionHistory';
 
-/**
- * User prize statistics calculated from transaction data
- */
-interface UserPrizeStats {
-  totalPrizeMoney: number;
-  totalCompetitions: number;
-  winRate: number;
-  firstPlaces: number;
-  secondPlaces: number;
-  thirdPlaces: number;
-}
+/** Results per page. */
+const pageSize = 20;
+
+const newestFirst: SortConfig = { field: 'date', direction: 'desc' };
 
 /**
  * Stat card skeleton component for loading state
@@ -122,51 +118,19 @@ const Breadcrumbs = memo(() => (
 
 Breadcrumbs.displayName = 'Breadcrumbs';
 
-/**
- * Calculate prize statistics from transaction data
- */
-const calculateStats = (
-  transactions: Array<{
-    prizeMoney: number;
-    placement: number;
-  }>
-): UserPrizeStats => {
-  if (!transactions || transactions.length === 0) {
-    return {
-      totalPrizeMoney: 0,
-      totalCompetitions: 0,
-      winRate: 0,
-      firstPlaces: 0,
-      secondPlaces: 0,
-      thirdPlaces: 0,
-    };
-  }
-
-  const totalPrizeMoney = transactions.reduce((sum, t) => sum + t.prizeMoney, 0);
-  const totalCompetitions = transactions.length;
-  const firstPlaces = transactions.filter((t) => t.placement === 1).length;
-  const secondPlaces = transactions.filter((t) => t.placement === 2).length;
-  const thirdPlaces = transactions.filter((t) => t.placement === 3).length;
-  const winRate = totalCompetitions > 0 ? (firstPlaces / totalCompetitions) * 100 : 0;
-
-  return {
-    totalPrizeMoney,
-    totalCompetitions,
-    winRate,
-    firstPlaces,
-    secondPlaces,
-    thirdPlaces,
-  };
-};
+const dateRanges = ['7days', '30days', '90days'] as const;
 
 /**
- * Parse filters from URL search params
+ * Parse filters from URL search params. The address can hold anything; a value
+ * that is not a filter is no filter.
  */
 const parseFiltersFromParams = (searchParams: URLSearchParams): TransactionFilters => {
+  const horseId = Number(searchParams.get('horseId'));
+  const discipline = searchParams.get('discipline');
   return {
-    dateRange: (searchParams.get('dateRange') as TransactionFilters['dateRange']) || 'all',
-    horseId: searchParams.get('horseId') ? Number(searchParams.get('horseId')) : undefined,
-    discipline: searchParams.get('discipline') || undefined,
+    dateRange: dateRanges.find((range) => range === searchParams.get('dateRange')) ?? 'all',
+    horseId: Number.isInteger(horseId) && horseId > 0 ? horseId : undefined,
+    discipline: discipline && discipline !== 'all' ? discipline : undefined,
   };
 };
 
@@ -187,34 +151,50 @@ const PrizeHistoryPage = (): JSX.Element => {
   // Parse filters from URL params
   const filters = useMemo(() => parseFiltersFromParams(searchParams), [searchParams]);
 
-  // Fetch prize history with filters. This single query feeds BOTH the stat
-  // cards and the transaction list. Neither may render content from it until
+  const [sort, setSort] = useState<SortConfig>(newestFirst);
+
+  // The page belongs to one list: other filters (Back included) or another
+  // order start again at page 1.
+  const listKey = JSON.stringify([filters, sort]);
+  const [position, setPosition] = useState({ listKey, page: 1 });
+  const page = position.listKey === listKey ? position.page : 1;
+  const handlePageChange = useCallback(
+    (newPage: number) => setPosition({ listKey, page: newPage }),
+    [listKey]
+  );
+
+  // Fetch one page of prize history; the server filters, sorts and counts, and
+  // sends the whole career's figures with it. This single query feeds BOTH the
+  // stat cards and the transaction list. Neither may render content from it until
   // it has SUCCEEDED (§1/§4): an unresolved query — actively loading, paused,
   // or disabled while the user id is unknown — shows loading, a failed one
   // shows the error card (Equoria-g3n8c, owner decision 23).
   const {
-    data: transactions,
+    data: history,
     isSuccess,
     isError,
     error: historyError,
     refetch,
-  } = usePrizeHistory(userId, filters);
-
-  // Calculate stats from transaction data
-  const stats = useMemo(() => calculateStats(transactions ?? []), [transactions]);
+  } = usePrizeHistory(userId, {
+    ...filters,
+    limit: pageSize,
+    offset: (page - 1) * pageSize,
+    sortBy: sort.field,
+    sortDirection: sort.direction,
+  });
 
   // Handle filter changes - update URL params
   const handleFilterChange = useCallback(
-    (newFilters: TransactionFilters) => {
+    (newFilters: HistoryFilters) => {
       const params = new URLSearchParams();
 
       if (newFilters.dateRange && newFilters.dateRange !== 'all') {
         params.set('dateRange', newFilters.dateRange);
       }
-      if (newFilters.horseId !== undefined) {
+      if (newFilters.horseId && newFilters.horseId !== 'all') {
         params.set('horseId', newFilters.horseId.toString());
       }
-      if (newFilters.discipline) {
+      if (newFilters.discipline && newFilters.discipline !== 'all') {
         params.set('discipline', newFilters.discipline);
       }
 
@@ -277,21 +257,21 @@ const PrizeHistoryPage = (): JSX.Element => {
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4" data-testid="stats-grid">
                 <StatCard
                   title="Total Prize Money"
-                  value={<Currency amount={stats.totalPrizeMoney} />}
+                  value={<Currency amount={history.summary.totalPrizeMoney} />}
                   icon={Wallet}
                   iconVariant="success"
                   testId="stat-total-prize-money"
                 />
                 <StatCard
                   title="Total Competitions"
-                  value={stats.totalCompetitions}
+                  value={history.summary.totalCompetitions}
                   icon={Trophy}
                   iconVariant="accent"
                   testId="stat-total-competitions"
                 />
                 <StatCard
                   title="Win Rate"
-                  value={`${stats.winRate.toFixed(1)}%`}
+                  value={`${history.summary.winRate.toFixed(1)}%`}
                   icon={TrendingUp}
                   iconVariant="warning"
                   testId="stat-win-rate"
@@ -306,17 +286,25 @@ const PrizeHistoryPage = (): JSX.Element => {
             failed fetch would render its "No transactions yet" empty — a false
             empty (Equoria-x6l44, §1). Its empty is reachable ONLY through a
             successful fetch: until the query has succeeded it is held in its
-            own loading skeleton (`isLoading={!isSuccess}`, which never reads
-            the rows), including the paused and disabled states that are not
-            "loading" to TanStack (Equoria-g3n8c). SUCCESS-empty → honest
-            empty; SUCCESS → rows. */}
+            own loading skeleton (`isLoading`, which never reads the rows),
+            including the paused and disabled states that are not "loading" to
+            TanStack (Equoria-g3n8c), and again while a new filter loads
+            (`total` is null). SUCCESS-empty → honest empty; SUCCESS → rows. */}
         {!isError && (
           <section>
             <PrizeTransactionHistory
-              transactions={isSuccess ? transactions : []}
+              transactions={history?.transactions ?? []}
+              totalCount={history?.total ?? 0}
+              horses={history?.horses}
+              disciplines={history?.disciplines}
               filters={filters}
+              sortConfig={sort}
+              currentPage={page}
+              pageSize={pageSize}
               onFilterChange={handleFilterChange}
-              isLoading={!isSuccess}
+              onSortChange={setSort}
+              onPageChange={handlePageChange}
+              isLoading={!isSuccess || history.total === null}
             />
           </section>
         )}

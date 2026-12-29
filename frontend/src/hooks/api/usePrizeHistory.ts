@@ -1,38 +1,24 @@
 /**
  * usePrizeHistory Hook
  *
- * Prize System - User prize transaction history query
- *
- * Fetches a user's complete prize transaction history (display-only):
- * - All prize transactions with competition details
- * - Optional filtering by date range, horse, or discipline
+ * Prize System - one page of a user's prize history (display-only), with the
+ * count, the career's figures and the drop-down lists that go with it. The
+ * server filters, sorts and pages (Equoria-qwq3t).
  *
  * Prizes auto-credit at competition settlement (Equoria-o3try) — there is no
  * claim step and no per-row claim state in the data model, so this is a
  * read-only history view.
  *
- * Features:
- * - Conditional fetching (disabled when userId is empty)
- * - 5 minute staleTime
- * - 10 minute gcTime for cache retention
- * - Filter-aware cache keys for separate cached queries
- *
  * @example
- * // Fetch all prize history
- * const { data, isLoading, error } = usePrizeHistory('user-uuid');
- *
- * // Fetch with filters
- * const { data } = usePrizeHistory('user-uuid', { dateRange: '30days', discipline: 'dressage' });
- *
- * // Access transaction data
- * if (data) {
- *   console.log(`Total prizes: ${data.length}`);
- * }
+ * const { data } = usePrizeHistory('user-uuid', { dateRange: '30days', offset: 20 });
+ * // data.transactions, data.total, data.summary, data.horses, data.disciplines
  */
 
 import { useQuery } from '@tanstack/react-query';
 import {
   fetchPrizeHistory,
+  PrizeHistory,
+  PrizeHistoryQuery,
   PrizeTransaction,
   TransactionFilters,
   PrizeApiError,
@@ -43,7 +29,7 @@ import {
  *
  * Structure:
  * - all: ['prizes', 'history'] - Base key for all history queries
- * - history: ['prizes', 'history', userId, filters] - User-specific history with optional filters
+ * - history: ['prizes', 'history', userId, query] - One page of a user's history
  *
  * Used for:
  * - Cache management
@@ -52,21 +38,27 @@ import {
  */
 export const prizeHistoryQueryKeys = {
   all: ['prizes', 'history'] as const,
-  history: (userId: string, filters?: TransactionFilters) =>
-    [...prizeHistoryQueryKeys.all, userId, filters] as const,
+  history: (userId: string, query?: PrizeHistoryQuery) =>
+    [...prizeHistoryQueryKeys.all, userId, query] as const,
 };
+
+const haveSameFilters = (a: TransactionFilters = {}, b: TransactionFilters = {}) =>
+  a.dateRange === b.dateRange && a.horseId === b.horseId && a.discipline === b.discipline;
 
 /**
  * Fetch a user's prize transaction history
  *
  * @param userId - User ID (empty string disables the query)
- * @param filters - Optional filter criteria (dateRange, horseId, discipline)
+ * @param query - Optional filters, page and sort order
  * @returns Query result with data, loading states, error, and refetch function
  *
  * Query Options:
  * - enabled: Only fetches when userId is not empty
  * - staleTime: 5 minutes - History updates after prize claims
  * - gcTime: 10 minutes - Cache retained for 10 minutes after unmount
+ * - placeholderData: while another page or order loads, the page on screen stays.
+ *   While another filter loads, the career's figures and lists stay, but the rows
+ *   and count do not answer the new filter, so they are dropped (`total` is null).
  *
  * @example
  * const { data, isLoading, isError, error, refetch } = usePrizeHistory(userId);
@@ -74,12 +66,23 @@ export const prizeHistoryQueryKeys = {
  * if (isLoading) return <Spinner />;
  * if (isError) return <Error message={error.message} />;
  *
- * return <PrizeHistoryTable transactions={data} />;
+ * return <PrizeHistoryTable transactions={data.transactions} />;
  */
-export function usePrizeHistory(userId: string, filters?: TransactionFilters) {
-  return useQuery<PrizeTransaction[], PrizeApiError>({
-    queryKey: prizeHistoryQueryKeys.history(userId, filters),
-    queryFn: () => fetchPrizeHistory(userId, filters),
+export function usePrizeHistory(userId: string, query?: PrizeHistoryQuery) {
+  return useQuery<
+    PrizeHistory,
+    PrizeApiError,
+    PrizeHistory,
+    ReturnType<typeof prizeHistoryQueryKeys.history>
+  >({
+    queryKey: prizeHistoryQueryKeys.history(userId, query),
+    queryFn: () => fetchPrizeHistory(userId, query),
+    placeholderData: (previous, previousQuery) => {
+      if (!previous || previousQuery?.queryKey[2] !== userId) return undefined;
+      return haveSameFilters(previousQuery.queryKey[3], query)
+        ? previous
+        : { ...previous, transactions: [], total: null };
+    },
     enabled: userId !== '',
     staleTime: 5 * 60 * 1000, // 5 minutes - history updates after claims
     gcTime: 10 * 60 * 1000, // 10 minutes - cache retention
@@ -93,4 +96,4 @@ export function usePrizeHistory(userId: string, filters?: TransactionFilters) {
 /**
  * Export types for external use
  */
-export type { PrizeTransaction, TransactionFilters };
+export type { PrizeHistory, PrizeHistoryQuery, PrizeTransaction, TransactionFilters };

@@ -169,6 +169,52 @@ test.describe('Prize history — four-state (Equoria-x6l44)', () => {
     await expect(page.getByTestId('prize-transaction-history')).toBeVisible({ timeout: 15000 });
   });
 
+  test('every result can be reached, and the filters reach the server (Equoria-qwq3t)', async ({
+    page,
+    seededPlayer,
+  }) => {
+    const res = await seededPlayer.request.get('/api/v1/horses');
+    const body = (await res.json()) as {
+      data?: Array<{ id: number; name: string }>;
+    };
+    const horse = body.data![0];
+    const more: SeededPrizeResult[] = [];
+    try {
+      // With the worker's own result: 25, all first places worth 500.
+      for (let i = 0; i < 24; i += 1) {
+        more.push(await seedPrizeResult(horse.id, seededPlayer.userId));
+      }
+
+      await page.goto('/prizes', { waitUntil: 'domcontentloaded' });
+      const rows = page.getByTestId('prize-transaction-row');
+      await expect(page.getByTestId('page-info')).toHaveText('Page 1 of 2', { timeout: 20000 });
+      await expect(rows).toHaveCount(20);
+      await expect(page.getByTestId('stat-total-competitions')).toContainText('25');
+      await expect(page.getByTestId('stat-total-prize-money')).toContainText('12,500 EQ');
+
+      await page.getByTestId('next-page-btn').click();
+      await expect(page.getByTestId('page-info')).toHaveText('Page 2 of 2');
+      await expect(rows).toHaveCount(5);
+
+      await page.getByTestId('sort-prize').click();
+      await expect(page.getByTestId('page-info')).toHaveText('Page 1 of 2');
+      await expect(rows).toHaveCount(20);
+
+      await page.getByTestId('filter-horse').selectOption({ label: horse.name });
+      await page.getByTestId('filter-discipline').selectOption({ label: 'Dressage' });
+      await page.getByTestId('filter-date-range').selectOption('7days');
+      await expect(page).toHaveURL(
+        new RegExp(`dateRange=7days&horseId=${horse.id}&discipline=Dressage`)
+      );
+      await expect(page.getByTestId('total-transactions')).toHaveText('25');
+      await expect(page.getByRole('alert')).toHaveCount(0);
+    } finally {
+      for (const seeded of more) {
+        await removeSeededPrizeResult(seeded);
+      }
+    }
+  });
+
   test('the shared drop-down paints its arrow (Equoria-nb0tr)', async ({ page }) => {
     await page.goto('/prizes', { waitUntil: 'domcontentloaded' });
     const dateRange = page.getByTestId('filter-date-range');

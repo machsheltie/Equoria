@@ -28,6 +28,18 @@ export interface TransactionFilters {
 }
 
 /**
+ * One page of the history: the filters, which rows, and in what order
+ * (Equoria-qwq3t). The server does all three; left out, it answers with the
+ * newest 20.
+ */
+export interface PrizeHistoryQuery extends TransactionFilters {
+  limit?: number;
+  offset?: number;
+  sortBy?: 'date' | 'prize' | 'placement';
+  sortDirection?: 'asc' | 'desc';
+}
+
+/**
  * Individual prize transaction record (UI shape consumed by the page/components).
  *
  * NOTE (Equoria-i3l23): this is the FRONTEND-facing shape. The real backend
@@ -80,19 +92,45 @@ export interface BackendPrizeHistoryRow {
   claimedAt?: string;
 }
 
+/** The player's whole career, the same figures Profile shows. No filter changes it. */
+export interface PrizeHistorySummary {
+  totalCompetitions: number;
+  totalWins: number;
+  /** Percent, 0 to 100. */
+  winRate: number;
+  totalPrizeMoney: number;
+}
+
 /**
  * Object shape the real backend wraps the rows in (after the api-client
- * unwraps the outer `{ success, data }` envelope). The page consumes the
- * mapped `prizeHistory`; `pagination` is currently unused by the page.
+ * unwraps the outer `{ success, data }` envelope). `pagination.total` counts the
+ * results the filters match; `summary` and `filterOptions` cover the whole
+ * career (Equoria-qwq3t).
  */
 export interface BackendPrizeHistoryResponse {
   prizeHistory: BackendPrizeHistoryRow[];
-  pagination?: {
+  pagination: {
     total: number;
     limit: number;
     offset: number;
     hasMore: boolean;
   };
+  summary: PrizeHistorySummary;
+  filterOptions: {
+    horses: Array<{ id: number; name: string }>;
+    disciplines: string[];
+  };
+}
+
+/** One page of prize history, as the page consumes it. */
+export interface PrizeHistory {
+  transactions: PrizeTransaction[];
+  /** How many results the filters match; null while a new filter is loading. */
+  total: number | null;
+  summary: PrizeHistorySummary;
+  /** Every horse and discipline of the career, for the drop-downs. */
+  horses: Array<{ id: number; name: string }>;
+  disciplines: string[];
 }
 
 /**
@@ -149,53 +187,42 @@ export interface PrizeApiError {
 }
 
 /**
- * Fetch user's prize transaction history with optional filters
- *
- * Returns all prize transactions for a user, optionally filtered
- * by date range, horse, or discipline.
- *
- * @param userId - User ID to fetch history for
- * @param filters - Optional filter criteria
- * @returns Promise<PrizeTransaction[]> - List of prize transactions
+ * Fetch one page of a user's prize history, with the count, the career's figures
+ * and the drop-down lists that go with it.
  *
  * @example
- * const transactions = await fetchPrizeHistory('user-uuid');
- * console.log(`Total transactions: ${transactions.length}`);
- *
- * @example
- * // With filters
- * const recent = await fetchPrizeHistory('user-uuid', { dateRange: '30days' });
+ * const { transactions, total } = await fetchPrizeHistory('user-uuid', {
+ *   dateRange: '30days',
+ *   offset: 20,
+ * });
  */
 export async function fetchPrizeHistory(
   userId: string,
-  filters?: TransactionFilters
-): Promise<PrizeTransaction[]> {
+  query: PrizeHistoryQuery = {}
+): Promise<PrizeHistory> {
   const params = new URLSearchParams();
-
-  if (filters?.dateRange) {
-    params.append('dateRange', filters.dateRange);
+  for (const [name, value] of Object.entries(query)) {
+    if (value !== undefined && value !== '') {
+      params.append(name, String(value));
+    }
   }
-  if (filters?.horseId !== undefined) {
-    params.append('horseId', filters.horseId.toString());
-  }
-  if (filters?.discipline) {
-    params.append('discipline', filters.discipline);
-  }
-
   const queryString = params.toString() ? `?${params.toString()}` : '';
 
   // The api-client unwraps the outer `{ success, data }` envelope, so this
-  // resolves to the backend's inner `data`: an OBJECT
-  // `{ prizeHistory: BackendPrizeHistoryRow[], pagination }` — NOT a bare array
-  // (Equoria-i3l23). Unwrap `.prizeHistory` and map each real row into the UI
-  // `PrizeTransaction` shape the page/components consume. A defensive `?? []`
-  // covers an unexpected/empty payload so the page shows an honest empty state
-  // rather than throwing.
-  const response = await apiClient.get<BackendPrizeHistoryResponse>(
-    `/api/v1/users/${userId}/prize-history${queryString}`
-  );
+  // resolves to the backend's inner `data` object, whose rows are mapped into
+  // the UI `PrizeTransaction` shape (Equoria-i3l23).
+  const { prizeHistory, pagination, summary, filterOptions } =
+    await apiClient.get<BackendPrizeHistoryResponse>(
+      `/api/v1/users/${userId}/prize-history${queryString}`
+    );
 
-  return (response?.prizeHistory ?? []).map(mapBackendRowToTransaction);
+  return {
+    transactions: prizeHistory.map(mapBackendRowToTransaction),
+    total: pagination.total,
+    summary,
+    horses: filterOptions.horses,
+    disciplines: filterOptions.disciplines,
+  };
 }
 
 // fetchHorsePrizeSummary went with GET /horses/:id/prize-summary (owner ruling q151,

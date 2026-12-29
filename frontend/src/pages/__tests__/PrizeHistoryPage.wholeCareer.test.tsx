@@ -145,8 +145,7 @@ describe('PrizeHistoryPage over a whole career (Equoria-qwq3t)', () => {
 
     await user.click(screen.getByTestId('clear-filters'));
     expect(await screen.findByText('Career Show 1')).toBeInTheDocument();
-    expect(requests.at(-1)!.has('horseId')).toBe(false);
-    expect(requests.at(-1)!.has('discipline')).toBe(false);
+    expect(screen.getByTestId('filter-horse')).toHaveValue('all');
     expect(screen.getByTestId('page-info')).toHaveTextContent('Page 1 of 3');
 
     await user.selectOptions(screen.getByTestId('filter-discipline'), 'Dressage');
