@@ -389,6 +389,40 @@ test.describe('Every Quick Actions button can be reached on a phone (Equoria-3cj
     }
   }
 
+  // It used to grow for 150 ms after its words changed, moving the row under a
+  // press or a scroll (Equoria-pwpoj).
+  test('the cooldown button has its full width the moment its words change', async ({
+    page,
+    horses,
+  }) => {
+    // The real answer, held back only until the page is being watched.
+    let release!: () => void;
+    const released = new Promise<void>((done) => (release = done));
+    await page.route('**/api/v1/training/status/*', async (route) => {
+      await released;
+      await route.continue();
+    });
+    await open(page, horses.restingId, 320, 16);
+    const train = page.getByTestId('action-train');
+    await expect(train).not.toContainText('Can train');
+
+    const watch = await train.evaluateHandle((button) => ({
+      widths: new Promise<{ first: number; settled: number }>((done) => {
+        const width = () => button.getBoundingClientRect().width;
+        new MutationObserver(async (_changes, observer) => {
+          if (!button.textContent!.includes('Can train')) return;
+          observer.disconnect();
+          const first = width();
+          await Promise.allSettled(button.getAnimations().map((running) => running.finished));
+          done({ first, settled: width() });
+        }).observe(button, { childList: true, characterData: true, subtree: true });
+      }),
+    }));
+    release();
+    const { first, settled } = await watch.evaluate(({ widths }) => widths);
+    expect(first).toBe(settled);
+  });
+
   test("on a computer a foal's activities open by Groom Horse", async ({ page, horses }) => {
     await open(page, horses.foalId, 1280, 16);
     const press = page.getByTestId('action-groom-horse');

@@ -166,7 +166,11 @@ test('the steward address matches an unknown address during an outage and for a 
 }) => {
   await observeCommittedQueryErrors(page);
   const notFound = page.getByTestId('not-found-page');
+  // This page looks the same before its own profile read is answered. Left
+  // unanswered, that 200 would arrive below and pass for the steward page's.
+  const signedIn = page.waitForResponse(profile);
   await page.goto('/unknown-renewal-test-address');
+  await signedIn;
   await expect(notFound).toBeVisible();
   const unknown = await notFound.innerHTML();
 
