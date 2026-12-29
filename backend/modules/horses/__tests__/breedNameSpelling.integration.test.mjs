@@ -35,6 +35,7 @@ describe('the one rule for a breed name in another spelling', () => {
         '20261228150000_breed_gene_move_is_complete',
         '20261228160000_breed_white_patterns_part_two',
         '20261228210000_ruled_breed_genes_are_complete',
+        '20261229120000_breed_white_patterns_part_three',
       ]),
     );
     const rule = foldBreedNameSql?.('"names"."name"') ?? 'the seed command has no rule in SQL';

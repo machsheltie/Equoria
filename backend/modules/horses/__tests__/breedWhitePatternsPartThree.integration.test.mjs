@@ -16,6 +16,7 @@ import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculatePhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { loadBreedSourceRows, syncBreedGeneticProfiles } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { breedsAddedBefore } from './breedMigrationCorrections.mjs';
 import { readBreed } from './coatStreamSuite.mjs';
 import { whitePatternPartThree } from './breedWhitePatternsContract.mjs';
@@ -272,5 +273,114 @@ describe('the white pattern genes, part three, in the real database (Equoria-bbx
       expect(message).toContain(`UPDATE "breeds" SET "name" = '${name}' WHERE "id" = 7;`);
       expect(after).toEqual(before);
     });
+  });
+
+  describe('a breed stored under another spelling, in the real tables', () => {
+    // As in the check before it: the seed command and the migration must agree on what is the same name.
+    const sync = async tx => {
+      const files = await loadBreedSourceRows();
+      return syncBreedGeneticProfiles(tx, {
+        profiles: new Map([...files].map(([name, row]) => [name, row.profile])),
+        defaultTraits: new Map([...files].map(([name, row]) => [name, row.defaultTrait])),
+        apply: true,
+        insertMissing: true,
+      });
+    };
+    /** The message of a stopped deploy, or null; a stop leaves the rows as a failed deploy would. */
+    const stopMessage = async tx => {
+      await tx.$executeRaw`SAVEPOINT "beforePartThree"`;
+      try {
+        await tx.$executeRawUnsafe(sqlOf(partThree));
+        return null;
+      } catch (error) {
+        await tx.$executeRaw`ROLLBACK TO SAVEPOINT "beforePartThree"`;
+        return error.message;
+      }
+    };
+    const undone = work =>
+      expect(
+        prisma.$transaction(
+          async tx => {
+            await work(tx);
+            throw new RollBack();
+          },
+          { timeout: 60000 },
+        ),
+      ).rejects.toThrow(RollBack);
+
+    it.each([
+      ['Arabian', '\u2003Arabian'],
+      ['Thoroughbred', '\ufeffThoroughbred\u200b'],
+      ['Dutch Warmblood', 'Dutch\u00a0Warmblood'],
+      ['Gypsy horse', 'Gypsy  Horse '],
+    ])('stops when %s is stored as "%s", and its printed steps end the stop', async (name, stored) => {
+      const { id } = rows.get(name);
+      await undone(async tx => {
+        await tx.breed.update({
+          where: { id },
+          data: { name: stored, breedGeneticProfile: profileAt(name, 'before') },
+        });
+        const versions = await rowVersions(tx);
+        const message = await stopMessage(tx);
+        expect(message).toContain(
+          `seed files. ${name}: no breed has this name, but row ${id} is named '${stored}'. To repair: first rename`,
+        );
+        expect(await rowVersions(tx)).toBe(versions);
+        // The seed command alone does not help: it will not add a second breed of nearly the same name.
+        expect((await sync(tx)).nearDuplicates).toEqual([{ file: name, db: stored }]);
+
+        await tx.$executeRawUnsafe(message.match(/UPDATE "breeds" SET "name" = .*? WHERE "id" = \d+;/)[0]);
+        expect((await sync(tx)).nearDuplicates).toEqual([]);
+        expect(await stopMessage(tx)).toBeNull();
+        const renamed = await tx.breed.findUnique({ where: { id } });
+        expect(renamed.name).toBe(name);
+        expect(renamed.breedGeneticProfile).toEqual(seeds.get(name).profile);
+      });
+    });
+
+    it.each(breedNames)(
+      'stops when %s is stored and a second spelling too; the printed steps move its horse and end the stop',
+      async name => {
+        const { id: keptId } = rows.get(name);
+        const stored = `${name.toUpperCase()}\u2003`;
+        await undone(async tx => {
+          for (const row of rows.values()) {
+            await tx.breed.update({
+              where: { id: row.id },
+              data: { breedGeneticProfile: profileAt(row.name, 'before') },
+            });
+          }
+          const extra = await tx.breed.create({
+            data: { name: stored, breedGeneticProfile: profileAt(name, 'before') },
+          });
+          const { id: horseId } = await createTestHorse(tx, {
+            name: 'bbxnj second spelling',
+            sex: 'Mare',
+            dateOfBirth: new Date('2020-01-01'),
+            breedId: extra.id,
+          });
+          const versions = await rowVersions(tx);
+          const message = await stopMessage(tx);
+          expect(message).toContain(
+            `seed files. ${name}: the breed is also stored under another spelling: row ${extra.id} is named '${stored}'. To repair: first move`,
+          );
+          expect(message).not.toContain('SET "name"');
+          expect(message).toContain(`--rolled-back ${partThree};`);
+          expect(await rowVersions(tx)).toBe(versions);
+
+          const [, printed] = message.match(/BEGIN; (.*?) COMMIT;/);
+          for (const step of printed.match(/[^;]+;/g)) {
+            await tx.$executeRawUnsafe(step);
+          }
+          expect(await stopMessage(tx)).toBeNull();
+          expect((await tx.horse.findUnique({ where: { id: horseId } })).breedId).toBe(keptId);
+          expect(await tx.breed.findUnique({ where: { id: extra.id } })).toBeNull();
+          for (const row of rows.values()) {
+            const { breedGeneticProfile } = await tx.breed.findUnique({ where: { id: row.id } });
+            expect(breedGeneticProfile).toEqual(seeds.get(row.name).profile);
+          }
+        });
+      },
+    );
   });
 });
