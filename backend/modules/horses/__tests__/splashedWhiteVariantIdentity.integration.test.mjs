@@ -116,7 +116,10 @@ describe('stored genotype to genome and back', () => {
   it('a splash of unknown type stays unknown, and is given no number', () => {
     expectRoundTrip('SW/n', [unknownCall(1)]);
     expectRoundTrip('SW/SW', [unknownCall(2)]);
-    expectRoundTrip('SW/SW3', [unknownCall(1), call('SW3', 1)]);
+    const mixed = fromLegacyColorGenotype(genes('SW/SW3')).genome;
+    expect(splashCalls(mixed)).toEqual([call('SW3', 1), unknownCall(1)].sort());
+    expect(toLegacyColorGenotype(mixed).genotype[locus].split('/').sort()).toEqual(['SW', 'SW3']);
+    expect(projectLegacyColorGenotype(mixed).colorGenotype[locus]).toBe('SW/SW3');
   });
 
   // No breed rules: five of the ten variants are on no breed's list today.
@@ -216,7 +219,11 @@ async function foal({ sire, dam, rng }) {
       pregnancyFeedingsByTier: {},
     },
   });
-  return createFoalFromPregnancy({ damId: mother.id, options: { rng: rng(), sex: 'Filly' } });
+  const birth = await createFoalFromPregnancy({
+    damId: mother.id,
+    options: { rng: rng(), sex: 'Filly' },
+  });
+  return birth.foal;
 }
 
 const get = (who, path) => request(app).get(path).set('Authorization', `Bearer ${who.token}`).set('Origin', origin);
