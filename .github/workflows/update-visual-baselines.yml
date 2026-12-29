@@ -10,6 +10,8 @@ name: 'Update Visual Baselines'
 #   Optionally override `spec` to target a different spec file.
 
 on:
+  push:
+    branches: ['shots/li9s4.2-r6-**']
   workflow_dispatch:
     inputs:
       spec:
@@ -18,7 +20,7 @@ on:
         default: 'tests/e2e/glass-panel-surface.spec.ts'
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   NODE_VERSION: '22.x'
@@ -39,10 +41,20 @@ env:
   # PORT from the playwright.config.ts webServer command; the seed step has no
   # such wrapper, so the value has to come from here. 3001 matches webServer.
   PORT: '3001'
+  E2E_SHOTS_DIR: 'shots'
+  E2E_RATE_LIMIT_MAX: '100000'
+  PWTEST_SHARD_WEIGHTS: '18:32:25:25'
 
 jobs:
   update-baselines:
-    name: 'Generate Linux/chromium Baselines'
+    name: 'Browser: ${{ matrix.part }}'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: chromium
+          - part: firefox
+          - part: webkit
     # Pinned: playwright install --with-deps has no apt package list for Ubuntu 26.04 (ubuntu-latest since 2026-12). Equoria-7w069
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -66,11 +78,7 @@ jobs:
       - name: 'Checkout'
         uses: actions/checkout@v6
         with:
-          # Use a PAT from an admin account so the final git push can bypass the
-          # 24 required-status-checks branch protection rules (enforce_admins:false).
-          # GITHUB_TOKEN is the actions bot (not an admin) and gets rejected.
-          # Create BASELINE_PUSH_PAT as a repo secret: classic PAT with repo scope.
-          token: ${{ secrets.BASELINE_PUSH_PAT || github.token }}
+          persist-credentials: false
 
       - name: 'Setup Node.js'
         uses: actions/setup-node@v6
@@ -117,56 +125,21 @@ jobs:
             ${{ runner.os }}-playwright-
 
       - name: 'Install Playwright Browsers (chromium only)'
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium ${{ matrix.part }}
 
-      - name: 'Remove test.fixme markers for baseline generation'
-        # test.fixme() causes Playwright to skip the test body entirely — no
-        # screenshot is ever taken, so --update-snapshots produces nothing.
-        # Temporarily promote fixme → test so the screenshot body runs and
-        # generates the PNG baselines.  The spec is committed in the next step
-        # so the markers stay removed in the repo (they were only there because
-        # baselines didn't exist yet).
+      - name: 'Run the specs'
         run: |
-          SPEC="${{ github.event.inputs.spec || 'tests/e2e/glass-panel-surface.spec.ts' }}"
-          sed -i 's/test\.fixme(/test(/g' "$SPEC"
-          echo "Removed test.fixme markers from $SPEC"
-          grep -n "test\.fixme" "$SPEC" || echo "(no remaining test.fixme markers)"
-
-      - name: 'Generate Screenshot Baselines'
-        # CI=true makes webServer start fresh servers (reuseExistingServer:false)
-        # and sets workers:1, retries:2.
-        run: |
-          npx playwright test "${{ github.event.inputs.spec || 'tests/e2e/glass-panel-surface.spec.ts' }}" \
-            --update-snapshots \
-            --project=chromium
+          mkdir -p shots
+          npx playwright test tests/e2e/staff-premium-tokens.spec.ts tests/e2e/live-updates-session-end.spec.ts --project=${{ matrix.part }}
         env:
           CI: 'true'
+          BASE_URL: 'http://localhost:3000'
 
-      - name: 'Commit and Push Baselines'
-        env:
-          # Disable Husky so lint-staged does not run during git commit and
-          # leave the working tree dirty (which breaks git pull --rebase).
-          HUSKY: '0'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-
-          SPEC="${{ github.event.inputs.spec || 'tests/e2e/glass-panel-surface.spec.ts' }}"
-          SPEC_SHORT=$(basename "$SPEC" .spec.ts)
-
-          # Stage snapshot directories (new .png files + any updates)
-          # Use --ignore-errors so the command doesn't fail if a glob expands to nothing
-          git add -- tests/e2e/*-snapshots/ 2>/dev/null || true
-          # Also stage the spec (test.fixme markers have been removed)
-          git add -- "$SPEC"
-
-          if git diff --staged --quiet; then
-            echo "No new or changed baselines — snapshots already up to date."
-          else
-            git commit -m "chore(e2e): generate Linux/chromium baselines + remove test.fixme for ${SPEC_SHORT} [skip ci]"
-
-            git pull --rebase --autostash origin master
-            # --no-verify: skip Husky pre-push Jest suite in CI
-            git push --no-verify
-            echo "Baselines committed and pushed."
-          fi
+      - name: 'Upload pictures'
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: li9s4-${{ matrix.part }}
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 3
