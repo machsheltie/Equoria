@@ -77,16 +77,15 @@ export async function collectRiderPayTx(tx, params) {
   const weekKey = riderPayWeekKey(payWeekStart);
   const payWeekEnd = getRiderPayWeekEnd(payWeekStart);
   const riderIds = riders.map(r => r.id);
+  const inThisWeek = {
+    OR: [{ weekKey }, { paymentDate: { gte: payWeekStart, lt: payWeekEnd } }],
+  };
   const held = await lockRidersForPayTx(tx, { userId, riderIds, payWeekStart });
   if (held.length !== riders.length) {
     return { skipped: false, notHeld: true, amount: 0 };
   }
   const paidRows = await tx.riderSalaryPayment.findMany({
-    where: {
-      status: 'paid',
-      riderId: { in: riderIds },
-      OR: [{ weekKey }, { paymentDate: { gte: payWeekStart, lt: payWeekEnd } }],
-    },
+    where: { status: 'paid', riderId: { in: riderIds }, ...inThisWeek },
     select: { riderId: true },
   });
   const paidIds = new Set(paidRows.map(row => row.riderId));
@@ -131,6 +130,18 @@ export async function collectRiderPayTx(tx, params) {
       data: { status: riderArrearsSettledStatus },
     });
   }
+  // Equoria-10snx: the week-end settlement may have written THIS week down as owed while the press
+  // waited for its locks. This debit pays the week, so that row is settled with it: left owed, the
+  // next press would charge the week again. As for grooms (Equoria-lhoah).
+  await tx.riderSalaryPayment.updateMany({
+    where: {
+      userId,
+      status: riderArrearsOwedStatus,
+      riderId: { in: unpaid.map(r => r.id) },
+      ...inThisWeek,
+    },
+    data: { status: riderArrearsSettledStatus },
+  });
   await tx.riderSalaryPayment.createMany({
     data: unpaid.map(r => ({
       riderId: r.id,

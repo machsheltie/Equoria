@@ -191,6 +191,8 @@ export async function payRider(userId, riderId, now = new Date(), shownAmount = 
     'alreadyPaid',
     `${riderName(rider)} is already paid for this week.`,
   );
+  // The week of the press, on purpose: one that waits for its locks past the week's end still pays
+  // the week the player pressed for (Equoria-10snx).
   const payWeekStart = getRiderPayWeekStart(now);
   let outcome;
   try {

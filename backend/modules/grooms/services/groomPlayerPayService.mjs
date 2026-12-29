@@ -232,6 +232,8 @@ export async function payGroom(userId, groomId, now = new Date(), shownAmount = 
     'alreadyPaid',
     `${groom.name} is already paid for this week.`,
   );
+  // The week of the press, on purpose: one that waits for its locks past the week's end still pays
+  // the week the player pressed for (Equoria-10snx).
   const { payWeekStart, payWeekEnd, weekKey } = payWeekBounds(now);
   const description = `Groom weekly pay — ${groom.name}`;
 
