@@ -30,8 +30,12 @@ const owedRanks = Prisma.sql`
 
 /**
  * Pay one horse's ranks in one transaction. It locks the players and never the horse: a trainer
- * hire holds its player and then wants the horse. Players are taken in id order, as every payout
- * takes them, and a player deleted in the meantime is left out.
+ * hire holds its player and then wants the horse. A player deleted in the meantime is left out.
+ *
+ * The lock is the one every craft takes, so a craft that has counted the pieces is finished before
+ * more arrive, and what it tells the player is left is true. A horse sold between two ranks owes
+ * two players: they are taken in the order of lockUserRowsTx (COLLATE "C"), as every payment
+ * between two players takes them, so the two never cross.
  *
  * @returns {Promise<Array<{ quantity: number }>>} the rows written now
  */
@@ -44,8 +48,8 @@ function payOneHorse(horseId) {
              (${JSON.stringify(laurelGoldByRank)}::jsonb ->> r."rank")::int, 'prestigeRank',
              'prestige:' || r."horseId" || ':' || r."rank", e."showId", r."horseId"
       FROM ${owedRanks} AND r."horseId" = ${horseId}
-      ORDER BY u."id", r."id"
-      FOR KEY SHARE OF u
+      ORDER BY u."id" COLLATE "C", r."id"
+      FOR NO KEY UPDATE OF u
       ON CONFLICT ("sourceKey") DO NOTHING
       RETURNING "quantity"`,
     { timeout: 30_000, maxWait: 10_000 },
