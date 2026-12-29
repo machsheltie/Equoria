@@ -596,4 +596,16 @@ describe('leaderboardQueryKeys', () => {
     expect(key1).not.toEqual(key2);
     expect(key1).not.toEqual(key3);
   });
+
+  it('keeps Friends boards under the friends key, so any friend change reads them again', () => {
+    expect(leaderboardQueryKeys.friends('player-xp', 'monthly', undefined, 1, 50)).toEqual([
+      'friends',
+      'board',
+      'player-xp',
+      'monthly',
+      undefined,
+      1,
+      50,
+    ]);
+  });
 });

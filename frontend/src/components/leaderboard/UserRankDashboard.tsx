@@ -21,22 +21,9 @@
 import { Trophy, Star } from 'lucide-react';
 import { ErrorState } from '@/components/ui/state';
 import RankSummaryCard, { RankSummaryCardSkeleton } from './RankSummaryCard';
-import type { CategoryRanking as RankSummaryCardCategoryRanking } from './RankSummaryCard';
+import type { CategoryRanking, BestRanking } from '@/types/leaderboard';
 
-/**
- * Re-export CategoryRanking from RankSummaryCard for external use.
- */
-export type CategoryRanking = RankSummaryCardCategoryRanking;
-
-/**
- * Represents a user's best ranking achievement in a category.
- */
-export interface BestRanking {
-  category: string;
-  categoryLabel: string;
-  rank: number;
-  achievement: string;
-}
+export type { CategoryRanking, BestRanking };
 
 /**
  * Props for the UserRankDashboard component.

@@ -21,35 +21,10 @@ import { CrestBadge } from '@/components/crest/CrestBadge';
 import Currency from '@/components/ui/Currency';
 import type { CrestCatalogReady, StoredCrest } from '@/lib/api/crest';
 import RankBadge from './RankBadge';
-import type { LeaderboardCategory } from './LeaderboardCategorySelector';
+import type { LeaderboardCategory, LeaderboardEntryData } from '@/types/leaderboard';
 import './ClubStandings.css';
 
-/**
- * Data shape for a single leaderboard entry, matching the backend API response.
- */
-export interface LeaderboardEntryData {
-  rank: number;
-  horseId?: number;
-  horseName?: string;
-  /** null on a club row, which names no player. */
-  ownerId: string | null;
-  ownerName: string | null;
-  /** Club rows only. */
-  clubId?: number;
-  clubName?: string;
-  clubCategory?: string;
-  memberCount?: number;
-  primaryStat: number;
-  secondaryStats: {
-    level?: number;
-    totalCompetitions?: number;
-    wins?: number;
-    winRate?: number;
-    totalPrizeMoney?: number;
-  };
-  isCurrentUser: boolean;
-  rankChange?: number;
-}
+export type { LeaderboardEntryData };
 
 /**
  * Props for the LeaderboardEntry component.

@@ -2,7 +2,7 @@
  * The words for a figure on a leaderboard (Equoria-yaagy.3): the same on the winners'
  * stand, on the player's rosettes and on the board's rows.
  */
-import type { LeaderboardCategory } from '@/components/leaderboard/LeaderboardCategorySelector';
+import type { LeaderboardCategory } from '@/types/leaderboard';
 
 const grouped = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
 

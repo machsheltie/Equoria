@@ -19,18 +19,9 @@
 
 import { Award } from 'lucide-react';
 import Currency from '@/components/ui/Currency';
+import type { CategoryRanking } from '@/types/leaderboard';
 
-/**
- * Represents a user's ranking in a single leaderboard category.
- */
-export interface CategoryRanking {
-  category: string;
-  categoryLabel: string;
-  rank: number;
-  totalEntries: number;
-  primaryStat: number;
-  statLabel: string;
-}
+export type { CategoryRanking };
 
 /**
  * Props for the RankSummaryCard component.

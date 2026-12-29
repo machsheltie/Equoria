@@ -18,30 +18,10 @@ import { useEffect, useRef } from 'react';
 import { DISCIPLINES } from '../../lib/utils/training-utils';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/game';
 import { Select } from '@/components/ui/form';
+import type { LeaderboardCategory, TimePeriod } from '@/types/leaderboard';
 import './LeaderboardCategorySelector.css';
 
-/**
- * The boards of the leaderboard redesign (Equoria-y3nia, owner rulings q10, q11,
- * q40): four player boards, four horse boards and one board per discipline. The
- * club board ranks clubs by their members' wins (Q-DESK-883 B, Equoria-1dhvv).
- */
-export type LeaderboardCategory =
-  | 'player-xp'
-  | 'player-earnings'
-  | 'player-wins'
-  | 'player-win-rate'
-  | 'horse-points'
-  | 'horse-earnings'
-  | 'horse-wins'
-  | 'horse-win-rate'
-  | 'discipline'
-  | 'club-wins';
-
-/**
- * The two periods every board has: counted over the whole game, or over the
- * current game month (Eastern time).
- */
-export type TimePeriod = 'overall' | 'monthly';
+export type { LeaderboardCategory, TimePeriod };
 
 /**
  * Props for the LeaderboardCategorySelector component.

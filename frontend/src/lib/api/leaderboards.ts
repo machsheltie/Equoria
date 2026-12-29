@@ -12,11 +12,13 @@
 
 import { apiClient } from '@/lib/api-client';
 import type {
+  BestRanking,
+  CategoryRanking,
   LeaderboardCategory,
+  LeaderboardEntryData,
+  LeaderboardScope,
   TimePeriod,
-} from '@/components/leaderboard/LeaderboardCategorySelector';
-import type { LeaderboardEntryData } from '@/components/leaderboard/LeaderboardEntry';
-import type { CategoryRanking, BestRanking } from '@/components/leaderboard/UserRankDashboard';
+} from '@/types/leaderboard';
 
 /** One of the viewer's own clubs and its place on the whole club board. */
 export interface YourClubStanding {
@@ -38,6 +40,8 @@ export interface LeaderboardResponse {
   totalEntries?: number;
   /** The club board only: the viewer's clubs, those with a win first. */
   yourClubs?: YourClubStanding[];
+  /** The Friends view only: how many friends the viewer has now. */
+  friendCount?: number;
   /** Legacy shape — kept for backwards compatibility */
   leaderboard?: LeaderboardEntryData[];
   pagination?: {
@@ -131,6 +135,8 @@ export const boardNames: Record<LeaderboardCategory, string> = {
 export interface FetchLeaderboardParams {
   category: LeaderboardCategory;
   period: TimePeriod;
+  /** Friends ranks only the viewer and their friends; the club board refuses it. */
+  scope?: LeaderboardScope;
   discipline?: string;
   page?: number;
   limit?: number;
@@ -173,6 +179,10 @@ export async function fetchLeaderboard(
 
   if (params.limit != null) {
     queryParams.append('limit', params.limit.toString());
+  }
+
+  if (params.scope === 'friends') {
+    queryParams.append('scope', params.scope);
   }
 
   const queryString = queryParams.toString() ? `?${queryParams.toString()}` : '';

@@ -81,6 +81,7 @@ export const leaderboardHandlers = [
     const category = categoryOfBoard.get(params.board as string) ?? (params.board as string);
     const url = new URL(request.url);
     const discipline = url.searchParams.get('discipline');
+    const scope = url.searchParams.get('scope') ?? 'everyone';
     const page = parseInt(url.searchParams.get('page') || '1', 10);
     const limit = parseInt(url.searchParams.get('limit') || '50', 10);
 
@@ -92,6 +93,14 @@ export const leaderboardHandlers = [
       );
     }
 
+    // As the server does: two scopes, and no Friends view of the club board
+    if (
+      !['everyone', 'friends'].includes(scope) ||
+      (scope === 'friends' && category === 'club-wins')
+    ) {
+      return HttpResponse.json({ success: false, message: 'Unknown scope' }, { status: 400 });
+    }
+
     // Discipline category requires discipline param
     if (category === 'discipline' && !discipline) {
       return HttpResponse.json(
@@ -101,10 +110,12 @@ export const leaderboardHandlers = [
     }
 
     // Generate entries from fixtures
-    const allEntries = getLeaderboardEntries(
+    const everyone = getLeaderboardEntries(
       category as LeaderboardCategory,
       discipline || undefined
     );
+    // Friends: the first three stand for the viewer and two friends.
+    const allEntries = scope === 'friends' ? everyone.slice(0, 3) : everyone;
 
     // Pagination
     const totalEntries = allEntries.length;
@@ -123,6 +134,7 @@ export const leaderboardHandlers = [
         currentPage: page,
         totalPages,
         totalEntries,
+        ...(scope === 'friends' && { friendCount: 2 }),
         ...(category === 'club-wins' && {
           yourClubs: allEntries
             .filter((entry) => entry.isCurrentUser)

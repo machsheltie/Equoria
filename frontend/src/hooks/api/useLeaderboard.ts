@@ -35,10 +35,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchLeaderboard, LeaderboardResponse } from '@/lib/api/leaderboards';
 import type { ApiError } from '@/lib/api-client';
-import type {
-  LeaderboardCategory,
-  TimePeriod,
-} from '@/components/leaderboard/LeaderboardCategorySelector';
+import type { LeaderboardCategory, LeaderboardScope, TimePeriod } from '@/types/leaderboard';
 
 /**
  * Parameters for the useLeaderboard hook.
@@ -46,6 +43,7 @@ import type {
 export interface UseLeaderboardParams {
   category: LeaderboardCategory;
   period: TimePeriod;
+  scope?: LeaderboardScope;
   discipline?: string;
   page?: number;
   limit?: number;
@@ -58,6 +56,8 @@ export interface UseLeaderboardParams {
  * Structure:
  * - all: ['leaderboards'] - Base key for all leaderboard queries
  * - list: ['leaderboards', category, period, discipline, page, limit] - Specific leaderboard query
+ * - friends: ['friends', 'board', ...] - The same board among friends. Every friend change reads
+ *   ['friends'] again (useFriends, usePlayerBlocks, useEventStream), and these boards with it.
  *
  * Used for:
  * - Cache management
@@ -73,6 +73,13 @@ export const leaderboardQueryKeys = {
     page?: number,
     limit?: number
   ) => ['leaderboards', category, period, discipline, page, limit] as const,
+  friends: (
+    category: LeaderboardCategory,
+    period: TimePeriod,
+    discipline?: string,
+    page?: number,
+    limit?: number
+  ) => ['friends', 'board', category, period, discipline, page, limit] as const,
 };
 
 /**
@@ -82,27 +89,31 @@ export const leaderboardQueryKeys = {
  * @returns Query result with data, loading states, error, and refetch function
  *
  * Query Options:
- * - queryKey: ['leaderboards', category, period, discipline, page, limit]
+ * - queryKey: ['leaderboards', category, period, discipline, page, limit], or the friends key
  * - enabled: Controlled by params.enabled (default true)
- * - staleTime: 5 minutes - leaderboards do not change frequently (none for club-wins)
+ * - staleTime: 5 minutes - leaderboards do not change frequently (none for club-wins and Friends)
  * - gcTime: 10 minutes - cache retained after unmount
  */
 export function useLeaderboard(params: UseLeaderboardParams) {
-  const { category, period, discipline, page = 1, limit = 50, enabled = true } = params;
+  const { category, period, scope, discipline, page = 1, limit = 50, enabled = true } = params;
+  const amongFriends = scope === 'friends';
+  const boardKey = amongFriends ? leaderboardQueryKeys.friends : leaderboardQueryKeys.list;
 
   return useQuery<LeaderboardResponse, ApiError>({
-    queryKey: leaderboardQueryKeys.list(category, period, discipline, page, limit),
+    queryKey: boardKey(category, period, discipline, page, limit),
     queryFn: () =>
       fetchLeaderboard({
         category,
         period,
+        scope,
         discipline,
         page,
         limit,
       }),
     // The club board's reply also says which clubs the viewer is in today, so it is
     // read again each time the board is opened: a club just joined or left shows.
-    staleTime: category === 'club-wins' ? 0 : 5 * 60 * 1000, // 5 minutes
+    // A Friends board too: a friend who removes the viewer sends no notice of it.
+    staleTime: category === 'club-wins' || amongFriends ? 0 : 5 * 60 * 1000, // 5 minutes
     gcTime: 10 * 60 * 1000, // 10 minutes
     refetchOnWindowFocus: false,
     enabled,

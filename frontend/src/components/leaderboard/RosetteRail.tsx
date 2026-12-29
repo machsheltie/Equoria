@@ -7,9 +7,8 @@ import { useId } from 'react';
 import { LoadingRegion } from '@/components/ui/state';
 import { boardNames } from '@/lib/api/leaderboards';
 import { formatBoardFigure } from '@/lib/leaderboardFigures';
-import type { LeaderboardCategory } from './LeaderboardCategorySelector';
 import Rosette, { type RosetteMetal } from './Rosette';
-import type { CategoryRanking } from './UserRankDashboard';
+import type { CategoryRanking, LeaderboardCategory } from '@/types/leaderboard';
 import './standings.css';
 import './rosetteRail.css';
 

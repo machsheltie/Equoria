@@ -4,7 +4,7 @@
  * A player in no club gets nothing.
  */
 import type { YourClubStanding } from '@/lib/api/leaderboards';
-import type { TimePeriod } from './LeaderboardCategorySelector';
+import type { TimePeriod } from '@/types/leaderboard';
 import './ClubStandings.css';
 
 /** A player in many clubs sees the first five. */

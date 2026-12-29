@@ -28,6 +28,8 @@ export interface FriendsWanted {
   friends?: string[];
   received?: string[];
   sent?: string[];
+  /** The XP each of them has, for a place on the XP board. */
+  xp?: number;
 }
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
@@ -35,7 +37,7 @@ const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
 /** Makes a player for every name and fills `userId`'s lists. Returns a function that removes them. */
 export async function fillFriendLists(
   userId: string,
-  { friends = [], received = [], sent = [] }: FriendsWanted
+  { friends = [], received = [], sent = [], xp = 0 }: FriendsWanted
 ): Promise<() => Promise<void>> {
   const prisma = (await loadE2ePrisma()) as PrismaSubset;
   const lists = [
@@ -52,6 +54,7 @@ export async function fillFriendLists(
       password: 'cannot-sign-in',
       firstName: 'E2E',
       lastName: 'Friend',
+      xp,
     })),
   });
   await prisma.friendship.createMany({

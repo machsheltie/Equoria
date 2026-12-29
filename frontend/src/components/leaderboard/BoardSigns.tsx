@@ -7,7 +7,7 @@
 import { useEffect, useId, useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import { Select } from '@/components/ui/form';
 import { DISCIPLINES } from '@/lib/utils/training-utils';
-import type { LeaderboardCategory } from './LeaderboardCategorySelector';
+import type { LeaderboardCategory } from '@/types/leaderboard';
 import './standings.css';
 import './boardSigns.css';
 

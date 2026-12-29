@@ -35,6 +35,22 @@ import { server } from '../../../test/msw/server';
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 describe('fetchLeaderboard', () => {
+  it('sends a scope only for Friends (Equoria-korit.3)', async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get(`${base}/api/v1/leaderboards/boards/playerXp`, ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return HttpResponse.json({ data: { entries: [], currentPage: 1, totalPages: 0 } });
+      })
+    );
+
+    await fetchLeaderboard({ category: 'player-xp', period: 'overall' });
+    await fetchLeaderboard({ category: 'player-xp', period: 'overall', scope: 'everyone' });
+    await fetchLeaderboard({ category: 'player-xp', period: 'overall', scope: 'friends' });
+
+    expect(asked).toEqual(['?period=overall', '?period=overall', '?period=overall&scope=friends']);
+  });
+
   // Test 1: Constructs correct URL with all parameters
   it('should construct the correct URL with category, period, discipline, page, and limit', async () => {
     const mockResponse = {
