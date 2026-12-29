@@ -139,36 +139,42 @@ interface Case {
   list: () => React.ReactElement;
   pressed: () => Promise<HTMLElement>;
   other: () => Promise<HTMLElement>;
+  /** What the status line says when the first press's person has joined. */
+  news: string;
 }
 
 const cases: Case[] = [
   {
     kind: 'new groom, then another new groom',
+    news: 'Ada Fisher has joined your grooms.',
     list: () => <GroomList />,
     pressed: () => offerButton('Ada'),
     other: () => offerButton('Bea'),
   },
   {
     kind: 'new groom, then a groom back for hire',
+    news: 'Ada Fisher has joined your grooms.',
     list: () => <GroomList />,
     pressed: () => offerButton('Ada'),
     other: () => poolButton('groom', 77),
   },
   {
     kind: 'groom back for hire, then a new groom',
+    news: 'Abel has joined your grooms.',
     list: () => <GroomList />,
     pressed: () => poolButton('groom', 76),
     other: () => offerButton('Bea'),
   },
   {
     kind: 'rider, then another rider',
+    news: 'Cora has joined your riders.',
     list: () => <RiderList />,
     pressed: () => poolButton('rider', 41),
     other: () => poolButton('rider', 42),
   },
 ];
 
-describe.each(cases)('Hiring a $kind (Equoria-4ixyu.2)', ({ list, pressed, other }) => {
+describe.each(cases)('Hiring a $kind (Equoria-4ixyu.2)', ({ list, pressed, other, news }) => {
   it.each(['the same button twice', 'both buttons'])(
     '%s in one tick sends one hire',
     async (which) => {
@@ -182,7 +188,7 @@ describe.each(cases)('Hiring a $kind (Equoria-4ixyu.2)', ({ list, pressed, other
       expect(posts()).toBe(1);
       answer();
       // The first press's answer is the one shown.
-      expect(await screen.findByText(/^Joined your/)).toBeInTheDocument();
+      expect(await screen.findByText(news)).toBeInTheDocument();
       await waitFor(() => expect(qc.isMutating()).toBe(0));
       expect(posts()).toBe(1);
     }

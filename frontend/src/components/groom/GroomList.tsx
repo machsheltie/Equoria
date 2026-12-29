@@ -258,8 +258,20 @@ const GroomList: React.FC<GroomListProps> = ({
   // sends force:false; a paid one sends force:true. Old contract: a paid
   // refresh opened a confirmation dialog first.
   const isFreeRefresh = Boolean(marketplaceData?.canRefreshFree);
-  const handleRefresh = () => {
+  // The browser drops the keyboard's place when the pressed button is switched off; it gets it
+  // back when the refresh is over (Equoria-4ixyu.2).
+  const pressedRefresh = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    const button = pressedRefresh.current;
+    if (refreshing || !button) return;
+    pressedRefresh.current = null;
+    // Never take it from something the player has moved to since.
+    if (document.activeElement === document.body) button.focus({ preventScroll: true });
+  }, [refreshing]);
+
+  const handleRefresh = (event: React.MouseEvent<HTMLButtonElement>) => {
     if (running(groomKeys.refresh())) return;
+    pressedRefresh.current = event.currentTarget;
     clearAttempt();
     refreshMutation.mutate(!isFreeRefresh);
   };
@@ -395,9 +407,8 @@ const GroomList: React.FC<GroomListProps> = ({
           data-testid="refresh-button"
           variant="secondary"
           onClick={handleRefresh}
-          // aria-disabled, so the pressed button keeps the keyboard (Equoria-4ixyu.2).
-          aria-disabled={refreshing || undefined}
-          className="returning-staff__refresh-button mt-4 lg:mt-0"
+          disabled={refreshing}
+          className="mt-4 lg:mt-0"
         >
           <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
           {refreshLabel}
@@ -505,11 +516,7 @@ const GroomList: React.FC<GroomListProps> = ({
             <p className="text-[var(--text-secondary)] mb-6">
               Try refreshing the marketplace to see new grooms
             </p>
-            <Button
-              onClick={handleRefresh}
-              aria-disabled={refreshing || undefined}
-              className="returning-staff__refresh-button"
-            >
+            <Button onClick={handleRefresh} disabled={refreshing}>
               {refreshLabel}
             </Button>
           </Surface>

@@ -107,21 +107,31 @@ describe('GroomList and two presses on Refresh before a redraw (Equoria-4ixyu.2)
     expect(posts()).toBe(1);
   });
 
-  it('the pressed button keeps the keyboard while the refresh runs and when it is refused', async () => {
-    const { answer } = holdFirst(refused);
+  // A browser takes the keyboard off a button as it is switched off; jsdom does not, so the
+  // test does it by hand. The button stays `disabled`, as StaffHire.reload requires.
+  const dropKeyboard = () => {
+    const elsewhere = document.body.appendChild(document.createElement('input'));
+    elsewhere.focus();
+    elsewhere.remove();
+  };
+
+  it.each([
+    ['success', refreshed],
+    ['a refusal', refused],
+  ])('the pressed button has the keyboard again after %s', async (_ending, first) => {
+    const { answer } = holdFirst(first);
     const qc = newClient();
     open(qc);
     const button = await refreshButton();
     button.focus();
     pressAtOnce(button);
-    await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'true'));
-    expect(button).not.toHaveAttribute('disabled');
-    expect(button).toHaveFocus();
+    await waitFor(() => expect(button).toBeDisabled());
+    dropKeyboard();
+    expect(document.body).toHaveFocus();
 
     answer();
-    expect(await screen.findByTestId('refresh-error')).toBeInTheDocument();
-    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'));
-    expect(button).toHaveFocus();
+    await waitFor(() => expect(qc.isMutating()).toBe(0));
+    await waitFor(() => expect(button).toHaveFocus());
   });
 
   it('the button under an empty list sends one refresh too', async () => {
@@ -151,8 +161,7 @@ describe('GroomList and two presses on Refresh before a redraw (Equoria-4ixyu.2)
     answer();
     // The cache first: the button may not be drawn busy yet.
     await waitFor(() => expect(qc.isMutating()).toBe(0));
-    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'));
-    expect(button).toBeEnabled();
+    await waitFor(() => expect(button).toBeEnabled());
 
     pressAtOnce(button);
     await waitFor(() => expect(posts()).toBe(2));
@@ -168,14 +177,14 @@ describe('GroomList and two presses on Refresh before a redraw (Equoria-4ixyu.2)
 
     open(qc);
     const button = await refreshButton();
-    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toBeDisabled();
     pressAtOnce(button);
     await settle();
     expect(posts()).toBe(1);
 
     answer();
     await waitFor(() => expect(qc.isMutating()).toBe(0));
-    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'));
+    await waitFor(() => expect(button).toBeEnabled());
     pressAtOnce(button);
     await waitFor(() => expect(posts()).toBe(2));
   });
