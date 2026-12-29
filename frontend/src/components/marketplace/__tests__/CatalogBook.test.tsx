@@ -1,5 +1,5 @@
 /** The Sale Catalog's book: its rows, its pages, and what it says when it has none (Equoria-aqxv4.5). */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -266,6 +266,8 @@ describe('a slow new search', () => {
     await waitFor(() => expect(next).toHaveAttribute('aria-disabled', 'false'));
     expect(go).toHaveAttribute('aria-disabled', 'false');
     expect(screen.getByText('of 3')).toHaveAttribute('aria-busy', 'false');
+    // A page of the search before is no page of this one.
+    expect(pageBox()).toHaveValue('1');
     await user.click(next);
     expect(address()).toBe('?sort=priceAsc&page=2');
   });
@@ -284,6 +286,108 @@ describe('a slow new search', () => {
     expect(address()).toBe('?page=3');
     expect(next).toHaveAttribute('aria-disabled', 'false');
     expect(screen.getByText('of 6,180')).toHaveAttribute('aria-busy', 'false');
+  });
+});
+
+describe('a new search', () => {
+  /** The first read answers at once; every later one waits for `answer`. */
+  const holdLaterReads = () => {
+    let answer = () => undefined as void;
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    answerSearch(async () => {
+      if (asked.length > 1) await answered;
+      return { total: 185389 };
+    });
+    return () => answer();
+  };
+  const horses = () => screen.getByRole('list', { name: 'Horses' });
+
+  type User = ReturnType<typeof userEvent.setup>;
+  it.each<[string, string, (user: User) => Promise<void>]>([
+    [
+      'another order',
+      '',
+      (user) => user.selectOptions(screen.getByRole('combobox', { name: 'Order' }), 'priceAsc'),
+    ],
+    [
+      'Clear',
+      '?sort=priceAsc',
+      (user) => user.click(screen.getByRole('button', { name: 'Clear' })),
+    ],
+    ['a choice', '', (user) => user.click(screen.getByRole('button', { name: 'For sale' }))],
+    [
+      'a filter taken away',
+      '?minAge=3',
+      (user) => user.click(screen.getByRole('button', { name: 'Remove Age from 3' })),
+    ],
+    [
+      'typed words',
+      '',
+      (user) =>
+        user.type(screen.getByRole('textbox', { name: 'Horse name or number' }), 'Storm{Enter}'),
+    ],
+  ])('opens at the top of the list after %s', async (_, query, change) => {
+    const user = userEvent.setup();
+    const answer = holdLaterReads();
+    openCatalog(query);
+    await screen.findByRole('heading', { name: '185,389 horses' });
+    const list = horses();
+    list.scrollTop = 500;
+    await change(user);
+    await waitFor(() => expect(list).toHaveAttribute('aria-busy', 'true'));
+    // The horses on their way out stay where the player left them.
+    expect(list.scrollTop).toBe(500);
+    const held = document.activeElement;
+    answer();
+    await waitFor(() => expect(list).toHaveAttribute('aria-busy', 'false'));
+    expect(horses().scrollTop).toBe(0);
+    expect(document.activeElement).toBe(held);
+  });
+
+  it('opens at the top of the list also when its horses were read before', async () => {
+    const user = userEvent.setup();
+    answerSearch({ total: 185389 });
+    openCatalog('', { retry: false, staleTime: 60_000 });
+    await screen.findByRole('heading', { name: '185,389 horses' });
+    const order = screen.getByRole('combobox', { name: 'Order' });
+    await user.selectOptions(order, 'priceAsc');
+    await waitFor(() => expect(horses()).toHaveAttribute('aria-busy', 'false'));
+    horses().scrollTop = 500;
+    await user.selectOptions(order, 'newest');
+    await waitFor(() => expect(horses().scrollTop).toBe(0));
+    expect(asked).toHaveLength(2);
+  });
+
+  it('does not move the page for a turn that was left for another search', async () => {
+    const user = userEvent.setup();
+    const answer = holdLaterReads();
+    openCatalog();
+    // As on a phone, where the page itself has scrolled past the top of the book.
+    const heading = await screen.findByRole('heading', { name: '185,389 horses' });
+    heading.getBoundingClientRect = () => ({ top: -400 }) as DOMRect;
+    const scrollToHeading = vi.fn();
+    heading.scrollIntoView = scrollToHeading;
+
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Order' }), 'priceAsc');
+    answer();
+    await waitFor(() => expect(horses()).toHaveAttribute('aria-busy', 'false'));
+    expect(scrollToHeading).not.toHaveBeenCalled();
+
+    // A turn inside the search still goes to the top of the book.
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(scrollToHeading).toHaveBeenCalledTimes(1));
+  });
+
+  it('forgets a page number typed and not sent for the search before', async () => {
+    const user = userEvent.setup();
+    answerSearch({ total: 185389 });
+    openCatalog();
+    await screen.findByRole('heading', { name: '185,389 horses' });
+    await user.clear(pageBox());
+    await user.type(pageBox(), '7');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Order' }), 'priceAsc');
+    await waitFor(() => expect(pageBox()).toHaveValue('1'));
   });
 });
 
