@@ -694,3 +694,76 @@ describe('VeterinarianPage reads the horses again after every refusal (Equoria-p
     expect(within(check).getByRole('option', { name: 'Due Mare (Bad)' })).toBeInTheDocument();
   });
 });
+
+describe('VeterinarianPage takes one booking at a time (Equoria-pwx0m)', () => {
+  beforeEach(() => stub());
+
+  /** Holds every booking until `answer` is called; records what was sent. */
+  function holdBookings() {
+    const sent: unknown[] = [];
+    let answer: (_response: Response) => void = () => {};
+    const answered = new Promise<Response>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.post(BOOK, async ({ request }) => {
+        sent.push(await request.json());
+        return (await answered).clone();
+      })
+    );
+    return { sent, answer: (response: Response) => answer(response) };
+  }
+
+  const refused = () =>
+    HttpResponse.json({ success: false, message: 'already', data: null }, { status: 409 });
+
+  it.each([
+    ['health-check', 'genetic-testing', 'That horse has already been vetted.'],
+    ['genetic-testing', 'health-check', 'That horse has already been tested.'],
+  ])(
+    'while %s runs, %s cannot be pressed and the refusal is shown',
+    async (firstId, otherId, words) => {
+      const { sent, answer } = holdBookings();
+      const user = userEvent.setup();
+      renderPage('/vet?horseId=1');
+      const first = await screen.findByTestId(`service-box-${firstId}`);
+      const firstButton = screen.getByTestId(`service-confirm-${firstId}`);
+      const otherButton = screen.getByTestId(`service-confirm-${otherId}`);
+      await user.click(firstButton);
+      await waitFor(() => expect(sent).toHaveLength(1));
+
+      expect(otherButton).toBeDisabled();
+      // Only the booking that runs is shown as running.
+      expect(firstButton).toHaveAttribute('aria-busy', 'true');
+      expect(otherButton).not.toHaveAttribute('aria-busy');
+      await user.click(otherButton);
+      await user.click(firstButton);
+
+      answer(refused());
+      expect(await within(first).findByRole('alert')).toHaveTextContent(words);
+      expect(sent).toHaveLength(1);
+      expect(otherButton).toBeEnabled();
+    }
+  );
+
+  it('the pressed button keeps the keyboard while it runs and after a refusal', async () => {
+    const { sent, answer } = holdBookings();
+    const user = userEvent.setup();
+    renderPage('/vet?horseId=1');
+    const button = await screen.findByTestId('service-confirm-health-check');
+    button.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(sent).toHaveLength(1));
+
+    // A browser takes the focus off a disabled button; jsdom does not, so both are checked.
+    expect(button).not.toHaveAttribute('disabled');
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveFocus();
+    await user.keyboard('{Enter}');
+
+    answer(refused());
+    await screen.findByRole('alert');
+    expect(button).toHaveFocus();
+    expect(sent).toHaveLength(1);
+  });
+});

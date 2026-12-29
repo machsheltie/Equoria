@@ -254,3 +254,43 @@ describe('FarrierPage and a horse of 21 (Equoria-cludh)', () => {
     expect(screen.queryByText('Unable to Load Horses')).not.toBeInTheDocument();
   });
 });
+
+describe('FarrierPage takes one shoeing at a time (Equoria-pwx0m)', () => {
+  // The shoe types are a list with more to come: a second one must not hide the first's refusal.
+  it('while one runs no other can be pressed, the keyboard stays, and the refusal is shown', async () => {
+    stub({ servicesBody: [...services, { ...services[0], id: 'other-shoes', name: 'Other' }] });
+    let posts = 0;
+    let answer: () => void = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.post(SHOE, async () => {
+        posts += 1;
+        await answered;
+        return HttpResponse.json({ success: false, message: 'shod', data: null }, { status: 409 });
+      })
+    );
+    const user = userEvent.setup();
+    renderPage('/farrier?horseId=1');
+    const box = await screen.findByTestId('service-box-basic-shoes');
+    const button = screen.getByTestId('service-confirm-basic-shoes');
+    const other = screen.getByTestId('service-confirm-other-shoes');
+    button.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(posts).toBe(1));
+
+    expect(other).toBeDisabled();
+    expect(button).not.toHaveAttribute('disabled');
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await user.keyboard('{Enter}');
+    await user.click(other);
+
+    answer();
+    expect(await within(box).findByRole('alert')).toHaveTextContent(
+      'Shoeing failed: That horse has already been shod this week.'
+    );
+    expect(posts).toBe(1);
+    expect(other).toBeEnabled();
+  });
+});
