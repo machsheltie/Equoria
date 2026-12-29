@@ -51,7 +51,7 @@ steps. A branch other than `master` is pushed untested, and the hook says so.
 
 | Check                                | Laptop, `.husky/pre-push`                                                                                                                          | GitHub Actions, every push to `master` and every PR                          |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Backend Jest                         | Not run: `master` needs GitHub's passing result for this commit. With `EQUORIA_CHANGED_TESTS=local`: related test files only, serial, capped at 30 | Whole suite, 18 shards (`test.yml` Backend Tests) + Coverage Gate            |
+| Backend Jest                         | Not run: `master` needs GitHub's passing result for this commit. With `EQUORIA_CHANGED_TESTS=local`: related test files only, serial, capped at 30 | Whole suite, 19 shards (`test.yml` Backend Tests) + Coverage Gate            |
 | Frontend Vitest                      | The same; with `local`: 2 workers, capped at 40                                                                                                    | Whole suite with coverage, 7 shards (`test.yml` Frontend Tests)              |
 | ESLint + Prettier                    | Changed backend/frontend files only, CI's rules                                                                                                    | Whole tree (`test.yml` Lint & Format; Doctrine Gate's lint-and-format check) |
 | Typecheck                            | Not run                                                                                                                                            | `tsc` inside the frontend build (`ci-cd.yml` Build Validation)               |
@@ -420,7 +420,7 @@ any shard lands at 25 minutes or more: move a coat boundary from the heaviest sh
 a lighter neighbour first, and add a shard only when the ranges cannot fit. The boundaries
 sit at the first prefix of each range, so a new breed lands in the range its first three
 letters fall in; shards 4, 5, 6 and 7 have the most room
-(Equoria-cecf7 predictions). Eighteen shards run eight at a
+(Equoria-cecf7 predictions). Nineteen shards run eight at a
 time (Equoria-2rtli; two before). The repository is public and the plan allows 20
 concurrent jobs. A push to `master` starts other jobs in this and other workflows: up to
 11 were still running as the shards started (12 gate runs sampled 2026-12-21), plus the fifth,
@@ -435,7 +435,7 @@ To rebalance, change the range starts in the shard patterns of `test.yml`
 (each range ends one prefix before the next one starts), keep shard 18 as the
 last range, and update the same boundaries in `backend/__tests__/ciBackendShards.test.mjs`.
 `check-ci-shard-exclusivity.mjs` proves every suite lands in exactly one shard
-(2,007 Jest files, 18 shards, 0 overlaps, 0 uncovered).
+(2,290 Jest files, 19 shards, 0 overlaps, 0 uncovered).
 
 Equoria-cecf7 (this replaces the shard 2 and 14-18 figures above): gate run 51241924419
 (503af606c) passed with shard 2 at 24.9 minutes and shard 16 at 20.4. Per-file times from its

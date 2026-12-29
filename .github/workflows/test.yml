@@ -383,11 +383,11 @@ jobs:
           # check uses repo-relative paths. Anchor at the root with an optional
           # backend/ so a nested tests/ or modules/ cannot select another job.
           # Shard 1 — tests/ except integration, direct suites in models/,
-          # seed/, scripts/ and eslint-plugins/, plus grooms and users and the aaa–auu sampling
+          # seed/, scripts/ and eslint-plugins/, plus grooms and users and the aaa–arf sampling
           # batch (Equoria-w6a5p: weighted by measured suite time; see docs/devops-cicd.md).
           - shard: 1
             pattern: '^(?:backend/)?(?:tests/(?!integration/)|(?:models|seed|scripts|eslint-plugins)/[^/]+\.test\.mjs$|modules/horses/__tests__/(?=(?:aa[a-z]|a[b-q][a-z]|ar[a-f]))[^/]*CoatColors\.test\.mjs$|modules/(?:grooms|users)/(?:.*/)?__tests__/)'
-          # Shard 2 — integration tests + modules not assigned to shards 1, 3–18.
+          # Shard 2 — integration tests + modules not assigned to shards 1, 3–19.
           # Equoria-2qejr: traits, economy, training, marketplace, breeding, trainers,
           # community and crafting moved to shard 18 so shard 2 stays near 16 min.
           # Equoria-xh7zd: the timing sentinels (backend/scripts/tree-lane-plan.mjs
@@ -425,7 +425,7 @@ jobs:
           # shard 8, staff on shard 13, the eight lighter modules on shard 18. Ranges compare
           # the first three letters through a lookahead, so one- and two-letter names still
           # match. Each range ends one prefix before the next one starts. Jest matches case-
-          # insensitively. Shard 18 is the last range (wie–zzz) and also takes any file name
+          # insensitively. Shard 18 is the last range (wif–zzz) and also takes any file name
           # with a character outside a-z among its first three.
           # Equoria-cecf7: three groups of modules/horses/__tests__/ suites that are not breed
           # sampling moved off shard 2: the *ShadeStreams, *ShadeFamilies and *ShadeColors
