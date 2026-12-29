@@ -50,6 +50,13 @@ import { useShowField } from '@/hooks/api/useShowField';
 import { useMajorEvents } from '@/hooks/api/useMajorEvents';
 import { useCustomBarns } from '@/hooks/api/useCustomBarns';
 import { horsesForActiveBarn } from '@/components/competition/activeBarnHorseFilter';
+import {
+  isHeld,
+  pickAfterClose,
+  pickSent,
+  type HorsePick,
+} from '@/components/competition/entryHorsePick';
+import { noHorsesWords, noneCanEnterWords } from '@/components/competition/entryWindowWords';
 
 // Equoria-8g4n (31F-FE-3): the unified browser exposes ridden and
 // conformation shows as tabs so testers reach both from one surface. Tab
@@ -126,7 +133,7 @@ const CompetitionBrowserPage = (): JSX.Element => {
     () => (data ?? []).filter((c) => c.showType !== 'conformation' && c.showType !== 'parade'),
     [data]
   );
-  const { data: horses = [] } = useHorses();
+  const { data: horses = [], isPending: horsesPending, error: horsesError } = useHorses();
   const { data: customBarnRoster, isError: customBarnRosterFailed } = useCustomBarns();
   const entryHorses = useMemo(
     () => horsesForActiveBarn(horses, customBarnRoster, customBarnRosterFailed),
@@ -183,16 +190,15 @@ const CompetitionBrowserPage = (): JSX.Element => {
     setPage(1);
   }, []);
   const [selectedCompetition, setSelectedCompetition] = useState<ModalCompetition | null>(null);
-  // The horse the player picked, and at which show; a link names one for every show.
-  const [pick, setPick] = useState<{ horseId: number; showId: number | null } | null>(null);
+  const [pick, setPick] = useState<HorsePick | null>(null);
   const [entryError, setEntryError] = useState<string | undefined>();
   const [hostDialogOpen, setHostDialogOpen] = useState(false);
 
   // Equoria-eb13w: the server's verdict per horse for the open show, read before
   // any coins move. The default is the first horse that can enter, else none. A
-  // horse picked for this show (or named by a link) is kept, and its reason is
-  // shown; one picked at another show is kept only if it can enter this one. A
-  // horse with no verdict (bought after the list was read) cannot enter.
+  // horse picked in this window (or named by a link) is kept, and its reason is
+  // shown; once the window closes, a picked horse is kept only where it can enter.
+  // A horse with no verdict (bought after the list was read) cannot enter.
   const entryList = useShowEntryOptions(selectedCompetition?.id ?? null);
   const entryListState = entryList.data ? 'ready' : entryList.error ? 'error' : 'loading';
   const judgedHorses = useMemo(() => {
@@ -209,9 +215,7 @@ const CompetitionBrowserPage = (): JSX.Element => {
   }, [horses, entryHorses, entryList.data]);
   const activeBarn = customBarnRoster?.barns.find((barn) => barn.isActive);
   const picked = judgedHorses.find((h) => h.id === pick?.horseId);
-  const keepPick =
-    picked &&
-    (picked.eligible || pick?.showId === null || pick?.showId === selectedCompetition?.id);
+  const keepPick = picked && (picked.eligible || isHeld(pick, selectedCompetition?.id));
   const chosenHorseId: number | '' =
     (keepPick ? picked : judgedHorses.find((h) => h.eligible))?.id ?? '';
 
@@ -241,7 +245,7 @@ const CompetitionBrowserPage = (): JSX.Element => {
     const targetId = Number(horseQueryParam);
     if (!Number.isFinite(targetId)) return;
     if (horses.some((h) => h.id === targetId)) {
-      setPick({ horseId: targetId, showId: null });
+      setPick({ horseId: targetId, heldBy: 'link', enteredShowIds: [] });
       autoSelectedRef.current = true;
       // Equoria-ocn9 re-review fix: only delete `horse`, preserve any other
       // params the URL was carrying (analytics utm_*, filters, etc.).
@@ -292,15 +296,20 @@ const CompetitionBrowserPage = (): JSX.Element => {
     [setSearchParams]
   );
 
+  const closeWindow = useCallback((enteredShowId?: number) => {
+    setSelectedCompetition(null);
+    setPick((prev) => pickAfterClose(prev, enteredShowId));
+  }, []);
+
   const enterCompetition = useMutation<
     { entryId: number; horseId: number; showId: number; entryFee: number },
     ApiError,
     { competitionId: number; horseId: number }
   >({
     mutationFn: ({ competitionId, horseId }) => competitionsApi.enter({ competitionId, horseId }),
-    onSuccess: async () => {
+    onSuccess: async (_entry, { competitionId }) => {
       setEntryError(undefined);
-      setSelectedCompetition(null);
+      closeWindow(competitionId);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: competitionKeys.all }),
         queryClient.invalidateQueries({ queryKey: activeDisciplineTypesQueryKeys.all }),
@@ -361,11 +370,7 @@ const CompetitionBrowserPage = (): JSX.Element => {
         return;
       }
       // The horse sent stays on screen if the entry is refused, with its new reason.
-      setPick((prev) =>
-        prev?.horseId === chosenHorseId && prev.showId === null
-          ? prev
-          : { horseId: chosenHorseId, showId: competitionId }
-      );
+      setPick((prev) => pickSent(prev, chosenHorseId));
       enterCompetition.mutate({ competitionId, horseId: chosenHorseId });
     },
     [enterCompetition, chosenHorseId]
@@ -563,22 +568,22 @@ const CompetitionBrowserPage = (): JSX.Element => {
       {/* Competition Detail Modal */}
       <CompetitionDetailModal
         isOpen={selectedCompetition !== null}
-        onClose={() => setSelectedCompetition(null)}
+        onClose={() => closeWindow()}
         competition={selectedCompetition}
         onEnter={handleEnterCompetition}
         entryHorses={judgedHorses}
-        noHorsesNote={
-          activeBarn && horses.length > 0
-            ? `Your Active barn, ${activeBarn.name}, has no horses to enter.`
-            : undefined
-        }
+        noHorsesNote={noHorsesWords({
+          horseCount: horses.length,
+          loading: horsesPending,
+          failed: horsesError !== null,
+          barnName: activeBarn?.name,
+        })}
+        noneCanEnterNote={noneCanEnterWords(activeBarn?.name, judgedHorses.length < horses.length)}
         entryListState={entryListState}
         onRetryEntryList={() => void entryList.refetch()}
         selectedHorseId={chosenHorseId}
         selectedHorseNote={chosenHorseId ? <ActiveDisciplineTypes horseId={chosenHorseId} /> : null}
-        onSelectedHorseIdChange={(horseId) =>
-          setPick({ horseId, showId: selectedCompetition?.id ?? null })
-        }
+        onSelectedHorseIdChange={(horseId) => setPick({ horseId, heldBy: 'window' })}
         isSubmitting={enterCompetition.isPending}
         error={entryError}
         fieldData={fieldData ?? null}

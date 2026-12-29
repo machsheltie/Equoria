@@ -75,6 +75,8 @@ export interface CompetitionDetailModalProps {
   entryHorses?: Array<{ id: number; name: string; eligible?: boolean; reason?: string | null }>;
   /** Said in place of the picker when there is no horse to list and the stable has some. */
   noHorsesNote?: string;
+  /** Said when every listed horse is refused; names the Active barn while there is one. */
+  noneCanEnterNote?: string;
   /** Whether those verdicts are still being read, failed to load, or are in. */
   entryListState?: 'loading' | 'error' | 'ready';
   /** Reads the verdicts again after a failure. */
@@ -143,6 +145,7 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
   onEnter,
   entryHorses = [],
   noHorsesNote = 'Add a horse to your stable before entering competitions.',
+  noneCanEnterNote = 'None of your horses can enter this show.',
   entryListState = 'ready',
   onRetryEntryList,
   selectedHorseId = '',
@@ -464,15 +467,6 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
                   ) : (
                     <p className="text-sm text-[var(--text-secondary)]">{noHorsesNote}</p>
                   )}
-                  {entryHorses.length > 0 && entryListState === 'loading' && (
-                    <p
-                      className="show-entry__note"
-                      role="status"
-                      data-testid="competition-entry-checking"
-                    >
-                      Checking which horses can enter&hellip;
-                    </p>
-                  )}
                   {entryHorses.length > 0 && entryListState === 'error' && (
                     <div className="show-entry__note">
                       <InlineError message="Couldn't check which of your horses can enter this show." />
@@ -481,22 +475,29 @@ const CompetitionDetailModal = memo(function CompetitionDetailModal({
                       </Button>
                     </div>
                   )}
-                  {entryHorses.length > 0 &&
-                    entryListState === 'ready' &&
-                    entryHorses.every((horse) => horse.eligible === false) && (
-                      <p className="show-entry__note" role="status">
-                        None of your horses can enter this show. The list says why for each one.
+                  {/* Always here, so a screen reader hears its words change. */}
+                  <div role="status">
+                    {entryHorses.length > 0 && entryListState === 'loading' && (
+                      <p className="show-entry__note" data-testid="competition-entry-checking">
+                        Checking which horses can enter&hellip;
                       </p>
                     )}
-                  {refusedReason && (
-                    <p
-                      className="show-entry__note show-entry__note--refused"
-                      role="status"
-                      data-testid="competition-entry-reason"
-                    >
-                      {refusedReason}
-                    </p>
-                  )}
+                    {entryHorses.length > 0 &&
+                      entryListState === 'ready' &&
+                      entryHorses.every((horse) => horse.eligible === false) && (
+                        <p className="show-entry__note">
+                          {noneCanEnterNote} The list says why for each one.
+                        </p>
+                      )}
+                    {refusedReason && (
+                      <p
+                        className="show-entry__note show-entry__note--refused"
+                        data-testid="competition-entry-reason"
+                      >
+                        {refusedReason}
+                      </p>
+                    )}
+                  </div>
                   {selectedHorseNote && <div className="mt-2">{selectedHorseNote}</div>}
                 </div>
               )}
