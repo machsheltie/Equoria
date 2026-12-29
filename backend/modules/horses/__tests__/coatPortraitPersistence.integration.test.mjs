@@ -26,6 +26,7 @@ import { fileURLToPath } from 'node:url';
 import request from 'supertest';
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { coatImages } from '../data/coatImages.mjs';
 import { createHorse } from '../services/horseCreation.mjs';
 import { createFoalFromPregnancy } from '../services/foalingService.mjs';
 import { coatImageUrl, defaultHorseImageUrl } from '../services/coatImageService.mjs';
@@ -81,6 +82,24 @@ function expectedPicture(breedName, folder, { colorName }) {
   // Sealskin and showed Seal Buckskin. New contract: no horse has that name.
   const shown = colorName === 'Dominant White Sabino' ? 'Dominant White' : colorName;
   return `${folder}/${shown.toLowerCase().replaceAll(' ', '')}.webp`;
+}
+
+/**
+ * Unpainted colors only a foal comes in (Equoria-gfhcu); a new horse in one still fails here. Stacey
+ * painted the two colors a new Cream Draft has, but two parents with one Champagne copy each can have a
+ * foal without it. A Miniature foal can get a Cream from each parent. coatPortraitBreeds.test.mjs
+ * names every one of these colors.
+ */
+const unpaintedInFoals = {
+  'American Cream Draft': /^(?!Gold Champagne$|Gold Cream Champagne$)/,
+  'American Miniature Horse': /Cremello|Perlino|Smoky Cream|Ivory/,
+};
+
+/** The picture a foal must have, from its color name alone. */
+function expectedFoalPicture(breedName, folder, phenotype) {
+  return unpaintedInFoals[breedName]?.test(phenotype.colorName)
+    ? defaultHorseImageUrl
+    : expectedPicture(breedName, folder, phenotype);
 }
 
 const bayDunGenotype = {
@@ -142,6 +161,19 @@ describe('coat portrait persistence (Equoria-de7ts)', () => {
     });
   }
 
+  /** A foal of the two horses, born through the real foaling service and read back. */
+  async function foalOf(user, sire, dam) {
+    await prisma.horse.update({
+      where: { id: dam.id },
+      data: { inFoalSinceDate: birthDateForAge(1), pregnancySireId: sire.id, pregnancyFeedingsByTier: {} },
+    });
+    const { foal } = await createFoalFromPregnancy({ damId: dam.id, options: { userId: user.id } });
+    return prisma.horse.findUniqueOrThrow({
+      where: { id: foal.id },
+      select: { breedId: true, damId: true, phenotype: true, imageUrl: true },
+    });
+  }
+
   beforeAll(async () => {
     for (const name of [...paintedBreeds.map(([breedName]) => breedName), 'Thoroughbred']) {
       const breed = await prisma.breed.findUnique({ where: { name }, select: { id: true } });
@@ -183,17 +215,60 @@ describe('coat portrait persistence (Equoria-de7ts)', () => {
       expect(sire.imageUrl).toBe(expectedPicture(breedName, folder, sire.phenotype));
       expect(dam.imageUrl).toBe(expectedPicture(breedName, folder, dam.phenotype));
 
-      await prisma.horse.update({
-        where: { id: dam.id },
-        data: { inFoalSinceDate: birthDateForAge(1), pregnancySireId: sire.id, pregnancyFeedingsByTier: {} },
-      });
-      const { foal } = await createFoalFromPregnancy({ damId: dam.id, options: { userId: user.id } });
-      const stored = await prisma.horse.findUniqueOrThrow({
-        where: { id: foal.id },
-        select: { breedId: true, damId: true, phenotype: true, imageUrl: true },
-      });
+      const stored = await foalOf(user, sire, dam);
       expect(stored).toMatchObject({ breedId: breedIds[breedName], damId: dam.id });
-      expect(stored.imageUrl).toBe(expectedPicture(breedName, folder, stored.phenotype));
+      expect(stored.imageUrl).toBe(expectedFoalPicture(breedName, folder, stored.phenotype));
+    },
+    60000,
+  );
+
+  it('a foal of a painted color is always expected to have its painting', () => {
+    for (const [breedName, folder] of paintedBreeds) {
+      for (const colorName of Object.keys(coatImages[breedName].colors)) {
+        expect([breedName, colorName, expectedFoalPicture(breedName, folder, { colorName })]).toEqual([
+          breedName,
+          colorName,
+          coatImageUrl(breedName, { colorName }),
+        ]);
+      }
+    }
+  });
+
+  // Each parent has two equal copies of every gene that shows, so the foal's color (but for the shade of
+  // a Chestnut or Palomino) is certain, whatever is drawn.
+  it.each([
+    ['American Cream Draft', 'n/n', 'n/n', 'Ch/Ch', /^Gold Champagne$/, 'americanCreamDraft/goldchampagne.webp'],
+    [
+      'American Cream Draft',
+      'Cr/Cr',
+      'n/n',
+      'Ch/Ch',
+      /^Gold Cream Champagne$/,
+      'americanCreamDraft/goldcreamchampagne.webp',
+    ],
+    ['American Cream Draft', 'n/n', 'n/n', 'n/n', / Chestnut$/, null],
+    ['American Cream Draft', 'Cr/Cr', 'n/n', 'n/n', / Palomino$/, null],
+    ['American Cream Draft', 'Cr/Cr', 'Cr/Cr', 'n/n', /^Cremello$/, null],
+    ['American Cream Draft', 'Cr/Cr', 'Cr/Cr', 'Ch/Ch', /^Ivory Champagne$/, null],
+    ['American Miniature Horse', 'Cr/Cr', 'Cr/Cr', 'n/n', /^Cremello$/, null],
+  ])(
+    'a %s foal, Cream %s by %s, Champagne %s, is %s and gets %s',
+    async (breedName, sireCream, damCream, champagne, color, picture) => {
+      const user = await fixtureUser(`foal${randomBytes(3).toString('hex')}`);
+      const parent = (sex, cream) =>
+        horseFor(user, breedName, {
+          sex,
+          colorGenotype: {
+            ...bayDunGenotype,
+            E_Extension: 'e/e',
+            D_Dun: 'nd2/nd2',
+            Cr_Cream: cream,
+            Ch_Champagne: champagne,
+          },
+        });
+      const stored = await foalOf(user, await parent('Stallion', sireCream), await parent('Mare', damCream));
+      expect(stored.phenotype.colorName).toMatch(color);
+      expect(stored.imageUrl).toBe(picture ? `/images/breeds/${picture}` : defaultHorseImageUrl);
     },
     60000,
   );

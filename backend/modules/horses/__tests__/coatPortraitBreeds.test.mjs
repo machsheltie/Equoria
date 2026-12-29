@@ -18,7 +18,7 @@ import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { coatImages } from '../data/coatImages.mjs';
 import { coatImageUrl } from '../services/coatImageService.mjs';
-import { rollableCoatColors } from '../../../__tests__/helpers/rollableCoatColors.mjs';
+import { foalCoatColors, rollableCoatColors } from '../../../__tests__/helpers/rollableCoatColors.mjs';
 
 const publicDir = fileURLToPath(new URL('../../../../frontend/public', import.meta.url));
 
@@ -42,6 +42,7 @@ const brindleAndSabino = ['Brindle', 'Dominant White Sabino'];
  * borrowed: colors that show another color's picture.
  * unpainted: colors the breed can have that she has not painted. waiting: painted colors no new horse
  * of the breed comes in today. comesIn: every color, for a breed of too few to check by number.
+ * foalsOnly: unpainted colors that only a foal of the breed comes in.
  */
 const breeds = [
   { breed: 'Abaco Barb', folder: '/images/breeds/abacoBarb', pictures: 25 },
@@ -66,6 +67,24 @@ const breeds = [
     folder: '/images/breeds/americanCreamDraft',
     pictures: 2,
     comesIn: ['Gold Champagne', 'Gold Cream Champagne'],
+    // New horses have only the studbook colors, foals inherit naturally (Equoria-wboyb): two parents
+    // with one Champagne copy each can have a foal without it.
+    foalsOnly: [
+      'Chocolate Palomino',
+      'Classic Palomino',
+      'Cremello',
+      'Dark Chestnut',
+      'Dark Palomino',
+      'Golden Chestnut',
+      'Golden Palomino',
+      'Isabella Palomino',
+      'Ivory Champagne',
+      'Light Chestnut',
+      'Light Palomino',
+      'Liver Chestnut',
+      'Red Chestnut',
+      'Standard Chestnut',
+    ],
   },
   {
     breed: 'American Indian Horse',
@@ -78,6 +97,24 @@ const breeds = [
     folder: '/images/breeds/americanMiniatureHorse',
     pictures: 100,
     unpainted: [...leopardSpotting, 'Dominant White Sabino'].sort(),
+    // Two Creams, one from each parent; no new horse has both.
+    foalsOnly: [
+      'Cremello',
+      'Cremello Dun',
+      'Ivory Champagne',
+      'Ivory Dun Champagne',
+      'Perlino',
+      'Perlino Dun',
+      'Perlino Roan',
+      'Seal Perlino',
+      'Silver Ivory Champagne',
+      'Silver Ivory Dun Champagne',
+      'Silver Perlino',
+      'Silver Smoky Cream',
+      'Smoky Cream',
+      'Smoky Cream Dun',
+      'Wild Perlino',
+    ],
   },
   {
     breed: 'American Paint Horse',
@@ -110,7 +147,7 @@ it('covers every breed with coat pictures', () => {
 
 describe.each(breeds)(
   '$breed coat pictures',
-  ({ breed, folder, pictures, borrowed = {}, unpainted = [], waiting = [], comesIn }) => {
+  ({ breed, folder, pictures, borrowed = {}, unpainted = [], waiting = [], comesIn, foalsOnly = [] }) => {
     const colorNames = Object.keys(coatImages[breed].colors);
     const pictureOf = colorName => coatImageUrl(breed, { colorName, shade: 'standard' });
     let rolled;
@@ -136,6 +173,12 @@ describe.each(breeds)(
       }
       expect(rolled.filter(colorName => pictureOf(colorName) === null)).toEqual(unpainted);
       expect(colorNames.filter(colorName => !rolled.includes(colorName)).sort()).toEqual(waiting);
+    });
+
+    it('has a picture for every color a foal can have, but the ones named as unpainted', () => {
+      const missing = [...foalCoatColors(breed)].filter(colorName => pictureOf(colorName) === null);
+      expect(missing.filter(colorName => !unpainted.includes(colorName)).sort()).toEqual(foalsOnly);
+      expect(foalsOnly.filter(colorName => rolled.includes(colorName))).toEqual([]);
     });
 
     it('borrows a picture only where named', () => {
