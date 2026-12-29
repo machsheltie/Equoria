@@ -29,6 +29,14 @@ export function installProductionParityNetworkGuard(page: Page) {
     }
   });
 
+  // Equoria-gjkrh: the suite runs under the request limit the game really has. A
+  // refused request leaves a page unloaded, so it fails the gate (it used to pass).
+  page.on('response', (response) => {
+    if (response.status() === 429) {
+      violations.push(`${response.request().method()} ${response.url()} was refused (429)`);
+    }
+  });
+
   return {
     assertClean() {
       expect(violations, violations.join('\n')).toEqual([]);
@@ -205,8 +213,13 @@ export async function loginViaUi(page: Page, player: Pick<RegisteredPlayer, 'ema
   await page.waitForURL('/');
 }
 
-export async function visitLiveRoute(page: Page, route: string) {
+/**
+ * Open a live page and wait until it shows its own heading, which a page does only once
+ * it knows its player (Equoria-gjkrh: a page that never loaded used to pass).
+ */
+export async function visitLiveRoute(page: Page, route: string, heading: string) {
   await page.goto(route, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
   await expect(page.locator('body')).not.toContainText('Something went wrong');
   await expect(page.locator('body')).not.toContainText('Not available in this beta');
 }
