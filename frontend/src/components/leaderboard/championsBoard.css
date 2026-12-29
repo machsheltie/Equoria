@@ -1,6 +1,6 @@
 /*
- * The champions' board and "My horses in the running" (Equoria-yaagy.4; Stacey's approved
- * pictures, Q-DESK-1249): a wooden board with brass, dark inside, one line for each place.
+ * The champions' board (Equoria-yaagy.4; Stacey's approved pictures, Q-DESK-1249): a wooden
+ * board with brass, dark inside, one line for each place.
  * Sizes follow the board's own width, so very large text gets a narrow board's layout.
  */
 
@@ -433,103 +433,6 @@
   padding: 8px 12px 0;
 }
 
-/* ---------- my horses in the running ---------- */
-
-.own-horses {
-  container: ownHorses / inline-size;
-  color: var(--standings-cream);
-  font-family: var(--font-body);
-}
-
-.own-horses__board {
-  padding: 8px;
-  border: 1px solid var(--standings-wood-edge);
-  border-radius: 6px;
-  background: var(--standings-grain), var(--standings-rail);
-  background-blend-mode: multiply;
-  box-shadow: 0 8px 14px var(--standings-shadow-small);
-}
-
-.own-horses h2 {
-  margin: 0 0 6px;
-  color: var(--gold-bright);
-  font: 400 1.25rem/1.2 var(--font-entity);
-  text-align: center;
-  text-wrap: balance;
-}
-
-.own-horses__list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.own-horses__list li + li {
-  border-top: 1px solid var(--standings-board-seam-lit);
-}
-
-.own-horses__horse {
-  display: grid;
-  grid-template-columns: minmax(3.25rem, auto) minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: 8px;
-  width: 100%;
-  min-height: 48px;
-  padding: 4px 6px;
-  color: var(--standings-cream);
-  text-align: left;
-}
-
-.own-horses__horse:hover,
-.own-horses__horse[aria-current='true'] {
-  background: var(--standings-board-you);
-}
-
-.own-horses__horse:focus-visible {
-  outline: 2px solid var(--gold-bright);
-  outline-offset: -2px;
-}
-
-.own-horses__place {
-  color: var(--gold-light);
-  font: 600 0.9375rem var(--standings-figure-font);
-}
-
-.own-horses__who {
-  min-width: 0;
-}
-
-.own-horses__name {
-  display: block;
-  font: 400 1rem/1.25 var(--font-entity);
-  overflow-wrap: anywhere;
-}
-
-.own-horses__gap {
-  display: block;
-  color: var(--standings-cream-quiet);
-  font-size: 0.75rem;
-  overflow-wrap: anywhere;
-}
-
-.own-horses__figure {
-  color: var(--gold-light);
-  font: 600 0.875rem var(--standings-figure-font);
-  white-space: nowrap;
-}
-
-.own-horses__words {
-  margin: 0;
-  padding: 12px 6px;
-  color: var(--standings-cream-quiet);
-  font-size: 0.875rem;
-  text-align: center;
-}
-
-.own-horses__words p {
-  margin: 0 0 8px;
-}
-
 /* ---------- a phone: the horse's name takes a whole line ---------- */
 
 @container championsBoard (max-width: 27rem) {
@@ -662,16 +565,6 @@
   .board-row__value b,
   .board-row__value small {
     display: block;
-    white-space: normal;
-  }
-}
-
-@container ownHorses (max-width: 17rem) {
-  .own-horses__horse {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .own-horses__figure {
     white-space: normal;
   }
 }

@@ -9,7 +9,7 @@ import { formatBoardFigure } from '@/lib/leaderboardFigures';
 import { howHorsesJoin } from '@/lib/leaderboardWords';
 import type { LeaderboardCategory, OwnHorseStanding, OwnHorseStandings } from '@/types/leaderboard';
 import './standings.css';
-import './championsBoard.css';
+import './ownHorses.css';
 
 export interface OwnHorsesProps {
   /** A horse board: the only kind with such a list. */
