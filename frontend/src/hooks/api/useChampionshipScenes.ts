@@ -86,11 +86,14 @@ export function useChampionshipScenes(user: User | null, enabled: boolean) {
   });
 
   // The profile turned to yes while the player is on a page. When the query above is asking
-  // already, this joins it.
+  // already, this joins it. A list asked for after that yes, and here by now, is not asked again.
   const { refetch } = query;
   useEffect(() => {
-    if (isOn && waiting) void refetch({ cancelRefetch: false });
-  }, [isOn, waiting, refetch]);
+    if (!isOn || !waiting) return;
+    const list = queryClient.getQueryData<Scenes>(scenesKey(userId));
+    if (list && !mayMissAWin(queryClient, userId, list)) return;
+    void refetch({ cancelRefetch: false });
+  }, [isOn, waiting, refetch, queryClient, userId]);
   return query;
 }
 
@@ -103,17 +106,19 @@ export function useMarkChampionshipSceneSeen(userId: string | undefined) {
     // Offline, fail at once and say so; a paused save leaves a dead button and no word.
     networkMode: 'always',
     onSuccess: async (_data, horseId) => {
-      // An answer asked for before the save would bring the scene back.
+      // An answer asked for before the save would bring the scene back. It may also have told of
+      // another win, so a read that is stopped here is asked again.
+      const wasAsking = (queryClient.getQueryState(queryKey)?.fetchStatus ?? 'idle') !== 'idle';
       await queryClient.cancelQueries({ queryKey });
       queryClient.setQueryData<Scenes>(
         queryKey,
         (now) => now && { ...now, scenes: now.scenes.filter((scene) => scene.horseId !== horseId) }
       );
       const now = queryClient.getQueryData<Scenes>(queryKey);
-      if (now?.scenes.length !== 0) return;
-      if (mayMissAWin(queryClient, userId, now)) {
+      const isEmpty = now?.scenes.length === 0;
+      if (wasAsking || (isEmpty && mayMissAWin(queryClient, userId, now))) {
         void queryClient.invalidateQueries({ queryKey });
-      } else {
+      } else if (isEmpty) {
         noteNoneWaiting(queryClient, userId);
       }
     },
