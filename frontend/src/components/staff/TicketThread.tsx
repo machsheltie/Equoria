@@ -89,7 +89,7 @@ function StatusControl({ ticket }: { ticket: StaffTicketWithReplies }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-end gap-3">
-        <FormField label="Status" className="min-w-[12rem]">
+        <FormField label="Status" className="min-w-[min(12rem,100%)]">
           {(field) => (
             <Select
               {...field}
