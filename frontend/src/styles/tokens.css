@@ -950,7 +950,7 @@
   --horse-page-plate: linear-gradient(180deg, #233150 0%, #151f37 100%);
   --horse-page-plate-hover: linear-gradient(180deg, #2d3e64 0%, #1b2745 100%);
   --horse-page-plate-pressed: linear-gradient(180deg, #111a2e 0%, #18233d 100%);
-  --horse-page-plate-off: #151f37;
+  --horse-page-plate-off: #151f37; /* also under every switched-off gold button (button.css) */
 
   /* Brass plates (the one main action) */
   --horse-page-brass: linear-gradient(180deg, #f0dc98 0%, #d2b25a 45%, #b8963f 100%);

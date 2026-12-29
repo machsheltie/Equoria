@@ -22,6 +22,9 @@
  *             horse-page-loading
  */
 
+/* How a switched-off gold button looks, shared with the Button component. */
+@import '../components/ui/button.css';
+
 /* ── Slate ─────────────────────────────────────────────────────────── */
 
 /*
@@ -402,8 +405,12 @@
   outline-offset: 2px;
 }
 
-/* Disabled: no brass, no shine, no movement, so it never looks ready. */
-.horse-page-button.horse-page-button:is(:disabled, [aria-disabled='true']):not([aria-busy='true']) {
+/* Disabled: no shine, no movement, so it never looks ready. The brass one goes off
+   by the rule it shares with every gold button (button.css). */
+.horse-page-button.horse-page-button:where(:not(.horse-page-button--primary)):is(
+    :disabled,
+    [aria-disabled='true']
+  ):not([aria-busy='true']) {
   border-color: var(--gold-dim);
   background: var(--horse-page-plate-off);
   box-shadow: none;

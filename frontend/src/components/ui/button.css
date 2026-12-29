@@ -1,22 +1,34 @@
 /*
- * A switched-off gold button (Equoria-ip1jf). At 40% opacity its words could not be
- * read, so the gold button goes off a different way: the brass and the glow go, a
- * faint gold plate with a gilt edge stays, and the words are drawn at full strength.
- * Pending is not switched off: it keeps the dimmed brass under its spinner.
+ * How every gold button looks switched off: the shared Button's gold variant and the
+ * horse page's own (Equoria-ip1jf). At 40% opacity the words could not be read, so it
+ * goes off a different way: brass, gilt edge and glow go, and grey words sit on a flat,
+ * solid slate plate. Solid, so the words read the same on every backdrop. A ready
+ * Cancel beside it keeps the gilt edge and the bright words.
+ * Pending is not switched off: it keeps its own look under the spinner.
  *
- * The weight of this selector (one element, two classes) is deliberate: above the
- * button's utility classes, below a page's own two-class rule (the Stable Vault's
- * "Collected").
+ * The weight of each selector is deliberate. The shared one (one element, two classes)
+ * is above the button's utility classes and below a page's own two-class rule (the
+ * Stable Vault's "Collected"). The horse page's is above its hover and pressed rules.
  */
-button.button-gold:disabled:where(:not([data-pending])) {
-  background: var(--btn-gold-bg);
-  box-shadow: inset 0 0 0 1px var(--btn-gold-border);
-  color: var(--text-primary);
+button.button-gold:disabled:where(:not([data-pending])),
+.horse-page-button.horse-page-button.horse-page-button--primary:is(
+    :disabled,
+    [aria-disabled='true']
+  ):where(:not([aria-busy='true'])) {
+  background: var(--horse-page-plate-off);
+  box-shadow: inset 0 0 0 1px var(--glass-border);
+  color: var(--text-muted);
+  cursor: not-allowed;
+  transform: none;
 }
 
 /* System colours drop the plate and the edge; grey words still say "off". */
 @media (forced-colors: active) {
-  button.button-gold:disabled:where(:not([data-pending])) {
+  button.button-gold:disabled:where(:not([data-pending])),
+  .horse-page-button.horse-page-button.horse-page-button--primary:is(
+      :disabled,
+      [aria-disabled='true']
+    ):where(:not([aria-busy='true'])) {
     color: GrayText;
   }
 }
