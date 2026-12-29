@@ -43,6 +43,12 @@
   color: var(--gold-light);
 }
 
+/* Both classes, to win over .horse-page-title in either load order (Equoria-a6176). */
+.horse-page-title.stud-sale-heading {
+  font-family: var(--font-accent);
+  font-weight: 400;
+}
+
 .stud-plaque__accent {
   margin: var(--space-1) 0 var(--space-3);
   font-family: var(--font-accent);
