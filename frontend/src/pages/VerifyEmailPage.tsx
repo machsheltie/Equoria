@@ -77,8 +77,7 @@ const VerifyEmailPage: React.FC = () => {
         },
         onError: (error) => {
           // "already been used" means the email IS verified — map to already-verified
-          // rather than error. Handles both legitimate re-visits of old verify links
-          // and React StrictMode's double-invocation of effects in development mode.
+          // rather than error: she opened an old link again.
           if (error?.message?.includes('already been used')) {
             setState('already-verified');
           } else {
