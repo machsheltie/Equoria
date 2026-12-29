@@ -23,9 +23,13 @@ function requestPathname(req) {
   return String(req.originalUrl ?? req.url ?? '').split(/[?#]/)[0];
 }
 
-/** True when the request targets the backend and must never receive SPA html. */
+/**
+ * True when the request targets the backend and must never receive SPA html. Any letter case,
+ * as the routers match it, and whole path segments only: /apiary is a page (Equoria-8lbew).
+ */
 function isBackendPath(pathname) {
-  return backendPathPrefixes.some(prefix => pathname.startsWith(prefix));
+  const path = pathname.toLowerCase();
+  return backendPathPrefixes.some(prefix => path === prefix || path.startsWith(`${prefix}/`));
 }
 
 /**
