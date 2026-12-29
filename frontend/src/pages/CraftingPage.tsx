@@ -1,19 +1,19 @@
 /**
  * CraftingPage — World > Leathersmith Workshop
  *
- * Shows the player's crafting material stockpile, workshop tier, and available recipes.
+ * Shows the player's crafting material stockpile and what the workshop can make.
  * Players can craft items that go directly into their inventory.
  *
  * Sections:
- *   - Workshop header with tier indicator
  *   - Materials: the counter that sells them, or the bare stockpile while none are on sale
- *   - Recipe list grouped by tier, with locked/unlocked/affordable state
+ *   - What the workshop can make now, then what it can make once it has grown: each of those
+ *     says how many more pieces of tack open it (Equoria-gq7kj, Q-DESK-1074 A)
  *   - Themed materials won in the theme shows, and what they can make (Equoria-hmm14.4)
  *   - Craft button per recipe: one click, the EQ cost on the button
  *
  * Design-system migration (Equoria-o5hub, world-services family): management
  * page → PageHeader (no location artwork), PageContainer wide, Surface for
- * panels/cards, semantic role tokens for tier/status colors, Currency for
+ * panels/cards, semantic role tokens for status colors, Currency for
  * recipe costs, canonical SectionLoading / ErrorState / EmptyState.
  */
 
@@ -37,24 +37,8 @@ import { useProfile } from '@/hooks/useAuth';
 import { MaterialCounter } from './crafting/MaterialCounter';
 import { ThemedMaterials } from './crafting/ThemedMaterials';
 import type { CraftingRecipe, CraftingMaterials } from '@/lib/api-client';
+import { piecesToGoLine } from '@/lib/utils/piecesLabel';
 import '@/styles/leathersmith.css';
-
-// ── Tier labels ───────────────────────────────────────────────────────────────
-const tierLabels: Record<number, string> = {
-  0: 'No Workshop',
-  1: 'Tier I Workshop',
-  2: 'Tier II Workshop',
-  3: 'Tier III Workshop (Master)',
-};
-
-// Semantic role tokens per workshop tier (DECISIONS.md §7):
-// 0 → neutral, 1 → warning (amber), 2 → info (blue), 3 → rare (violet).
-const tierBadgeColors: Record<number, string> = {
-  0: 'bg-[var(--role-neutral-bg)] text-[var(--role-neutral-text)]',
-  1: 'bg-[var(--role-warning-bg)] text-[var(--role-warning-text)]',
-  2: 'bg-[var(--role-info-bg)] text-[var(--role-info-text)]',
-  3: 'bg-[var(--badge-rare-bg)] text-[var(--status-rare)]',
-};
 
 // ── Material display ──────────────────────────────────────────────────────────
 const materialMeta: Record<string, { label: string; icon: string }> = {
@@ -129,11 +113,7 @@ function RecipeCard({
     <Surface
       variant="subtle"
       className={`p-4 transition-all ${
-        recipe.locked
-          ? 'opacity-60'
-          : ready
-            ? 'border-[var(--role-accent-border)] bg-[var(--role-accent-bg)]'
-            : ''
+        ready ? 'border-[var(--role-accent-border)] bg-[var(--role-accent-bg)]' : ''
       }`}
     >
       {/* Header */}
@@ -177,10 +157,8 @@ function RecipeCard({
           )}
       </div>
 
-      {/* Lock reason */}
-      {recipe.locked && (
-        <p className="text-xs text-[var(--role-warning-text)] mb-3">{recipe.lockReason}</p>
-      )}
+      {/* How many more pieces open it */}
+      {recipe.locked && <p className="leathersmith-recipe__locked">{piecesToGoLine(recipe)}</p>}
 
       {/* Deficit */}
       {!recipe.locked && !recipe.affordable && recipe.deficit && (
@@ -230,7 +208,6 @@ const CraftingPage: React.FC = () => {
   const isLoading = matLoading || recLoading;
   const hasError = matError || recError;
 
-  const workshopTier = materialsData?.workshopTier ?? 0;
   const materials = materialsData?.materials ?? {
     leather: 0,
     cloth: 0,
@@ -240,14 +217,10 @@ const CraftingPage: React.FC = () => {
   };
   const forSale = materialsData?.forSale ?? [];
   const recipes = recipesData?.recipes ?? [];
-
-  // Group recipes by tier
-  const byTier: Record<number, CraftingRecipe[]> = {};
-  for (const recipe of recipes) {
-    if (!byTier[recipe.tier]) byTier[recipe.tier] = [];
-    byTier[recipe.tier].push(recipe);
-  }
-  const tierKeys = Object.keys(byTier).map(Number).sort();
+  const recipeLists = [
+    { id: 'bench-now', title: 'What you can make', shown: recipes.filter((r) => !r.locked) },
+    { id: 'bench-later', title: 'As your workshop grows', shown: recipes.filter((r) => r.locked) },
+  ].filter(({ shown }) => shown.length > 0);
 
   return (
     <PageContainer variant="wide" padded={false} className="pb-12" data-testid="crafting-page">
@@ -276,19 +249,6 @@ const CraftingPage: React.FC = () => {
 
         {!isLoading && !hasError && (
           <>
-            {/* Workshop tier banner */}
-            <Surface variant="panel" className="flex items-center justify-between">
-              <div>
-                <p className="text-xs text-[var(--text-muted)] mb-1">Your Workshop</p>
-                <span
-                  className={`text-sm font-semibold px-2.5 py-1 rounded-[var(--radius-sm)] ${tierBadgeColors[workshopTier] ?? tierBadgeColors[0]}`}
-                >
-                  {tierLabels[workshopTier] ?? `Tier ${workshopTier}`}
-                </span>
-              </div>
-              <Wrench className="w-8 h-8 text-[var(--gold-400)]" aria-hidden="true" />
-            </Surface>
-
             {/* Materials */}
             {forSale.length > 0 ? (
               <MaterialCounter materials={materials} forSale={forSale} recipes={recipes} />
@@ -314,8 +274,7 @@ const CraftingPage: React.FC = () => {
               </section>
             )}
 
-            {/* Recipe list by tier */}
-            {tierKeys.length === 0 ? (
+            {recipeLists.length === 0 ? (
               <EmptyState
                 variant="unavailable"
                 icon={<Wrench className="w-8 h-8" aria-hidden="true" />}
@@ -323,15 +282,13 @@ const CraftingPage: React.FC = () => {
                 description="The leathersmith has no recipes to offer yet. Check back later."
               />
             ) : (
-              tierKeys.map((tier) => (
-                <section key={tier}>
-                  <h2 className="text-sm font-semibold text-[var(--text-secondary)] uppercase tracking-wide mb-3">
-                    {tier === 0
-                      ? 'Basic Recipes (No Workshop Needed)'
-                      : `${tierLabels[tier] ?? `Tier ${tier}`} Recipes`}
+              recipeLists.map(({ id, title, shown }) => (
+                <section key={id} aria-labelledby={id}>
+                  <h2 id={id} className="leathersmith-bench__title">
+                    {title}
                   </h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {byTier[tier].map((recipe) => (
+                    {shown.map((recipe) => (
                       <RecipeCard
                         key={recipe.id}
                         recipe={recipe}

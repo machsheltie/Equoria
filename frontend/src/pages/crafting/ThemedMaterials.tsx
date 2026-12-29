@@ -27,7 +27,7 @@ import {
   craftThemedItemRefusalCodes,
 } from '@/lib/http/actionMessage';
 import type { ThemedRecipe } from '@/lib/api-client';
-import { piecesLabel } from '@/lib/utils/piecesLabel';
+import { piecesLabel, piecesToGoLine } from '@/lib/utils/piecesLabel';
 import '@/styles/leathersmith.css';
 
 interface ThemedMaterialsProps {
@@ -148,7 +148,7 @@ export const ThemedMaterials: React.FC<ThemedMaterialsProps> = ({ coins }) => {
                         {!recipe.locked && ` You have ${quantity.toLocaleString('en-US')}.`}
                       </p>
                       {recipe.locked ? (
-                        <p className="themed-item__locked">{recipe.lockReason}</p>
+                        <p className="themed-item__locked">{piecesToGoLine(recipe)}</p>
                       ) : (
                         <>
                           {eqShort > 0 && (

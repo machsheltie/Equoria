@@ -1,9 +1,9 @@
 /**
  * Locked-recipe wording (Equoria-wpz2z) — real DB, no mocks.
  *
- * There is no way to raise the Leathersmith Workshop, so a locked recipe must
- * not name a tier that implies an upgrade route. The lock logic and tier
- * values are unchanged; only the lockReason text is asserted here.
+ * The workshop grows by making pieces of tack (Equoria-gq7kj), not by an upgrade a
+ * player buys, so a locked recipe must not name a tier. Only the lockReason text is
+ * asserted here; workshopGrowth.integration.test.mjs covers what opens a recipe.
  *
  * @module __tests__/craftingLockWording
  */

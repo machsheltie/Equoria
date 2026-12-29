@@ -215,6 +215,17 @@ is a layout, a page structure or a copy deck.
   item. A recipe names a minimum workshop tier, a coin cost, a material list and
   the item it yields. The craft fails with 403 below the tier, 400 on a material
   or coin shortfall, and 404 for an unknown recipe.
+- The workshop grows by making (Q-DESK-1057 A): after 10 pieces it can make the
+  Saddle Pad and after 30 the Precision Bridle, ordinary and themed alike
+  (Q-DESK-1074 A). Every piece the player ever made counts, themed ones and
+  pieces since sold too. The count is the player's ledger rows of category
+  `crafting`, one per finished craft (`workshopGrowth.mjs`); refused crafts, the
+  repeat of one press, `craftingFeeBurn`, `craftingMaterials` and `herbMaking`
+  never count. A craft counts inside its own transaction, after it has locked the
+  player's row. A stored `settings.workshopTier` is only a floor under that and
+  no shipped route writes it. A locked recipe carries `piecesToGo`, which the
+  page says in words. Until a player can make the Precision Bridle, no open
+  recipe uses metal, and the counter says so.
 - The Leathersmith sells ordinary materials for EQ at the owner's prices
   (Q-DESK-1059 A): leather 20, metal 20, cloth 15, dye 10, thread 5, up to 99
   of one material at a time. The coins, the ledger rows and the materials move
@@ -311,9 +322,7 @@ is a layout, a page structure or a copy deck.
 These are facts about the code today, not promises. Fixing any of them is an
 owner decision and a fresh issue.
 
-- **The workshop does not grow yet.** Every account begins at workshop tier 0
-  and no shipped route raises it, so tier 1 to 3 recipes cannot be unlocked by
-  play. Until one is, no open recipe uses metal, and the counter says so.
+None known.
 
 ## Live implementation map
 

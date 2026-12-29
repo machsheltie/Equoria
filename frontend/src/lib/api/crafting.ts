@@ -34,6 +34,8 @@ export interface CraftingRecipe {
   affordable: boolean;
   deficit?: string;
   lockReason?: string;
+  /** Locked only: how many more pieces of tack open it. Absent from an older server. */
+  piecesToGo?: number;
 }
 
 export interface CraftedItem {
@@ -78,6 +80,8 @@ export interface ThemedRecipe {
   cost: number;
   locked: boolean;
   lockReason?: string;
+  /** Locked only: how many more pieces of tack open it. Absent from an older server. */
+  piecesToGo?: number;
   bonus?: string;
   comingSoon?: boolean;
 }

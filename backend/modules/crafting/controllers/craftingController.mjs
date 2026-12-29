@@ -4,7 +4,9 @@
  *
  * Data model (no schema migration required):
  *   User.settings.craftingMaterials: { leather, cloth, dye, metal, thread }
- *   User.settings.workshopTier: integer 0-3 (0 = no workshop, default)
+ *   UserTransaction, category `crafting`: one row per piece made; the workshop grows by
+ *     their count (services/workshopGrowth.mjs)
+ *   User.settings.workshopTier: integer 0-3, a floor under the tier the pieces made have earned
  *   User.settings.inventory: Array of owned items (crafted items gain origin: 'crafted')
  *   CraftingMaterialEntry: pieces of the themed materials (services/themedPieces.mjs)
  *
@@ -29,6 +31,7 @@ import {
   themedPiecesHeld,
   ThemedCraftRefusedError,
 } from '../services/themedPieces.mjs';
+import { piecesToGo, workshopOf } from '../services/workshopGrowth.mjs';
 import {
   findEarlierPurchase,
   purchaseMarkOf,
@@ -42,26 +45,6 @@ import {
 
 /** The ruled words for a recipe above the player's workshop (Q-DESK-937). */
 const notYetAvailable = 'Not yet available at your workshop';
-
-/**
- * Returns the workshop tier from User.settings (integer 0-3).
- * @param {object|null} settings
- * @returns {number}
- */
-function getWorkshopTier(settings) {
-  if (!settings || typeof settings !== 'object') {
-    return 0;
-  }
-  const tier = settings.workshopTier;
-  const parsed = parseInt(tier, 10);
-  if (isNaN(parsed) || parsed < 0) {
-    return 0;
-  }
-  if (parsed > 3) {
-    return 3;
-  }
-  return parsed;
-}
 
 /**
  * Returns the inventory array from User.settings, defaulting to [].
@@ -104,12 +87,12 @@ function deductMaterials(have, need) {
 }
 
 /** The themed recipes of the materials a player holds, as the workshop page reads them. */
-function themedRecipesFor(piecesHeld, workshopTier) {
+function themedRecipesFor(piecesHeld, workshop) {
   return piecesHeld.flatMap(({ material, quantity: have }) =>
     themedRecipes
       .filter(recipe => recipe.material === material)
       .map(recipe => {
-        const locked = recipe.tier > workshopTier;
+        const locked = recipe.tier > workshop.tier;
         return {
           id: recipe.id,
           name: recipe.name,
@@ -122,6 +105,7 @@ function themedRecipesFor(piecesHeld, workshopTier) {
           tier: recipe.tier,
           locked,
           lockReason: locked ? notYetAvailable : undefined,
+          piecesToGo: piecesToGo(recipe, workshop),
           affordable: !locked && have >= recipe.pieces,
           comingSoon: recipe.comingSoon,
           bonus: recipe.bonus,
@@ -157,7 +141,7 @@ export async function getMaterialsEndpoint(req, res) {
     }
 
     const materials = getMaterials(user.settings);
-    const workshopTier = getWorkshopTier(user.settings);
+    const { tier: workshopTier } = await workshopOf(prisma, userId, user.settings);
 
     const themed = await themedPiecesHeld(prisma, userId);
 
@@ -175,6 +159,7 @@ export async function getMaterialsEndpoint(req, res) {
 /**
  * GET /crafting/recipes
  * Returns all crafting recipes enriched with locked/unlocked status based on player's workshop tier.
+ * A locked one says in `piecesToGo` how many more pieces the player must make to open it.
  * `themedRecipes` is a list of its own, for the themed materials the player holds: a page that
  * draws `recipes` reads each one's ordinary `materials`, which a themed recipe does not have.
  */
@@ -189,7 +174,8 @@ export async function getRecipes(req, res) {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
-    const workshopTier = getWorkshopTier(user.settings);
+    const workshop = await workshopOf(prisma, userId, user.settings);
+    const workshopTier = workshop.tier;
     const materials = getMaterials(user.settings);
 
     const recipes = craftingRecipes.map(recipe => {
@@ -201,9 +187,10 @@ export async function getRecipes(req, res) {
         affordable: !locked && deficit === null,
         deficit: deficit ?? undefined,
         lockReason: locked ? notYetAvailable : undefined,
+        piecesToGo: piecesToGo(recipe, workshop),
       };
     });
-    const themed = themedRecipesFor(await themedPiecesHeld(prisma, userId), workshopTier);
+    const themed = themedRecipesFor(await themedPiecesHeld(prisma, userId), workshop);
 
     logger.info(
       `[craftingController] getRecipes for user ${userId} (workshopTier ${workshopTier})`,
@@ -301,7 +288,9 @@ export async function craftItem(req, res) {
             };
           }
 
-          if (recipe.tier > getWorkshopTier(player.settings)) {
+          // Counted here, behind the row lock: a craft that was ahead of this one is saved.
+          const workshop = await workshopOf(tx, userId, player.settings);
+          if (recipe.tier > workshop.tier) {
             throw new CraftRefusedError(403, notYetAvailable);
           }
           if (isThemed) {

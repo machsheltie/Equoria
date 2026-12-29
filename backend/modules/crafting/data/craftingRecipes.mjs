@@ -6,7 +6,8 @@
  *   - id: unique recipe identifier
  *   - name: display name
  *   - description: flavor text
- *   - tier: minimum Leathersmith Workshop tier required (0-3)
+ *   - tier: how far the workshop must have grown. 0 is open to everyone; 1 and 2 open after
+ *     the pieces of tack in services/workshopGrowth.mjs. A new tier needs a number there.
  *   - cost: coin cost to craft
  *   - materials: { leather, cloth, dye, metal, thread } quantities required
  *   - result: the inventory item produced (matches TACK_INVENTORY id or is crafting-only)
@@ -66,7 +67,7 @@ const recipes = [
     comingSoon: true,
   },
 
-  // ── Tier 1 — Basic workshop ───────────────────────────────────────────────
+  // ── Tier 1 — After 10 pieces made (Q-DESK-1074 A) ─────────────────────────
   {
     id: 'overlay-saddle-pad',
     name: 'Overlay Saddle Pad',
@@ -83,7 +84,7 @@ const recipes = [
     comingSoon: true,
   },
 
-  // ── Tier 2 — Upgraded workshop (stat-enhancing gear) ─────────────────────
+  // ── Tier 2 — After 30 pieces made (Q-DESK-1074 A) ─────────────────────────
   {
     id: 'precision-bridle',
     name: 'Precision Bridle',

@@ -292,3 +292,21 @@
     padding-top: var(--space-3);
   }
 }
+
+/*
+ * What the workshop can make now, and what it can make once it has grown (Equoria-gq7kj).
+ * The headings speak in the same voice as "Themed tack" below them.
+ */
+.leathersmith-bench__title {
+  margin: 0 0 var(--space-3);
+  color: var(--gold-light);
+  font: 400 var(--text-h2) var(--font-entity);
+  letter-spacing: 0.02em;
+}
+
+/* The one line that matters on a piece still to come: full-strength text, never dimmed. */
+.leathersmith-recipe__locked {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+}

@@ -2138,7 +2138,9 @@ paths:
         '200':
           description: >-
             recipes: the ordinary recipes, the same for everyone. themedRecipes: what the
-            player's themed materials can make; empty for a player who holds none
+            player's themed materials can make; empty for a player who holds none. A locked
+            recipe in either list carries piecesToGo: how many more pieces of tack the player
+            must make before the workshop can make it
 
   /crafting/craft:
     post:

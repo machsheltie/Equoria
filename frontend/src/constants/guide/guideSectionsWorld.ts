@@ -336,7 +336,7 @@ export const guideSectionsWorld: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
-        text: "Take them to the **Leathersmith** to make themed tack. A themed item is made from one themed material alone: a Halter takes 1 piece, a Blanket 4, a Precision Bridle 5 and a Saddle Pad 7 (your workshop can't make those two yet). It has a name and a finish of its own, costs the same EQ as the ordinary item and scores the same.",
+        text: 'Take them to the **Leathersmith** to make themed tack. A themed item is made from one themed material alone: a Halter takes 1 piece, a Blanket 4, a Precision Bridle 5 and a Saddle Pad 7 (your workshop has to grow before it can make those two). It has a name and a finish of its own, costs the same EQ as the ordinary item and scores the same.',
       },
       {
         kind: 'paragraph',
@@ -413,6 +413,7 @@ export const guideSectionsWorld: readonly GuideSection[] = [
         items: [
           '**Feed Shop**, **Tack Shop** (saddles, bridles and decorations), **Vet Clinic**, **Farrier**, and the **Leathersmith** for crafting and materials.',
           'The **Leathersmith** sells materials by the piece: leather 20 EQ, metal 20 EQ, cloth 15 EQ, dye 10 EQ and thread 5 EQ.',
+          'Your workshop there grows as you use it. After you have made **10** pieces of tack it can make the **Saddle Pad**, and after **30** the **Precision Bridle**. Every piece you have ever made counts, themed ones too.',
           'Players sell crafted tack to each other on the **Made by players** shelf in the **Tack Shop**, each piece at the price its seller names, from 1 to 9,999,999 EQ.',
           "**Horse Trader** sells horses bred by the game. They arrive in Excellent health and fully fed, with no parents and their breed's +5 birth discipline. Their stats total 200, with each stat between 1 and 20, and each carries between one and five hidden traits, none of them revealed.",
           '**Horse Marketplace** is where players sell to each other. The seller sets the price, and there are no listing fees or commissions. Its search covers every horse: tick **For sale**, **At stud**, or both.',
