@@ -118,6 +118,28 @@ const expectedTransactions: PrizeTransaction[] = [
   },
 ];
 
+/**
+ * Equoria-qwq3t contract change: the hook used to return the bare list of rows,
+ * so nothing told the page how many results there are beyond the 20 it received.
+ * It now returns one page of the history with the count, the career's figures
+ * and the drop-down lists. The rows are the same and stay fully asserted.
+ */
+const summary = { totalCompetitions: 25, totalWins: 4, winRate: 16, totalPrizeMoney: 9000 };
+const filterOptions = {
+  horses: [
+    { id: 2, name: 'Storm' },
+    { id: 1, name: 'Thunder' },
+  ],
+  disciplines: ['dressage', 'eventing', 'jumping'],
+};
+const expectedHistory = {
+  transactions: expectedTransactions,
+  total: 3,
+  summary,
+  horses: filterOptions.horses,
+  disciplines: filterOptions.disciplines,
+};
+
 /** Wrap rows in the real backend `{ success, data: { prizeHistory, pagination } }` envelope. */
 function envelope(rows: Array<Record<string, unknown>> = backendRows) {
   return {
@@ -125,6 +147,8 @@ function envelope(rows: Array<Record<string, unknown>> = backendRows) {
     data: {
       prizeHistory: rows,
       pagination: { total: rows.length, limit: 20, offset: 0, hasMore: false },
+      summary,
+      filterOptions,
     },
   };
 }
@@ -180,7 +204,7 @@ describe('usePrizeHistory', () => {
     expect(captured).toHaveLength(1);
     expect(captured[0].pathname).toBe('/api/v1/users/user-123/prize-history');
     expect(captured[0].search).toBe('');
-    expect(result.current.data).toEqual(expectedTransactions);
+    expect(result.current.data).toEqual(expectedHistory);
   });
 
   // Test 2: Returns loading state initially
@@ -215,15 +239,17 @@ describe('usePrizeHistory', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(result.current.data).toHaveLength(3);
+    expect(result.current.data?.transactions).toHaveLength(3);
     // transactionId is derived from competitionResultId; claimed defaults to
     // true (settled history — no claim-state column in the data model).
-    expect(result.current.data?.[0].transactionId).toBe('1');
-    expect(result.current.data?.[0].competitionName).toBe('Spring Dressage Championship');
-    expect(result.current.data?.[0].prizeMoney).toBe(2500);
-    expect(result.current.data?.[0].placement).toBe(1);
-    expect(result.current.data?.[0].claimed).toBe(true);
-    expect(result.current.data?.[2].claimed).toBe(true);
+    expect(result.current.data?.transactions[0].transactionId).toBe('1');
+    expect(result.current.data?.transactions[0].competitionName).toBe(
+      'Spring Dressage Championship'
+    );
+    expect(result.current.data?.transactions[0].prizeMoney).toBe(2500);
+    expect(result.current.data?.transactions[0].placement).toBe(1);
+    expect(result.current.data?.transactions[0].claimed).toBe(true);
+    expect(result.current.data?.transactions[2].claimed).toBe(true);
   });
 
   // Test 4: Handles fetch error correctly
@@ -276,14 +302,14 @@ describe('usePrizeHistory', () => {
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toHaveLength(3);
+    expect(result.current.data?.transactions).toHaveLength(3);
 
     // Trigger refetch
     await act(async () => {
       await result.current.refetch();
     });
 
-    await waitFor(() => expect(result.current.data).toHaveLength(4));
+    await waitFor(() => expect(result.current.data?.transactions).toHaveLength(4));
     expect(callCount).toBe(2);
   });
 
@@ -396,7 +422,7 @@ describe('usePrizeHistory', () => {
 
     // Data should still be available without refetch
     await waitFor(() => expect(result2.current.isSuccess).toBe(true));
-    expect(result2.current.data).toEqual(expectedTransactions);
+    expect(result2.current.data).toEqual(expectedHistory);
 
     // Should still only be 1 call (data was cached and fresh)
     expect(callCount).toBe(1);
@@ -454,7 +480,7 @@ describe('usePrizeHistory', () => {
 
     // Verify data is cached under correct key
     const cachedData = queryClient.getQueryData(expectedKey);
-    expect(cachedData).toEqual(expectedTransactions);
+    expect(cachedData).toEqual(expectedHistory);
   });
 
   // Owner ruling 2026-10-19 (decision 23, Equoria-g3n8c): an offline fetch ends

@@ -98,6 +98,30 @@ const mockRows = [
 ];
 
 /**
+ * What the route sends beside the rows since Equoria-qwq3t: the whole career's
+ * figures and the drop-down lists, both unaffected by the filters. `career` is
+ * every result of the player, not only the page being answered.
+ */
+function careerFields(career = mockRows) {
+  const totalWins = career.filter((row) => row.placement === 1).length;
+  return {
+    summary: {
+      totalCompetitions: career.length,
+      totalWins,
+      winRate: career.length > 0 ? Math.round((totalWins / career.length) * 10000) / 100 : 0,
+      totalPrizeMoney: career.reduce((sum, row) => sum + row.prizeMoney, 0),
+    },
+    filterOptions: {
+      horses: [...new Map(career.map((row) => [row.horseId, row.horseName]))].map(([id, name]) => ({
+        id,
+        name,
+      })),
+      disciplines: [...new Set(career.map((row) => row.discipline))].sort(),
+    },
+  };
+}
+
+/**
  * Stub the prize-history boundary with the REAL backend envelope:
  * `{ success, data: { prizeHistory, pagination } }`. The api-client unwraps
  * `.data` to the object, and `fetchPrizeHistory` maps `.prizeHistory`. Honors
@@ -115,6 +139,7 @@ function prizeHistoryEnvelope(rows = mockRows) {
     data: {
       prizeHistory: rows,
       pagination: { total: rows.length, limit: 20, offset: 0, hasMore: false },
+      ...careerFields(rows),
     },
   };
 }
@@ -146,6 +171,7 @@ function stubPrizeHistory(rows = mockRows) {
         data: {
           prizeHistory: filtered,
           pagination: { total: filtered.length, limit: 20, offset: 0, hasMore: false },
+          ...careerFields(rows),
         },
       });
     })
@@ -376,10 +402,7 @@ describe('PrizeHistoryPage', () => {
     it('a URL discipline filter narrows the rendered rows to matching transactions', async () => {
       // The page forwards the URL `discipline` param to the prize-history
       // boundary; the stub filters server-side, so only matching rows render.
-      // (The discipline <Select> only lists options the page passes via the
-      // `disciplines` prop — which this page does not supply — so the
-      // user-facing narrowing path for discipline is the URL param, exercised
-      // here end-to-end through the real hook → real api-client → boundary.)
+      // (Choosing a discipline in the drop-down is covered under "Whole career".)
       renderPage('/prizes?discipline=jumping');
 
       // Only the jumping transaction comes back from the filtered boundary.
@@ -641,6 +664,166 @@ describe('PrizeHistoryPage', () => {
       expect(await screen.findByText('Spring Dressage Championship')).toBeInTheDocument();
       expect(screen.queryByText(/no transactions yet/i)).not.toBeInTheDocument();
       expect(screen.queryByTestId('stats-error')).not.toBeInTheDocument();
+    });
+  });
+
+  // =========================================
+  // 10. Whole career — server paging, sort, filters (Equoria-qwq3t)
+  // =========================================
+  describe('Whole career (Equoria-qwq3t)', () => {
+    const pageSize = 20;
+    /** 45 results, newest first; the 9 oldest are wins by Storm in Racing. */
+    const longCareer = Array.from({ length: 45 }, (_, i) => ({
+      competitionResultId: 1000 - i,
+      competitionName: `Career Show ${i + 1}`,
+      horseId: i < 36 ? 1 : 2,
+      horseName: i < 36 ? 'Thunder' : 'Storm',
+      discipline: i < 36 ? 'dressage' : 'Racing',
+      placement: i < 36 ? 4 : 1,
+      prizeMoney: i < 36 ? 0 : 100,
+      runDate: new Date(Date.UTC(2026, 2, 15) - i * 24 * 60 * 60 * 1000).toISOString(),
+    }));
+    let requests: URLSearchParams[];
+
+    /** The route's answer for a long career: filters, then one page of the rest. */
+    const answer = (request: Request) => {
+      const params = new URL(request.url).searchParams;
+      requests.push(params);
+      const horseId = params.get('horseId');
+      const discipline = params.get('discipline');
+      const offset = Number(params.get('offset') ?? 0);
+      const matching = longCareer.filter(
+        (row) =>
+          (!horseId || row.horseId === Number(horseId)) &&
+          (!discipline || row.discipline === discipline) &&
+          params.get('dateRange') !== '7days' // nothing in the last week
+      );
+      return HttpResponse.json({
+        success: true,
+        data: {
+          prizeHistory: matching.slice(offset, offset + pageSize),
+          pagination: {
+            total: matching.length,
+            limit: pageSize,
+            offset,
+            hasMore: offset + pageSize < matching.length,
+          },
+          ...careerFields(longCareer),
+        },
+      });
+    };
+
+    beforeEach(() => {
+      requests = [];
+      server.use(http.get(prizeHistoryPath, ({ request }) => answer(request)));
+    });
+
+    it('counts the whole career and pages through all of it', async () => {
+      const user = userEvent.setup();
+      renderPage();
+
+      expect(await screen.findByTestId('page-info')).toHaveTextContent('Page 1 of 3');
+      expect(screen.getByTestId('total-transactions')).toHaveTextContent('45');
+      expect(screen.getByTestId('stat-total-competitions')).toHaveTextContent('45');
+      expect(screen.getByTestId('stat-total-prize-money')).toHaveTextContent('900 EQ');
+      expect(screen.getByTestId('stat-win-rate')).toHaveTextContent('20.0%');
+
+      await user.click(screen.getByTestId('next-page-btn'));
+      expect(await screen.findByText('Career Show 21')).toBeInTheDocument();
+      expect(requests.at(-1)!.get('offset')).toBe('20');
+      expect(screen.queryByText('Career Show 20')).not.toBeInTheDocument();
+
+      await user.click(screen.getByTestId('next-page-btn'));
+      expect(await screen.findByText('Career Show 45')).toBeInTheDocument();
+      expect(screen.getAllByTestId('prize-transaction-row')).toHaveLength(5);
+      expect(screen.getByTestId('next-page-btn')).toBeDisabled();
+    });
+
+    it('keeps the page, and the keyboard focus on it, while the next one loads', async () => {
+      const user = userEvent.setup();
+      renderPage();
+      const next = await screen.findByTestId('next-page-btn');
+      server.use(
+        http.get(prizeHistoryPath, async ({ request }) => {
+          await delay(50);
+          return answer(request);
+        })
+      );
+
+      await user.click(next);
+
+      expect(screen.queryByTestId('transaction-skeleton')).not.toBeInTheDocument();
+      expect(await screen.findByText('Career Show 21')).toBeInTheDocument();
+      expect(screen.getByTestId('next-page-btn')).toHaveFocus();
+    });
+
+    it('offers the horses and disciplines by name, filters on the server, and starts at page 1', async () => {
+      const user = userEvent.setup();
+      renderPage();
+      await user.click(await screen.findByTestId('next-page-btn'));
+      await screen.findByText('Career Show 21');
+
+      const optionsOf = (testId: string) =>
+        within(screen.getByTestId(testId))
+          .getAllByRole('option')
+          .map((option) => option.textContent);
+      expect(optionsOf('filter-horse')).toEqual(['All Horses', 'Thunder', 'Storm']);
+      expect(optionsOf('filter-discipline')).toEqual(['All Disciplines', 'Racing', 'Dressage']);
+
+      await user.selectOptions(screen.getByTestId('filter-horse'), 'Storm');
+      expect(await screen.findByText('Career Show 37')).toBeInTheDocument();
+      expect(requests.at(-1)!.get('horseId')).toBe('2');
+      expect(requests.at(-1)!.get('offset')).toBe('0');
+      expect(screen.getByTestId('page-info')).toHaveTextContent('Page 1 of 1');
+      expect(screen.getByTestId('total-transactions')).toHaveTextContent('9');
+      expect(screen.getByTestId('filter-horse')).toHaveValue('2');
+      // The figures stay the career's, as on Profile.
+      expect(screen.getByTestId('stat-total-competitions')).toHaveTextContent('45');
+
+      await user.click(screen.getByTestId('clear-filters'));
+      expect(await screen.findByText('Career Show 1')).toBeInTheDocument();
+      expect(requests.at(-1)!.has('horseId')).toBe(false);
+      expect(requests.at(-1)!.has('discipline')).toBe(false);
+      expect(screen.getByTestId('page-info')).toHaveTextContent('Page 1 of 3');
+
+      await user.selectOptions(screen.getByTestId('filter-discipline'), 'Dressage');
+      await waitFor(() => expect(requests.at(-1)!.get('discipline')).toBe('dressage'));
+      expect(requests.at(-1)!.has('horseId')).toBe(false);
+    });
+
+    it('a filter that matches nothing says so and leaves the filters in reach', async () => {
+      const user = userEvent.setup();
+      renderPage('/prizes?dateRange=7days');
+
+      expect(await screen.findByTestId('filtered-empty-state')).toBeInTheDocument();
+      expect(screen.queryByText(/no transactions yet/i)).not.toBeInTheDocument();
+
+      await user.click(screen.getByTestId('clear-filters'));
+      expect(screen.queryByText(/no transactions yet/i)).not.toBeInTheDocument();
+      expect(await screen.findByText('Career Show 1')).toBeInTheDocument();
+    });
+
+    it('sorts on the server and goes back to page 1', async () => {
+      const user = userEvent.setup();
+      renderPage();
+      await user.click(await screen.findByTestId('next-page-btn'));
+      await screen.findByText('Career Show 21');
+
+      await user.click(screen.getByTestId('sort-prize'));
+
+      await waitFor(() => expect(requests.at(-1)!.get('sortBy')).toBe('prize'));
+      expect(requests.at(-1)!.get('sortDirection')).toBe('desc');
+      expect(requests.at(-1)!.get('offset')).toBe('0');
+      expect(await screen.findByText('Career Show 1')).toBeInTheDocument();
+    });
+
+    it('ignores filter values in the address that are not filters', async () => {
+      renderPage('/prizes?dateRange=custom&horseId=all&discipline=all');
+
+      expect(await screen.findByTestId('page-info')).toHaveTextContent('Page 1 of 3');
+      expect(requests[0].has('horseId')).toBe(false);
+      expect(requests[0].has('discipline')).toBe(false);
+      expect(requests[0].get('dateRange')).not.toBe('custom');
     });
   });
 });
