@@ -151,8 +151,10 @@ describe('Sale Catalog pages past the middle (Equoria-aqxv4.4)', () => {
     for (const [, query] of everySearch) {
       const statementsFor = async page =>
         (await recorder.measure(() => read(query, { client: observed, limit: 5, page }))).statements.length;
+      const lastPage = Math.ceil((await read(query)).total / 5);
+      expect(lastPage).toBeGreaterThan(1);
       expect(await statementsFor('1')).toBeGreaterThan(0);
-      expect(await statementsFor('2')).toBe(await statementsFor('1'));
+      expect(await statementsFor(String(lastPage))).toBe(await statementsFor('1'));
     }
   });
 
