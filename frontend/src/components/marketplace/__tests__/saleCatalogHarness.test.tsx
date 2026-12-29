@@ -1,5 +1,5 @@
 /** The catalog's test harness leaves nothing running behind a test (Equoria-aqxv4.5). */
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/msw/server';
@@ -13,9 +13,11 @@ describe('after a test that left a read and a retry waiting', () => {
   const ended: string[] = [];
   const retryWaits = new Set<unknown>();
 
+  const { setTimeout: setTimer, clearTimeout: clearTimer } = globalThis;
+
   afterAll(() => {
     server.events.removeAllListeners();
-    vi.restoreAllMocks();
+    Object.assign(globalThis, { setTimeout: setTimer, clearTimeout: clearTimer });
   });
 
   it('leaves a read unanswered', async () => {
@@ -32,17 +34,16 @@ describe('after a test that left a read and a retry waiting', () => {
   });
 
   it('leaves a retry waiting', async () => {
-    const setTimer = globalThis.setTimeout;
-    const clearTimer = globalThis.clearTimeout;
-    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, ms?: number) => {
+    // Plain functions, not spies: the testing library takes a spied timer for a fake one.
+    globalThis.setTimeout = ((run: () => void, ms?: number) => {
       const id = setTimer(run, ms);
       if (ms === retryWaitMs) retryWaits.add(id);
       return id;
-    }) as typeof setTimeout);
-    vi.spyOn(globalThis, 'clearTimeout').mockImplementation((id) => {
+    }) as typeof setTimeout;
+    globalThis.clearTimeout = ((id?: ReturnType<typeof setTimeout>) => {
       retryWaits.delete(id);
       clearTimer(id);
-    });
+    }) as typeof clearTimeout;
     answerSearch();
     server.use(http.get('*/api/v1/marketplace/search', () => HttpResponse.error()));
     openCatalog('', { retry: 1, retryDelay: retryWaitMs });
