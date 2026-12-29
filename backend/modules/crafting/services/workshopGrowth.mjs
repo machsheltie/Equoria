@@ -33,7 +33,7 @@ function getWorkshopTier(settings) {
 /**
  * How far a player's workshop has grown. A craft passes its own transaction and calls this
  * after it has locked the player's row, so a piece saved a moment before is counted.
- * @param {object} db - prisma, or the craft's transaction
+ * @param {object} db - the transaction of a craft, or of the page's read
  * @param {string} userId
  * @param {object|null} settings - User.settings
  * @returns {Promise<{ tier: number, piecesMade: number }>}

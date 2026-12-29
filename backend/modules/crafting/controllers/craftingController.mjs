@@ -114,6 +114,29 @@ function themedRecipesFor(piecesHeld, workshop) {
   );
 }
 
+/**
+ * What the workshop page is drawn from: the player's settings, how far the workshop has grown
+ * and the themed pieces held, all as they stood at one moment. Read separately, a craft saved
+ * in between showed a piece as open and paid for with materials that were already spent.
+ * @param {string} userId
+ * @returns {Promise<{ settings: object, workshop: object, themed: Array }|null>} null: no such user
+ */
+function readWorkshopPage(userId) {
+  return prisma.$transaction(
+    async tx => {
+      const user = await tx.user.findUnique({ where: { id: userId }, select: { settings: true } });
+      if (!user) {
+        return null;
+      }
+      const workshop = await workshopOf(tx, userId, user.settings);
+      const themed = await themedPiecesHeld(tx, userId);
+      return { settings: user.settings, workshop, themed };
+    },
+    // Wait for a free connection as a plain read does; Prisma's own limit is 2 seconds.
+    { isolationLevel: 'RepeatableRead', maxWait: 10_000 },
+  );
+}
+
 /** Thrown inside the craft tx when the workshop turns the craft down; nothing is taken. */
 class CraftRefusedError extends Error {
   constructor(status, message) {
@@ -132,18 +155,14 @@ class CraftRefusedError extends Error {
 export async function getMaterialsEndpoint(req, res) {
   try {
     const userId = req.user.id;
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { settings: true },
-    });
-    if (!user) {
+    const page = await readWorkshopPage(userId);
+    if (!page) {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
-    const materials = getMaterials(user.settings);
-    const { tier: workshopTier } = await workshopOf(prisma, userId, user.settings);
-
-    const themed = await themedPiecesHeld(prisma, userId);
+    const { themed } = page;
+    const materials = getMaterials(page.settings);
+    const { tier: workshopTier } = page.workshop;
 
     logger.info(`[craftingController] getMaterials for user ${userId}`);
     return res.json({
@@ -166,17 +185,14 @@ export async function getMaterialsEndpoint(req, res) {
 export async function getRecipes(req, res) {
   try {
     const userId = req.user.id;
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { settings: true },
-    });
-    if (!user) {
+    const page = await readWorkshopPage(userId);
+    if (!page) {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
-    const workshop = await workshopOf(prisma, userId, user.settings);
+    const { workshop } = page;
     const workshopTier = workshop.tier;
-    const materials = getMaterials(user.settings);
+    const materials = getMaterials(page.settings);
 
     const recipes = craftingRecipes.map(recipe => {
       const locked = recipe.tier > workshopTier;
@@ -190,7 +206,7 @@ export async function getRecipes(req, res) {
         piecesToGo: piecesToGo(recipe, workshop),
       };
     });
-    const themed = themedRecipesFor(await themedPiecesHeld(prisma, userId), workshop);
+    const themed = themedRecipesFor(page.themed, workshop);
 
     logger.info(
       `[craftingController] getRecipes for user ${userId} (workshopTier ${workshopTier})`,
