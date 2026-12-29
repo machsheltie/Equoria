@@ -2,7 +2,7 @@ import logger from '../utils/logger.mjs';
 import { maskEmailsInText } from '../utils/emailIdentityPolicy.mjs';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { auditedPlayerOf } from './auditedPlayer.mjs';
-import { auditedRouteOf } from './auditedRoute.mjs';
+import { auditedLinkOf } from './auditedLink.mjs';
 import { bracketedNames, plainFieldName } from './loggedFieldName.mjs';
 
 /**
@@ -251,7 +251,7 @@ const auditedMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const mountedAddress = /^\/api\/v1\//i;
 
 // Links from an email that change the account when opened (Equoria-8lbew). Express answers HEAD
-// with the GET route, so that changes it too. Their routes say so themselves (auditedRoute.mjs):
+// with the GET route, so that changes it too. Their routes say so themselves (auditedLink.mjs):
 // this list is compared with the address of the route that ran, not with the one asked for.
 const linkMethods = new Set(['GET', 'HEAD']);
 const auditedLinks = new Set(['auth/verify-email', 'auth/email-change/confirm']);
@@ -324,7 +324,7 @@ export const globalAuditTrail = (req, res, next) => {
 
   // Fire-and-forget: storeAuditLog is fail-soft and never throws.
   const persist = () => {
-    const action = changeAction ?? classifyAuditAction(method, auditedRouteOf(req));
+    const action = changeAction ?? classifyAuditAction(method, auditedLinkOf(req));
     if (!action) {
       return;
     }

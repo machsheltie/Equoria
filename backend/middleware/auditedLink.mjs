@@ -10,9 +10,9 @@
 
 const routeOfRequest = new WeakMap();
 
-export function noteAuditedRoute(req, _res, next) {
+export function noteAuditedLink(req, _res, next) {
   routeOfRequest.set(req, `${req.baseUrl}${req.route.path}`);
   next();
 }
 
-export const auditedRouteOf = req => routeOfRequest.get(req) ?? null;
+export const auditedLinkOf = req => routeOfRequest.get(req) ?? null;
