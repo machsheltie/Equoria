@@ -92,7 +92,6 @@ describe('naming the stable on the plate', () => {
 
     expect(field()).toHaveFocus();
     expect(field()).toHaveValue('');
-    expect(field()).toHaveAttribute('maxlength', '40');
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(heading()).toHaveAccessibleName('My Stable');
   });
@@ -260,5 +259,20 @@ describe('naming the stable on the plate', () => {
     expect(bodies).toEqual([{ stableName: 'Wildflower Hollow Moonlit Meadows Stable' }]);
     expect(heading().closest('.stable-plate__title')).not.toBeNull();
     expect(heading()).toHaveAttribute('data-name-length', 'veryLong');
+  });
+
+  // Equoria-usyx5: the profile page's field, and the server, count an emoji as one.
+  it('takes and saves forty emoji, as the profile page does', async () => {
+    const user = userEvent.setup();
+    const bodies = stubBoundary(null);
+    renderPlate();
+
+    await user.click(await nameIt());
+    await user.paste('🐎'.repeat(41));
+    expect(field()).toHaveValue('🐎'.repeat(40));
+    await user.keyboard('{Enter}');
+
+    await rename();
+    expect(bodies).toEqual([{ stableName: '🐎'.repeat(40) }]);
   });
 });
