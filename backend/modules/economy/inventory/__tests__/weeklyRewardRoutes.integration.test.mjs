@@ -117,8 +117,13 @@ describe('weekly task routes: sign-in and validation', () => {
     ['get', '/api/v1/weekly-tasks'],
     ['post', '/api/v1/weekly-tasks/claim'],
   ])('%s %s without a token is refused', async (method, path) => {
-    const res = await request(app)[method](path).set('Origin', ORIGIN).send({ weekKey });
-    expect([401, 403]).toContain(res.status);
+    const pending = request(app)[method](path).set('Origin', ORIGIN);
+    if (method !== 'get') {
+      const csrf = await fetchCsrf(app, { origin: ORIGIN });
+      pending.set('Cookie', csrf.cookieHeader).set('X-CSRF-Token', csrf.csrfToken);
+    }
+    const res = await pending.send({ weekKey });
+    expect(res.status).toBe(401);
   });
 
   it('a claim without the CSRF token is refused', async () => {

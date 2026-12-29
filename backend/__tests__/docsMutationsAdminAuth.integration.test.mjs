@@ -118,10 +118,16 @@ describe('API-documentation mutation access control (Equoria-7osu4)', () => {
 
   // ─── Admin routes reject anonymous + non-admin callers ──────────────────────
 
-  it('anonymous POST /api/v1/admin/docs/generate is rejected by auth (401/403)', async () => {
-    const res = await request(app).post(adminGenerate).set('Origin', ORIGIN).send({});
+  it('anonymous POST /api/v1/admin/docs/generate is rejected by auth (401)', async () => {
+    const csrf = await fetchCsrf(app, { origin: ORIGIN });
+    const res = await request(app)
+      .post(adminGenerate)
+      .set('Origin', ORIGIN)
+      .set('Cookie', csrf.cookieHeader)
+      .set('X-CSRF-Token', csrf.csrfToken)
+      .send({});
     expect(res.status).not.toBe(200);
-    expect([401, 403]).toContain(res.status);
+    expect(res.status).toBe(401);
   });
 
   it('non-admin (valid JWT + CSRF) POST /api/v1/admin/docs/endpoints is forbidden (403)', async () => {

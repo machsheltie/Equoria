@@ -15,9 +15,11 @@
  *
  * WHAT THIS ASSERTS
  * For a representative mutation per router category, an UNAUTHENTICATED request
- * (no accessToken cookie, no Authorization header, no bypass headers — Constitution
- * §3) returns 401 or 403. Crucially it asserts the status is ALSO NOT 404 and NOT
- * 2xx:
+ * with valid signed-out CSRF credentials (no accessToken cookie, no
+ * Authorization header, no bypass headers — Constitution §3) returns 401.
+ * Sending valid CSRF credentials ensures CSRF middleware (403) cannot mask a
+ * missing authenticateToken guard. Crucially it asserts the status is ALSO NOT
+ * 404 and NOT 2xx:
  *   - NOT 2xx  → the request was not served anonymously (the real defect we guard).
  *   - NOT 404  → the route still EXISTS. A 404 would mean the endpoint was renamed
  *                or unmounted, which would otherwise let "auth enforced" pass
@@ -41,13 +43,15 @@ import { describe, it, expect } from '@jest/globals';
 import express from 'express';
 import request from 'supertest';
 import app from '../../../app.mjs';
+import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 
 /**
- * Assert that an unauthenticated request to a mutation endpoint is rejected.
- * Rejected means 401 or 403 — and explicitly NOT 2xx (served anonymously) and
- * NOT 404 (route vanished, which would make the auth check vacuous).
+ * Assert that an unauthenticated request to a mutation endpoint is rejected
+ * by authentication itself (401 — never 403 from CSRF/role masking a missing
+ * auth guard) — and explicitly NOT 2xx (served anonymously) and NOT 404
+ * (route vanished, which would make the auth check vacuous).
  *
  * @param {import('supertest').Response} res
  * @param {string} label  human-readable endpoint label for failure messages
@@ -69,7 +73,7 @@ function expectUnauthenticatedRejection(res, label) {
         'otherwise "auth enforced" passes vacuously on a non-existent route.',
     );
   }
-  expect([401, 403]).toContain(res.status);
+  expect(res.status).toBe(401);
 }
 
 // Representative mutation per router category. Each path is verified to exist in
@@ -143,10 +147,15 @@ const representativeMutations = [
 
 describe('Route-auth sentinel — representative mutations reject unauthenticated callers (Equoria-jk9oj.1)', () => {
   it.each(representativeMutations)(
-    'rejects $label without auth (401/403, not 2xx, not 404)',
+    'rejects $label without auth (401, not 2xx, not 404, not 403)',
     async ({ method, path, body, label }) => {
+      const csrf = await fetchCsrf(app, { origin: ORIGIN });
       const agent = request(app);
-      const res = await agent[method](path).set('Origin', ORIGIN).send(body);
+      const res = await agent[method](path)
+        .set('Origin', ORIGIN)
+        .set('Cookie', csrf.cookieHeader)
+        .set('X-CSRF-Token', csrf.csrfToken)
+        .send(body);
 
       expectUnauthenticatedRejection(res, label);
     },
@@ -203,6 +212,11 @@ describe('Route-auth sentinel — sentinel-positive (the check fires on a public
     // Synthesize a 404 response shape — proves the vacuous-pass guard fires too.
     const fourOhFour = { status: 404 };
     expect(() => expectUnauthenticatedRejection(fourOhFour, 'POST /api/v1/gone')).toThrow(/no longer exists/);
+  });
+
+  it('expectUnauthenticatedRejection THROWS on a 403 (CSRF/role refusal cannot mask missing auth)', () => {
+    const forbidden = { status: 403 };
+    expect(() => expectUnauthenticatedRejection(forbidden, 'POST /api/v1/protected')).toThrow();
   });
 
   it('expectUnauthenticatedRejection PASSES on a genuine 401', () => {

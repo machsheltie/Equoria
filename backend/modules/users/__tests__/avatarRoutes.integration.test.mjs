@@ -73,12 +73,17 @@ afterAll(() => cleanup.run(), 30_000);
 
 describe('avatar routes: sign-in required', () => {
   it.each([
-    ['get', '/api/v1/avatar/catalog'],
-    ['get', '/api/v1/avatar'],
-    ['put', '/api/v1/avatar'],
-  ])('%s %s without a token is refused', async (method, path) => {
-    const res = await request(app)[method](path).set('Origin', ORIGIN).send();
-    expect([401, 403]).toContain(res.status);
+    ['get', '/api/v1/avatar/catalog', undefined],
+    ['get', '/api/v1/avatar', undefined],
+    ['put', '/api/v1/avatar', avatarCatalog.defaultLook],
+  ])('%s %s without a token is refused', async (method, path, body) => {
+    const pending = request(app)[method](path).set('Origin', ORIGIN);
+    if (method !== 'get') {
+      const csrf = await fetchCsrf(app, { origin: ORIGIN });
+      pending.set('Cookie', csrf.cookieHeader).set('X-CSRF-Token', csrf.csrfToken);
+    }
+    const res = await (body === undefined ? pending.send() : pending.send(body));
+    expect(res.status).toBe(401);
   });
 
   it('a PUT without the CSRF token is refused', async () => {

@@ -358,13 +358,16 @@ describe('PATCH /api/v1/horses/:id/name — authorization collapses (CWE-639)', 
   }, 60000);
 
   it('refuses an unauthenticated request', async () => {
+    const csrf = await fetchCsrf(app, { origin: ORIGIN });
     const res = await request(app)
       .patch(`/api/v1/horses/${horseA.id}/name`)
       .set('Origin', ORIGIN)
+      .set('Cookie', csrf.cookieHeader)
+      .set('X-CSRF-Token', csrf.csrfToken)
       .set('Content-Type', 'application/json')
       .send({ name: `${fixturePrefix}-Anon` });
 
-    expect([401, 403]).toContain(res.status);
+    expect(res.status).toBe(401);
     expect(await storedName(horseA.id)).not.toBe(`${fixturePrefix}-Anon`);
   }, 60000);
 });
