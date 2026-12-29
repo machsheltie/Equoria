@@ -17,8 +17,8 @@
  *   glass       → Glass panel surface (nav items, contextual overlay buttons)
  *
  * Switched off: every variant but the gold one dims to 40%. The gold one trades its
- * brass for a faint gold plate and keeps its words at full strength, so they can be
- * read (Equoria-ip1jf; button.css).
+ * brass for a flat slate plate with grey words that can still be read
+ * (Equoria-ip1jf; button.css).
  *
  * Pending state (D-07, hardened per handoff §6.3):
  *   `pending` prop: sets disabled + aria-busy="true", renders a Loader2 spinner centred
