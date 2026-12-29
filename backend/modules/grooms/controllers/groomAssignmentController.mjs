@@ -11,6 +11,18 @@ import {
 } from '../services/groomAssignmentService.mjs';
 
 /**
+ * Identify Prisma / database errors so they never leak raw DB wording to the player
+ * or masquerade as a 400 validation refusal (Equoria-rmmu4).
+ */
+const isDatabaseError = error =>
+  Boolean(
+    error &&
+    ((typeof error.name === 'string' &&
+      (error.name.startsWith('PrismaClient') || error.name === 'DatabaseError')) ||
+      (typeof error.code === 'string' && /^P\d{4}$/.test(error.code))),
+  );
+
+/**
  * POST /api/groom-assignments
  * Create a new groom assignment
  */
@@ -46,6 +58,13 @@ export async function createGroomAssignment(req, res) {
     });
   } catch (error) {
     logger.error(`[groomAssignmentController] Error creating assignment: ${error.message}`);
+    if (isDatabaseError(error)) {
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to create groom assignment',
+        data: null,
+      });
+    }
     res.status(error.statusCode || 400).json({
       success: false,
       message: error.message,
@@ -91,6 +110,13 @@ export async function removeGroomAssignment(req, res) {
     });
   } catch (error) {
     logger.error(`[groomAssignmentController] Error removing assignment: ${error.message}`);
+    if (isDatabaseError(error)) {
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to remove groom assignment',
+        data: null,
+      });
+    }
     res.status(error.statusCode || 400).json({
       success: false,
       message: error.message,

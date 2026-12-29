@@ -15,6 +15,7 @@
 
 import express from 'express';
 import { body, param, validationResult } from 'express-validator';
+import { bodyPositiveInt } from '../../../middleware/bodyIdValidator.mjs';
 import logger from '../../../utils/logger.mjs';
 // Equoria-kyrqo: rate-limit the financial-mutation routes (hire + paid refresh).
 // Without this, a script could fire 50 parallel hires and even with the new
@@ -65,7 +66,7 @@ router.post(
   mutationRateLimiter,
   [
     body('marketplaceId').notEmpty().withMessage('marketplaceId is required'),
-    body('horseId').optional().isInt({ min: 1 }).withMessage('horseId must be a positive integer'),
+    bodyPositiveInt('horseId', 'horseId must be a positive integer', { optional: true }),
     handleValidationErrors,
   ],
   hireTrainerFromMarketplace,
@@ -88,10 +89,13 @@ router.get('/assignments', getTrainerAssignments);
 router.post(
   '/assignments',
   [
-    body('trainerId').isInt({ min: 1 }).withMessage('trainerId must be a positive integer'),
-    body('horseId').isInt({ min: 1 }).withMessage('horseId must be a positive integer'),
+    bodyPositiveInt('trainerId', 'trainerId must be a positive integer'),
+    bodyPositiveInt('horseId', 'horseId must be a positive integer'),
     body('notes')
       .optional()
+      .isString()
+      .withMessage('notes must be a string')
+      .bail()
       .isLength({ max: 500 })
       .withMessage('notes must be 500 characters or less'),
     handleValidationErrors,

@@ -16,6 +16,7 @@
 
 import express from 'express';
 import { body, param, query, validationResult } from 'express-validator';
+import { bodyPositiveInt } from '../../../middleware/bodyIdValidator.mjs';
 import logger from '../../../utils/logger.mjs';
 import { staffLevels } from '../../../constants/staffLevels.mjs';
 import { riderPersonalities } from '../config/riderConfig.mjs';
@@ -88,10 +89,7 @@ router.get(
 router.post(
   '/free-agents/hire',
   mutationRateLimiter,
-  [
-    body('riderId').isInt({ min: 1 }).withMessage('riderId must be a positive integer'),
-    handleValidationErrors,
-  ],
+  [bodyPositiveInt('riderId', 'riderId must be a positive integer'), handleValidationErrors],
   hireFreeAgentRider,
 );
 
@@ -111,10 +109,13 @@ router.get('/assignments', getRiderAssignments);
 router.post(
   '/assignments',
   [
-    body('riderId').isInt({ min: 1 }).withMessage('riderId must be a positive integer'),
-    body('horseId').isInt({ min: 1 }).withMessage('horseId must be a positive integer'),
+    bodyPositiveInt('riderId', 'riderId must be a positive integer'),
+    bodyPositiveInt('horseId', 'horseId must be a positive integer'),
     body('notes')
       .optional()
+      .isString()
+      .withMessage('notes must be a string')
+      .bail()
       .isLength({ max: 500 })
       .withMessage('notes must be 500 characters or less'),
     handleValidationErrors,

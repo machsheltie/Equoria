@@ -10,6 +10,7 @@
 
 import express from 'express';
 import { body, validationResult } from 'express-validator';
+import { bodyPositiveInt } from '../../../../middleware/bodyIdValidator.mjs';
 import logger from '../../../../utils/logger.mjs';
 import {
   getTackInventory,
@@ -44,7 +45,7 @@ router.post(
 router.post(
   '/unequip-decoration',
   [
-    body('horseId').isInt({ min: 1 }).withMessage('horseId must be a positive integer'),
+    bodyPositiveInt('horseId', 'horseId must be a positive integer'),
     body('itemId').notEmpty().withMessage('itemId is required'),
     handleValidationErrors,
   ],

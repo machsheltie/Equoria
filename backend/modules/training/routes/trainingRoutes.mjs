@@ -1,5 +1,6 @@
 import express from 'express';
 import { body, param, validationResult } from 'express-validator';
+import { bodyPositiveInt } from '../../../middleware/bodyIdValidator.mjs';
 import {
   canTrain,
   getTrainingStatus,
@@ -41,7 +42,7 @@ router.post(
   '/check-eligibility',
   trainingLimiter,
   [
-    body('horseId').isInt({ min: 1 }).withMessage('Horse ID must be a positive integer'),
+    bodyPositiveInt('horseId', 'Horse ID must be a positive integer'),
     body('discipline')
       .notEmpty()
       .withMessage('Discipline is required')
@@ -89,7 +90,7 @@ router.post(
   '/train',
   trainingLimiter,
   [
-    body('horseId').isInt({ min: 1 }).withMessage('Horse ID must be a positive integer'),
+    bodyPositiveInt('horseId', 'Horse ID must be a positive integer'),
     body('discipline')
       .notEmpty()
       .withMessage('Discipline is required')

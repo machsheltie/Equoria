@@ -10,6 +10,7 @@
 
 import express from 'express';
 import { body, validationResult } from 'express-validator';
+import { bodyPositiveInt } from '../../../../middleware/bodyIdValidator.mjs';
 import logger from '../../../../utils/logger.mjs';
 import {
   getFarrierServices,
@@ -39,7 +40,7 @@ router.post(
   '/shoe-horse',
   financialRateLimiter,
   [
-    body('horseId').isInt({ min: 1 }).withMessage('horseId must be a positive integer'),
+    bodyPositiveInt('horseId', 'horseId must be a positive integer'),
     body('serviceId').optional().isString().withMessage('serviceId must be a string'),
     handleValidationErrors,
   ],

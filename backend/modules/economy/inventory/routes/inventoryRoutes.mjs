@@ -11,6 +11,7 @@
 
 import express from 'express';
 import { body, validationResult } from 'express-validator';
+import { bodyPositiveInt } from '../../../../middleware/bodyIdValidator.mjs';
 import logger from '../../../../utils/logger.mjs';
 import { getInventory, equipItem, unequipItem } from '../controllers/inventoryController.mjs';
 import { applyGlitterSpray } from '../controllers/glitterSprayController.mjs';
@@ -34,7 +35,7 @@ router.post(
   '/equip',
   [
     body('inventoryItemId').notEmpty().withMessage('inventoryItemId is required'),
-    body('horseId').isInt({ min: 1 }).withMessage('horseId must be a positive integer'),
+    bodyPositiveInt('horseId', 'horseId must be a positive integer'),
     handleValidationErrors,
   ],
   equipItem,
@@ -53,7 +54,7 @@ router.post(
   '/apply-glitter-spray',
   [
     body('inventoryItemId').notEmpty().withMessage('inventoryItemId is required'),
-    body('horseId').isInt({ min: 1 }).withMessage('horseId must be a positive integer'),
+    bodyPositiveInt('horseId', 'horseId must be a positive integer'),
     handleValidationErrors,
   ],
   applyGlitterSpray,

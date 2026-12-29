@@ -17,7 +17,8 @@
  */
 
 import express from 'express';
-import { body, param, query, validationResult } from 'express-validator';
+import { param, query, validationResult } from 'express-validator';
+import { bodyPositiveInt } from '../../../middleware/bodyIdValidator.mjs';
 import {
   queryRateLimiter,
   mutationRateLimiter,
@@ -57,9 +58,9 @@ const enforceValidation = (req, res, next) => {
 // ---------------------------------------------------------------------------
 
 const validateEnterBody = [
-  body('horseId').isInt({ min: 1 }).withMessage('horseId must be a positive integer'),
-  body('groomId').isInt({ min: 1 }).withMessage('groomId must be a positive integer'),
-  body('showId').isInt({ min: 1 }).withMessage('showId must be a positive integer'),
+  bodyPositiveInt('horseId', 'horseId must be a positive integer'),
+  bodyPositiveInt('groomId', 'groomId must be a positive integer'),
+  bodyPositiveInt('showId', 'showId must be a positive integer'),
 ];
 
 const validateHorseIdParam = [

@@ -5,6 +5,7 @@
 
 import express from 'express';
 import { body, param, query, validationResult } from 'express-validator';
+import { bodyPositiveInt } from '../../../middleware/bodyIdValidator.mjs';
 import { authenticateToken } from '../../../middleware/auth.mjs';
 import { requireOwnership } from '../../../middleware/ownership.mjs';
 import logger from '../../../utils/logger.mjs';
@@ -42,8 +43,8 @@ router.use(authenticateToken);
 router.post(
   '/',
   [
-    body('groomId').isInt({ min: 1 }).withMessage('Groom ID must be a positive integer'),
-    body('horseId').isInt({ min: 1 }).withMessage('Horse ID must be a positive integer'),
+    bodyPositiveInt('groomId', 'Groom ID must be a positive integer'),
+    bodyPositiveInt('horseId', 'Horse ID must be a positive integer'),
     body('replacePrimary').optional().isBoolean().withMessage('replacePrimary must be a boolean'),
   ],
   handleValidationErrors,

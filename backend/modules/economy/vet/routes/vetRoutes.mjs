@@ -13,6 +13,7 @@
 
 import express from 'express';
 import { body, validationResult } from 'express-validator';
+import { bodyPositiveInt } from '../../../../middleware/bodyIdValidator.mjs';
 import logger from '../../../../utils/logger.mjs';
 import { getVetServices, getVetHorses, bookVetAppointment } from '../controllers/vetController.mjs';
 // Equoria-ftjm: dedicated stricter per-user economy-mutation limiter.
@@ -38,7 +39,7 @@ router.post(
   '/book-appointment',
   financialRateLimiter,
   [
-    body('horseId').isInt({ min: 1 }).withMessage('horseId must be a positive integer'),
+    bodyPositiveInt('horseId', 'horseId must be a positive integer'),
     body('serviceId').notEmpty().withMessage('serviceId is required'),
     handleValidationErrors,
   ],
