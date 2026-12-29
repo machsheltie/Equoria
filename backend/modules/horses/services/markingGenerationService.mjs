@@ -40,6 +40,7 @@
  * for draw.
  */
 
+import { leopardGenes } from './leopardPattern.mjs';
 import { withSparseManeTail } from './sparseManeTail.mjs';
 import {
   generateBooleanModifiers,
@@ -103,11 +104,7 @@ export const advancedMarkingBaseRates = {
  * @returns {boolean}
  */
 export function carriesAppaloosaGene(colorGenotype) {
-  if (!colorGenotype || typeof colorGenotype !== 'object' || Array.isArray(colorGenotype)) {
-    return false;
-  }
-  const lp = colorGenotype.LP_LeopardComplex;
-  return typeof lp === 'string' && lp.split('/').includes('LP');
+  return leopardGenes(colorGenotype).lpCopies > 0;
 }
 
 // Ordered leg names used for both generation and inheritance.
