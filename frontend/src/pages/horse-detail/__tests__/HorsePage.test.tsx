@@ -174,7 +174,10 @@ describe('the strip', () => {
     const inFoal = { sex: 'Mare', inFoalSinceDate: daysOld(2), pregnancySireId: 50 };
     serve({ '/horses/7': { ...thunder, ...inFoal } });
     open();
-    expect(await screen.findByTestId('pregnancy-sire-name')).toHaveTextContent('Midnight Ledger');
+    // His name comes with the stable list, which may arrive after the mare herself.
+    await waitFor(() =>
+      expect(screen.getByTestId('pregnancy-sire-name')).toHaveTextContent('Midnight Ledger')
+    );
   });
 
   it("names another player's stallion a mare is in foal to", async () => {
