@@ -8,7 +8,7 @@
  */
 
 import React from 'react';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -129,6 +129,30 @@ describe('MessageThreadPage: held posts and steward tools', () => {
     expect(
       within(screen.getByTestId('post-71')).queryByRole('button', { name: 'Remove the thread' })
     ).toBeNull();
+  });
+
+  it("stops the steward's box at 10,000 emoji, counted as the server does (Equoria-h67fe)", async () => {
+    let sent: { content?: string } = {};
+    server.use(
+      http.get(THREAD, () => HttpResponse.json({ thread, posts: [opening] })),
+      http.post(EDIT, async ({ request }) => {
+        sent = (await request.json()) as { content: string };
+        return HttpResponse.json({ id: 71, threadId: 7, content: sent.content });
+      })
+    );
+    const user = userEvent.setup();
+    renderThread('moderator');
+
+    const post = await screen.findByTestId('post-71');
+    await user.click(within(post).getByRole('button', { name: 'Moderate' }));
+    const text = within(post).getByLabelText('Post');
+    await user.clear(text);
+    await user.paste('🐎'.repeat(10001));
+    expect(text).toHaveValue('🐎'.repeat(10000));
+
+    await user.type(within(post).getByLabelText(/Reason/), 'Tidied');
+    await user.click(within(post).getByRole('button', { name: 'Save edit' }));
+    await vi.waitFor(() => expect(sent.content).toBe('🐎'.repeat(10000)));
   });
 
   it('removing the opening post removes the thread and returns to the board', async () => {

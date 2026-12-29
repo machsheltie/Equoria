@@ -106,6 +106,7 @@ describe('a refused send', () => {
       'You wrote to the team a moment ago. Please wait a little while before sending another message.',
     ],
     [429, undefined, 'Slow down a moment — too many requests. Try again shortly.'],
+    [413, undefined, 'That is too long to send. Shorten it and try again.'],
   ])('says why (%i %s), and keeps what was written', async (status, code, words) => {
     expect(await refusedSend(status, code)).toHaveTextContent(words);
     expect(screen.queryByText(/raw server words/)).toBeNull();
