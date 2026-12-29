@@ -21,7 +21,7 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { formatTime } from '@/lib/formatDate';
-import { useIsMutating, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Users, RefreshCw, Clock, AlertCircle, Wallet } from 'lucide-react';
 import {
   groomKeys,
@@ -55,6 +55,7 @@ import { useGroomPool, useHireGroomFromPool } from '@/hooks/api/useStaffPool';
 import type { PoolGroom } from '@/lib/api/staffPoolTypes';
 import { staffLevelLabel, staffLevelOrder } from '@/lib/staffLevels';
 import '@/styles/returningStaff.css';
+import { useIsMutatingNow } from '@/hooks/api/useMutatingNow';
 
 // Owner rulings 2026-10-28 (q226, q228): a groom costs their star level's price per
 // week, however many horses; hiring charges that one week. The server sends it as
@@ -126,8 +127,8 @@ const GroomList: React.FC<GroomListProps> = ({
   // Either kind of hire on its way switches every Hire button off, and a refresh its button.
   // Both are also true for one started before the player left this page and came back.
   const queryClient = useQueryClient();
-  const hirePending = useIsMutating({ mutationKey: groomKeys.hire() }) > 0;
-  const refreshing = useIsMutating({ mutationKey: groomKeys.refresh() }) > 0;
+  const hirePending = useIsMutatingNow(groomKeys.hire());
+  const refreshing = useIsMutatingNow(groomKeys.refresh());
   // Asked of the cache, not the last render: a second press can come before the redraw.
   const running = (mutationKey: readonly unknown[]) => queryClient.isMutating({ mutationKey }) > 0;
 

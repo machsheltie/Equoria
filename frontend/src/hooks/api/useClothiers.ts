@@ -14,13 +14,7 @@
  * one, and the button shows it at once (Equoria-dhwh1).
  */
 
-import {
-  onlineManager,
-  useIsMutating,
-  useQuery,
-  useMutation,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { onlineManager, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { avatarApi } from '@/lib/api/avatar';
 import { clothiersApi } from '@/lib/api/clothiers';
@@ -33,6 +27,7 @@ import { answerInTime, longestWaitMs, noAnswer } from '@/lib/http/answerInTime';
 import type { ApiError } from '@/lib/http/types';
 import { avatarKeys, type OwnAvatar } from './useAvatar';
 import { currentPriceOf } from './useMarketplace';
+import { useIsMutatingNow } from '@/hooks/api/useMutatingNow';
 
 export type { ClothiersPurchaseResult, ClothiersStorefront };
 
@@ -117,7 +112,7 @@ export function useClothiersStorefront() {
  * a player who leaves the shop and returns must not be sold to before it is settled.
  */
 export function useClothiersBusy(): boolean {
-  return useIsMutating({ mutationKey: clothiersKeys.purchase() }) > 0;
+  return useIsMutatingNow(clothiersKeys.purchase());
 }
 
 export function usePurchaseClothiersPiece() {

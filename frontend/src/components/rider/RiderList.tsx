@@ -16,7 +16,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { useIsMutating, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Users, AlertCircle, Wallet } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import RiderPersonalityBadge from './RiderPersonalityBadge';
@@ -36,6 +36,7 @@ import { riderHireKey, useHireRiderFromPool, useRiderPool } from '@/hooks/api/us
 import type { PoolRider } from '@/lib/api/staffPoolTypes';
 import { staffLevelLabel, staffLevelOrder } from '@/lib/staffLevels';
 import '@/styles/returningStaff.css';
+import { useIsMutatingNow } from '@/hooks/api/useMutatingNow';
 
 /** A refused hire from the shared list, beyond the shared hire copy. */
 const poolHireRefused = {
@@ -74,7 +75,7 @@ const RiderList: React.FC<RiderListProps> = ({ backTo }) => {
   const poolHire = useHireRiderFromPool();
   const queryClient = useQueryClient();
   // Also true for a hire started before the player left this page and came back.
-  const hirePending = useIsMutating({ mutationKey: riderHireKey }) > 0;
+  const hirePending = useIsMutatingNow(riderHireKey);
   // The last Hire click: its card shows "Hiring..." and any refusal.
   const [attempt, setAttempt] = useState<Pressed | null>(null);
   const [joined, setJoined] = useState<Pressed | null>(null);

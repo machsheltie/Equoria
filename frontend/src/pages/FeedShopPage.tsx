@@ -27,7 +27,7 @@
 
 import React, { useState } from 'react';
 import { Link } from 'react-router';
-import { useMutationState, useQueryClient, type Mutation } from '@tanstack/react-query';
+import { useQueryClient, type Mutation } from '@tanstack/react-query';
 import { Leaf } from 'lucide-react';
 import PageHero from '@/components/layout/PageHero';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -41,6 +41,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { actionMessageFor, buyFeedRefused } from '@/lib/http/actionMessage';
 import { feedShopKeys, useFeedCatalog, usePurchaseFeed, FeedItem } from '@/hooks/api/useFeedShop';
+import { useMutationCacheNow } from '@/hooks/api/useMutatingNow';
 
 const feedImages: Record<FeedItem['id'], string> = {
   basic: '/images/feed/basicfeed.png',
@@ -60,10 +61,13 @@ const FeedShopPage: React.FC = () => {
   const queryClient = useQueryClient();
   // Equoria-ib96u: only a tier being bought is pending. Read from the cache, not this
   // observer, which follows the latest purchase only and is new on a reopened page.
-  const buyingTiers = useMutationState({
-    filters: { mutationKey: feedShopKeys.purchase(), status: 'pending' },
-    select: tierOf,
-  });
+  const buyingTiers = useMutationCacheNow((client) =>
+    client
+      .getMutationCache()
+      .findAll({ mutationKey: feedShopKeys.purchase(), status: 'pending' })
+      .map(tierOf)
+      .join(' ')
+  ).split(' ');
   const [packsByTier, setPacksByTier] = useState<Record<string, number>>({});
 
   const handlePurchase = (tier: FeedItem) => {

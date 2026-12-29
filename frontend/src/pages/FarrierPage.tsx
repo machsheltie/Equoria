@@ -19,7 +19,7 @@
 
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { useIsMutating, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Wrench, Leaf } from 'lucide-react';
 import PageHero from '@/components/layout/PageHero';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -36,6 +36,7 @@ import {
   farrierKeys,
 } from '@/hooks/api/useFarrier';
 import type { FarrierService } from '@/hooks/api/useFarrier';
+import { useIsMutatingNow } from '@/hooks/api/useMutatingNow';
 
 const titleCase = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
@@ -57,7 +58,7 @@ const FarrierPage: React.FC = () => {
   const shoe = useShoeHorse();
   const queryClient = useQueryClient();
   // Also true for a shoeing started before the player left this page and came back.
-  const running = useIsMutating({ mutationKey: farrierKeys.shoe() }) > 0;
+  const running = useIsMutatingNow(farrierKeys.shoe());
   const shoeingServiceId = shoe.isPending ? shoe.variables?.serviceId : undefined;
 
   const handleShoe = (service: FarrierService, horseId: number) => {

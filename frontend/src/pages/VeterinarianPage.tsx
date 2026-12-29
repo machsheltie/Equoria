@@ -22,7 +22,7 @@
 
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { useIsMutating, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Activity, Leaf } from 'lucide-react';
 import PageHero from '@/components/layout/PageHero';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -35,6 +35,7 @@ import { actionMessageFor, priceChangedCopy } from '@/lib/http/actionMessage';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { useVetServices, useVetHorses, useBookVetAppointment, vetKeys } from '@/hooks/api/useVet';
 import type { VetAppointmentResult, VetHorse, VetService } from '@/hooks/api/useVet';
+import { useIsMutatingNow } from '@/hooks/api/useMutatingNow';
 
 /** Why a horse is greyed out for a service, or undefined when it can take it. */
 function unavailableReason(service: VetService, horse: VetHorse): string | undefined {
@@ -71,7 +72,7 @@ const VeterinarianPage: React.FC = () => {
   const book = useBookVetAppointment();
   const queryClient = useQueryClient();
   // Also true for a booking started before the player left this page and came back.
-  const running = useIsMutating({ mutationKey: vetKeys.book() }) > 0;
+  const running = useIsMutatingNow(vetKeys.book());
   const bookingServiceId = book.isPending ? book.variables?.serviceId : undefined;
 
   const handleBook = (service: VetService, horseId: number, price: number) => {

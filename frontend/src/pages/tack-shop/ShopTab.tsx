@@ -13,7 +13,7 @@
  */
 
 import React, { useState, useMemo } from 'react';
-import { useIsMutating, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { CheckCircle, Filter } from 'lucide-react';
 import { CardGrid } from '@/components/ui/CardGrid';
 import { Button } from '@/components/ui/button';
@@ -24,13 +24,14 @@ import { tackShopKeys, useTackInventory, usePurchaseTackItem } from '@/hooks/api
 import type { TackItem } from '@/hooks/api/useTackShop';
 import { TackItemCard } from './TackItemCard';
 import { defaultCategoryNames, disciplineOptions } from './constants';
+import { useIsMutatingNow } from '@/hooks/api/useMutatingNow';
 
 export const ShopTab: React.FC = () => {
   const { data, isLoading, isError, error, refetch } = useTackInventory();
   const purchaseMutation = usePurchaseTackItem();
   const queryClient = useQueryClient();
   // Also true for a purchase started before the player left this page and came back.
-  const buying = useIsMutating({ mutationKey: tackShopKeys.purchase() }) > 0;
+  const buying = useIsMutatingNow(tackShopKeys.purchase());
   const [purchaseSuccess, setPurchaseSuccess] = useState<string | null>(null);
   const [disciplineFilter, setDisciplineFilter] = useState('All');
 

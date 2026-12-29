@@ -12,13 +12,7 @@
  *   useBuyingMaterial     — whether a purchase is still running
  */
 
-import {
-  useIsMutating,
-  useMutation,
-  useQuery,
-  useQueryClient,
-  type QueryClient,
-} from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { craftingApi } from '@/lib/api-client';
 import type {
   CraftingStock,
@@ -35,6 +29,7 @@ import {
   settlePurchaseKey,
 } from '@/lib/utils/materialPurchaseKey';
 import { isPressKeyFromBefore, pressKeyFor, settlePressKey } from '@/lib/utils/pressKey';
+import { useIsMutatingNow } from '@/hooks/api/useMutatingNow';
 
 /** `all` also covers both mutations: a purchase and a craft each change the materials. */
 export const craftingKeys = {
@@ -234,7 +229,7 @@ export function useCraftThemedItem() {
  * outlives the page, and the next purchase must send the count it leaves behind.
  */
 export function useCraftingBusy(): boolean {
-  return useIsMutating({ mutationKey: craftingKeys.all }) > 0;
+  return useIsMutatingNow(craftingKeys.all);
 }
 
 /**
@@ -242,7 +237,7 @@ export function useCraftingBusy(): boolean {
  * material meanwhile would leave a count that cannot tell whether a lost answer bought it.
  */
 export function useBuyingMaterial(): boolean {
-  return useIsMutating({ mutationKey: craftingKeys.buy() }) > 0;
+  return useIsMutatingNow(craftingKeys.buy());
 }
 
 /** Without the EQ left when only the count could tell that it was bought. */

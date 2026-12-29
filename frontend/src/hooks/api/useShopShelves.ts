@@ -8,16 +8,11 @@
  * It names one piece, and the server moves that piece once.
  */
 
-import {
-  useIsMutating,
-  useMutation,
-  useQuery,
-  useQueryClient,
-  type QueryClient,
-} from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { shopShelvesApi, type ShopShelves } from '@/lib/api/shopShelves';
 import { answerInTime } from '@/lib/http/answerInTime';
 import type { ApiError } from '@/lib/http/types';
+import { useIsMutatingNow } from '@/hooks/api/useMutatingNow';
 
 export const shelfKeys = {
   all: ['shop-shelves'] as const,
@@ -71,7 +66,7 @@ export function useShopShelves() {
 
 /** Whether an action is still running, wherever it was started: it outlives the page. */
 export function useShelfBusy(): boolean {
-  return useIsMutating({ mutationKey: shelfKeys.action() }) > 0;
+  return useIsMutatingNow(shelfKeys.action());
 }
 
 export function useShelfAction() {

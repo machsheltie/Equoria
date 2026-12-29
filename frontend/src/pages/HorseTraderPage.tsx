@@ -17,7 +17,7 @@
 
 import React, { useState, useMemo, useRef, useEffect, useId } from 'react';
 import { Link } from 'react-router';
-import { useIsMutating, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { ShoppingBag } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -30,6 +30,7 @@ import { userMessageFor } from '@/lib/http/userMessage';
 import { actionMessageFor } from '@/lib/http/actionMessage';
 import { horseTraderKeys, useBreeds, useBuyStoreHorse } from '@/hooks/api/useHorseTrader';
 import { useProfile } from '@/hooks/useAuth';
+import { useIsMutatingNow } from '@/hooks/api/useMutatingNow';
 
 const storePrice = 1000;
 
@@ -50,7 +51,7 @@ const HorseTraderPage: React.FC = () => {
   const buyMutation = useBuyStoreHorse();
   const queryClient = useQueryClient();
   // Also true for a purchase started before the player left this page and came back.
-  const buying = useIsMutating({ mutationKey: horseTraderKeys.buy() }) > 0;
+  const buying = useIsMutatingNow(horseTraderKeys.buy());
 
   // A profile with no balance is UNKNOWN, not 0 (Currency renders "—"); the
   // purchase stays disabled until the balance is known, with no false
