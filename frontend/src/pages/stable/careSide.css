@@ -7,6 +7,7 @@
  *   care-side (__lead, __quiet, __all, __failed, __retry, __spoken)   beside the horses
  *   care-side (__top, __fold, __left)   its title row, or the strip it folds away to
  *   care-sheet (__shade, __top, __close)   the same, opened on narrower screens
+ *   care-board             what both hold under their title
  *   care-title (--almanac), care-counts (__box)
  *   care-rows, care-row (__arch, __words, __name, __reason, __link)
  *   almanac (__line, __day, __detail)
@@ -190,9 +191,14 @@
 
 .care-side,
 .care-sheet {
-  container: care-board / inline-size;
   color: var(--text-primary);
   font-family: var(--font-body);
+}
+
+/* This is what is measured, never the fixed side or sheet itself: when the side was,
+   Chrome left the whole page undrawn as it was opened (Equoria-ta49k). */
+.care-board {
+  container: care-board / inline-size;
 }
 
 .care-side__spoken {

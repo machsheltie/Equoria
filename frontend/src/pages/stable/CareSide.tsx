@@ -151,98 +151,100 @@ export function CareBoard({
   return (
     <>
       {title}
-      <dl className="care-counts">
-        {countLabels.map(([kind, label]) => (
-          <div key={kind} className="care-counts__box" data-kind={kind}>
-            <dt>{label}</dt>
-            <dd>
-              {/* Apart from the icon beside it, so its contrast can be measured. */}
-              <span>
-                {care ? (
-                  care.counts[kind].toLocaleString()
-                ) : (
-                  <>
-                    – <span className="care-side__spoken">not known yet</span>
-                  </>
-                )}
-              </span>
-            </dd>
-          </div>
-        ))}
-      </dl>
-
-      {care && care.needCare === 0 && (
-        <p className="care-side__quiet">Everyone is cared for tonight.</p>
-      )}
-      {care && care.rows.length > 0 && (
-        <>
-          <h3 className="care-side__lead">Needs attention</h3>
-          <ul className="care-rows">
-            {care.rows.map((row) => (
-              <CareRowItem key={row.horse.id} row={row} />
-            ))}
-          </ul>
-        </>
-      )}
-      {care && care.needCare > care.rows.length && (
-        <button type="button" className="care-side__all" onClick={onSeeAll}>
-          See all {care.needCare.toLocaleString()}{' '}
-          <span className="care-side__spoken">horses that need care</span>
-          <Heart />
-        </button>
-      )}
-
-      {!horses && !horsesFailed && (
-        <div aria-hidden="true">
-          {Array.from({ length: rowCount }, (_, i) => (
-            <div key={i} className="care-row care-row--blank">
-              <span className="stable-arch care-row__arch">
-                <span className="stable-arch__night" />
-              </span>
-              <span className="care-row__words" />
+      <div className="care-board">
+        <dl className="care-counts">
+          {countLabels.map(([kind, label]) => (
+            <div key={kind} className="care-counts__box" data-kind={kind}>
+              <dt>{label}</dt>
+              <dd>
+                {/* Apart from the icon beside it, so its contrast can be measured. */}
+                <span>
+                  {care ? (
+                    care.counts[kind].toLocaleString()
+                  ) : (
+                    <>
+                      – <span className="care-side__spoken">not known yet</span>
+                    </>
+                  )}
+                </span>
+              </dd>
             </div>
           ))}
-        </div>
-      )}
+        </dl>
 
-      {!horsesFailed && (
-        <>
-          <h2
-            ref={almanacTitle}
-            id={almanacId}
-            className="care-title care-title--almanac"
-            tabIndex={-1}
-          >
-            The Almanac
-          </h2>
-          {lines.length > 0 && (
-            <ol className="almanac" aria-labelledby={almanacId}>
-              {lines.map((line) => (
-                <AlmanacItem key={line.key} line={line} />
+        {care && care.needCare === 0 && (
+          <p className="care-side__quiet">Everyone is cared for tonight.</p>
+        )}
+        {care && care.rows.length > 0 && (
+          <>
+            <h3 className="care-side__lead">Needs attention</h3>
+            <ul className="care-rows">
+              {care.rows.map((row) => (
+                <CareRowItem key={row.horse.id} row={row} />
               ))}
-            </ol>
-          )}
-          {lines.length === 0 && horses && shows && (
-            <p className="care-side__quiet">Nothing is coming up yet.</p>
-          )}
-          {showsAreMissing && (
-            <div className="care-side__failed">
-              <p>Shows could not be loaded</p>
-              <button
-                type="button"
-                className="care-side__retry"
-                onClick={() => {
-                  // This button goes once the shows are read: keep focus beside it.
-                  almanacTitle.current?.focus({ preventScroll: true });
-                  onRetryShows();
-                }}
-              >
-                Try Again
-              </button>
-            </div>
-          )}
-        </>
-      )}
+            </ul>
+          </>
+        )}
+        {care && care.needCare > care.rows.length && (
+          <button type="button" className="care-side__all" onClick={onSeeAll}>
+            See all {care.needCare.toLocaleString()}{' '}
+            <span className="care-side__spoken">horses that need care</span>
+            <Heart />
+          </button>
+        )}
+
+        {!horses && !horsesFailed && (
+          <div aria-hidden="true">
+            {Array.from({ length: rowCount }, (_, i) => (
+              <div key={i} className="care-row care-row--blank">
+                <span className="stable-arch care-row__arch">
+                  <span className="stable-arch__night" />
+                </span>
+                <span className="care-row__words" />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {!horsesFailed && (
+          <>
+            <h2
+              ref={almanacTitle}
+              id={almanacId}
+              className="care-title care-title--almanac"
+              tabIndex={-1}
+            >
+              The Almanac
+            </h2>
+            {lines.length > 0 && (
+              <ol className="almanac" aria-labelledby={almanacId}>
+                {lines.map((line) => (
+                  <AlmanacItem key={line.key} line={line} />
+                ))}
+              </ol>
+            )}
+            {lines.length === 0 && horses && shows && (
+              <p className="care-side__quiet">Nothing is coming up yet.</p>
+            )}
+            {showsAreMissing && (
+              <div className="care-side__failed">
+                <p>Shows could not be loaded</p>
+                <button
+                  type="button"
+                  className="care-side__retry"
+                  onClick={() => {
+                    // This button goes once the shows are read: keep focus beside it.
+                    almanacTitle.current?.focus({ preventScroll: true });
+                    onRetryShows();
+                  }}
+                >
+                  Try Again
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </>
   );
 }
