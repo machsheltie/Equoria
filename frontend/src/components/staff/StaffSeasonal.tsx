@@ -228,7 +228,7 @@ function ThemeForm({
           <Button
             variant="secondary"
             pending={publish.isPending}
-            disabled={detailsChanged || paradesChanged}
+            disabled={detailsChanged || paradesChanged || save.isPending}
             onClick={() => publish.mutate()}
           >
             Publish theme

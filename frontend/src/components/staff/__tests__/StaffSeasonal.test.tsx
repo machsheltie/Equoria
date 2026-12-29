@@ -388,6 +388,100 @@ describe('StaffSeasonal', () => {
     await waitFor(() => expect(posts).toHaveLength(1));
   });
 
+  // Equoria-olucn: Publish stays held while a save is in flight, even if the form is
+  // typed back to match the previously saved copy before the reply arrives.
+  it('keeps Publish disabled while a save is in flight even if the old name is retyped', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    themes['2027-01'] = {
+      monthKey: '2027-01',
+      name: 'Frost Fair',
+      story: null,
+      status: 'draft',
+      publishedAt: null,
+      items: [pieces[1]],
+    };
+    let finishSave!: () => void;
+    const saveReplyHeld = new Promise<void>((resolve) => {
+      finishSave = resolve;
+    });
+    server.use(
+      http.put(`${ADMIN}/themes/:monthKey`, async ({ request, params }) => {
+        const body = (await request.json()) as {
+          name: string;
+          story: string | null;
+          itemIds: string[];
+        };
+        puts.push({ url: new URL(request.url).pathname, body });
+        await saveReplyHeld;
+        const monthKey = params.monthKey as string;
+        themes[monthKey] = {
+          monthKey,
+          name: body.name,
+          story: body.story,
+          status: themes[monthKey]?.status ?? 'draft',
+          publishedAt: themes[monthKey]?.publishedAt ?? null,
+          items: pieces.filter((p) => body.itemIds.includes(p.itemId)),
+        };
+        return ok(themes[monthKey]);
+      })
+    );
+
+    renderOffice();
+    await user.click(await screen.findByRole('button', { name: /January 2027/ }));
+    const publish = () => screen.getByRole('button', { name: 'Publish theme' });
+    const name = await screen.findByLabelText('Theme name');
+
+    await user.clear(name);
+    await user.type(name, 'Snow Days');
+    await user.click(screen.getByRole('button', { name: 'Save theme' }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+
+    await user.clear(name);
+    await user.type(name, 'Frost Fair');
+    expect(publish()).toBeDisabled();
+    await user.click(publish());
+    expect(posts).toEqual([]);
+
+    finishSave();
+    await waitFor(() => expect(publish()).toBeEnabled());
+    expect(screen.getByLabelText('Theme name')).toHaveValue('Snow Days');
+  });
+
+  it('keeps Publish disabled and preserves the unsaved edit after a failed save', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    themes['2027-01'] = {
+      monthKey: '2027-01',
+      name: 'Frost Fair',
+      story: null,
+      status: 'draft',
+      publishedAt: null,
+      items: [pieces[1]],
+    };
+    refusal = { match: '/themes/', status: 409, code: 'themeExists' };
+
+    renderOffice();
+    await user.click(await screen.findByRole('button', { name: /January 2027/ }));
+    const publish = () => screen.getByRole('button', { name: 'Publish theme' });
+    const save = () => screen.getByRole('button', { name: 'Save theme' });
+    const name = await screen.findByLabelText('Theme name');
+
+    await user.clear(name);
+    await user.type(name, 'Snow Days');
+    expect(publish()).toBeDisabled();
+
+    await user.click(save());
+    expect(
+      await screen.findByText('Someone saved this theme a moment ago. Reload it and look again.')
+    ).toBeInTheDocument();
+    await waitFor(() => expect(save()).toBeEnabled());
+
+    expect(screen.getByLabelText('Theme name')).toHaveValue('Snow Days');
+    expect(publish()).toBeDisabled();
+    expect(screen.getByText('Save your changes before you publish the theme.')).toBeInTheDocument();
+    await user.click(publish());
+    expect(posts).toEqual([]);
+  });
+
   it('cannot make a theme for a month that has already started', async () => {
     renderOffice();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
