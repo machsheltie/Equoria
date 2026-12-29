@@ -14,7 +14,8 @@ const types = {
   '.avif': 'image/avif',
   '.jpg': 'image/jpeg',
 };
-const p = (n) => `/images/breeds/american_saddlebred/${n}.webp`;
+const folder = '/images/breeds/american_saddlebred/redchestnut.webp';
+const p = (n) => folder.replace('redchestnut', n);
 const as = 'American Saddlebred';
 const rows = [
   ['Aurora Belle', 17, 'Mare', 'Palomino', p('classicpalomino'), 'Northwind Farm', 6850],
