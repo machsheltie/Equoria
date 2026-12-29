@@ -86,6 +86,8 @@ export interface User {
    * Only the profile answer says it; absent (just signed in) means not known yet.
    */
   championshipSceneWaiting?: boolean;
+  /** Whether the dressing room is open (Equoria-gjkrh). Only the profile answer says it. */
+  avatarRoomOpen?: boolean;
   /** Backend-persisted notification preferences (see SettingsPage). */
   notifications?: Record<string, boolean | string | number> | null;
   /** Backend-persisted display/accessibility preferences (see SettingsPage). */
@@ -402,6 +404,18 @@ export function useVerificationStatus(enabled: boolean) {
     retry: false,
     staleTime: 5 * 60 * 1000, // 5 minutes
   });
+}
+
+/**
+ * Whether the player's email is confirmed, and which address. The profile answer says both
+ * (Equoria-gjkrh): the status route is asked only when it does not.
+ */
+export function useEmailConfirmation(user: User | null) {
+  const profileSays = typeof user?.emailVerified === 'boolean';
+  const { data } = useVerificationStatus(!!user && !profileSays);
+  return profileSays
+    ? { confirmed: user?.emailVerified, email: user?.email ?? null }
+    : { confirmed: data?.verified, email: data?.email ?? null };
 }
 
 /**

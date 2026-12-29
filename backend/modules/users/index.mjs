@@ -46,6 +46,7 @@ export { getResultFieldSizes } from './services/resultFieldSizes.mjs';
 export { grantAttireEntryTx, newAttireEntryId } from './services/attireEntryService.mjs';
 export { purgeFixtureWardrobeTx } from './services/attireFixturePurge.mjs';
 export { toPublicAvatar } from './rules/avatarPublicView.mjs';
+export { isAvatarRoomOpen } from './rules/avatarCatalogView.mjs';
 
 // Equoria-usyx5: the one way a bio is stored and read back.
 export { readBio, storedBio } from './rules/bioText.mjs';
