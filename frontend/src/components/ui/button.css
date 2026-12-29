@@ -1,0 +1,22 @@
+/*
+ * A switched-off gold button (Equoria-ip1jf). At 40% opacity its words could not be
+ * read, so the gold button goes off a different way: the brass and the glow go, a
+ * faint gold plate with a gilt edge stays, and the words are drawn at full strength.
+ * Pending is not switched off: it keeps the dimmed brass under its spinner.
+ *
+ * The weight of this selector (one element, two classes) is deliberate: above the
+ * button's utility classes, below a page's own two-class rule (the Stable Vault's
+ * "Collected").
+ */
+button.button-gold:disabled:where(:not([data-pending])) {
+  background: var(--btn-gold-bg);
+  box-shadow: inset 0 0 0 1px var(--btn-gold-border);
+  color: var(--text-primary);
+}
+
+/* System colours drop the plate and the edge; grey words still say "off". */
+@media (forced-colors: active) {
+  button.button-gold:disabled:where(:not([data-pending])) {
+    color: GrayText;
+  }
+}
