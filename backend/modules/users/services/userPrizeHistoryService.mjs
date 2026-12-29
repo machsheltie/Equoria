@@ -7,12 +7,11 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { myResultsOrder, resultsOfPlayer } from '../rules/playerResults.mjs';
 import { computeUserCompetitionStats } from './userStatsService.mjs';
 
-const dayMs = 24 * 60 * 60 * 1000;
-
-/** How far back each date filter reaches, in days ('all' is no filter). */
+/** How many Eastern game days each date filter covers, today included ('all' is no filter). */
 const dateRangeDays = Object.freeze({ '7days': 7, '30days': 30, '90days': 90 });
 
 /**
@@ -47,17 +46,27 @@ export const prizeHistorySortFields = Object.freeze(Object.keys(orderBy));
  * @param {string} [query.discipline]
  * @param {string} [query.sortBy] one of `prizeHistorySortFields`
  * @param {'asc'|'desc'} [query.sortDirection]
+ * @param {Date} [query.now] the moment the date filter counts back from
  * @returns {Promise<{ total: number, results: Array<object>, summary: object, filterOptions: object }>}
  */
 export async function getUserPrizeHistory(
   userId,
-  { limit, offset, dateRange, horseId, discipline, sortBy = 'date', sortDirection = 'desc' },
+  {
+    limit,
+    offset,
+    dateRange,
+    horseId,
+    discipline,
+    sortBy = 'date',
+    sortDirection = 'desc',
+    now = new Date(),
+  },
 ) {
   const career = resultsOfPlayer(userId); // Equoria-r9q06 + Q-DESK-537 A: entered, or no entrant and the horse is theirs
   const days = dateRangeDays[dateRange];
   const where = {
     ...career,
-    ...(days && { runDate: { gte: new Date(Date.now() - days * dayMs) } }),
+    ...(days && { runDate: { gte: startOfGameDayIndex(gameDayIndex(now) - (days - 1)) } }),
     ...(horseId && { horseId }),
     ...(discipline && { discipline }),
   };

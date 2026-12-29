@@ -25,8 +25,8 @@
  * via ErrorState with a real retry; skeletons via Skeleton primitives.
  */
 
-import React, { type JSX, memo, useCallback, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import React, { type JSX, memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router';
 import { Trophy, TrendingUp, ChevronRight, Home, Wallet } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -35,6 +35,7 @@ import { IconBox } from '@/components/ui/IconBox';
 import Currency from '@/components/ui/Currency';
 import { Skeleton, ErrorState } from '@/components/ui/state';
 import { userMessageFor } from '@/lib/http/userMessage';
+import { formatPercentage } from '@/lib/statistics-utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePrizeHistory } from '@/hooks/api/usePrizeHistory';
 import { type TransactionFilters } from '@/lib/api/prizes';
@@ -148,8 +149,24 @@ const PrizeHistoryPage = (): JSX.Element => {
   // URL params for filter state persistence
   const [searchParams, setSearchParams] = useSearchParams();
 
+  // The router updates the address a moment after a filter is chosen. Until it
+  // has, the choice counts, so the next one is added to it and not to the old
+  // address. Back and Forward always follow the address.
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const address = searchParams.toString();
+  const [chosenAddress, setChosenAddress] = useState<string | null>(null);
+  useEffect(() => {
+    setChosenAddress((chosen) => (navigationType === 'POP' || chosen === address ? null : chosen));
+    // `location` is new on every navigation, also one to the same address.
+  }, [location, navigationType, address]);
+
   // Parse filters from URL params
-  const filters = useMemo(() => parseFiltersFromParams(searchParams), [searchParams]);
+  const currentAddress = chosenAddress ?? address;
+  const filters = useMemo(
+    () => parseFiltersFromParams(new URLSearchParams(currentAddress)),
+    [currentAddress]
+  );
 
   const [sort, setSort] = useState<SortConfig>(newestFirst);
 
@@ -198,6 +215,7 @@ const PrizeHistoryPage = (): JSX.Element => {
         params.set('discipline', newFilters.discipline);
       }
 
+      setChosenAddress(params.toString());
       setSearchParams(params);
     },
     [setSearchParams]
@@ -271,7 +289,7 @@ const PrizeHistoryPage = (): JSX.Element => {
                 />
                 <StatCard
                   title="Win Rate"
-                  value={`${history.summary.winRate.toFixed(1)}%`}
+                  value={formatPercentage(history.summary.winRate)}
                   icon={TrendingUp}
                   iconVariant="warning"
                   testId="stat-win-rate"
