@@ -1,4 +1,4 @@
-import { expect, type APIResponse, type Page } from '@playwright/test';
+import { expect, type APIResponse, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
 import { openVerificationLinkInBrowser } from '../../helpers/emailConfirmation';
@@ -54,27 +54,54 @@ export function unwrapData<T = unknown>(json: unknown): T {
   return ((json as Record<string, unknown>)?.data ?? json) as T;
 }
 
-export async function csrfRequest(
-  page: Page,
-  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
-  url: string,
-  data?: unknown
-) {
+// Equoria-gjkrh: one security token per signed-in player, kept as the game keeps it.
+const keptTokens = new WeakMap<BrowserContext, { signIn: string; token: string }>();
+
+/** The cookies a token belongs to: who is signed in, and the token's own cookie. */
+async function signInOf(page: Page) {
+  return (await page.context().cookies())
+    .filter((cookie) => ['accessToken', '_csrf', '__Host-csrf'].includes(cookie.name))
+    .map((cookie) => `${cookie.name}=${cookie.value}`)
+    .sort()
+    .join(';');
+}
+
+async function securityToken(page: Page) {
+  const kept = keptTokens.get(page.context());
+  if (kept && kept.signIn === (await signInOf(page))) return kept.token;
   // 21R-AUTH-7 removed /api/auth backward-compat mount; canonical path is /api/v1/auth
   const tokenResponse = await page.request.get('/api/v1/auth/csrf-token');
   const tokenJson = await expectOk(tokenResponse, 'GET /api/v1/auth/csrf-token');
   const csrfToken = tokenJson.csrfToken;
   expect(typeof csrfToken, 'CSRF token must be returned by the real token endpoint').toBe('string');
   expect(csrfToken.length, 'CSRF token must be non-empty').toBeGreaterThan(20);
+  keptTokens.set(page.context(), { signIn: await signInOf(page), token: csrfToken });
+  return csrfToken as string;
+}
 
-  return page.request.fetch(url, {
-    method,
-    data,
-    headers: {
-      'Content-Type': 'application/json',
-      'X-CSRF-Token': csrfToken,
-    },
-  });
+export async function csrfRequest(
+  page: Page,
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  url: string,
+  data?: unknown
+) {
+  const send = async () =>
+    page.request.fetch(url, {
+      method,
+      data,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': await securityToken(page),
+      },
+    });
+
+  const response = await send();
+  if (response.status() !== 403) return response;
+  const refusal = (await response.json().catch(() => null)) as { code?: string } | null;
+  if (refusal?.code !== 'invalidCsrfToken') return response;
+  // As the game does: a refused token is asked for once more, and the action sent again.
+  keptTokens.delete(page.context());
+  return send();
 }
 
 export async function registerAndCompleteOnboarding(

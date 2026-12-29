@@ -39,7 +39,7 @@ import {
 } from '../validators/stableName.mjs';
 import { emailCheckAnswer } from '../rules/emailCheck.mjs';
 import { isChampionshipSceneWaiting } from '../../competition/index.mjs';
-import { readBio, storedBio, toPublicCrest } from '../../users/index.mjs';
+import { isAvatarRoomOpen, readBio, storedBio, toPublicCrest } from '../../users/index.mjs';
 import { assertNoDirectEmailWrite } from '../../../utils/emailIdentityPolicy.mjs';
 import { readStoredText } from '../../../constants/storedText.mjs';
 
@@ -205,6 +205,8 @@ export const getProfile = async (req, res, next) => {
           // the signed-in player about herself; another player's view uses the
           // public projection, never this. null until she has saved one.
           avatar: user.avatar ?? null,
+          // Equoria-gjkrh: so no page asks for the catalog to learn the room is shut.
+          avatarRoomOpen: isAvatarRoomOpen(),
           // Equoria-e31ko.2 (CR-02): her own crest, the same public projection as
           // GET /crest (allow-listed keys: the seven opaque catalog option ids, plus
           // label and render data only for retired parts); null until she has one or
