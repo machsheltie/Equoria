@@ -7,6 +7,9 @@
  * only its own side. The shared filters (name, breed, gender, color, age) narrow
  * both. A horse that is both for sale and at stud appears once.
  *
+ * Q-DESK-1251 A (Equoria-aqxv4.1): with both ticked ("All offers"), sale prices and stud
+ * fees share one price order (offerPriceOrder.mjs).
+ *
  * Owner ruling 2026-10-28 (q190, Equoria-merxy): color is a dropdown of every coat
  * color in the game, so it is one exact coat color (any case), never part of a name.
  *
@@ -17,14 +20,11 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { studStatuses } from '../../../constants/schema.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { clampLimit, findKeysetPage } from '../../../utils/paginationHelper.mjs';
-import {
-  canonicalCoatColorName,
-  minBreedingAgeYears,
-  maxBreedingAgeYears,
-} from '../../horses/index.mjs';
+import { canonicalCoatColorName } from '../../horses/index.mjs';
 import { withoutUnsettledStatGains } from '../../users/index.mjs';
 import { horseSexFilterValues } from '../../../../packages/database/horseSexCanonical.mjs';
 import { BadQuery, boundedInt, ownValue, single } from './listingQueryParams.mjs';
+import { atStudWhere, findOfferPricePage } from './offerPriceOrder.mjs';
 
 const maxText = 100;
 // Bounds that keep the query values valid for Prisma (int4) and for birthDateForAge.
@@ -42,20 +42,29 @@ const feeCol = dir => ({
   nullable: true,
   nulls: dir === 'asc' ? 'first' : 'last',
 });
-// Horses for sale come before studs that are not for sale when both sides are ticked.
+// All horses: horses for sale come before the rest.
 const saleFirst = { key: 'forSale', dir: 'desc', type: 'bool', nullable: true, nulls: 'last' };
 
-/** The order for a sort name given which sides are ticked. */
-function sortFor(name, { forSale, atStud }) {
+/**
+ * The order for a sort name given which sides are ticked: `sort` is a column order, and
+ * `offerPriceDir` replaces it when sale prices and stud fees are mixed.
+ */
+function orderFor(name, { forSale, atStud }) {
   const price = dir => {
-    if (forSale === atStud) {
-      return [saleFirst, saleCol(dir), feeCol(dir), idAsc];
+    if (forSale && atStud) {
+      return { offerPriceDir: dir };
     }
-    return [forSale ? saleCol(dir) : feeCol(dir), idAsc];
+    if (!forSale && !atStud) {
+      return { sort: [saleFirst, saleCol(dir), feeCol(dir), idAsc] };
+    }
+    return { sort: [forSale ? saleCol(dir) : feeCol(dir), idAsc] };
   };
   const table = {
-    newest: () => [{ key: 'createdAt', dir: 'desc', type: 'date', nullable: true }, idAsc],
-    youngest: () => [{ key: 'age', dir: 'asc', type: 'int', nullable: true }, idAsc],
+    newest: () => ({
+      sort: [{ key: 'createdAt', dir: 'desc', type: 'date', nullable: true }, idAsc],
+    }),
+    // The birth date, as the age filter reads it: the stored age changes once a night.
+    youngest: () => ({ sort: [{ key: 'dateOfBirth', dir: 'desc', type: 'date' }, idAsc] }),
     priceAsc: () => price('asc'),
     priceDesc: () => price('desc'),
   };
@@ -94,6 +103,23 @@ function text(query, key) {
   return value || undefined;
 }
 
+/**
+ * The one search box: "#123" is that horse number, bare digits are the number or a part of
+ * a name, anything else is a part of a name. A number past the column's range is no horse's.
+ */
+function findWhere(value) {
+  if (value === undefined) {
+    return undefined;
+  }
+  const [, hash, digits] = /^(#?)(\d+)$/.exec(value) ?? [];
+  const byName = { name: { contains: value, mode: 'insensitive' } };
+  if (digits === undefined) {
+    return byName;
+  }
+  const byNumber = { id: { in: Number(digits) <= int4Limit ? [Number(digits)] : [] } };
+  return hash ? byNumber : { OR: [byNumber, byName] };
+}
+
 /** Validate the whole query up front. */
 export function parseHorseSearch(query) {
   const forSale = flag(query, 'forSale');
@@ -119,6 +145,7 @@ export function parseHorseSearch(query) {
     studStatuses: studMode
       ? [ownValue(studModes, studMode, 'stud mode')]
       : Object.values(studModes),
+    find: findWhere(text(query, 'find')),
     name: text(query, 'name'),
     breedId: boundedInt(query, 'breedId', int4Limit),
     color: coatColor(query),
@@ -132,7 +159,7 @@ export function parseHorseSearch(query) {
     page: boundedInt(query, 'page', int4Limit),
     limit: boundedInt(query, 'limit', int4Limit),
     cursor: single(query, 'cursor'),
-    sort: sortFor(single(query, 'sort') ?? 'newest', { forSale, atStud }),
+    ...orderFor(single(query, 'sort') ?? 'newest', { forSale, atStud }),
   };
 }
 
@@ -160,6 +187,9 @@ export function horseSearchWhere(p, viewerId) {
   }
   if (p.horseId !== undefined) {
     and.push({ id: p.horseId });
+  }
+  if (p.find) {
+    and.push(p.find);
   }
   if (p.name) {
     and.push({ name: { contains: p.name, mode: 'insensitive' } });
@@ -189,18 +219,7 @@ export function horseSearchWhere(p, viewerId) {
       sides.push({ forSale: true, ...(Object.keys(price).length ? { salePrice: price } : {}) });
     }
     if (p.atStud) {
-      const stud = {
-        studStatus: { in: p.studStatuses },
-        // On his 3rd birthday a stallion may still be stored as a Colt (Equoria-wa1ze); the
-        // ages below keep younger colts out.
-        sex: { in: horseSexFilterValues('Stallion') },
-        // Stallions are at stud from 3 to 20 (breeding ages): a younger or retired stallion
-        // is never offered, even if listed before the guard existed.
-        AND: [
-          { dateOfBirth: { lte: birthDateForAge(minBreedingAgeYears) } },
-          { dateOfBirth: { gt: birthDateForAge(maxBreedingAgeYears + 1) } },
-        ],
-      };
+      const stud = atStudWhere(p.studStatuses);
       const fee = range(p.minStudFee, p.maxStudFee);
       if (Object.keys(fee).length) {
         // A null studFee is a legacy 0.
@@ -216,6 +235,15 @@ export function horseSearchWhere(p, viewerId) {
   return { AND: and };
 }
 
+// Of a parent, only what the row names: its number and its name.
+const parentSelect = { select: { id: true, name: true } };
+const rowInclude = {
+  breed: { select: { name: true } },
+  user: { select: { username: true } },
+  sire: parentSelect,
+  dam: parentSelect,
+};
+
 /**
  * One page of the search. A stat point of a show still paying its placements is left out
  * (Equoria-54vp8), except on the viewer's own horses. Both reads share one snapshot.
@@ -229,16 +257,19 @@ export function horseSearchPage(params, viewerId, { client = prisma } = {}) {
   const limit = clampLimit(params.limit);
   return client.$transaction(
     async tx => {
-      const { items, pageInfo } = await findKeysetPage(args => tx.horse.findMany(args), {
+      const spec = {
         where: horseSearchWhere(params, viewerId),
-        sort: params.sort,
         limit,
         cursor: params.cursor,
         skip: (Math.max(1, params.page || 1) - 1) * limit,
-        extra: {
-          include: { breed: { select: { name: true } }, user: { select: { username: true } } },
-        },
-      });
+      };
+      const { items, pageInfo } = params.offerPriceDir
+        ? await findOfferPricePage(tx, { ...spec, dir: params.offerPriceDir, include: rowInclude })
+        : await findKeysetPage(args => tx.horse.findMany(args), {
+            ...spec,
+            sort: params.sort,
+            extra: { include: rowInclude },
+          });
       const horses = await withoutUnsettledStatGains(tx, items, { exceptOwnerId: viewerId });
       return { items: horses, pageInfo };
     },

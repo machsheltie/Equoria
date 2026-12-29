@@ -21,6 +21,9 @@ import {
   parseHorseSearch,
 } from '../services/horseSearchQuery.mjs';
 
+/** A parent as a search row names it. Horse pages and pedigrees are public (BF-05-06). */
+const parentOf = parent => (parent ? { id: parent.id, name: parent.name } : null);
+
 function toSearchRow(view, viewerId) {
   const traits = view.epigeneticModifiers ?? {};
   return {
@@ -31,6 +34,8 @@ function toSearchRow(view, viewerId) {
     sex: liveHorseSex(view),
     color: view.phenotype?.colorName ?? null,
     owner: { username: view.user?.username ?? 'Unknown' },
+    sire: parentOf(view.sire),
+    dam: parentOf(view.dam),
     isOwnHorse: view.userId === viewerId,
     stats: {
       speed: view.speed ?? 0,

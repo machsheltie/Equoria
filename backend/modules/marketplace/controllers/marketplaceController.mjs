@@ -11,8 +11,14 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
 import logger from '../../../utils/logger.mjs';
 import { InvalidCursorError } from '../../../utils/paginationHelper.mjs';
-import { findSaleHistoryPage } from '../services/saleListingPages.mjs';
-import { birthDateForAge, liveHorseSex } from '../../../utils/horseAge.mjs';
+import { parseOr400 } from '../services/listingQueryParams.mjs';
+import {
+  findMyListingsPage,
+  findSaleHistoryPage,
+  findSaleListings,
+  parseListingsPage,
+} from '../services/saleListingPages.mjs';
+import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { recordTransactionTx, debitMoneyOrThrow, systemAccountBurn } from '../../economy/index.mjs';
 
@@ -145,29 +151,22 @@ export async function delistHorse(req, res) {
 
 /**
  * GET /api/v1/marketplace/my-listings
- * Return the current user's active listings.
+ * Return the current user's active listings. With ?page, one page of horses for sale and at
+ * stud (Equoria-aqxv4.1); without it, every horse for sale, as the present page reads it.
  */
 export async function myListings(req, res) {
   try {
     const userId = req.user.id;
 
-    const horses = await prisma.horse.findMany({
-      where: { userId, forSale: true },
-      include: { breed: { select: { name: true } } },
-      orderBy: { updatedAt: 'desc' },
-    });
-
-    const listings = horses.map(h => ({
-      id: h.id,
-      name: h.name,
-      breed: h.breed?.name ?? 'Unknown',
-      age: h.age,
-      sex: liveHorseSex(h),
-      salePrice: h.salePrice,
-      imageUrl: h.imageUrl,
-    }));
-
-    return res.json({ success: true, data: listings });
+    const { params: page, sent } = parseOr400(res, parseListingsPage, req.query);
+    if (sent) {
+      return undefined;
+    }
+    if (page === undefined) {
+      return res.json({ success: true, data: await findSaleListings(userId) });
+    }
+    const { listings, pagination } = await findMyListingsPage(userId, page);
+    return res.json({ success: true, data: listings, pagination });
   } catch (err) {
     logger.error('myListings error:', err);
     return res.status(500).json({ success: false, message: 'Internal server error' });
@@ -406,7 +405,10 @@ export async function saleHistory(req, res) {
 
     const history = sales.map(s => ({
       id: s.id,
-      horseName: s.horseName,
+      horseId: s.horse?.id ?? null,
+      horseName: s.horseName, // the name at the sale, whatever the horse is called now
+      breedName: s.horse?.breed?.name ?? null,
+      imageUrl: s.horse?.imageUrl ?? null,
       salePrice: s.salePrice,
       soldAt: s.soldAt,
       type: s.sellerId === userId ? 'sold' : 'bought',

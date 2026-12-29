@@ -1877,7 +1877,10 @@ paths:
     get:
       tags: [Marketplace]
       summary: 'Get my marketplace listings'
+      description: 'With page: horses for sale and at stud, 30 a page. Without it: every horse for sale.'
       security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1 } }
       responses:
         '200': { description: 'My listings' }
 
