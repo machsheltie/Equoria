@@ -168,65 +168,74 @@ describe.each(Object.keys(kinds))('an unpaid %s keeps the day the page named', n
     await life.expectLeavesOnSunday(6, 4);
   }, 90_000);
 
-  // Probe C: the hire marks them after the time-back has begun and before it moves the marks.
-  it('hired back with a debt while time is being given back, which is then undone: the day holds', async () => {
-    const life = await lifeOf(name, 1000);
-    const { kind, player, staff } = life;
-    const horseIds = [];
-    const horse = await createTestHorse(
-      prisma,
-      { name: `${prefix}-held`, sex: 'Mare', dateOfBirth: new Date('2020-01-01'), userId: player.id },
-      horseIds,
-    );
-    const client = createBarrierClient();
-    try {
-      await atInstant(time(0, 5, 9), async () => {
-        expect((await kind.letGo(player, staff)).status).toBe(200);
-      });
-      let id;
-      await atInstant(time(1, 3, 13), async () => {
-        const owner = await ownerWithProof('timeBackApply');
-        const barrier = await holdLock(
-          client,
-          tx => tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horse.id} FOR UPDATE`,
-        );
-        let applying;
-        let hireBegan;
-        try {
-          applying = applyTimeBack({
-            ...owner,
-            input: { start: easternWall(time(-2, 3, 12)), end: easternWall(time(0, 3, 12)) },
-          });
-          await barrier.waitForQueued(1);
-          [{ at: hireBegan }] = await client.$queryRaw`SELECT (clock_timestamp() AT TIME ZONE 'UTC') AS at`;
-          jest.setSystemTime(time(1, 3, 13, 1));
-          expect((await kind.hire(player, staff)).status).toBe(201);
-          await kind.hiredNow(staff, player);
-          await barrier.waitForQueued(1);
-          jest.setSystemTime(time(1, 3, 13, 2));
-        } finally {
-          await barrier.release();
+  // Probe C: the hire marks them after the time-back has begun and before it moves the marks. Let go
+  // before it, the owed week is on record from then; let go while it runs, only from after it began.
+  it.each(['before', 'while'])(
+    'let go %s time is given back, hired back with a debt while it is, then undone: the day holds',
+    async letGoWhen => {
+      const life = await lifeOf(name, 1000);
+      const { kind, player, staff } = life;
+      const horseIds = [];
+      const horse = await createTestHorse(
+        prisma,
+        { name: `${prefix}-held`, sex: 'Mare', dateOfBirth: new Date('2020-01-01'), userId: player.id },
+        horseIds,
+      );
+      const client = createBarrierClient();
+      try {
+        const letGo = async () => expect((await kind.letGo(player, staff)).status).toBe(200);
+        if (letGoWhen === 'before') {
+          await atInstant(time(0, 5, 9), letGo);
         }
-        ({ id } = await applying);
-        const { appliedAt } = await prisma.timeBack.findUnique({ where: { id } });
-        if (appliedAt > byDatabaseClock.gt) {
-          // Put on this test's clock, on the same side of the hire.
-          const data = { appliedAt: time(1, 3, 13, appliedAt < hireBegan ? 0 : 2) };
-          await prisma.timeBack.update({ where: { id }, data });
-        }
-      });
-      expect(await markOf(life)).toEqual(dayStart(2));
-      expect(await life.dayAt(time(1, 3, 14))).toBe(saturday(3));
-      await life.act(time(1, 3, 15), () => undo(id));
+        let id;
+        await atInstant(time(1, 3, 13), async () => {
+          const owner = await ownerWithProof('timeBackApply');
+          const barrier = await holdLock(
+            client,
+            tx => tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horse.id} FOR UPDATE`,
+          );
+          let applying;
+          let hireBegan;
+          try {
+            applying = applyTimeBack({
+              ...owner,
+              input: { start: easternWall(time(-2, 3, 12)), end: easternWall(time(0, 3, 12)) },
+            });
+            await barrier.waitForQueued(1);
+            [{ at: hireBegan }] = await client.$queryRaw`SELECT (clock_timestamp() AT TIME ZONE 'UTC') AS at`;
+            jest.setSystemTime(time(1, 3, 13, 1));
+            if (letGoWhen === 'while') {
+              await letGo();
+            }
+            expect((await kind.hire(player, staff)).status).toBe(201);
+            await kind.hiredNow(staff, player);
+            await barrier.waitForQueued(1);
+            jest.setSystemTime(time(1, 3, 13, 2));
+          } finally {
+            await barrier.release();
+          }
+          ({ id } = await applying);
+          const { appliedAt } = await prisma.timeBack.findUnique({ where: { id } });
+          if (appliedAt > byDatabaseClock.gt) {
+            // Put on this test's clock, on the same side of the hire.
+            const data = { appliedAt: time(1, 3, 13, appliedAt < hireBegan ? 0 : 2) };
+            await prisma.timeBack.update({ where: { id }, data });
+          }
+        });
+        expect(await markOf(life)).toEqual(dayStart(2));
+        expect(await life.dayAt(time(1, 3, 14))).toBe(saturday(3));
+        await life.act(time(1, 3, 15), () => undo(id));
 
-      expect(await markOf(life)).toEqual(dayStart(0));
-      expect(await life.dayAt(time(1, 3, 16))).toBe(saturday(3));
-      await life.expectLeavesOnSunday(4, 2);
-    } finally {
-      await client.$disconnect();
-      await prisma.horse.deleteMany({ where: { id: { in: horseIds } } });
-    }
-  }, 90_000);
+        expect(await markOf(life)).toEqual(dayStart(0));
+        expect(await life.dayAt(time(1, 3, 16))).toBe(saturday(3));
+        await life.expectLeavesOnSunday(4, 2);
+      } finally {
+        await client.$disconnect();
+        await prisma.horse.deleteMany({ where: { id: { in: horseIds } } });
+      }
+    },
+    90_000,
+  );
 
   it("another player's time-back, while they had them, does not move the day of the first one's debt", async () => {
     const life = await lifeOf(name, 1000);
