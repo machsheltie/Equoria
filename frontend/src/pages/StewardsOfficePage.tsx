@@ -70,10 +70,11 @@ export default function StewardsOfficePage() {
     // one-line label is wider than the page. So may one long word, above all a
     // username (30 letters, no space): without this it pushes the page sideways.
     // The trait table keeps whole words and scrolls in its own box, and form labels
-    // (authored words) keep theirs rather than shrink to a narrow field.
+    // (authored words) keep theirs rather than shrink to a narrow field. Area headings
+    // are sized to the screen there, so their longest word fits at double text.
     <PageContainer
       variant="content"
-      className="pb-12 max-sm:[overflow-wrap:anywhere] max-sm:[&_table]:[overflow-wrap:normal] max-sm:[&_label]:[overflow-wrap:normal] max-sm:[&_button]:h-auto max-sm:[&_button]:min-h-11 max-sm:[&_button]:whitespace-normal max-sm:[&_button]:text-balance"
+      className="pb-12 max-sm:[overflow-wrap:anywhere] max-sm:[&_table]:[overflow-wrap:normal] max-sm:[&_label]:[overflow-wrap:normal] max-sm:[&_button]:h-auto max-sm:[&_button]:min-h-11 max-sm:[&_button]:whitespace-normal max-sm:[&_button]:text-balance max-sm:[&_h2]:text-[length:min(var(--text-xl),11vw)]"
       data-testid="stewards-office"
     >
       <header className="mb-8">
