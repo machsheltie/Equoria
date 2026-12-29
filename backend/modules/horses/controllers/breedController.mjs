@@ -1,4 +1,4 @@
-import prisma from '../../../../packages/database/prismaClient.mjs';
+import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { AppError, ValidationError, NotFoundError, DatabaseError } from '../../../errors/index.mjs';
 import { getCachedQuery } from '../../../utils/cacheHelper.mjs';
@@ -137,42 +137,35 @@ export async function getConformationAverages(req, res, next) {
       throw new ValidationError('Invalid breed ID', 'id', id);
     }
 
-    const breed = await prisma.breed.findUnique({ where: { id: breedId } });
+    const breed = await prisma.breed.findUnique({
+      where: { id: breedId },
+      select: { id: true, name: true },
+    });
 
     if (!breed) {
       throw new NotFoundError('Breed', breedId);
     }
 
-    const horses = await prisma.horse.findMany({
-      where: {
-        breedId,
-        conformationScores: { not: null },
-      },
-      select: { conformationScores: true },
-    });
+    // Aggregate in PostgreSQL so each request reads one summary row instead of every horse.
+    const regionSums = conformationRegions.map(
+      region =>
+        Prisma.sql`COALESCE(SUM(CASE WHEN jsonb_typeof("conformationScores" -> ${region}::text) = 'number' THEN ("conformationScores" ->> ${region}::text)::float8 ELSE 0 END), 0)::float8 AS ${Prisma.raw(`"${region}"`)}`,
+    );
+    const [summary] = await prisma.$queryRaw`
+      SELECT
+        COUNT(*)::int AS "horseCount",
+        ${Prisma.join(regionSums, ',\n        ')}
+      FROM "horses"
+      WHERE "breedId" = ${breedId}
+        AND jsonb_typeof("conformationScores") IN ('object', 'array')
+    `;
 
-    // Compute per-region averages from real data; return 0 when no horses exist
-    const totals = Object.fromEntries(conformationRegions.map(r => [r, 0]));
-    let count = 0;
-
-    for (const horse of horses) {
-      const scores = horse.conformationScores;
-      if (!scores || typeof scores !== 'object') {
-        continue;
-      }
-      conformationRegions.forEach(region => {
-        const val = scores[region];
-        if (typeof val === 'number') {
-          totals[region] += val;
-        }
-      });
-      count++;
-    }
-
+    // Compute per-region averages in JS from DB sums; return 0 when no scored horses exist
+    const count = summary?.horseCount ?? 0;
     const averages = Object.fromEntries(
       conformationRegions.map(region => [
         region,
-        count > 0 ? Math.round((totals[region] / count) * 10) / 10 : 0,
+        count > 0 ? Math.round((summary[region] / count) * 10) / 10 : 0,
       ]),
     );
 
