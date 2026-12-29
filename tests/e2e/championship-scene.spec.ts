@@ -6,11 +6,12 @@
  * a title comes to be, and who sees its scene, is proved in
  * backend/modules/competition/__tests__/championshipScene.integration.test.mjs.
  *
- * Checked at computer width (1366), 390 and 320 px, 320 px with double text and a phone held
- * sideways (844 x 390): nothing runs off the side, the scene opens at its top, and the one button
- * has the keyboard and can be reached. A horse with its own picture, one its breed's picture
- * stands in for, and one of a breed not painted yet. Then two wins, two tabs, a refused save and
- * a new visit.
+ * Checked at computer width (1366, also 650 px high), 390 and 320 px, 320 px with double text and
+ * a phone held sideways (844 x 390): nothing runs off the side, the scene opens at its top, and
+ * the one button has the keyboard and can be reached. A horse with its own picture, one its
+ * breed's picture stands in for, and one of a breed not painted yet. The drawn yard is never cut
+ * at its top, at any height of a laptop window. Then two wins, two tabs, a refused save and a new
+ * visit.
  */
 import { test as base, expect, type Page } from '@playwright/test';
 import { seedOwnedHorse } from './fixtures/ownedHorses';
@@ -166,6 +167,8 @@ const scrolled = (page: Page) =>
   sceneOf(page).evaluate((el) => ({ top: el.scrollTop, room: el.scrollHeight - el.clientHeight }));
 
 const computer = { width: 1366, height: 768, text: 16 };
+// What a 1366 x 768 laptop leaves a page once the browser has its tabs and bars.
+const laptopWindow = { width: 1366, height: 650, text: 16 };
 const phone = { width: 390, height: 844, text: 16 };
 const smallPhone = { width: 320, height: 640, text: 16 };
 const doubleText = { width: 320, height: 640, text: 32 };
@@ -185,6 +188,7 @@ const unpainted = {
 
 for (const { label, size, kind, name = 'Moonflower' } of [
   { label: 'computer', size: computer, kind: ownPicture },
+  { label: 'computer-650', size: laptopWindow, kind: ownPicture },
   { label: '390', size: phone, kind: ownPicture },
   { label: '320', size: smallPhone, kind: ownPicture },
   { label: '320-double', size: doubleText, kind: ownPicture, name: 'Starlight Meadows Moonflower' },
@@ -247,6 +251,86 @@ for (const { label, size, kind, name = 'Moonflower' } of [
     }
   });
 }
+
+/**
+ * The parts of the drawn yard the player cannot see: the lantern tips, glows and fence rails must
+ * lie inside the drawing and inside the frame's arched opening, and the fence and grass must
+ * reach both sides without the drawing being stretched.
+ */
+const hiddenYardParts = (page: Page) =>
+  sceneOf(page).evaluate((el) => {
+    const one = (selector: string) => el.querySelector<SVGGraphicsElement>(selector)!;
+    const boxOf = (selector: string) => one(selector).getBoundingClientRect();
+    const opening = el.querySelector('.championship-scene__window')!.getBoundingClientRect();
+    const winner = el.querySelector('.championship-scene__winner')!.getBoundingClientRect();
+    const drawing = boxOf('.championship-ground');
+    // The frame's moulding covers this much of the window's edge, and its top is an ellipse.
+    const frame = opening.left - winner.left;
+    const middle = opening.left + opening.width / 2;
+    const spring = opening.top + opening.height * 0.36;
+    const across = opening.width / 2 - frame;
+    const rise = opening.height * 0.36 - frame;
+    const shown = (x: number, y: number) =>
+      y >= drawing.top - 0.5 &&
+      y <= drawing.bottom + 0.5 &&
+      x >= opening.left + frame &&
+      x <= opening.right - frame &&
+      (y >= spring || ((x - middle) / across) ** 2 + ((spring - y) / rise) ** 2 <= 1);
+
+    const hidden: string[] = [];
+    const check = (name: string, x: number, y: number) => {
+      if (!shown(x, y)) hidden.push(name);
+    };
+    const all = (selector: string) => [...el.querySelectorAll<SVGGraphicsElement>(selector)];
+    const lamps = all('.championship-ground__lamp-iron');
+    const glows = all('circle[fill="url(#championship-lamplight)"]');
+    if (lamps.length !== 2 || glows.length !== 2) hidden.push('a lantern is missing');
+    lamps.forEach((lamp, index) => {
+      const box = lamp.getBoundingClientRect();
+      check(`lantern ${index + 1} tip`, box.x + box.width / 2, box.top);
+      check(`lantern ${index + 1} foot`, box.x + box.width / 2, box.bottom);
+    });
+    glows.forEach((glow, index) => {
+      const box = glow.getBoundingClientRect();
+      check(`lantern ${index + 1} glow`, box.x + box.width / 2, box.top);
+    });
+    const rails = boxOf('.championship-ground__rail');
+    check('top fence rail', middle, rails.top);
+    check('lower fence rail', middle, rails.bottom);
+
+    const meadow = boxOf('path[fill="url(#championship-meadow)"]');
+    for (const [name, part] of [
+      ['fence', rails],
+      ['grass', meadow],
+    ] as const) {
+      if (part.left > opening.left + 0.5 || part.right < opening.right - 0.5) {
+        hidden.push(`${name} stops short of a side`);
+      }
+    }
+    const scale = one('.championship-ground').getScreenCTM()!;
+    if (Math.abs(scale.a - scale.d) > 0.001) hidden.push('the drawing is stretched');
+    return hidden;
+  });
+
+test("the winners' yard is whole at laptop window heights and sideways", async ({ player }) => {
+  await winChampionship(player, player.starterHorseId, moonflower);
+  const page = await player.context.newPage();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await visit(page, laptopWindow.width, laptopWindow.height);
+  await expect(sceneOf(page)).toBeVisible({ timeout: 20_000 });
+
+  for (const { width, height } of [
+    { width: 1366, height: 600 },
+    laptopWindow,
+    { width: 1366, height: 730 },
+    computer,
+    sideways,
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(async () => (await sceneOf(page).boundingBox())?.height).toBe(height);
+    expect.soft(await hiddenYardParts(page), `${width} x ${height}`).toEqual([]);
+  }
+});
 
 test('on a sideways phone the next horse opens at its top too', async ({ player }) => {
   const prisma = await loadE2ePrisma();
