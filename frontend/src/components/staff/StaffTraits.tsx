@@ -72,6 +72,8 @@ function passWords(run: TraitPassRun): string {
   )} revealed${failed}.`;
 }
 
+const tableName = 'Every trait a horse can carry';
+
 function TraitTable({
   roster,
   revealed,
@@ -80,9 +82,10 @@ function TraitTable({
   revealed: Record<string, number>;
 }) {
   return (
-    <div className="overflow-x-auto">
+    // Scrolls sideways on a narrow screen; tabIndex lets the keyboard reach it in every browser.
+    <div className="overflow-x-auto" role="region" aria-label={tableName} tabIndex={0}>
       <table className="min-w-full text-sm">
-        <caption className="sr-only">Every trait a horse can carry</caption>
+        <caption className="sr-only">{tableName}</caption>
         <thead>
           <tr className="text-left text-[var(--text-secondary)]">
             <th scope="col" className="px-3 py-2">
