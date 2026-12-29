@@ -1,36 +1,53 @@
 /**
- * A switched-off gold button keeps readable words (Equoria-ip1jf).
+ * A switched-off gold button keeps readable words and looks off (Equoria-ip1jf).
  *
- * At 40% opacity its words measured about 1.3 to 1. jsdom loads no stylesheet, so
- * this asks the real button whether the real rule in button.css applies to it,
- * and works out the contrast from the real token values.
+ * At 40% opacity its words measured about 1.3 to 1. The rules read here are the ones
+ * in the document: button.css arrives only because button.tsx imports it, and the
+ * horse page's sheet is put there with everything it imports. Contrast is worked out
+ * from the real token values.
  */
 
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { render, screen } from '@testing-library/react';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import horsePageCss from '@/styles/horsePage.css?inline';
 import { Button, type ButtonProps } from '../button';
 
-const read = (file: string) =>
-  readFileSync(path.resolve(__dirname, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const tokens = readFileSync(path.resolve(__dirname, '../../../styles/tokens.css'), 'utf8').replace(
+  /\/\*[\s\S]*?\*\//g,
+  ''
+);
 
-/** The first rule of button.css: its selector and what it declares. */
-function offRule() {
-  const [, selector, body] = /([^{}]+)\{([^{}]*)\}/.exec(read('../button.css'))!;
-  const declarations = Object.fromEntries(
-    body
-      .split(';')
-      .map((line) => line.split(/:(.*)/s).map((part) => part.trim()))
-      .filter(([property]) => property)
-  ) as Record<string, string>;
-  return { selector: selector.trim(), declarations };
+/** The style rules in the document that apply to this element. */
+const rulesFor = (element: Element) =>
+  Array.from(document.styleSheets)
+    .filter((sheet) => !sheet.disabled)
+    .flatMap((sheet) => Array.from(sheet.cssRules))
+    .filter((rule): rule is CSSStyleRule => 'selectorText' in rule)
+    .filter((rule) => element.matches(rule.selectorText));
+
+/** Only the shared switched-off rule names both gold buttons. */
+const offRulesFor = (element: Element) =>
+  rulesFor(element).filter(
+    ({ selectorText }) =>
+      selectorText.includes('.button-gold') && selectorText.includes('.horse-page-button--primary')
+  );
+
+/** What the shared switched-off rule declares, taken from an element it applies to. */
+function offLook(element: Element) {
+  const [rule] = offRulesFor(element);
+  expect(rule, 'the switched-off rule is loaded and applies').toBeDefined();
+  return {
+    plate: rule.style.getPropertyValue('background'),
+    edge: rule.style.getPropertyValue('box-shadow'),
+    words: rule.style.getPropertyValue('color'),
+  };
 }
 
 /** A token's own value (its first declaration), as [red, green, blue, alpha]. */
 function colour(value: string): number[] {
-  const tokens = read('../../../styles/tokens.css');
   const name = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
   if (name) {
     const declared = new RegExp(`${name}:\\s*([^;]+);`).exec(tokens);
@@ -43,9 +60,6 @@ function colour(value: string): number[] {
   expect(rgba, `${value} is a colour this test can read`).toBeDefined();
   return rgba!.split(',').map(Number);
 }
-
-const over = (top: number[], under: number[]) =>
-  [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1);
 
 function contrast(a: number[], b: number[]) {
   const luminance = (rgb: number[]) => {
@@ -64,14 +78,38 @@ const button = (props: ButtonProps) => {
   return screen.getByRole('button', { name: 'Feed' });
 };
 
-describe('a switched-off gold button', () => {
-  it('is not faded: nothing on it lowers its opacity', () => {
-    expect(button({ disabled: true }).className).not.toMatch(/opacity-/);
-    expect(offRule().declarations).not.toHaveProperty('opacity');
-  });
+const horsePageButton = (kind: string, props: React.ComponentProps<'button'>) => {
+  render(
+    <button type="button" className={`horse-page-button ${kind}`} {...props}>
+      Confirm
+    </button>
+  );
+  return screen.getByRole('button', { name: 'Confirm' });
+};
 
-  it('takes the switched-off rule', () => {
-    expect(button({ disabled: true }).matches(offRule().selector)).toBe(true);
+/** Readable on every backdrop, and nothing about it says "ready". */
+function expectOffAndReadable(element: Element) {
+  const look = offLook(element);
+  const plate = colour(look.plate);
+  expect(plate[3], 'the plate is solid, so no backdrop shows through').toBe(1);
+  expect(contrast(colour(look.words), plate)).toBeGreaterThanOrEqual(4.5);
+
+  // A ready secondary button (Cancel) has a gilt edge and --text-primary words.
+  expect(look.words).toBe('var(--text-muted)');
+  expect(`${look.plate} ${look.edge}`).not.toMatch(/gold|gilt|brass/);
+
+  const faded = rulesFor(element).filter(({ style }) => {
+    const opacity = style.getPropertyValue('opacity');
+    return opacity !== '' && opacity !== '1';
+  });
+  expect(faded.map(({ selectorText }) => selectorText)).toEqual([]);
+}
+
+describe('a switched-off gold button', () => {
+  it('has readable words and looks off, by the sheet button.tsx imports', () => {
+    const off = button({ disabled: true });
+    expectOffAndReadable(off);
+    expect(off.className).not.toMatch(/opacity-/);
   });
 
   it.each([
@@ -80,24 +118,53 @@ describe('a switched-off gold button', () => {
     ['a pending gold button that keeps the focus', { pending: true, keepFocusWhilePending: true }],
     ['a switched-off secondary button', { variant: 'secondary', disabled: true }],
   ] as [string, ButtonProps][])('leaves %s as it was', (_name, props) => {
-    expect(button(props).matches(offRule().selector)).toBe(false);
+    expect(offRulesFor(button(props))).toEqual([]);
+  });
+});
+
+describe("the horse page's own gold button", () => {
+  let sheet: HTMLStyleElement;
+  let others: CSSStyleSheet[];
+
+  // Only the horse page's own sheet is on, so the shared rule must come with it.
+  beforeEach(() => {
+    others = Array.from(document.styleSheets).filter((other) => !other.disabled);
+    others.forEach((other) => (other.disabled = true));
+    sheet = document.createElement('style');
+    sheet.textContent = horsePageCss;
+    document.head.append(sheet);
   });
 
-  // The plate is see-through, so the words are measured on it over each page surface.
-  it.each(['--bg-deep-space', '--bg-night-sky', '--bg-twilight'])(
-    'has words at 4.5 to 1 or better on %s',
-    (surface) => {
-      const { declarations } = offRule();
-      const plate = over(colour(declarations.background), colour(`var(${surface})`));
-      expect(contrast(colour(declarations.color), plate)).toBeGreaterThanOrEqual(4.5);
+  afterEach(() => {
+    sheet.remove();
+    others.forEach((other) => (other.disabled = false));
+  });
+
+  it.each([
+    ['disabled', { disabled: true }],
+    ['aria-disabled', { 'aria-disabled': true }],
+  ] as [string, React.ComponentProps<'button'>][])(
+    'has readable words and looks off when %s',
+    (_name, props) => {
+      expectOffAndReadable(horsePageButton('horse-page-button--primary', props));
     }
   );
 
-  it('looks switched off: a faint plate and a gilt edge, no brass and no glow', () => {
-    expect(offRule().declarations).toMatchObject({
-      background: 'var(--btn-gold-bg)',
-      'box-shadow': 'inset 0 0 0 1px var(--btn-gold-border)',
-    });
+  it.each([
+    ['ready gold', 'horse-page-button--primary', {}],
+    ['pending gold', 'horse-page-button--primary', { disabled: true, 'aria-busy': true }],
+    ['switched-off quiet', 'horse-page-button--quiet', { disabled: true }],
+  ] as [string, string, React.ComponentProps<'button'>][])(
+    'leaves a %s one as it was',
+    (_name, kind, props) => {
+      expect(offRulesFor(horsePageButton(kind, props))).toEqual([]);
+    }
+  );
+
+  it('still fades the switched-off quiet one', () => {
+    const quiet = horsePageButton('horse-page-button--quiet', { disabled: true });
+    const opacities = rulesFor(quiet).map(({ style }) => style.getPropertyValue('opacity'));
+    expect(opacities).toContain('0.4');
   });
 });
 

@@ -55,6 +55,10 @@ export default defineConfig({
           globals: true,
           environment: 'jsdom',
           setupFiles: ['./src/test/shim.ts', './src/test/setup.ts'],
+          // Vitest empties stylesheets by default. The shared button's own sheet is
+          // loaded as in a browser, so a test sees whether button.tsx really brings
+          // it (Equoria-ip1jf). A test can also ask for a sheet's text by `?inline`.
+          css: { include: [/\/components\/ui\/button\.css$/, /\.css\?inline$/] },
           include: ['src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
           // Increase timeout for full suite runs to prevent false failures.
           // 10s was insufficient under jsdom + 4-fork contention —
