@@ -131,10 +131,12 @@ describe('VeterinarianPage and two presses before a redraw (Equoria-pwx0m)', () 
     ['a network failure', () => HttpResponse.error()],
   ])('another booking can be made after %s', async (_ending, first) => {
     const { sent, answer } = holdFirst(first);
-    renderPage('/vet?horseId=1');
+    const { queryClient } = renderPage('/vet?horseId=1');
     const check = await button('health-check');
     pressAtOnce(check);
     answer();
+    // The cache first: the button may not be drawn busy yet.
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
     await waitFor(() => expect(check).not.toHaveAttribute('aria-busy'));
 
     pressAtOnce(await button('health-check'));
@@ -149,12 +151,18 @@ describe('VeterinarianPage and two presses before a redraw (Equoria-pwx0m)', () 
     page.unmount();
 
     renderPage('/vet?horseId=1', page.queryClient);
-    pressAtOnce(await button('health-check'));
+    // The returned page shows the running booking: the horse is chosen, no box can be pressed.
+    for (const id of ['health-check', 'genetic-testing']) {
+      expect(await screen.findByTestId(`service-horse-select-${id}`)).toHaveValue('1');
+      expect(screen.getByTestId(`service-confirm-${id}`)).toBeDisabled();
+    }
+    pressAtOnce(screen.getByTestId('service-confirm-health-check'));
     await settle();
     expect(sent).toHaveLength(1);
 
     answer();
     await waitFor(() => expect(page.queryClient.isMutating()).toBe(0));
+    await button('genetic-testing');
     pressAtOnce(await button('health-check'));
     await waitFor(() => expect(sent).toHaveLength(2));
   });

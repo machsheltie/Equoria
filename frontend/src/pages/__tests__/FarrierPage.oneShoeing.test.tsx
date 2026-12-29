@@ -33,13 +33,16 @@ function renderPage(entry: string) {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(
-    <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={[entry]}>
-        <FarrierPage />
-      </MemoryRouter>
-    </QueryClientProvider>
-  );
+  return {
+    queryClient: qc,
+    ...render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={[entry]}>
+          <FarrierPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    ),
+  };
 }
 
 describe('FarrierPage and two presses before a redraw (Equoria-pwx0m)', () => {
@@ -110,10 +113,12 @@ describe('FarrierPage and two presses before a redraw (Equoria-pwx0m)', () => {
     ['a network failure', () => HttpResponse.error()],
   ])('another shoeing can be booked after %s', async (_ending, first) => {
     const { posts, answer } = holdFirst(first);
-    renderPage('/farrier?horseId=1');
+    const { queryClient } = renderPage('/farrier?horseId=1');
     const pressed = await button();
     pressAtOnce(pressed);
     answer();
+    // The cache first: the button may not be drawn busy yet.
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
     await waitFor(() => expect(pressed).not.toHaveAttribute('aria-busy'));
 
     pressAtOnce(await button());
@@ -139,12 +144,18 @@ describe('FarrierPage and two presses before a redraw (Equoria-pwx0m)', () => {
     page.unmount();
 
     open();
-    pressAtOnce(await button());
+    // The returned page shows the running shoeing: the horse is chosen, no box can be pressed.
+    for (const id of ['basic-shoes', 'other-shoes']) {
+      expect(await screen.findByTestId(`service-horse-select-${id}`)).toHaveValue('1');
+      expect(screen.getByTestId(`service-confirm-${id}`)).toBeDisabled();
+    }
+    pressAtOnce(screen.getByTestId('service-confirm-basic-shoes'));
     await settle();
     expect(posts()).toBe(1);
 
     answer();
     await waitFor(() => expect(qc.isMutating()).toBe(0));
+    await button('other-shoes');
     pressAtOnce(await button());
     await waitFor(() => expect(posts()).toBe(2));
   });
