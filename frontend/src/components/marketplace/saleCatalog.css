@@ -376,6 +376,12 @@
   box-shadow: inset 0 0 0 4px var(--sale-box);
 }
 
+/* Words, not a control: its ring stays clear of the letters. */
+.catalog-book .catalog-book__count:focus-visible {
+  outline-offset: 3px;
+  box-shadow: none;
+}
+
 .catalog-book__top {
   display: flex;
   flex-wrap: wrap;
