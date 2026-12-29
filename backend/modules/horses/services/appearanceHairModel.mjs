@@ -58,6 +58,7 @@
 import { createHash } from 'node:crypto';
 import { birthVariationSd, inverseStandardNormal } from './appearanceTendencyModel.mjs';
 import { choleskyLower, mendelianSamplingScale } from './appearancePigmentModel.mjs';
+import { round4 } from './appearanceRounding.mjs';
 
 export const hairModelVersion = 1;
 
@@ -222,8 +223,6 @@ function uniformDraw(rng) {
 }
 
 const standardNormalDraw = rng => inverseStandardNormal(uniformDraw(rng));
-const round4 = value => Math.round(value * 10000) / 10000 + 0;
-
 function correlatedDraw(scale, rng) {
   const z = hairTraits.map(() => standardNormalDraw(rng));
   return additiveCholesky.map(

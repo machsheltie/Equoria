@@ -24,9 +24,9 @@ import {
   pigmentTraits,
   standardNormalCdf,
 } from './appearancePigmentModel.mjs';
+import { round4 } from './appearanceRounding.mjs';
 
 const maxDrawAttempts = 10000;
-const round4 = value => Math.round(value * 10000) / 10000;
 
 /** Solve L Lᵀ x = b for x, given the lower Cholesky factor L. */
 function choleskySolve(lower, b) {

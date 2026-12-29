@@ -29,6 +29,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { round3 } from './appearanceRounding.mjs';
 
 export const developmentModelVersion = 1;
 
@@ -159,8 +160,6 @@ export function seededDevelopmentRandom(seed, purpose) {
 export function boxMullerNormal(rng) {
   return Math.sqrt(-2 * Math.log(rng())) * Math.cos(2 * Math.PI * rng());
 }
-
-const round3 = value => Math.round(value * 1000) / 1000;
 
 /**
  * The permanent developmental noise of a seed: everything about the masks

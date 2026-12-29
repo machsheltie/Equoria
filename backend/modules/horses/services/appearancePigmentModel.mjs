@@ -55,6 +55,7 @@
 import { createHash } from 'node:crypto';
 import { birthVariationSd, inverseStandardNormal } from './appearanceTendencyModel.mjs';
 import { modifierDefaults } from './markingGenerationService.mjs';
+import { round4 } from './appearanceRounding.mjs';
 
 export const pigmentModelVersion = 1;
 
@@ -355,8 +356,6 @@ function correlatedDraw(scale, rng) {
     row => scale * row.reduce((sum, weight, k) => sum + weight * z[k], 0),
   );
 }
-
-const round4 = value => Math.round(value * 10000) / 10000;
 
 function residualDraw(rng) {
   return Object.fromEntries(

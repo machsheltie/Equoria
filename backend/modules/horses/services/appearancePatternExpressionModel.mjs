@@ -40,11 +40,11 @@ import {
   patternInteractionRules,
   patternVariantPriors,
 } from './appearancePatternVariantPriors.mjs';
+import { round4 } from './appearanceRounding.mjs';
 
 export const patternExpressionModelVersion = 1;
 
 const kitChromosome = 'ECA3';
-const round4 = value => Math.round(value * 10000) / 10000;
 const finiteOr = (value, fallback) =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 

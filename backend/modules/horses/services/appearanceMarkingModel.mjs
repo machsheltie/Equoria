@@ -53,6 +53,7 @@ import {
   ordinaryWhiteRegions,
   seededDevelopmentRandom,
 } from './appearanceMarkingGeometry.mjs';
+import { round4 } from './appearanceRounding.mjs';
 
 export const ordinaryWhiteModelVersion = 1;
 
@@ -204,7 +205,6 @@ function correlatedDraw(lower, scale, rng) {
   return lower.map(row => scale * row.reduce((sum, weight, k) => sum + weight * z[k], 0));
 }
 
-const round4 = value => Math.round(value * 10000) / 10000;
 const byRegion = values =>
   Object.fromEntries(ordinaryWhiteRegions.map((region, i) => [region, round4(values[i])]));
 
