@@ -44,11 +44,16 @@ const readRows = async tx => {
   return new Map(rows.map(({ name, profile }) => [name, profile]));
 };
 
-/** Runs the check on a temporary breeds table holding `rows`; returns its error message, if any, and the rows after it. */
-const runCheckOn = (rows, passes = 1) =>
+/**
+ * Runs the check on a temporary breeds table holding `rows`; returns its error message, if any, and the rows after it.
+ * `followUp`, if given, works on the same table afterwards.
+ */
+const runCheckOn = (rows, passes = 1, followUp = null) =>
   prisma.$transaction(
     async tx => {
-      await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text UNIQUE, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
+      await tx.$executeRaw`CREATE TEMP TABLE "breeds" (
+        "name" text UNIQUE, "breedGeneticProfile" jsonb, "id" int GENERATED ALWAYS AS IDENTITY
+      ) ON COMMIT DROP`;
       for (const [name, profile] of rows) {
         const text = profile === undefined ? null : JSON.stringify(profile);
         await tx.$executeRaw`INSERT INTO "breeds" VALUES (${name}, ${text}::jsonb)`;
@@ -63,7 +68,9 @@ const runCheckOn = (rows, passes = 1) =>
         message = error.message;
         await tx.$executeRaw`ROLLBACK TO SAVEPOINT "beforeCheck"`;
       }
-      return { message, after: await readRows(tx) };
+      const result = { message, after: await readRows(tx) };
+      await followUp?.(tx, result);
+      return result;
     },
     { timeout: 20000 },
   );
@@ -174,6 +181,32 @@ describe('the check after the brindle move (Equoria-nmnbp)', () => {
       expect(message).toContain(`${name}: no breed has this name`);
       expect(after).toEqual(rows);
     });
+  });
+
+  // Same fault as Codex 5faem-r1: the seed command never adds a second breed of nearly the same name.
+  it.each([
+    ['American Paint Horse', 'American Paint horse'],
+    ['Noriker horse', 'Noriker  horse'],
+    ['Quarab', 'Quarab\u2003'],
+  ])('stops when %s is stored as "%s"; the printed rename ends the stop and keeps the id', async (name, stored) => {
+    const rows = seedRows();
+    rows.set(stored, rows.get(name));
+    rows.delete(name);
+    await runCheckOn(rows, 1, async (tx, { message, after }) => {
+      const [{ id }] = await tx.$queryRaw`SELECT "id" FROM "breeds" WHERE "name" = ${stored}`;
+      const rename = `UPDATE "breeds" SET "name" = '${name}' WHERE "id" = ${id};`;
+      expect(message).toContain(
+        `seed files. ${name}: no breed has this name, but row ${id} is named '${stored}'. To repair: first rename`,
+      );
+      expect(message.match(/UPDATE "breeds" SET "name" = .*? WHERE "id" = \d+;/g)).toEqual([rename]);
+      expect(after).toEqual(rows);
+      await tx.$executeRawUnsafe(rename);
+      await tx.$executeRawUnsafe(checkSql);
+      const [renamed] = await tx.$queryRaw`SELECT "id", "breedGeneticProfile" AS "profile"
+        FROM "breeds" WHERE "name" = ${name}`;
+      expect(renamed).toEqual({ id, profile: seeds.get(name) });
+    });
+    expect.assertions(4);
   });
 
   it('names every faulty breed at once, also when all four are absent from a loaded table', async () => {

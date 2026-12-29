@@ -50,11 +50,16 @@ const readRows = async tx => {
 /** Where each row version sits: a row that is written again, even with the same values, moves. */
 const rowVersions = tx => tx.$queryRaw`SELECT "name", "ctid"::text AS "at" FROM "breeds" ORDER BY "name"`;
 
-/** Runs the migration on a temporary breeds table holding `rows`; returns its error message, if any, and the rows after it. */
-const migrate = rows =>
+/**
+ * Runs the migration on a temporary breeds table holding `rows`; returns its error message, if any, and the rows after it.
+ * `followUp`, if given, works on the same table afterwards.
+ */
+const migrate = (rows, followUp = null) =>
   prisma.$transaction(
     async tx => {
-      await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text UNIQUE, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
+      await tx.$executeRaw`CREATE TEMP TABLE "breeds" (
+        "name" text UNIQUE, "breedGeneticProfile" jsonb, "id" int GENERATED ALWAYS AS IDENTITY
+      ) ON COMMIT DROP`;
       for (const [name, profile] of rows) {
         const text = profile === undefined ? null : JSON.stringify(profile);
         await tx.$executeRaw`INSERT INTO "breeds" VALUES (${name}, ${text}::jsonb)`;
@@ -71,7 +76,9 @@ const migrate = rows =>
         message = error.message;
         await tx.$executeRaw`ROLLBACK TO SAVEPOINT "beforeMigration"`;
       }
-      return { message, secondRunWrote, after: await readRows(tx) };
+      const result = { message, secondRunWrote, after: await readRows(tx) };
+      await followUp?.(tx, result);
+      return result;
     },
     { timeout: 20000 },
   );
@@ -211,6 +218,42 @@ describe('the white pattern genes, part two, in the real database (Equoria-5faem
       expect(message).toContain(`${name}: no breed has this name`);
       expect(after).toEqual(before);
     });
+  });
+
+  // Codex 5faem-r1: the seed command never adds a second breed of nearly the same name, so its steps alone cannot end this stop.
+  it.each([
+    ['Icelandic horse', 'Icelandic Horse'],
+    ['Icelandic horse', 'Icelandic\u00a0horse'],
+    ['Icelandic horse', '\u2003Icelandic horse'],
+    ['Freiberger', 'FREIBERGER'],
+    ['Freiberger', 'Freiberger\u2003'],
+  ])('stops when %s is stored as "%s"; the printed rename ends the stop and keeps the id', async (name, stored) => {
+    const before = rowsAt('before');
+    before.set(stored, before.get(name));
+    before.delete(name);
+    before.set(baseLoadBreed, {});
+    await migrate(before, async (tx, { message, after }) => {
+      const [{ id }] = await tx.$queryRaw`SELECT "id" FROM "breeds" WHERE "name" = ${stored}`;
+      const rename = `UPDATE "breeds" SET "name" = '${name}' WHERE "id" = ${id};`;
+      expect(message).toContain(
+        `seed files. ${name}: no breed has this name, but row ${id} is named '${stored}'. To repair: first rename`,
+      );
+      expect(message.match(/UPDATE "breeds" SET "name" = .*? WHERE "id" = \d+;/g)).toEqual([rename]);
+      expect(after).toEqual(before);
+      await tx.$executeRawUnsafe(rename);
+      await tx.$executeRawUnsafe(migrationSql);
+      const [renamed] = await tx.$queryRaw`SELECT "id", "breedGeneticProfile" AS "profile"
+        FROM "breeds" WHERE "name" = ${name}`;
+      expect(renamed).toEqual({ id, profile: seeds.get(name).profile });
+    });
+    expect.assertions(4);
+  });
+
+  it('prints no rename for a breed that is only absent', async () => {
+    const before = rowsAt('before').set(baseLoadBreed, {});
+    before.delete('Icelandic horse');
+    const { message } = await migrate(before);
+    expect(message).toContain('Icelandic horse: no breed has this name. To repair: (1)');
   });
 
   it('names every absent breed of a loaded table at once', async () => {

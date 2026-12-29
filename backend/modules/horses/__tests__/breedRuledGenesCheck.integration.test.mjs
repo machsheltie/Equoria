@@ -366,6 +366,11 @@ describe('the check after the ruled genes of 25 breeds (Equoria-0nmvf, Equoria-n
       ['Selle Français', ' SELLE FRANÇAIS '],
       ['American Paint Horse', 'American Paint horse'],
       ['Connemara pony', 'Connemara Pony'],
+      // Codex 0nmvf-r1 and nmnbp-r1: spaces that SQL's btrim and JavaScript's trim treat differently.
+      ['Selle Français', '\u2003Selle Français'],
+      ['American Paint Horse', 'American Paint Horse\u2003'],
+      ['American Paint Horse', 'American\u00a0Paint  Horse'],
+      ['Thoroughbred', '\ufeffThoroughbred\u200b'],
     ];
     const sync = async tx => {
       const rows = await loadBreedSourceRows();
@@ -378,7 +383,11 @@ describe('the check after the ruled genes of 25 breeds (Equoria-0nmvf, Equoria-n
     };
 
     it.each(spellings)('stops when %s is stored as "%s", and its printed steps end the stop', async (name, stored) => {
-      expect(plainLetters(stored).trim().toLowerCase()).toBe(plainLetters(name).toLowerCase());
+      const noSpaces = text =>
+        plainLetters(text)
+          .replace(/[\s\u200b]/g, '')
+          .toLowerCase();
+      expect(noSpaces(stored)).toBe(noSpaces(name));
       await prisma.$transaction(
         async tx => {
           const before = rowsAt('before');
@@ -407,6 +416,79 @@ describe('the check after the ruled genes of 25 breeds (Equoria-0nmvf, Equoria-n
           expect(renamed).toEqual({ id, profile: seeds.get(name).profile });
         },
         { timeout: 60000 },
+      );
+    });
+
+    // Codex 0nmvf-r1 and nmnbp-r1: horses that point at the second row keep breeding from its old genes.
+    it.each([
+      ['Selle Français', 'Selle Francais'],
+      ['American Paint Horse', 'American Paint horse'],
+      ['Connemara pony', 'Connemara pony\u2003'],
+      ['Adaev', 'ADAEV'],
+    ])('stops when %s is stored and "%s" too, and writes nothing', async (name, stored) => {
+      const before = rowsAt('before').set(stored, profileAt(name, 'before'));
+      const { message, after } = await migrate(before);
+      expect(message).toMatch(
+        new RegExp(
+          `seed files\\. ${name}: the breed is also stored under another spelling: row \\d+ is named '${stored}'\\. To repair: first move`,
+        ),
+      );
+      expect(message).not.toContain('SET "name"');
+      expect(after).toEqual(before);
+    });
+
+    it('names a second spelling next to another fault of the same breed', async () => {
+      const before = rowsAt('seed').set('Adaev', {}).set('ADAEV', {});
+      const { message } = await migrate(before);
+      expect(message).toMatch(
+        /Adaev: alleleWeights is missing, allowedAlleles is missing, the breed is also stored under another spelling: row \d+ is named 'ADAEV'\. To repair/,
+      );
+    });
+
+    it('prints steps that move everything to the right row of the real tables and end the stop', async () => {
+      const kept = rows.get('Selle Français');
+      await expect(
+        prisma.$transaction(
+          async tx => {
+            const extra = await tx.breed.create({
+              data: { name: 'Selle Francais', breedGeneticProfile: profileAt('Selle Français', 'before') },
+            });
+            const { id: horseId } = await createTestHorse(tx, {
+              name: '0nmvf second spelling',
+              sex: 'Mare',
+              dateOfBirth: new Date('2020-01-01'),
+              breedId: extra.id,
+            });
+            const { message } = await runTwice(tx, check);
+            expect(message).toContain('BEGIN; ');
+            const [, printed] = message.match(/BEGIN; (.*?) COMMIT;/);
+            const steps = printed.match(/[^;]+;/g).map(step => step.trim());
+            // Every table that points at a breed is moved first, then the extra row goes.
+            const references = await tx.$queryRaw`SELECT "conrelid"::regclass::text AS "table"
+              FROM "pg_constraint" WHERE "contype" = 'f' AND "confrelid" = '"breeds"'::regclass ORDER BY 1`;
+            expect(references.length).toBeGreaterThanOrEqual(3);
+            expect(steps.slice(0, -1).map(step => step.match(/^UPDATE (\S+) SET/)[1])).toEqual(
+              references.map(({ table }) => table),
+            );
+            expect(steps.at(-1)).toBe(`DELETE FROM "breeds" WHERE "id" = ${extra.id};`);
+            for (const step of steps) {
+              await tx.$executeRawUnsafe(step);
+            }
+            expect(await runTwice(tx, check)).toEqual({ message: null, secondRunWrote: false });
+            expect((await tx.horse.findUnique({ where: { id: horseId } })).breedId).toBe(kept.id);
+            expect(await tx.breed.findUnique({ where: { id: extra.id } })).toBeNull();
+            throw new RollBack();
+          },
+          { timeout: 20000 },
+        ),
+      ).rejects.toThrow(RollBack);
+    });
+
+    it('part two lets both spellings of its breed pass, and the check behind it stops', async () => {
+      const before = rowsAt('before').set('Icelandic Horse', {});
+      expect((await migrate(before, [partTwo])).message).toBeNull();
+      expect((await migrate(before, [partTwo, check])).message).toContain(
+        'Icelandic horse: the breed is also stored under another spelling',
       );
     });
 

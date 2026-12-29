@@ -185,6 +185,43 @@ describe('syncBreedGeneticProfiles (Equoria-hxhqk)', () => {
     expect(await prisma.breed.findUnique({ where: { name: accentedName } })).toBeNull();
   });
 
+  it.each([
+    ['an em space before it', name => `\u2003${name}`],
+    ['a no-break space inside', name => name.replace(' ', '\u00a0')],
+    ['two spaces inside', name => name.replace(' ', '  ')],
+    ['a zero-width space after it', name => `${name}\u200b`],
+  ])('insertMissing never inserts a breed whose stored name has %s; it prints the rename', async (label, respell) => {
+    const name = `TestFixture-BreedSync-${tag}-odd ${label}`;
+    const { id } = await prisma.breed.create({ data: { name: respell(name) } });
+    const r = await syncBreedGeneticProfiles(prisma, {
+      profiles: new Map([[name, profileA]]),
+      defaultTraits: new Map([[name, 'Endurance']]),
+      insertMissing: true,
+      apply: true,
+    });
+    expect(r.inserted).toEqual([]);
+    expect(r.nearDuplicates).toEqual([{ file: name, db: respell(name) }]);
+    expect(r.nearDuplicateRepairs).toEqual([`UPDATE "breeds" SET "name" = '${name}' WHERE "id" = ${id};`]);
+  });
+
+  it('reports every second spelling when the right one is there too, also without insertMissing', async () => {
+    const name = `TestFixture-BreedSync-${tag}-both horse`;
+    const others = [`TestFixture-BreedSync-${tag}-both Horse`, `TestFixture-BreedSync-${tag}-BOTH horse`];
+    const kept = await prisma.breed.create({ data: { name, breedGeneticProfile: profileA } });
+    const extras = [];
+    for (const other of others) {
+      extras.push(await prisma.breed.create({ data: { name: other, breedGeneticProfile: profileB } }));
+    }
+    const r = await syncBreedGeneticProfiles(prisma, { profiles: new Map([[name, profileA]]), apply: true });
+    expect(r.nearDuplicates).toEqual(others.map(db => ({ file: name, db })));
+    extras.forEach(({ id }, at) => {
+      expect(r.nearDuplicateRepairs[at]).toContain(`of row ${id} to row ${kept.id}`);
+    });
+    // Reported only: a person moves the horses.
+    const stored = await prisma.breed.findUnique({ where: { id: extras[0].id } });
+    expect(stored.breedGeneticProfile).toEqual(profileB);
+  });
+
   it('insertMissing requires a defaultTrait for every breed it would insert', async () => {
     const lonely = `TestFixture-BreedSync-${tag}-nodefault`;
     await expect(
