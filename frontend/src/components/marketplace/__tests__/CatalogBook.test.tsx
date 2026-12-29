@@ -1,8 +1,9 @@
 /** The Sale Catalog's book: its rows, its pages, and what it says when it has none (Equoria-aqxv4.5). */
-import { describe, expect, it } from 'vitest';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { onlineManager } from '@tanstack/react-query';
 import { server } from '@/test/msw/server';
 import { answerSearch, lastAsked, openCatalog, saleHorse } from './saleCatalogHarness';
 
@@ -195,6 +196,7 @@ describe('the pages', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(row).toBeInTheDocument();
     expect(list).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('status')).toHaveTextContent('Looking for horses…');
     await waitFor(() => {
       release();
       expect(screen.getByRole('button', { name: /^Page Two/ })).toBeInTheDocument();
@@ -222,6 +224,87 @@ describe('the order', () => {
   });
 });
 
+describe('with no connection', () => {
+  const loseConnection = () => {
+    onlineManager.setOnline(false);
+    server.use(
+      http.get('*/api/v1/marketplace/search', () => HttpResponse.error()),
+      http.get('*/api/v1/breeds', () => HttpResponse.error()),
+      http.get('*/api/v1/marketplace/colors', () => HttpResponse.error())
+    );
+  };
+  const findTrouble = async () => {
+    const title = await screen.findByRole('heading', { name: 'Connection problem' });
+    const trouble = title.closest<HTMLElement>('[role="alert"]')!;
+    expect(trouble).toHaveTextContent(/Check your connection and try again/);
+    return trouble;
+  };
+  afterEach(() => onlineManager.setOnline(true));
+
+  it('says so when the book is opened, and Try again reads it', async () => {
+    const user = userEvent.setup();
+    loseConnection();
+    openCatalog();
+    const trouble = await findTrouble();
+    expect(screen.getByRole('status')).not.toHaveTextContent('Looking for horses');
+    expect(await screen.findByText(/The breeds could not be read/)).toBeInTheDocument();
+
+    answerSearch({ horses: [saleHorse({ name: 'Elegant Beauty' })] });
+    await user.click(within(trouble).getByRole('button', { name: 'Try again' }));
+    await rowOf('Elegant Beauty');
+  });
+
+  it('says that the coat colors could not be read', async () => {
+    const user = userEvent.setup();
+    loseConnection();
+    openCatalog();
+    await user.click(screen.getByRole('button', { name: 'More filters' }));
+    expect(await screen.findByText(/The coat colors could not be read/)).toBeInTheDocument();
+  });
+
+  it('reads the book and the lists by itself when the connection is back', async () => {
+    loseConnection();
+    openCatalog();
+    await findTrouble();
+    await screen.findByText(/The breeds could not be read/);
+    answerSearch({ horses: [saleHorse({ name: 'Elegant Beauty' })] });
+    act(() => onlineManager.setOnline(true));
+    await rowOf('Elegant Beauty');
+    expect(await screen.findByRole('option', { name: 'Arabian' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['the next page', () => fireEvent.click(screen.getByRole('button', { name: 'Next' }))],
+    [
+      'another search',
+      () =>
+        fireEvent.change(screen.getByRole('combobox', { name: 'Order' }), {
+          target: { value: 'priceAsc' },
+        }),
+    ],
+  ])('never leaves the old horses under %s, even while it still tries', async (_, turn) => {
+    answerSearch({ horses: [saleHorse({ name: 'Page One' })], total: 90 });
+    // As the app does: a connection error is tried again a few times, over seconds.
+    openCatalog('', { retry: 3, retryDelay: 60_000 });
+    await rowOf('Page One');
+    loseConnection();
+    turn();
+    await findTrouble();
+    expect(screen.queryByRole('button', { name: /^Page One/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: '90 horses' })).not.toBeInTheDocument();
+  });
+
+  it('keeps a page that was read when only a new look at it fails', async () => {
+    answerSearch({ horses: [saleHorse({ name: 'Page One' })], total: 90 });
+    const { client } = openCatalog();
+    await rowOf('Page One');
+    loseConnection();
+    void client.invalidateQueries({ queryKey: ['marketplace'] });
+    await findTrouble();
+    expect(screen.getByRole('button', { name: /^Page One/ })).toBeInTheDocument();
+  });
+});
+
 describe('a book with no horses', () => {
   it('says none match, and draws no pages', async () => {
     answerSearch({ horses: [], total: 0 });
@@ -231,6 +314,24 @@ describe('a book with no horses', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '0 horses' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+
+  it('says what to do about a search the server refuses, in words that are true', async () => {
+    const user = userEvent.setup();
+    answerSearch({ horses: [saleHorse({ name: 'Elegant Beauty' })] });
+    server.use(
+      http.get(
+        '*/api/v1/marketplace/search',
+        () => HttpResponse.json({ success: false, message: 'secret detail' }, { status: 400 }),
+        { once: true }
+      )
+    );
+    openCatalog('?minAge=99999');
+    const trouble = await screen.findByRole('alert');
+    expect(trouble).toHaveTextContent('Change a filter or clear the search.');
+    expect(trouble).not.toHaveTextContent(/highlighted|check your input|secret detail/i);
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    await rowOf('Elegant Beauty');
   });
 
   it('never calls a failed search empty, and reads it again', async () => {

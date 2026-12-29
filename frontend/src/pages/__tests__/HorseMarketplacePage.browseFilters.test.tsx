@@ -11,9 +11,9 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/msw/server';
@@ -118,6 +118,21 @@ describe('HorseMarketplacePage — Browse filter wiring (Equoria-cvsfk)', () => 
       // Composes with the previously chosen breed.
       expect(params?.get('breedId')).toBe('7');
     });
+  });
+
+  it('fills the breed list by itself once the connection is back (Equoria-aqxv4.5)', async () => {
+    const user = userEvent.setup();
+    server.use(http.get('*/api/v1/breeds', () => HttpResponse.error()));
+    onlineManager.setOnline(false);
+    try {
+      renderPage();
+      await user.click(await screen.findByRole('button', { name: /advanced filters/i }));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      server.use(...makeHandlers());
+    } finally {
+      act(() => onlineManager.setOnline(true));
+    }
+    expect(await screen.findByRole('option', { name: 'TestFixture-Arabian' })).toBeInTheDocument();
   });
 
   it('sex options are labelled as groups (Mares & Fillies / Stallions & Colts)', async () => {

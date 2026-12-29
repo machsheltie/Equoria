@@ -1,6 +1,6 @@
 /** The Sale Catalog's four choices, search strip, chips and More filters (Equoria-aqxv4.5). */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/msw/server';
@@ -141,6 +141,118 @@ describe('the strip', () => {
     await waitFor(() => expect(findBox()).toHaveValue(''));
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(address()).toBe('');
+  });
+});
+
+/**
+ * A tap on a touch screen. The box is left and the button pressed before the page is drawn
+ * again, so both happen in one `act`; user-event draws between them, as a slow mouse does.
+ * Some browsers never leave the box for a tap on a button: `keepsBox`.
+ */
+describe.each([
+  ['the tap leaves the box', false],
+  ['the box keeps the keyboard', true],
+])('a tap while the typing still waits, when %s', (_, keepsBox) => {
+  const capBox = () => screen.queryByRole('textbox', { name: /in EQ$/ });
+  const type = (box: HTMLElement, value: string) => {
+    act(() => box.focus());
+    fireEvent.change(box, { target: { value } });
+  };
+  const tap = (...presses: (() => void)[]) =>
+    act(() => {
+      if (!keepsBox) (document.activeElement as HTMLElement).blur();
+      presses.forEach((press) => press());
+    });
+  const press = (name: string) => () => screen.getByRole('button', { name }).click();
+  /** The boxes, the address and the last request say the same, now and after the wait. */
+  const expectAll = async (search: string, find: string, cap: string | null) => {
+    const check = () => {
+      expect(address()).toBe(search);
+      expect(findBox()).toHaveValue(find);
+      if (cap === null) expect(capBox()).not.toBeInTheDocument();
+      else expect(capBox()).toHaveValue(cap);
+    };
+    await waitFor(check);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+    check();
+    expect(lastAsked().get('find') ?? '').toBe(find);
+    expect(lastAsked().get('maxPrice') ?? lastAsked().get('maxStudFee') ?? '').toBe(cap ?? '');
+  };
+
+  it('Clear clears the words', async () => {
+    openCatalog('?minAge=3');
+    type(findBox(), 'Storm');
+    tap(press('Clear'));
+    await expectAll('', '', '');
+  });
+
+  it('Clear clears the words when nothing else was searched', async () => {
+    openCatalog();
+    await waitFor(() => expect(asked).toHaveLength(1));
+    type(findBox(), 'Storm');
+    tap(press('Clear'));
+    await expectAll('', '', '');
+  });
+
+  it('Clear clears the most the player will pay', async () => {
+    openCatalog();
+    await waitFor(() => expect(asked).toHaveLength(1));
+    type(capBox()!, '4000');
+    tap(press('Clear'));
+    await expectAll('', '', '');
+  });
+
+  it('All horses, then All offers, leave no limit behind', async () => {
+    openCatalog();
+    await waitFor(() => expect(asked).toHaveLength(1));
+    type(capBox()!, '4000');
+    tap(press('All horses'));
+    tap(press('All offers'));
+    await expectAll('', '', '');
+  });
+
+  it('two choices pressed before the page is drawn are both kept', async () => {
+    openCatalog('?minAge=3&maxAge=8');
+    type(findBox(), 'Storm');
+    tap(press('Remove Age from 3'), press('For sale'));
+    await expectAll('?atStud=0&maxAge=8&find=Storm', 'Storm', '');
+  });
+
+  it('a choice searches for the words too', async () => {
+    openCatalog();
+    type(capBox()!, '4000');
+    tap(press('For sale'));
+    await expectAll('?atStud=0&maxPrice=4000', '', '4000');
+    type(findBox(), 'Storm');
+    tap(press('All horses'));
+    await expectAll('?forSale=0&atStud=0&find=Storm', 'Storm', null);
+  });
+
+  it('a chip and a list search for the words too', async () => {
+    openCatalog('?minAge=3');
+    type(findBox(), 'Storm');
+    tap(press('Remove Age from 3'));
+    await expectAll('?find=Storm', 'Storm', '');
+    type(findBox(), 'Moon');
+    tap(() => {
+      fireEvent.change(screen.getByRole('combobox', { name: 'Sex' }), {
+        target: { value: 'Mare' },
+      });
+    });
+    await expectAll('?find=Moon&sex=Mare', 'Moon', '');
+  });
+
+  it('More filters does not lose the limit that was just typed', async () => {
+    openCatalog('?atStud=0');
+    type(capBox()!, '4000');
+    tap(press('More filters'));
+    const refine = within(await screen.findByRole('dialog', { name: 'Refine the catalog' }));
+    fireEvent.change(refine.getByRole('textbox', { name: 'Minimum age' }), {
+      target: { value: '3' },
+    });
+    fireEvent.click(refine.getByRole('button', { name: 'See horses' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expectAll('?atStud=0&minAge=3&maxPrice=4000', '', '4000');
   });
 });
 

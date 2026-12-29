@@ -3,7 +3,7 @@
  * kept in the address (Equoria-aqxv4.5). Only the network edge is answered here.
  */
 import { useState } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, type DefaultOptions } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -118,13 +118,14 @@ function Catalog() {
   );
 }
 
-export function openCatalog(address = '') {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+export function openCatalog(address = '', queries: DefaultOptions['queries'] = { retry: false }) {
+  const client = new QueryClient({ defaultOptions: { queries } });
+  const page = render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[`/marketplace/horses${address}`]}>
         <Catalog />
       </MemoryRouter>
     </QueryClientProvider>
   );
+  return { ...page, client };
 }
