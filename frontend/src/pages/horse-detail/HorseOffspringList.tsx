@@ -63,6 +63,9 @@ const FoalList: React.FC<{ horse: Horse; first: HorseFoalsPage }> = ({ horse, fi
   );
   const lookingUp = honorReads.some((read) => read.isPending);
   const unread = honorReads.filter((read) => read.isError && !read.data);
+  const unreadFoals = pages.flatMap((page, i) =>
+    unread.includes(honorReads[i]) ? page.foals : []
+  );
 
   // After "Show more foals" the keyboard goes to the first new name, or to Try Again, unless the
   // player has moved on elsewhere while waiting.
@@ -82,6 +85,13 @@ const FoalList: React.FC<{ horse: Horse; first: HorseFoalsPage }> = ({ horse, fi
     if (arrived !== undefined) awaitedPage.current = null;
   }, [arrived, failed]);
 
+  // This Try Again leaves the page as soon as it is pressed, so the keyboard goes to the first
+  // foal being asked about again.
+  const lookUpAgain = () => {
+    section.current?.querySelector<HTMLElement>(`[data-foal-id="${unreadFoals[0].id}"]`)?.focus();
+    unread.forEach((read) => void read.refetch());
+  };
+
   const showMore = () => {
     if (!nextCursor) return;
     awaitedPage.current = cursors.length;
@@ -99,28 +109,31 @@ const FoalList: React.FC<{ horse: Horse; first: HorseFoalsPage }> = ({ horse, fi
       {lookingUp && (
         <p className="horse-page-quiet tack-room__foals-note">Looking up what they went on to do</p>
       )}
-      {unread.length > 0 && (
-        <div className="tack-room__foals-note" role="status">
-          <p className="horse-page-quiet">
-            We couldn&apos;t look up what these foals went on to do.
-          </p>
-          <div className="horse-page-actions">
-            <button
-              type="button"
-              className="horse-page-button horse-page-button--quiet"
-              onClick={() => unread.forEach((read) => void read.refetch())}
-            >
-              Try Again
-            </button>
+      {/* Always on the page: words that arrive with their region may not be announced. */}
+      <div role="status">
+        {unread.length > 0 && (
+          <div className="tack-room__foals-note">
+            <p className="horse-page-quiet">
+              We couldn&apos;t look up what {unreadFoals.length === 1 ? 'this foal' : 'these foals'}{' '}
+              went on to do.
+            </p>
+            <div className="horse-page-actions">
+              <button
+                type="button"
+                className="horse-page-button horse-page-button--quiet"
+                onClick={lookUpAgain}
+              >
+                Try Again
+              </button>
+            </div>
           </div>
-        </div>
-      )}
-
-      {(cursors.length > 0 || total > first.foals.length) && (
-        <p className="horse-page-quiet tack-room__foals-note" role="status">
-          Showing {foals.length} of {total} foals
-        </p>
-      )}
+        )}
+        {(cursors.length > 0 || total > first.foals.length) && (
+          <p className="horse-page-quiet tack-room__foals-note">
+            Showing {foals.length} of {total} foals
+          </p>
+        )}
+      </div>
       {failed ? (
         <div
           className="horse-page-notice horse-page-notice--danger tack-room__foals-note"
