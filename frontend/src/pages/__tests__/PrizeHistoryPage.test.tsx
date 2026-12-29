@@ -288,8 +288,9 @@ describe('PrizeHistoryPage', () => {
       renderPage();
 
       const winRateCard = await screen.findByTestId('stat-win-rate');
-      // First places: 2 out of 4 = 50%
-      expect(within(winRateCard).getByText(/50\.0%/)).toBeInTheDocument();
+      // First places: 2 out of 4 = 50%. Written as Profile writes it; until
+      // Equoria-qwq3t this page wrote 50.0% where Profile wrote 50%.
+      expect(within(winRateCard).getByText('50%')).toBeInTheDocument();
     });
   });
 
@@ -441,7 +442,7 @@ describe('PrizeHistoryPage', () => {
       expect(within(compCard).getByText('0')).toBeInTheDocument();
 
       const winRateCard = screen.getByTestId('stat-win-rate');
-      expect(within(winRateCard).getByText(/0\.0%/)).toBeInTheDocument();
+      expect(within(winRateCard).getByText('0%')).toBeInTheDocument();
     });
 
     it('handles API error with retry button', async () => {

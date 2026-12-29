@@ -15,7 +15,8 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { createTestHorse, cleanupTestHorses } from '../../../__tests__/helpers/createTestHorse.mjs';
-import { gameCalendarDate } from '../../../utils/gameTime.mjs';
+import { gameCalendarDate, gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
+import { getUserPrizeHistory } from '../services/userPrizeHistoryService.mjs';
 
 const origin = 'http://localhost:3000';
 const rand = () => randomBytes(6).toString('hex');
@@ -85,8 +86,15 @@ describe('Prize History over a whole career (Equoria-qwq3t)', () => {
       horseIds,
     );
 
-  async function makeResult({ horse, entrantUserId, discipline, daysAgo, placement, prizeWon }) {
-    const runDate = new Date(seededAt - daysAgo * dayMs);
+  async function makeResult({
+    horse,
+    entrantUserId,
+    discipline,
+    daysAgo,
+    runDate = new Date(seededAt - daysAgo * dayMs),
+    placement,
+    prizeWon,
+  }) {
     const name = `TestFixture-qwq3t-show-${rand()}`;
     const show = await prisma.show.create({
       data: {
@@ -258,6 +266,106 @@ describe('Prize History over a whole career (Equoria-qwq3t)', () => {
     const worst = await history({ sortBy: 'placement', sortDirection: 'desc', limit: 100 });
     expect(worst.prizeHistory[0].placement).toBe(5);
     expect(worst.prizeHistory.at(-1).placement).toBeNull();
+  });
+
+  describe('"Last 7, 30 and 90 Days" are Eastern game days, today included', () => {
+    /** A new player with one result at each time; the results' ids in that order. */
+    async function playerWithResultsAt(label, runDates) {
+      const user = await makeUser(label);
+      const horse = await makeHorse(label, user.id);
+      const resultIds = [];
+      for (const runDate of runDates) {
+        const result = await makeResult({
+          horse,
+          entrantUserId: user.id,
+          discipline: 'Dressage',
+          runDate,
+          placement: 2,
+          prizeWon: 10,
+        });
+        resultIds.push(result.id);
+      }
+      return { user, resultIds };
+    }
+    const justBefore = date => new Date(date.getTime() - 1);
+
+    it('the route starts each range at midnight Eastern', async () => {
+      const today = gameDayIndex(new Date());
+      for (const days of [7, 30, 90]) {
+        const firstMoment = startOfGameDayIndex(today - (days - 1));
+        const { user, resultIds } = await playerWithResultsAt(`d${days}`, [justBefore(firstMoment), firstMoment]);
+        const userToken = generateTestToken({ id: user.id, email: user.email, role: 'user' });
+        const res = await request(app)
+          .get(`/api/v1/users/${user.id}/prize-history`)
+          .query({ dateRange: `${days}days` })
+          .set('Origin', origin)
+          .set('Authorization', `Bearer ${userToken}`);
+        expect(res.status).toBe(200);
+        expect(ids(res.body.data)).toEqual([resultIds[1]]);
+      }
+    }, 60000);
+
+    // Midnight Eastern is 04:00 UTC in summer time and 05:00 UTC in winter time.
+    it.each([
+      {
+        change: 'autumn',
+        now: '2026-11-04T07:00:00Z',
+        starts: ['2026-10-29T04:00:00Z', '2026-10-06T04:00:00Z', '2026-08-07T04:00:00Z'],
+      },
+      {
+        change: 'spring',
+        now: '2026-03-10T14:00:00Z',
+        starts: ['2026-03-04T05:00:00Z', '2026-02-09T05:00:00Z', '2025-12-11T05:00:00Z'],
+      },
+    ])(
+      'counts whole days across the $change clock change',
+      async ({ change, now, starts }) => {
+        // Newest first: the first moment of each range, then the moment before it.
+        const { user, resultIds } = await playerWithResultsAt(
+          change,
+          starts.flatMap(start => [new Date(start), justBefore(new Date(start))]),
+        );
+
+        for (const [index, dateRange] of ['7days', '30days', '90days'].entries()) {
+          const { results } = await getUserPrizeHistory(user.id, {
+            limit: pageSize,
+            offset: 0,
+            dateRange,
+            now: new Date(now),
+          });
+          expect(results.map(result => result.id)).toEqual(resultIds.slice(0, index * 2 + 1));
+        }
+      },
+      60000,
+    );
+
+    it('keeps every row all day, so pages read hours apart skip and repeat nothing', async () => {
+      // The seven days that end on 28 December begin on the 22nd.
+      const { user, resultIds } = await playerWithResultsAt('paging', [
+        new Date('2026-12-22T05:00:00Z'), // midnight Eastern
+        new Date('2026-12-22T08:00:00Z'), // 3 AM
+        new Date('2026-12-22T17:00:00Z'), // noon
+        new Date('2026-12-23T04:59:59.999Z'), // that day's last moment
+        new Date('2026-12-28T05:00:00Z'),
+      ]);
+      const read = [];
+      for (const [page, now] of [
+        '2026-12-28T05:00:00Z', // midnight Eastern
+        '2026-12-28T14:00:00Z', // 9 AM
+        '2026-12-29T04:59:59.999Z', // that day's last moment
+      ].entries()) {
+        const { total, results } = await getUserPrizeHistory(user.id, {
+          limit: 2,
+          offset: page * 2,
+          dateRange: '7days',
+          sortDirection: 'asc',
+          now: new Date(now),
+        });
+        expect(total).toBe(5);
+        read.push(...results.map(result => result.id));
+      }
+      expect(read).toEqual(resultIds);
+    }, 60000);
   });
 
   it('refuses a filter or sort it does not know', async () => {

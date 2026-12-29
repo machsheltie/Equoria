@@ -5,9 +5,10 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse, delay } from 'msw';
+import { useLocation, useNavigate } from 'react-router';
 import { MemoryRouter, Routes, Route, MockAuthProvider } from '@/test/utils';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { server } from '@/test/msw/server';
@@ -17,6 +18,18 @@ import PrizeHistoryPage from '../PrizeHistoryPage';
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const userId = '123';
 const prizeHistoryPath = `${base}/api/v1/users/${userId}/prize-history`;
+
+/** The page's address, and the browser's Back button. */
+const Browser = () => {
+  const { search } = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <output data-testid="address">{search}</output>
+      <button onClick={() => navigate(-1)}>Back</button>
+    </>
+  );
+};
 
 describe('PrizeHistoryPage over a whole career (Equoria-qwq3t)', () => {
   const pageSize = 20;
@@ -68,6 +81,7 @@ describe('PrizeHistoryPage over a whole career (Equoria-qwq3t)', () => {
       >
         <MockAuthProvider userOverrides={{ id: userId, username: 'TestUser' }}>
           <MemoryRouter initialEntries={[route]}>
+            <Browser />
             <Routes>
               <Route path="/prizes" element={<PrizeHistoryPage />} />
             </Routes>
@@ -89,7 +103,7 @@ describe('PrizeHistoryPage over a whole career (Equoria-qwq3t)', () => {
     expect(screen.getByTestId('total-transactions')).toHaveTextContent('45');
     expect(screen.getByTestId('stat-total-competitions')).toHaveTextContent('45');
     expect(screen.getByTestId('stat-total-prize-money')).toHaveTextContent('900 EQ');
-    expect(screen.getByTestId('stat-win-rate')).toHaveTextContent('20.0%');
+    expect(screen.getByTestId('stat-win-rate')).toHaveTextContent(/20%$/);
 
     await user.click(screen.getByTestId('next-page-btn'));
     expect(await screen.findByText('Career Show 21')).toBeInTheDocument();
@@ -151,6 +165,67 @@ describe('PrizeHistoryPage over a whole career (Equoria-qwq3t)', () => {
     await user.selectOptions(screen.getByTestId('filter-discipline'), 'Dressage');
     await waitFor(() => expect(requests.at(-1)!.get('discipline')).toBe('dressage'));
     expect(requests.at(-1)!.has('horseId')).toBe(false);
+  });
+
+  it('shows the win rate exactly as Profile does', async () => {
+    // 3 wins in 17 is 17.65%, which Profile shows as 17.7%.
+    const career = longCareer.slice(0, 17).map((row, i) => ({ ...row, placement: i < 3 ? 1 : 4 }));
+    server.use(
+      http.get(prizeHistoryPath, () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            prizeHistory: career,
+            pagination: { total: 17, limit: pageSize, offset: 0, hasMore: false },
+            ...careerFields(career),
+          },
+        })
+      )
+    );
+    renderPage();
+
+    expect(await screen.findByTestId('stat-win-rate')).toHaveTextContent('17.7%');
+  });
+
+  it('keeps every filter chosen before the address has caught up', async () => {
+    renderPage();
+    await screen.findByText('Career Show 1');
+    const choose = (testId: string, value: string) =>
+      fireEvent.change(screen.getByTestId(testId), { target: { value } });
+
+    // The router moves the address in a transition, which waits for the end of
+    // `act`: these choices come faster than the address follows.
+    act(() => {
+      choose('filter-horse', '1');
+      choose('filter-discipline', 'dressage');
+      choose('filter-date-range', '30days');
+    });
+
+    expect(screen.getByTestId('address')).toHaveTextContent(
+      '?dateRange=30days&horseId=1&discipline=dressage'
+    );
+    expect(screen.getByTestId('filter-horse')).toHaveValue('1');
+    expect(screen.getByTestId('filter-discipline')).toHaveValue('dressage');
+    expect(screen.getByTestId('filter-date-range')).toHaveValue('30days');
+    await waitFor(() => expect(requests.at(-1)!.get('dateRange')).toBe('30days'));
+    expect(requests.at(-1)!.get('horseId')).toBe('1');
+    expect(requests.at(-1)!.get('discipline')).toBe('dressage');
+  });
+
+  it('goes back to the filters before the last choice', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText('Career Show 1');
+    await user.selectOptions(screen.getByTestId('filter-horse'), 'Storm');
+    await user.selectOptions(screen.getByTestId('filter-discipline'), 'Racing');
+
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByTestId('filter-horse')).toHaveValue('2');
+    expect(screen.getByTestId('filter-discipline')).toHaveValue('all');
+
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByTestId('filter-horse')).toHaveValue('all');
+    expect(await screen.findByText('Career Show 1')).toBeInTheDocument();
   });
 
   it('a filter that matches nothing says so and leaves the filters in reach', async () => {
