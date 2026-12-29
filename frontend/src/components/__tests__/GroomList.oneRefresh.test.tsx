@@ -227,11 +227,15 @@ describe('GroomList and two presses on Refresh before a redraw (Equoria-4ixyu.2)
     await waitFor(() => expect(posts()).toBe(1));
     page.unmount();
 
+    let waiting!: HTMLElement;
     await openBeforeListening(tree(qc), async () => {
-      expect(await refreshButton()).toBeDisabled();
+      waiting = await refreshButton();
+      expect(waiting).toBeDisabled();
       answer();
       await waitFor(() => expect(qc.isMutating()).toBe(0));
     });
+    // Asked at once: any later redraw counts again and would hide the fault.
+    expect(waiting).toBeEnabled();
 
     const button = await refreshButton();
     await waitFor(() => expect(button).toBeEnabled());

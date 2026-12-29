@@ -178,12 +178,16 @@ describe('FarrierPage and two presses before a redraw (Equoria-pwx0m)', () => {
     await waitFor(() => expect(posts()).toBe(1));
     page.unmount();
 
+    let waiting!: HTMLElement;
     await openBeforeListening(open(), async () => {
       // Drawn while the shoeing runs, and answered before the page hears of anything.
-      expect(await screen.findByTestId('service-confirm-other-shoes')).toBeDisabled();
+      waiting = await screen.findByTestId('service-confirm-other-shoes');
+      expect(waiting).toBeDisabled();
       answer();
       await waitFor(() => expect(qc.isMutating()).toBe(0));
     });
+    // Asked at once: any later redraw counts again and would hide the fault.
+    expect(waiting).toBeEnabled();
 
     await button('other-shoes');
     pressAtOnce(await button());

@@ -188,11 +188,15 @@ describe('TackShopPage: one press, one payment (Equoria-4ixyu.1)', () => {
     await waitFor(() => expect(posts()).toBe(1));
     page.unmount();
 
+    let waiting!: HTMLElement;
     await openBeforeListening(tree(qc), async () => {
-      expect(await screen.findByTestId(`buy-${saddle.id}`)).toHaveAttribute('aria-busy', 'true');
+      waiting = await screen.findByTestId(`buy-${saddle.id}`);
+      expect(waiting).toHaveAttribute('aria-busy', 'true');
       answer();
       await waitFor(() => expect(qc.isMutating()).toBe(0));
     });
+    // Asked at once: any later redraw counts again and would hide the fault.
+    expect(waiting).not.toHaveAttribute('aria-busy');
 
     pressAtOnce(await ready());
     await waitFor(() => expect(posts()).toBe(2));

@@ -9,7 +9,7 @@
 
 import React from 'react';
 import { describe, it, expect } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, configure } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { server } from '@/test/msw/server';
@@ -276,11 +276,21 @@ describe.each(cases)('Hiring a $kind (Equoria-4ixyu.2)', ({ list, pressed, other
     await waitFor(() => expect(posts()).toBe(1));
     page.unmount();
 
+    let waiting!: HTMLElement;
     await openBeforeListening(tree(qc, list()), async () => {
-      expect(await other()).toBeDisabled();
+      // A page not yet shown is hidden from role queries.
+      configure({ defaultHidden: true });
+      try {
+        waiting = await other();
+      } finally {
+        configure({ defaultHidden: false });
+      }
+      expect(waiting).toBeDisabled();
       answer();
       await waitFor(() => expect(qc.isMutating()).toBe(0));
     });
+    // Asked at once: any later redraw counts again and would hide the fault.
+    expect(waiting).toBeEnabled();
 
     const second = await other();
     await waitFor(() => expect(second).toBeEnabled());

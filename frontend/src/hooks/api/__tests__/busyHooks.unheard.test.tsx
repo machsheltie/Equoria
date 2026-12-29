@@ -40,6 +40,7 @@ describe('a busy hook whose action settles before it listens', () => {
       }
     );
 
-    expect(await screen.findByText('free')).toBeInTheDocument();
+    // Asked at once, before anything else can redraw it.
+    expect(screen.getByText('free')).toBeInTheDocument();
   });
 });

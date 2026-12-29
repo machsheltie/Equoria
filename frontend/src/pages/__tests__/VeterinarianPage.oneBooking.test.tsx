@@ -176,12 +176,16 @@ describe('VeterinarianPage and two presses before a redraw (Equoria-pwx0m)', () 
     await waitFor(() => expect(sent).toHaveLength(1));
     page.unmount();
 
+    let waiting!: HTMLElement;
     await openBeforeListening(tree('/vet?horseId=1', page.queryClient), async () => {
       // Drawn while the booking runs, and answered before the page hears of anything.
-      expect(await screen.findByTestId('service-confirm-genetic-testing')).toBeDisabled();
+      waiting = await screen.findByTestId('service-confirm-genetic-testing');
+      expect(waiting).toBeDisabled();
       answer();
       await waitFor(() => expect(page.queryClient.isMutating()).toBe(0));
     });
+    // Asked at once: any later redraw counts again and would hide the fault.
+    expect(waiting).toBeEnabled();
 
     await button('genetic-testing');
     pressAtOnce(await button('health-check'));
