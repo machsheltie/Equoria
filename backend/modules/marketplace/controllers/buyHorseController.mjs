@@ -25,6 +25,13 @@ import { claimHorseOwnershipTx } from '../../horses/index.mjs';
 /** The color as the Marketplace search shows it: null when the horse has none. */
 const listedColor = ({ phenotype }) => phenotype?.colorName ?? null;
 
+/** The refusal that makes an open page read the listing again (Equoria-li9s4.5). */
+const colorChangedError = () =>
+  Object.assign(
+    new Error('This horse has changed color. Reload the page to see it as it is now.'),
+    { statusCode: 409, refusalCode: 'colorChanged' },
+  );
+
 /**
  * POST /api/v1/marketplace/buy/:horseId
  * Purchase a horse atomically: deduct buyer coins, credit seller, transfer ownership.
@@ -113,10 +120,7 @@ export async function buyHorse(req, res) {
           const looksAsShown =
             shownColor === undefined ? !horseSnapshot.birthShade : shownColor === color;
           if (!looksAsShown) {
-            throw Object.assign(
-              new Error('This horse has changed color. Reload the page to see it as it is now.'),
-              { statusCode: 409, refusalCode: 'colorChanged' },
-            );
+            throw colorChangedError();
           }
 
           // Existence check (404) for the buyer — the conditional debit below
@@ -177,9 +181,30 @@ export async function buyHorse(req, res) {
           });
 
           if (transferCount !== 1) {
+            // Say it was the color only when that is all that differs from the listing read above.
+            const now = await tx.horse.findUnique({
+              where: { id: horseId },
+              select: { userId: true, forSale: true, salePrice: true, phenotype: true },
+            });
+            const sameListing =
+              now?.forSale && now.userId === sellerId && now.salePrice === salePrice;
+            if (sameListing && listedColor(now) !== color) {
+              throw colorChangedError();
+            }
             throw Object.assign(new Error('This listing changed before your purchase completed'), {
               statusCode: 409,
             });
+          }
+
+          // Equoria-li9s4.5: a request that does not say what it saw must still find no birth
+          // shade. Read after the claim, not inside it: the claim now holds the horse, so no shade
+          // can be bought until this ends, and a claim that waited for the horse would have looked
+          // for the birth shade as it was before the wait.
+          if (shownColor === undefined) {
+            const birthShade = await tx.horseBirthShade.findUnique({ where: { horseId } });
+            if (birthShade) {
+              throw colorChangedError();
+            }
           }
 
           // Equoria-6p398.6/.12, q4uem.9: what the seller keeps and what a sale ends — see the service.
