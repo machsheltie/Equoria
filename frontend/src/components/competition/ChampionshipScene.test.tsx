@@ -294,6 +294,33 @@ describe('ChampionshipScene', () => {
     expect(marked).toEqual([]);
   });
 
+  it('takes no press meant for the page it opens over, and takes one a moment later', async () => {
+    // The player is on the page, nothing waiting; the night's win arrives as they return.
+    waiting = [];
+    visit();
+    await waitFor(() =>
+      expect(queryClient.getQueryData(['championship-scenes', 'u-1'])).toBeDefined()
+    );
+    await settled();
+    waiting = [win(1, 'Moonflower')];
+    fireEvent(window, new Event('visibilitychange'));
+    await theScene();
+    const button = screen.getByRole('button', { name: 'Continue' });
+    await waitFor(() => expect(button).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard(' ');
+    await userEvent.keyboard('{Escape}');
+    // No save was even started, and the keyboard is still in the scene.
+    expect(queryClient.getMutationCache().getAll()).toHaveLength(0);
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('Moonflower');
+    expect(button).toHaveFocus();
+
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(marked).toEqual([1]);
+  });
+
   it('lets the player go when the horse no longer exists', async () => {
     failure = 404;
     visit();
