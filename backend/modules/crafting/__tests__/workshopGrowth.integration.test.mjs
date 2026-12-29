@@ -5,6 +5,10 @@
  *
  * Real routes, sign-in, CSRF and database. Earlier crafts are the ledger rows a craft leaves;
  * the crafts that open a piece go through the route.
+ *
+ * The page's reads are held at the ledger by a table lock, so this file runs alone:
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, afterEach, afterAll } from '@jest/globals';
@@ -12,7 +16,12 @@ import { randomUUID } from 'node:crypto';
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
-import { createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
+import {
+  appPoolSessionPids,
+  createBarrierClient,
+  holdLock,
+  waitForBlockedSessions,
+} from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { craftingRecipes, themedRecipes } from '../data/craftingRecipes.mjs';
 import { themedPlayer } from './helpers/themedPlayers.mjs';
 
@@ -217,6 +226,95 @@ describe('two crafts at the same moment, with nine made', () => {
     });
   }, 60000);
 });
+
+// Equoria-gq7kj, Codex round 1.
+describe('the page shows one moment, while a craft is saved', () => {
+  const forThePad = Object.freeze({ leather: 1, cloth: 3, dye: 2, metal: 0, thread: 2 });
+  const afterTheBlanket = Object.freeze({ leather: 1, cloth: 1, dye: 1, metal: 0, thread: 1 });
+  const holding = craftingMaterials => ({ craftingMaterials, workshopTier: 0, inventory: [] });
+
+  /** A player one piece short of the Saddle Pad, holding just what it costs. */
+  async function oneShort() {
+    const player = await maker(9);
+    await prisma.user.update({ where: { id: player.id }, data: { settings: holding(forThePad) } });
+    return player;
+  }
+
+  /**
+   * Ask for `path` and hold the answer at the ledger, after the player's row has been read.
+   * Then commit what the tenth piece, a Cloth Blanket, and one piece of lace spent leave.
+   */
+  async function readAcrossACraft(player, path) {
+    const userId = player.id;
+    const among = await appPoolSessionPids(prisma);
+    const held = await holdLock(barrierClient, async tx => {
+      await tx.$executeRaw`LOCK TABLE "user_transactions" IN ACCESS EXCLUSIVE MODE`;
+      await tx.user.update({ where: { id: userId }, data: { settings: holding(afterTheBlanket) } });
+      await tx.userTransaction.create({
+        data: { userId, type: 'debit', amount: 120, category: 'crafting', description: 'Crafted Handwoven Blanket' },
+      });
+      await tx.craftingMaterialEntry.create({
+        data: { userId, material: 'snowflakeLace', quantity: -1, source: 'craft', sourceKey: `craft:${randomUUID()}` },
+      });
+    });
+    let answer;
+    try {
+      // A supertest request is thenable, not a Promise; Promise.resolve starts it.
+      answer = Promise.resolve(player.get(path));
+      await waitForBlockedSessions(barrierClient, held.pid, 1, undefined, { among });
+    } finally {
+      await held.release();
+    }
+    const { status, body } = await answer;
+    expect(status).toBe(200);
+    return body.data;
+  }
+
+  it('the recipes are all as they stood before it', async () => {
+    const player = await oneShort();
+    const data = await readAcrossACraft(player, '/api/v1/crafting/recipes');
+
+    expect(data.workshopTier).toBe(0);
+    const shown = Object.fromEntries([...data.recipes, ...data.themedRecipes].map(recipe => [recipe.id, recipe]));
+    expect(shown[pad]).toMatchObject(isLocked(1));
+    expect(shown[pad]).not.toHaveProperty('deficit');
+    expectOpen(shown[blanket]);
+    expect(shown[lace(halter)].have).toBe(20);
+
+    // The next read has all of the craft.
+    const next = await workshop(player);
+    expect(next[pad]).toMatchObject({ locked: false, affordable: false });
+    expect(next[lace(halter)].have).toBe(19);
+  }, 60000);
+
+  it('the materials, the tier and the themed pieces are all as they stood before it', async () => {
+    const player = await oneShort();
+    const data = await readAcrossACraft(player, '/api/v1/crafting/materials');
+
+    expect(data).toMatchObject({ materials: forThePad, workshopTier: 0 });
+    expect(data.themed).toEqual([expect.objectContaining({ material: 'snowflakeLace', quantity: 20 })]);
+    const next = await player.get('/api/v1/crafting/materials');
+    expect(next.body.data).toMatchObject({ materials: afterTheBlanket, workshopTier: 1 });
+    expect(next.body.data.themed).toEqual([expect.objectContaining({ quantity: 19 })]);
+  }, 60000);
+});
+
+// A craft that counted on the shared client would want one more connection than the pool has.
+it('crafts that hold every pooled connection at once all finish', async () => {
+  const player = await maker(9);
+  const { length: connections } = await appPoolSessionPids(prisma);
+  expect(connections).toBeGreaterThan(1);
+  // A themed craft goes first, so its own reads run while every connection is held too.
+  const presses = [
+    () => player.craft(lace(halter), 20),
+    ...Array.from({ length: connections - 1 }, () => () => player.craft(halter)),
+  ];
+
+  const answers = await inOrder(player, ...presses);
+
+  expect(answers.map(({ status }) => status)).toEqual(presses.map(() => 200));
+  expect((await player.now()).items).toHaveLength(connections);
+}, 60000);
 
 it('every recipe a new workshop cannot make has a number of pieces that opens it', async () => {
   const { piecesForTier } = await import('../services/workshopGrowth.mjs');
