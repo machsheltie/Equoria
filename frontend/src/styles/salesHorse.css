@@ -154,12 +154,8 @@
   opacity: 0.6;
 }
 
-/* The gold arrow that says this is a list. */
 .sales-horse-picker__select {
   min-height: var(--touch-target-min);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' stroke='%23c8a84e' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.75rem center;
 }
 
 .sales-horse-chosen {
