@@ -93,3 +93,10 @@ button.trait-chip:focus-visible {
 .trait-chip--hidden .trait-chip__state {
   color: var(--text-secondary);
 }
+
+/* The heading is in the accent face; both classes, to win over .horse-page-title
+   in either load order (Equoria-a6176). */
+.horse-page-title.trait-discovery__heading {
+  font-family: var(--font-accent);
+  font-weight: 400;
+}

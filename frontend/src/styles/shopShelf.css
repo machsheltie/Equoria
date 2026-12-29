@@ -23,8 +23,8 @@
 .player-shelf__title {
   margin: 0;
   color: var(--gold-light);
-  font: 400 var(--text-h2) var(--font-entity);
-  letter-spacing: 0.04em;
+  font: 400 var(--text-h2) var(--font-accent);
+  font-synthesis: none;
 }
 
 .player-shelf__title:focus-visible {

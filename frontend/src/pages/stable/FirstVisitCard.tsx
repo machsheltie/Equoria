@@ -68,7 +68,12 @@ export function FirstVisitCard({ isNewPlayer, firstHorse, onDismissed }: FirstVi
       <NextActionsBar />
       <section className="first-visit__card" aria-labelledby="first-visit-title">
         <div className="first-visit__head">
-          <h2 className="first-visit__title" id="first-visit-title">
+          <h2
+            className={
+              isNewPlayer ? 'first-visit__title first-visit__title--begins' : 'first-visit__title'
+            }
+            id="first-visit-title"
+          >
             {isNewPlayer ? 'Your Adventure Begins' : 'Getting Started'}
           </h2>
           {!isNewPlayer && (

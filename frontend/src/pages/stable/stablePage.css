@@ -138,6 +138,11 @@
   font-synthesis: none;
 }
 
+/* The welcome is in the accent face (Equoria-a6176); "Getting Started" is not. */
+.first-visit__title--begins {
+  font-family: var(--font-accent);
+}
+
 .stable-message__links,
 .first-visit__links {
   display: flex;
