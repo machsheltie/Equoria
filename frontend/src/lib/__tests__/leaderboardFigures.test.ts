@@ -38,3 +38,12 @@ describe('formatBoardBacking', () => {
     expect(formatBoardBacking('horse-win-rate', { wins: 46 })).toBeNull();
   });
 });
+
+describe('formatBoardBacking with no record sent', () => {
+  // The monthly discipline board sends 0 wins and 0 shows beside a real win count.
+  it('says nothing about shows rather than "from 0 shows"', () => {
+    for (const category of ['discipline', 'horse-wins', 'player-wins'] as const) {
+      expect(formatBoardBacking(category, { wins: 0, totalCompetitions: 0 })).toBeNull();
+    }
+  });
+});

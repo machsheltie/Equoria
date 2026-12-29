@@ -609,3 +609,44 @@ describe('leaderboardQueryKeys', () => {
     ]);
   });
 });
+
+describe('turns by place (Equoria-yaagy.4)', () => {
+  it('asks by place, with no page or limit, and keeps each turn under its own key', async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get(`${base}/api/v1/leaderboards/boards/horsePoints`, ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return HttpResponse.json({ success: true, data: { entries: [], totalEntries: 0 } });
+      })
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { rerender } = renderHook(
+      (from: number) =>
+        useLeaderboard({ category: 'horse-points', period: 'overall', from, take: 11 }),
+      {
+        initialProps: 4,
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      }
+    );
+    await waitFor(() => expect(asked).toHaveLength(1));
+    rerender(15);
+    await waitFor(() => expect(asked).toHaveLength(2));
+
+    expect(asked).toEqual(['?period=overall&from=4&take=11', '?period=overall&from=15&take=11']);
+    expect(leaderboardQueryKeys.list('horse-points', 'overall', undefined, 1, 50, 4, 11)).toEqual([
+      'leaderboards',
+      'horse-points',
+      'overall',
+      undefined,
+      1,
+      50,
+      4,
+      11,
+    ]);
+    expect(
+      leaderboardQueryKeys.friends('horse-points', 'overall', undefined, 1, 50, 15, 11)
+    ).toEqual(['friends', 'board', 'horse-points', 'overall', undefined, 1, 50, 15, 11]);
+  });
+});

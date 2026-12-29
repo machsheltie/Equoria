@@ -29,7 +29,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { http, HttpResponse } from 'msw';
-import { fetchLeaderboard, fetchUserRankSummary } from '../leaderboards';
+import { fetchLeaderboard, fetchOwnHorseStandings, fetchUserRankSummary } from '../leaderboards';
 import { server } from '../../../test/msw/server';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -178,5 +178,58 @@ describe('fetchUserRankSummary', () => {
       message: 'User not found',
       statusCode: 404,
     });
+  });
+});
+
+describe('turns of a board and the own-horses list (Equoria-yaagy.4)', () => {
+  const askedOf = (path: string, data: unknown) => {
+    const asked: string[] = [];
+    server.use(
+      http.get(`${base}/api/v1/leaderboards/boards/${path}`, ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return HttpResponse.json({ success: true, data });
+      })
+    );
+    return asked;
+  };
+
+  it('asks for a turn by place and gives back the champions', async () => {
+    const champion = { rank: 1, horseId: 7, horseName: 'Aurora', primaryStat: 9 };
+    const turn = { champions: [champion], from: 15, entries: [], totalEntries: 20 };
+    const asked = askedOf('horseEarnings', turn);
+
+    const data = await fetchLeaderboard({
+      category: 'horse-earnings',
+      period: 'overall',
+      from: 15,
+      take: 11,
+    });
+
+    expect(asked).toEqual(['?period=overall&from=15&take=11']);
+    expect(data.champions).toEqual([champion]);
+    expect(data.from).toBe(15);
+  });
+
+  it('asks where the own horses stand, with the board’s own choices', async () => {
+    const list = { horses: [], total: 0, notRanked: 2 };
+    const earnings = askedOf('horseEarnings/myHorses', list);
+    const discipline = askedOf('discipline/myHorses', list);
+
+    await expect(
+      fetchOwnHorseStandings({ category: 'horse-earnings', period: 'overall' })
+    ).resolves.toEqual(list);
+    await fetchOwnHorseStandings({
+      category: 'discipline',
+      period: 'monthly',
+      scope: 'friends',
+      discipline: 'Show Jumping',
+      skip: 3,
+      take: 30,
+    });
+
+    expect(earnings).toEqual(['?period=overall']);
+    expect(discipline).toEqual([
+      '?period=monthly&discipline=Show+Jumping&skip=3&take=30&scope=friends',
+    ]);
   });
 });

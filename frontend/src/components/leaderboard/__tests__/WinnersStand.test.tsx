@@ -197,3 +197,26 @@ describe('WinnersStand', () => {
     expect(places()[0]).toHaveTextContent(/31 wins.*from 58 shows/);
   });
 });
+
+describe('WinnersStand with a horse to find (Equoria-yaagy.4)', () => {
+  it('focuses and marks that horse’s plinth, again on each new press', () => {
+    const stand = (mark: { horseId: number }) => (
+      <WinnersStand
+        champions={threeHorses}
+        category="horse-earnings"
+        onHorseClick={() => {}}
+        mark={mark}
+      />
+    );
+    const { rerender } = render(stand({ horseId: 102 }));
+    const press = screen.getByRole('button', { name: /Thunder/ });
+
+    expect(press).toHaveFocus();
+    expect(places()[1]).toHaveClass('stand-winner--marked');
+    expect(places()[0]).not.toHaveClass('stand-winner--marked');
+
+    press.blur();
+    rerender(stand({ horseId: 102 }));
+    expect(press).toHaveFocus();
+  });
+});
