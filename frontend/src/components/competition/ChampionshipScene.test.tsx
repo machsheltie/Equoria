@@ -5,7 +5,7 @@
  * stateful stand-in at the HTTP boundary (MSW) that remembers which wins were seen; the real one
  * is proved in backend/modules/competition/__tests__/championshipScene.integration.test.mjs.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -302,6 +302,8 @@ describe('ChampionshipScene', () => {
       expect(queryClient.getQueryData(['championship-scenes', 'u-1'])).toBeDefined()
     );
     await settled();
+    // The clock is held still, so the three presses fall in that first moment on any machine.
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(60_000);
     waiting = [win(1, 'Moonflower')];
     fireEvent(window, new Event('visibilitychange'));
     await theScene();
@@ -315,10 +317,11 @@ describe('ChampionshipScene', () => {
     expect(screen.getByRole('dialog')).toHaveAccessibleName('Moonflower');
     expect(button).toHaveFocus();
 
-    await new Promise((resolve) => setTimeout(resolve, 800));
+    clock.mockReturnValue(60_800);
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(marked).toEqual([1]);
+    clock.mockRestore();
   });
 
   it('lets the player go when the horse no longer exists', async () => {

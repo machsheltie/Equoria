@@ -12,12 +12,14 @@
  * the rosette in the middle of it, and says why.
  *
  * The scene opens at its top, so a low screen or large text shows the horse first. The one button
- * has the keyboard all the same, and Tab brings it into sight.
+ * has the keyboard all the same, and Tab brings it into sight. When the scene opens over a page the
+ * player is already using, it takes no press for a short moment.
  *
  * It waits for "While you were away" to be dismissed, see momentStage.
  */
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -44,6 +46,9 @@ import { GoldRibbon } from './GoldRibbon';
 import { setChampionshipSceneOpen, useRecapState } from './momentStage';
 import { WinnersGround } from './WinnersGround';
 import './championshipScene.css';
+
+/** Long enough for a press already on its way to the page below to land. */
+const openingPauseMs = 700;
 
 function Winner({ picture }: { picture: HorseStallPicture }) {
   const { src, onError } = picture;
@@ -113,8 +118,23 @@ export function ChampionshipScene() {
   // counting the closes gives Back its hold on the page again.
   const [closes, setCloses] = useState(0);
 
+  // Back in the tab, a win settled since can arrive over the page and take the keyboard: an
+  // Enter meant for that page must not mark it seen. A page that was never without a scene has
+  // nothing below to have meant.
+  const nothingWaiting = data?.scenes.length === 0;
+  const pageInUse = useRef(false);
+  const takesPressesFrom = useRef(0);
+  useLayoutEffect(() => {
+    if (nothingWaiting) pageInUse.current = true;
+    if (open && pageInUse.current) {
+      pageInUse.current = false;
+      takesPressesFrom.current = performance.now() + openingPauseMs;
+    }
+  }, [nothingWaiting, open]);
+
   const goOn = () => {
-    if (scene && !markSeen.isPending) markSeen.mutate(scene.horseId);
+    if (!scene || markSeen.isPending || performance.now() < takesPressesFrom.current) return;
+    markSeen.mutate(scene.horseId);
   };
   // The second press of a double-click, or a held Enter, must not skip the next horse.
   const onPress = (event: MouseEvent) => {

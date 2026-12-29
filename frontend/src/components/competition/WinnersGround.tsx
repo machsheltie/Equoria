@@ -3,8 +3,9 @@
  * no painting of an empty show yard exists yet: far pines, a moonlit paddock rail with two
  * lanterns, the raked footing the horse stands on, and grass with blue flowers in front.
  *
- * The drawing is cropped to fit the arch (xMidYMax slice) and never stretched. A narrow phone shows only
- * the middle of it, where the horse fills the yard and the lanterns are not missed.
+ * The drawing fills the width of the arch and is never stretched or cut at its top: its box is at
+ * least as high as its proportions ask (championshipScene.css). A narrow phone shows only the
+ * middle of it (xMidYMax slice), where the horse fills the yard and the lanterns are not missed.
  */
 
 const posts = [0, 85, 170, 255, 340, 425, 510, 595, 680];
