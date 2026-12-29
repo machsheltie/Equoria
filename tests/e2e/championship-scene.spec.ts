@@ -13,7 +13,7 @@
  * at its top, at any height of a laptop window. Then two wins, two tabs, a refused save and a new
  * visit.
  */
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page, type Request } from '@playwright/test';
 import { seedOwnedHorse } from './fixtures/ownedHorses';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
 import { loadE2ePrisma } from './helpers/e2eTestStack.mjs';
@@ -158,6 +158,31 @@ function countSceneRequests(page: Page) {
   return () => count;
 }
 
+/**
+ * Watches the page's requests to the server from now on. The function returned waits until none
+ * has been under way for half a second, so that a request which follows a load late is counted
+ * too. The live stream stays open for good and is left out.
+ */
+function watchLoading(page: Page) {
+  const underWay = new Set<Request>();
+  let changedAt = Date.now();
+  page.on('request', (request) => {
+    if (!new URL(request.url()).pathname.startsWith('/api/')) return;
+    if (request.resourceType() === 'eventsource') return;
+    underWay.add(request);
+    changedAt = Date.now();
+  });
+  const ended = (request: Request) => {
+    if (underWay.delete(request)) changedAt = Date.now();
+  };
+  page.on('requestfinished', ended);
+  page.on('requestfailed', ended);
+  return () =>
+    expect
+      .poll(() => underWay.size === 0 && Date.now() - changedAt >= 500, { timeout: 20_000 })
+      .toBe(true);
+}
+
 const sceneOf = (page: Page) => page.getByTestId('championship-scene');
 
 /** Let the scene's short reveal finish, so a picture of it shows the finished scene. */
@@ -190,7 +215,7 @@ const standIn = {
   note: "This picture stands in until this horse's own portrait is painted.",
 };
 const unpainted = {
-  horse: { imageUrl: null, breedName: 'American Quarter Horse' },
+  horse: { imageUrl: null, breedName: 'Shire horse' },
   src: null,
   note: "This horse's portrait is still being painted.",
 };
@@ -431,10 +456,12 @@ test('two wins, two tabs, a refused save and a new visit', async ({ player }, te
   await expect(sceneOf(otherTab)).toHaveCount(0, { timeout: 20_000 });
 
   const asked = countSceneRequests(page);
+  const settled = watchLoading(page);
   const answered = page.waitForResponse('**/api/v1/auth/profile');
   await page.reload();
   expect((await (await answered).json()).data.user.championshipSceneWaiting).toBe(false);
   await expect(page.getByRole('main')).toBeVisible();
+  await settled();
   await expect(sceneOf(page)).toHaveCount(0);
   expect(asked()).toBe(0);
 });
@@ -444,11 +471,13 @@ test('with no win waiting, loading and moving about ask for no scene; a win asks
 }) => {
   const page = await player.context.newPage();
   const asked = countSceneRequests(page);
+  const settled = watchLoading(page);
   for (const path of ['/', '/news', '/']) {
     const answered = page.waitForResponse('**/api/v1/auth/profile');
     await page.goto(path, { waitUntil: 'domcontentloaded' });
     expect((await (await answered).json()).data.user.championshipSceneWaiting).toBe(false);
     await expect(page.getByRole('main')).toBeVisible();
+    await settled();
   }
   // Inside the game, without a page load.
   for (const path of ['/news', '/']) {
@@ -458,6 +487,7 @@ test('with no win waiting, loading and moving about ask for no scene; a win asks
     }, path);
     await expect(page).toHaveURL(path);
     await expect(page.getByRole('main')).toBeVisible();
+    await settled();
   }
   expect(asked()).toBe(0);
 
