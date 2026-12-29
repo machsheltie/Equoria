@@ -42,12 +42,13 @@ function playerIdOf(req) {
   return userId;
 }
 
+/** Only the id as the page got it, in plain digits: Number() alone would read "1e2" as entry 100. */
 function entryIdOf(req) {
-  const entryId = Number(req.params.entryId);
-  if (!isDatabaseCount(entryId)) {
+  const { entryId } = req.params;
+  if (!/^[1-9]\d{0,9}$/.test(entryId) || !isDatabaseCount(Number(entryId))) {
     throw new PremiumTokenRefusedError('grantNotFound');
   }
-  return entryId;
+  return Number(entryId);
 }
 
 /** A gift needs a whole number of tokens, the last gift the page shows, and an id of its own. */
