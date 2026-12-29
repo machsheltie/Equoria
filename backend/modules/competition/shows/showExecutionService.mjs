@@ -376,7 +376,7 @@ async function recoverPartiallySettledShow(show, { now, statGainRng }) {
  * before too). `failures` holds the error of every entry whose settlement
  * transaction failed and rolled back (Equoria-wmwbr).
  */
-async function settleRiddenShow(show, { now, scoreRng, statGainRng }) {
+async function settleRiddenShow(show, { now, scoreRng, statGainRng, beforeCompletion }) {
   // Equoria-c7mx0 (2026-07-06 approved decision): determine the ordering
   // to execute BEFORE claiming. A crashed prior claim leaves its scored
   // ordering persisted on the row (the reaper's release preserves it) and
@@ -417,6 +417,7 @@ async function settleRiddenShow(show, { now, scoreRng, statGainRng }) {
     now,
     scoreRng,
     statGainRng,
+    beforeCompletion,
     recorded: recorded !== null,
   });
 }
@@ -427,10 +428,11 @@ async function settleRiddenShow(show, { now, scoreRng, statGainRng }) {
  * place whose horse has gone since is paid to its entrant.
  */
 async function settleClaimedRiddenShow(show, claimedOrdering, opts) {
-  const { now, scoreRng, statGainRng, recorded = false } = opts;
+  const { now, scoreRng, statGainRng, beforeCompletion, recorded = false } = opts;
   const { entries, stagedOrdering } = recorded
     ? { entries: show.entries, stagedOrdering: claimedOrdering }
     : await finalEntriesAndOrdering(show, claimedOrdering, scoreRng, now);
+  await beforeCompletion?.();
 
   if (entries.length === 0 && stagedOrdering.length === 0) {
     await completeUnenteredShow(show, now);
@@ -475,11 +477,13 @@ async function settleClaimedRiddenShow(show, claimedOrdering, opts) {
  * HTTP route's third argument is Express's `next`, which carries no such
  * property) are handed to awardPlacementProgression as its stat-gain RNG and
  * to scoreShowEntries as its luck RNG, so a test can force the rolls. Omitted,
- * both use Math.random as before (Equoria-576c0 B3 review, B4a).
+ * both use Math.random as before (Equoria-576c0 B3 review, B4a). `options.beforeCompletion` is a
+ * test seam: it stalls a run between its claim and its completion (Equoria-4m2ca.6).
  */
 export async function executeClosedShows(req, res, options) {
   const statGainRng = typeof options?.statGainRng === 'function' ? options.statGainRng : undefined;
   const scoreRng = typeof options?.scoreRng === 'function' ? options.scoreRng : undefined;
+  const { beforeCompletion } = options ?? {};
   try {
     // `options.now` (in-process callers only) fixes the run clock, as the Conformation run takes it.
     const now = options?.now instanceof Date ? options.now : new Date();
@@ -534,7 +538,7 @@ export async function executeClosedShows(req, res, options) {
     ];
     for (const { show, settle } of batch) {
       try {
-        const outcome = await settle(show, { now, scoreRng, statGainRng });
+        const outcome = await settle(show, { now, scoreRng, statGainRng, beforeCompletion });
         totalExecuted += outcome.executed ? 1 : 0;
         failures.push(...outcome.failures);
       } catch (error) {
