@@ -38,6 +38,8 @@ export interface BreedToStallionProps {
   ownerName?: string | null;
   /** Shorter words for the button, where the stallion is named beside it. They name the fee too. */
   label?: string;
+  /** The button's look away from the horse page. */
+  buttonClass?: string;
 }
 
 const MarePicker: React.FC<{
@@ -102,6 +104,7 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
   fee,
   ownerName,
   label,
+  buttonClass = 'horse-page-button horse-page-button--primary',
 }) => {
   const selectId = useId();
   const pickerId = useId();
@@ -158,7 +161,7 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
       <button
         ref={button}
         type="button"
-        className="horse-page-button horse-page-button--primary"
+        className={buttonClass}
         aria-expanded={open}
         aria-controls={pickerId}
         disabled={cannotAfford || breed.isPending}

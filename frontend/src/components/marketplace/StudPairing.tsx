@@ -6,7 +6,10 @@
 import BreedToStallion from '@/pages/horse-detail/stud/BreedToStallion';
 import type { MarketplaceSearchHorse } from '@/lib/api-client';
 import { inEq } from '@/lib/utils/saleCatalogFilters';
+import '@/styles/horsePage.css';
+import '@/styles/horseTackRoom.css';
 import '@/styles/studBreeding.css';
+import './ringPanel.css';
 
 interface StudPairingProps {
   stallion: MarketplaceSearchHorse;
@@ -21,6 +24,7 @@ export function StudPairing({ stallion, terms: { mode, fee } }: StudPairingProps
       kind={isOwnHorse ? 'own' : mode}
       fee={fee}
       ownerName={owner.username}
+      buttonClass="ring-panel__button"
       label={isOwnHorse ? undefined : `${mode === 'private' ? 'Request' : 'Breed'} · ${inEq(fee)}`}
     />
   );
