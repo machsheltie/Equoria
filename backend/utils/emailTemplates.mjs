@@ -4,7 +4,7 @@
  * The HTML + plain-text presentation layer shared by every message
  * `emailService.mjs` sends. Extracted from that module (Equoria-6p398.5 fix
  * round 1) when adding the recovery-address-change messages pushed it past the
- * 600-line source threshold: these two functions are pure string building with
+ * 600-line source threshold: these functions are pure string building with
  * no transport, no configuration beyond the support address, and no side
  * effects, so they are the cohesive seam. `emailService.mjs` keeps SMTP
  * transport, the dev/test capture sink, and the individual senders.
@@ -12,8 +12,47 @@
  * Nothing here reads a secret or a token — callers pass a finished CTA URL.
  */
 
+import { escapeText, readStoredText } from '../constants/storedText.mjs';
+
 /** Support address rendered into every message footer. */
 export const supportEmail = process.env.SUPPORT_EMAIL || 'support@equoria.com';
+
+/**
+ * Who a mail greets, from the account row as stored (its name still escaped; pass the row, never
+ * a name already read back). `userName` is for plain text, `htmlName` for HTML, where a row
+ * stored unescaped must not become markup either.
+ *
+ * @param {{ firstName?: string, username?: string }} user
+ * @returns {{ userName: string, htmlName: string }}
+ */
+export function greetingFor(user) {
+  const userName = readStoredText(user.firstName) || user.username || 'there';
+  return { userName, htmlName: escapeText(userName) };
+}
+
+/**
+ * The words of the welcome mail.
+ *
+ * @param {{ firstName?: string, username?: string }} user - the account row as stored
+ * @returns {{ bodyHtml: string, bodyText: string }}
+ */
+export function welcomeWording(user) {
+  const { userName, htmlName } = greetingFor(user);
+  const bodyHtml = `
+    <p>Hi ${htmlName},</p>
+    <p>Congratulations! Your email has been successfully verified. You now have full access to Equoria.</p>
+    <p>Here's what you can do next:</p>
+    <ul>
+      <li>🐴 Browse and purchase your first horses</li>
+      <li>🏇 Start breeding champions</li>
+      <li>🎯 Compete in shows and events</li>
+      <li>🏡 Build your stable empire</li>
+    </ul>
+    <p>We're excited to have you as part of the Equoria community!</p>
+  `;
+  const bodyText = `Hi ${userName},\n\nCongratulations! Your email has been successfully verified. You now have full access to Equoria.\n\nHere's what you can do next:\n- Browse and purchase your first horses\n- Start breeding champions\n- Compete in shows and events\n- Build your stable empire\n\nWe're excited to have you as part of the Equoria community!`;
+  return { bodyHtml, bodyText };
+}
 
 /**
  * Generate HTML Email Template

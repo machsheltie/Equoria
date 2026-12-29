@@ -40,6 +40,7 @@ import {
 import { emailCheckAnswer } from '../rules/emailCheck.mjs';
 import { readBio, storedBio, toPublicCrest } from '../../users/index.mjs';
 import { assertNoDirectEmailWrite } from '../../../utils/emailIdentityPolicy.mjs';
+import { readStoredText } from '../../../constants/storedText.mjs';
 
 /**
  * Equoria-pnd1z (control-char hardening): bio is free text persisted in User.settings JSONB.
@@ -171,8 +172,8 @@ export const getProfile = async (req, res, next) => {
           id: user.id,
           username: user.username,
           email: user.email,
-          firstName: user.firstName,
-          lastName: user.lastName,
+          firstName: readStoredText(user.firstName),
+          lastName: readStoredText(user.lastName),
           // Equoria-pnd1z: bio (from settings JSONB); '' default so the
           // controlled profile input binds cleanly.
           bio,

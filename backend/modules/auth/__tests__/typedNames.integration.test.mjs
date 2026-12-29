@@ -110,6 +110,8 @@ describe('INTEGRATION: a name is what the player typed (Equoria-h67fe)', () => {
 
   it("names a foal's owner as they typed their name", async () => {
     const { id } = await register("O'Brien", 'Foals');
+    // Foal pages ask for a confirmed email, which a new account does not have yet.
+    await prisma.user.update({ where: { id }, data: { emailVerified: true } });
     const foal = await prisma.horse.create({
       data: await testHorseData(prisma, {
         ...fixtureColor(),

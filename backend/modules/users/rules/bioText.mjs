@@ -10,27 +10,11 @@
  * changing. One with the mark was escaped exactly once.
  */
 
-const escapeCodes = {
-  '&': '&amp;',
-  '"': '&quot;',
-  "'": '&#x27;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '/': '&#x2F;',
-  '\\': '&#x5C;',
-  '`': '&#96;',
-};
-const characters = Object.fromEntries(
-  Object.entries(escapeCodes).map(([character, code]) => [code, character]),
-);
-const specialCharacter = /[&"'<>/\\`]/g;
-const escapeCode = /&(?:amp|quot|#x27|lt|gt|#x2F|#x5C|#96);/g;
-
-const unescapeOnce = text => text.replace(escapeCode, code => characters[code]);
+import { escapeText, readStoredText } from '../../../constants/storedText.mjs';
 
 /** The settings keys that store a typed bio. */
 export const storedBio = typed => ({
-  bio: typed.replace(specialCharacter, character => escapeCodes[character]),
+  bio: escapeText(typed),
   bioForm: 'typed',
 });
 
@@ -40,12 +24,12 @@ export function readBio(settings) {
   if (typeof stored !== 'string') {
     return '';
   }
-  let text = unescapeOnce(stored);
+  let text = readStoredText(stored);
   if (settings.bioForm !== 'typed') {
     let before;
     do {
       before = text;
-      text = unescapeOnce(text);
+      text = readStoredText(text);
     } while (text !== before);
   }
   return text;

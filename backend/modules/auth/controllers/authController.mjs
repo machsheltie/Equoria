@@ -57,6 +57,7 @@ import { sendFirstVerificationEmail } from '../services/signupVerificationEmail.
 import { maskEmailsInError } from '../../../utils/emailIdentityPolicy.mjs';
 import { cookieOptions } from '../../../utils/cookieConfig.mjs';
 import { issueCsrfToken } from '../../../middleware/csrf.mjs';
+import { readStoredText } from '../../../constants/storedText.mjs';
 import { meetsCoppaMinimumAge, coppaMinAgeYears } from '../../../utils/humanAge.mjs';
 // Equoria-vhv3i: shared constants moved to ../constants/authConstants.mjs so
 // the crafting-backfill script can import the canonical lists without dragging the controller's prisma/bcrypt/jwt graph.
@@ -275,8 +276,8 @@ export const register = async (req, res, next) => {
           id: user.id,
           username: user.username,
           email: user.email,
-          firstName: user.firstName,
-          lastName: user.lastName,
+          firstName: readStoredText(user.firstName),
+          lastName: readStoredText(user.lastName),
           money: user.money,
           level: user.level,
           xp: user.xp,

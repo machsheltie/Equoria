@@ -15,6 +15,8 @@ import { FormField, Textarea } from '@/components/ui/form';
 import { InlineError } from '@/components/ui/state';
 import { staffErrorMessage } from '@/components/staff/staffMessages';
 import { useEditForumPost, useRemoveForumPost } from '@/hooks/api/useStaffContent';
+import { useLimitedText } from '@/hooks/useLimitedText';
+import { postMaxLength } from '@/constants/communityTextLimits';
 
 const actMessages = {
   400: 'Write the post and a reason first.',
@@ -36,6 +38,7 @@ export function PostStewardTools({ postId, content, isFirst, onRemoved }: PostSt
   const remove = useRemoveForumPost();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(content);
+  const draftBox = useLimitedText(draft, setDraft, postMaxLength);
   const [reason, setReason] = useState('');
   const hasReason = reason.trim() !== '';
   const error = edit.error ?? remove.error;
@@ -83,15 +86,7 @@ export function PostStewardTools({ postId, content, isFirst, onRemoved }: PostSt
   return (
     <form onSubmit={save} className="mt-3 flex flex-col gap-3" noValidate>
       <FormField label="Post">
-        {(field) => (
-          <Textarea
-            {...field}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            rows={4}
-            maxLength={10000}
-          />
-        )}
+        {(field) => <Textarea {...field} {...draftBox} value={draft} rows={4} />}
       </FormField>
       <FormField label="Reason" required>
         {(field) => (

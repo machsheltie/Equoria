@@ -19,7 +19,13 @@ import fs from 'fs';
 import path from 'path';
 import { createSmtpTransport } from './smtpTransport.mjs';
 import { createGmailApiTransport, readGmailConfig } from './gmailApiTransport.mjs';
-import { supportEmail, generateEmailTemplate, generatePlainTextEmail } from './emailTemplates.mjs';
+import {
+  supportEmail,
+  generateEmailTemplate,
+  generatePlainTextEmail,
+  greetingFor,
+  welcomeWording,
+} from './emailTemplates.mjs';
 import { maskEmailAddress, tokenLinkForLog } from './emailIdentityPolicy.mjs';
 import { maskSensitiveQueryInUrl } from '../middleware/requestLogger.mjs';
 
@@ -143,12 +149,12 @@ export function captureEmailPreview(kind, payload) {
  */
 export async function sendVerificationEmail(email, token, user = {}) {
   const verificationUrl = `${emailConfig.verificationUrlBase}?token=${token}`;
-  const userName = user.firstName || user.username || 'there';
+  const { userName, htmlName } = greetingFor(user);
 
   const subject = 'Verify Your Email Address - Equoria';
   const heading = 'Welcome to Equoria! 🐴';
   const bodyHtml = `
-    <p>Hi ${userName},</p>
+    <p>Hi ${htmlName},</p>
     <p>Thank you for joining Equoria! To complete your registration and start your horse breeding journey,
     please verify your email address by clicking the button below.</p>
     <p>This verification link will expire in <strong>24 hours</strong>.</p>
@@ -222,24 +228,11 @@ export async function sendVerificationEmail(email, token, user = {}) {
  * @returns {Promise<Object>} Send result
  */
 export async function sendWelcomeEmail(email, user = {}) {
-  const userName = user.firstName || user.username || 'there';
   const dashboardUrl = process.env.DASHBOARD_URL || 'http://localhost:3000/dashboard';
 
   const subject = "Welcome to Equoria - Let's Get Started! 🐴";
   const heading = 'Your Email is Verified!';
-  const bodyHtml = `
-    <p>Hi ${userName},</p>
-    <p>Congratulations! Your email has been successfully verified. You now have full access to Equoria.</p>
-    <p>Here's what you can do next:</p>
-    <ul>
-      <li>🐴 Browse and purchase your first horses</li>
-      <li>🏇 Start breeding champions</li>
-      <li>🎯 Compete in shows and events</li>
-      <li>🏡 Build your stable empire</li>
-    </ul>
-    <p>We're excited to have you as part of the Equoria community!</p>
-  `;
-  const bodyText = `Hi ${userName},\n\nCongratulations! Your email has been successfully verified. You now have full access to Equoria.\n\nHere's what you can do next:\n- Browse and purchase your first horses\n- Start breeding champions\n- Compete in shows and events\n- Build your stable empire\n\nWe're excited to have you as part of the Equoria community!`;
+  const { bodyHtml, bodyText } = welcomeWording(user);
 
   const htmlEmail = generateEmailTemplate(
     subject,
@@ -295,12 +288,12 @@ export async function sendWelcomeEmail(email, user = {}) {
 
 export async function sendPasswordResetEmail(email, token, user = {}) {
   const resetUrl = `${emailConfig.passwordResetUrlBase}?token=${token}`;
-  const userName = user.firstName || user.username || 'there';
+  const { userName, htmlName } = greetingFor(user);
 
   const subject = 'Reset Your Equoria Password';
   const heading = 'Reset your password';
   const bodyHtml = `
-    <p>Hi ${userName},</p>
+    <p>Hi ${htmlName},</p>
     <p>We received a request to reset the password for your Equoria account.</p>
     <p>This reset link will expire in <strong>1 hour</strong> and can only be used once.</p>
   `;
@@ -367,12 +360,12 @@ export async function sendPasswordResetEmail(email, token, user = {}) {
  */
 export async function sendEmailChangeConfirmationEmail(email, token, user = {}) {
   const confirmUrl = `${emailConfig.emailChangeUrlBase}?token=${token}`;
-  const userName = user.firstName || user.username || 'there';
+  const { userName, htmlName } = greetingFor(user);
 
   const subject = 'Confirm your new Equoria email address';
   const heading = 'Confirm your new email address';
   const bodyHtml = `
-    <p>Hi ${userName},</p>
+    <p>Hi ${htmlName},</p>
     <p>Someone asked to make <strong>${email}</strong> the email address for your Equoria account,
     and confirmed your current password to do it.</p>
     <p>Your existing email address stays in place — including for password recovery — until you
@@ -460,13 +453,13 @@ If this was not you, do nothing and change your password.`;
  */
 export async function sendEmailChangeNoticeEmail(email, details = {}) {
   const { pendingEmail, user = {} } = details;
-  const userName = user.firstName || user.username || 'there';
+  const { userName, htmlName } = greetingFor(user);
   const supportEmail = emailConfig.supportEmail;
 
   const subject = 'A change to your Equoria email address was requested';
   const heading = 'Someone asked to change your email address';
   const bodyHtml = `
-    <p>Hi ${userName},</p>
+    <p>Hi ${htmlName},</p>
     <p>A request was made to change the email address on your Equoria account to
     <strong>${pendingEmail}</strong>. The person making it confirmed your current password.</p>
     <p><strong>This address is still your account's email</strong>, including for password

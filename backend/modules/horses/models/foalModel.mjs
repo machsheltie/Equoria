@@ -10,6 +10,7 @@ import {
   firstTraitMilestoneId,
 } from '../services/foalMilestoneService.mjs';
 import AppError from '../../../errors/AppError.mjs';
+import { readStoredText } from '../../../constants/storedText.mjs';
 
 // Equoria-fr2kg (owner ruling 2026-10-14/15): foal enrichment is the groom's
 // job and there is no graduation. The player-run getAvailableActivities (day
@@ -100,7 +101,7 @@ async function getFoalDevelopment(foalId, ownerId) {
           name: foal.name,
           age: ageInWeeks,
           breed: foal.breed?.name || 'Unknown',
-          owner: foal.user?.firstName || 'Unknown',
+          owner: readStoredText(foal.user?.firstName) || 'Unknown',
         },
         ageInDays,
         ageInWeeks,

@@ -55,7 +55,7 @@ function sendErrorMessage(error: unknown): string {
   const authored = sendRefusals.get(code ?? '');
   if (authored) return authored;
   if (statusCode === 404) return "That player couldn't be found.";
-  if (statusCode === 429) return userMessageFor(error).message;
+  if (statusCode === 413 || statusCode === 429) return userMessageFor(error).message;
   return 'Failed to send message. Please try again.';
 }
 

@@ -15,19 +15,27 @@
  * is refused. Every action and its staff log entry commit together.
  */
 
+import { body } from 'express-validator';
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { postMaxLength } from '../../../constants/communityTextLimits.mjs';
+import { isSavableText } from '../../../constants/savableText.mjs';
 import logger from '../../../utils/logger.mjs';
 import {
   Refusal,
   fail,
   intId,
-  isText,
   lockAndJudgeOwner,
   runContentAction,
 } from '../services/staffContentAction.mjs';
 
-const maxContent = 10000;
 const heldPage = 50;
+// Counted as a player's own post is (forumRoutes): saved trimmed, an emoji is one character.
+const editedPost = body('content')
+  .custom(isSavableText)
+  .bail()
+  .trim()
+  .notEmpty()
+  .isLength({ max: postMaxLength });
 
 const noSuchPost = () => new Refusal(404, 'No such post', 'forumPostNotFound');
 
@@ -73,12 +81,11 @@ async function removePostOrThread(tx, { post, thread, isOpening }) {
 }
 
 /** POST /api/v1/staff/forum/posts/:postId/edit { content, reason } */
-export function editPost(req, res, next) {
-  const raw = req.body?.content;
-  if (!isText(raw, maxContent)) {
+export async function editPost(req, res, next) {
+  if (!(await editedPost.run(req)).isEmpty()) {
     return fail(res, 400, 'A post needs some words, up to 10,000 characters.', 'forumPostContent');
   }
-  const content = raw.trim();
+  const { content } = req.body;
   return runContentAction(req, res, next, {
     capability: 'post.moderate',
     targetType: 'post',

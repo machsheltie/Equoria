@@ -104,6 +104,15 @@ export function userMessageFor(error: unknown): UserFacingError {
     };
   }
 
+  // 413 — the request is over its size limit (a very long post or message of wide characters).
+  if (status === 413) {
+    return {
+      title: "That didn't work",
+      message: 'That is too long to send. Shorten it and try again.',
+      retryable: false,
+    };
+  }
+
   // 429 — rate limited. Retryable, but after a delay (apiClient carries retryAfter).
   if (status === 429) {
     return {
