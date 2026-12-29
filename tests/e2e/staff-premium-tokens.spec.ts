@@ -267,6 +267,26 @@ const longNames = [
   'SeraphinaBlackwoodHighfield_05',
 ];
 
+/** The words under these elements that are broken over two lines. */
+function splitWords(page: Page, selector: string) {
+  return page.evaluate((chosen) => {
+    const split = new Set<string>();
+    for (const element of Array.from(document.querySelectorAll(chosen))) {
+      for (const node of Array.from(element.childNodes)) {
+        if (node.nodeType !== 3) continue;
+        for (const word of (node.textContent ?? '').matchAll(/[^\s\-/]+/g)) {
+          const range = document.createRange();
+          range.setStart(node, word.index);
+          range.setEnd(node, word.index + word[0].length);
+          const lines = new Set(Array.from(range.getClientRects(), (rect) => Math.round(rect.top)));
+          if (lines.size > 1) split.add(word[0]);
+        }
+      }
+    }
+    return Array.from(split);
+  }, selector);
+}
+
 test('the longest usernames never push the Office sideways', async ({ browser }) => {
   test.setTimeout(300_000);
   const prisma = (await loadE2ePrisma()) as unknown as FixturePrisma;
@@ -348,6 +368,7 @@ test('the longest usernames never push the Office sideways', async ({ browser })
     await expect
       .poll(() => box.evaluate((el) => el.scrollWidth - el.clientWidth - el.scrollLeft))
       .toBeLessThanOrEqual(1);
+    expect(await splitWords(page, 'label, th')).toEqual([]);
     await client.send('Page.setFontSizes', { fontSizes: { standard: 16 } });
     await client.detach();
     await look('16-traits', traits);
