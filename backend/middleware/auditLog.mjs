@@ -240,19 +240,23 @@ export function sanitizeLogData(data, depth = 0, ancestors = new Set()) {
  *
  * Path coverage rationale: auth (account/session), bank + transactions
  * (financial), breeding/breed/studs, training, admin, and groom mutations are the
- * highest-value sensitive surfaces. Both the unversioned (`/api/...`) and
- * versioned (`/api/v1/...`) mounts are covered because authRouter is mounted
- * at BOTH in app.mjs.
+ * highest-value sensitive surfaces. Only addresses the routers in app.mjs can
+ * serve are recorded: elsewhere the page fallback may answer 200, and the record
+ * would show a success for something that never happened (Equoria-8lbew).
  */
 const auditedMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
+// Every audited route is mounted under here, in any letter case.
+const mountedAddress = /^\/api\/v1\//i;
+
 // Links from an email that change the account when opened (Equoria-8lbew). Express answers HEAD
-// with the GET route, so that changes it too.
+// with the GET route, so that changes it too. The pattern is the two routes of authRoutes.mjs as
+// the router matches them: any letter case, at most one slash at the end.
 const linkMethods = new Set(['GET', 'HEAD']);
-const auditedLinks = new Set(['auth/verify-email', 'auth/email-change/confirm']);
+const auditedLinks = /^\/api\/v1\/auth\/(?:verify-email|email-change\/confirm)\/?$/i;
 
 // Each entry: [pathTest, action]. pathTest runs against the request path with
-// any leading `/api` and `/api/v1` stripped (normalized form).
+// the leading `/api/v1` stripped (normalized form).
 const sensitiveAuditPrefixes = [
   { match: p => p.startsWith('auth'), action: 'authentication' },
   // GDPR self-service account ops (Equoria-s3rf): data export + erasure are
@@ -270,8 +274,8 @@ const sensitiveAuditPrefixes = [
 ];
 
 /**
- * Strip leading /api and /api/v1 from a path for prefix classification.
- * `/api/v1/auth/login` -> `auth/login`; `/api/bank/withdraw` -> `bank/withdraw`
+ * Strip the leading /api/v1 from a path for prefix classification.
+ * `/api/v1/auth/login` -> `auth/login`
  */
 function normalizeAuditPath(path) {
   return pathSegments(path).join('/').toLowerCase();
@@ -281,10 +285,12 @@ function normalizeAuditPath(path) {
  * Classify a request into an audit action, or null if it must not be audited.
  */
 export function classifyAuditAction(method, path) {
-  const normalized = normalizeAuditPath(path);
-  if (!auditedMethods.has(method) && !(linkMethods.has(method) && auditedLinks.has(normalized))) {
+  const audited =
+    auditedMethods.has(method) || (linkMethods.has(method) && auditedLinks.test(path));
+  if (!audited || !mountedAddress.test(path)) {
     return null;
   }
+  const normalized = normalizeAuditPath(path);
   for (const { match, action } of sensitiveAuditPrefixes) {
     if (match(normalized)) {
       return action;

@@ -293,3 +293,66 @@ describe('audit log: a request that proved nothing names nobody (Equoria-8lbew)'
     expect(row).toMatchObject({ userId: null, statusCode: 400, success: false });
   });
 });
+
+describe('audit log: only requests to real routes are recorded (Equoria-8lbew)', () => {
+  /**
+   * Sends each request to its address as written, then one to a mounted link: once that one has its
+   * record, any record of the others is there too. Returns what was recorded and answered.
+   */
+  async function recorded(requests) {
+    const userAgent = `${prefix}-${randomBytes(8).toString('hex')}`;
+    cleanup.add(() => prisma.auditLog.deleteMany({ where: { userAgent } }), 'audit rows');
+    const answers = [];
+    for (const [method, url] of [...requests, ['get', '/api/v1/auth/verify-email?control=1']]) {
+      const response = await request(app)[method](url).set({ Origin: origin, 'User-Agent': userAgent });
+      answers.push(response.status);
+    }
+    const where = { userAgent };
+    const deadline = Date.now() + 5000;
+    while ((await prisma.auditLog.count({ where })) < 1 && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    await new Promise(resolve => setTimeout(resolve, 300));
+    const rows = await prisma.auditLog.findMany({ where });
+    return { answers: answers.slice(0, -1), rows };
+  }
+
+  const links = ['auth/verify-email', 'auth/email-change/confirm'];
+  const elsewhere = address => [
+    `/${address}`,
+    `/api/${address}`,
+    `/v1/${address}`,
+    `/api/v2/${address}`,
+    `/api/v1/${address.replace('/', '//')}`,
+    `/api/v1/${address}//`,
+  ];
+
+  it.each(['get', 'head'])('%s: a link address where no link is mounted leaves no record', async method => {
+    const { answers, rows } = await recorded(links.flatMap(elsewhere).map(url => [method, url]));
+    expect(answers).not.toContain(200);
+    expect(rows.map(row => row.path)).toEqual(['/api/v1/auth/verify-email']);
+  });
+
+  it.each(['get', 'head'])('%s: both mounted links are recorded, in every spelling the game accepts', async method => {
+    const urls = [
+      '/api/v1/auth/verify-email',
+      '/API/V1/Auth/Verify-Email/',
+      '/api/v1/auth/email-change/confirm/',
+      '/Api/v1/AUTH/Email-Change/Confirm',
+    ];
+    const { answers, rows } = await recorded(urls.map(url => [method, url]));
+    expect(answers).toEqual([400, 400, 400, 400]); // the link's own refusal: no token
+    expect(rows.map(row => row.path).sort()).toEqual([...urls, '/api/v1/auth/verify-email'].sort());
+  });
+
+  it('a change sent to an address outside the game routes leaves no record', async () => {
+    const { answers, rows } = await recorded(
+      ['/auth/login', '/api/auth/login', '/v1/bank/withdraw', '/api/v2/admin/users', '//api/v1/auth/login'].map(url => [
+        'post',
+        url,
+      ]),
+    );
+    expect(answers).not.toContain(200);
+    expect(rows.map(row => row.path)).toEqual(['/api/v1/auth/verify-email']);
+  });
+});
