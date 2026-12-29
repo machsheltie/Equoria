@@ -80,7 +80,7 @@ export interface TrainingResult {
   // not emit it.
   xpAwarded?: number | null;
   // Equoria-o1x6g — the authoritative discipline-score delta computed by the
-  // backend (the flat +5, owner ruling 2026-10-23). The frontend must read
+  // backend (+5, plus any Eager Learner or trainer-star point). The frontend must read
   // this instead of recomputing the gain, which drifts.
   disciplineScoreIncrease?: number | null;
   // Equoria-3kegj — the assigned trainer's per-training fee this session
