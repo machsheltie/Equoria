@@ -116,7 +116,7 @@ describe('NEW_PLAYER_GUIDE owner rulings of 2026-10-23', () => {
       .flatMap(textOf)
       .find((text) => text.startsWith('**What training does:**'));
     expect(rule).toContain("+5 to the horse's training score in that discipline.");
-    expect(rule).toContain('adds +25 to its Hunter training score.');
+    expect(rule).toContain('adds at least +25 to its Hunter training score.');
   });
 
   it('explains the feed stat chance plainly, tier by tier', () => {
