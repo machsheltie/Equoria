@@ -8,22 +8,32 @@
  */
 
 /** The flat part of the plate, in hundredths of the painting's width. */
-export const plateWidth = 11;
-export const plateHeight = 3;
+export const plateWidth = 10.4;
+export const plateHeight = 2.8;
 export const plateLineHeight = 1.05;
 const maxLines = 3;
 
-/** How wide a line of Basteleur Moonlight is at most, in units of its size. */
+/**
+ * The most a letter of Basteleur Moonlight takes, in units of its size, measured
+ * from the font. The first group that holds the letter counts; an accent adds no
+ * width, and a letter the font lacks is as wide as its size or a little more.
+ */
+const letterWidths: [RegExp, number][] = [
+  [/[ijlIJ .,:;'"!|()-]/, 0.42],
+  [/[cefrst]/, 0.57],
+  [/[MW@]/, 1.16],
+  [/m/, 1.07],
+  [/w/, 0.9],
+  [/[a-z\d]/, 0.77],
+  [/[A-Z]/, 0.95],
+];
+
+/** How wide a line of the plate's lettering is at most, in units of its size. */
 export function widthInEm(line: string): number {
-  let width = 0;
-  for (const letter of line) {
-    if (/[MWmw@%&]/.test(letter)) width += 1.1;
-    else if (/[ijl.,:;'!|]/.test(letter)) width += 0.42;
-    else if (/[a-z ]/.test(letter)) width += 0.7;
-    else if (/[\p{Script=Latin}\d]/u.test(letter)) width += 0.85;
-    else width += 1.1;
-  }
-  return width;
+  return [...line.normalize('NFD').replace(/\p{M}/gu, '')].reduce(
+    (width, letter) => width + (letterWidths.find(([group]) => group.test(letter))?.[1] ?? 1.16),
+    0
+  );
 }
 
 /** Every way to break the words into at most `count` lines, in order. */

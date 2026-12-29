@@ -101,7 +101,7 @@
   --plate-letters-most: 1.55cqw;
 
   position: absolute;
-  left: 20.9%;
+  left: 21.4%;
   top: 56.2%;
   width: 11.6%;
   height: 6.2%;
@@ -118,6 +118,8 @@
 }
 
 .stall-picture__plate::before {
+  /* Capitals sit high in their line; this puts them in the middle of the plate. */
+  padding-top: 0.32em;
   content: attr(data-name);
   white-space: pre;
 }
@@ -166,7 +168,7 @@
   }
 
   .stall-picture__plate {
-    --plate-letters-most: 2.4cqw;
+    --plate-letters-most: 2cqw;
   }
 
   .stall-picture__note {
