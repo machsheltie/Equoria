@@ -1,7 +1,10 @@
 /**
- * HorseProfileCard: the whole horse shows in her picture. The paintings are 4:3,
- * and a square frame that fills itself cuts off noses and tails, so the frame
- * takes the picture's own shape: only the width is set, never the height.
+ * HorseProfileCard: the whole horse shows in her picture, on the straw of the
+ * painted stall above her stats.
+ *
+ * Old contract: a portrait beside the name, in a frame that took the picture's own
+ * 4:3 shape. New ruling (Stacey, Q-DESK-1233, Q-DESK-1246 and Q-DESK-1250 A): the
+ * horse shows once, in the stall under the name, with no box or background.
  */
 
 import React from 'react';
@@ -23,7 +26,7 @@ const horse = {
 };
 
 describe('HorseProfileCard: the whole horse shows', () => {
-  it('lets the picture set the height of its frame, so nothing is cropped', () => {
+  it('stands the uncropped picture in the stall, between the name and the stats', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
@@ -44,11 +47,14 @@ describe('HorseProfileCard: the whole horse shows', () => {
 
     const picture = screen.getByRole('img', { name: 'Moonflower' });
     expect(picture).toHaveAttribute('src', horse.imageUrl);
-    expect(picture).toHaveClass('w-full', 'h-auto');
+    // The horse shows once: no second, boxed portrait beside the name.
+    expect(screen.queryByTestId('entity-header-image-wrapper')).not.toBeInTheDocument();
+    // Nothing crops the picture or stands behind it but the stall.
     expect(picture).not.toHaveClass('object-cover');
-    // The picture has no background: the frame gives it a wall (Equoria-6877c).
-    expect(picture.parentElement).toHaveClass('horse-picture--standing');
-    // A height on the frame, at any screen size, would crop the picture again.
-    expect(picture.parentElement?.className).not.toMatch(/(^|[\s:])(h|max-h|size|aspect)-/);
+    expect(picture.parentElement).toBe(screen.getByTestId('horse-stall-scene'));
+    const comesBefore = (first: Element, second: Element) =>
+      Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(comesBefore(screen.getByRole('heading', { name: 'Moonflower' }), picture)).toBe(true);
+    expect(comesBefore(picture, screen.getByTestId('horse-quick-stat-speed'))).toBe(true);
   });
 });

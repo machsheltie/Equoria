@@ -180,15 +180,12 @@ describe('HorseDetailPage Component', () => {
         expect(screen.getByText('Thunder')).toBeInTheDocument();
       });
 
-      // When imageUrl is missing, the page falls back via getHorseImage which
-      // first looks up a breed-specific image (Thoroughbred → thoroughbred.png)
-      // and only uses /placeholder.svg if no breed image exists. The mock
-      // horse is a Thoroughbred, so the breed image is used here.
+      // With no picture of its own, a horse of a painted breed shows the breed's
+      // picture. Old contract: the painted scene in a box beside the name. New
+      // ruling (Stacey, Q-DESK-1250 A): the same horse without its background,
+      // standing in the stall.
       const horseImage = screen.getByAltText('Thunder');
-      expect(horseImage).toHaveAttribute(
-        'src',
-        expect.stringMatching(/placeholder|breeds\/thoroughbred/)
-      );
+      expect(horseImage).toHaveAttribute('src', '/images/breeds/cutout/thoroughbred.webp');
     });
   });
 });
