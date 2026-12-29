@@ -7,6 +7,7 @@
  * saved before the strip was drawn.
  */
 import type { MarketplaceSearchFilters } from '@/lib/api-client';
+import { paramsFromFilters } from './marketplaceSearchParams';
 
 export type CatalogMode = 'allOffers' | 'forSale' | 'atStud' | 'allHorses';
 
@@ -83,6 +84,20 @@ export function withFindText(
   text: string
 ): MarketplaceSearchFilters {
   return { ...filters, find: text || undefined, name: undefined, horseId: undefined, page: 1 };
+}
+
+/**
+ * Turns to a page of the search the player sees. A page number means nothing in another
+ * search, so one that has changed since it was drawn keeps the page it starts at.
+ */
+export function withPage(
+  filters: MarketplaceSearchFilters,
+  drawn: MarketplaceSearchFilters,
+  page: number
+): MarketplaceSearchFilters {
+  const searchOf = (each: MarketplaceSearchFilters) =>
+    paramsFromFilters({ ...each, page: 1 }).toString();
+  return searchOf(filters) === searchOf(drawn) ? { ...filters, page } : filters;
 }
 
 /** 6850 as "6,850 EQ". */

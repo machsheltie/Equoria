@@ -4,6 +4,7 @@
  * React Query hooks for the horse marketplace system.
  *   - useMarketplaceSearch(filters)    → the all-horses search (for sale and/or at stud)
  *   - useSaleCatalog(filters)          → the same search, a Sale Catalog page at a time
+ *   - useReadCatalogAgain(filters)     → reads that page again now, for Try again
  *   - useCoatColors()                  → every coat color in the game (color dropdown)
  *   - useMyListings()                  → seller's active listings
  *   - useSaleHistory()                 → user's buy + sell history, a page at a time
@@ -12,7 +13,7 @@
  *   - useBuyHorse()                    → mutation: purchase a horse atomically
  */
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -42,13 +43,20 @@ export function useMarketplaceSearch(filters: MarketplaceSearchFilters, enabled 
 /** How many horses a page of the Sale Catalog holds (Q-DESK-1251 A). */
 export const catalogPageSize = 30;
 
+const catalogKey = (filters: MarketplaceSearchFilters) => [
+  'marketplace',
+  'search',
+  filters,
+  { limit: catalogPageSize },
+];
+
 /**
  * One page of the Sale Catalog (Equoria-aqxv4.5). The page before stays in the book,
  * as `isPlaceholderData`, until the next one is read.
  */
 export function useSaleCatalog(filters: MarketplaceSearchFilters) {
   return useQuery({
-    queryKey: ['marketplace', 'search', filters, { limit: catalogPageSize }],
+    queryKey: catalogKey(filters),
     queryFn: () => horseMarketplaceApi.search(filters, catalogPageSize),
     placeholderData: keepPreviousData,
     staleTime: 60_000,
@@ -58,6 +66,19 @@ export function useSaleCatalog(filters: MarketplaceSearchFilters) {
     networkMode: 'always',
     refetchOnReconnect: true,
   });
+}
+
+/**
+ * Reads a page of the Sale Catalog again now. While a failed read waits to try again by
+ * itself, `refetch` only hands back that wait, so the waiting read is ended first.
+ */
+export function useReadCatalogAgain(filters: MarketplaceSearchFilters) {
+  const qc = useQueryClient();
+  return useCallback(async () => {
+    const page = { queryKey: catalogKey(filters), exact: true };
+    await qc.cancelQueries(page);
+    await qc.refetchQueries(page);
+  }, [qc, filters]);
 }
 
 /** Every coat color in the game, for the search's color dropdown (Equoria-merxy). */

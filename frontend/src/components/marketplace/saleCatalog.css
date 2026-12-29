@@ -434,6 +434,7 @@
   list-style: none;
 }
 
+.catalog-book__count[aria-busy='true'],
 .catalog-book__list[aria-busy='true'] {
   opacity: 0.55;
 }

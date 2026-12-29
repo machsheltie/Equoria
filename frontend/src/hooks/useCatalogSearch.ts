@@ -30,9 +30,13 @@ import { useMarketplaceSearchParams } from './useMarketplaceSearchParams';
 
 const typingPauseMs = 300;
 
-/** Changes the search. Each part changes the search as it is now, not as it was drawn. */
+/**
+ * Changes the search. Each part changes the search as it is now, not as it was drawn.
+ * `keepsTyping` is for a change the player did not make: words that wait go on waiting.
+ */
 export type ChangeSearch = (
-  change: (before: MarketplaceSearchFilters) => MarketplaceSearchFilters
+  change: (before: MarketplaceSearchFilters) => MarketplaceSearchFilters,
+  options?: { keepsTyping?: boolean }
 ) => void;
 
 type BoxName = 'find' | 'cap';
@@ -96,7 +100,20 @@ export function useCatalogSearch(): {
     },
     [setFilters]
   );
-  const onChange = useCallback<ChangeSearch>((next) => change(next, false), [change]);
+  const onChange = useCallback<ChangeSearch>(
+    (next, { keepsTyping = false } = {}) => {
+      if (!keepsTyping) {
+        change(next, false);
+        return;
+      }
+      const before = now.current.filters;
+      const after = next(before);
+      if (after === before) return;
+      now.current.filters = after;
+      startTransition(() => setFilters(after));
+    },
+    [change, setFilters]
+  );
   const settle = useCallback(
     (keepsText: boolean) => {
       if (now.current.typing) change((search) => search, keepsText);

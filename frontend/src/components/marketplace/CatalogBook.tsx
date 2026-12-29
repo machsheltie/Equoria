@@ -5,13 +5,13 @@
  * On a computer the list scrolls inside the book; on a phone the page scrolls. The
  * page before stays in the book, dimmed, until the next one is read.
  */
-import { useEffect, useRef } from 'react';
-import type { useSaleCatalog } from '@/hooks/api/useMarketplace';
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useReadCatalogAgain, type useSaleCatalog } from '@/hooks/api/useMarketplace';
 import type { MarketplaceSearchFilters, MarketplaceSearchHorse } from '@/lib/api-client';
 import { actionMessageFor } from '@/lib/http/actionMessage';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { defaultMarketplaceFilters } from '@/lib/utils/marketplaceSearchParams';
-import { catalogModeOf } from '@/lib/utils/saleCatalogFilters';
+import { catalogModeOf, withPage } from '@/lib/utils/saleCatalogFilters';
 import type { CatalogPartProps } from './CatalogModes';
 import { CatalogPages } from './CatalogPages';
 import { CatalogRow } from './CatalogRow';
@@ -50,10 +50,13 @@ export function CatalogBook({
   onOpenListings,
   onOpenSalesBook,
 }: CatalogBookProps) {
-  const { data, isError, error, failureReason, isPlaceholderData, refetch } = catalog;
+  const { data, isError, error, failureReason, isPlaceholderData } = catalog;
+  const readAgain = useReadCatalogAgain(filters);
   const count = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  const again = useRef<HTMLButtonElement>(null);
   const hasTurned = useRef(false);
+  const holdsKeyboard = useRef(false);
   const page = filters.page ?? 1;
   const total = data?.pagination.total ?? 0;
   const lastPage = Math.max(1, data?.pagination.totalPages ?? 1);
@@ -61,8 +64,10 @@ export function CatalogBook({
   const isPastEnd = data !== undefined && !isPlaceholderData && total > 0 && page > lastPage;
 
   useEffect(() => {
-    if (isPastEnd) onChange((before) => ({ ...before, page: lastPage }));
-  }, [isPastEnd, lastPage, onChange]);
+    if (isPastEnd) {
+      onChange((before) => withPage(before, filters, lastPage), { keepsTyping: true });
+    }
+  }, [isPastEnd, filters, lastPage, onChange]);
 
   // A page the player turned to starts at its top.
   useEffect(() => {
@@ -72,6 +77,16 @@ export function CatalogBook({
     const heading = count.current;
     if (heading && heading.getBoundingClientRect().top < 0) heading.scrollIntoView();
   }, [data, isPlaceholderData]);
+
+  // What was under the keyboard can go: Next when its page fails, Try again when it is
+  // pressed. The keyboard then waits at the count, and at Try again when there is one.
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    const isLost = holdsKeyboard.current && (active === null || active === document.body);
+    if (isLost || (active !== null && active === count.current)) {
+      (again.current ?? count.current)?.focus();
+    }
+  });
 
   // A search with no page of its own says what is wrong at the first failure. It is tried
   // again a few times, and the horses of another page must not stand under it meanwhile.
@@ -94,10 +109,24 @@ export function CatalogBook({
         : `${countWords}, page ${data.pagination.page.toLocaleString('en-US')} of ${lastPage.toLocaleString('en-US')}`;
 
   return (
-    <section className="catalog-book" aria-label="Sale catalog">
+    <section
+      className="catalog-book"
+      aria-label="Sale catalog"
+      onFocus={() => {
+        holdsKeyboard.current = true;
+      }}
+      onBlur={() => {
+        holdsKeyboard.current = false;
+      }}
+    >
       <div className="catalog-book__paper">
         <div className="catalog-book__top">
-          <h2 ref={count} className="catalog-book__count">
+          <h2
+            ref={count}
+            className="catalog-book__count"
+            tabIndex={-1}
+            aria-busy={isRead && isPlaceholderData}
+          >
             {isRead ? countWords : 'Horses'}
           </h2>
           <p className="catalog-spoken" role="status">
@@ -134,7 +163,7 @@ export function CatalogBook({
           </div>
         </div>
 
-        {trouble && <BookTrouble error={trouble} onRetry={() => void refetch()} />}
+        {trouble && <BookTrouble error={trouble} again={again} onRetry={() => void readAgain()} />}
         {!isRead ? (
           !trouble && (
             <div className="catalog-book__blank" aria-hidden="true">
@@ -172,7 +201,7 @@ export function CatalogBook({
               lastPage={lastPage}
               onPage={(next) => {
                 hasTurned.current = true;
-                onChange((before) => ({ ...before, page: next }));
+                onChange((before) => withPage(before, filters, next));
               }}
             />
           </>
@@ -186,7 +215,15 @@ export function CatalogBook({
 const refusedSearch = 'The catalog cannot look for that. Change a filter or clear the search.';
 
 /** A search that failed is never shown as an empty book. */
-function BookTrouble({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+function BookTrouble({
+  error,
+  again,
+  onRetry,
+}: {
+  error: unknown;
+  again: RefObject<HTMLButtonElement | null>;
+  onRetry: () => void;
+}) {
   const { title: usualTitle, retryable } = userMessageFor(error);
   const message = actionMessageFor(error, { 400: refusedSearch });
   const title = message === refusedSearch ? 'This search does not work' : usualTitle;
@@ -195,7 +232,7 @@ function BookTrouble({ error, onRetry }: { error: unknown; onRetry: () => void }
       {title && <h3 className="catalog-book__trouble-title">{title}</h3>}
       <p>{message}</p>
       {retryable && (
-        <button type="button" className="catalog-pages__button" onClick={onRetry}>
+        <button ref={again} type="button" className="catalog-pages__button" onClick={onRetry}>
           Try again
         </button>
       )}

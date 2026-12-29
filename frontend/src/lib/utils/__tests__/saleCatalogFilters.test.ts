@@ -12,6 +12,7 @@ import {
   priceCapOf,
   withCatalogMode,
   withFindText,
+  withPage,
   withoutChip,
   withPriceCap,
 } from '../saleCatalogFilters';
@@ -85,6 +86,21 @@ describe('the box for a name or number', () => {
   it('replaces what an old address held', () => {
     const next = withFindText(search('name=Storm&horseId=7&page=3'), '#12');
     expect(paramsFromFilters(next).toString()).toBe('find=%2312');
+  });
+});
+
+describe('a page', () => {
+  it('is turned in the search that was drawn', () => {
+    const drawn = search('minAge=3&page=3');
+    expect(withPage(search('minAge=3&page=3'), drawn, 4)).toEqual(search('minAge=3&page=4'));
+    expect(withPage(search('minAge=3&page=4'), drawn, 2)).toEqual(search('minAge=3&page=2'));
+  });
+
+  it('is not carried into a search that has changed since', () => {
+    const drawn = search('minAge=3&page=3');
+    const typed = withFindText(drawn, 'Storm');
+    expect(withPage(typed, drawn, 4)).toBe(typed);
+    expect(withPage(withoutChip(drawn, 'minAge'), drawn, 4).page).toBe(1);
   });
 });
 
