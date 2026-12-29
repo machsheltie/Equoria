@@ -34,8 +34,11 @@ import {
   findPartiallySettledShowIds,
   payoutUserIds,
   planPlacementPayouts,
+  holdsClaim,
+  holdsPayout,
   readRecoverableOrdering,
   recordFailedSettlementAttempt,
+  recoveryGraceMs,
   settledFieldTx,
 } from './showSettlementRecovery.mjs';
 // Equoria-c7mx0: scoring extracted verbatim to the shared scoring service;
@@ -44,6 +47,7 @@ import { readStagedOrdering } from '../services/competitionScoring.mjs';
 // Equoria-ehlbj: shared with the owner's quarantine tools, which score through the same code.
 import {
   claimReplay,
+  finalEntriesAndOrdering,
   scoreOrdering,
   scoringHorseSelect,
   stageScoredOrdering,
@@ -227,63 +231,16 @@ export async function announceSettledEntry(show, staged, prize) {
   await announcePlacement(show, staged, prize);
 }
 
-/** Pay one placement. A recovery that finds it paid by a concurrent run does nothing (Equoria-ifnhc). */
-async function settleEntry(show, staged, options, recovering) {
+/** Pay one placement. A `shared` payout that finds it paid by another run does nothing (Equoria-ifnhc). */
+async function settleEntry(show, staged, options, shared) {
   const paid = await prisma.$transaction(async tx =>
-    !recovering || (await claimUnsettledPlacementTx(tx, show, staged, options.unpaidPrizeShare))
+    !shared || (await claimUnsettledPlacementTx(tx, show, staged, options.unpaidPrizeShare))
       ? settleEntryInTx(tx, show, staged, options)
       : null,
   );
   if (paid !== null) {
     await announceSettledEntry(show, staged, paid);
   }
-}
-
-/**
- * The entries a claimed show settles, and the ordering to pay (Equoria-fzmiy).
- *
- * The ordering staged by the claim was scored from the entries read BEFORE it.
- * An entry transaction already inside the entry window when the show closed
- * can commit after that read and before the claim: its status-scoped guard
- * (Equoria-8pb6w) still saw 'open', so its fee was taken and its row created,
- * yet the snapshot never held it. Once the claim has committed that guard
- * refuses every later entry, so the entries read now are the final set. When
- * they differ from the staged ordering, the final set is scored and its
- * ordering replaces the staged one (nothing is paid until the 'completed'
- * write that follows, so no placement has been settled yet).
- *
- * @returns {Promise<{ entries: Array, stagedOrdering: Array }>}
- */
-async function finalEntriesAndOrdering(show, claimedOrdering, scoreRng, now) {
-  const finalEntries = await prisma.showEntry.findMany({
-    where: { showId: show.id },
-    select: { horseId: true },
-  });
-  const claimedHorseIds = new Set(claimedOrdering.map(s => s.horseId));
-  const unchanged =
-    finalEntries.length === claimedOrdering.length &&
-    finalEntries.every(e => claimedHorseIds.has(e.horseId));
-  if (unchanged) {
-    return { entries: show.entries, stagedOrdering: claimedOrdering };
-  }
-
-  const entries = await prisma.showEntry.findMany({
-    where: { showId: show.id },
-    include: { horse: { select: scoringHorseSelect } },
-  });
-  const scored = await scoreOrdering(show, entries, scoreRng, now);
-  const stagedOrdering = await stageScoredOrdering(show.id, scored, {
-    from: 'executing',
-    claimedAt: now,
-    now,
-  });
-  if (!stagedOrdering) {
-    throw new Error(`Show ${show.id} left 'executing' while its final entries were scored`);
-  }
-  logger.warn(
-    `[showExecutionService] Show ${show.id}: entries changed between the read and the claim (${claimedOrdering.length} -> ${entries.length}); scored the final set`,
-  );
-  return { entries, stagedOrdering };
 }
 
 /**
@@ -298,22 +255,30 @@ async function finalEntriesAndOrdering(show, claimedOrdering, scoreRng, now) {
  * its first rejection skipped the fee settlement with the show already
  * 'completed'. A failed entry's prize stays in escrow and the show keeps its
  * staged ordering; the next run re-drives it (Equoria-cmw85.2).
+ *
+ * Equoria-4m2ca.6: a payout is `shared` once another run may work on it too: every recovery, and a
+ * first run that stalled past the recovery grace. A shared payout skips what another run paid, and
+ * stops, uncounted, when another run finished the show or it was quarantined (holdsPayout).
  */
 async function payOutPlacements(show, plan, opts) {
   const { now, statGainRng, beforePlacing, recovering = false } = opts;
   const { pending, unpaidPrizeShare } = plan;
   const failures = [];
+  const isShared = () => recovering || Date.now() - now.getTime() >= recoveryGraceMs;
   // A placing whose horse is gone is paid to its entrant (Equoria-3s28k, Equoria-0mnse).
   const jobs = [
     ...pending.map(({ staged, prize }) => ({
       staged,
       run: () =>
-        settleEntry(show, staged, { prize, unpaidPrizeShare, now, statGainRng }, recovering),
+        settleEntry(show, staged, { prize, unpaidPrizeShare, now, statGainRng }, isShared()),
     })),
     ...vanishedShareJobs(show, plan),
   ];
   for (const { staged, run } of jobs) {
     await beforePlacing?.(staged);
+    if (isShared() && !(await holdsPayout(show.id))) {
+      return failures;
+    }
     try {
       await run();
     } catch (error) {
@@ -429,26 +394,17 @@ async function settleRiddenShow(show, opts) {
  * place whose horse has gone since is paid to its entrant.
  */
 async function settleClaimedRiddenShow(show, claimedOrdering, opts) {
-  const { now, scoreRng, beforeCompletion, recorded = false } = opts;
-  const { entries, stagedOrdering } = recorded
-    ? { entries: show.entries, stagedOrdering: claimedOrdering }
-    : await finalEntriesAndOrdering(show, claimedOrdering, scoreRng, now);
-  await beforeCompletion?.();
-
-  if (entries.length === 0 && stagedOrdering.length === 0) {
-    await completeUnenteredShow(show, now);
+  const { now, recorded = false } = opts;
+  let completed;
+  try {
+    completed = await completeClaim(show, claimedOrdering, opts);
+  } catch (error) {
+    return { executed: false, failures: await failedUnderClaim(show, now, error) };
+  }
+  if (!completed) {
     return { executed: false, failures: [] };
   }
-
-  // Equoria-koodu: CLAIM-THEN-PROCESS. Mark the show 'completed' BEFORE paying
-  // its entries, so the 'open' scan never re-runs it and cannot double-pay; the
-  // @@unique([showId, horseId]) result guard backstops any bypass. stagedOrdering
-  // outlives the payout phase: a show that ends with it still set is half-settled
-  // and recoverPartiallySettledShow finishes it (Equoria-cmw85.2).
-  const live = await completeClaimedShow(show, now);
-  if (!live) {
-    return { executed: false, failures: [] }; // Equoria-4m2ca.6: the reaper took this run's claim
-  }
+  const { live, stagedOrdering } = completed;
 
   // From `live`: a game-run Parade's prize is its fees, which only `live` carries.
   const plan = recorded
@@ -461,6 +417,56 @@ async function settleClaimedRiddenShow(show, claimedOrdering, opts) {
     `Executed show: ${show.name} (id=${show.id}), ${stagedOrdering.length} entries${failedNote}`,
   );
   return { executed: true, failures };
+}
+
+/**
+ * Complete a claimed show from its final entries. Returns the show and the ordering to pay, or
+ * null when there is nothing to pay: nobody entered, or the reaper took this run's claim while it
+ * stalled (Equoria-4m2ca.6).
+ */
+async function completeClaim(show, claimedOrdering, opts) {
+  const { now, scoreRng, beforeCompletion, recorded = false } = opts;
+  const final = recorded
+    ? { entries: show.entries, stagedOrdering: claimedOrdering }
+    : await finalEntriesAndOrdering(show, claimedOrdering, scoreRng, now);
+  if (!final) {
+    return null;
+  }
+  const { entries, stagedOrdering } = final;
+  await beforeCompletion?.();
+
+  if (entries.length === 0 && stagedOrdering.length === 0) {
+    await completeUnenteredShow(show, now);
+    return null;
+  }
+
+  // Equoria-koodu: CLAIM-THEN-PROCESS. Mark the show 'completed' BEFORE paying
+  // its entries, so the 'open' scan never re-runs it and cannot double-pay; the
+  // @@unique([showId, horseId]) result guard backstops any bypass. stagedOrdering
+  // outlives the payout phase: a show that ends with it still set is half-settled
+  // and recoverPartiallySettledShow finishes it (Equoria-cmw85.2).
+  const live = await completeClaimedShow(show, now);
+  return live && { live, stagedOrdering };
+}
+
+/**
+ * What a claimed show's error comes to, as the run's failures. While the claim is held, one
+ * recorded failure; the reaper counts that try when it releases the claim, so it is never counted
+ * here. Once the claim is lost the reaper has counted it, and nothing is left to report.
+ */
+async function failedUnderClaim(show, now, error) {
+  const held = await holdsClaim(show.id, now).catch(() => true); // unreadable: never hide the error
+  if (!held) {
+    logger.warn(
+      `[showExecutionService] Show ${show.id}: this run failed after it lost its claim; not counted: ${error.message}`,
+    );
+    return [];
+  }
+  logger.error(
+    `[showExecutionService] Show ${show.id} (${show.name}) did not settle: ${error.message}`,
+  );
+  await recordShowFailure(show.id, { source: 'nightlyRun', error });
+  return [error];
 }
 
 /**

@@ -16,7 +16,7 @@
  * avoids (Equoria-27xvj).
  */
 
-import prisma from '../../../../packages/database/prismaClient.mjs';
+import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import {
   calculateParadePrize,
@@ -203,7 +203,8 @@ export function payoutUserIds(show, staged, unpaidPrizeShare) {
  * written (the first write of a settled payout) has nothing to pay. That is a
  * no-op, not a failure: nothing is logged, counted toward quarantine or
  * returned as an error. A first run is claimed by its open -> executing
- * update instead, so a result row before its payout stays a failure.
+ * update instead, so a result row before its payout stays a failure, until it
+ * has stalled past the recovery grace and a recovery may be paying too (Equoria-4m2ca.6).
  *
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
  * @param {{ id: number, createdByUserId: string|null, createdByClubId?: number|null }} show
@@ -260,10 +261,13 @@ export function readRecoverableOrdering(show) {
  * belongs to the cached client and
  * backend/__tests__/prismaNamespaceMatchesSharedClient.integration.test.mjs
  * pins it; this raw SQL is kept as it is, unambiguous in every runtime.
- * Id-scoped by construction.
+ * Id-scoped by construction. A quarantined show keeps its ordering whoever asks: Run Show pays
+ * from it, and a run that stalled until the quarantine must not take it away (Equoria-4m2ca.6).
  */
 export async function clearStagedOrdering(showId, client = prisma) {
-  await client.$executeRaw`UPDATE "shows" SET "stagedOrdering" = NULL WHERE "id" = ${showId}`;
+  await client.$executeRaw`
+    UPDATE "shows" SET "stagedOrdering" = NULL
+    WHERE "id" = ${showId} AND "status" <> 'quarantined'`;
 }
 
 /**
@@ -288,6 +292,42 @@ async function completeOwnClaimTx(tx, showId, now) {
     );
   }
   return completed.count === 1;
+}
+
+/**
+ * Whether the show is still this run's: under its claim, or completed by it.
+ *
+ * @param {number} showId
+ * @param {Date} now - the run's clock, which its claim and its completion write
+ * @returns {Promise<boolean>}
+ */
+export async function holdsClaim(showId, now) {
+  const own = await prisma.show.count({
+    where: {
+      id: showId,
+      OR: [
+        { status: 'executing', claimedAt: now },
+        { status: 'completed', executedAt: now },
+      ],
+    },
+  });
+  return own === 1;
+}
+
+/**
+ * Whether a payout another run may share has anything left to do: the show is still 'completed' and
+ * holds its staged ordering. Another run that paid everything discards that ordering, and the third
+ * failed try quarantines the show for the owner's Run Show.
+ */
+export async function holdsPayout(showId) {
+  const unfinished = { id: showId, status: 'completed', stagedOrdering: { not: Prisma.DbNull } };
+  const held = (await prisma.show.count({ where: unfinished })) === 1;
+  if (!held) {
+    logger.warn(
+      `[showSettlementRecovery] Show ${showId}: another run finished its payout, or it is quarantined; this run pays nothing more`,
+    );
+  }
+  return held;
 }
 
 /**
@@ -362,13 +402,16 @@ export const maxSettlementAttempts = 3;
  * cannot be scored, such as one with an unknown showType, threw there every
  * night and was never counted). A show the failed run had already claimed is
  * not 'open' any more, so it is left to the reaper or the payout count.
+ * A 'completed' show with no staged ordering is fully paid, by another run when this
+ * one failed, so it is never counted either (Equoria-4m2ca.6).
  *
  * @param {number} showId
  * @param {{ status?: 'completed'|'open' }} [options]
  * @returns {Promise<'quarantined'|'counted'|'skipped'>}
  */
 export async function recordFailedSettlementAttempt(showId, { status = 'completed' } = {}) {
-  const fence = { id: showId, status };
+  const unfinished = status === 'completed' ? { stagedOrdering: { not: Prisma.DbNull } } : {};
+  const fence = { id: showId, status, ...unfinished };
   const quarantined = await prisma.show.updateMany({
     where: { ...fence, executionAttempts: { gte: maxSettlementAttempts - 1 } },
     data: { status: 'quarantined', executionAttempts: { increment: 1 } },

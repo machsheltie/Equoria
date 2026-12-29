@@ -97,8 +97,21 @@ function toolUseLine(use) {
   return `- ${iso(use.createdAt)} ${action}: ${use.outcome} on commit ${after.commitSha ?? 'not known'}${error}`;
 }
 
-/** Where the coins go that no placing takes (Equoria-4m2ca.6: not every show has a host). */
+/**
+ * Where the coins go that no placing takes (Equoria-4m2ca.6: not every show has a host). What the
+ * placings take is known only from the finishing order, so without one no amount is given.
+ */
 function unplacedCoinsLines(show, plan) {
+  if (!plan.ordering) {
+    const where = isGameHeldShow(show)
+      ? 'No host: how much of the entry fees and unwon prize leaves the game'
+      : 'How much of the prize and entry fees the placings do not take';
+    const why =
+      plan.kind === 'halfSettled'
+        ? 'The saved finishing order cannot be read.'
+        : 'This show has no usable finishing order yet; Test run works it out.';
+    return [`- ${where} is not known yet. ${why}`];
+  }
   const share = plan.unpaidPrizeShare + plan.prizeRefund;
   const toHost = (prize, fees) =>
     `- Unpaid prize share back to host: ${prize}; entry fees to host: ${fees}`;
@@ -117,6 +130,14 @@ function unplacedCoinsLines(show, plan) {
     ];
   }
   return [toHost(share, plan.feesToCreator)];
+}
+
+/** Whether there is an order to settle by. An order never saved is not an unreadable one. */
+function placementsReadable(show, plan) {
+  if (plan.ordering) {
+    return 'yes';
+  }
+  return show.stagedOrdering ? 'NO (the staged ordering cannot be read)' : 'NO (none is saved yet)';
 }
 
 /**
@@ -170,7 +191,7 @@ export async function diagnoseQuarantinedShow(showId) {
       : 'None staged.',
     '',
     '## What settling would pay',
-    `- Placements readable: ${plan.ordering ? 'yes' : 'NO (the staged ordering cannot be read)'}`,
+    `- Placements readable: ${placementsReadable(show, plan)}`,
     // A placing whose horse is gone is paid too (vanishedShare.mjs).
     ...[...plan.pending, ...(plan.vanished ?? []).map(p => ({ ...p, gone: true }))]
       .sort((a, b) => a.staged.placement - b.staged.placement)

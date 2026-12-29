@@ -6,6 +6,7 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import logger from '../../../utils/logger.mjs';
 import { ensureGrowthProfileTx } from '../../../services/staffGrowthService.mjs';
 import { rankScoredEntries, scoreShowEntries } from '../services/competitionScoring.mjs';
 import { turnoutDaysByHorse } from '../services/conformationShowInputs.mjs';
@@ -192,6 +193,57 @@ export async function stageScoredOrdering(showId, ordering, { from, claimedAt, c
     await tx.show.update({ where: { id: showId }, data: { stagedOrdering } });
     return stagedOrdering;
   }, stagingTxOptions);
+}
+
+/**
+ * The entries a claimed show settles, and the ordering to pay (Equoria-fzmiy).
+ *
+ * The ordering staged by the claim was scored from the entries read BEFORE it.
+ * An entry transaction already inside the entry window when the show closed
+ * can commit after that read and before the claim: its status-scoped guard
+ * (Equoria-8pb6w) still saw 'open', so its fee was taken and its row created,
+ * yet the snapshot never held it. Once the claim has committed that guard
+ * refuses every later entry, so the entries read now are the final set. When
+ * they differ from the staged ordering, the final set is scored and its
+ * ordering replaces the staged one (nothing is paid until the 'completed'
+ * write that follows, so no placement has been settled yet).
+ *
+ * @returns {Promise<{ entries: Array, stagedOrdering: Array }|null>} null when this run lost its
+ *   claim while it scored them: nothing is saved, and the caller must settle nothing
+ */
+export async function finalEntriesAndOrdering(show, claimedOrdering, scoreRng, now) {
+  const finalEntries = await prisma.showEntry.findMany({
+    where: { showId: show.id },
+    select: { horseId: true },
+  });
+  const claimedHorseIds = new Set(claimedOrdering.map(s => s.horseId));
+  const unchanged =
+    finalEntries.length === claimedOrdering.length &&
+    finalEntries.every(e => claimedHorseIds.has(e.horseId));
+  if (unchanged) {
+    return { entries: show.entries, stagedOrdering: claimedOrdering };
+  }
+
+  const entries = await prisma.showEntry.findMany({
+    where: { showId: show.id },
+    include: { horse: { select: scoringHorseSelect } },
+  });
+  const scored = await scoreOrdering(show, entries, scoreRng, now);
+  const stagedOrdering = await stageScoredOrdering(show.id, scored, {
+    from: 'executing',
+    claimedAt: now,
+    now,
+  });
+  if (!stagedOrdering) {
+    logger.warn(
+      `[showOrdering] Show ${show.id}: this run lost its claim while it scored the final entries; it settles nothing`,
+    );
+    return null;
+  }
+  logger.warn(
+    `[showOrdering] Show ${show.id}: entries changed between the read and the claim (${claimedOrdering.length} -> ${entries.length}); scored the final set`,
+  );
+  return { entries, stagedOrdering };
 }
 
 /** Claim an open show with the ordering an earlier claim staged, as it stands; null when lost. */

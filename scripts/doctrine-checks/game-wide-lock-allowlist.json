@@ -747,6 +747,21 @@
       "reason": "payVanishedShareInTx(tx, show, staged, prize, unpaidPrizeShare): pays one placing of the one show handed to its entrant."
     },
     {
+      "name": "finalEntriesAndOrdering",
+      "files": ["backend/modules/competition/shows/showOrdering.mjs"],
+      "reason": "finalEntriesAndOrdering(show, claimedOrdering, scoreRng, now): reads the entries of the one claimed show handed and saves that show's ordering."
+    },
+    {
+      "name": "holdsClaim",
+      "files": ["backend/modules/competition/shows/showSettlementRecovery.mjs"],
+      "reason": "holdsClaim(showId, now): reads whether the one show handed is still under this run's claim; no writes."
+    },
+    {
+      "name": "holdsPayout",
+      "files": ["backend/modules/competition/shows/showSettlementRecovery.mjs"],
+      "reason": "holdsPayout(showId): reads whether the one show handed still has placings to pay; no writes."
+    },
+    {
       "name": "claimUnsettledPlacementTx",
       "files": ["backend/modules/competition/shows/showSettlementRecovery.mjs"],
       "reason": "claimUnsettledPlacementTx(tx, show, ...): claims one placement of the one show handed."
