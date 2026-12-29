@@ -9,6 +9,9 @@
  * returned so the button can show it (owner ruling 2026-10-26: price on the
  * button, no confirm page).
  *
+ * A request that carries no price at all is refused the same way (Equoria-6ylxn.6),
+ * like every other fee button. Until then it was served at today's price.
+ *
  * Real DB, real HTTP, real CSRF, scoped fail-loud fixtures. No mocks.
  */
 
@@ -70,6 +73,24 @@ async function delist(token, horseId) {
 
 const buy = (token, horseId, body) => post(token, `/api/v1/marketplace/buy/${horseId}`, body);
 
+/** Two requests signed first, so they are sent together. */
+async function bothAtOnce(horseId, requests) {
+  const signed = [];
+  for (const { token, body } of requests) {
+    const csrf = await fetchCsrf(app);
+    signed.push(
+      request(app)
+        .post(`/api/v1/marketplace/buy/${horseId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .set('Origin', ORIGIN)
+        .set('Cookie', csrf.cookieHeader)
+        .set('X-CSRF-Token', csrf.csrfToken)
+        .send(body),
+    );
+  }
+  return Promise.all(signed);
+}
+
 async function money(userId) {
   const row = await prisma.user.findUnique({ where: { id: userId }, select: { money: true } });
   return Number(row.money);
@@ -78,11 +99,12 @@ async function money(userId) {
 describe('buyHorse — the request carries the price the buyer saw (Equoria-b6zb2)', () => {
   let seller;
   let buyer;
+  let otherBuyer;
   let horse;
   const cleanup = createCleanupTracker();
 
   beforeEach(async () => {
-    const userIds = () => [seller?.user.id, buyer?.user.id].filter(Boolean);
+    const userIds = () => [seller?.user.id, buyer?.user.id, otherBuyer?.user.id].filter(Boolean);
     cleanup.add(() => prisma.notification.deleteMany({ where: { userId: { in: userIds() } } }), 'notifications');
     cleanup.add(() => prisma.userTransaction.deleteMany({ where: { userId: { in: userIds() } } }), 'userTransactions');
     cleanup.add(() => prisma.horseSale.deleteMany({ where: { horseId: horse.id } }), 'horseSale');
@@ -91,6 +113,7 @@ describe('buyHorse — the request carries the price the buyer saw (Equoria-b6zb
 
     seller = await makeUser('seller', 0);
     buyer = await makeUser('buyer', 20000);
+    otherBuyer = await makeUser('other', 20000);
     horse = await prisma.horse.create({
       data: await testHorseData(prisma, {
         ...fixtureColor(),
@@ -167,12 +190,73 @@ describe('buyHorse — the request carries the price the buyer saw (Equoria-b6zb
     expect(await money(buyer.user.id)).toBe(20000);
   });
 
-  it('still serves a caller that sends no price at the current price (older clients)', async () => {
+  async function expectRefusedForPrice(res, currentPrice) {
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({
+      success: false,
+      message: 'The price changed',
+      code: 'priceChanged',
+      data: { currentPrice },
+    });
+  }
+
+  it('refuses a request with no price for a horse that was never re-priced', async () => {
+    await expectRefusedForPrice(await buy(buyer.token, horse.id, {}), shownPrice);
+    await expectNothingMoved();
+  });
+
+  it('refuses a request with no body at all', async () => {
+    await expectRefusedForPrice(await buy(buyer.token, horse.id, undefined), shownPrice);
+    await expectNothingMoved();
+  });
+
+  it('refuses a request with no price after a re-listing, and names the new price', async () => {
     await delist(seller.token, horse.id);
     await post(seller.token, '/api/v1/marketplace/list', { horseId: horse.id, price: relistPrice });
-    const res = await buy(buyer.token, horse.id, {});
-    expect(res.status).toBe(200);
-    expect(res.body.data.salePrice).toBe(relistPrice);
+
+    await expectRefusedForPrice(await buy(buyer.token, horse.id, {}), relistPrice);
+
+    const after = await prisma.horse.findUnique({ where: { id: horse.id } });
+    expect(after).toMatchObject({ userId: seller.user.id, forSale: true, salePrice: relistPrice });
+    expect(await money(buyer.user.id)).toBe(20000);
+    expect(await money(seller.user.id)).toBe(0);
+    expect(await prisma.horseSale.count({ where: { horseId: horse.id } })).toBe(0);
+    expect(await prisma.userTransaction.count({ where: { userId: buyer.user.id } })).toBe(0);
+  });
+
+  it('sells the horse once when two buyers press at the same price at once', async () => {
+    const results = await bothAtOnce(horse.id, [
+      { token: buyer.token, body: { price: shownPrice } },
+      { token: otherBuyer.token, body: { price: shownPrice } },
+    ]);
+
+    // The loser is told "not for sale" (400) or "the listing changed" (409).
+    const won = results.filter(res => res.status === 200);
+    const lost = results.filter(res => res.status !== 200);
+    expect(won).toHaveLength(1);
+    expect([400, 409]).toContain(lost[0].status);
+
+    const after = await prisma.horse.findUnique({ where: { id: horse.id } });
+    const [winner, loser] = after.userId === buyer.user.id ? [buyer, otherBuyer] : [otherBuyer, buyer];
+    expect(after.userId).toBe(winner.user.id);
+    expect(await money(winner.user.id)).toBe(20000 - shownPrice);
+    expect(await money(loser.user.id)).toBe(20000);
+    expect(await money(seller.user.id)).toBe(shownPrice);
+    expect(await prisma.horseSale.count({ where: { horseId: horse.id } })).toBe(1);
+    expect(await prisma.userTransaction.count({ where: { userId: loser.user.id } })).toBe(0);
+  });
+
+  it('refuses both of two buyers who press at once without a price', async () => {
+    const results = await bothAtOnce(horse.id, [
+      { token: buyer.token, body: {} },
+      { token: otherBuyer.token, body: {} },
+    ]);
+
+    for (const res of results) {
+      await expectRefusedForPrice(res, shownPrice);
+    }
+    await expectNothingMoved();
+    expect(await money(otherBuyer.user.id)).toBe(20000);
   });
 
   it.each([
