@@ -50,11 +50,20 @@ const coverageText = (hits, names = [guarded], root = rootDir) =>
     ),
   );
 const resultsText = (names, success = true) =>
-  JSON.stringify({ success, testResults: names.map(name => ({ name, status: 'passed' })) });
+  JSON.stringify({ success, numTodoTests: 0, testResults: names.map(name => ({ name, status: 'passed' })) });
+/** Jest's results with the coverage map of their own run; unreadable input stays as it is. */
+const withMapOf = (results, coverage) => {
+  try {
+    return JSON.stringify({ ...JSON.parse(results), coverageMap: JSON.parse(coverage) });
+  } catch {
+    return results;
+  }
+};
+const part = (names, coverage) => ({ results: withMapOf(resultsText(names), coverage), coverage });
 
 const sentParts = () => ({
-  'security-part-1': { results: resultsText(files.slice(0, 2)), coverage: coverageText({ s: [3, 0] }) },
-  'security-part-2': { results: resultsText(files.slice(2)), coverage: coverageText({ s: [0, 1] }) },
+  'security-part-1': part(files.slice(0, 2), coverageText({ s: [3, 0] })),
+  'security-part-2': part(files.slice(2), coverageText({ s: [0, 1] })),
 });
 /** A run whose two parts each cover one half of the guarded file; `change` breaks one thing. */
 const problems = (change = {}) =>
@@ -67,9 +76,23 @@ const problems = (change = {}) =>
     rootDir,
     ...change,
   });
+/** Part 2 with `change`; its results keep carrying the coverage sent beside them. */
 const withPart2 = change => {
   const sent = sentParts();
+  const changed = { ...sent['security-part-2'], ...change };
+  changed.results = withMapOf(changed.results, changed.coverage);
+  return problems({ sent: { ...sent, 'security-part-2': changed } });
+};
+/** Part 2 exactly as given: nothing makes its results and coverage agree. */
+const asSent = change => {
+  const sent = sentParts();
   return problems({ sent: { ...sent, 'security-part-2': { ...sent['security-part-2'], ...change } } });
+};
+/** Part 2's results with `fields` of its one file, or of the whole run, replaced. */
+const editedResults = ({ file = {}, run = {} }) => {
+  const results = JSON.parse(sentParts()['security-part-2'].results);
+  results.testResults[0] = { ...results.testResults[0], ...file };
+  return JSON.stringify({ ...results, ...run });
 };
 
 describe('CI security parts', () => {
@@ -191,6 +214,47 @@ describe('the security parts check', () => {
     ]);
   });
 
+  // Jest says `success: true` for all of these: "skipped" is a file without one test run,
+  // "focused" one where `.only` or `.skip` left some out.
+  it.each(['skipped', 'focused', 'failed', '', undefined])(
+    'fails when a file of a passing run has status %j',
+    status => {
+      expect(asSent({ results: editedResults({ file: { status } }) })).toEqual([
+        `1 did not run every test: ${files[2]} (${status || 'no status'})`,
+      ]);
+    },
+  );
+
+  it.each([1, undefined])('fails when the run counts %j todo tests', numTodoTests => {
+    expect(asSent({ results: editedResults({ run: { numTodoTests } }) })).toEqual([
+      `security-part-2: the test results count ${numTodoTests ?? 'no number of'} todo tests, not 0`,
+    ]);
+  });
+
+  const foreign = 'security-part-2: the coverage is not from the same run as its test results';
+  const uncovered = ['branches', 'functions', 'lines', 'statements'].map(
+    metric => `${metric} coverage of ${guarded} is 50%, below 100%; uncovered lines 2`,
+  );
+
+  it('does not count coverage from another run than the results beside it', () => {
+    // Neither part ran line 2 this time; an older coverage file says part 2 did.
+    const results = withMapOf(sentParts()['security-part-2'].results, coverageText({ s: [1, 0] }));
+    expect(asSent({ results, coverage: coverageText({ s: [0, 1] }) })).toEqual([foreign, ...uncovered]);
+  });
+
+  it.each([
+    ['no coverage map', undefined],
+    ['an empty coverage map', {}],
+    ['a coverage map of null', null],
+  ])('fails when the results carry %s', (_what, coverageMap) => {
+    expect(asSent({ results: editedResults({ run: { coverageMap } }) })).toEqual([foreign, ...uncovered]);
+  });
+
+  it('compares the coverage maps as data, not as text', () => {
+    const coverage = JSON.stringify(JSON.parse(sentParts()['security-part-2'].coverage), null, 2);
+    expect(asSent({ coverage })).toEqual([]);
+  });
+
   it.each([
     ['none', undefined, 'sets no coverage threshold'],
     ['an empty set', {}, 'sets no coverage threshold'],
@@ -235,8 +299,9 @@ describe('the security parts check', () => {
       ]) {
         const folder = path.join(directory, `security-part-${part}`);
         mkdirSync(folder, { recursive: true });
-        writeFileSync(path.join(folder, 'test-results.json'), resultsText(names));
-        writeFileSync(path.join(folder, 'coverage-final.json'), coverageText({ s: hits }, guardedFiles, backend));
+        const coverage = coverageText({ s: hits }, guardedFiles, backend);
+        writeFileSync(path.join(folder, 'test-results.json'), withMapOf(resultsText(names), coverage));
+        writeFileSync(path.join(folder, 'coverage-final.json'), coverage);
       }
       return spawnSync(process.execPath, ['scripts/check-security-parts.mjs', directory, '2'], {
         cwd: backend,
