@@ -1,8 +1,8 @@
 /**
  * White pattern genes, part three (Equoria-bbxnj; Q-DESK-969 A: a gene that a lab study found in horses of the breed is on
- * about 1 in 200 founders, never more). Four breeds get Splash White 1, and the Thoroughbred gets W5, W22 and frame. This file
- * follows each gene from the breed file to the foal: the share of new horses, the coat name, the hidden genetics and the
- * pairs a foal can have. Old and new contract are in breedWhitePatternsContract.mjs.
+ * about 1 in 200 founders, never more). Four breeds get Splash White 1, the Arabian gets frame, and the Thoroughbred gets W5,
+ * W22 and frame. This file follows each gene from the breed file to the foal: the share of new horses, the coat name, the
+ * hidden genetics and the pairs a foal can have. Old and new contract are in breedWhitePatternsContract.mjs.
  * Real breed files, real generators, seeded random sources; no database and no mocks.
  */
 import { describe, it, expect } from '@jest/globals';
@@ -21,7 +21,7 @@ const splash = 'SW_SplashWhite';
 const frame = 'O_FrameOvero';
 const rolls = 100000;
 const breeds = Object.keys(whitePatternPartThree);
-const splashBreeds = breeds.filter(name => name !== 'Thoroughbred');
+const splashBreeds = breeds.filter(name => splash in whitePatternPartThree[name]);
 
 /** Percent of new horses with each pair, and the flags and white name they give. Written out, never read from the seed. */
 const splashShares = [
@@ -29,8 +29,19 @@ const splashShares = [
   [`${splash} SW1/n`, 0.5],
 ];
 const expected = {
-  // A white horse shows no other pattern: 1.25% of this breed, 0.5% of the Oldenburgers and 1% of the Thoroughbreds.
+  // A white horse shows no other pattern: 1.25% of this breed, 0.2% of the Arabians, 0.5% of the Oldenburgers
+  // and 1% of the Thoroughbreds.
   'American Miniature Horse': { pairs: splashShares, flags: [['hasSplash', 0.49375]] },
+  Arabian: {
+    pairs: [
+      [`${frame} n/n`, 99.5],
+      [`${frame} O/n`, 0.5],
+    ],
+    flags: [
+      ['hasFrameOvero', 0.499],
+      ['isWhite', 0.2],
+    ],
+  },
   'Dutch Warmblood': { pairs: splashShares, flags: [['hasSplash', 0.5]] },
   'Gypsy horse': { pairs: splashShares, flags: [['hasSplash', 0.5]] },
   Oldenburger: { pairs: splashShares, flags: [['hasSplash', 0.4975]] },
@@ -52,14 +63,23 @@ const expected = {
 /** Each new gene: breed, place and the pair a founder has. */
 const newGenes = [
   ...splashBreeds.map(name => [name, splash, 'SW1/n']),
+  ['Arabian', frame, 'O/n'],
   ['Thoroughbred', white, 'W5/w'],
   ['Thoroughbred', white, 'W22/w'],
   ['Thoroughbred', frame, 'O/n'],
 ];
 const pairAt = (locus, genotype) => splitAlleles(genotype[locus]).sort().join('/');
 
-it('covers five breeds', () => {
-  expect(breeds).toEqual(['American Miniature Horse', 'Dutch Warmblood', 'Gypsy horse', 'Oldenburger', 'Thoroughbred']);
+it('covers six breeds', () => {
+  expect(breeds).toEqual([
+    'American Miniature Horse',
+    'Arabian',
+    'Dutch Warmblood',
+    'Gypsy horse',
+    'Oldenburger',
+    'Thoroughbred',
+  ]);
+  expect(splashBreeds).toEqual(['American Miniature Horse', 'Dutch Warmblood', 'Gypsy horse', 'Oldenburger']);
   expect(Object.keys(expected)).toEqual(breeds);
 });
 
@@ -147,12 +167,16 @@ describe('foals, through the whole new birth', () => {
     ['W5 and W20', white, 'W5/w', 'W20/w', ['W20/W5', 'W20/w', 'W5/w', 'w/w']],
     ['W22 and W20', white, 'W22/w', 'W20/w', ['W20/W22', 'W20/w', 'W22/w', 'w/w']],
   ].map(([label, ...rest]) => [`Thoroughbred, ${label}`, 'Thoroughbred', ...rest]);
+  const arabianPairs = [
+    ['Arabian, one parent has frame', 'Arabian', frame, 'O/n', 'n/n', ['O/n', 'n/n']],
+    ['Arabian, both parents have frame', 'Arabian', frame, 'O/n', 'O/n', ['O/n', 'n/n']],
+  ];
   const splashPairs = splashBreeds.flatMap(name => [
     [`${name}, one parent has splash`, name, splash, 'SW1/n', 'n/n', ['SW1/n', 'n/n']],
     [`${name}, both parents have splash`, name, splash, 'SW1/n', 'SW1/n', ['SW1/SW1', 'SW1/n', 'n/n']],
   ]);
 
-  it.each([...thoroughbredPairs, ...splashPairs])(
+  it.each([...arabianPairs, ...thoroughbredPairs, ...splashPairs])(
     '%s: exactly the pairs that can live are born',
     (_label, breedName, locus, sirePair, damPair, pairs) => {
       const born = foals(breedName, locus, sirePair, damPair);

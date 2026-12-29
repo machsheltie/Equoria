@@ -32,8 +32,7 @@
  * provisional benchmark). Those horses take the Dominant White Sabino coat and hide every other flag,
  * so each share above is multiplied by 0.9875: pinto 21.725, gray 5.925, leopard 8.8875, roan, dun
  * and silver 1.975, champagne 0.9875; tobiano 11.85, frame overo 4.9375, sabino 6.6163. Sabino 1 stays
- * 0.067 (6.0 percent of 416 tested carry it, inside the cohort figure); Splash White 1 (17.1 percent of
- * 357 tested) stays out because Dot has no breed-wide estimate for it (owners test flashy horses, bias unknown).
+ * 0.067 (6.0 percent of 416 tested carry it, inside the cohort figure). Splash White 1 has its own paragraph below.
  * W20 (Equoria-0nmvf, Q-DESK-969 A, 2026-12-28; authorises changing this test). Old contract: no W20 (w/w 0.9875).
  * New contract: W20/w on 1 in 200 founders (w/w 0.9825; 7.7 percent of 415 tested carry it). It only adds white to the
  * markings, so W13 stays 1.25 percent and no share moves.
@@ -251,8 +250,10 @@ describe('American Miniature Horse coat colors (Equoria-bgzgl, Equoria-tknio)', 
     expect(Math.abs(pct(family.flagCounts.tobiano) - 11.85)).toBeLessThan(familyTolerance);
     expect(Math.abs(pct(family.flagCounts.frame) - 4.9375)).toBeLessThan(familyTolerance);
     expect(Math.abs(pct(family.flagCounts.sabino) - 6.6163)).toBeLessThan(familyTolerance);
-    // 0.05 is 4.5 sampling deviations here, and a tenth of the share.
-    expect(Math.abs(pct(family.flagCounts.splash) - 0.4938)).toBeLessThan(0.05);
+    // 0.05 is at least 4.5 sampling deviations in both streams, and a tenth of the share.
+    for (const { flagCounts, rolls } of [family, shade]) {
+      expect(Math.abs((flagCounts.splash / rolls) * 100 - 0.4938)).toBeLessThan(0.05);
+    }
   });
 
   it('rolls bay, chestnut, black (with Smoky Black), palomino and buckskin at the measured fit', () => {

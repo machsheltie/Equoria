@@ -9,8 +9,8 @@
  * Part two (Equoria-5faem; Q-DESK-681 A) is whitePatternPartTwo below. One breed is in both parts: the first migration
  * leaves it at the `after` of part one, and its seed file now holds the `after` of part two (whitePatternSeedState).
  *
- * Part three (Equoria-bbxnj; Q-DESK-969 A) is whitePatternPartThree. All five of its breeds are in part one too. For four
- * of them it changes another gene; the Thoroughbred gets two more white genes at the same place.
+ * Part three (Equoria-bbxnj; Q-DESK-969 A) is whitePatternPartThree. Five of its six breeds are in part one too; the Arabian
+ * is not. For four of the five it changes another gene; the Thoroughbred gets two more white genes at the same place.
  */
 const dominantWhite = 'W_DominantWhite';
 const none = { pairs: ['w/w'], weights: { 'w/w': 1 } };
@@ -94,9 +94,14 @@ export const whitePatternPartTwo = {
 const noSplash = { pairs: ['n/n'], weights: { 'n/n': 1 } };
 const splashRarely = { pairs: ['n/n', 'SW1/n'], weights: { 'n/n': 0.995, 'SW1/n': 0.005 } };
 const splashOnly = { SW_SplashWhite: { before: noSplash, after: splashRarely } };
+const frameRarely = {
+  before: { pairs: ['n/n'], weights: { 'n/n': 1 } },
+  after: { pairs: ['n/n', 'O/n'], weights: { 'n/n': 0.995, 'O/n': 0.005 } },
+};
 
 export const whitePatternPartThree = {
   'American Miniature Horse': splashOnly,
+  Arabian: { O_FrameOvero: frameRarely },
   'Dutch Warmblood': splashOnly,
   'Gypsy horse': splashOnly,
   Oldenburger: splashOnly,
@@ -108,10 +113,7 @@ export const whitePatternPartThree = {
         weights: { 'w/w': 0.985, 'W20/w': 0.005, 'W5/w': 0.005, 'W22/w': 0.005 },
       },
     },
-    O_FrameOvero: {
-      before: { pairs: ['n/n'], weights: { 'n/n': 1 } },
-      after: { pairs: ['n/n', 'O/n'], weights: { 'n/n': 0.995, 'O/n': 0.005 } },
-    },
+    O_FrameOvero: frameRarely,
   },
 };
 

@@ -1,9 +1,9 @@
 /**
  * White pattern genes, part three, in the real database (Equoria-bbxnj; old and new contract in
- * breedWhitePatternsContract.mjs). The data-only migration turns the older rows of five breeds into the seed files. It touches
+ * breedWhitePatternsContract.mjs). The data-only migration turns the older rows of six breeds into the seed files. It touches
  * no other gene, no other breed and no horse. When a breed did not get its genes it stops the deploy, names the breed and the
  * fault, and writes nothing. A new database, which holds only the breeds that migrations insert, passes; as soon as it holds
- * any other breed, all five must be there.
+ * any other breed, all six must be there.
  * Real database (equoria_test or its private lane), the real migration files, no mocks. Broken rows live in a temporary table
  * that hides the real one and goes away with its transaction.
  */
@@ -237,14 +237,14 @@ describe('the white pattern genes, part three, in the real database (Equoria-bbx
       const before = newDatabase('before').set('Abaga', {});
       const { message, after } = await migrate(before);
       const absent = breedNames.filter(name => message?.includes(`${name}: no breed has this name`));
-      expect(absent).toEqual(['Dutch Warmblood', 'Oldenburger', 'Thoroughbred']);
+      expect(absent).toEqual(['Arabian', 'Dutch Warmblood', 'Oldenburger', 'Thoroughbred']);
       expect(after).toEqual(before);
     });
   });
 
   describe.each(breedNames)('%s', name => {
     it.each(faults)('stops on %s, names only this breed, and writes nothing', async (_label, broken, fault) => {
-      // The other four are rows the migration can put right: they must go back too.
+      // The other five are rows the migration can put right: they must go back too.
       const before = rowsAt('before');
       before.set(name, broken(before.get(name)));
       const { message, after } = await migrate(before);
@@ -268,8 +268,8 @@ describe('the white pattern genes, part three, in the real database (Equoria-bbx
       before.set(stored, before.get(name));
       before.delete(name);
       const { message, after } = await migrate(before);
-      expect(message).toContain(`${name}: no breed has this name, but row 6 is named '${stored}'`);
-      expect(message).toContain(`UPDATE "breeds" SET "name" = '${name}' WHERE "id" = 6;`);
+      expect(message).toContain(`${name}: no breed has this name, but row 7 is named '${stored}'`);
+      expect(message).toContain(`UPDATE "breeds" SET "name" = '${name}' WHERE "id" = 7;`);
       expect(after).toEqual(before);
     });
   });
