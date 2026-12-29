@@ -208,33 +208,28 @@ const ReadyStep: React.FC<ReadyStepProps> = ({ horseName, breedName, gender }) =
       {[
         {
           img: '/images/horses/stableicon.png',
-          // Equoria-vb1n0: /my-stable is now the Hall of Fame; the horse is in the Stable.
-          path: '/',
           label: 'View your horse in the stable',
         },
         {
           img: '/images/horses/inventoryicon.png',
-          path: '/inventory',
           label: 'Equip saddle & bridle',
         },
         {
           img: '/images/horses/showicon.png',
-          path: '/competitions',
           label: 'Enter your first show',
         },
-      ].map(({ img, path, label }) => (
+      ].map(({ img, label }) => (
         <li
-          key={path}
+          key={label}
           className="flex items-center gap-3 px-3 py-2 rounded-xl bg-[rgba(10,22,50,0.5)] border border-[rgba(100,130,165,0.15)]"
         >
           <img
             src={img}
-            alt={label}
+            alt=""
             className="flex-shrink-0 object-contain w-8 h-8 sm:w-[50px] sm:h-[50px]"
           />
           <div>
             <span className="text-[var(--alpha-cream-80)] font-[var(--font-body)]">{label}</span>
-            <span className="ml-1.5 text-[10px] text-[var(--text-muted)]">{path}</span>
           </div>
         </li>
       ))}
