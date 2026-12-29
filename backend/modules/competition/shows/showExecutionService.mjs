@@ -300,7 +300,7 @@ async function finalEntriesAndOrdering(show, claimedOrdering, scoreRng, now) {
  * staged ordering; the next run re-drives it (Equoria-cmw85.2).
  */
 async function payOutPlacements(show, plan, opts) {
-  const { now, statGainRng, recovering = false } = opts;
+  const { now, statGainRng, beforePlacing, recovering = false } = opts;
   const { pending, unpaidPrizeShare } = plan;
   const failures = [];
   // A placing whose horse is gone is paid to its entrant (Equoria-3s28k, Equoria-0mnse).
@@ -313,6 +313,7 @@ async function payOutPlacements(show, plan, opts) {
     ...vanishedShareJobs(show, plan),
   ];
   for (const { staged, run } of jobs) {
+    await beforePlacing?.(staged);
     try {
       await run();
     } catch (error) {
@@ -380,7 +381,8 @@ async function recoverPartiallySettledShow(show, { now, statGainRng }) {
  * before too). `failures` holds the error of every entry whose settlement
  * transaction failed and rolled back (Equoria-wmwbr).
  */
-async function settleRiddenShow(show, { now, scoreRng, statGainRng, beforeCompletion }) {
+async function settleRiddenShow(show, opts) {
+  const { now, scoreRng } = opts;
   // Equoria-c7mx0 (2026-07-06 approved decision): determine the ordering
   // to execute BEFORE claiming. A crashed prior claim leaves its scored
   // ordering persisted on the row (the reaper's release preserves it) and
@@ -417,13 +419,8 @@ async function settleRiddenShow(show, { now, scoreRng, statGainRng, beforeComple
     return { executed: false, failures: [] };
   }
 
-  return settleClaimedRiddenShow(show, claimedOrdering, {
-    now,
-    scoreRng,
-    statGainRng,
-    beforeCompletion,
-    recorded: recorded !== null,
-  });
+  const ranking = { recorded: recorded !== null };
+  return settleClaimedRiddenShow(show, claimedOrdering, { ...opts, ...ranking });
 }
 
 /**
@@ -432,7 +429,7 @@ async function settleRiddenShow(show, { now, scoreRng, statGainRng, beforeComple
  * place whose horse has gone since is paid to its entrant.
  */
 async function settleClaimedRiddenShow(show, claimedOrdering, opts) {
-  const { now, scoreRng, statGainRng, beforeCompletion, recorded = false } = opts;
+  const { now, scoreRng, beforeCompletion, recorded = false } = opts;
   const { entries, stagedOrdering } = recorded
     ? { entries: show.entries, stagedOrdering: claimedOrdering }
     : await finalEntriesAndOrdering(show, claimedOrdering, scoreRng, now);
@@ -457,7 +454,7 @@ async function settleClaimedRiddenShow(show, claimedOrdering, opts) {
   const plan = recorded
     ? await planRecoveredPlacings(live, stagedOrdering)
     : planPlacementPayouts(live, stagedOrdering, new Set());
-  const failures = await payOutPlacements(live, plan, { now, statGainRng });
+  const failures = await payOutPlacements(live, plan, opts);
 
   const failedNote = failures.length > 0 ? `, ${failures.length} failed to settle` : '';
   logger.info(
@@ -485,12 +482,13 @@ async function settleClaimedRiddenShow(show, claimedOrdering, opts) {
  * property) are handed to awardPlacementProgression as its stat-gain RNG and
  * to scoreShowEntries as its luck RNG, so a test can force the rolls. Omitted,
  * both use Math.random as before (Equoria-576c0 B3 review, B4a). `options.beforeCompletion` is a
- * test seam: it stalls a run between its claim and its completion (Equoria-4m2ca.6).
+ * test seam: it stalls a run between its claim and its completion, and `beforePlacing` one before
+ * it pays each placing (Equoria-4m2ca.6).
  */
 export async function executeClosedShows(req, res, options) {
   const statGainRng = typeof options?.statGainRng === 'function' ? options.statGainRng : undefined;
   const scoreRng = typeof options?.scoreRng === 'function' ? options.scoreRng : undefined;
-  const { beforeCompletion } = options ?? {};
+  const { beforeCompletion, beforePlacing } = options ?? {};
   try {
     // `options.now` (in-process callers only) fixes the run clock, as the Conformation run takes it.
     const now = options?.now instanceof Date ? options.now : new Date();
@@ -533,6 +531,7 @@ export async function executeClosedShows(req, res, options) {
         })
       : [];
 
+    const runOptions = { now, scoreRng, statGainRng, beforeCompletion, beforePlacing };
     let totalExecuted = conformation.executed ?? 0;
     const failures = [];
     const batch = [
@@ -545,7 +544,7 @@ export async function executeClosedShows(req, res, options) {
     ];
     for (const { show, settle } of batch) {
       try {
-        const outcome = await settle(show, { now, scoreRng, statGainRng, beforeCompletion });
+        const outcome = await settle(show, runOptions);
         totalExecuted += outcome.executed ? 1 : 0;
         failures.push(...outcome.failures);
       } catch (error) {
