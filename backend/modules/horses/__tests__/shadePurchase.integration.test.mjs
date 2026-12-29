@@ -20,7 +20,7 @@ import {
 import { alignAppearanceShades } from '../../../scripts/align-appearance-shades.mjs';
 import { coatImageUrl } from '../services/coatImageService.mjs';
 import { claimHorseOwnershipTx } from '../services/horseOwnershipService.mjs';
-import { buy, pigmentFits, post, shadePrice, shadeShop, stored } from './shadePurchaseTestUtils.mjs';
+import { buy, pigmentFits, post, shadePrice, shadeShop, stored, unpaintedShade } from './shadePurchaseTestUtils.mjs';
 
 const shop = shadeShop('TestFixture-li9s45');
 const barrierClient = createBarrierClient();
@@ -181,14 +181,18 @@ describe('a refused purchase charges nothing and changes nothing', () => {
     await expectRefused(owner, horse.id, () => buy(owner, horse.id, colorName), 400, notAvailable);
   });
 
-  it.each([
-    ['Thoroughbred', 'Golden Bay', 'Copper Bay'],
-    ['Alter Real', 'Dapple Grey', 'White Grey'],
-    ['Morgan', 'Wild Bay', 'Golden Bay'],
-  ])('for a %s in %s that asks for %s', async (breedName, born, wanted) => {
+  async function expectShadeRefused({ breedName, born, wanted }) {
     const owner = await shop.player();
     const horse = await shop.horse(owner, born, { breedName });
     await expectRefused(owner, horse.id, () => buy(owner, horse.id, wanted), 400, notAvailable);
+  }
+
+  it.each(['Bay', 'Grey'])('for a %s shade that has no picture yet', async color => {
+    await expectShadeRefused(await unpaintedShade(color));
+  });
+
+  it('for a Wild Bay horse', async () => {
+    await expectShadeRefused({ breedName: 'Morgan', born: 'Wild Bay', wanted: 'Golden Bay' });
   });
 
   it("for another player's horse, answered as one that does not exist", async () => {

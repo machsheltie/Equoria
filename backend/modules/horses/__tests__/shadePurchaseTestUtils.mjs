@@ -14,12 +14,15 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
+import { coatImages } from '../data/coatImages.mjs';
 import {
   legacyPigmentEvidence,
   realizedPigmentScoresOf,
 } from '../services/appearancePigmentRecord.mjs';
 import { buildBreedSeedTendencyRecord } from '../services/appearanceTendencyRecord.mjs';
+import { familyShadeNames } from '../services/coatColorNaming.mjs';
 import { coatImageUrl } from '../services/coatImageService.mjs';
+import { greyColorNames } from '../services/phenotypeCalculationService.mjs';
 
 const origin = 'http://localhost:3000';
 
@@ -67,6 +70,44 @@ export function birthRecord({ breedGeneticProfile: profile }, phenotype, colorGe
     phenotype,
     rng: seededRng(7),
   });
+}
+
+/** The shade names of one color that this breed comes in. Wild Bay is never one of them. */
+function namesTheBreedHas({ alleleWeights, shadeBias }, color) {
+  if (color === 'Grey') {
+    const turnsGrey = Object.entries(alleleWeights?.G_Gray ?? {}).some(
+      ([pair, weight]) => pair.includes('G') && weight > 0,
+    );
+    return turnsGrey ? [...new Set(greyColorNames)] : [];
+  }
+  return Object.entries(familyShadeNames[color])
+    .filter(([shade]) => shadeBias?.[color]?.[shade] > 0)
+    .flatMap(([, named]) => named)
+    .filter(name => name !== familyShadeNames.Bay.wild);
+}
+
+/**
+ * A breed, a shade a horse of it is born in, and another of its shades that has no picture yet.
+ * Read from the breeds and the picture list as they are now, so that a new painting moves the
+ * example on. Deliberately does not ask the shop's own offer code.
+ *
+ * @param {'Bay'|'Grey'} color
+ */
+export async function unpaintedShade(color) {
+  const breeds = await prisma.breed.findMany({ orderBy: { name: 'asc' } });
+  for (const { name: breedName, breedGeneticProfile } of breeds) {
+    const names = namesTheBreedHas(breedGeneticProfile ?? {}, color);
+    const painted = coatImages[breedName]?.colors ?? {};
+    const wanted = names.find(name => !Object.hasOwn(painted, name));
+    const born = names.find(name => name !== wanted);
+    if (wanted && born) {
+      return { breedName, born, wanted };
+    }
+  }
+  throw new Error(
+    `Every ${color} shade of every seeded breed has a picture, so there is no example left of ` +
+      'a shade refused for having none.',
+  );
 }
 
 /** The balance as the wallet has it: that of the player's newest row. */
