@@ -619,6 +619,35 @@ describe('marketplace all-horses search (Equoria-q4uem.9.1)', () => {
       expect((await search('&find=a&find=b')).status).toBe(400);
       expect((await search(`&find=${'a'.repeat(101)}`)).status).toBe(400);
     });
+
+    // Equoria-aqxv4.2. The price order of both offers is its own database query.
+    it.each([
+      ['all horses', {}],
+      ['all offers by price', { forSale: true, atStud: true, sort: 'priceAsc' }],
+    ])('reads %%, _ and \\ in a name as those characters: %s', async (_label, market) => {
+      const names = ['Ash%Bay', 'Ash_Bay', 'Ash\\Bay'];
+      for (const name of [...names, 'AshBay', 'AshXBay']) {
+        await horse({ label: name, name, breedId: otherBreed.id, ...forSale(500) });
+      }
+      for (const key of ['find', 'name']) {
+        for (const name of names) {
+          const res = await request(app)
+            .get('/api/v1/marketplace/search')
+            .query({ [key]: name, breedId: otherBreed.id, ...market })
+            .set('Authorization', `Bearer ${viewer.token}`);
+          expect([key, name, res.status]).toEqual([key, name, 200]);
+          expect([key, name, res.body.data.horses.map(h => h.name)]).toEqual([key, name, [name]]);
+        }
+      }
+    });
+
+    it.each(['find', 'name'])('refuses a NUL character in %s with a 400', async key => {
+      const res = await request(app)
+        .get(`/api/v1/marketplace/search?${key}=Star%00Rising`)
+        .set('Authorization', `Bearer ${viewer.token}`);
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ success: false, message: `${key} holds a character no name can have` });
+    });
   });
 
   it('pages by keyset cursor without repeating or skipping a horse', async () => {
