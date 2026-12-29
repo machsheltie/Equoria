@@ -612,6 +612,66 @@ describe('both namings give a leopard horse one name, shade and draw (Equoria-ye
         expected.white,
         expected.brindle,
       ]);
+      expect(hidden.patterns.isRoan).toBe(expected.roan);
+    }
+  });
+
+  // T2, malformed: written out by hand, everything that is not exactly two alleles.
+  const malformed = allele => [
+    [allele],
+    [`${allele}/`],
+    [`/${allele}`],
+    [`${allele}/${allele}/${allele.toLowerCase()}`],
+    [`${allele} /${allele}`],
+    [''],
+    [2],
+    [null],
+    [[allele, allele]],
+  ];
+  const classicRoan = { Rn_Roan: 'Rn/rn' };
+
+  it.each(malformed('LP'))('a malformed LP gene counts as none in both: %j', pair => {
+    for (const coat of baseCoats) {
+      for (const others of [{}, classicRoan]) {
+        const genotype = Object.freeze(withLeopardGenes(coat, pair, 'PATN1/patn1', others));
+        const none = withLeopardGenes(coat, 'lp/lp', 'PATN1/patn1', others);
+        const text = JSON.stringify(genotype);
+        for (const rolled of [false, true]) {
+          const [hiddenRng, noneRng, gameRng] = [0, 1, 2].map(() => (rolled ? rollsOf([0.97, 0.5]) : null));
+          const hidden = hiddenPhenotype(genotype, { shadeRng: hiddenRng });
+          const hiddenNone = hiddenPhenotype(none, { shadeRng: noneRng });
+          const game = calculatePhenotype(genotype, null, gameRng);
+          // With no leopard to hide it, a roan shows.
+          const roan = others === classicRoan;
+          expect([game.isAppaloosa, game.isRoan]).toEqual([false, roan]);
+          expect([hidden.patterns.isAppaloosa, hidden.patterns.isRoan]).toEqual([false, roan]);
+          expect(hidden.patterns).toEqual(hiddenNone.patterns);
+          expect(hidden.baseColorName).toBe(hiddenNone.baseColorName);
+          expect(elevenNames).not.toContain(hidden.baseColorName);
+          expect(elevenNames).not.toContain(game.colorName);
+          expect(hiddenRng?.taken).toBe(noneRng?.taken);
+        }
+        expect(JSON.stringify(genotype)).toBe(text);
+      }
+    }
+  });
+
+  it.each(malformed('PATN1'))('a malformed PATN1 gene is not there in both: %j', pair => {
+    for (const coat of baseCoats) {
+      for (const [lp, name] of [
+        ['LP/lp', 'Blanket'],
+        ['LP/LP', 'Snowcap'],
+      ]) {
+        const genotype = Object.freeze(withLeopardGenes(coat, lp, pair, classicRoan));
+        // The middle roll: with PATN1 it gives a Leopard or a Fewspot Leopard.
+        const hidden = hiddenPhenotype(genotype, { shadeRng: () => 0.5 });
+        const game = calculatePhenotype(genotype, null, () => 0.5);
+        expect([hidden.baseColorName, game.colorName]).toEqual([name, name]);
+        expect([hidden.patterns.isAppaloosa, hidden.patterns.isRoan]).toEqual([true, false]);
+        expect([game.isAppaloosa, game.isRoan]).toEqual([true, false]);
+        const [read, gameRead] = [hiddenPhenotype(genotype), calculatePhenotype(genotype)];
+        expect([read.baseColorName, read.shade]).toEqual([gameRead.colorName, gameRead.shade]);
+      }
     }
   });
 });

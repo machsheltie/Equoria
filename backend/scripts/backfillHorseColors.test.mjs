@@ -213,3 +213,39 @@ describe('horses that carry the leopard gene (Equoria-yew2m, plan R3)', () => {
     expect(await horses.read()).toEqual(after);
   }, 60000);
 });
+
+describe('a dry run (Equoria-yew2m, Codex review 1, finding 1)', () => {
+  let horses;
+  beforeAll(async () => {
+    horses = await storeHorses(`yew2mPreview_${Date.now()}`, [
+      { phenotype: null, colorGenotype: twoCopyGenes() },
+      { phenotype: null, colorGenotype: twoCopyGenes() },
+      { phenotype: null, colorGenotype: {} },
+    ]);
+    const [sireId, foalId] = horses.ids;
+    await prisma.horse.update({ where: { id: foalId }, data: { sireId } });
+  }, 60000);
+  afterAll(async () => {
+    expect(await horses?.remove()).toBe(3);
+  });
+
+  it('writes nothing, and names the coats a real run with the same rolls gives', async () => {
+    const before = await horses.read();
+    const family = { horseIds: horses.ids.slice(0, 2), shadeRng: () => 0.94 };
+    const lines = [];
+    const planned = await backfillHorseColors({ ...family, dryRun: true, log: line => lines.push(line) });
+    // The sire's coat is only planned, and its foal already leans by it, as in the real run.
+    const colors = { Snowcap: 1, 'Fewspot Leopard': 1 };
+    expect(planned).toEqual({ found: 2, updated: 2, keptGenotype: 2, skipped: 0, failed: 0, colors });
+    expect(lines.join('\n')).toContain('Would update: 2');
+    expect(await horses.read()).toEqual(before);
+
+    const whole = await backfillHorseColors({ horseIds: horses.ids, dryRun: true, log: () => {} });
+    expect(whole).toMatchObject({ found: 3, updated: 3, keptGenotype: 2, failed: 0 });
+    expect(await horses.read()).toEqual(before);
+
+    expect(await backfillHorseColors({ ...family, log: () => {} })).toEqual(planned);
+    const names = (await horses.read()).map(({ phenotype }) => phenotype?.colorName);
+    expect(names).toEqual(['Snowcap', 'Fewspot Leopard', undefined]);
+  }, 60000);
+});

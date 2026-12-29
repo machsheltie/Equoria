@@ -51,8 +51,6 @@ describe('names picked from the genotype hash (Equoria-mgw17)', () => {
     // LP copy and 16 two, and 85 in 100 have PATN1.
     // Equoria-yew2m, the LP dosage plan Codex approved on 2026-12-29 (D1; it authorises the Snowcap number). Old
     // contract: 70 in 100 of two copies without PATN1. New: 60, as Blanket has for one copy.
-    // Equoria-yew2m, the LP dosage plan Codex approved on 2026-12-29 (D1; it authorises the Snowcap number). Old
-    // contract: 70 in 100 of two copies without PATN1. New: 60, as Blanket has for one copy.
     const share = name => ((names.get(name) ?? 0) / rolls) * 100;
     for (const [name, percent] of [
       ['Leopard', 70 * (0.85 * 0.8 + 0.15 * 0.05)],

@@ -194,6 +194,48 @@ describe('horses with parents', () => {
     await expectKept(born, owner);
   }, 60000);
 
+  it('a foal whose maker hands over no coat rolls is rolled all the same', async () => {
+    const { dam } = await parents('noRolls');
+    const { foal } = await createFoalFromPregnancy({ damId: dam.id, options: { coatRng: null } });
+    expectFamily(await stored(foal.id), lean);
+  }, 60000);
+
+  it('a horse from the horse-creation service with one known parent', async () => {
+    const { sire, dam } = await parents('single');
+    const make = (label, known) =>
+      createHorseFromRequest({ breedId, name: `leopard-${tag}-${label}`, sex: 'Mare', age: 0, ...known }, owner.id);
+    // The known parent counts, the other leans neither way: half of what the sire (1) or the dam (0.3) passes on.
+    for (const [label, known, familyWhite] of [
+      ['sireOnly', { sireId: sire.id }, 0.5],
+      ['damOnly', { damId: dam.id }, 0.15],
+    ]) {
+      const { status, body } = await make(label, known);
+      expect(status).toBe(201);
+      const { phenotype } = await stored(body.data.id);
+      expect([label, phenotype.leopardFamily]).toEqual([
+        label,
+        { version: 1, familyWhite: expect.closeTo(familyWhite, 10) },
+      ]);
+    }
+    // A single parent meets the same rules as two do.
+    const stranger = await account();
+    const theirs = await createLeopardParent({
+      name: `leopard-${tag}-theirs`,
+      sex: 'Stallion',
+      colorName: 'Snowcap',
+      breedId,
+      userId: stranger.id,
+    });
+    for (const [known, status, message] of [
+      [{ sireId: theirs.id }, 404, 'Sire not found'],
+      [{ damId: theirs.id }, 404, 'Dam not found'],
+      [{ sireId: dam.id }, 400, 'Sire must be a stallion'],
+      [{ damId: sire.id }, 400, 'Dam must be a mare'],
+    ]) {
+      expect(await make('refused', known)).toEqual({ status, body: { success: false, message } });
+    }
+  }, 60000);
+
   const withoutCoat = (label, extra) => ({
     name: `leopard-${tag}-${label}`,
     sex: 'Mare',
