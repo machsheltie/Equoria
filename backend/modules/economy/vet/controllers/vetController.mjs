@@ -201,11 +201,7 @@ export async function bookVetAppointment(req, res) {
     // horse is locked and read again before it is changed, so two concurrent
     // clicks cannot buy the same service twice: the loser sees the first one's
     // work and its debit rolls back with the thrown error.
-    // Date-only column: store the Eastern calendar date of the visit.
     const isPanel = service.id === geneticTestingId;
-    const updateData = isPanel
-      ? { colorGeneticsTested: true }
-      : { lastVettedDate: gameCalendarDate(), healthStatus: 'Excellent' };
 
     let updatedHorse;
     let updatedUser;
@@ -256,8 +252,9 @@ export async function bookVetAppointment(req, res) {
           if (!fresh) {
             throw new AlreadyDoneError('missing');
           }
-          // One clock for every rule from here, the update's included. A mare who has
-          // just foaled is retired, whatever else is true of her.
+          // One clock for every rule and date from here, the visit's own included: a booking
+          // that waited past Eastern midnight belongs to the new day. A mare who has just
+          // foaled is retired, whatever else is true of her.
           const now = new Date();
           assertVetSees(fresh, now);
           if (isPanel ? fresh.colorGeneticsTested : isAlreadyVetted(fresh, now)) {
@@ -268,7 +265,10 @@ export async function bookVetAppointment(req, res) {
           }
           const { count } = await tx.horse.updateMany({
             where: { id: horseId, userId, AND: [vetVisibleWhere(now)] },
-            data: updateData,
+            // Date-only column: the Eastern calendar date of the visit.
+            data: isPanel
+              ? { colorGeneticsTested: true }
+              : { lastVettedDate: gameCalendarDate(now), healthStatus: 'Excellent' },
           });
           if (count !== 1) {
             throw new AlreadyDoneError();
@@ -279,7 +279,7 @@ export async function bookVetAppointment(req, res) {
               userId,
               kind: 'colorGeneticsTest',
               horseId,
-              at: new Date(),
+              at: now,
             });
           }
           const horseUpdate = await tx.horse.findUnique({

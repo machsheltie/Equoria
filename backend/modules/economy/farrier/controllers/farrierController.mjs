@@ -145,7 +145,6 @@ export async function shoeHorse(req, res) {
       return res.status(404).json({ success: false, message: 'Horse not found', data: null });
     }
 
-    const now = new Date();
     const stat = pickRandomStat();
 
     let updatedHorse;
@@ -163,6 +162,13 @@ export async function shoeHorse(req, res) {
             description: `Farrier fee, shoeing ${horse.name}`,
             metadata: { horseId },
           });
+          // One clock for every rule and date from here, read once the horse's row is held too:
+          // a shoeing that waited past Eastern midnight belongs to the new day. FOR NO KEY
+          // UPDATE, the lock the write takes anyway, at the same place in the order.
+          await tx.$queryRaw`
+            SELECT "id" FROM "horses"
+            WHERE "id" = ${horseId} AND "userId" = ${userId} FOR NO KEY UPDATE`;
+          const now = new Date();
           // The weekly limit and the age rule: a guarded conditional update. A
           // second concurrent click, a click inside the week or a horse of 21
           // matches no row and rolls the debit back with the thrown error. Both
