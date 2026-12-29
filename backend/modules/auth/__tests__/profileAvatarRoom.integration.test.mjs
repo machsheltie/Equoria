@@ -70,4 +70,28 @@ describe('GET /auth/profile says whether the dressing room is open (Equoria-gjkr
     const after = await prisma.user.findUnique({ where: { id: user.id }, select: { settings: true } });
     expect(after.settings?.bio).toBeUndefined();
   }, 60000);
+
+  it('signed in by cookie: the same change is refused with a wrong token and made with the right one', async () => {
+    const { user, token } = await makePlayer();
+    cleanup.add(() => prisma.user.delete({ where: { id: user.id } }), 'user');
+    const csrf = await fetchCsrf(app, { origin: ORIGIN, extraCookies: `accessToken=${token}` });
+    const save = csrfToken =>
+      request(app)
+        .put('/api/v1/auth/profile')
+        .set('Origin', ORIGIN)
+        .set('Cookie', csrf.cookieHeader)
+        .set('X-CSRF-Token', csrfToken)
+        .send({ bio: 'written with the right token' });
+    const savedBio = async () =>
+      (await prisma.user.findUnique({ where: { id: user.id }, select: { settings: true } })).settings?.bio;
+
+    const refused = await save(`${csrf.csrfToken}wrong`);
+    expect(refused.status).toBe(403);
+    expect(refused.body.code).toBe('invalidCsrfToken');
+    expect(await savedBio()).toBeUndefined();
+
+    const made = await save(csrf.csrfToken);
+    expect(made.status).toBe(200);
+    expect(await savedBio()).toBe('written with the right token');
+  }, 60000);
 });

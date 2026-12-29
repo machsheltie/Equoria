@@ -38,6 +38,11 @@ const collect = (page: Page) => page.getByRole('button', { name: /^Collect [\d,]
 
 async function signIn(page: Page, player: SeededPlayerSession, shown: string) {
   await page.goto('/login');
+  await logIn(page, player, shown);
+}
+
+/** On the login page that is already open. */
+async function logIn(page: Page, player: SeededPlayerSession, shown: string) {
   await page.locator('#email').fill(player.email);
   await page.locator('#password').fill('Password123!');
   await page.getByRole('button', { name: 'Enter', exact: true }).click();
@@ -114,10 +119,27 @@ keptPageTest(
       // to the HTTP proxy as a relative URL. The built game has no Vite socket.
       await context.routeWebSocket(/.*/, () => {});
       const page = await context.newPage();
-      await signIn(page, first, firstCoins);
+
+      // The wizard asks for the catalog only while the profile has not yet said that the
+      // dressing room is shut (Equoria-gjkrh). So she comes to it straight from her log-in,
+      // inside the game, with that profile answer still on its way.
+      const nobody = page.waitForResponse('**/api/v1/auth/profile');
+      await page.goto('/login');
+      expect((await nobody).status()).toBe(401);
+      const profile = connection.holdNextAnswer('/api/v1/auth/profile');
       const catalog = connection.holdNextAnswer('/api/v1/avatar/catalog');
-      await page.goto('/onboarding');
+      await logIn(page, first, firstCoins);
+      await profile.arrived;
+      await page.evaluate(() => {
+        window.history.pushState({}, '', '/onboarding');
+        window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+      });
       await catalog.arrived;
+      // From here the catalog is the only answer the wizard waits for.
+      const hers = page.waitForResponse('**/api/v1/auth/profile');
+      profile.release();
+      const { user } = (await (await hers).json()).data;
+      expect(user).toMatchObject({ id: first.userId, avatarRoomOpen: false });
 
       // Only full Chromium keeps this in-flight page on Back. Playwright's
       // Firefox and WebKit discard it. In those runners retain the wizard by
