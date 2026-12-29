@@ -222,8 +222,9 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
       graced: 0, // Equoria-ypb7d.3: grooms that entered the one-week grace period
       arrearsCollected: 0, // Equoria-bgdfb: owed weeks settled by this pass
       uncollected: 0, // Equoria-2ti1j: grooms whose fee a THROW (not lack of funds) left uncollected
-      released: 0, // Equoria-ypb7d.3: grooms returned to the grooms-for-hire pool
-      terminated: 0, // retained key name; now counts the same as `released`
+      // Always 0 since Q-DESK-1202 A: a payday sends no groom away, only a week's end does.
+      released: 0,
+      terminated: 0,
       totalAmount: 0,
       errors: [],
     };

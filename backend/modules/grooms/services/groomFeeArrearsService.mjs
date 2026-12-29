@@ -48,7 +48,6 @@ import {
   groomFeeUnpaidNotificationType,
   groomReleasedNotificationType,
   enterFeeGraceTx,
-  hasFullUnpaidWeek,
   lockGroomsForPayTx,
   releaseGroomTx,
 } from './groomEngagementService.mjs';
@@ -291,20 +290,27 @@ export async function settleGroomWeekTx(
 /**
  * The owner's manual payday could not take a RUNNING week's pay: mark the groom. It never sends one
  * away (Q-DESK-1202 A): a groom unpaid for an earlier week owes this one as well and stays until the
- * week ends. A second failure in the same week changes nothing and is recorded as
- * `missedGracePeriod`, which is not a debt.
+ * week ends. The week's own rows say whether it is owed already, never the mark: a time-back may
+ * have moved an older week's mark onto it (Equoria-ws6so). A second failure in the same week changes
+ * nothing and is recorded as `missedGracePeriod`, which is not a debt.
  */
 async function applyUnpaidPaydayTx(tx, { groom, userId, payWeekStart, now }) {
   if (!groom.isActive || (await weekIsCoveredTx(tx, groom, userId, payWeekStart))) {
     return nothingDone('covered');
   }
-  const unpaidBefore = hasFullUnpaidWeek(groom.feeUnpaidSince, payWeekStart);
+  const owedAlready = await tx.groomSalaryPayment.findFirst({
+    where: {
+      ...weeklyRows(groom, userId, insideWeek(payWeekStart)),
+      status: { in: [...arrearsOwedStatuses] },
+    },
+    select: { id: true },
+  });
   const notice = await markUnpaidTx(tx, { groom, userId, payWeekStart });
   await recordUnpaidWeekTx(tx, {
     groom,
     userId,
     payWeekStart,
-    status: notice || unpaidBefore ? 'missedInsufficientFunds' : 'missedGracePeriod',
+    status: owedAlready ? 'missedGracePeriod' : 'missedInsufficientFunds',
     now,
   });
   if (!notice) {
