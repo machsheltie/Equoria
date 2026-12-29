@@ -17,8 +17,11 @@
  * could not add them. With the flag, a file breed with no row is inserted with
  * the file's name, default_trait and profile (ON CONFLICT DO NOTHING, so a
  * second run inserts 0). A file breed whose name matches an existing row once
- * accents and case are folded is NOT inserted; it is reported as a near
- * duplicate for a person to resolve.
+ * accents, case and spaces are folded is NOT inserted.
+ *
+ * With or without the flag, every row that is a file breed in another spelling is
+ * reported as a near duplicate, also when the right name has a row too, together
+ * with what a person must do about it. Its profile is not synced.
  *
  * --remove-retired (Equoria-rd1ed, owner ruling q337 2026-11-03: "keep
  * 'Tennessee Walking Horse' and remove the duplicate 'Tennessee Walking'"):
@@ -142,9 +145,24 @@ export async function loadBreedSourceRows(dataDir = defaultBreedDataDir) {
   return rows;
 }
 
-/** Fold a breed name for near-duplicate detection: accents and case removed. */
+// What a breed name may differ in and still be the same breed, besides capitals: accents, every
+// kind of space, and invisible characters. Written so that JavaScript and Postgres both read it.
+const spellingNoise = String.raw`[\u0300-\u036f\u0009-\u000d\u0020\u0085\u00a0\u1680\u180e\u2000-\u200d\u2028\u2029\u202f\u205f\u2060\u3000\ufeff]`;
+const spellingNoisePattern = new RegExp(spellingNoise, 'g');
+
+/** Fold a breed name for near-duplicate detection: accents, case and spaces removed. */
 export function foldBreedName(name) {
-  return name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  return name.normalize('NFD').replace(spellingNoisePattern, '').toLowerCase();
+}
+
+/**
+ * The same rule as a Postgres expression. A migration that compares breed names carries this text
+ * (breedNameSpelling.integration.test.mjs): where the two differ, its printed repair cannot work.
+ *
+ * @param {string} expression - SQL for the name
+ */
+export function foldBreedNameSql(expression) {
+  return `lower(regexp_replace(normalize(${expression}, NFD), '${spellingNoise}', '', 'g'))`;
 }
 
 /**
@@ -166,7 +184,8 @@ export function foldBreedName(name) {
  *   alreadyInSync: number,
  *   missingInDb: string[],    // file breeds with no DB row after this run
  *   inserted: string[],       // inserted (apply) or would insert (dry run)
- *   nearDuplicates: Array<{ file: string, db: string }>, // not inserted: name clash
+ *   nearDuplicates: Array<{ file: string, db: string }>, // DB rows that spell a file breed differently
+ *   nearDuplicateRepairs: string[], // what a person must do about each of them, in the same order
  *   dbWithoutSource: string[] // DB breeds with no file (left untouched)
  * }>}
  */
@@ -180,23 +199,26 @@ export async function syncBreedGeneticProfiles(
   const payload = JSON.stringify(Object.fromEntries(profiles));
   const names = [...profiles.keys()];
 
-  const existing = await db.$queryRawUnsafe(
-    'SELECT name FROM breeds WHERE name = ANY($1::text[])',
-    names,
-  );
-  const existingNames = new Set(existing.map(r => r.name));
-  let missingInDb = names.filter(n => !existingNames.has(n)).sort();
+  const dbRows = await db.$queryRawUnsafe('SELECT id, name FROM breeds ORDER BY id');
+  const existingIds = new Map(dbRows.filter(r => profiles.has(r.name)).map(r => [r.name, r.id]));
+  let missingInDb = names.filter(n => !existingIds.has(n)).sort();
 
   const inserted = [];
-  const nearDuplicates = [];
+  const fileByFold = new Map(names.map(n => [foldBreedName(n), n]));
+  const respelled = dbRows
+    .filter(r => !profiles.has(r.name) && fileByFold.has(foldBreedName(r.name)))
+    .map(r => ({ id: r.id, db: r.name, file: fileByFold.get(foldBreedName(r.name)) }));
+  const nearDuplicates = respelled.map(({ file, db: stored }) => ({ file, db: stored }));
+  const nearDuplicateRepairs = respelled.map(({ id, file }) =>
+    existingIds.has(file)
+      ? `both rows exist: move the horses, breeder standings and shows of row ${id} to row ${existingIds.get(file)}, then delete row ${id}`
+      : `UPDATE "breeds" SET "name" = '${file.replace(/'/g, "''")}' WHERE "id" = ${id};`,
+  );
   if (insertMissing && missingInDb.length > 0) {
-    const allDbNames = (await db.$queryRawUnsafe('SELECT name FROM breeds')).map(r => r.name);
-    const dbByFold = new Map(allDbNames.map(n => [foldBreedName(n), n]));
+    const respelledFiles = new Set(respelled.map(r => r.file));
     const toInsert = [];
     for (const name of missingInDb) {
-      const clash = dbByFold.get(foldBreedName(name));
-      if (clash !== undefined) {
-        nearDuplicates.push({ file: name, db: clash });
+      if (respelledFiles.has(name)) {
         continue;
       }
       const defaultTrait = defaultTraits.get(name);
@@ -250,10 +272,11 @@ export async function syncBreedGeneticProfiles(
     apply,
     sourceCount: profiles.size,
     changed,
-    alreadyInSync: existingNames.size - changed.length,
+    alreadyInSync: existingIds.size - changed.length,
     missingInDb,
     inserted,
     nearDuplicates,
+    nearDuplicateRepairs,
     dbWithoutSource: others.map(r => r.name),
   };
 }
@@ -379,11 +402,13 @@ async function main() {
     if (insertMissing) {
       console.log(`  ${apply ? 'inserted' : 'would insert'}: ${r.inserted.length}`);
       r.inserted.forEach(n => console.log(`    + ${n}`));
-      console.log(
-        `  not inserted, name matches a DB row apart from accents/case: ${r.nearDuplicates.length}`,
-      );
-      r.nearDuplicates.forEach(d => console.log(`    ! file "${d.file}" vs DB "${d.db}"`));
     }
+    console.log(
+      `  DB rows that spell a file breed differently (not synced, no second row inserted): ${r.nearDuplicates.length}`,
+    );
+    r.nearDuplicates.forEach((d, at) =>
+      console.log(`    ! file "${d.file}" vs DB "${d.db}": ${r.nearDuplicateRepairs[at]}`),
+    );
     console.log(
       `  file breeds with no DB row${insertMissing ? '' : ' (not inserted; see --insert-missing)'}: ${r.missingInDb.length}`,
     );

@@ -62,6 +62,7 @@
     "delete_rule": "Postgres information_schema column",
     "data_type": "Postgres information_schema column",
     "is_nullable": "Postgres information_schema column",
+    "regexp_replace": "Postgres function (the breed-name rule shared with the migrations)",
     "migration_name": "Prisma _prisma_migrations column",
     "http_req_duration": "k6 built-in metric",
     "http_req_failed": "k6 built-in metric",

@@ -7,6 +7,9 @@
 -- An absent breed: a new database holds only the breeds that migrations add, and the seed load brings these four later with
 -- the right values, so there is nothing to check. Once any of the four, or the Thoroughbred (it only ever comes from the
 -- seed load), is there, the breeds were loaded, and an absent one is a fault: a lost row, or a name the move did not match.
+-- A name stored in another spelling (accents, capitals, spaces) counts as absent. The seed command refuses to add a second
+-- breed of nearly the same name, so the message names the row and prints its rename, which keeps the id that horses point at.
+-- When the right name and another spelling are both stored, this one passes, and 20261228210000 behind it stops.
 -- Data only; no schema change, no horse row. It reads and writes this one gene, so changes to other genes do not matter to
 -- it. One statement, so it applies whole or not at all.
 
@@ -19,6 +22,7 @@ DECLARE
     "Quarab": {"pairs": ["n/n", "br1/n"], "weights": {"n/n": 0.995, "br1/n": 0.005}}
   }';
   "faults" text;
+  "renames" text;
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM "breeds" WHERE "targets" ? "name" OR "name" = 'Thoroughbred') THEN
     RETURN;
@@ -40,12 +44,38 @@ BEGIN
       OR "breeds"."breedGeneticProfile" #> '{alleleWeights,BR1_Brindle1}' IS DISTINCT FROM "target"."gene" -> 'weights'
     );
 
-  SELECT string_agg("checked"."name" || ': ' || "checked"."fault", '; ' ORDER BY "checked"."name")
-  INTO "faults"
+  -- Two names are the same breed when only accents, capitals or spaces differ. The rule is foldBreedNameSql in
+  -- backend/seed/syncBreedGeneticProfiles.mjs; breedNameSpelling.integration.test.mjs keeps the two alike.
+  WITH "folded" AS (
+    SELECT "names"."id", "names"."name",
+      lower(regexp_replace(normalize("names"."name", NFD), '[\u0300-\u036f\u0009-\u000d\u0020\u0085\u00a0\u1680\u180e\u2000-\u200d\u2028\u2029\u202f\u205f\u2060\u3000\ufeff]', '', 'g')) AS "plain"
+    FROM (
+      SELECT "breeds"."id", "breeds"."name" FROM "breeds"
+      UNION ALL
+      SELECT NULL, "target"."name" FROM jsonb_object_keys("targets") AS "target" ("name")
+    ) AS "names"
+  ),
+  "nearMatches" AS (
+    SELECT "wanted"."name",
+      string_agg(format('row %s is named %L', "stored"."id", "stored"."name"), ' and ' ORDER BY "stored"."id") AS "rows",
+      string_agg(
+        format('UPDATE "breeds" SET "name" = %L WHERE "id" = %s;', "wanted"."name", "stored"."id"),
+        ' ' ORDER BY "stored"."id"
+      ) AS "renames"
+    FROM "folded" AS "wanted"
+    JOIN "folded" AS "stored" ON "stored"."plain" = "wanted"."plain" AND "stored"."id" IS NOT NULL
+    WHERE "wanted"."id" IS NULL
+    GROUP BY "wanted"."name"
+  )
+  SELECT
+    string_agg("checked"."name" || ': ' || "checked"."fault", '; ' ORDER BY "checked"."name"),
+    string_agg("checked"."renames", ' ' ORDER BY "checked"."name")
+  INTO "faults", "renames"
   FROM (
     SELECT "target"."name",
+      CASE WHEN "breeds"."name" IS NULL THEN "nearMatches"."renames" END AS "renames",
       CASE
-        WHEN "breeds"."name" IS NULL THEN 'no breed has this name'
+        WHEN "breeds"."name" IS NULL THEN 'no breed has this name' || coalesce(', but ' || "nearMatches"."rows", '')
         WHEN "breeds"."breedGeneticProfile" IS NULL THEN 'the profile is missing'
         WHEN jsonb_typeof("breeds"."breedGeneticProfile") <> 'object'
           THEN 'the profile is ' || jsonb_typeof("breeds"."breedGeneticProfile") || ', not an object'
@@ -69,10 +99,17 @@ BEGIN
       END AS "fault"
     FROM jsonb_each("targets") AS "target" ("name", "gene")
     LEFT JOIN "breeds" ON "breeds"."name" = "target"."name"
+    LEFT JOIN "nearMatches" ON "nearMatches"."name" = "target"."name"
   ) AS "checked"
   WHERE "checked"."fault" IS NOT NULL;
 
   IF "faults" IS NOT NULL THEN
-    RAISE EXCEPTION 'Stored breeds differ from their seed files. %. To repair: (1) in backend, node seed/syncBreedGeneticProfiles.mjs --apply --insert-missing; (2) in packages/database, npx prisma migrate resolve --rolled-back 20261228150000_breed_gene_move_is_complete; (3) deploy again.', "faults";
+    RAISE EXCEPTION 'Stored breeds differ from their seed files. %. To repair: %(1) in backend, node seed/syncBreedGeneticProfiles.mjs --apply --insert-missing; (2) in packages/database, npx prisma migrate resolve --rolled-back 20261228150000_breed_gene_move_is_complete; (3) deploy again.',
+      "faults",
+      coalesce(
+        'first rename the row that is spelled differently and keep its id, because horses point at it (of two rows for one breed, only the one its horses use): '
+          || "renames" || ' Then ',
+        ''
+      );
   END IF;
 END $$;
