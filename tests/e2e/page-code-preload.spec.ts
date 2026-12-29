@@ -9,10 +9,7 @@
  * and report one that is missing, so the dev server cannot show a fault in that.
  */
 import { test, expect, type Page } from '@playwright/test';
-import { execSync } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
+import { builtGame } from './helpers/builtGame';
 
 const profile = '**/api/v1/auth/profile*';
 
@@ -90,38 +87,7 @@ test.describe('signed out', () => {
 });
 
 test.describe('the built game', () => {
-  // One worker for all of them, so a laptop builds the game once.
-  test.describe.configure({ mode: 'default' });
-
-  let dist = path.resolve('frontend/dist');
-  let ownBuild = '';
-
-  test.beforeAll(() => {
-    test.setTimeout(240_000);
-    // The E2E job has just built this very commit. Elsewhere a dist folder may be old.
-    if (process.env.CI && fs.existsSync(path.join(dist, 'index.html'))) return;
-    dist = ownBuild = fs.mkdtempSync(path.join(os.tmpdir(), 'equoria-built-game-'));
-    execSync(`npx vite build --outDir "${dist}" --emptyOutDir --logLevel error`, {
-      cwd: path.resolve('frontend'),
-      stdio: 'inherit',
-      env: { ...process.env, NODE_ENV: 'production', VITE_API_URL: '' },
-    });
-  });
-  test.afterAll(() => {
-    if (ownBuild) fs.rmSync(ownBuild, { recursive: true, force: true });
-  });
-
-  /** The built files at the game's own address; its API calls still go to the real server. */
-  async function playBuiltGame(page: Page) {
-    await page.route(
-      ({ pathname, port }) => port === '3000' && !pathname.startsWith('/api/'),
-      async (route) => {
-        const file = path.join(dist, decodeURIComponent(new URL(route.request().url()).pathname));
-        const found = fs.existsSync(file) && fs.statSync(file).isFile();
-        await route.fulfill({ path: found ? file : path.join(dist, 'index.html') });
-      }
-    );
-  }
+  const game = builtGame();
 
   const builtPages = [
     {
@@ -151,7 +117,7 @@ test.describe('the built game', () => {
     const stylesheet = new RegExp(`/assets/${css}-[^/]*\\.css$`);
 
     test(`the ${name} page waits for a slow stylesheet`, async ({ page }) => {
-      await playBuiltGame(page);
+      await game.play(page);
       let release = () => {};
       const until = new Promise<void>((resolve) => (release = resolve));
       let held = 0;
@@ -182,7 +148,7 @@ test.describe('the built game', () => {
     test(`the ${name} page without its stylesheet reloads once, then says the stable has been updated`, async ({
       page,
     }) => {
-      await playBuiltGame(page);
+      await game.play(page);
       let asked = 0;
       await page.route(stylesheet, async (route) => {
         asked += 1;

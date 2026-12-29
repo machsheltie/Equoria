@@ -3,8 +3,12 @@
  * (Equoria-f0wo0). The real game in a real browser: only the server's answers are given,
  * and one answer or one file of the game is held back, as a server that has gone quiet
  * would hold it.
+ *
+ * The last part plays the built game: only there is the game's stylesheet a file that
+ * index.html links to, and a browser draws nothing while such a file is still out.
  */
 import { test, expect, type BrowserContext, type Page, type Route } from '@playwright/test';
+import { builtGame } from './helpers/builtGame';
 import { openNavPanel, openRealm } from './helpers/nav';
 import { answersOf, stablePageApp } from './helpers/stablePageApp';
 
@@ -92,7 +96,7 @@ const expectStoppedCard = (page: Page) =>
   expectCard(page, 'This page stopped loading', 'Try again to go on.');
 
 /** Holds back every request for `address` until it is let go. */
-async function hold(page: Page, address: RegExp) {
+async function hold(page: Page, address: RegExp | string) {
   const held: Route[] = [];
   let isHolding = true;
   await page.route(address, (route) => {
@@ -100,6 +104,7 @@ async function hold(page: Page, address: RegExp) {
     else return route.fallback();
   });
   return {
+    count: () => held.length,
     /** Later requests go through; those already held stay held. */
     stop: () => {
       isHolding = false;
@@ -194,6 +199,34 @@ test('a sign-in check that never answers says so, and Try Again asks again', asy
   isQuiet = false;
   await page.getByRole('button', { name: 'Try Again' }).click();
   await expect(stableCard(page)).toBeVisible(longWait);
+});
+
+test('waits that follow on each other are one wait: it says so after 15 seconds in all', async ({
+  page,
+}) => {
+  const given = answers();
+  let answer = () => {};
+  const until = new Promise<void>((resolve) => (answer = resolve));
+  await stablePageApp(page, {
+    ...given,
+    '/auth/profile': async (route) => {
+      await until;
+      return given['/auth/profile'](route);
+    },
+  });
+  await hold(page, pageCode);
+  await page.goto('/', { waitUntil: 'commit' });
+  await expect(page.getByTestId('protected-route-loading')).toBeVisible(longWait);
+  await page.waitForFunction(() => performance.now() > 9_000);
+  await expect(words(page)).toHaveCount(0);
+  // The sign-in check is over and the wait for the page's code goes on.
+  answer();
+  await expect(page.getByRole('status', { name: 'Loading', exact: true })).toBeVisible();
+  await expect(words(page)).toBeVisible(longWait);
+  // Counted from the opening of the page; a wait of its own would end after 24 seconds.
+  const waited = await page.evaluate(() => performance.now());
+  expect(waited).toBeGreaterThan(14_900);
+  expect(waited).toBeLessThan(20_000);
 });
 
 test('a game that never starts still says so, and Try Again starts it', async ({ page }) => {
@@ -337,6 +370,8 @@ for (const { what, width, dialogs, prepare, open } of leftOpen) {
       await page.keyboard.press(key);
       expect(await isOnOldPage(), key).toBe(false);
     }
+    // Nor does a press on the card, which is outside everything left open.
+    await page.getByText('Try again to go on.').click();
     await expect(openDialogs).toHaveCount(dialogs);
     await expect(stableCard(page)).toBeHidden();
 
@@ -358,3 +393,115 @@ for (const { what, width, dialogs, prepare, open } of leftOpen) {
     await expect(menu).toBeHidden();
   });
 }
+
+test.describe('the built game', () => {
+  const game = builtGame();
+
+  /** The built game under the headers the real server sends with everything. */
+  async function playUnderLiveHeaders(page: Page) {
+    const sent = (await page.request.get('/api/v1/auth/csrf-token')).headers();
+    expect(sent['content-security-policy']).toContain("script-src 'self';");
+    const names = [
+      'content-security-policy',
+      'cross-origin-embedder-policy',
+      'cross-origin-opener-policy',
+      'cross-origin-resource-policy',
+      'referrer-policy',
+      'x-content-type-options',
+    ];
+    const refused: string[] = [];
+    page.on('console', (message) => {
+      if (/content security policy|integrity/i.test(message.text())) refused.push(message.text());
+    });
+    await game.play(page, Object.fromEntries(names.map((name) => [name, sent[name]])));
+    await stablePageApp(page, answers());
+    return refused;
+  }
+
+  /** The browser has really drawn words; an element can count as visible before that. */
+  const hasDrawnWords = (page: Page) =>
+    page.evaluate(() => performance.getEntriesByName('first-contentful-paint').length === 1);
+
+  for (const file of ['stylesheet', 'script'] as const) {
+    for (const ending of ['it comes after all', 'Try Again'] as const) {
+      test(`the main ${file} never comes: it says so, then ${ending} starts the game`, async ({
+        page,
+      }) => {
+        const refused = await playUnderLiveHeaders(page);
+        const main = await hold(page, `**${game.mainFiles()[file]}`);
+        await page.goto('/', { waitUntil: 'commit' });
+        await expectSlowCard(page);
+        expect(await hasDrawnWords(page)).toBe(true);
+        expect(main.count()).toBe(1);
+        if (ending === 'Try Again') {
+          main.stop();
+          await page.getByRole('link', { name: 'Try Again' }).click();
+        } else {
+          await main.release();
+        }
+        await expect(stableCard(page)).toBeVisible(longWait);
+        await expect(page.locator('.wait-card')).toHaveCount(0);
+        expect(refused).toEqual([]);
+      });
+    }
+  }
+
+  test('the main stylesheet is missing: the card, never the game without its looks', async ({
+    page,
+  }) => {
+    await playUnderLiveHeaders(page);
+    await page.route(`**${game.mainFiles().stylesheet}`, (route) =>
+      route.fulfill({ status: 404, contentType: 'text/plain', body: 'gone' })
+    );
+    await page.goto('/', { waitUntil: 'commit' });
+    await expectSlowCard(page);
+    await expect(stableCard(page)).toHaveCount(0);
+  });
+
+  test('until the main stylesheet is here there is only the night sky, and the game starts in its looks', async ({
+    page,
+  }) => {
+    const refused = await playUnderLiveHeaders(page);
+    const { stylesheet, script } = game.mainFiles();
+    const browser = await page.context().newCDPSession(page);
+    await browser.send('Network.enable');
+    let priority = '';
+    browser.on('Network.requestWillBeSent', ({ request }) => {
+      if (request.url.endsWith(stylesheet)) priority = request.initialPriority;
+    });
+    // Looked at as React puts the game in place of what index.html holds, before it is drawn.
+    await page.addInitScript(() => {
+      const seen = ((window as unknown as { startedWith: string[] }).startedWith = [] as string[]);
+      let wasThere = false;
+      new MutationObserver(() => {
+        const isThere = document.querySelector('#root > .wait-screen--boot') !== null;
+        if (wasThere && !isThere) seen.push(getComputedStyle(document.body).backgroundImage);
+        wasThere = isThere;
+      }).observe(document, { childList: true, subtree: true });
+    });
+    const main = await hold(page, `**${stylesheet}`);
+    const scriptCame = page.waitForResponse((response) => response.url().endsWith(script));
+    await page.goto('/', { waitUntil: 'commit' });
+    await scriptCame;
+    await page.waitForTimeout(2000); // time enough to start without it
+    expect(main.count()).toBe(1);
+    const boot = page.locator('#root > .wait-screen--boot');
+    await expect(boot).toBeVisible();
+    await expect(boot).toHaveCSS('background-image', /linear-gradient\(.*rgb\(10, 14, 26\)/);
+    await expect(page.locator('.wait-card')).toBeHidden();
+    await main.release();
+    await expect(stableCard(page)).toBeVisible(longWait);
+    const startedWith = await page.evaluate(
+      () => (window as unknown as { startedWith: string[] }).startedWith
+    );
+    expect(startedWith).toEqual([expect.stringContaining('linear-gradient')]);
+    // Asked for as early as before, and still ahead of each page's own styles.
+    expect(['High', 'VeryHigh']).toContain(priority);
+    const order = await page.evaluate(() =>
+      [...document.styleSheets].flatMap(({ href }) => (href ? [new URL(href).pathname] : []))
+    );
+    expect(order[0]).toBe(stylesheet);
+    expect(order.length).toBeGreaterThan(1);
+    expect(refused).toEqual([]);
+  });
+});
