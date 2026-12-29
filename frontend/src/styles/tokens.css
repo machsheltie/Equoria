@@ -1200,3 +1200,132 @@
   --championship-rake: rgba(245, 230, 163, 0.16);
   --championship-tuft: #0d2629;
 }
+
+/* ─────────────────────────────────────────────────────────────────────────── */
+/*  THE LEADERBOARDS' SHOW GROUND (Equoria-yaagy; Q-DESK-1249)                 */
+/*  Wood, brass, ribbon and straw of the hanging signs, the winners' stand     */
+/*  and the rosettes. Used by components/leaderboard/standings.css.            */
+/* ─────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  /* Figures in the face of the approved pictures. DESIGN.md gives scores to
+     Proda Sans: to change them all, change this one line. */
+  --standings-figure-font: var(--font-mono);
+
+  /* Words */
+  --standings-ink: #24150a; /* on brass */
+  --standings-cream: #f6ead0; /* on wood */
+  --standings-cream-quiet: #c9bda2;
+  --standings-sign-words: #d6c4a0;
+
+  /* Wood: the grain is multiplied over a plain color */
+  --standings-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='g' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.005 0.13' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1'/%3E%3CfeColorMatrix values='0 0 0 2.6 -.55 0 0 0 2.6 -.55 0 0 0 2.6 -.55 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='480' height='480' filter='url(%23g)'/%3E%3C/svg%3E");
+  --standings-wood-edge: #6e5427;
+  --standings-wood-dark: #1c1009;
+  --standings-wood-shadow: #1b0f08;
+  --standings-wood-panel: rgba(20, 11, 6, 0.93);
+  --standings-sign: linear-gradient(#4a2f1c, #2b1a10);
+  --standings-sign-lit: linear-gradient(#73481f, #452712);
+  --standings-plinth: linear-gradient(#53331d, #1f120a);
+  --standings-rail: linear-gradient(#3c2515, #1d1109);
+  --standings-front:
+    linear-gradient(90deg, #3a2414 26px, #0b0502 26px 27px, transparent 27px),
+    linear-gradient(270deg, #3a2414 26px, #0b0502 26px 27px, transparent 27px),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 37px,
+      #0b0502 37px 39.5px,
+      rgba(201, 151, 92, 0.22) 39.5px 40.3px
+    ),
+    linear-gradient(#2c1b10, #130a05);
+
+  /* The platform's planks and straw */
+  --standings-deck-back: #2a1b12;
+  --standings-deck-middle: #5a3a20;
+  --standings-deck-front: #83582e;
+  --standings-deck-seam: #140a04;
+  --standings-deck-seam-lit: rgba(217, 166, 106, 0.28);
+  --standings-deck-moon: rgba(201, 216, 255, 0.45);
+  --standings-deck-edge: #e8cf7e;
+  --standings-straw-1: #f3e19c;
+  --standings-straw-2: #dcb85c;
+  --standings-straw-3: #b99040;
+  --standings-straw-4: #fbf0bc;
+  --standings-straw-5: #8f6c28;
+  --standings-straw-bed: rgba(155, 120, 47, 0.55);
+
+  /* Brass */
+  --standings-chain: repeating-linear-gradient(
+    180deg,
+    #d9bd66 0 5px,
+    #6d5a26 5px 7px,
+    transparent 7px 9px
+  );
+  --standings-brass-rail:
+    radial-gradient(ellipse 44% 90% at 50% 0, rgba(30, 14, 0, 0.6), transparent 100%),
+    linear-gradient(#f0da8e, #b59440 45%, #6f5a24);
+  --standings-brass-plaque: linear-gradient(
+    105deg,
+    #b8974a,
+    #efd98f 30%,
+    #cdae58 55%,
+    #ecd488 78%,
+    #a8883c
+  );
+  --standings-brass-groove: rgba(80, 55, 10, 0.45);
+  --standings-plate: linear-gradient(#3b2a17, #221509);
+  --standings-plate-pressed: linear-gradient(#a98a3a, #e6cd7d 45%, #c8a84e);
+  --standings-plate-shadow: inset 0 1px 0 rgba(255, 235, 170, 0.28), 0 2px 3px rgba(0, 0, 0, 0.6);
+  --standings-plate-shadow-pressed:
+    inset 0 3px 6px rgba(50, 30, 0, 0.65), inset 0 -1px 0 rgba(255, 250, 210, 0.7);
+  --standings-brass-choice: linear-gradient(#e6cd7d, #c8a84e);
+  --standings-choice-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' stroke='%2324150a' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+
+  /* Light and shadow */
+  --standings-emblem: radial-gradient(circle at 50% 38%, #3b5488, #101a36 75%);
+  --standings-sign-shadow:
+    inset 0 0 0 3px #1c1009, inset 0 0 0 4px rgba(200, 168, 78, 0.45),
+    0 8px 18px rgba(2, 5, 14, 0.75);
+  --standings-sign-shadow-lit:
+    inset 0 0 0 3px #1c1009, inset 0 0 0 4px #c8a84e, 0 0 26px 4px rgba(255, 186, 73, 0.5),
+    0 8px 18px rgba(2, 5, 14, 0.75);
+  --standings-shadow-small: rgba(0, 0, 0, 0.6);
+  --standings-shadow-plinth: 0 10px 18px rgba(0, 0, 0, 0.65);
+  --standings-lantern: 0 0 0 2px #f5e6a3, 0 0 30px 8px rgba(255, 180, 70, 0.6);
+  --standings-moonlight: radial-gradient(
+    ellipse at 50% 55%,
+    rgba(190, 210, 255, 0.3),
+    rgba(160, 185, 255, 0.11) 45%,
+    transparent 70%
+  );
+  --standings-moon-rim: drop-shadow(0 10px 7px rgba(0, 0, 0, 0.55))
+    drop-shadow(0 0 1px rgba(214, 228, 255, 0.8)) drop-shadow(0 0 10px rgba(150, 180, 255, 0.28));
+  --standings-lamp-rim: drop-shadow(0 0 2px rgba(255, 225, 170, 0.85))
+    drop-shadow(0 0 14px rgba(255, 190, 100, 0.55));
+  --standings-floor-light:
+    radial-gradient(ellipse 50% 6px at 50% 19px, rgba(5, 2, 0, 0.85) 60%, transparent),
+    radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255, 196, 106, 0.55), transparent);
+
+  /* Ribbon: its lit side, the satin, its shaded side, and the words on it */
+  --standings-you: #8e2431;
+  --standings-gold-lit: #fdf0b0;
+  --standings-gold-satin: #c8a84e;
+  --standings-gold-shade: #7a6228;
+  --standings-gold-words: #3a2a08;
+  --standings-silver-lit: #f7fafd;
+  --standings-silver-satin: #bcc6d3;
+  --standings-silver-shade: #6f7a88;
+  --standings-silver-words: #1d2733;
+  --standings-bronze-lit: #f6c79a;
+  --standings-bronze-satin: #c4763f;
+  --standings-bronze-shade: #74421f;
+  --standings-bronze-words: #2f1606;
+  --standings-navy-lit: #6f8fd0;
+  --standings-navy-satin: #2b4784;
+  --standings-navy-shade: #16264c;
+  --standings-plum-lit: #b98ac4;
+  --standings-plum-satin: #6a3a78;
+  --standings-plum-shade: #38183f;
+  --standings-rosette-star: #fff6d0;
+  --standings-hook-edge: #6d5720;
+}

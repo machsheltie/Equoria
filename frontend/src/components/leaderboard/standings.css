@@ -1,0 +1,681 @@
+/*
+ * The hanging signs, the winners' stand and the rosettes of the Leaderboards
+ * (Equoria-yaagy.3; Stacey's approved pictures, Q-DESK-1249), arranged for a phone.
+ * standingsLayouts.css arranges them for other widths.
+ *
+ * Every part measures itself, not the window, and in rem: larger text gives the
+ * narrow arrangement in good time. Ornament keeps its size in pixels.
+ */
+
+/* ---------- a drawn rosette ---------- */
+
+.standings-rosette {
+  display: block;
+  flex: none;
+  width: 42px;
+  height: auto;
+}
+
+.standings-rosette--gold {
+  --rosette-lit: var(--standings-gold-lit);
+  --rosette-satin: var(--standings-gold-satin);
+  --rosette-shade: var(--standings-gold-shade);
+  --rosette-words: var(--standings-gold-words);
+}
+
+.standings-rosette--silver {
+  --rosette-lit: var(--standings-silver-lit);
+  --rosette-satin: var(--standings-silver-satin);
+  --rosette-shade: var(--standings-silver-shade);
+  --rosette-words: var(--standings-silver-words);
+}
+
+.standings-rosette--bronze {
+  --rosette-lit: var(--standings-bronze-lit);
+  --rosette-satin: var(--standings-bronze-satin);
+  --rosette-shade: var(--standings-bronze-shade);
+  --rosette-words: var(--standings-bronze-words);
+}
+
+.standings-rosette--navy {
+  --rosette-lit: var(--standings-navy-lit);
+  --rosette-satin: var(--standings-navy-satin);
+  --rosette-shade: var(--standings-navy-shade);
+}
+
+.standings-rosette--plum {
+  --rosette-lit: var(--standings-plum-lit);
+  --rosette-satin: var(--standings-plum-satin);
+  --rosette-shade: var(--standings-plum-shade);
+}
+
+.standings-rosette--gold,
+.standings-rosette--silver,
+.standings-rosette--bronze {
+  --rosette-middle-lit: var(--rosette-lit);
+  --rosette-middle: var(--rosette-satin);
+  --rosette-stitches: var(--rosette-shade);
+}
+
+.standings-rosette--navy,
+.standings-rosette--plum {
+  --rosette-middle-lit: var(--rosette-satin);
+  --rosette-middle: var(--rosette-shade);
+  --rosette-stitches: var(--gold-primary);
+  --rosette-words: var(--gold-bright);
+}
+
+.standings-rosette__tail {
+  stroke: var(--rosette-shade);
+}
+
+.standings-rosette__fold {
+  fill: none;
+  stroke: var(--rosette-lit);
+  stroke-width: 2.5;
+  opacity: 0.55;
+}
+
+.standings-rosette__gap {
+  fill: var(--rosette-shade);
+  opacity: 0.65;
+}
+
+.standings-rosette__middle {
+  stroke: var(--gold-primary);
+  stroke-width: 3;
+}
+
+.standings-rosette__stitches {
+  fill: none;
+  stroke: var(--rosette-stitches);
+  stroke-dasharray: 2 2.4;
+}
+
+.standings-rosette__star {
+  fill: var(--standings-rosette-star);
+}
+
+.standings-rosette__text {
+  fill: var(--rosette-words);
+  font: 600 17px var(--standings-figure-font);
+}
+
+/* ---------- brass plates, pressed in when chosen ---------- */
+
+.brass-plate {
+  min-width: 66px;
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 1px solid var(--gold-dim);
+  border-radius: 5px;
+  background: var(--standings-plate);
+  box-shadow: var(--standings-plate-shadow);
+  color: var(--gold-light);
+  font: 700 0.8125rem var(--font-body);
+  white-space: nowrap;
+}
+
+.brass-plate:hover {
+  border-color: var(--gold-bright);
+}
+
+.brass-plate[aria-pressed='true'] {
+  border-color: var(--gold-bright);
+  background: var(--standings-plate-pressed);
+  box-shadow: var(--standings-plate-shadow-pressed);
+  color: var(--standings-ink);
+}
+
+/* ---------- the hanging signs ---------- */
+
+.board-signs {
+  container: boardSigns / inline-size;
+}
+
+.board-signs__row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 0 2px;
+}
+
+.board-sign {
+  position: relative;
+  min-width: 0;
+  padding: 12px 0 0;
+  text-align: center;
+}
+
+/* The chains it hangs from */
+.board-sign::before,
+.board-sign::after {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 14px;
+  width: 5px;
+  height: 18px;
+  border-radius: 3px;
+  background: var(--standings-chain);
+  content: '';
+}
+
+.board-sign::after {
+  right: 14px;
+  left: auto;
+}
+
+.board-sign__face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 76px;
+  padding: 6px 4px;
+  border: 2px solid var(--standings-wood-edge);
+  border-radius: 18px 18px 8px 8px;
+  background: var(--standings-grain), var(--standings-sign);
+  background-blend-mode: multiply;
+  box-shadow: var(--standings-sign-shadow);
+}
+
+.board-sign__emblem {
+  display: grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  width: 42px;
+  height: 42px;
+  border: 2px solid var(--gold-primary);
+  border-radius: 50%;
+  background: var(--standings-emblem);
+  box-shadow: 0 0 0 2px var(--standings-wood-dark);
+}
+
+.board-sign__emblem img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.board-sign__name {
+  max-width: 100%;
+  color: var(--standings-sign-words);
+  font: 700 0.8125rem/1.15 var(--font-body);
+  overflow-wrap: anywhere;
+}
+
+.board-sign:hover .board-sign__face {
+  border-color: var(--gold-primary);
+}
+
+.board-sign[aria-selected='true'] .board-sign__face {
+  border-color: var(--gold-bright);
+  background: var(--standings-grain), var(--standings-sign-lit);
+  background-blend-mode: multiply;
+  box-shadow: var(--standings-sign-shadow-lit);
+}
+
+.board-sign[aria-selected='true'] .board-sign__name {
+  color: var(--gold-bright);
+  text-shadow: 0 1px 3px var(--standings-shadow-small);
+}
+
+.board-sign:focus-visible {
+  outline: none;
+}
+
+.board-sign:focus-visible .board-sign__face {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.board-plates {
+  display: flex;
+  justify-content: center;
+  width: fit-content;
+  max-width: 100%;
+  margin: 5px auto 0;
+  padding: 5px 8px;
+  border: 1px solid var(--standings-wood-edge);
+  border-radius: 4px 4px 14px 14px;
+  background: var(--standings-wood-panel);
+  box-shadow: 0 6px 12px var(--standings-shadow-small);
+}
+
+.board-plates__group {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.board-discipline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.board-discipline img {
+  width: 52px;
+  height: 52px;
+  margin-block: -6px;
+  object-fit: contain;
+}
+
+.board-discipline select.board-discipline__choice {
+  width: auto;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 3px 28px 3px 12px;
+  border-color: var(--gold-bright);
+  border-radius: 5px;
+  background-color: var(--gold-primary);
+  color: var(--standings-ink);
+  font: 700 0.875rem var(--font-body);
+}
+
+.board-discipline select.board-discipline__choice:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+/* ---------- the winners' stand ---------- */
+
+.winners-stand {
+  container: winnersStand / inline-size;
+  overflow-x: clip;
+}
+
+/*
+ * One grid holds the platforms and the places, so a platform lies under its own row
+ * without any measuring. On a phone first has a row, second and third share the next.
+ */
+.winners-stand__ground {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 38px 8px;
+  align-items: end;
+  padding: 0 8px 22px;
+}
+
+.winners-stand__places {
+  display: contents;
+  list-style: none;
+}
+
+.stand-platform {
+  display: block;
+  grid-column: 1 / -1;
+  align-self: end;
+  width: calc(100% + 16px);
+  max-width: none;
+  height: 56px;
+  margin: 0 -8px -22px;
+  filter: drop-shadow(0 8px 5px var(--standings-shadow-small));
+}
+
+.stand-platform--row-1 {
+  grid-row: 1;
+}
+
+.stand-platform--row-2 {
+  grid-row: 2;
+}
+
+.stand-platform--wide,
+.stand-platform--row-3 {
+  display: none;
+}
+
+.stand-platform path {
+  vector-effect: non-scaling-stroke;
+}
+
+.stand-platform__seam,
+.stand-platform__seam-light,
+.stand-platform__back,
+.stand-platform__edge {
+  fill: none;
+}
+
+.stand-platform__seam {
+  stroke: var(--standings-deck-seam);
+  stroke-width: 2;
+  opacity: 0.85;
+}
+
+.stand-platform__seam-light {
+  stroke: var(--standings-deck-seam-lit);
+}
+
+.stand-platform__back {
+  stroke: var(--standings-deck-moon);
+}
+
+.stand-platform__edge {
+  stroke: var(--standings-deck-edge);
+  stroke-width: 2;
+}
+
+.standings-straw {
+  fill: none;
+  stroke-linecap: round;
+  stroke-width: 1.2;
+}
+
+.standings-straw--1 {
+  stroke: var(--standings-straw-1);
+}
+
+.standings-straw--2 {
+  stroke: var(--standings-straw-2);
+}
+
+.standings-straw--3 {
+  stroke: var(--standings-straw-3);
+}
+
+.standings-straw--4 {
+  stroke: var(--standings-straw-4);
+}
+
+.standings-straw--5 {
+  stroke: var(--standings-straw-5);
+}
+
+.stand-tuft {
+  position: absolute;
+  bottom: -10px;
+  left: -12px;
+  width: 68px;
+  height: 20px;
+  pointer-events: none;
+}
+
+.stand-tuft--right {
+  right: -12px;
+  left: auto;
+  transform: scaleX(-1);
+}
+
+.stand-tuft__bed {
+  fill: var(--standings-straw-bed);
+}
+
+.stand-winner {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.stand-winner--1 {
+  grid-row: 1;
+  grid-column: 1 / -1;
+}
+
+.stand-winner--2 {
+  grid-row: 2;
+  grid-column: 1;
+}
+
+.stand-winner--3 {
+  grid-row: 2;
+  grid-column: 2;
+}
+
+/* Lantern light on the planks, and the plinth's own shadow */
+.stand-winner::after {
+  position: absolute;
+  z-index: -1;
+  right: -4px;
+  bottom: -18px;
+  left: -4px;
+  height: 36px;
+  background: var(--standings-floor-light);
+  content: '';
+  pointer-events: none;
+}
+
+.stand-winner__body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  color: inherit;
+  text-align: center;
+}
+
+.stand-winner__glow {
+  position: absolute;
+  inset: 8% 0 50px;
+  background: var(--standings-moonlight);
+  pointer-events: none;
+}
+
+.stand-winner img {
+  display: block;
+  height: auto;
+}
+
+/* Hooves rest on the brass; the pictures end six clear pixels under them. */
+.stand-winner__horse {
+  position: relative;
+  z-index: 3;
+  width: 92%;
+  margin-bottom: -4px;
+  filter: var(--standings-moon-rim);
+}
+
+.stand-winner--1 .stand-winner__horse {
+  width: 55%;
+}
+
+.stand-winner__horse img {
+  width: 100%;
+  max-width: none;
+}
+
+.stand-winner__unpainted {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  margin-bottom: 26px;
+}
+
+.stand-winner__unpainted img {
+  width: 150px;
+  max-width: 70%;
+  filter: var(--standings-lamp-rim);
+}
+
+.stand-winner__unpainted span {
+  padding: 2px 10px;
+  border: 1px solid var(--standings-wood-edge);
+  border-radius: 6px;
+  background: var(--standings-wood-panel);
+  color: var(--standings-cream);
+  font: 600 0.75rem var(--font-body);
+}
+
+.stand-winner__waiting {
+  position: relative;
+  z-index: 1;
+  width: 34%;
+  margin-bottom: 28px;
+}
+
+.stand-winner__waiting img {
+  width: 100%;
+  filter: drop-shadow(0 8px 10px var(--standings-shadow-small));
+}
+
+/* The small rosette pinned to a plinth's brass */
+.stand-winner__medal {
+  position: relative;
+  z-index: 5;
+  width: 100%;
+  height: 0;
+}
+
+.stand-winner__medal .standings-rosette {
+  position: absolute;
+  top: -24px;
+  left: 50%;
+  width: 34px;
+  filter: drop-shadow(0 3px 3px var(--standings-shadow-small));
+  transform: translateX(-50%);
+}
+
+/* Players and clubs: the prize is the picture */
+.stand-winner__prize {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  margin-bottom: -2px;
+  filter: drop-shadow(0 10px 10px var(--standings-shadow-small));
+}
+
+.stand-winner__prize .standings-rosette {
+  width: 84px;
+}
+
+.stand-winner--1 .stand-winner__prize img {
+  width: 34%;
+  margin-bottom: -26px;
+}
+
+.stand-winner--1 .stand-winner__prize .standings-rosette {
+  position: absolute;
+  right: 6px;
+  bottom: -6px;
+  width: 74px;
+}
+
+.stand-plinth {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  min-height: 96px;
+  padding: 17px 4px 4px;
+  border: 1px solid var(--standings-wood-edge);
+  border-radius: 4px;
+  background: var(--standings-grain), var(--standings-plinth);
+  background-blend-mode: multiply;
+  box-shadow: var(--standings-shadow-plinth);
+}
+
+.stand-winner--1 .stand-plinth {
+  width: 86%;
+  min-height: 80px;
+}
+
+/* Its brass top */
+.stand-plinth::before {
+  position: absolute;
+  top: -5px;
+  right: -2px;
+  left: -2px;
+  height: 9px;
+  border-radius: 4px;
+  background: var(--standings-brass-rail);
+  box-shadow: 0 3px 4px var(--standings-shadow-small);
+  content: '';
+}
+
+.stand-winner--you .stand-plinth {
+  box-shadow: var(--standings-lantern);
+}
+
+button.stand-winner__body:hover .stand-plinth {
+  border-color: var(--gold-bright);
+}
+
+.stand-winner__body:focus-visible {
+  outline: none;
+}
+
+.stand-winner__body:focus-visible .stand-plinth {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 4px;
+}
+
+.standings-you {
+  display: inline-block;
+  padding: 2px 11px 3px 9px;
+  background: var(--standings-you);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 50%, 100% 100%, 0 100%);
+  color: var(--standings-cream);
+  font: 700 0.6875rem/1.2 var(--font-body);
+  white-space: nowrap;
+}
+
+.stand-plinth .standings-you {
+  position: absolute;
+  z-index: 6;
+  top: -9px;
+  right: -2px;
+}
+
+.stand-plaque {
+  position: relative;
+  display: block;
+  padding: 3px 4px 4px;
+  border: 1px solid var(--gold-bright);
+  background: var(--standings-brass-plaque);
+  box-shadow: inset 0 0 0 2px var(--standings-brass-groove);
+  clip-path: polygon(
+    8px 0,
+    calc(100% - 8px) 0,
+    100% 8px,
+    100% calc(100% - 8px),
+    calc(100% - 8px) 100%,
+    8px 100%,
+    0 calc(100% - 8px),
+    0 8px
+  );
+  color: var(--standings-ink);
+}
+
+.stand-plaque > span {
+  display: block;
+}
+
+.stand-plaque__name {
+  font: 400 0.9375rem/1.15 var(--font-entity);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.stand-plaque__about {
+  font: 600 0.6875rem/1.3 var(--font-body);
+  overflow-wrap: anywhere;
+}
+
+.stand-plaque__figure {
+  font: 600 0.875rem/1.3 var(--standings-figure-font);
+}
+
+.stand-plaque__backing {
+  font: 400 0.625rem/1.3 var(--standings-figure-font);
+}
+
+/* ---------- the boarded front under the platform ---------- */
+
+.platform-front {
+  background: var(--standings-front);
+}
