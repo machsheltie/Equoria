@@ -211,8 +211,8 @@ const signedIn = () => ({
 });
 
 /** His owner's own request, its CSRF pair fetched now: `post` lists him, `delete` takes him off. */
-async function prepareStudChange(method, horseId, body) {
-  const csrf = await fetchCsrf(app, { origin: ORIGIN, extraCookies: cookiesFor(signedIn()) });
+async function prepareStudChange(method, horseId, body, who = signedIn()) {
+  const csrf = await fetchCsrf(app, { origin: ORIGIN, extraCookies: cookiesFor(who) });
   const agent = request(app);
   return () =>
     agent[method](`/api/v1/horses/${horseId}/stud-listing`)
@@ -222,8 +222,8 @@ async function prepareStudChange(method, horseId, body) {
       .send(body);
 }
 
-async function changeStud(method, horseId, body) {
-  const res = await (await prepareStudChange(method, horseId, body))();
+async function changeStud(method, horseId, body, who) {
+  const res = await (await prepareStudChange(method, horseId, body, who))();
   expect([res.status, res.body.message]).toEqual([200, expect.stringContaining('listed')]);
 }
 
@@ -596,5 +596,132 @@ describe('undo never overrides what his owner decided since (Equoria-bo6o4)', ()
     expect([unlisted.status, undone.status]).toEqual([200, 200]);
     expect(await reload(stallion.id)).toMatchObject({ age: 5, sex: 'Stallion', ...offStud });
     expect(undone.body.data.reverseSummary.skippedRows['Horse.studStatus']).toEqual([String(stallion.id)]);
+  }, 120_000);
+});
+
+/**
+ * The buyer never gets the seller's listing and a listing of the buyer's own is his to get back,
+ * whichever of the sale and the time-back began first. Each order is forced by a row another
+ * connection holds; the purchase is the real route throughout.
+ *
+ * Undo compares two dates, each written while its transaction holds the horse. A sale's is not the
+ * start of its transaction, as the column's own default would be: Prisma fills it in when the row
+ * is written, after the purchase has taken the horse. Dated at the start, the first two fail.
+ */
+describe('a sale that meets the time-back itself (Equoria-mcazm)', () => {
+  const price = 400;
+  const listedForSale = () =>
+    horse('Stallion', 35, { studStatus: 'At Public Stud', studFee: fee, forSale: true, salePrice: price });
+  const buy = stallion => Promise.resolve(post(`/api/v1/marketplace/buy/${stallion.id}`, mareOwner, { price }));
+
+  /** Undo, and what must be so when the listing the time-back ended was the seller's. */
+  async function undoLeavesHimOffStud(applied, stallion) {
+    expect(await reload(stallion.id)).toMatchObject({ age: 1, ...offStud, userId: mareOwner.id });
+    const summary = await undo(applied.id);
+    expect(await reload(stallion.id)).toEqual({
+      dateOfBirth: stallion.dateOfBirth,
+      age: 5,
+      sex: 'Stallion',
+      ...offStud,
+      userId: mareOwner.id,
+    });
+    expect(summary.skippedRows['Horse.studStatus']).toEqual([String(stallion.id)]);
+  }
+
+  beforeEach(() => prisma.user.update({ where: { id: mareOwner.id }, data: { money: 1000 } }));
+
+  it('a purchase that waited for the horse while time was given back', async () => {
+    const stallion = await listedForSale();
+    const other = await horse('Mare', 70);
+    const session = await prisma.trainingLog.create({
+      data: { horseId: other.id, discipline: 'Dressage', trainedAt: new Date(now - 40 * day) },
+    });
+    const sendApply = await prepareApply();
+    const ownPids = await appPoolSessionPids(prisma);
+    // The time-back moves training sessions once it holds the horses, so it stops here with him.
+    const barrier = await holdLock(
+      barrierClient,
+      tx => tx.$queryRaw`SELECT "id" FROM "training_logs" WHERE "id" = ${session.id} FOR UPDATE`,
+    );
+    let applying;
+    let buying;
+    try {
+      applying = Promise.resolve(sendApply());
+      await waitForBlockedSessions(barrierClient, barrier.pid, 1, 15_000, { among: ownPids });
+      buying = buy(stallion);
+      await waitForBlockedSessions(barrierClient, barrier.pid, 2, 15_000, { among: ownPids });
+    } finally {
+      await barrier.release();
+    }
+    const [applied, bought] = await Promise.all([applying, buying]);
+    expect([applied.status, bought.status]).toEqual([200, 200]);
+
+    await undoLeavesHimOffStud(applied.body.data, stallion);
+  }, 120_000);
+
+  it('a purchase that began before the time-back and finished after it', async () => {
+    const stallion = await listedForSale();
+    const ownPids = await appPoolSessionPids(prisma);
+    // The purchase has read the listing and waits to pay the seller. The row is held as another
+    // payment holds it (NO KEY): the time-back's writes to his horse still look the seller up.
+    const barrier = await holdLock(
+      barrierClient,
+      tx => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${player.id} FOR NO KEY UPDATE`,
+    );
+    let buying;
+    let applied;
+    try {
+      buying = buy(stallion);
+      await waitForBlockedSessions(barrierClient, barrier.pid, 1, 15_000, { among: ownPids });
+      applied = await applyWindow();
+      expect(await reload(stallion.id)).toMatchObject({ age: 1, ...offStud, userId: player.id });
+    } finally {
+      await barrier.release();
+    }
+    expect((await buying).status).toBe(200);
+
+    await undoLeavesHimOffStud(applied, stallion);
+  }, 120_000);
+
+  it('a purchase and a listing by the buyer, both before the time-back reached the horse', async () => {
+    const stallion = await listedForSale();
+    await prisma.premiumMembership.create({
+      data: {
+        userId: owner.id,
+        level: 1,
+        startsAt: new Date(now - 60 * day),
+        endsAt: new Date(now + 60 * day),
+        monthsGiven: 4,
+      },
+    });
+    const sendApply = await prepareApply();
+    const ownPids = await appPoolSessionPids(prisma);
+    // Memberships move before any horse is taken, so the time-back has begun and holds no horse.
+    const barrier = await holdLock(
+      barrierClient,
+      tx => tx.$queryRaw`SELECT "userId" FROM "premium_memberships" WHERE "userId" = ${owner.id} FOR UPDATE`,
+    );
+    let applying;
+    try {
+      applying = Promise.resolve(sendApply());
+      await waitForBlockedSessions(barrierClient, barrier.pid, 1, 15_000, { among: ownPids });
+      expect((await buy(stallion)).status).toBe(200);
+      await changeStud('post', stallion.id, { studFee: 450, mode: 'private' }, mareOwner);
+    } finally {
+      await barrier.release();
+    }
+    const applied = await applying;
+    expect(applied.status).toBe(200);
+    expect(await reload(stallion.id)).toMatchObject({ age: 1, ...offStud, userId: mareOwner.id });
+
+    const summary = await undo(applied.body.data.id);
+
+    expect(await reload(stallion.id)).toMatchObject({
+      age: 5,
+      studStatus: 'At Private Stud',
+      studFee: 450,
+      userId: mareOwner.id,
+    });
+    expect(summary.skippedRows['Horse.studStatus']).toBeUndefined();
   }, 120_000);
 });
