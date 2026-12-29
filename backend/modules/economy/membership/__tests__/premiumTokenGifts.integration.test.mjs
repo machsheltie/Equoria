@@ -360,12 +360,37 @@ describe('taking tokens back', () => {
     expect(after.logged).toHaveLength(2);
   });
 
-  it('closes a gift that was spent to the last token', async () => {
-    const { id: userId } = await rows.player();
+  it('closes a gift that was spent to the last token, once, and saves that it did', async () => {
+    const { id: userId, username } = await rows.player();
     const { body } = await give(userId, { tokens: 5 });
     await spend(userId, 5);
     const res = await takeBack(userId, body.data.entryId);
     expect([res.status, res.body.data]).toEqual([200, { taken: 0, writtenOff: 5 }]);
+
+    const closed = () => prisma.premiumTokenEntry.findMany({ where: { userId, type: 'takeBack' } });
+    const [row, ...more] = await closed();
+    expect(more).toEqual([]);
+    expect(row).toMatchObject({ change: 0, balanceAfter: 0, takesBackEntryId: body.data.entryId });
+    const records = () => prisma.staffActionLog.findMany({ where: { targetId: userId }, orderBy: { id: 'asc' } });
+    const recorded = await records();
+    expect(recorded.map(({ actorId, after }) => [actorId, after])).toEqual([
+      [accounts.owner.id, { action: 'gave', tokens: 5, username }],
+      [accounts.owner.id, { action: 'tookBack', tokens: 0, writtenOff: 5, username }],
+    ]);
+
+    // Later tokens are the player's own (Q-DESK-619): a repeat takes nothing from them.
+    await monthly(userId, 4);
+    const again = await takeBack(userId, body.data.entryId);
+    expect([again.status, again.body]).toEqual([200, res.body]);
+    expect((await left(userId)).changes).toEqual([
+      ['grant', 5],
+      ['spend', -5],
+      ['takeBack', 0],
+      ['grant', 4],
+    ]);
+    expect(await closed()).toEqual([row]);
+    expect(await records()).toEqual(recorded);
+    expect((await look(userId)).body.data.balance).toBe(4);
   });
 
   it("refuses another player's gift, and an entry that is not a gift", async () => {
@@ -380,6 +405,22 @@ describe('taking tokens back', () => {
     refusedAs(await takeBack(randomUUID(), body.data.entryId), 404, 'playerNotFound');
     expect((await left(other)).changes).toEqual([['grant', 5]]);
     expect((await left(userId)).logged).toEqual([]);
+  });
+
+  // Each of these turns into the gift's own number when it is converted loosely.
+  it.each([
+    ['an exponent', id => `${id}e0`],
+    ['a decimal point', id => `${id}.0`],
+    ['a hexadecimal number', id => `0x${id.toString(16)}`],
+    ['a leading zero', id => `0${id}`],
+    ['a plus sign', id => `%2B${id}`],
+    ['a space before it', id => `%20${id}`],
+    ['a line break after it', id => `${id}%0A`],
+  ])('takes nothing when the entry id is written with %s', async (_how, written) => {
+    const { id: userId } = await rows.player();
+    const { body } = await give(userId, { tokens: 5 });
+    refusedAs(await takeBack(userId, written(body.data.entryId)), 404, 'grantNotFound');
+    expect(await left(userId)).toEqual(oneGift(5));
   });
 
   it('refuses an extra field', async () => {
