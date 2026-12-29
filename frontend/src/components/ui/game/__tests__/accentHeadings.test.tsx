@@ -97,7 +97,14 @@ describe('Whisperleaf headings (Equoria-a6176)', () => {
   });
 
   it('sets "Stud & Sale"', () => {
-    show(<StudSaleTab horse={horse as unknown as Horse} />);
+    show(
+      <StudSaleTab
+        horse={horse as unknown as Horse}
+        onListForSale={() => {}}
+        onDelist={() => {}}
+        isDelisting={false}
+      />
+    );
     expect(heading('Stud & Sale')).toHaveClass('stud-sale-heading');
     expect(ruleFor('styles/studBreeding.css', '.horse-page-title.stud-sale-heading')).toMatch(
       namesAccent
