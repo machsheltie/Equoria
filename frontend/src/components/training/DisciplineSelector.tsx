@@ -8,8 +8,9 @@
  *
  * Owner ruling 2026-10-07 (Stacey): the game never recommends or ranks
  * disciplines for a horse, and shows no predicted gain ranges (training is +5,
- * now and then +6 with a trainer of two or more stars). The "Recommended for this horse" section, match-score badges and
- * per-stat gain ranges were removed.
+ * plus 1 with a revealed Eager Learner, and now and then plus 1 with a trainer
+ * of two or more stars). The "Recommended for this horse" section, match-score
+ * badges and per-stat gain ranges were removed.
  *  - Backward compatible: same selectedDiscipline / onDisciplineChange interface
  *
  * RELATIONSHIP TO DisciplinePicker (Equoria-nhic, 2026-05-15):

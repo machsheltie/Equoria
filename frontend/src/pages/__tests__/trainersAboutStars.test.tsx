@@ -11,7 +11,7 @@ import TrainersPage from '../TrainersPage';
 import { MockAuthProvider } from '@/test/utils';
 
 const gainLine =
-  'Every session adds +5, and a trainer with more stars now and then draws out one point more';
+  'Every session adds at least +5. Now and then, a trainer with two or more stars draws out one point more';
 const needLine = 'A horse needs an assigned trainer before it can train';
 
 function aboutLines(): string[] {
