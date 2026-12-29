@@ -346,6 +346,8 @@ describe('every board ranks only the viewer and their friends', () => {
     expect(await answerTo('playerXp', '&scope=club')).toEqual(unknown);
     expect(await answerTo('playerXp', '&scope=')).toEqual(unknown);
     expect(await answerTo('playerXp', '&scope=friends&scope=everyone')).toEqual(unknown);
+    expect(await answerTo('playerXp', '&scope[]=friends')).toEqual(unknown);
+    expect(await answerTo('playerXp', '&scope=Friends')).toEqual(unknown);
     expect(await answerTo('clubWins', '&scope=friends')).toEqual([400, 'The club board has no friends view']);
     const clubs = await reply(players.me, 'clubWins', '&scope=everyone');
     expect(clubs.yourClubs).toEqual([]);
@@ -390,6 +392,16 @@ describe('a cached answer is one viewer’s, and the friends list counts as it i
     const eves = await horse('removal-eve', eve, { horseXp: 9 });
     await placeRow(eve, me, 'friends');
     expect(await horsePointsBoard(me)).toEqual([eves.id, mine.id]);
+  });
+
+  it('a friend whose account is gone is gone from the board', async () => {
+    const [me, cal, dee] = [await f.player({ xp: 30 }), await f.player({ xp: 20 }), await f.player({ xp: 10 })];
+    await placeRow(me, cal, 'friends');
+    await placeRow(me, dee, 'friends');
+    expect(ownersOf(await friendsReply(me, 'playerXp'))).toEqual([me.id, cal.id, dee.id]);
+    await prisma.user.delete({ where: { id: cal.id } });
+    const after = await friendsReply(me, 'playerXp');
+    expect([ownersOf(after), after.friendCount]).toEqual([[me.id, dee.id], 1]);
   });
 
   it('with no friends there is no board of one; a request is not a friendship', async () => {

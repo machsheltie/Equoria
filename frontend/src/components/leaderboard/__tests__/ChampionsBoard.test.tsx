@@ -3,7 +3,7 @@
  * places below the stand, its choices and its states. Used by no page yet.
  */
 import { MemoryRouter } from 'react-router';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import ChampionsBoard, { type ChampionsBoardProps } from '../ChampionsBoard';
@@ -117,6 +117,22 @@ describe('ChampionsBoard', () => {
     );
   });
 
+  it('stops asking for a picture when the painting and the halter both fail', () => {
+    draw({ data: turn(4, 4, 4) });
+    const source = () => rows()[0].querySelector('img')?.getAttribute('src');
+    const asked = [source()];
+
+    for (let failure = 0; failure < 5; failure += 1) {
+      fireEvent.error(rows()[0].querySelector('img') as HTMLImageElement);
+      if (source() !== asked.at(-1)) asked.push(source());
+    }
+
+    expect(asked).toEqual([
+      '/images/breeds/morgan/goldenpalomino.webp',
+      '/images/leaderboard/halter.webp',
+    ]);
+  });
+
   it('opens the horse of the row that is pressed, by mouse and by keyboard', async () => {
     const user = userEvent.setup();
     const { onHorseClick } = draw();
@@ -156,6 +172,18 @@ describe('ChampionsBoard', () => {
     press.blur();
     redraw({ mark: { horseId: 106 } });
     expect(press).toHaveFocus();
+  });
+
+  it('uses a mark once: the board turned away and back leaves the keyboard alone', () => {
+    const mark = { horseId: 106 };
+    const { redraw } = draw({ mark });
+    expect(screen.getByRole('button', { name: 'Horse 6' })).toHaveFocus();
+
+    redraw({ mark, data: turn(15, 25, 1254) });
+    redraw({ mark, data: turn(4, 14, 1254) });
+
+    expect(screen.getByRole('button', { name: 'Horse 6' })).not.toHaveFocus();
+    expect(rows()[2]).toHaveClass('board-row--marked');
   });
 
   it('writes what a club is for, its size, and which is yours, with your clubs above', () => {
@@ -273,6 +301,104 @@ describe('ChampionsBoard', () => {
 
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
       expect(foot()).toHaveTextContent('3 horses on this board');
+    });
+  });
+
+  describe('the keyboard across turns', () => {
+    const further = 'Further down the board';
+    const back = 'Back to the champions';
+    const press = async (name: string) => {
+      const user = userEvent.setup();
+      screen.getByRole('button', { name }).focus();
+      await user.keyboard('{Enter}');
+      return user;
+    };
+
+    it('keeps the pressed control while a turn loads, and a second press does nothing', async () => {
+      const { onTurn, redraw } = draw();
+      const pressed = screen.getByRole('button', { name: further });
+      const user = await press(further);
+
+      redraw({ data: undefined });
+      expect(pressed).toHaveFocus();
+      expect(pressed).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.getByRole('status', { name: 'Loading the leaderboard' })).toBeInTheDocument();
+      await user.keyboard('{Enter}');
+      expect(onTurn).toHaveBeenCalledOnce();
+
+      redraw({ data: turn(15, 25, 1254) });
+      expect(pressed).toHaveFocus();
+      expect(pressed).not.toHaveAttribute('aria-disabled');
+    });
+
+    it.each(['loading', 'cached'])(
+      'hands the keyboard to the way down on arriving back at place 4 (%s turn)',
+      async (kind) => {
+        const { redraw } = draw({ data: turn(15, 25, 1254) });
+        await press(back);
+
+        if (kind === 'loading') redraw({ data: undefined });
+        redraw({ data: turn(4, 14, 1254) });
+
+        expect(screen.getByRole('button', { name: further })).toHaveFocus();
+      }
+    );
+
+    it.each(['loading', 'cached'])(
+      'hands the keyboard to the way back on arriving at the last turn (%s turn)',
+      async (kind) => {
+        const { redraw } = draw({ data: turn(15, 25, 30) });
+        await press(further);
+
+        if (kind === 'loading') redraw({ data: undefined });
+        redraw({ data: turn(26, 30, 30) });
+
+        expect(screen.getByRole('button', { name: back })).toHaveFocus();
+      }
+    );
+
+    it('gives the keyboard to Retry when a turn fails, and keeps it on the way on', async () => {
+      const { onRetry, redraw } = draw();
+      const user = await press(further);
+      redraw({ data: undefined });
+
+      redraw({ data: undefined, isError: true });
+      expect(screen.getByRole('button', { name: 'Retry' })).toHaveFocus();
+      await user.keyboard('{Enter}');
+      expect(onRetry).toHaveBeenCalledOnce();
+
+      redraw({ data: undefined });
+      expect(screen.getByRole('button', { name: further })).toHaveFocus();
+      redraw({ data: turn(15, 25, 1254) });
+      expect(screen.getByRole('button', { name: further })).toHaveFocus();
+    });
+
+    it('puts the keyboard on the board’s title when no control is left', async () => {
+      const { redraw } = draw();
+      await press(further);
+
+      redraw({ data: turn(15, 14, 3) });
+
+      expect(screen.getByRole('heading', { level: 2 })).toHaveFocus();
+    });
+
+    it('takes no keyboard from a player who has moved on while the turn loads', async () => {
+      const { redraw } = draw({ data: turn(15, 25, 1254) });
+      await press(back);
+      redraw({ data: undefined });
+
+      screen.getByRole('button', { name: 'Monthly' }).focus();
+      redraw({ data: turn(4, 14, 1254) });
+
+      expect(screen.getByRole('button', { name: 'Monthly' })).toHaveFocus();
+    });
+
+    it('shows no turn of another board while that board loads', () => {
+      const { redraw } = draw();
+
+      redraw({ period: 'monthly', data: undefined });
+
+      expect(screen.queryByRole('button', { name: further })).not.toBeInTheDocument();
     });
   });
 
