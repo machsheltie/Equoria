@@ -186,10 +186,10 @@ export function horseSearchWhere(p, viewerId) {
     and.push({ id: p.horseId });
   }
   if (p.find) {
-    // An empty OR matches no horse.
+    // An empty id list matches no horse; Prisma would drop an empty OR and match them all.
     and.push({
       OR: [
-        ...(p.find.id !== undefined ? [{ id: p.find.id }] : []),
+        { id: { in: p.find.id !== undefined ? [p.find.id] : [] } },
         ...(p.find.name !== undefined
           ? [{ name: { contains: p.find.name, mode: 'insensitive' } }]
           : []),
