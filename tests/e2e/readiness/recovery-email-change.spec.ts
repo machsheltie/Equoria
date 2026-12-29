@@ -70,7 +70,7 @@ function newAddressFor(suffix: string): string {
 
 /** Open Settings → Account and wait for the recovery-address block to resolve. */
 async function openRecoveryAddress(page: Page) {
-  await visitLiveRoute(page, '/settings');
+  await visitLiveRoute(page, '/settings', 'Settings');
   await page.locator('[data-testid="settings-nav-account"]').click();
   const section = page.locator('[data-testid="settings-recovery-address"]');
   await expect(section).toBeVisible();
@@ -187,7 +187,7 @@ test.describe('Recovery address — Settings to a moved identity', () => {
     await loginViaUi(page, { email: replacement, password: player.password });
     expect(await liveAccountEmail(page)).toBe(replacement);
     // Signing in lands on home, so Settings is opened again.
-    await visitLiveRoute(page, '/settings');
+    await visitLiveRoute(page, '/settings', 'Settings');
     await page.locator('[data-testid="settings-nav-account"]').click();
     await expect(page.locator('[data-testid="settings-recovery-address"]')).toContainText(
       replacement
