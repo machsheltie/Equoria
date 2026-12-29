@@ -1357,7 +1357,11 @@
   --standings-brass-light: #fbeeb4;
   --standings-brass-deep: #6d5720;
   --standings-brass-line: #4a3710;
-  --standings-brass-stall: linear-gradient(#f0da8e, #c3a24c 60%, #9a7d34);
+  /* a place plate, with its two small rivets */
+  --standings-brass-stall:
+    radial-gradient(circle at 3px 50%, #5a4516 1.2px, transparent 1.8px),
+    radial-gradient(circle at calc(100% - 3px) 50%, #5a4516 1.2px, transparent 1.8px),
+    linear-gradient(#f0da8e, #c3a24c 60%, #9a7d34);
   --standings-ribbon: linear-gradient(#2a3b66, #172346);
   --standings-ribbon-edge:
     inset 0 2px 0 rgba(200, 168, 78, 0.55), inset 0 -2px 0 rgba(200, 168, 78, 0.55);

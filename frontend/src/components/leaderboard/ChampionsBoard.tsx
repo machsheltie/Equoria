@@ -6,8 +6,13 @@
  * It draws what it is given. `data` is the reply for a turn (`from`, `take`); while there is
  * none the places are not known, and the board says it is loading. The choices stay usable
  * in every state (Q-DESK-1111).
+ *
+ * The keyboard stays on the board through a turn. While one loads, the controls under the
+ * places stay, switched off. A control that then goes away (Back on arriving at place 4, the
+ * way down at the last turn, any of them when the turn fails) hands the keyboard to Retry,
+ * else to the other way, else to the board's title.
  */
-import { useId } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { LoadingRegion } from '@/components/ui/state';
 import type { LeaderboardResponse } from '@/lib/api/leaderboards';
 import type { CrestCatalogReady, StoredCrest } from '@/lib/api/crest';
@@ -123,31 +128,60 @@ export default function ChampionsBoard({
   // The club board has no Friends view, whatever was chosen on the board before.
   const shown: LeaderboardScope = kind === 'club' ? 'everyone' : scope;
 
-  const renderFoot = (from: number, rowCount: number, total: number) => {
+  // The last turn seen of this board: its controls stay while the next turn loads.
+  const board = [category, period, shown, discipline].join('|');
+  const [lastTurn, setLastTurn] = useState<{ board: string; reply: LeaderboardResponse }>();
+  if (data && (lastTurn?.reply !== data || lastTurn.board !== board)) {
+    setLastTurn({ board, reply: data });
+  }
+
+  const inner = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  /** What holds the keyboard on this board, so that it is handed on if the board takes it away. */
+  const held = useRef<Element | null>(null);
+  useLayoutEffect(() => {
+    if (!held.current || held.current.isConnected) return;
+    held.current = null;
+    const way = inner.current?.querySelector<HTMLElement>('[data-turn]');
+    (way ?? title.current)?.focus();
+  });
+
+  const renderFoot = () => {
+    const reply = data ?? (lastTurn?.board === board ? lastTurn.reply : undefined);
+    if (isError || !reply || (shown === 'friends' && reply.friendCount === 0)) return null;
+    const { entries, totalEntries: total = 0, from = firstTurnFrom } = reply;
+    const rowCount = entries.length;
     const next = nextTurnFrom(from, total);
     const back = from > firstTurnFrom;
+    const waiting = !data;
+    if (total === 0 || (waiting && !back && next === null)) return null;
+    // Switched off by name only: a disabled button would drop the keyboard.
+    const turn = (to: number) => ({
+      'data-turn': true,
+      'aria-disabled': waiting || undefined,
+      onClick: () => {
+        if (!waiting) onTurn(to);
+      },
+    });
+    // The places on the way are not counted yet.
     let count: string | null = null;
-    if (!back && (rowCount === 0 || (shown === 'friends' && next === null))) {
+    if (!waiting && !back && (rowCount === 0 || (shown === 'friends' && next === null))) {
       const group = shown === 'friends' ? 'among friends' : 'on this board';
       count = `${counted(total, kind)} ${group}`;
-    } else if (rowCount > 0) {
+    } else if (!waiting && rowCount > 0) {
       const range = `${grouped(from)} to ${grouped(from + rowCount - 1)} of ${grouped(total)}`;
       count = back ? range : `Places ${range}`;
     }
     return (
       <div className="champions-board__foot" data-testid="board-foot">
         {back && (
-          <button
-            type="button"
-            className="fingerpost fingerpost--back"
-            onClick={() => onTurn(firstTurnFrom)}
-          >
+          <button type="button" className="fingerpost fingerpost--back" {...turn(firstTurnFrom)}>
             Back to the champions
           </button>
         )}
         {count && <p className="champions-board__count">{count}</p>}
         {next !== null && (
-          <button type="button" className="fingerpost fingerpost--on" onClick={() => onTurn(next)}>
+          <button type="button" className="fingerpost fingerpost--on" {...turn(next)}>
             Further down the board
           </button>
         )}
@@ -163,7 +197,7 @@ export default function ChampionsBoard({
             <h3>Failed to load leaderboard data</h3>
             <p>Something went wrong while fetching the leaderboard. Please try again.</p>
           </div>
-          <button type="button" className="brass-plate" onClick={onRetry}>
+          <button type="button" className="brass-plate" data-turn onClick={onRetry}>
             Retry
           </button>
         </div>
@@ -183,7 +217,7 @@ export default function ChampionsBoard({
       return <FriendsInvitation />;
     }
 
-    const { entries, totalEntries: total = 0, from = firstTurnFrom } = data;
+    const { entries, totalEntries: total = 0 } = data;
     const empty = emptyBoardWords(category, period, shown);
     return (
       <>
@@ -194,43 +228,40 @@ export default function ChampionsBoard({
             {empty.description && <p>{empty.description}</p>}
           </div>
         ) : (
-          <>
-            {entries.length > 0 && (
-              <table
-                role="table"
-                className={shown === 'friends' ? 'board-rows friends-standings' : 'board-rows'}
-                aria-labelledby={titleId}
-              >
-                <thead role="rowgroup" className="board-hidden">
-                  <tr role="row">
-                    <th role="columnheader" scope="col">
-                      Place
-                    </th>
-                    <th role="columnheader" scope="col">
-                      {columnNames[kind]}
-                    </th>
-                    <th role="columnheader" scope="col">
-                      {figureNames[category]}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody role="rowgroup">
-                  {entries.map((entry) => (
-                    <BoardRow
-                      key={entry.clubId ?? entry.horseId ?? entry.ownerId ?? entry.rank}
-                      entry={entry}
-                      category={category}
-                      onHorseClick={onHorseClick}
-                      crest={entry.ownerId ? crests?.[entry.ownerId] : undefined}
-                      crestCatalog={crestCatalog}
-                      mark={mark}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            )}
-            {renderFoot(from, entries.length, total)}
-          </>
+          entries.length > 0 && (
+            <table
+              role="table"
+              className={shown === 'friends' ? 'board-rows friends-standings' : 'board-rows'}
+              aria-labelledby={titleId}
+            >
+              <thead role="rowgroup" className="board-hidden">
+                <tr role="row">
+                  <th role="columnheader" scope="col">
+                    Place
+                  </th>
+                  <th role="columnheader" scope="col">
+                    {columnNames[kind]}
+                  </th>
+                  <th role="columnheader" scope="col">
+                    {figureNames[category]}
+                  </th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                {entries.map((entry) => (
+                  <BoardRow
+                    key={entry.clubId ?? entry.horseId ?? entry.ownerId ?? entry.rank}
+                    entry={entry}
+                    category={category}
+                    onHorseClick={onHorseClick}
+                    crest={entry.ownerId ? crests?.[entry.ownerId] : undefined}
+                    crestCatalog={crestCatalog}
+                    mark={mark}
+                  />
+                ))}
+              </tbody>
+            </table>
+          )
         )}
       </>
     );
@@ -240,10 +271,22 @@ export default function ChampionsBoard({
     <section className="champions-board" aria-labelledby={titleId}>
       <BoardHorseshoe />
       <BoardCorners />
-      <div className="champions-board__inner">
+      <div
+        ref={inner}
+        className="champions-board__inner"
+        onFocus={(event) => {
+          held.current = event.target;
+        }}
+        // Leaving the window keeps the control active; only a real move lets go.
+        onBlur={(event) => {
+          if (document.activeElement !== event.target) held.current = null;
+        }}
+      >
         <header className="champions-board__head">
           <h1>Leaderboards</h1>
-          <h2 id={titleId}>{boardTitle(category, discipline)}</h2>
+          <h2 id={titleId} ref={title} tabIndex={-1}>
+            {boardTitle(category, discipline)}
+          </h2>
           <p>{boardAbout(category, period, shown)}</p>
         </header>
         <div className="champions-board__choices">
@@ -265,6 +308,8 @@ export default function ChampionsBoard({
           )}
         </div>
         {renderPlaces()}
+        {/* Always in this spot, so that a pressed control is the same one after the turn. */}
+        {renderFoot()}
       </div>
     </section>
   );

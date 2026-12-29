@@ -48,9 +48,10 @@
   text-align: left;
 }
 
+/* The quiet shade of picture 9, not the lantern glow: the gold and the small words stay clear. */
 .own-horses__horse:hover,
 .own-horses__horse[aria-current='true'] {
-  background: var(--standings-board-you);
+  background: var(--standings-board-stripe);
 }
 
 .own-horses__horse:focus-visible {

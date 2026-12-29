@@ -152,6 +152,12 @@
   filter: brightness(1.12);
 }
 
+/* The title takes the keyboard only when a turn leaves no control to hold it. */
+.champions-board__head h2:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
 /* A ribbon's corners are cut away, so its keyboard highlight sits inside it. */
 .board-ribbon:focus-visible,
 .fingerpost:focus-visible {

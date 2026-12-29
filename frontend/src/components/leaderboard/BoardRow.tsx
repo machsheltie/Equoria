@@ -25,12 +25,25 @@ export interface BoardRowProps {
 
 const halter = '/images/leaderboard/halter.webp';
 
+/** Marks already answered: a row drawn again on a later turn takes no keyboard for them. */
+const usedMarks = new WeakSet<BoardMark>();
+
 /** The horse in her own color, or her halter while she has no painting. */
 function HorsePicture({ entry }: { entry: LeaderboardEntryData }) {
-  const [failed, setFailed] = useState<string | null>(null);
+  // The painting that failed, not the last address: a halter that fails too ends it there.
+  const [failedPainting, setFailedPainting] = useState<string | null>(null);
   const painting = getHorseStallImage(entry.imageUrl, entry.breedName).src;
-  const picture = painting && painting !== failed ? painting : halter;
-  return <img src={picture} alt="" loading="lazy" onError={() => setFailed(picture)} />;
+  const picture = painting && painting !== failedPainting ? painting : halter;
+  return (
+    <img
+      src={picture}
+      alt=""
+      loading="lazy"
+      onError={() => {
+        if (picture === painting) setFailedPainting(painting);
+      }}
+    />
+  );
 }
 
 export default function BoardRow({
@@ -48,7 +61,9 @@ export default function BoardRow({
   const marked = mark != null && entry.horseId === mark.horseId;
   const press = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (marked) press.current?.focus();
+    if (!marked || !mark || !press.current || usedMarks.has(mark)) return;
+    usedMarks.add(mark);
+    press.current.focus();
   }, [marked, mark]);
 
   const you = entry.isCurrentUser && (
