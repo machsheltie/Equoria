@@ -1,0 +1,176 @@
+/*
+ * The horse on the straw of Stacey's stall painting (Equoria-jta8l).
+ *
+ * Every place in the scene is a share of her painting (2636 x 1472), so the
+ * horse stands on the same straw at every width. The hooves are 15.9% above the
+ * bottom, 54% from the left. Only the height of a horse is set: its picture is
+ * never stretched or cropped.
+ */
+
+/* The same panel and width as the picture on the vet's page. */
+.stall-picture {
+  box-sizing: border-box;
+  max-width: 896px;
+  margin: 0 auto 1.5rem;
+  padding: var(--space-5);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+}
+
+.stall-picture__frame {
+  overflow: hidden;
+  border-radius: var(--radius-md);
+}
+
+.stall-picture__scene {
+  --stall-horse-height: 60%;
+
+  position: relative;
+  aspect-ratio: 2636 / 1472;
+  container-type: inline-size;
+}
+
+.stall-picture__scene[data-size='pony'] {
+  --stall-horse-height: 49%;
+}
+
+.stall-picture__scene[data-size='foal'] {
+  --stall-horse-height: 40%;
+}
+
+.stall-picture__painting,
+.stall-picture__straw {
+  position: absolute;
+  display: block;
+  max-width: none;
+  pointer-events: none;
+}
+
+.stall-picture__painting {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Bright strands copied from her own straw, drawn back over the hooves. */
+.stall-picture__straw {
+  left: 31.11%;
+  top: 79.89%;
+  width: 53.87%;
+  height: auto;
+}
+
+.stall-picture__horse,
+.stall-picture__shadow {
+  position: absolute;
+  left: 54%;
+  bottom: 15.9%;
+  width: auto;
+  max-width: none;
+  height: var(--stall-horse-height);
+}
+
+/* Pictures are trimmed six clear pixels below the hoof; 0.8% takes that up. */
+.stall-picture__horse {
+  transform: translateX(-50%) translateY(0.8%);
+}
+
+/* The horse's own shape laid down on the floor, so every hoof has its shadow. */
+.stall-picture__shadow {
+  transform-origin: 50% 100%;
+  transform: translateX(-50%) translateY(-0.6%) scaleY(-0.11) skewX(24deg);
+  filter: brightness(0) blur(0.45cqw);
+  opacity: 0.62;
+}
+
+/* A wide soft dimming of the straw under the body. */
+.stall-picture__ground {
+  position: absolute;
+  left: 54%;
+  bottom: 11.6%;
+  width: calc(var(--stall-horse-height) * 0.62);
+  height: 9%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(8, 6, 4, 0.6), rgba(8, 6, 4, 0));
+}
+
+/* The name, engraved on the painted brass plate. */
+.stall-picture__plate {
+  --plate-letters-most: 1.55cqw;
+
+  position: absolute;
+  left: 20.9%;
+  top: 56.2%;
+  width: 11.6%;
+  height: 6.2%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-family: var(--font-entity);
+  font-size: min(var(--plate-letters), var(--plate-letters-most));
+  line-height: 1.05;
+  color: #2a1c06;
+  text-shadow: 0 1px 0 rgba(255, 240, 190, 0.55);
+  pointer-events: none;
+}
+
+.stall-picture__plate::before {
+  content: attr(data-name);
+  white-space: pre;
+}
+
+.stall-picture__note {
+  margin: 0.75rem 0 0;
+  text-align: center;
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+/* The place kept for the picture while the horse is read. */
+.stall-picture__waiting {
+  max-width: 896px;
+  margin-inline: auto;
+  aspect-ratio: 2636 / 1472;
+}
+
+/*
+ * Phone: the frame reaches the edges of the card (-1.5rem is the card's own
+ * padding), and the painting is shown closer, 4:3 from just left of the plate to
+ * the tack, so the horse is not tiny. A short name is lettered as big as it fits.
+ */
+@media (max-width: 767px) {
+  .stall-picture {
+    margin-inline: -1.5rem;
+    padding: 0;
+    border-inline: 0;
+    border-radius: 0;
+  }
+
+  .stall-picture__frame {
+    aspect-ratio: 4 / 3;
+    border-radius: 0;
+  }
+
+  .stall-picture__waiting {
+    aspect-ratio: 4 / 3;
+  }
+
+  .stall-picture__scene {
+    width: 134.3%;
+    margin-left: -23.9%;
+  }
+
+  .stall-picture__plate {
+    --plate-letters-most: 2.4cqw;
+  }
+
+  .stall-picture__note {
+    margin-block: 0.5rem;
+    padding-inline: 0.75rem;
+  }
+}

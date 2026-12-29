@@ -1,6 +1,6 @@
 /**
- * HorseProfileCard — top-of-page profile card (portrait, name + inline
- * rename, badges/ribbons, in-foal panel, quick-stats summary).
+ * HorseProfileCard — top-of-page profile card (name + inline rename,
+ * badges/ribbons, the horse in its stall, in-foal panel, quick-stats summary).
  * Owner request 2026-10-28 (Equoria-2w4yo): the line under the name that
  * listed breed, color, age, gender, health, temperament and markings is gone;
  * those facts live in the Overview tab's Horse Details ledger. Owner ruling
@@ -8,10 +8,10 @@
  * sits right under the name, before the stats.
  * Equoria-kdduk: extracted from HorseDetailPage.tsx.
  *
- * Design-system migration (Equoria-o5hub.20): the identity block (portrait,
- * h1 name, metadata, back link, edit action) renders through the canonical
+ * Design-system migration (Equoria-o5hub.20): the identity block (h1
+ * name, metadata, back link, edit action) renders through the canonical
  * EntityHeader (D-01 — identity detail page). The inline-rename form renders
- * through EntityHeader's titleSlot (Equoria-o5hub ratchet), so the portrait /
+ * through EntityHeader's titleSlot (Equoria-o5hub ratchet), so the
  * back link / metadata stay mounted while editing.
  */
 
@@ -24,16 +24,13 @@ import { Surface } from '@/components/ui/Surface';
 import { GoldBorderFrame } from '@/components/ui/GoldBorderFrame';
 import HealthBadge from '../../components/horse/HealthBadge';
 import PregnancyFeedingPanel from '../../components/horse/PregnancyFeedingPanel';
-import { getHorseImage, getHorseImageStyle } from '@/lib/breed-images';
-import { findColorPicture } from '@/lib/horseStallImage';
-import { cn } from '@/lib/utils';
-import '@/components/horse/horsePicture.css';
 import { InlineError } from '@/components/ui/state/InlineError';
 import { horseNameMaxLength, isUnnamed } from '@/lib/horseNamePolicy';
 import { rosterReturnPath, rosterReturnState } from '@/lib/rosterPlace';
 import { getStatColor, getStatIcon } from './statHelpers';
 import OwnShowRecord, { ShowRecordLine } from './ShowRecordLine';
 import ActiveDisciplineTypes from '@/components/competition/ActiveDisciplineTypes';
+import { HorseStallPicture } from './HorseStallPicture';
 import { useHorseRename } from './useHorseRename';
 import { useHorseVisitData } from './horseVisitContext';
 import type { Horse } from './HorseDetailPageTypes';
@@ -73,7 +70,6 @@ const HorseProfileCard: React.FC<HorseProfileCardProps> = ({
     refetch,
   });
   const horseIsUnnamed = isUnnamed(horse.name);
-  const picture = getHorseImage(horse.imageUrl, horse.breed);
 
   // Shared metadata block rendered inside the EntityHeader metadata slot.
   const identityMetadata = (
@@ -127,7 +123,7 @@ const HorseProfileCard: React.FC<HorseProfileCardProps> = ({
   );
 
   /* Inline rename form — rendered through EntityHeader's titleSlot so the
-     rest of the header (portrait, back link, metadata) stays mounted while
+     rest of the header (back link, metadata) stays mounted while
      editing (Equoria-o5hub ratchet; previously the whole header was swapped
      out for the bare form). */
   const renameForm = (
@@ -193,7 +189,7 @@ const HorseProfileCard: React.FC<HorseProfileCardProps> = ({
     <div data-testid="horse-profile-gold-frame">
       <GoldBorderFrame className="rounded-[var(--radius-lg)]">
         <Surface variant="panel" className="p-6">
-          {/* EntityHeader (D-01) — canonical identity header: portrait, h1 name
+          {/* EntityHeader (D-01) — canonical identity header: h1 name
           (wraps, no truncation), metadata badges, back link, edit action.
           While editing, titleSlot swaps the h1 for the inline rename form and
           the edit action is hidden (the form carries its own cancel/save). */}
@@ -208,30 +204,6 @@ const HorseProfileCard: React.FC<HorseProfileCardProps> = ({
               label: 'Back to Horse List',
             }}
             className="py-0"
-            image={
-              <div
-                className={cn(
-                  'w-32 md:w-64 rounded-[var(--radius-lg)] border border-[var(--glass-hover)] overflow-hidden',
-                  // A color picture has no background: it stands against the same wall as in every small frame.
-                  findColorPicture(picture) ? 'horse-picture--standing' : 'bg-[var(--glass-bg)]'
-                )}
-              >
-                <img
-                  src={picture}
-                  alt={horseIsUnnamed ? 'A horse who has not been named yet' : horse.name}
-                  /* No height on the frame: the picture sets it, so the whole horse
-                     shows whatever the picture's shape. width and height only hold
-                     a 4:3 space, the shape of the paintings, while it loads. */
-                  width={1024}
-                  height={768}
-                  className="block w-full h-auto"
-                  style={getHorseImageStyle(horse.imageUrl, horse.breed)}
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src = '/images/horse-placeholder.png';
-                  }}
-                />
-              </div>
-            }
             metadata={identityMetadata}
             actions={
               isEditing || visit ? undefined : (
@@ -248,6 +220,9 @@ const HorseProfileCard: React.FC<HorseProfileCardProps> = ({
               )
             }
           />
+
+          {/* The horse shows once, on the straw of its stall (Equoria-jta8l). */}
+          <HorseStallPicture horse={horse} />
 
           {/* In-foal panel — feed-system redesign 2026-04-29 (B6, Equoria-ta4s). */}
           {horse.inFoalSinceDate && (

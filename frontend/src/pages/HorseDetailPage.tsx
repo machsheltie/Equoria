@@ -156,7 +156,7 @@ const HorseDetailPage: React.FC = () => {
   // horse is her own never opens the read-only page (it is an error below).
   const visitData = notOwn && visit.data && !visit.data.isOwn ? visit.data : null;
 
-  // Loading state — detail page skeleton (portrait left + tab area right)
+  // Loading state — detail page skeleton (name, stall, stats)
   if (isLoading || (notOwn && visit.isPending)) {
     return (
       <div className="min-h-screen" aria-label="Loading horse details">
@@ -170,27 +170,20 @@ const HorseDetailPage: React.FC = () => {
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             Back to Horse List
           </Link>
-          <div className="flex flex-col md:flex-row gap-6">
-            {/* Portrait skeleton */}
-            <div className="w-full md:w-64 flex-shrink-0 space-y-3">
-              <SkeletonBase className="w-full h-64" rounded="lg" />
-              <SkeletonBase className="h-5 w-2/3" rounded="full" />
-              <SkeletonBase className="h-4 w-1/2" rounded="full" />
-              <div className="space-y-2 pt-2">
-                {[...Array(5)].map((_, i) => (
-                  <SkeletonBase key={i} className="h-3 w-full" rounded="full" />
-                ))}
-              </div>
+          <div className="space-y-6">
+            {/* Name and show record */}
+            <div className="space-y-3">
+              <SkeletonBase className="h-8 w-64 max-w-full" rounded="full" />
+              <SkeletonBase className="h-4 w-48 max-w-full" rounded="full" />
+              <SkeletonBase className="h-4 w-56 max-w-full" rounded="full" />
             </div>
-            {/* Tab area skeleton */}
-            <div className="flex-1 space-y-4">
-              <div className="flex gap-2">
-                {[...Array(5)].map((_, i) => (
-                  <SkeletonBase key={i} className="h-9 w-20" rounded="md" />
-                ))}
-              </div>
-              <SkeletonBase className="h-48 w-full" rounded="lg" />
-              <SkeletonBase className="h-32 w-full" rounded="lg" />
+            {/* The stall, in the shape it is shown: 4:3 on a phone */}
+            <SkeletonBase className="stall-picture__waiting" rounded="lg" />
+            {/* The ten stats */}
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
+              {[...Array(10)].map((_, i) => (
+                <SkeletonBase key={i} className="h-24 w-full" rounded="md" />
+              ))}
             </div>
           </div>
         </PageContainer>
