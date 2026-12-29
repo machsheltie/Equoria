@@ -31,6 +31,12 @@ on:
       - master
   workflow_dispatch: # verification off master (docs/devops-cicd.md); scans the head commit only
 
+env:
+  # A stalled code download ends after 60s under 500,000 bytes/s and actions/checkout
+  # tries again (Equoria-xbxge; ciCheckoutStall.test.mjs).
+  GIT_HTTP_LOW_SPEED_LIMIT: '500000'
+  GIT_HTTP_LOW_SPEED_TIME: '60'
+
 jobs:
   detect-principle6-violations:
     name: Detect Principle 6 Violations

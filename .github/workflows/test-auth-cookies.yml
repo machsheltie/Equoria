@@ -16,6 +16,12 @@ on:
   pull_request:
     branches: [master, develop]
 
+env:
+  # A stalled code download ends after 60s under 500,000 bytes/s and actions/checkout
+  # tries again (Equoria-xbxge; ciCheckoutStall.test.mjs).
+  GIT_HTTP_LOW_SPEED_LIMIT: '500000'
+  GIT_HTTP_LOW_SPEED_TIME: '60'
+
 jobs:
   backend-auth-tests:
     name: Backend Cookie Authentication Tests

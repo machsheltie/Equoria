@@ -125,6 +125,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # A stalled code download ends after 60s under 500,000 bytes/s and actions/checkout
+  # tries again (Equoria-xbxge; ciCheckoutStall.test.mjs).
+  GIT_HTTP_LOW_SPEED_LIMIT: '500000'
+  GIT_HTTP_LOW_SPEED_TIME: '60'
   NODE_VERSION: '22.x'
   DATABASE_URL: 'postgresql://test:test@localhost:5432/equoria_test'
   # validate-environment.mjs requires length>=32 + uppercase + lowercase + digit.
