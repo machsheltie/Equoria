@@ -361,7 +361,8 @@ ordinaryTest.describe('A bar that loses a row after the News ribbon lands (Equor
     const link = page.getByRole('link', { name: 'Read the announcement' });
     const target = (await link.getAttribute('href'))!;
     await link.click();
-    await expect(page).toHaveURL((url) => url.hash === target);
+    // Not toHaveURL: with a function it waits for the load event, which the held font holds back.
+    await expect.poll(() => new URL(page.url()).hash).toBe(target);
     await scrollSettled(page);
 
     return {
