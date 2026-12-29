@@ -19,7 +19,7 @@
 
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useQueryClient } from '@tanstack/react-query';
 import { Wrench, Leaf } from 'lucide-react';
 import PageHero from '@/components/layout/PageHero';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -56,6 +56,8 @@ const FarrierPage: React.FC = () => {
   const horses = useFarrierHorses();
   const shoe = useShoeHorse();
   const queryClient = useQueryClient();
+  // Also true for a shoeing started before the player left this page and came back.
+  const running = useIsMutating({ mutationKey: farrierKeys.shoe() }) > 0;
   const shoeingServiceId = shoe.isPending ? shoe.variables?.serviceId : undefined;
 
   const handleShoe = (service: FarrierService, horseId: number) => {
@@ -175,7 +177,7 @@ const FarrierPage: React.FC = () => {
               initialHorseId={linkedHorseId}
               pending={shoeingServiceId === service.id}
               // One shoeing at a time: a second would lose the first one's answer.
-              waiting={shoe.isPending && shoeingServiceId !== service.id}
+              waiting={running && shoeingServiceId !== service.id}
               onConfirm={(horseId) => handleShoe(service, horseId)}
               confirmation={mine?.confirmation}
               failure={mine?.failure}

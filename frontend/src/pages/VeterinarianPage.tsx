@@ -22,7 +22,7 @@
 
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useQueryClient } from '@tanstack/react-query';
 import { Activity, Leaf } from 'lucide-react';
 import PageHero from '@/components/layout/PageHero';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -70,6 +70,8 @@ const VeterinarianPage: React.FC = () => {
   const horses = useVetHorses();
   const book = useBookVetAppointment();
   const queryClient = useQueryClient();
+  // Also true for a booking started before the player left this page and came back.
+  const running = useIsMutating({ mutationKey: vetKeys.book() }) > 0;
   const bookingServiceId = book.isPending ? book.variables?.serviceId : undefined;
 
   const handleBook = (service: VetService, horseId: number, price: number) => {
@@ -207,7 +209,7 @@ const VeterinarianPage: React.FC = () => {
               initialHorseId={linkedHorseId}
               pending={bookingServiceId === service.id}
               // One booking at a time: a second would lose the first one's answer.
-              waiting={book.isPending && bookingServiceId !== service.id}
+              waiting={running && bookingServiceId !== service.id}
               onConfirm={(horseId, shownCost) => handleBook(service, horseId, shownCost)}
               confirmation={mine?.confirmation}
               failure={mine?.failure}
