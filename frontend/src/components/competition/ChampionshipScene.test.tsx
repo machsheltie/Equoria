@@ -245,7 +245,7 @@ describe('ChampionshipScene', () => {
   });
 
   it('shows no horse for a breed not painted yet: the ribbon, the name and why', async () => {
-    waiting = [{ ...win(1, 'Moonflower'), breed: 'American Quarter Horse' }];
+    waiting = [{ ...win(1, 'Moonflower'), breed: 'Shire' }];
     visit();
     const scene = await theScene();
     expect(scene.querySelector('img')).toBeNull();
