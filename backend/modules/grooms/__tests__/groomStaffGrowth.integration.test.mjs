@@ -1,9 +1,10 @@
 /**
  * Groom growth (Equoria-xlw03) — owner rulings 2026-10-28 (q160, q177, q244).
  *
- *   - A hired groom is a Rookie with 12 hidden items (4 traits, 4 disciplines and 2
+ *   - A hired groom is a Rookie with 12 hidden items (4 traits, 4 skills and 2
  *     temperaments, each + or -, and 2 favorite breeds); its profile shows its
- *     personality and nothing else.
+ *     personality and nothing else. (The skills were 4 disciplines until Q-DESK-871 A,
+ *     Equoria-ywieu.2.)
  *   - (The conformation show count is tested beside the settlement:
  *     modules/competition/__tests__/conformationGroomGrowth.integration.test.mjs.)
  *   - An unpaid groom released to the grooms-for-hire pool keeps its level and reveals,
@@ -139,14 +140,7 @@ describe('groom growth (Equoria-xlw03)', () => {
 
     const { items } = await profileOf(groom.id);
     expect(items.map(i => i.kind).sort()).toEqual(
-      [
-        ...Array(4).fill('trait'),
-        ...Array(4).fill('discipline'),
-        'temperament',
-        'temperament',
-        'breed',
-        'breed',
-      ].sort(),
+      [...Array(4).fill('trait'), ...Array(4).fill('skill'), 'temperament', 'temperament', 'breed', 'breed'].sort(),
     );
     expect(items.every(i => !i.revealed)).toBe(true);
 
