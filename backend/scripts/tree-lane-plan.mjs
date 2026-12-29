@@ -24,14 +24,14 @@
  *    artifacts (reserved scratch/plant names) are dropped by isPlantedTestPath.
  *
  *   TREE set  = backend/__tests__/** (every doctrine planter and whole-tree
- *               scanner lives there; CI's serial shard 3 is the same set) plus
+ *               scanner lives there; CI's serial shards 3 and 19 are the same set) plus
  *               modules/docs/__tests__/** (two suites share one fixture dir
  *               there) plus two module sentinels that walk the real tree.
  *   REST set  = everything else, ordered by a hash of its path and split into
  *               --jest-shards contiguous slices (the same spreading Jest's own
  *               --shard used, minus the per-invocation discovery).
  *
- * CI runs the TREE set serially (.github/workflows/test.yml, shard 3).
+ * CI runs the TREE set serially (.github/workflows/test.yml, shards 3 and 19).
  *
  * Pure module: no I/O, no side effects; run-suite-sharded.mjs executes the plan.
  */

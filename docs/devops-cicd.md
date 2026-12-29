@@ -462,6 +462,36 @@ speeds of that run, with the
 coat suites of breed batches 3 and 4 counted at 150 s each: shard 2 15.8, shard 16 15.2, and no
 shard above 15.9. A new `breedColorBatch*.integration` suite now lands on shard 11.
 
+Equoria-d3n1k (this replaces the shard 1, 3-7, 12-14 and 16-18 figures above): over 14 gate
+runs of 2026-12-28 and 29 shard 5 averaged 20.0 minutes (23.4 at most), shard 3 18.7 (22.4)
+and shard 18 16.0 (18.4). No single file was the cause: shard 5 held 219 files and shard 3 389. The longest file, `kentuckyMountainSaddleCoatColors` at about 450 s, sits on shard 10
+(11.1 minutes) and was not split. Run 52372169827, cancelled at 30 minutes, was a different
+fault: its checkout step alone took 25 minutes 33 seconds, which no balance prevents.
+
+| Change                                                                                  | Files |
+| --------------------------------------------------------------------------------------- | ----: |
+| New serial shard 19: `backend/__tests__/{integration,jobs,middleware,helpers,scripts}/` |    73 |
+| Other horses suites leave shard 5: names a and c-f to shard 6                           |    94 |
+| ... names b to shard 7                                                                  |    21 |
+| ... all other names to shard 12                                                         |    74 |
+| Coat ranges: shard 4 now starts at arg (was auv)                                        |     4 |
+| Coat ranges: shard 14 now starts at pfa (was pen)                                       |     5 |
+| Coat ranges: shard 17 now starts at uaa (was tur)                                       |     3 |
+| Coat ranges: shard 18 now starts at wif (was wie)                                       |     1 |
+
+The coat ranges are now 1 aaa-arf, 4 arg-boq, 13 nor-pez, 14 pfa-saq, 16 spi-tzz, 17 uaa-wie
+and 18 wif-zzz plus other names; the other ranges did not move. Modelled from per-file times of
+six runs, no shard averages more than about 14.5 minutes (shard 19 about 6), and on a runner at
+the 90th percentile of slowness none passes 18. These are estimates until two master runs
+confirm them. Shards 3 and 19 are both serial, each with its own checkout and database, so a
+suite that plants files cannot meet one that scans the tree. Shards 6, 7 and 12 run without
+`CiSamplingSequencer`; none of the moved suites is exclusive.
+
+To measure again, download a run's `backend-memory-shard-*` artifacts and take each file's
+setup-to-teardown time (`gh run download <run> -p 'backend-memory-shard-*'`). That covers every
+file, not only the slow ones Jest prints, and the union of `testPath` values is the list of files
+that ran.
+
 After the breed split, shard 2 took 1,704 seconds in run 49058834011 and
 timed out in run 49092763666. The matrix now pairs breed batches with
 modules under `backend/modules/<domain>/`, including nested
@@ -496,7 +526,7 @@ log counts stayed unchanged. CI now runs only one staff suite on shard 3,
 This keeps its database separate from ticket writers on shard 13.
 
 Shard 2 keeps `tests/integration/`, the remaining parallel module suites
-and a separate pass for its quiet timing suites. Shard 3 also runs the
+and a separate pass for its quiet timing suites. Shards 3 and 19 run the
 suites that modify or scan the tree, one suite at a time. At most eight
 matrix jobs run at once, each on its own runner and database, with at
 most two Jest workers per job. `check-ci-shard-exclusivity.mjs` checks
