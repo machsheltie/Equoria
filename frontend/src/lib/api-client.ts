@@ -120,6 +120,7 @@ export type {
   MarketplaceSearchFilters,
   MyListing,
   SaleHistoryEntry,
+  SaleListing,
   BuyHorseResult,
 } from './api/horseMarketplace.js';
 

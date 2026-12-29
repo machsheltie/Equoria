@@ -1,0 +1,278 @@
+/**
+ * The ring, the two books and Edit listing (Equoria-aqxv4.6, Q-DESK-1251 A). Colors are the
+ * --sale- tokens; windows, paper, boxes and row pictures come from saleCatalog.css.
+ *
+ *   ring-panel (__picture, __pending, __name, __seller, __offers, __links)
+ *   ring-panel__button, __link, __trouble   also in the windows
+ *   sale-records, sale-record               a book, and a line of it
+ *   edit-listing
+ */
+
+.ring-panel {
+  min-width: 0;
+  padding-inline: 4%;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.ring-panel__picture {
+  display: block;
+  box-sizing: border-box;
+  width: min(100%, 21rem);
+  aspect-ratio: 1.18;
+  margin: 0.625rem auto 0.75rem;
+  overflow: hidden;
+  border: 2px solid var(--sale-gilt-line);
+  border-radius: 50% 50% 6px 6px / 9% 9% 6px 6px;
+  background: var(--sale-ring);
+}
+
+.ring-panel__picture > img {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 5% 3% 3%;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.catalog-refine .ring-panel__picture {
+  width: min(70%, 13.75rem);
+}
+
+.ring-panel__pending {
+  display: grid;
+  place-items: center;
+  min-height: 6.875rem;
+  margin: 0.625rem 0 0.75rem;
+  padding: 0.5rem;
+  border: 1px solid var(--sale-wood-line);
+  background: var(--sale-wood);
+  color: var(--sale-gold-words);
+  font-family: var(--font-entity);
+  font-size: var(--text-xl);
+  font-weight: 400;
+}
+
+.ring-panel__name {
+  margin: 0 0 0.3125rem;
+  color: var(--sale-gold-words);
+  font-family: var(--font-entity);
+  font-size: 1.75rem;
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.ring-panel__facts,
+.ring-panel__small {
+  margin: 0;
+}
+
+.ring-panel__small {
+  margin-top: 0.1875rem;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
+
+.ring-panel__seller {
+  display: flex;
+  align-items: center;
+  gap: 0.6875rem;
+  margin: 0.75rem 0 0.4375rem;
+  color: var(--sale-gold-words);
+  font-family: var(--font-entity);
+  font-size: 1.1875rem;
+  font-weight: 400;
+}
+
+.ring-panel__seller::before,
+.ring-panel__seller::after {
+  flex: 1 1 1rem;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--sale-gold-line));
+  content: '';
+}
+
+.ring-panel__seller::after {
+  transform: scaleX(-1);
+}
+
+.ring-panel__seller-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.ring-panel__seller-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.ring-panel__offers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: center;
+  gap: 0.625rem;
+  margin: 0.75rem 0;
+}
+
+.ring-panel__offers > * {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+
+.ring-panel__button,
+.sale-record__edit,
+.ring-panel .stud-breed > .horse-page-button {
+  box-sizing: border-box;
+  min-height: 2.25rem;
+  padding: 0.4375rem 0.875rem;
+  border: 1px solid var(--sale-wood-line);
+  border-radius: 4px;
+  background: var(--sale-night-button);
+  color: var(--sale-gold-words);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ring-panel__button--gilt {
+  border-color: var(--sale-gilt-line);
+  background: var(--sale-gilt);
+  color: var(--sale-gilt-ink);
+}
+
+.ring-panel__button[aria-disabled='true'],
+.ring-panel .stud-breed > .horse-page-button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.ring-panel__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 1rem;
+}
+
+.ring-panel__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sale-gold-words);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.ring-panel__trouble {
+  margin: 0.5rem 0 0;
+  padding-inline-start: 0.625rem;
+  border-inline-start: 3px solid var(--status-danger);
+  color: var(--text-primary);
+  text-align: start;
+}
+
+@media (pointer: coarse), (max-width: 42em) {
+  .ring-panel__button,
+  .ring-panel__link,
+  .sale-record__edit,
+  .ring-panel .stud-breed > .horse-page-button {
+    min-height: max(2.75rem, var(--touch-target-min));
+  }
+}
+
+/* ── The two books ─────────────────────────────────────────────────── */
+
+.catalog-refine--wide {
+  width: min(94%, 47.5rem);
+}
+
+.sale-records {
+  margin-top: 0.625rem;
+}
+
+.sale-records__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sale-records__list[aria-busy='true'] {
+  opacity: 0.55;
+}
+
+.sale-records__none {
+  margin: 0;
+  padding: 1rem 0.5rem;
+}
+
+.sale-records__older {
+  padding-top: 0.625rem;
+}
+
+.sale-record {
+  display: grid;
+  grid-template-columns: 3.125rem minmax(0, 1fr) auto auto;
+  gap: 0.625rem;
+  align-items: center;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--sale-rule);
+}
+
+.sale-record .catalog-picture:not(.catalog-picture--number) {
+  width: 2.875rem;
+}
+
+@container (max-width: 33rem) {
+  .sale-record {
+    grid-template-columns: 2.875rem minmax(0, 1fr) auto;
+    gap: 0.25rem 0.5rem;
+  }
+
+  .sale-record__edit {
+    grid-column: 3;
+  }
+}
+
+/* Very large text on a small screen: one thing under another. */
+@container (max-width: 15rem) {
+  .sale-record {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sale-record .catalog-row__terms {
+    text-align: start;
+  }
+
+  .sale-record__edit {
+    grid-column: 1;
+    justify-self: start;
+  }
+}
+
+/* ── Edit listing ──────────────────────────────────────────────────── */
+
+.edit-listing__name {
+  margin-top: 0.75rem;
+  font-size: var(--text-xl);
+  overflow-wrap: anywhere;
+}
+
+.edit-listing__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}

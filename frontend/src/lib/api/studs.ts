@@ -136,15 +136,18 @@ function requestQuery({ role, sireId, damId }: StudRequestQuery): string {
 export const studsApi = {
   visit: (horseId: number) => apiClient.get<HorseVisit>(`/api/v1/horses/${horseId}/visit`),
 
-  standAtStud: (horseId: number, studFee: number, mode: StudMode) =>
+  /** Without a mode the server keeps the one the stallion has. */
+  standAtStud: (horseId: number, studFee: number, mode?: StudMode, options?: RequestInit) =>
     apiClient.post<{ studStatus: string; studFee: number }>(
       `/api/v1/horses/${horseId}/stud-listing`,
-      { studFee, mode }
+      { studFee, mode },
+      options
     ),
 
-  takeOffStud: (horseId: number) =>
+  takeOffStud: (horseId: number, options?: RequestInit) =>
     apiClient.delete<{ studStatus: string; studFee: number }>(
-      `/api/v1/horses/${horseId}/stud-listing`
+      `/api/v1/horses/${horseId}/stud-listing`,
+      options
     ),
 
   breedOwnPair: (sireId: number, damId: number) =>
