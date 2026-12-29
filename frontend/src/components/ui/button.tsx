@@ -16,6 +16,10 @@
  *   destructive → Red dark bg (irreversible: "Delete", "Remove")
  *   glass       → Glass panel surface (nav items, contextual overlay buttons)
  *
+ * Switched off: every variant but the gold one dims to 40%. The gold one trades its
+ * brass for a faint gold plate and keeps its words at full strength, so they can be
+ * read (Equoria-ip1jf; button.css).
+ *
  * Pending state (D-07, hardened per handoff §6.3):
  *   `pending` prop: sets disabled + aria-busy="true", renders a Loader2 spinner centred
  *   over invisible children (dimensions preserved). Pending ALWAYS wins over caller
@@ -57,6 +61,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { mergeRefs, composeEventHandlers } from '@/lib/ref-utils';
+import './button.css';
 
 /* -------------------------------------------------------------------------- */
 /* Native Slot — in-house replacement for the Radix Slot package (rkgq9.8).   */
@@ -147,8 +152,11 @@ function textOfChildren(children: React.ReactNode): string {
   return '';
 }
 
+/** A dimmed button: switched off (spec §11), or waiting on its own press. */
+const dimmed = 'opacity-40 text-[var(--text-muted)]';
+
 const buttonVariants = cva(
-  // Base: flex layout, typography, accessibility, disabled state (40% per spec §11)
+  // Base: flex layout, typography, accessibility; how it looks off is per variant.
   // Shape: --radius-button = --radius-md = 12px (DECISIONS.md §3/§5; was rounded-full)
   [
     'inline-flex items-center justify-center gap-2 whitespace-nowrap',
@@ -156,7 +164,7 @@ const buttonVariants = cva(
     'focus-visible:outline-none focus-visible:ring-2',
     'focus-visible:ring-[var(--gold-bright)] focus-visible:ring-offset-2',
     'focus-visible:ring-offset-[var(--bg-deep-space)]',
-    'disabled:pointer-events-none disabled:opacity-40 disabled:text-[var(--text-muted)]',
+    'disabled:pointer-events-none',
     'font-[var(--font-body)]',
   ].join(' '),
   {
@@ -165,6 +173,7 @@ const buttonVariants = cva(
         /** Primary — gold gradient, Proda Sans semibold. No horseshoe
          *  arcs (owner ruling 2026-10-28, Equoria-k8wxl). */
         default: [
+          'button-gold',
           'bg-gradient-to-r from-[var(--gold-primary)] to-[var(--gold-light)]',
           'text-[var(--bg-deep-space)] font-semibold tracking-wide',
           'font-[var(--font-body)]',
@@ -265,6 +274,10 @@ const buttonVariants = cva(
      */
     compoundVariants: [
       {
+        variant: ['secondary', 'outline', 'ghost', 'link', 'destructive', 'glass'],
+        class: 'disabled:opacity-40 disabled:text-[var(--text-muted)]',
+      },
+      {
         variant: 'link',
         pill: true,
         class: 'rounded-none',
@@ -344,7 +357,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
           className={cn(
             buttonVariants({ variant, size, pill, className }),
             // Mirror the disabled: treatment — anchors never match disabled:*
-            pending && 'pointer-events-none opacity-40 text-[var(--text-muted)]'
+            pending && ['pointer-events-none', dimmed]
           )}
           ref={ref}
           {...props}
@@ -379,10 +392,9 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         className={cn(
           buttonVariants({ variant, size, pill, className }),
-          // The disabled: look, which an aria-disabled button does not match.
-          pending &&
-            keepFocusWhilePending &&
-            'pointer-events-none opacity-40 text-[var(--text-muted)]'
+          // A pending button is dimmed here: the gold one takes no switched-off look
+          // while pending, and an aria-disabled button matches no disabled: class.
+          pending && ['pointer-events-none', dimmed]
         )}
         ref={ref}
         {...props}
