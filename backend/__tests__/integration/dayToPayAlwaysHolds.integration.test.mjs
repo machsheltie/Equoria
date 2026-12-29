@@ -17,215 +17,28 @@
  * @gameWideLock exclusive
  */
 
-import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach } from '@jest/globals';
+import { describe, it, expect, jest } from '@jest/globals';
 
 import prisma from '../../../packages/database/prismaClient.mjs';
-import { deleteUsersInLockOrder } from '../helpers/deleteUsersInLockOrder.mjs';
 import { settleStaffPayWeeks } from '../../services/jobs/impl/staffPayWeeks.mjs';
-import { gameDateKey, gameDayIndex, startOfGameDayIndex } from '../../utils/gameTime.mjs';
+import { gameDateKey } from '../../utils/gameTime.mjs';
 import * as groomPay from '../../modules/grooms/__tests__/helpers/groomPayFixtures.mjs';
-import { replayGroomPayrollTx } from '../../modules/grooms/services/groomPayrollReplay.mjs';
-import { getGroomPayStatus, payGroom } from '../../modules/grooms/services/groomPlayerPayService.mjs';
-import { processWeeklySalaries } from '../../modules/grooms/services/groomSalaryService.mjs';
-import * as riderPay from '../../modules/riders/__tests__/helpers/riderPayFixtures.mjs';
-import { replayRiderPayrollTx } from '../../modules/riders/services/riderPayrollReplay.mjs';
-import { getRiderPayStatus, payRider } from '../../modules/riders/services/riderPlayerPayService.mjs';
-import {
-  createUserFactory,
-  startEmailCapture,
-  stopEmailCapture,
-} from '../../modules/staff/__tests__/helpers/staffFixtures.mjs';
-import {
-  actionCodesFor,
-  easternWall,
-  restoreHold,
-  snapshotHold,
-} from '../../modules/staff/__tests__/helpers/timeBackFixtures.mjs';
-import { setJobHold } from '../../modules/staff/services/jobHoldService.mjs';
-import { checkFreshCode, requestFreshCode } from '../../modules/staff/services/staffFreshCodeService.mjs';
-import { applyTimeBack, undoTimeBack } from '../../modules/staff/services/timeBackService.mjs';
+import { easternWall } from '../../modules/staff/__tests__/helpers/timeBackFixtures.mjs';
+import { applyTimeBack } from '../../modules/staff/services/timeBackService.mjs';
 import { atInstant } from '../helpers/atInstant.mjs';
+import { createTestHorse } from '../helpers/createTestHorse.mjs';
+import { createBarrierClient, holdLock } from '../helpers/rowLockBarrier.mjs';
+import {
+  byDatabaseClock,
+  createUnpaidStaffLives,
+  dayStart,
+  saturday,
+  sunday,
+  time,
+} from '../helpers/unpaidStaffLives.mjs';
 
 const prefix = 'TestFixture-dayHolds';
-const { makeUser, createdUserIds } = createUserFactory('sttbhold');
-const groomSide = groomPay.createGroomPayFixtures(prefix);
-const riderSide = riderPay.createRiderPayFixtures(prefix);
-let holdBefore;
-
-/** `hour`:`min` Eastern on day `day` (0 = Sunday) of pay week `n`; week 0 begins May 3, 2026. */
-const dayStart = (n, day = 0) => startOfGameDayIndex(gameDayIndex(new Date('2026-05-03T12:00:00Z')) + 7 * n + day);
-const time = (n, day, hour = 0, min = 0) => new Date(dayStart(n, day).getTime() + (hour * 60 + min) * 60_000);
-const sunday = n => time(n, 0, 0, 7);
-const saturday = n => gameDateKey(dayStart(n, 6));
-
-const logRun = (jobName, startedAt) =>
-  prisma.cronRunLog.create({ data: { jobName, startedAt, finishedAt: startedAt, status: 'success' } });
-
-/** Every case plays the same weeks, so none may see another's time-back, undone or not. */
-async function removeTimeBacks() {
-  const applied = await prisma.timeBack.findMany({
-    where: { appliedById: { in: createdUserIds } },
-    select: { id: true },
-  });
-  const ids = { in: applied.map(row => row.id) };
-  await prisma.timeBackChange.deleteMany({ where: { timeBackId: ids } });
-  await prisma.timeBack.deleteMany({ where: { id: ids } });
-}
-
-beforeAll(async () => {
-  holdBefore = await snapshotHold();
-  const { cleanup } = groomSide;
-  const scope = { in: createdUserIds };
-  cleanup.add(() => restoreHold(holdBefore), 'job hold');
-  cleanup.add(removeTimeBacks, 'time-backs');
-  cleanup.add(() => prisma.staffActionLog.deleteMany({ where: { actorId: scope } }), 'action log');
-  cleanup.add(() => prisma.staffCheckinCode.deleteMany({ where: { userId: scope } }), 'codes');
-  cleanup.add(() => deleteUsersInLockOrder(createdUserIds), 'owners');
-  await prisma.gameControl.deleteMany({ where: { id: 1 } });
-  await setJobHold({ actor: await makeUser('owner'), held: true, reason: 'Outage test' });
-  // The game ran in every week a run here looks at.
-  for (let n = -7; n < 9; n++) {
-    await logRun(prefix, time(n, 1, 12));
-  }
-}, 60_000);
-
-const settledJob = 'weeklySalaries';
-const settledHere = { jobName: settledJob, startedAt: { gte: time(-7, 0), lt: time(9, 0) } };
-
-afterAll(async () => {
-  await prisma.cronRunLog.deleteMany({ where: { OR: [{ jobName: prefix }, settledHere] } });
-  await riderSide.cleanup.run();
-  await groomSide.cleanup.run();
-}, 60_000);
-
-beforeEach(() => startEmailCapture());
-// No case leaves its time-back applied, or its settlement on record.
-afterEach(async () => {
-  const open = await prisma.timeBack.findMany({
-    where: { appliedById: { in: createdUserIds }, reversedAt: null },
-    select: { id: true },
-  });
-  for (const { id } of open) {
-    await undo(id);
-  }
-  await removeTimeBacks();
-  await prisma.cronRunLog.deleteMany({ where: settledHere });
-  stopEmailCapture();
-}, 60_000);
-
-/** A fresh code each time, from an Owner of its own: one account may ask for only a few. */
-async function ownerWithProof(purpose) {
-  const actor = await makeUser('owner', { emailVerifiedAt: groomPay.longAgo });
-  await requestFreshCode(actor, purpose);
-  return { actor, proof: await checkFreshCode(actor, purpose, actionCodesFor(actor.email).at(-1)) };
-}
-const undo = async timeBackId => undoTimeBack({ ...(await ownerWithProof('timeBackUndo')), timeBackId });
-/** The outage from `start` to `end`, given back; its number. */
-const giveBack = async (start, end) => {
-  const { id } = await applyTimeBack({
-    ...(await ownerWithProof('timeBackApply')),
-    input: { start: easternWall(start), end: easternWall(end) },
-  });
-  // Dated by the database's clock, which these tests do not move.
-  await prisma.timeBack.update({ where: { id }, data: { appliedAt: new Date() } });
-  return id;
-};
-
-const kinds = {
-  groom: {
-    make: player => groomSide.makeGroom(player, { startedAt: time(-1, 3) }),
-    row: groomPay.groomRow,
-    dateRows: (groom, paymentDate) =>
-      prisma.groomSalaryPayment.updateMany({ where: { groomId: groom.id }, data: { paymentDate } }),
-    weekPrice: groomPay.weekPrice,
-    pay: payGroom,
-    replayTx: replayGroomPayrollTx,
-    lineAt: async (player, groom, now) =>
-      (await getGroomPayStatus(player.id, now)).grooms.find(line => line.groomId === groom.id),
-    letGo: groomPay.letGo,
-    hire: groomPay.hire,
-    hiredNow: () => {},
-  },
-  rider: {
-    make: player => riderSide.makeRider(player, { hiredAt: time(-1, 3), createdAt: time(-1, 3) }),
-    row: riderPay.riderRow,
-    dateRows: (rider, paymentDate) =>
-      prisma.riderSalaryPayment.updateMany({ where: { riderId: rider.id }, data: { paymentDate } }),
-    weekPrice: riderPay.weekPrice,
-    pay: payRider,
-    replayTx: replayRiderPayrollTx,
-    lineAt: async (player, rider, now) =>
-      (await getRiderPayStatus(player.id, now)).riders.find(line => line.riderId === rider.id),
-    letGo: riderPay.letGo,
-    hire: riderPay.hire,
-    // The hire's pay row and ledger line are dated by the database's clock, which these tests do
-    // not move; the settlement reads the hire's date back from the ledger.
-    hiredNow: async (rider, player) => {
-      const now = new Date();
-      await prisma.riderSalaryPayment.updateMany({
-        where: { riderId: rider.id, status: 'paid' },
-        data: { paymentDate: now },
-      });
-      await prisma.userTransaction.updateMany({ where: { userId: player.id }, data: { createdAt: now } });
-    },
-  },
-};
-
-/** One groom or rider, whose player has almost no coins, through the weeks. */
-async function lifeOf(name, money = 10) {
-  const kind = kinds[name];
-  const player = await groomSide.makePlayer(money);
-  const staff = await kind.make(player);
-  let latestShown = '';
-
-  const isHere = async () => (await kind.row(staff)).userId === player.id;
-  /** The day the page names at `instant`. */
-  const dayAt = async instant => {
-    const day = (await kind.lineAt(player, staff, instant))?.lastDayToPay;
-    if (day > latestShown) {
-      latestShown = day;
-    }
-    return day;
-  };
-  /** Do `work` at `instant`; whoever it takes away had until the end of every day ever named. */
-  const act = async (instant, work) => {
-    await dayAt(instant);
-    const result = await atInstant(instant, work);
-    if (!(await isHere())) {
-      expect({ left: gameDateKey(instant), afterTheDayNamed: gameDateKey(instant) > latestShown }).toEqual({
-        left: gameDateKey(instant),
-        afterTheDayNamed: true,
-      });
-    }
-    await dayAt(instant);
-    return result;
-  };
-  /** The scheduled settlement, with the record a run that worked leaves. */
-  const settle = instant =>
-    act(instant, async () => {
-      expect((await settleStaffPayWeeks(new Date(), { userId: player.id })).failed).toEqual([]);
-      await logRun(settledJob, instant);
-    });
-  const payday = instant => act(instant, () => processWeeklySalaries(new Date(), { userId: player.id }));
-  /** All of it is paid: no day is named any more, and those named for it are done with. */
-  const payAll = async instant => {
-    await act(instant, () => kind.pay(player.id, staff.id));
-    expect((await kind.row(staff)).feeUnpaidSince).toBeNull();
-    expect(await dayAt(instant)).toBeUndefined();
-    latestShown = '';
-  };
-  /** Settled each Sunday and the Wednesday after; the day stays `day`, and they go right after it. */
-  const expectLeavesOnSunday = async (n, from) => {
-    for (let week = from; week < n; week++) {
-      await settle(sunday(week));
-      await settle(time(week, 3, 0, 17));
-      expect([week, await isHere(), await dayAt(time(week, 6, 23, 59))]).toEqual([week, true, saturday(n - 1)]);
-    }
-    await settle(sunday(n));
-    expect(await isHere()).toBe(false);
-  };
-  return { kind, player, staff, isHere, dayAt, act, settle, payday, payAll, expectLeavesOnSunday };
-}
+const { groomSide, kinds, lifeOf, giveBack, undo, ownerWithProof, logRun } = createUnpaidStaffLives(prefix, 'sttbhold');
 
 describe.each(Object.keys(kinds))('an unpaid %s keeps the day the page named', name => {
   it.each([1, 2, 3])(
@@ -303,6 +116,145 @@ describe.each(Object.keys(kinds))('an unpaid %s keeps the day the page named', n
 
     expect(await life.dayAt(time(1, 3, 17))).toBe(saturday(3));
     await life.expectLeavesOnSunday(4, 2);
+  }, 90_000);
+
+  const markOf = async life => (await life.kind.row(life.staff)).feeUnpaidSince;
+
+  // Blind review r3, probe A: the day was named from where a paid debt's time-back had left the mark.
+  it('time given back for a paid debt is undone round one for the present debt: its day holds', async () => {
+    const life = await lifeOf(name, 1000);
+    await life.settle(sunday(1));
+    const first = await life.act(time(1, 3, 13), () => giveBack(time(-1, 3, 12), time(0, 3, 12)));
+    const second = await life.act(time(1, 3, 14), () => giveBack(time(-2, 3, 12), time(-1, 3, 12)));
+    expect(await markOf(life)).toEqual(dayStart(2));
+    await life.payAll(time(1, 4, 9));
+
+    await life.settle(sunday(2));
+    await life.settle(sunday(3));
+    await life.act(time(3, 1, 9), () => undo(second));
+    expect(await markOf(life)).toEqual(dayStart(1));
+    const present = await life.act(time(3, 1, 10), () => giveBack(time(-4, 3, 12), time(-2, 3, 12)));
+    expect(await life.dayAt(time(3, 1, 11))).toBe(saturday(4));
+    await life.act(time(3, 1, 12), () => undo(present));
+    expect(await life.dayAt(time(3, 1, 13))).toBe(saturday(4));
+    await life.act(time(3, 1, 14), () => undo(first));
+
+    expect(await markOf(life)).toEqual(dayStart(0));
+    expect(await life.dayAt(time(3, 1, 15))).toBe(saturday(4));
+    await life.expectLeavesOnSunday(5, 4);
+  }, 90_000);
+
+  // Probe B.
+  it('the same, then let go and hired back: the day holds', async () => {
+    const life = await lifeOf(name, 1000);
+    const { kind, player, staff } = life;
+    await life.settle(sunday(1));
+    const first = await life.act(time(1, 3, 13), () => giveBack(time(-2, 3, 12), time(0, 3, 12)));
+    await life.payAll(time(1, 4, 9));
+    await life.settle(sunday(2));
+    await life.settle(sunday(3));
+    await life.act(time(3, 1, 9), () => undo(first));
+    await life.act(time(3, 1, 10), () => giveBack(time(-5, 3, 12), time(-1, 3, 12)));
+    expect(await markOf(life)).toEqual(dayStart(4));
+    expect(await life.dayAt(time(3, 1, 11))).toBe(saturday(5));
+    await atInstant(time(3, 1, 12), async () => {
+      expect((await kind.letGo(player, staff)).status).toBe(200);
+      expect((await kind.hire(player, staff)).status).toBe(201);
+      await kind.hiredNow(staff, player);
+    });
+
+    expect(await markOf(life)).toEqual(dayStart(2));
+    expect(await life.dayAt(time(3, 1, 13))).toBe(saturday(5));
+    await life.expectLeavesOnSunday(6, 4);
+  }, 90_000);
+
+  // Probe C: the hire marks them after the time-back has begun and before it moves the marks.
+  it('hired back with a debt while time is being given back, which is then undone: the day holds', async () => {
+    const life = await lifeOf(name, 1000);
+    const { kind, player, staff } = life;
+    const horseIds = [];
+    const horse = await createTestHorse(
+      prisma,
+      { name: `${prefix}-held`, sex: 'Mare', dateOfBirth: new Date('2020-01-01'), userId: player.id },
+      horseIds,
+    );
+    const client = createBarrierClient();
+    try {
+      await atInstant(time(0, 5, 9), async () => {
+        expect((await kind.letGo(player, staff)).status).toBe(200);
+      });
+      let id;
+      await atInstant(time(1, 3, 13), async () => {
+        const owner = await ownerWithProof('timeBackApply');
+        const barrier = await holdLock(
+          client,
+          tx => tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horse.id} FOR UPDATE`,
+        );
+        let applying;
+        let hireBegan;
+        try {
+          applying = applyTimeBack({
+            ...owner,
+            input: { start: easternWall(time(-2, 3, 12)), end: easternWall(time(0, 3, 12)) },
+          });
+          await barrier.waitForQueued(1);
+          [{ at: hireBegan }] = await client.$queryRaw`SELECT (clock_timestamp() AT TIME ZONE 'UTC') AS at`;
+          jest.setSystemTime(time(1, 3, 13, 1));
+          expect((await kind.hire(player, staff)).status).toBe(201);
+          await kind.hiredNow(staff, player);
+          await barrier.waitForQueued(1);
+          jest.setSystemTime(time(1, 3, 13, 2));
+        } finally {
+          await barrier.release();
+        }
+        ({ id } = await applying);
+        const { appliedAt } = await prisma.timeBack.findUnique({ where: { id } });
+        if (appliedAt > byDatabaseClock.gt) {
+          // Put on this test's clock, on the same side of the hire.
+          const data = { appliedAt: time(1, 3, 13, appliedAt < hireBegan ? 0 : 2) };
+          await prisma.timeBack.update({ where: { id }, data });
+        }
+      });
+      expect(await markOf(life)).toEqual(dayStart(2));
+      expect(await life.dayAt(time(1, 3, 14))).toBe(saturday(3));
+      await life.act(time(1, 3, 15), () => undo(id));
+
+      expect(await markOf(life)).toEqual(dayStart(0));
+      expect(await life.dayAt(time(1, 3, 16))).toBe(saturday(3));
+      await life.expectLeavesOnSunday(4, 2);
+    } finally {
+      await client.$disconnect();
+      await prisma.horse.deleteMany({ where: { id: { in: horseIds } } });
+    }
+  }, 90_000);
+
+  it("another player's time-back, while they had them, does not move the day of the first one's debt", async () => {
+    const life = await lifeOf(name, 1000);
+    const { kind, player, staff } = life;
+    await life.settle(sunday(1));
+    await life.act(time(1, 3, 13), () => giveBack(time(-2, 3, 12), time(0, 3, 12)));
+    expect(await life.dayAt(time(1, 3, 14))).toBe(saturday(3));
+    const other = await groomSide.makePlayer(1000);
+    await atInstant(time(1, 4, 9), async () => {
+      expect((await kind.letGo(player, staff)).status).toBe(200);
+      expect((await kind.hire(other, staff)).status).toBe(201);
+      await kind.hiredNow(staff, other);
+    });
+    // The other one's debt is marked just where the time-back had put the first one's.
+    await atInstant(sunday(3), () => settleStaffPayWeeks(new Date(), { userId: other.id }));
+    expect(await markOf(life)).toEqual(dayStart(2));
+    await atInstant(time(3, 1, 13), () => giveBack(time(-5, 3, 12), time(-3, 3, 12)));
+    expect(await markOf(life)).toEqual(dayStart(4));
+    await atInstant(time(3, 2, 9), async () => {
+      expect((await kind.letGo(other, staff)).status).toBe(200);
+      expect((await kind.hire(player, staff)).status).toBe(201);
+      await kind.hiredNow(staff, player);
+    });
+
+    // The hire paid that week, so the next one is the week to pay.
+    expect(await markOf(life)).toEqual(dayStart(0));
+    expect(await life.dayAt(time(3, 2, 10))).toBe(saturday(4));
+    await life.expectLeavesOnSunday(5, 4);
   }, 90_000);
 
   // Blind review r2: the new mark stood where the second time-back had begun to move the old one.
@@ -635,6 +587,24 @@ describe("the Owner's own payday, short of coins, keeps the day the page named",
     await life.expectLeavesOnSunday(3, 3);
   }, 90_000);
 });
+
+// Only an Owner's payday can take the running week and leave an older one owed.
+it('a debt paid in part keeps the day named before its other week was written down', async () => {
+  const life = await lifeOf('groom', 0);
+  // The Sunday run was missed: the payday marks the running week, the daily run finds the one before.
+  await life.payday(time(1, 1, 9));
+  const timeBack = await life.act(time(1, 2, 13), () => giveBack(time(-2, 3, 12), time(0, 3, 12)));
+  await life.settle(time(1, 3, 0, 17));
+  expect(await life.dayAt(time(1, 3, 9))).toBe(saturday(4));
+  await groomPay.setMoney(life.player, groomPay.weekPrice);
+  await life.payday(time(1, 4, 9));
+  expect(await life.kind.owedWeeks(life.player, life.staff)).toEqual([dayStart(0).getTime()]);
+  await life.act(time(1, 5, 9), () => undo(timeBack));
+
+  expect((await life.kind.row(life.staff)).feeUnpaidSince).toEqual(dayStart(1));
+  expect(await life.dayAt(time(1, 5, 10))).toBe(saturday(4));
+  await life.expectLeavesOnSunday(5, 2);
+}, 90_000);
 
 // Equoria-ws6so. The time-back moves the mark of the first unpaid week onto the running one, which
 // has no pay row of its own: a payday that falls short in it used to write one that is no debt.
