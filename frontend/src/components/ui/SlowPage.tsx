@@ -12,12 +12,38 @@ import { useEffect, useRef, useState } from 'react';
 /** As long as index.html waits before it says the same. */
 const slowPageMs = 15_000;
 
-/** True once the component that asks has been waiting too long. */
+/**
+ * One wait to the player, however many follow straight on each other: the game's start,
+ * the sign-in check, the page's code. Each on its own would make her wait three times as
+ * long for a word. Times are performance.now()'s, which counts from the page's opening.
+ */
+const wait = { began: 0, ended: -Infinity, waiting: 0 };
+/** A shorter break than this is one wait handing over to the next, not a page shown. */
+const handOverMs = 1_000;
+const goesOn = (now: number) => wait.waiting > 0 || now - wait.ended < handOverMs;
+
+/** main.tsx, as it starts the game: she has been waiting since she opened the page. */
+export function goOnWaitingFromPageOpening(): void {
+  wait.began = 0;
+  wait.ended = performance.now();
+}
+
+/** True once the wait that the component asking is part of has gone on too long. */
 export function useIsSlow(): boolean {
-  const [isSlow, setIsSlow] = useState(false);
+  const [isSlow, setIsSlow] = useState(() => {
+    const now = performance.now();
+    return goesOn(now) && now - wait.began >= slowPageMs;
+  });
   useEffect(() => {
-    const timer = window.setTimeout(() => setIsSlow(true), slowPageMs);
-    return () => window.clearTimeout(timer);
+    const now = performance.now();
+    if (!goesOn(now)) wait.began = now;
+    wait.waiting += 1;
+    const timer = window.setTimeout(() => setIsSlow(true), wait.began + slowPageMs - now);
+    return () => {
+      window.clearTimeout(timer);
+      wait.waiting -= 1;
+      wait.ended = performance.now();
+    };
   }, []);
   return isSlow;
 }

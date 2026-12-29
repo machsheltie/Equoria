@@ -65,12 +65,38 @@ function subresourceIntegrityPlugin(): Plugin {
   };
 }
 
+/**
+ * The game's stylesheet must not hold up what index.html itself draws (Equoria-f0wo0).
+ *
+ * A browser draws nothing while a stylesheet of <head> is still out, so if the server goes
+ * quiet then, the page stays empty and its "taking too long" card cannot show. A
+ * stylesheet for no medium is fetched without holding anything up; src/lib/gameStyles.ts
+ * waits for it and puts it on before the game draws. It stays in <head>, where Vite adds
+ * each page's own stylesheet after it: in <body> it would come last and win over them.
+ * Such a stylesheet is fetched last unless its priority is named.
+ */
+function stylesheetHoldsNothingUpPlugin(): Plugin {
+  return {
+    name: 'equoria-stylesheet-holds-nothing-up',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post', // the links are in the page by then
+      handler: (html) =>
+        html.replace(
+          /<link rel="stylesheet"/g,
+          '<link rel="stylesheet" media="not all" fetchpriority="high"'
+        ),
+    },
+  };
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
     react(),
     // Generates dist/bundle-stats.html after every build for size inspection
     visualizer({ open: false, filename: 'dist/bundle-stats.html', gzipSize: true }),
+    stylesheetHoldsNothingUpPlugin(),
     // Inject SRI hashes into index.html (ZAP rule 90003)
     subresourceIntegrityPlugin(),
   ],

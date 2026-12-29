@@ -127,7 +127,7 @@
         outline: 2px solid #f3e3b3;
         outline-offset: 2px;
       }
-      .wait-screen--boot {
+      .wait-screen--boot > .wait-card {
         visibility: hidden;
         animation: wait-screen-show 0s 15s forwards;
       }
@@ -148,8 +148,10 @@
   <body>
     <div id="root">
       <!-- A game that never starts must not leave only an empty page (Equoria-f0wo0).
-           Hidden for 15 seconds, then shown; React replaces all of this when it starts.
-           The words are SlowPage.tsx's. -->
+           The night sky at once, the card after 15 seconds; React replaces all of this
+           when it starts. The browser can draw it while the game's stylesheet is still
+           out, because the build links to that so that it holds nothing up
+           (vite.config.ts, lib/gameStyles.ts). The words are SlowPage.tsx's. -->
       <div class="wait-screen wait-screen--boot">
         <div class="wait-card" role="alert">
           <h1 class="wait-card__title">This page is taking too long</h1>
