@@ -345,7 +345,9 @@ export const patternVariantPriors = deepFreeze({
     {
       role: 'modifier',
       basis: 'PATN1: raises leopard white extent only with LP',
-      secondCopy: { kind: 'added', meanShift: { whiteExtent: 0.5, blanketExtent: 0.3 } },
+      // Nothing measured says a second copy adds white (Equoria-yew2m). Empty on purpose: without
+      // an entry the second copy would add half of the first one's shift.
+      secondCopy: { kind: 'added', meanShift: {} },
     },
   ),
   KIT_RN1: prior('classicRoan', roan(1.5, 1.5, 1.5, 1.2), {
