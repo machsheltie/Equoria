@@ -441,6 +441,63 @@ describe('the horse page in visitor mode is the owner page, read-only', () => {
     expect(screen.queryByRole('heading', { name: /Standing at stud/ })).not.toBeInTheDocument();
   });
 
+  it('a horse that got another shade meanwhile is refused, shown as it is and sold on the next click (Equoria-li9s4.5)', async () => {
+    let horse = {
+      ...visit,
+      sex: 'Mare',
+      stud: null,
+      forSale: true,
+      salePrice: 4200,
+      colorName: 'Golden Bay',
+      imageUrl: '/images/breeds/morgan/goldenbay.webp',
+    };
+    const sent: unknown[] = [];
+    serve({});
+    server.use(
+      http.get(`${base}/api/v1/horses/:id/visit`, () =>
+        HttpResponse.json({ success: true, data: horse })
+      ),
+      http.post(`${base}/api/v1/marketplace/buy/:id`, async ({ request }) => {
+        const body = (await request.json()) as { color?: string };
+        sent.push(body);
+        return body.color === horse.colorName
+          ? HttpResponse.json({ success: true, data: { horseName: horse.name, newBalance: 800 } })
+          : HttpResponse.json(
+              { success: false, message: 'Server words', code: 'colorChanged' },
+              { status: 409 }
+            );
+      })
+    );
+    renderAt('/horses/99');
+    await screen.findByRole('heading', { name: 'Moonrise Sonata' });
+    await openTab('Stud / Sale');
+    const buy = await screen.findByRole('button', { name: 'Buy Moonrise Sonata (4,200 EQ)' });
+    horse = {
+      ...horse,
+      colorName: 'Copper Bay',
+      imageUrl: '/images/breeds/morgan/copperbay.webp',
+    };
+    await userEvent.click(buy);
+
+    const sentence =
+      'This horse has changed color since you opened it, so take another look before you buy.';
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('img', { name: 'Moonrise Sonata' }).getAttribute('src')).toContain(
+        'copperbay'
+      )
+    );
+    expect(screen.getByText(sentence)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Buy Moonrise Sonata (4,200 EQ)' }));
+    await waitFor(() =>
+      expect(sent).toEqual([
+        { price: 4200, color: 'Golden Bay' },
+        { price: 4200, color: 'Copper Bay' },
+      ])
+    );
+  });
+
   it('arriving from a breeding request, the stallion owner can accept or reject on the mare', async () => {
     serve({ success: true, data: { ...visit, id: 77, name: 'Wren', sex: 'Mare', stud: null } });
     server.use(

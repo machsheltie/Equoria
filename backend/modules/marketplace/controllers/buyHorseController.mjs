@@ -4,6 +4,9 @@
  * Split out of marketplaceController.mjs (file-size cap) with Equoria-b6zb2:
  * the request carries the price the buyer saw, and the purchase refuses when
  * the listing no longer says it. The purchase stays one Prisma transaction.
+ *
+ * It carries the color the buyer saw too (Equoria-li9s4.5): a seller can take a
+ * horse off the market, buy it another shade and list it again at the same price.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -18,6 +21,9 @@ import {
 import { __TESTING_ONLY_awaitMarketplaceRaceBarrier as awaitRaceBarrier } from '../services/marketplaceRaceBarrier.mjs';
 import { reconcileHorseOnTransfer } from '../services/horseTransferReconciliation.mjs';
 import { claimHorseOwnershipTx } from '../../horses/index.mjs';
+
+/** The color as the Marketplace search shows it: null when the horse has none. */
+const listedColor = ({ phenotype }) => phenotype?.colorName ?? null;
 
 /**
  * POST /api/v1/marketplace/buy/:horseId
@@ -44,6 +50,16 @@ export async function buyHorse(req, res) {
       });
     }
 
+    // Equoria-li9s4.5: null is a horse shown without a color. No field at all is a page
+    // opened before this change; see the check below.
+    const shownColor = req.body?.color;
+    if (shownColor !== undefined && shownColor !== null && typeof shownColor !== 'string') {
+      return res.status(400).json({
+        success: false,
+        message: 'color must be the color shown on the listing',
+      });
+    }
+
     let finalizeAfterCommit = committed => committed; // stud-request notices (q4uem.9)
     const result = await withRetryableTxMapping(
       prisma.$transaction(
@@ -57,7 +73,10 @@ export async function buyHorse(req, res) {
           // spent.
           const horseSnapshot = await tx.horse.findUnique({
             where: { id: horseId },
-            include: { user: { select: { id: true, username: true } } },
+            include: {
+              user: { select: { id: true, username: true } },
+              birthShade: { select: { horseId: true } },
+            },
           });
 
           if (!horseSnapshot) {
@@ -85,6 +104,19 @@ export async function buyHorse(req, res) {
               refusalCode: 'priceChanged',
               data: { currentPrice: salePrice },
             });
+          }
+
+          // Equoria-li9s4.5: nor may the horse look different. A request that does not say
+          // what it saw is refused when the horse has ever got another shade (its birth
+          // shade is kept from the first time on); any other horse looks as it always did.
+          const color = listedColor(horseSnapshot);
+          const looksAsShown =
+            shownColor === undefined ? !horseSnapshot.birthShade : shownColor === color;
+          if (!looksAsShown) {
+            throw Object.assign(
+              new Error('This horse has changed color. Reload the page to see it as it is now.'),
+              { statusCode: 409, refusalCode: 'colorChanged' },
+            );
           }
 
           // Existence check (404) for the buyer — the conditional debit below
@@ -131,11 +163,16 @@ export async function buyHorse(req, res) {
           // ── Guarded claim on the LISTING (the commit point) ────────
           // Equoria-6p398.4: pin the seller, price and sale state so an intervening
           // listing change rolls back as a 409 instead of re-aiming the purchase.
+          // Equoria-li9s4.5: and the color. A horse without one can be bought no shade.
           const transferCount = await claimHorseOwnershipTx(tx, {
             horseId,
             fromUserId: sellerId,
             toUserId: buyerId,
-            guard: { forSale: true, salePrice },
+            guard: {
+              forSale: true,
+              salePrice,
+              ...(color !== null && { phenotype: { path: ['colorName'], equals: color } }),
+            },
             data: { forSale: false, salePrice: 0 },
           });
 

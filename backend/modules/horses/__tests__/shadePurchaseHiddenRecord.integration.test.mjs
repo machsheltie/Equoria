@@ -2,8 +2,9 @@
  * What buying a shade does to the horse's hidden record (Equoria-li9s4.5, Q-DESK-1213): foals
  * take after the bought shade, and a record that cannot be read is never overwritten.
  *
- * Real database and the real purchase service. The random source is handed in only where the
- * test is about one that fails.
+ * Real database and the real purchase service. The random source is handed in where the test is
+ * about one that fails, and seeded where foals are counted: an honest draw can fit the bought shade
+ * in a way that its foals hardly show.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -102,8 +103,19 @@ describe('the foals of a horse with a bought shade', () => {
 
     const rowsBefore = await parents();
     const before = await foalsInTheGame();
-    for (const role of ['sire', 'dam']) {
-      expect((await buy(owner, ids[role], 'Mahogany Bay')).status).toBe(200);
+    for (const [role, seed] of [
+      ['sire', 0x51],
+      ['dam', 0x52],
+    ]) {
+      const purchase = {
+        userId: owner.id,
+        horseId: ids[role],
+        colorName: 'Mahogany Bay',
+        price: shadePrice,
+        requestKey: randomUUID(),
+      };
+      const { horse } = await buyShade(purchase, { rng: seededRng(seed) });
+      expect(horse).toMatchObject({ id: ids[role], colorName: 'Mahogany Bay' });
     }
     const rowsAfter = await parents();
     const after = await foalsInTheGame();

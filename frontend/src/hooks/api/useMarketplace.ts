@@ -13,7 +13,11 @@
 
 import { useState } from 'react';
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { horseMarketplaceApi, MarketplaceSearchFilters } from '@/lib/api-client';
+import {
+  horseMarketplaceApi,
+  MarketplaceSearchFilters,
+  MarketplaceSearchHorse,
+} from '@/lib/api-client';
 import { refreshWhoCanTrain } from './useTraining';
 import { refreshOnConflict } from '@/lib/http/conflict';
 
@@ -92,11 +96,24 @@ export function currentPriceOf(error: unknown): number | undefined {
   return code === 'priceChanged' && typeof currentPrice === 'number' ? currentPrice : undefined;
 }
 
+/** True when a purchase was refused because the horse no longer has the color it was shown in. */
+const isColorChanged = (error: unknown) =>
+  typeof error === 'object' &&
+  error !== null &&
+  (error as { code?: unknown }).code === 'colorChanged';
+
+/** What a purchase says it saw. */
+interface HorsePurchase {
+  horseId: number;
+  price: number;
+  color: string | null;
+}
+
 export function useBuyHorse() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ horseId, price }: { horseId: number; price: number }) =>
-      horseMarketplaceApi.buyHorse(horseId, price),
+    mutationFn: ({ horseId, price, color }: HorsePurchase) =>
+      horseMarketplaceApi.buyHorse(horseId, price, color),
     onSuccess: (result) => {
       qc.setQueryData(['profile'], (old: { user: Record<string, unknown> } | undefined) => {
         if (!old?.user) return old;
@@ -118,22 +135,43 @@ export function useBuyHorse() {
 }
 
 /**
+ * Reads one horse for sale again by its number: a search with a color in it may no longer hold
+ * it (Equoria-li9s4.5). If the read fails, the buyer's next press is refused again and reads again.
+ */
+export function useReadListingAgain(onRead: (_horse: MarketplaceSearchHorse) => void) {
+  return useMutation({
+    mutationFn: (horseId: number) =>
+      horseMarketplaceApi.search({ forSale: true, atStud: false, horseId }),
+    onSuccess: ({ horses: [now] }) => {
+      if (now) onRead(now);
+    },
+  });
+}
+
+/**
  * Buy a horse at the price on its button. When the seller has changed the
  * price, the refusal carries the new one and the button shows it; the next
  * click buys at that price. No confirm page (owner ruling 2026-10-26).
+ *
+ * `onColorChanged` runs when the horse got another color after it was shown
+ * (Equoria-li9s4.5): the caller reads the listing again.
  */
 export function useBuyAtShownPrice(listedPrice: number) {
   const buy = useBuyHorse();
   const [seen, setSeen] = useState<{ listed: number; price: number } | null>(null);
   const price = seen && seen.listed === listedPrice ? seen.price : listedPrice;
-  const mutate = (horseId: number, options?: { onSuccess?: () => void }) =>
+  const mutate = (
+    { horseId, color }: Omit<HorsePurchase, 'price'>,
+    { onSuccess, onColorChanged }: { onSuccess?: () => void; onColorChanged?: () => void } = {}
+  ) =>
     buy.mutate(
-      { horseId, price },
+      { horseId, price, color },
       {
-        ...options,
+        onSuccess,
         onError: (error) => {
           const current = currentPriceOf(error);
           if (current !== undefined) setSeen({ listed: listedPrice, price: current });
+          if (isColorChanged(error)) onColorChanged?.();
         },
       }
     );

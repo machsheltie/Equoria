@@ -34,6 +34,8 @@ export interface ListingDetailDialogProps {
   userBalance: number;
   onClose: () => void;
   onPurchased: (_horseName: string) => void;
+  /** The horse has another color than `listing` says: read it again and pass it in. */
+  onColorChanged?: () => void;
 }
 
 export const ListingDetailDialog: React.FC<ListingDetailDialogProps> = ({
@@ -41,18 +43,21 @@ export const ListingDetailDialog: React.FC<ListingDetailDialogProps> = ({
   userBalance,
   onClose,
   onPurchased,
+  onColorChanged,
 }) => {
-  // The price on the button is the price the Buy request carries (Equoria-b6zb2).
+  // The price on the button is the price the Buy request carries (Equoria-b6zb2), and the
+  // color is that of the picture above it (Equoria-li9s4.5).
   const buyMutation = useBuyAtShownPrice(listing.salePrice);
   const shownPrice = buyMutation.price;
 
   const canBuy = userBalance >= shownPrice;
 
   const handleBuy = useCallback(() => {
-    buyMutation.mutate(listing.id, {
-      onSuccess: () => onPurchased(listing.name),
-    });
-  }, [buyMutation, listing.id, listing.name, onPurchased]);
+    buyMutation.mutate(
+      { horseId: listing.id, color: listing.color },
+      { onSuccess: () => onPurchased(listing.name), onColorChanged }
+    );
+  }, [buyMutation, listing.id, listing.color, listing.name, onPurchased, onColorChanged]);
 
   return (
     <GameDialog

@@ -8,7 +8,7 @@
 
 import React from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
@@ -105,6 +105,7 @@ async function openNimbus(link = '/marketplace') {
 }
 
 const buyNow = () => screen.getByRole('button', { name: /buy now/i });
+const dialog = () => within(screen.getByTestId('listing-detail-dialog'));
 const pictureInDialog = () =>
   screen.getByTestId('listing-detail-dialog').querySelector('img')?.getAttribute('src');
 
@@ -132,9 +133,9 @@ describe('HorseMarketplacePage: a horse that changed color after it was opened',
     stable = { ...stable, color: 'Copper Bay', imageUrl: copperBay };
     await user.click(buyNow());
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(sentence);
+    expect(await dialog().findByRole('alert')).toHaveTextContent(sentence);
     await waitFor(() => expect(pictureInDialog()).toContain(copperBay));
-    expect(screen.getByRole('alert')).toHaveTextContent(sentence);
+    expect(dialog().getByRole('alert')).toHaveTextContent(sentence);
     expect(sent).toHaveLength(1);
 
     await user.click(buyNow());
@@ -144,14 +145,39 @@ describe('HorseMarketplacePage: a horse that changed color after it was opened',
         { price: 400, color: 'Copper Bay' },
       ])
     );
-    expect(await screen.findByText(/nimbus is now in your stable/i)).toBeInTheDocument();
+    expect(await screen.findByTestId('cinematic-moment-subtitle')).toHaveTextContent(
+      'Nimbus is now in your stable!'
+    );
+  });
+
+  it('reads again on the next press when the first read failed', async () => {
+    const user = await openNimbus();
+    stable = { ...stable, color: 'Copper Bay', imageUrl: copperBay };
+    server.use(
+      http.get('*/api/v1/marketplace/search', () => HttpResponse.json({}, { status: 400 }), {
+        once: true,
+      }),
+      http.get('*/api/v1/marketplace/search', () => HttpResponse.json({}, { status: 400 }), {
+        once: true,
+      })
+    );
+    await user.click(buyNow());
+    expect(await dialog().findByRole('alert')).toHaveTextContent(sentence);
+    expect(pictureInDialog()).toContain(goldenBay);
+
+    await user.click(buyNow());
+    await waitFor(() => expect(pictureInDialog()).toContain(copperBay));
+    expect(sent).toEqual([
+      { price: 400, color: 'Golden Bay' },
+      { price: 400, color: 'Golden Bay' },
+    ]);
   });
 
   it('keeps the horse open when it is no longer for sale, and still asks for the old color', async () => {
     const user = await openNimbus();
     stable = { ...stable, color: 'Copper Bay', imageUrl: copperBay, sale: null };
     await user.click(buyNow());
-    expect(await screen.findByRole('alert')).toHaveTextContent(sentence);
+    expect(await dialog().findByRole('alert')).toHaveTextContent(sentence);
     await user.click(buyNow());
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[1]).toEqual({ price: 400, color: 'Golden Bay' });

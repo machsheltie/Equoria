@@ -60,7 +60,11 @@ const changes = [
     input: { horseId: 7, serviceId: 'checkup', price: 100 },
   },
   { what: 'feeding', useChange: () => useFeedHorse(7), input: undefined },
-  { what: 'buying a horse', useChange: useBuyHorse, input: { horseId: 7, price: 500 } },
+  {
+    what: 'buying a horse',
+    useChange: useBuyHorse,
+    input: { horseId: 7, price: 500, color: 'Bay' },
+  },
   {
     what: 'buying a horse from the Horse Trader',
     useChange: useBuyStoreHorse,

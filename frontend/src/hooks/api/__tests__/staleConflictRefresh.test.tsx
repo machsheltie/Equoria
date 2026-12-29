@@ -54,7 +54,7 @@ describe('a 409 refreshes the surface that was acting on stale data (Equoria-6p3
     const { result } = renderHook(() => useBuyHorse(), { wrapper });
 
     await act(async () => {
-      result.current.mutate({ horseId: 42, price: 100 });
+      result.current.mutate({ horseId: 42, price: 100, color: 'Bay' });
     });
     await waitFor(() => expect(result.current.isError).toBe(true));
 

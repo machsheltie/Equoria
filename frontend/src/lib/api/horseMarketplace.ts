@@ -32,6 +32,7 @@ export interface MarketplaceListing {
     intelligence: number;
   };
   imageUrl: string | null;
+  color: string | null;
 }
 
 export interface MarketplacePagination {
@@ -154,9 +155,9 @@ export const horseMarketplaceApi = {
   listHorse: (data: { horseId: number; price: number }) =>
     apiClient.post<{ horseId: number; salePrice: number }>('/api/v1/marketplace/list', data),
   delistHorse: (horseId: number) => apiClient.delete<void>(`/api/v1/marketplace/list/${horseId}`),
-  /** The request carries the price the buyer saw; the server refuses if the listing no longer says it (Equoria-b6zb2). */
-  buyHorse: (horseId: number, price: number) =>
-    apiClient.post<BuyHorseResult>(`/api/v1/marketplace/buy/${horseId}`, { price }),
+  /** The request carries the price and color the buyer saw; the server refuses if the listing no longer says them (Equoria-b6zb2, Equoria-li9s4.5). */
+  buyHorse: (horseId: number, price: number, color: string | null) =>
+    apiClient.post<BuyHorseResult>(`/api/v1/marketplace/buy/${horseId}`, { price, color }),
   myListings: () => apiClient.get<MyListing[]>('/api/v1/marketplace/my-listings'),
   /** One page, newest first. Pass the previous page's `pageInfo.nextCursor` for older sales. */
   saleHistory: (cursor: string | null = null) =>

@@ -27,6 +27,7 @@ export function toListing(h: MarketplaceSearchHorse): MarketplaceListing {
     seller: h.owner.username,
     stats: h.stats,
     imageUrl: h.imageUrl,
+    color: h.color,
   };
 }
 

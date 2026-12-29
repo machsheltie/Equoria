@@ -264,8 +264,12 @@ export const delistHorseRefused: ActionCopy = {
   409: 'That listing changed. The horse may already be sold or off the Marketplace.',
 };
 
-/** The seller changed the price after the page loaded (Equoria-b6zb2). */
-export const buyHorseRefusalCodes: ActionCodeCopy = priceChangedCopy;
+/** The seller changed the price (Equoria-b6zb2) or the horse's color (Equoria-li9s4.5) after the page loaded. */
+export const buyHorseRefusalCodes: ActionCodeCopy = {
+  ...priceChangedCopy,
+  colorChanged:
+    'This horse has changed color since you opened it, so take another look before you buy.',
+};
 
 export const buyHorseRefused: ActionCopy = {
   400: "That horse couldn't be bought. Your EQ may not cover the price, or it's no longer for sale.",

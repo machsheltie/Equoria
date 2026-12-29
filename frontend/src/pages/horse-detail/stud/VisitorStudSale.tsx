@@ -118,7 +118,7 @@ const BuyHorseButton: React.FC<{ horse: HorseVisit; price: number }> = ({
       <button
         type="button"
         className="horse-page-button horse-page-button--primary"
-        onClick={() => buy.mutate(horse.id)}
+        onClick={() => buy.mutate({ horseId: horse.id, color: horse.colorName })}
         disabled={buy.isPending}
         aria-busy={buy.isPending}
       >

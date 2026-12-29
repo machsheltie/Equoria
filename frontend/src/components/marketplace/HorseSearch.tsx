@@ -18,7 +18,11 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { ListingDetailDialog } from '@/components/marketplace/ListingDetailDialog';
 import { HorseSearchRow, toListing } from '@/components/marketplace/HorseSearchRow';
-import { useCoatColors, useMarketplaceSearch } from '@/hooks/api/useMarketplace';
+import {
+  useCoatColors,
+  useMarketplaceSearch,
+  useReadListingAgain,
+} from '@/hooks/api/useMarketplace';
 import { useBreeds } from '@/hooks/api/useBreeds';
 import { useMarketplaceSearchParams } from '@/hooks/useMarketplaceSearchParams';
 import type { MarketplaceSearchFilters, MarketplaceSearchHorse } from '@/lib/api-client';
@@ -155,6 +159,11 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
     }, textDebounceMs);
     return () => window.clearTimeout(handle);
   }, [nameInput, horseIdInput, setFilters]);
+
+  // The horse on offer looks different now (Equoria-li9s4.5): show it as it is, if it is still open.
+  const readListingAgain = useReadListingAgain((now) =>
+    setBuying((open) => (open?.id === now.id ? now : open))
+  );
 
   return (
     <div>
@@ -417,6 +426,7 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
             setBuying(null);
             onPurchased(name);
           }}
+          onColorChanged={() => readListingAgain.mutate(buying.id)}
         />
       )}
     </div>
