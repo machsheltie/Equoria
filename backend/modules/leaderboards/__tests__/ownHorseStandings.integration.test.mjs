@@ -19,6 +19,7 @@ import { friendFixtures, placeRow, remove } from '../../../__tests__/helpers/fri
 import { invalidateCachePattern } from '../../../utils/cacheHelper.mjs';
 import { disciplineWinsCategory } from '../../../utils/monthlyTotals.mjs';
 import { gameMonthKey } from '../../../utils/gameTime.mjs';
+import * as boardService from '../services/boardService.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 const memoryGuardBytes = 1.5 * 1024 * 1024 * 1024;
@@ -442,6 +443,48 @@ describe('the win % difference', () => {
     await monthly(await horse('halfBehind', xia), { wins: 77, shows: 112 });
     const { horses } = await friendsMine(xia, 'period=monthly', 'horseWinPercentage');
     expect(horses.map(h => h.ahead)).toEqual([{ horseId: leader.id, horseName: leader.name, difference: 1.3 }]);
+  });
+});
+
+describe('the win % shown', () => {
+  // 201 of 400 is exactly 50.25; as a fraction times 1000 it comes out a hair under 502.5.
+  it('rounds a half up, the same on the list and on the board, and never against the places', async () => {
+    const [xia, yan] = [await f.player(), await f.player()];
+    await placeRow(xia, yan, 'friends');
+    const leader = await horse('shownLead', yan);
+    await monthly(leader, { wins: 2011, shows: 4000 });
+    const own = await horse('shownOwn', xia);
+    await monthly(own, { wins: 201, shows: 400 });
+    const query = 'period=monthly';
+    const { horses } = await friendsMine(xia, query, 'horseWinPercentage');
+    expect(horses.map(h => [h.rank, h.primaryStat, h.secondaryStats.winRate, h.ahead.difference])).toEqual([
+      [2, 50.3, 50.3, 'less than 0.1'],
+    ]);
+    const { entries } = await reply(xia, `horseWinPercentage?scope=friends&${query}`);
+    expect(entries.map(e => [e.horseId, e.primaryStat, e.secondaryStats.winRate])).toEqual([
+      [leader.id, 50.3, 50.3],
+      [own.id, 50.3, 50.3],
+    ]);
+  });
+
+  it('never reads higher for a horse with a lower place', () => {
+    const records = [];
+    for (let shows = 100; shows <= 400; shows += 3) {
+      for (let wins = 0; wins <= shows; wins++) {
+        records.push({ wins, shows, shown: boardService.percentOf({ wins, shows }) });
+      }
+    }
+    // The board's own order: the exact share, which the database also sorts by.
+    records.sort((a, b) => b.wins / b.shows - a.wins / a.shows);
+    const wrong = records.filter(
+      ({ wins, shows, shown }, i) =>
+        (i > 0 && shown > records[i - 1].shown) || Math.abs(shown * shows - wins * 100) * 20 > shows + 1e-6,
+    );
+    expect(wrong).toEqual([]);
+    expect([
+      boardService.percentOf({ wins: 201, shows: 400 }),
+      boardService.percentOf({ wins: 77, shows: 112 }),
+    ]).toEqual([50.3, 68.8]);
   });
 });
 
