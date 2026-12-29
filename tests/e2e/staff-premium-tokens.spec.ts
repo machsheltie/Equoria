@@ -31,6 +31,8 @@ type FixturePrisma = {
   horse: { deleteMany: Write };
   staffActionLog: { deleteMany: Write };
   staffTrustedDevice: { create: Write };
+  staffTicket: { create: Write; deleteMany: Write };
+  loginSighting: { create: Write };
   $transaction: <T>(_work: (_tx: unknown) => Promise<T>) => Promise<T>;
 };
 type Wallet = {
@@ -254,4 +256,110 @@ test('the Owner gives and takes back Premium Tokens, readable in every state', a
   await lookAt(page, page.locator('section').filter({ has: line }).last(), '09-record', problems);
 
   expect(problems).toEqual([]);
+});
+
+/** Five usernames as long as a username may be (30 letters): no space to break at. */
+const longNames = [
+  'AlexandriaWhitmoreStewardess01',
+  'BartholomewMontgomeryWinters02',
+  'WilhelminaWildflowerMeadows_03',
+  'MaximilianHawthorneRidgeway_04',
+  'SeraphinaBlackwoodHighfield_05',
+];
+
+test('the longest usernames never push the Office sideways', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const prisma = (await loadE2ePrisma()) as unknown as FixturePrisma;
+  const accounts: SeededPlayerSession[] = [];
+  for (const username of longNames) {
+    const session = await createSeededPlayerSession(browser, { username });
+    made.push(session);
+    accounts.push(session);
+  }
+  const [owner, steward, player] = accounts;
+  await prisma.user.update({ where: { id: owner.userId }, data: { role: 'owner' } });
+  await prisma.user.update({ where: { id: steward.userId }, data: { role: 'moderator' } });
+  // Five accounts seen at one address make it a "busy address", named in one line.
+  for (const account of accounts) {
+    await prisma.loginSighting.create({
+      data: { userId: account.userId, ipAddress: '203.0.113.7', deviceHash: 'e'.repeat(64) },
+    });
+  }
+  await prisma.staffTicket.create({
+    data: {
+      filedById: steward.userId,
+      targetType: 'user',
+      targetId: player.userId,
+      category: 'Conduct',
+      note: 'A long-name ticket.',
+    },
+  });
+  await signInCheckedIn(prisma, owner);
+
+  try {
+    const problems: string[] = [];
+    const page = await owner.context.newPage();
+    await page.setViewportSize({ width: sizes[0].width, height: sizes[0].height });
+    await openOffice(page);
+    const region = (name: string) => page.getByRole('region', { name, exact: true });
+    const look = (state: string, where: Locator) => lookAt(page, where, state, problems);
+
+    const busy = region('Busy addresses');
+    await expect(busy.getByText(longNames[4])).toBeVisible();
+    await look('10-busy-addresses', busy);
+
+    await expect(region('Stewards').getByText(steward.username).first()).toBeVisible();
+    await look('11-stewards', region('Stewards'));
+
+    await expect(region('Tickets').getByText(steward.username).first()).toBeVisible();
+    await look('12-tickets', region('Tickets'));
+
+    const conduct = region('Conduct');
+    await conduct.getByLabel('Player to review').fill(player.username);
+    await conduct.getByRole('button', { name: 'Find player' }).click();
+    await expect(conduct.getByRole('heading', { name: 'Same device' })).toBeVisible();
+    await look('13-conduct', conduct);
+
+    const tokens = region('Premium Tokens');
+    await find(tokens, player.username);
+    await tokens.getByLabel('Tokens to give').fill('5');
+    await tokens.getByRole('button', { name: 'Give 5 tokens' }).click();
+    await expect(tokens.getByText(`${player.username} has 5 Premium Tokens.`)).toBeVisible();
+    await look('14-tokens', tokens);
+
+    await openOffice(page);
+    await expect(region('Ledger').getByText(player.username).first()).toBeVisible();
+    await look('15-ledger', region('Ledger'));
+
+    // The traits table scrolls in its own box, and the keyboard reaches and moves it.
+    const traits = region('Traits');
+    await expect(traits.getByRole('table')).toBeVisible();
+    await page.setViewportSize({ width: 320, height: 700 });
+    const client = await page.context().newCDPSession(page);
+    await client.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+    const box = traits.getByRole('table').locator('xpath=..');
+    await expect
+      .poll(() => box.evaluate((el) => el.scrollWidth - el.clientWidth))
+      .toBeGreaterThan(0);
+    await traits.getByRole('button', { name: 'Run tonight’s trait pass now' }).focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(box).toBeFocused();
+    for (let i = 0; i < 40; i += 1) await page.keyboard.press('ArrowRight');
+    await expect
+      .poll(() => box.evaluate((el) => el.scrollWidth - el.clientWidth - el.scrollLeft))
+      .toBeLessThanOrEqual(1);
+    await client.send('Page.setFontSizes', { fontSizes: { standard: 16 } });
+    await client.detach();
+    await look('16-traits', traits);
+
+    await region('Stewards')
+      .getByRole('button', { name: `Make ${steward.username} an admin` })
+      .first()
+      .click();
+    await look('17-role-question', page.getByRole('dialog'));
+
+    expect(problems).toEqual([]);
+  } finally {
+    await prisma.staffTicket.deleteMany({ where: { filedById: steward.userId } });
+  }
 });
