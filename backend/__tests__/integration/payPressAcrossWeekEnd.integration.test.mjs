@@ -316,6 +316,7 @@ describe.each(Object.keys(kinds))('a %s whose old week is closed while something
 
   it('let go in the last second, finishing after both weeks were paid: hired back, nothing is owed', async () => {
     await inTheLastSecond(2000, async (player, staff) => {
+      await kind.payRow(player, staff, weekBefore, 'paid');
       // Letting go settles the week before first, so that is the week whose lock it waits for.
       const barrier = await holdLock(barrierClient, kind.lockWeek(player, weekBefore));
       let lettingGo;
