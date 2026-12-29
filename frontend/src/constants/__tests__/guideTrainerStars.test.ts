@@ -31,6 +31,13 @@ describe("guide: what a trainer's stars do", () => {
     expect(items.slice(fee + 1, fee + 3)).toEqual([stars, carried]);
   });
 
+  it('says in Staff levels that trainer stars do more than set the session fee', () => {
+    const section = newPlayerGuide.find((s) => s.id === 'staff-levels');
+    expect(JSON.stringify(section)).toContain(
+      "A trainer's stars set the session fee. A trainer with two or more stars also draws out an extra point now and then, more often with more stars."
+    );
+  });
+
   it('says five weeks of training adds at least +25', () => {
     const text = JSON.stringify(newPlayerGuide);
     expect(text).toContain(
