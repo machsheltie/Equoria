@@ -102,7 +102,7 @@ describe('ChampionsBoard', () => {
       data: {
         from: 4,
         totalEntries: 5,
-        entries: [horse(4), horse(5, { imageUrl: null, breedName: 'Friesian Cross' })],
+        entries: [horse(4), horse(5, { imageUrl: null, breedName: 'Knabstrupper' })],
       },
     });
     const [painted, unpainted] = rows();

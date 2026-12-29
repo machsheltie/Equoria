@@ -5,7 +5,7 @@
  */
 import { useId } from 'react';
 import { LoadingRegion } from '@/components/ui/state';
-import { counted, formatBoardFigure } from '@/lib/leaderboardFigures';
+import { formatBoardFigure } from '@/lib/leaderboardFigures';
 import { howHorsesJoin } from '@/lib/leaderboardWords';
 import type { LeaderboardCategory, OwnHorseStanding, OwnHorseStandings } from '@/types/leaderboard';
 import './standings.css';
@@ -29,11 +29,7 @@ function gapWords(category: LeaderboardCategory, ahead: OwnHorseStanding['ahead'
   const { difference, horseName } = ahead;
   if (difference === 0) return `Level with ${horseName}`;
   if (typeof difference === 'string') return `Less than 0.1% behind ${horseName}`;
-  const gap =
-    category === 'horse-earnings'
-      ? counted(difference, 'EQ', 'EQ')
-      : formatBoardFigure(category, difference);
-  return `${gap} behind ${horseName}`;
+  return `${formatBoardFigure(category, difference)} behind ${horseName}`;
 }
 
 export default function OwnHorses({
@@ -64,8 +60,8 @@ export default function OwnHorses({
         </LoadingRegion>
       );
     }
-    if (data.horses.length === 0) {
-      if (data.total === 0 && data.notRanked === 0) {
+    if (data.total === 0) {
+      if (data.notRanked === 0) {
         return <p className="own-horses__words">You have no horses yet.</p>;
       }
       const how = howHorsesJoin(category);
