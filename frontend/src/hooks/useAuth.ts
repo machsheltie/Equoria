@@ -151,6 +151,11 @@ async function readProfile(context: QueryFunctionContext): Promise<{ user: User 
         // An open page of another player: all else on it is still hers (Equoria-111ea).
         if (onPage !== null && onPage !== playerId) leaveToOtherPlayer();
       }
+      // It says what the status route would say (Equoria-gjkrh): kept there too.
+      const { emailVerified, email } = profile?.user ?? {};
+      if (typeof emailVerified === 'boolean') {
+        context.client.setQueryData(['verificationStatus'], { verified: emailVerified, email });
+      }
       return profile;
     } catch (error) {
       if (context.signal.aborted) throw error;
