@@ -6,9 +6,14 @@
  * before the component starts listening is never counted out, so a page left and opened
  * again kept its buttons waiting. Here the answer is read on every look, the way TanStack's
  * own useIsFetching does it.
+ *
+ * The cache tells its listeners on a later tick. An action can start and be gone by then,
+ * and the answer looks unchanged although what the page shows is not: a sign-in that ended
+ * meanwhile emptied the cache, and a query reads anew only when its component is drawn. So
+ * every change of the answer also draws the component once more, as TanStack's hooks do.
  */
 
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useSyncExternalStore } from 'react';
 import { notifyManager, useQueryClient } from '@tanstack/react-query';
 import type { MutationKey, QueryClient } from '@tanstack/react-query';
 
@@ -17,9 +22,23 @@ export function useMutationCacheNow<T extends string | boolean>(
   read: (client: QueryClient) => T
 ): T {
   const queryClient = useQueryClient();
+  const [, drawAgain] = useReducer((times: number) => times + 1, 0);
+  const latestRead = useRef(read);
+  useEffect(() => {
+    latestRead.current = read;
+  });
   const subscribe = useCallback(
-    (onChange: () => void) =>
-      queryClient.getMutationCache().subscribe(notifyManager.batchCalls(onChange)),
+    (onChange: () => void) => {
+      let heard = latestRead.current(queryClient);
+      return queryClient.getMutationCache().subscribe(() => {
+        const now = latestRead.current(queryClient);
+        if (now !== heard) {
+          heard = now;
+          notifyManager.schedule(drawAgain);
+        }
+        notifyManager.schedule(onChange);
+      });
+    },
     [queryClient]
   );
   return useSyncExternalStore(subscribe, () => read(queryClient));
