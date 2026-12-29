@@ -36,6 +36,7 @@ import {
   registry,
   seasonal,
 } from '../../modules/horses/__tests__/prestigeLedgerRows.mjs';
+import { lockUserRowsTx } from '../../modules/competition/shows/showEscrowTx.mjs';
 import { grantLaurelGold } from '../../modules/crafting/index.mjs';
 import { themedPlayer } from '../../modules/crafting/__tests__/helpers/themedPlayers.mjs';
 
@@ -372,6 +373,80 @@ describe('beside the player', () => {
     expect((await player.craft('basic-halter-laurelGold', 8)).status).toBe(200);
     expect(await grant(horse)).toEqual(given(0, 0));
     expect(await themed()).toEqual([{ material: 'laurelGold', name: 'Laurel Gold', quantity: 7 }]);
+  }, 60000);
+
+  it('waits for a craft that has counted the pieces, so the craft answers with the true rest', async () => {
+    const player = await themedPlayer(players, { pieces: { laurelGold: 1 } });
+    const horse = await fx.makeHorse(player);
+    await ranFor(player, horse, points(300));
+
+    // The craft pays its fee to this account after it has counted its piece: it stops there, its
+    // transaction open and its player locked.
+    const barrier = await holdLock(
+      barrierClient,
+      tx => tx.$queryRaw`SELECT "name" FROM "system_accounts" WHERE "name" = 'burn' FOR UPDATE`,
+    );
+    let craft;
+    let paying;
+    let first;
+    try {
+      craft = Promise.resolve(player.craft('basic-halter-laurelGold', 1).then(answer => answer));
+      await barrier.waitForQueued(1);
+      paying = grant(horse);
+      first = await Promise.race([
+        paying.then(() => 'paid beside the craft'),
+        barrier.waitForQueued(2).then(
+          () => 'waits for the craft',
+          error => error.message,
+        ),
+      ]);
+    } finally {
+      await barrier.release();
+    }
+    const { status, body } = await craft;
+    expect(await paying).toEqual(given(1, 3));
+    expect(status).toBe(200);
+    expect(body.data.remainingPieces).toMatchObject({ material: 'laurelGold', quantity: 0 });
+    expect((await player.now()).pieces).toEqual({ laurelGold: 3 });
+    expect(first).toBe('waits for the craft');
+  }, 60000);
+
+  it('locks two owners of one horse in the order every payout does, whatever the ids look like', async () => {
+    // Capital before small, as lockUserRowsTx sorts; a dictionary order has them the other way.
+    const tag = `${process.pid}-${Date.now()}`;
+    const [early, late] = [`TestFixture-hmm146-Z-${tag}`, `TestFixture-hmm146-a-${tag}`];
+    for (const id of [early, late]) {
+      await prisma.user.create({
+        data: {
+          id,
+          username: `TFhmm146-${id.slice(19)}`,
+          email: `${id}@test.local`,
+          password: 'irrelevant-hash',
+          firstName: 'Order',
+          lastName: 'Owner',
+        },
+      });
+      players.add(() => prisma.user.deleteMany({ where: { id } }), 'owner with an id of another form');
+    }
+    const horse = await fx.makeHorse({ id: late });
+    await ranFor({ id: late }, horse, points(300));
+    await ranFor({ id: early }, horse, qualifier(1, { points: 700 }));
+
+    // A payout holds the first player and is about to take the second. The grant must queue for
+    // the first with nothing in its hands, or each would hold what the other needs.
+    let payout;
+    const barrier = await holdLock(barrierClient, tx => {
+      payout = tx;
+      return lockUserRowsTx(tx, [early]);
+    });
+    const paying = grant(horse);
+    try {
+      await barrier.waitForQueued(1);
+      await lockUserRowsTx(payout, [early, late]);
+    } finally {
+      await barrier.release();
+    }
+    expect(await paying).toEqual(given(2, 8));
   }, 60000);
 
   it('and a trainer hired for the same horse by the same player at that moment both finish', async () => {
