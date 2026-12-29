@@ -5,13 +5,17 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { startOfGameWeek } from '../../../utils/gameTime.mjs';
 import { outagesEverGivenBack } from './timeBackWindows.mjs';
 
 /** The scheduled jobs that settle staff pay weeks. */
 const settlementJobs = ['weeklySalaries', 'staffPayCatchUp'];
 
-/** A recorded timestamp: the column's own text, in UTC and without a zone. */
-const recordedAt = value => new Date(`${value}Z`).getTime();
+/** The start of the pay week holding `instant`: old rows are not dated with it. In milliseconds. */
+const payWeekOf = instant => startOfGameWeek(instant, 0).getTime();
+
+/** The same for a recorded timestamp: the column's own text, in UTC and without a zone. */
+const recordedWeek = value => payWeekOf(new Date(`${value}Z`));
 
 /**
  * How far on time-backs ever moved each unpaid mark, by id. The page named a day counted from there,
@@ -19,19 +23,31 @@ const recordedAt = value => new Date(`${value}Z`).getTime();
  * hired back, which both put the older mark back. Every move is followed, not only those from where
  * the mark is now: undone and then moved less far, it is no longer where the further one began
  * (Equoria-mcazm). The mark began at the oldest owed week, whose row no time-back moves.
+ *
+ * Only the present debt's moves: a time-back given before the player was told of any week still owed
+ * moved the mark of a debt paid since, and the days named for that one went with it.
  */
 async function furthestMarks(client, tableName, staff) {
   const changes = await client.timeBackChange.findMany({
     where: { tableName, field: 'feeUnpaidSince', rowId: { in: staff.map(one => String(one.id)) } },
-    select: { rowId: true, oldValue: true, newValue: true },
+    select: {
+      rowId: true,
+      oldValue: true,
+      newValue: true,
+      timeBack: { select: { appliedAt: true } },
+    },
   });
   return new Map(
     staff.map(({ id, unpaidSince, owed }) => {
+      const ofPaidDebt = ({ timeBack }) =>
+        owed.length > 0 && owed.every(week => timeBack.appliedAt < week.createdAt);
       const moves = changes
-        .filter(change => change.rowId === String(id))
-        .map(change => [recordedAt(change.oldValue), recordedAt(change.newValue)]);
-      const began = Math.min(unpaidSince, ...owed.map(week => week.paymentDate));
-      const marks = new Set([began, unpaidSince.getTime()]);
+        .filter(change => change.rowId === String(id) && !ofPaidDebt(change))
+        .map(change => [recordedWeek(change.oldValue), recordedWeek(change.newValue)]);
+      const marks = new Set([payWeekOf(unpaidSince)]);
+      if (owed.length > 0) {
+        marks.add(Math.min(...owed.map(week => payWeekOf(week.paymentDate))));
+      }
       // A Set also visits what is added on the way.
       for (const mark of marks) {
         moves.filter(([old]) => old === mark).forEach(([, moved]) => marks.add(moved));

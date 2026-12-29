@@ -115,18 +115,6 @@ async function openWeeksByGroom(userId, groomIds, payWeeks, lastWeek) {
   );
 }
 
-/** Groom ids among `groomIds` whose open engagement with `userId` began at or after `since`. */
-async function hiredSince(client, userId, groomIds, since) {
-  if (groomIds.length === 0) {
-    return new Set();
-  }
-  const rows = await client.groomEngagement.findMany({
-    where: { userId, groomId: { in: groomIds }, endedAt: null, startedAt: { gte: since } },
-    select: { groomId: true },
-  });
-  return new Set(rows.map(row => row.groomId));
-}
-
 /**
  * This week's pay state for every groom on the player's staff.
  *
@@ -150,11 +138,10 @@ export async function getGroomPayStatus(userId, now = new Date(), client = prism
     orderBy: { id: 'asc' },
   });
   const groomIds = staff.map(groom => groom.id);
-  const [user, settled, owedWeeks, hired, unpaidStates] = await Promise.all([
+  const [user, settled, owedWeeks, unpaidStates] = await Promise.all([
     client.user.findUnique({ where: { id: userId }, select: { money: true } }),
     readSettledGrooms(client, { userId, groomIds, payWeekStart }),
     readOwedWeeks(client, { userId, groomIds, payWeekStart }),
-    hiredSince(client, userId, groomIds, payWeekStart),
     readUnpaidGroomStates(client, { userId, grooms: staff }),
   ]);
   const settledAt = unpaidStates.size > 0 ? await lastStaffPaySettlement(now, client) : null;
@@ -163,7 +150,7 @@ export async function getGroomPayStatus(userId, now = new Date(), client = prism
   const grooms = staff.map(groom => {
     const weeklyFee = calculateWeeklyFee(groom);
     const owed = owedWeeks.get(groom.id)?.total ?? 0;
-    const weekPaid = settled.has(groom.id) || hired.has(groom.id);
+    const weekPaid = settled.has(groom.id);
     const onlyDebtLeft = weekPaid && owed > 0;
     const owedDue = onlyDebtLeft || money >= weeklyFee + owed ? owed : 0;
     const amountDue = onlyDebtLeft ? owed : weeklyFee + owedDue;

@@ -37,11 +37,6 @@ export function payWeekKey(payWeekStart) {
   return gameDateKey(payWeekStart);
 }
 
-/** Is `instant` inside the pay week starting `payWeekStart`? */
-export function isInPayWeek(instant, payWeekStart) {
-  return instant >= payWeekStart && instant < getPayWeekEnd(payWeekStart);
-}
-
 /**
  * What each groom is owed, from its owed pay rows. A week is owed once however often its payday
  * failed: the first row of a pay week sets its amount, and every row is kept in `rowIds` so that

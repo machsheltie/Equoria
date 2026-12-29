@@ -54,7 +54,7 @@ import {
   releaseGroomTx,
 } from './groomEngagementService.mjs';
 import { createGroomUnpaidNoticeTx } from './groomUnpaidNotice.mjs';
-import { getPayWeekEnd, isInPayWeek, payWeekKey } from './groomPayWeek.mjs';
+import { getPayWeekEnd, payWeekKey } from './groomPayWeek.mjs';
 
 /** 30s, as for a payment: the settlement may wait for one to finish. */
 const transactionOptions = { timeout: 30000 };
@@ -139,11 +139,7 @@ const unpaidStateTx = async (tx, groom, userId) =>
  */
 async function weekIsCoveredTx(tx, groom, userId, payWeekStart) {
   const settled = await readSettledGrooms(tx, { userId, groomIds: [groom.id], payWeekStart });
-  if (settled.has(groom.id)) {
-    return true;
-  }
-  const hiredAt = await hiredAtTx(tx, groom);
-  return hiredAt !== null && isInPayWeek(hiredAt, payWeekStart);
+  return settled.has(groom.id);
 }
 
 /**

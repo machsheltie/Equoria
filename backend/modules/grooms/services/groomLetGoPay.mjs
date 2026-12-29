@@ -18,7 +18,7 @@ import {
   recordUnpaidWeekTx,
   settleGroomWeekTx,
 } from './groomFeeArrearsService.mjs';
-import { readOwedWeeks } from './groomFeeCollection.mjs';
+import { readOwedWeeks, readSettledGrooms } from './groomFeeCollection.mjs';
 import { getPayWeekEnd, getPayWeekStart, getPreviousPayWeekStart } from './groomPayWeek.mjs';
 
 const insideWeek = payWeekStart => ({ gte: payWeekStart, lt: getPayWeekEnd(payWeekStart) });
@@ -84,9 +84,10 @@ async function owesEndedWeekTx(tx, { groom, userId, endedWeek }) {
   if (!heldIntoIt) {
     return false;
   }
-  const hiredInsideIt = await tx.groomEngagement.findFirst({
-    where: { groomId: groom.id, startedAt: insideWeek(endedWeek) },
-    select: { id: true },
+  const settled = await readSettledGrooms(tx, {
+    userId,
+    groomIds: [groom.id],
+    payWeekStart: endedWeek,
   });
   const recorded = await tx.groomSalaryPayment.findFirst({
     where: {
@@ -97,7 +98,7 @@ async function owesEndedWeekTx(tx, { groom, userId, endedWeek }) {
     },
     select: { id: true },
   });
-  if (hiredInsideIt || recorded || (await payWeekGivenBackTx(tx, endedWeek))) {
+  if (settled.has(groom.id) || recorded || (await payWeekGivenBackTx(tx, endedWeek))) {
     return false;
   }
   const older = await readOwedWeeks(tx, { userId, groomIds: [groom.id], payWeekStart: endedWeek });
