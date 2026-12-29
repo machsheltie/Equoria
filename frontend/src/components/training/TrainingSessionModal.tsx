@@ -9,8 +9,9 @@
  *
  * Features:
  * - Discipline selection
- * - The gain a session adds, as the server reports it (+5, or +6 with a revealed
- *   Eager Learner; Equoria-i6lbj)
+ * - The gain a session adds, as the server reports it: +5, one more with a revealed
+ *   Eager Learner (Equoria-i6lbj), and one more now and then with a trainer of two or
+ *   more stars (Q-DESK-974 A)
  * - Eligibility checking with server-side validation
  * - Training execution; on success the popup closes and the Training Center
  *   row updates in place (owner ruling q173, 2026-10-28: no popups, no log).
