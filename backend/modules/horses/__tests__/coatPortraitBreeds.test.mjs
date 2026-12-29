@@ -12,6 +12,10 @@
  * Stacey 2026-12-28 (Equoria-gfhcu): ten more breeds are painted and the Alter Real gains White Grey.
  * Old contract: ten breeds, the Alter Real's White Grey unpainted. New: twenty. Unpainted on purpose
  * for now: the leopard-spotting colors, Brindle, and Dominant White Sabino.
+ *
+ * Leopard patterns follow the genes (Equoria-2shnm; owner ruling Q-DESK-1252, which authorises this change).
+ * Old contract: a new American Miniature Horse could be a Snowcap or a Fewspot Leopard. New: those need two
+ * copies of the leopard gene, which only a foal of the breed can have.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readdirSync } from 'node:fs';
@@ -35,6 +39,8 @@ const leopardSpotting = [
   'Snowcap',
   'Varnish Roan',
 ];
+/** The two that need two copies of the leopard gene. */
+const twoCopySpotting = ['Fewspot Leopard', 'Snowcap'];
 const brindleAndSabino = ['Brindle', 'Dominant White Sabino'];
 
 /**
@@ -96,11 +102,15 @@ const breeds = [
     breed: 'American Miniature Horse',
     folder: '/images/breeds/americanMiniatureHorse',
     pictures: 100,
-    unpainted: [...leopardSpotting, 'Dominant White Sabino'].sort(),
-    // Two Creams, one from each parent; no new horse has both.
+    unpainted: [
+      ...leopardSpotting.filter(colorName => !twoCopySpotting.includes(colorName)),
+      'Dominant White Sabino',
+    ].sort(),
+    // Two Creams or two leopard genes, one from each parent; no new horse has both.
     foalsOnly: [
       'Cremello',
       'Cremello Dun',
+      'Fewspot Leopard',
       'Ivory Champagne',
       'Ivory Dun Champagne',
       'Perlino',
@@ -113,6 +123,7 @@ const breeds = [
       'Silver Smoky Cream',
       'Smoky Cream',
       'Smoky Cream Dun',
+      'Snowcap',
       'Wild Perlino',
     ],
   },

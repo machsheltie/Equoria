@@ -38,6 +38,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Sample size (Equoria-2shnm): a new leopard horse now takes one roll more, for its pattern (owner ruling Q-DESK-1252),
+ * so the seed gives another sample. At 100,000 rolls the 0.25 points allowed for the 17.74% of bays was only 2 sampling
+ * deviations; 400,000 rolls make it 4. No target and no tolerance changed.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -50,7 +54,7 @@ import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Colonial Spanish horse.txt');
-const rolls = 100000;
+const rolls = 400000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 
@@ -138,7 +142,7 @@ describe('Colonial Spanish horse coat colors (Equoria-zkg3e)', () => {
     expect([names, Math.abs(share(names) * 100 - target) < tolerance]).toEqual([names, true]);
 
   it('rolls every overlay category near its bead target (tobiano, frame overo, sabino, gray, leopard, roan, dun)', () => {
-    // 100,000 seeded rolls: one standard deviation of an 11% share is about 0.1 points; the sample is
+    // 400,000 seeded rolls: one standard deviation of an 11% share is about 0.05 points; the sample is
     // fixed by the seed, so a tolerance is a statement about the fit, not about luck.
     expect(Math.abs(category('tobiano') - 7)).toBeLessThan(0.2);
     expect(Math.abs(category('frame') - 3)).toBeLessThan(0.15);
