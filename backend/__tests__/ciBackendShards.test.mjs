@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 
 import jestConfig from '../jest.config.mjs';
-import { quietTimingSuites } from '../scripts/tree-lane-plan.mjs';
+import { isTreeSuite, quietTimingSuites } from '../scripts/tree-lane-plan.mjs';
 import {
   enumerateJestTestFiles,
   extractShardPatterns,
@@ -32,11 +32,11 @@ function mainShards(file) {
 // Equoria-w6a5p (was Equoria-3t9v4: ten ranges): sixteen ranges weighted by measured suite
 // time, by the first three letters. A non-letter among the first three goes to the last shard.
 const rangeStarts = [
-  ['wie', 18],
-  ['tur', 17],
+  ['wif', 18],
+  ['uaa', 17],
   ['spi', 16],
   ['sar', 15],
-  ['pen', 14],
+  ['pfa', 14],
   ['nor', 13],
   ['mer', 12],
   ['man', 11],
@@ -46,7 +46,7 @@ const rangeStarts = [
   ['dom', 7],
   ['cau', 6],
   ['bor', 5],
-  ['auv', 4],
+  ['arg', 4],
 ];
 
 function rangeShard(prefix) {
@@ -83,7 +83,7 @@ describe('CI backend workload (Equoria-6w2ir)', () => {
     expect(backend.strategy['max-parallel']).toBe(8);
     expect(backend.strategy['fail-fast']).toBe(false);
     expect(backend['timeout-minutes']).toBe(30);
-    expect(matrix.filter(({ serial }) => serial).map(({ shard }) => shard)).toEqual([3]);
+    expect(matrix.filter(({ serial }) => serial).map(({ shard }) => shard)).toEqual([3, 19]);
   });
 
   it('covers future names, preserving ordinary modules and the separate script suites', () => {
@@ -109,6 +109,42 @@ describe('CI backend workload (Equoria-6w2ir)', () => {
       letters.flatMap(a => [`${other}${a}${a}`, `${a}${other}${a}`, ...letters.map(b => a + b + other)]),
     );
     expect(misplacedPrefixes(prefixes)).toEqual([]);
+  });
+
+  // Equoria-d3n1k: the serial tree set is split over two jobs, each with its own checkout and
+  // database. Both halves stay serial.
+  it('gives the middle top-level test folders their own serial shard and leaves the rest on shard 3', () => {
+    for (const dir of ['integration', 'jobs', 'middleware', 'helpers', 'scripts']) {
+      expect(mainShards(`backend/__tests__/${dir}/future.test.mjs`)).toEqual([19]);
+      expect(mainShards(`__tests__/${dir}/nested/future.test.mjs`)).toEqual([19]);
+    }
+    expect(mainShards('backend/__tests__/future.test.mjs')).toEqual([3]);
+    expect(mainShards('backend/__tests__/integrationFuture.test.mjs')).toEqual([3]);
+    expect(mainShards('backend/__tests__/routes/future.test.mjs')).toEqual([3]);
+    expect(mainShards('backend/scripts/__tests__/future.test.mjs')).toEqual([3]);
+    expect(mainShards('backend/seed/__tests__/future.test.mjs')).toEqual([3]);
+  });
+
+  it('runs every tree-touching suite on a serial shard', () => {
+    const serial = matrix.filter(shard => shard.serial).map(({ shard }) => shard);
+    const tree = files.filter(file => isTreeSuite(file.replace(/^backend\//, '')));
+    expect(tree.length).toBeGreaterThan(0);
+    expect(tree.filter(file => !mainShards(file).every(shard => serial.includes(shard)))).toEqual([]);
+  });
+
+  // Equoria-d3n1k: the horses suites outside breed sampling and the shade groups are shared
+  // out by first letter: a and c-f on shard 6, b on shard 7, all others on shard 12.
+  it('gives every other horses suite one shard by its first letter', () => {
+    const expected = letter => (letter === 'b' ? 7 : 'acdef'.includes(letter) ? 6 : 12);
+    for (const first of [...letters, '_', '4']) {
+      for (const name of [first, first.toUpperCase()]) {
+        expect(mainShards(`${horses}${name}Future.test.mjs`)).toEqual([expected(first)]);
+      }
+    }
+    expect(mainShards(`${horses}foalingJob.test.mjs`)).toEqual([2]);
+    expect(mainShards(`${horses}enhancedMilestoneEvaluationTest.test.mjs`)).toEqual([2]);
+    expect(mainShards(`${horses}birthFuture.integration.test.mjs`)).toEqual([11]);
+    expect(mainShards(`${horses}birthFutureShadeColors.test.mjs`)).toEqual([4]);
   });
 
   it('detects an omitted batch and a duplicate assignment even with mixed case', () => {
