@@ -40,6 +40,7 @@ import { userMessageFor } from '@/lib/http/userMessage';
 import { SectionLoading } from '@/components/ui/state';
 import { AvatarStep } from '@/components/avatar/OnboardingAvatarStep';
 import { useAvatarCatalog } from '@/hooks/api/useAvatar';
+import { useAuth } from '@/contexts/AuthContext';
 
 // ── Step definitions ───────────────────────────────────────────────────────────
 
@@ -272,7 +273,8 @@ const OnboardingPage: React.FC = () => {
   const queryClient = useQueryClient();
   const [stillOwnsProgress] = useState(onboardingWriteGuard);
   const [savedStep, setSavedStep] = useState<StepId>(loadSavedStep);
-  const catalog = useAvatarCatalog();
+  // Equoria-gjkrh: a room the profile says is shut has no catalog to ask for.
+  const catalog = useAvatarCatalog(useAuth().user?.avatarRoomOpen !== false);
   const avatarCatalog = catalog.data?.ready === true ? catalog.data : null;
   // A player who refreshed on the avatar step waits for the catalog to answer rather
   // than being dropped on the horse step.

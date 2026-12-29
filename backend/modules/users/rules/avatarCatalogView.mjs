@@ -18,8 +18,11 @@ const plain = entry => ({
   ...(entry.swatch ? { swatch: entry.swatch } : {}),
 });
 
+/** Whether the dressing room is open: the profile answer says the same yes or no (Equoria-gjkrh). */
+export const isAvatarRoomOpen = (catalog = avatarCatalog) => catalog.ready === true;
+
 export function toClientCatalog(catalog = avatarCatalog, trimBoxes) {
-  if (catalog.ready !== true) {
+  if (!isAvatarRoomOpen(catalog)) {
     return { assetRevision: catalog.assetRevision, ready: false };
   }
   return {

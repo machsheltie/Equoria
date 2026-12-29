@@ -9,9 +9,10 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams, useNavigate, useLocation } from 'react-router';
 import { Mail, CheckCircle, XCircle, RefreshCw, Loader2 } from 'lucide-react';
-import { useVerifyEmail, useResendVerification, useVerificationStatus } from '../hooks/useAuth';
+import { useVerifyEmail, useResendVerification, useEmailConfirmation } from '../hooks/useAuth';
 import { useAuth } from '../contexts/AuthContext';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { RenewalUnavailable } from '@/components/auth/RenewalUnavailable';
@@ -28,8 +29,9 @@ const VerifyEmailPage: React.FC = () => {
   const token = searchParams.get('token');
   const fromLogin = (location.state as { fromLogin?: boolean } | null)?.fromLogin === true;
 
+  const queryClient = useQueryClient();
   const {
-    isAuthenticated,
+    user,
     isLoading: isAuthLoading,
     isEmailVerified,
     renewalError,
@@ -45,24 +47,27 @@ const VerifyEmailPage: React.FC = () => {
     error: resendError,
     reset: resetResend,
   } = useResendVerification();
-  const { data: verificationStatus } = useVerificationStatus(isAuthenticated);
+  const { confirmed, email: confirmedEmail } = useEmailConfirmation(user);
 
   const [state, setState] = useState<VerificationState>('idle');
   const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
 
   useEffect(() => {
     if (isAuthLoading) return;
-    if (isEmailVerified || verificationStatus?.verified) {
+    if (isEmailVerified) {
       setState('already-verified');
-      setVerifiedEmail(verificationStatus?.email ?? null);
-    } else if (!token && state === 'already-verified' && verificationStatus?.verified === false) {
+      setVerifiedEmail(confirmedEmail);
+    } else if (!token && state === 'already-verified' && confirmed === false) {
       setState('idle');
       setVerifiedEmail(null);
     }
-  }, [isAuthLoading, isEmailVerified, verificationStatus, token, state]);
+  }, [isAuthLoading, isEmailVerified, confirmed, confirmedEmail, token, state]);
 
   useEffect(() => {
-    if (token && state === 'idle' && !isEmailVerified) {
+    if (!token || state !== 'idle' || isEmailVerified) return;
+    // One send per link (Equoria-gjkrh): React's development double run clears the first
+    // timer before it fires. The answer then reaches the component that stayed.
+    const send = setTimeout(() => {
       setState('verifying');
       verifyEmail(token, {
         onSuccess: (data) => {
@@ -80,7 +85,8 @@ const VerifyEmailPage: React.FC = () => {
           }
         },
       });
-    }
+    }, 0);
+    return () => clearTimeout(send);
   }, [token, state, isEmailVerified, verifyEmail]);
 
   const handleResend = () => {
@@ -90,8 +96,18 @@ const VerifyEmailPage: React.FC = () => {
 
   // Equoria-voasj: play opens once the profile says the email is confirmed, so
   // wait for the fresh profile before leaving, or the email gate sends her back.
+  // Equoria-gjkrh: the profile is asked only while it does not yet say so.
   const enterGame = async () => {
-    await refetchProfile();
+    if (!isEmailVerified) {
+      // The read started as the link was confirmed may still be on its way: join it.
+      if (state === 'success') {
+        await queryClient.refetchQueries({ queryKey: ['profile'] }, { cancelRefetch: false });
+      } else {
+        await refetchProfile();
+      }
+      // The cache tells the page on a timer: wait, or the email gate sees the old profile.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
     navigate('/');
   };
 
