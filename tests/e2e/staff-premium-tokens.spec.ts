@@ -305,7 +305,7 @@ test('the longest usernames never push the Office sideways', async ({ browser })
     const look = (state: string, where: Locator) => lookAt(page, where, state, problems);
 
     const busy = region('Busy addresses');
-    await expect(busy.getByText(longNames[4])).toBeVisible();
+    await expect(busy.getByText(longNames[4]).first()).toBeVisible();
     await look('10-busy-addresses', busy);
 
     await expect(region('Stewards').getByText(steward.username).first()).toBeVisible();
