@@ -407,7 +407,10 @@ describe('NEW_PLAYER_GUIDE staff rulings of 2026-10-28', () => {
     expect(staff).toContain("A groom's stars set the weekly price.");
     expect(staff).toContain("A trainer's stars set the session fee.");
     expect(staff).toContain(
-      "Likes and dislikes count even before you have seen them. A rider's count in ridden shows. A groom's temperaments and favorite breeds count in the horse's bond and in Conformation Shows, their traits count only in Conformation Shows, and their disciplines don't count."
+      "Likes and dislikes count even before you have seen them. A rider's count in ridden shows. A groom's temperaments and favorite breeds count in the horse's bond and in Conformation Shows, their traits count only in Conformation Shows, and their skills don't count."
+    );
+    expect(staff).toContain(
+      'certain horse traits and temperaments, and a couple of favorite breeds. Riders also like or dislike certain disciplines, and grooms are strong or weak in their skills.'
     );
     expect(staff).not.toMatch(/only sets the price|don't change a score/);
   });
