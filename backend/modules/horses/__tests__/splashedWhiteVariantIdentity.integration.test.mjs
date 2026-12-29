@@ -272,7 +272,8 @@ async function expectKeptToTheVetResult(horse, { pair, calls }) {
 }
 
 describe('from birth to the owner’s vet result', () => {
-  const tested = [];
+  // Filled as each horse is born, so a failure above does not fail the search for another reason.
+  const horseIds = [];
 
   beforeAll(async () => {
     ({ id: breedId } = await prisma.breed.findUniqueOrThrow({ where: { name: 'American Paint Horse' } }));
@@ -290,23 +291,22 @@ describe('from birth to the owner’s vet result', () => {
 
   it.each(foaled)('a foal of $sire and $dam is born $pair and its owner reads $pair', async birth => {
     const born = await foal(birth);
+    horseIds.push(born.id);
     await expectKeptToTheVetResult(born, birth);
-    tested.push({ id: born.id, pair: birth.pair });
   });
 
   it.each(created)('a horse made $pair is read back as $pair', async horse => {
     const made = await createHorse(await horseData(horse.pair, 'Mare'));
+    horseIds.push(made.id);
     await expectKeptToTheVetResult(made, horse);
-    tested.push({ id: made.id, pair: horse.pair });
   });
 
-  it('a visitor’s market search of these horses, tested and listed for sale, names no allele', async () => {
-    const ids = tested.map(horse => horse.id);
-    expect(ids).toHaveLength(foaled.length + created.length);
-    await prisma.horse.updateMany({ where: { id: { in: ids } }, data: { forSale: true, salePrice: 5000 } });
+  it('a visitor’s market search of these horses, listed for sale, names no allele', async () => {
+    expect(horseIds).toHaveLength(foaled.length + created.length);
+    await prisma.horse.updateMany({ where: { id: { in: horseIds } }, data: { forSale: true, salePrice: 5000 } });
     const res = await get(visitor, `/api/v1/marketplace/search?forSale=true&limit=100&name=${RUN}`);
     expect(res.status).toBe(200);
-    expect(res.body.data.horses.map(horse => horse.id)).toEqual(expect.arrayContaining(ids));
+    expect(res.body.data.horses.map(horse => horse.id)).toEqual(expect.arrayContaining(horseIds));
     expectNoAllele(res);
   });
 });
