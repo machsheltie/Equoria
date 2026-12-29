@@ -112,13 +112,13 @@ export const pregnancyNotClaimable = 'pregnancyNotClaimable';
  * @param {number} params.damId - id of the in-foal mare
  * @param {object} [params.options] - { name?, sex?, ownerId?,
  *   userId?, playerId?, healthStatus?, positiveTraitChance?,
- *   rng?, statRng?, traitRng?, conformationRng?, damSnapshot?, sireSnapshot?,
- *   dueBy?, now? }.
+ *   rng?, statRng?, traitRng?, conformationRng?, coatRng?, damSnapshot?,
+ *   sireSnapshot?, dueBy?, now? }.
  *   When `positiveTraitChance` is omitted, pregnancy nutrition is computed from
  *   `dam.pregnancyFeedingsByTier` via `calculatePregnancyEpigeneticChances()`:
  *   the 7-day average boosts Stage 0 inheritance of parents' positive traits,
  *   and feeding all 7 gestation days grants a 0/1/2/3/4% birth stat boost.
- *   `rng` is a () => number returning [0,1); defaults to Math.random.
+ *   `rng` is a () => number returning [0,1); defaults to Math.random, as does `coatRng` (coat color).
  *   `damSnapshot` (and optional `sireSnapshot`) lets the foaling job skip
  *   re-reading the dam; `dueBy` limits the claim to a pregnancy that began on
  *   or before that Date.
@@ -349,7 +349,7 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
 
   // Phenotype: base color + markings (31E-1b / 31E-3).
   // Its leopard pattern leans toward its family's amount of white (Q-DESK-1252).
-  const baseColor = calculateBreedPhenotype(colorGenotype, breedGeneticProfile, Math.random, {
+  const baseColor = calculateBreedPhenotype(colorGenotype, breedGeneticProfile, options.coatRng, {
     sire: { colorGenotype: sireColorGenotype, phenotype: sirePhenotype },
     dam: { colorGenotype: damColorGenotype, phenotype: damPhenotype },
   });

@@ -96,6 +96,23 @@ export async function parentInbreeding(client, sireId, damId) {
 }
 
 /**
+ * The genes and coats of the parents that are known, for the leopard family's amount of white
+ * (Q-DESK-1252, Equoria-yew2m), read on the insert's client; null for a horse without parents.
+ */
+async function coatParentsOf(client, sireId, damId) {
+  const ids = [sireId, damId].filter(Boolean);
+  if (ids.length === 0) {
+    return null;
+  }
+  const rows = await client.horse.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, colorGenotype: true, phenotype: true },
+  });
+  const parent = id => rows.find(row => row.id === id) ?? null;
+  return { sire: parent(sireId), dam: parent(damId) };
+}
+
+/**
  * Genetics slice 4 (owner q417-q419, q439): the horse's hidden appearance
  * tendencies, read on the same client as the insert. A horse with a parent
  * inherits (a parent without a current record quarantines it, never a breed
@@ -349,7 +366,12 @@ async function createHorse(horseData, client = prisma, { tendencyRng, birthAppea
         resolvedColorGenotype = generateGenotype(breedGeneticProfile);
       }
       if (resolvedPhenotype === null || resolvedPhenotype === undefined) {
-        const baseColor = calculateBreedPhenotype(resolvedColorGenotype, breedGeneticProfile);
+        const baseColor = calculateBreedPhenotype(
+          resolvedColorGenotype,
+          breedGeneticProfile,
+          Math.random,
+          await coatParentsOf(client, sireId, damId),
+        );
         const markings = generateMarkings(
           breedGeneticProfile,
           baseColor.colorName,
