@@ -103,7 +103,13 @@ function layoutProblems(area: Locator) {
   });
 }
 
-async function lookAt(page: Page, where: Locator, state: string, problems: string[]) {
+async function lookAt(
+  page: Page,
+  where: Locator,
+  state: string,
+  problems: string[],
+  atEachSize?: (_size: string) => Promise<void>
+) {
   const client = await page.context().newCDPSession(page);
   const shots = process.env.E2E_SHOTS_DIR;
   for (const [index, size] of sizes.entries()) {
@@ -115,6 +121,7 @@ async function lookAt(page: Page, where: Locator, state: string, problems: strin
       .toBeGreaterThanOrEqual(size.text);
     const found = await layoutProblems(where);
     problems.push(...found.map((problem) => `${state}, ${size.label}: ${problem}`));
+    await atEachSize?.(size.label);
     if (shots) {
       // Tall enough for the whole area, between the bars that stay on the screen.
       const tall = await where.evaluate((el) => el.getBoundingClientRect().height);
@@ -318,11 +325,25 @@ test('the longest usernames never push the Office sideways', async ({ browser })
 
   try {
     const problems: string[] = [];
+    const broken: string[] = [];
     const page = await owner.context.newPage();
     await page.setViewportSize({ width: sizes[0].width, height: sizes[0].height });
     await openOffice(page);
     const region = (name: string) => page.getByRole('region', { name, exact: true });
-    const look = (state: string, where: Locator) => lookAt(page, where, state, problems);
+    // At every state and size, labels and headings keep their words whole. A username in a
+    // heading has no space to break at, so it alone may wrap.
+    const look = (state: string, where: Locator) =>
+      lookAt(page, where, state, problems, async (size) => {
+        const split = await splitWords(
+          page,
+          ':is(label, legend, th, h1, h2, h3, h4), :is(label, legend, th, h1, h2, h3, h4) *'
+        );
+        broken.push(
+          ...split
+            .filter((word) => !longNames.some((name) => word.includes(name)))
+            .map((word) => `${state}, ${size}: ${word}`)
+        );
+      });
 
     const busy = region('Busy addresses');
     await expect(busy.getByText(longNames[4]).first()).toBeVisible();
@@ -334,10 +355,19 @@ test('the longest usernames never push the Office sideways', async ({ browser })
     await expect(region('Tickets').getByText(steward.username).first()).toBeVisible();
     await look('12-tickets', region('Tickets'));
 
+    // An open ticket holds the reply box and the Status box.
+    const tickets = region('Tickets');
+    await tickets.getByRole('button', { name: new RegExp(`filed by ${steward.username}`) }).click();
+    await expect(tickets.getByLabel('Status', { exact: true })).toBeVisible();
+    await expect(tickets.getByLabel('Your reply')).toBeVisible();
+    await look('12-ticket-open', tickets);
+
     const conduct = region('Conduct');
     await conduct.getByLabel('Player to review').fill(player.username);
     await conduct.getByRole('button', { name: 'Find player' }).click();
     await expect(conduct.getByRole('heading', { name: 'Same device' })).toBeVisible();
+    await expect(conduct.getByLabel('Action', { exact: true })).toBeVisible();
+    await expect(conduct.getByLabel('Reason')).toBeVisible();
     await look('13-conduct', conduct);
 
     const tokens = region('Premium Tokens');
@@ -345,6 +375,7 @@ test('the longest usernames never push the Office sideways', async ({ browser })
     await tokens.getByLabel('Tokens to give').fill('5');
     await tokens.getByRole('button', { name: 'Give 5 tokens' }).click();
     await expect(tokens.getByText(`${player.username} has 5 Premium Tokens.`)).toBeVisible();
+    await expect(tokens.getByLabel('Tokens to give')).toBeVisible();
     await look('14-tokens', tokens);
 
     await openOffice(page);
@@ -377,6 +408,7 @@ test('the longest usernames never push the Office sideways', async ({ browser })
       .getByRole('button', { name: `Make ${steward.username} an admin` })
       .first()
       .click();
+    await expect(page.getByRole('dialog').getByLabel('Reason')).toBeVisible();
     await look('17-role-question', page.getByRole('dialog'));
 
     // These areas also hold small buttons, whose touch area is wider than they look, and names
@@ -388,6 +420,7 @@ test('the longest usernames never push the Office sideways', async ({ browser })
         (problem.includes('cut off:') && longNames.some((name) => problem.includes(name)))
     );
     expect(wrong).toEqual([]);
+    expect(broken).toEqual([]);
   } finally {
     await prisma.staffTicket.deleteMany({ where: { filedById: steward.userId } });
   }
