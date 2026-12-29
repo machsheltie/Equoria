@@ -7,7 +7,8 @@
  *  - Shape: base rounded-[var(--radius-button)]; pill prop rounded-[var(--radius-pill)]
  *  - link variant keeps rounded-none regardless of pill prop (twMerge last-wins)
  *  - Touch target: default and icon ≥ 44px, sm has after:-inset-1 expansion
- *  - Disabled state: opacity-40 + text-[var(--text-muted)]
+ *  - Disabled state: opacity-40 + text-[var(--text-muted)]; the gold (default)
+ *    variant has its own readable look (button.disabledContrast.test.tsx)
  *  - Focus ring: gold ring class present
  *  - asChild prop forwards render to child element
  *  - Keyboard: button is reachable via Tab, activates on Enter/Space
@@ -122,11 +123,27 @@ describe('Button accessibility', () => {
     expect(btn.className).toContain('focus-visible:ring-[var(--gold-bright)]');
   });
 
-  it('disabled state has opacity-40 and text-[var(--text-muted)]', () => {
+  it.each(['secondary', 'outline', 'ghost', 'link', 'destructive', 'glass'] as const)(
+    'disabled %s has opacity-40 and text-[var(--text-muted)]',
+    (variant) => {
+      render(
+        <Button variant={variant} disabled>
+          Disabled
+        </Button>
+      );
+      const btn = screen.getByRole('button', { name: 'Disabled' });
+      expect(btn.className).toContain('disabled:opacity-40');
+      expect(btn.className).toContain('disabled:text-[var(--text-muted)]');
+      expect(btn).toBeDisabled();
+    }
+  );
+
+  // Equoria-ip1jf: at 40% the words on the gold button could not be read.
+  it('disabled gold button is not dimmed by opacity', () => {
     render(<Button disabled>Disabled</Button>);
     const btn = screen.getByRole('button', { name: 'Disabled' });
-    expect(btn.className).toContain('disabled:opacity-40');
-    expect(btn.className).toContain('disabled:text-[var(--text-muted)]');
+    expect(btn.className).not.toContain('opacity-40');
+    expect(btn).toHaveClass('button-gold');
     expect(btn).toBeDisabled();
   });
 
