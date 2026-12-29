@@ -86,6 +86,10 @@ export function withFindText(
   return { ...filters, find: text || undefined, name: undefined, horseId: undefined, page: 1 };
 }
 
+/** The search without its page: two pages of one search read the same. */
+export const searchOf = (filters: MarketplaceSearchFilters) =>
+  paramsFromFilters({ ...filters, page: 1 }).toString();
+
 /**
  * Turns to a page of the search the player sees. A page number means nothing in another
  * search, so one that has changed since it was drawn keeps the page it starts at.
@@ -95,8 +99,6 @@ export function withPage(
   drawn: MarketplaceSearchFilters,
   page: number
 ): MarketplaceSearchFilters {
-  const searchOf = (each: MarketplaceSearchFilters) =>
-    paramsFromFilters({ ...each, page: 1 }).toString();
   return searchOf(filters) === searchOf(drawn) ? { ...filters, page } : filters;
 }
 

@@ -1,28 +1,31 @@
 /**
  * The foot of the Sale Catalog's book: Prev, "Page 12 of 6,180", Go and Next
  * (Equoria-aqxv4.5). A button with nothing past it stays under the keyboard, so
- * turning to the last page does not lose the player's place.
+ * turning to the last page does not lose the player's place. So do all three while
+ * the horses of a new search are on their way (`isWaiting`).
  */
 import { useState, type FormEvent } from 'react';
 
 export interface CatalogPagesProps {
   page: number;
   lastPage: number;
+  isWaiting: boolean;
   onPage: (page: number) => void;
 }
 
-export function CatalogPages({ page, lastPage, onPage }: CatalogPagesProps) {
+export function CatalogPages({ page, lastPage, isWaiting, onPage }: CatalogPagesProps) {
   const [text, setText] = useState(String(page));
   const [seen, setSeen] = useState(page);
   if (page !== seen) {
     setSeen(page);
     setText(String(page));
   }
-  const isFirst = page <= 1;
-  const isLast = page >= lastPage;
+  const isFirst = isWaiting || page <= 1;
+  const isLast = isWaiting || page >= lastPage;
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
+    if (isWaiting) return;
     const wanted = text === '' ? page : Math.min(lastPage, Math.max(1, Number(text)));
     setText(String(wanted));
     if (wanted !== page) onPage(wanted);
@@ -51,8 +54,10 @@ export function CatalogPages({ page, lastPage, onPage }: CatalogPagesProps) {
             onChange={(event) => setText(event.target.value.replace(/\D/g, ''))}
           />
         </label>
-        <span>of {lastPage.toLocaleString('en-US')}</span>
-        <button type="submit" className="catalog-pages__button">
+        <span className="catalog-pages__of" aria-busy={isWaiting}>
+          of {lastPage.toLocaleString('en-US')}
+        </span>
+        <button type="submit" className="catalog-pages__button" aria-disabled={isWaiting}>
           Go
         </button>
       </form>

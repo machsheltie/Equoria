@@ -5,13 +5,13 @@
  * On a computer the list scrolls inside the book; on a phone the page scrolls. The
  * page before stays in the book, dimmed, until the next one is read.
  */
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useReadCatalogAgain, type useSaleCatalog } from '@/hooks/api/useMarketplace';
 import type { MarketplaceSearchFilters, MarketplaceSearchHorse } from '@/lib/api-client';
 import { actionMessageFor } from '@/lib/http/actionMessage';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { defaultMarketplaceFilters } from '@/lib/utils/marketplaceSearchParams';
-import { catalogModeOf, withPage } from '@/lib/utils/saleCatalogFilters';
+import { catalogModeOf, searchOf, withPage } from '@/lib/utils/saleCatalogFilters';
 import type { CatalogPartProps } from './CatalogModes';
 import { CatalogPages } from './CatalogPages';
 import { CatalogRow } from './CatalogRow';
@@ -62,6 +62,12 @@ export function CatalogBook({
   const lastPage = Math.max(1, data?.pagination.totalPages ?? 1);
   // Horses were sold since, or the address asks for a page there never was.
   const isPastEnd = data !== undefined && !isPlaceholderData && total > 0 && page > lastPage;
+  // The pages wait while the horses in the book are another search's: a page pressed then
+  // would skip the start of the new one. Pages of one search turn without waiting.
+  const search = searchOf(filters);
+  const [arrived, setArrived] = useState<string>();
+  if (data && !isPlaceholderData && arrived !== search) setArrived(search);
+  const isWaiting = isPlaceholderData && arrived !== search;
 
   useEffect(() => {
     if (isPastEnd) {
@@ -199,6 +205,7 @@ export function CatalogBook({
             <CatalogPages
               page={page}
               lastPage={lastPage}
+              isWaiting={isWaiting}
               onPage={(next) => {
                 hasTurned.current = true;
                 onChange((before) => withPage(before, filters, next));
