@@ -38,6 +38,7 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import request from 'supertest';
@@ -91,6 +92,7 @@ describe('🏋️ INTEGRATION: Training System - Complete Business Logic Validat
   // mutation once per-user CSRF binding landed.
 
   let testPlayer;
+  let breed; // this file's own breed: a borrowed one can be deleted by the file beside it (Equoria-q2zia)
   let adultHorse; // 3+ years old, eligible for training
   let youngHorse; // Under 3 years old, not eligible
   let trainedHorse; // Horse that has been trained recently
@@ -150,6 +152,7 @@ describe('🏋️ INTEGRATION: Training System - Complete Business Logic Validat
       'trainingLogs(testPlayer)',
     );
     cleanup.add(() => prisma.horse.deleteMany({ where: { userId: testPlayer.id } }), 'horses(testPlayer)');
+    cleanup.add(() => (breed ? prisma.breed.deleteMany({ where: { id: breed.id } }) : undefined), 'breed');
     cleanup.add(
       () => prisma.user.deleteMany({ where: { email: 'training-test-player@example.com' } }),
       'user(training-test-player)',
@@ -175,16 +178,12 @@ describe('🏋️ INTEGRATION: Training System - Complete Business Logic Validat
     // token's sessionIdentifier matches req.user.id on the POST /train mutation.
     __csrf__ = await fetchCsrf(app, { extraCookies: [`accessToken=${authToken}`] });
 
-    // Ensure we have a breed
-    let breed = await prisma.breed.findFirst();
-    if (!breed) {
-      breed = await prisma.breed.create({
-        data: {
-          name: 'TestFixture-Test Thoroughbred',
-          description: 'Test breed for training tests',
-        },
-      });
-    }
+    breed = await prisma.breed.create({
+      data: {
+        name: `TestFixture-q2zia-training-${randomBytes(6).toString('hex')}`,
+        description: 'Test breed for training tests',
+      },
+    });
 
     // Calculate dynamic dates for accurate age testing
     const fourYearsAgo = birthDateForAge(4);
@@ -348,7 +347,7 @@ describe('🏋️ INTEGRATION: Training System - Complete Business Logic Validat
           ...fixtureColor(),
           name: 'Score Test Horse',
           age: 4,
-          breedId: (await prisma.breed.findFirst()).id,
+          breedId: breed.id,
           userId: testPlayer.id,
           sex: 'Mare',
           dateOfBirth: fourYearsAgoForScore, // FIXED: Use calculated date
@@ -411,7 +410,7 @@ describe('🏋️ INTEGRATION: Training System - Complete Business Logic Validat
           ...fixtureColor(),
           name: 'Accumulation Test Horse 1',
           age: 5,
-          breedId: (await prisma.breed.findFirst()).id,
+          breedId: breed.id,
           userId: testPlayer.id,
           sex: 'Stallion',
           dateOfBirth: fiveYearsAgoForAccumulation, // FIXED: Use calculated date
@@ -434,7 +433,7 @@ describe('🏋️ INTEGRATION: Training System - Complete Business Logic Validat
           ...fixtureColor(),
           name: 'Accumulation Test Horse 2',
           age: 6,
-          breedId: (await prisma.breed.findFirst()).id,
+          breedId: breed.id,
           userId: testPlayer.id,
           sex: 'Mare',
           dateOfBirth: sixYearsAgoForAccumulation2, // FIXED: Use calculated date
@@ -518,7 +517,7 @@ describe('🏋️ INTEGRATION: Training System - Complete Business Logic Validat
           ...fixtureColor(),
           name: 'Old Trained Horse',
           age: 6,
-          breedId: (await prisma.breed.findFirst()).id,
+          breedId: breed.id,
           userId: testPlayer.id,
           sex: 'Mare',
           dateOfBirth: sixYearsAgoForOldTrained, // FIXED: Use calculated date
@@ -588,7 +587,7 @@ describe('🏋️ INTEGRATION: Training System - Complete Business Logic Validat
           ...fixtureColor(),
           name: 'XP Test Horse',
           age: 4,
-          breedId: (await prisma.breed.findFirst()).id,
+          breedId: breed.id,
           userId: testPlayer.id, // THIS is what matters for XP
           sex: 'Mare',
           dateOfBirth: fourYearsAgoForXp, // FIXED: Use calculated date
@@ -654,7 +653,7 @@ describe('🏋️ INTEGRATION: Training System - Complete Business Logic Validat
           ...fixtureColor(),
           name: 'Log Test Horse',
           age: 5,
-          breedId: (await prisma.breed.findFirst()).id,
+          breedId: breed.id,
           userId: testPlayer.id,
           sex: 'Stallion',
           dateOfBirth: fiveYearsAgoForLog, // FIXED: Use calculated date
@@ -750,7 +749,7 @@ describe('🏋️ INTEGRATION: Training System - Complete Business Logic Validat
           ...fixtureColor(),
           name: 'Date Test Horse',
           age: 4,
-          breedId: (await prisma.breed.findFirst()).id,
+          breedId: breed.id,
           userId: testPlayer.id,
           sex: 'Mare',
           dateOfBirth: fourYearsAgoForDate, // FIXED: Use calculated date

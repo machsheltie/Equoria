@@ -109,11 +109,10 @@ describe('marketplace all-horses search (Equoria-q4uem.9.1)', () => {
     cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
     cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'users');
     cleanup.add(() => prisma.breed.deleteMany({ where: { id: { in: breedIds } } }), 'breeds');
-    breed = await prisma.breed.upsert({
-      where: { name: 'Thoroughbred' },
-      update: {},
-      create: { name: 'Thoroughbred', description: 'Shared test breed' },
+    breed = await prisma.breed.create({
+      data: { name: `${PREFIX}-main-${run}`, description: 'search fixture breed' },
     });
+    breedIds.push(breed.id);
     otherBreed = await prisma.breed.create({
       data: { name: `${PREFIX}-breed-${run}`, description: 'search fixture breed' },
     });
