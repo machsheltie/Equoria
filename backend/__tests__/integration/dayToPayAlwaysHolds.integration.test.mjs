@@ -246,6 +246,37 @@ describe.each(Object.keys(kinds))('an unpaid %s keeps the day the page named', n
     await life.expectLeavesOnSunday(4, 2);
   }, 90_000);
 
+  // Codex 10snx-r1, Equoria-mcazm: the mark went on two weeks, back, and then on by one only.
+  it('two weeks given back and undone, then one week: still the day named first', async () => {
+    const life = await lifeOf(name);
+    await life.settle(sunday(1));
+    const longer = await life.act(time(1, 3, 13), () => giveBack(time(-2, 3, 12), time(0, 3, 12)));
+    expect(await life.dayAt(time(1, 3, 14))).toBe(saturday(3));
+    await life.act(time(1, 3, 15), () => undo(longer));
+    await life.act(time(1, 3, 16), () => giveBack(time(-1, 3, 12), time(0, 3, 12)));
+
+    expect((await life.kind.row(life.staff)).feeUnpaidSince).toEqual(dayStart(1));
+    expect(await life.dayAt(time(1, 3, 17))).toBe(saturday(3));
+    await life.expectLeavesOnSunday(4, 2);
+  }, 90_000);
+
+  it('the furthest day was reached by a shorter step first, and all of them are undone: it holds', async () => {
+    const life = await lifeOf(name);
+    await life.settle(sunday(1));
+    const at = minute => time(1, 3, 13, minute);
+    const longer = await life.act(at(0), () => giveBack(time(-2, 3, 12), time(0, 3, 12)));
+    await life.act(at(1), () => undo(longer));
+    const shorter = await life.act(at(2), () => giveBack(time(-1, 3, 12), time(0, 3, 12)));
+    const further = await life.act(at(3), () => giveBack(time(-4, 3, 12), time(-2, 3, 12)));
+    expect(await life.dayAt(at(4))).toBe(saturday(4));
+    await life.act(at(5), () => undo(further));
+    await life.act(at(6), () => undo(shorter));
+
+    expect((await life.kind.row(life.staff)).feeUnpaidSince).toEqual(dayStart(0));
+    expect(await life.dayAt(at(7))).toBe(saturday(4));
+    await life.expectLeavesOnSunday(5, 2);
+  }, 90_000);
+
   it('the week to pay was given back, then the time-back was undone', async () => {
     const life = await lifeOf(name);
     await life.settle(sunday(1));
