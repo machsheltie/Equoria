@@ -67,6 +67,9 @@ export const spaPublicDir = hasRequiredFrontendAssets(backendPublicDir)
  * Non-Cacheable Content"):
  * - /assets/* and /fonts/* — Vite emits content-hashed filenames, safely
  *   cached forever. `immutable` skips revalidation.
+ * - index.html — checked with the server each time (Equoria-f0wo0). It names the
+ *   files of one build; a stored copy opened after a deploy would ask for files
+ *   that are gone, and Try Again would open that same copy again.
  * - everything else — short-lived cache with mandatory revalidation so
  *   replacement images propagate promptly.
  */
@@ -74,6 +77,8 @@ export const setStaticCacheHeaders = (res, filePath) => {
   const urlPath = filePath.replace(/\\/g, '/');
   if (/\/assets\/[^/]+$|\/fonts\/[^/]+$/.test(urlPath)) {
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  } else if (urlPath.endsWith('/index.html')) {
+    res.setHeader('Cache-Control', 'no-cache');
   } else {
     res.setHeader('Cache-Control', 'public, max-age=3600, must-revalidate');
   }
