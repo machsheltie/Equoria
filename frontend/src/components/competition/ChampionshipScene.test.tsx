@@ -6,7 +6,7 @@
  * is proved in backend/modules/competition/__tests__/championshipScene.integration.test.mjs.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -29,6 +29,8 @@ const win = (horseId: number, horseName: string): ChampionshipSceneView => ({
 
 let waiting: ChampionshipSceneView[];
 let marked: number[];
+/** How often the page asked the server for the scenes. */
+let asked: number;
 let failure: number | null;
 let completedOnboarding: boolean;
 let queryClient: QueryClient;
@@ -53,6 +55,7 @@ const settled = () => waitFor(() => expect(queryClient.isFetching()).toBe(0));
 beforeEach(() => {
   waiting = [win(1, 'Moonflower')];
   marked = [];
+  asked = 0;
   failure = null;
   completedOnboarding = true;
   localStorage.clear();
@@ -60,13 +63,20 @@ beforeEach(() => {
     http.get(`${base}/api/v1/auth/profile`, () =>
       HttpResponse.json({
         data: {
-          user: { id: 'u-1', username: 'Rider', email: 'r@example.com', completedOnboarding },
+          user: {
+            id: 'u-1',
+            username: 'Rider',
+            email: 'r@example.com',
+            completedOnboarding,
+            championshipSceneWaiting: waiting.length > 0,
+          },
         },
       })
     ),
-    http.get(`${base}/api/v1/championship-scenes`, () =>
-      HttpResponse.json({ success: true, data: { scenes: waiting } })
-    ),
+    http.get(`${base}/api/v1/championship-scenes`, () => {
+      asked += 1;
+      return HttpResponse.json({ success: true, data: { scenes: waiting } });
+    }),
     http.post(`${base}/api/v1/championship-scenes/:horseId/seen`, ({ params }) => {
       if (failure !== null) {
         return HttpResponse.json({ success: false, message: 'no' }, { status: failure });
@@ -354,5 +364,98 @@ describe('ChampionshipScene', () => {
     await waitFor(() => expect(queryClient.getQueryData(['profile'])).toBeDefined());
     await settled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('what the scene asks of the server', () => {
+  const profileAgain = () => queryClient.refetchQueries({ queryKey: ['profile'] });
+  const pageReady = async () => {
+    await waitFor(() => expect(queryClient.getQueryData(['profile'])).toBeDefined());
+    await settled();
+  };
+
+  it('makes no request when the profile says that nothing is waiting', async () => {
+    waiting = [];
+    visit();
+    await pageReady();
+    await profileAgain();
+    await settled();
+    expect(asked).toBe(0);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('makes one request when a scene is waiting, and none more once it is seen', async () => {
+    visit();
+    await theScene();
+    await settled();
+    expect(asked).toBe(1);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await profileAgain();
+    await settled();
+    expect(asked).toBe(1);
+  });
+
+  it('makes one request for a scene that waits behind "While you were away"', async () => {
+    localStorage.setItem(
+      'equoria-last-visit:u-1',
+      new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString()
+    );
+    visit();
+    await screen.findByRole('dialog', { name: 'While you were away' });
+    await settled();
+    expect(asked).toBe(0);
+    await userEvent.keyboard('{Escape}');
+    await theScene();
+    await settled();
+    expect(asked).toBe(1);
+  });
+
+  it('opens for a win that a later profile answer tells of, after one request, each time', async () => {
+    waiting = [];
+    visit();
+    await pageReady();
+
+    waiting = [win(1, 'Moonflower')];
+    await profileAgain();
+    expect(await theScene()).toHaveAccessibleName('Moonflower');
+    await settled();
+    expect(asked).toBe(1);
+
+    // Seen in another tab; then the next horse wins.
+    waiting = [];
+    fireEvent(window, new Event('visibilitychange'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    waiting = [win(2, 'Juniper')];
+    await profileAgain();
+    expect(await theScene()).toHaveAccessibleName('Juniper');
+    await settled();
+    expect(asked).toBe(3);
+  });
+
+  it('is not misled by a profile answer from before the scene was seen', async () => {
+    visit();
+    await theScene();
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    const old = queryClient.getQueryData<{ user: object }>(['profile'])!;
+    const tell = (championshipSceneWaiting: boolean) =>
+      act(async () => {
+        queryClient.setQueryData(['profile'], {
+          user: { ...old.user, championshipSceneWaiting },
+        });
+      });
+    await tell(true);
+    await waitFor(() => expect(asked).toBe(2));
+    await settled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // And the next win is still told of.
+    waiting = [win(2, 'Juniper')];
+    await profileAgain();
+    expect(await theScene()).toHaveAccessibleName('Juniper');
+    expect(asked).toBe(3);
   });
 });

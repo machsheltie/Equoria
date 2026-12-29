@@ -149,6 +149,15 @@ async function visit(page: Page, width: number, height: number, text = 16) {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
 }
 
+/** Counts, from now on, how often the page asks for the scenes. */
+function countSceneRequests(page: Page) {
+  let count = 0;
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/v1/championship-scenes') count += 1;
+  });
+  return () => count;
+}
+
 const sceneOf = (page: Page) => page.getByTestId('championship-scene');
 
 /** Let the scene's short reveal finish, so a picture of it shows the finished scene. */
@@ -421,8 +430,47 @@ test('two wins, two tabs, a refused save and a new visit', async ({ player }, te
   );
   await expect(sceneOf(otherTab)).toHaveCount(0, { timeout: 20_000 });
 
-  const answered = page.waitForResponse('**/api/v1/championship-scenes');
+  const asked = countSceneRequests(page);
+  const answered = page.waitForResponse('**/api/v1/auth/profile');
   await page.reload();
-  expect((await (await answered).json()).data.scenes).toEqual([]);
+  expect((await (await answered).json()).data.user.championshipSceneWaiting).toBe(false);
+  await expect(page.getByRole('main')).toBeVisible();
   await expect(sceneOf(page)).toHaveCount(0);
+  expect(asked()).toBe(0);
+});
+
+test('with no win waiting, loading and moving about ask for no scene; a win asks once', async ({
+  player,
+}) => {
+  const page = await player.context.newPage();
+  const asked = countSceneRequests(page);
+  for (const path of ['/', '/news', '/']) {
+    const answered = page.waitForResponse('**/api/v1/auth/profile');
+    await page.goto(path, { waitUntil: 'domcontentloaded' });
+    expect((await (await answered).json()).data.user.championshipSceneWaiting).toBe(false);
+    await expect(page.getByRole('main')).toBeVisible();
+  }
+  // Inside the game, without a page load.
+  for (const path of ['/news', '/']) {
+    await page.evaluate((to) => {
+      window.history.pushState({}, '', to);
+      window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+    }, path);
+    await expect(page).toHaveURL(path);
+    await expect(page.getByRole('main')).toBeVisible();
+  }
+  expect(asked()).toBe(0);
+
+  // The night's win arrives while the player is on the page; they come back to the tab.
+  await winChampionship(player, player.starterHorseId, moonflower);
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+  );
+  await expect(sceneOf(page)).toHaveAccessibleName('Moonflower', { timeout: 20_000 });
+  expect(asked()).toBe(1);
+
+  // Another page load with the scene still waiting: once more, and no oftener.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(sceneOf(page)).toHaveAccessibleName('Moonflower', { timeout: 20_000 });
+  expect(asked()).toBe(2);
 });

@@ -17,6 +17,7 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { createTestHorse, cleanupTestHorses } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { competitionDateOfBirth } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
 import { recordHorsePrestigeTx } from '../../horses/index.mjs';
+import * as sceneService from '../services/championshipScene.mjs';
 import { majorEventColumns } from './helpers/prestigeRankFixtures.mjs';
 
 const prefix = 'TestFixture-km1aw';
@@ -311,5 +312,74 @@ describe('the scene of a first Championship win', () => {
     }
     const visitor = await request(app).get('/api/v1/championship-scenes').set('Origin', origin);
     expect(visitor.status).toBe(401);
+  });
+});
+
+describe('the profile says whether a scene is waiting', () => {
+  /** The yes/no in the player's own profile. It names no horse and no other player. */
+  async function isWaiting(user, path = '/api/v1/auth/profile') {
+    const res = await request(app)
+      .get(path)
+      .set('Origin', origin)
+      .set('Authorization', `Bearer ${tokenOf(user)}`);
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.text).not.toContain('runOwner');
+    expect(res.text).not.toContain(sceneService.championshipScenesSeenKey);
+    return res.body.data.user.championshipSceneWaiting;
+  }
+
+  it('says no without a win, yes until the last scene is seen, then no', async () => {
+    const player = await makeUser();
+    expect(await isWaiting(player)).toBe(false);
+    const first = await makeHorse(player.id, 'FlagFirst');
+    const second = await makeHorse(player.id, 'FlagSecond');
+    await winShow(first, player.id, { daysAgo: 2 });
+    await winShow(second, player.id, { daysAgo: 1 });
+    expect(await isWaiting(player)).toBe(true);
+    expect(await isWaiting(player, '/api/v1/auth/me')).toBe(true);
+
+    await markSeen(player, first.id);
+    expect(await isWaiting(player)).toBe(true);
+    await markSeen(player, second.id);
+    expect(await isWaiting(player)).toBe(false);
+
+    // A later title of a horse whose scene was seen is no new scene.
+    await winShow(first, player.id, { discipline: 'Racing', daysAgo: 0 });
+    expect(await isWaiting(player)).toBe(false);
+  });
+
+  it('says it to the owner on the night only, also after a sale', async () => {
+    const seller = await makeUser();
+    const buyer = await makeUser();
+    const horse = await makeHorse(seller.id, 'FlagSold');
+    await winShow(horse, seller.id, { daysAgo: 2 });
+    await prisma.horse.update({ where: { id: horse.id }, data: { userId: buyer.id } });
+    await winShow(horse, buyer.id, { discipline: 'Racing', daysAgo: 1 });
+    expect(await isWaiting(seller)).toBe(true);
+    expect(await isWaiting(buyer)).toBe(false);
+  });
+
+  it('says no while the show is still paying its placings, and yes when it has', async () => {
+    const player = await makeUser();
+    const horse = await makeHorse(player.id, 'FlagUnpaid');
+    const show = await winShow(horse, player.id, { staged: true });
+    expect(await isWaiting(player)).toBe(false);
+    await prisma.show.update({ where: { id: show.id }, data: { stagedOrdering: Prisma.DbNull } });
+    expect(await isWaiting(player)).toBe(true);
+  });
+
+  it('says yes when the lookup itself fails, so the page asks and no profile is lost', async () => {
+    // PostgreSQL refuses a NUL in text: a real failed read.
+    expect(await sceneService.isChampionshipSceneWaiting('\u0000', {})).toBe(true);
+  });
+
+  it('finds the wins of one player by an index', async () => {
+    const rows = await prisma.$queryRaw`
+      SELECT "indexdef" FROM "pg_indexes"
+      WHERE "schemaname" = current_schema() AND "tablename" = 'horse_prestige_events'`;
+    expect(rows.map(({ indexdef }) => indexdef)).toContainEqual(
+      expect.stringMatching(/\("runOwnerId", "eventClass"\)$/),
+    );
   });
 });
