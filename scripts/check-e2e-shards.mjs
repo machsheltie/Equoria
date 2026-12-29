@@ -24,7 +24,7 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { isMainScript } from './preflight/isMainScript.mjs';
 
 const testDirectory = 'tests/e2e/';
 const browserProject = 'chromium';
@@ -317,6 +317,6 @@ function main([reportsDirectory, shards, listFile, passes]) {
   );
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMainScript(import.meta.url)) {
   main(process.argv.slice(2));
 }

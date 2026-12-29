@@ -47,6 +47,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMainScript } from '../preflight/isMainScript.mjs';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const defaultRepoRoot = process.argv[2]
@@ -207,6 +208,6 @@ function main() {
 
 // ESM main-module guard: import-safe (the sentinel imports the pure detector
 // without triggering the scan/exit). main() runs only as direct entrypoint.
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMainScript(import.meta.url)) {
   main();
 }

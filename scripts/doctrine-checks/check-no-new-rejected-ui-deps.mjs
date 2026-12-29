@@ -93,6 +93,7 @@ import {
   readScannedFileSyncTolerant,
   readdirSyncTolerant,
 } from '../lib/doctrine-scan-patterns.mjs';
+import { isMainScript } from '../preflight/isMainScript.mjs';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, '..', '..');
@@ -358,6 +359,6 @@ function main() {
 
 // Main-module guard: only run when invoked directly, not on import (the
 // sentinel imports findRejectedImports without running the scan).
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMainScript(import.meta.url)) {
   main();
 }

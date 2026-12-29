@@ -23,7 +23,7 @@
  * start.
  */
 import os from 'node:os';
-import { fileURLToPath } from 'node:url';
+import { isMainScript } from '../../scripts/preflight/isMainScript.mjs';
 
 export const memoryProfiles = { targeted: 1536, full: 3072 };
 const defaultWaitSeconds = 60;
@@ -117,7 +117,7 @@ async function main(argv = process.argv.slice(2)) {
 }
 
 // Windows-safe main-module guard (CONTRIBUTING.md "CLI scripts").
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMainScript(import.meta.url)) {
   main().catch(error => {
     console.error(error.message);
     process.exit(1);

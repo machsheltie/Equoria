@@ -32,7 +32,6 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parsePushRefs, unreadablePushLines } from './candidate-state.mjs';
 import { withoutGitEnv } from './changed-checks.mjs';
 import {
@@ -49,6 +48,7 @@ import {
   splitIntoParts,
   workflowPath,
 } from './remote-selection.mjs';
+import { isMainScript } from './isMainScript.mjs';
 
 const shaRe = /^[0-9a-f]{40}$/;
 const masterRef = 'refs/heads/master';
@@ -562,7 +562,7 @@ async function main() {
   return report(verdict, sha, log) ? 0 : 1;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isMainScript(import.meta.url)) {
   main().then(
     (code) => process.exit(code),
     (error) => {

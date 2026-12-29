@@ -26,6 +26,7 @@ import { readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isMainScript } from '../preflight/isMainScript.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -327,7 +328,7 @@ async function main() {
 // Equoria-2ixd1: main-module guard (CONTRIBUTING.md). The check enumerates +
 // validates only when run as the direct entrypoint; bare import (the sentinel
 // test) gets the pure exported functions with no side effects.
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMainScript(import.meta.url)) {
   main().catch((err) => {
     console.error('[ci-shard-exclusivity] Fatal:', err);
     process.exit(1);

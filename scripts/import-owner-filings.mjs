@@ -27,7 +27,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { isMainScript } from './preflight/isMainScript.mjs';
 
 export const ownerFiledLabel = 'ownerFiled';
 
@@ -192,7 +193,7 @@ async function main() {
   }
 }
 
-if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+if (isMainScript(import.meta.url)) {
   process.exitCode = await main();
 }
 

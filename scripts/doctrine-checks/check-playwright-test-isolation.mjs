@@ -50,6 +50,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
+import { isMainScript } from '../preflight/isMainScript.mjs';
 
 const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -649,7 +650,7 @@ export async function checkPlaywrightTestIsolation(root = defaultRoot) {
   return failures;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isMainScript(import.meta.url)) {
   const failures = await checkPlaywrightTestIsolation(
     process.argv[2] ? path.resolve(process.argv[2]) : defaultRoot
   );

@@ -23,6 +23,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
@@ -200,6 +201,16 @@ function main() {
   return found.length > 0 ? 3 : 0;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+function isMainScript() {
+  if (!process.argv[1]) return false;
+  const here = fileURLToPath(import.meta.url);
+  try {
+    return realpathSync.native(process.argv[1]) === realpathSync.native(here);
+  } catch {
+    return path.resolve(process.argv[1]) === path.resolve(here);
+  }
+}
+
+if (isMainScript()) {
   process.exitCode = main();
 }

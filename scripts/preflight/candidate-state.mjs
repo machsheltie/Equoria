@@ -46,7 +46,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { isMainScript } from './isMainScript.mjs';
 
 const zeroSha = /^0+$/;
 const masterRef = 'refs/heads/master';
@@ -295,7 +295,7 @@ async function main() {
   return 0;
 }
 
-if (fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMainScript(import.meta.url)) {
   main().then(
     (code) => process.exit(code),
     (error) => {

@@ -37,6 +37,7 @@ import {
   resolveBaseRef,
 } from '../lib/crestAssetLedger.mjs';
 import { readImageHeader } from './check-avatar-assets.mjs';
+import { isMainScript } from '../preflight/isMainScript.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -301,6 +302,6 @@ async function main() {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMainScript(import.meta.url)) {
   await main();
 }

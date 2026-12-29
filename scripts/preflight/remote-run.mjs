@@ -36,7 +36,6 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { backendBatchSize, baseRef, profileArgv, withoutGitEnv } from './changed-checks.mjs';
 import {
   branchPrefix,
@@ -45,6 +44,7 @@ import {
   selectForCommit,
   splitIntoParts,
 } from './remote-selection.mjs';
+import { isMainScript } from './isMainScript.mjs';
 
 const log = (msg) => console.error(`[changed-tests] ${msg}`);
 
@@ -315,7 +315,7 @@ async function main() {
   return 0;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isMainScript(import.meta.url)) {
   main().then(
     (code) => process.exit(code),
     (error) => {

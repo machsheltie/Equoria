@@ -78,6 +78,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parsePushRefs, trueHistoryEnv, unreadablePushLines } from './candidate-state.mjs';
 import { relatedTests } from './related-tests.mjs';
 import { assertFreeMemory } from '../../backend/scripts/test-memory-preflight.mjs';
+import { isMainScript } from './isMainScript.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const zeroSha = /^0+$/;
@@ -823,7 +824,7 @@ async function readStdin() {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (isMainScript(import.meta.url)) {
   main().then(
     (code) => process.exit(code),
     (error) => {

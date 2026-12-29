@@ -19,12 +19,12 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 // Jest's own coverage library, installed with it: the numbers are the ones Jest compares.
 import libCoverage from 'istanbul-lib-coverage';
 
 import { validateMap } from './collect-ci-coverage.mjs';
+import { isMainScript } from '../../scripts/preflight/isMainScript.mjs';
 
 const metrics = ['statements', 'branches', 'functions', 'lines'];
 const mostNamed = 20;
@@ -211,7 +211,7 @@ function readParts(directory) {
   );
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMainScript(import.meta.url)) {
   const backendDir = process.cwd();
   const [directory, parts] = process.argv.slice(2);
   const { default: config } = await import('../jest.config.security.mjs');

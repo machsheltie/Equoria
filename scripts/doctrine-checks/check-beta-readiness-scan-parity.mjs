@@ -21,6 +21,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMainScript } from '../preflight/isMainScript.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const repoRoot = path.resolve(path.dirname(__filename), '..', '..');
@@ -141,6 +142,6 @@ function main() {
 }
 
 // Run as a CLI only when invoked directly, not when imported by the sentinel test.
-if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+if (isMainScript(import.meta.url)) {
   main();
 }

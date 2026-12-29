@@ -50,7 +50,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { execSync } from 'node:child_process';
 import { argv, exit, cwd } from 'node:process';
-import { fileURLToPath } from 'node:url';
+import { isMainScript } from './preflight/isMainScript.mjs';
 
 const severityRank = { info: 0, low: 1, moderate: 2, high: 3, critical: 4 };
 
@@ -250,6 +250,6 @@ function main() {
   exit(0);
 }
 
-if (argv[1] && fileURLToPath(import.meta.url) === argv[1]) {
+if (isMainScript(import.meta.url)) {
   main();
 }

@@ -102,6 +102,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isMainScript } from '../preflight/isMainScript.mjs';
 
 const loops = new Set([
   'riddenShowScoring',
@@ -1602,7 +1603,7 @@ async function main() {
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMainScript(import.meta.url)) {
   main().catch((error) => {
     console.error(error);
     process.exit(1);

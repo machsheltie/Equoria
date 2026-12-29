@@ -32,6 +32,7 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMainScript } from './preflight/isMainScript.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dryRun = process.argv.includes('--dry-run');
@@ -105,6 +106,6 @@ function main() {
 
 // Import-safe entry guard (.claude/rules/CONTRIBUTING.md): the stages only run
 // when this file is the direct entrypoint.
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMainScript(import.meta.url)) {
   main();
 }

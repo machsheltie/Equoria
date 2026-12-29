@@ -140,9 +140,10 @@
 import fs from 'node:fs';
 import { builtinModules as nodeBuiltins, createRequire } from 'node:module';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { walkFiles, readScannedFileSyncTolerant } from '../lib/doctrine-scan-patterns.mjs';
 import { createCallWalker } from './game-wide-lock-cron-walk.mjs';
+import { isMainScript } from '../preflight/isMainScript.mjs';
 
 const label = 'game-wide-lock-exclusive';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -2255,6 +2256,6 @@ function main() {
   return 1;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (isMainScript(import.meta.url)) {
   process.exit(main());
 }

@@ -29,6 +29,7 @@ import { execSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMainScript } from '../preflight/isMainScript.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -285,6 +286,6 @@ function main() {
 // ESM main-module guard (CONTRIBUTING.md): the scan runs only as the direct
 // entrypoint; a bare import (the sentinel test) gets the pure exports with no
 // side effects.
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMainScript(import.meta.url)) {
   main();
 }

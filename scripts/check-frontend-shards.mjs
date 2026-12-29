@@ -14,7 +14,7 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { isMainScript } from './preflight/isMainScript.mjs';
 
 // The two Vitest projects and the files each one runs, as frontend/vitest.config.ts
 // (include) and frontend/.storybook/main.ts (stories) have them. Listed here on
@@ -208,6 +208,6 @@ function main([resultsDirectory, shards, listsDirectory]) {
   );
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMainScript(import.meta.url)) {
   main(process.argv.slice(2));
 }

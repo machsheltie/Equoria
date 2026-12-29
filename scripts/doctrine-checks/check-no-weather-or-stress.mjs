@@ -3312,6 +3312,16 @@ function main() {
   process.exit(1);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+function isMainScript() {
+  if (!process.argv[1]) return false;
+  const here = fileURLToPath(import.meta.url);
+  try {
+    return fs.realpathSync.native(process.argv[1]) === fs.realpathSync.native(here);
+  } catch {
+    return path.resolve(process.argv[1]) === path.resolve(here);
+  }
+}
+
+if (isMainScript()) {
   main();
 }

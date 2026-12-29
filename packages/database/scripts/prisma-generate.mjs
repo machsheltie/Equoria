@@ -34,6 +34,7 @@ import { readdirSync, unlinkSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { assessGenerateTarget } from './lib/sharedClientGuard.mjs';
+import { isMainScript } from '../../../scripts/preflight/isMainScript.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const clientDir = join(__dirname, '..', 'node_modules', '.prisma', 'client');
@@ -139,6 +140,6 @@ function main(argv) {
   process.exit(result.status ?? 0);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMainScript(import.meta.url)) {
   main(process.argv.slice(2));
 }

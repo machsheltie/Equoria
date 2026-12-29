@@ -54,6 +54,7 @@ import {
   walkFiles,
 } from '../lib/doctrine-scan-patterns.mjs';
 import { readPrismaSchema } from '../lib/prismaSchemaFiles.mjs';
+import { isMainScript } from '../preflight/isMainScript.mjs';
 
 const label = 'camelcase-naming';
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
@@ -605,7 +606,7 @@ function main() {
   );
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMainScript(import.meta.url)) {
   try {
     main();
   } catch (error) {

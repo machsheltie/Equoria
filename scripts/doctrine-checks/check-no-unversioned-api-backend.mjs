@@ -33,6 +33,7 @@ import {
   readScannedFileSyncTolerant,
   readdirSyncTolerant,
 } from '../lib/doctrine-scan-patterns.mjs';
+import { isMainScript } from '../preflight/isMainScript.mjs';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, '..', '..');
@@ -129,6 +130,6 @@ function main() {
 // Equoria-x8y6i: main-module guard (CONTRIBUTING.md). main() walks the tree and
 // exits; bare import (the sentinel test) gets findUnversionedApiLiterals with no
 // side effects.
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMainScript(import.meta.url)) {
   main();
 }

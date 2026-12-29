@@ -23,7 +23,7 @@
 
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { isMainScript } from './preflight/isMainScript.mjs';
 
 // The matcher works on one sentence of prose at a time and asks which kinds of
 // word occur in it, in any order, rather than looking for fixed phrases. Fixed
@@ -346,7 +346,7 @@ function main() {
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMainScript(import.meta.url)) {
   try {
     main();
   } catch (error) {

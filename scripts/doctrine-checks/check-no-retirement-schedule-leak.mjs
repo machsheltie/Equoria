@@ -129,6 +129,7 @@ import {
   readScannedFileSyncTolerant,
   readdirSyncTolerant,
 } from '../lib/doctrine-scan-patterns.mjs';
+import { isMainScript } from '../preflight/isMainScript.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const repoRoot = path.resolve(path.dirname(__filename), '..', '..');
@@ -656,6 +657,6 @@ function main() {
   process.exit(1);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (isMainScript(import.meta.url)) {
   main();
 }
