@@ -33,7 +33,7 @@ import {
 import { authenticateToken } from '../../../middleware/auth.mjs';
 import { requireOwnership } from '../../../middleware/ownership.mjs';
 import { listHorseAtStud, unlistHorseAtStud } from '../controllers/horseController.mjs';
-import { listOffspring, getHorsePedigree } from '../services/horseRouteQueries.mjs';
+import { getHorseFoalsPage, getHorsePedigree } from '../services/horseRouteQueries.mjs';
 import logger from '../../../utils/logger.mjs';
 import { validateHorseId, rejectPollutedRequest, handleValidationErrors } from './_validators.mjs';
 
@@ -41,10 +41,12 @@ const router = express.Router();
 
 /**
  * GET /horses/:id/offspring (Equoria-oey96.55, owner ruling 2026-10-23)
- * The horse's foals for the pedigree tab, each as `{ id, name }` only — a foal
- * sold to another player is still listed, by name, with nothing private.
+ * The horse's foals for the Progeny tab, each as `{ id, name }` only — a foal
+ * sold to another player is still listed, by name, with nothing private. The
+ * first 24, with the true total and `pageInfo` (Equoria-vdsgk.2); later pages
+ * are GET /horses/:id/visit/offspring.
  *
- * Security: the pedigree tab sits on the owner-only horse page, so the parent
+ * Security: this read serves the owner's horse page, so the parent
  * horse must be the caller's (requireOwnership answers 404 otherwise).
  */
 router.get(
@@ -56,8 +58,8 @@ router.get(
   requireOwnership('horse'),
   async (req, res) => {
     try {
-      const offspring = await listOffspring(req.horse.id);
-      return res.json({ success: true, data: offspring });
+      const { foals, total, pageInfo } = await getHorseFoalsPage(req.horse.id);
+      return res.json({ success: true, data: foals, total, pageInfo });
     } catch (error) {
       logger.error(`[horseBreedingRoutes.GET /:id/offspring] Error: ${error.message}`);
       return res.status(500).json({ success: false, message: 'Internal server error' });

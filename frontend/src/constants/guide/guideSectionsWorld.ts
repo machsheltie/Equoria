@@ -28,6 +28,10 @@ export const guideSectionsWorld: readonly GuideSection[] = [
       },
       {
         kind: 'paragraph',
+        text: "**Following the line.** A horse's **Progeny** tab lists its foals, oldest first, 24 at a time, and beside each name its Hall of Fame place, Conformation title and best show result, when it has them.",
+      },
+      {
+        kind: 'paragraph',
         text: "**Pregnancy lasts 7 days.** A mare bred on one day foals in the nightly run 7 days later. Feed her every day while she's in foal: each feeding counts toward her foal's chance of a positive trait, and better feed counts for more. Each missed day adds a small chance of a negative trait. A mare in Fair or Bad health when she foals also makes a negative trait more likely.",
       },
       {

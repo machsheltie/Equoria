@@ -17,7 +17,12 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import { findKeysetPage } from '../../../utils/paginationHelper.mjs';
+import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
+import {
+  InvalidCursorError,
+  decodeCursor,
+  findKeysetPage,
+} from '../../../utils/paginationHelper.mjs';
 import { liveHorseSex } from '../../../utils/horseAge.mjs';
 import { buildPedigreeTree, fetchPedigreeGraph } from './pedigreeWalker.mjs';
 import { visibleWhitePattern } from './storedMarkings.mjs';
@@ -144,22 +149,64 @@ export async function getWinsByHorse(horseIds, client = prisma) {
   return new Map(wins.map(r => [r.horseId, r._count._all]));
 }
 
+/** As many foals as the Progeny tab shows at a time (Equoria-vdsgk.2). */
+export const foalsPerPage = 24;
+
+/** Oldest first, then id: the order the list is read in, and what its cursor holds. */
+const foalOrder = [
+  { key: 'dateOfBirth', dir: 'asc', type: 'date' },
+  { key: 'id', dir: 'asc', type: 'int' },
+];
+
+/** Refuses a cursor whose values are well formed but that the database could not compare. */
+function refuseImpossibleFoalCursor(cursor) {
+  const [born, id] = decodeCursor(
+    cursor,
+    foalOrder.map(entry => entry.type),
+  );
+  const year = born.getUTCFullYear();
+  if (year < 0 || year > 9999 || id > maxPostgresInt) {
+    throw new InvalidCursorError();
+  }
+}
+
 /**
- * A horse's offspring for the pedigree tab (Equoria-oey96.55, owner ruling
- * 2026-10-23): every horse whose sire or dam it is, oldest first, whoever owns
- * it now. One query, and only `id` and `name` leave it — offspring sold to other
- * players are listed by name and nothing else (no owner, stats, genetics or
- * traits, hidden or revealed).
+ * One page of a horse's foals for the Progeny tab (Equoria-oey96.55, owner ruling 2026-10-23;
+ * 24 at a time since Equoria-vdsgk.2): every horse whose sire or dam it is, oldest first then id,
+ * whoever owns it now, with the true total. Only `id` and `name` leave it: foals sold to other
+ * players are listed by name and nothing else (no owner, stats, genetics or traits, hidden or
+ * revealed). The page and the total are read from one snapshot.
  *
  * @param {number} horseId
- * @returns {Promise<Array<{ id: number, name: string }>>}
+ * @param {{ cursor?: string|null, client?: object|null }} [options] - client: the caller's
+ *   snapshot transaction; without one the reader opens its own.
+ * @returns {Promise<{ foals: Array<{ id: number, name: string }>, total: number,
+ *   pageInfo: { nextCursor: string|null, hasMore: boolean } }>}
+ * @throws {InvalidCursorError}
  */
-export function listOffspring(horseId) {
-  return prisma.horse.findMany({
-    where: { OR: [{ sireId: horseId }, { damId: horseId }] },
-    select: { id: true, name: true },
-    orderBy: [{ dateOfBirth: 'asc' }, { id: 'asc' }],
-  });
+export function getHorseFoalsPage(horseId, { cursor = null, client = null } = {}) {
+  if (cursor !== null) {
+    refuseImpossibleFoalCursor(cursor);
+  }
+  const where = { OR: [{ sireId: horseId }, { damId: horseId }] };
+  const read = async tx => {
+    const { items, pageInfo } = await findKeysetPage(args => tx.horse.findMany(args), {
+      where,
+      sort: foalOrder,
+      limit: foalsPerPage,
+      cursor,
+      extra: { select: { id: true, name: true, dateOfBirth: true } },
+    });
+    return {
+      foals: items.map(({ id, name }) => ({ id, name })),
+      total: await tx.horse.count({ where }),
+      pageInfo,
+    };
+  };
+  // Wait for a free connection as a plain read does; Prisma's own limit is 2 seconds.
+  return client
+    ? read(client)
+    : prisma.$transaction(read, { isolationLevel: 'RepeatableRead', maxWait: 10_000 });
 }
 
 /** Ancestor generations in the Royal Studbook: parents to great-great-great-grandparents. */

@@ -1,8 +1,15 @@
-import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import {
+  useQueries,
+  useQuery,
+  useMutation,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { ApiError, HorseListItemDto, HorseSummary, horsesApi } from '@/lib/api-client';
 import type {
   HorseDisciplineScore,
-  HorseOffspring,
+  HorseFoalsPage,
+  ProgenyHonor,
   HorsePedigreeEntry,
   StaffFamiliarity,
 } from '@/lib/api/horses';
@@ -11,6 +18,10 @@ const horseKeys = {
   all: ['horses'] as const,
   detail: (horseId: number) => ['horses', horseId] as const,
   offspring: (horseId: number) => ['horses', horseId, 'offspring'] as const,
+  moreOffspring: (horseId: number, cursor: string) =>
+    ['horses', horseId, 'offspring', 'after', cursor] as const,
+  progenyHonors: (horseId: number, foalIds: number[]) =>
+    ['horses', horseId, 'progeny-honors', foalIds.join(',')] as const,
   pedigree: (horseId: number) => ['horses', horseId, 'pedigree'] as const,
   disciplineScores: (horseId: number) => ['horses', horseId, 'discipline-scores'] as const,
   staffFamiliarity: (horseId: number) => ['horses', horseId, 'staff-familiarity'] as const,
@@ -78,11 +89,37 @@ export const useHorse = (horseId: number) =>
  * ['horses'] prefix, so a rename refreshes the names here too.
  */
 export const useHorseOffspring = (horseId: number) =>
-  useQuery<HorseOffspring[], ApiError>({
+  useQuery<HorseFoalsPage, ApiError>({
     queryKey: horseKeys.offspring(horseId),
     queryFn: () => horsesApi.getOffspring(horseId),
     enabled: Boolean(horseId),
     staleTime: 60 * 1000,
+  });
+
+/**
+ * The pages of foals after the first, one query for each cursor the player has asked past
+ * (Equoria-vdsgk.2). Offline fails instead of pausing, so the button never waits for ever.
+ */
+export const useLaterFoalPages = (horseId: number, cursors: string[]) =>
+  useQueries({
+    queries: cursors.map((cursor) => ({
+      queryKey: horseKeys.moreOffspring(horseId, cursor),
+      queryFn: (): Promise<HorseFoalsPage> => horsesApi.getMoreOffspring(horseId, cursor),
+      staleTime: 60 * 1000,
+      networkMode: 'always' as const,
+    })),
+  });
+
+/** What the foals on screen went on to do, one query for each page of names. */
+export const useProgenyHonors = (horseId: number, pages: number[][]) =>
+  useQueries({
+    queries: pages.map((foalIds) => ({
+      queryKey: horseKeys.progenyHonors(horseId, foalIds),
+      queryFn: (): Promise<{ foals: ProgenyHonor[] }> =>
+        horsesApi.getProgenyHonors(horseId, foalIds),
+      staleTime: 60 * 1000,
+      networkMode: 'always' as const,
+    })),
   });
 
 /**

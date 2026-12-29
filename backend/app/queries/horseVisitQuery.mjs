@@ -56,6 +56,7 @@ import {
   starterStatKeys,
   storedMarkingsOf,
   visibleWhitePattern,
+  getHorseFoalsPage,
 } from '../../modules/horses/index.mjs';
 
 const studModeByStatus = Object.freeze({
@@ -282,11 +283,7 @@ export async function getHorseVisit(
         row,
         showRecord: await showRecordOf(row, tx),
         careTeam: await careTeamOf(row, tx),
-        offspring: await tx.horse.findMany({
-          where: { OR: [{ sireId: row.id }, { damId: row.id }] },
-          select: { id: true, name: true },
-          orderBy: [{ dateOfBirth: 'asc' }, { id: 'asc' }],
-        }),
+        offspring: await getHorseFoalsPage(row.id, { client: tx }),
       };
     },
     // Wait for a free connection as a plain read does; Prisma's own limit is 2 seconds.
@@ -336,7 +333,10 @@ export async function getHorseVisit(
     currentTitle: row.currentTitle ?? null,
     titlePoints: row.titlePoints ?? 0,
     breedingValueBoost: row.breedingValueBoost ?? 0,
-    offspring,
+    // The first 24 foals; the rest come from /visit/offspring (Equoria-vdsgk.2).
+    offspring: offspring.foals,
+    offspringTotal: offspring.total,
+    offspringNextCursor: offspring.pageInfo.nextCursor,
     sire: parentOf(row.sire),
     dam: parentOf(row.dam),
     owner: row.user ? { username: row.user.username } : null,
@@ -361,4 +361,24 @@ export async function getHorseVisitShowResults(horseId, { skip, take }) {
     return null;
   }
   return getHorseShowResults(horseId, { skip, take });
+}
+
+/**
+ * One later page of a horse's foals, for owner and visitor alike, or null when there is no such
+ * horse (Equoria-vdsgk.2): the same reader and facts as the first page.
+ *
+ * @param {number} horseId
+ * @param {string|null} cursor
+ * @returns {ReturnType<typeof getHorseFoalsPage>|Promise<null>}
+ * @throws {InvalidCursorError}
+ */
+export function getHorseVisitFoals(horseId, cursor) {
+  return prisma.$transaction(
+    async tx => {
+      const horse = await tx.horse.findUnique({ where: { id: horseId }, select: { id: true } });
+      return horse ? getHorseFoalsPage(horseId, { cursor, client: tx }) : null;
+    },
+    // Wait for a free connection as a plain read does; Prisma's own limit is 2 seconds.
+    { isolationLevel: 'RepeatableRead', maxWait: 10_000 },
+  );
 }

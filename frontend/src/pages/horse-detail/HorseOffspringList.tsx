@@ -1,44 +1,195 @@
-import React from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { AlertTriangle, GitBranch } from 'lucide-react';
-import { useHorseOffspring } from '@/hooks/api/useHorses';
+import { useHorseOffspring, useLaterFoalPages, useProgenyHonors } from '@/hooks/api/useHorses';
+import type { HorseFoalsPage, ProgenyHonor } from '@/lib/api/horses';
 import { userMessageFor } from '@/lib/http/userMessage';
+import { progenyHonorsLine, progenyResultLine } from '@/lib/utils/progenyWords';
 import type { Horse } from './HorseDetailPageTypes';
 import { useHorseVisitData } from './horseVisitContext';
 import SlateLoading from './stud/SlateLoading';
 import '@/styles/horsePage.css';
 import '@/styles/horseTackRoom.css';
 
+/** One foal: its name as the link, then what it is known for, read with the link. */
+const Foal: React.FC<{ id: number; name: string; honor?: ProgenyHonor }> = ({
+  id,
+  name,
+  honor,
+}) => {
+  const wordsId = useId();
+  const honors = honor ? progenyHonorsLine(honor) : null;
+  const result = honor?.result ? progenyResultLine(honor.result) : null;
+  const hasWords = honors !== null || result !== null;
+  return (
+    <li>
+      <Link
+        to={`/horses/${id}`}
+        className="horse-page-link horse-page-link--standalone tack-room__foal"
+        aria-describedby={hasWords ? wordsId : undefined}
+        data-foal-id={id}
+      >
+        <GitBranch aria-hidden="true" />
+        {name}
+      </Link>
+      {hasWords && (
+        <div id={wordsId} className="tack-room__foal-words">
+          {honors && <p>{honors}</p>}
+          {result && <p>{result}</p>}
+        </div>
+      )}
+    </li>
+  );
+};
+
+/** The names so far, what they went on to do, and the next 24 on request. */
+const FoalList: React.FC<{ horse: Horse; first: HorseFoalsPage }> = ({ horse, first }) => {
+  const [cursors, setCursors] = useState<string[]>([]);
+  const later = useLaterFoalPages(horse.id, cursors);
+  const pages = [first, ...later.flatMap((query) => (query.data ? [query.data] : []))];
+  const foals = pages.flatMap((page) => page.foals);
+  const { total, nextCursor } = pages[pages.length - 1];
+
+  const asked = later[later.length - 1];
+  const loading = Boolean(asked && !asked.data && asked.isFetching);
+  const failed = Boolean(asked && !asked.data && asked.isError && !asked.isFetching);
+
+  const honorReads = useProgenyHonors(
+    horse.id,
+    pages.map((page) => page.foals.map((foal) => foal.id))
+  );
+  const honors = new Map(
+    honorReads.flatMap((read) => read.data?.foals ?? []).map((honor) => [honor.id, honor])
+  );
+  const lookingUp = honorReads.some((read) => read.isPending);
+  const unread = honorReads.filter((read) => read.isError && !read.data);
+
+  // After "Show more foals" the keyboard goes to the first new name, or to Try Again, unless the
+  // player has moved on elsewhere while waiting.
+  const section = useRef<HTMLDivElement>(null);
+  const awaitedPage = useRef<number | null>(null);
+  const awaited = awaitedPage.current === null ? undefined : later[awaitedPage.current];
+  const arrived = awaited?.data?.foals[0]?.id;
+  useEffect(() => {
+    if (awaitedPage.current === null || (arrived === undefined && !failed)) return;
+    const focused = document.activeElement;
+    const stayedPut =
+      !focused || focused === document.body || focused.hasAttribute('data-more-foals');
+    if (stayedPut) {
+      const target = failed ? '[data-more-foals]' : `[data-foal-id="${arrived}"]`;
+      section.current?.querySelector<HTMLElement>(target)?.focus();
+    }
+    if (arrived !== undefined) awaitedPage.current = null;
+  }, [arrived, failed]);
+
+  const showMore = () => {
+    if (!nextCursor) return;
+    awaitedPage.current = cursors.length;
+    setCursors([...cursors, nextCursor]);
+  };
+
+  return (
+    <div ref={section}>
+      <ul className="tack-room__foals" aria-label={`${horse.name}'s offspring`}>
+        {foals.map((foal) => (
+          <Foal key={foal.id} id={foal.id} name={foal.name} honor={honors.get(foal.id)} />
+        ))}
+      </ul>
+
+      {lookingUp && (
+        <p className="horse-page-quiet tack-room__foals-note">Looking up what they went on to do</p>
+      )}
+      {unread.length > 0 && (
+        <div className="tack-room__foals-note" role="status">
+          <p className="horse-page-quiet">
+            We couldn&apos;t look up what these foals went on to do.
+          </p>
+          <div className="horse-page-actions">
+            <button
+              type="button"
+              className="horse-page-button horse-page-button--quiet"
+              onClick={() => unread.forEach((read) => void read.refetch())}
+            >
+              Try Again
+            </button>
+          </div>
+        </div>
+      )}
+
+      {(cursors.length > 0 || total > first.foals.length) && (
+        <p className="horse-page-quiet tack-room__foals-note" role="status">
+          Showing {foals.length} of {total} foals
+        </p>
+      )}
+      {failed ? (
+        <div
+          className="horse-page-notice horse-page-notice--danger tack-room__foals-note"
+          role="alert"
+        >
+          <AlertTriangle className="horse-page-notice__mark" aria-hidden="true" />
+          <div className="horse-page-notice__body">
+            <p className="tack-room__words">More foals didn&apos;t load.</p>
+            <div className="horse-page-actions">
+              <button
+                type="button"
+                className="horse-page-button horse-page-button--quiet"
+                data-more-foals
+                onClick={() => void asked.refetch()}
+              >
+                Try Again
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        (loading || nextCursor) && (
+          <div className="horse-page-actions tack-room__foals-note">
+            <button
+              type="button"
+              className="horse-page-button horse-page-button--quiet"
+              data-more-foals
+              disabled={loading}
+              aria-busy={loading}
+              onClick={showMore}
+            >
+              Show more foals
+            </button>
+          </div>
+        )
+      )}
+    </div>
+  );
+};
+
 /** The Offspring section's four states: loading, error with retry, empty, list. */
 const HorseOffspringList: React.FC<{ horse: Horse }> = ({ horse }) => {
-  // Visitor mode (q205): the offspring come from the visit.
+  // Visitor mode (q205): the first foals come from the visit.
   const visit = useHorseVisitData();
   const own = useHorseOffspring(visit ? 0 : horse.id);
-  const offspring = visit
+  const visited: HorseFoalsPage | null = visit
     ? {
-        isPending: false as const,
-        isError: false as const,
-        error: null,
-        data: visit.offspring ?? [],
-        refetch: own.refetch,
+        foals: visit.offspring ?? [],
+        total: visit.offspringTotal ?? visit.offspring?.length ?? 0,
+        nextCursor: visit.offspringNextCursor ?? null,
       }
-    : own;
+    : null;
+  const first = visited ?? own.data;
 
-  if (offspring.isPending) {
+  if (!first && own.isPending) {
     return <SlateLoading label={`Loading ${horse.name}'s offspring`} />;
   }
-  if (offspring.isError) {
+  if (!first) {
     return (
       <div className="horse-page-notice horse-page-notice--danger" role="alert">
         <AlertTriangle className="horse-page-notice__mark" aria-hidden="true" />
         <div className="horse-page-notice__body">
           <h3 className="horse-page-notice__title">Couldn&apos;t load the offspring</h3>
-          <p className="tack-room__words">{userMessageFor(offspring.error).message}</p>
+          <p className="tack-room__words">{userMessageFor(own.error).message}</p>
           <div className="horse-page-actions">
             <button
               type="button"
               className="horse-page-button horse-page-button--quiet"
-              onClick={() => void offspring.refetch()}
+              onClick={() => void own.refetch()}
             >
               Try Again
             </button>
@@ -47,24 +198,11 @@ const HorseOffspringList: React.FC<{ horse: Horse }> = ({ horse }) => {
       </div>
     );
   }
-  if (offspring.data.length === 0) {
+  if (first.foals.length === 0) {
     return <p className="horse-page-quiet">{horse.name} has no foals yet.</p>;
   }
-  return (
-    <ul className="tack-room__foals" aria-label={`${horse.name}'s offspring`}>
-      {offspring.data.map((foal) => (
-        <li key={foal.id}>
-          <Link
-            to={`/horses/${foal.id}`}
-            className="horse-page-link horse-page-link--standalone tack-room__foal"
-          >
-            <GitBranch aria-hidden="true" />
-            {foal.name}
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
+  // Keyed by horse, so another horse's page starts again at its own first 24.
+  return <FoalList key={horse.id} horse={horse} first={first} />;
 };
 
 export default HorseOffspringList;

@@ -76,7 +76,10 @@ export interface HorseVisitWholePage {
   currentTitle?: string | null;
   titlePoints?: number;
   breedingValueBoost?: number;
+  /** The first 24 foals, the true total and the cursor for the rest (Equoria-vdsgk.2). */
   offspring?: { id: number; name: string }[];
+  offspringTotal?: number;
+  offspringNextCursor?: string | null;
 }
 
 export interface HorseVisit extends HorseVisitWholePage {

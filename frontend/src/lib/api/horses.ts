@@ -43,6 +43,48 @@ export interface HorseOffspring {
 }
 
 /**
+ * The foals answer as the server sends it (Equoria-vdsgk.2): 24 foals, oldest first, with the true
+ * total and the cursor for the next 24.
+ */
+interface HorseFoalsEnvelope {
+  data: HorseOffspring[];
+  total?: number;
+  pageInfo?: { nextCursor: string | null; hasMore: boolean };
+}
+
+/** One page of a horse's foals. `nextCursor` is null on the last page. */
+export interface HorseFoalsPage {
+  foals: HorseOffspring[];
+  total: number;
+  nextCursor: string | null;
+}
+
+/** A foal's one best show result; `event` is null for an ordinary show (Equoria-vdsgk.1). */
+export interface ProgenyResult {
+  event: string | null;
+  showType: string;
+  discipline: string;
+  placement: number;
+  showName: string;
+  date: string;
+  moreTitles: number;
+}
+
+/** What one foal is known for; a foal with nothing notable is not sent at all. */
+export interface ProgenyHonor {
+  id: number;
+  hallOfFame: boolean;
+  conformationTitle: string | null;
+  result: ProgenyResult | null;
+}
+
+const foalsPageOf = (body: HorseFoalsEnvelope): HorseFoalsPage => ({
+  foals: body.data,
+  total: body.total ?? body.data.length,
+  nextCursor: body.pageInfo?.nextCursor ?? null,
+});
+
+/**
  * One horse in GET /api/v1/horses/:id/pedigree (Equoria-kvaii, the Royal
  * Studbook): public facts only, with its own sire and dam beneath it. The
  * root is the horse itself; five generations of ancestors hang below it. An
@@ -170,8 +212,23 @@ export const horsesApi = {
   },
   get: (horseId: number) =>
     apiClient.get<HorseSummary>(`/api/v1/horses/${horseId}?t=${Date.now()}`),
+  /** The owner's first 24 foals. */
   getOffspring: (horseId: number) =>
-    apiClient.get<HorseOffspring[]>(`/api/v1/horses/${horseId}/offspring`),
+    apiClient
+      .getEnvelope<HorseFoalsEnvelope>(`/api/v1/horses/${horseId}/offspring`)
+      .then(foalsPageOf),
+  /** The 24 foals after `cursor`; the same read for owner and visitor. */
+  getMoreOffspring: (horseId: number, cursor: string) =>
+    apiClient
+      .getEnvelope<HorseFoalsEnvelope>(
+        `/api/v1/horses/${horseId}/visit/offspring?cursor=${encodeURIComponent(cursor)}`
+      )
+      .then(foalsPageOf),
+  /** Honors and best results of up to 24 of this horse's foals (Equoria-vdsgk.1). */
+  getProgenyHonors: (horseId: number, foalIds: number[]) =>
+    apiClient.get<{ foals: ProgenyHonor[] }>(
+      `/api/v1/horses/${horseId}/progeny-honors?foals=${foalIds.join(',')}`
+    ),
   /** The five-generation studbook pedigree; public, any player's horse (Equoria-kvaii). */
   getPedigree: (horseId: number) =>
     apiClient.get<HorsePedigreeEntry>(`/api/v1/horses/${horseId}/pedigree`),

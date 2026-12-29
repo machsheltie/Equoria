@@ -138,6 +138,10 @@ export const horseHandlers = [
       ],
     })
   ),
+  // The Progeny tab's honors (Equoria-vdsgk.2): by default no foal has any.
+  http.get(`${base}/api/v1/horses/:id/progeny-honors`, () =>
+    HttpResponse.json({ success: true, data: { foals: [] } })
+  ),
   // v1 mirror for horse detail (horsesApi.get → GET /api/v1/horses/:id?t=<timestamp>)
   http.get(`${base}/api/v1/horses/:id`, ({ params }) => {
     if (params.id === '999') {

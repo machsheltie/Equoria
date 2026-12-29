@@ -19,10 +19,15 @@ import {
   rejectPollutedRequest,
 } from '../../modules/horses/routes/_validators.mjs';
 import logger from '../../utils/logger.mjs';
-import { parsePaginationParams, buildPaginatedResponse } from '../../utils/paginationHelper.mjs';
-import { getHorseVisit, getHorseVisitShowResults } from './horseVisitQuery.mjs';
+import {
+  InvalidCursorError,
+  parsePaginationParams,
+  buildPaginatedResponse,
+} from '../../utils/paginationHelper.mjs';
+import { getHorseVisit, getHorseVisitFoals, getHorseVisitShowResults } from './horseVisitQuery.mjs';
 import { getHorseProgenyHonors } from './horseProgenyHonorsQuery.mjs';
 import { can } from '../../modules/staff/index.mjs';
+import { foalsPerPage } from '../../modules/horses/index.mjs';
 
 const router = express.Router();
 
@@ -78,8 +83,40 @@ router.get(
   },
 );
 
-/** As many foals as the Progeny tab shows at a time. */
-const maxFoalsPerRequest = 24;
+/**
+ * GET /horses/:id/visit/offspring?cursor= — the foals after the first 24, for owner and visitor
+ * alike (Equoria-vdsgk.2). Id and name only, with the total and `pageInfo`.
+ */
+router.get(
+  '/:id/visit/offspring',
+  queryRateLimiter,
+  authenticateToken,
+  rejectPollutedRequest,
+  validateHorseId,
+  async (req, res) => {
+    try {
+      const { cursor } = req.query;
+      const page = await getHorseVisitFoals(
+        Number.parseInt(req.params.id, 10),
+        cursor === undefined || cursor === '' ? null : cursor,
+      );
+      if (!page) {
+        return res.status(404).json({ success: false, message: 'Horse not found', status: 'fail' });
+      }
+      const { foals, total, pageInfo } = page;
+      return res.json({ success: true, data: foals, total, pageInfo });
+    } catch (error) {
+      if (error instanceof InvalidCursorError) {
+        return res.status(400).json({ success: false, message: error.message });
+      }
+      logger.error(`[horseVisitRoutes GET /:id/visit/offspring] ${error.message}`);
+      return res.status(500).json({ success: false, message: 'Internal server error' });
+    }
+  },
+);
+
+/** Honors are asked for one page of names at a time. */
+const maxFoalsPerRequest = foalsPerPage;
 
 /** `foals=90,91` as numbers, or null when it is not one list of 1 to 24 horse ids. */
 function foalIdsOf(raw) {
