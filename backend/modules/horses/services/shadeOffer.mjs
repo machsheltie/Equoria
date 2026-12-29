@@ -16,6 +16,11 @@ import { greyColorNames } from './phenotypeCalculationService.mjs';
 
 const wildBay = familyShadeNames.Bay.wild;
 
+/** True for the name of a shade in the name tables, whether or not a horse is offered it. */
+export const isShadeName = name =>
+  greyColorNames.includes(name) ||
+  Object.values(familyShadeNames).some(names => Object.values(names).flat().includes(name));
+
 /** The names of a horse's color that its breed has, in the fixed order of the name tables. */
 function breedShadeNames(colorName, shadeBias) {
   if (greyColorNames.includes(colorName)) {

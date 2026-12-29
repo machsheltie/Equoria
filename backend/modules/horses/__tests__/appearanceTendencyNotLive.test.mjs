@@ -87,6 +87,8 @@ describe('the hidden tendencies are never on a live colour or health path', () =
       'modules/horses/services/horseCreation.mjs',
       // Equoria-yk3fi: the hair words, imported by nothing yet (appearanceHairNotLive.test.mjs).
       'modules/horses/services/horseHairLines.mjs',
+      // Equoria-li9s4.5: a bought shade corrects the hidden pigment part (Q-DESK-1213); nothing of it is shown.
+      'modules/horses/services/shadePurchase.mjs',
       // Equoria-8xxnf.19: the dark vet view turns the four values into words.
       'modules/horses/services/vetAppearanceView.mjs',
     ]);
@@ -107,6 +109,8 @@ describe('the hidden tendencies are never on a live colour or health path', () =
       // Equoria-yk3fi: the hair words read the record of the horse they are handed.
       'modules/horses/services/horseHairLines.mjs',
       'modules/horses/services/publicGenotypeView.mjs',
+      // Equoria-li9s4.5: a bought shade corrects the hidden pigment part (Q-DESK-1213); nothing of it is shown.
+      'modules/horses/services/shadePurchase.mjs',
       // Equoria-8xxnf.19: the dark vet view reads the record it is handed.
       'modules/horses/services/vetAppearanceView.mjs',
     ]);

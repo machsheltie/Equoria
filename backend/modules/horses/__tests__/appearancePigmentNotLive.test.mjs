@@ -49,6 +49,8 @@ describe('the pigment model is never on a live path', () => {
       // Equoria-8xxnf.16: the record's reading half, split out of it.
       'modules/horses/services/appearanceTendencyRecordReader.mjs',
       'modules/horses/services/horseCreation.mjs',
+      // Equoria-li9s4.5: a bought shade corrects the hidden pigment part (Q-DESK-1213); nothing of it is shown.
+      'modules/horses/services/shadePurchase.mjs',
     ]);
   });
 

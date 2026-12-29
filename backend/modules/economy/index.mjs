@@ -41,6 +41,11 @@ export {
 } from './services/financialLedgerService.mjs';
 // Equoria-6ylxn.1: a button charges only the price it shows.
 export { assertShownPrice, PriceChangedError, sendPriceChanged } from './services/shownPrice.mjs';
+// Equoria-li9s4.5: paying with Premium Tokens (Horses sells a horse's new shade).
+export {
+  PremiumTokenRefusedError,
+  spendPremiumTokensTx,
+} from './services/premiumTokenLedgerService.mjs';
 // Equoria-ozsly: what each Premium level gives, and whether a player is Premium now.
 export { premiumLevels } from './membership/premiumLevels.mjs';
 export { readPremiumStatus } from './membership/services/premiumStatus.mjs';
