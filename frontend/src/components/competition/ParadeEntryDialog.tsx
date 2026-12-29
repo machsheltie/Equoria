@@ -1,7 +1,8 @@
 /**
  * ParadeEntryDialog (Equoria-6y89o)
  *
- * Bringing a horse to one Parade. Every horse the player owns is listed with
+ * Bringing a horse to one Parade. Every horse entry offers (only those of the
+ * Active barn while there is one, BF-03, Equoria-j9oj3) is listed with
  * the server's verdict from GET /competition/show/:showId/entry-options, which
  * judges each horse by the entry transaction's own rules, so a horse shown
  * ready is never refused for a reason the screen hid. A horse that cannot go
@@ -34,6 +35,7 @@ import { InlineError, SectionLoading } from '@/components/ui/state';
 import { formatDate } from '@/lib/formatDate';
 import { competitionKeys, useShowEntryOptions } from '@/hooks/api/useCompetitions';
 import { activeDisciplineTypesQueryKeys } from '@/hooks/api/useActiveDisciplineTypes';
+import { useCustomBarns } from '@/hooks/api/useCustomBarns';
 import { stableHomeQueryKey } from '@/hooks/api/useStableHome';
 import { useInventory } from '@/hooks/api/useInventory';
 import { useAuth } from '@/contexts/AuthContext';
@@ -102,12 +104,15 @@ export default function ParadeEntryDialog({
   const { refetchProfile } = useAuth();
   const options = useShowEntryOptions(showId);
   const inventory = useInventory();
+  const barns = useCustomBarns();
   const [chosenId, setChosenId] = useState<number | null>(null);
   const [entered, setEntered] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const show = options.data?.show;
-  const horses = useMemo(() => options.data?.horses ?? [], [options.data]);
+  const owned = useMemo(() => options.data?.horses ?? [], [options.data]);
+  const horses = useMemo(() => owned.filter((h) => h.offered !== false), [owned]);
+  const activeBarnName = barns.data?.barns.find((barn) => barn.isActive)?.name;
   // The first horse that can go is chosen until the player picks another.
   const chosen: ShowEntryOptionHorse | undefined =
     horses.find((h) => h.horseId === chosenId) ?? horses.find((h) => h.eligible);
@@ -222,9 +227,18 @@ export default function ParadeEntryDialog({
                   <p className="parade-entry__material">{materialLine(show.themeMaterial)}</p>
                 )}
 
-                {horses.length === 0 && (
+                {owned.length === 0 && (
                   <p className="parade-program__empty">
                     You have no horses to bring to this Parade.
+                  </p>
+                )}
+
+                {/* Horses held back by the server mean a barn is Active: wait for its name. */}
+                {owned.length > 0 && horses.length === 0 && !barns.isPending && (
+                  <p className="parade-program__empty">
+                    {activeBarnName
+                      ? `Your Active barn, ${activeBarnName}, has no horses to enter.`
+                      : 'Your Active barn has no horses to enter.'}
                   </p>
                 )}
 
