@@ -25,6 +25,7 @@ export type { TackItem, TackInventoryData, TackPurchaseResult, TackUnequipDecora
 export const tackShopKeys = {
   all: ['tack-shop'] as const,
   inventory: () => [...tackShopKeys.all, 'inventory'] as const,
+  purchase: () => [...tackShopKeys.all, 'purchase'] as const,
 };
 
 export function useTackInventory() {
@@ -39,6 +40,7 @@ export function usePurchaseTackItem() {
   const queryClient = useQueryClient();
 
   return useMutation<TackPurchaseResult, ApiError, { itemId: string }>({
+    mutationKey: tackShopKeys.purchase(),
     mutationFn: (data) => tackShopApi.purchaseItem(data),
     onSuccess: (result) => {
       queryClient.setQueryData(

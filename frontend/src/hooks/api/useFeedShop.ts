@@ -18,6 +18,7 @@ export type { FeedItem, FeedPurchaseResult };
 export const feedShopKeys = {
   all: ['feed-shop'] as const,
   catalog: () => [...feedShopKeys.all, 'catalog'] as const,
+  purchase: () => [...feedShopKeys.all, 'purchase'] as const,
 };
 
 export function useFeedCatalog() {
@@ -32,6 +33,7 @@ export function usePurchaseFeed() {
   const queryClient = useQueryClient();
 
   return useMutation<FeedPurchaseResult, ApiError, { feedTier: FeedItem['id']; packs: number }>({
+    mutationKey: feedShopKeys.purchase(),
     mutationFn: (data) => feedShopApi.purchase(data),
     onSuccess: (result) => {
       queryClient.setQueryData(

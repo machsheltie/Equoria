@@ -17,6 +17,7 @@
 
 import React, { useState, useMemo, useRef, useEffect, useId } from 'react';
 import { Link } from 'react-router';
+import { useIsMutating, useQueryClient } from '@tanstack/react-query';
 import { ShoppingBag } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -27,7 +28,7 @@ import { Input } from '@/components/ui/form';
 import { InlineError } from '@/components/ui/state';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { actionMessageFor } from '@/lib/http/actionMessage';
-import { useBreeds, useBuyStoreHorse } from '@/hooks/api/useHorseTrader';
+import { horseTraderKeys, useBreeds, useBuyStoreHorse } from '@/hooks/api/useHorseTrader';
 import { useProfile } from '@/hooks/useAuth';
 
 const storePrice = 1000;
@@ -47,6 +48,9 @@ const HorseTraderPage: React.FC = () => {
   } = useBreeds();
   const { data: profileData } = useProfile();
   const buyMutation = useBuyStoreHorse();
+  const queryClient = useQueryClient();
+  // Also true for a purchase started before the player left this page and came back.
+  const buying = useIsMutating({ mutationKey: horseTraderKeys.buy() }) > 0;
 
   // A profile with no balance is UNKNOWN, not 0 (Currency renders "—"); the
   // purchase stays disabled until the balance is known, with no false
@@ -138,6 +142,8 @@ const HorseTraderPage: React.FC = () => {
 
   function handleBuy() {
     if (!selectedBreedId) return;
+    // Asked of the cache, not the last render: a second press can come before the redraw.
+    if (queryClient.isMutating({ mutationKey: horseTraderKeys.buy() }) > 0) return;
     setErrorMessage(null);
     setPurchasedHorseName(null);
     buyMutation.mutate(
@@ -158,7 +164,7 @@ const HorseTraderPage: React.FC = () => {
     );
   }
 
-  const buyDisabled = !selectedBreedId || !canAfford || buyMutation.isPending;
+  const buyDisabled = !selectedBreedId || !canAfford;
 
   return (
     <PageContainer variant="narrow" data-testid="horse-trader-page">
@@ -314,7 +320,9 @@ const HorseTraderPage: React.FC = () => {
             type="button"
             onClick={handleBuy}
             disabled={buyDisabled}
-            pending={buyMutation.isPending}
+            pending={buying}
+            // The keyboard stays here while the purchase runs and if it is refused.
+            keepFocusWhilePending
             className="w-full"
             size="lg"
             data-testid="buy-horse-button"

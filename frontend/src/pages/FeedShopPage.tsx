@@ -27,6 +27,7 @@
 
 import React, { useState } from 'react';
 import { Link } from 'react-router';
+import { useMutationState, useQueryClient, type Mutation } from '@tanstack/react-query';
 import { Leaf } from 'lucide-react';
 import PageHero from '@/components/layout/PageHero';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -39,7 +40,7 @@ import { SectionLoading, ErrorState, InlineError } from '@/components/ui/state';
 import EmptyState from '@/components/ui/EmptyState';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { actionMessageFor, buyFeedRefused } from '@/lib/http/actionMessage';
-import { useFeedCatalog, usePurchaseFeed, FeedItem } from '@/hooks/api/useFeedShop';
+import { feedShopKeys, useFeedCatalog, usePurchaseFeed, FeedItem } from '@/hooks/api/useFeedShop';
 
 const feedImages: Record<FeedItem['id'], string> = {
   basic: '/images/feed/basicfeed.png',
@@ -49,14 +50,29 @@ const feedImages: Record<FeedItem['id'], string> = {
   elite: '/images/feed/elitefeed.png',
 };
 
+/** The tier a purchase in the mutation cache is buying. */
+const tierOf = (mutation: Pick<Mutation, 'state'>) =>
+  (mutation.state.variables as { feedTier: FeedItem['id'] }).feedTier;
+
 const FeedShopPage: React.FC = () => {
   const { data: catalog, isLoading, isError, error, refetch } = useFeedCatalog();
   const purchase = usePurchaseFeed();
-  // Equoria-ib96u: one mutation serves five tiers; only the tier being bought is pending.
-  const buyingTier = purchase.isPending ? purchase.variables?.feedTier : undefined;
+  const queryClient = useQueryClient();
+  // Equoria-ib96u: only a tier being bought is pending. Read from the cache, not this
+  // observer, which follows the latest purchase only and is new on a reopened page.
+  const buyingTiers = useMutationState({
+    filters: { mutationKey: feedShopKeys.purchase(), status: 'pending' },
+    select: tierOf,
+  });
   const [packsByTier, setPacksByTier] = useState<Record<string, number>>({});
 
   const handlePurchase = (tier: FeedItem) => {
+    // Asked of the cache, not the last render: a second press can come before the redraw.
+    const running = queryClient.isMutating({
+      mutationKey: feedShopKeys.purchase(),
+      predicate: (mutation) => tierOf(mutation) === tier.id,
+    });
+    if (running > 0) return;
     const packs = packsByTier[tier.id] ?? 1;
     // Success is the EQ balance in the header dropping (owner ruling q173: the
     // page itself changes, no pop-up). A refusal is shown under this tier's Buy
@@ -170,8 +186,9 @@ const FeedShopPage: React.FC = () => {
                       type="button"
                       size="sm"
                       onClick={() => handlePurchase(tier)}
-                      disabled={buyingTier === tier.id}
-                      pending={buyingTier === tier.id}
+                      pending={buyingTiers.includes(tier.id)}
+                      // The keyboard stays here while the purchase runs and if it is refused.
+                      keepFocusWhilePending
                       className="w-full"
                       data-testid={`buy-${tier.id}`}
                       data-onboarding-target={

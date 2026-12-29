@@ -79,8 +79,9 @@ export const TackItemCard: React.FC<TackItemCardProps> = ({
       type="button"
       variant="secondary"
       size="sm"
-      disabled={isPurchasing}
       pending={isPurchasing}
+      // The keyboard stays here while the purchase runs and if it is refused.
+      keepFocusWhilePending
       onClick={() => onPurchase(item)}
       className="w-full"
       data-testid={`buy-${item.id}`}
@@ -88,13 +89,13 @@ export const TackItemCard: React.FC<TackItemCardProps> = ({
       Buy
     </Button>
   );
-  const action = errorMessage ? (
+  // The wrapper is there with or without an error, so a refusal does not make React
+  // replace the button, which would drop the keyboard from it (Equoria-4ixyu.1).
+  const action = (
     <div className="flex flex-col gap-1">
       {button}
-      <InlineError message={errorMessage} />
+      {errorMessage && <InlineError message={errorMessage} />}
     </div>
-  ) : (
-    button
   );
 
   return (

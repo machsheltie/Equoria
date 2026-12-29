@@ -12,6 +12,10 @@ import { horseMarketplaceApi, breedsApi, type Breed } from '@/lib/api-client';
 
 export type { Breed };
 
+export const horseTraderKeys = {
+  buy: () => ['horse-trader', 'buy'] as const,
+};
+
 /** Fetch all breeds from the game DB. Breed list is stable — 10-min stale time. */
 export function useBreeds() {
   return useQuery<Breed[]>({
@@ -25,6 +29,7 @@ export function useBreeds() {
 export function useBuyStoreHorse() {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: horseTraderKeys.buy(),
     mutationFn: ({ breedId, sex }: { breedId: number; sex: 'Mare' | 'Stallion' }) =>
       horseMarketplaceApi.buyStoreHorse(breedId, sex),
     onSuccess: (result) => {

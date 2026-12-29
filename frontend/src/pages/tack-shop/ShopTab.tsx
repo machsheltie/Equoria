@@ -13,13 +13,14 @@
  */
 
 import React, { useState, useMemo } from 'react';
+import { useIsMutating, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle, Filter } from 'lucide-react';
 import { CardGrid } from '@/components/ui/CardGrid';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/form';
 import { SectionLoading, ErrorState } from '@/components/ui/state';
 import { userMessageFor } from '@/lib/http/userMessage';
-import { useTackInventory, usePurchaseTackItem } from '@/hooks/api/useTackShop';
+import { tackShopKeys, useTackInventory, usePurchaseTackItem } from '@/hooks/api/useTackShop';
 import type { TackItem } from '@/hooks/api/useTackShop';
 import { TackItemCard } from './TackItemCard';
 import { defaultCategoryNames, disciplineOptions } from './constants';
@@ -27,10 +28,15 @@ import { defaultCategoryNames, disciplineOptions } from './constants';
 export const ShopTab: React.FC = () => {
   const { data, isLoading, isError, error, refetch } = useTackInventory();
   const purchaseMutation = usePurchaseTackItem();
+  const queryClient = useQueryClient();
+  // Also true for a purchase started before the player left this page and came back.
+  const buying = useIsMutating({ mutationKey: tackShopKeys.purchase() }) > 0;
   const [purchaseSuccess, setPurchaseSuccess] = useState<string | null>(null);
   const [disciplineFilter, setDisciplineFilter] = useState('All');
 
   const handlePurchase = (item: TackItem) => {
+    // Asked of the cache, not the last render: a second press can come before the redraw.
+    if (queryClient.isMutating({ mutationKey: tackShopKeys.purchase() }) > 0) return;
     setPurchaseSuccess(null);
     purchaseMutation.mutate(
       { itemId: item.id },
@@ -142,7 +148,7 @@ export const ShopTab: React.FC = () => {
                 key={item.id}
                 item={item}
                 onPurchase={handlePurchase}
-                isPurchasing={purchaseMutation.isPending}
+                isPurchasing={buying}
                 errorMessage={purchaseErrorFor(item)}
               />
             ))}
@@ -174,7 +180,7 @@ export const ShopTab: React.FC = () => {
                   key={item.id}
                   item={item}
                   onPurchase={handlePurchase}
-                  isPurchasing={purchaseMutation.isPending}
+                  isPurchasing={buying}
                   errorMessage={purchaseErrorFor(item)}
                 />
               ))}
