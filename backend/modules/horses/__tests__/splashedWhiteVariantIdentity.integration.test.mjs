@@ -221,7 +221,7 @@ async function foal({ sire, dam, rng }) {
   });
   const birth = await createFoalFromPregnancy({
     damId: mother.id,
-    options: { rng: rng(), sex: 'Filly' },
+    options: { rng: rng(), sex: 'Filly', name: `${SCOPE}-born${mother.id}-${RUN}` },
   });
   return birth.foal;
 }
