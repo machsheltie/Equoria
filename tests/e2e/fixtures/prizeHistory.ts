@@ -48,20 +48,30 @@ async function getPrisma(): Promise<PrismaSubset> {
 
 export type SeededPrizeResult = { showId: number; resultId: number; showName: string };
 
+export type SeedPrizeResultOptions = {
+  prizeWon?: number;
+  horsePointsAwarded?: number;
+  viewedAt?: Date | null;
+  showName?: string;
+};
+
 /**
- * One completed show, run yesterday, in which `horseId` placed 1st and won 500,
- * entered by `entrantUserId`. A player's results are the ones she entered
- * (owner ruling q256, Equoria-r9q06: a sold horse's past results stay with the
- * player who entered them), so the row names its entrant. Old contract: results
- * were read through the horse's current owner, and this row had no entrant.
+ * One completed show, run yesterday, in which `horseId` placed 1st and won 500
+ * (or `options.prizeWon`), entered by `entrantUserId`. A player's results are
+ * the ones she entered (owner ruling q256, Equoria-r9q06: a sold horse's past
+ * results stay with the player who entered them), so the row names its entrant.
+ * Old contract: results were read through the horse's current owner, and this
+ * row had no entrant.
  */
 export async function seedPrizeResult(
   horseId: number,
-  entrantUserId: string
+  entrantUserId: string,
+  options: SeedPrizeResultOptions = {}
 ): Promise<SeededPrizeResult> {
   const prisma = await getPrisma();
   const runDate = new Date(Date.now() - dayMs);
-  const showName = `${showNamePrefix}${randomUUID()}`;
+  const showName = options.showName ?? `${showNamePrefix}${randomUUID()}`;
+  const prizeWon = options.prizeWon ?? 500;
   // One nested write, so Prisma commits the show and its result together: a
   // failed result can never leave an orphaned completed show behind.
   const show = await prisma.show.create({
@@ -71,7 +81,7 @@ export async function seedPrizeResult(
       levelMin: 1,
       levelMax: 20,
       entryFee: 0,
-      prize: 1000,
+      prize: Math.max(1000, prizeWon * 2),
       runDate,
       closeDate: runDate,
       status: 'completed',
@@ -84,7 +94,11 @@ export async function seedPrizeResult(
           showName,
           horseId,
           entrantUserId,
-          prizeWon: 500,
+          prizeWon,
+          ...(options.horsePointsAwarded !== undefined
+            ? { horsePointsAwarded: options.horsePointsAwarded }
+            : {}),
+          ...(options.viewedAt !== undefined ? { viewedAt: options.viewedAt } : {}),
         },
       },
     },
