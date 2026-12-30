@@ -17,6 +17,8 @@
   font-size: 0.9375rem;
   font-weight: 600;
   line-height: 1.4;
+  /* useStillRing.ts scrolls by itself where it must; the browser would add its own. */
+  overflow-anchor: none;
   overflow-wrap: anywhere;
   text-align: center;
 }

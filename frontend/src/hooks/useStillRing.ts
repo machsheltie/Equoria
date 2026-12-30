@@ -4,11 +4,21 @@
  *
  * - What stands above the buttons keeps the height it was first drawn with. A longer color or
  *   a new trait takes its room from the picture, which is `ring-panel__about`'s to give.
+ * - With very large text the picture has little to give. What stands above then gets taller,
+ *   and the window scrolls by as much, so the buttons stay where they are on the glass.
  * - The panel never gets shorter, or a window scrolled to its end would slide down.
  *
  * Another width or text size starts afresh.
  */
 import { useLayoutEffect, useRef } from 'react';
+
+/** What scrolls the panel: the phone's window, or the page. */
+function scrollerOf(panel: HTMLElement): Element {
+  for (let each = panel.parentElement; each; each = each.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(each).overflowY)) return each;
+  }
+  return document.scrollingElement ?? document.documentElement;
+}
 
 export function useStillRing() {
   const panel = useRef<HTMLElement>(null);
@@ -31,7 +41,15 @@ export function useStillRing() {
         above.style.height = `${above.offsetHeight}px`;
       } else if (above.scrollHeight > above.clientHeight) {
         // The picture has no more room to give; nothing may be cut off.
+        const scroller = scrollerOf(whole);
+        const top = scroller.scrollTop + above.scrollHeight - above.clientHeight;
         above.style.height = `${above.scrollHeight}px`;
+        // Room below to scroll that far, also in a window that was not full; the rest goes.
+        const needed = whole.offsetHeight;
+        whole.style.minHeight = `${needed + window.innerHeight}px`;
+        scroller.scrollTo({ top, behavior: 'instant' });
+        const spare = scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop;
+        tallest = Math.max(needed, whole.offsetHeight - spare);
       }
       tallest = Math.max(tallest, whole.offsetHeight);
       whole.style.minHeight = `${tallest}px`;
