@@ -11,12 +11,12 @@
 
 DO $$
 DECLARE
-  "targets" CONSTANT jsonb := '{
-    "American Cream Draft": {
+  "targets" CONSTANT jsonb := jsonb_build_object(
+    'American Cream Draft', '{
       "allowedAlleles": {"E_Extension": ["e/e"], "Ch_Champagne": ["Ch/n", "Ch/Ch"]},
       "disallowedCombinations": {"Cr_Cream": ["Cr/Cr"], "Ch_Champagne": ["n/n"]}
-    },
-    "American Miniature Horse": {
+    }'::jsonb,
+    'American Miniature Horse', '{
       "allowedAlleles": {
         "Cr_Cream": ["n/n", "n/Cr", "Cr/Cr"],
         "LP_LeopardComplex": ["lp/lp", "LP/lp", "LP/LP"]
@@ -25,8 +25,8 @@ DECLARE
         "Cr_Cream": {"n/n": 0.7955, "n/Cr": 0.1928, "Cr/Cr": 0.0117},
         "LP_LeopardComplex": {"lp/lp": 0.875, "LP/lp": 0.1208, "LP/LP": 0.0042}
       }
-    }
-  }';
+    }'::jsonb
+  );
   "broken" text;
 BEGIN
   SELECT string_agg(b."name", ', ' ORDER BY b."name") INTO "broken"

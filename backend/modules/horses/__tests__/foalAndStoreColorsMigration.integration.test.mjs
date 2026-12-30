@@ -118,13 +118,18 @@ describe('the foal and store colors migration', () => {
     'stops and names the breed when its row holds %s',
     async (_label, profile) => {
       for (const breedName of breedNames) {
-        await expect(
-          prisma.$transaction(async tx => {
+        // Read from the error itself: Jest's toThrow does not take the database client's error class for an Error.
+        const stopped = await prisma
+          .$transaction(async tx => {
             await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("id" int PRIMARY KEY, "name" text, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
             await addBreed(tx, 1, breedName, profile);
             await tx.$executeRawUnsafe(sql);
-          }),
-        ).rejects.toThrow(new RegExp(`cannot take the change: ${breedName}`));
+          })
+          .then(
+            () => 'the migration ran',
+            error => error.message,
+          );
+        expect(stopped).toContain(`cannot take the change: ${breedName}`);
       }
     },
     60000,
