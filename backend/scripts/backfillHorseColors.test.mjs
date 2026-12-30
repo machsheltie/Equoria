@@ -18,7 +18,7 @@ import { fixtureColor } from '../tests/helpers/fixtureColor.mjs';
 import { gameCalendarDate } from '../utils/gameTime.mjs';
 import { testHorseData } from '../__tests__/helpers/createTestHorse.mjs';
 import { twoCopyGenes } from '../modules/horses/__tests__/leopardFamilyFixtures.mjs';
-import { thirteenNames, namesByLpCopies } from '../modules/horses/__tests__/leopardSpellings.mjs';
+import { scatteredNames, thirteenNames } from '../modules/horses/__tests__/leopardSpellings.mjs';
 import {
   genesWith,
   oneCopySpellings,
@@ -27,6 +27,9 @@ import {
 } from '../modules/horses/__tests__/leopardStoredCoats.mjs';
 
 const stamp = `k0d28_${Date.now()}`;
+
+// A repair never gives the two names that are for new horses only (Equoria-2kyao, Q-DESK-1284 A).
+const repairNamesWithOneCopy = [...scatteredNames, 'Blanket', 'Leopard'];
 
 // A Silver Black foal's inherited genes: not something generateGenotype(null)
 // produces by chance (starter weights keep Z/n at 3%, a/a at 30%).
@@ -206,7 +209,7 @@ describe('horses that carry the leopard gene (Equoria-yew2m, plan R3)', () => {
     expect(after.slice(0, kept.length)).toEqual(before.slice(0, kept.length));
     for (const [i, { phenotype, colorGenotype }] of after.slice(kept.length).entries()) {
       expect(colorGenotype).toEqual(coatless[i].colorGenotype);
-      expect(namesByLpCopies[1]).toContain(phenotype.colorName);
+      expect(repairNamesWithOneCopy).toContain(phenotype.colorName);
       expect(phenotype.leopardFamily).toEqual({ version: 1, familyWhite: 0 });
     }
     expect(await run()).toMatchObject({ found: 0, updated: 0 });
@@ -216,14 +219,14 @@ describe('horses that carry the leopard gene (Equoria-yew2m, plan R3)', () => {
 
 // Equoria-2kyao, owner ruling Q-DESK-1284 A: Near Leopard and Peacock Leopard are for new horses only, and a repair is for
 // a horse that is here already.
-describe('a horse without a coat never gets a new leopard name (Equoria-2kyao)', () => {
+describe.each(oneCopySpellings)('a horse with %s and no coat never gets a new leopard name (Equoria-2kyao)', lp => {
   let horses;
   let breedId;
   beforeAll(async () => {
     breedId = (await prisma.breed.findUniqueOrThrow({ where: { name: 'Appaloosa' }, select: { id: true } })).id;
-    const pattern1 = genesWith({ LP_LeopardComplex: 'LP/lp', PATN1_Pattern1: 'PATN1/patn1' });
+    const pattern1 = genesWith({ LP_LeopardComplex: lp, PATN1_Pattern1: 'PATN1/patn1' });
     horses = await storeHorses(`2kyao_${Date.now()}`, [
-      { phenotype: null, colorGenotype: genesWith({ LP_LeopardComplex: 'LP/lp' }) },
+      { phenotype: null, colorGenotype: genesWith({ LP_LeopardComplex: lp }) },
       ...[0.5, 0.85, 0.98].map(() => ({ phenotype: null, colorGenotype: pattern1 })),
       { phenotype: null, colorGenotype: {} },
     ]);
