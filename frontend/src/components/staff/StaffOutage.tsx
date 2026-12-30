@@ -34,6 +34,7 @@ import { staffTimeOptions } from './staffMessages';
 import StaffSection from './StaffSection';
 import { jobHoldReasonMaxLength } from '@/constants/staffTextLimits';
 import {
+  jobRunLine,
   movedLines,
   pauseWords,
   studLine,
@@ -146,7 +147,7 @@ function Preview({ outage }: { outage: TimeBackWindow | null }) {
           <ul className="ml-5 list-disc">
             {data.jobRuns.map((run) => (
               <li key={`${run.jobName}-${run.startedAt}`}>
-                {when(run.startedAt)}: {run.effect}
+                {when(run.startedAt)}: {jobRunLine(run)}
               </li>
             ))}
           </ul>

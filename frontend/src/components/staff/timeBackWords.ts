@@ -4,6 +4,8 @@
  */
 
 import { staffErrorMessage } from './staffMessages';
+import { knownJobName } from './serverHealthWords';
+import type { TimeBackJobRun } from '@/lib/api/staffTimeBack';
 import type { ApiError } from '@/lib/http/types';
 
 /** What each moved value is, in words, for "N <words>". */
@@ -129,6 +131,15 @@ const byCode: Record<string, string> = {
   jobsNotHeld: 'The nightly jobs are not held.',
   jobsHeld: 'The nightly jobs are held. Release them first, then deliver the foals.',
 };
+
+/** Plain description of a job run in the preview; a failed known job is named without showing a code. */
+export function jobRunLine(run: TimeBackJobRun): string {
+  if (run.status === 'error') {
+    const name = knownJobName(run.jobName);
+    return name ? `${name} reported an error and may not have finished.` : run.effect;
+  }
+  return run.effect;
+}
 
 /** The office's words for a refusal: the server's code first, then the shared copy. */
 export function timeBackError(error: unknown): string {

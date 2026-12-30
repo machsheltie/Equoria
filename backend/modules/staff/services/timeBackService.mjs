@@ -249,6 +249,8 @@ async function unprovableCounters(client, window) {
   return (await careerTicksCoverWindow(client, window)) ? [] : jobCounterRules.map(r => r.key);
 }
 
+const failedJobEffect = 'A scheduled task reported an error and may not have finished.';
+
 function describeRuns(runs) {
   return runs
     .filter(r => r.status === 'success' || r.status === 'error')
@@ -256,7 +258,10 @@ function describeRuns(runs) {
       jobName: r.jobName,
       startedAt: r.startedAt,
       status: r.status,
-      effect: jobEffects[r.jobName] ?? 'A housekeeping job ran.',
+      effect:
+        r.status === 'error'
+          ? failedJobEffect
+          : (jobEffects[r.jobName] ?? 'A housekeeping job ran.'),
     }));
 }
 

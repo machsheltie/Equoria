@@ -39,8 +39,13 @@ const jobNames: Record<string, string> = {
   membershipTokens: 'Giving Premium members their monthly tokens',
 };
 
+/** The plain name of a known job, or null for an unknown or retired one. */
+export function knownJobName(code: string): string | null {
+  return Object.prototype.hasOwnProperty.call(jobNames, code) ? jobNames[code] : null;
+}
+
 export function jobName(code: string): string {
-  return jobNames[code] ?? `A job with no name yet (${code})`;
+  return knownJobName(code) ?? `A job with no name yet (${code})`;
 }
 
 /** How a run ended, for "it <words>." and "<time>: <words>". */
