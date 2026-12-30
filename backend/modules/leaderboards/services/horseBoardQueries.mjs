@@ -9,12 +9,14 @@
  *
  * - Lifetime points and earnings of the whole game are counted from the index on the figure
  *   and never list every horse: reading that many horse rows is what takes the time.
- * - Every other board is counted from an index and put in order.
+ * - Every other board is counted from an index. Its places are counted too, not numbered one by
+ *   one: putting every horse in order is what takes the time.
  *
- * Postgres plans these without their values (inOneSnapshot in boardService.mjs). So whatever is
- * looked up for every horse of a board is `(x IN (SELECT ...)) IS TRUE` or `IS NOT TRUE`:
- * written so, Postgres always looks it up in a hash table. As a join or as `= ANY(list)` it may
- * go through the whole list for every horse, which took seconds.
+ * Postgres plans these without their values (inOneSnapshot in boardService.mjs). So what is
+ * looked up for every horse of a board is looked up in a sorted list by halving (isGained,
+ * placeOf), which several processes of Postgres can do at once, or as `(x IN (SELECT ...)) IS
+ * TRUE`, which is always a hash table. As a join or as `= ANY(list)` it may go through the
+ * whole list for every horse, which took seconds.
  */
 
 import { Prisma } from '../../../../packages/database/prismaClient.mjs';
@@ -130,9 +132,19 @@ const horseBoards = {
   },
 };
 
-const isGained = horse => sql`(${horse} IN (SELECT "subjectId" FROM "gained")) IS TRUE`;
+/** "gained", and the same horses as a sorted list for isGained. */
+const gainedHorses = gains => sql`
+  "gained" AS MATERIALIZED (${gains}),
+  "gainedList" AS (SELECT ARRAY(SELECT "subjectId" FROM "gained" ORDER BY 1) AS "ids")`;
 
-/** "board": every horse of the board, counted; with a group, of the horses those players own. */
+const isGained = horse => sql`((SELECT "ids" FROM "gainedList")[
+  width_bucket(${horse}, (SELECT "ids" FROM "gainedList"))] = ${horse}) IS TRUE`;
+
+/**
+ * A counted board in two parts with the same columns: subjectId, value, and on a `share` board
+ * wins and shows. `horses(only, few)` has the horses no unsettled show changes, and "settled",
+ * in `tables`, the few others. With a group, both hold only the horses those players own.
+ */
 function countedBoard({ share, column, figures }, context) {
   const { period, playerIds } = context;
   const held = column !== undefined && period === 'overall';
@@ -149,21 +161,43 @@ function countedBoard({ share, column, figures }, context) {
         SELECT o."id"${held ? sql`, o.${column} AS "value"` : empty}
         FROM "horses" o WHERE o."userId" IN (${join(playerIds)})), `
     : empty;
+  const listed = share
+    ? sql`"subjectId", "wins"::float8 / "shows" AS "value", "wins", "shows"`
+    : sql`"subjectId", "value"::float8 AS "value"`;
+  const counts = share ? sql`"shows" >= ${winPercentageMinShows}` : sql`"value" > 0`;
   const settled = share
-    ? sql`f."wins" - g."wins", f."shows" - g."shows"`
-    : sql`f."value"::float8 - g."value"`;
-  const horses = sql`
-    SELECT f."subjectId", ${share ? sql`f."wins", f."shows"` : sql`f."value"::float8 AS "value"`}
-    FROM (${figuresOf(inGroup, Boolean(playerIds))}) f WHERE NOT (${isGained(sql`f."subjectId"`)})
-    UNION ALL
-    SELECT f."subjectId", ${settled}
-    FROM (${figuresOf(inGroupAndGained, true)}) f JOIN "gained" g ON g."subjectId" = f."subjectId"`;
-  return share
-    ? sql`${group}"board" AS (
-        SELECT "subjectId", "wins"::float8 / "shows" AS "value", "wins", "shows"
-        FROM (${horses}) s WHERE "shows" >= ${winPercentageMinShows})`
-    : sql`${group}"board" AS (SELECT * FROM (${horses}) s WHERE "value" > 0)`;
+    ? sql`f."wins" - g."wins" AS "wins", f."shows" - g."shows" AS "shows"`
+    : sql`f."value"::float8 - g."value" AS "value"`;
+  return {
+    horses: (only = () => empty, few = Boolean(playerIds)) => sql`
+      SELECT ${listed} FROM (${figuresOf(horse => sql`${inGroup(horse)}${only(horse)}`, few)}) f
+      WHERE ${counts} AND NOT (${isGained(sql`"subjectId"`)})`,
+    tables: sql`${group}"settled" AS MATERIALIZED (
+      SELECT ${listed} FROM (
+        SELECT f."subjectId", ${settled}
+        FROM (${figuresOf(inGroupAndGained, true)}) f JOIN "gained" g ON g."subjectId" = f."subjectId"
+      ) s WHERE ${counts})`,
+  };
 }
+
+/**
+ * "tally" and "page" of a counted board. The horses of a month are read twice, once to count
+ * them, once for the first `skip` and `take`: each is done by several processes, and neither
+ * keeps every horse. A lifetime board takes longer to count, so it is counted once and kept.
+ */
+const countedPage = ({ horses }, period, { take, skip }) =>
+  period === 'monthly'
+    ? sql`
+  "tally" AS (
+    SELECT ((SELECT COUNT(*) FROM (${horses()}) b) + (SELECT COUNT(*) FROM "settled"))::int AS "total"),
+  "page" AS (
+    SELECT * FROM (
+      (SELECT * FROM (${horses()}) b ORDER BY "value" DESC, "subjectId"
+       LIMIT ${take}::int + ${skip}::int)
+      UNION ALL SELECT * FROM "settled"
+    ) b
+    ORDER BY "value" DESC, "subjectId" LIMIT ${take}::int OFFSET ${skip}::int)`
+    : sql`"board" AS (${horses()} UNION ALL SELECT * FROM "settled"), ${pageOfBoard({ take, skip })}`;
 
 /** "changed": the horses whose lifetime figure holds gains of unsettled shows, before and after. */
 const changedHorses = column => sql`"changed" AS (
@@ -255,21 +289,51 @@ const lifetimePlaces = (column, horseIds) => sql`
     ) a ON TRUE
     WHERE (l."subjectId" IN (SELECT "subjectId" FROM "mine" WHERE "value" > 0)) IS TRUE)`;
 
-/** "own" of a counted board: every horse numbered, the given ones kept. */
-const countedPlaces = (share, horseIds) => sql`
+// Where a horse stands among the given ones, as one number: how many of their values ("marks")
+// its value reaches, then its id.
+const placeOf = sql`
+  width_bucket("value", (SELECT "values" FROM "marks"))::bigint * 4294967296 + "subjectId"`;
+
+/**
+ * "own" of a counted board. Every horse falls in a part: the horses of one value, cut again
+ * where a given horse stands, so each given horse is the first of its part. A part tells how
+ * many horses it has and its first and last one; adding up the parts gives the places, and the
+ * horse ahead is the last of the part before. On a `share` board a horse is told with its wins
+ * and shows.
+ */
+const countedPlaces = ({ horses }, share, horseIds) => {
+  const isGiven = horse => sql`(${horse} IN (SELECT unnest(${horseIds}::int[]))) IS TRUE`;
+  const told = share ? sql`ARRAY["subjectId", "wins", "shows"]` : sql`ARRAY["subjectId"]`;
+  const part = sql`width_bucket(${placeOf}, (SELECT "places" FROM "starts"))`;
+  return sql`
+  "given" AS MATERIALIZED (
+    SELECT "subjectId", "value" FROM (
+      ${horses(horse => sql` AND ${horse} = ANY(${horseIds}::int[])`, true)}
+      UNION ALL SELECT * FROM "settled"
+    ) b WHERE ${isGiven(sql`"subjectId"`)}),
+  "marks" AS (SELECT ARRAY(SELECT DISTINCT "value" FROM "given" ORDER BY 1) AS "values"),
+  "starts" AS (SELECT ARRAY(SELECT ${placeOf} FROM "given" ORDER BY 1) AS "places"),
+  "parts" AS (
+    SELECT "value", "part", SUM("horses") AS "horses", MIN("first") AS "first", MAX("last") AS "last"
+    FROM (
+      SELECT "value", ${part} AS "part", COUNT(*) AS "horses", MIN(${told}) AS "first", MAX(${told}) AS "last"
+      FROM (${horses()}) b GROUP BY 1, 2
+      UNION ALL
+      SELECT "value", ${part}, 1, ${told}, ${told} FROM "settled"
+    ) p GROUP BY "value", "part"),
   "ranked" AS (
-    SELECT b.*, (ROW_NUMBER() OVER "inOrder")::int AS "rank",
-           LAG("subjectId") OVER "inOrder" AS "aheadId",
-           LAG("value") OVER "inOrder" AS "aheadValue"${
-             share
-               ? sql`, LAG("wins") OVER "inOrder" AS "aheadWins", LAG("shows") OVER "inOrder" AS "aheadShows"`
-               : empty
-           }
-    FROM "board" b
-    WINDOW "inOrder" AS (ORDER BY "value" DESC, "subjectId" ASC)),
+    SELECT "first", "value", (SUM("horses") OVER "inOrder" - "horses" + 1)::int AS "rank",
+           LAG("last") OVER "inOrder" AS "ahead", LAG("value") OVER "inOrder" AS "aheadValue"
+    FROM "parts" WINDOW "inOrder" AS (ORDER BY "value" DESC, "part")),
   "own" AS (
-    SELECT * FROM "ranked"
-    WHERE ("subjectId" IN (SELECT unnest(${horseIds}::int[]))) IS TRUE)`;
+    SELECT "first"[1] AS "subjectId", "value", "rank", "ahead"[1] AS "aheadId", "aheadValue"${
+      share
+        ? sql`, "first"[2] AS "wins", "first"[3] AS "shows",
+             "ahead"[2] AS "aheadWins", "ahead"[3] AS "aheadShows"`
+        : empty
+    }
+    FROM "ranked" WHERE ${isGiven(sql`"first"[1]`)})`;
+};
 
 /**
  * `wins` and `shows` of the row of `from`; a share board has them already. The monthly
@@ -310,11 +374,12 @@ const readsFigureIndex = ({ column }, { period, playerIds }) =>
 export function horsePageSql(name, asked, window) {
   const board = horseBoards[name];
   const context = contextOf(name, asked);
+  const counted = countedBoard(board, context);
   const page = readsFigureIndex(board, context)
     ? sql`${changedHorses(board.column)}, ${lifetimePage(board.column, window)}`
-    : sql`${countedBoard(board, context)}, ${pageOfBoard(window)}`;
+    : sql`${counted.tables}, ${countedPage(counted, context.period, window)}`;
   return sql`
-    WITH "gained" AS (${gainedOf(board, context)}), ${page}
+    WITH ${gainedHorses(gainedOf(board, context))}, ${page}
     SELECT t."total", p.*${recordOf(board, sql`p`, context)}
     FROM "tally" t LEFT JOIN "page" p ON TRUE
     ORDER BY p."value" DESC, p."subjectId"`;
@@ -328,12 +393,13 @@ export function horsePageSql(name, asked, window) {
 export function ownPlacesSql(name, asked, horseIds) {
   const board = horseBoards[name];
   const context = contextOf(name, asked);
+  const counted = countedBoard(board, context);
   const places = readsFigureIndex(board, context)
     ? sql`${changedHorses(board.column)}, ${lifetimePlaces(board.column, horseIds)}`
-    : sql`${countedBoard(board, context)}, ${countedPlaces(board.share, horseIds)}`;
+    : sql`${counted.tables}, ${countedPlaces(counted, board.share, horseIds)}`;
   // Names one by one: a join could read every horse when Postgres expects many rows.
   return sql`
-    WITH "gained" AS (${gainedOf(board, context)}), ${places}
+    WITH ${gainedHorses(gainedOf(board, context))}, ${places}
     SELECT o.*${recordOf(board, sql`o`, context)},
            (SELECT h."name" FROM "horses" h WHERE h."id" = o."subjectId") AS "horseName",
            (SELECT h."name" FROM "horses" h WHERE h."id" = o."aheadId") AS "aheadName"
