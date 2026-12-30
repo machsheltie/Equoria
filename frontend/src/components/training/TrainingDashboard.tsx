@@ -415,6 +415,8 @@ const TrainingDashboard = ({ userId: userIdProp }: TrainingDashboardProps): JSX.
       {/* Training Session Modal */}
       {selectedHorse && (
         <TrainingSessionModal
+          // One popup per horse: a ?horseId= link can switch it in place (Equoria-4ixyu.8).
+          key={selectedHorse.id}
           horse={selectedHorse}
           onClose={() => setSelectedHorse(null)}
           onCompleted={() => {
