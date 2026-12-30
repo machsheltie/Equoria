@@ -10,11 +10,11 @@ export const unpaidMarkField = 'feeUnpaidSince';
 export const unpaidMarkStoodField = 'unpaidMarkStood';
 
 /**
- * Record the unpaid grooms or riders whose mark this time-back left alone, of those an earlier one
- * had moved: the page named their day from there, and this one moves that day on. A record only, like
- * the `givenBack` career weeks: the mark stays, so undo has nothing to put back. Call it after the
- * mark's own rule. It locks nothing: a let go or a hire that commits meanwhile counts as before or
- * after it.
+ * Record the unpaid grooms or riders whose mark this time-back left alone. The page may have named
+ * their day from a later week than the mark is on now, and then this one moves that day on
+ * (unpaidStaffMark.mjs). A record only, like the `givenBack` career weeks: the mark stays, so undo
+ * has nothing to put back. Call it after the mark's own rule. It locks nothing: a let go or a hire
+ * that commits meanwhile counts as before or after it.
  *
  * @param {Object} tx - the apply transaction
  * @param {number} timeBackId
@@ -26,10 +26,6 @@ export function recordMarksThatStoodTx(tx, timeBackId, { table }) {
     SELECT ${timeBackId}, ${table}, t."id"::text, ${unpaidMarkStoodField}, NULL, 'true'::jsonb
     FROM ${Prisma.raw(`"${table}"`)} t
     WHERE t."feeUnpaidSince" IS NOT NULL
-      AND EXISTS (
-        SELECT 1 FROM "time_back_changes" c
-        WHERE c."tableName" = ${table} AND c."field" = ${unpaidMarkField} AND c."rowId" = t."id"::text
-      )
       AND NOT EXISTS (
         SELECT 1 FROM "time_back_changes" c
         WHERE c."tableName" = ${table} AND c."field" = ${unpaidMarkField} AND c."rowId" = t."id"::text
