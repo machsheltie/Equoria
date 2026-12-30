@@ -24,7 +24,7 @@ type Play = { steps: Step[]; answers: Answer[]; screens: string[]; sent: number[
 const held = 'Read 0';
 const nothing = 'nothing';
 /** React Query looks through every horse to find one, so a page holds only so many. */
-const atOnce = 100;
+const atOnce = 200;
 
 /** Every order of sending `reads` reads and answering each, at once or after one renewal. */
 function everyOrder(reads: number): Step[][] {
@@ -108,10 +108,14 @@ function Horse({ id }: { id: number }) {
   return <li>{data?.name ?? nothing}</li>;
 }
 
-/** Lets every answer pass through the API client, the query client and the page. */
+/**
+ * Lets every answer pass through the API client, the query client and the page. A timer takes
+ * some 15 ms on Windows, so there are only two: React Query tells the page by one.
+ */
 const settles = () =>
   act(async () => {
-    for (let turn = 0; turn < 5; turn += 1) await new Promise((done) => setTimeout(done, 0));
+    for (let turn = 0; turn < 5; turn += 1) await new Promise((done) => setImmediate(done));
+    for (let turn = 0; turn < 2; turn += 1) await new Promise((done) => setTimeout(done, 0));
   });
 
 const inWords = ({ steps, answers }: Play) =>
