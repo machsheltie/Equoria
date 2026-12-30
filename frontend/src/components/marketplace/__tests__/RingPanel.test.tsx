@@ -297,7 +297,12 @@ describe('a stallion at stud', () => {
     await user.selectOptions(list, '11');
     // A browser takes the keyboard's place from a disabled list; jsdom does not.
     await waitFor(() => expect(list).toBeDisabled());
-    act(() => list.blur());
+    act(() => {
+      // By way of a link, because jsdom ignores blur() on a disabled list.
+      const link = screen.getByRole('link', { name: 'Horse details' });
+      link.focus();
+      link.blur();
+    });
     expect(document.body).toHaveFocus();
     expect(await screen.findByText(/stud terms or your mare changed/)).toBeInTheDocument();
     expect(list).toBeEnabled();
