@@ -167,6 +167,22 @@ describe('the transport: a renewal that gets no answer', () => {
     expect(userMessageFor(pressed.result).message).toBe(lostConnection);
   });
 
+  it('a request that still waits hears a refusal before the app ends the sign-in', async () => {
+    refreshStatus = 401;
+    client.setQueryData(['profile'], { user: player });
+    const order: string[] = [];
+    const stop = subscribeSessionEnd(() => order.push('sign-in ended'));
+    accessValid = false;
+    apiClient.get('/api/v1/stable-ledger').catch(() => order.push('request failed'));
+    await until(() => refreshCalls === 1);
+    answerRenewal();
+    await until(() => order.length > 0);
+    await pass(1);
+    stop();
+    // Log Out, for one, then ends as a log-out and not as an expired sign-in.
+    expect(order).toEqual(['request failed', 'sign-in ended']);
+  });
+
   it('a later press waits its own 20 seconds for the same renewal: no second one is sent', async () => {
     const first = await pressIntoSilence();
     await pass(20_000);

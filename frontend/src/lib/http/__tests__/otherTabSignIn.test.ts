@@ -203,3 +203,115 @@ describe('another tab renews while an action waits', () => {
     expect(renewals).toEqual(['old']);
   });
 });
+
+describe('after a player signs in anew in another tab', () => {
+  it('the next action uses a token of the new sign-in', async () => {
+    jar.accessValid = true;
+    const [tabA, tabB] = [await openTab(), await openTab()];
+    const first = tabA.feed();
+    await until(() => first.result === 'done');
+    await tabB.signIn();
+
+    const next = tabA.feed();
+    await until(() => next.result !== 'waiting');
+    expect(next.result).toBe('done');
+    expect(posts).toBe(2); // one for each press: none was refused
+  });
+
+  it('the question for the token of before is broken off: the action fails at once', async () => {
+    const [tabA, tabB] = [await openTab(), await openTab()];
+    let asked = 0;
+    server.use(
+      http.get(`${base}/api/v1/auth/csrf-token`, async () => {
+        asked += 1;
+        if (asked === 1) {
+          await new Promise<void>((resolve) => {
+            answerToken = resolve;
+          });
+        }
+        return HttpResponse.json({ csrfToken: jar.csrf });
+      })
+    );
+    const a = tabA.feed();
+    await until(() => asked === 1);
+    await tabB.signIn();
+    tellOtherTabs();
+
+    await until(() => a.result !== 'waiting'); // the old question is never answered
+    expect(a.result).toMatchObject({ statusCode: 0, notDone: true });
+  });
+
+  it('a token of before whose body is still on its way is not kept', async () => {
+    const [tabA, tabB] = [await openTab(), await openTab()];
+    let asked = 0;
+    let sendBody = () => {};
+    server.use(
+      http.get(`${base}/api/v1/auth/csrf-token`, () => {
+        asked += 1;
+        if (asked > 1) return HttpResponse.json({ csrfToken: jar.csrf });
+        const held = new Promise<void>((resolve) => {
+          sendBody = resolve;
+        });
+        const token = JSON.stringify({ csrfToken: jar.csrf });
+        const body = new ReadableStream({
+          async start(controller) {
+            await held;
+            try {
+              controller.enqueue(new TextEncoder().encode(token));
+              controller.close();
+            } catch {
+              // The question was broken off and nobody reads the body any more.
+            }
+          },
+        });
+        return new HttpResponse(body, { headers: { 'Content-Type': 'application/json' } });
+      })
+    );
+    const a = tabA.feed();
+    await until(() => asked === 1);
+    await settle();
+    await tabB.signIn();
+    tellOtherTabs();
+    sendBody();
+    await until(() => a.result !== 'waiting');
+
+    jar.accessValid = true;
+    const next = tabA.feed();
+    await until(() => next.result !== 'waiting');
+    expect(next.result).toBe('done');
+    expect(posts).toBe(1); // the old one was never sent, the new one was not refused
+  });
+
+  it('the new renewal stays shared when the old one ends after it went out', async () => {
+    Reflect.deleteProperty(navigator, 'locks'); // a browser without a shared queue
+    let answerNewRenewal = () => {};
+    const newSilence = new Promise<void>((resolve) => {
+      answerNewRenewal = resolve;
+    });
+    server.use(
+      http.post(`${base}/api/v1/auth/refresh-token`, async () => {
+        renewals.push(jar.refresh);
+        await (jar.refresh === 'old' ? new Promise<never>(() => {}) : newSilence);
+        jar.accessValid = true;
+        return HttpResponse.json({ success: true, data: { rotated: true } });
+      })
+    );
+    const [tabA, tabB] = [await openTab(), await openTab()];
+    tabA.read();
+    await until(() => renewals.length === 1);
+    await tabB.signIn();
+    jar.accessValid = false;
+
+    // This press is how tab A learns of the sign-in: the old renewal ends only then.
+    const second = tabA.read();
+    await until(() => renewals.length === 2);
+    await settle();
+    const third = tabA.read();
+    await settle();
+    expect(renewals).toEqual(['old', 'new']);
+
+    answerNewRenewal();
+    await until(() => second.result !== 'waiting' && third.result !== 'waiting');
+    expect([second.result, third.result]).toEqual(['done', 'done']);
+  });
+});

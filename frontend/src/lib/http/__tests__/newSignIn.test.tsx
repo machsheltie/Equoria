@@ -19,8 +19,16 @@ import { http, HttpResponse } from 'msw';
 import { server } from '@/test/msw/server';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { useLogin } from '@/hooks/useAuth';
+import { authApi } from '@/lib/api/auth';
 import authSessionState from '@/lib/authSessionState';
 import { apiClient } from '@/lib/http/apiClient';
+import {
+  announceSignIn,
+  currentSignIn,
+  noteNewSignIn,
+  renewalWatch,
+  watchRenewals,
+} from '@/lib/http/currentSignIn';
 import type { ApiError } from '@/lib/http/types';
 import { createAppQueryClient } from '@/lib/queryClient';
 import { subscribeSessionEnd } from '@/lib/sessionEnd';
@@ -163,5 +171,86 @@ describe('a new sign-in while the renewal of the last one gets no answer', () =>
     expect(client.getQueryData(['profile'])).toEqual({ user: nextPlayer });
     // The old request was not done, and says nothing about the sign-in of now.
     expect(before.result).toMatchObject({ statusCode: 0, renewalUnavailable: true });
+  });
+});
+
+describe('a registration while the renewal of the last sign-in gets no answer', () => {
+  it.each([
+    ['that signs the new player in renews by itself', true, ['old', 'new']],
+    ['that opens no session leaves the renewal shared', false, ['old']],
+  ])('%s', async (_what, sessionIssued, sent) => {
+    server.use(
+      http.post(`${base}/api/v1/auth/register`, () => {
+        if (sessionIssued) refreshCookie = 'new';
+        return HttpResponse.json({ success: true, data: { user: nextPlayer, sessionIssued } });
+      })
+    );
+    press();
+    await pass(1);
+    await pass(20_000);
+    await act(async () => {
+      await authApi.register({ username: 'groom', email: nextPlayer.email, password: 'secret' });
+    });
+
+    press();
+    await pass(1);
+    expect(renewals).toEqual(sent);
+  });
+});
+
+describe('what the other tabs are told', () => {
+  const signInMark = () => window.localStorage.getItem('equoria:signInMark');
+
+  it('is nothing when a page opens with a player already signed in', async () => {
+    accessValid = true;
+    announceSignIn(); // whatever an earlier log-in left untold
+    window.localStorage.clear();
+    renderHook(() => null, {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>
+          <AuthProvider>{children}</AuthProvider>
+        </QueryClientProvider>
+      ),
+    });
+    await pass(1);
+    await pass(1);
+    expect(client.getQueryData(['profile'])).toEqual({ user: nextPlayer });
+    expect(signInMark()).toBeNull();
+  });
+
+  it('is not news to the tab that tells it, nor is emptied storage', () => {
+    noteNewSignIn();
+    const signIn = currentSignIn();
+    announceSignIn();
+    expect(currentSignIn()).toBe(signIn);
+    window.localStorage.clear();
+    expect(currentSignIn()).toBe(signIn);
+  });
+});
+
+describe('a refusal that arrives late', () => {
+  it('ends nothing for a player the page learned of after that renewal went out', async () => {
+    const before = press();
+    await pass(1);
+    await pass(20_000);
+    expect(before.result).toMatchObject({ statusCode: 0 });
+    // Nobody was signed in on this page when the renewal went out.
+    client.setQueryData(['profile'], { user: nextPlayer });
+
+    answerOldRenewal();
+    await pass(1_000);
+    await pass(1_000);
+    expect(sessionEnds).toEqual([]);
+    expect(client.getQueryData(['profile'])).toEqual({ user: nextPlayer });
+  });
+
+  it('is not told to the app once somebody has signed in meanwhile', async () => {
+    const end = vi.fn();
+    watchRenewals(() => end);
+    const refused = renewalWatch(currentSignIn());
+    refused();
+    noteNewSignIn();
+    await pass(1);
+    expect(end).not.toHaveBeenCalled();
   });
 });
