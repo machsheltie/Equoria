@@ -140,6 +140,9 @@ const MarePicker: React.FC<{
         value={shown}
         disabled={disabled}
         onPointerDown={startAgain}
+        // Safari on a Mac: after a choice in its menu the next press can come without a
+        // pointerdown. Both come before the list opens.
+        onMouseDown={startAgain}
         // In a shut list on Windows each arrow press is a new choice at once, so the first one
         // would book a mare nobody chose. A key only looks: it chooses no mare until Enter.
         onKeyDown={(event) => {

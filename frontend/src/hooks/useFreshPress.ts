@@ -30,6 +30,11 @@ export function useFreshPress(terms: string) {
     return {
       watch: {
         onPointerDown: begin,
+        // Safari on a Mac can leave the pointerdown out after a list was used. After a touch
+        // this comes late, so it never moves a press that has begun.
+        onMouseDown: () => {
+          if (beganAt.current === undefined) begin();
+        },
         onKeyDown: (event: KeyboardEvent) => {
           if (!event.repeat) begin();
           else if (event.key === 'Enter') event.preventDefault();
