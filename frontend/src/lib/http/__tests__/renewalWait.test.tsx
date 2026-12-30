@@ -194,6 +194,21 @@ describe('the transport: a renewal that gets no answer', () => {
     expect(refreshCalls).toBe(2);
   });
 
+  it('a request refused again after the renewal does not ask for a second one', async () => {
+    server.use(
+      http.get(`${base}/api/v1/stable-ledger`, () => {
+        ledgerCalls += 1;
+        return HttpResponse.json({ success: false, message: 'Token expired' }, { status: 401 });
+      })
+    );
+    answerRenewal();
+    const pressed = press();
+    await until(() => pressed.result !== 'waiting');
+    expect(pressed.result).toMatchObject({ statusCode: 401 });
+    expect(isSignInOverError(pressed.result)).toBe(false);
+    expect([ledgerCalls, refreshCalls]).toEqual([2, 1]);
+  });
+
   it('leaves no timer behind once the renewal has answered', async () => {
     const before = vi.getTimerCount();
     const pressed = await pressIntoSilence();
