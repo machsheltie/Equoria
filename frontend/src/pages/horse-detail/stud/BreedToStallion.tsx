@@ -3,12 +3,13 @@
  *
  * Owner rulings q91/q94 (2026-10-26): the player presses the button, which
  * names the fee, and picks one of her mares from a dropdown. Choosing the mare
- * is the one click. Her own stallion or a Public Stud: the mare is in foal at
- * once (7 days). A Private Stud: her request is sent. No confirm page, no foal
- * preview or odds, no before/after balance and no receipt; the result is said
- * in place. q106 (Private) and q286 (Public, 2026-10-29): the button is
- * disabled when she cannot afford the fee, which stays on the button; the
- * server refuses it too (insufficientFunds). Her own pair is free.
+ * is the one click; with the arrow keys she only looks, and Enter chooses. Her
+ * own stallion or a Public Stud: the mare is in foal at once (7 days). A Private
+ * Stud: her request is sent. No confirm page, no foal preview or odds, no
+ * before/after balance and no receipt; the result is said in place. q106
+ * (Private) and q286 (Public, 2026-10-29): the button is disabled when she
+ * cannot afford the fee, which stays on the button; the server refuses it too
+ * (insufficientFunds). Her own pair is free.
  */
 
 import React, { useEffect, useId, useRef, useState } from 'react';
@@ -54,14 +55,12 @@ const MarePicker: React.FC<{
   stallion: BreedToStallionProps['stallion'];
   value: string;
   disabled: boolean;
-  /** After a refusal a key only looks: it chooses no mare until Enter. */
-  keysOnlyLook: boolean;
   onChoose: (damId: number) => void;
-}> = ({ selectId, selectRef, stallion, value, disabled, keysOnlyLook, onChoose }) => {
+}> = ({ selectId, selectRef, stallion, value, disabled, onChoose }) => {
   const horses = useHorses();
   const lastKey = useRef(-Infinity);
   const [lookedAt, setLookedAt] = useState('');
-  const isLooking = keysOnlyLook && lookedAt !== '';
+  const isLooking = lookedAt !== '';
   if (horses.isPending) return <SlateLoading label="Fetching your mares" />;
   if (horses.isError) {
     return (
@@ -92,8 +91,8 @@ const MarePicker: React.FC<{
         className="horse-page-field"
         value={isLooking ? lookedAt : value}
         disabled={disabled}
-        // In a shut list on Windows each arrow press is a new choice at once. The keyboard comes
-        // back to the list after a refusal, so the next arrow would send another booking.
+        // In a shut list on Windows each arrow press is a new choice at once, so the first one
+        // would book a mare nobody chose. A key only looks: it chooses no mare until Enter.
         onKeyDown={(event) => {
           const opensList = event.altKey || event.key === 'Enter' || event.key === ' ';
           lastKey.current = opensList ? -Infinity : performance.now();
@@ -104,7 +103,7 @@ const MarePicker: React.FC<{
           onChoose(Number(lookedAt));
         }}
         onChange={({ target }) => {
-          if (keysOnlyLook && performance.now() - lastKey.current < keyChoiceMs) {
+          if (performance.now() - lastKey.current < keyChoiceMs) {
             setLookedAt(target.value);
             return;
           }
@@ -224,7 +223,6 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
             stallion={stallion}
             value={chosen}
             disabled={breed.isPending}
-            keysOnlyLook={breed.isError}
             onChoose={choose}
           />
           {breed.isPending && (
