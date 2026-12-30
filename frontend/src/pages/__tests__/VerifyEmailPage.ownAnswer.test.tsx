@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { server } from '@/test/msw/server';
@@ -25,6 +25,7 @@ const link = '/verify-email?token=beas-letter';
 let queryClient: QueryClient;
 let visited: string[];
 let sent: string[];
+let profileReads: number;
 /** The signed-in player as the server has her now. */
 let ada: {
   id: string;
@@ -44,6 +45,7 @@ beforeEach(() => {
   clearStores();
   visited = [];
   sent = [];
+  profileReads = 0;
   ada = {
     id: 'ada',
     username: 'ada',
@@ -56,11 +58,15 @@ beforeEach(() => {
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   server.use(
-    http.get(`${base}/api/v1/auth/profile`, () => HttpResponse.json({ data: { user: ada } }))
+    http.get(`${base}/api/v1/auth/profile`, () => {
+      profileReads += 1;
+      return HttpResponse.json({ data: { user: ada } });
+    })
   );
 });
 
 afterEach(() => {
+  onlineManager.setOnline(true);
   queryClient.clear();
   clearStores();
 });
@@ -115,6 +121,11 @@ function openWithProfileThere(address: string) {
 }
 
 const aMoment = () => new Promise((resolve) => setTimeout(resolve, 80));
+/** Every read that follows the link's answer has been answered too. */
+async function profileAtRest() {
+  await aMoment();
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+}
 const enter = () => screen.findByRole('button', { name: /enter the realm|continue to home/i });
 
 describe('a link opened while a confirmed player is signed in (Equoria-gjkrh)', () => {
@@ -224,5 +235,102 @@ describe('going on after the wizard was finished in another tab (Equoria-gjkrh)'
     openWithProfileThere(link);
     await userEvent.click(await enter());
     expect(await screen.findByText('The wizard')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['who has not begun it asks for her profile once', 0, 1, 'The wizard'],
+    ['in the middle of the tour asks for nothing', 3, 0, 'Stable page'],
+  ])('a press by a player %s', async (_label, onboardingStep, asked, page) => {
+    ada = { ...ada, onboardingStep };
+    linkConfirms(ada);
+    openWithProfileThere(link);
+    const button = await enter();
+    await profileAtRest();
+
+    const before = profileReads;
+    await userEvent.click(button);
+
+    expect(await screen.findByText(page)).toBeInTheDocument();
+    await aMoment();
+    expect(profileReads - before).toBe(asked);
+  });
+});
+
+describe('going on while her profile cannot be read (Equoria-gjkrh)', () => {
+  const lostConnection = "Can't reach the stable. Check your connection and try again.";
+  const serverFault = 'Something went wrong on our end. Try again in a moment.';
+  const profileAnswers = (answer: Parameters<typeof http.get>[1]) => () =>
+    server.use(http.get(`${base}/api/v1/auth/profile`, answer));
+
+  const failures: Array<[string, () => void, string]> = [
+    [
+      'the server is busy',
+      profileAnswers(() => HttpResponse.json({ status: 'error' }, { status: 503 })),
+      serverFault,
+    ],
+    ['the connection drops', profileAnswers(() => HttpResponse.error()), lostConnection],
+    ['the device is offline', () => onlineManager.setOnline(false), lostConnection],
+  ];
+  const links: Array<[string, () => void]> = [
+    ['confirmed', () => linkConfirms(ada)],
+    ['used before', () => linkRefused('Verification token has already been used')],
+    ['run out', () => linkRefused('Verification token has expired')],
+  ];
+
+  beforeEach(() => {
+    ada = { ...ada, completedOnboarding: false, onboardingStep: 0 };
+  });
+
+  it.each(
+    failures.flatMap(([failure, fail, words]) =>
+      links.map(([was, answer]) => ({ failure, fail, words, was, answer }))
+    )
+  )(
+    'a link that was $was, $failure: the card stays, says so and can be pressed again',
+    async ({ fail, words, answer }) => {
+      answer();
+      openWithProfileThere(link);
+      const button = await enter();
+      await profileAtRest();
+      const heading = screen.getByRole('heading', { level: 2 }).textContent;
+
+      ada = { ...ada, onboardingStep: 1 };
+      fail();
+      await userEvent.click(button);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(words);
+      await aMoment();
+      expect(visited).toEqual(['/verify-email']);
+      expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(heading ?? '');
+
+      // Pressed again while it still fails: the same answer, and still no wizard.
+      await userEvent.click(await enter());
+      expect(await screen.findByRole('alert')).toHaveTextContent(words);
+      expect(visited).toEqual(['/verify-email']);
+
+      profileAnswers(() => HttpResponse.json({ data: { user: ada } }))();
+      onlineManager.setOnline(true);
+      await userEvent.click(await enter());
+
+      expect(await screen.findByText('Stable page')).toBeInTheDocument();
+      expect(visited).toEqual(['/verify-email', '/']);
+    }
+  );
+
+  it('a sign-in the server says is over does not hold her on the card', async () => {
+    linkConfirms(ada);
+    openWithProfileThere(link);
+    const button = await enter();
+    await profileAtRest();
+
+    profileAnswers(() => HttpResponse.json({ status: 'error' }, { status: 401 }))();
+    server.use(
+      http.post(`${base}/api/v1/auth/refresh-token`, () =>
+        HttpResponse.json({ status: 'error' }, { status: 401 })
+      )
+    );
+    await userEvent.click(button);
+
+    await waitFor(() => expect(visited).toContain('/'));
   });
 });
