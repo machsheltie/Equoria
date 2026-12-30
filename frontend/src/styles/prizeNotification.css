@@ -9,6 +9,18 @@
   overflow-y: auto;
 }
 
+/* The celebration reaches the panel's edges because the panel has no padding, at any text size.
+   The attribute outranks the shared dialog's large-text padding (gameDialog.css). A negative
+   margin on the shell would have to match that padding, and at large text did not. */
+.game-dialog-panel.prize-notification-dialog[role='dialog'] {
+  padding: 0;
+}
+
+/* The close button sits above the heading, not beside it. */
+.prize-notification-dialog .prize-notification__header h2 {
+  padding-right: 0;
+}
+
 .prize-notification__shell {
   overflow-x: visible;
 }

@@ -190,7 +190,7 @@ const PrizeNotificationModal = memo(function PrizeNotificationModal({
           hideCloseButton
         >
           <GameDialogTitle className="sr-only">Prize Notification</GameDialogTitle>
-          <div className="prize-notification__shell animate-fade-in animate-scale-up -m-6 rounded-[var(--radius-xl)]">
+          <div className="prize-notification__shell animate-fade-in animate-scale-up rounded-[var(--radius-xl)]">
             {/* Celebration Header with Gradient */}
             <div
               className={`prize-notification__header bg-gradient-to-r ${getGradientClasses(placement)} p-6 text-center relative`}

@@ -13,6 +13,8 @@
   width: 100%;
   max-width: none;
   height: 100dvh;
+  /* The shared dialog caps its height for large text (gameDialog.css); this one is the screen. */
+  max-height: none;
   padding: 0;
   overflow-y: auto;
   /* A button brought into sight by the keyboard keeps its ring clear of the edge. */
@@ -502,6 +504,8 @@
 }
 
 .championship-scene__words .championship-scene__name {
+  /* No corner button here, so none of the room a dialog title leaves for one. */
+  padding-right: 0;
   font-family: var(--font-announcer);
   /* The vw caps keep whole words on a narrow screen with large text. */
   font-size: min(clamp(var(--text-h2), 6vw, 2.44rem), 9.5vw);
