@@ -634,31 +634,34 @@ holds them equal).
 
 ## Browser test shards (Equoria-obet7)
 
-`test.yml` runs the main Playwright suite as four shards (`E2E Tests (Shard n)`),
+`test.yml` runs the main Playwright suite as five shards (`E2E Tests (Shard n)`),
 each on its own runner with its own database, backend and frontend, one worker
 and the same retries as before. One job had outgrown its 30 minutes: run
 51480178492 was cancelled with all 604 browser tests (27.2 minutes) and all 19
 accessibility tests (1.7 minutes) green. The accessibility suite runs whole,
 once, on shard 1. A shard may take 20 minutes.
 
-Measured in run 51585375195 (755 tests, one of them planted for the proof; all passed):
+Four shards in turn outgrew that limit (Equoria-rtofe): in run 52733235276 shard 2
+was cancelled at 20 minutes with 289 of its 295 tests passed and none failed.
 
-| Shard | Weight | Tests                  | Test time         | Whole job |
-| ----- | ------ | ---------------------- | ----------------- | --------- |
-| 1     | 18     | 133 + 19 accessibility | 6.6 min + 1.8 min | 11.0 min  |
-| 2     | 32     | 235                    | 7.4 min           | 9.3 min   |
-| 3     | 25     | 184                    | 7.9 min           | 9.8 min   |
-| 4     | 25     | 184                    | 8.2 min           | 10.0 min  |
+Test step per shard in minutes, shard 1 with the accessibility suite. The four
+were measured; the five are worked out from the time of each test in the same
+runs, with the 12 tests added since (931 browser tests):
 
-The result job took under half a minute. The weights before these, `21:37:19:23`, were
-even when they were set (623 tests) and no longer were at 741 to 747: 13.3 to 15.8
-minutes on shard 2 against 6.8 to 8.0 on shard 3 (gates 51568601117, 51563434454,
-51561033148 and 51555251783). The weights matter more than the number of shards: an
-even cut over five (run 51493629946) had one at 15.4 minutes and another at 6.2.
+| Run         | Four, 18:32:25:25          | Five even                  | Five, 12:12:27:21:28         |
+| ----------- | -------------------------- | -------------------------- | ---------------------------- |
+| 52721004831 | 14.7, 15.4, 12.0, 9.8      | 17.8, 8.2, 10.5, 7.3, 9.2  | 10.8, 11.3, 9.9, 10.2, 10.9  |
+| 52724789855 | 15.0, 16.5, 11.8, 9.8      | 18.1, 9.0, 10.7, 7.2, 9.2  | 11.0, 11.6, 10.6, 10.1, 10.8 |
+| 52733235276 | 16.3, over 17.6, 13.4, 9.8 | 19.5, 10.0, 11.7, 8.2, 9.2 | 12.1, 12.3, 11.8, 11.4, 11.1 |
+
+A job adds 2 to 4 minutes of setup to its test step. The weights matter more than
+the number of shards: an even cut over five would be slower than four, because
+shard 1 also carries the accessibility suite (about 7 minutes).
 
 **How the tests are dealt out.** Playwright cuts the suite, in its own order,
-into four consecutive pieces (`--shard`). A `serial` group is never cut. Any other
-file can be, between two tests: a `beforeAll` then runs again on the next shard,
+into five consecutive pieces (`--shard`). Its order is the files in name order,
+except that each file with worker fixtures of its own comes after all the others.
+A `serial` group is never cut. Any other file can be, between two tests: a `beforeAll` then runs again on the next shard,
 but what an earlier _test_ left behind is gone. So a test may rely only on its own
 steps, its `beforeAll` and the global setup; tests that build on each other go in
 `test.describe.serial`. A test that is suddenly red after a shard boundary moved
@@ -668,7 +671,7 @@ shard job gives each shard its percentage of the tests instead. Playwright does
 not document that variable. If an upgrade drops it, the cut is even again: slower,
 still complete.
 
-**The result.** `E2E Tests (Playwright)` (job `e2e-tests`) stands for all four, and
+**The result.** `E2E Tests (Playwright)` (job `e2e-tests`) stands for all five, and
 Deployment Gate waits for it. It runs even when a shard fails, is cancelled or is
 skipped (`always()` around the shards' own condition, which
 `check-critical-jobs-mirrors.mjs` requires on this job). It asks Playwright for the
@@ -682,11 +685,11 @@ own `playwright-report-<n>`, the accessibility one inside shard 1's.
 
 **When to change it.**
 
-- One shard's job passes 12 minutes while another is under 8: move the weights.
+- One shard's job passes 16 minutes while another is under 12: move the weights.
   The minutes per shard are in the result job's log. Work them out from the time of
   each test in the latest gates' `e2e-results-<n>` artifacts, never from an older
   table: weights are shares of the test count, and new specs move every boundary.
-- One passes 12 minutes and the shards already take about the same time: add a shard. Change the
+- One passes 16 minutes and the shards already take about the same time: add a shard. Change the
   matrix list, the weights (one per shard) and the count on the check's command
   line together; `backend/__tests__/ciE2eShards.test.mjs` holds them equal.
 - Make the same change to Burn-In, below. `ciBurnInShards.test.mjs` is red until you do.
@@ -702,22 +705,16 @@ its own part three times in a row against one database. It stops at its first fa
 pass. Shard 1 then runs the backend integration suite three times. The
 accessibility suite is not part of Burn-In, as before the split.
 
-Measured in run 51585375168 (736 browser tests). Shards 1 and 4 stopped at their first
-failed pass, so for them the whole job is worked out from the passes that ran:
-
-| Shard | Tests | One pass    | Whole job                         |
-| ----- | ----- | ----------- | --------------------------------- |
-| 1     | 133   | 5.5 min     | about 20 min, backend 0.8 of them |
-| 2     | 235   | 7.4 min     | 24.7 min                          |
-| 3     | 184   | 8.6 min     | 28.0 min                          |
-| 4     | 184   | 8.3–8.5 min | about 27 min                      |
+Worked out from the same three runs as the browser table: one pass takes 4.4 to
+5.1 minutes on shard 1 and 9.9 to 12.3 minutes on shards 2 to 5, so their jobs
+take about 17 to 19 minutes (shard 1, backend included) and 32 to 39 minutes.
 
 Every pass uses the database the passes before it left. A test can therefore fail from
 the second pass on because of what a later test in the same shard left behind, and never
 fail in the browser job.
 
-Two shards run at a time (`max-parallel: 2`), so Burn-In takes about 55 minutes
-from start to finish. The weekly run and a normal gate each use eight runners for
+Two shards run at a time (`max-parallel: 2`), so five shards take about an hour and
+a half from start to finish. The weekly run and a normal gate each use eight runners for
 backend shards, and the account allows 20 jobs at once: two leaves room for a push
 made at the same moment. Nothing waits for Burn-In except its own result and
 Critical Jobs Ran.
@@ -736,7 +733,7 @@ the test or the bug it found; do not unset the variable. Proven in run 515853751
 a planted test that failed once.
 
 When a shard's job passes 45 of its 60 minutes, add a shard to both jobs. The browser
-job's own rule (12 minutes) asks for one sooner.
+job's own rule (16 minutes) asks for one sooner.
 
 ## Backend memory records (Equoria-8yra7)
 

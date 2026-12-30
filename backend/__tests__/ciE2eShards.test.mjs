@@ -228,6 +228,32 @@ describe('the browser shard check', () => {
     ]);
   });
 
+  // Equoria-rtofe: with the parts of the real matrix and the count the workflow gives the check.
+  it('turns red when any one part of the workflow sends no report, and names what did not run', () => {
+    const [, count] = /check-e2e-shards\.mjs e2e-results (\d+) /.exec(resultJob.steps.at(-1).run);
+    const one = part => ['a.spec.ts', `part ${part}`];
+    const all = [...shards.map(one), ...a11y];
+    const whole = () => ({
+      result: 'success',
+      reports: Object.fromEntries([
+        ...shards.map(part => [`shard-${part}.json`, report({ current: part, total: shards.length }, [one(part)])]),
+        ['a11y.json', report(null, a11y)],
+      ]),
+      list: report(null, all, { status: 'skipped' }),
+      specFiles: ['a.spec.ts', 'accessibility.spec.ts'],
+      shards: Number(count),
+    });
+    expect(checkE2eShards(whole()).problems).toEqual([]);
+    for (const part of shards) {
+      const run = whole();
+      delete run.reports[`shard-${part}.json`];
+      expect(checkE2eShards(run).problems).toEqual([
+        `shard-${part}.json is missing`,
+        `1 test(s) not run by any shard: [chromium] a.spec.ts › group › part ${part}`,
+      ]);
+    }
+  });
+
   it.each([
     ['run twice', tests.slice(1), '1 test(s) run more than once: [chromium] a.spec.ts › group › two'],
     [

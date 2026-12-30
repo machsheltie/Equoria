@@ -871,8 +871,8 @@ jobs:
   #
   # Equoria-obet7: one job outgrew its 30 minutes (604 tests in 27.2 minutes,
   # cancelled in run 51480178492 with every test green), so Playwright deals the
-  # tests out over four runners, each with its own database, backend and
-  # frontend. The accessibility suite runs whole, once, beside the first shard.
+  # tests out over five runners (Equoria-rtofe), each with its own database, backend
+  # and frontend. The accessibility suite runs whole, once, beside the first shard.
   # When to add a shard or move the weights: docs/devops-cicd.md.
   #
   # Note: R-03 from TD — breeding.spec.ts has try/catch flow control that swallows
@@ -889,7 +889,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
 
     # Equoria-jz9v2: raise the global apiLimiter ceiling for THIS E2E job only.
     # The backend runs NODE_ENV=beta (playwright.config.ts) with the REAL
@@ -911,11 +911,11 @@ jobs:
     env:
       E2E_RATE_LIMIT_MAX: '100000'
       # Percent of the tests each shard gets, in suite order. An even split by
-      # count is uneven in time (206 to 530 s), because the slow specs sit
-      # together; shard 1 gets less for the accessibility suite it also runs.
+      # count is uneven in time (7 to 19 minutes of tests over five), because the
+      # slow specs sit together; shard 1 gets less for the accessibility suite it also runs.
       # Every shard must see the same value. Playwright does not document this
       # variable: if an upgrade drops it, the split is even again, and complete.
-      PWTEST_SHARD_WEIGHTS: '18:32:25:25'
+      PWTEST_SHARD_WEIGHTS: '12:12:27:21:28'
       PLAYWRIGHT_HTML_OPEN: never
 
     services:
@@ -1083,7 +1083,7 @@ jobs:
       - name: Fail unless every shard passed and every test ran once
         env:
           SHARD_RESULT: ${{ needs.e2e-tests-shard.result }}
-        run: node scripts/check-e2e-shards.mjs e2e-results 4 e2e-list.json
+        run: node scripts/check-e2e-shards.mjs e2e-results 5 e2e-list.json
 
   # ──────────────────────────────────────────────────────────────────────────────
   # JOB 7 — Performance Tests
@@ -1714,7 +1714,7 @@ jobs:
       max-parallel: 2
       # The same list and weights as e2e-tests-shard; change them together.
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
 
     # Equoria-cgx4h: this job must boot the SAME backend the e2e-tests-shard job
     # boots, because it runs the same Playwright suite. Until 2026-10-23 it
@@ -1723,7 +1723,7 @@ jobs:
     # the full rationale of each setting.
     env:
       E2E_RATE_LIMIT_MAX: '100000'
-      PWTEST_SHARD_WEIGHTS: '18:32:25:25'
+      PWTEST_SHARD_WEIGHTS: '12:12:27:21:28'
       PLAYWRIGHT_HTML_OPEN: never
 
     services:
@@ -1929,7 +1929,7 @@ jobs:
       - name: Fail unless every shard passed and every test ran three times
         env:
           SHARD_RESULT: ${{ needs.burn-in-shard.result }}
-        run: node scripts/check-e2e-shards.mjs burn-in-results 4 e2e-list.json 3
+        run: node scripts/check-e2e-shards.mjs burn-in-results 5 e2e-list.json 3
 
   # ──────────────────────────────────────────────────────────────────────────────
   # JOB 12 — Critical Jobs Ran (skip sentinel; Equoria-axyem.7 / Equoria-gvslq)
