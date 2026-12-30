@@ -10,68 +10,6 @@ env:
   JWT_REFRESH_SECRET: 'Test-Refresh-Secret-For-CI-Minimum-32-Chars-B2'
   PORT: '3001'
 jobs:
-  types:
-    name: 'types ${{ matrix.script }}'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        script: ['typecheck', 'typecheck:frontend-tests']
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '22.x'
-          cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci --no-audit --no-fund
-      - working-directory: ./frontend
-        run: npm ci --no-audit --no-fund
-      - run: npm run ${{ matrix.script }}
-  pages:
-    name: 'pages ${{ matrix.variant }}'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        variant: [asLanded, noRule, anyPlayer, joinOnly]
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '22.x'
-          cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci --no-audit --no-fund
-      - working-directory: ./frontend
-        run: npm ci --no-audit --no-fund
-      - if: matrix.variant != 'asLanded'
-        env:
-          VARIANT: ${{ matrix.variant }}
-        run: |
-          case "$VARIANT" in
-            noRule) sed -i '/structuralSharing: keepProgress,/d' frontend/src/hooks/useAuth.ts ;;
-            anyPlayer) sed -i 's/ || before.id !== now.id//' frontend/src/lib/utils/profileCache.ts ;;
-            joinOnly) sed -i 's/  if (!known()) {/  if (!known() \&\& queryClient.isFetching(profile) < 0) {/' frontend/src/lib/utils/profileCache.ts ;;
-          esac
-          git diff
-          if git diff --quiet; then exit 1; fi
-      - working-directory: ./frontend
-        env:
-          NO_COLOR: '1'
-        run: |
-          rc=0
-          for n in 1 2 3; do
-            npx vitest run --project '!storybook*' src/pages/__tests__/VerifyEmailPage src/pages/__tests__/VerificationRenewal src/pages/__tests__/LoginPageEmailVerificationGate src/pages/__tests__/OnboardingPage src/components/onboarding src/lib/utils/__tests__/profileCache src/contexts > one.txt 2>&1 || rc=1
-            grep -E 'FAIL|Error:|Tests |Test Files|×' one.txt | head -40
-          done
-          exit $rc
   pictures:
     name: 'pictures ${{ matrix.label }}'
     runs-on: ubuntu-24.04
@@ -81,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        label: [after, master]
+        label: [master]
     services:
       postgres:
         image: postgres:15
@@ -126,7 +64,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - if: matrix.label == 'master'
         run: |
-          git checkout c5697a4d7 -- frontend/src backend/modules
+          git checkout c5697a4d7 -- frontend/src backend/modules tests/e2e/helpers
           git diff --cached --stat | tail -3
       - env:
           CI: 'true'
