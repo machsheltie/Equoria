@@ -41,8 +41,11 @@ const { fetchCsrf } = await import('../tests/helpers/csrfHelper.mjs');
 const { createCleanupTracker } = await import('./helpers/failLoudCleanup.mjs');
 const { testHorseData } = await import('./helpers/createTestHorse.mjs');
 const { birthDateForAge } = await import('../utils/horseAge.mjs');
-const { gameCalendarDate, gameDateKey } = await import('../utils/gameTime.mjs');
+const { gameCalendarDate } = await import('../utils/gameTime.mjs');
 const { competitionDisciplines } = await import('../modules/competition/index.mjs');
+const { disciplineStats } = await import('../modules/competition/rules/disciplineRules.mjs');
+const { trainHorse } = await import('../modules/training/controllers/trainingController.mjs');
+const { getTrainingGrounds, getTrainingSheet } = await import('../app/queries/trainingGroundsQuery.mjs');
 const { executeClosedShows } = await import('../modules/competition/shows/showExecutionService.mjs');
 
 const origin = 'http://localhost:3000';
@@ -265,6 +268,8 @@ describe("one horse's training sheet", () => {
         level: 3,
         standingAfter: 152,
         levelAfter: 4,
+        standingAfterHighest: 152,
+        levelAfterHighest: 4,
         staysInLevel: true,
       },
     ]);
@@ -286,7 +291,15 @@ describe("one horse's training sheet", () => {
     expect(Math.abs(rest - 168 * hourMs)).toBeLessThan(60_000);
     // The standing is the one promised, and the entries still show their own level.
     expect(after.shows).toEqual([
-      { ...before.shows[0], standing: 152, level: 4, standingAfter: null, levelAfter: null },
+      {
+        ...before.shows[0],
+        standing: 152,
+        level: 4,
+        standingAfter: null,
+        levelAfter: null,
+        standingAfterHighest: null,
+        levelAfterHighest: null,
+      },
     ]);
     expect(await player.list({ group: 'trained' })).toMatchObject({
       counts: { ready: 0, trained: 1, noTrainer: 0, ineligible: 0 },
@@ -351,9 +364,14 @@ describe("one horse's training sheet", () => {
   it('names the next nightly run for a show that is late', async () => {
     const player = await makePlayer();
     const horse = await makeReadyHorse(player, 'Late');
-    await makeShow(player, [horse], { closeDate: inDays(-5) });
-    const [show] = (await player.sheet(horse.id)).shows;
-    expect(show.nextRunDay >= gameDateKey(new Date())).toBe(true);
+    await makeShow(player, [horse], { closeDate: new Date('2099-04-20T15:00:00Z') });
+    const runDayAt = async clock => {
+      const sheet = await getTrainingSheet(player.id, horse.id, new Date(clock));
+      return sheet.shows[0].nextRunDay;
+    };
+    // 2 AM Eastern on May 5: that night's run is still to come. 11 AM: the next is May 6.
+    expect(await runDayAt('2099-05-05T06:00:00Z')).toBe('2099-05-05');
+    expect(await runDayAt('2099-05-05T15:00:00Z')).toBe('2099-05-06');
   });
 
   it('leaves out every show with no discipline to train, or that will not run', async () => {
@@ -431,6 +449,113 @@ describe("one horse's training sheet", () => {
     const res = await player.press(horse.id, 'Dressage', await player.feeFor(horse.id));
     expect(res.body).toMatchObject({ success: true, disciplineScoreIncrease: gain });
     expect((await player.sheet(horse.id)).shows).toMatchObject([{ standing: 22 + gain }]);
+  });
+
+  it('gives a range for a revealed Focused trait, and every session lands inside it', async () => {
+    const player = await makePlayer();
+    const stats = disciplineStats.Dressage;
+    const horses = [];
+    for (const slot of stats.keys()) {
+      horses.push(
+        await makeReadyHorse(player, `Focused ${slot}`, {
+          disciplineScores: { Dressage: 122 },
+          epigeneticModifiers: { positive: ['focused'], negative: [], hidden: [] },
+        }),
+      );
+    }
+    await makeShow(player, horses, { levelMin: 3, levelMax: 3 });
+    await makeShow(player, horses, { levelMin: 2, levelMax: 4 });
+    const promised = {
+      standing: 144,
+      level: 3,
+      standingAfter: 149,
+      levelAfter: 3,
+      standingAfterHighest: 150,
+      levelAfterHighest: 4,
+    };
+
+    const reached = [];
+    for (const [slot, horse] of horses.entries()) {
+      const { gain, shows } = await player.sheet(horse.id);
+      expect(gain).toBe(5);
+      // Above the Level 3 band only at the highest; inside the 2 to 4 band either way.
+      expect(shows).toMatchObject([
+        { ...promised, levelMax: 3, staysInLevel: true },
+        { ...promised, levelMax: 4, staysInLevel: false },
+      ]);
+      // The session's own random seam, one stat of the discipline after another.
+      const result = await trainHorse(horse.id, 'Dressage', {
+        rng: () => (slot + 0.5) / stats.length,
+      });
+      expect(result.focusedStatGain.stat).toBe(stats[slot]);
+      const [row] = (await player.sheet(horse.id)).shows;
+      reached.push([row.standing, row.level]);
+    }
+    // Both ends of the promise happen, and nothing outside it.
+    expect(reached).toEqual([
+      [150, 4],
+      [150, 4],
+      [149, 3],
+    ]);
+  });
+
+  it.each(['hidden', 'dormant'])('shows no trace of a %s Focused trait', async list => {
+    const player = await makePlayer();
+    const make = modifiers =>
+      makeReadyHorse(player, 'Quiet', {
+        disciplineScores: { Dressage: 122 },
+        epigeneticModifiers: { positive: [], negative: [], hidden: [], ...modifiers },
+      });
+    const carrier = await make({ [list]: ['focused'] });
+    const plain = await make({});
+    await makeShow(player, [carrier, plain], { levelMin: 3, levelMax: 3 });
+
+    const sheet = await player.sheet(carrier.id);
+    expect({ ...sheet, horse: { ...sheet.horse, id: plain.id } }).toEqual(await player.sheet(plain.id));
+    expect(sheet.shows).toMatchObject([
+      {
+        standingAfter: 149,
+        standingAfterHighest: 149,
+        levelAfter: 3,
+        levelAfterHighest: 3,
+        staysInLevel: false,
+      },
+    ]);
+  });
+
+  it('promises what the session gives for a score stored as text', async () => {
+    const player = await makePlayer();
+    const horse = await makeReadyHorse(player, 'Drifted', {
+      disciplineScores: { Dressage: '125' },
+    });
+    await makeShow(player, [horse]);
+    expect((await player.sheet(horse.id)).shows).toMatchObject([{ standingAfter: 152, levelAfter: 4 }]);
+    const pressed = await player.press(horse.id, 'Dressage', await player.feeFor(horse.id));
+    expect(pressed.status).toBe(200);
+    expect((await player.sheet(horse.id)).shows).toMatchObject([{ standing: 152, level: 4 }]);
+  });
+
+  it('reads the trainer through the client it was given', async () => {
+    const player = await makePlayer();
+    const horse = await makeHorse(player, 'Uncommitted');
+    const trainer = await makeTrainer(player);
+    const rollBack = new Error('roll back');
+    // Only the transaction can see the assignment it has not committed.
+    await expect(
+      prisma.$transaction(async tx => {
+        await tx.trainerAssignment.create({
+          data: { trainerId: trainer.id, horseId: horse.id, userId: player.id },
+        });
+        expect(await getTrainingSheet(player.id, horse.id, new Date(), tx)).toMatchObject({
+          group: 'ready',
+          trainer: { name: 'Owen Hale' },
+        });
+        const asked = { group: 'ready', find: '', entered: false, page: 1 };
+        const data = await getTrainingGrounds(player.id, asked, new Date(), tx);
+        expect(data.counts).toMatchObject({ ready: 1, noTrainer: 0 });
+        throw rollBack;
+      }),
+    ).rejects.toBe(rollBack);
   });
 
   it('says what care the horse has', async () => {
