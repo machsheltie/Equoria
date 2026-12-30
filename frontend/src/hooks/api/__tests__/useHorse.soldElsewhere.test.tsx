@@ -1,0 +1,195 @@
+/**
+ * What the player's own read of a horse holds once the server has said he is not hers
+ * (Equoria-aqxv4.6): nothing, whatever answer comes late, until a good read.
+ *
+ * The real hooks and the app's own query client. MSW at the HTTP boundary only.
+ */
+import type { ReactNode } from 'react';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { QueryClientProvider, type UseMutationResult } from '@tanstack/react-query';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+import { createAppQueryClient } from '@/lib/queryClient';
+import { server } from '@/test/msw/server';
+import { useEquipFeed, useUnequipFeed } from '../useEquipFeed';
+import { useFeedHorse } from '../useFeedHorse';
+import { useHorse } from '../useHorses';
+import { useSetStudStanding } from '../useStuds';
+
+const key = ['horses', 5];
+const stallion = { id: 5, name: 'Thunder Orchard', studStatus: 'At Private Stud', studFee: 500 };
+const studSaved = { studStatus: 'At Public Stud', studFee: 600 };
+const studListing = '*/api/v1/horses/5/stud-listing';
+const good = (data: object = stallion) => HttpResponse.json({ success: true, data });
+const gone = () =>
+  HttpResponse.json({ success: false, message: 'Horse not found' }, { status: 404 });
+const fails = () => HttpResponse.json({ success: false }, { status: 500 });
+
+/** An answer that comes when the test says so. */
+function later() {
+  let come: (_answer: Response) => void = () => {};
+  const answer = new Promise<Response>((done) => (come = done));
+  return { answer: () => answer, come: (response: Response) => act(async () => come(response)) };
+}
+
+/**
+ * The horse held by two readers. Each later read takes the next of `reads`; the last one
+ * answers every read after it.
+ */
+async function held(useWrite: () => object, reads: (() => Response | Promise<Response>)[]) {
+  let sent = 0;
+  const answers = [() => good(), ...reads];
+  server.use(
+    http.get('*/api/v1/horses/5', () => {
+      const answer = answers[Math.min(sent, answers.length - 1)];
+      sent += 1;
+      return answer();
+    })
+  );
+  const client = createAppQueryClient();
+  client.setDefaultOptions({ queries: { retry: false } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const page = renderHook(
+    () => ({
+      horse: useHorse(5),
+      again: useHorse(5),
+      write: useWrite() as UseMutationResult<unknown, unknown, unknown>,
+    }),
+    { wrapper }
+  );
+  await waitFor(() => expect(page.result.current.horse.data).toBeDefined());
+  const isSent = (count: number) => waitFor(() => expect(sent).toBe(count));
+  const isRead = () => waitFor(() => expect(client.isFetching()).toBe(0));
+  const readAgain = () => act(() => client.refetchQueries({ queryKey: key, exact: true }));
+  const startsRead = () =>
+    act(async () => void client.refetchQueries({ queryKey: key, exact: true }));
+  const holdsNothing = () => {
+    expect(client.getQueryData(key)).toBeUndefined();
+    expect(page.result.current.horse.data).toBeUndefined();
+    expect(page.result.current.again.data).toBeUndefined();
+  };
+  return { client, page, isSent, isRead, readAgain, startsRead, holdsNothing };
+}
+
+describe('a horse sold elsewhere', () => {
+  it.each([
+    {
+      what: 'a feeding',
+      useWrite: () => useFeedHorse(5),
+      address: 'feed',
+      change: undefined,
+      answer: {
+        skipped: false,
+        horse: { id: 5, lastFedDate: '2026-12-30', equippedFeedType: 'basic' },
+      },
+    },
+    {
+      what: 'a chosen feed',
+      useWrite: () => useEquipFeed(5),
+      address: 'equip-feed',
+      change: 'basic',
+      answer: { horseId: 5, equippedFeedType: 'basic' },
+    },
+    {
+      what: 'a feed put away',
+      useWrite: () => useUnequipFeed(5),
+      address: 'unequip-feed',
+      change: undefined,
+      answer: { horseId: 5, equippedFeedType: null },
+    },
+    {
+      what: 'a stud save',
+      useWrite: () => useSetStudStanding(5),
+      address: 'stud-listing',
+      change: { fee: 600 },
+      answer: studSaved,
+    },
+  ])(
+    'is not brought back by the late answer to $what',
+    async ({ useWrite, address, change, answer }) => {
+      const write = later();
+      server.use(http.post(`*/api/v1/horses/5/${address}`, write.answer));
+      const { page, isRead, readAgain, holdsNothing } = await held(useWrite, [gone, fails]);
+      act(() => page.result.current.write.mutate(change));
+      await readAgain();
+      await waitFor(() => expect(page.result.current.horse.error?.statusCode).toBe(404));
+      holdsNothing();
+
+      await write.come(good(answer));
+      await waitFor(() => expect(page.result.current.write.isSuccess).toBe(true));
+      await isRead();
+      holdsNothing();
+      await waitFor(() => expect(page.result.current.horse.isError).toBe(true));
+    }
+  );
+
+  it.each([
+    ['while the newer read is on its way', true],
+    ['after the newer read has failed', false],
+  ])('is gone when a read the save had replaced says so %s', async (_when, isOnItsWay) => {
+    const [older, newer, save] = [later(), later(), later()];
+    server.use(http.post(studListing, save.answer));
+    const { page, isSent, isRead, startsRead, holdsNothing } = await held(
+      () => useSetStudStanding(5),
+      [older.answer, newer.answer]
+    );
+    act(() => page.result.current.write.mutate({ fee: 600 }));
+    await startsRead();
+    await isSent(2);
+    await save.come(good(studSaved));
+    await isSent(3);
+    if (isOnItsWay) {
+      await older.come(gone());
+      await waitFor(holdsNothing);
+      await newer.come(fails());
+    } else {
+      await newer.come(fails());
+      await isRead();
+      await older.come(gone());
+    }
+    await isRead();
+    await waitFor(holdsNothing);
+    expect(page.result.current.horse.isError).toBe(true);
+  });
+
+  it('stays hers when the older read says he is gone after a newer one was good', async () => {
+    const [older, save] = [later(), later()];
+    server.use(http.post(studListing, save.answer));
+    const newest = { ...stallion, ...studSaved, name: 'Bought Back' };
+    const { client, page, isSent, isRead, startsRead } = await held(
+      () => useSetStudStanding(5),
+      [older.answer, () => good(newest)]
+    );
+    act(() => page.result.current.write.mutate({ fee: 600 }));
+    await startsRead();
+    await isSent(2);
+    await save.come(good(studSaved));
+    await isSent(3);
+    await isRead();
+    await older.come(gone());
+    // Long enough for the late answer to pass through the API client.
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(client.getQueryState(key)).toMatchObject({ status: 'success', data: newest });
+    expect(page.result.current.horse.data).toEqual(newest);
+  });
+
+  it('is still gone when the next read is stopped, and hers after one good read', async () => {
+    const stopped = later();
+    const { client, page, isSent, readAgain, startsRead, holdsNothing } = await held(
+      () => useSetStudStanding(5),
+      [gone, stopped.answer, () => good()]
+    );
+    await readAgain();
+    await startsRead();
+    await isSent(3);
+    await act(() => client.cancelQueries({ queryKey: key }));
+    await waitFor(() => expect(page.result.current.horse.error?.statusCode).toBe(404));
+    holdsNothing();
+    await readAgain();
+    await waitFor(() => expect(page.result.current.horse.data).toEqual(stallion));
+    expect(page.result.current.again.data).toEqual(stallion);
+    expect(page.result.current.horse.error).toBeNull();
+  });
+});

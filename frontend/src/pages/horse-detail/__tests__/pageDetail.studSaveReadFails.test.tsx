@@ -123,7 +123,8 @@ describe('the horse page after a stud save, when the horse cannot be read again'
       // Twice: the failure must not count as the last word the second time either.
       for (let read = 0; read < 2; read += 1) {
         await act(() => page.client.refetchQueries({ queryKey: ['horses', 5], exact: true }));
-        expect(screen.getByText('Horse Not Found')).toBeInTheDocument();
+        expect(await screen.findByText('Error Loading Horse')).toBeInTheDocument();
+        expect(screen.queryByLabelText('Stud fee (EQ)')).not.toBeInTheDocument();
         expect(screen.queryByRole('tab', { name: 'Stud / Sale' })).not.toBeInTheDocument();
       }
 
