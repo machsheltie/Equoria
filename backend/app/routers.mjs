@@ -182,6 +182,8 @@ import horseVisitRoutes from './queries/horseVisitRoutes.mjs';
 import crestBadgeRoutes from './queries/crestBadgeRoutes.mjs';
 // Equoria-7ho8q.3 (Q-DESK-848 A): GET /stable-home, the player's own Stable Home.
 import stableHomeRoutes from './queries/stableHomeRoutes.mjs';
+// Equoria-dcpyc.10 (Q-DESK-1215 A): the Training Grounds' horse list and training sheet.
+import trainingGroundsRoutes from './queries/trainingGroundsRoutes.mjs';
 // Equoria-y82j8 (Q-DESK-906 A): GET /seasonal-coming-up, the Seasonal Events page's strip.
 import seasonalComingUpRoutes from './queries/seasonalComingUpRoutes.mjs';
 // Equoria-km1aw (Q-DESK-1165 A): the scene of a horse's first Championship win.
@@ -296,6 +298,7 @@ export function buildRouters() {
   // Equoria-e31ko.2 (Q-DESK-566): crests beside names on other players' screens.
   authRouter.use('/crest-badges', crestBadgeRoutes);
   authRouter.use('/stable-home', stableHomeRoutes);
+  authRouter.use('/training-grounds', trainingGroundsRoutes);
   authRouter.use('/championship-scenes', championshipSceneRoutes);
   // Equoria-rgyv (ADR-011): GET /api/v1/events/stream — per-user SSE stream.
   authRouter.use('/events', eventRoutes);

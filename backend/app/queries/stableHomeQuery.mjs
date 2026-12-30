@@ -16,7 +16,7 @@
  */
 import prisma from '../../../packages/database/prismaClient.mjs';
 import { getPendingStudRequestsForDams, mareBreedingRefusal } from '../../modules/horses/index.mjs';
-import { competitionDisciplines } from '../../modules/competition/index.mjs';
+import { competitionDisciplineNamed } from './disciplineSpelling.mjs';
 
 /** What the mare-side breeding rules read. */
 const horseSelect = Object.freeze({
@@ -40,15 +40,10 @@ const showTypeNames = new Map([
   ['parade', 'Parade'],
 ]);
 
-const spellingKey = text => text.toLowerCase().replace(/[^a-z0-9]/g, '');
-const disciplineBySpelling = new Map(competitionDisciplines.map(name => [spellingKey(name), name]));
-
 /** What the player reads for a show's discipline; never a stored code (Equoria-bdpvw). */
 function disciplineNameOf({ showType, discipline }) {
   return (
-    showTypeNames.get(showType) ??
-    disciplineBySpelling.get(spellingKey(discipline)) ??
-    'Another Discipline'
+    showTypeNames.get(showType) ?? competitionDisciplineNamed(discipline) ?? 'Another Discipline'
   );
 }
 

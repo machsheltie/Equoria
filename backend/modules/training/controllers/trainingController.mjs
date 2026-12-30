@@ -6,8 +6,7 @@ import { freshTrainingReads } from '../services/trainingStatusReads.mjs';
 import { PriceChangedError, sendPriceChanged } from '../../economy/index.mjs';
 import { getHorseById } from '../../horses/index.mjs';
 import { commitTrainingSession } from '../services/trainingSessionTx.mjs';
-import { disciplineGainBreakdown } from '../services/eagerLearnerTraining.mjs';
-import { addTrainerStarGain } from '../services/trainerStarGain.mjs';
+import { nextSessionGain, trainingDisciplineGain } from '../services/nextSessionGain.mjs';
 import { msPerWeek } from '../../../constants/time.mjs';
 import { breedAllowsDiscipline } from '../../../utils/gaitedBreed.mjs';
 import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
@@ -153,10 +152,6 @@ async function computeCanTrain(parsedHorseId, discipline, reads) {
   };
 }
 
-// Owner ruling 2026-10-23 (Equoria-576c0.1): a weekly session adds +5 to the trained
-// discipline. Later rulings add to it, never scale it: an active Eager Learner's +1, and
-// 1 more now and then from a trainer with 2 or more stars (Q-DESK-974 A).
-const trainingDisciplineGain = 5;
 /** Player XP per weekly session (the long-standing base amount, now never scaled). */
 const trainingPlayerXp = 5;
 
@@ -418,10 +413,8 @@ async function getTrainingStatus(
     // popup previews the real "current + 5", never "0 + 5". Null for a name that
     // is no discipline.
     let score = null;
-    // Equoria-i6lbj: the gain the next session will add, from the same two functions the
-    // training transaction uses (5, +1 for an active Eager Learner, +1 when the trainer's
-    // stars complete a point; a hidden or dormant trait is inert and never shows). With no
-    // trainer there is no star point. Null when unknown.
+    // Equoria-i6lbj: the gain the next session will add (services/nextSessionGain.mjs).
+    // Null when unknown.
     let expectedDisciplineGain = null;
     // Equoria-0oay8: a failed read is not swallowed. A status without the cooldown
     // would read as "Ready" for a horse that may be resting, so the error goes up to
@@ -433,11 +426,10 @@ async function getTrainingStatus(
     if (canonicalTrainingDiscipline(discipline)) {
       const stored = asFlagObject(horseRow?.disciplineScores)[discipline];
       score = Number.isFinite(stored) ? stored : 0;
-      const gain = disciplineGainBreakdown(horseRow?.epigeneticModifiers, trainingDisciplineGain);
-      const starShare = await reads.starShare();
-      expectedDisciplineGain = starShare
-        ? addTrainerStarGain(gain, starShare).disciplineGain.total
-        : gain.total;
+      expectedDisciplineGain = nextSessionGain(
+        horseRow?.epigeneticModifiers,
+        await reads.starShare(),
+      );
     }
 
     let cooldownInfo = null;

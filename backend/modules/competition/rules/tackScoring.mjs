@@ -90,6 +90,17 @@ export function tackItemDisciplines(slot, itemId) {
 }
 
 /**
+ * Whether a horse wears a saddle (or harness) or a bridle, the tack of ridden and
+ * driving shows (Equoria-dcpyc.10).
+ *
+ * @param {unknown} tack - Horse.tack (JSONB)
+ * @returns {boolean}
+ */
+export function wearsRiddenTack(tack) {
+  return scoringTackSlots.some(slot => slotItemDefinition(slot, tack?.[slot]) !== null);
+}
+
+/**
  * The flat tack points a horse earns in a ridden discipline show.
  *
  * @param {unknown} tack - Horse.tack (JSONB): { saddle?: id, bridle?: id, ... }.

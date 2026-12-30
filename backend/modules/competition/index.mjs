@@ -21,6 +21,9 @@ export { levelForScore } from './rules/competitionLevels.mjs';
 export { horseLevelForShow, horseLevelSelect } from './rules/competitionLevels.mjs';
 // Equoria-ldebz: and which horses that level cannot be read for.
 export { overallConformationOrNull } from './rules/conformationShowRules.mjs';
+// Equoria-dcpyc.10: the training sheet's run day and tack.
+export { scheduledRunDayIndex } from './rules/conformationShowRules.mjs';
+export { wearsRiddenTack } from './rules/tackScoring.mjs';
 // Equoria-3siaj.3: the Prestige rank a show asks for, handed to the same suggestions.
 export { rankRuleOf, showEventSelect } from './rules/majorEventRules.mjs';
 // The competition discipline stat map (Equoria-576c0 B3): the bible's 24-discipline table.

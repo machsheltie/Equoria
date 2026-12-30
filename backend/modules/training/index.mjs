@@ -15,4 +15,11 @@ export {
   getTrainableHorses,
 } from './services/trainingModelService.mjs';
 export { getTrainingVerdict } from './services/trainingVerdict.mjs';
-export { horseIdsWithTrainer, trainingRefusalReason } from './services/trainingEligibility.mjs';
+export {
+  horseIdsWithTrainer,
+  trainerRequiredReason,
+  trainerStarShareFor,
+  trainingRefusalReason,
+} from './services/trainingEligibility.mjs';
+// Equoria-dcpyc.10: the training sheet's before and after figures.
+export { nextSessionGain } from './services/nextSessionGain.mjs';

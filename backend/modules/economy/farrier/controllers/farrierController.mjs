@@ -29,7 +29,6 @@ import prisma from '../../../../../packages/database/prismaClient.mjs';
 import logger from '../../../../utils/logger.mjs';
 import { recordWeeklyTaskProgressTx } from '../../../events/index.mjs';
 import { withRetryableTxMapping } from '../../../../utils/retryableTransaction.mjs';
-import { gameDayIndex, startOfGameDayIndex } from '../../../../utils/gameTime.mjs';
 import { retirementAgeYears } from '../../../../constants/horseAgePolicy.mjs';
 import { liveAgeBelowClauses, liveHorseAgeYears } from '../../../../utils/horseAge.mjs';
 import { horseStatValues } from '../../../../constants/schema.mjs';
@@ -40,6 +39,7 @@ import {
   InsufficientFundsError,
   systemAccountBurn,
 } from '../../services/financialLedgerService.mjs';
+import { isShodThisWeek, shoeableWhere } from '../services/shoeingWeek.mjs';
 
 /** The shoe types, as data. Prices are the owner's. */
 export const farrierServices = [
@@ -53,31 +53,10 @@ export const farrierServices = [
 ];
 export const defaultServiceId = 'basic-shoes';
 export const shoeingCost = farrierServices[0].cost;
-/** Game days that must pass between two shoeings of the same horse. */
-export const shoeingIntervalDays = 7;
 
 class AlreadyShodThisWeekError extends Error {}
 class HorseNotFoundError extends Error {}
 class TooOldForShoesError extends Error {}
-
-/**
- * Prisma `where` fragment: the horse has never been shod, or its last shoeing
- * was at least shoeingIntervalDays Eastern calendar days ago.
- * @param {Date} now
- */
-function shoeableWhere(now) {
-  const cutoff = startOfGameDayIndex(gameDayIndex(now) - (shoeingIntervalDays - 1));
-  return { OR: [{ lastShod: null }, { lastShod: { lt: cutoff } }] };
-}
-
-/** Shod within the week: the horse's last shoeing is inside the weekly window. */
-function isShodThisWeek(lastShod, now) {
-  if (!lastShod) {
-    return false;
-  }
-  const cutoff = startOfGameDayIndex(gameDayIndex(now) - (shoeingIntervalDays - 1));
-  return lastShod >= cutoff;
-}
 
 /**
  * GET /api/v1/farrier/shoe-types

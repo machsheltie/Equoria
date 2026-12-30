@@ -10,6 +10,8 @@
  */
 
 export { feedCatalog, feedCatalogItems } from './feedShop/services/feedCatalog.mjs';
+// Equoria-dcpyc.10: the training sheet says whether the horse is shod.
+export { isShodThisWeek } from './farrier/services/shoeingWeek.mjs';
 // Equoria-t4ekc.1: the herbs a Herbalist makes, and whether a player holds a job now.
 export { herbCatalog, herbCategory } from './feedShop/services/herbCatalog.mjs';
 // Equoria-t4ekc.3: giving one to a horse (Horses has the horse, Economy the rules).

@@ -442,7 +442,7 @@ describe("one horse's training sheet", () => {
     const bare = await makeHorse(player, 'Bare', {
       lastFedDate: inDays(-2),
       lastShod: inDays(-9),
-      tack: { halter: 'basic-halter' },
+      tack: { halter: 'leather-halter' },
     });
     expect((await player.sheet(cared.id)).care).toEqual({
       fedToday: true,
