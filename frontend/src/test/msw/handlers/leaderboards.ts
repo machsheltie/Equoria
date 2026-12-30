@@ -161,6 +161,11 @@ export const leaderboardHandlers = [
     });
   }),
 
+  // The player's own horses on a horse board: a player with none.
+  http.get(`${base}/api/v1/leaderboards/boards/:board/myHorses`, () =>
+    HttpResponse.json({ success: true, data: { horses: [], total: 0, notRanked: 0 } })
+  ),
+
   // Leaderboard horse profile (Equoria-8qnv7) — used by useLeaderboardHorseProfile
   // when a leaderboard entry is clicked to open LeaderboardHorseDetailModal.
   // Derives a deterministic profile from the entry id so the name matches the

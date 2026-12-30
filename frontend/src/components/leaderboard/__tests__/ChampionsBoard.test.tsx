@@ -199,13 +199,9 @@ describe('ChampionsBoard', () => {
     });
     draw({
       category: 'club-wins',
-      data: {
-        ...turn(4, 4, 4, club),
-        yourClubs: [{ clubId: 4, clubName: 'Club 4', rank: 4, wins: 996 }],
-      },
+      data: turn(4, 4, 4, club),
     });
 
-    expect(screen.getByRole('list', { name: 'Your clubs' })).toHaveTextContent('Club 4: 4th');
     expect(rows()[0]).toHaveTextContent(/Club 4.*Dressage · 1 member.*996 wins/);
     expect(within(rows()[0]).getByText('Your club')).toBeInTheDocument();
   });

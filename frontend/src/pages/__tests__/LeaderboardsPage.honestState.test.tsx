@@ -21,6 +21,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, MockAuthProvider } from '@/test/utils';
 import { server } from '@/test/msw/server';
 import LeaderboardsPage from '../LeaderboardsPage';
+import { winners } from './leaderboardTurn';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const userId = 'user-abc';
@@ -33,15 +34,17 @@ const fullSummary = {
   userName: 'Tester',
   rankings: [
     {
-      category: 'level',
-      categoryLabel: 'Level',
+      category: 'playerXp',
+      categoryLabel: 'Player XP',
       rank: 7,
       totalEntries: 120,
       primaryStat: 15,
-      statLabel: 'Level',
+      statLabel: 'XP',
     },
   ],
-  bestRankings: [{ category: 'level', categoryLabel: 'Level', rank: 7, achievement: 'Top 10' }],
+  bestRankings: [
+    { category: 'playerXp', categoryLabel: 'Player XP', rank: 7, achievement: 'Top 10' },
+  ],
 };
 
 function renderPage(search = '') {
@@ -86,7 +89,7 @@ const horseProfile = (sex: unknown) => ({
 });
 
 describe('LeaderboardsPage — rank summary four-state (Equoria-ffmha)', () => {
-  it('shows an error with retry, not "No rankings yet", when the summary fails', async () => {
+  it('shows an error with retry, not "No place yet", when the summary fails', async () => {
     server.use(
       http.get(summaryPath, () =>
         HttpResponse.json({ status: 'error', message: 'summary boom' }, { status: 500 })
@@ -95,11 +98,10 @@ describe('LeaderboardsPage — rank summary four-state (Equoria-ffmha)', () => {
 
     renderPage();
 
-    const section = await screen.findByRole('region', { name: /your rankings/i });
+    const section = await screen.findByRole('region', { name: 'Your rosettes' });
     expect(await within(section).findByRole('alert')).toBeInTheDocument();
     expect(within(section).getByRole('button', { name: /try again|retry/i })).toBeInTheDocument();
-    expect(within(section).queryByText('No rankings yet')).not.toBeInTheDocument();
-    expect(within(section).queryByText('No achievements yet')).not.toBeInTheDocument();
+    expect(within(section).queryByText(/No place yet/)).not.toBeInTheDocument();
     expect(screen.queryByText(/summary boom/i)).not.toBeInTheDocument();
   });
 
@@ -117,23 +119,24 @@ describe('LeaderboardsPage — rank summary four-state (Equoria-ffmha)', () => {
     const user = userEvent.setup();
     renderPage();
 
-    const section = await screen.findByRole('region', { name: /your rankings/i });
+    const section = await screen.findByRole('region', { name: 'Your rosettes' });
     await user.click(await within(section).findByRole('button', { name: /try again|retry/i }));
 
-    expect(await within(section).findByTestId('rankings-grid')).toBeInTheDocument();
+    expect(await within(section).findByText('#7 of 120')).toBeInTheDocument();
+    expect(within(section).getByText('Player XP · Top 10')).toBeInTheDocument();
     expect(within(section).queryByRole('alert')).not.toBeInTheDocument();
     expect(calls).toBeGreaterThanOrEqual(2);
   });
 
-  it('shows "No rankings yet" only after a successful, genuinely empty summary', async () => {
+  it('shows "No place yet" only after a successful, genuinely empty summary', async () => {
     server.use(
       http.get(summaryPath, () => HttpResponse.json({ success: true, data: emptySummary }))
     );
 
     renderPage();
 
-    const section = await screen.findByRole('region', { name: /your rankings/i });
-    expect(await within(section).findByText('No rankings yet')).toBeInTheDocument();
+    const section = await screen.findByRole('region', { name: 'Your rosettes' });
+    expect(await within(section).findAllByText(/^No place yet/)).toHaveLength(4);
     expect(within(section).queryByRole('alert')).not.toBeInTheDocument();
   });
 });
@@ -144,8 +147,8 @@ describe('LeaderboardsPage — horse detail modal (Equoria-ffmha, Equoria-b9yi1)
     // Equoria-pthuj: the level tab ranks players, whose rows have no horse; the
     // prize-money tab is a real horse board.
     renderPage('?category=horse-earnings');
-    const rows = await screen.findAllByTestId('leaderboard-entry');
-    await user.click(rows[0]);
+    const [first] = await winners();
+    await user.click(within(first).getByRole('button'));
   };
 
   it('renders an unknown sex as "—", never a fabricated "Stallion"', async () => {

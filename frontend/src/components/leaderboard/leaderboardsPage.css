@@ -1,0 +1,108 @@
+/*
+ * The Leaderboards page (Equoria-yaagy.5; Stacey's approved pictures, Q-DESK-1249): one column on
+ * a phone; on a computer the show yard at the left and the champions' board at the right.
+ * It measures itself in rem, so very large text gets the one column in good time.
+ */
+
+.leaderboards {
+  container: leaderboards / inline-size;
+  margin-inline: -1rem; /* the shell's gutters: the platform runs from edge to edge */
+}
+
+.leaderboards__hall,
+.leaderboards__yard {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.leaderboards__hall {
+  gap: 8px;
+  padding-bottom: 16px;
+}
+
+.leaderboards__stand,
+.leaderboards__own,
+.leaderboards__board {
+  width: 100%;
+  max-width: 52rem;
+  margin-inline: auto;
+}
+
+.leaderboards__stand {
+  margin-top: 4px;
+}
+
+.leaderboards__own {
+  padding: 8px 8px 0;
+}
+
+.leaderboards__board {
+  padding-inline: 8px;
+}
+
+.leaderboards__front {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .leaderboards {
+    margin-inline: -2rem;
+  }
+}
+
+/* ---------- a computer: the yard and the board side by side ---------- */
+
+@container leaderboards (min-width: 66rem) {
+  .leaderboards__hall {
+    display: grid;
+    grid-template-columns: minmax(0, 838fr) minmax(0, 528fr);
+    gap: 0;
+    padding-bottom: 0;
+
+    /* The page's own height down to the foot of the window, under the bottom menu. */
+    --hall-top: 85px;
+
+    min-height: calc(100dvh - var(--hall-top));
+  }
+
+  /* The stand rests at the bottom of its yard, whatever the window's height. */
+  .leaderboards__stand {
+    margin-top: auto;
+    padding-top: 20px;
+  }
+
+  .leaderboards__stand,
+  .leaderboards__own {
+    max-width: none;
+  }
+
+  .leaderboards__own {
+    padding: 2px 8px 5px 14px;
+  }
+
+  .leaderboards__board {
+    padding: 0 12px 16px 4px;
+  }
+
+  /* The boarded front, from the platform to the foot of the window. */
+  .leaderboards__front {
+    display: block;
+    height: calc(var(--bottom-nav-height) + var(--safe-area-bottom));
+    margin-inline: 18px;
+  }
+
+  /*
+   * The horses are as tall as the window leaves them, so the player's own places stay above the
+   * bottom menu; never smaller than 230px, and never wider than drawn in the pictures.
+   */
+  .leaderboards__hall--horse .stand-winner__horse {
+    --horse-room: max(230px, 100dvh - var(--hall-top) - var(--bottom-nav-height) - 35rem);
+
+    width: min(112%, 0.86 * var(--horse-room));
+  }
+
+  .leaderboards__hall--horse .stand-winner--1 .stand-winner__horse {
+    width: min(122%, var(--horse-room));
+  }
+}

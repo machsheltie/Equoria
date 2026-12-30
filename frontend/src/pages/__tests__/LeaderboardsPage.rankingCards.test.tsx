@@ -1,5 +1,5 @@
 /**
- * LeaderboardsPage — "Your rankings" cards open the board they rank (Equoria-3kfne)
+ * LeaderboardsPage — "Your rosettes" open the board they rank (Equoria-3kfne)
  *
  * The rank summary names each ranking for the player board it counts
  * (playerXp, playerEarnings, playerWins, playerWinPercentage); pressing a card
@@ -47,7 +47,7 @@ function renderPage() {
   return render(
     <QueryClientProvider client={client}>
       <MockAuthProvider userOverrides={{ id: userId, username: 'Tester' }}>
-        <MemoryRouter initialEntries={['/leaderboards?category=horse-points']}>
+        <MemoryRouter initialEntries={['/leaderboards?category=player-earnings']}>
           <LeaderboardsPage />
         </MemoryRouter>
       </MockAuthProvider>
@@ -55,20 +55,21 @@ function renderPage() {
   );
 }
 
-describe('LeaderboardsPage — ranking cards (Equoria-3kfne)', () => {
+describe('LeaderboardsPage — the rosettes (Equoria-3kfne)', () => {
   it.each([
-    ['Player Wins', 'player-wins'],
-    ['Player Win %', 'player-win-rate'],
-    ['Player XP', 'player-xp'],
-  ])('opens the %s board when its card is pressed', async (label, board) => {
+    ['Player Wins', 'Wins', 'Most show wins'],
+    ['Player Win %', 'Win %', 'Best win rate'],
+    ['Player XP', 'XP', 'Most player XP'],
+  ])('opens the %s board when its rosette is pressed', async (label, plate, title) => {
     server.use(http.get(summaryPath, () => HttpResponse.json({ success: true, data: summary })));
     const user = userEvent.setup();
     renderPage();
 
-    const section = await screen.findByRole('region', { name: /your rankings/i });
-    const card = await within(section).findByText(label);
+    const section = await screen.findByRole('region', { name: 'Your rosettes' });
+    const card = await within(section).findByText(new RegExp(`^${label} · Top 10$`));
     await user.click(card);
 
-    expect(await screen.findByTestId(`category-${board}`)).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: plate })).toHaveAttribute('aria-pressed', 'true');
   });
 });

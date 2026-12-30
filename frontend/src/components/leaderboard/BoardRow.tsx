@@ -3,7 +3,7 @@
  * Q-DESK-1249): the place on a brass plate, the horse in her own color (or her halter), the
  * names and the figure. On a board of players the crest stands where the rosette would.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { CrestBadge } from '@/components/crest/CrestBadge';
 import type { CrestCatalogReady, StoredCrest } from '@/lib/api/crest';
 import { getHorseStallImage } from '@/lib/horseStallImage';
@@ -11,6 +11,7 @@ import { counted, formatBoardBacking, formatBoardFigure } from '@/lib/leaderboar
 import { rankedKind } from '@/lib/leaderboardWords';
 import type { BoardMark, LeaderboardCategory, LeaderboardEntryData } from '@/types/leaderboard';
 import Rosette from './Rosette';
+import { useMarkedFocus } from './useMarkedFocus';
 
 export interface BoardRowProps {
   entry: LeaderboardEntryData;
@@ -24,9 +25,6 @@ export interface BoardRowProps {
 }
 
 const halter = '/images/leaderboard/halter.webp';
-
-/** Marks already answered: a row drawn again on a later turn takes no keyboard for them. */
-const usedMarks = new WeakSet<BoardMark>();
 
 /** The horse in her own color, or her halter while she has no painting. */
 function HorsePicture({ entry }: { entry: LeaderboardEntryData }) {
@@ -59,12 +57,7 @@ export default function BoardRow({
     kind === 'club' ? entry.clubName : kind === 'horse' ? entry.horseName : entry.ownerName;
   const backing = formatBoardBacking(category, entry.secondaryStats);
   const marked = mark != null && entry.horseId === mark.horseId;
-  const press = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!marked || !mark || !press.current || usedMarks.has(mark)) return;
-    usedMarks.add(mark);
-    press.current.focus();
-  }, [marked, mark]);
+  const press = useMarkedFocus(marked, mark);
 
   const you = entry.isCurrentUser && (
     <span className="standings-you">{kind === 'club' ? 'Your club' : 'You'}</span>

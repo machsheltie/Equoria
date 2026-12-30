@@ -8,6 +8,7 @@ import {
   isHorseBoard,
   type FetchOwnHorseStandingsParams,
 } from '@/lib/api/leaderboards';
+import { useGameMonth } from '@/hooks/useGameMonth';
 import type { ApiError } from '@/lib/api-client';
 import type { OwnHorseStandings } from '@/types/leaderboard';
 
@@ -19,10 +20,13 @@ export function useOwnHorseStandings({ enabled = true, ...params }: UseOwnHorseS
   const { category, period, scope, discipline, skip, take } = params;
   // As the boards do: among friends the list is under ['friends'], which every friend change
   // reads again.
+  // A monthly answer belongs to its month, as a board's turn does.
+  const month = useGameMonth();
+  const monthKey = period === 'monthly' ? [month] : [];
   const root = scope === 'friends' ? ['friends', 'board'] : ['leaderboards'];
 
   return useQuery<OwnHorseStandings, ApiError>({
-    queryKey: [...root, 'myHorses', category, period, discipline, skip, take],
+    queryKey: [...root, 'myHorses', category, period, discipline, skip, take, ...monthKey],
     queryFn: () => fetchOwnHorseStandings(params),
     // The player's own answer is read again each time the board is opened, so a horse just
     // sold or bought shows.

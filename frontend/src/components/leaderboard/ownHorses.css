@@ -87,6 +87,24 @@
   white-space: nowrap;
 }
 
+.own-horses__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--standings-board-seam-lit);
+}
+
+.own-horses__count {
+  flex: 1;
+  margin: 0;
+  padding-left: 6px;
+  color: var(--standings-cream-quiet);
+  font: 400 0.75rem var(--standings-figure-font);
+}
+
 .own-horses__words {
   margin: 0;
   padding: 12px 6px;
@@ -97,6 +115,14 @@
 
 .own-horses__words p {
   margin: 0 0 8px;
+}
+
+/* A mouse needs less room. */
+@media (pointer: fine) {
+  .own-horses__horse {
+    min-height: 40px;
+    padding-block: 1px;
+  }
 }
 
 @container ownHorses (max-width: 17rem) {

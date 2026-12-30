@@ -36,7 +36,6 @@ import type {
 import { BoardCorners, BoardHorseshoe } from './BoardOrnaments';
 import BoardRow from './BoardRow';
 import FriendsInvitation from './FriendsInvitation';
-import YourClubPlaces from './YourClubPlaces';
 import './standings.css';
 import './championsBoard.css';
 
@@ -204,10 +203,12 @@ export default function ChampionsBoard({
       );
     }
     if (!data) {
+      // As many as the turn before, so the controls under them stay where they were.
+      const waiting = (lastTurn?.board === board && lastTurn.reply.entries.length) || 5;
       return (
         <LoadingRegion label="Loading the leaderboard" announceText={false}>
           <p className="champions-board__loading">Loading the leaderboard…</p>
-          {Array.from({ length: 5 }, (_, row) => (
+          {Array.from({ length: waiting }, (_, row) => (
             <span key={row} className="champions-board__waiting" aria-hidden="true" />
           ))}
         </LoadingRegion>
@@ -221,7 +222,6 @@ export default function ChampionsBoard({
     const empty = emptyBoardWords(category, period, shown);
     return (
       <>
-        {kind === 'club' && <YourClubPlaces clubs={data.yourClubs ?? []} period={period} />}
         {total === 0 ? (
           <div className="champions-board__words">
             <h3>{empty.title}</h3>

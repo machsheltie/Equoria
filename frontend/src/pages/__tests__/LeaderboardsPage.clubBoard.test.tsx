@@ -15,6 +15,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, MockAuthProvider } from '@/test/utils';
 import { server } from '@/test/msw/server';
 import LeaderboardsPage from '../LeaderboardsPage';
+import { boardRows, turnReply, winners } from './leaderboardTurn';
 import { MyClubTab } from '../clubs/MyClubTab';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -41,18 +42,10 @@ const club = (rank: number, clubId: number, clubName: string, extra = {}) => ({
 const nightRiders = club(1, 7, 'Night Riders', { isCurrentUser: true });
 const loneStar = club(2, 9, 'Lone Star', { clubCategory: 'Friesian', memberCount: 1 });
 
-const board = (entries: unknown[], yourClubs: unknown[] = []) => ({
-  success: true,
-  data: {
-    entries,
-    currentPage: 1,
-    totalPages: entries.length > 0 ? 1 : 0,
-    totalEntries: entries.length,
-    yourClubs,
-  },
-});
+const board = (entries: { rank: number }[], yourClubs: unknown[] = []) =>
+  turnReply(entries, { yourClubs });
 
-const serve = (entries: unknown[], yourClubs: unknown[] = []) =>
+const serve = (entries: { rank: number }[], yourClubs: unknown[] = []) =>
   server.use(http.get(clubWinsPath, () => HttpResponse.json(board(entries, yourClubs))));
 
 function renderPage(query = 'category=club-wins') {
@@ -70,19 +63,15 @@ function renderPage(query = 'category=club-wins') {
   return { page, ...render(page) };
 }
 
-const standings = () => screen.findByRole('region', { name: /leaderboard table/i });
-const rows = async () => within(await standings()).findAllByTestId('leaderboard-entry');
-
 describe('LeaderboardsPage: Club Wins', () => {
-  it('has its own tab, last in the strip, and says the page covers clubs', async () => {
+  it('has its own sign, the last one, and says it ranks clubs', async () => {
     serve([nightRiders]);
     renderPage();
 
     const tabs = screen.getAllByRole('tab');
-    expect(tabs[tabs.length - 1]).toHaveTextContent('Club Wins');
-    expect(
-      screen.getByText('Players, horses and clubs, over the whole game and over this month.')
-    ).toBeInTheDocument();
+    expect(tabs[tabs.length - 1]).toHaveTextContent('Clubs');
+    expect(screen.getByRole('heading', { name: 'Most club wins' })).toBeInTheDocument();
+    expect(screen.getByText('Clubs, over the whole game')).toBeInTheDocument();
     expect(await screen.findByText('Night Riders')).toBeInTheDocument();
   });
 
@@ -90,10 +79,10 @@ describe('LeaderboardsPage: Club Wins', () => {
     serve([nightRiders, loneStar]);
     renderPage();
 
-    const [first, second] = await rows();
+    const [first, second] = await winners();
     expect(first).toHaveTextContent('Night Riders');
     expect(first).toHaveTextContent('Dressage · 12 members');
-    expect(within(first).getByTestId('primary-stat')).toHaveTextContent('39');
+    expect(first).toHaveTextContent('39 wins');
     expect(second).toHaveTextContent('Lone Star');
     expect(second).toHaveTextContent('Friesian · 1 member');
     expect(second).not.toHaveTextContent('1 members');
@@ -103,36 +92,29 @@ describe('LeaderboardsPage: Club Wins', () => {
     serve([nightRiders, loneStar]);
     renderPage();
 
-    const [first, second] = await rows();
+    const [first, second] = await winners();
     expect(within(first).getByText('Your club')).toBeInTheDocument();
     expect(within(second).queryByText('Your club')).not.toBeInTheDocument();
   });
 
-  it('has no Change or Stats column and heads the wins "Wins"', async () => {
-    serve([nightRiders]);
-    renderPage();
+  it.each([
+    ['club-wins', 'clubWins', ['Place', 'Club', 'Wins']],
+    ['player-wins', 'playerWins', ['Place', 'Player', 'Wins']],
+  ])('%s names its columns, with none that is always empty', async (category, name, columns) => {
+    const four = [1, 2, 3, 4].map((rank) =>
+      club(rank, rank, `Club ${rank}`, { ownerName: 'June' })
+    );
+    server.use(
+      http.get(`${base}/api/v1/leaderboards/boards/${name}`, () => HttpResponse.json(board(four)))
+    );
+    renderPage(`category=${category}`);
 
-    const [first] = await rows();
-    const table = screen.getByRole('table', { name: /leaderboard rankings/i });
-    expect(
-      within(table)
-        .getAllByRole('columnheader')
-        .map((header) => header.textContent)
-    ).toEqual(['Rank', 'Name', 'Wins']);
-    // Rank badge, name, wins: nothing empty holding room beside the name.
-    expect(first.children).toHaveLength(3);
-  });
-
-  it('keeps the columns of the other boards', async () => {
-    serve([]);
-    renderPage('category=player-wins');
-
-    const table = await screen.findByRole('table', { name: /leaderboard rankings/i });
-    expect(
-      within(table)
-        .getAllByRole('columnheader')
-        .map((header) => header.textContent)
-    ).toEqual(['Rank', 'Change', 'Name', 'Score', 'Stats']);
+    const [fourth] = await boardRows();
+    expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual(
+      columns
+    );
+    // Place, name, wins: nothing empty holding room beside the name.
+    expect(fourth.children).toHaveLength(3);
   });
 
   it("heads the viewer's clubs so a player can see whose places these are", async () => {
@@ -144,39 +126,13 @@ describe('LeaderboardsPage: Club Wins', () => {
     expect(heading).toBeVisible();
   });
 
-  it('scrolls the tab strip to its chosen last tab', async () => {
-    // jsdom lays nothing out, so give the strip a width to scroll across.
-    let scrolledTo = 0;
-    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
-      configurable: true,
-      get: () => 1200,
-    });
-    Object.defineProperty(HTMLElement.prototype, 'scrollLeft', {
-      configurable: true,
-      get: () => scrolledTo,
-      set: (value: number) => {
-        scrolledTo = value;
-      },
-    });
-    try {
-      serve([nightRiders]);
-      renderPage();
-      await rows();
-
-      expect(scrolledTo).toBe(1200);
-    } finally {
-      Reflect.deleteProperty(HTMLElement.prototype, 'scrollWidth');
-      Reflect.deleteProperty(HTMLElement.prototype, 'scrollLeft');
-    }
-  });
-
   it('opens nothing when a club is clicked', async () => {
     serve([nightRiders]);
     const user = userEvent.setup();
     renderPage();
 
-    const [row] = await rows();
-    expect(row).not.toHaveAttribute('tabindex');
+    const [row] = await winners();
+    expect(within(row).queryByRole('button')).not.toBeInTheDocument();
     await user.click(row);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -209,7 +165,7 @@ describe('LeaderboardsPage: Club Wins', () => {
     expect(screen.queryByText(/^Club 6:/)).not.toBeInTheDocument();
   });
 
-  it('shows skeleton rows while the board loads', async () => {
+  it('says it is loading while the board loads', async () => {
     server.use(
       http.get(clubWinsPath, async () => {
         await delay('infinite');
@@ -218,7 +174,8 @@ describe('LeaderboardsPage: Club Wins', () => {
     );
     renderPage();
 
-    expect((await screen.findAllByTestId('skeleton-row')).length).toBeGreaterThan(0);
+    expect(await screen.findByText('Loading the leaderboard…')).toBeInTheDocument();
+    expect(screen.queryByText('No club has a win yet')).not.toBeInTheDocument();
   });
 
   it('says no club has a win only after a successful empty reply', async () => {
@@ -251,9 +208,9 @@ describe('LeaderboardsPage: Club Wins', () => {
     const user = userEvent.setup();
     renderPage();
 
-    const alert = await screen.findByRole('alert');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.queryByText('No club has a win yet')).not.toBeInTheDocument();
-    await user.click(within(alert).getByRole('button', { name: /retry/i }));
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Night Riders')).toBeInTheDocument();
   });
 

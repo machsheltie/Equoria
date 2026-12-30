@@ -18,35 +18,27 @@ import { MemoryRouter, MockAuthProvider } from '@/test/utils';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { server } from '@/test/msw/server';
 import LeaderboardsPage from '../LeaderboardsPage';
+import { turnReply, winners } from './leaderboardTurn';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 function stubBoard(secondaryStats: Record<string, number>) {
   server.use(
     http.get(`${base}/api/v1/leaderboards/boards/horseWins`, () =>
-      HttpResponse.json({
-        success: true,
-        data: {
-          category: 'horse-performance',
-          period: 'overall',
-          totalEntries: 1,
-          currentPage: 1,
-          totalPages: 1,
-          entries: [
-            {
-              rank: 1,
-              horseId: 101,
-              horseName: 'Horse 1',
-              ownerId: 'owner-1',
-              ownerName: 'Ada',
-              primaryStat: 90,
-              secondaryStats,
-              isCurrentUser: false,
-            },
-          ],
-          lastUpdated: '2026-10-22T00:00:00Z',
-        },
-      })
+      HttpResponse.json(
+        turnReply([
+          {
+            rank: 1,
+            horseId: 101,
+            horseName: 'Horse 1',
+            ownerId: 'owner-1',
+            ownerName: 'Ada',
+            primaryStat: 90,
+            secondaryStats,
+            isCurrentUser: false,
+          },
+        ])
+      )
     )
   );
 }
@@ -65,7 +57,8 @@ async function openHorseModal() {
       </MockAuthProvider>
     </QueryClientProvider>
   );
-  await user.click(await screen.findByTestId('leaderboard-entry'));
+  const [first] = await winners();
+  await user.click(within(first).getByRole('button'));
   const modal = await screen.findByTestId('horse-detail-modal');
   // The card renders once the horse profile has loaded.
   await within(modal).findByTestId('competition-history-section');

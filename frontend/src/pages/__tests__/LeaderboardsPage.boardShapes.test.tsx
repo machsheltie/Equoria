@@ -19,6 +19,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, MockAuthProvider } from '@/test/utils';
 import { server } from '@/test/msw/server';
 import LeaderboardsPage from '../LeaderboardsPage';
+import { turnReply, winners } from './leaderboardTurn';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const userId = 'user-abc';
@@ -27,15 +28,10 @@ const boardPath = (board: string) => `${base}/api/v1/leaderboards/boards/${board
 
 const emptySummary = { userId, userName: 'Tester', rankings: [], bestRankings: [] };
 
-const board = (entries: unknown[]) => ({
-  success: true,
-  data: {
-    entries,
-    currentPage: 1,
-    totalPages: entries.length > 0 ? 1 : 0,
-    totalEntries: entries.length,
-  },
-});
+const board = (entries: { rank: number }[]) => turnReply(entries);
+
+/** The words of an empty board; a failed one has a heading inside its alert. */
+const emptyWords = () => screen.queryByRole('heading', { name: /^No / });
 
 function renderPage(search: string) {
   server.use(http.get(summaryPath, () => HttpResponse.json({ success: true, data: emptySummary })));
@@ -82,14 +78,14 @@ describe('LeaderboardsPage — real board shapes (Equoria-pthuj)', () => {
 
     renderPage('category=player-xp');
 
-    const rows = await screen.findAllByTestId('leaderboard-entry');
-    expect(rows).toHaveLength(2);
+    const rows = await winners();
+    expect(rows[2]).toHaveTextContent('3rd place: nobody yet');
     expect(rows[0]).toHaveTextContent('Tester');
     expect(rows[0]).toHaveTextContent('14');
     expect(rows[1]).toHaveTextContent('Rowan');
     // A player row has no horse to open, so it is not offered as clickable.
-    expect(rows[0]).not.toHaveAttribute('tabindex');
-    expect(screen.queryByTestId('empty-state')).not.toBeInTheDocument();
+    expect(within(rows[0]).queryByRole('button')).not.toBeInTheDocument();
+    expect(emptyWords()).not.toBeInTheDocument();
   });
 
   it('horse-earnings: lists the horses with their earnings', async () => {
@@ -114,11 +110,11 @@ describe('LeaderboardsPage — real board shapes (Equoria-pthuj)', () => {
 
     renderPage('category=horse-earnings');
 
-    const row = await screen.findByTestId('leaderboard-entry');
+    const [row] = await winners();
     expect(row).toHaveTextContent('Moonflower');
     expect(row).toHaveTextContent('Tester');
     expect(row).toHaveTextContent('12,500');
-    expect(screen.queryByTestId('empty-state')).not.toBeInTheDocument();
+    expect(emptyWords()).not.toBeInTheDocument();
   });
 
   it('player-earnings: lists the players with their summed earnings', async () => {
@@ -141,10 +137,10 @@ describe('LeaderboardsPage — real board shapes (Equoria-pthuj)', () => {
 
     renderPage('category=player-earnings');
 
-    const row = await screen.findByTestId('leaderboard-entry');
+    const [row] = await winners();
     expect(row).toHaveTextContent('Rowan');
     expect(row).toHaveTextContent('98,000');
-    expect(screen.queryByTestId('empty-state')).not.toBeInTheDocument();
+    expect(emptyWords()).not.toBeInTheDocument();
   });
 
   it('discipline: asks for the selected discipline by name and lists its winners', async () => {
@@ -174,12 +170,17 @@ describe('LeaderboardsPage — real board shapes (Equoria-pthuj)', () => {
     renderPage('category=discipline');
 
     // The select shows its first option, so that is the board that loads.
-    const row = await screen.findByTestId('leaderboard-entry');
+    const [row] = await winners();
     expect(row).toHaveTextContent('Moonflower');
     expect(asked[0]).toBe('Western Pleasure');
-    expect(screen.getByTestId('discipline-selector')).toHaveValue('western-pleasure');
+    expect(screen.getByRole('combobox', { name: 'Choose a discipline' })).toHaveValue(
+      'western-pleasure'
+    );
 
-    await user.selectOptions(screen.getByTestId('discipline-selector'), 'show-jumping');
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Choose a discipline' }),
+      'show-jumping'
+    );
 
     expect(await screen.findByText('Skyline')).toBeInTheDocument();
     expect(asked).toContain('Show Jumping');
@@ -191,8 +192,9 @@ describe('LeaderboardsPage — real board shapes (Equoria-pthuj)', () => {
 
     renderPage('category=discipline&discipline=reining');
 
-    const empty = await screen.findByTestId('empty-state');
-    expect(within(empty).getByText('No horse has won in this discipline yet')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'No horse has won in this discipline yet' })
+    ).toBeInTheDocument();
   });
 
   it('shows an error, never the empty state, when a board request fails', async () => {
@@ -205,6 +207,6 @@ describe('LeaderboardsPage — real board shapes (Equoria-pthuj)', () => {
     renderPage('category=player-xp');
 
     expect(await screen.findByRole('alert')).toBeInTheDocument();
-    expect(screen.queryByTestId('empty-state')).not.toBeInTheDocument();
+    expect(emptyWords()).not.toBeInTheDocument();
   });
 });

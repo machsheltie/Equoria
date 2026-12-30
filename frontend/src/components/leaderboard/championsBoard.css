@@ -303,6 +303,11 @@
   overflow-wrap: anywhere;
 }
 
+/* On the lantern glow the quiet cream is too faint. */
+.board-row--you .board-row__under {
+  color: var(--standings-cream);
+}
+
 .board-row__value {
   padding: 0;
   text-align: right;
@@ -358,6 +363,12 @@
 
 .fingerpost:hover {
   filter: brightness(1.15);
+}
+
+/* While a turn loads the signs hold the keyboard but do nothing, and look it. */
+.fingerpost[aria-disabled='true'] {
+  cursor: progress;
+  filter: grayscale(0.7) brightness(0.75);
 }
 
 .fingerpost--on {
@@ -433,10 +444,6 @@
   background: var(--standings-brass-choice);
   color: var(--standings-ink);
   text-decoration: none;
-}
-
-.champions-board [data-testid='your-clubs'] {
-  padding: 8px 12px 0;
 }
 
 /* ---------- a phone: the horse's name takes a whole line ---------- */

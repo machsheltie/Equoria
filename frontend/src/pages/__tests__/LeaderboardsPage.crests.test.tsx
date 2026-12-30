@@ -12,6 +12,7 @@ import { MemoryRouter, MockAuthProvider } from '@/test/utils';
 import { server } from '@/test/msw/server';
 import { readyCatalog, storedCrest } from '@/components/crest/__tests__/crestFixture';
 import LeaderboardsPage from '../LeaderboardsPage';
+import { turnReply, winners } from './leaderboardTurn';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const userId = '11111111-1111-4111-8111-111111111111';
@@ -45,10 +46,7 @@ function serve(catalogReady: boolean) {
       })
     ),
     http.get(`${base}/api/v1/leaderboards/boards/horseWins`, () =>
-      HttpResponse.json({
-        success: true,
-        data: { entries, currentPage: 1, totalPages: 1, totalEntries: entries.length },
-      })
+      HttpResponse.json(turnReply(entries))
     ),
     http.get(`${base}/api/v1/crest/catalog`, () =>
       HttpResponse.json({
@@ -90,8 +88,7 @@ describe('Leaderboards page: small crests (Equoria-rxkkf)', () => {
     const asked = serve(true);
     renderPage();
 
-    const table = await screen.findByRole('region', { name: /leaderboard table/i });
-    const rows = await within(table).findAllByTestId('leaderboard-entry');
+    const rows = await winners();
     await waitFor(() => expect(within(rows[0]).getByTestId('crest-badge')).toBeInTheDocument());
     expect(within(rows[1]).getByTestId('crest-badge')).toBeInTheDocument();
     expect(within(rows[2]).queryByTestId('crest-badge')).toBeNull();
@@ -103,8 +100,7 @@ describe('Leaderboards page: small crests (Equoria-rxkkf)', () => {
     const asked = serve(false);
     renderPage();
 
-    const table = await screen.findByRole('region', { name: /leaderboard table/i });
-    await within(table).findAllByTestId('leaderboard-entry');
+    await winners();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(asked).toEqual([]);
     expect(screen.queryByTestId('crest-badge')).toBeNull();

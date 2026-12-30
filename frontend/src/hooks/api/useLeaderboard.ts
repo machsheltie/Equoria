@@ -34,6 +34,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { fetchLeaderboard, LeaderboardResponse } from '@/lib/api/leaderboards';
+import { useGameMonth } from '@/hooks/useGameMonth';
 import type { ApiError } from '@/lib/api-client';
 import type { LeaderboardCategory, LeaderboardScope, TimePeriod } from '@/types/leaderboard';
 
@@ -118,10 +119,13 @@ export function useLeaderboard(params: UseLeaderboardParams) {
   const { category, period, scope, discipline, page = 1, limit = 50, enabled = true } = params;
   const { from, take } = params;
   const amongFriends = scope === 'friends';
+  // A monthly turn belongs to its month: a page left open over the 1st reads the new one.
+  const month = useGameMonth();
+  const monthKey = period === 'monthly' && from !== undefined ? [month] : [];
   const boardKey = amongFriends ? leaderboardQueryKeys.friends : leaderboardQueryKeys.list;
 
   return useQuery<LeaderboardResponse, ApiError>({
-    queryKey: boardKey(category, period, discipline, page, limit, from, take),
+    queryKey: [...boardKey(category, period, discipline, page, limit, from, take), ...monthKey],
     queryFn: () =>
       fetchLeaderboard({
         category,

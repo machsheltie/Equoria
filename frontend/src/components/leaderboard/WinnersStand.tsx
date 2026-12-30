@@ -4,7 +4,7 @@
  * there herself; players and clubs have the cup and rosettes (Q-DESK-1246). A place
  * nobody holds is an empty plinth.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { CrestBadge } from '@/components/crest/CrestBadge';
 import type { CrestCatalogReady, StoredCrest } from '@/lib/api/crest';
 import { getHorseStallImage } from '@/lib/horseStallImage';
@@ -12,6 +12,7 @@ import { counted, formatBoardBacking, formatBoardFigure } from '@/lib/leaderboar
 import type { BoardMark, LeaderboardCategory, LeaderboardEntryData } from '@/types/leaderboard';
 import Rosette, { type RosetteMetal } from './Rosette';
 import { PlinthStraw, StandPlatform } from './StandPlatform';
+import { useMarkedFocus } from './useMarkedFocus';
 import './standings.css';
 import './standingsLayouts.css';
 
@@ -75,11 +76,7 @@ function Winner({
   mark,
 }: Omit<WinnersStandProps, 'champions'> & { entry: StandEntry; place: number }) {
   const [failedPicture, setFailedPicture] = useState<string | null>(null);
-  const press = useRef<HTMLButtonElement>(null);
-  const marked = isMarked(entry, mark);
-  useEffect(() => {
-    if (marked) press.current?.focus();
-  }, [marked, mark]);
+  const press = useMarkedFocus(isMarked(entry, mark), mark);
   const { name, metal } = places[place];
   const isClub = category === 'club-wins';
   const isHorse = category === 'discipline' || category.startsWith('horse-');

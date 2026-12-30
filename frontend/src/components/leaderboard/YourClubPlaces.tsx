@@ -1,11 +1,12 @@
 /**
- * The viewer's own clubs on the club board, one plain line each above the standings
- * (Equoria-1dhvv): the place on the whole board, however far down, and the wins.
+ * The viewer's own clubs, one plain line each under the winners of the club board
+ * (Equoria-1dhvv; under the stand since Equoria-yaagy.5): the place on the whole board, however far down, and the wins.
  * A player in no club gets nothing.
  */
 import type { YourClubStanding } from '@/lib/api/leaderboards';
 import type { TimePeriod } from '@/types/leaderboard';
-import './ClubStandings.css';
+import './standings.css';
+import './yourClubs.css';
 
 /** A player in many clubs sees the first five. */
 const linesShown = 5;
@@ -36,7 +37,7 @@ export default function YourClubPlaces({
     return null;
   }
   return (
-    <div data-testid="your-clubs">
+    <div className="your-clubs" data-testid="your-clubs">
       <h2 className="your-clubs__heading" id="your-clubs-heading">
         Your clubs
       </h2>

@@ -16,6 +16,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, MockAuthProvider } from '@/test/utils';
 import { server } from '@/test/msw/server';
 import LeaderboardsPage from '../LeaderboardsPage';
+import { turnReply, winners } from './leaderboardTurn';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const userId = 'user-abc';
@@ -25,15 +26,7 @@ const winsPath = `${base}/api/v1/leaderboards/boards/horseWins`;
 
 const emptySummary = { userId, userName: 'Tester', rankings: [], bestRankings: [] };
 
-const board = (entries: unknown[]) => ({
-  success: true,
-  data: {
-    entries,
-    currentPage: 1,
-    totalPages: entries.length > 0 ? 1 : 0,
-    totalEntries: entries.length,
-  },
-});
+const board = (entries: { rank: number }[]) => turnReply(entries);
 
 const moonflower = {
   rank: 1,
@@ -68,12 +61,10 @@ describe('LeaderboardsPage — win percentage board (Equoria-xxdqh)', () => {
 
     renderPage('horse-win-rate');
 
-    const table = await screen.findByRole('region', { name: /leaderboard table/i });
-    const row = await within(table).findByTestId('leaderboard-entry');
+    const [row] = await winners();
     expect(row).toHaveTextContent('Moonflower');
     expect(row).toHaveTextContent('62.5%');
-    expect(row).toHaveTextContent('Wins: 75');
-    expect(row).toHaveTextContent('Shows: 120');
+    expect(row).toHaveTextContent('75 wins from 120 shows');
   });
 
   it('says no horse has entered 100 shows yet only after a successful empty response', async () => {
@@ -99,11 +90,11 @@ describe('LeaderboardsPage — win percentage board (Equoria-xxdqh)', () => {
     const user = userEvent.setup();
     renderPage('horse-win-rate');
 
-    const alert = await screen.findByRole('alert');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.queryByText('No horse has entered 100 shows yet')).not.toBeInTheDocument();
     expect(screen.queryByText(/board boom/)).not.toBeInTheDocument();
 
-    await user.click(within(alert).getByRole('button', { name: /retry/i }));
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
 
     expect(await screen.findByText('Moonflower')).toBeInTheDocument();
     expect(calls).toBeGreaterThanOrEqual(2);
@@ -123,7 +114,7 @@ describe('LeaderboardsPage — win percentage board (Equoria-xxdqh)', () => {
 
     await screen.findByText('Moonflower');
     expect(screen.getByRole('group', { name: /time period filter/i })).toBeInTheDocument();
-    await user.click(screen.getByTestId('period-monthly'));
+    await user.click(screen.getByRole('button', { name: 'Monthly' }));
 
     await screen.findByText('Moonflower');
     expect(periods[0]).toBe('overall');
@@ -132,7 +123,7 @@ describe('LeaderboardsPage — win percentage board (Equoria-xxdqh)', () => {
 });
 
 describe('LeaderboardsPage — number of wins board (Equoria-xxdqh)', () => {
-  it('has its own Wins tab and renders the real win count', async () => {
+  it('has its own Wins plate and renders the real win count', async () => {
     server.use(
       http.get(winsPath, () =>
         HttpResponse.json(
@@ -149,11 +140,12 @@ describe('LeaderboardsPage — number of wins board (Equoria-xxdqh)', () => {
 
     renderPage('horse-wins');
 
-    expect(screen.getByTestId('category-horse-wins')).toHaveAttribute('aria-selected', 'true');
-    const row = await screen.findByTestId('leaderboard-entry');
+    expect(screen.getByRole('tab', { name: 'Horses' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('button', { name: 'Wins' })).toHaveAttribute('aria-pressed', 'true');
+    const [row] = await winners();
     expect(row).toHaveTextContent('Moonflower');
-    expect(row).toHaveTextContent('75');
-    expect(row).toHaveTextContent('Shows: 120');
+    expect(row).toHaveTextContent('75 wins');
+    expect(row).toHaveTextContent('from 120 shows');
   });
 
   it('says no horse has won a show yet after a successful empty response', async () => {

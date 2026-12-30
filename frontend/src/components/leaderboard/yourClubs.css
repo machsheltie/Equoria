@@ -1,0 +1,30 @@
+/*
+ * "Your clubs" under the winners of the club board (Equoria-yaagy.5): the wood and lettering of
+ * the rosettes' rail. Long club names wrap between words.
+ */
+
+.your-clubs {
+  padding: 8px 12px;
+  border: 1px solid var(--standings-wood-edge);
+  border-radius: 6px;
+  background: var(--standings-grain), var(--standings-rail);
+  background-blend-mode: multiply;
+  box-shadow: 0 8px 14px var(--standings-shadow-small);
+}
+
+.your-clubs__heading {
+  margin: 0 0 4px;
+  color: var(--gold-bright);
+  font: 400 1.5rem/1.05 var(--font-accent);
+  text-align: center;
+}
+
+.your-club-places {
+  margin: 0;
+  padding: 0;
+  color: var(--standings-cream);
+  font: 600 0.875rem/1.5 var(--font-body);
+  list-style: none;
+  overflow-wrap: break-word;
+  text-align: center;
+}
