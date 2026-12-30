@@ -124,7 +124,8 @@ export function describeDayToPayWalks(lives, { seeds, mix, settleWeeks }) {
             `${after} shown, not ${earliest} to ${latest}`,
           );
           furthest = after;
-          kept ??= gameDayIndex(new Date(Math.min(...owed)));
+          // A payment may have left only later weeks owed: the day counts from the oldest of them.
+          kept = Math.max(kept ?? -Infinity, gameDayIndex(new Date(Math.min(...owed))));
           if (
             given &&
             standsBefore !== null &&
@@ -188,12 +189,13 @@ export function describeDayToPayWalks(lives, { seeds, mix, settleWeeks }) {
             undoneGiven.push(givenOn);
           }
         };
+        // A press with nothing to pay for is refused, and changes nothing.
+        const nothingDue = error => {
+          if (error.status !== 409) {
+            throw error;
+          }
+        };
         const payAll = async instant => {
-          const nothingDue = error => {
-            if (error.status !== 409) {
-              throw error;
-            }
-          };
           await step(
             'paid in full',
             instant,
@@ -218,7 +220,8 @@ export function describeDayToPayWalks(lives, { seeds, mix, settleWeeks }) {
           await step(
             'the press of last week is through',
             time(week, 0, 0, 6),
-            () => withCoins(5000, () => kind.pay(player.id, staff.id, lastSecond)),
+            () =>
+              withCoins(5000, () => kind.pay(player.id, staff.id, lastSecond).catch(nothingDue)),
             day => same(later(day, saturday(week + 1))),
           );
         };
