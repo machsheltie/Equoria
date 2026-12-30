@@ -13,8 +13,10 @@
   }
 
   /* Allow stacked footer button labels to wrap at 320px with 200% text rather
-     than overflowing their button box while keeping the 44px touch target. */
-  .game-dialog-footer > button {
+     than overflowing their button box while keeping the 44px touch target.
+     Descendant selector also covers buttons wrapped in a container div
+     (e.g. RoleChangeDialog). */
+  .game-dialog-footer button {
     height: auto;
     min-height: 2.75rem;
     white-space: normal;
@@ -24,16 +26,43 @@
 
 /*
  * At 320px with 200% text (10em viewport), 1.5rem dialog padding eats 96px of
- * width. Cap horizontal padding to the fixed token while leaving computer
- * (85em), 390px phone (24.4em), and 320px normal text (20em) untouched.
+ * width and height, and tall bodies push the Cancel button below the 640px fold.
+ * Cap panel padding, constrain the panel inside the viewport with a scrollable
+ * body, and use word-level break-word (never overflow-wrap: anywhere, which
+ * collapses flex-row labels to 1ch columns). Leaves computer (85em), 390px
+ * phone (24.4em), and 320px normal text (20em) untouched.
  */
 @media (max-width: 18em) {
-  .game-dialog-panel {
-    padding-inline: var(--space-4);
-    overflow-wrap: anywhere;
+  .game-dialog-panel.game-dialog-panel {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - var(--space-4));
+    max-height: calc(100dvh - var(--space-4));
+    overflow-y: auto;
+    padding: var(--space-3) var(--space-4);
+    overflow-wrap: break-word;
+  }
+
+  .game-dialog-panel .game-dialog-header {
+    flex-shrink: 0;
+    padding-bottom: var(--space-2);
+  }
+
+  .game-dialog-panel .game-dialog-body {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .game-dialog-panel .game-dialog-footer {
+    flex-shrink: 0;
+    padding-top: var(--space-2);
   }
 
   .game-dialog-panel h2 {
     padding-right: 2rem;
+  }
+
+  .game-dialog-panel .staff-level {
+    flex-wrap: wrap;
   }
 }

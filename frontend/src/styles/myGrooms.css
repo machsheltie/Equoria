@@ -23,7 +23,7 @@
 }
 
 .grooms-page {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* Grid children may shrink below intrinsic content width so long values never push tracks wider. */
@@ -39,7 +39,7 @@
 
 .my-grooms__summary-row > div:first-child {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .my-grooms__warning > div {
@@ -50,7 +50,7 @@
 .my-grooms__warning p {
   min-width: 0;
   flex: 1 1 8rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* Filters: two columns side-by-side on wider viewports, full-width stacked on narrow/zoomed ones. */
@@ -61,11 +61,11 @@
 }
 
 .my-grooms__card {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .my-grooms__card h3 {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .my-grooms__badges {
@@ -75,7 +75,7 @@
 .my-grooms__badges > span {
   max-width: 100%;
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .my-grooms__badges .staff-level {
@@ -91,7 +91,7 @@
 .my-grooms__details > div > * {
   min-width: 0;
   max-width: 100%;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .my-grooms__details .space-y-1 > div:first-child {
@@ -109,7 +109,7 @@
 .my-grooms__card button[aria-expanded] {
   gap: var(--space-2);
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .my-grooms__card [data-testid='personality-display'] > div {
@@ -119,12 +119,20 @@
 .my-grooms__card [data-testid='personality-display'] > div > div {
   min-width: 0;
   flex: 1 1 8rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
-.my-grooms__card [data-testid^='groom-detail-panel-'] li > div:first-child {
+.my-grooms__card [data-testid^='groom-detail-panel-'] li > div:first-child,
+.my-grooms__card [data-testid='groom-discovery-panel'] > div:first-child,
+.my-grooms__card [data-testid='groom-discovery-panel'] li {
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-2);
+}
+
+.my-grooms__card [data-testid='groom-discovery-panel'] > div:first-child > *,
+.my-grooms__card [data-testid='groom-discovery-panel'] li > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Current assignment rows wrap and never push the unassign button past the edge. */
@@ -135,7 +143,7 @@
 
 .my-grooms__assignment > div:first-child {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* Card-level primary and release actions wrap cleanly when text is doubled; min-height matches h-11. */
@@ -144,7 +152,7 @@
   min-height: 2.75rem;
   white-space: normal;
   text-align: center;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* Portaled horse-picker dialog options wrap cleanly for long horse names. */
@@ -153,7 +161,7 @@
   min-height: 2.75rem;
   white-space: normal;
   text-align: left;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /*

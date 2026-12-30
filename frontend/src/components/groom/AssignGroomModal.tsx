@@ -219,11 +219,11 @@ const AssignGroomModal: React.FC<AssignGroomModalProps> = ({
                         checked={selectedGroomId === groom.id}
                         onChange={() => setSelectedGroomId(groom.id)}
                         disabled={groom.availableSlots === 0}
-                        className="mt-1 mr-3"
+                        className="mt-1 mr-3 shrink-0"
                         aria-label={`${groom.name} - ${staffLevelPhrase(groom.starLevel)} - ${groom.availableSlots} ${groom.availableSlots === 1 ? 'slot' : 'slots'} available`}
                       />
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between mb-2">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-2">
                           <h4 className="font-semibold text-role-primary">{groom.name}</h4>
                           <div className="flex items-center gap-2">
                             <span className="text-sm text-role-secondary">

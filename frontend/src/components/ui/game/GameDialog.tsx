@@ -176,14 +176,14 @@ GameDialogContent.displayName = 'GameDialogContent';
  * Use between GameDialogHeader and GameDialogFooter.
  */
 const GameDialogBody = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn('overflow-y-auto max-h-[60vh] py-2', className)} {...props} />
+  <div className={cn('game-dialog-body overflow-y-auto max-h-[60vh] py-2', className)} {...props} />
 );
 GameDialogBody.displayName = 'GameDialogBody';
 
 const GameDialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <DialogHeader
     className={cn(
-      'flex flex-col space-y-1.5 pb-4 border-b border-[var(--dialog-header-border)]',
+      'game-dialog-header flex flex-col space-y-1.5 pb-4 border-b border-[var(--dialog-header-border)]',
       className
     )}
     {...props}

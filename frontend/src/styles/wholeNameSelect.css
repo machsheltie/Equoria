@@ -35,8 +35,12 @@
   font-size: 0.875rem;
   line-height: 1.25rem;
   color: var(--text-primary);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   pointer-events: none;
+}
+
+.whole-name-select > select:disabled + .whole-name-select__label {
+  opacity: 0.4;
 }
 
 /*

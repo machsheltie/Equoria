@@ -18,10 +18,13 @@ export interface WholeNameSelectProps extends SelectProps {
 }
 
 const WholeNameSelect = React.forwardRef<HTMLSelectElement, WholeNameSelectProps>(
-  ({ options, value, className, wrapperClassName, style, ...props }, ref) => {
+  ({ options, value, placeholder, className, wrapperClassName, style, ...props }, ref) => {
     const selectedValue = value !== undefined && value !== null ? String(value) : '';
     const selectedLabel =
-      (options.find((option) => option.value === selectedValue) ?? options[0])?.label ?? '';
+      options.find((option) => option.value === selectedValue)?.label ??
+      placeholder ??
+      options[0]?.label ??
+      '';
 
     return (
       <div className={cn('whole-name-select', wrapperClassName)}>
@@ -29,6 +32,7 @@ const WholeNameSelect = React.forwardRef<HTMLSelectElement, WholeNameSelectProps
           ref={ref}
           {...props}
           value={value}
+          placeholder={placeholder}
           options={options}
           className={className}
           style={{
