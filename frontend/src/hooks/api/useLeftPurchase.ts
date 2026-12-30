@@ -65,10 +65,11 @@ export function useLeftPurchase(
     report.current = onPurchased;
   }, [onPurchased]);
 
+  // Another horse in the ring, or the page opened just now: whatever is still running was
+  // pressed in a panel that is gone, also when its horse is the one in the ring again.
   useEffect(() => {
     for (const each of client.getMutationCache().findAll({ status: 'pending' })) {
-      const horseId = horseBought(each);
-      if (horseId !== undefined && horseId !== inRing) left.current.add(each);
+      if (horseBought(each) !== undefined) left.current.add(each);
     }
   }, [client, inRing]);
 

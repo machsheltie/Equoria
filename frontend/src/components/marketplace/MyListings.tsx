@@ -13,6 +13,8 @@ const factsOf = ({ breed, age, sex }: SaleListing) =>
 export function MyListings() {
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<SaleListing>();
+  /** Refused after Edit listing was shut: said here until the next horse is edited. */
+  const [leftRefusal, setLeftRefusal] = useState<string>();
   const list = useRef<HTMLUListElement>(null);
   const none = useRef<HTMLParagraphElement>(null);
   const { data, isError, error, failureReason, isPlaceholderData } = useSaleListings(page);
@@ -40,6 +42,11 @@ export function MyListings() {
   return (
     <>
       {troubleWords}
+      {leftRefusal && (
+        <p className="catalog-book__trouble" role="alert">
+          {leftRefusal}
+        </p>
+      )}
       {data.data.length === 0 ? (
         <p ref={none} className="sale-records__none" tabIndex={-1}>
           You have no active listings.
@@ -71,7 +78,10 @@ export function MyListings() {
                 type="button"
                 className="sale-record__edit"
                 aria-label={`Edit ${listing.name}`}
-                onClick={() => setEditing(listing)}
+                onClick={() => {
+                  setLeftRefusal(undefined);
+                  setEditing(listing);
+                }}
               >
                 Edit
               </button>
@@ -89,7 +99,12 @@ export function MyListings() {
         />
       )}
       {editing && (
-        <EditListing key={editing.id} listing={editing} onClose={() => setEditing(undefined)} />
+        <EditListing
+          key={editing.id}
+          listing={editing}
+          onClose={() => setEditing(undefined)}
+          onLeftRefusal={setLeftRefusal}
+        />
       )}
     </>
   );

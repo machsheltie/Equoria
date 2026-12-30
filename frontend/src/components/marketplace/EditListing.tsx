@@ -2,9 +2,10 @@
  * "Edit listing" (Equoria-aqxv4.6, Q-DESK-1251 A): the sale price, the stud fee, Public or
  * Private, Take off sale, End stud listing. Each change is a request of its own, and when
  * one fails the window stays and says how each went. When all went well it closes: the
- * change is in the list (owner ruling q173).
+ * change is in the list (owner ruling q173). Shut before the answer, it leaves what was
+ * refused to My listings.
  */
-import { useId, useState, type FormEvent, type MouseEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { currentPriceOf } from '@/hooks/api/useMarketplace';
 import {
@@ -87,7 +88,7 @@ function failedWords(name: string, change: ListingChange, error: unknown): strin
       const now = currentPriceOf(error);
       return now === undefined
         ? `${notSavedWords('The sale price', error)} ${actionMessageFor(error, changeSalePriceRefused)}`
-        : `The sale price was not saved. It had already changed to ${inEq(now)}. Press Save changes to set yours.`;
+        : `The sale price was not saved. It had already changed to ${inEq(now)}.`;
     }
     case 'offSale':
       return actionMessageFor(error, delistHorseRefused);
@@ -98,12 +99,20 @@ function failedWords(name: string, change: ListingChange, error: unknown): strin
   }
 }
 
+/** That the horse is gone is said once, however many changes it stopped. */
+function onceGone(outcomes: ListingOutcome[]): ListingOutcome[] {
+  const goneAt = outcomes.findIndex(isNoLongerTheirs);
+  return outcomes.filter((each, at) => at === goneAt || !isNoLongerTheirs(each));
+}
+
 interface EditListingProps {
   listing: SaleListing;
   onClose: () => void;
+  /** What was refused after this window was shut. */
+  onLeftRefusal: (words: string) => void;
 }
 
-export function EditListing({ listing, onClose }: EditListingProps) {
+export function EditListing({ listing, onClose, onLeftRefusal }: EditListingProps) {
   const { id, name, age, sex } = listing;
   const modeId = useId();
   const client = useQueryClient();
@@ -119,10 +128,14 @@ export function EditListing({ listing, onClose }: EditListingProps) {
   const canStand =
     isMaleHorseSex(sex) && age !== null && age >= minBreedingAge && age <= maxBreedingAge;
   const isBusy = save.isPending || undefined;
-  const goneAt = outcomes.findIndex(isNoLongerTheirs);
-  const isGone = goneAt >= 0;
-  /** That the horse is gone is said once, however many changes it stopped. */
-  const told = outcomes.filter((each, at) => at === goneAt || !isNoLongerTheirs(each));
+  const isGone = outcomes.some(isNoLongerTheirs);
+  const isShut = useRef(false);
+  useEffect(() => {
+    isShut.current = false;
+    return () => {
+      isShut.current = true;
+    };
+  }, []);
   const press = useFreshPress(JSON.stringify(terms));
   const send = (kind: 'offSale' | 'offStud') => (event: MouseEvent) => {
     if (press.isFresh(event)) change([{ kind }]);
@@ -133,15 +146,22 @@ export function EditListing({ listing, onClose }: EditListingProps) {
     if (client.isMutating({ mutationKey: saleListingKeys.change(id) }) > 0) return;
     setProblem(undefined);
     setOutcomes([]);
-    save.mutate(changes, {
-      onSuccess: (done) => {
-        if (done.every(({ error }) => !error)) {
-          onClose();
-          return;
-        }
-        setTerms((before) => done.reduce((now, each) => termsAfter(now, mode, each), before));
-        setOutcomes(done);
-      },
+    // Its promise, not mutate's own callbacks, which say nothing once the window is shut. It
+    // never fails: each change says how it went.
+    void save.mutateAsync(changes).then((done) => {
+      const refused = onceGone(done).filter(({ error }) => error);
+      if (isShut.current) {
+        if (refused.length === 0) return;
+        const why = refused.map(({ change: each, error }) => failedWords(name, each, error));
+        onLeftRefusal(`Not every change to ${name} was made. ${why.join(' ')}`);
+        return;
+      }
+      if (refused.length === 0) {
+        onClose();
+        return;
+      }
+      setTerms((before) => done.reduce((now, each) => termsAfter(now, mode, each), before));
+      setOutcomes(done);
     });
   };
 
@@ -264,9 +284,10 @@ export function EditListing({ listing, onClose }: EditListingProps) {
         )}
         <div role="alert">
           {problem && <p className="ring-panel__trouble">{problem}</p>}
-          {told.map(({ change: each, error }) => (
+          {onceGone(outcomes).map(({ change: each, error }) => (
             <p key={each.kind} className={error ? 'ring-panel__trouble' : 'ring-panel__facts'}>
               {error ? failedWords(name, each, error) : savedWords(each)}
+              {currentPriceOf(error) !== undefined && ' Press Save changes to set yours.'}
             </p>
           ))}
         </div>
