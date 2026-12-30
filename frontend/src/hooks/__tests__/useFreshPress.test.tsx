@@ -1,0 +1,257 @@
+/**
+ * The terms a press began with hold until that same press ends (Equoria-gt5pt), whatever
+ * other keys, pointers or fingers do meanwhile, and a press of its own still buys.
+ *
+ * A real button with the real hook. Each helper sends the events in the order a browser
+ * sends them. The clock the hook reads is moved by hand.
+ */
+
+import React from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useFreshPress } from '@/hooks/useFreshPress';
+
+const Buy: React.FC<{ price: string; bought: string[] }> = ({ price, bought }) => {
+  const press = useFreshPress(price);
+  return (
+    <button
+      type="button"
+      {...press.watch}
+      onClick={(event) => {
+        if (press.isFresh(event)) bought.push(price);
+      }}
+    >
+      Buy
+    </button>
+  );
+};
+
+let bought: string[];
+let drawn: ReturnType<typeof render>;
+const button = () => screen.getByRole('button', { name: 'Buy' });
+const wait = () => act(() => void vi.advanceTimersByTime(600));
+
+/** Another price comes in, and stands long enough to be read. */
+function newPrice() {
+  drawn.rerender(<Buy price="3600" bought={bought} />);
+  wait();
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['performance'] });
+  bought = [];
+  drawn = render(<Buy price="3250" bought={bought} />);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const mouse = { pointerId: 1, pointerType: 'mouse' };
+const finger = (pointerId: number) => ({ pointerId, pointerType: 'touch' });
+/** The click of a pointer's press. */
+const clickOf = (pointerType: string, detail = 1) =>
+  fireEvent.click(button(), { detail, pointerType });
+
+function mouseDown() {
+  fireEvent.pointerDown(button(), mouse);
+  fireEvent.mouseDown(button());
+}
+function mouseUp() {
+  fireEvent.pointerUp(button(), mouse);
+  fireEvent.mouseUp(button());
+  clickOf('mouse');
+}
+function mouseClick() {
+  mouseDown();
+  mouseUp();
+}
+const fingerDown = (id: number) => fireEvent.pointerDown(button(), finger(id));
+/** Only the first finger on the glass gets the mouse events and the click. */
+function fingerUp(id: number) {
+  fireEvent.pointerUp(button(), finger(id));
+  fireEvent.mouseDown(button());
+  fireEvent.mouseUp(button());
+  clickOf('touch');
+}
+const otherFingerUp = (id: number) => fireEvent.pointerUp(button(), finger(id));
+function tap(id: number) {
+  fingerDown(id);
+  fingerUp(id);
+}
+function enterDown(repeat = false) {
+  if (fireEvent.keyDown(button(), { key: 'Enter', repeat })) fireEvent.click(button());
+}
+function enter() {
+  enterDown();
+  fireEvent.keyUp(button(), { key: 'Enter' });
+}
+const spaceDown = () => fireEvent.keyDown(button(), { key: ' ' });
+function spaceUp() {
+  fireEvent.keyUp(button(), { key: ' ' });
+  fireEvent.click(button());
+}
+function space() {
+  spaceDown();
+  spaceUp();
+}
+/** A screen reader's or voice control's: a click with no press before it. */
+const assistive = () => fireEvent.click(button());
+function shift() {
+  fireEvent.keyDown(button(), { key: 'Shift' });
+  fireEvent.keyUp(button(), { key: 'Shift' });
+}
+
+describe('a press begun at the old price', () => {
+  it.each<[string, () => void, () => void, () => void]>([
+    ['a mouse press, Shift pressed while it is held', mouseDown, shift, mouseUp],
+    [
+      'a mouse press, Tab and an arrow while it is held',
+      mouseDown,
+      () => {
+        fireEvent.keyDown(button(), { key: 'Tab' });
+        fireEvent.keyDown(button(), { key: 'ArrowDown' });
+      },
+      mouseUp,
+    ],
+    ['a finger, Shift pressed while it is down', () => fingerDown(2), shift, () => fingerUp(2)],
+    ['a held Space, Shift pressed during it', spaceDown, shift, spaceUp],
+    [
+      'a mouse press, the right button pressed during it',
+      mouseDown,
+      () => fireEvent.mouseDown(button(), { button: 2 }),
+      mouseUp,
+    ],
+    [
+      'a finger, a second finger put down and taken up',
+      () => fingerDown(2),
+      () => {
+        fingerDown(3);
+        otherFingerUp(3);
+      },
+      () => fingerUp(2),
+    ],
+    [
+      'a finger, a second finger that scrolls instead',
+      () => fingerDown(2),
+      () => {
+        fingerDown(3);
+        fireEvent.pointerCancel(button(), finger(3));
+      },
+      () => fingerUp(2),
+    ],
+    [
+      'a mouse press, the window left and returned to before the release',
+      mouseDown,
+      () => {
+        fireEvent.blur(window);
+        fireEvent.focus(window);
+      },
+      mouseUp,
+    ],
+    [
+      'a mouse press whose click counts no clicks',
+      mouseDown,
+      () => {},
+      () => {
+        fireEvent.pointerUp(button(), mouse);
+        clickOf('mouse', 0);
+      },
+    ],
+  ])('buys nothing when it ends: %s', (_what, begin, meanwhile, end) => {
+    begin();
+    newPrice();
+    meanwhile();
+    end();
+    expect(bought).toEqual([]);
+  });
+
+  // The press made in between was made for the new price, so it buys, once.
+  it.each<[string, () => void, () => void, () => void]>([
+    ['a mouse press, Enter pressed during it', mouseDown, enter, mouseUp],
+    ['a mouse press, Space pressed during it', mouseDown, space, mouseUp],
+    ['a mouse press, a screen reader presses during it', mouseDown, assistive, mouseUp],
+    ['a held Space, a mouse click during it', spaceDown, mouseClick, spaceUp],
+    ['a held Space, a finger tap during it', spaceDown, () => tap(2), spaceUp],
+    ['a finger, Enter pressed while it is down', () => fingerDown(2), enter, () => fingerUp(2)],
+    ['a held Enter, a mouse click during it', enterDown, mouseClick, () => enterDown(true)],
+  ])('lets only the other press buy: %s', (what, begin, between, end) => {
+    begin();
+    // The held Enter has bought at the old price as it went down.
+    const before = what.startsWith('a held Enter') ? ['3250'] : [];
+    newPrice();
+    between();
+    end();
+    expect(bought).toEqual([...before, '3600']);
+  });
+});
+
+describe('a press of its own, after one that never ended in a click', () => {
+  const leftBehind: [string, () => void][] = [
+    ['a mouse press released off the button', mouseDown],
+    [
+      'a finger that slid off before it was lifted',
+      () => {
+        fingerDown(2);
+        otherFingerUp(2);
+      },
+    ],
+    [
+      'a cancelled pointer',
+      () => {
+        fingerDown(2);
+        fireEvent.pointerCancel(button(), finger(2));
+      },
+    ],
+    [
+      'a mouse press cut off by the window losing focus',
+      () => {
+        mouseDown();
+        fireEvent.blur(window);
+      },
+    ],
+    [
+      'a Space press cut off by the window losing focus',
+      () => {
+        spaceDown();
+        fireEvent.blur(window);
+      },
+    ],
+  ];
+  const real: [string, () => void][] = [
+    ['the mouse', mouseClick],
+    ['a finger', () => tap(5)],
+    ['Enter', enter],
+    ['Space', space],
+    ['assistive technology', assistive],
+  ];
+
+  it.each(
+    leftBehind.flatMap(([left, leave]) =>
+      real.map(([by, make]): [string, string, () => void, () => void] => [by, left, leave, make])
+    )
+  )('buys, by %s after %s', (_by, _left, leave, make) => {
+    leave();
+    newPrice();
+    make();
+    expect(bought).toEqual(['3600']);
+  });
+
+  // Safari on a Mac can leave the pointerdown out after a list was used.
+  it('buys, by a mousedown without a pointerdown after a release off the button', () => {
+    mouseDown();
+    newPrice();
+    fireEvent.mouseDown(button());
+    mouseUp();
+    expect(bought).toEqual(['3600']);
+  });
+
+  it('buys, by assistive technology after a Space release that no click followed', async () => {
+    spaceDown();
+    fireEvent.keyUp(button(), { key: ' ' });
+    await act(() => new Promise<void>((done) => setTimeout(done)));
+    newPrice();
+    assistive();
+    expect(bought).toEqual(['3600']);
+  });
+});

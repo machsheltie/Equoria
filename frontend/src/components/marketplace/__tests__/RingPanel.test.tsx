@@ -302,6 +302,21 @@ describe('buying', () => {
     }
   );
 
+  it('buys nothing by a held press that another key was pressed during', async () => {
+    const sent = answerBuying(serverSays.priceIs3600);
+    await openRing([beauty]);
+    const button = buyButton();
+    fireEvent.click(button);
+    fireEvent.pointerDown(button);
+    await waitFor(() => expect(button).toHaveTextContent('Buy for 3,600 EQ'));
+    await lookFirst();
+    fireEvent.keyDown(button, { key: 'Shift' });
+    fireEvent.pointerUp(button);
+    fireEvent.click(button, { detail: 1 });
+    await act(() => delay(60));
+    expect(sent).toHaveLength(1);
+  });
+
   it.each([
     ['sold before the press', serverSays.sold],
     ['sold in the same moment', serverSays.soldThatMoment],

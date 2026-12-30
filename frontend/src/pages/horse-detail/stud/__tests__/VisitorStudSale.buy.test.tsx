@@ -231,6 +231,22 @@ describe('Buy on another player’s horse page', () => {
     expect(sent).toEqual([]);
   });
 
+  it('a key pressed while the button is held does not remake the press', async () => {
+    const client = open();
+    const button = await buyButton();
+    fireEvent.pointerDown(button);
+    stable.salePrice = 3600;
+    await readVisitAgain(client);
+    const now = await buyButton('3,600');
+    await readTheTerms();
+    fireEvent.keyDown(now, { key: 'Shift' });
+    fireEvent.keyUp(now, { key: 'Shift' });
+    fireEvent.pointerUp(now);
+    fireEvent.click(now, { detail: 1 });
+    await sends();
+    expect(sent).toEqual([]);
+  });
+
   it('a press begun before the color changed, a double click and a held key buy nothing', async () => {
     const client = open();
     const button = await buyButton();
@@ -299,6 +315,50 @@ describe('Buy on another player’s horse page', () => {
     await readVisitAgain(client);
     expect(await buyButton('5,000')).toBeEnabled();
     expect(screen.queryByText(words.notForSale)).not.toBeInTheDocument();
+  });
+
+  it('brings Buy back when the horse is listed again at the same price', async () => {
+    open();
+    const button = await buyButton();
+    stable = { ...stable, forSale: false, salePrice: 0 };
+    const release = hold('visit');
+    fireEvent.click(button);
+    await screen.findByText(words.notForSale);
+    expect(anyBuy()).not.toBeInTheDocument();
+
+    // Listed again before the page has read the horse: that read shows what the last one did.
+    stable = { ...listed };
+    release();
+    expect(await buyButton()).toBeEnabled();
+    expect(screen.queryByText(words.notForSale)).not.toBeInTheDocument();
+  });
+
+  it('does not take a read that was on its way before the refusal for a newer one', async () => {
+    const client = open();
+    const button = await buyButton();
+    // Each read answers with the horse as it was when it was asked.
+    const answers: (() => void)[] = [];
+    server.use(
+      http.get(`${base}/api/v1/horses/:id/visit`, async () => {
+        const asked = { ...stable, isOwn: false };
+        await new Promise<void>((resolve) => answers.push(resolve));
+        return HttpResponse.json({ success: true, data: asked });
+      })
+    );
+    act(() => void client.invalidateQueries({ queryKey: ['horses', 99, 'visit'] }));
+    await waitFor(() => expect(answers).toHaveLength(1));
+    stable = { ...stable, forSale: false, salePrice: 0 };
+    fireEvent.click(button);
+    await screen.findByText(words.notForSale);
+    await waitFor(() => expect(answers).toHaveLength(2));
+
+    answers[0]();
+    await sends();
+    expect(screen.getByRole('alert')).toHaveTextContent(words.notForSale);
+    expect(anyBuy()).not.toBeInTheDocument();
+    answers[1]();
+    await waitFor(() => expect(screen.getByText('Not Listed')).toBeInTheDocument());
+    expect(anyBuy()).not.toBeInTheDocument();
   });
 
   it('says why Buy went when a refusal without a reason turns out to be a sale', async () => {
