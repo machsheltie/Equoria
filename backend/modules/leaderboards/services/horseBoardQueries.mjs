@@ -73,16 +73,10 @@ const lifetimeRecords = (only, few) => {
     LEFT JOIN (${firstPlaces(() => empty)}) w ON w."subjectId" = e."subjectId"`;
 };
 
-// Added up, not joined: a join of a month's two lists can go through one for each horse.
 const monthRecords = (only, month) => sql`
-  SELECT "subjectId", SUM("wins")::int AS "wins", SUM("shows")::int AS "shows"
-  FROM (
-    SELECT s."subjectId", 0 AS "wins", s."value" AS "shows"
-    FROM (${monthTotals(only, month, 'shows', winPercentageMinShows)}) s
-    UNION ALL
-    SELECT w."subjectId", w."value", 0 FROM (${monthTotals(only, month, 'wins')}) w
-  ) r
-  GROUP BY "subjectId" HAVING SUM("shows") > 0`;
+  SELECT s."subjectId", COALESCE(w."value", 0) AS "wins", s."value" AS "shows"
+  FROM (${monthTotals(only, month, 'shows', winPercentageMinShows)}) s
+  LEFT JOIN (${monthTotals(() => empty, month, 'wins')}) w ON w."subjectId" = s."subjectId"`;
 
 /** The settled shows of one horse, for a board that ranks wins. */
 const showsOf = (horse, { period, month, discipline }) => {
