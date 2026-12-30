@@ -65,6 +65,7 @@ import logger from '../../../utils/logger.mjs';
 import {
   entryRuleHorseSelect,
   evaluateEntryRules,
+  isLevelLimited,
   loadActiveAssignments,
   loadActiveDisciplineTypes,
   loadPrestigeRanks,
@@ -142,6 +143,35 @@ function showsWithRankRule(shows, rankRuleOf) {
       return [];
     }
   });
+}
+
+/**
+ * A horse's level for a show in next-actions (Equoria-ldebz). Only a
+ * level-limited Conformation Show with missing or incomplete conformation
+ * scores is skipped with a warning; ridden rows missing stats, shows missing
+ * level bounds, and unread conformationScores still fail loudly.
+ */
+function resolveHorseLevel(horseLevelForShow, show, horse) {
+  if (
+    show.showType !== 'conformation' ||
+    !isLevelLimited(show) ||
+    horse.conformationScores === undefined
+  ) {
+    return { ok: true, level: horseLevelForShow(show, horse) };
+  }
+  try {
+    return { ok: true, level: horseLevelForShow(show, horse) };
+  } catch (levelErr) {
+    logger.warn(
+      'nextActionsController: horse skipped for limited conformation show, incomplete conformation scores',
+      {
+        showId: show.id,
+        horseId: horse.id,
+        error: levelErr.message,
+      },
+    );
+    return { ok: false, level: null };
+  }
 }
 
 const isRested = (h, now) => !h.trainingCooldown || new Date(h.trainingCooldown) <= now;
@@ -364,10 +394,18 @@ export async function getNextActions(req, res, rules) {
       ]);
       const entered = new Set(entries.map(e => `${e.showId}:${e.horseId}`));
       for (const { show, rankNeeded, rankScope } of judged) {
-        const eligible = horses.find(
-          h =>
-            !isInBadHealth(h, now) &&
-            (show.showType !== 'conformation' || groomReady.has(h.id)) &&
+        const eligible = horses.find(h => {
+          if (isInBadHealth(h, now)) {
+            return false;
+          }
+          if (show.showType === 'conformation' && !groomReady.has(h.id)) {
+            return false;
+          }
+          const { ok, level } = resolveHorseLevel(horseLevelForShow, show, h);
+          if (!ok) {
+            return false;
+          }
+          return (
             evaluateEntryRules({
               show,
               horse: h,
@@ -376,12 +414,13 @@ export async function getNextActions(req, res, rules) {
               activeTypes: activeTypes.get(h.id),
               userId,
               groomReady: groomReady.has(h.id),
-              horseLevel: horseLevelForShow(show, h),
+              horseLevel: level,
               rankNeeded,
               ranksHeld: ranksHeldBy(h.id, rankScope),
               now,
-            }) === null,
-        );
+            }) === null
+          );
+        });
         if (eligible) {
           actions.push({
             type: 'compete',

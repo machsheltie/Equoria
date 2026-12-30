@@ -811,14 +811,14 @@ paths:
         and groom must both be owned by the authenticated user; the show must
         have `showType === 'conformation'`. Uses the regular-show entry
         transaction (Equoria-mwjst): the show's entryFee is debited into show
-        escrow and the entry records it as feePaid, the entry window and the
-        horse's XP-level bracket are enforced, all atomically. Returns 400 on
-        critical-health, validation failure, out-of-bracket level, or
-        non-conformation show; 402 when the entrant cannot afford the fee; 404
-        on horse-ownership failure (IDOR doctrine — indistinguishable from
-        not-found); 409 on duplicate entry or when the show is not open for
-        entries. There is no settle endpoint: the nightly show job settles a
-        conformation show once its closing date has passed.
+        escrow and the entry records it as feePaid, and the entry window and
+        the show's level range (judged on conformation scores) are enforced,
+        all atomically. Returns 400 on critical-health, validation failure,
+        out-of-range level, or non-conformation show; 402 when the entrant
+        cannot afford the fee; 404 on horse-ownership failure (IDOR doctrine —
+        indistinguishable from not-found); 409 on duplicate entry or when the
+        show is not open for entries. There is no settle endpoint: the nightly
+        show job settles a conformation show once its closing date has passed.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
