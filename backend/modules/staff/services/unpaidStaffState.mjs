@@ -63,13 +63,14 @@ async function furthestMarks(client, { tableName, userId, staff, readHires }) {
             newMark: moved ? recordedWeek(newValue) : null,
           };
         });
-      const metThisDebt = ({ timeBack: { appliedAt } }) =>
-        appliedAt >= debt.since && withPlayer(itsHires, userId, appliedAt);
+      const metThisPlayer = its.filter(({ timeBack }) =>
+        withPlayer(itsHires, userId, timeBack.appliedAt),
+      );
       const mark = furthestMark({
         ...debt,
         stored: payWeekOf(one.unpaidSince),
-        met: its.filter(metThisDebt),
-        older: its.filter(change => !metThisDebt(change)),
+        met: metThisPlayer.filter(({ timeBack }) => timeBack.appliedAt >= debt.since),
+        older: metThisPlayer.filter(({ timeBack }) => timeBack.appliedAt < debt.since),
       });
       return [one.id, new Date(mark)];
     }),

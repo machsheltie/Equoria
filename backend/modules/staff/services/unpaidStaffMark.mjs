@@ -3,14 +3,15 @@
  * happened (Equoria-ywieu.6). The mark on the row does not tell: undoing a time-back, or letting go
  * and hiring back, puts an older one there. No database access here: unpaidStaffState.mjs reads.
  *
- * ONE RULE. The mark begins at the owed week the player was told of first, and it never goes back.
+ * ONE RULE. The mark is counted from the owed week the player was told of first, and never goes back.
  *   - Time given back moves it on by the outage's whole weeks, when it lies after the outage began.
- *   - Undoing that frees those weeks: the player keeps them, but time given back later may stand in
- *     their place. A week of it uses a freed one up when it was over before that one was given, or
- *     is partly the same lost time. A week lost later cannot be what was corrected: it moves the
- *     mark, like any other.
- *   - A payment that leaves only later weeks owed: the oldest of them counts.
- *   - Letting go and hiring back is no part of it.
+ *   - Undoing that takes its weeks off the count, but the player keeps them: they are freed, and time
+ *     given back later may stand in their place. A week of it uses a freed one up when it was over
+ *     before that one was given, or is partly the same lost time. A week lost later cannot be what
+ *     was corrected: it moves the mark, like any other.
+ *   - A payment that leaves only later weeks owed: it counts from the oldest of them too, with what is
+ *     given back since, and the furthest count holds.
+ *   - Letting go and hiring back is no part of it, whatever mark that puts on the row.
  * So every week given back counts once: none is lost, whatever happens in between, and none is
  * counted twice.
  *
@@ -87,13 +88,15 @@ const weeksOver = ({ windowStart, windowEnd }) =>
 const replaceableUntil = ({ windowEnd, appliedAt }) =>
   new Date(Math.max(appliedAt, sameGameClockDaysLater(windowEnd, 7) - 1));
 
+const earliestFirst = weeks => [...weeks].sort((a, b) => a - b);
+
 /**
  * How far on the mark of one unpaid groom or rider ever was.
  *
  * @param {Debt & Object} params
  * @param {number} params.stored - the mark on the row
  * @param {MetTimeBack[]} params.met - those that met this debt, in the order they were given
- * @param {MetTimeBack[]} [params.older] - those that met an older debt, or another player's
+ * @param {MetTimeBack[]} [params.older] - those that met an older debt of this player
  * @returns {number}
  */
 export function furthestMark({
@@ -107,79 +110,88 @@ export function furthestMark({
 }) {
   // Day numbers, so that a week is always seven.
   const dayOf = week => gameDayIndex(new Date(week));
-  const began = first === null ? -Infinity : dayOf(first);
-  let mark = began;
-  // The weeks each time-back moved the mark on by, and those of undone ones. Each is kept as the
-  // moment it is replaceable until, also when another time-back uses it up.
-  const moved = new Map();
+  let mark = -Infinity;
+  // The weeks the count can start from: the one told of first, and the oldest a payment left. Each
+  // with how many weeks have been given back since and stand. The furthest of them is the count.
+  let starts = [];
+  const reaches = start => start.day + 7 * start.weeks;
+  const count = () => Math.max(...starts.map(reaches));
+  // The weeks the mark is ahead of the count by: undone, and nothing has taken their place. Each is
+  // kept as the moment it is replaceable until, also when another time-back uses it up.
   let freed = [];
-  const written = new Set();
-  const toCome = [];
 
-  /** It counts from `week` at least, whatever was undone. */
   const countFrom = week => {
-    const from = dayOf(week);
-    if (from > mark - 7 * freed.length) {
-      moved.clear();
-      mark = Math.max(mark, from);
-      freed = freed.slice(0, (mark - from) / 7);
+    const day = dayOf(week);
+    // One that does not reach further now never will: what is given from here on moves both.
+    starts = [...starts.filter(start => reaches(start) > day), { day, weeks: 0 }];
+    mark = Math.max(mark, day);
+    freed = freed.slice(0, (mark - count()) / 7);
+  };
+  const takeBack = (weeks, from) => {
+    for (const start of from) {
+      start.weeks -= weeks.length;
     }
+    const added = (mark - count()) / 7 - freed.length;
+    freed = earliestFirst([...freed, ...earliestFirst(weeks).slice(0, added)]);
   };
-  const free = weeks => {
-    freed = [...freed, ...weeks].sort((a, b) => a - b);
-  };
-  const laterOn = (at, happens) => {
-    toCome.push({ at, happens });
-    toCome.sort((a, b) => a.at - b.at);
-  };
-  const playUntil = instant => {
-    while (toCome.length > 0 && toCome[0].at <= instant) {
-      toCome.shift().happens();
-    }
-  };
-  /** The mark on the row counts too, unless a time-back wrote it: then its weeks have been counted. */
+  const written = new Set();
+  /** The mark on the row tells something only when it lies further on, and no time-back wrote it. */
   const believe = marked => {
-    if (marked !== null && !written.has(marked)) {
+    if (marked !== null && !written.has(marked) && dayOf(marked) > mark) {
       countFrom(marked);
     }
   };
+  /** @returns {() => void} undoes it */
   const give = ({ timeBack, oldMark, newMark }) => {
-    const { windowStart, reversedAt } = timeBack;
     believe(oldMark);
     written.add(newMark);
-    if (mark === -Infinity || startOfGameDayIndex(mark) <= windowStart) {
-      return;
+    if (mark === -Infinity || startOfGameDayIndex(mark) <= timeBack.windowStart) {
+      return () => {};
     }
-    const until = replaceableUntil(timeBack);
     const weeks = weeksOver(timeBack).map(over => {
       const inPlaceOf = freed.findIndex(week => over <= week);
       if (inPlaceOf >= 0) {
         return freed.splice(inPlaceOf, 1)[0];
       }
       mark += 7;
-      return until;
+      return replaceableUntil(timeBack);
     });
-    moved.set(timeBack, weeks);
-    if (reversedAt !== null) {
-      laterOn(reversedAt, () => free(moved.get(timeBack) ?? []));
+    const from = starts;
+    for (const start of from) {
+      start.weeks += weeks.length;
     }
+    return () => takeBack(weeks, from);
   };
 
-  paid.forEach(({ at, oldest: left }) => laterOn(at, () => countFrom(left)));
+  if (first !== null) {
+    countFrom(first);
+  }
+  const [beginning] = starts;
+  const events = paid.map(({ at, oldest: left }) => ({ at, happens: () => countFrom(left) }));
   // The debt began on the very week a time-back for an older one had moved the mark to: undoing that
   // one takes this mark back with it, so its weeks are freed too, as long as nothing has moved it.
   for (const { timeBack, newMark } of older) {
     const { reversedAt } = timeBack;
     if (newMark !== null && newMark === first && reversedAt !== null && reversedAt >= since) {
       const weeks = weeksOver(timeBack).map(() => replaceableUntil(timeBack));
-      laterOn(reversedAt, () => mark === began && freed.length === 0 && free(weeks));
+      const untouched = () => mark === beginning.day && freed.length === 0;
+      events.push({ at: reversedAt, happens: () => untouched() && takeBack(weeks, [beginning]) });
     }
   }
   for (const one of met) {
-    playUntil(one.timeBack.appliedAt);
-    give(one);
+    const { appliedAt, reversedAt } = one.timeBack;
+    let undo;
+    events.push({ at: appliedAt, happens: () => (undo = give(one)) });
+    if (reversedAt !== null) {
+      // After what it undoes, whatever clock dated the two.
+      events.push({ at: Math.max(appliedAt, reversedAt), happens: () => undo() });
+    }
   }
-  playUntil(Infinity);
+  // What happened at the same moment stays in the order above.
+  events.sort((a, b) => a.at - b.at);
+  for (const { happens } of events) {
+    happens();
+  }
   if (oldest !== null) {
     countFrom(oldest);
   }
