@@ -28,8 +28,8 @@ const places = () =>
 beforeAll(async () => {
   await client.$executeRaw`
     CREATE TEMP TABLE "storedAfterCase" ("id" int PRIMARY KEY, "updatedAt" timestamptz, "filler" text)`;
-  await client.$executeRaw`ALTER TABLE "storedAfterCase" ALTER COLUMN "filler" SET STORAGE PLAIN`;
-  // Four rows fill a page, so the fifth starts the second one.
+  // Four rows fill a page, so the fifth starts the second one. Each is short of the size at
+  // which Postgres would compress it.
   for (let id = lower; id <= higher; id += 1) {
     await client.$executeRaw`INSERT INTO "storedAfterCase" VALUES (${id}, now(), repeat('x', 1900))`;
   }
