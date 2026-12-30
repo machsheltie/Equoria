@@ -170,7 +170,13 @@
 }
 
 .settings-account__code-setting {
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+
+.settings-account__code-setting > :first-child {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
 }
 
 .settings-account__code-status {
@@ -202,8 +208,25 @@
 
 .settings-form__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   padding-block-start: 0.25rem;
+}
+
+/* Allow long button labels in settings panels to wrap at 200% text without
+   altering the shared Button component (Equoria-kzp5o). */
+.settings-panel .settings-panel__action {
+  max-inline-size: 100%;
+  block-size: auto;
+  min-block-size: 2.75rem;
+  white-space: normal;
+  text-align: center;
+}
+
+@media (max-width: 16em) {
+  .settings-panel {
+    padding-inline: min(1.5rem, 4vw);
+  }
 }
 
 /* Recovery address */

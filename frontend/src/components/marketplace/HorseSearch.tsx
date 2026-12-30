@@ -230,7 +230,7 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
             <span>At stud</span>
           </label>
         </fieldset>
-        <div className="flex-1 min-w-[12rem] relative">
+        <div className="market-search__name flex-1 relative">
           <Search
             className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)] pointer-events-none"
             aria-hidden="true"
@@ -244,7 +244,7 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
             className="pl-9"
           />
         </div>
-        <div className="w-28">
+        <div className="market-search__id w-28">
           <Input
             type="text"
             inputMode="numeric"
@@ -264,7 +264,7 @@ export const HorseSearch: React.FC<HorseSearchProps> = ({ userBalance, onPurchas
           aria-label="Sort listings"
           onChange={(e) => update('sort', e.target.value as MarketplaceSearchFilters['sort'])}
           options={sortOptions}
-          className="w-auto"
+          className="market-search__sort w-auto"
         />
         <Button
           type="button"

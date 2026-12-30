@@ -1,0 +1,56 @@
+/*
+ * Prize Notification celebration modal layout for narrow phones and large
+ * browser text (Equoria-kzp5o). Ensures the prize amount wraps onto its own
+ * line when needed and is never clipped horizontally.
+ */
+
+.prize-notification-dialog {
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+
+.prize-notification__shell {
+  overflow-x: visible;
+}
+
+.prize-notification__header {
+  border-top-left-radius: var(--radius-xl);
+  border-top-right-radius: var(--radius-xl);
+  overflow-wrap: anywhere;
+}
+
+.prize-notification__row {
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+}
+
+.prize-notification__label-group {
+  min-width: 0;
+}
+
+.prize-notification__amount {
+  max-width: 100%;
+}
+
+.prize-notification__comp-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.prize-notification__meta {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Large text on a narrow phone: keep horizontal padding bounded so a six-digit
+   prize amount fits cleanly inside the popup without shrinking its lettering. */
+@media (max-width: 16em) {
+  .prize-notification-dialog .prize-notification__header,
+  .prize-notification-dialog .prize-notification__body {
+    padding-inline: min(1.5rem, 4vw);
+  }
+
+  .prize-notification-dialog .prize-notification__row {
+    padding-inline: min(1rem, 3vw);
+  }
+}

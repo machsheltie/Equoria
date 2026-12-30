@@ -84,3 +84,34 @@
   gap: 0.5rem;
   padding-top: 0.5rem;
 }
+
+/*
+ * Search bar and result rows at large browser text (Equoria-kzp5o): keep the
+ * 12rem/10rem minimum widths on normal screens, but cap them at 100% so a
+ * 320px viewport at 200% text (12rem = 384px) never scrolls sideways.
+ */
+.horse-market .market-search__name {
+  min-width: min(12rem, 100%);
+  max-width: 100%;
+}
+
+.horse-market .market-search__id,
+.horse-market .market-search__sort {
+  max-width: 100%;
+}
+
+.horse-market .market-row__details {
+  min-width: min(12rem, 100%);
+  max-width: 100%;
+}
+
+.horse-market .market-row__terms {
+  min-width: min(10rem, 100%);
+  max-width: 100%;
+}
+
+.horse-market .market-row__sale {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+}

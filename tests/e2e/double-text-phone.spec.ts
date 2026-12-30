@@ -203,9 +203,17 @@ test.describe('Phones with double-size browser text (Equoria-kzp5o)', () => {
         const boxes = items.map((el) => el.getBoundingClientRect());
         const currencies = Array.from(container.querySelectorAll('[data-testid="currency"]')).map(
           (el) => {
-            const range = document.createRange();
-            range.selectNodeContents(el);
-            const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+            // 4 = DOM text-node filter
+            const walker = document.createTreeWalker(el, 4);
+            const rects: DOMRect[] = [];
+            let node: Node | null;
+            while ((node = walker.nextNode())) {
+              if (!node.textContent?.trim()) continue;
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              rects.push(...Array.from(range.getClientRects()).filter((r) => r.width > 0));
+            }
+            const lines = new Set(rects.map((r) => Math.round(r.top))).size;
             return { text: el.textContent?.trim() ?? '', lines, rect: el.getBoundingClientRect() };
           }
         );
@@ -318,9 +326,22 @@ test.describe('Phones with double-size browser text (Equoria-kzp5o)', () => {
       const moneyEl = dialogEl.querySelector('[data-testid="prize-money"]') as HTMLElement;
       const currencyEl =
         (moneyEl.querySelector('[data-testid="currency"]') as HTMLElement) ?? moneyEl;
-      const range = document.createRange();
-      range.selectNodeContents(currencyEl);
-      const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
+      const textRectsOf = (root: Element): DOMRect[] => {
+        // 4 = DOM text-node filter
+        const walker = document.createTreeWalker(root, 4);
+        const found: DOMRect[] = [];
+        let node: Node | null;
+        while ((node = walker.nextNode())) {
+          if (!node.textContent?.trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          found.push(
+            ...Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0)
+          );
+        }
+        return found;
+      };
+      const rects = textRectsOf(currencyEl);
       const lines = new Set(rects.map((r) => Math.round(r.top))).size;
 
       const textLeft = Math.min(...rects.map((r) => r.left));
@@ -346,11 +367,7 @@ test.describe('Phones with double-size browser text (Equoria-kzp5o)', () => {
 
       // Scroll the prize amount into view inside the dialog before hit-testing.
       currencyEl.scrollIntoView({ block: 'center', inline: 'nearest' });
-      const liveRange = document.createRange();
-      liveRange.selectNodeContents(currencyEl);
-      const liveRects = Array.from(liveRange.getClientRects()).filter(
-        (r) => r.width > 0 && r.height > 0
-      );
+      const liveRects = textRectsOf(currencyEl);
       const liveLeft = Math.min(...liveRects.map((r) => r.left));
       const liveRight = Math.max(...liveRects.map((r) => r.right));
       const liveMidY =

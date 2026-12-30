@@ -48,7 +48,7 @@ export const HorseSearchRow: React.FC<Props> = ({ horse, onBuy }) => {
   return (
     <li className="flex flex-wrap items-start gap-x-4 gap-y-3 py-4">
       <HorsePicture imageUrl={horse.imageUrl} breed={horse.breed} alt="" size="card" />
-      <div className="flex-1 min-w-[12rem]">
+      <div className="market-row__details flex-1">
         <h3 className="font-[var(--font-entity)] text-xl text-[var(--text-primary)] market-name">
           <Link
             to={`/horses/${horse.id}`}
@@ -90,7 +90,7 @@ export const HorseSearchRow: React.FC<Props> = ({ horse, onBuy }) => {
           </p>
         )}
       </div>
-      <div className="flex flex-col items-end gap-2 text-sm min-w-[10rem] ml-auto">
+      <div className="market-row__terms flex flex-col items-end gap-2 text-sm ml-auto">
         {horse.stud && (
           <p className="text-[var(--text-secondary)]" data-testid="stud-terms">
             {horse.stud.mode === 'public' ? 'Public Stud' : 'Private Stud'} ·{' '}
@@ -101,7 +101,7 @@ export const HorseSearchRow: React.FC<Props> = ({ horse, onBuy }) => {
           </p>
         )}
         {horse.sale && (
-          <div className="flex items-center gap-3" data-testid="sale-terms">
+          <div className="market-row__sale flex items-center gap-3" data-testid="sale-terms">
             <span className="text-[var(--text-secondary)]">For sale</span>
             <Currency
               amount={horse.sale.price}

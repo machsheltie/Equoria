@@ -24,3 +24,73 @@
 .competition-results__show {
   overflow-wrap: anywhere;
 }
+
+/*
+ * My results at large browser text on a narrow phone (Equoria-kzp5o): rows
+ * wrap instead of pushing the page wider than the viewport.
+ */
+.competition-results-page .competition-results__breadcrumbs {
+  flex-wrap: wrap;
+  row-gap: 0.25rem;
+}
+
+.competition-results-page [data-testid='page-header-actions'] {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.competition-results-page .competition-results__history-link {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.competition-results-page .competition-stats__card {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.competition-results-page .competition-stats__row {
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.competition-results-page .competition-stats__copy {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.competition-results .competition-results__horse-row {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.competition-results .competition-results__summary-row {
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.competition-results .competition-results__clear {
+  height: auto;
+  min-height: 2.75rem;
+  white-space: normal;
+  max-width: 100%;
+}
+
+@media (max-width: 16em) {
+  .competition-results-page .competition-stats__card {
+    padding-inline: min(1.5rem, 3.5vw);
+  }
+
+  /* A six-digit text-2xl prize stat is wider than the 256px column at 200% text;
+     keep it at least its normal 24px size while fitting the container. */
+  .competition-results-page .competition-stats__value {
+    font-size: clamp(24px, 14cqi, 1.5rem);
+  }
+
+  .competition-results .competition-results__filters,
+  .competition-results .competition-results__grid,
+  .competition-results .competition-results__card {
+    padding-inline: min(1rem, 3vw);
+  }
+}

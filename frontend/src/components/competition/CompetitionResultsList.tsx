@@ -172,7 +172,7 @@ const ResultCard = memo(
         variant="interactive"
         as="button"
         type="button"
-        className="block w-full text-left rounded-lg p-4"
+        className="competition-results__card block w-full text-left rounded-lg p-4"
         data-testid="result-card"
         onClick={handleClick}
         aria-label={`View details for ${result.competitionName}`}
@@ -196,7 +196,7 @@ const ResultCard = memo(
           {result.userResults.map((userResult) => (
             <div
               key={userResult.horseId}
-              className="flex items-center justify-between bg-[var(--role-neutral-bg)] rounded p-2"
+              className="competition-results__horse-row flex items-center justify-between bg-[var(--role-neutral-bg)] rounded p-2"
             >
               <div className="result-horse">
                 <p className="text-sm font-medium text-role-primary truncate">
@@ -215,7 +215,7 @@ const ResultCard = memo(
         </div>
 
         {/* Summary Row */}
-        <div className="flex items-center justify-between border-t border-[var(--glass-border)] pt-3 text-sm">
+        <div className="competition-results__summary-row flex items-center justify-between border-t border-[var(--glass-border)] pt-3 text-sm">
           {/* A show that paid the player nothing has no prize to show (Equoria-aw2wp). */}
           {totalPrize > 0 && (
             <div className="flex items-center">
@@ -354,7 +354,7 @@ const FilterControls = memo(
             <button
               onClick={onClearFilters}
               disabled={!hasActiveFilters}
-              className={`w-full px-4 py-2 rounded-lg font-medium transition-colors ${
+              className={`competition-results__clear w-full px-4 py-2 rounded-lg font-medium transition-colors ${
                 hasActiveFilters
                   ? 'bg-[var(--role-danger-bg)] text-[var(--role-danger-text)] hover:bg-[rgba(239,68,68,0.25)] focus:outline-none focus:ring-2 focus:ring-[var(--role-danger-text)] focus:ring-offset-2'
                   : 'bg-[var(--role-neutral-bg)] text-role-secondary cursor-not-allowed'

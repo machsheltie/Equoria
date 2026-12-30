@@ -105,6 +105,7 @@ export const AccountSection: React.FC<AccountSectionProps> = ({
 
       <Button
         type="button"
+        className="settings-panel__action"
         onClick={onSaveAccount}
         pending={isSavingAccount}
         disabled={saveAccountDisabled}
@@ -165,6 +166,7 @@ export const AccountSection: React.FC<AccountSectionProps> = ({
         <Button
           type="button"
           variant="secondary"
+          className="settings-panel__action"
           onClick={onShowPasswordForm}
           data-testid="settings-show-password-form"
         >
@@ -214,12 +216,18 @@ export const AccountSection: React.FC<AccountSectionProps> = ({
           {/* Action placement aligned with the Profile edit form: dismissive
               action first, affirmative action last (closure gate §13.8). */}
           <div className="settings-form__actions">
-            <Button type="button" variant="outline" onClick={onResetPasswordForm}>
+            <Button
+              type="button"
+              variant="outline"
+              className="settings-panel__action"
+              onClick={onResetPasswordForm}
+            >
               Cancel
             </Button>
             <Button
               type="submit"
               variant="secondary"
+              className="settings-panel__action"
               pending={isChangingPassword}
               data-testid="settings-submit-password"
             >

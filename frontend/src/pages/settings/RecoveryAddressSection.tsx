@@ -255,7 +255,12 @@ export const RecoveryAddressSection: React.FC = () => {
         )}
 
         {!isChanging ? (
-          <Button type="button" variant="secondary" onClick={openForm}>
+          <Button
+            type="button"
+            variant="secondary"
+            className="settings-panel__action"
+            onClick={openForm}
+          >
             {waiting ? 'Choose a different address' : 'Use a different address'}
           </Button>
         ) : (
@@ -316,12 +321,19 @@ export const RecoveryAddressSection: React.FC = () => {
 
             {/* Dismissive first, affirmative last — the panel's own order. */}
             <div className="settings-form__actions">
-              <Button type="button" variant="outline" onClick={cancelForm} disabled={isSending}>
+              <Button
+                type="button"
+                variant="outline"
+                className="settings-panel__action"
+                onClick={cancelForm}
+                disabled={isSending}
+              >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 variant="secondary"
+                className="settings-panel__action"
                 pending={isSending}
                 data-testid="recovery-address-submit"
               >

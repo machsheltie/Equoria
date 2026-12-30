@@ -90,11 +90,15 @@ const BankPage: React.FC = () => {
         ? 'We couldn’t check your pay.'
         : 'Looking for your pay…';
 
-  const buttonLabel = claimed
-    ? 'Collected'
-    : claimAmount === undefined
-      ? 'Collect pay'
-      : `Collect ${claimAmount.toLocaleString('en-US')} EQ`;
+  const buttonLabel = claimed ? (
+    'Collected'
+  ) : claimAmount === undefined ? (
+    'Collect pay'
+  ) : (
+    <>
+      Collect <span className="vault__amount">{claimAmount.toLocaleString('en-US')} EQ</span>
+    </>
+  );
 
   // The server has just said nothing is left to collect. Kept in the cached status,
   // so leaving and coming back never shows a live button; a read already under
@@ -157,7 +161,7 @@ const BankPage: React.FC = () => {
         <Button
           type="button"
           size="lg"
-          className={claimed ? 'vault__collected' : undefined}
+          className={claimed ? 'vault__claim vault__collected' : 'vault__claim'}
           onClick={handleClaim}
           disabled={claimed || !claimStatus.isSuccess}
           pending={claiming}

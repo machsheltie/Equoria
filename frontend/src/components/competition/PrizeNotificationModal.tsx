@@ -24,6 +24,7 @@ import React, { memo, useEffect, useRef } from 'react';
 import { Trophy, Medal, Calendar, Award, Wallet } from 'lucide-react';
 import PrizeAmount from './PrizeAmount';
 import { GameDialog, GameDialogContent, GameDialogTitle } from '@/components/ui/game/GameDialog';
+import '@/styles/prizeNotification.css';
 
 /**
  * Prize data structure containing all information to display
@@ -180,6 +181,7 @@ const PrizeNotificationModal = memo(function PrizeNotificationModal({
       >
         <GameDialogContent
           size="sm"
+          className="prize-notification-dialog"
           data-testid="prize-notification-modal"
           aria-describedby={undefined}
           // The celebration header owns its own close affordance (white-on-gradient
@@ -188,10 +190,10 @@ const PrizeNotificationModal = memo(function PrizeNotificationModal({
           hideCloseButton
         >
           <GameDialogTitle className="sr-only">Prize Notification</GameDialogTitle>
-          <div className="animate-fade-in animate-scale-up -m-6 overflow-hidden rounded-[var(--radius-xl)]">
+          <div className="prize-notification__shell animate-fade-in animate-scale-up -m-6 rounded-[var(--radius-xl)]">
             {/* Celebration Header with Gradient */}
             <div
-              className={`bg-gradient-to-r ${getGradientClasses(placement)} p-6 text-center relative`}
+              className={`prize-notification__header bg-gradient-to-r ${getGradientClasses(placement)} p-6 text-center relative`}
               data-testid="celebration-header"
             >
               {/* Close Button */}
@@ -241,7 +243,7 @@ const PrizeNotificationModal = memo(function PrizeNotificationModal({
             </div>
 
             {/* Modal Content */}
-            <div className="p-6" data-testid="modal-content">
+            <div className="prize-notification__body p-6" data-testid="modal-content">
               {/* Placement Badge */}
               <div className="flex justify-center mb-6">
                 <span
@@ -257,14 +259,17 @@ const PrizeNotificationModal = memo(function PrizeNotificationModal({
               {/* Prize Breakdown */}
               <div className="space-y-4">
                 {/* Prize Money */}
-                <div className="flex items-center justify-between p-4 bg-[rgba(16,185,129,0.1)] rounded-xl">
-                  <div className="flex items-center gap-3">
+                <div className="prize-notification__row flex items-center justify-between p-4 bg-[rgba(16,185,129,0.1)] rounded-xl">
+                  <div className="prize-notification__label-group flex items-center gap-3">
                     <div className="bg-[rgba(16,185,129,0.2)] p-2 rounded-full">
                       <Wallet className="h-5 w-5 text-emerald-400" aria-hidden="true" />
                     </div>
                     <span className="text-sm font-medium text-[rgb(220,235,255)]">Prize Money</span>
                   </div>
-                  <span className="text-xl font-bold text-emerald-400" data-testid="prize-money">
+                  <span
+                    className="prize-notification__amount text-xl font-bold text-emerald-400"
+                    data-testid="prize-money"
+                  >
                     <PrizeAmount amount={prizeMoney} />
                   </span>
                 </div>
@@ -275,13 +280,13 @@ const PrizeNotificationModal = memo(function PrizeNotificationModal({
                 <div className="flex items-center gap-2 mb-2">
                   <Award className="h-4 w-4 text-slate-400" aria-hidden="true" />
                   <span
-                    className="text-sm font-medium text-slate-400"
+                    className="prize-notification__comp-name text-sm font-medium text-slate-400"
                     data-testid="competition-name"
                   >
                     {competitionName}
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-xs text-slate-400">
+                <div className="prize-notification__meta flex items-center justify-between text-xs text-slate-400">
                   <span
                     className="bg-[rgba(37,99,235,0.1)] text-blue-400 px-2 py-1 rounded-full"
                     data-testid="competition-discipline"

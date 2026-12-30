@@ -31,6 +31,7 @@ import { actionMessageFor } from '@/lib/http/actionMessage';
 import { horseTraderKeys, useBreeds, useBuyStoreHorse } from '@/hooks/api/useHorseTrader';
 import { useProfile } from '@/hooks/useAuth';
 import { useIsMutatingNow } from '@/hooks/api/useMutatingNow';
+import '@/styles/horseTrader.css';
 
 const storePrice = 1000;
 
@@ -168,7 +169,7 @@ const HorseTraderPage: React.FC = () => {
   const buyDisabled = !selectedBreedId || !canAfford;
 
   return (
-    <PageContainer variant="narrow" data-testid="horse-trader-page">
+    <PageContainer variant="narrow" className="horse-trader" data-testid="horse-trader-page">
       <PageHeader
         title="Horse Trader"
         titleVariant="announcer"
@@ -182,7 +183,7 @@ const HorseTraderPage: React.FC = () => {
 
       <div className="mt-6">
         {/* Main purchase card — Surface(panel) owns frame + blur (DECISIONS.md §4) */}
-        <Surface variant="panel" className="space-y-6">
+        <Surface variant="panel" className="horse-trader__panel space-y-6">
           {/* ── Breed selector ─────────────────────────────────────────────── */}
           <div className="space-y-2">
             <label
@@ -278,14 +279,14 @@ const HorseTraderPage: React.FC = () => {
           {/* ── Sex toggle ─────────────────────────────────────────────────── */}
           <div className="space-y-2">
             <span className="block text-sm font-semibold text-[var(--text-primary)]">Sex</span>
-            <div className="flex gap-3" role="group" aria-label="Horse sex">
+            <div className="horse-trader__sex-group flex gap-3" role="group" aria-label="Horse sex">
               {(['Mare', 'Stallion'] as const).map((option) => (
                 <button
                   key={option}
                   type="button"
                   onClick={() => setSex(option)}
                   aria-pressed={sex === option}
-                  className={`flex-1 rounded-[var(--radius-md)] border px-4 py-2 text-sm font-medium capitalize transition-colors ${
+                  className={`horse-trader__sex-option flex-1 rounded-[var(--radius-md)] border px-4 py-2 text-sm font-medium capitalize transition-colors ${
                     sex === option
                       ? 'border-[var(--gold-400)] bg-[var(--gold-400)] text-[var(--bg-deep-space)]'
                       : 'border-[var(--glass-border)] text-[var(--text-secondary)] hover:border-[var(--gold-400)] hover:text-[var(--gold-400)]'
@@ -300,14 +301,14 @@ const HorseTraderPage: React.FC = () => {
           {/* ── Price and balance row ───────────────────────────────────────── */}
           <Surface
             variant="subtle"
-            className="flex items-center justify-between px-4 py-3"
+            className="horse-trader__price-row flex items-center justify-between px-4 py-3"
             data-testid="price-balance-row"
           >
-            <span className="text-sm text-[var(--text-secondary)] inline-flex items-center gap-1.5">
+            <span className="horse-trader__price-item text-sm text-[var(--text-secondary)] inline-flex items-center gap-1.5">
               Cost: <Currency amount={storePrice} className="font-bold text-[var(--gold-400)]" />
             </span>
             <span
-              className={`text-sm font-medium inline-flex items-center gap-1.5 ${
+              className={`horse-trader__price-item text-sm font-medium inline-flex items-center gap-1.5 ${
                 canAfford || !balanceKnown ? 'text-[var(--text-secondary)]' : 'text-role-danger'
               }`}
             >
@@ -324,7 +325,7 @@ const HorseTraderPage: React.FC = () => {
             pending={buying}
             // The keyboard stays here while the purchase runs and if it is refused.
             keepFocusWhilePending
-            className="w-full"
+            className="horse-trader__buy w-full"
             size="lg"
             data-testid="buy-horse-button"
           >

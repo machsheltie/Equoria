@@ -1,0 +1,46 @@
+/*
+ * Horse Trader layout rules for narrow phones and large browser text
+ * (Equoria-kzp5o). Authored CSS only; normal text keeps its layout apart from
+ * breathing room between Cost and Your balance.
+ */
+
+.horse-trader .horse-trader__sex-group {
+  flex-wrap: wrap;
+}
+
+.horse-trader .horse-trader__sex-option {
+  min-width: 0;
+}
+
+.horse-trader .horse-trader__price-row {
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.horse-trader .horse-trader__price-item {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+/* Large text on a narrow phone (320px at 200% text = 10em; 320px normal = 20em). */
+@media (max-width: 16em) {
+  .horse-trader .horse-trader__panel {
+    padding-inline: min(1.5rem, 4vw);
+  }
+
+  .horse-trader .horse-trader__price-row {
+    padding-inline: min(1rem, 3vw);
+  }
+
+  .horse-trader .horse-trader__sex-option {
+    padding-inline: min(1rem, 3vw);
+  }
+
+  .horse-trader .horse-trader__buy {
+    max-width: 100%;
+    height: auto;
+    min-height: 3rem;
+    white-space: normal;
+    text-align: center;
+  }
+}

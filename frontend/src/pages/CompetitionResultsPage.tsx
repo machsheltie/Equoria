@@ -54,6 +54,7 @@ import BalanceUpdateIndicator from '@/components/feedback/BalanceUpdateIndicator
 import CinematicMoment from '@/components/feedback/CinematicMoment';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/game';
 import { userMessageFor } from '@/lib/http/userMessage';
+import '@/styles/competitionResults.css';
 
 /**
  * Stat card skeleton component for loading state
@@ -91,11 +92,13 @@ const StatCard = memo(
     iconColor: string;
     testId: string;
   }) => (
-    <div className="glass-panel rounded-lg p-6" data-testid={testId}>
-      <div className="flex items-center justify-between">
-        <div>
+    <div className="competition-stats__card glass-panel rounded-lg p-6" data-testid={testId}>
+      <div className="competition-stats__row flex items-center justify-between">
+        <div className="competition-stats__copy">
           <p className="text-sm font-medium text-[var(--text-secondary)]">{title}</p>
-          <p className="text-2xl font-bold text-[var(--text-primary)] mt-1">{value}</p>
+          <p className="competition-stats__value text-2xl font-bold text-[var(--text-primary)] mt-1">
+            {value}
+          </p>
         </div>
         <div className={`p-3 rounded-full ${iconBgColor}`}>
           <Icon className={`h-6 w-6 ${iconColor}`} aria-hidden="true" />
@@ -168,7 +171,10 @@ StatsError.displayName = 'StatsError';
  * Breadcrumb navigation component
  */
 const Breadcrumbs = memo(() => (
-  <nav className="flex items-center text-sm text-[var(--text-secondary)]" aria-label="Breadcrumb">
+  <nav
+    className="competition-results__breadcrumbs flex items-center text-sm text-[var(--text-secondary)]"
+    aria-label="Breadcrumb"
+  >
     <Link to="/" className="flex items-center hover:text-[var(--text-primary)] transition-colors">
       <Home className="h-4 w-4 mr-1" aria-hidden="true" />
       Home
@@ -354,7 +360,12 @@ const CompetitionResultsPage = (): JSX.Element => {
   const hasCompetitions = userStats && userStats.totalCompetitions > 0;
 
   return (
-    <PageContainer variant="wide" padded={false} data-testid="competition-results-page">
+    <PageContainer
+      variant="wide"
+      padded={false}
+      className="competition-results-page"
+      data-testid="competition-results-page"
+    >
       <PageHeader
         title="Competition Results"
         subtitle="View your competition history and performance"
@@ -367,7 +378,7 @@ const CompetitionResultsPage = (): JSX.Element => {
             </div>
             <Link
               to="/prizes"
-              className="inline-flex items-center gap-2 text-[var(--gold-light)] hover:text-[var(--gold-bright)] text-sm font-medium transition-colors"
+              className="competition-results__history-link inline-flex items-center gap-2 text-[var(--gold-light)] hover:text-[var(--gold-bright)] text-sm font-medium transition-colors"
             >
               <History className="h-4 w-4" aria-hidden="true" />
               View Prize History
