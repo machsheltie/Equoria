@@ -138,6 +138,31 @@ describe.each(Object.keys(kinds))('an unpaid %s, and time given back that is cor
     await life.expectLeavesOnSunday(7, 5);
   }, 90_000);
 
+  // The new holder's first owed week is the very one that time-back had moved the other's mark to.
+  it('a time-back that met only the player who had them before is undone: it takes nothing from this one', async () => {
+    const life = await lifeOf(name, 5000);
+    const { kind, player, staff } = life;
+    await hiredBack(life, time(-1, 4, 9));
+    await life.settle(sunday(1));
+    const first = await life.act(time(1, 3, 13), firstOutage);
+    expect(await markOf(life)).toEqual(dayStart(2));
+    const other = await groomSide.makePlayer(5000);
+    await atInstant(time(1, 4, 9), async () => {
+      await letGo(kind, player, staff);
+      await hire(kind, other, staff);
+    });
+    const dayOfOther = async instant => (await kind.lineAt(other, staff, instant)).lastDayToPay;
+    for (const week of [2, 3]) {
+      await atInstant(sunday(week), () => settleStaffPayWeeks(new Date(), { userId: other.id }));
+    }
+    expect([await dayOfOther(time(3, 0, 9)), await markOf(life)]).toEqual([saturday(3), dayStart(2)]);
+    await atInstant(time(3, 1, 9), () => undo(first));
+    expect(await dayOfOther(time(3, 1, 10))).toBe(saturday(3));
+    await atInstant(time(3, 1, 13), () => giveBack(time(-5, 3, 12), time(-1, 3, 12)));
+
+    expect(await dayOfOther(time(3, 1, 14))).toBe(saturday(7));
+  }, 90_000);
+
   it('paid in full after both, then unpaid anew: every week paid once, and the new debt has its own day', async () => {
     const { life } = await firstGivenBack();
     await hiredBack(life, time(1, 4, 9));
@@ -234,6 +259,41 @@ it('two old presses, each after the payday of the new week fell short: a day nam
   }
   await life.expectLeavesOnSunday(6, 4);
 }, 90_000);
+
+// Only week 2 is owed after the press, and four weeks lost before it are given back to it in full: the
+// same as for anybody else who owes just that week, whenever the first four were undone.
+it.each([
+  ['before', ['undo', 'press']],
+  ['after', ['press', 'undo']],
+])(
+  'time given back undone %s an old press left only the new week owed, then four weeks more',
+  async (_, order) => {
+    const life = await lifeOf('groom', 0);
+    const { kind, player, staff } = life;
+    await life.settle(sunday(1));
+    const first = await life.act(time(1, 3, 13), () => giveBack(time(-4, 3, 12), time(0, 3, 12)));
+    const steps = {
+      undo: instant => life.act(instant, () => undo(first)),
+      press: async instant => {
+        await groomPay.setMoney(player, 5000);
+        const lastSecond = new Date(dayStart(2).getTime() - 1000);
+        await life.act(instant, () => kind.pay(player.id, staff.id, lastSecond));
+        await groomPay.setMoney(player, 0);
+        expect(await kind.owedWeeks(player, staff)).toEqual([dayStart(2).getTime()]);
+      },
+    };
+    await life.payday(time(2, 0, 0, 5));
+    for (const [n, step] of order.entries()) {
+      await steps[step](time(2, 0, 0, 6 + n));
+      expect([step, await life.dayAt(time(2, 0, 0, 6 + n))]).toEqual([step, saturday(5)]);
+    }
+    await life.act(time(2, 1, 13), () => giveBack(time(-5, 3, 12), time(-1, 3, 12)));
+
+    expect(await life.dayAt(time(2, 1, 14))).toBe(saturday(7));
+    await life.expectLeavesOnSunday(8, 3);
+  },
+  90_000,
+);
 
 // Only the Owner's payday can mark the running week before an older one is written down: the page
 // counts from the running week, and hiring back puts the mark on the older one.
