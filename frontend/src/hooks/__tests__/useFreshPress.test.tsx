@@ -316,6 +316,25 @@ describe('a click that could end more than one press', () => {
     expect(bought).toEqual(['3600']);
   });
 
+  // Codex, round 3: the refused tap must not settle the mouse press that is still held.
+  it('buys nothing by a held press after a tap was refused and another finger came and went', () => {
+    const click = () => void fireEvent.click(button(), { detail: 1 });
+    mouseDown();
+    newPrice();
+    fingerDown(2);
+    otherFingerUp(2);
+    click();
+    fingerDown(3);
+    otherFingerUp(3);
+    chordedRelease(click);
+    expect(bought).toEqual([]);
+
+    fireEvent.pointerUp(button(), { ...mouse, button: 2 });
+    wait();
+    mouseClick();
+    expect(bought).toEqual(['3600']);
+  });
+
   it('buys nothing by a Space that was already down when it reached the button', () => {
     newPrice();
     fireEvent.keyDown(button(), { key: ' ', repeat: true });
@@ -334,138 +353,4 @@ describe('a click that could end more than one press', () => {
     fingerUp(3);
     expect(bought).toEqual(['3600']);
   });
-});
-
-/**
- * Every order, five steps long, of what a mouse, a first finger and the space bar can do
- * while the price changes. Whatever presses are left over, a click buys only when the press
- * it ends began at the price shown, and a mouse press made afterwards still buys.
- */
-type Held = 'mouse' | 'finger' | 'space';
-type Step = { name: string; needs?: Held; frees?: Held; takes?: Held; clicks?: boolean };
-
-const steps: (Step & { run: (click: (from: string) => void) => void })[] = [
-  { name: 'mouse down', takes: 'mouse', run: () => mouseDown() },
-  {
-    name: 'mouse up',
-    needs: 'mouse',
-    frees: 'mouse',
-    clicks: true,
-    run: (click) => {
-      fireEvent.pointerUp(button(), mouse);
-      fireEvent.mouseUp(button());
-      click('mouse');
-    },
-  },
-  {
-    name: 'mouse up with another button held',
-    needs: 'mouse',
-    frees: 'mouse',
-    clicks: true,
-    run: (click) => chordedRelease(() => click('mouse')),
-  },
-  { name: 'mouse let go off the button', needs: 'mouse', frees: 'mouse', run: () => {} },
-  {
-    name: 'finger down',
-    takes: 'finger',
-    run: () => void fireEvent.pointerDown(button(), { ...finger(2), isPrimary: true }),
-  },
-  {
-    name: 'finger up',
-    needs: 'finger',
-    frees: 'finger',
-    clicks: true,
-    run: (click) => {
-      otherFingerUp(2);
-      fireEvent.mouseDown(button());
-      fireEvent.mouseUp(button());
-      click('touch');
-    },
-  },
-  { name: 'finger slid off', needs: 'finger', frees: 'finger', run: () => otherFingerUp(2) },
-  { name: 'space down', takes: 'space', run: () => void spaceDown() },
-  { name: 'space up', needs: 'space', frees: 'space', clicks: true, run: () => spaceUp() },
-  { name: 'new price', run: () => {} },
-];
-
-function ordersOf(length: number): (typeof steps)[] {
-  const orders: (typeof steps)[] = [];
-  const grow = (order: typeof steps, held: Set<Held>) => {
-    if (order.length === length) {
-      const changed = order.findIndex(({ name }) => name === 'new price');
-      // Only an order with a click after a new price can tell anything.
-      if (changed >= 0 && order.slice(changed).some(({ clicks }) => clicks)) orders.push(order);
-      return;
-    }
-    for (const step of steps) {
-      if (step.needs && !held.has(step.needs)) continue;
-      if (step.takes && held.has(step.takes)) continue;
-      const after = new Set(held);
-      if (step.takes) after.add(step.takes);
-      if (step.frees) after.delete(step.frees);
-      grow([...order, step], after);
-    }
-  };
-  grow([], new Set());
-  return orders;
-}
-
-describe('every order of presses and a price change', () => {
-  it.each([
-    ['names its pointer', true],
-    ['names no pointer', false],
-  ])(
-    'when a click %s',
-    (_how, isNamed) => {
-      const orders = ordersOf(5);
-      const wrong: string[] = [];
-      const dead: string[] = [];
-      for (const order of orders) {
-        drawn.unmount();
-        bought = [];
-        drawn = render(<Buy price="1000" bought={bought} />);
-        let price = 1000;
-        const began: Partial<Record<Held, number>> = {};
-        for (const [at, step] of order.entries()) {
-          if (step.name === 'new price') {
-            drawn.rerender(<Buy price={String(++price)} bought={bought} />);
-            wait();
-            continue;
-          }
-          if (step.takes) began[step.takes] = price;
-          const before = bought.length;
-          step.run((from) => {
-            if (isNamed) clickOf(from);
-            else fireEvent.click(button(), { detail: 1 });
-          });
-          if (bought.length > before && began[step.needs as Held] !== price) {
-            wrong.push(
-              order
-                .slice(0, at + 1)
-                .map(({ name }) => name)
-                .join(' > ')
-            );
-          }
-        }
-        wait();
-        const before = bought.length;
-        const again = () => {
-          fireEvent.pointerDown(button(), { ...mouse, isPrimary: true });
-          fireEvent.mouseDown(button());
-          fireEvent.pointerUp(button(), mouse);
-          fireEvent.mouseUp(button());
-          if (isNamed) clickOf('mouse');
-          else fireEvent.click(button(), { detail: 1 });
-        };
-        again();
-        // A click that names no pointer may have to answer for another pointer's press, once.
-        if (!isNamed && bought.length === before) again();
-        if (bought.length === before) dead.push(order.map(({ name }) => name).join(' > '));
-      }
-      expect(orders).toHaveLength(766);
-      expect(wrong.slice(0, 5)).toEqual([]);
-      expect(dead.slice(0, 5)).toEqual([]);
-    },
-    60_000
-  );
 });

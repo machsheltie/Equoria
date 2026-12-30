@@ -142,4 +142,22 @@ describe('a horse the ring read for itself after a refusal', () => {
     await readPage();
     expect(buyButton()).toHaveTextContent('Buy for 3,250 EQ');
   });
+
+  // Codex, round 3: a read that was dropped says nothing, and costs the next one nothing.
+  it.each(['dropped', 'failed'])('takes the next good read after one was %s', async (how) => {
+    const { catalog, client, readPage, refused } = await refusedWhileThePageCannotBeRead();
+    let answer!: () => void;
+    catalog.held = new Promise<void>((resolve) => (answer = resolve));
+    await refused();
+    expect(client.isFetching({ queryKey: ['marketplace', 'search'] })).toBe(1);
+    if (how === 'dropped') await act(() => client.cancelQueries());
+    answer();
+    await settle();
+    expect(buyButton()).not.toBeInTheDocument();
+
+    catalog.held = undefined;
+    catalog.page = 'the same as before';
+    await readPage();
+    expect(buyButton()).toHaveTextContent('Buy for 3,250 EQ');
+  });
 });
