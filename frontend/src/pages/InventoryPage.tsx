@@ -16,7 +16,6 @@
  */
 
 import React, { useState, useMemo } from 'react';
-import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Package, Shield, Leaf, Sparkles, Wrench, Star, Layers } from 'lucide-react';
 import { useInventory, useUnequipItem } from '@/hooks/api/useInventory';

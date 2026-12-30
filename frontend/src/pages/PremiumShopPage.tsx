@@ -8,7 +8,6 @@
  */
 
 import React from 'react';
-import { Link } from 'react-router';
 import { Gem } from 'lucide-react';
 import PageHero from '@/components/layout/PageHero';
 import { PageContainer } from '@/components/layout/PageContainer';

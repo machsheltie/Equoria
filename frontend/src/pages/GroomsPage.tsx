@@ -14,7 +14,6 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router';
 import { Users, ShoppingBag, Leaf } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import GroomList from '@/components/groom/GroomList';

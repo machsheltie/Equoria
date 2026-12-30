@@ -26,7 +26,6 @@
  */
 
 import React, { useState } from 'react';
-import { Link } from 'react-router';
 import { useQueryClient, type Mutation } from '@tanstack/react-query';
 import { Leaf } from 'lucide-react';
 import PageHero from '@/components/layout/PageHero';

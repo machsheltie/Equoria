@@ -33,8 +33,6 @@ import {
   Wallet,
   Medal,
   TrendingUp,
-  ChevronRight,
-  Home,
   RefreshCw,
   BarChart3,
   History,

@@ -17,7 +17,6 @@
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { formatDate } from '@/lib/formatDate';
-import { Link } from 'react-router';
 import { ShoppingCart, History, Tag } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';

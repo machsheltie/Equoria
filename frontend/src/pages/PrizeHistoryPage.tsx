@@ -26,8 +26,8 @@
  */
 
 import React, { type JSX, memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router';
-import { Trophy, TrendingUp, ChevronRight, Home, Wallet } from 'lucide-react';
+import { useLocation, useNavigationType, useSearchParams } from 'react-router';
+import { Trophy, TrendingUp, Wallet } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Surface } from '@/components/ui/Surface';

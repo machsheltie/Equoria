@@ -14,7 +14,6 @@
  */
 
 import React, { useState } from 'react';
-import { Link } from 'react-router';
 import { GraduationCap, ShoppingBag } from 'lucide-react';
 import TrainerList from '@/components/trainer/TrainerList';
 import MyTrainersDashboard from '@/components/trainer/MyTrainersDashboard';

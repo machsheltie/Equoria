@@ -18,7 +18,7 @@
  */
 
 import React, { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Wrench, Leaf } from 'lucide-react';
 import PageHero from '@/components/layout/PageHero';
