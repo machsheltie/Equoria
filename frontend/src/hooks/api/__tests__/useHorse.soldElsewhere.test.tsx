@@ -143,6 +143,7 @@ describe('a horse sold elsewhere', () => {
     if (isOnItsWay) {
       await older.come(gone());
       await waitFor(holdsNothing);
+      expect(page.result.current.horse.error?.statusCode).toBe(404);
       await newer.come(fails());
     } else {
       await newer.come(fails());

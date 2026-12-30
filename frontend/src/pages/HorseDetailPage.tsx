@@ -203,6 +203,8 @@ const HorseDetailPage: React.FC = () => {
     const isNotFound = notOwn
       ? visit.error?.statusCode === 404
       : error?.message === 'Horse not found';
+    // A visit that says he is her own: her own read is the one to ask again.
+    const asksVisit = notOwn && !visit.data?.isOwn;
     return (
       <div className="min-h-screen flex items-center justify-center p-4">
         <ErrorState
@@ -216,7 +218,7 @@ const HorseDetailPage: React.FC = () => {
           retry={
             isNotFound
               ? undefined
-              : { label: 'Retry', onClick: () => (notOwn ? visit.refetch() : refetch()) }
+              : { label: 'Retry', onClick: () => (asksVisit ? visit.refetch() : refetch()) }
           }
           backLink={{
             label: 'Back to Horse List',

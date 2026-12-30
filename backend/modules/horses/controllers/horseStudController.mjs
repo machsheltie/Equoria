@@ -251,14 +251,15 @@ export async function listHorseAtStud(req, res) {
       finalizeNotificationAfterCommit(note.userId, note.type, note.payload);
     }
 
+    const data = listingOf(updated);
     logger.info(
-      `[horseController.listHorseAtStud] horse ${updated.id} listed at stud for fee ${updated.studFee}`,
+      `[horseController.listHorseAtStud] horse ${updated.id} listed at stud for fee ${data.studFee}`,
     );
 
     return res.status(200).json({
       success: true,
       message: `Horse ${updated.name} listed at stud`,
-      data: listingOf(updated),
+      data,
     });
   } catch (error) {
     if (error.studRefusal) {

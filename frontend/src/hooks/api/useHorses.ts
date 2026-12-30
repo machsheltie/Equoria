@@ -76,20 +76,24 @@ export const useHorses = () =>
   });
 
 /**
- * One horse of the player's own. A 404 says he is not hers (any more), and the copy held from
- * before stays in the cache. A later read that merely fails knows nothing new, so it repeats
- * that 404: only a good read makes him hers again (Equoria-aqxv4.6).
+ * One horse of the player's own. A 404 says he is not hers (any more): the copy held from
+ * before is dropped with it, so a late answer finds nothing to write into and a read that
+ * merely fails brings nothing back. Only a good read makes him hers again (Equoria-aqxv4.6).
  */
 export const useHorse = (horseId: number) =>
   useQuery<HorseSummary, ApiError>({
     queryKey: horseKeys.detail(horseId),
     queryFn: async ({ client, queryKey }) => {
+      const query = client.getQueryCache().find<HorseSummary, ApiError>({ queryKey });
       try {
         return await horsesApi.get(horseId);
-      } catch (error) {
-        // While a held horse is read again, the state keeps the answer of the read before.
-        const before = client.getQueryState<HorseSummary, ApiError>(queryKey);
-        if (before?.data !== undefined && before.error?.statusCode === 404) throw before.error;
+      } catch (thrown) {
+        const error = thrown as ApiError;
+        // A read that a newer one replaced can still say so, unless the newer one was good.
+        const isHersSince = query?.state.status === 'success' && query.state.fetchStatus === 'idle';
+        if (error.statusCode === 404 && !isHersSince) {
+          query?.setState({ data: undefined, error, status: 'error' });
+        }
         throw error;
       }
     },
