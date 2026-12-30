@@ -44,7 +44,7 @@ jobs:
         working-directory: frontend
         run: |
           cp src/pages/horse-detail/stud/BreedToStallion.tsx /tmp/new.tsx
-          git show 82a6af781:frontend/src/pages/horse-detail/stud/BreedToStallion.tsx > src/pages/horse-detail/stud/BreedToStallion.tsx
+          git show 9a026337d:frontend/src/pages/horse-detail/stud/BreedToStallion.tsx > src/pages/horse-detail/stud/BreedToStallion.tsx
           rc=0; npx vitest run --maxWorkers=2 src/pages/horse-detail/stud/__tests__/BreedToStallion.test.tsx 2>&1 | tail -60 || rc=$?
           cp /tmp/new.tsx src/pages/horse-detail/stud/BreedToStallion.tsx
           test $rc -ne 0
