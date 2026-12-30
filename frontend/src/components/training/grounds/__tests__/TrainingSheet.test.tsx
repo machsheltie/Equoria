@@ -3,7 +3,8 @@
  * Real parts, hooks and apiClient; only HTTP is answered.
  */
 
-import { screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { describe, it, expect, vi } from 'vitest';
@@ -250,5 +251,303 @@ describe('the training sheet', () => {
     );
     renderWithClient(<TrainingSheet horseId={1} />);
     expect(await screen.findByRole('button', { name: 'Try Again' })).toBeInTheDocument();
+  });
+});
+
+const nameHeading = () => screen.findByRole('heading', { level: 2, name: 'Elegant Beauty' });
+
+/** Refuses the press because the fee is now 500, and answers the fee reads with it. */
+function servePriceChange() {
+  serveSheet(() => sheet());
+  let fee = 400;
+  const sent: unknown[] = [];
+  server.use(
+    http.get(`${base}/api/v1/trainers/assignments`, () =>
+      ok([{ id: 7, horseId: 1, isActive: true, trainerSessionRate: fee }])
+    ),
+    http.post(`${base}/api/v1/training/train`, async ({ request }) => {
+      sent.push(await request.json());
+      fee = 500;
+      return HttpResponse.json(
+        { success: false, data: { code: 'priceChanged', currentPrice: 500 } },
+        { status: 409 }
+      );
+    })
+  );
+  return sent;
+}
+
+/** The page's part of it: which horse's sheet is open. Horse 2 has the same trainer's fee. */
+function TwoHorses() {
+  const [id, setId] = useState(1);
+  return (
+    <>
+      <button type="button" onClick={() => setId(1)}>
+        Open horse 1
+      </button>
+      <button type="button" onClick={() => setId(2)}>
+        Open horse 2
+      </button>
+      <TrainingSheet horseId={id} />
+    </>
+  );
+}
+
+function serveSecondHorse() {
+  server.use(
+    http.get(`${base}/api/v1/training-grounds/2`, () =>
+      ok(sheet({ horse: { ...sheet().horse, id: 2, name: 'Bold Heritage' } }))
+    ),
+    http.get(`${base}/api/v1/trainers/assignments`, () =>
+      ok(
+        [1, 2].map((horseId) => ({ id: horseId, horseId, isActive: true, trainerSessionRate: 400 }))
+      )
+    )
+  );
+}
+
+const open = (number: 1 | 2) =>
+  userEvent.click(screen.getByRole('button', { name: `Open horse ${number}` }));
+
+describe('keyboard focus on the training sheet', () => {
+  it('moves to the horse’s name when a press is made, and stays there', async () => {
+    let done = false;
+    serveSheet(() => (done ? trained() : sheet()));
+    serveTraining(() => {
+      done = true;
+    }, 50);
+    renderWithClient(<TrainingSheet horseId={1} />);
+    (await saddleseat()).focus();
+    await userEvent.keyboard('{Enter}');
+    const name = await nameHeading();
+    expect(name).toHaveFocus();
+    expect(await screen.findByText('Ready in 7 days')).toBeInTheDocument();
+    expect(name).toHaveFocus();
+  });
+
+  it('keeps a still-held Enter off the new price after a refusal', async () => {
+    const sent = servePriceChange();
+    const { client } = renderWithClient(<TrainingSheet horseId={1} />);
+    (await saddleseat()).focus();
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('alert');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Train Elegant Beauty in Saddleseat for 500 EQ' })
+      ).toBeEnabled()
+    );
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    expect(sent).toHaveLength(1);
+    expect(await nameHeading()).toHaveFocus();
+  });
+
+  it('moves to the name of a picked horse once it is read, each time it is asked', async () => {
+    serveSheet(() => sheet());
+    const onNameFocused = vi.fn();
+    function Picked() {
+      const [asked, setAsked] = useState(true);
+      return (
+        <>
+          <button type="button" onClick={() => setAsked(true)}>
+            Pick again
+          </button>
+          <TrainingSheet
+            horseId={1}
+            focusName={asked}
+            onNameFocused={() => {
+              onNameFocused();
+              setAsked(false);
+            }}
+          />
+        </>
+      );
+    }
+    renderWithClient(<Picked />);
+    const name = await nameHeading();
+    await waitFor(() => expect(name).toHaveFocus());
+    expect(onNameFocused).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Pick again' }));
+    expect(name).toHaveFocus();
+    expect(onNameFocused).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes no focus when no horse was picked', async () => {
+    serveSheet(() => sheet());
+    renderWithClient(<TrainingSheet horseId={1} />);
+    await saddleseat();
+    expect(document.body).toHaveFocus();
+  });
+});
+
+describe('no live buttons on figures that may be out of date', () => {
+  it.each([
+    ['until the re-read lands', false],
+    ['for as long as the re-read fails', true],
+  ])('after leaving during a press, they wait %s', async (_words, fails) => {
+    let done = false;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    serveSheet(() => sheet());
+    serveSecondHorse();
+    server.use(
+      http.get(`${base}/api/v1/training-grounds/1`, async () => {
+        if (!done) return ok(sheet());
+        if (fails) return HttpResponse.json({ success: false }, { status: 500 });
+        await held;
+        return ok(trained());
+      })
+    );
+    serveTraining(() => {
+      done = true;
+    }, 50);
+    const { client } = renderWithClient(<TwoHorses />);
+    await userEvent.click(await saddleseat());
+    await open(2);
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    await open(1);
+    if (fails) expect(await screen.findByRole('alert')).toHaveTextContent('couldn’t read');
+    expect(trainButtons()).toHaveLength(23);
+    for (const button of trainButtons()) expect(button).toBeDisabled();
+    release();
+    if (!fails) {
+      expect(await screen.findByText('Ready Sun · 4 pm')).toBeInTheDocument();
+      expect(trainButtons()).toHaveLength(0);
+    }
+  });
+
+  it('reads the sheet again after a press with no clear answer', async () => {
+    let done = false;
+    serveSheet(() => (done ? trained() : sheet()));
+    server.use(
+      http.post(`${base}/api/v1/training/train`, () => {
+        done = true;
+        return HttpResponse.json({ success: false }, { status: 500 });
+      })
+    );
+    renderWithClient(<TrainingSheet horseId={1} />);
+    await userEvent.click(await saddleseat());
+    expect(await screen.findByText('Ready Sun · 4 pm')).toBeInTheDocument();
+    expect(trainButtons()).toHaveLength(0);
+  });
+
+  it('keeps the buttons waiting when that read fails too', async () => {
+    let done = false;
+    serveSheet(() => sheet());
+    server.use(
+      http.get(`${base}/api/v1/training-grounds/1`, () =>
+        done ? HttpResponse.json({ success: false }, { status: 500 }) : ok(sheet())
+      ),
+      http.post(`${base}/api/v1/training/train`, () => {
+        done = true;
+        return HttpResponse.json({ success: false }, { status: 500 });
+      })
+    );
+    renderWithClient(<TrainingSheet horseId={1} />);
+    await userEvent.click(await saddleseat());
+    expect(await screen.findByText(/We couldn’t read this horse again\./)).toBeInTheDocument();
+    expect(trainButtons()).toHaveLength(23);
+    for (const button of trainButtons()) expect(button).toBeDisabled();
+  });
+});
+
+describe('more of the training sheet', () => {
+  it('sends one session for two presses drawn before the buttons wait', async () => {
+    serveSheet(() => sheet());
+    const sent = serveTraining(() => {}, 20);
+    const onTrained = vi.fn();
+    renderWithClient(<TrainingSheet horseId={1} onTrained={onTrained} />);
+    const button = await saddleseat();
+    // Inside one act nothing is drawn between them: the second finds the button enabled.
+    await act(async () => {
+      button.click();
+      button.click();
+    });
+    await waitFor(() => expect(onTrained).toHaveBeenCalled());
+    expect(sent).toHaveLength(1);
+  });
+
+  it('says where a horse stands now, with no arrow, when it cannot train', async () => {
+    serveSheet(() => trained());
+    renderWithClient(<TrainingSheet horseId={1} />);
+    const shows = await screen.findByRole('region', { name: 'Upcoming shows' });
+    expect(within(shows).getByText('Standing now')).toBeInTheDocument();
+    expect(within(shows).getByText('153')).toBeInTheDocument();
+    expect(within(shows).getByText('Level 4')).toBeInTheDocument();
+    expect(shows).not.toHaveTextContent('→');
+  });
+
+  it('is still busy after leaving and coming back', async () => {
+    serveSheet(() => sheet());
+    serveSecondHorse();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.post(`${base}/api/v1/training/train`, async () => {
+        await held;
+        return HttpResponse.json({ success: false }, { status: 400 });
+      })
+    );
+    const { client } = renderWithClient(<TwoHorses />);
+    await userEvent.click(await saddleseat());
+    await open(2);
+    await screen.findByRole('button', {
+      name: 'Train Bold Heritage in Saddleseat for 400 EQ',
+    });
+    await open(1);
+    const button = await saddleseat();
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    release();
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+  });
+
+  it('does not carry a refusal to the next horse', async () => {
+    serveSheet(() => sheet());
+    serveSecondHorse();
+    server.use(
+      http.post(`${base}/api/v1/training/train`, () =>
+        HttpResponse.json({ success: false }, { status: 400 })
+      )
+    );
+    renderWithClient(<TwoHorses />);
+    await userEvent.click(await saddleseat());
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await open(2);
+    await screen.findByRole('heading', { level: 2, name: 'Bold Heritage' });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('puts the new price on the buttons after a price change', async () => {
+    servePriceChange();
+    renderWithClient(<TrainingSheet horseId={1} />);
+    await userEvent.click(await saddleseat());
+    const dearer = await screen.findByRole('button', {
+      name: 'Train Elegant Beauty in Saddleseat for 500 EQ',
+    });
+    expect(dearer).toHaveTextContent('500 EQ');
+  });
+
+  it('waits, with a way to try again, when the fee cannot be read', async () => {
+    serveSheet(() => sheet());
+    server.use(
+      http.get(`${base}/api/v1/trainers/assignments`, () =>
+        HttpResponse.json({ success: false }, { status: 500 })
+      )
+    );
+    renderWithClient(<TrainingSheet horseId={1} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'We couldn’t read your trainer’s fee.'
+    );
+    expect(trainButtons()).toHaveLength(23);
+    for (const button of trainButtons()) expect(button).toBeDisabled();
+    serveSheet(() => sheet());
+    await userEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    await waitFor(async () => expect(await saddleseat()).toBeEnabled());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

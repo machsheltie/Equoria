@@ -144,4 +144,23 @@ describe('the horse list', () => {
     await userEvent.click(retry);
     expect(await screen.findByText('You have no horses to train yet.')).toBeInTheDocument();
   });
+
+  it('says a re-read that failed, keeping the rows and a way to try again', async () => {
+    serveList();
+    const { client } = renderWithClient(<Finder />);
+    await row(/Horse 1/);
+    server.use(
+      http.get(`${base}/api/v1/training-grounds`, () =>
+        HttpResponse.json({ success: false }, { status: 500 })
+      )
+    );
+    await client.invalidateQueries({ queryKey: ['training'] });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'We couldn’t read your horses again.'
+    );
+    expect(within(list()).getAllByRole('button')).toHaveLength(2);
+    serveList();
+    await userEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  });
 });
