@@ -288,17 +288,27 @@ export const patternVariantPriors = deepFreeze({
       secondCopy: { kind: 'added', meanShift: sw(0.8, 0.6, 0.6, 0.8, 0, 0.6, 0.4) },
     },
   ),
-  PAX3_SW2: swPrior(sw(1.8, 2.2, 1.8, 1.6, 1, 1.8, 1), 'SW2: extensive splash'),
+  PAX3_SW2: swPrior(
+    sw(1.2, 1.8, 1.4, 1.2, 1, 1.8, 0.5),
+    'SW2: like SW1 on the face and the whole coat; two copies reported all white',
+    {
+      secondCopy: { kind: 'added', meanShift: sw(1.8, 1.4, 1.4, 1.8, 0, 0.6, 0.6) },
+    },
+  ),
   MITF_SW3: swPrior(sw(1.9, 2.3, 1.9, 1.8, 1, 1.9, 1.1), 'SW3: extensive splash'),
-  PAX3_SW4: swPrior(sw(1.6, 2, 1.6, 1.4, 0.8, 1.4, 0.8), 'SW4: single-family extensive white', {
-    sdScale: 1.3,
-  }),
+  PAX3_SW4: swPrior(
+    sw(1.2, 1.8, 1.4, 1.2, 0.8, 1.4, 0.5),
+    'SW4: one family of five, four with a broad blaze and one nearly plain; no known rank',
+    { sdScale: 1.3 },
+  ),
   MITF_SW5: swPrior(sw(1, 1.5, 1.1, 0.9, 1.1, 1.7, 0.4), 'SW5: blue eyes reported'),
   MITF_SW6: swPrior(sw(1.1, 1.6, 1.2, 1, 1, 1.4, 0.5), 'SW6: splash; near-white with SW1'),
   MITF_SW7: swPrior(sw(1, 1.5, 1.2, 1, 1, 1.3, 0.5), 'SW7: splash; near-white with SW1'),
-  MITF_SW8: swPrior(sw(2.2, 2.4, 2, 2, 0.9, 1.8, 1.2), 'SW8: nearly all-white carrier documented', {
-    sdScale: 1.3,
-  }),
+  MITF_SW8: swPrior(
+    sw(1.4, 1.8, 1.4, 1.6, 0.9, 1.8, 0.6),
+    'SW8: one stallion with belly patches and a W20; its nearly white foal had W20 and W22 too',
+    { sdScale: 1.3 },
+  ),
   MITF_SW9: swPrior(sw(1, 1.4, 1, 0.9, 1.1, 1.5, 0.4), 'SW9: blue eyes and splash'),
   PAX3_SW10: swPrior(sw(1.3, 1.7, 1.3, 1.1, 1, 1.6, 0.6), 'SW10: blue eyes and splash'),
   MITF_Mac: swPrior(
@@ -425,10 +435,10 @@ export const patternInteractionRules = deepFreeze({
   },
   splashSw1Compound: {
     family: 'splash',
-    partners: ['MITF_SW6', 'MITF_SW7'],
+    partners: ['MITF_SW3', 'MITF_SW5', 'MITF_SW6', 'MITF_SW7'],
     meanShift: sw(1.5, 1, 1, 1.5, 0, 0.5, 0.5),
     calibrationStatus: 'gameplayApproximation',
-    basis: 'SW1 with SW6 or SW7: nearly or all-white offspring documented',
+    basis: 'SW1 with SW3, SW5, SW6 or SW7: nearly or all-white horses documented',
   },
   secondUnitShare: {
     share: 0.25,
