@@ -350,6 +350,20 @@ describe('LeaderboardsPage: the player’s own horses', () => {
     expect(sign(more)).toHaveFocus();
     expect(list.queryByRole('alert')).toBeNull();
   });
+
+  it('goes back to the best when the horses have left the turn asked for', async () => {
+    const stable = [2, 6, 9, 20, 31];
+    serve(stable);
+    renderPage();
+    await ownHorse(2);
+    // Two are sold elsewhere before the next three are asked for.
+    stable.splice(3);
+
+    await press(more);
+    await waitFor(() => expect(sign(more)).toBeNull());
+    expect(await shown()).toEqual(['#2', '#6', '#9']);
+    expect(within(await ownList()).queryByText(/ to /)).toBeNull();
+  });
 });
 
 describe('LeaderboardsPage: what stands under the winners', () => {

@@ -6,6 +6,8 @@
  * a board that never asks, asks for the wrong thing or gets an error fails here.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { fillOwnHorses } from './fixtures/leaderboardPlaces';
+import { createSeededPlayerSession } from './fixtures/seededPlayer';
 
 test.setTimeout(60_000);
 
@@ -92,4 +94,40 @@ test('a discipline is asked for by its name', async ({ page }) => {
   });
   expect((await dressage).status()).toBe(200);
   await expect(board(page, 'Most wins in Dressage')).toBeVisible();
+});
+
+test('the winners stand still through the turns of your own horses', async ({ browser }) => {
+  const player = await createSeededPlayerSession(browser);
+  const remove = await fillOwnHorses(player);
+  try {
+    const page = await player.context.newPage();
+    // A computer too narrow for the signs beside the list's title, and a full-size one. Both
+    // tall, so the yard has room to spare and the winners rest on whatever the list takes.
+    for (const width of [1100, 1440]) {
+      await page.setViewportSize({ width, height: 1100 });
+      await page.goto('/leaderboards?category=horse-earnings', { waitUntil: 'networkidle' });
+      const own = board(page, 'My horses in the running');
+      const winners = page.getByRole('list', { name: 'The first three' });
+      await expect(own.getByText('3 of 5')).toBeVisible();
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      // From the top of the page, so that scrolling to a sign does not count.
+      const whole = page.getByTestId('leaderboards-page');
+      const top = async () => (await winners.boundingBox())!.y - (await whole.boundingBox())!.y;
+      // Above the list, so what the list takes can move them.
+      expect((await winners.boundingBox())!.y).toBeLessThan((await own.boundingBox())!.y);
+      const before = await top();
+
+      await own.getByRole('button', { name: 'More of my horses' }).click();
+      await expect(own.getByText('4 to 5 of 5')).toBeVisible();
+      await expect(own.getByRole('listitem')).toHaveCount(2);
+      expect(Math.abs((await top()) - before), `winners moved at ${width}px`).toBeLessThan(1);
+
+      await own.getByRole('button', { name: 'Back to my best' }).click();
+      await expect(own.getByText('3 of 5')).toBeVisible();
+      expect(Math.abs((await top()) - before), `winners moved back at ${width}px`).toBeLessThan(1);
+    }
+  } finally {
+    await remove();
+    await player.context.close();
+  }
 });

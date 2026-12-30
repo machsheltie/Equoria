@@ -72,3 +72,34 @@ export async function fillFriendsBoards(
     await removeFriends();
   };
 }
+
+/**
+ * The player's starter and four more mares, each with prize money: five places on the horse
+ * earnings board, so the list of own horses has a full turn and a last turn of two.
+ * Returns a function that removes the four.
+ */
+export async function fillOwnHorses(player: {
+  userId: string;
+  starterHorseId: number;
+}): Promise<() => Promise<void>> {
+  const prisma = (await loadE2ePrisma()) as PrismaSubset;
+  await prisma.horse.createMany({
+    data: [1, 2, 3, 4].map((index) => ({
+      userId: player.userId,
+      name: `Own Mare ${index}`,
+      sex: 'Mare',
+      dateOfBirth: gameCalendarDate(new Date(), -60),
+      temperament: 'Spirited',
+      gaitScores: {},
+      imageUrl,
+      totalEarnings: earningsOf(index),
+    })),
+  });
+  await prisma.horse.update({
+    where: { id: player.starterHorseId },
+    data: { totalEarnings: earningsOf(0), imageUrl },
+  });
+  return async () => {
+    await prisma.horse.deleteMany({ where: { userId: { in: [player.userId] } } });
+  };
+}
