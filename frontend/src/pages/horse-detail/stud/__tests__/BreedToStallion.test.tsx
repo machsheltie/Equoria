@@ -372,6 +372,43 @@ describe('BreedToStallion', () => {
     expect(client.getQueryState(searchKey)?.isInvalidated).toBe(true);
   });
 
+  it('aqxv4.6: from the first press the arrow keys only look, and Enter sends the mare shown', async () => {
+    const other = { ...myHorses.find(({ id }) => id === 11)!, id: 77, name: 'Ivory Lullaby' };
+    serveHorses([...myHorses, other]);
+    const sent: unknown[] = [];
+    server.use(
+      http.post(`${base}/api/v1/studs/99/bookings`, async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json({ success: true, data: { pregnancyStarted: true } });
+      })
+    );
+    const user = userEvent.setup();
+    renderBreed();
+    await user.click(screen.getByRole('button', { name: /Breed to Moonrise Sonata/ }));
+    const list = await screen.findByLabelText('Choose one of your mares');
+
+    // A shut list on Windows: the first arrow press is already a new choice.
+    for (const [value, name] of [
+      ['11', 'Wren'],
+      ['77', 'Ivory Lullaby'],
+    ]) {
+      fireEvent.keyDown(list, { key: 'ArrowDown' });
+      fireEvent.change(list, { target: { value } });
+      expect(list).toHaveValue(value);
+      expect(screen.getByRole('status')).toHaveTextContent(`Press Enter to choose ${name}.`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(sent).toEqual([]);
+
+    fireEvent.keyDown(list, { key: 'Enter' });
+    expect(
+      await screen.findByText(
+        'Ivory Lullaby is in foal to Moonrise Sonata. The foal is due in 7 days.'
+      )
+    ).toBeInTheDocument();
+    expect(sent).toEqual([{ damId: 77, expectedStudFee: 500 }]);
+  });
+
   it('aqxv4.6: after a refusal the arrow keys look along the mares, and Enter sends the one shown', async () => {
     const other = { ...myHorses.find(({ id }) => id === 11)!, id: 77, name: 'Ivory Lullaby' };
     serveHorses([...myHorses, other]);
