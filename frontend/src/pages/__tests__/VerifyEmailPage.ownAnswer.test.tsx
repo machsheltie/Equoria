@@ -6,14 +6,16 @@
  * Real VerifyEmailPage, AuthProvider, router and guards; only the network is stubbed (MSW).
  */
 
-import { useEffect } from 'react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { useLayoutEffect } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { AuthProvider } from '@/contexts/AuthContext';
+import { longestWaitMs } from '@/lib/http/answerInTime';
+import { endSession } from '@/lib/sessionEnd';
 import { server } from '@/test/msw/server';
 import EmailVerificationGuard from '@/components/auth/EmailVerificationGuard';
 import OnboardingGuard from '@/components/auth/OnboardingGuard';
@@ -91,7 +93,8 @@ function linkRefused(message: string) {
 
 function AddressLog() {
   const { pathname } = useLocation();
-  useEffect(() => {
+  // At once with the page: a later effect may come after a test has seen the page.
+  useLayoutEffect(() => {
     visited.push(pathname);
   }, [pathname]);
   return null;
@@ -105,12 +108,14 @@ function openWithProfileThere(address: string) {
       <AuthProvider>
         <MemoryRouter initialEntries={[address]}>
           <AddressLog />
+          <Link to="/legal">Leave the card</Link>
           <EmailVerificationGuard>
             <OnboardingGuard>
               <Routes>
                 <Route path="/verify-email" element={<VerifyEmailPage />} />
                 <Route path="/onboarding" element={<div>The wizard</div>} />
                 <Route path="/" element={<div>Stable page</div>} />
+                <Route path="/legal" element={<div>Legal page</div>} />
               </Routes>
             </OnboardingGuard>
           </EmailVerificationGuard>
@@ -332,5 +337,122 @@ describe('going on while her profile cannot be read (Equoria-gjkrh)', () => {
     await userEvent.click(button);
 
     await waitFor(() => expect(visited).toContain('/'));
+  });
+
+  describe('because the connection is silent', () => {
+    /** Each read asked for, in order: a call sends what the server says of her then. */
+    let reads: Array<() => void>;
+    const holdReads = () =>
+      profileAnswers(async () => {
+        await new Promise<void>((resolve) => reads.push(resolve));
+        return HttpResponse.json({ data: { user: ada } });
+      })();
+    const answerReads = profileAnswers(() => HttpResponse.json({ data: { user: ada } }));
+
+    beforeEach(() => {
+      reads = [];
+    });
+    afterEach(() => {
+      reads.forEach((answer) => answer());
+      vi.useRealTimers();
+    });
+
+    async function cardAtRest(answer: () => void) {
+      answer();
+      openWithProfileThere(link);
+      const button = await enter();
+      await profileAtRest();
+      return button;
+    }
+
+    it.each(links)(
+      'a link that was %s: the press after it gets her in, though the first read never ends',
+      async (_was, answer) => {
+        const button = await cardAtRest(answer);
+        holdReads();
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+        await user.click(button);
+        await waitFor(() => expect(reads).toHaveLength(1));
+        await act(() => vi.advanceTimersByTimeAsync(longestWaitMs));
+        expect(await screen.findByRole('alert')).toHaveTextContent(lostConnection);
+
+        ada = { ...ada, onboardingStep: 1 };
+        answerReads();
+        await user.click(await enter());
+
+        expect(await screen.findByText('Stable page')).toBeInTheDocument();
+        expect(visited).toEqual(['/verify-email', '/']);
+      }
+    );
+
+    it('since before the press: she waits only seconds for that read', async () => {
+      await cardAtRest(() => linkConfirms(ada));
+      holdReads();
+      void queryClient.invalidateQueries({ queryKey: ['profile'] });
+      await waitFor(() => expect(reads).toHaveLength(1));
+
+      ada = { ...ada, onboardingStep: 1 };
+      answerReads();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+      await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(await enter());
+      await act(() => vi.advanceTimersByTimeAsync(5000));
+      expect(await screen.findByText('Stable page')).toBeInTheDocument();
+      expect(visited).toEqual(['/verify-email', '/']);
+    });
+
+    it.each(links)(
+      'a link that was %s: a double press sends one read and opens the wizard once',
+      async (_was, answer) => {
+        const button = await cardAtRest(answer);
+        holdReads();
+        await userEvent.dblClick(button);
+        await userEvent.keyboard('{Enter}');
+        await waitFor(() => expect(reads.length).toBeGreaterThan(0));
+        await aMoment();
+        // Answered one after the other, so that a second press would go on by itself.
+        for (let next = 0; next < 4; next += 1) {
+          reads[next]?.();
+          await aMoment();
+        }
+
+        expect(await screen.findByText('The wizard')).toBeInTheDocument();
+        expect(reads).toHaveLength(1);
+        expect(visited).toEqual(['/verify-email', '/', '/onboarding']);
+      }
+    );
+
+    it('the button says it is at work, and keeps the keyboard', async () => {
+      const button = await cardAtRest(() => linkConfirms(ada));
+      holdReads();
+      await userEvent.click(button);
+      expect(await enter()).toHaveAttribute('aria-busy', 'true');
+      // A browser takes the focus off a disabled button.
+      expect(await enter()).not.toBeDisabled();
+      expect(await enter()).toHaveFocus();
+    });
+
+    it('and she has left the card meanwhile: the answer does not move her', async () => {
+      const button = await cardAtRest(() => linkConfirms(ada));
+      holdReads();
+      await userEvent.click(button);
+      await waitFor(() => expect(reads).toHaveLength(1));
+      await userEvent.click(screen.getByRole('link', { name: 'Leave the card' }));
+      expect(await screen.findByText('Legal page')).toBeInTheDocument();
+
+      reads[0]();
+      await profileAtRest();
+      await aMoment();
+      expect(visited).toEqual(['/verify-email', '/legal']);
+    });
+
+    it('and she is signed out meanwhile: the button does not hold her', async () => {
+      const button = await cardAtRest(() => linkConfirms(ada));
+      holdReads();
+      await userEvent.click(button);
+      await waitFor(() => expect(reads).toHaveLength(1));
+      act(() => endSession(queryClient, 'signed-out-elsewhere'));
+      await waitFor(() => expect(visited).toEqual(['/verify-email', '/']));
+    });
   });
 });
