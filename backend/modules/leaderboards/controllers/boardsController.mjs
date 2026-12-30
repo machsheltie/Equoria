@@ -27,10 +27,9 @@
  * those players own now) and adds `friendCount`; with no friend there is no entry, not
  * a board of one. The club board has no such view. A friends page is one viewer's own:
  * its cache key, and that of every block of a turn, names the viewer, a digest of the
- * friend list and one of the group's horses that this board depends on, both read before the
- * cache on every request, so a removal, a block or a sale counts at once (Equoria-yaagy.2),
- * and a sale that cannot change the board counts nothing again (Equoria-yaagy.6). The list,
- * the horses and whatever is not cached are read in one snapshot.
+ * friend list and one of the horses the group owns, both read before the cache on every
+ * request, so a removal, a block or a sale counts at once (Equoria-yaagy.2). The list, the
+ * horses and whatever is not cached are read in one snapshot.
  *
  * Players who ask at once for the same uncached places of an Everyone board share one read
  * (sharedReads).
@@ -52,7 +51,6 @@ import {
   loadBoard,
   loadClubsOf,
 } from '../services/boardService.mjs';
-import { followsOwners } from '../services/boardRecords.mjs';
 import { blockSize, maxTurn, readTurn } from '../services/boardTurns.mjs';
 import { readTogether } from '../services/sharedReads.mjs';
 
@@ -69,7 +67,9 @@ export const digestOf = ids => createHash('sha256').update(ids.join(',')).digest
 
 /**
  * Which board a request asks for, or the refusal `[status, message]` of a request that names
- * none. `key` is the board's part of a cache key: board, period, game month, discipline.
+ * none. `key` is the board's part of a cache key: board, period, game month, discipline. Every
+ * read for the request takes this `month`: it may wait past midnight for a connection, and what
+ * it finds is kept under this key.
  */
 export function readBoardChoice(req) {
   const { board } = req.params;
@@ -105,7 +105,7 @@ export async function boardHandler(req, res) {
     const [status, message] = choice.refusal;
     return res.status(status).json({ success: false, message });
   }
-  const { board, period, friendsOnly, discipline } = choice;
+  const { board, period, month, friendsOnly, discipline } = choice;
 
   const byPlace = req.query.from !== undefined;
   const from = byPlace ? wholeNumber(req.query.from, Number.MAX_SAFE_INTEGER) : null;
@@ -121,7 +121,7 @@ export async function boardHandler(req, res) {
   try {
     const { page, limit, skip } = parsePaginationParams(req, { defaultLimit: 50, maxLimit: 100 });
     const load = (limit, skip, options) =>
-      loadBoard(board, period, { take: limit, skip }, { discipline, ...options });
+      loadBoard(board, period, { take: limit, skip }, { month, discipline, ...options });
     /** Places skip + 1 to skip + limit of the whole board, cached. */
     const ofEveryone = (limit, skip) => {
       const key = `${boardKey}:${limit}:${skip}`;
@@ -143,10 +143,7 @@ export async function boardHandler(req, res) {
           return { friendIds, ranked: await askedFrom(async () => ({ entries: [], total: 0 })) };
         }
         const playerIds = [req.user.id, ...friendIds];
-        const horses = await digestOfGroupHorses(tx, playerIds, {
-          withOwners: true,
-          withoutEntrant: !followsOwners(board, period),
-        });
+        const horses = await digestOfGroupHorses(tx, playerIds, { withOwners: true });
         const viewKey = `:friends:${req.user.id}:${digestOf(friendIds)}:${horses}`;
         const ofFriends = (limit, skip) =>
           getCachedQuery(
@@ -164,7 +161,7 @@ export async function boardHandler(req, res) {
       isClubBoard(board) &&
       (await readTogether(
         `yourClubs:${choice.key}`,
-        (tx, viewerIds) => loadClubsOf(viewerIds, period, { client: tx }),
+        (tx, viewerIds) => loadClubsOf(viewerIds, period, { month, client: tx }),
         req.user.id,
       ));
     const yourClubs = clubsOf ? clubsOf.get(req.user.id) : null;

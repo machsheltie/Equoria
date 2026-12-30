@@ -258,14 +258,6 @@ export const boards = {
   },
 };
 
-/**
- * Whether who owns a horse now decides this board: the horse boards, and lifetime Player
- * Earnings (playerLifetimeEarnings). On the other player boards a result stays with its
- * entrant whoever owns the horse; only one with no entrant goes with the horse (resultPlayer).
- */
-export const followsOwners = (name, period) =>
-  boards[name].kind === 'horse' || (name === 'playerEarnings' && period === 'overall');
-
 /** A finished player board, keeping only the players of a group. */
 const ofPlayers = (records, playerIds) => Prisma.sql`
   SELECT * FROM (${records}) AS "whole" WHERE "subjectId" IN (${Prisma.join(playerIds)})`;

@@ -31,8 +31,7 @@
  * A player or horse board can be narrowed to a group of players (the Friends view,
  * Equoria-korit.3, owner ruling Q-DESK-883): the players themselves, or the horses
  * they own now. Places then count within the group. A cached answer for a group is keyed
- * by the horses of the group that the board depends on (digestOfGroupHorses), so no sale
- * leaves a wrong answer standing.
+ * by the horses the group owns (digestOfGroupHorses), so no sale leaves an old answer standing.
  */
 
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
@@ -69,29 +68,18 @@ export const inOneSnapshot = (read, client = prisma, begun = () => {}) =>
 
 /**
  * A fingerprint of the horses these players own now; `withOwners` also tells which of them
- * owns each, for an answer that names owners (Equoria-yaagy.2). `withoutEntrant` takes only
- * the horses with a result that names no entrant, for an answer no other horse decides
- * (followsOwners in boardRecords.mjs).
+ * owns each, for an answer that names owners (Equoria-yaagy.2).
  *
  * It goes in the key of every cached answer about a group of players, so a horse sold, bought
  * or made by any path gives a new key: no path has to remember to clear anything. It reads
  * only these players' horses (index on userId), however many the game holds. Read it in the
  * same snapshot as the answer it keys.
  */
-export async function digestOfGroupHorses(
-  db,
-  playerIds,
-  { withOwners = false, withoutEntrant = false } = {},
-) {
+export async function digestOfGroupHorses(db, playerIds, { withOwners = false } = {}) {
   const horse = withOwners ? Prisma.sql`"id"::text || ':' || "userId"` : Prisma.sql`"id"::text`;
   const [{ digest }] = await db.$queryRaw(Prisma.sql`
     SELECT md5(COALESCE(string_agg(${horse}, ',' ORDER BY "id"), '')) AS "digest"
-    FROM "horses" WHERE "userId" IN (${Prisma.join(playerIds)})${
-      withoutEntrant
-        ? Prisma.sql` AND "id" IN (
-            SELECT "horseId" FROM "competition_results" WHERE "entrantUserId" IS NULL)`
-        : Prisma.empty
-    }`);
+    FROM "horses" WHERE "userId" IN (${Prisma.join(playerIds)})`);
   return digest;
 }
 
@@ -175,13 +163,13 @@ export const isClubBoard = name => boards[name]?.kind === 'club';
  *
  * @param {string[]} userIds - the viewers, at least one.
  * @param {'overall'|'monthly'} period
- * @param {{ now?: Date, client?: object }} [options]
+ * @param {{ month?: string, client?: object }} [options] the game month of the monthly board,
+ *   the present one when not given; a Prisma client or transaction client
  * @returns {Promise<Map<string, Array<{ clubId: number, clubName: string, rank: number | null,
  *   wins: number }>>>} by viewer
  */
 export async function loadClubsOf(userIds, period, options = {}) {
-  const month = gameMonthKey(options.now ?? new Date());
-  const client = options.client ?? prisma;
+  const { month = gameMonthKey(), client = prisma } = options;
   const rows = await client.$queryRaw(Prisma.sql`
     WITH "ranked" AS (
       SELECT "subjectId", "value",
@@ -294,16 +282,16 @@ export function secondaryStatsOf(board, period, row, percent) {
  * @param {string} boardName - a key in boards, including clubWins.
  * @param {'overall'|'monthly'} period
  * @param {{ take: number, skip: number }} window
- * @param {{ discipline?: string, playerIds?: string[], now?: Date, client?: object,
- *   tx?: object }} [options] discipline for the discipline board; playerIds narrows a player
- *   or horse board to those players (at least one); now picks the game month of the monthly
- *   boards; a Prisma client; the transaction to read in.
+ * @param {{ discipline?: string, playerIds?: string[], month?: string, now?: Date,
+ *   client?: object, tx?: object }} [options] discipline for the discipline board; playerIds
+ *   narrows a player or horse board to those players (at least one); the game month of the
+ *   monthly boards, or else the one `now` is in: give the month when the answer is kept under
+ *   it; a Prisma client; the transaction to read in.
  * @returns {Promise<{ entries: object[], total: number }>}
  */
 export async function loadBoard(boardName, period, { take, skip }, options = {}) {
   const board = boards[boardName];
-  const month = gameMonthKey(options.now ?? new Date());
-  const { discipline, playerIds } = options;
+  const { discipline, playerIds, month = gameMonthKey(options.now) } = options;
   const query = board.kind === 'horse' ? horsePageSql : pageSql;
   const read = async tx => {
     const window = { take, skip: Math.min(skip, pastEveryBoard) };
