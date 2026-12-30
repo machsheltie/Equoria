@@ -107,6 +107,12 @@ function liveRolls() {
 
 const fingerprint = values => createHash('sha256').update(JSON.stringify(values)).digest('hex');
 
+/** The markings without the sparse mane and tail. */
+function withoutSparseManeTail(markings) {
+  const { sparseManeTailPresent: _look, ...advancedMarkings } = markings.advancedMarkings;
+  return { ...markings, advancedMarkings };
+}
+
 /** How many horses of a breed have 0, 1, 2, 3 or 4 white legs. */
 function legCounts(horses, breedName) {
   const counts = [0, 0, 0, 0, 0];
@@ -126,9 +132,14 @@ describe('Equoria-8xxnf.38: live markings and their random draws are the same as
     expect(fingerprint(rolls.founders)).toBe('b73014e103a1d8863315662906743e1df69c0e353be94923097c7baf9dddf0f6');
   });
 
-  it('foals: the same words from the same number of draws', () => {
+  // Old contract: every foal word the same, the sparse mane and tail included. New ruling
+  // (Q-DESK-1315 A, Equoria-enm04): foals inherit that one look, so it is left out here and
+  // nothing else may move. This value was recorded on 37452aba2, before the rule changed.
+  it('foals: the same words but for the sparse mane and tail, from the same number of draws', () => {
     expect(rolls.foalDraws).toBe(33942);
-    expect(fingerprint(rolls.foals)).toBe('6f43aaff54aee5413f96d08812facd21dff0df85fc9c87f689db31f538ca129e');
+    expect(fingerprint(rolls.foals.map(withoutSparseManeTail))).toBe(
+      '05c7755282581e4468757be8c910a4d85554115f9c03bd8f30f7c5fc8e26891d',
+    );
   });
 
   it('the recorded foals really reach the leg limits', () => {
