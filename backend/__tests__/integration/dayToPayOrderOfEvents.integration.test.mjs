@@ -30,54 +30,45 @@ afterAll(() => barrierClient.$disconnect());
 
 const markOf = async life => (await life.kind.row(life.staff)).feeUnpaidSince;
 
-// Week 0 owed. A time-back is given on the night the clocks change and undone; then one that ended
-// after it was given. That week cannot be what was corrected, so it moves the day on by itself.
-// Hours of these Sundays are counted from midnight: 2:30 is the second 1:30 a.m. on November 1, and
-// 2:10 is 3:10 a.m. on March 8.
+// Week 0 owed. A time-back is given on the night the clocks change and undone; then one of which
+// every week was over only after that. Those weeks cannot be what was corrected, so each moves the
+// day on. Hours of these Sundays are counted from midnight: 2:30 is the second 1:30 a.m. on November
+// 1. On March 8 no clock read 2:30 a.m., when the first of the two weeks was over.
 describe.each([
   [
     'back',
     'dayFallNight',
     'sttbfall',
     '2026-10-25',
-    {
-      first: { from: [-2, 0, 12], to: [-1, 0, 12] },
-      given: [1, 0, 1, 40],
-      undone: [1, 0, 1, 45],
-      second: { from: [0, 0, 1, 30], to: [1, 0, 2, 30] },
-      givenToo: [1, 0, 2, 45],
-    },
+    { from: [0, 0, 1, 30], to: [1, 0, 2, 30], given: [1, 0, 2, 45], lastWeek: 3 },
   ],
   [
     'forward',
     'daySpringNight',
     'sttbsprg',
     '2026-03-01',
-    {
-      first: { from: [-1, 0, 2, 30], to: [0, 0, 2, 30] },
-      given: [1, 0, 1, 0],
-      undone: [1, 0, 1, 30],
-      second: { from: [0, 0, 3, 5], to: [1, 0, 2, 10] },
-      givenToo: [1, 0, 2, 30],
-    },
+    { from: [0, 0, 2, 10], to: [2, 0, 2, 30], given: [2, 0, 3, 0], lastWeek: 4 },
   ],
-])('the night the clocks go %s', (_, prefix, ownerTag, firstSunday, night) => {
+])('the night the clocks go %s', (_, prefix, ownerTag, firstSunday, second) => {
   const lives = createUnpaidStaffLives(`TestFixture-${prefix}`, ownerTag, weeksFrom(firstSunday));
   const { time, sunday, saturday } = lives.weeks;
-  const outage = ({ from, to }) => lives.giveBack(time(...from), time(...to));
+  const { lastWeek } = second;
 
   it.each(Object.keys(lives.kinds))(
     'an unpaid %s: an outage that ended after an undone one was given back moves the day on',
     async name => {
       const life = await lives.lifeOf(name);
       await life.settle(sunday(1));
-      const first = await life.act(time(...night.given), () => outage(night.first));
-      await life.act(time(...night.undone), () => lives.undo(first));
-      expect(await life.dayAt(time(...night.undone))).toBe(saturday(2));
-      await life.act(time(...night.givenToo), () => outage(night.second));
+      const first = await life.act(time(1, 0, 1, 40), () => lives.giveBack(time(-2, 0, 12), time(-1, 0, 12)));
+      await life.act(time(1, 0, 1, 45), () => lives.undo(first));
+      expect(await life.dayAt(time(1, 0, 1, 50))).toBe(saturday(2));
+      if (lastWeek === 4) {
+        await life.settle(sunday(2));
+      }
+      await life.act(time(...second.given), () => lives.giveBack(time(...second.from), time(...second.to)));
 
-      expect(await life.dayAt(time(...night.givenToo))).toBe(saturday(3));
-      await life.expectLeavesOnSunday(4, 2);
+      expect(await life.dayAt(time(...second.given))).toBe(saturday(lastWeek));
+      await life.expectLeavesOnSunday(lastWeek + 1, lastWeek - 1);
     },
     90_000,
   );

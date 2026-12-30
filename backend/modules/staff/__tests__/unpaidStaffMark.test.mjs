@@ -177,6 +177,15 @@ describe('the furthest unpaid mark', () => {
         '2026-11-08',
       ],
       [
+        'two weeks, the first over at a 2:30 the clocks skipped, after the undone one was given at 1:40',
+        '2026-03-01',
+        [
+          lost('2026-02-15T17:00', '2026-02-22T17:00', '2026-03-08T06:40', '2026-03-08T06:45'),
+          lost('2026-03-01T07:10', '2026-03-15T06:30', '2026-03-15T07:00'),
+        ],
+        '2026-03-22',
+      ],
+      [
         'began after the undone one ended at 2:30, and ended at 3:10 on the night without a 2:30',
         '2026-03-01',
         [
