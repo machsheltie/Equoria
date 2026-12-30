@@ -14,11 +14,13 @@ import { useSearchParams, useNavigate, useLocation } from 'react-router';
 import { Mail, CheckCircle, XCircle, RefreshCw, Loader2 } from 'lucide-react';
 import { useVerifyEmail, useResendVerification, useEmailConfirmation } from '../hooks/useAuth';
 import { useAuth } from '../contexts/AuthContext';
+import { mustOnboard } from '@/lib/utils/mustOnboard';
 import { askWhetherThere } from '@/lib/utils/profileCache';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { RenewalUnavailable } from '@/components/auth/RenewalUnavailable';
 import { Button } from '@/components/ui/button';
 import { resendVerificationMessage, verifyLinkMessage } from '@/lib/http/authErrorMessages';
+import { userMessageFor } from '@/lib/http/userMessage';
 import '@/styles/auth.css';
 
 type VerificationState = 'idle' | 'verifying' | 'success' | 'error' | 'already-verified';
@@ -52,6 +54,7 @@ const VerifyEmailPage: React.FC = () => {
 
   const [state, setState] = useState<VerificationState>('idle');
   const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
+  const [enterRefusal, setEnterRefusal] = useState<string | null>(null);
 
   // Only a page without a link is answered by the signed-in player's profile: a link may be
   // another player's, so the server alone answers for it (Equoria-gjkrh).
@@ -98,14 +101,33 @@ const VerifyEmailPage: React.FC = () => {
 
   // Equoria-voasj: play opens once the profile says the email is confirmed, so wait for
   // that before leaving, or the email gate sends her back. Equoria-gjkrh: the wizard also
-  // holds her back, which she may have finished in another tab since.
+  // holds her back, which she may have finished in another tab since. While that cannot be
+  // read she stays here and can press again.
   const enterGame = async () => {
-    await askWhetherThere(
-      queryClient,
-      (player) => player.emailVerified === true && player.completedOnboarding !== false
-    );
+    setEnterRefusal(null);
+    try {
+      await askWhetherThere(
+        queryClient,
+        (player) => player.emailVerified === true && !mustOnboard(player)
+      );
+    } catch (error) {
+      setEnterRefusal(userMessageFor(error).message);
+      return;
+    }
     navigate('/');
   };
+  const enterButton = (label: string) => (
+    <div className="auth-actions">
+      <Button type="button" className="auth-button" onClick={enterGame}>
+        {label}
+      </Button>
+      {enterRefusal && (
+        <p className="auth-refusal" role="alert">
+          {enterRefusal}
+        </p>
+      )}
+    </div>
+  );
 
   // ── Already verified ─────────────────────────────────────────────────
   if (state === 'already-verified') {
@@ -130,9 +152,7 @@ const VerifyEmailPage: React.FC = () => {
               is already verified.
             </p>
           </div>
-          <Button type="button" className="auth-button" onClick={enterGame}>
-            Continue to Home
-          </Button>
+          {enterButton('Continue to Home')}
         </div>
       </AuthLayout>
     );
@@ -181,9 +201,7 @@ const VerifyEmailPage: React.FC = () => {
             </p>
             <p className="auth-good-news">You now have full access to Equoria!</p>
           </div>
-          <Button type="button" className="auth-button" onClick={enterGame}>
-            Enter the Realm
-          </Button>
+          {enterButton('Enter the Realm')}
         </div>
       </AuthLayout>
     );
@@ -212,9 +230,7 @@ const VerifyEmailPage: React.FC = () => {
               Checking your account…
             </p>
           ) : isEmailVerified ? (
-            <Button type="button" className="auth-button" onClick={enterGame}>
-              Continue to Home
-            </Button>
+            enterButton('Continue to Home')
           ) : isAuthenticated ? (
             <div className="auth-actions auth-actions--spaced">
               <p className="auth-note">Would you like us to send a new verification email?</p>
