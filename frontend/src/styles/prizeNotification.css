@@ -28,6 +28,11 @@
   min-width: 0;
 }
 
+.prize-notification__label-group > :first-child,
+.prize-notification__comp-icon {
+  flex-shrink: 0;
+}
+
 .prize-notification__amount {
   max-width: 100%;
 }

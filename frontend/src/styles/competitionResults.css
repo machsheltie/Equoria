@@ -46,7 +46,6 @@
 }
 
 .competition-results-page .competition-stats__card {
-  container-type: inline-size;
   min-width: 0;
 }
 
@@ -58,11 +57,6 @@
 .competition-results-page .competition-stats__copy {
   min-width: 0;
   max-width: 100%;
-}
-
-.competition-results .competition-results__horse-row {
-  flex-wrap: wrap;
-  gap: 0.5rem;
 }
 
 .competition-results .competition-results__summary-row {
@@ -78,14 +72,19 @@
 }
 
 @media (max-width: 16em) {
-  .competition-results-page .competition-stats__card {
-    padding-inline: min(1.5rem, 3.5vw);
+  /* Reclaim part of DashboardLayout's 1rem (32px at 200% text) side gutter so
+     full-size 1.5rem stat totals fit at 320px without shrinking any lettering. */
+  .competition-results-page[data-testid='competition-results-page'] {
+    margin-inline: calc(min(1rem, 2vw) - 1rem);
   }
 
-  /* A six-digit text-2xl prize stat is wider than the 256px column at 200% text;
-     keep it at least its normal 24px size while fitting the container. */
-  .competition-results-page .competition-stats__value {
-    font-size: clamp(24px, 14cqi, 1.5rem);
+  .competition-results-page .competition-stats__card {
+    padding-inline: min(1.5rem, 2.5vw);
+  }
+
+  .competition-results .competition-results__horse-row {
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
 
   .competition-results .competition-results__filters,

@@ -40,17 +40,23 @@ const test = base.extend<object, { phoneData: DoubleTextFixture }>({
     async ({ browser }, use) => {
       const player = await createSeededPlayerSession(browser);
       await fillTopBar(player.userId, sevenDigitBalance, 0);
-      const prize = await seedPrizeResult(player.starterHorseId, player.userId, {
-        prizeWon: sixDigitPrize,
-        horsePointsAwarded: 30,
-        viewedAt: new Date(),
-        showName: 'Moonlit Valley Autumn Invitational Dressage Championship',
-      });
 
       const seller = await createSeededPlayerSession(browser);
       const breedsRes = await seller.request.get('/api/v1/breeds');
       expect(breedsRes.ok(), `GET /api/v1/breeds returned ${breedsRes.status()}`).toBe(true);
       const breedsBody = (await breedsRes.json()) as { data: Array<{ id: number }> };
+      const prizeHorse = await seedOwnedHorse(player, {
+        breedId: breedsBody.data[0].id,
+        name: 'Starlight Autumn Meadow Champion',
+        sex: 'Mare',
+        age: 5,
+      });
+      const prize = await seedPrizeResult(prizeHorse.id, player.userId, {
+        prizeWon: sixDigitPrize,
+        horsePointsAwarded: 30,
+        viewedAt: new Date(),
+        showName: 'Moonlit Valley Autumn Invitational Dressage Championship',
+      });
       const listedHorseName = `Starlight Meadow ${Date.now()}`;
       const listedHorse = await seedOwnedHorse(seller, {
         breedId: breedsBody.data[0].id,

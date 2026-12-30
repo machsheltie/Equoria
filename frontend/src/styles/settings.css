@@ -195,7 +195,9 @@
 
 .settings-switch__copy {
   flex: 1 1 0%;
+  min-inline-size: 0;
   padding-inline-end: 1rem;
+  overflow-wrap: break-word;
 }
 
 .settings-switch__title {
@@ -215,7 +217,8 @@
 
 /* Allow long button labels in settings panels to wrap at 200% text without
    altering the shared Button component (Equoria-kzp5o). */
-.settings-panel .settings-panel__action {
+.settings-panel .settings-panel__action,
+.settings-panel .settings-sound__buttons button {
   flex-wrap: wrap;
   max-inline-size: 100%;
   block-size: auto;
@@ -225,7 +228,8 @@
 }
 
 @media (max-width: 16em) {
-  .settings-panel {
+  .settings-panel,
+  .settings-blocked {
     padding-inline: min(1.5rem, 4vw);
   }
 }
@@ -310,6 +314,7 @@
 }
 
 .settings-blocked__player {
+  flex-wrap: wrap;
   gap: 0.75rem;
   padding-block: 0.75rem;
 }
@@ -319,5 +324,10 @@
 }
 
 .settings-blocked__player .settings-blocked__undo {
+  flex-wrap: wrap;
+  max-inline-size: 100%;
+  block-size: auto;
   min-block-size: 2.75rem;
+  white-space: normal;
+  text-align: center;
 }

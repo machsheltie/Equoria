@@ -278,7 +278,10 @@ const PrizeNotificationModal = memo(function PrizeNotificationModal({
               {/* Competition Context */}
               <div className="mt-6 pt-4 border-t border-[rgba(37,99,235,0.2)]">
                 <div className="flex items-center gap-2 mb-2">
-                  <Award className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                  <Award
+                    className="prize-notification__comp-icon h-4 w-4 text-slate-400"
+                    aria-hidden="true"
+                  />
                   <span
                     className="prize-notification__comp-name text-sm font-medium text-slate-400"
                     data-testid="competition-name"
