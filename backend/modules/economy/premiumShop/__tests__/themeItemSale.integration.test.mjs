@@ -5,7 +5,10 @@
  * Real Express app, real database, no mocks. Only the clock is set by hand (`Date`; every timer
  * stays real), to months far past every other suite's. No theme piece can be sold yet, so the
  * file puts test-only pieces into the catalogue of its own process and takes them out again. In
- * the races a second client holds the player's row until every press is seen waiting for it.
+ * the races a second client holds the player's row until every press is seen waiting for it. One
+ * group holds the theme table, so the file holds the game-wide lock alone.
+ *
+ * @gameWideLock exclusive
  */
 
 import { randomUUID } from 'node:crypto';
@@ -652,7 +655,7 @@ describe('the same press again while the first is still being saved, the piece g
 
   /** The answers of the first press and of a repeat that was seen waiting for it. */
   async function repeatWhileSaving(player, key) {
-    // Only this process's sessions: another suite reading a theme would queue here too.
+    // Only the app's own sessions are counted as presses.
     const among = await appPoolSessionPids(prisma);
     const barrier = await openRowLockBarrier(barrierClient, themeTableLock);
     const queued = count => waitForBlockedSessions(barrierClient, barrier.pid, count, 15000, { among });
