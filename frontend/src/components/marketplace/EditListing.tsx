@@ -125,7 +125,7 @@ function failedWords(name: string, outcome: ListingOutcome): string {
   if (isNoLongerTheirs(outcome)) return `${name} is no longer yours.`;
   if (isAnswerLost(error)) return lostWords(name, change, now);
   if (isNotAtStud(outcome)) {
-    return standingRefusal(error, name, change.kind === 'stud' && change.mode !== undefined);
+    return standingRefusal(error, name);
   }
   if (isAtStudAlready(outcome)) {
     return now

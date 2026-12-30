@@ -95,6 +95,21 @@ export function useSetStudStanding(horseId: number) {
   });
 }
 
+/**
+ * Reads him again after a Save that changed nothing: what the page holds may be older
+ * than what the server has, so only the answer to this read may be stated.
+ */
+export function useReadStanding(horseId: number) {
+  const qc = useQueryClient();
+  return useMutation<{ studStatus?: string; studFee?: number } | undefined, ApiError, void>({
+    mutationFn: async () => {
+      const queryKey = ['horses', horseId];
+      await qc.refetchQueries({ queryKey, exact: true }, { throwOnError: true });
+      return qc.getQueryData(queryKey);
+    },
+  });
+}
+
 /** How the stallion takes mares: her own, a Public Stud or a Private Stud. */
 export type BreedingKind = 'own' | StudMode;
 

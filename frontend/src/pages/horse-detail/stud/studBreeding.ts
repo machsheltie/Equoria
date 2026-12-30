@@ -112,8 +112,8 @@ export function breedingRefusal(
   );
 }
 
-/** A refused stud standing change. `isModeChange`: more than his fee was to be saved. */
-export function standingRefusal(error: unknown, horseName: string, isModeChange = false): string {
+/** A refused stud standing change. */
+export function standingRefusal(error: unknown, horseName: string): string {
   return actionMessageFor(
     error,
     {
@@ -124,7 +124,7 @@ export function standingRefusal(error: unknown, horseName: string, isModeChange 
       stallionTooYoungForStud: `${horseName} can stand at stud from age 3.`,
       stallionRetiredFromStud: `${horseName} is retired and cannot stand at stud.`,
       // His standing had changed since the page was read, so nothing was written.
-      notAtStud: `The stud ${isModeChange ? 'listing' : 'fee'} was not saved. ${horseName} is no longer at stud.`,
+      notAtStud: `The stud listing was not saved. ${horseName} is no longer at stud.`,
       alreadyAtStud: `The stud listing was not saved. ${horseName} is already at stud.`,
     }
   );

@@ -9,9 +9,8 @@
  */
 
 import React, { useId, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { InlineError } from '@/components/ui/state';
-import { useSetStudStanding } from '@/hooks/api/useStuds';
+import { useReadStanding, useSetStudStanding } from '@/hooks/api/useStuds';
 import type { StudChange, StudStanding as Standing } from '@/lib/api/studs';
 import { maxBreedingAge, minBreedingAge } from '@/lib/horseAgePolicy';
 import { standingOf } from '@/lib/utils/horseListing';
@@ -49,7 +48,6 @@ const StudStanding: React.FC<StudStandingProps> = ({
   studFee,
 }) => {
   const feeId = useId();
-  const client = useQueryClient();
   const saved = standingOf(studStatus);
   /** Only what the player changed here, over the terms shown then. */
   const [draft, setDraft] = useState<{ standing?: Standing; fee?: string }>({});
@@ -64,13 +62,13 @@ const StudStanding: React.FC<StudStandingProps> = ({
   // An unknown fee is an empty field, never a believable 0 (doctrine §4).
   const feeInput = draft.fee ?? (typeof studFee === 'number' ? String(studFee) : '');
   const [feeProblem, setFeeProblem] = useState<string | null>(null);
-  const [isUnchanged, setIsUnchanged] = useState(false);
   const setStanding = useSetStudStanding(horseId);
+  const readStanding = useReadStanding(horseId);
   const tooYoung = ageYears !== null && ageYears < minBreedingAge;
   const retired = ageYears !== null && ageYears > maxBreedingAge;
   const cannotStand = tooYoung || retired;
-  /** The standing the server answered with, or has, which can be another than this page showed. */
-  const answer = setStanding.data ?? (isUnchanged ? { studStatus, studFee } : undefined);
+  /** The server's answer, to a save or to the read after a Save that changed nothing. */
+  const answer = setStanding.data ?? readStanding.data;
   const written = answer && { standing: standingOf(answer.studStatus), fee: answer.studFee ?? 0 };
 
   // What is saved is no draft any more, also when he is never read with it.
@@ -79,7 +77,7 @@ const StudStanding: React.FC<StudStandingProps> = ({
 
   const save = (standing: Standing) => {
     setFeeProblem(null);
-    setIsUnchanged(false);
+    readStanding.reset();
     if (standing === 'none') {
       send('offStud');
       return;
@@ -96,21 +94,18 @@ const StudStanding: React.FC<StudStandingProps> = ({
     else if (newFee !== undefined) send({ fee: newFee });
     else {
       setStanding.reset();
-      setIsUnchanged(true);
-      void client.invalidateQueries({ queryKey: ['horses', horseId], exact: true });
+      readStanding.mutate();
     }
   };
 
   const pick = (standing: Standing) => {
     setDraft((before) => ({ ...before, standing }));
     setStanding.reset();
-    setIsUnchanged(false);
+    readStanding.reset();
     if (standing === 'none' && saved !== 'none') save('none');
   };
 
-  const asked = setStanding.variables;
-  const isModeChange = asked !== undefined && asked !== 'offStud' && asked.mode !== undefined;
-  const refusal = standingRefusal(setStanding.error, horseName, isModeChange);
+  const failure = setStanding.error ?? readStanding.error;
 
   return (
     <section className="stud-plaque" aria-labelledby={`${feeId}-title`}>
@@ -182,9 +177,9 @@ const StudStanding: React.FC<StudStandingProps> = ({
           <InlineError message={feeProblem} />
         </div>
       )}
-      {setStanding.isError && (
+      {failure && (
         <div className="tack-room__refusal">
-          <InlineError message={refusal} />
+          <InlineError message={standingRefusal(failure, horseName)} />
         </div>
       )}
       {written && (

@@ -195,7 +195,9 @@ const HorseDetailPage: React.FC = () => {
   // through to ErrorCard (Equoria-o5hub ratchet: retryLabel/goHomeLabel
   // passthrough), so this flow keeps its "Retry" / "Back to Horse List" copy.
   // Retry is omitted for the 404 case (retrying a non-existent id is a no-op).
-  if (!visitData && (isError || !horseRaw)) {
+  // A horse the page holds stays up, with what was typed, when a later read fails;
+  // an answer that it is not hers (404) is believed (Equoria-aqxv4.6).
+  if (!visitData && (notOwn || !horseRaw)) {
     // A horse that is not hers was looked up as a visitor: only that read's
     // own 404 means the horse does not exist.
     const isNotFound = notOwn
