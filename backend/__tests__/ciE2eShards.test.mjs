@@ -119,6 +119,18 @@ describe('CI browser test shards (Equoria-obet7)', () => {
     expect(uploads[1].with).toMatchObject({ path: 'e2e-results/', 'if-no-files-found': 'error' });
   });
 
+  // A runner's setup has taken 7 minutes (a stalled Ubuntu package download inside
+  // "Install Playwright browsers"), so a part's tests must leave room for that
+  // under the 20 minutes. Five parts of up to 15 minutes did not.
+  it('keeps enough parts that one stalled setup still fits (Equoria-phzdp)', () => {
+    expect(shards.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('gives the part that also runs the accessibility suite the smallest share', () => {
+    const [first, ...others] = shardJob.env.PWTEST_SHARD_WEIGHTS.split(':').map(Number);
+    expect(first).toBeLessThan(Math.min(...others));
+  });
+
   it('runs the whole accessibility suite once, on the first shard', () => {
     const gate = step(shardJob, 'Run Accessibility (axe) E2E gate');
     expect(gate.if).toBe('always() && matrix.shard == 1');
