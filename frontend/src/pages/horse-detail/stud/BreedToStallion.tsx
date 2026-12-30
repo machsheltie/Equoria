@@ -46,7 +46,7 @@ export interface BreedToStallionProps {
   buttonClass?: string;
 }
 
-/** A choice this soon after a key came from the key itself: the list was shut. */
+/** A choice this soon after a key came from the key itself. */
 const keyChoiceMs = 100;
 
 const MarePicker: React.FC<{
@@ -59,6 +59,7 @@ const MarePicker: React.FC<{
 }> = ({ selectId, selectRef, stallion, value, disabled, onChoose }) => {
   const horses = useHorses();
   const lastKey = useRef(-Infinity);
+  const mayBeOpen = useRef(false);
   const [lookedAt, setLookedAt] = useState('');
   const isLooking = lookedAt !== '';
   if (horses.isPending) return <SlateLoading label="Fetching your mares" />;
@@ -93,16 +94,28 @@ const MarePicker: React.FC<{
         disabled={disabled}
         // In a shut list on Windows each arrow press is a new choice at once, so the first one
         // would book a mare nobody chose. A key only looks: it chooses no mare until Enter.
+        onPointerDown={() => {
+          mayBeOpen.current = true;
+        }}
         onKeyDown={(event) => {
-          const opensList = event.altKey || event.key === 'Enter' || event.key === ' ';
-          lastKey.current = opensList ? -Infinity : performance.now();
-          if (event.key !== 'Enter' || !isLooking) return;
+          const { key } = event;
+          lastKey.current = key === 'Enter' ? -Infinity : performance.now();
+          if (event.altKey || key === ' ' || key === 'F4') mayBeOpen.current = true;
+          if (key === 'Escape') mayBeOpen.current = false;
+          if (key !== 'Enter' || !isLooking) return;
+          // Enter in the open list chooses the mare marked there, not the one looked at before.
+          // The browser says which with a change; without one, the next Enter chooses.
+          if (mayBeOpen.current) {
+            mayBeOpen.current = false;
+            return;
+          }
           event.preventDefault();
           if (event.repeat) return;
           setLookedAt('');
           onChoose(Number(lookedAt));
         }}
         onChange={({ target }) => {
+          mayBeOpen.current = false;
           if (performance.now() - lastKey.current < keyChoiceMs) {
             setLookedAt(target.value);
             return;
