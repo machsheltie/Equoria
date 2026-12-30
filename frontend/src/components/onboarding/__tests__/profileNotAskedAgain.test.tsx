@@ -84,6 +84,35 @@ describe('what the answer already says (Equoria-gjkrh)', () => {
     expect(reads).toBe(1);
   });
 
+  it('shows no tour that was ended in another tab while the note was up', async () => {
+    server.use(
+      http.post(`${base}/api/v1/auth/welcome-seen`, () =>
+        HttpResponse.json({
+          success: true,
+          data: { welcomeSeen: true, completedOnboarding: true, onboardingStep: 1 },
+        })
+      )
+    );
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/stable']}>
+            <OnboardingSpotlight />
+            <WelcomeDialog />
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await aMoment();
+
+    expect(screen.queryByRole('button', { name: 'Skip' })).not.toBeInTheDocument();
+    expect(reads).toBe(1);
+  });
+
   it('reads again when a profile read from before the answer is still on its way', async () => {
     let seen = false;
     const wrapper = ({ children }: { children: ReactNode }) => (

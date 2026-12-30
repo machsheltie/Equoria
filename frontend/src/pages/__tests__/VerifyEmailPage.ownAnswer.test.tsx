@@ -1,0 +1,191 @@
+/**
+ * Equoria-gjkrh: what the page already knows of the signed-in player does not answer for
+ * the emailed link, which may be another player's, nor for how far she is with the wizard,
+ * which she may have finished in another tab.
+ *
+ * Real VerifyEmailPage, AuthProvider, router and guards; only the network is stubbed (MSW).
+ */
+
+import { useEffect } from 'react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { AuthProvider } from '@/contexts/AuthContext';
+import { server } from '@/test/msw/server';
+import EmailVerificationGuard from '@/components/auth/EmailVerificationGuard';
+import OnboardingGuard from '@/components/auth/OnboardingGuard';
+import VerifyEmailPage from '../VerifyEmailPage';
+
+const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const link = '/verify-email?token=beas-letter';
+
+let queryClient: QueryClient;
+let visited: string[];
+let sent: string[];
+/** The signed-in player as the server has her now. */
+let ada: {
+  id: string;
+  username: string;
+  email: string;
+  emailVerified: boolean;
+  completedOnboarding: boolean;
+  onboardingStep: number;
+};
+
+function clearStores() {
+  localStorage.clear();
+  sessionStorage.clear();
+}
+
+beforeEach(() => {
+  clearStores();
+  visited = [];
+  sent = [];
+  ada = {
+    id: 'ada',
+    username: 'ada',
+    email: 'ada@example.com',
+    emailVerified: true,
+    completedOnboarding: true,
+    onboardingStep: 10,
+  };
+  queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  server.use(
+    http.get(`${base}/api/v1/auth/profile`, () => HttpResponse.json({ data: { user: ada } }))
+  );
+});
+
+afterEach(() => {
+  queryClient.clear();
+  clearStores();
+});
+
+function linkConfirms(user: { id: string; email: string; username: string }) {
+  server.use(
+    http.get(`${base}/api/v1/auth/verify-email`, ({ request }) => {
+      sent.push(new URL(request.url).searchParams.get('token') ?? '');
+      return HttpResponse.json({ success: true, data: { verified: true, user } });
+    })
+  );
+}
+
+function linkRefused(message: string) {
+  server.use(
+    http.get(`${base}/api/v1/auth/verify-email`, ({ request }) => {
+      sent.push(new URL(request.url).searchParams.get('token') ?? '');
+      return HttpResponse.json({ success: false, message }, { status: 400 });
+    })
+  );
+}
+
+function AddressLog() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    visited.push(pathname);
+  }, [pathname]);
+  return null;
+}
+
+/** Her profile is there before the page is, as when the page's own file loads last. */
+function openWithProfileThere(address: string) {
+  queryClient.setQueryData(['profile'], { user: { ...ada } });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <MemoryRouter initialEntries={[address]}>
+          <AddressLog />
+          <EmailVerificationGuard>
+            <OnboardingGuard>
+              <Routes>
+                <Route path="/verify-email" element={<VerifyEmailPage />} />
+                <Route path="/onboarding" element={<div>The wizard</div>} />
+                <Route path="/" element={<div>Stable page</div>} />
+              </Routes>
+            </OnboardingGuard>
+          </EmailVerificationGuard>
+        </MemoryRouter>
+      </AuthProvider>
+    </QueryClientProvider>
+  );
+}
+
+const aMoment = () => new Promise((resolve) => setTimeout(resolve, 80));
+const enter = () => screen.findByRole('button', { name: /enter the realm|continue to home/i });
+
+describe('a link opened while a confirmed player is signed in (Equoria-gjkrh)', () => {
+  it('is sent, and the page names the player it confirmed', async () => {
+    linkConfirms({ id: 'bea', email: 'bea@example.com', username: 'bea' });
+    openWithProfileThere(link);
+
+    expect(await screen.findByRole('heading', { name: 'Email Verified!' })).toBeInTheDocument();
+    await aMoment();
+    expect(sent).toEqual(['beas-letter']);
+    expect(screen.getByRole('heading', { name: 'Email Verified!' })).toBeInTheDocument();
+    expect(screen.getByText('bea@example.com')).toBeInTheDocument();
+    expect(screen.queryByText('ada@example.com')).not.toBeInTheDocument();
+  });
+
+  it('that has run out is said to have failed, and offers a confirmed player no new email', async () => {
+    linkRefused('Verification token has expired');
+    openWithProfileThere(link);
+
+    expect(await screen.findByRole('heading', { name: 'Verification Failed' })).toBeInTheDocument();
+    await aMoment();
+    expect(sent).toEqual(['beas-letter']);
+    expect(screen.getByRole('heading', { name: 'Verification Failed' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /resend/i })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Continue to Home' }));
+    expect(await screen.findByText('Stable page')).toBeInTheDocument();
+  });
+
+  it('that was used before does not name the signed-in player as its own', async () => {
+    linkRefused('Verification token has already been used');
+    openWithProfileThere(link);
+
+    await waitFor(() => expect(sent).toEqual(['beas-letter']));
+    expect(await screen.findByRole('heading', { name: 'Already Verified' })).toBeInTheDocument();
+    await aMoment();
+    expect(sent).toHaveLength(1);
+    expect(screen.queryByText('ada@example.com')).not.toBeInTheDocument();
+  });
+});
+
+describe('going on after the wizard was finished in another tab (Equoria-gjkrh)', () => {
+  beforeEach(() => {
+    ada = { ...ada, completedOnboarding: false, onboardingStep: 0 };
+  });
+
+  it.each([
+    ['confirmed', () => linkConfirms(ada)],
+    ['used before', () => linkRefused('Verification token has already been used')],
+  ])(
+    'a link that was %s leads to the stable and not back to the wizard',
+    async (_label, answer) => {
+      answer();
+      openWithProfileThere(link);
+      const button = await enter();
+      await aMoment();
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+
+      ada = { ...ada, onboardingStep: 1 };
+      await userEvent.click(button);
+
+      expect(await screen.findByText('Stable page')).toBeInTheDocument();
+      await aMoment();
+      expect(visited).toEqual(['/verify-email', '/']);
+    }
+  );
+
+  it('a player who has not finished it still goes to the wizard', async () => {
+    linkConfirms(ada);
+    openWithProfileThere(link);
+    await userEvent.click(await enter());
+    expect(await screen.findByText('The wizard')).toBeInTheDocument();
+  });
+});
