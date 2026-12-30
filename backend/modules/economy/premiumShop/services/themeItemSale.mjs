@@ -15,6 +15,7 @@ import { runRetryableTransaction } from '../../../../utils/retryableTransaction.
 import { grantInventoryItemTx } from '../../inventory/services/inventoryGrant.mjs';
 import {
   findPremiumTokenEntry,
+  lockPremiumTokenWalletTx,
   readPremiumTokenBalance,
   spendPremiumTokensTx,
 } from '../../services/premiumTokenLedgerService.mjs';
@@ -112,8 +113,12 @@ export async function buyThemeTack({ userId, itemId, price, requestKey }) {
   return runRetryableTransaction(prisma, async tx => {
     // An id the catalogue does not have goes to the wallet only under a key it already knows:
     // under a new key the wallet would take a token and try to store whatever it was given.
-    if (!named && !(await findPremiumTokenEntry(tx, { userId, operationKey }))) {
-      throw new ThemeItemSaleRefusedError();
+    // The wallet's lock comes before the look: a first press still being saved is waited for.
+    if (!named) {
+      await lockPremiumTokenWalletTx(tx, userId);
+      if (!(await findPremiumTokenEntry(tx, { userId, operationKey }))) {
+        throw new ThemeItemSaleRefusedError();
+      }
     }
     // `details` is compared when the press is repeated: only what the request itself says.
     const { entry, balance, replayed } = await spendPremiumTokensTx(tx, {

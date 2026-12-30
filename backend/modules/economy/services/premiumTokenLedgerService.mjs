@@ -87,8 +87,23 @@ export async function readPremiumTokenBalance(client, userId) {
 }
 
 /**
- * The player's row for one action, or null. A plain read with no lock: hold the player's row lock
- * when the answer decides a write.
+ * The wallet's lock: the player's User row, held to the end of the caller's transaction. A writer
+ * takes it itself. A caller takes it first when it decides something from the ledger before it
+ * writes: after the wait it sees what the one before it saved.
+ * @param {object} tx - the caller's open transaction
+ * @param {string} userId
+ * @returns {Promise<{ id: string, role: string }|undefined>} undefined when there is no player
+ */
+export async function lockPremiumTokenWalletTx(tx, userId) {
+  requirePlayerId(userId);
+  const [player] = await tx.$queryRaw`
+    SELECT "id", "role" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+  return player;
+}
+
+/**
+ * The player's row for one action, or null. A plain read with no lock: hold the wallet's lock
+ * when the answer decides something.
  * @param {object} client - Prisma, or the caller's open transaction
  * @param {{ userId: string, operationKey: string }} action
  * @returns {Promise<object|null>}
@@ -112,8 +127,7 @@ async function writeEntryTx(tx, request, isRepeatOf, decide) {
   const { type, userId, source, operationKey } = request;
   const details = asJson(request.details);
 
-  const [player] = await tx.$queryRaw`
-    SELECT "id", "role" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+  const player = await lockPremiumTokenWalletTx(tx, userId);
   if (!player) {
     throw new PremiumTokenRefusedError('playerNotFound');
   }
