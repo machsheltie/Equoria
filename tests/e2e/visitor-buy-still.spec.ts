@@ -151,6 +151,18 @@ test('gt5pt: a press held while the price changes buys nothing, whatever else is
   };
   /** Longer than the pause after a new price. */
   const readTheTerms = () => page.waitForTimeout(600);
+  // How many clicks have reached Buy: a release that makes none would prove nothing.
+  await page.evaluate(() => {
+    const count = window as unknown as { buyClicks: number };
+    count.buyClicks = 0;
+    const heard = ({ target }: Event) => {
+      if ((target as Element).closest('button')?.textContent?.startsWith('Buy Moonrise')) {
+        count.buyClicks += 1;
+      }
+    };
+    document.addEventListener('click', heard, true);
+  });
+  const clicks = () => page.evaluate(() => (window as unknown as { buyClicks: number }).buyClicks);
 
   /**
    * The seller changes the price, and the player learns it from the refusal of a press
@@ -175,8 +187,11 @@ test('gt5pt: a press held while the price changes buys nothing, whatever else is
   await page.keyboard.press('Shift');
   await page.mouse.up();
   expect(await sentAfterAWhile()).toEqual([3250]);
+  // The screen reader's and the mouse's.
+  expect(await clicks()).toBe(2);
 
-  // The space bar held down the same way.
+  // The space bar held down the same way. The browser may drop this press itself, as Buy is
+  // disabled for a moment by the other one; either way it must buy nothing.
   await buy.focus();
   await page.keyboard.down('Space');
   await newPrice(3700);
@@ -189,18 +204,23 @@ test('gt5pt: a press held while the price changes buys nothing, whatever else is
   await page.mouse.down();
   await page.mouse.down({ button: 'right' });
   await newPrice(3800);
+  const beforeChord = await clicks();
   await page.mouse.up();
+  expect(await clicks()).toBe(beforeChord + 1);
   await page.mouse.up({ button: 'right' });
   expect(await sentAfterAWhile()).toEqual([3250, 3600, 3700]);
 
   // Enter pressed while the mouse is held is a press of its own; the mouse's is still old.
-  await buy.focus();
   await page.mouse.down();
   await newPrice(3900);
+  // The purchase disabled Buy for a moment, which took the focus off it.
+  await buy.focus();
   await page.keyboard.press('Enter');
   await expect.poll(prices).toEqual([3250, 3600, 3700, 3800, 3900]);
   await expect(buy).toBeEnabled();
+  const beforeRelease = await clicks();
   await page.mouse.up();
+  expect(await clicks()).toBe(beforeRelease + 1);
   expect(await sentAfterAWhile()).toEqual([3250, 3600, 3700, 3800, 3900]);
 
   // Let go off the button. The next press of the mouse buys at once.
