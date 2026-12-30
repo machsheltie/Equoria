@@ -395,6 +395,26 @@ describe('buying', () => {
     noBuyButton();
   });
 
+  it('buys nothing while a refused horse is still being read again', async () => {
+    const sent = answerBuying(serverSays.soldThatMoment);
+    const { user } = await openRing([beauty]);
+    const reads: (() => void)[] = [];
+    const held = () => new Promise<undefined>((resolve) => reads.push(() => resolve(undefined)));
+    server.use(http.get('*/api/v1/marketplace/search', held));
+    await user.click(buyButton());
+    await screen.findByRole('alert');
+    // Long after the refusal, and nothing on the button has changed.
+    await lookFirst();
+    await user.click(buyButton());
+    await act(() => delay(60));
+    expect(sent).toHaveLength(1);
+
+    reads.forEach((answer) => answer());
+    await waitFor(() => expect(buyButton()).not.toHaveAttribute('aria-disabled'));
+    await user.click(buyButton());
+    await waitFor(() => expect(sent).toHaveLength(2));
+  });
+
   it('buys nothing by a quick press right after a new color was shown', async () => {
     const sent = answerBuying(refusal(409, 'colorChanged'));
     const { user } = await openRing([beauty]);

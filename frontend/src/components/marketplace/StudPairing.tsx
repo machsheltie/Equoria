@@ -6,6 +6,7 @@
 import BreedToStallion from '@/pages/horse-detail/stud/BreedToStallion';
 import type { ApiError, MarketplaceSearchHorse } from '@/lib/api-client';
 import { inEq } from '@/lib/utils/saleCatalogFilters';
+import { priceLetters } from './priceLetters';
 import '@/styles/horsePage.css';
 import '@/styles/horseTackRoom.css';
 import '@/styles/studBreeding.css';
@@ -19,15 +20,18 @@ interface StudPairingProps {
 
 export function StudPairing({ stallion, terms: { mode, fee }, onRefused }: StudPairingProps) {
   const { id, name, breed, owner, isOwnHorse } = stallion;
+  const label = `${mode === 'private' ? 'Request' : 'Breed'} · ${inEq(fee)}`;
   return (
-    <BreedToStallion
-      stallion={{ id, name, breed }}
-      kind={isOwnHorse ? 'own' : mode}
-      fee={fee}
-      ownerName={owner.username}
-      onRefused={onRefused}
-      buttonClass="ring-panel__button"
-      label={isOwnHorse ? undefined : `${mode === 'private' ? 'Request' : 'Breed'} · ${inEq(fee)}`}
-    />
+    <div className="ring-panel__stud" style={priceLetters(label)}>
+      <BreedToStallion
+        stallion={{ id, name, breed }}
+        kind={isOwnHorse ? 'own' : mode}
+        fee={fee}
+        ownerName={owner.username}
+        onRefused={onRefused}
+        buttonClass={`ring-panel__button${isOwnHorse ? '' : ' ring-panel__button--priced'}`}
+        label={isOwnHorse ? undefined : label}
+      />
+    </div>
   );
 }

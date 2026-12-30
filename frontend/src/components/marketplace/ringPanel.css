@@ -2,7 +2,7 @@
  * The ring, the two books and Edit listing (Equoria-aqxv4.6, Q-DESK-1251 A). Colors are the
  * --sale- tokens; windows, paper, boxes and row pictures come from saleCatalog.css.
  *
- *   ring-panel (__picture, __pending, __name, __seller, __offers, __links)
+ *   ring-panel (__about, __picture, __pending, __words, __name, __seller, __offers, __links)
  *   ring-panel__button, __link, __trouble   also in the windows
  *   sale-records, sale-record               a book, and a line of it
  *   edit-listing
@@ -21,9 +21,23 @@
   text-align: center;
 }
 
+/* One height for as long as the horse is in the ring (useStillRing.ts), so that the buttons
+   under it stay: the picture, or the words in its place, takes what the words leave. */
+.ring-panel__about {
+  display: flex;
+  flex-direction: column;
+}
+
+.ring-panel__words {
+  flex: none;
+}
+
 .ring-panel__picture {
+  position: relative;
   display: block;
+  flex: 1 1 auto;
   box-sizing: border-box;
+  min-height: 5rem;
   width: min(100%, 21rem);
   aspect-ratio: 1.18;
   margin: 0.625rem auto 0.75rem;
@@ -34,7 +48,8 @@
 }
 
 .ring-panel__picture > img {
-  display: block;
+  position: absolute;
+  inset: 0;
   box-sizing: border-box;
   width: 100%;
   height: 100%;
@@ -49,6 +64,7 @@
 
 .ring-panel__pending {
   display: grid;
+  flex: 1 1 auto;
   place-items: center;
   min-height: 6.875rem;
   margin: 0.625rem 0 0.75rem;
@@ -116,20 +132,85 @@
   text-underline-offset: 4px;
 }
 
+/* One press on Buy pays, so no button may move or change its size for what the panel says or
+   opens. Each has a place of one size, whatever its price; the mare list and all words stand
+   on lines of their own under both. tests/e2e/ring-panel-still.spec.ts measures it. */
 .ring-panel__offers {
+  --ring-place: min(50cqi - 0.35rem, 10.5rem);
+
   display: flex;
   flex-wrap: wrap;
   align-items: start;
   justify-content: center;
-  gap: 0.625rem;
-  margin: 0.75rem 0;
+  column-gap: 0.625rem;
+  margin: 0.125rem 0 0.75rem;
+}
+
+/* Too narrow for two: Buy, and Breed under it. */
+@container (max-width: 18rem) {
+  .ring-panel__offers {
+    --ring-place: min(100cqi, 10.5rem);
+  }
 }
 
 /* Both classes, to win over studBreeding.css in either load order. */
-.ring-panel .ring-panel__offers > * {
+.ring-panel .ring-panel__stud,
+.ring-panel .stud-breed {
+  display: contents;
+}
+
+.ring-panel__offers > *,
+.ring-panel__offers .stud-breed > * {
+  flex: 0 0 100%;
+  order: 3;
   min-width: 0;
+}
+
+.ring-panel__offers > .ring-panel__facts {
+  margin-top: 0.625rem;
+}
+
+.ring-panel__offers > [data-from-start] {
+  order: 0;
+}
+
+.ring-panel__offers .ring-panel__button {
+  flex: none;
+  order: 1;
   max-width: 100%;
-  margin: 0;
+  margin-top: 0.625rem;
+}
+
+.ring-panel__offers .ring-panel__button--priced {
+  width: var(--ring-place);
+  padding-inline: 0.5rem;
+  /* A letter is about half as wide as it is high: the longest price stays on the one line. */
+  font-size: min(1em, (var(--ring-place) - 1.125rem) / (var(--ring-letters, 1) * 0.52));
+  line-height: 1.3125rem;
+  white-space: nowrap;
+}
+
+/* The player's own stallion has longer words. */
+.ring-panel__offers[data-beside] .ring-panel__button {
+  width: var(--ring-place);
+}
+
+.ring-panel__offers[data-under] .ring-panel__button--priced {
+  margin-inline: calc((100% - var(--ring-place)) / 2);
+}
+
+.ring-panel__offers[data-first='stud'] .ring-panel__button--gilt {
+  order: 2;
+}
+
+.ring-panel__button[data-held] {
+  visibility: hidden;
+}
+
+/* The phone's window grows downward only, and a scroll bar has its place from the start. */
+.catalog-refine:has(> .ring-panel) {
+  margin-block: 4dvh auto;
+  scrollbar-gutter: stable;
 }
 
 .ring-panel__button,

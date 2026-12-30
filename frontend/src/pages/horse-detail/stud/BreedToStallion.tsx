@@ -61,13 +61,14 @@ const arrowKeys = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'];
 /**
  * Safari remembers the last mare chosen and says nothing when she is chosen again. Setting the
  * list from code does not change what it remembers; getting the focus does. So the list gets
- * the focus while it stands on no option at all, and then shows its mare again.
+ * the focus while it stands on no option at all, and then shows its mare again. The player has
+ * just used it, so nothing is scrolled: in the ring that would move Buy.
  */
 function focusAfresh(list: HTMLSelectElement) {
   const { value } = list;
   list.blur();
   list.selectedIndex = -1;
-  list.focus();
+  list.focus({ preventScroll: true });
   list.value = value;
 }
 

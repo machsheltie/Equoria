@@ -12,6 +12,7 @@ import { isBuying } from '@/hooks/api/useLeftPurchase';
 import { useBuyAtShownPrice, useReadHorseNow } from '@/hooks/api/useMarketplace';
 import { useFreshPress } from '@/hooks/useFreshPress';
 import { humanizeTraitKey } from '@/hooks/useHorseTraits';
+import { useStillRing } from '@/hooks/useStillRing';
 import type { ApiError, MarketplaceSearchHorse } from '@/lib/api-client';
 import { getHorseStallImage } from '@/lib/horseStallImage';
 import { actionMessageFor, buyHorseRefused, buyHorseRefusalCodes } from '@/lib/http/actionMessage';
@@ -20,6 +21,7 @@ import { inEq } from '@/lib/utils/saleCatalogFilters';
 import { isKeyboardLost } from './SaleRecord';
 import { StarShape } from './StarShape';
 import { StudPairing } from './StudPairing';
+import { priceLetters } from './priceLetters';
 import './saleCatalog.css';
 import './ringPanel.css';
 
@@ -55,6 +57,7 @@ function HorseInRing({
   nameAs: Name = 'h2',
 }: RingPanelProps) {
   const name = useRef<HTMLHeadingElement>(null);
+  const still = useStillRing();
   const client = useQueryClient();
   const [isBought, setIsBought] = useState(false);
   const [refused, setRefused] = useState<'sale' | 'stud'>();
@@ -71,6 +74,8 @@ function HorseInRing({
     showNow(now ?? { ...horse, sale: null, stud: null })
   );
   const isOwn = isBought || horse.isOwnHorse === true;
+  const [wasOwn] = useState(isOwn);
+  const { rows, isHeld } = useOfferPlaces(!isOwn && sale !== null, stud !== null && !isBought);
   const age =
     horse.age === null ? 'Age unknown' : `${horse.age} ${horse.age === 1 ? 'year' : 'years'}`;
 
@@ -104,26 +109,41 @@ function HorseInRing({
   }
 
   return (
-    <section className="ring-panel" aria-label="In the ring">
-      <RingPicture horse={horse} />
-      <Name ref={name} className="ring-panel__name" tabIndex={-1}>
-        {horse.name}
-      </Name>
-      <p className="ring-panel__facts">
-        {horse.breed} · {age} · {horse.sex}
-      </p>
-      <p className="ring-panel__small">
-        {color ?? 'Color unknown'} · #{horse.id}
-      </p>
-      <p className="ring-panel__seller">
-        <span>
-          From <Seller username={horse.owner.username} />
-        </span>
-      </p>
-      <Parents horse={horse} />
-      <Traits horse={horse} />
-      <div className="ring-panel__offers">
-        {isOwn && <p className="ring-panel__facts">Your horse</p>}
+    <section ref={still.panel} className="ring-panel" aria-label="In the ring">
+      <div ref={still.about} className="ring-panel__about">
+        <RingPicture horse={horse} />
+        <div ref={still.words} className="ring-panel__words">
+          <Name ref={name} className="ring-panel__name" tabIndex={-1}>
+            {horse.name}
+          </Name>
+          <p className="ring-panel__facts">
+            {horse.breed} · {age} · {horse.sex}
+          </p>
+          <p className="ring-panel__small">
+            {color ?? 'Color unknown'} · #{horse.id}
+          </p>
+          <p className="ring-panel__seller">
+            <span>
+              From <Seller username={horse.owner.username} />
+            </span>
+          </p>
+          <Parents horse={horse} />
+          <Traits horse={horse} />
+        </div>
+      </div>
+      <div
+        className="ring-panel__offers"
+        data-beside={rows[0]?.length === 2 || undefined}
+        data-under={rows.length > 1 || undefined}
+        data-first={rows[0]?.[0]}
+      >
+        {/* Words that come later stand under the buttons; these were always there. */}
+        {isOwn && (
+          <p className="ring-panel__facts" data-from-start={wasOwn || undefined}>
+            Your horse
+          </p>
+        )}
+        {isHeld('sale') && <HeldPlace of="ring-panel__button--gilt" />}
         {!isOwn && sale && (
           <BuyButton
             horse={horse}
@@ -137,6 +157,7 @@ function HorseInRing({
           />
         )}
         {!isOwn && !sale && !stud && !wordsInstead && <p className="ring-panel__facts">Unlisted</p>}
+        {isHeld('stud') && <HeldPlace />}
         {stud && !isBought && (
           <StudPairing
             stallion={horse}
@@ -171,6 +192,32 @@ function HorseInRing({
         </p>
       )}
     </section>
+  );
+}
+
+type Offer = 'sale' | 'stud';
+
+/**
+ * Where the buttons stand. Two that came together stand side by side; one that comes later
+ * stands under the first, which stays. The place of one that is gone is kept while the other
+ * is there: Buy must never slide to where Breed was.
+ */
+function useOfferPlaces(canBuy: boolean, canBreed: boolean) {
+  const [rows, setRows] = useState<Offer[][]>([]);
+  const now = { sale: canBuy, stud: canBreed };
+  const known = rows.flat();
+  const come = (['sale', 'stud'] as const).filter((each) => now[each] && !known.includes(each));
+  if (come.length > 0) setRows([...rows, come]);
+  const isHeld = (offer: Offer) => known.includes(offer) && !now[offer] && (canBuy || canBreed);
+  return { rows, isHeld };
+}
+
+/** As large as the button that stood here. */
+function HeldPlace({ of = '' }: { of?: string }) {
+  return (
+    <span className={`ring-panel__button ring-panel__button--priced ${of}`} data-held aria-hidden>
+      &nbsp;
+    </span>
   );
 }
 
@@ -245,6 +292,7 @@ function BuyButton({ horse, listedPrice, isReading, onBought, onRefused }: BuyBu
     if (error) tellRefused.current(error);
   }, [error]);
 
+  const label = `Buy for ${inEq(buy.price)}`;
   const handleBuy = (event: MouseEvent) => {
     // Asked of the cache, not the last render: a second press can come before the redraw.
     if (!press.isFresh(event) || cannotAfford || isReading || isBuying(client, horse.id)) return;
@@ -252,18 +300,19 @@ function BuyButton({ horse, listedPrice, isReading, onBought, onRefused }: BuyBu
   };
 
   return (
-    <div>
+    <>
       {/* aria-disabled, not disabled: the keyboard's place stays on the button. */}
       <button
         type="button"
-        className="ring-panel__button ring-panel__button--gilt"
+        className="ring-panel__button ring-panel__button--priced ring-panel__button--gilt"
+        style={priceLetters(label)}
         aria-disabled={cannotAfford || buy.isPending || isReading || undefined}
         aria-busy={buy.isPending || undefined}
         aria-describedby={wordsId}
         {...press.watch}
         onClick={handleBuy}
       >
-        Buy for {inEq(buy.price)}
+        {label}
       </button>
       <div id={wordsId}>
         {buy.isError && (
@@ -275,6 +324,6 @@ function BuyButton({ horse, listedPrice, isReading, onBought, onRefused }: BuyBu
           <p className="ring-panel__small">You do not have enough EQ to buy this horse.</p>
         )}
       </div>
-    </div>
+    </>
   );
 }

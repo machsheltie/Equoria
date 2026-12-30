@@ -296,6 +296,20 @@ describe('the mare list of BreedToStallion', () => {
     expect(sent).toEqual([{ path: 'bookings', body: { damId: 11, expectedStudFee: 700 } }]);
   });
 
+  it('aqxv4.6: an old refusal goes when a later choice is not sent under changed terms', async () => {
+    const sent = answerStud({ status: 409, code: 'studFeeChanged' });
+    const { list, pick, termsBecome } = await openMares();
+    pick('11');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Nothing was charged/);
+    fireEvent.pointerDown(list);
+    act(() => list.focus());
+    termsBecome({ fee: 700 });
+    pick('11', true);
+    await screen.findByText(/Nothing was sent/);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(sent).toHaveLength(1);
+  });
+
   it('aqxv4.6: points to the new fee on the button only once it is there', async () => {
     answerStud({ status: 409, code: 'studFeeChanged' });
     const { pick, termsBecome } = await openMares();
