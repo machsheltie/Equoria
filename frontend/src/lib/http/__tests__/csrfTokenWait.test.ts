@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/msw/server';
 import authSessionState from '@/lib/authSessionState';
+import { notSavedWords } from '@/lib/http/actionMessage';
 import { apiClient } from '@/lib/http/apiClient';
 import type { ApiError } from '@/lib/http/types';
 import { userMessageFor } from '@/lib/http/userMessage';
@@ -171,6 +172,27 @@ describe('a security token that never comes', () => {
 
     silences[1].end();
     await until(() => again.result === 'done' && joined.result === 'done');
+  });
+});
+
+describe('a security token that several actions wait for', () => {
+  it('is given up for all of them 20 seconds after it was asked for', async () => {
+    const first = press();
+    await until(() => tokenCalls === 1);
+    await pass(15_000);
+    const joined = press();
+    await settle();
+
+    await pass(5_000);
+    expect(first.result).toMatchObject({ statusCode: 0, status: 'error' });
+    expect(joined.result).toMatchObject({ statusCode: 0, status: 'error' });
+    // The action was never sent, so nothing may say that it might have been saved.
+    expect(notSavedWords('Your profile', joined.result)).toBe('Your profile was not saved.');
+    expect(donePosts + refusedPosts).toBe(0);
+
+    const next = press();
+    await until(() => next.result === 'done');
+    expect(tokenCalls).toBe(2);
   });
 });
 
