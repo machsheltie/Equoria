@@ -35,10 +35,10 @@ export function useStillRing() {
       const now = `${whole.clientWidth} ${getComputedStyle(document.documentElement).fontSize}`;
       if (now !== size) {
         size = now;
-        tallest = 0;
         above.style.height = '';
         whole.style.minHeight = '';
         above.style.height = `${above.offsetHeight}px`;
+        tallest = whole.offsetHeight;
       } else if (above.scrollHeight > above.clientHeight) {
         // The picture has no more room to give; nothing may be cut off.
         const scroller = scrollerOf(whole);
@@ -48,10 +48,12 @@ export function useStillRing() {
         const needed = whole.offsetHeight;
         whole.style.minHeight = `${needed + window.innerHeight}px`;
         scroller.scrollTo({ top, behavior: 'instant' });
-        const spare = scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop;
+        // Both heights are rounded, so one pixel is kept.
+        const spare = scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop - 1;
         tallest = Math.max(needed, whole.offsetHeight - spare);
+      } else {
+        tallest = Math.max(tallest, whole.offsetHeight);
       }
-      tallest = Math.max(tallest, whole.offsetHeight);
       whole.style.minHeight = `${tallest}px`;
     };
     hold();
