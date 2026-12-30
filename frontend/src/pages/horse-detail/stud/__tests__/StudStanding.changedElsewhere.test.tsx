@@ -46,9 +46,11 @@ async function openPage(terms: Terms) {
   /** What another tab does between the answer to a save and the page's next read. */
   let afterSave = () => {};
   let isAnswerLost = false;
+  let areReadsDown = false;
   server.use(
     http.get('*/api/v1/horses/5', () => {
       reads += 1;
+      if (areReadsDown) return HttpResponse.error();
       return HttpResponse.json({
         success: true,
         data: { id: 5, name: 'Thunder Orchard', ...held },
@@ -90,6 +92,9 @@ async function openPage(terms: Terms) {
     fee,
     setAfterSave: (change: () => void) => {
       afterSave = change;
+    },
+    failReads: () => {
+      areReadsDown = true;
     },
     loseAnswers: () => {
       isAnswerLost = true;
@@ -143,6 +148,18 @@ describe('StudStanding, when the listing changed in another tab', () => {
     await page.save();
     await screen.findByText('Thunder Orchard stands at Private Stud for 700 EQ.');
     expect(page.sent.at(-1)).toEqual({ search: '?feeOnly=true', body: { studFee: 700 } });
+  });
+
+  it('shows what was saved also while he cannot be read again', async () => {
+    const page = await openPage({ studStatus: atPrivate, studFee: 500 });
+    page.failReads();
+    await page.choose('Public Stud');
+    await page.write('600');
+    await page.save();
+    await screen.findByText('Thunder Orchard stands at Public Stud for 600 EQ.');
+    await waitFor(() => expect(page.reads()).toBe(2));
+    await isChosen(page.radio('Public Stud'));
+    expect(page.fee()).toHaveValue(600);
   });
 
   it('never brings it back when it was saved and the answer was lost', async () => {
