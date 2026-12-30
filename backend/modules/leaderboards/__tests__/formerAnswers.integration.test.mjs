@@ -47,7 +47,22 @@ beforeAll(async () => {
   cleanup.add(() => prisma.show.deleteMany({ where: { id: { in: showIds } } }), 'shows');
   cleanup.add(() => prisma.club.deleteMany({ where: { id: { in: clubIds } } }), 'clubs');
   const f = friendFixtures('formerAnswers', cleanup);
-  players = [await f.player(), await f.player(), await f.player(), await f.player()];
+  // The second and third are level on every player board that a stored figure decides.
+  players = [];
+  for (const xp of [900, 700, 700, 500]) {
+    players.push(await f.player({ xp }));
+  }
+  const months = [
+    { xp: 300, earnings: 400, shows: 120, wins: 40 },
+    { xp: 200, earnings: 300, shows: 110, wins: 30 },
+    { xp: 200, earnings: 300, shows: 110, wins: 30 },
+    { xp: 250, earnings: 350, shows: 105, wins: 35 },
+  ];
+  await prisma.playerMonthlyTotal.createMany({
+    data: months.flatMap((totals, i) =>
+      Object.entries(totals).map(([category, value]) => ({ month, category, playerId: players[i].id, value })),
+    ),
+  });
   for (const [i, member] of [players.slice(0, 2), players.slice(1)].entries()) {
     const { id } = await prisma.club.create({
       data: {
@@ -63,7 +78,7 @@ beforeAll(async () => {
 
   // The last twelve shows are still paying; the first three are deleted at the end.
   const shows = await prisma.show.createManyAndReturn({
-    data: Array.from({ length: 118 }, (_, i) => ({
+    data: Array.from({ length: 150 }, (_, i) => ({
       name: `TestFixture-Former-show-${i}-${RUN}`,
       discipline: disciplines[i % 2],
       runDate: i % 5 === 0 ? lastMonth : new Date(),
@@ -71,7 +86,7 @@ beforeAll(async () => {
       entryFee: 0,
       levelMin: 1,
       levelMax: 10,
-      ...(i >= 106 && { stagedOrdering: [] }),
+      ...(i >= 138 && { stagedOrdering: [] }),
     })),
     select: { id: true, name: true, discipline: true, runDate: true },
   });
@@ -87,8 +102,9 @@ beforeAll(async () => {
       totalEarnings: draw(6) * 150,
     });
     horseIds.push(made.id);
-    // A third have 97 to 105 shows, on both sides of the 100 a win % needs.
-    const entered = i % 3 === 0 ? 97 + draw(9) : draw(8);
+    // A third have 97 to 120 shows: once those still paying and those with no placement are
+    // left out, they are on both sides of the 100 a win % needs.
+    const entered = i % 3 === 0 ? 97 + draw(24) : draw(8);
     const first = draw(shows.length);
     const winsEvery = pick([1, 2, 2, 4, 1000]);
     const results = Array.from({ length: entered }, (_, k) => {

@@ -51,6 +51,10 @@ const horse = async (label, owner, figures = {}) => {
 };
 const change = (subject, data) => prisma.horse.update({ where: { id: subject.id }, data });
 
+// The ranking statement begins so. Postgres shows only the first 1,024 bytes of a running
+// statement, so a marker has to stand near its start.
+const rankingStarts = '%WITH "gained" AS%';
+
 /** Waits until a statement holding `marker` is queued behind this transaction's lock. */
 const untilQueued = async (tx, marker) => {
   for (let tries = 0; tries < 400; tries++) {
@@ -150,7 +154,7 @@ describe('a sale', () => {
           data => ({ data }),
           error => ({ error }),
         );
-        await untilQueued(tx, '%"aheadId"%');
+        await untilQueued(tx, rankingStarts);
         await tx.horse.update({ where: { id: going.id }, data: { userId: stranger.id, totalEarnings: 9_000_000 } });
         return { answer: pending };
       },
@@ -327,7 +331,7 @@ describe('a crowd at once', () => {
         async tx => {
           await tx.$executeRawUnsafe('LOCK TABLE "competition_results" IN ACCESS EXCLUSIVE MODE');
           const first = ask(kim, 'horseEarnings/myHorses').then(res => res);
-          await untilQueued(tx, '%"aheadId"%');
+          await untilQueued(tx, rankingStarts);
           await change(sold, { userId: buyer.id });
           const second = ask(buyer, 'horseEarnings/myHorses').then(res => res);
           await new Promise(resolve => setTimeout(resolve, 300));

@@ -489,7 +489,8 @@ describe('a show settles while a board reply is being read', () => {
     const { client, queries } = clientWith(() => clearStagedOrdering(show.id));
 
     const during = await pointsBoard({ client });
-    expect(queries()).toBe(2);
+    // The page and its total are one statement (Equoria-yaagy.6), so no show settles between them.
+    expect(queries()).toBe(1);
     expect(during.total).toBe(during.entries.length);
     expect(during.entries.map(e => e.horseId)).not.toContain(horse.id);
 
