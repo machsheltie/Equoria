@@ -45,6 +45,7 @@ let answerRenewal: () => void;
 let refreshCalls: number;
 let ledgerCalls: number;
 let themeCalls: number;
+let feedCalls: number;
 let sessionEnds: string[];
 let client: QueryClient;
 let unsubscribe: () => void;
@@ -60,6 +61,7 @@ beforeEach(() => {
   refreshCalls = 0;
   ledgerCalls = 0;
   themeCalls = 0;
+  feedCalls = 0;
   sessionEnds = [];
   unsubscribe = subscribeSessionEnd((reason) => sessionEnds.push(reason));
   authSessionState.clear();
@@ -75,7 +77,10 @@ beforeEach(() => {
       ledgerCalls += 1;
       return guarded({ hay: 12 });
     }),
-    http.post(`${base}/api/v1/stable-ledger/feed`, () => guarded({ fed: true })),
+    http.post(`${base}/api/v1/stable-ledger/feed`, () => {
+      feedCalls += 1;
+      return guarded({ fed: true });
+    }),
     http.get('*/themes/:monthKey', () => {
       themeCalls += 1;
       return guarded({ name: 'Spring' });
@@ -317,8 +322,12 @@ describe('a signed-in player while the renewal gets no answer', () => {
     await pass(10_000);
     answerRenewal();
     await untilShown(() => accessValid);
+    // The press she was told had failed is never sent after all: a paid one would charge twice.
+    await pass(1_000);
+    expect(feedCalls).toBe(1);
     feed();
     await untilShown(() => feedStatus() === 'success');
+    expect(feedCalls).toBe(2);
     expect(refreshCalls).toBe(1);
     expectStillSignedIn();
   });

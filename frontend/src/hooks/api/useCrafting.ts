@@ -256,10 +256,10 @@ type Bought = Omit<MaterialPurchaseResult, 'remainingMoney'> & { remainingMoney?
  * An answer can be lost after the purchase was saved. The materials are then read again.
  * When exactly what was asked for has arrived, the same press is sent once more and the shop
  * says whether it was this one or another tab's (Equoria-lfmj1); only when that answer is
- * lost too, or never could be asked for, does the count decide. When something else arrived, a craft in another tab may
- * have used what was bought. It then shows as failed, and pressing Buy again is safe: it
- * sends the same key, and the server answers a press it has already charged as bought
- * (Equoria-7apqc). A shop that says it failed is believed.
+ * lost too, or never could be asked for, does the count decide. When something else
+ * arrived, a craft in another tab may have used what was bought. It then shows as failed,
+ * and pressing Buy again is safe: it sends the same key, and the server answers a press it
+ * has already charged as bought (Equoria-7apqc). A shop that says it failed is believed.
  */
 export function useBuyMaterial() {
   const queryClient = useQueryClient();
