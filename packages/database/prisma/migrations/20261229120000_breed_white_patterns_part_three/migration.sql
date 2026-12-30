@@ -7,9 +7,10 @@
 --   2. Then it checks all six breeds. If one is still wrong it stops the deploy, names every faulty breed and its fault, and
 --      writes nothing. It never rebuilds a broken section: that needs the whole seed file, which the command in the message
 --      loads.
--- It judges what a deploy can see without the seed file: a section that is missing, of the wrong type or empty, a gene of the
--- breed without weights or with weights that the game cannot use (new horses would all get its first pair, or the wrong
--- shares), and a ban on a pair that the ruled weights give (the game would leave that pair out and give the others too often).
+-- It judges what a deploy can see without the seed file: a section that is missing, of the wrong type or empty, a gene in
+-- either section without weights or with weights that the game cannot use (new horses would all get one pair, the wrong
+-- shares, or a pair that the game misreads), and a ban on a pair that the ruled weights give (the game would leave that pair
+-- out and give the others too often). A gene in neither section passes: there is nothing to judge.
 -- Any other difference from the seed file is found by the dry run of the seed command after the deploy.
 -- An absent breed: a new database holds only the breeds that migrations insert, listed in "addedByMigrations", and the seed
 -- load brings the others later with the right values. Any other breed in the table proves that the seed load has begun; from
@@ -94,6 +95,45 @@ DECLARE
       "EDXW2/EDXW2"
     ]
   }';
+  -- The genes that every new horse gets, listed for its breed or not: coreLoci in genotypeGenerationService.mjs. The game gives
+  -- any other gene only where the breed lists it in allowedAlleles.
+  "alwaysGiven" CONSTANT jsonb := '[
+    "E_Extension", "A_Agouti", "Cr_Cream", "D_Dun", "Z_Silver", "Ch_Champagne", "G_Gray", "Rn_Roan", "W_DominantWhite",
+    "TO_Tobiano", "O_FrameOvero", "SB1_Sabino1", "SW_SplashWhite", "LP_LeopardComplex", "PATN1_Pattern1", "EDXW",
+    "MFSD12_Mushroom", "Prl_Pearl", "BR1_Brindle1"
+  ]';
+  -- The allele names that the game reads right in every pair (isKnownLegacyPair in legacyColorGenotypeConversion.mjs, and the
+  -- readers of phenotypeCalculationService.mjs and coatColorNaming.mjs). A gene that is not here may have any names.
+  "readable" CONSTANT jsonb := '{
+    "E_Extension": ["E", "e"],
+    "A_Agouti": ["A+", "A", "At", "a"],
+    "Cr_Cream": ["n", "N", "Cr"],
+    "D_Dun": ["D", "nd1", "nd2"],
+    "Z_Silver": ["n", "N", "Z"],
+    "Ch_Champagne": ["n", "N", "Ch"],
+    "G_Gray": ["g", "G"],
+    "Rn_Roan": ["rn", "Rn"],
+    "W_DominantWhite": [
+      "w", "W", "W1", "W3", "W4", "W5", "W8", "W10", "W13", "W15", "W17", "W19", "W20", "W21", "W22", "W30", "W31", "W32",
+      "W35", "W37"
+    ],
+    "TO_Tobiano": ["to", "TO"],
+    "O_FrameOvero": ["n", "O"],
+    "SB1_Sabino1": ["n", "SB1"],
+    "SW_SplashWhite": ["n", "SW", "SW1", "SW2", "SW3", "SW4", "SW5", "SW6", "SW7", "SW8", "SW9", "SW10"],
+    "LP_LeopardComplex": ["lp", "LP"],
+    "PATN1_Pattern1": ["patn1", "PATN1"],
+    "EDXW": ["n", "EDXW1", "EDXW2", "EDXW3"],
+    "MFSD12_Mushroom": ["n", "N", "M"],
+    "Prl_Pearl": ["n", "N", "prl", "cr"],
+    "Sdp_Snowdrop": ["n", "N", "sdp"],
+    "Sun_Sunshine": ["n", "N", "sun"],
+    "BR1_Brindle1": ["n", "br1", "BR1"]
+  }';
+  -- Pairs that the game reads in one order only: it takes them for a horse without the gene. Every other pair may stand either
+  -- way round, and the seed files hold some of both.
+  "misreadOrder" CONSTANT jsonb :=
+    '{"G_Gray": "g/G", "Rn_Roan": "rn/Rn", "TO_Tobiano": "to/TO", "O_FrameOvero": "n/O", "SB1_Sabino1": "n/SB1"}';
   "tableHoldsBreeds" CONSTANT boolean := EXISTS (SELECT 1 FROM "breeds");
   "seedLoadHasBegun" CONSTANT boolean := EXISTS (SELECT 1 FROM "breeds" WHERE NOT ("addedByMigrations" ? "name"));
   "faults" text;
@@ -193,81 +233,97 @@ BEGIN
             ('alleleWeights', "breeds"."breedGeneticProfile" -> 'alleleWeights', "target"."ruled" -> 'alleleWeights')
           ) AS "section" ("label", "stored", "ruled")
         )
-      END, CASE
-        -- Only where both sections are proper; the faults above name the others.
-        WHEN jsonb_typeof("breeds"."breedGeneticProfile" -> 'alleleWeights') = 'object'
-          AND "breeds"."breedGeneticProfile" -> 'alleleWeights' <> '{}'
-          AND EXISTS (
-            SELECT 1 FROM jsonb_object_keys(
-              CASE WHEN jsonb_typeof("breeds"."breedGeneticProfile" -> 'allowedAlleles') = 'object'
-                THEN "breeds"."breedGeneticProfile" -> 'allowedAlleles' ELSE '{}' END
-            ) AS "gene" ("place")
-            WHERE jsonb_typeof("breeds"."breedGeneticProfile" -> 'alleleWeights' -> "gene"."place") IS DISTINCT FROM 'object'
-              OR "breeds"."breedGeneticProfile" -> 'alleleWeights' -> "gene"."place" = '{}'
-          )
-          THEN 'a gene in allowedAlleles has no weights in alleleWeights'
-      END, CASE
-        -- The game gives the weights as written only when each is a number, none is negative, and those of the pairs it may give
-        -- add up to 1. It may give a pair that is on the list of allowed pairs (without a list: any), not banned by the breed
-        -- and not in "neverBorn" (isMintable in genotypeGenerationService.mjs). Pairs are compared as allelePairKey does. The
-        -- ruled genes hold their exact values by now; the next check reads their bans.
-        WHEN EXISTS (
-          SELECT 1
-          FROM jsonb_each(
-            CASE WHEN jsonb_typeof("breeds"."breedGeneticProfile" -> 'allowedAlleles') = 'object'
-              THEN "breeds"."breedGeneticProfile" -> 'allowedAlleles' ELSE '{}' END
-          ) AS "gene" ("place", "pairs")
-          CROSS JOIN LATERAL (
-            SELECT
-              "breeds"."breedGeneticProfile" -> 'alleleWeights' -> "gene"."place" AS "weights",
-              "breeds"."breedGeneticProfile" -> 'disallowedCombinations' -> "gene"."place" AS "bans",
-              jsonb_typeof("gene"."pairs") = 'array' AND "gene"."pairs" <> '[]' AS "hasList"
-          ) AS "stored"
-          CROSS JOIN LATERAL (
-            SELECT min("pair"."lowest") AS "lowest",
-              sum("pair"."weight") FILTER (
-                WHERE NOT "pair"."isBanned" AND ("pair"."isAllowed" OR NOT "stored"."hasList")
-              ) AS "total"
-            FROM (
-              SELECT min("entry"."weight") AS "lowest", sum("entry"."weight") AS "weight",
-                bool_or("entry"."source" = 'allowed') AS "isAllowed", bool_or("entry"."source" = 'banned') AS "isBanned"
-              FROM (
-                SELECT 'given' AS "source", to_jsonb("given"."pair") AS "name",
-                  CASE WHEN jsonb_typeof("given"."weight") = 'number'
-                    THEN ("given"."weight" #>> '{}')::numeric ELSE -1 END AS "weight"
-                FROM jsonb_each(
-                  CASE WHEN jsonb_typeof("stored"."weights") = 'object' THEN "stored"."weights" ELSE '{}' END
-                ) AS "given" ("pair", "weight")
-                UNION ALL
-                SELECT 'allowed', "listed"."name", NULL
-                FROM jsonb_array_elements(CASE WHEN "stored"."hasList" THEN "gene"."pairs" ELSE '[]' END) AS "listed" ("name")
-                UNION ALL
-                SELECT 'banned', "listed"."name", NULL
-                FROM jsonb_array_elements(
-                  coalesce("neverBorn" -> "gene"."place", '[]')
-                    || CASE WHEN jsonb_typeof("stored"."bans") = 'array' THEN "stored"."bans" ELSE '[]' END
-                ) AS "listed" ("name")
-              ) AS "entry"
-              CROSS JOIN LATERAL (
-                SELECT string_to_array(
-                  CASE WHEN jsonb_typeof("entry"."name") = 'string' AND "entry"."name" <> '""'
-                    THEN "entry"."name" #>> '{}' ELSE 'n' END, '/'
-                ) AS "halves"
-              ) AS "read"
-              GROUP BY CASE
-                WHEN cardinality("read"."halves") <> 2 THEN "read"."halves" || "read"."halves"
-                WHEN "read"."halves"[1] COLLATE "C" > "read"."halves"[2] COLLATE "C"
-                  THEN ARRAY["read"."halves"[2], "read"."halves"[1]]
-                ELSE "read"."halves"
-              END
-            ) AS "pair"
-          ) AS "summed"
-          WHERE jsonb_typeof("stored"."weights") = 'object' AND "stored"."weights" <> '{}'
-            AND NOT ("target"."ruled" -> 'alleleWeights' ? "gene"."place")
-            AND ("summed"."lowest" < 0 OR coalesce("summed"."total", 0) NOT BETWEEN 0.999 AND 1.001)
+      END, (
+        -- Every gene of the breed, whichever section names it; NULL when nothing is wrong. Only where both sections are proper;
+        -- the faults above name the others. The game gives the weights as written only when each is a number, none is negative,
+        -- and those of the pairs it may give add up to 1. It may give a pair that is on the list of allowed pairs (without a
+        -- list: any), not banned by the breed and not in "neverBorn" (isMintable in genotypeGenerationService.mjs). Pairs are
+        -- compared as allelePairKey does. It gives the name of a pair as it stands, so a pair with weight must be two halves
+        -- that the game reads. The ruled genes hold their exact values by now; the next check reads their bans.
+        SELECT string_agg(DISTINCT
+          CASE WHEN "gene"."isListed" THEN 'a gene in allowedAlleles' ELSE 'a gene missing from allowedAlleles' END
+            || "problem"."text",
+          ', '
         )
-          THEN 'a gene in allowedAlleles has weights that the game cannot use'
-      END, CASE
+        FROM (
+          SELECT "each"."place",
+            "breeds"."breedGeneticProfile" -> 'allowedAlleles' ? "each"."place" AS "isListed",
+            "breeds"."breedGeneticProfile" -> 'allowedAlleles' -> "each"."place" AS "pairs",
+            "breeds"."breedGeneticProfile" -> 'alleleWeights' -> "each"."place" AS "weights",
+            "breeds"."breedGeneticProfile" -> 'disallowedCombinations' -> "each"."place" AS "bans",
+            coalesce(
+              jsonb_typeof("breeds"."breedGeneticProfile" -> 'allowedAlleles' -> "each"."place") = 'array'
+                AND "breeds"."breedGeneticProfile" -> 'allowedAlleles' -> "each"."place" <> '[]',
+              false
+            ) AS "hasList"
+          FROM jsonb_object_keys(
+            CASE WHEN jsonb_typeof("breeds"."breedGeneticProfile" -> 'allowedAlleles') = 'object'
+                AND jsonb_typeof("breeds"."breedGeneticProfile" -> 'alleleWeights') = 'object'
+                AND "breeds"."breedGeneticProfile" -> 'allowedAlleles' <> '{}'
+                AND "breeds"."breedGeneticProfile" -> 'alleleWeights' <> '{}'
+              THEN ("breeds"."breedGeneticProfile" -> 'allowedAlleles') || ("breeds"."breedGeneticProfile" -> 'alleleWeights')
+              ELSE '{}' END
+          ) AS "each" ("place")
+        ) AS "gene"
+        CROSS JOIN LATERAL (
+          SELECT min("pair"."lowest") AS "lowest", bool_or("pair"."isMisread") AS "isMisread",
+            sum("pair"."weight") FILTER (
+              WHERE NOT "pair"."isBanned" AND ("pair"."isAllowed" OR NOT "gene"."hasList")
+            ) AS "total"
+          FROM (
+            SELECT min("entry"."weight") AS "lowest", sum("entry"."weight") AS "weight",
+              bool_or("entry"."weight" > 0 AND CASE
+                WHEN cardinality("read"."halves") <> 2 THEN true
+                WHEN "readable" ? "gene"."place"
+                  THEN NOT ("readable" -> "gene"."place" ?& "read"."halves")
+                    OR "entry"."name" IS NOT DISTINCT FROM "misreadOrder" -> "gene"."place"
+                -- What JavaScript calls white space, as legacyTokenPattern in appearanceGenome.mjs refuses it.
+                ELSE '' = ANY ("read"."halves") OR "entry"."name" #>> '{}'
+                  ~ '[\u0009-\u000d\u0020\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]'
+              END) AS "isMisread",
+              bool_or("entry"."source" = 'allowed') AS "isAllowed", bool_or("entry"."source" = 'banned') AS "isBanned"
+            FROM (
+              SELECT 'given' AS "source", to_jsonb("given"."pair") AS "name",
+                CASE WHEN jsonb_typeof("given"."weight") = 'number'
+                  THEN ("given"."weight" #>> '{}')::numeric ELSE -1 END AS "weight"
+              FROM jsonb_each(
+                CASE WHEN jsonb_typeof("gene"."weights") = 'object' THEN "gene"."weights" ELSE '{}' END
+              ) AS "given" ("pair", "weight")
+              UNION ALL
+              SELECT 'allowed', "listed"."name", NULL
+              FROM jsonb_array_elements(CASE WHEN "gene"."hasList" THEN "gene"."pairs" ELSE '[]' END) AS "listed" ("name")
+              UNION ALL
+              SELECT 'banned', "listed"."name", NULL
+              FROM jsonb_array_elements(
+                coalesce("neverBorn" -> "gene"."place", '[]')
+                  || CASE WHEN jsonb_typeof("gene"."bans") = 'array' THEN "gene"."bans" ELSE '[]' END
+              ) AS "listed" ("name")
+            ) AS "entry"
+            CROSS JOIN LATERAL (
+              SELECT string_to_array(
+                CASE WHEN jsonb_typeof("entry"."name") = 'string' AND "entry"."name" <> '""'
+                  THEN "entry"."name" #>> '{}' ELSE 'n' END, '/'
+              ) AS "halves"
+            ) AS "read"
+            GROUP BY CASE
+              WHEN cardinality("read"."halves") <> 2 THEN "read"."halves" || "read"."halves"
+              WHEN "read"."halves"[1] COLLATE "C" > "read"."halves"[2] COLLATE "C"
+                THEN ARRAY["read"."halves"[2], "read"."halves"[1]]
+              ELSE "read"."halves"
+            END
+          ) AS "pair"
+        ) AS "summed"
+        CROSS JOIN LATERAL (
+          SELECT CASE
+            WHEN jsonb_typeof("gene"."weights") IS DISTINCT FROM 'object' OR "gene"."weights" = '{}'
+              THEN ' has no weights in alleleWeights'
+            WHEN "target"."ruled" -> 'alleleWeights' ? "gene"."place" THEN NULL
+            WHEN NOT ("gene"."isListed" OR "alwaysGiven" ? "gene"."place")
+              OR "summed"."lowest" < 0 OR "summed"."isMisread" OR coalesce("summed"."total", 0) NOT BETWEEN 0.999 AND 1.001
+              THEN ' has weights that the game cannot use'
+          END AS "text"
+        ) AS "problem"
+      ), CASE
         -- The game reads the bans with buildDisallowedMap in allelePairRules.mjs, and this reads them alike: only a list counts,
         -- the halves of a pair may stand either way round, one half alone stands for both, and what is no text is n/n.
         WHEN EXISTS (
