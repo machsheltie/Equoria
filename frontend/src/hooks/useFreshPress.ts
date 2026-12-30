@@ -30,12 +30,14 @@ type Pointer = number | 'mouse';
 function pressRecord(shownNow: () => string) {
   const began = new Map<Pointer, string>();
   let lifted: Pointer | undefined;
+  let hasFingers = false;
   let spaceBegan: string | undefined;
 
   // With another button down already, the main one comes and goes as a move.
   const heard = ({ type, button, buttons, pointerType, pointerId }: PointerEvent) => {
     if (button !== 0) return;
     const pointer = pointerType === 'mouse' ? 'mouse' : pointerId;
+    if (pointer !== 'mouse') hasFingers = true;
     if (type === 'pointerdown' || buttons & 1) began.set(pointer, shownNow());
     else lifted = pointer;
   };
@@ -48,7 +50,7 @@ function pressRecord(shownNow: () => string) {
       // Safari on a Mac can leave the pointerdown out after a list was used. Where there are
       // fingers, a mousedown can be the late echo of one.
       onMouseDown: ({ button }: MouseEvent) => {
-        if (button === 0 && !navigator.maxTouchPoints) began.set('mouse', shownNow());
+        if (button === 0 && !hasFingers) began.set('mouse', shownNow());
       },
       onKeyDown: (event: KeyboardEvent) => {
         if (event.repeat && event.key === 'Enter') event.preventDefault();

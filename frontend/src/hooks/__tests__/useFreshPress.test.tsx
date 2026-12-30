@@ -387,13 +387,6 @@ function chordedLift() {
 }
 
 describe('a left press made while the right button is down', () => {
-  beforeEach(() => {
-    vi.stubGlobal('navigator', { ...navigator, maxTouchPoints: 5 });
-  });
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   it.each<[string, () => void]>([
     ['nothing before it', () => {}],
     [

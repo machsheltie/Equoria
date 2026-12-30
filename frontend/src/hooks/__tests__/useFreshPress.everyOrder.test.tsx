@@ -371,12 +371,9 @@ function dice(seed: number) {
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
-  // There are fingers here, so a browser says so.
-  vi.stubGlobal('navigator', { ...navigator, maxTouchPoints: 5 });
 });
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 /** The shortest wrong ones first. */
