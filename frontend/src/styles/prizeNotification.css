@@ -70,4 +70,9 @@
   .prize-notification-dialog .prize-notification__row {
     padding-inline: min(1rem, 3vw);
   }
+
+  /* The vw cap keeps "Congratulations!" whole on a narrow screen. */
+  .prize-notification-dialog .prize-notification__header h2 {
+    font-size: min(1.5rem, 12vw);
+  }
 }
