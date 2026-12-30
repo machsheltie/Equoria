@@ -1,0 +1,464 @@
+/**
+ * Training Grounds (Equoria-dcpyc.11; Stacey's Q-DESK-1215 A): find the horse on the left,
+ * train it on the right. The page gives the two sides their height; each scrolls inside.
+ * Sizes are in rem, so a player's own text size carries through.
+ */
+
+.tg-finder,
+.tg-sheet {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+}
+
+.tg-finder {
+  background: var(--bg-night-sky);
+}
+
+.tg-sheet {
+  container: tg-sheet / inline-size;
+  padding: 0 clamp(0.875rem, 2.4vw, 2.5rem);
+  background: radial-gradient(ellipse at 80% 0, var(--bg-midnight), var(--bg-night-sky) 75%);
+}
+
+/* ── The list side ─────────────────────────────────────────────────────── */
+
+.tg-finder__scene {
+  position: relative;
+  flex: none;
+  height: clamp(7.5rem, 18vh, 11.5rem);
+  background:
+    linear-gradient(transparent 45%, var(--bg-night-sky)),
+    url('/images/stable/barn-with-rider.webp') 50% 45% / cover no-repeat;
+}
+
+.tg-finder__title {
+  position: absolute;
+  bottom: 0.375rem;
+  left: 5%;
+  margin: 0;
+  color: var(--gold-bright);
+  font-family: var(--font-announcer);
+  font-size: clamp(1.625rem, 2.3vw, 2.3125rem);
+  text-shadow: 0 0.0625rem 0.375rem var(--bg-deep-space);
+}
+
+.tg-finder__groups {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.25rem;
+  margin: 0 4%;
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.tg-finder__group {
+  min-height: var(--touch-target-min);
+  padding: 0 0.125rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.tg-finder__group[aria-pressed='true'] {
+  border-bottom-color: var(--gold-primary);
+  color: var(--gold-light);
+}
+
+.tg-finder__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5625rem 4%;
+}
+
+.tg-finder__find {
+  flex: 1 1 9rem;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 0.3125rem;
+  background: var(--bg-deep-space);
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.tg-finder__entered {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.5rem;
+  color: var(--gold-light);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tg-finder__entered input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--gold-light);
+}
+
+.tg-finder__note {
+  margin: 0;
+  padding: 0.6875rem 4%;
+  color: var(--role-success-text);
+  background: var(--role-success-bg);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.tg-finder__note:empty {
+  padding: 0;
+}
+
+.tg-finder__herd {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 6rem; /* clear of the site's bottom menu */
+}
+
+.tg-finder__list,
+.tg-sheet__column {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tg-finder__empty {
+  padding: 1.75rem 4%;
+  color: var(--text-secondary);
+}
+
+.tg-finder__more,
+.tg-train {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.3125rem;
+  min-height: var(--touch-target-min);
+  border: 1px solid var(--gold-primary);
+  border-radius: 0.375rem;
+  background: var(--bg-midnight);
+  color: var(--gold-light);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.tg-finder__more {
+  width: 92%;
+  margin: 0.75rem 4%;
+}
+
+.tg-finder button:focus-visible,
+.tg-finder input:focus-visible,
+.tg-sheet button:focus-visible,
+.tg-sheet a:focus-visible {
+  outline: 3px solid var(--gold-bright);
+  outline-offset: -3px;
+}
+
+/* ── One row ───────────────────────────────────────────────────────────── */
+
+.tg-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.8125rem;
+  width: 100%;
+  padding: 0.5rem 4%;
+  border: 0;
+  border-bottom: 1px solid var(--glass-border);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tg-line:hover,
+.tg-line[aria-pressed='true'] {
+  background: var(--glass-surface-subtle-bg);
+}
+
+.tg-line[aria-pressed='true'] {
+  box-shadow: inset 4px 0 var(--gold-primary);
+}
+
+.tg-line__arch {
+  flex: none;
+  width: 3.375rem;
+  height: 3.375rem;
+}
+
+.tg-line__who {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.tg-line__name {
+  display: block;
+  color: var(--gold-bright);
+  font-family: var(--font-entity);
+  font-size: 1.0625rem;
+  overflow-wrap: anywhere;
+}
+
+.tg-line__about {
+  display: block;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.tg-line__end {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-left: auto;
+  font-size: var(--text-sm);
+}
+
+/* ── The training side ─────────────────────────────────────────────────── */
+
+.tg-sheet p {
+  margin: 0;
+}
+
+.tg-sheet__back {
+  display: none;
+  min-height: var(--touch-target-min);
+  border: 0;
+  background: none;
+  color: var(--gold-light);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tg-sheet__identity {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.tg-sheet__arch {
+  flex: none;
+  width: clamp(4.5rem, 7vw, 6.25rem);
+  height: clamp(4.5rem, 7vw, 6.25rem);
+}
+
+.tg-sheet__who {
+  min-width: 0;
+}
+
+.tg-sheet__name {
+  margin: 0 0 0.3125rem;
+  font-family: var(--font-entity);
+  font-size: clamp(1.4375rem, 2.25vw, 2.1875rem);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.tg-sheet__name a {
+  color: var(--gold-light);
+  text-decoration: none;
+}
+
+.tg-sheet__trainer,
+.tg-sheet__status,
+.tg-sheet__rest {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.tg-sheet__fee {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-left: auto !important;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.tg-sheet__price {
+  color: var(--gold-light);
+  font-family: var(--font-entity);
+  font-size: 1.25rem;
+}
+
+.tg-sheet__status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  padding: 0.6875rem 0;
+}
+
+.tg-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gold-light);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.tg-sheet__refusal {
+  padding: 0.6875rem 0.875rem !important;
+  border: 1px solid var(--role-danger-border);
+  background: var(--role-danger-bg);
+}
+
+.tg-sheet__lessons {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 6rem; /* clear of the site's bottom menu */
+}
+
+.tg-sheet__heading {
+  margin: 0;
+  color: var(--gold-light);
+  font-family: var(--font-entity);
+  font-size: var(--text-h3);
+  font-weight: 400;
+}
+
+.tg-sheet__shows {
+  padding: 0.875rem 1rem 0.125rem;
+  border-block: 1px solid var(--glass-border);
+  background: var(--glass-surface-subtle-bg);
+}
+
+.tg-show {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 9.75rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+}
+
+.tg-show + .tg-show {
+  border-top: 1px solid var(--glass-border);
+}
+
+.tg-show__what,
+.tg-show__standing {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.tg-show__name,
+.tg-show__figure {
+  color: var(--gold-bright);
+  font-family: var(--font-entity);
+  font-size: var(--text-h3);
+}
+
+.tg-show__figure {
+  font-variant-numeric: tabular-nums;
+}
+
+.tg-show__stays {
+  color: var(--role-success-text);
+}
+
+.tg-show .tg-train {
+  border-color: var(--gold-bright);
+  background: linear-gradient(var(--gold-bright), var(--gold-primary));
+  color: var(--bg-deep-space);
+  font-size: var(--text-base);
+}
+
+.tg-sheet__rest {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 1.125rem 0 0.375rem;
+}
+
+.tg-sheet__columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  column-gap: 4%;
+}
+
+.tg-lesson {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3rem 6.625rem;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 3.1875rem;
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.tg-lesson__standing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.tg-lesson__figure {
+  color: var(--gold-light);
+}
+
+.tg-lesson__level {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
+.tg-train:hover:enabled {
+  background: var(--gold-bright);
+  color: var(--bg-deep-space);
+}
+
+.tg-train:disabled,
+.tg-finder__more:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@container tg-sheet (max-width: 40rem) {
+  .tg-sheet__columns {
+    display: block;
+  }
+
+  .tg-show {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .tg-show .tg-train {
+    grid-column: 1 / -1;
+  }
+
+  .tg-sheet__fee {
+    display: none;
+  }
+}
+
+@media (max-width: 730px) {
+  .tg-sheet__back {
+    display: block;
+  }
+}

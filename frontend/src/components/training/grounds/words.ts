@@ -1,0 +1,59 @@
+/** What the Training Grounds says about times, days and levels. */
+
+import { gameDayIndex, gameTimeZone } from '@/lib/gameTime';
+
+const readyFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: gameTimeZone,
+  weekday: 'short',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
+/** "Ready Tue · 3 pm", on the game's Eastern clock; minutes only when there are any. */
+export function readyWords(instant: string): string {
+  const parts = Object.fromEntries(
+    readyFormatter.formatToParts(new Date(instant)).map(({ type, value }) => [type, value])
+  );
+  const minutes = parts.minute === '00' ? '' : `:${parts.minute}`;
+  return `Ready ${parts.weekday} · ${parts.hour}${minutes} ${parts.dayPeriod.toLowerCase()}`;
+}
+
+/** A run day is a calendar day, so it is read as written, never in the browser's zone. */
+export function runDayWords(day: string, now: Date = new Date()): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  const near = date.getTime() / 86_400_000 - gameDayIndex(now) < 7;
+  const words = date.toLocaleDateString('en-US', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    // Further off, a weekday alone could be taken for this week's.
+    ...(near ? {} : { month: 'short', day: 'numeric' }),
+  });
+  return `Next · ${words}${near ? '' : ','} 3 am ET`;
+}
+
+/** The first score of a level: the server's level table (competitionLevels.mjs). */
+const levelStart = (level: number) => (level <= 10 ? (level - 1) * 50 : 500 + (level - 11) * 100);
+
+const scoreBand = (from: number, to: number | null) =>
+  to === null || to >= 20
+    ? `${levelStart(from)}+`
+    : `${levelStart(from)}–${levelStart(to + 1) - 1}`;
+
+const levelNames = (min: number | null, max: number | null): string => {
+  if (max === null) return min === null ? 'All levels' : `Level ${min} and up`;
+  if (min === null) return `Up to Level ${max}`;
+  return min === max ? `Level ${min}` : `Levels ${min}–${max}`;
+};
+
+/** "Level 3 (100–149)"; a show open to every level says only that. */
+export function showLevelWords(min: number | null, max: number | null): string {
+  if (min === null && max === null) return levelNames(min, max);
+  return `${levelNames(min, max)} (${scoreBand(min ?? 1, max)})`;
+}
+
+export const staysWords = (min: number | null, max: number | null) =>
+  `Entries stay in ${levelNames(min, max)}`;
+
+/** One figure, or "149–150" when the next session can reach either. */
+export const rangeWords = (low: number, high: number) =>
+  low === high ? String(low) : `${low}–${high}`;

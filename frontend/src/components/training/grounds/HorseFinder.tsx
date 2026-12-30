@@ -1,0 +1,139 @@
+/**
+ * The list side of the Training Grounds (Equoria-dcpyc.11, piece T2; Q-DESK-1215 A): the four
+ * groups, search, "Entered in shows" and the horses, 50 at a time. The page owns the group and
+ * the chosen horse; `note` is its line about the last session.
+ */
+
+import { useEffect, useState } from 'react';
+import { ErrorState, SectionLoading } from '@/components/ui/state';
+import { useTrainingHorses } from '@/hooks/api/useTrainingGrounds';
+import type { TrainingGroup, TrainingListData, TrainingListHorse } from '@/lib/api/trainingGrounds';
+import { userMessageFor } from '@/lib/http/userMessage';
+import { HorseLine } from './HorseLine';
+import './trainingGrounds.css';
+
+const groups: [TrainingGroup, string][] = [
+  ['ready', 'Ready'],
+  ['trained', 'Trained'],
+  ['noTrainer', 'No trainer'],
+  ['ineligible', 'Ineligible'],
+];
+
+/** How long typing rests before the name is asked for. */
+const typingRestMs = 300;
+
+interface HorseFinderProps {
+  group: TrainingGroup;
+  onGroupChange: (_group: TrainingGroup) => void;
+  selectedId: number | null;
+  onPick: (_horse: TrainingListHorse) => void;
+  note?: string;
+}
+
+export function HorseFinder({ group, onGroupChange, selectedId, onPick, note }: HorseFinderProps) {
+  const [typed, setTyped] = useState('');
+  const [find, setFind] = useState('');
+  const [entered, setEntered] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setFind(typed.trim()), typingRestMs);
+    return () => clearTimeout(timer);
+  }, [typed]);
+
+  const list = useTrainingHorses({ group, find, entered });
+  const fresh = list.data?.pages[0]?.counts;
+  // The counts are of the whole stable: they stay while another group is read.
+  const [counts, setCounts] = useState<TrainingListData['counts']>();
+  if (fresh && fresh !== counts) setCounts(fresh);
+
+  const horses = list.data?.pages.flatMap((page) => page.horses) ?? [];
+  const groupName = groups.find(([key]) => key === group)![1];
+  const emptyWords = () => {
+    if (find || entered) return `No horses match this search in ${groupName}.`;
+    if (counts && Object.values(counts).every((count) => count === 0)) {
+      return 'You have no horses to train yet.';
+    }
+    return `No horses in ${groupName}.`;
+  };
+
+  return (
+    <div className="tg-finder">
+      <header className="tg-finder__scene">
+        <h1 className="tg-finder__title">Training Grounds</h1>
+      </header>
+      <nav className="tg-finder__groups" aria-label="Training status">
+        {groups.map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            className="tg-finder__group"
+            aria-pressed={group === key}
+            onClick={() => onGroupChange(key)}
+          >
+            {counts ? `${label} ${counts[key]}` : label}
+          </button>
+        ))}
+      </nav>
+      <div className="tg-finder__tools">
+        <input
+          type="search"
+          className="tg-finder__find"
+          placeholder="Find a horse"
+          aria-label="Find a horse by name"
+          maxLength={100}
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+        />
+        <label className="tg-finder__entered">
+          <input
+            type="checkbox"
+            checked={entered}
+            onChange={(event) => setEntered(event.target.checked)}
+          />
+          Entered in shows
+        </label>
+      </div>
+      {/* Always here, so a screen reader hears the line when it is written. */}
+      <p className="tg-finder__note" role="status">
+        {note}
+      </p>
+      <div className="tg-finder__herd">
+        {list.isPending ? (
+          <SectionLoading />
+        ) : list.isError && horses.length === 0 ? (
+          <ErrorState
+            title="Unable to load your horses"
+            message={userMessageFor(list.error).message}
+            retry={{ label: 'Try Again', onClick: () => void list.refetch() }}
+          />
+        ) : horses.length === 0 ? (
+          <p className="tg-finder__empty">{emptyWords()}</p>
+        ) : (
+          <>
+            <ul className="tg-finder__list" aria-label="Horses">
+              {horses.map((horse) => (
+                <li key={horse.id}>
+                  <HorseLine horse={horse} selected={horse.id === selectedId} onPick={onPick} />
+                </li>
+              ))}
+            </ul>
+            {list.isFetchNextPageError && (
+              <p className="tg-finder__empty" role="alert">
+                {userMessageFor(list.error).message}
+              </p>
+            )}
+            {list.hasNextPage && (
+              <button
+                type="button"
+                className="tg-finder__more"
+                disabled={list.isFetchingNextPage}
+                onClick={() => void list.fetchNextPage()}
+              >
+                Show more horses
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
