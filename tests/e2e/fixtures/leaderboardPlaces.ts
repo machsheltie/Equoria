@@ -8,6 +8,7 @@
  * NOT PERMITTED here: production routes, `x-test-*` headers, or anything that runs inside the
  * backend process.
  */
+import { gameCalendarDate } from '../../../backend/utils/gameTime.mjs';
 import { loadE2ePrisma } from '../helpers/e2eTestStack.mjs';
 import { fillFriendLists } from './friends';
 
@@ -54,7 +55,7 @@ export async function fillFriendsBoards(
       userId: idOf.get(username),
       name: horseName,
       sex: 'Mare',
-      dateOfBirth: new Date(Date.now() - 60 * 86_400_000),
+      dateOfBirth: gameCalendarDate(new Date(), -60),
       temperament: 'Spirited',
       gaitScores: {},
       imageUrl,
