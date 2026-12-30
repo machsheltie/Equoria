@@ -1,172 +1,80 @@
+# Throwaway: proof and pictures for Equoria-aqxv4.6. Never merged. No secrets, no push.
 name: 'Update Visual Baselines'
-
-# Manually triggered to (re-)generate Playwright toHaveScreenshot baselines on
-# the ubuntu-latest + chromium stack that matches normal CI.  After this job
-# pushes the snapshots, remove any test.fixme guards from the spec and commit
-# that separately so the tests become first-class CI checks.
-#
-# Usage:
-#   GitHub UI → Actions → "Update Visual Baselines" → Run workflow
-#   Optionally override `spec` to target a different spec file.
-
 on:
   workflow_dispatch:
     inputs:
       spec:
-        description: 'Spec file path (relative to repo root)'
         required: false
-        default: 'tests/e2e/glass-panel-surface.spec.ts'
-
+        default: 'none'
+      repeats:
+        required: false
+        default: '1'
 permissions:
-  contents: write
-
-env:
-  NODE_VERSION: '22.x'
-  DATABASE_URL: 'postgresql://test:test@localhost:5432/equoria_test'
-  JWT_SECRET: 'Test-JWT-Secret-For-CI-Minimum-32-Chars-Long-A1'
-  JWT_REFRESH_SECRET: 'Test-Refresh-Secret-For-CI-Minimum-32-Chars-B2'
-  # beta matches the NODE_ENV the backend server uses in playwright.config.ts
-  # webServer command (PORT=3001 NODE_ENV=beta node backend/server.mjs)
-  NODE_ENV: 'beta'
-  # config/config.mjs:44 lists PORT among the always-required vars and throws
-  # when it is missing. Under NODE_ENV=beta it loads backend/env.beta, falling
-  # back to backend/env.test — and NEITHER file is tracked, so on a CI runner
-  # nothing supplies PORT and every step that imports config dies before doing
-  # any work. That is what failed the 2026-09-22 dispatch of this workflow at
-  # `npm run seed`: "Problematic required environment variables for beta
-  # environment: PORT (is missing)". Same root cause as the Equoria-fefh2
-  # recovery documented at test.yml:123. The steps that boot the server get
-  # PORT from the playwright.config.ts webServer command; the seed step has no
-  # such wrapper, so the value has to come from here. 3001 matches webServer.
-  PORT: '3001'
-
+  contents: read
 jobs:
-  update-baselines:
-    name: 'Generate Linux/chromium Baselines'
-    # Pinned: playwright install --with-deps has no apt package list for Ubuntu 26.04 (ubuntu-latest since 2026-12). Equoria-7w069
+  proof:
+    if: inputs.spec != 'pictures'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-
-    services:
-      postgres:
-        image: postgres:15
-        env:
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: equoria_test
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
-
+    timeout-minutes: 40
     steps:
-      - name: 'Checkout'
-        uses: actions/checkout@v6
+      - uses: actions/checkout@v6
         with:
-          # Use a PAT from an admin account so the final git push can bypass the
-          # 24 required-status-checks branch protection rules (enforce_admins:false).
-          # GITHUB_TOKEN is the actions bot (not an admin) and gets rejected.
-          # Create BASELINE_PUSH_PAT as a repo secret: classic PAT with repo scope.
-          token: ${{ secrets.BASELINE_PUSH_PAT || github.token }}
-
-      - name: 'Setup Node.js'
-        uses: actions/setup-node@v6
+          persist-credentials: false
+      - uses: actions/setup-node@v6
         with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          cache-dependency-path: |
-            package-lock.json
-            backend/package-lock.json
-            frontend/package-lock.json
-            packages/database/package-lock.json
-
-      - name: 'Install Dependencies'
+          node-version: '22.x'
+      - run: npm ci && cd frontend && npm ci
+      - name: The cases, whole and broken
+        working-directory: frontend
         run: |
-          npm ci
-          cd backend && npm ci
-          cd ../frontend && npm ci
-          cd ../packages/database && npm ci
-
-      - name: 'Setup Database'
-        working-directory: ./packages/database
-        run: |
-          npx prisma generate --schema=prisma
-          npx prisma migrate deploy --schema=prisma
-
-      - name: 'Seed Breeds (required for onboarding in global-setup)'
-        # global-setup.ts registers a user and completes onboarding, which
-        # calls breedSelect.selectOption({ index: 1 }). Without seed data the
-        # dropdown only has its placeholder and the setup times out.
-        # `npm run seed` inserts the base data; `npm run seed:breeds` adds the
-        # full roster with breed profiles, which the server reads only from
-        # the DB (Equoria-cfg6q). Both take a few seconds.
-        working-directory: ./backend
-        run: |
-          npm run seed
-          npm run seed:breeds
-
-      - name: 'Cache Playwright Browsers'
-        uses: actions/cache@v5
+          mkdir -p preview-check/out
+          npx vitest run --maxWorkers=2 --reporter=verbose src/components/marketplace src/pages/horse-detail src/hooks/api src/lib/http src/pages/__tests__/refusedActionsShowAtTheButton.test.tsx > preview-check/out/cases.txt 2>&1; rc=$?
+          grep -E "FAIL|×|AssertionError|Tests |Test Files " preview-check/out/cases.txt | tail -80; exit $rc
+        shell: bash
+      - if: always()
+        uses: actions/upload-artifact@v4
         with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-playwright-
-
-      - name: 'Install Playwright Browsers (chromium only)'
-        run: npx playwright install --with-deps chromium
-
-      - name: 'Remove test.fixme markers for baseline generation'
-        # test.fixme() causes Playwright to skip the test body entirely — no
-        # screenshot is ever taken, so --update-snapshots produces nothing.
-        # Temporarily promote fixme → test so the screenshot body runs and
-        # generates the PNG baselines.  The spec is committed in the next step
-        # so the markers stay removed in the repo (they were only there because
-        # baselines didn't exist yet).
+          name: proof
+          path: frontend/preview-check/out
+      - if: always()
+        run: rm -rf frontend/preview-check
+      - if: always()
+        run: npm run typecheck
+      - if: always()
+        run: npm run typecheck:frontend-tests
+      - if: always()
+        working-directory: frontend
         run: |
-          SPEC="${{ github.event.inputs.spec || 'tests/e2e/glass-panel-surface.spec.ts' }}"
-          sed -i 's/test\.fixme(/test(/g' "$SPEC"
-          echo "Removed test.fixme markers from $SPEC"
-          grep -n "test\.fixme" "$SPEC" || echo "(no remaining test.fixme markers)"
-
-      - name: 'Generate Screenshot Baselines'
-        # CI=true makes webServer start fresh servers (reuseExistingServer:false)
-        # and sets workers:1, retries:2.
+          npx eslint --max-warnings 0 src/components/marketplace src/pages/horse-detail/stud src/hooks src/lib/api src/lib/http
+          npx prettier --check src/components/marketplace src/pages/horse-detail/stud src/hooks/api src/lib/api src/lib/http
+  pictures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.x'
+      - run: npm ci && cd frontend && npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Build
+        working-directory: frontend
         run: |
-          npx playwright test "${{ github.event.inputs.spec || 'tests/e2e/glass-panel-surface.spec.ts' }}" \
-            --update-snapshots \
-            --project=chromium
-        env:
-          CI: 'true'
-
-      - name: 'Commit and Push Baselines'
-        env:
-          # Disable Husky so lint-staged does not run during git commit and
-          # leave the working tree dirty (which breaks git pull --rebase).
-          HUSKY: '0'
+          mkdir -p preview-check/oldsrc
+          git -C .. archive f5134f998 frontend/src | tar -x -C preview-check/oldsrc
+          for each in catalog-new catalog-old; do PREVIEW=$each npx vite build --logLevel=error --config preview-check/vite.config.mjs; done
+      - name: Pictures
+        working-directory: frontend
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-
-          SPEC="${{ github.event.inputs.spec || 'tests/e2e/glass-panel-surface.spec.ts' }}"
-          SPEC_SHORT=$(basename "$SPEC" .spec.ts)
-
-          # Stage snapshot directories (new .png files + any updates)
-          # Use --ignore-errors so the command doesn't fail if a glob expands to nothing
-          git add -- tests/e2e/*-snapshots/ 2>/dev/null || true
-          # Also stage the spec (test.fixme markers have been removed)
-          git add -- "$SPEC"
-
-          if git diff --staged --quiet; then
-            echo "No new or changed baselines — snapshots already up to date."
-          else
-            git commit -m "chore(e2e): generate Linux/chromium baselines + remove test.fixme for ${SPEC_SHORT} [skip ci]"
-
-            git pull --rebase --autostash origin master
-            # --no-verify: skip Husky pre-push Jest suite in CI
-            git push --no-verify
-            echo "Baselines committed and pushed."
-          fi
+          node preview-check/server.mjs & sleep 2
+          for side in old new; do node preview-check/shots.mjs chromium $side; node preview-check/shots.mjs webkit $side; done
+          cd preview-check/out/old
+          for each in */*.png; do cmp -s "$each" "../new/$each" && echo "same      $each" || echo "DIFFERENT $each"; done | tee ../same.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: frontend/preview-check/out
