@@ -498,4 +498,61 @@ describe('BreedToStallion', () => {
     await user.selectOptions(list, '11');
     await waitFor(() => expect(sent).toHaveLength(3));
   });
+
+  it('aqxv4.6: after a lost connection the only mare can be chosen again, and nothing is sent before', async () => {
+    serveHorses(myHorses.filter(({ id }) => id === 11));
+    const sent: unknown[] = [];
+    server.use(
+      http.post(`${base}/api/v1/studs/99/bookings`, async ({ request }) => {
+        sent.push(await request.json());
+        return sent.length === 1
+          ? HttpResponse.error()
+          : HttpResponse.json({ success: true, data: { pregnancyStarted: true } });
+      })
+    );
+    const user = userEvent.setup();
+    renderBreed();
+    await user.click(screen.getByRole('button', { name: /Breed to Moonrise Sonata/ }));
+    const list = await screen.findByLabelText<HTMLSelectElement>('Choose one of your mares');
+    // As a browser does it: opened first, and no change for the choice the list stands on.
+    const chooseWren = () => {
+      fireEvent.pointerDown(list);
+      if (list.value !== '11') fireEvent.change(list, { target: { value: '11' } });
+    };
+    chooseWren();
+    await screen.findByRole('alert');
+    await waitFor(() => expect(list).toBeEnabled());
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(sent).toHaveLength(1);
+    chooseWren();
+    expect(
+      await screen.findByText('Wren is in foal to Moonrise Sonata. The foal is due in 7 days.')
+    ).toBeInTheDocument();
+    expect(sent).toHaveLength(2);
+  });
+
+  it('aqxv4.6: Enter never sends a refused mare who cannot go any more', async () => {
+    serveHorses();
+    const sent: unknown[] = [];
+    server.use(
+      http.post(`${base}/api/v1/studs/99/bookings`, async ({ request }) => {
+        sent.push(await request.json());
+        serveHorses(myHorses.map((each) => (each.id === 11 ? { ...each, inFoal: true } : each)));
+        return HttpResponse.json({ success: false, message: 'server words' }, { status: 409 });
+      })
+    );
+    const user = userEvent.setup();
+    renderBreed();
+    await user.click(screen.getByRole('button', { name: /Breed to Moonrise Sonata/ }));
+    const list = await screen.findByLabelText('Choose one of your mares');
+    fireEvent.keyDown(list, { key: 'ArrowDown' });
+    fireEvent.change(list, { target: { value: '11' } });
+    fireEvent.keyDown(list, { key: 'Enter' });
+    expect(await screen.findByRole('option', { name: /Wren · already in foal/ })).toBeDisabled();
+    fireEvent.keyDown(list, { key: 'ArrowDown' });
+    fireEvent.keyDown(list, { key: 'Enter' });
+    expect(screen.queryByText(/Press Enter/)).not.toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(sent).toHaveLength(1);
+  });
 });

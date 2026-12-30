@@ -349,6 +349,62 @@ describe('Edit listing', () => {
     }
   );
 
+  it('says once that a sold horse is no longer theirs, however many changes it stopped', async () => {
+    const sent = answerListings([listing()], () => ({ status: 404, message: 'Horse not found' }));
+    const { user, edit, write, save } = await openEdit();
+    await write('Sale price EQ', '2000');
+    await write('Stud fee EQ', '500');
+    await user.click(save);
+    await edit.findByText(/no longer yours/);
+    expect(edit.getAllByText(/no longer yours/)).toHaveLength(1);
+    expect(sent.map(({ method }) => method)).toEqual(['PATCH', 'POST']);
+  });
+
+  it('says in My listings what was refused after Edit listing was shut', async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    answerListings([listing(), listing({ id: 100007, name: 'Wild Haze' })], async () => {
+      await held;
+      return { status: 409, code: 'priceChanged', data: { currentPrice: 1900 } };
+    });
+    const { user, edit, write, save } = await openEdit();
+    await write('Sale price EQ', '2000');
+    await user.click(save);
+    await user.click(edit.getByRole('button', { name: 'Close' }));
+    await editGone();
+    release();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^Not every change to Champagne Waltz was made\. The sale price was not saved\. It had already changed to 1,900 EQ\.$/
+    );
+    // It goes when the next horse is edited.
+    await user.click(screen.getByRole('button', { name: 'Edit Wild Haze' }));
+    expect(screen.queryByText(/Not every change/)).not.toBeInTheDocument();
+  });
+
+  it('says nothing in My listings when the changes were made after Edit listing was shut', async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    answerListings([listing(), listing({ id: 100007, name: 'Wild Haze' })], async () => {
+      await held;
+      return undefined;
+    });
+    const { user, edit, write, save } = await openEdit();
+    await write('Sale price EQ', '2000');
+    await user.click(save);
+    await user.click(edit.getByRole('button', { name: 'Close' }));
+    await editGone();
+    // The answer must not shut the window that is open by then.
+    await user.click(screen.getByRole('button', { name: 'Edit Wild Haze' }));
+    release();
+    await act(() => delay(80));
+    expect(screen.getByRole('dialog', { name: 'Edit listing' })).toHaveTextContent('Wild Haze');
+    expect(screen.queryByText(/Not every change/)).not.toBeInTheDocument();
+  });
+
   it('takes "Take off sale" away once the horse is not for sale', async () => {
     answerListings([listing()], () => ({ status: 400, message: 'Horse is not listed for sale' }));
     const { user, edit } = await openEdit();

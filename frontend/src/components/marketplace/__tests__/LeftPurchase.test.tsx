@@ -21,6 +21,19 @@ afterEach(() => clients.splice(0).forEach((client) => client.clear()));
 const beauty = saleHorse({ name: 'Elegant Beauty' });
 const lullaby = saleHorse({ id: 100005, name: 'Ivory Lullaby' });
 
+/** The player can go away from the catalog and come back to it. */
+function Game() {
+  const [isAway, setIsAway] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setIsAway((was) => !was)}>
+        {isAway ? 'Come back' : 'Go away'}
+      </button>
+      {!isAway && <Page />}
+    </>
+  );
+}
+
 function Page() {
   const { data } = useSaleCatalog({ forSale: true, atStud: true });
   const [chosenId, setChosenId] = useState<number | undefined>(beauty.id);
@@ -66,7 +79,7 @@ async function buyBeauty(answer: () => Response) {
     <QueryClientProvider client={client}>
       <MockAuthProvider userOverrides={{ money: 10_000 }}>
         <MemoryRouter>
-          <Page />
+          <Game />
         </MemoryRouter>
       </MockAuthProvider>
     </QueryClientProvider>
@@ -138,5 +151,15 @@ describe('a purchase left behind', () => {
     release();
     await screen.findByRole('alert');
     expect(trouble()).toBeEmptyDOMElement();
+  });
+
+  it('names the refused horse when the player left the catalog and came back to it', async () => {
+    const release = await buyBeauty(sold);
+    press('Go away');
+    press('Come back');
+    // She is in the ring again, but the panel that was pressed is gone.
+    expect(await screen.findByRole('button', { name: 'Buy for 3,250 EQ' })).toBeInTheDocument();
+    release();
+    await waitFor(() => expect(trouble()).toHaveTextContent('Elegant Beauty was not bought.'));
   });
 });

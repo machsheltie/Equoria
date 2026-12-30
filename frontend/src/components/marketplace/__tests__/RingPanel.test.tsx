@@ -376,6 +376,30 @@ describe('buying', () => {
     expect(sent[1].body).toEqual({ price: 3250, color: 'Liver Chestnut' });
   });
 
+  it('says the horse is theirs even when the catalog cannot be read', async () => {
+    answerBuying(serverSays.yours);
+    const { user } = await openRing([beauty]);
+    server.use(http.get('*/api/v1/marketplace/search', () => HttpResponse.error()));
+    await user.click(buyButton());
+    expect(await screen.findByText('Your horse')).toBeInTheDocument();
+    noBuyButton();
+  });
+
+  it('buys nothing by a quick press right after a new color was shown', async () => {
+    const sent = answerBuying(refusal(409, 'colorChanged'));
+    const { user } = await openRing([beauty]);
+    answerSearch((query) => ({
+      horses: [query.get('horseId') ? { ...beauty, color: 'Liver Chestnut' } : beauty],
+    }));
+    await user.click(buyButton());
+    await screen.findByText('Liver Chestnut · #100003');
+    // The button is ready again, so only the new color can stop this press.
+    await waitFor(() => expect(buyButton()).not.toHaveAttribute('aria-disabled'));
+    pressEnter(buyButton());
+    await act(() => delay(60));
+    expect(sent.map(({ body }) => body)).toEqual([{ price: 3250, color: 'Red Chestnut' }]);
+  });
+
   it('forgets a refusal when another horse comes into the ring', async () => {
     answerBuying(refusal(409, 'priceChanged', { currentPrice: 3600 }));
     const other = saleHorse({ id: 100005, name: 'Ivory Lullaby', sale: { price: 3250 } });
@@ -465,6 +489,99 @@ describe('a stallion at stud', () => {
     await user.click(screen.getByRole('button', { name: 'Request · 500 EQ' }));
     await user.selectOptions(await screen.findByLabelText('Choose one of your mares'), '11');
     await waitFor(() => expect(screen.getByRole('link', { name: 'Open Wren' })).toHaveFocus());
+  });
+
+  /** The fee went from 500 to 600 as the only mare was sent; the ring shows the new one. */
+  async function refuseOnlyMare() {
+    const sent: unknown[] = [];
+    answerStud();
+    server.use(
+      http.post('*/api/v1/studs/:sireId/bookings', async ({ request }) => {
+        sent.push(await request.json());
+        return sent.length === 1
+          ? HttpResponse.json(
+              { success: false, message: 'server words', code: 'studFeeChanged' },
+              { status: 409 }
+            )
+          : HttpResponse.json({ success: true, data: { pregnancyStarted: true } });
+      })
+    );
+    const { user, catalog } = await openRing([{ ...stallion, stud: { mode: 'public', fee: 500 } }]);
+    catalog.now = { stud: { mode: 'public', fee: 600 } };
+    await user.click(screen.getByRole('button', { name: 'Breed · 500 EQ' }));
+    const list = await screen.findByLabelText<HTMLSelectElement>('Choose one of your mares');
+    fireEvent.pointerDown(list);
+    pickInOpenList(list, '11');
+    await screen.findByRole('button', { name: 'Breed · 600 EQ' });
+    expect(await screen.findByText(/The stud fee changed/)).toBeInTheDocument();
+    await waitFor(() => expect(list).toBeEnabled());
+    expect(list).toHaveValue('11');
+    return { sent, list };
+  }
+
+  /** A browser says nothing when the choice is the one the list already stands on. */
+  function pickInOpenList(list: HTMLSelectElement, value: string) {
+    if (list.value !== value) fireEvent.change(list, { target: { value } });
+  }
+
+  const bothFees = [
+    { damId: 11, expectedStudFee: 500 },
+    { damId: 11, expectedStudFee: 600 },
+  ];
+
+  it.each([
+    ['mouse or finger', (list: HTMLElement) => fireEvent.pointerDown(list)],
+    ['Space', (list: HTMLElement) => fireEvent.keyDown(list, { key: ' ' })],
+    [
+      'Alt and Down',
+      (list: HTMLElement) => fireEvent.keyDown(list, { key: 'ArrowDown', altKey: true }),
+    ],
+  ])('sends the only mare again, at the new fee, from the list opened by %s', async (_, open) => {
+    const { sent, list } = await refuseOnlyMare();
+    open(list);
+    // Nobody chooses sooner than this in a list that a key has just opened.
+    await act(() => delay(150));
+    expect(sent).toHaveLength(1);
+    pickInOpenList(list, '11');
+    expect(await screen.findByText(/Wren is in foal to Midnight Sovereign/)).toBeInTheDocument();
+    expect(sent).toEqual(bothFees);
+  });
+
+  it.each(['ArrowDown', 'Enter'])(
+    'sends the only mare again from the shut list: %s, then Enter as the words say',
+    async (key) => {
+      const { sent, list } = await refuseOnlyMare();
+      await lookFirst();
+      // She is the last in the list, so a browser gives no change for the arrow.
+      fireEvent.keyDown(list, { key });
+      expect(await screen.findByText('Press Enter to choose Wren.')).toBeInTheDocument();
+      fireEvent.keyDown(list, { key: 'Enter', repeat: true });
+      await act(() => delay(60));
+      expect(sent).toHaveLength(1);
+      fireEvent.keyDown(list, { key: 'Enter' });
+      await screen.findByText(/Wren is in foal to Midnight Sovereign/);
+      expect(sent).toEqual(bothFees);
+    }
+  );
+
+  it('sends no mare by an Enter pressed as the new fee appears', async () => {
+    const { sent, list } = await refuseOnlyMare();
+    fireEvent.keyDown(list, { key: 'ArrowDown' });
+    fireEvent.keyDown(list, { key: 'Enter' });
+    await act(() => delay(60));
+    expect(sent).toHaveLength(1);
+    await lookFirst();
+    fireEvent.keyDown(list, { key: 'Enter' });
+    await waitFor(() => expect(sent).toEqual(bothFees));
+  });
+
+  it('sends nothing when the list is opened after a refusal and left again', async () => {
+    const { sent, list } = await refuseOnlyMare();
+    fireEvent.pointerDown(list);
+    fireEvent.keyDown(list, { key: 'Escape' });
+    fireEvent.keyDown(list, { key: 'Enter' });
+    await act(() => delay(60));
+    expect(sent).toHaveLength(1);
   });
 
   /** What studBookingShared.mjs answers for a stallion off stud and for a mare who was sold. */
