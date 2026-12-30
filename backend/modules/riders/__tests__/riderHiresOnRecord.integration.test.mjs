@@ -48,17 +48,18 @@ const hireLine = (player, rider, createdAt) =>
     },
   });
 
-/** The rider's unpaid mark was moved to `newValue` by a time-back given at `appliedAt`. */
-async function markMoved(rider, appliedAt, newValue) {
+/** The rider's unpaid mark was moved on by `weeks`, to `newValue`, by a time-back given at `appliedAt`. */
+async function markMoved(rider, appliedAt, weeks, newValue) {
   const outage = new Date('2020-01-05T05:00:00Z');
   const { id } = await prisma.timeBack.create({
     data: {
       windowStart: outage,
-      windowEnd: new Date(outage.getTime() + 60_000),
-      pauseSeconds: 60,
+      windowEnd: new Date(outage.getTime() + weeks * 7 * 86_400_000),
+      pauseSeconds: weeks * 7 * 86_400,
       appliedById: 'TestFixture-riderHires',
       appliedAt,
-      reversedAt: appliedAt,
+      // After both were given: they stood together.
+      reversedAt: day(60),
       summary: {},
     },
   });
@@ -90,8 +91,8 @@ describe('the hires of an unpaid rider', () => {
     await hireLine(other, rider, day(10));
     await hireLine(stranger, strangers, day(11));
     await hireLine(player, rider, day(20));
-    await markMoved(rider, day(9), day(14));
-    await markMoved(rider, day(15), day(35));
+    await markMoved(rider, day(9), 2, day(14));
+    await markMoved(rider, day(15), 3, day(35));
 
     const { result, events } = await recorder.measure(() =>
       readUnpaidRiderStates(observed, { userId: player.id, riders: [rider] }),
