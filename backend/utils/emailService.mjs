@@ -254,6 +254,7 @@ export async function sendWelcomeEmail(email, user = {}) {
     captureEmailPreview('welcome', {
       to: email,
       subject,
+      text: plainTextEmail,
     });
 
     logger.info('[EmailService] Welcome email (DEV MODE - not sent)', {

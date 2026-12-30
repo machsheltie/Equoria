@@ -470,6 +470,7 @@ describe('Email Verification System - Integration Tests', () => {
     // path is intentionally closed. We capture the token from the outbound
     // email instead, which is the only legitimate channel in production.
     let capturedVerificationTokens;
+    let capturedWelcomeEmails;
     let emailCapturePath;
     beforeEach(async () => {
       const os = await import('os');
@@ -480,15 +481,18 @@ describe('Email Verification System - Integration Tests', () => {
         `email-capture-${randomBytes(8).toString('hex')}-${Math.random()}.jsonl`,
       );
       process.env.EMAIL_CAPTURE_FILE = emailCapturePath;
-      capturedVerificationTokens = () => {
+      const readCapturedEmails = () => {
         if (!fs.existsSync(emailCapturePath)) {
           return [];
         }
-        const raw = fs.readFileSync(emailCapturePath, 'utf8');
-        return raw
+        return fs
+          .readFileSync(emailCapturePath, 'utf8')
           .split('\n')
           .filter(Boolean)
-          .map(line => JSON.parse(line))
+          .map(line => JSON.parse(line));
+      };
+      capturedVerificationTokens = () =>
+        readCapturedEmails()
           .filter(entry => entry.kind === 'verification')
           .map(entry => {
             // preview is the verification URL with ?token=RAW as the query param.
@@ -496,7 +500,7 @@ describe('Email Verification System - Integration Tests', () => {
             return match ? decodeURIComponent(match[1]) : null;
           })
           .filter(Boolean);
-      };
+      capturedWelcomeEmails = () => readCapturedEmails().filter(entry => entry.kind === 'welcome');
     });
     afterEach(async () => {
       const fs = await import('fs');
@@ -551,6 +555,103 @@ describe('Email Verification System - Integration Tests', () => {
 
       expect(user.emailVerified).toBe(true);
       expect(user.emailVerifiedAt).toBeDefined();
+    });
+
+    it('shouldGreetPlayerByReadableFirstNameInWelcomeEmailAfterSignupAndVerify', async () => {
+      const timestamp = Date.now();
+      const newUser = {
+        username: `workflow_obrien_${timestamp}`,
+        email: `workflow_obrien_${timestamp}@example.com`,
+        password: 'SecurePass123!',
+        firstName: "O'Brien",
+        lastName: 'Rider',
+        dateOfBirth: '1990-01-01',
+      };
+
+      const registerResponse = await request(app)
+        .post('/api/v1/auth/register')
+        .set('Origin', 'http://localhost:3000')
+        .send(newUser);
+
+      expect(registerResponse.status).toBe(201);
+
+      const tokens = capturedVerificationTokens();
+      expect(tokens.length).toBeGreaterThan(0);
+      const rawToken = tokens[tokens.length - 1];
+
+      const verifyResponse = await request(app)
+        .get(`/api/v1/auth/verify-email?token=${rawToken}`)
+        .set('Origin', 'http://localhost:3000');
+
+      expect(verifyResponse.status).toBe(200);
+
+      const welcomeEmails = capturedWelcomeEmails();
+      expect(welcomeEmails).toHaveLength(1);
+      expect(welcomeEmails[0].to).toBe(newUser.email);
+      expect(welcomeEmails[0].text).toContain("Hi O'Brien,");
+      expect(welcomeEmails[0].text).not.toContain('Hi there,');
+      expect(welcomeEmails[0].text).not.toContain('&#x27;');
+    });
+
+    it('shouldReturnOnlyPublicVerificationUserFieldsInVerifyEmailResponse', async () => {
+      const timestamp = Date.now();
+      const newUser = {
+        username: `workflow_keys_${timestamp}`,
+        email: `workflow_keys_${timestamp}@example.com`,
+        password: 'SecurePass123!',
+        firstName: 'Clara',
+        lastName: 'Vale',
+        dateOfBirth: '1990-01-01',
+      };
+
+      const registerResponse = await request(app)
+        .post('/api/v1/auth/register')
+        .set('Origin', 'http://localhost:3000')
+        .send(newUser);
+
+      expect(registerResponse.status).toBe(201);
+
+      const tokens = capturedVerificationTokens();
+      expect(tokens.length).toBeGreaterThan(0);
+      const rawToken = tokens[tokens.length - 1];
+
+      const verifyResponse = await request(app)
+        .get(`/api/v1/auth/verify-email?token=${rawToken}`)
+        .set('Origin', 'http://localhost:3000');
+
+      expect(verifyResponse.status).toBe(200);
+      expect(Object.keys(verifyResponse.body.data.user).sort()).toEqual([
+        'email',
+        'emailVerified',
+        'emailVerifiedAt',
+        'id',
+      ]);
+      expect(verifyResponse.body.data.user).not.toHaveProperty('firstName');
+      expect(verifyResponse.body.data.user).not.toHaveProperty('username');
+    });
+
+    it('shouldFallBackToUsernameInWelcomeEmailWhenFirstNameIsAbsent', async () => {
+      await prisma.user.update({
+        where: { id: testUser.id },
+        data: { firstName: '' },
+      });
+      const rawToken = await seedTestVerificationToken();
+
+      const verifyResponse = await request(app)
+        .get(`/api/v1/auth/verify-email?token=${rawToken}`)
+        .set('Origin', 'http://localhost:3000');
+
+      expect(verifyResponse.status).toBe(200);
+      const welcomeEmails = capturedWelcomeEmails();
+      expect(welcomeEmails).toHaveLength(1);
+      expect(welcomeEmails[0].text).toContain(`Hi ${testUser.username},`);
+      expect(welcomeEmails[0].text).not.toContain('Hi there,');
+      expect(Object.keys(verifyResponse.body.data.user).sort()).toEqual([
+        'email',
+        'emailVerified',
+        'emailVerifiedAt',
+        'id',
+      ]);
     });
 
     it('shouldHandleResendAndVerifyWorkflow', async () => {

@@ -62,11 +62,13 @@ export const verifyEmail = async (req, res, next) => {
       // Continue even if welcome email fails
     }
 
+    const { id, email, emailVerified, emailVerifiedAt } = result.user;
+
     res.status(200).json({
       success: true,
       message: 'Email verified successfully',
       data: {
-        user: result.user,
+        user: { id, email, emailVerified, emailVerifiedAt },
         verified: true,
       },
     });

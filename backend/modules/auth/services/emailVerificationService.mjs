@@ -321,6 +321,8 @@ export async function verifyEmailToken(token, metadata = {}) {
           select: {
             id: true,
             email: true,
+            firstName: true,
+            username: true,
             emailVerified: true,
             emailVerifiedAt: true,
           },
