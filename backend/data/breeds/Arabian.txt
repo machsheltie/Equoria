@@ -13,9 +13,8 @@
 -- Not changed: Tobiano (1 of 180 in one commercial cohort, Dot: pedigree
 -- confirmation needed before a founder change). Breeding keeps any non-lethal genotype whose alleles
 -- belong to the breed.
--- Frame (Equoria-bbxnj, Q-DESK-969 A): 1 of 180 tested Arabians carries it (PMC9498372, Table S3), so O/n is on 1 in 200
--- founders (0.005), one copy only; two copies are bred again. The Arabian Horse Association's registration rules
--- (chapter 10) name no color or pattern bar.
+-- Frame (Equoria-bbxnj, Q-DESK-1301 A, 2026-12-30): none, n/n only. Q-DESK-969 A had added it; it was taken back,
+-- because the one tested carrier (PMC9498372, Table S3) is unnamed and its pedigree is not confirmed.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
@@ -33,7 +32,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Rn_Roan": ["rn/rn"],
     "W_DominantWhite": ["w/w", "W3/w", "W20/w"],
     "TO_Tobiano": ["to/to"],
-    "O_FrameOvero": ["n/n", "O/n"],
+    "O_FrameOvero": ["n/n"],
     "SB1_Sabino1": ["n/n", "SB1/n"],
     "SW_SplashWhite": ["n/n"],
     "LP_LeopardComplex": ["lp/lp"],
@@ -55,7 +54,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Rn_Roan": {"rn/rn": 1.0},
     "W_DominantWhite": {"w/w": 0.9733, "W3/w": 0.002, "W20/w": 0.0247},
     "TO_Tobiano": {"to/to": 1.0},
-    "O_FrameOvero": {"n/n": 0.995, "O/n": 0.005},
+    "O_FrameOvero": {"n/n": 1.0},
     "SB1_Sabino1": {"n/n": 0.984, "SB1/n": 0.016},
     "SW_SplashWhite": {"n/n": 1.0},
     "LP_LeopardComplex": {"lp/lp": 1.0},

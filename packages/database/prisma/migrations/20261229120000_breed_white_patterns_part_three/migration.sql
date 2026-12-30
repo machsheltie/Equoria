@@ -1,10 +1,14 @@
 -- Equoria-bbxnj (owner ruling Q-DESK-969 A): white pattern genes that a lab study found in six breeds come to those breeds,
 -- each gene on about 1 in 200 new horses and always in one copy.
---   1. Where both profile sections are proper objects, it writes only these genes. A row that already holds the values is
---      skipped, so a second run writes nothing.
+--   1. Where both profile sections are proper objects and not empty, it writes only these genes. A row that already holds the
+--      values is skipped, so a second run writes nothing.
 --   2. Then it checks all six breeds. If one is still wrong it stops the deploy, names every faulty breed and its fault, and
 --      writes nothing. It never rebuilds a broken section: that needs the whole seed file, which the command in the message
 --      loads.
+-- It judges what a deploy can see without the seed file: a section that is missing, of the wrong type or empty, a gene of the
+-- breed without weights (new horses would all get its first pair), and a ban on a pair that the ruled weights give (the game
+-- would leave that pair out and give the others too often). Any other difference from the seed file is found by the dry run
+-- of the seed command after the deploy.
 -- An absent breed: a new database holds only the breeds that migrations insert, listed in "addedByMigrations", and the seed
 -- load brings the others later with the right values. Any other breed in the table proves that the seed load has begun; from
 -- then on all six must be there. The two that migrations insert must be there as soon as the table holds anything.
@@ -13,7 +17,8 @@
 -- the message prints its rename, which keeps the id that horses point at. Where the right name and another spelling are both stored, horses of the second row would keep
 -- breeding from its old genes. That is a fault too: the message prints the steps that move everything to the right row and
 -- delete the other.
--- The values equal the seed files in backend/data/breeds. Data only; no schema change. No horse row is touched, so a living
+-- The values equalled the seed files in backend/data/breeds when this was written; 20261230140000 takes one of them back
+-- (Q-DESK-1301 A), so the seed command and this migration may write that gene in turn. Data only; no schema change. No horse row is touched, so a living
 -- horse keeps its genes and its look. One statement, so it applies whole or not at all.
 
 DO $$
@@ -85,6 +90,8 @@ BEGIN
   WHERE "breeds"."name" = "target"."name"
     AND jsonb_typeof("breeds"."breedGeneticProfile" -> 'allowedAlleles') = 'object'
     AND jsonb_typeof("breeds"."breedGeneticProfile" -> 'alleleWeights') = 'object'
+    AND "breeds"."breedGeneticProfile" -> 'allowedAlleles' <> '{}'
+    AND "breeds"."breedGeneticProfile" -> 'alleleWeights' <> '{}'
     AND (
       ("breeds"."breedGeneticProfile" -> 'allowedAlleles') || ("target"."ruled" -> 'allowedAlleles')
         IS DISTINCT FROM "breeds"."breedGeneticProfile" -> 'allowedAlleles'
@@ -165,6 +172,43 @@ BEGIN
             ('alleleWeights', "breeds"."breedGeneticProfile" -> 'alleleWeights', "target"."ruled" -> 'alleleWeights')
           ) AS "section" ("label", "stored", "ruled")
         )
+      END, CASE
+        -- Only where both sections are proper; the faults above name the others.
+        WHEN jsonb_typeof("breeds"."breedGeneticProfile" -> 'alleleWeights') = 'object'
+          AND "breeds"."breedGeneticProfile" -> 'alleleWeights' <> '{}'
+          AND EXISTS (
+            SELECT 1 FROM jsonb_object_keys(
+              CASE WHEN jsonb_typeof("breeds"."breedGeneticProfile" -> 'allowedAlleles') = 'object'
+                THEN "breeds"."breedGeneticProfile" -> 'allowedAlleles' ELSE '{}' END
+            ) AS "gene" ("place")
+            WHERE jsonb_typeof("breeds"."breedGeneticProfile" -> 'alleleWeights' -> "gene"."place") IS DISTINCT FROM 'object'
+              OR "breeds"."breedGeneticProfile" -> 'alleleWeights' -> "gene"."place" = '{}'
+          )
+          THEN 'a gene in allowedAlleles has no weights in alleleWeights'
+      END, CASE
+        -- The game reads the bans with buildDisallowedMap in allelePairRules.mjs, and this reads them alike: only a list counts,
+        -- the halves of a pair may stand either way round, one half alone stands for both, and what is no text is n/n.
+        WHEN EXISTS (
+          SELECT 1
+          FROM jsonb_each("target"."ruled" -> 'alleleWeights') AS "gene" ("place", "weights")
+          CROSS JOIN jsonb_each_text("gene"."weights") AS "given" ("pair", "weight")
+          CROSS JOIN jsonb_array_elements(
+            CASE WHEN jsonb_typeof("breeds"."breedGeneticProfile" -> 'disallowedCombinations' -> "gene"."place") = 'array'
+              THEN "breeds"."breedGeneticProfile" -> 'disallowedCombinations' -> "gene"."place" ELSE '[]' END
+          ) AS "ban" ("stored")
+          CROSS JOIN LATERAL (
+            SELECT CASE WHEN jsonb_typeof("ban"."stored") = 'string' AND "ban"."stored" <> '""'
+              THEN "ban"."stored" #>> '{}' ELSE 'n' END AS "text"
+          ) AS "read"
+          WHERE "given"."weight"::numeric > 0
+            AND CASE WHEN cardinality(string_to_array("read"."text", '/')) = 2
+              THEN "given"."pair" IN (
+                "read"."text", split_part("read"."text", '/', 2) || '/' || split_part("read"."text", '/', 1)
+              )
+              ELSE "given"."pair" = "read"."text" || '/' || "read"."text"
+            END
+        )
+          THEN 'disallowedCombinations forbids a pair that the ruled weights give'
       END, CASE
         WHEN "breeds"."name" IS NOT NULL
           THEN 'the breed is also stored under another spelling: ' || "nearMatches"."rows"
