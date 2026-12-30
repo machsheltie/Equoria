@@ -217,6 +217,9 @@ test('gt5pt: a press held while the price changes buys nothing, whatever else is
   await buy.focus();
   await page.keyboard.press('Enter');
   await expect.poll(prices).toEqual([3250, 3600, 3700, 3800, 3900]);
+  // Its answer first: Buy can still look enabled before the purchase is drawn, and a release
+  // on a disabled button makes no click.
+  await expect(page.getByText('You do not have enough EQ to buy this horse.')).toBeVisible();
   await expect(buy).toBeEnabled();
   const beforeRelease = await clicks();
   await page.mouse.up();
