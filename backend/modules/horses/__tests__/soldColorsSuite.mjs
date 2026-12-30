@@ -1,0 +1,295 @@
+/**
+ * Makes new horses in chosen colors through the three real ways a new horse comes into the game: the creation service, the
+ * Horse Trader and the starter step. Shared by the tests that every color of a breed is sold (Equoria-qjrqr, Equoria-dklvd).
+ *
+ * Real app, real database, no mocks of Equoria code. Some colors need several rare genes at once, so waiting for one by
+ * chance would take millions of horses. Instead Math.random gives the draw that picks each gene from the breed's real
+ * weights: a gene without a weight can not be picked, whatever is drawn.
+ *
+ * Where in a request the genes are drawn is found, not assumed: one plain request is recorded, and the place is where the
+ * real generator, fed the recorded draws, gives the horse's own genes.
+ */
+import { expect, jest } from '@jest/globals';
+import { randomBytes } from 'node:crypto';
+import request from 'supertest';
+import app from '../../../app.mjs';
+import prisma from '../../../../packages/database/prismaClient.mjs';
+import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
+import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
+import { birthDateForAge } from '../../../utils/horseAge.mjs';
+import { createHorse } from '../services/horseCreation.mjs';
+import { createHorseFromRequest } from '../services/createHorseService.mjs';
+import { coreLoci, generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { allelePairKey } from '../services/allelePairRules.mjs';
+import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+
+const origin = 'http://localhost:3000';
+
+/** A plain bay. A list gives pairs that look the same: the first that new horses of the breed can have is taken. */
+const plainGenes = {
+  E_Extension: ['E/E', 'E/e'],
+  A_Agouti: ['A/A', 'A/a', 'A/At'],
+  Cr_Cream: 'n/n',
+  D_Dun: ['nd2/nd2', 'nd1/nd2', 'nd1/nd1'],
+  Z_Silver: 'n/n',
+  Ch_Champagne: 'n/n',
+  G_Gray: 'g/g',
+  Rn_Roan: 'rn/rn',
+  W_DominantWhite: 'w/w',
+  TO_Tobiano: 'to/to',
+  O_FrameOvero: 'n/n',
+  SB1_Sabino1: 'n/n',
+  SW_SplashWhite: 'n/n',
+  LP_LeopardComplex: 'lp/lp',
+  PATN1_Pattern1: 'patn1/patn1',
+  EDXW: 'n/n',
+  MFSD12_Mushroom: 'N/N',
+  Prl_Pearl: 'n/n',
+  BR1_Brindle1: 'n/n',
+};
+const twoCreams = { Cr_Cream: 'Cr/Cr' };
+const chestnut = { E_Extension: 'e/e' };
+const sealBrown = { A_Agouti: ['At/At', 'At/a'] };
+const black = { A_Agouti: 'a/a' };
+const wildBay = { A_Agouti: ['A+/A', 'A+/a'] };
+const dun = { D_Dun: ['D/nd2', 'D/nd1'] };
+const silver = { Z_Silver: 'Z/n' };
+const roan = { Rn_Roan: 'Rn/rn' };
+
+/** The double cream colors without Champagne, with the genes that make them. */
+export const doubleCreamGenes = {
+  Cremello: { ...twoCreams, ...chestnut },
+  Perlino: twoCreams,
+  'Seal Perlino': { ...twoCreams, ...sealBrown },
+  'Smoky Cream': { ...twoCreams, ...black },
+  'Wild Perlino': { ...twoCreams, ...wildBay },
+  'Cremello Dun': { ...twoCreams, ...chestnut, ...dun },
+  'Perlino Dun': { ...twoCreams, ...dun },
+  'Smoky Cream Dun': { ...twoCreams, ...black, ...dun },
+  'Perlino Roan': { ...twoCreams, ...roan },
+  'Silver Perlino': { ...twoCreams, ...silver },
+  'Silver Smoky Cream': { ...twoCreams, ...black, ...silver },
+};
+
+/** A draw in the middle of the share of the first of these pairs that is sold, in the order the generator adds up. */
+function drawFor(profile, locus, pairs) {
+  const weights = Object.entries(profile.alleleWeights[locus] ?? {});
+  for (const pair of [pairs].flat()) {
+    let below = 0;
+    for (const [candidate, weight] of weights) {
+      if (weight > 0 && allelePairKey(candidate) === allelePairKey(pair)) {
+        return below + weight / 2;
+      }
+      below += weight;
+    }
+  }
+  throw new Error(`no new horse can have ${locus} ${[pairs].flat().join(' or ')}`);
+}
+
+/** Gives the values one by one, then the draws of `after`. */
+function listedRng(values, after) {
+  let next = 0;
+  return () => (next < values.length ? values[next++] : after());
+}
+
+/** The new horse of one way in, made with this source of random numbers. */
+async function madeWith(way, breed, source) {
+  const make = await way.prepare(breed);
+  const spy = jest.spyOn(Math, 'random').mockImplementation(source);
+  let id;
+  try {
+    id = await make();
+  } finally {
+    spy.mockRestore();
+  }
+  const horse = await prisma.horse.findUniqueOrThrow({
+    where: { id },
+    select: { breedId: true, colorGenotype: true, phenotype: true },
+  });
+  await way.clear(id);
+  return horse;
+}
+
+const genesOf = genotype => JSON.stringify(coreLoci.map(locus => genotype[locus]));
+
+/** Where in these draws the real generator gives the horse's own genes. */
+const placesOfGenes = (draws, horse, profile) =>
+  draws
+    .map((_, i) => i)
+    .filter(i => {
+      const window = listedRng(draws.slice(i, i + coreLoci.length), () => 0);
+      return genesOf(generateGenotype(profile, window)) === genesOf(horse.colorGenotype);
+    });
+
+/**
+ * The draws a request makes before it draws the genes. A horse with ordinary genes can fit other draws of the request by
+ * chance. The real place always fits, so a request with one place that fits shows the real one: try seeds until then.
+ */
+export async function drawsBeforeGenes(way, breed) {
+  for (let seed = 20301301; seed < 20301331; seed++) {
+    const source = seededRng(seed);
+    const draws = [];
+    const horse = await madeWith(way, breed, () => {
+      draws.push(source());
+      return draws.at(-1);
+    });
+    const places = placesOfGenes(draws, horse, breed.breedGeneticProfile);
+    expect(places).not.toEqual([]);
+    if (places.length === 1) {
+      return draws.slice(0, places[0]);
+    }
+  }
+  throw new Error('no request showed one place where its genes are drawn');
+}
+
+/**
+ * Asks this way in for a horse of each [color name, genes that make it] and gives what did not come: [name, what came or
+ * why it can not]. The horse must also have the very genes that were drawn.
+ */
+export async function colorsNotSold(way, breed, before, colors) {
+  const profile = breed.breedGeneticProfile;
+  const missing = [];
+  for (const [colorName, wantedGenes] of colors) {
+    const genes = { ...plainGenes, ...wantedGenes };
+    let draws;
+    try {
+      draws = coreLoci.map(locus => drawFor(profile, locus, genes[locus]));
+    } catch (error) {
+      missing.push([colorName, error.message]);
+      continue;
+    }
+    const drawn = generateGenotype(
+      profile,
+      listedRng(draws, () => 0),
+    );
+    // The name of a leopard, and the shade of a color family, is drawn right after the genes: take a seed that gives it.
+    const isNamed = seed =>
+      calculateBreedPhenotype(drawn, profile, seededRng(seed)).colorName === colorName;
+    const seed = Array.from({ length: 200 }, (_, i) => 20301400 + i).find(isNamed);
+    const horse = await madeWith(
+      way,
+      breed,
+      listedRng([...before, ...draws], seededRng(seed ?? 0)),
+    );
+    expect(horse.breedId).toBe(breed.id);
+    if (horse.phenotype.colorName !== colorName) {
+      missing.push([colorName, horse.phenotype.colorName]);
+    } else if (genesOf(horse.colorGenotype) !== genesOf(drawn)) {
+      missing.push([colorName, 'other genes than the ones drawn']);
+    }
+  }
+  return missing;
+}
+
+const removeHorse = id => prisma.horse.delete({ where: { id } });
+
+/**
+ * The three ways in, with a buyer and a player who still has the starter step to do. `label` keeps the players of one test
+ * apart from another's. Call `setUp` with any breed before the tests, and `cleanUp` after them.
+ */
+export function waysIn(label) {
+  const tag = randomBytes(6).toString('hex');
+  const cleanup = createCleanupTracker();
+  const userIds = [];
+  let buyer;
+  let starterOwner;
+  let starterId;
+
+  async function signedIn(user) {
+    const token = generateTestToken({ id: user.id, email: user.email, role: 'user' });
+    const csrf = await fetchCsrf(app, { origin, extraCookies: [`accessToken=${token}`] });
+    return (path, body) =>
+      request(app)
+        .post(path)
+        .set('Origin', origin)
+        .set('Authorization', `Bearer ${token}`)
+        .set('Cookie', csrf.cookieHeader)
+        .set('X-CSRF-Token', csrf.csrfToken)
+        .send(body);
+  }
+
+  async function newUser(role, settings) {
+    const user = await prisma.user.create({
+      data: {
+        emailVerified: true,
+        email: `${label}-${role}-${tag}@test.invalid`,
+        username: `${label}${role}${tag}`,
+        password: 'irrelevant-hash',
+        firstName: 'Colors',
+        lastName: 'Sold',
+        money: 10000000,
+        settings,
+      },
+    });
+    userIds.push(user.id);
+    return user;
+  }
+
+  /** `prepare` does everything that is not the request; `clear` puts the player back, so every request draws alike. */
+  const ways = {
+    'the creation service': {
+      prepare: async breed => async () => {
+        const { status, body } = await createHorseFromRequest(
+          { name: `Sold ${tag}`, breedId: breed.id, age: 3, sex: 'Mare' },
+          buyer.id,
+        );
+        expect([status, body.message]).toEqual([201, body.message]);
+        return body.data.id;
+      },
+      clear: removeHorse,
+    },
+    'the Horse Trader': {
+      prepare: async breed => {
+        const post = await signedIn(buyer);
+        return async () => {
+          const res = await post('/api/v1/marketplace/store/buy', {
+            breedId: breed.id,
+            sex: 'Mare',
+          });
+          expect([res.status, res.body.message]).toEqual([201, res.body.message]);
+          return res.body.data.horse.id;
+        };
+      },
+      clear: removeHorse,
+    },
+    'the starter step': {
+      prepare: async breed => {
+        const post = await signedIn(starterOwner);
+        return async () => {
+          const res = await post('/api/v1/auth/advance-onboarding', {
+            horseName: `Sold ${tag}`,
+            breedId: breed.id,
+            gender: 'Mare',
+          });
+          expect([res.status, res.body.message]).toEqual([200, res.body.message]);
+          return starterId;
+        };
+      },
+      clear: () =>
+        prisma.user.update({
+          where: { id: starterOwner.id },
+          data: { settings: { completedOnboarding: false, onboardingStep: 0 } },
+        }),
+    },
+  };
+
+  async function setUp(breed) {
+    cleanup.add(() => prisma.horse.deleteMany({ where: { userId: { in: userIds } } }), 'horses');
+    cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'users');
+    buyer = await newUser('buyer', {});
+    starterOwner = await newUser('starter', { completedOnboarding: false, onboardingStep: 0 });
+    const starter = await createHorse({
+      name: `Starter ${tag}`,
+      age: 3,
+      dateOfBirth: birthDateForAge(3),
+      sex: 'Mare',
+      breedId: breed.id,
+      userId: starterOwner.id,
+    });
+    starterId = starter.id;
+  }
+
+  return { ways, setUp, cleanUp: () => cleanup.run() };
+}

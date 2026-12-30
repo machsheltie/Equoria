@@ -1,0 +1,232 @@
+/**
+ * The migrations that let the store sell the colors only foals could have, against the real database (Equoria-dklvd; owner
+ * ruling 2026-12-30, chat-1230-no-foal-only-colors). Each landing adds its migration and its rows below.
+ *
+ * A migration turns the old row of each breed into its seed row, twice over, touches no other row and no horse, and stops
+ * with nothing written when a row cannot take the change. Old and new weights are typed here, never derived from the seed.
+ * Real SQL in the real database, on temporary tables that hide the real ones. No mocks.
+ */
+import { describe, it, expect, beforeAll } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import prisma from '../../../../packages/database/prismaClient.mjs';
+import { readBreed } from './coatStreamSuite.mjs';
+
+const oneCream = ['n/n', 'n/Cr'];
+const twoCreams = ['n/n', 'n/Cr', 'Cr/Cr'];
+
+/** The old and new Cream of breeds with these shares of no copy, one copy before, one copy now, and two copies now. */
+const cream = (none, oneBefore, oneNow, two, breeds) =>
+  breeds.map(breed => [
+    breed,
+    {
+      Cr_Cream: {
+        before: { allowed: oneCream, weights: { 'n/n': none, 'n/Cr': oneBefore } },
+        after: { allowed: twoCreams, weights: { 'n/n': none, 'n/Cr': oneNow, 'Cr/Cr': two } },
+      },
+    },
+  ]);
+
+const doubleCreamsPartOne = Object.fromEntries([
+  ...cream(0.998, 0.002, 0.0016, 0.0004, ['Ardennais']),
+  ...cream(0.995, 0.005, 0.004, 0.001, [
+    'Anglo-Arabian',
+    'Barb horse',
+    'British Warmblood',
+    'Estonian Native',
+    'Galiceno',
+  ]),
+  ...cream(0.99, 0.01, 0.009, 0.001, ['Canadian horse', 'Hungarian Warmblood']),
+  ...cream(0.9875, 0.0125, 0.0115, 0.001, ['Belarusian Harness Horse']),
+  ...cream(0.98, 0.02, 0.019, 0.001, ['Canadian Sport Horse', 'Irish Sport (Hunter)', 'Karabakh (Azer At)']),
+  ...cream(0.97, 0.03, 0.029, 0.001, ['Azerbaijan', 'Bidet horse']),
+  ...cream(0.96, 0.04, 0.039, 0.001, [
+    'Banker horse',
+    'Bhirum Pony',
+    'Chinese Mongolian',
+    'Dutch Harness',
+    'Karabair',
+    'Kathiawari horse',
+    'Kisber Felver',
+    'Kiso horse',
+  ]),
+  ...cream(0.95, 0.05, 0.049, 0.001, [
+    'Carolina Marsh Tacky',
+    'Cumberland Island',
+    'Dosanko',
+    'Florida Cracker Horse',
+    'Henson horse',
+    'Jeju horse',
+  ]),
+]);
+const splashPairs = ['n/n', 'SW1/n', 'SW1/SW1'];
+doubleCreamsPartOne['Banker horse'].SW_SplashWhite = {
+  before: { allowed: splashPairs, weights: { 'n/n': 0.97, 'SW1/n': 0.03 } },
+  after: { allowed: splashPairs, weights: { 'n/n': 0.97, 'SW1/n': 0.029, 'SW1/SW1': 0.001 } },
+};
+
+/** Migration directory, how many breeds it changes, and what it changes. */
+const landings = [['20261231100000_double_creams_part_one', 28, doubleCreamsPartOne]];
+
+const copyOf = value => JSON.parse(JSON.stringify(value));
+
+/** The breed's seed profile with one side ('before' or 'after') of the typed values in it. */
+function profileWith(changes, breedName, side) {
+  const profile = copyOf(readBreed(breedName).profile);
+  for (const [locus, values] of Object.entries(changes[breedName])) {
+    profile.allowedAlleles[locus] = [...values[side].allowed];
+    profile.alleleWeights[locus] = { ...values[side].weights };
+  }
+  return profile;
+}
+
+class Rollback extends Error {}
+
+const makeBreedsTable = tx =>
+  tx.$executeRaw`CREATE TEMP TABLE "breeds" ("id" int PRIMARY KEY, "name" text, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
+
+/** Runs `check` on empty temporary tables named like the real ones, and leaves nothing behind. */
+async function onTemporaryTables(check) {
+  await expect(
+    prisma.$transaction(
+      async tx => {
+        await makeBreedsTable(tx);
+        await tx.$executeRaw`CREATE TEMP TABLE "horses" ("id" int PRIMARY KEY, "colorGenotype" jsonb, "phenotype" jsonb) ON COMMIT DROP`;
+        await check(tx);
+        throw new Rollback();
+      },
+      { timeout: 60000 },
+    ),
+  ).rejects.toThrow(Rollback);
+}
+
+const addBreed = (tx, id, name, profile) =>
+  tx.$executeRaw`INSERT INTO "breeds" VALUES (${id}, ${name}, ${JSON.stringify(profile)}::jsonb)`;
+const breedRows = tx => tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "id"`;
+
+describe.each(landings)('the migration %s', (dir, breedCount, changes) => {
+  const breedNames = Object.keys(changes);
+  const before = breedName => profileWith(changes, breedName, 'before');
+  const after = breedName => profileWith(changes, breedName, 'after');
+  let sql;
+
+  beforeAll(() => {
+    const file = `../../../../packages/database/prisma/migrations/${dir}/migration.sql`;
+    sql = readFileSync(new URL(file, import.meta.url), 'utf8');
+  });
+
+  /**
+   * What the migration says when the table holds these [name, profile] rows. Read from the error itself: Jest's toThrow does
+   * not take the database client's error class for an Error.
+   */
+  const answerTo = rows =>
+    prisma
+      .$transaction(async tx => {
+        await makeBreedsTable(tx);
+        for (const [id, [name, profile]] of rows.entries()) {
+          await addBreed(tx, id, name, profile);
+        }
+        await tx.$executeRawUnsafe(sql);
+      })
+      .then(
+        () => 'the migration ran',
+        error => error.message,
+      );
+
+  it('names no horses table, and its breeds are listed here', () => {
+    expect(sql).not.toContain('"horses"');
+    expect(breedNames).toHaveLength(breedCount);
+  });
+
+  it('has the new values in every seed file and in every database row', async () => {
+    const rows = await prisma.breed.findMany({ where: { name: { in: breedNames } } });
+    const inDatabase = new Map(rows.map(row => [row.name, row.breedGeneticProfile]));
+    for (const breedName of breedNames) {
+      const { profile } = readBreed(breedName);
+      expect([breedName, profile]).toEqual([breedName, after(breedName)]);
+      expect([breedName, inDatabase.get(breedName)]).toEqual([breedName, profile]);
+    }
+  });
+
+  it('turns the old rows into the new rows, changes nothing the second time, and leaves other rows and horses alone', async () => {
+    await onTemporaryTables(async tx => {
+      const horse = { id: 1, colorGenotype: { E_Extension: 'E/e' }, phenotype: { colorName: 'Standard Bay' } };
+      await tx.$executeRaw`INSERT INTO "horses" VALUES
+        (${horse.id}, ${JSON.stringify(horse.colorGenotype)}::jsonb, ${JSON.stringify(horse.phenotype)}::jsonb)`;
+      const wanted = [];
+      for (const [i, breedName] of breedNames.entries()) {
+        const other = `Another ${breedName}`;
+        await addBreed(tx, i * 2, breedName, before(breedName));
+        await addBreed(tx, i * 2 + 1, other, before(breedName));
+        wanted.push({ id: i * 2, name: breedName, breedGeneticProfile: after(breedName) });
+        wanted.push({ id: i * 2 + 1, name: other, breedGeneticProfile: before(breedName) });
+      }
+      for (let run = 0; run < 2; run++) {
+        await tx.$executeRawUnsafe(sql);
+        expect(await breedRows(tx)).toEqual(wanted);
+        expect(await tx.$queryRaw`SELECT * FROM "horses"`).toEqual([horse]);
+      }
+    });
+  }, 60000);
+
+  it('gives the ruled values to a row that holds other ones, and keeps every other gene of that row', async () => {
+    await onTemporaryTables(async tx => {
+      const wanted = [];
+      for (const [id, breedName] of breedNames.entries()) {
+        const row = before(breedName);
+        const right = after(breedName);
+        for (const locus of Object.keys(changes[breedName])) {
+          row.allowedAlleles[locus] = ['n/n'];
+          row.alleleWeights[locus] = { 'n/n': 1 };
+        }
+        for (const profile of [row, right]) {
+          profile.alleleWeights.G_Gray = { 'g/g': 0.123, 'G/g': 0.877 };
+          profile.note = 'kept';
+        }
+        await addBreed(tx, id, breedName, row);
+        wanted.push({ id, name: breedName, breedGeneticProfile: right });
+      }
+      await tx.$executeRawUnsafe(sql);
+      expect(await breedRows(tx)).toEqual(wanted);
+    });
+  }, 60000);
+
+  it('passes over a breed that is not there yet: the seed load brings it with the right values', async () => {
+    await onTemporaryTables(async tx => {
+      await tx.$executeRawUnsafe(sql);
+      expect(await breedRows(tx)).toEqual([]);
+    });
+  }, 60000);
+
+  it.each([
+    ['no profile', () => null],
+    ['a list', () => []],
+    ['a text', () => 'legacy'],
+    ['no sections', () => ({})],
+    ['no allowed pairs', profile => ({ ...profile, allowedAlleles: undefined })],
+    ['allowed pairs that are null', profile => ({ ...profile, allowedAlleles: null })],
+    ['allowed pairs that are empty', profile => ({ ...profile, allowedAlleles: {} })],
+    ['weights that are a list', profile => ({ ...profile, alleleWeights: [] })],
+    ['weights that are a text', profile => ({ ...profile, alleleWeights: 'legacy' })],
+    ['weights that are empty', profile => ({ ...profile, alleleWeights: {} })],
+  ])(
+    'stops and names the breed when its row holds %s',
+    async (_label, broken) => {
+      for (const breedName of breedNames) {
+        const answer = await answerTo([[breedName, broken(before(breedName))]]);
+        expect(answer).toContain(`cannot take the change: ${breedName}`);
+      }
+    },
+    60000,
+  );
+
+  it('names every broken breed at once, and no healthy one', async () => {
+    const [first, healthy, last] = [...breedNames].sort();
+    const answer = await answerTo([
+      [last, {}],
+      [healthy, before(healthy)],
+      [first, null],
+    ]);
+    expect(answer).toContain(`cannot take the change: ${first}, ${last}`);
+    expect(answer).not.toContain(healthy);
+  });
+});
