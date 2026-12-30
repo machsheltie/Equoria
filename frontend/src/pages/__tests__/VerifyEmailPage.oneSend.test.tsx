@@ -84,7 +84,7 @@ describe('the emailed link (Equoria-gjkrh)', () => {
     expect(sends).toBe(1);
   });
 
-  it('lets her in without reading the profile she already has', async () => {
+  it('lets a player with no wizard waiting in without reading the profile she already has', async () => {
     serve();
     renderLink();
     await enter();
