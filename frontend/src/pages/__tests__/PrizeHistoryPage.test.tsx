@@ -192,14 +192,11 @@ describe('PrizeHistoryPage', () => {
       expect(screen.getByRole('heading', { name: /prize history/i, level: 1 })).toBeInTheDocument();
     });
 
-    it('displays breadcrumb navigation', () => {
+    // Q-DESK-1197: the only trail is the one at the very top (oneTrail.test.tsx).
+    it('draws no trail of its own', () => {
       renderPage();
 
-      const nav = screen.getByRole('navigation', { name: /breadcrumb/i });
-      expect(nav).toBeInTheDocument();
-      expect(within(nav).getByText(/home/i)).toBeInTheDocument();
-      expect(within(nav).getByText(/profile/i)).toBeInTheDocument();
-      expect(within(nav).getByText(/prize history/i)).toBeInTheDocument();
+      expect(screen.queryByRole('navigation', { name: /breadcrumb/i })).not.toBeInTheDocument();
     });
 
     it('shows 3 summary stat cards', async () => {
@@ -298,15 +295,11 @@ describe('PrizeHistoryPage', () => {
   // 3. Navigation Tests (3 tests)
   // =========================================
   describe('Navigation Tests', () => {
-    it('breadcrumb links navigate correctly', () => {
+    // Q-DESK-1197: the only trail is the one at the very top (oneTrail.test.tsx).
+    it('adds no trail links under the top one', () => {
       renderPage();
 
-      const nav = screen.getByRole('navigation', { name: /breadcrumb/i });
-      const homeLink = within(nav).getByRole('link', { name: /home/i });
-      const profileLink = within(nav).getByRole('link', { name: /profile/i });
-
-      expect(homeLink).toHaveAttribute('href', '/');
-      expect(profileLink).toHaveAttribute('href', '/profile');
+      expect(screen.queryByRole('navigation', { name: /breadcrumb/i })).not.toBeInTheDocument();
     });
 
     it('route is accessible from URL', () => {
@@ -315,14 +308,11 @@ describe('PrizeHistoryPage', () => {
       expect(screen.getByRole('heading', { name: /prize history/i, level: 1 })).toBeInTheDocument();
     });
 
-    it('back navigation works via breadcrumb', () => {
+    // Q-DESK-1197: the only trail is the one at the very top (oneTrail.test.tsx).
+    it('leaves the way back to the top trail', () => {
       renderPage();
 
-      const nav = screen.getByRole('navigation', { name: /breadcrumb/i });
-      const profileLink = within(nav).getByRole('link', { name: /profile/i });
-
-      expect(profileLink).toBeInTheDocument();
-      expect(profileLink).toHaveAttribute('href', '/profile');
+      expect(screen.queryByRole('navigation', { name: /breadcrumb/i })).not.toBeInTheDocument();
     });
   });
 

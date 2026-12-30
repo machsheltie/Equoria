@@ -12,7 +12,7 @@ import PremiumShopPage from '../PremiumShopPage';
 import WorldHubPage from '../WorldHubPage';
 
 describe('PremiumShopPage', () => {
-  it('uses the shop hero, links back to the World, and says Coming soon', () => {
+  it('uses the shop hero, draws no trail of its own, and says Coming soon', () => {
     render(
       <MemoryRouter>
         <PremiumShopPage />
@@ -21,7 +21,8 @@ describe('PremiumShopPage', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Premium Shop' })).toBeInTheDocument();
     expect(screen.getByTestId('page-hero-icon')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'World' })).toHaveAttribute('href', '/world');
+    // Q-DESK-1197: the only trail is the one at the very top (oneTrail.test.tsx).
+    expect(screen.queryByRole('link', { name: 'World' })).not.toBeInTheDocument();
     expect(screen.getByTestId('premium-shop-coming-soon')).toHaveTextContent('Coming soon');
   });
 

@@ -400,7 +400,7 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
                     Experience
                   </span>
                   <span className="text-[var(--text-primary)] font-bold">
-                    {groom.experience} years
+                    {`${groom.experience} ${groom.experience === 1 ? 'year' : 'years'}`}
                   </span>
                 </div>
                 <div className="flex justify-between items-center">

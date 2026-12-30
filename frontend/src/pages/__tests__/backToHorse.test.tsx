@@ -214,7 +214,7 @@ describe('hiring a trainer from a horse (Equoria-hxt2t)', () => {
 
   it("from the trainer's own page: the news has the keyboard, the trail keeps the horse", async () => {
     serveStable();
-    const { user } = visit('/trainers/offers/offerAda?horseId=9');
+    const { user } = visit('/trainers/offers/offerAda?horseId=9', { topTrail: true });
     await user.click(await screen.findByTestId('assign-trainer-button'));
     const confirm = await screen.findByTestId('confirm-assign-button');
     await waitFor(() => expect(confirm).toBeEnabled());

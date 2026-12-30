@@ -26,18 +26,7 @@ const BridlewayClothiersPage: React.FC = () => (
       subtitle="Show attire for riders"
       mood="golden"
       icon={<Shirt className="w-7 h-7 text-[var(--gold-400)]" />}
-    >
-      <nav
-        aria-label="Breadcrumb"
-        className="flex items-center gap-2 text-sm text-[var(--text-secondary)]"
-      >
-        <Link to="/world" className="hover:text-[var(--text-primary)] transition-colors">
-          World
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span className="text-[var(--text-primary)]">Bridleway Clothiers</span>
-      </nav>
-    </PageHero>
+    />
 
     <PageContainer variant="content" padded={false} className="pt-1 pb-4">
       <Surface variant="panel">

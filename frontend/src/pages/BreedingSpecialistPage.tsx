@@ -33,18 +33,7 @@ const BreedingSpecialistPage: React.FC = () => {
         title="Breeding Specialist"
         subtitle="Reports on the mare and stallion you have in mind"
         icon={<HeartHandshake className="w-7 h-7 text-[var(--gold-400)]" />}
-      >
-        <nav
-          aria-label="Breadcrumb"
-          className="flex items-center gap-2 text-sm text-[var(--text-secondary)]"
-        >
-          <Link to="/world" className="hover:text-[var(--text-primary)] transition-colors">
-            World
-          </Link>
-          <span aria-hidden="true">/</span>
-          <span className="text-[var(--text-primary)]">Breeding Specialist</span>
-        </nav>
-      </PageHero>
+      />
 
       <PageContainer variant="content" padded={false} className="pt-1 pb-4">
         <Surface variant="panel">

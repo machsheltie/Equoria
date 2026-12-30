@@ -187,23 +187,6 @@ const TrainerPage: React.FC = () => {
     }
   };
 
-  const crumbs = (
-    <nav aria-label="Breadcrumb" className="staff-crumbs">
-      <Link to="/world" className="hover:text-[var(--text-primary)] transition-colors">
-        World
-      </Link>
-      <span aria-hidden="true">/</span>
-      <Link
-        to={`/trainers${cameFromId ? `?horseId=${cameFromId}` : ''}`}
-        className="hover:text-[var(--text-primary)] transition-colors"
-      >
-        Trainers
-      </Link>
-      <span aria-hidden="true">/</span>
-      <span className="text-[var(--text-primary)]">{trainer?.name ?? 'Trainer'}</span>
-    </nav>
-  );
-
   // After a successful assignment the offer has left the marketplace, so the
   // confirmation stands on its own rather than falling through to "not found".
   if (assignedHorseId !== null) {
@@ -212,7 +195,6 @@ const TrainerPage: React.FC = () => {
         <PageHeader
           title={trainer?.name ?? 'Trainer'}
           icon={<GraduationCap className="w-6 h-6 text-[var(--gold-400)]" />}
-          breadcrumbs={crumbs}
         />
         <Surface variant="panel" className="mt-6" data-testid="trainer-assigned">
           <StaffAssignedNews
@@ -236,7 +218,6 @@ const TrainerPage: React.FC = () => {
         title={trainer?.name ?? 'Trainer'}
         subtitle={trainer ? `${staffLevelLabel(trainer.starLevel)} trainer` : undefined}
         icon={<GraduationCap className="w-6 h-6 text-[var(--gold-400)]" />}
-        breadcrumbs={crumbs}
       />
 
       <div className="mt-6 space-y-6" data-testid="trainer-page">

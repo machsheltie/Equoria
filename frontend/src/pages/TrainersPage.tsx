@@ -46,15 +46,6 @@ const TrainersPage: React.FC = () => {
         title="Trainer Academy"
         subtitle="Hire and manage trainers to coach your horses"
         icon={<GraduationCap className="w-6 h-6 text-[var(--gold-400)]" />}
-        breadcrumbs={
-          <nav aria-label="Breadcrumb" className="flex items-center gap-2">
-            <Link to="/world" className="hover:text-[var(--text-primary)] transition-colors">
-              World
-            </Link>
-            <span aria-hidden="true">/</span>
-            <span className="text-[var(--text-primary)]">Trainers</span>
-          </nav>
-        }
       />
 
       <div className="mt-6">

@@ -248,15 +248,6 @@ const CommunityPageContent: React.FC = () => {
           title="Community"
           subtitle="Connect with stable owners, join clubs, and share your equestrian journey"
           icon={<Globe className="w-5 h-5 text-[var(--gold-400)]" aria-hidden="true" />}
-          breadcrumbs={
-            <div className="flex items-center gap-2">
-              <Link to="/" className="hover:text-[var(--text-primary)] transition-colors">
-                Home
-              </Link>
-              <span>/</span>
-              <span className="text-[var(--text-primary)]">Community</span>
-            </div>
-          }
           className="mb-8"
         />
 

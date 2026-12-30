@@ -47,15 +47,6 @@ const TrainingPage = () => {
         titleVariant="announcer"
         subtitle="Hone your horses' skills across 24 disciplines. Each session builds your horse's skill in the discipline you train."
         icon={<Swords className="w-6 h-6 text-[var(--gold-400)]" aria-hidden="true" />}
-        breadcrumbs={
-          <nav aria-label="Breadcrumb" className="flex items-center gap-2">
-            <Link to="/world" className="hover:text-[var(--text-primary)] transition-colors">
-              World
-            </Link>
-            <span aria-hidden="true">/</span>
-            <span className="text-[var(--text-primary)]">Training Grounds</span>
-          </nav>
-        }
       />
 
       <div className="mt-6">

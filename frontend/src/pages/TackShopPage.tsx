@@ -30,19 +30,7 @@ const TackShopPage: React.FC = () => {
         subtitle="Saddles, bridles, and specialist gear to boost your horses in competition"
         mood="golden"
         icon={<ShoppingBag className="w-7 h-7 text-[var(--gold-400)]" />}
-      >
-        {/* Breadcrumb */}
-        <nav
-          aria-label="Breadcrumb"
-          className="flex items-center gap-2 text-sm text-[var(--text-secondary)]"
-        >
-          <Link to="/world" className="hover:text-[var(--text-primary)] transition-colors">
-            World
-          </Link>
-          <span aria-hidden="true">/</span>
-          <span className="text-[var(--text-primary)]">Tack Shop</span>
-        </nav>
-      </PageHero>
+      />
 
       {/* Banner image in glass card */}
       <PageContainer variant="content" padded={false} className="pt-1 pb-4">

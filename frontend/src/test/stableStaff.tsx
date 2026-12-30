@@ -17,6 +17,7 @@ import GroomsPage from '@/pages/GroomsPage';
 import RidersPage from '@/pages/RidersPage';
 import TrainersPage from '@/pages/TrainersPage';
 import TrainerPage from '@/pages/TrainerPage';
+import { Breadcrumb } from '@/components/layout/Breadcrumb';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const at = (path: string) => `${base}/api/v1/${path}`;
@@ -271,7 +272,7 @@ const Where: React.FC = () => {
 };
 
 /** The staff pages at their real addresses, opened at `url` with real browser history. */
-export function visit(url: string) {
+export function visit(url: string, { topTrail = false } = {}) {
   window.history.replaceState(null, '', url);
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -281,6 +282,7 @@ export function visit(url: string) {
       <MockAuthProvider>
         <BrowserRouter>
           <Where />
+          {topTrail && <Breadcrumb />}
           <Routes>
             <Route path="/grooms" element={<GroomsPage />} />
             <Route path="/riders" element={<RidersPage />} />

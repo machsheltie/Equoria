@@ -90,18 +90,7 @@ const FeedShopPage: React.FC = () => {
         title="Feed Shop"
         subtitle="Buy feed in 100-unit packs. Stocked feed lives in your inventory; equip it to a horse from the horse page."
         icon={<Leaf className="w-7 h-7 text-[var(--gold-400)]" />}
-      >
-        <nav
-          aria-label="Breadcrumb"
-          className="flex items-center gap-2 text-sm text-[var(--text-secondary)]"
-        >
-          <Link to="/world" className="hover:text-[var(--text-primary)] transition-colors">
-            World
-          </Link>
-          <span aria-hidden="true">/</span>
-          <span className="text-[var(--text-primary)]">Feed Shop</span>
-        </nav>
-      </PageHero>
+      />
 
       {/* Banner image in glass card */}
       <PageContainer variant="content" padded={false} className="pt-1 pb-4">

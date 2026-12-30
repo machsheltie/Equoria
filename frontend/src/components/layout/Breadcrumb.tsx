@@ -147,7 +147,12 @@ export function Breadcrumb() {
   for (const segment of segments) {
     path += `/${segment}`;
     const label = crumbLabel(path, segment);
-    if (label) crumbs.push({ label, href: path });
+    if (!label) continue;
+    // A trainer's page reached from a horse leads back to Trainers for that horse.
+    const toTrainers = path === '/trainers' && location.pathname !== path;
+    const horse = toTrainers ? new URLSearchParams(location.search).get('horseId') : null;
+    const href = horse && /^[1-9]\d*$/.test(horse) ? `${path}?horseId=${horse}` : path;
+    crumbs.push({ label, href });
   }
 
   // Parent for mobile back link

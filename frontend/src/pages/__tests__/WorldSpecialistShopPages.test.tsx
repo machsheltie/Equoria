@@ -45,7 +45,8 @@ describe('BreedingSpecialistPage', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Breeding Specialist' })
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'World' })).toHaveAttribute('href', '/world');
+    // Q-DESK-1197: the only trail is the one at the very top (oneTrail.test.tsx).
+    expect(screen.queryByRole('link', { name: 'World' })).not.toBeInTheDocument();
     expect(screen.getByTestId('breeding-specialist-services')).toHaveTextContent(/not open yet/i);
     expect(screen.getByRole('link', { name: 'Vet Clinic' })).toHaveAttribute('href', '/vet');
     expect(screen.getByRole('link', { name: 'Stable' })).toHaveAttribute('href', '/');
@@ -83,7 +84,8 @@ describe('BridlewayClothiersPage', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Bridleway Clothiers' })
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'World' })).toHaveAttribute('href', '/world');
+    // Q-DESK-1197: the only trail is the one at the very top (oneTrail.test.tsx).
+    expect(screen.queryByRole('link', { name: 'World' })).not.toBeInTheDocument();
     expect(screen.getByTestId('bridleway-clothiers-coming-soon')).toHaveTextContent('Coming soon');
     expect(screen.getByTestId('bridleway-clothiers-coming-soon')).toHaveTextContent(/avatar/i);
     expect(screen.getByRole('link', { name: 'Tack Shop' })).toHaveAttribute('href', '/tack-shop');

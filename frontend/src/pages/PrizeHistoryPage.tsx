@@ -99,26 +99,6 @@ const StatCard = memo(
 
 StatCard.displayName = 'StatCard';
 
-/**
- * Breadcrumb navigation component
- */
-const Breadcrumbs = memo(() => (
-  <nav className="flex items-center text-sm text-[var(--text-muted)]" aria-label="Breadcrumb">
-    <Link to="/" className="flex items-center hover:text-[var(--text-primary)] transition-colors">
-      <Home className="h-4 w-4 mr-1" aria-hidden="true" />
-      Home
-    </Link>
-    <ChevronRight className="h-4 w-4 mx-2" aria-hidden="true" />
-    <Link to="/profile" className="hover:text-[var(--text-primary)] transition-colors">
-      Profile
-    </Link>
-    <ChevronRight className="h-4 w-4 mx-2" aria-hidden="true" />
-    <span className="text-[var(--text-primary)] font-medium">Prize History</span>
-  </nav>
-));
-
-Breadcrumbs.displayName = 'Breadcrumbs';
-
 const dateRanges = ['7days', '30days', '90days'] as const;
 
 /**
@@ -232,7 +212,6 @@ const PrizeHistoryPage = (): JSX.Element => {
         title="Prize History"
         subtitle="View your competition earnings and prize transaction history"
         icon={<Trophy className="w-6 h-6 text-[var(--gold-400)]" aria-hidden="true" />}
-        breadcrumbs={<Breadcrumbs />}
       />
 
       <div className="mt-6 pb-8">

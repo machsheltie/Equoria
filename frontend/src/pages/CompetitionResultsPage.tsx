@@ -168,29 +168,6 @@ const StatsError = memo(({ message, onRetry }: { message: string; onRetry: () =>
 StatsError.displayName = 'StatsError';
 
 /**
- * Breadcrumb navigation component
- */
-const Breadcrumbs = memo(() => (
-  <nav
-    className="competition-results__breadcrumbs flex items-center text-sm text-[var(--text-secondary)]"
-    aria-label="Breadcrumb"
-  >
-    <Link to="/" className="flex items-center hover:text-[var(--text-primary)] transition-colors">
-      <Home className="h-4 w-4 mr-1" aria-hidden="true" />
-      Home
-    </Link>
-    <ChevronRight className="h-4 w-4 mx-2" aria-hidden="true" />
-    <Link to="/competitions" className="hover:text-[var(--text-primary)] transition-colors">
-      Competitions
-    </Link>
-    <ChevronRight className="h-4 w-4 mx-2" aria-hidden="true" />
-    <span className="text-[var(--text-primary)] font-medium">Results</span>
-  </nav>
-));
-
-Breadcrumbs.displayName = 'Breadcrumbs';
-
-/**
  * Competition Results Page Component
  *
  * Main page for viewing competition results and user statistics.
@@ -370,7 +347,6 @@ const CompetitionResultsPage = (): JSX.Element => {
         title="Competition Results"
         subtitle="View your competition history and performance"
         icon={<Swords className="w-6 h-6 text-[var(--gold-400)]" aria-hidden="true" />}
-        breadcrumbs={<Breadcrumbs />}
         actions={
           <>
             <div data-testid="balance-update-indicator">

@@ -288,15 +288,6 @@ const HorseMarketplacePage: React.FC = () => {
         title="Marketplace"
         subtitle="Buy and sell horses with other players"
         icon={<ShoppingCart className="w-6 h-6 text-[var(--gold-400)]" aria-hidden="true" />}
-        breadcrumbs={
-          <div className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
-            <Link to="/" className="hover:text-[var(--text-primary)] transition-colors">
-              Home
-            </Link>
-            <span>/</span>
-            <span className="text-[var(--text-primary)]">Marketplace</span>
-          </div>
-        }
       />
 
       <div className="horse-market mt-6 pb-8">

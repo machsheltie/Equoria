@@ -191,28 +191,6 @@ const MessageThreadPage: React.FC = () => {
               : undefined
           }
           icon={<MessageSquare className="w-5 h-5 text-[var(--gold-400)]" aria-hidden="true" />}
-          breadcrumbs={
-            <div className="flex items-center gap-2 min-w-0">
-              <Link to="/" className="hover:text-[var(--text-primary)] transition-colors">
-                Home
-              </Link>
-              <span>/</span>
-              <Link to="/community" className="hover:text-[var(--text-primary)] transition-colors">
-                Community
-              </Link>
-              <span>/</span>
-              <Link
-                to="/message-board"
-                className="hover:text-[var(--text-primary)] transition-colors"
-              >
-                Message Board
-              </Link>
-              <span>/</span>
-              <span className="text-[var(--text-primary)] truncate max-w-[200px]">
-                {thread?.title ?? '…'}
-              </span>
-            </div>
-          }
           className="mb-6"
         />
 

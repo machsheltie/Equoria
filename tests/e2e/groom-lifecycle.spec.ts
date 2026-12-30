@@ -66,24 +66,16 @@ test.describe('Groom Lifecycle', () => {
     });
   });
 
-  test('AC3: Manage tab links back from World breadcrumb', async ({ page }) => {
+  test('AC3: the page has one trail, the one at the very top', async ({ page }) => {
     await page.goto('/grooms', { waitUntil: 'domcontentloaded' });
 
-    // Breadcrumb is "World / Grooms" — the World link routes back to /world.
-    // Equoria-c2erw: scoped to the breadcrumb slot. The design-system migration
-    // (Equoria-o5hub) gave every page a persistent sidebar whose nav also
-    // carries a "World" link, so the unscoped role locator became a strict-mode
-    // violation (sidebar-nav + page-header-breadcrumbs). This test's subject is
-    // the BREADCRUMB specifically, so scoping it is what the title always meant
-    // — and it is now the sidebar-independent assertion it claims to be.
-    const worldLink = page
-      .getByTestId('page-header-breadcrumbs')
-      .getByRole('link', { name: 'World' });
-    await expect(worldLink).toBeVisible({ timeout: 20000 });
-    await worldLink.click();
+    // Q-DESK-1197: no second "World / Grooms" trail under the top one.
+    const trail = page.getByRole('navigation', { name: 'Breadcrumb', exact: true });
+    await expect(trail).toHaveCount(1, { timeout: 20000 });
+    await expect(trail.getByText('Grooms')).toBeVisible();
+    await expect(page.getByTestId('page-header-breadcrumbs')).toHaveCount(0);
 
-    // /world hub heading is present (WorldHubPage)
-    await page.waitForURL(/\/world/, { timeout: 10000 });
-    await expect(page).toHaveURL(/\/world/);
+    await trail.getByRole('link', { name: 'Home' }).click();
+    await expect(page).toHaveURL(/\/$/);
   });
 });

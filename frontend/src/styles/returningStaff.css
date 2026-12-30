@@ -135,14 +135,6 @@
   min-height: 44px;
 }
 
-/* World / Trainers / her name: a long trail goes on to the next line. */
-.staff-crumbs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--space-2);
-}
-
 /* A name with a badge beside it, or under it when there is no room. */
 .staff-card-head {
   display: flex;

@@ -188,19 +188,6 @@ const MessageBoardPage: React.FC = () => {
           title="Message Board"
           subtitle={`${total} thread${total !== 1 ? 's' : ''} in ${sectionConfig[activeSection].label}`}
           icon={<MessageSquare className="w-5 h-5 text-[var(--gold-400)]" aria-hidden="true" />}
-          breadcrumbs={
-            <div className="flex items-center gap-2">
-              <Link to="/" className="hover:text-[var(--text-primary)] transition-colors">
-                Home
-              </Link>
-              <span>/</span>
-              <Link to="/community" className="hover:text-[var(--text-primary)] transition-colors">
-                Community
-              </Link>
-              <span>/</span>
-              <span className="text-[var(--text-primary)]">Message Board</span>
-            </div>
-          }
           actions={
             <Button
               type="button"

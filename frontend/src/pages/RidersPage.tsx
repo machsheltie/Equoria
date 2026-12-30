@@ -45,15 +45,6 @@ const RidersPage: React.FC = () => {
         title="Rider Hall"
         subtitle="Hire and manage riders for your competition horses"
         icon={<Swords className="w-6 h-6 text-[var(--gold-400)]" />}
-        breadcrumbs={
-          <nav aria-label="Breadcrumb" className="flex items-center gap-2">
-            <Link to="/world" className="hover:text-[var(--text-primary)] transition-colors">
-              World
-            </Link>
-            <span aria-hidden="true">/</span>
-            <span className="text-[var(--text-primary)]">Riders</span>
-          </nav>
-        }
       />
 
       <div className="mt-6">

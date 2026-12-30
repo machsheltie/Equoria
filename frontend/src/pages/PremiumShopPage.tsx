@@ -22,18 +22,7 @@ const PremiumShopPage: React.FC = () => (
       subtitle="Rare finds and limited-edition goods for your stable"
       mood="golden"
       icon={<Gem className="w-7 h-7 text-[var(--gold-400)]" />}
-    >
-      <nav
-        aria-label="Breadcrumb"
-        className="flex items-center gap-2 text-sm text-[var(--text-secondary)]"
-      >
-        <Link to="/world" className="hover:text-[var(--text-primary)] transition-colors">
-          World
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span className="text-[var(--text-primary)]">Premium Shop</span>
-      </nav>
-    </PageHero>
+    />
 
     <PageContainer variant="content" padded={false} className="pt-1 pb-8">
       <Surface variant="panel" data-testid="premium-shop-coming-soon">

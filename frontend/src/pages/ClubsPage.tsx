@@ -74,19 +74,6 @@ const ClubsPage: React.FC = () => {
           title="Clubs"
           subtitle="Join discipline associations and breed clubs"
           icon={<Users className="w-5 h-5 text-[var(--gold-400)]" aria-hidden="true" />}
-          breadcrumbs={
-            <div className="clubs-breadcrumbs flex items-center gap-2">
-              <Link to="/" className="hover:text-[var(--text-primary)] transition-colors">
-                Home
-              </Link>
-              <span>/</span>
-              <Link to="/community" className="hover:text-[var(--text-primary)] transition-colors">
-                Community
-              </Link>
-              <span>/</span>
-              <span className="text-[var(--text-primary)]">Clubs</span>
-            </div>
-          }
           metadata={
             <span className="inline-flex items-center gap-2">
               <Users className="w-4 h-4" aria-hidden="true" />
@@ -96,7 +83,7 @@ const ClubsPage: React.FC = () => {
                   ? '…'
                   : allError
                     ? '—'
-                    : `${totalClubs}${allHasMore ? '+' : ''} clubs total`}
+                    : `${totalClubs}${allHasMore ? '+' : ''} ${totalClubs === 1 && !allHasMore ? 'club' : 'clubs'} total`}
               </span>
             </span>
           }

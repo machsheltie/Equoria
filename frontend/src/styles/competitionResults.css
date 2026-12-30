@@ -29,11 +29,6 @@
  * My results at large browser text on a narrow phone (Equoria-kzp5o): rows
  * wrap instead of pushing the page wider than the viewport.
  */
-.competition-results-page .competition-results__breadcrumbs {
-  flex-wrap: wrap;
-  row-gap: 0.25rem;
-}
-
 .competition-results-page [data-testid='page-header-actions'] {
   flex-shrink: 1;
   min-width: 0;

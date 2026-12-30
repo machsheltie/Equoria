@@ -61,7 +61,7 @@ const GroomOfferCard: React.FC<GroomOfferCardProps> = ({
       <div className="space-y-2 mb-4 text-sm border-y border-[var(--glass-border)] py-4">
         <div className="returning-staff__row">
           <span className="text-[var(--text-secondary)]">Experience:</span>
-          <span className="font-semibold text-[var(--text-primary)]">{groom.experience} years</span>
+          <span className="font-semibold text-[var(--text-primary)]">{`${groom.experience} ${groom.experience === 1 ? 'year' : 'years'}`}</span>
         </div>
         <div className="returning-staff__row">
           <span className="text-[var(--text-secondary)]">Personality:</span>

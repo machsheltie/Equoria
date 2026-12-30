@@ -126,7 +126,9 @@ const InventoryCard: React.FC<InventoryCardProps> = ({
   );
 
   // Feed: "N units in stock". Tack: "N in inventory" — quantity in subtitle, no badge.
-  const subtitle = isFeed ? `${item.quantity} units in stock` : `${item.quantity} in inventory`;
+  const subtitle = isFeed
+    ? `${item.quantity} ${item.quantity === 1 ? 'unit' : 'units'} in stock`
+    : `${item.quantity} in inventory`;
 
   // Feed: stat roll / pregnancy % from catalog. Tack: no badge (quantity is in subtitle).
   const feedMeta = isFeed ? feedCatalogById[item.itemId as FeedItem['id']] : undefined;
@@ -328,21 +330,12 @@ const InventoryPage: React.FC = () => {
         title="Inventory"
         subtitle="Manage your tack and feed"
         icon={<Package className="w-6 h-6 text-[var(--gold-400)]" aria-hidden="true" />}
-        breadcrumbs={
-          <div className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
-            <Link to="/" className="hover:text-[var(--text-primary)] transition-colors">
-              Home
-            </Link>
-            <span>/</span>
-            <span className="text-[var(--text-primary)]">Inventory</span>
-          </div>
-        }
         metadata={
           <span
             className="inline-block px-3 py-1 rounded-[var(--radius-sm)] bg-[var(--glass-surface-subtle-bg)] border border-[var(--glass-border)] text-sm text-[var(--text-muted)]"
             data-testid="item-count"
           >
-            {isLoading ? '...' : `${total} items`}
+            {isLoading ? '...' : `${total} ${total === 1 ? 'item' : 'items'}`}
           </span>
         }
       />

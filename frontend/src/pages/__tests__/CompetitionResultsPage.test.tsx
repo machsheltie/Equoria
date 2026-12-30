@@ -203,14 +203,11 @@ describe('CompetitionResultsPage', () => {
       ).toBeInTheDocument();
     });
 
-    it('renders breadcrumb navigation', () => {
+    // Q-DESK-1197: the only trail is the one at the very top (oneTrail.test.tsx).
+    it('draws no trail of its own', () => {
       renderPageSimple();
 
-      const nav = screen.getByRole('navigation', { name: /breadcrumb/i });
-      expect(nav).toBeInTheDocument();
-      expect(within(nav).getByText(/home/i)).toBeInTheDocument();
-      expect(within(nav).getByText(/competitions/i)).toBeInTheDocument();
-      expect(within(nav).getByText(/results/i)).toBeInTheDocument();
+      expect(screen.queryByRole('navigation', { name: /breadcrumb/i })).not.toBeInTheDocument();
     });
 
     it('displays user stats summary cards', async () => {
@@ -446,15 +443,11 @@ describe('CompetitionResultsPage', () => {
   // 5. Routing & Navigation (2 tests)
   // =========================================
   describe('Routing & Navigation', () => {
-    it('breadcrumb links are present', () => {
+    // Q-DESK-1197: the only trail is the one at the very top (oneTrail.test.tsx).
+    it('adds no trail links under the top one', () => {
       renderPageSimple();
 
-      const nav = screen.getByRole('navigation', { name: /breadcrumb/i });
-      const homeLink = within(nav).getByRole('link', { name: /home/i });
-      const competitionsLink = within(nav).getByRole('link', { name: /competitions/i });
-
-      expect(homeLink).toHaveAttribute('href', '/');
-      expect(competitionsLink).toHaveAttribute('href', '/competitions');
+      expect(screen.queryByRole('navigation', { name: /breadcrumb/i })).not.toBeInTheDocument();
     });
 
     it('deep link to competition opens modal automatically', async () => {

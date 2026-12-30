@@ -76,15 +76,6 @@ const GroomsPage: React.FC = () => {
         title="Groom Quarters"
         subtitle="Hire and manage grooms for daily horse care"
         icon={<Leaf className="w-6 h-6 text-[var(--gold-400)]" />}
-        breadcrumbs={
-          <nav aria-label="Breadcrumb" className="flex items-center gap-2">
-            <Link to="/world" className="hover:text-[var(--text-primary)] transition-colors">
-              World
-            </Link>
-            <span aria-hidden="true">/</span>
-            <span className="text-[var(--text-primary)]">Grooms</span>
-          </nav>
-        }
       />
 
       <div className="grooms-page mt-6">

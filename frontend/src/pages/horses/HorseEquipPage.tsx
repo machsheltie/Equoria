@@ -301,7 +301,7 @@ const HorseEquipPage: React.FC = () => {
                     }
                     titlePrefix={isEquipped ? equippedStar : undefined}
                     title={f.name}
-                    subtitle={`${f.quantity} units in stock`}
+                    subtitle={`${f.quantity} ${f.quantity === 1 ? 'unit' : 'units'} in stock`}
                     description={description}
                     meta={
                       feedMeta ? (

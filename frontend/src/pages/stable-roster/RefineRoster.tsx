@@ -228,7 +228,7 @@ function RefineView({
         <p className="roster-spoken" role="status">
           {total === undefined
             ? 'Horses not counted yet'
-            : `${left.toLocaleString()} of ${total.toLocaleString()} horses`}
+            : `${left.toLocaleString()} of ${total.toLocaleString()} ${total === 1 ? 'horse' : 'horses'}`}
         </p>
         <button
           type="button"
