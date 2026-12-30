@@ -88,6 +88,15 @@ describe('HorseStallPicture', () => {
     );
   });
 
+  it('asks for the painting as wide as the card shows it, on a phone and a computer', () => {
+    show();
+    const painting = scene().querySelector('img[srcset]');
+    expect(painting).toHaveAttribute(
+      'sizes',
+      '(max-width: 767px) 134vw, (max-width: 1215px) calc(100vw - 66px), 1150px'
+    );
+  });
+
   it('only asks for pictures the game ships', () => {
     show();
     const asked = [...scene().querySelectorAll('img')].flatMap((img) => [

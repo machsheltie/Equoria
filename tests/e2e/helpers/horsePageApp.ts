@@ -304,8 +304,11 @@ export const usualAnswers = (horse: object = {}): HorseAnswers => ({
   '/custom-barns': { slots: 0, horses: [], barns: [] },
 });
 
-/** The game with its answers in place; go to an address after it. */
-export async function horsePageApp(page: Page, answers: HorseAnswers) {
+/** The waiting page, or the page the game serves at /horses/:id today (Equoria-mz0at.16). */
+export type HorsePageShown = 'waiting' | 'today';
+
+/** The waiting page in the place of today's, by the two lines Equoria-mz0at.5 will change. */
+async function putTheWaitingPageIn(page: Page) {
   await page.route('**/src/pages/HorseDetailPage.tsx*', (route) =>
     route.fulfill({
       contentType: 'text/javascript',
@@ -322,6 +325,15 @@ export async function horsePageApp(page: Page, answers: HorseAnswers) {
     if (body === source) throw new Error('DashboardLayout has no groundOf to change');
     await route.fulfill({ response: served, body });
   });
+}
+
+/** The game with its answers in place; go to an address after it. */
+export async function horsePageApp(
+  page: Page,
+  answers: HorseAnswers,
+  shown: HorsePageShown = 'waiting'
+) {
+  if (shown === 'waiting') await putTheWaitingPageIn(page);
   await page.route(/^https?:\/\/[^/]+\/api\//, (route) => {
     const path = new URL(route.request().url()).pathname.replace(/^\/api(\/v1)?/, '');
     const method = route.request().method();
