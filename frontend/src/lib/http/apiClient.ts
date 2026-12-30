@@ -305,6 +305,12 @@ function belongsToPlayer(endpoint: string, options: RequestInit): boolean {
 const noAnswer = <T>(): Promise<T> => new Promise<T>(() => {});
 
 /**
+ * A request's options. `onAttempt` is called each time the request goes out, a replay
+ * included, so a caller can tell how new the answer it gets is (Equoria-sf5jw).
+ */
+type RequestOptions = RequestInit & { onAttempt?: () => void };
+
+/**
  * Base fetch wrapper with cookie credentials
  * Features: Auto-retry on 401, Rate limiting (429) handling, CSRF token injection
  *
@@ -318,7 +324,7 @@ const noAnswer = <T>(): Promise<T> => new Promise<T>(() => {});
  */
 export async function fetchWithAuth<T>(
   endpoint: string,
-  options: RequestInit = {},
+  options: RequestOptions = {},
   retryCount = 0,
   /** Return the whole JSON envelope instead of its `data` (paged reads need `pagination`). */
   envelope = false
@@ -356,7 +362,7 @@ export async function fetchWithAuth<T>(
 
 async function send<T>(
   endpoint: string,
-  options: RequestInit,
+  options: RequestOptions,
   retryCount: number,
   envelope: boolean
 ): Promise<T> {
@@ -390,6 +396,7 @@ async function send<T>(
   };
 
   try {
+    options.onAttempt?.();
     const response = await fetch(url, config);
 
     // Handle 401 Unauthorized - attempt token refresh once.
@@ -531,7 +538,7 @@ export const apiClient = {
   /**
    * GET request
    */
-  get: <T>(endpoint: string, options?: RequestInit): Promise<T> => {
+  get: <T>(endpoint: string, options?: RequestOptions): Promise<T> => {
     return fetchWithAuth<T>(endpoint, {
       method: 'GET',
       ...options,

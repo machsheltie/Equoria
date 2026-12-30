@@ -210,8 +210,9 @@ export const horsesApi = {
       cursor = next;
     }
   },
-  get: (horseId: number) =>
-    apiClient.get<HorseSummary>(`/api/v1/horses/${horseId}?t=${Date.now()}`),
+  /** `onAttempt` is called each time the read goes out, a replay included. */
+  get: (horseId: number, onAttempt?: () => void) =>
+    apiClient.get<HorseSummary>(`/api/v1/horses/${horseId}?t=${Date.now()}`, { onAttempt }),
   /** The owner's first 24 foals. */
   getOffspring: (horseId: number) =>
     apiClient

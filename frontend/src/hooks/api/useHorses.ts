@@ -75,7 +75,7 @@ export const useHorses = () =>
     networkMode: 'always',
   });
 
-/** Every read of a horse of the player's own is numbered as it is sent. */
+/** Every read of a horse of the player's own is numbered each time it is sent. */
 let ownReadsSent = 0;
 /** The highest number that had a good answer, for each horse a query client holds. */
 const newestGoodRead = new WeakMap<object, number>();
@@ -88,16 +88,20 @@ const newestGoodRead = new WeakMap<object, number>();
  * Reads can overlap, and React Query ignores the answer of one it has replaced. Its 404
  * counts all the same, unless a read sent after it has been good. What the cache says of
  * itself cannot tell: a feeding or a stud save writes there too, and a refresh may be out.
+ * A read sent again after the sign-in was renewed counts from then (Equoria-sf5jw).
  */
 export const useHorse = (horseId: number) =>
   useQuery<HorseSummary, ApiError>({
     queryKey: horseKeys.detail(horseId),
     queryFn: async ({ client, queryKey }) => {
       const query = client.getQueryCache().find<HorseSummary, ApiError>({ queryKey });
-      const read = (ownReadsSent += 1);
+      let read = 0;
+      const numberIt = () => {
+        read = ownReadsSent += 1;
+      };
       const hasNoNewerGood = () => read > ((query && newestGoodRead.get(query)) ?? 0);
       try {
-        const horse = await horsesApi.get(horseId);
+        const horse = await horsesApi.get(horseId, numberIt);
         if (query && hasNoNewerGood()) newestGoodRead.set(query, read);
         return horse;
       } catch (thrown) {
