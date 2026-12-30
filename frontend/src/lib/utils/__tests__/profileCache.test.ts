@@ -3,10 +3,11 @@
  * a profile read from before the change does. Real React Query client, no network.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import type { User } from '@/hooks/useAuth';
-import { commitProfile, dropProfileReads } from '../profileCache';
+import { longestWaitMs, noAnswer } from '@/lib/http/answerInTime';
+import { askWhetherThere, commitProfile, dropProfileReads } from '../profileCache';
 
 type Profile = { user: User };
 
@@ -123,5 +124,20 @@ describe('the profile cache after a change (Equoria-8czo4)', () => {
     void client.invalidateQueries({ queryKey: profileKey });
     expect(await dropProfileReads(client)).toBe(true);
     expect(client.isFetching({ queryKey: profileKey })).toBe(0);
+  });
+
+  it('a press does not wait for ever on a connection that has gone silent (Equoria-gjkrh)', async () => {
+    vi.useFakeTimers();
+    try {
+      const outcome = vi.fn();
+      askWhetherThere(client, (user) => user.onboardingStep === 1).then(
+        () => outcome('read'),
+        outcome
+      );
+      await vi.advanceTimersByTimeAsync(longestWaitMs);
+      expect(outcome).toHaveBeenCalledExactlyOnceWith(noAnswer);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
