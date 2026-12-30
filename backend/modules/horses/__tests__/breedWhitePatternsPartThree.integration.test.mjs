@@ -5,10 +5,10 @@
  * fault, and writes nothing. A new database, which holds only the breeds that migrations insert, passes; as soon as it holds
  * any other breed, all six must be there.
  *
- * Q-DESK-1301 A (2026-12-30; it authorises changing this test) took one gene of one breed back. Old contract: after part three
- * the six rows equal the seed files. New contract: part three still ends at the values it was ruled to write; five rows equal
- * their files, and the Arabian row differs in frame alone, which the migration of whitePatternTakenBack.integration.test.mjs
- * takes out.
+ * Q-DESK-1301 A (2026-12-30; it authorises changing this test) took one gene of one breed back. Old contract: part three gave
+ * the Arabian frame and a later migration took it out, so between the two the Arabian row differed from its file. New
+ * contract: part three never gives it, and after part three all six rows equal their files. The later migration stays for
+ * databases that ran the first version (whitePatternTakenBack.integration.test.mjs).
  * Real database (equoria_test or its private lane), the real migration files, no mocks. Broken rows live in a temporary table
  * that hides the real one and goes away with its transaction.
  */
@@ -108,6 +108,7 @@ const migrate = (rows, first = []) =>
 const passed = after => ({ message: null, secondRunWrote: false, after });
 
 // The whole fault text: where one section is broken, the migration leaves the healthy one alone, so that one is named too.
+// Not for the Arabian: it gets no gene, so its healthy section holds the ruled values already (the last text of a line).
 const faults = [
   ['no profile', () => undefined, 'the profile is missing'],
   ['a null profile', () => null, 'the profile is null, not an object'],
@@ -117,21 +118,25 @@ const faults = [
     'no allowed pairs',
     ({ allowedAlleles: _gone, ...rest }) => rest,
     'alleleWeights does not hold the ruled values, allowedAlleles is missing',
+    'allowedAlleles is missing',
   ],
   [
     'null weights',
     profile => ({ ...profile, alleleWeights: null }),
     'alleleWeights is null, not an object, allowedAlleles does not hold the ruled values',
+    'alleleWeights is null, not an object',
   ],
   [
     'a list for weights',
     profile => ({ ...profile, alleleWeights: [] }),
     'alleleWeights is array, not an object, allowedAlleles does not hold the ruled values',
+    'alleleWeights is array, not an object',
   ],
 ];
 
 const bothUnfilled = 'alleleWeights does not hold the ruled values, allowedAlleles does not hold the ruled values';
 const lostWeights = 'a gene in allowedAlleles has no weights in alleleWeights';
+const unusableWeights = 'a gene in allowedAlleles has weights that the game cannot use';
 const forbidden = 'disallowedCombinations forbids a pair that the ruled weights give';
 const without = (section, gene) => Object.fromEntries(Object.entries(section).filter(([key]) => key !== gene));
 const withWeights = (profile, value) => ({
@@ -146,8 +151,18 @@ const ruledPlace = name => {
 };
 // Damage in a row whose sections are all objects (Codex bbxnj-r1): a deploy can see it without the seed file.
 const damagedSections = [
-  ['empty weights', profile => ({ ...profile, alleleWeights: {} }), bothUnfilled],
-  ['empty allowed pairs', profile => ({ ...profile, allowedAlleles: {} }), bothUnfilled],
+  [
+    'empty weights',
+    profile => ({ ...profile, alleleWeights: {} }),
+    bothUnfilled,
+    'alleleWeights does not hold the ruled values',
+  ],
+  [
+    'empty allowed pairs',
+    profile => ({ ...profile, allowedAlleles: {} }),
+    bothUnfilled,
+    'allowedAlleles does not hold the ruled values',
+  ],
   ['two empty sections', profile => ({ ...profile, allowedAlleles: {}, alleleWeights: {} }), bothUnfilled],
   [
     'another gene without weights',
@@ -156,6 +171,13 @@ const damagedSections = [
   ],
   ['another gene with empty weights', profile => withWeights(profile, {}), lostWeights],
   ['another gene with null for weights', profile => withWeights(profile, null), lostWeights],
+  [
+    'another gene with only zeroes for weights',
+    profile => withWeights(profile, { 'E/E': 0, 'E/e': 0, 'e/e': 0 }),
+    unusableWeights,
+  ],
+  ['another gene with a null weight', profile => withWeights(profile, { 'E/E': null }), unusableWeights],
+  ['another gene with its weight on an unknown pair', profile => withWeights(profile, { 'X/x': 1 }), unusableWeights],
   [
     'a ban on the pair without the gene',
     (profile, { locus, plain }) => forbid(profile, { [locus]: [plain] }),
@@ -242,15 +264,18 @@ describe('the white pattern genes, part three, in the real database (Equoria-bbx
     ).rejects.toThrow(RollBack);
   });
 
-  it('turns every older row into its seed, but for the gene taken back; a second run writes no row', async () => {
-    expect(await migrate(rowsAt('before'))).toEqual(passed(rowsAt('after')));
+  it('turns every older row into its seed; a second run writes no row', async () => {
     const seedRows = new Map([...seeds].map(([name, { profile }]) => [name, profile]));
+    expect(await migrate(rowsAt('before'))).toEqual(passed(seedRows));
+    expect(rowsAt('after')).toEqual(seedRows);
     expect(rowsAt('seed')).toEqual(seedRows);
-    // The one difference, written out.
-    const arabian = copyOf(seedRows.get('Arabian'));
+  });
+
+  it('takes the gene out of a row that still holds it, as the first version of part three wrote it', async () => {
+    const arabian = profileAt('Arabian', 'before');
     arabian.allowedAlleles.O_FrameOvero = ['n/n', 'O/n'];
     arabian.alleleWeights.O_FrameOvero = { 'n/n': 0.995, 'O/n': 0.005 };
-    expect(rowsAt('after')).toEqual(seedRows.set('Arabian', arabian));
+    expect(await migrate(rowsAt('before').set('Arabian', arabian))).toEqual(passed(rowsAt('seed')));
   });
 
   it('writes only these genes and keeps everything else a row holds', async () => {
@@ -269,8 +294,7 @@ describe('the white pattern genes, part three, in the real database (Equoria-bbx
     // The check needs its 25 breeds. Only the Thoroughbred holds a gene there that part three changes.
     const all = await prisma.breed.findMany({ select: { name: true, breedGeneticProfile: true } });
     const seeded = new Map(all.map(({ name, breedGeneticProfile }) => [name, breedGeneticProfile]));
-    const after = new Map([...seeded, ['Arabian', profileAt('Arabian', 'after')]]);
-    expect(await migrate(seeded, [earlierCheck])).toEqual(passed(after));
+    expect(await migrate(seeded, [earlierCheck])).toEqual(passed(seeded));
   });
 
   describe('a new database', () => {
@@ -345,28 +369,122 @@ describe('the white pattern genes, part three, in the real database (Equoria-bbx
     });
   });
 
+  describe('the weights of a gene, read as the game reads them', () => {
+    // The check must agree with generateGenotype: it passes exactly the weights that the game gives as written.
+    const name = 'Thoroughbred';
+    const base = 'E_Extension';
+    const splash = 'SW_SplashWhite';
+    const allBase = ['e/e', 'E/e', 'E/E'];
+    const half = { 'E/E': 0.5, 'e/e': 0.5 };
+    const draws = 1000;
+    /** Per gene the share of each pair in new horses. Evenly spread rolls instead of random ones, so the shares are exact. */
+    const sharesOf = profile => {
+      const shares = {};
+      for (let i = 0; i < draws; i++) {
+        for (const [locus, pair] of Object.entries(generateGenotype(profile, () => (i + 0.5) / draws))) {
+          shares[locus] ??= {};
+          shares[locus][pair] = (shares[locus][pair] ?? 0) + 1 / draws;
+        }
+      }
+      return shares;
+    };
+    const givenAsWritten = (weights, shares) =>
+      Object.values(weights).every(weight => typeof weight === 'number' && weight >= 0) &&
+      Object.keys({ ...weights, ...shares }).every(
+        pair => Math.abs((shares[pair] ?? 0) - (weights[pair] ?? 0)) < 0.0015,
+      );
+
+    it.each([
+      ['two pairs', false, base, half],
+      ['a pair written the other way round', false, base, { 'E/E': 0.5, 'e/E': 0.5 }],
+      ['a pair of weight 0', false, base, { ...half, 'E/e': 0 }],
+      ['a pair that is not allowed, of weight 0', false, base, { ...half, 'X/x': 0 }],
+      ['a rounded total', false, base, { 'E/E': 0.3333, 'E/e': 0.3333, 'e/e': 0.3333 }],
+      ['a text for the allowed pairs', false, base, half, { pairs: 'E/E' }],
+      ['an empty list of allowed pairs', false, base, half, { pairs: [] }],
+      ['a ban on a pair without weight', false, base, half, { bans: ['E/e'] }],
+      ['two splashed whites that are born together', false, splash, { 'SW1/SW3': 1 }, { pairs: ['SW1/SW3'] }],
+      ['only zeroes', true, base, { 'E/E': 0, 'E/e': 0, 'e/e': 0 }],
+      ['only a zero, any pair allowed', true, base, { 'E/E': 0 }, { pairs: [] }],
+      ['a null next to good weights', true, base, { ...half, 'E/e': null }],
+      ['only nulls', true, base, { 'E/E': null, 'e/e': null }],
+      ['numbers written as text', true, base, { 'E/E': '0.5', 'e/e': '0.5' }],
+      ['a word', true, base, { 'E/E': 'always' }],
+      ['a true', true, base, { 'E/E': true }],
+      ['a list', true, base, { 'E/E': [1] }],
+      ['an object', true, base, { 'E/E': { share: 1 } }],
+      ['a negative weight in a total of 1', true, base, { 'E/E': 0.7, 'e/e': 0.5, 'E/e': -0.2 }],
+      ['all weight on an unknown pair', true, base, { 'X/x': 1 }],
+      ['part of the weight on an unknown pair', true, base, { 'X/x': 0.5, 'E/E': 0.5 }],
+      ['all weight on a pair that is not allowed', true, base, { 'E/e': 1 }, { pairs: ['e/e'] }],
+      ['a space in the name of the pair', true, base, { 'E/E ': 1 }],
+      ['all weight on a banned pair, turned round', true, base, { 'E/e': 1 }, { bans: ['e/E'] }],
+      ['part of the weight on a banned pair, one half', true, base, half, { bans: ['e'] }],
+      ['all weight on a pair that is never born', true, splash, { 'SW3/SW3': 1 }, { pairs: ['n/n', 'SW3/SW3'] }],
+      ['the same with two genes, turned round', true, splash, { 'SW5/SW3': 1 }, { pairs: ['n/n', 'SW3/SW5'] }],
+      ['percentages', true, base, { 'E/E': 50, 'e/e': 50 }],
+      ['a total far below 1', true, base, { 'E/E': 0.4, 'e/e': 0.4 }],
+      ['the weight of a rare pair lost', true, base, { 'E/E': 0.6, 'e/e': 0.395 }],
+    ])(
+      '%s: the deploy stops: %s, exactly when the game would not give the weights as written',
+      async (_label, stops, locus, weights, { pairs = allBase, bans } = {}) => {
+        const damage = profile => ({
+          ...profile,
+          allowedAlleles: { ...profile.allowedAlleles, [locus]: pairs },
+          alleleWeights: { ...profile.alleleWeights, [locus]: weights },
+          ...(bans && { disallowedCombinations: { [locus]: bans } }),
+        });
+        expect(givenAsWritten(weights, sharesOf(damage(profileAt(name, 'after')))[locus])).toBe(!stops);
+        const before = rowsAt('before').set(name, damage(profileAt(name, 'before')));
+        const result = await migrate(before);
+        if (stops) {
+          expect(result.message).toContain(`seed files. ${name}: ${unusableWeights}. To repair`);
+          expect(result.after).toEqual(before);
+        } else {
+          expect(result).toEqual(passed(rowsAt('after').set(name, damage(profileAt(name, 'after')))));
+        }
+      },
+    );
+
+    it('would pass every breed file: the game gives the weights of every gene as written', async () => {
+      // The rule stops a release, so it is held against all real rows, not only the six that part three judges.
+      const files = await loadBreedSourceRows();
+      expect(files.size).toBeGreaterThan(400);
+      const unusable = [...files].flatMap(([breed, { profile }]) => {
+        const shares = sharesOf(profile);
+        return Object.keys(profile.allowedAlleles)
+          .filter(locus => !givenAsWritten(profile.alleleWeights[locus] ?? {}, shares[locus]))
+          .map(locus => `${breed} ${locus}`);
+      });
+      expect(unusable).toEqual([]);
+    }, 60000);
+  });
+
   describe.each(breedNames)('%s', name => {
     it.each(damagedSections)(
       'stops on %s, names only this breed, and writes nothing',
-      async (_label, damage, fault) => {
+      async (_label, damage, fault, arabianFault = fault) => {
         const before = rowsAt('before');
         before.set(name, damage(before.get(name), ruledPlace(name)));
         const { message, after } = await migrate(before);
-        expect(message).toContain(`seed files. ${name}: ${fault}. To repair`);
+        expect(message).toContain(`seed files. ${name}: ${name === 'Arabian' ? arabianFault : fault}. To repair`);
         expect(after).toEqual(before);
       },
     );
 
-    it.each(faults)('stops on %s, names only this breed, and writes nothing', async (_label, broken, fault) => {
-      // The other five are rows the migration can put right: they must go back too.
-      const before = rowsAt('before');
-      before.set(name, broken(before.get(name)));
-      const { message, after } = await migrate(before);
-      expect(message).toContain(`seed files. ${name}: ${fault}. To repair`);
-      expect(message).toContain('syncBreedGeneticProfiles.mjs --apply --insert-missing');
-      expect(message).toContain(`--rolled-back ${partThree};`);
-      expect(after).toEqual(new Map([...before].map(([key, profile]) => [key, profile ?? null])));
-    });
+    it.each(faults)(
+      'stops on %s, names only this breed, and writes nothing',
+      async (_label, broken, fault, arabianFault = fault) => {
+        // The other five are rows the migration can put right: they must go back too.
+        const before = rowsAt('before');
+        before.set(name, broken(before.get(name)));
+        const { message, after } = await migrate(before);
+        expect(message).toContain(`seed files. ${name}: ${name === 'Arabian' ? arabianFault : fault}. To repair`);
+        expect(message).toContain('syncBreedGeneticProfiles.mjs --apply --insert-missing');
+        expect(message).toContain(`--rolled-back ${partThree};`);
+        expect(after).toEqual(new Map([...before].map(([key, profile]) => [key, profile ?? null])));
+      },
+    );
 
     it('stops when its row is absent although the breeds were loaded', async () => {
       const before = rowsAt('before').set('Abaga', {});

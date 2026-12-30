@@ -14,7 +14,8 @@
  *
  * Taken back since (Q-DESK-1301 A, 2026-12-30; it authorises the change of this contract): part three gave the Arabian frame
  * on 1 in 200 founders, from one unnamed horse in a study. New contract: no Arabian has it, until a named, registered one is
- * found. Part three still ends at its own `after`; a later migration takes the gene out, and whitePatternSeedState knows.
+ * found, and part three itself no longer gives it (Codex bbxnj-r1, round 2: between two migrations the old server could sell
+ * such a horse). A later migration takes it out where the first version of part three has run.
  */
 const dominantWhite = 'W_DominantWhite';
 const none = { pairs: ['w/w'], weights: { 'w/w': 1 } };
@@ -98,14 +99,15 @@ export const whitePatternPartTwo = {
 const noSplash = { pairs: ['n/n'], weights: { 'n/n': 1 } };
 const splashRarely = { pairs: ['n/n', 'SW1/n'], weights: { 'n/n': 0.995, 'SW1/n': 0.005 } };
 const splashOnly = { SW_SplashWhite: { before: noSplash, after: splashRarely } };
+const noFrame = { pairs: ['n/n'], weights: { 'n/n': 1 } };
 const frameRarely = {
-  before: { pairs: ['n/n'], weights: { 'n/n': 1 } },
+  before: noFrame,
   after: { pairs: ['n/n', 'O/n'], weights: { 'n/n': 0.995, 'O/n': 0.005 } },
 };
 
 export const whitePatternPartThree = {
   'American Miniature Horse': splashOnly,
-  Arabian: { O_FrameOvero: frameRarely },
+  Arabian: { O_FrameOvero: { before: noFrame, after: noFrame } },
   'Dutch Warmblood': splashOnly,
   'Gypsy horse': splashOnly,
   Oldenburger: splashOnly,
@@ -121,15 +123,10 @@ export const whitePatternPartThree = {
   },
 };
 
-/** What an owner ruling took out again after part three. */
-export const whitePatternTakenBack = { Arabian: { O_FrameOvero: frameRarely.before } };
-
 /** What a part one breed holds for one of its genes after parts one and two, where 20261228210000 checks it. */
 export const whitePatternCheckedState = (breed, locus) =>
   (whitePatternPartTwo[breed]?.[locus] ?? whitePatternContract[breed][locus]).after;
 
 /** What the seed file of a breed of any part holds today for one of its genes: the newest ruling. */
 export const whitePatternSeedState = (breed, locus) =>
-  whitePatternTakenBack[breed]?.[locus] ??
-  whitePatternPartThree[breed]?.[locus]?.after ??
-  whitePatternCheckedState(breed, locus);
+  whitePatternPartThree[breed]?.[locus]?.after ?? whitePatternCheckedState(breed, locus);
