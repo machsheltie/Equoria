@@ -249,6 +249,32 @@ describe('LeaderboardsPage: Friends', () => {
     expect(await screen.findByText('Beatrix')).toBeInTheDocument();
   });
 
+  it('keeps the invitation, and the keyboard on it, through a read that no friend change asked for', async () => {
+    let answer: Answer = none;
+    const asked = serve((url) => answer(url));
+    const user = userEvent.setup();
+    const client = renderPage('?view=friends');
+    await screen.findByText(invitation);
+    await user.click(choice('Everyone'));
+    await screen.findByText('Faraway');
+
+    let send = () => {};
+    const sent = new Promise<void>((resolve) => (send = resolve));
+    answer = async () => {
+      await sent;
+      return none();
+    };
+    const before = asked.length;
+    await user.click(choice('Friends'));
+    await waitFor(() => expect(asked).toHaveLength(before + 1));
+    const link = screen.getByRole('link', { name: 'Find a player' });
+    link.focus();
+    expect(screen.queryByText('Loading the leaderboard…')).not.toBeInTheDocument();
+    send();
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(link).toHaveFocus();
+  });
+
   it('goes to the last turn when the group no longer reaches the place asked for', async () => {
     const fifteen = Array.from({ length: 15 }, (_, i) => row(i + 1, `user-${i}`, `Friend${i + 1}`));
     serve((url) =>

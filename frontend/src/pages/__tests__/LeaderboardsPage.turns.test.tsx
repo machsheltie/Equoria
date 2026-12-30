@@ -41,12 +41,34 @@ const own = (rank: number) => ({
   ahead: rank === 1 ? null : { horseId: 499 + rank, horseName: `Horse ${rank - 1}`, difference: 1 },
 });
 
+/** Holds the next answers of one kind until `send`, so that what is shown meanwhile can be read. */
+type Hold = { sent: Promise<void>; send: () => void; fails?: boolean };
+let holds: { board?: Hold; mine?: Hold } = {};
+function hold(kind: keyof typeof holds, fails = false) {
+  let send = () => {};
+  const sent = new Promise<void>((resolve) => (send = resolve));
+  holds[kind] = { sent, send, fails };
+  return () => {
+    delete holds[kind];
+    send();
+  };
+}
+/** Waits for a held answer; a held failure ends in a server error. */
+async function held(kind: keyof typeof holds) {
+  const waiting = holds[kind];
+  await waiting?.sent;
+  return waiting?.fails
+    ? HttpResponse.json({ success: false, message: 'no list today' }, { status: 500 })
+    : null;
+}
+
 let asked: URL[] = [];
 const boardsAsked = () => asked.filter(({ pathname }) => !pathname.endsWith('/myHorses'));
 
 /** Every board holds the forty horses; `mine` are the places of the player's own. */
 function serve(mine: number[] = []) {
   asked = [];
+  holds = {};
   server.use(
     http.get(`${base}/api/v1/leaderboards/user-summary/${userId}`, () =>
       HttpResponse.json({
@@ -54,13 +76,17 @@ function serve(mine: number[] = []) {
         data: { userId, userName: 'Tester', rankings: [], bestRankings: [] },
       })
     ),
-    http.get(`${base}/api/v1/leaderboards/boards/:board`, ({ request }) => {
+    http.get(`${base}/api/v1/leaderboards/boards/:board`, async ({ request }) => {
       asked.push(new URL(request.url));
+      const failure = await held('board');
+      if (failure) return failure;
       return HttpResponse.json(turnReply(horses, { from: askedFrom(request) }));
     }),
-    http.get(`${base}/api/v1/leaderboards/boards/:board/myHorses`, ({ request }) => {
+    http.get(`${base}/api/v1/leaderboards/boards/:board/myHorses`, async ({ request }) => {
       const url = new URL(request.url);
       asked.push(url);
+      const failure = await held('mine');
+      if (failure) return failure;
       const skip = Number(url.searchParams.get('skip') ?? 0);
       return HttpResponse.json({
         success: true,
@@ -123,9 +149,12 @@ describe('LeaderboardsPage: the stand and the board', () => {
     }
     expect(places()).toEqual(span(4, 14));
 
+    const send = hold('board');
     await press('Further down the board');
     // The stand stays while the turn loads, and after it.
-    expect(within(winners).getByText('Horse 1')).toBeInTheDocument();
+    expect(await screen.findByText('Loading the leaderboard…')).toBeInTheDocument();
+    expect(within(await stand()).getByText('Horse 1')).toBeInTheDocument();
+    send();
     await row(25);
     expect(places()).toEqual(span(15, 25));
     expect(within(await stand()).getByText('Horse 1')).toBeInTheDocument();
@@ -252,6 +281,74 @@ describe('LeaderboardsPage: the player’s own horses', () => {
     expect(await ownHorse(2)).toBeInTheDocument();
     const lists = asked.filter(({ pathname }) => pathname.endsWith('/horseWins/myHorses'));
     expect(lists.map(({ searchParams }) => searchParams.get('skip'))).toEqual(['0']);
+  });
+
+  const mine = [2, 6, 9, 20, 31, 33, 35, 38];
+  const more = 'More of my horses';
+  const best = 'Back to my best';
+  const sign = (name: string) => screen.queryByRole('button', { name });
+  const enter = async (name: string) => {
+    screen.getByRole('button', { name }).focus();
+    await userEvent.setup().keyboard('{Enter}');
+  };
+  const shown = async () =>
+    within(await ownList())
+      .getAllByRole('listitem')
+      .map((line) => line.textContent?.match(/^#\d+/)?.[0]);
+
+  it('keeps the horses, the signs and the keyboard while the next three load, there and back', async () => {
+    serve(mine);
+    renderPage();
+    await ownHorse(2);
+
+    const send = hold('mine');
+    await enter(more);
+    expect(await screen.findByRole('status', { name: 'Loading your horses' })).toBeInTheDocument();
+    expect(await shown()).toEqual(['#2', '#6', '#9']);
+    expect(within(await ownList()).getByText('3 of 8')).toBeInTheDocument();
+    expect(sign(more)).toHaveFocus();
+    expect(sign(more)).toHaveAttribute('aria-disabled', 'true');
+    send();
+    await ownHorse(20);
+    expect(await shown()).toEqual(['#20', '#31', '#33']);
+    expect(sign(more)).toHaveFocus();
+    expect(sign(more)).not.toHaveAttribute('aria-disabled');
+
+    // The last turn has no way on: the keyboard goes to the way back.
+    await enter(more);
+    await ownHorse(38);
+    expect(sign(more)).toBeNull();
+    expect(sign(best)).toHaveFocus();
+
+    // Back at the best, which are known: the keyboard goes to the way on.
+    await enter(best);
+    await ownHorse(2);
+    expect(sign(best)).toBeNull();
+    expect(sign(more)).toHaveFocus();
+  });
+
+  it('keeps the horses when the next three fail, and hands the keyboard to Retry and back', async () => {
+    serve(mine);
+    renderPage();
+    await ownHorse(2);
+
+    let send = hold('mine', true);
+    await enter(more);
+    await screen.findByRole('status', { name: 'Loading your horses' });
+    send();
+    const list = within(await ownList());
+    expect(await list.findByRole('alert')).toHaveTextContent('Couldn’t load your horses.');
+    expect(await shown()).toEqual(['#2', '#6', '#9']);
+    expect(list.getByRole('button', { name: 'Retry' })).toHaveFocus();
+
+    send = hold('mine');
+    await userEvent.setup().keyboard('{Enter}');
+    await screen.findByRole('status', { name: 'Loading your horses' });
+    expect(sign(more)).toHaveFocus();
+    send();
+    await ownHorse(20);
+    expect(sign(more)).toHaveFocus();
+    expect(list.queryByRole('alert')).toBeNull();
   });
 });
 

@@ -1,6 +1,6 @@
 /**
  * "My horses in the running" (Equoria-yaagy.4; from pictures 9 and 10, the list alone).
- * Used by no page yet.
+ * Under the winners' stand of the Horses and Disciplines boards.
  */
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -125,5 +125,133 @@ describe('OwnHorses', () => {
 
     expect(screen.getByText('You have no horses yet.')).toBeInTheDocument();
     expect(screen.queryByText(/to join/)).not.toBeInTheDocument();
+  });
+
+  describe('the keyboard across turns', () => {
+    const more = 'More of my horses';
+    const best = 'Back to my best';
+    const page = (skip: number, total = 12) => ({
+      skip,
+      data: {
+        horses: three
+          .slice(0, Math.max(total - skip, 0))
+          .map((horse, i) => ({ ...horse, horseId: skip + i + 1, rank: skip + i + 1 })),
+        total,
+        notRanked: 0,
+      },
+    });
+    const loading = (skip: number) => ({ skip, data: undefined });
+    const failed = (skip: number) => ({ skip, data: undefined, isError: true });
+
+    function drawTurns(first: Partial<OwnHorsesProps>) {
+      const calls = { onHorsePress: vi.fn(), onRetry: vi.fn(), onTurn: vi.fn() };
+      const list = (props: Partial<OwnHorsesProps>) => (
+        <OwnHorses category="horse-earnings" board="earnings" {...calls} {...props} />
+      );
+      const { rerender } = render(list(first));
+      return { ...calls, redraw: (props: Partial<OwnHorsesProps>) => rerender(list(props)) };
+    }
+    const press = async (name: string) => {
+      screen.getByRole('button', { name }).focus();
+      await userEvent.setup().keyboard('{Enter}');
+    };
+    const sign = (name: string) => screen.getByRole('button', { name });
+    const places = () => rows().map((line) => line.textContent?.match(/^#\d+/)?.[0]);
+
+    it.each([
+      [more, 3, 6],
+      [best, 6, 0],
+    ])(
+      '"%s" stays, switched off, with the horses until the next are known',
+      async (name, at, to) => {
+        const { onTurn, redraw } = drawTurns(page(at));
+        const before = places();
+        const pressed = sign(name);
+        await press(name);
+        expect(onTurn).toHaveBeenCalledWith(to);
+
+        redraw(loading(to));
+        expect(pressed).toHaveFocus();
+        expect(pressed).toHaveAttribute('aria-disabled', 'true');
+        expect(places()).toEqual(before);
+        expect(screen.getByText(`${at + 1} to ${at + 3} of 12`)).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: 'Loading your horses' })).toBeInTheDocument();
+        await userEvent.setup().keyboard('{Enter}');
+        expect(onTurn).toHaveBeenCalledOnce();
+
+        redraw(page(to));
+        expect(places()[0]).toBe(`#${to + 1}`);
+        expect(sign(more)).toHaveFocus();
+        expect(sign(more)).not.toHaveAttribute('aria-disabled');
+      }
+    );
+
+    it.each([
+      [more, 3, 6],
+      [best, 6, 0],
+    ])('when "%s" fails the horses stay, and Retry gets the keyboard', async (name, at, to) => {
+      const { onRetry, redraw } = drawTurns(page(at));
+      const before = places();
+      await press(name);
+      redraw(loading(to));
+
+      redraw(failed(to));
+      expect(places()).toEqual(before);
+      expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t load your horses.');
+      expect(screen.queryByRole('button', { name: more })).toBeNull();
+      expect(sign('Retry')).toHaveFocus();
+      await userEvent.setup().keyboard('{Enter}');
+      expect(onRetry).toHaveBeenCalledOnce();
+
+      // The sign that was pressed holds it again while the horses are asked for once more.
+      redraw(loading(to));
+      expect(sign(name)).toHaveFocus();
+      redraw(page(to));
+      expect(sign(more)).toHaveFocus();
+    });
+
+    it('leaves the way back to the best open when the way on fails', async () => {
+      const { onTurn, redraw } = drawTurns(page(3));
+      redraw(failed(6));
+
+      await press(best);
+      expect(onTurn).toHaveBeenCalledWith(0);
+    });
+
+    it('hands the keyboard to the way back on arriving at the last horses', async () => {
+      const { redraw } = drawTurns(page(3, 8));
+      await press(more);
+      redraw(loading(6));
+      redraw(page(6, 8));
+
+      expect(sign(best)).toHaveFocus();
+    });
+
+    it('puts the keyboard on the title when no sign is left', async () => {
+      const { redraw } = drawTurns(page(3));
+      await press(best);
+      redraw(page(0, 2));
+
+      expect(screen.getByRole('heading', { name: 'My horses in the running' })).toHaveFocus();
+    });
+
+    it('takes no keyboard from a player who has moved on', async () => {
+      const { redraw } = drawTurns(page(6));
+      await press(best);
+      redraw(loading(0));
+      sign(best).blur();
+      redraw(page(0));
+
+      expect(document.body).toHaveFocus();
+    });
+
+    it('shows no horse of another board while that board loads', () => {
+      const { redraw } = drawTurns(page(3));
+      redraw({ ...loading(0), board: 'wins' });
+
+      expect(screen.queryByRole('list')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+      expect(screen.getByRole('status', { name: 'Loading your horses' })).toBeInTheDocument();
+    });
   });
 });
