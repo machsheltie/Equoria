@@ -190,7 +190,8 @@ describe('two things at once', () => {
       const life = await lifeOf(name, 5000);
       const { kind, player, staff } = life;
       await life.settle(sunday(1));
-      await life.act(time(1, 3, 12), async () => expect((await kind.letGo(player, staff)).status).toBe(200));
+      // Not `act`: it takes whoever is gone for one who left unpaid.
+      await atInstant(time(1, 3, 12), async () => expect((await kind.letGo(player, staff)).status).toBe(200));
       expect(await markOf(life)).toBeNull();
       await atInstant(time(1, 3, 13), async () => {
         const held = await holdLock(barrierClient, tx => tx.$executeRaw`LOCK TABLE "HallOfFameRound" IN SHARE MODE`);
