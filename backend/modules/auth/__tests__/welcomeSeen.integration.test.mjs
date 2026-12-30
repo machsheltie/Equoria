@@ -116,4 +116,17 @@ describe('welcome note flag (User.settings.welcomeSeen)', () => {
     expect(after.settings.lastWeeklyClaimDate).toBe('2026-10-19T00:00:00.000Z');
     expect(after.settings.inventory).toEqual(before.settings.inventory);
   });
+
+  it('says how far she is with the tour, which another tab may have ended', async () => {
+    const { settings } = await prisma.user.findUnique({ where: { id: userId }, select: { settings: true } });
+    await prisma.user.update({
+      where: { id: userId },
+      data: { settings: { ...settings, onboardingStep: 4, completedOnboarding: true } },
+    });
+
+    const res = await postWelcomeSeen();
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ welcomeSeen: true, completedOnboarding: true, onboardingStep: 4 });
+  });
 });
