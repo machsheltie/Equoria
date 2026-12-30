@@ -61,9 +61,11 @@ function pressRecord(shownNow: () => string) {
     presses = presses.filter((press) => press !== gone);
   };
   const begin = (by: Press['by'], kind: string, isFirst: boolean) => {
-    // The first finger on the glass says that every finger before it has been lifted.
+    // The first finger on the glass says that every finger before it has been lifted. The
+    // mouse clicks the moment it is lifted, so its press before this one is over in any case.
     const isOver = (press: Press) =>
       !mayClick(press) ||
+      (by === 'mouse' && press.by === 'mouse') ||
       (press.liftedAt === undefined && (press.by === by || (isFirst && press.kind === kind)));
     presses = [...presses.filter((press) => !isOver(press)), { by, kind, terms: shownNow() }];
   };

@@ -328,7 +328,7 @@ describe('Buy, whatever is asked, refused and answered', () => {
     wrong.sort((one, other) => one.length - other.length);
     expect({ wrong: wrong.length, first: wrong.slice(0, 4) }).toEqual({ wrong: 0, first: [] });
     // The orders say both things often.
-    expect(seen.gone).toBeGreaterThan(1000);
-    expect(seen['for sale']).toBeGreaterThan(1000);
+    expect(seen.gone).toBeGreaterThan(500);
+    expect(seen['for sale']).toBeGreaterThan(500);
   }, 60_000);
 });

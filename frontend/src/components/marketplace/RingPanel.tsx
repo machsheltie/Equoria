@@ -8,7 +8,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } 
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
-import { noteRefusal, noteRowGiven, useSaleNews } from '@/hooks/api/saleNews';
+import { noteRefusal, noteRowGiven, takesBuyAway, useSaleNews } from '@/hooks/api/saleNews';
 import { isBuying } from '@/hooks/api/useLeftPurchase';
 import { useBuyAtShownPrice, useReadHorseNow } from '@/hooks/api/useMarketplace';
 import { useFreshPress } from '@/hooks/useFreshPress';
@@ -290,7 +290,7 @@ function BuyButton({ horse, listedPrice, isReading, onBought }: BuyButtonProps) 
         {label}
       </button>
       <div id={wordsId}>
-        {buy.isError && (
+        {buy.isError && !takesBuyAway(buy.error) && (
           <p className="ring-panel__trouble" role="alert">
             {actionMessageFor(buy.error, buyHorseRefused, buyHorseRefusalCodes)}
           </p>

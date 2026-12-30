@@ -58,6 +58,12 @@ function saidBy({ code, statusCode }: ApiError): Said {
   return code === 'notForSale' || statusCode === 404 ? { sale: null } : {};
 }
 
+/**
+ * Whether the refusal takes the Buy button away. The page then says why, where Buy stood; the
+ * button, which can be drawn once more before it goes, must not say it too.
+ */
+export const takesBuyAway = (error: unknown) => saidBy(error as ApiError).sale === null;
+
 export const noteRefusal = (
   client: QueryClient,
   horseId: number,

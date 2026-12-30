@@ -94,6 +94,8 @@ class Play {
         ({ by, price, liftedAt }) =>
           by !== 'key' &&
           price !== this.price &&
+          // The mouse clicks as it is lifted: its press before this one is over.
+          !(by === 'mouse' && press.by === 'mouse') &&
           (!this.isNamed || kinds[by] === kinds[press.by as Pointer]) &&
           (liftedAt === undefined || now - liftedAt < 500)
       );
