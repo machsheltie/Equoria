@@ -34,6 +34,10 @@
  * parents' breeding values; its own words condition its own draw, never a
  * parent's. With no words given (after the cutover) the draw is free.
  *
+ * Words are rolled without the horse's splash genes, so splash is left out of
+ * the fit and its white comes off the horse's own part: it passes on what a
+ * twin without splash passes on (Equoria-nh9na).
+ *
  * The masks are generated once and never redrawn: nothing here rewrites a
  * stored development block, and words are always read from it.
  *
@@ -46,7 +50,7 @@
  * ('parentOrdinaryWhiteStoodIn'), so no line waits forever.
  *
  * With words, a seed whose intervals hold no probability (a word reached at a
- * single scan point) is a failed attempt and the next seed is tried; up to
+ * single scan point) or whose fit cannot be saved is a failed attempt; up to
  * 64 seeds are tried before 'liveMarkingsUnreachable'.
  *
  * Pure: no database access.
@@ -76,8 +80,10 @@ import {
   ordinaryWhitePriorMeans,
   parentAverageOrdinaryWhite,
   realizedOrdinaryWhiteLiabilities,
+  saveWhiteLeftOutOfFit,
 } from './appearanceMarkingModel.mjs';
 import { mendelianSamplingScale } from './appearancePigmentModel.mjs';
+import { splashMarkingStrength } from './splashMarkingStrength.mjs';
 
 // The stored development block's shape is the geometry's (kept here for its importers).
 export { developmentBlockProblems };
@@ -97,6 +103,8 @@ const blockKeys = [
 ];
 const maxSeedAttempts = 64;
 const maxConditionedAttempts = 8;
+/** White genes (covariate ids) today's marking roll does not count; it does count W20. */
+const genesMarksWereRolledWithout = Object.freeze(['splashWhite']);
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -177,20 +185,41 @@ function conditionedDrawOrNull(input) {
   }
 }
 
+/** Whether every value of a fit can be saved. */
+const isWithinLimits = values =>
+  Object.values(values).every(part => Object.values(part).every(isLatentOrdinaryWhiteValue));
+
 /**
  * The block and development for a prior. With words, each seed is tried until
  * every word is reachable, and the draw is conditioned on the words; without,
- * the first seed and a free draw are used.
+ * the first seed and a free draw are used. Only with words: `keptBreedingValues`
+ * stay as they are and just the horse's own part is fitted; `leftOutOfFit` names
+ * the white genes the words do not know (an empty list: they know them all).
  */
-function realize({ prior, words, facts, nextSeed, rng, provenance }) {
+function realize({
+  prior,
+  words,
+  colorGenotype,
+  keptBreedingValues,
+  leftOutOfFit = genesMarksWereRolledWithout,
+  nextSeed,
+  rng,
+  provenance,
+}) {
+  const genes = {
+    facts: ordinaryWhitePatternFacts(colorGenotype),
+    splashStrength: splashMarkingStrength(colorGenotype?.SW_SplashWhite),
+  };
+  const { centre, scale } = keptBreedingValues ? { centre: keptBreedingValues, scale: 0 } : prior;
   const attempts = words === null ? 1 : maxSeedAttempts;
   for (let attempt = 0; attempt < attempts; attempt++) {
     const seed = nextSeed();
-    const patternShifts = ordinaryWhitePatternShifts({ seed, facts });
+    const wholeShifts = ordinaryWhitePatternShifts({ seed, ...genes });
     if (words === null) {
-      const drawn = prior.freeDraw();
-      return finish(seed, { ...drawn, patternShifts }, provenance);
+      const values = { ...prior.freeDraw(), patternShifts: wholeShifts };
+      return finish(seed, values, values, provenance);
     }
+    const patternShifts = ordinaryWhitePatternShifts({ seed, ...genes, leftOut: leftOutOfFit });
     const intervals = {};
     for (const region of ordinaryWhiteRegions) {
       intervals[region] = liabilityIntervalsForLiveWord({
@@ -203,18 +232,15 @@ function realize({ prior, words, facts, nextSeed, rng, provenance }) {
       continue;
     }
     for (let draw = 0; draw < maxConditionedAttempts; draw++) {
-      const drawn = conditionedDrawOrNull({
-        centre: prior.centre,
-        scale: prior.scale,
-        intervals,
-        rng,
-      });
-      if (drawn === null) {
-        // This seed's intervals hold no probability (a word reached at a
-        // single scan point): a failed attempt, so the next seed is tried.
+      const drawn = conditionedDrawOrNull({ centre, scale, intervals, rng });
+      const fitted = { ...drawn, patternShifts };
+      if (drawn === null || !isWithinLimits(fitted)) {
+        // A failed attempt (no probability, or a value that could not be saved), so the next
+        // seed is tried. Checked before white is moved: a twin without the genes fails too.
         break;
       }
-      const result = finish(seed, { ...drawn, patternShifts }, provenance);
+      const saved = saveWhiteLeftOutOfFit(fitted, wholeShifts);
+      const result = finish(seed, fitted, saved, provenance);
       if (readsAs(result.development.ordinaryWhiteMasks, words)) {
         return result;
       }
@@ -223,14 +249,13 @@ function realize({ prior, words, facts, nextSeed, rng, provenance }) {
   return quarantined(provenance.kind, [{ code: 'liveMarkingsUnreachable' }]);
 }
 
-function finish(seed, values, provenance) {
+/** The masks come from the `drawn` values, the block keeps the `saved` ones. */
+function finish(seed, drawn, saved, provenance) {
   return {
     ordinaryWhite: {
       ordinaryWhiteModelVersion,
       status: 'current',
-      breedingValues: values.breedingValues,
-      residuals: values.residuals,
-      patternShifts: values.patternShifts,
+      ...saved,
       provenance,
       problems: [],
     },
@@ -239,7 +264,7 @@ function finish(seed, values, provenance) {
       seed,
       ordinaryWhiteMasks: developOrdinaryWhiteMasks({
         seed,
-        liabilities: realizedOrdinaryWhiteLiabilities(values),
+        liabilities: realizedOrdinaryWhiteLiabilities(drawn),
       }),
     },
   };
@@ -269,7 +294,7 @@ export function buildFoundationOrdinaryWhite({ markingBias, colorGenotype, liveM
     return realize({
       prior: { centre: means, scale: 1, freeDraw: () => drawFoundationOrdinaryWhite(means, rng) },
       words: read.words,
-      facts: ordinaryWhitePatternFacts(colorGenotype),
+      colorGenotype,
       nextSeed: () => newDevelopmentSeed(rng),
       rng,
       provenance: {
@@ -288,6 +313,8 @@ function inherited({
   damBlock,
   colorGenotype,
   liveMarkings,
+  keptBreedingValues,
+  leftOutOfFit,
   rng,
   relatedness,
   nextSeed,
@@ -336,7 +363,9 @@ function inherited({
         freeDraw: () => drawInheritedOrdinaryWhite(sireValues, damValues, rng, relatedness),
       },
       words: read.words,
-      facts: ordinaryWhitePatternFacts(colorGenotype),
+      colorGenotype,
+      keptBreedingValues,
+      leftOutOfFit,
       nextSeed,
       rng,
       provenance: {
@@ -367,9 +396,11 @@ function neverCurrent(parentRead) {
 /**
  * A foal: its parents' breeding values only (never their masks, residuals or
  * words), Mendelian sampling reduced for inbred parents, its own seed and
- * (before the cutover) its own live words.
+ * (before the cutover) its own live words. `keptBreedingValues` and
+ * `leftOutOfFit` are for a second build with words, see realize.
  *
  * @param {{ sireBlock: unknown, damBlock: unknown, colorGenotype?: unknown, liveMarkings?: unknown,
+ *   keptBreedingValues?: Object<string, number>, leftOutOfFit?: string[],
  *   rng: () => number, relatedness?: { sireInbreeding?: number, damInbreeding?: number } }} input
  * @returns {{ ordinaryWhite: object, development: object|null }} never throws
  */
@@ -426,7 +457,7 @@ export function buildLegacySeedOrdinaryWhite({ horseId, markingBias, colorGenoty
     return realize({
       prior: { centre: means, scale: 1, freeDraw: () => drawFoundationOrdinaryWhite(means, rng) },
       words: read.words,
-      facts: ordinaryWhitePatternFacts(colorGenotype),
+      colorGenotype,
       nextSeed,
       rng,
       provenance: {

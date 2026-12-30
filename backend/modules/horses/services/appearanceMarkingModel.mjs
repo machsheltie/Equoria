@@ -21,7 +21,8 @@
  *   - Known white-pattern genes shift the regional liabilities of the horse
  *     that carries them (phenotype only, never a breeding value), each by an
  *     effect drawn once from its permanent developmental seed: variable
- *     expressivity, not fixed point bonuses (spec §7.1).
+ *     expressivity, not fixed point bonuses (spec §7.1). Splash is multiplied
+ *     by the strength of the horse's own variants (splashMarkingStrength.mjs).
  *   - Breed priors come from the breed's own marking data (markingBias: the
  *     share of unmarked faces, the chance a leg is marked), so a breed's
  *     founders look like its horses do today.
@@ -439,14 +440,22 @@ export function ordinaryWhitePatternFacts(colorGenotype) {
 /**
  * The liability shift of each region from the horse's white-pattern genes:
  * every effect is drawn from the developmental seed whether or not the gene
- * is carried, so the draws never shift with the genotype.
+ * is carried, so the draws never shift with the genotype. The sum of all genes
+ * is cut at the limit of a saved value; such a region is white either way.
  *
- * @param {{ seed: string, facts: object, covariates?: object[] }} input
+ * `splashStrength` multiplies the drawn splash effect (Equoria-nh9na);
+ * `leftOut` names covariates that do not count in this sum (their effects are
+ * still drawn).
+ *
+ * @param {{ seed: string, facts: object, splashStrength?: { face: number, legs: number },
+ *   leftOut?: string[], covariates?: object[] }} input
  * @returns {Object<string, number>}
  */
 export function ordinaryWhitePatternShifts({
   seed,
   facts,
+  splashStrength = { face: 1, legs: 1 },
+  leftOut = [],
   covariates = ordinaryWhitePatternCovariates,
 }) {
   const rng = seededDevelopmentRandom(seed, 'patternExpressivity');
@@ -454,15 +463,50 @@ export function ordinaryWhitePatternShifts({
   for (const covariate of covariates) {
     const fact = facts?.[covariate.fact];
     const dose = typeof fact === 'number' ? fact : fact === true ? 1 : 0;
+    const counts = covariate.enabledByDefault === true && !leftOut.includes(covariate.id);
     for (const region of ordinaryWhiteRegions) {
-      const effect = region === 'face' ? covariate.face : covariate.legs;
+      const part = region === 'face' ? 'face' : 'legs';
+      const effect = covariate[part];
+      const strength = covariate.id === 'splashWhite' ? splashStrength[part] : 1;
       const z = standardNormalDraw(rng);
-      if (covariate.enabledByDefault === true && dose > 0) {
-        shifts[region] += dose * Math.max(0, effect.meanShift + effect.sd * z);
+      if (counts && dose > 0) {
+        shifts[region] += dose * strength * Math.max(0, effect.meanShift + effect.sd * z);
       }
     }
   }
-  return byRegion(ordinaryWhiteRegions.map(region => shifts[region]));
+  return byRegion(ordinaryWhiteRegions.map(region => Math.min(latentBound, shifts[region])));
+}
+
+/**
+ * What a horse fitted to its marks saves when some of its white genes were left
+ * out of the fit, because the marks were rolled without them (Equoria-nh9na):
+ * their white comes off its own part (never inherited), so its breeding values
+ * stay those of a twin without the genes. No more comes off than keeps the own
+ * part inside the limit, and what stays on is not saved as gene white either,
+ * so the parts still add up to the fit's sum. Draw the masks from the fit
+ * itself: added up again, the saved parts can differ in the last digit.
+ *
+ * @param {{ breedingValues: object, residuals: object, patternShifts: object }} fitted
+ * @param {Object<string, number>} wholePatternShifts - the shifts of every gene it carries
+ * @returns {{ breedingValues: object, residuals: object, patternShifts: object }}
+ */
+export function saveWhiteLeftOutOfFit(
+  { breedingValues, residuals, patternShifts },
+  wholePatternShifts,
+) {
+  const moved = ordinaryWhiteRegions.map(region =>
+    Math.max(
+      0,
+      Math.min(wholePatternShifts[region] - patternShifts[region], residuals[region] + latentBound),
+    ),
+  );
+  return {
+    breedingValues,
+    residuals: byRegion(ordinaryWhiteRegions.map((region, i) => residuals[region] - moved[i])),
+    patternShifts: byRegion(
+      ordinaryWhiteRegions.map((region, i) => patternShifts[region] + moved[i]),
+    ),
+  };
 }
 
 /** Whether a stored latent value is usable. */

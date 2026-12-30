@@ -14,7 +14,8 @@
  * The hidden white knows no breed limits, so a foal's words are then held to the marks its
  * breed has (Q-DESK-1143 A, see reachableWords), to its breed's white legs and to the face
  * white its sex may have (Q-DESK-964 A). When that changes a word, the hidden white is
- * built again for the limited words.
+ * built again for the limited words. Every such build keeps the inherited part of the first,
+ * free one, so a breed's limits never touch what a foal passes on (Equoria-nh9na).
  *
  * When a foal's hidden white cannot be built (a parent has none yet, or the second build
  * fails), the foal shows today's inherited face and legs under the same limits. After a
@@ -203,7 +204,7 @@ export function foalBirthMarkings({
   };
   const live = limit(rolled);
 
-  const build = liveMarkings =>
+  const build = (liveMarkings, options) =>
     buildInheritedOrdinaryWhite({
       sireBlock: sire.ordinaryWhite,
       damBlock: dam.ordinaryWhite,
@@ -211,6 +212,7 @@ export function foalBirthMarkings({
       liveMarkings,
       rng: hiddenRng,
       relatedness,
+      ...options,
     });
 
   const free = build();
@@ -219,10 +221,14 @@ export function foalBirthMarkings({
   }
   const drawn = wordsOf(free.development);
   const limited = limit(drawn);
-  const white = sameWords(drawn, limited) ? free : build(limited);
+  const { breedingValues: keptBreedingValues } = free.ordinaryWhite;
+  // These words were drawn with every white gene the foal has, so none is left out of the fit.
+  const white = sameWords(drawn, limited)
+    ? free
+    : build(limited, { keptBreedingValues, leftOutOfFit: [] });
   if (white.ordinaryWhite.status === 'current') {
     return { markings: { ...live, ...limited }, ...white };
   }
   // One more try, for the live words it shows now; a block that fails again says so.
-  return { markings: live, ...build(live) };
+  return { markings: live, ...build(live, { keptBreedingValues }) };
 }
