@@ -483,6 +483,26 @@ describe('Buy on another player’s horse page', () => {
     await waitFor(() => expect(anyBuy()).not.toBeInTheDocument());
   });
 
+  it('a press begun on “Buying…”, which names no price, buys nothing', async () => {
+    open();
+    const button = await buyButton();
+    canPay = false;
+    const release = hold('buy');
+    fireEvent.click(button);
+    const busy = await screen.findByRole('button', { name: 'Buying…' });
+    fireEvent.pointerDown(busy);
+    release();
+    const again = await buyButton();
+    await waitFor(() => expect(again).toBeEnabled());
+    fireEvent.pointerUp(again);
+    fireEvent.click(again, { detail: 1 });
+    await sends();
+    expect(sent).toHaveLength(1);
+
+    fireEvent.click(again);
+    await waitFor(() => expect(sent).toHaveLength(2));
+  });
+
   it('two presses before the page is drawn again send one purchase', async () => {
     open();
     const button = await buyButton();

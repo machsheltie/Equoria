@@ -29,9 +29,8 @@ const Buy: React.FC<{ price: number; bought: number[] }> = ({ price, bought }) =
 
 type Pointer = 'mouse' | 'finger' | 'other finger' | 'pen';
 const kinds = { mouse: 'mouse', finger: 'touch', 'other finger': 'touch', pen: 'pen' };
-const ids = { mouse: 1, finger: 2, 'other finger': 3, pen: 9 };
 /** A press as it really is. `liftedAt` is Infinity when the page was never told of the lift. */
-type Press = { by: Pointer | 'key'; price: number; liftedAt?: number };
+type Press = { by: Pointer | 'key'; price: number; id?: number; liftedAt?: number };
 /** What a click names: its own pointer, the mouse also for a tap, or nothing. */
 type Names = 'its pointer' | 'the mouse' | 'nothing';
 
@@ -44,6 +43,8 @@ class Play {
   /** Lifted, with the click still to come. */
   late: Press | undefined;
   hasRightButtonToo = false;
+  /** The mouse is 1. Each touch of a finger or a pen has a number of its own. */
+  lastId = 1;
   said: string[] = [];
   wrong: string | undefined;
   mustBuy = 0;
@@ -61,8 +62,9 @@ class Play {
     this.presses = this.presses.filter((press) => press.by !== by || press.liftedAt !== Infinity);
     const isFinger = kinds[by] === 'touch';
     const isPrimary = !isFinger || !(this.held('finger') || this.held('other finger'));
-    this.presses.push({ by, price: this.price });
-    const pointer = { pointerId: ids[by], pointerType: kinds[by], isPrimary, button };
+    const id = by === 'mouse' ? 1 : (this.lastId += 1);
+    this.presses.push({ by, price: this.price, id });
+    const pointer = { pointerId: id, pointerType: kinds[by], isPrimary, button };
     // With the right button down already, the left one comes as a move.
     const isSecond = by === 'mouse' && button === 0 && this.hasRightButtonToo;
     if (isSecond) fireEvent.pointerMove(this.button, { ...pointer, buttons: 3 });
@@ -72,7 +74,7 @@ class Play {
   lift(by: Pointer, at: Element = this.button, button = 0) {
     const press = this.held(by)!;
     press.liftedAt = performance.now();
-    fireEvent.pointerUp(at, { pointerId: ids[by], pointerType: kinds[by], button });
+    fireEvent.pointerUp(at, { pointerId: press.id, pointerType: kinds[by], button });
     return press;
   }
   /** The click that ends a pointer's `press`. */
@@ -84,7 +86,7 @@ class Play {
     const named =
       this.names === 'the mouse'
         ? { pointerId: 1, pointerType: 'mouse' }
-        : { pointerId: ids[press.by as Pointer], pointerType: kind };
+        : { pointerId: press.id, pointerType: kind };
     const click =
       this.names === 'nothing'
         ? new MouseEvent('click', more)
@@ -146,7 +148,6 @@ const step = (name: string, run: Step['run'], can: Step['can'] = () => true): St
 
 function stepsOf(by: Pointer) {
   const isHeld = (play: Play) => !!play.held(by) && !(by === 'mouse' && play.hasRightButtonToo);
-  const pointer = { pointerId: ids[by], pointerType: kinds[by] };
   return {
     down: step(
       `${by} down`,
@@ -173,7 +174,7 @@ function stepsOf(by: Pointer) {
       (play) => {
         const press = play.held(by);
         play.presses = play.presses.filter((each) => each !== press);
-        fireEvent.pointerCancel(play.button, pointer);
+        fireEvent.pointerCancel(play.button, { pointerId: press!.id, pointerType: kinds[by] });
       },
       isHeld
     ),

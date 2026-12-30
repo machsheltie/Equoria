@@ -107,9 +107,8 @@ test('gt5pt: the mare list, a double click and a refusal buy nothing nobody mean
   expect(purchases.map(({ price }) => price)).toEqual([3250, 3600]);
 });
 
-test('gt5pt: a press held while the price changes buys nothing, whatever else is pressed', async ({
-  page,
-}) => {
+/** The horse's page with Buy in view, and a seller who can change the price. */
+async function openForSale(page: Page) {
   const horse = { ...visited, forSale: true, salePrice: 3250 };
   const purchases: { price: number }[] = [];
   await horsePageApp(
@@ -179,6 +178,13 @@ test('gt5pt: a press held while the price changes buys nothing, whatever else is
     await readTheTerms();
   }
   await readTheTerms();
+  return { buy, spot, prices, sentAfterAWhile, clicks, newPrice };
+}
+
+test('gt5pt: a press held while the price changes buys nothing, whatever else is pressed', async ({
+  page,
+}) => {
+  const { buy, spot, prices, sentAfterAWhile, clicks, newPrice } = await openForSale(page);
 
   // The mouse held down, another key pressed, the mouse let go.
   await page.mouse.move(spot.x, spot.y);
@@ -233,4 +239,51 @@ test('gt5pt: a press held while the price changes buys nothing, whatever else is
   await page.mouse.up();
   await page.mouse.click(spot.x, spot.y);
   await expect.poll(prices).toEqual([3250, 3600, 3700, 3800, 3900, 3900, 4000]);
+});
+
+test.describe('where there are fingers too', () => {
+  test.use({ hasTouch: true });
+
+  test('gt5pt: a finger, and a left press made while the right button is down', async ({
+    page,
+  }) => {
+    const { spot, prices, sentAfterAWhile, clicks, newPrice } = await openForSale(page);
+    const session = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = spot.x) =>
+      session.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y: spot.y }],
+      });
+
+    // A finger held on Buy over the new price. The browser still makes its click.
+    await touch('touchStart');
+    await newPrice(3600);
+    const beforeLift = await clicks();
+    await touch('touchEnd');
+    await expect.poll(clicks).toBe(beforeLift + 1);
+    expect(await sentAfterAWhile()).toEqual([3250]);
+
+    // A finger that slides away from Buy, and then the right button first.
+    await touch('touchStart');
+    for (let by = 20; by <= 200; by += 20) await touch('touchMove', spot.x - by);
+    await touch('touchEnd');
+    await page.mouse.move(5, 5);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(spot.x, spot.y);
+    await page.mouse.down();
+    await newPrice(3700);
+    const beforeRelease = await clicks();
+    await page.mouse.up();
+    expect(await clicks()).toBe(beforeRelease + 1);
+    expect(await sentAfterAWhile()).toEqual([3250, 3600]);
+
+    // The same press made at the price that stands buys, and so does a tap.
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect.poll(prices).toEqual([3250, 3600, 3700]);
+    await page.mouse.up({ button: 'right' });
+    await newPrice(3800);
+    await page.touchscreen.tap(spot.x, spot.y);
+    await expect.poll(prices).toEqual([3250, 3600, 3700, 3700, 3800]);
+  });
 });
