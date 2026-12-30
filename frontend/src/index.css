@@ -162,6 +162,11 @@
     color: var(--text-gold);
   }
 
+  /* A thread title may be 200 letters with no space: it breaks inside its row (Equoria-mko1d). */
+  .activity-item p {
+    overflow-wrap: anywhere;
+  }
+
   .fantasy-body {
     font-family: var(--font-body);
     font-weight: 400;

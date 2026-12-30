@@ -165,7 +165,10 @@ export const getUserActivity = async (req, res, next) => {
     });
 
     // Map to activity format expected by frontend
-    const sentences = await activitySentences(xpEvents.map(event => event.reason));
+    const sentences = await activitySentences(
+      userId,
+      xpEvents.map(event => event.reason),
+    );
     const activities = xpEvents.map((event, index) => ({
       id: event.id,
       userId: event.userId,
@@ -226,6 +229,7 @@ export const getCommunityActivity = async (req, res, next) => {
       take: 5,
       include: {
         entrant: { select: { username: true } },
+        show: { select: { name: true } },
         horse: { select: { name: true, user: { select: { username: true } } } },
       },
     });
@@ -246,14 +250,19 @@ export const getCommunityActivity = async (req, res, next) => {
         timestamp: c.createdAt,
         metadata: { clubId: c.id, type: c.type },
       })),
-      ...wins.map(w => ({
-        id: `win-${w.id}`,
-        type: 'competitionWin',
+      ...wins.map(w => {
+        // The show's name as it is now: a steward may have renamed it since it ran.
+        const showName = w.show?.name ?? w.showName;
         // A show named "The ..." is not given a second "the" (Equoria-mko1d).
-        description: `${(w.entrantUserId ? w.entrant?.username : w.horse.user?.username) || 'Someone'}'s horse ${w.horse.name} won ${/^the\s/i.test(w.showName) ? '' : 'the '}${w.showName}!`,
-        timestamp: w.runDate,
-        metadata: { horseId: w.horseId, score: w.score },
-      })),
+        const article = /^the\s/i.test(showName) ? '' : 'the ';
+        return {
+          id: `win-${w.id}`,
+          type: 'competitionWin',
+          description: `${(w.entrantUserId ? w.entrant?.username : w.horse.user?.username) || 'Someone'}'s horse ${w.horse.name} won ${article}${showName}!`,
+          timestamp: w.runDate,
+          metadata: { horseId: w.horseId, score: w.score },
+        };
+      }),
     ].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
     res.json({
