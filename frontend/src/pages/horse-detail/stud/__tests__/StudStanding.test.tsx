@@ -187,6 +187,88 @@ describe('StudStanding', () => {
     expect(fee).toHaveValue(300);
   });
 
+  /** Answers each stud listing with `answer`, and keeps what was sent. */
+  function answerListing(answer: { status?: number; body: object }) {
+    const sent: { search: string; body: unknown }[] = [];
+    server.use(
+      http.post(listingUrl, async ({ request }) => {
+        sent.push({ search: new URL(request.url).search, body: await request.json() });
+        return HttpResponse.json(answer.body, { status: answer.status ?? 200 });
+      })
+    );
+    return sent;
+  }
+  async function saveFee(user: ReturnType<typeof userEvent.setup>, text: string) {
+    const fee = screen.getByLabelText('Stud fee (EQ)');
+    await user.clear(fee);
+    await user.type(fee, text);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+  }
+
+  it('aqxv4.6: a new fee on an old page keeps the mode he has now, and says which', async () => {
+    const sent = answerListing({
+      body: { success: true, data: { studStatus: 'At Private Stud', studFee: 700 } },
+    });
+    const user = userEvent.setup();
+    renderStanding({ studStatus: 'At Public Stud', studFee: 500 });
+    await saveFee(user, '700');
+    expect(
+      await screen.findByText('Thunder Orchard stands at Private Stud for 700 EQ.')
+    ).toBeInTheDocument();
+    expect(sent).toEqual([{ search: '?feeOnly=true', body: { studFee: 700 } }]);
+    // The words are about what was saved, not about the next fee.
+    await user.type(screen.getByLabelText('Stud fee (EQ)'), '5');
+    expect(screen.getByText(/stands at Private Stud for 700 EQ/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['Not at Stud', '?newListing=true', 'alreadyAtStud', /was not saved.*is already at stud\.$/],
+    ['At Public Stud', '?feeOnly=true', 'notAtStud', /was not saved.*is no longer at stud\.$/],
+  ])(
+    'aqxv4.6: an old page that says "%s" changes nothing, says so and reads him again',
+    async (studStatus, search, code, words) => {
+      const sent = answerListing({ status: 409, body: { success: false, code, message: 'RAW' } });
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      client.setQueryData(['horses', 5], { id: 5 });
+      const user = userEvent.setup();
+      renderStanding({ studStatus, studFee: 500 }, client);
+      await user.click(screen.getByRole('radio', { name: 'Public Stud' }));
+      await saveFee(user, '700');
+      expect(await screen.findByText(words)).toBeInTheDocument();
+      expect(sent.map((each) => each.search)).toEqual([search]);
+      expect(client.getQueryState(['horses', 5])?.isInvalidated).toBe(true);
+    }
+  );
+
+  it('aqxv4.6: a choice made over an older standing does not outlive it', async () => {
+    const sent = answerListing({
+      body: { success: true, data: { studStatus: 'At Private Stud', studFee: 700 } },
+    });
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const page = (studStatus: string) => (
+      <QueryClientProvider client={client}>
+        <StudStanding
+          horseId={5}
+          horseName="Thunder Orchard"
+          ageYears={6}
+          studStatus={studStatus}
+          studFee={500}
+        />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(page('Not at Stud'));
+    await user.click(screen.getByRole('radio', { name: 'Public Stud' }));
+    rerender(page('At Private Stud'));
+    expect(screen.getByRole('radio', { name: 'Private Stud' })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    );
+    await saveFee(user, '700');
+    await screen.findByText(/stands at Private Stud/);
+    expect(sent).toEqual([{ search: '?feeOnly=true', body: { studFee: 700 } }]);
+  });
+
   it('e7tgc.9: taking him off stud refreshes the Marketplace search, so he leaves the stud list', async () => {
     server.use(
       http.delete(listingUrl, () =>

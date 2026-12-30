@@ -187,6 +187,63 @@ describe('the mare list of BreedToStallion', () => {
     expect(sent).toEqual([{ path: 'bookings', body: { damId: 11, expectedStudFee: 700 } }]);
   });
 
+  // The mousedown of a finger or a pencil comes only when it is lifted.
+  it.each(['touch', 'pen'])(
+    'aqxv4.6: a fee that comes during one %s on the list is not agreed to when it ends',
+    async (pointerType) => {
+      const sent = answerStud();
+      const { list, pick, termsBecome } = await openMares();
+      const pressOn = (between = () => {}) => {
+        fireEvent.pointerDown(list, { pointerType });
+        between();
+        fireEvent.mouseDown(list);
+        act(() => list.focus());
+      };
+      pressOn(() => termsBecome({ fee: 700 }));
+      pick('11', true);
+      expect(await screen.findByRole('alert')).toHaveTextContent(/Nothing was sent.*700 EQ/);
+      await pause(60);
+      expect(sent).toEqual([]);
+
+      pressOn();
+      pick('11', true);
+      await screen.findByText(/Open Wren/);
+      expect(sent).toEqual([{ path: 'bookings', body: { damId: 11, expectedStudFee: 700 } }]);
+    }
+  );
+
+  it('aqxv4.6: a mouse after a finger that chose nothing agrees to the terms shown then', async () => {
+    const sent = answerStud();
+    const { list, pick, termsBecome } = await openMares();
+    // Moved on to scroll the page: no mousedown comes.
+    fireEvent.pointerDown(list, { pointerType: 'touch' });
+    fireEvent.pointerDown(list, { pointerType: 'mouse' });
+    termsBecome({ fee: 700 });
+    openOnMac(list);
+    pick('11', true);
+    await screen.findByText(/Open Wren/);
+    expect(sent).toEqual([{ path: 'bookings', body: { damId: 11, expectedStudFee: 700 } }]);
+  });
+
+  it.each([
+    ['private', 'public', 'Sending your request…', 'Your request for Wren is with Alder Hollow.'],
+    ['public', 'private', 'Breeding…', /^Wren is in foal to Moonrise Sonata/],
+  ] as const)(
+    'aqxv4.6: what was sent to a %s stallion is told as that, also when he is %s by then',
+    async (first, then, waiting, words) => {
+      answerStud();
+      const { pick, termsBecome } = await openMares({ kind: first });
+      pick('11');
+      expect(await screen.findByText(waiting)).toBeInTheDocument();
+      termsBecome({ kind: then, fee: 700 });
+      expect(screen.getByText(waiting)).toBeInTheDocument();
+      expect(await screen.findByText(words)).toBeInTheDocument();
+      termsBecome({ kind: first });
+      termsBecome({ kind: then, ownerName: 'Clove Creek' });
+      expect(screen.getByText(words)).toBeInTheDocument();
+    }
+  );
+
   // Firefox sends a mousedown on the chosen line itself, just before the change.
   it('aqxv4.6: the mousedown Firefox sends on the chosen mare agrees to no new fee', async () => {
     const sent = answerStud();

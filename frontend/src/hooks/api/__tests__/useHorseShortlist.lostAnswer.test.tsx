@@ -3,7 +3,7 @@
  * what is true. The real hook and API client; only the network is answered here.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -36,12 +36,16 @@ function Star() {
 
 /** The server keeps the star when `isMade`, and its answer never arrives. */
 async function openStar(isMade: boolean, isStarred = false) {
-  const held = { isStarred, isDown: false, isMade };
+  const held = { isStarred, isDown: false, isMade, downStatus: 0 };
   answerSearch(() => ({
     horses: [saleHorse({ name: 'Elegant Beauty', isShortlisted: held.isStarred })],
   }));
   const search = http.get('*/api/v1/marketplace/search', () =>
-    held.isDown ? HttpResponse.error() : undefined
+    held.isDown
+      ? held.downStatus
+        ? HttpResponse.json({ success: false }, { status: held.downStatus })
+        : HttpResponse.error()
+      : undefined
   );
   const sent: string[] = [];
   const answer = ({ request }: { request: Request }) => {
@@ -97,6 +101,95 @@ describe('a star whose answer was lost', () => {
       )
     ).toBeInTheDocument();
     expect(screen.queryByText(/was not added/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();
+  });
+
+  const notKnown =
+    'No answer came back, so it is not known yet whether Elegant Beauty is on your shortlist. Press the star again to be sure.';
+  const presses = [
+    ['Add', false],
+    ['Remove', true],
+  ] as const;
+
+  it.each(presses.flatMap((each) => [429, 500, 404].map((status) => [...each, status] as const)))(
+    'is not called refused when only the check was: %s (starred before: %s), %s',
+    async (name, was, status) => {
+      const { user, held } = await openStar(true, was);
+      Object.assign(held, { isDown: true, downStatus: status });
+      await user.click(screen.getByRole('button', { name }));
+      expect(await screen.findByText(notKnown)).toBeInTheDocument();
+      expect(screen.queryByText(/was not (added|removed)/)).not.toBeInTheDocument();
+    }
+  );
+
+  it.each(presses.flatMap((each) => [true, false].map((isMade) => [...each, isMade] as const)))(
+    'is settled by the next read of the catalog: %s (starred before: %s), made: %s',
+    async (name, was, isMade) => {
+      const { user, held, sent } = await openStar(isMade, was);
+      Object.assign(held, { isDown: true, downStatus: 429 });
+      await user.click(screen.getByRole('button', { name }));
+      await screen.findByText(notKnown);
+      held.isDown = false;
+      // The player comes back to the tab. The rows are young, and are read all the same.
+      act(() => void window.dispatchEvent(new Event('visibilitychange')));
+      await waitFor(() => expect(screen.queryByText(notKnown)).not.toBeInTheDocument());
+      const isStarredNow = isMade ? !was : was;
+      expect(
+        screen.getByRole('button', { name: isStarredNow ? 'Remove' : 'Add' })
+      ).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        isMade
+          ? /^$/
+          : `No answer came back. Elegant Beauty is ${was ? 'still' : 'not'} on your shortlist.`
+      );
+      expect(sent).toHaveLength(1);
+    }
+  );
+
+  it('is settled without a word when the player has starred another horse since', async () => {
+    const { user, held } = await openStar(true);
+    const { result } = renderHook(() => useStarHorse(), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={clients[0]}>{children}</QueryClientProvider>
+      ),
+    });
+    Object.assign(held, { isDown: true, downStatus: 429 });
+    act(() => result.current.onStar({ id: 100003, name: 'Elegant Beauty' }, true));
+    await waitFor(() => expect(result.current.trouble).toBe(notKnown));
+    server.use(
+      http.put('*/api/v1/marketplace/shortlist/:horseId', () =>
+        HttpResponse.json({ success: false }, { status: 404 })
+      )
+    );
+    act(() => result.current.onStar({ id: 100007, name: 'Wild Haze' }, true));
+    await waitFor(() => expect(result.current.trouble).toMatch(/^Wild Haze was not added/));
+    held.isDown = false;
+    await act(() => clients[0].refetchQueries({ queryKey: ['marketplace', 'search'] }));
+    expect(await screen.findByRole('button', { name: 'Remove' })).toBeInTheDocument();
+    expect(result.current.trouble).toMatch(/^Wild Haze was not added/);
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(held.isStarred).toBe(false));
+  });
+
+  it('is settled by a shortlist that does not name the horse any more', async () => {
+    const { user, held } = await openStar(true, true);
+    Object.assign(held, { isDown: true, downStatus: 429 });
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await screen.findByText(notKnown);
+    const readShortlist = () =>
+      act(() =>
+        clients[0].fetchQuery({
+          queryKey: ['marketplace', 'shortlist', 1],
+          queryFn: () => Promise.resolve({ horses: [] }),
+          staleTime: 0,
+        })
+      );
+    // The horse itself still cannot be read.
+    await readShortlist();
+    expect(screen.getByText(notKnown)).toBeInTheDocument();
+    held.isDown = false;
+    await readShortlist();
+    await waitFor(() => expect(screen.getByRole('alert')).toBeEmptyDOMElement());
     expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument();
   });
 });

@@ -68,6 +68,16 @@ describe('a change to a listing', () => {
     expect(error === undefined).toBe(isMade);
   });
 
+  it.each([
+    ['without a mode, which would be Public', undefined, false],
+    ['as Private', 'private' as const, true],
+  ])('that lists him %s is told from a newer Private listing', async (_, mode, isMade) => {
+    server.use(http.post('*/api/v1/horses/7/stud-listing', () => HttpResponse.error()));
+    answerVisit();
+    const { error } = await outcomeOf({ kind: 'stud', fee: 500, mode, isNew: true });
+    expect(error === undefined).toBe(isMade);
+  });
+
   it("whose answer was lost is refused when the horse is another player's by then", async () => {
     server.use(http.post('*/api/v1/horses/7/stud-listing', () => HttpResponse.error()));
     answerVisit(false);
