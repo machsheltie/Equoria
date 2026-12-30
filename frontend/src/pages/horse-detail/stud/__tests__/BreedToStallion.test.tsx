@@ -566,9 +566,11 @@ describe('BreedToStallion', () => {
     list.addEventListener('focus', () => {
       remembered = list.selectedIndex;
     });
-    return (value: string) => {
-      fireEvent.pointerDown(list);
-      act(() => list.focus());
+    return (value: string, isOpen = false) => {
+      if (!isOpen) {
+        fireEvent.pointerDown(list);
+        act(() => list.focus());
+      }
       const picked = [...list.options].findIndex((option) => option.value === value);
       if (picked === list.selectedIndex) return;
       act(() => {
@@ -714,6 +716,22 @@ describe('BreedToStallion', () => {
       expect(sent).toEqual([sends]);
     }
   );
+
+  it('aqxv4.6: a mare not sent under changed terms can be chosen again by finger on an iPhone', async () => {
+    const sent = answerStud();
+    const { list, pick, termsBecome } = await openMares();
+    fireEvent.pointerDown(list);
+    act(() => list.focus());
+    termsBecome({ fee: 700 });
+    pick('11', true);
+    await screen.findByText(/stud terms changed.*Nothing was sent/);
+    await pause(60);
+    expect(sent).toEqual([]);
+
+    pick('11');
+    await screen.findByText(/Open Wren/);
+    expect(sent).toEqual([{ path: 'bookings', body: { damId: 11, expectedStudFee: 700 } }]);
+  });
 
   it('aqxv4.6: Enter on a mare looked at before the terms changed sends nothing either', async () => {
     const sent = answerStud();
