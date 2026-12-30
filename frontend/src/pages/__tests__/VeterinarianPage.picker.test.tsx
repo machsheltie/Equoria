@@ -21,6 +21,12 @@
  * every 409 read as already vetted or tested): a booking also sends `price`, the fee on
  * the button. A `priceChanged` refusal says so, shows the new fee and keeps the horse.
  *
+ * Owner ruling Q-DESK-1194 (Equoria-a35kp): after a health check, a horse whose hunger
+ * is Fair or Bad reads "The vet has treated <name>, but it is hungry. Feed it to bring
+ * its health up." without saying "Excellent health"; Good and Very Good read "<name> is
+ * in Excellent health." as before; the genetics panel is untouched.
+ * Old contract (Equoria-7oij7): both sentences were shown together for a hungry horse.
+ *
  * Real page, real hooks, real apiClient; the HTTP boundary is stubbed by MSW.
  */
 
@@ -236,19 +242,73 @@ describe('VeterinarianPage (Equoria-7dmzp)', () => {
     const check = await screen.findByTestId('service-box-health-check');
     await user.selectOptions(within(check).getByRole('combobox'), '1');
     await user.click(within(check).getByRole('button', { name: /vet horse/i }));
-    expect(
-      await within(check).findByText(/Due Mare is hungry. Feed it to bring its health up./)
-    ).toBeInTheDocument();
+    const confirmation = await within(check).findByText(
+      'The vet has treated Due Mare, but it is hungry. Feed it to bring its health up.'
+    );
+    expect(confirmation).toBeInTheDocument();
+    expect(confirmation).not.toHaveTextContent(/Excellent health/i);
+    expect(within(check).queryByText(/is in Excellent health/i)).not.toBeInTheDocument();
   });
 
-  // Equoria-7oij7: a mare of 21 in foal always reads 'retired' as her shown
-  // health, so only her hunger itself says whether she needs feeding.
+  // Equoria-7oij7 + Equoria-a35kp (Q-DESK-1194): a mare of 21 in foal always reads
+  // 'retired' as her shown health, so only her hunger itself says whether she needs
+  // feeding. Old contract (Equoria-7oij7): both sentences for a hungry horse. New
+  // ruling (Q-DESK-1194): the ruled sentence with no "Excellent health" for Fair/Bad;
+  // Good and Very Good read as today.
   it.each([
-    ['Very Good', false],
-    ['Good', false],
-    ['Fair', true],
-    ['Bad', true],
-  ])('a retired mare in foal with %s hunger: hunger line %s', async (feedHealth, hungry) => {
+    ['Very Good', 'Due Mare is in Excellent health.', false],
+    ['Good', 'Due Mare is in Excellent health.', false],
+    [
+      'Fair',
+      'The vet has treated Due Mare, but it is hungry. Feed it to bring its health up.',
+      true,
+    ],
+    [
+      'Bad',
+      'The vet has treated Due Mare, but it is hungry. Feed it to bring its health up.',
+      true,
+    ],
+  ])(
+    'a retired mare in foal with %s hunger: reads ruled wording',
+    async (feedHealth, expected, hungry) => {
+      server.use(
+        http.post(BOOK, () =>
+          HttpResponse.json({
+            success: true,
+            data: {
+              horse: {
+                id: 1,
+                name: 'Due Mare',
+                lastVettedDate: '2026-10-27',
+                colorGeneticsTested: false,
+                vetHealth: 'retired',
+                feedHealth,
+                displayedHealth: 'retired',
+              },
+              service: services[0],
+              cost: 400,
+              remainingMoney: 900,
+            },
+          })
+        )
+      );
+      const user = userEvent.setup();
+      renderPage();
+      const check = await screen.findByTestId('service-box-health-check');
+      await user.selectOptions(within(check).getByRole('combobox'), '1');
+      await user.click(within(check).getByRole('button', { name: /vet horse/i }));
+      const confirmation = await within(check).findByText(expected);
+      expect(confirmation).toBeInTheDocument();
+      if (hungry) {
+        expect(confirmation).not.toHaveTextContent(/Excellent health/i);
+        expect(within(check).queryByText(/is in Excellent health/i)).not.toBeInTheDocument();
+      } else {
+        expect(within(check).queryByText(/hungry/i)).not.toBeInTheDocument();
+      }
+    }
+  );
+
+  it('leaves the genetics panel wording unchanged even when the horse is hungry', async () => {
     server.use(
       http.post(BOOK, () =>
         HttpResponse.json({
@@ -258,13 +318,13 @@ describe('VeterinarianPage (Equoria-7dmzp)', () => {
               id: 1,
               name: 'Due Mare',
               lastVettedDate: '2026-10-27',
-              colorGeneticsTested: false,
-              vetHealth: 'retired',
-              feedHealth,
-              displayedHealth: 'retired',
+              colorGeneticsTested: true,
+              vetHealth: 'Bad',
+              feedHealth: 'Bad',
+              displayedHealth: 'Bad',
             },
-            service: services[0],
-            cost: 400,
+            service: services[1],
+            cost: 500,
             remainingMoney: 900,
           },
         })
@@ -272,11 +332,11 @@ describe('VeterinarianPage (Equoria-7dmzp)', () => {
     );
     const user = userEvent.setup();
     renderPage();
-    const check = await screen.findByTestId('service-box-health-check');
-    await user.selectOptions(within(check).getByRole('combobox'), '1');
-    await user.click(within(check).getByRole('button', { name: /vet horse/i }));
-    expect(await within(check).findByText(/Due Mare is in Excellent health\./)).toBeInTheDocument();
-    expect(within(check).queryByText(/Due Mare is hungry/) !== null).toBe(hungry);
+    const panel = await screen.findByTestId('service-box-genetic-testing');
+    await user.selectOptions(within(panel).getByRole('combobox'), '1');
+    await user.click(within(panel).getByRole('button', { name: /run panel/i }));
+    expect(await within(panel).findByText("Due Mare's color panel is done.")).toBeInTheDocument();
+    expect(within(panel).queryByText(/hungry/i)).not.toBeInTheDocument();
   });
 
   it('refreshes the horse queries after a vet visit so the horse page shows the new health', async () => {
