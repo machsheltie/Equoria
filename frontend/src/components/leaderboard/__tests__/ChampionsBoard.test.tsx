@@ -186,7 +186,7 @@ describe('ChampionsBoard', () => {
     expect(rows()[2]).toHaveClass('board-row--marked');
   });
 
-  it('writes what a club is for, its size, and which is yours, with your clubs above', () => {
+  it('writes what a club is for, its size, and which is yours', () => {
     const club = (rank: number): LeaderboardEntryData => ({
       ...player(rank),
       ownerId: null,

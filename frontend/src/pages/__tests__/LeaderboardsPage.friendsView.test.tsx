@@ -262,6 +262,30 @@ describe('LeaderboardsPage: Friends', () => {
     expect(screen.queryByText(nobodyOnIt)).not.toBeInTheDocument();
     expect(address).toContain('from=5');
   });
+
+  it('stays on the turn asked for when the group has grown since it was too short', async () => {
+    const friends = (count: number) =>
+      Array.from({ length: count }, (_, i) => row(i + 1, `user-${i}`, `Friend${i + 1}`));
+    let members = friends(20);
+    serve((url) =>
+      HttpResponse.json(
+        board(members, { friendCount: 19, from: Number(url.searchParams.get('from')) })
+      )
+    );
+    const user = userEvent.setup();
+    renderPage('?view=friends&from=26');
+    expect(await screen.findByText('Friend20')).toBeInTheDocument();
+    expect(address).toContain('from=10');
+
+    members = friends(60);
+    await user.click(choice('Back to the champions'));
+    await user.click(await screen.findByRole('button', { name: 'Further down the board' }));
+    expect(await screen.findByText('Friend25')).toBeInTheDocument();
+    await user.click(choice('Further down the board'));
+
+    expect(await screen.findByText('Friend36')).toBeInTheDocument();
+    expect(address).toContain('from=26');
+  });
 });
 
 describe('LeaderboardsPage: the win-percentage words', () => {
