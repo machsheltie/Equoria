@@ -348,12 +348,12 @@ describe('a signed-in player while the renewal gets no answer', () => {
       await pass(1_000);
       await pass(1_000);
       expectStillSignedIn();
+      expect(refreshCalls).toBe(1);
 
       feed();
       await untilShown(() => screen.queryByTestId('login-page') !== null);
       await pass(60_000);
       expect(sessionEnds).toEqual(['expired']);
-      expect(refreshCalls).toBe(2);
     }
   );
 
