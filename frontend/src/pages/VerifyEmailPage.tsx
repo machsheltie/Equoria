@@ -14,6 +14,7 @@ import { useSearchParams, useNavigate, useLocation } from 'react-router';
 import { Mail, CheckCircle, XCircle, RefreshCw, Loader2 } from 'lucide-react';
 import { useVerifyEmail, useResendVerification, useEmailConfirmation } from '../hooks/useAuth';
 import { useAuth } from '../contexts/AuthContext';
+import { askWhetherThere } from '@/lib/utils/profileCache';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { RenewalUnavailable } from '@/components/auth/RenewalUnavailable';
 import { Button } from '@/components/ui/button';
@@ -38,7 +39,6 @@ const VerifyEmailPage: React.FC = () => {
     renewalError,
     logout,
     isLoggingOut,
-    refetchProfile,
   } = useAuth();
   const { mutate: verifyEmail, isPending: isVerifying, error: verifyError } = useVerifyEmail();
   const {
@@ -96,21 +96,14 @@ const VerifyEmailPage: React.FC = () => {
     resendVerification();
   };
 
-  // Equoria-voasj: play opens once the profile says the email is confirmed, so
-  // wait for the fresh profile before leaving, or the email gate sends her back.
-  // Equoria-gjkrh: it is asked only while the one at hand would hold her back: here, or in
-  // the wizard and tour, which she may have finished in another tab since.
+  // Equoria-voasj: play opens once the profile says the email is confirmed, so wait for
+  // that before leaving, or the email gate sends her back. Equoria-gjkrh: the wizard also
+  // holds her back, which she may have finished in another tab since.
   const enterGame = async () => {
-    if (!isEmailVerified || user?.completedOnboarding === false) {
-      // The read started as the link was confirmed may still be on its way: join it.
-      if (state === 'success') {
-        await queryClient.refetchQueries({ queryKey: ['profile'] }, { cancelRefetch: false });
-      } else {
-        await refetchProfile();
-      }
-      // The cache tells the page on a timer: wait, or the email gate sees the old profile.
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
+    await askWhetherThere(
+      queryClient,
+      (player) => player.emailVerified === true && player.completedOnboarding !== false
+    );
     navigate('/');
   };
 
