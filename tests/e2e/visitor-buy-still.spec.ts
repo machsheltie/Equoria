@@ -111,16 +111,22 @@ test('gt5pt: the mare list, a double click and a refusal buy nothing nobody mean
 async function openForSale(page: Page) {
   const horse = { ...visited, forSale: true, salePrice: 3250 };
   const purchases: { price: number }[] = [];
+  // A refused purchase makes the page read the horse again.
+  let isReadAgain = false;
   await horsePageApp(
     page,
     {
       ...usualAnswers(),
       '/horses': [wren],
-      '/horses/99/visit': (route: Route) => route.fulfill({ json: { success: true, data: horse } }),
+      '/horses/99/visit': (route: Route) => {
+        isReadAgain = true;
+        return route.fulfill({ json: { success: true, data: horse } });
+      },
       // Every purchase is refused so that Buy stays, to be pressed again.
       'POST /marketplace/buy/99': (route: Route) => {
         const sent = route.request().postDataJSON() as { price: number };
         purchases.push(sent);
+        isReadAgain = false;
         const isStale = sent.price !== horse.salePrice;
         return route.fulfill({
           status: isStale ? 409 : 400,
@@ -168,6 +174,9 @@ async function openForSale(page: Page) {
    * that leaves alone whatever is held: a screen reader's.
    */
   async function newPrice(price: number) {
+    // The purchase before is over, with the read it asks for. Else Buy can be about to say
+    // "Buying…", or that read brings the new price just before the press: nobody read it yet.
+    await expect.poll(() => isReadAgain).toBe(true);
     await expect(buy).toBeEnabled();
     horse.salePrice = price;
     const before = purchases.length;
