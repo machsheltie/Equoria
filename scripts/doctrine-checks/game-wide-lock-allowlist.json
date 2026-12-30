@@ -1127,6 +1127,11 @@
       "reason": "Equoria-hoawb.2: grantPremiumTokensTx(tx, { userId, ... }): writes at most one ledger row for the one player named."
     },
     {
+      "name": "lockPremiumTokenWalletTx",
+      "files": ["backend/modules/economy/services/premiumTokenLedgerService.mjs"],
+      "reason": "Equoria-li9s4.7: lockPremiumTokenWalletTx(tx, userId): locks the User row of the one player named; no writes."
+    },
+    {
       "name": "findPremiumTokenEntry",
       "files": ["backend/modules/economy/services/premiumTokenLedgerService.mjs"],
       "reason": "Equoria-hoawb.2: findPremiumTokenEntry(client, { userId, operationKey }): reads one ledger row of the player named; no writes."
