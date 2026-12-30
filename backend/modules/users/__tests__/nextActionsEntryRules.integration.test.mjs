@@ -19,7 +19,7 @@ import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import app from '../../../app.mjs';
-import prisma from '../../../../packages/database/prismaClient.mjs';
+import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
@@ -31,15 +31,29 @@ const userIds = [];
 const horseIds = [];
 const showIds = [];
 const riderIds = [];
+const groomIds = [];
+const level2ConformationScores = Object.freeze({
+  head: 75,
+  neck: 75,
+  shoulders: 75,
+  back: 75,
+  hindquarters: 75,
+  legs: 75,
+  hooves: 75,
+  topline: 75,
+});
 let tooOldUser;
 let riderlessUser;
 let xpUser;
 let xpHorse;
 let show;
+let limitedConformationShow;
 let limitedUser;
 
 cleanup.add(() => prisma.showEntry.deleteMany({ where: { showId: { in: showIds } } }), 'entries');
 cleanup.add(() => prisma.show.deleteMany({ where: { id: { in: showIds } } }), 'shows');
+cleanup.add(() => prisma.groomAssignment.deleteMany({ where: { groomId: { in: groomIds } } }), 'groomAssignments');
+cleanup.add(() => prisma.groom.deleteMany({ where: { id: { in: groomIds } } }), 'grooms');
 cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
 cleanup.add(() => prisma.rider.deleteMany({ where: { id: { in: riderIds } } }), 'riders');
 cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'users');
@@ -83,6 +97,26 @@ async function makeHorse(user, { years = 7, rider = true, ...fields } = {}) {
   return horse;
 }
 
+async function giveGroom(user, horse) {
+  const groom = await prisma.groom.create({
+    data: {
+      name: `TestFixture-b9na-groom-${rand()}`,
+      personality: 'gentle',
+      user: { connect: { id: user.id } },
+    },
+  });
+  groomIds.push(groom.id);
+  await prisma.groomAssignment.create({
+    data: {
+      groom: { connect: { id: groom.id } },
+      foal: { connect: { id: horse.id } },
+      user: { connect: { id: user.id } },
+      isActive: true,
+    },
+  });
+  return groom;
+}
+
 function competeActions(user) {
   const token = generateTestToken({ id: user.id, email: user.email, role: 'user' });
   return request(app)
@@ -115,6 +149,23 @@ beforeAll(async () => {
     },
   });
   showIds.push(show.id);
+
+  limitedConformationShow = await prisma.show.create({
+    data: {
+      name: `TestFixture-ldebz-conf-${rand()}`,
+      discipline: 'Conformation',
+      showType: 'conformation',
+      levelMin: 2,
+      levelMax: 2,
+      entryFee: 0,
+      prize: 0,
+      runDate: new Date(now + 90 * 1000),
+      status: 'open',
+      openDate: new Date(now - 60 * 1000),
+      closeDate: new Date(now + 90 * 1000),
+    },
+  });
+  showIds.push(limitedConformationShow.id);
 
   tooOldUser = await makeUser();
   await makeHorse(tooOldUser, { years: 21 });
@@ -171,5 +222,49 @@ describe('the compete suggestion uses the entry rules (B9)', () => {
   it('does not suggest a show that would be a 4th discipline type (B10)', async () => {
     const compete = await competeActions(limitedUser);
     expect(compete.every(a => a.metadata?.showId !== show.id)).toBe(true);
+  });
+});
+
+describe('a limited Conformation Show skips a horse without complete conformation scores (Equoria-ldebz)', () => {
+  it('returns 200 and does not suggest a groomed horse whose conformationScores is null', async () => {
+    const user = await makeUser();
+    const unscored = await makeHorse(user, { rider: false, conformationScores: Prisma.DbNull });
+    expect(unscored.conformationScores).toBeNull();
+    await giveGroom(user, unscored);
+
+    const compete = await competeActions(user);
+    expect(compete.filter(a => a.metadata?.showId === limitedConformationShow.id)).toHaveLength(0);
+  });
+
+  it('returns 200 and does not suggest a groomed horse with incomplete conformationScores', async () => {
+    const user = await makeUser();
+    const partial = await makeHorse(user, {
+      rider: false,
+      conformationScores: { head: 75 },
+    });
+    await giveGroom(user, partial);
+
+    const compete = await competeActions(user);
+    expect(compete.filter(a => a.metadata?.showId === limitedConformationShow.id)).toHaveLength(0);
+  });
+
+  it('still suggests a second horse with conformation scores in range', async () => {
+    const user = await makeUser();
+    const unscored = await makeHorse(user, { rider: false, conformationScores: Prisma.DbNull });
+    expect(unscored.conformationScores).toBeNull();
+    await giveGroom(user, unscored);
+
+    const scored = await makeHorse(user, {
+      rider: false,
+      conformationScores: level2ConformationScores,
+    });
+    await giveGroom(user, scored);
+
+    const compete = await competeActions(user);
+    expect(compete).toHaveLength(1);
+    expect(compete[0]).toMatchObject({
+      horseId: scored.id,
+      metadata: { showId: limitedConformationShow.id },
+    });
   });
 });
