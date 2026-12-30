@@ -197,8 +197,7 @@ test.describe('Back to the horse after a hire (Equoria-hxt2t)', () => {
     await expect(page.getByText(`${groomName} now looks after ${comet.name}.`)).toBeVisible();
     await expect(page).toHaveURL(`/grooms?horseId=${comet.id}`);
     await expectPlaceKept(page);
-    // The news only: the cards under it are MyGroomsDashboard's, too wide at double text.
-    await expectWordsFit(page, '.staff-news--strip');
+    await expectWordsFit(page);
 
     await pressEnter(backLink(page, comet));
     await expect(page).toHaveURL(`/horses/${comet.id}`);

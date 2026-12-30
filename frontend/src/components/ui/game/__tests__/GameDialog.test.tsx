@@ -235,6 +235,26 @@ describe('GameDialog — Equoria-o5hub.13 capability parity', () => {
       const footer = screen.getByTestId('dlg-footer');
       expect(footer.className).toContain('border-t');
     });
+
+    it('renders footer with game-dialog-footer class for narrow-viewport stacked gap (Equoria-xn02e)', async () => {
+      const user = userEvent.setup();
+      render(
+        <GameDialog>
+          <GameDialogTrigger>Open</GameDialogTrigger>
+          <GameDialogContent>
+            <GameDialogTitle>Title</GameDialogTitle>
+            <GameDialogDescription>Desc</GameDialogDescription>
+            <GameDialogFooter data-testid="dlg-footer">
+              <button>Cancel</button>
+              <button>Confirm</button>
+            </GameDialogFooter>
+          </GameDialogContent>
+        </GameDialog>
+      );
+      await user.click(screen.getByRole('button', { name: 'Open' }));
+      const footer = screen.getByTestId('dlg-footer');
+      expect(footer.className).toContain('game-dialog-footer');
+    });
   });
 
   describe('noDescription (Radix aria-describedby opt-out, Equoria-o5hub ratchet)', () => {
