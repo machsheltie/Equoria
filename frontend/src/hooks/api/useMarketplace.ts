@@ -23,11 +23,13 @@ import {
 } from '@tanstack/react-query';
 import {
   horseMarketplaceApi,
+  ApiError,
   MarketplaceSearchFilters,
   MarketplaceSearchHorse,
 } from '@/lib/api-client';
+import { isNotHersRead } from './useStuds';
 import { refreshWhoCanTrain } from './useTraining';
-import { refreshOnConflict } from '@/lib/http/conflict';
+import { isRefusal } from '@/lib/http/conflict';
 
 export function useMarketplaceSearch(filters: MarketplaceSearchFilters, enabled = true) {
   return useQuery({
@@ -177,11 +179,20 @@ export function useBuyHorse() {
       qc.invalidateQueries({ queryKey: ['profile'] }); // background sync after instant update
       qc.invalidateQueries({ queryKey: ['game-notifications'] });
     },
-    onError: (err: Error) => {
-      // 409: the listing is no longer purchasable (Equoria-6p398.13).
-      // The refusal itself is shown at the Buy button by the surface that owns it
-      // (owner ruling 2026-10-28, q161), never the server's own message.
-      refreshOnConflict(qc, err, [['marketplace'], ['horses']]);
+    // A refusal says that the listing or the balance is not what the page showed
+    // (Equoria-6p398.13, Equoria-gt5pt); without an answer nothing is known. The refusal
+    // itself is said by the surface that owns the button (owner ruling 2026-10-28, q161),
+    // never in the server's own words.
+    onError: (err: Error, { horseId }) => {
+      const error = err as unknown as ApiError;
+      if (!isRefusal(error) || error.statusCode === 401 || error.statusCode === 429) return;
+      qc.invalidateQueries({ queryKey: ['marketplace'] });
+      qc.invalidateQueries({ queryKey: ['horses'], predicate: (query) => !isNotHersRead(query) });
+      // A horse that is the player's by now is shown by her own read of it, so that one is read.
+      if (error.code === 'alreadyYours') {
+        qc.invalidateQueries({ queryKey: ['horses', horseId], exact: true });
+      }
+      qc.invalidateQueries({ queryKey: ['profile'] });
     },
     // An answer that comes while the player is on another page waits for the way back to the
     // Sale Catalog, however long that takes (useLeftPurchase).

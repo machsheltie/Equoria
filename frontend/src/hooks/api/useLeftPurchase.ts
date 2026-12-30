@@ -1,10 +1,12 @@
 /**
- * Purchases in the Sale Catalog, found by what they say they saw: the buy hook, shared with
- * the horse page, has no key of its own (Equoria-aqxv4.6).
+ * Purchases of horses, found by what they say they saw: the buy hook, shared by the Sale
+ * Catalog and the horse page, has no key of its own (Equoria-aqxv4.6).
  */
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient, type Mutation, type QueryClient } from '@tanstack/react-query';
 import type { ApiError, MarketplaceSearchResult } from '@/lib/api-client';
+import type { HorseVisit } from '@/lib/api/studs';
+import { studKeys } from './useStuds';
 import { actionMessageFor, buyHorseRefused, buyHorseRefusalCodes } from '@/lib/http/actionMessage';
 import { isRefusal } from '@/lib/http/conflict';
 
@@ -110,4 +112,47 @@ export function useLeftPurchase(
     });
   }, [client]);
   return trouble;
+}
+
+/** Why there is nothing to buy after this refusal, or undefined while the horse may be bought. */
+function whyGone(error: ApiError, from: HorseVisit | undefined, visit: HorseVisit | undefined) {
+  if (error.code === 'alreadyYours' || visit?.isOwn) return buyHorseRefusalCodes.alreadyYours;
+  if (visit !== from) return visit?.forSale ? undefined : buyHorseRefusalCodes.notForSale;
+  // Nothing newer is known yet: only these two say by themselves that the horse is gone.
+  return error.code === 'notForSale' || error.statusCode === 404
+    ? actionMessageFor(error, buyHorseRefused, buyHorseRefusalCodes)
+    : undefined;
+}
+
+/**
+ * Another player's horse page (Equoria-gt5pt): the words that stand where Buy was. The
+ * refusal is heard from the cache, so also when the button that was pressed is gone, and
+ * the page keeps it, which stays where its tabs do not: through its loading skeleton.
+ */
+export function useSaleGone(horseId: number, visit: HorseVisit | undefined): string | undefined {
+  const client = useQueryClient();
+  const [refused, setRefused] = useState<{
+    horseId: number;
+    error: ApiError;
+    from: HorseVisit | undefined;
+  }>();
+  if (refused && refused.horseId !== horseId) setRefused(undefined);
+
+  useEffect(
+    () =>
+      client.getMutationCache().subscribe(({ mutation, type }) => {
+        if (type !== 'updated' || !mutation || horseBought(mutation) !== horseId) return;
+        const { status } = mutation.state;
+        const error = mutation.state.error as ApiError;
+        if (status === 'pending') setRefused(undefined);
+        else if (status === 'error' && isRefusal(error)) {
+          if (error.statusCode === 401 || error.statusCode === 429) return;
+          const from = client.getQueryData<HorseVisit>(studKeys.visit(horseId));
+          setRefused({ horseId, error, from });
+        }
+      }),
+    [client, horseId]
+  );
+
+  return refused?.horseId === horseId ? whyGone(refused.error, refused.from, visit) : undefined;
 }

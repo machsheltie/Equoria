@@ -29,6 +29,8 @@ interface StudSaleTabProps {
   isDelisting: boolean;
   /** Authored copy for a refused delist, shown under the listing control (q161). */
   delistError?: string;
+  /** Why the Buy button of another player's horse is gone, said where it stood. */
+  saleGone?: string;
 }
 
 const StudSaleTab: React.FC<StudSaleTabProps> = ({
@@ -37,6 +39,7 @@ const StudSaleTab: React.FC<StudSaleTabProps> = ({
   onDelist,
   isDelisting,
   delistError,
+  saleGone,
 }) => {
   // Visitor mode (q205): the same tab, read-only; the visitor's own actions
   // (breed to a stallion at stud, answer a request, buy a listed horse)
@@ -110,7 +113,12 @@ const StudSaleTab: React.FC<StudSaleTabProps> = ({
         </div>
       )}
 
-      {visit && <VisitorStudSale horse={visit} />}
+      {visit && <VisitorStudSale horse={visit} isSaleGone={saleGone !== undefined} />}
+      {saleGone && (
+        <div className="tack-room__refusal">
+          <InlineError message={saleGone} />
+        </div>
+      )}
 
       {!visit && isMale && (
         <div data-testid="stud-area">

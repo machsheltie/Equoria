@@ -8,13 +8,18 @@
  * stallion at stud carries "Breed to <name> (<fee>)"; q95/q107 a stallion
  * owner arriving at a requesting mare (…?request=<id>) accepts or rejects
  * there. A horse listed for sale carries one-click "Buy <name> (<price>)"
- * (owner ruling 2026-10-26: the price on the button, no confirm page).
+ * (owner ruling 2026-10-26: the price on the button, no confirm page). So a press
+ * meant for other terms buys nothing (Equoria-gt5pt).
  */
 
 import React, { useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useStudRequests } from '@/hooks/api/useStuds';
 import { useBuyAtShownPrice } from '@/hooks/api/useMarketplace';
+import { isBuying } from '@/hooks/api/useLeftPurchase';
+import { useMutationCacheNow } from '@/hooks/api/useMutatingNow';
+import { useFreshPress } from '@/hooks/useFreshPress';
 import { InlineError } from '@/components/ui/state';
 import { actionMessageFor, buyHorseRefused, buyHorseRefusalCodes } from '@/lib/http/actionMessage';
 import type { HorseVisit } from '@/lib/api/studs';
@@ -111,18 +116,28 @@ const BuyHorseButton: React.FC<{ horse: HorseVisit; price: number }> = ({
   horse,
   price: listedPrice,
 }) => {
+  const client = useQueryClient();
   const buy = useBuyAtShownPrice(listedPrice);
   const price = buy.price;
+  // Asked of the cache: this button may be a new one while the purchase still runs.
+  const isBusy = useMutationCacheNow((cache) => isBuying(cache, horse.id));
+  // A new price must have stood a moment. A new color at the same price need not.
+  const press = useFreshPress(`${price} ${horse.colorName}`, `${price}`);
   return (
     <div>
       <button
         type="button"
         className="horse-page-button horse-page-button--primary"
-        onClick={() => buy.mutate({ horseId: horse.id, color: horse.colorName })}
-        disabled={buy.isPending}
-        aria-busy={buy.isPending}
+        {...press.watch}
+        onClick={(event) => {
+          // Asked of the cache, not the last render: a second press can come before the redraw.
+          if (!press.isFresh(event) || isBuying(client, horse.id)) return;
+          buy.mutate({ horseId: horse.id, color: horse.colorName });
+        }}
+        disabled={isBusy}
+        aria-busy={isBusy}
       >
-        {buy.isPending ? 'Buying…' : `Buy ${horse.name} (${price.toLocaleString()} EQ)`}
+        {isBusy ? 'Buying…' : `Buy ${horse.name} (${price.toLocaleString()} EQ)`}
       </button>
       {buy.isError && (
         <div className="tack-room__refusal">
@@ -135,14 +150,17 @@ const BuyHorseButton: React.FC<{ horse: HorseVisit; price: number }> = ({
   );
 };
 
-const VisitorStudSale: React.FC<{ horse: HorseVisit }> = ({ horse }) => {
+const VisitorStudSale: React.FC<{ horse: HorseVisit; isSaleGone: boolean }> = ({
+  horse,
+  isSaleGone,
+}) => {
   const [params] = useSearchParams();
   const requestId = Number(params.get('request'));
   return (
     <>
       {requestId > 0 && <RequestFromLink horse={horse} requestId={requestId} />}
       <StudPlaque horse={horse} />
-      {horse.forSale && typeof horse.salePrice === 'number' && !horse.isOwn && (
+      {!isSaleGone && horse.forSale && typeof horse.salePrice === 'number' && !horse.isOwn && (
         <BuyHorseButton horse={horse} price={horse.salePrice} />
       )}
     </>

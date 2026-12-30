@@ -60,6 +60,7 @@ import { SkeletonBase } from '@/components/ui/SkeletonCard';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUserRiders } from '@/hooks/api/useRiders';
 import { useDelistHorse } from '@/hooks/api/useMarketplace';
+import { useSaleGone } from '@/hooks/api/useLeftPurchase';
 // Competition history (Story 5-3)
 import ShowResultsTab from './horse-detail/ShowResultsTab';
 import PrestigeSection from './horse-detail/PrestigeSection';
@@ -145,6 +146,8 @@ const HorseDetailPage: React.FC = () => {
   // visitor view instead. A missing horse is 404 there too.
   const notOwn = isError && error?.statusCode === 404;
   const visit = useHorseVisit(Number(id), notOwn);
+  // Kept here: a purchase can turn the horse into her own, which redraws the whole page.
+  const saleGone = useSaleGone(Number(id), visit.data);
 
   // Sire lookup for the in-foal panel (B6, Equoria-ta4s). useHorse() is
   // disabled when its argument is falsy (`enabled: Boolean(horseId)`), so
@@ -393,6 +396,7 @@ const HorseDetailPage: React.FC = () => {
               <TabsContent value="stud-sale" className="horse-detail-section mt-0 p-6">
                 <StudSaleTab
                   horse={horse}
+                  saleGone={saleGone}
                   onListForSale={() => setShowListModal(true)}
                   onDelist={() =>
                     delistHorseMutation.mutate(horse.id, { onSuccess: () => refetch() })

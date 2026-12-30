@@ -11,17 +11,22 @@ import { useLayoutEffect, useMemo, useRef, type KeyboardEvent, type UIEvent } fr
 /** Nobody has read new terms sooner than this. */
 const newTermsPauseMs = 500;
 
-/** `terms` is everything the press would agree to, in one string. */
-export function useFreshPress(terms: string) {
+/**
+ * `terms` is everything the press would agree to, in one string. `readFirst` is the part of it
+ * that must also have stood for the pause, all of it unless said.
+ */
+export function useFreshPress(terms: string, readFirst = terms) {
   const shown = useRef(terms);
+  const read = useRef(readFirst);
   const changedAt = useRef(-Infinity);
   const beganAt = useRef<string>(undefined);
 
   useLayoutEffect(() => {
-    if (shown.current === terms) return;
     shown.current = terms;
+    if (read.current === readFirst) return;
+    read.current = readFirst;
     changedAt.current = performance.now();
-  }, [terms]);
+  }, [terms, readFirst]);
 
   return useMemo(() => {
     const begin = () => {

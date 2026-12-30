@@ -35,9 +35,9 @@ export const studKeys = {
  * read. Breeding to him does not make him hers, so it is not read again. A
  * re-read would put that read back to pending (it holds no data), the horse page
  * would show its loading skeleton, and the Breed button would remount without
- * its "in foal" line (Equoria-xmk0).
+ * its "in foal" line (Equoria-xmk0). A refused purchase leaves it alone too.
  */
-function isNotHersRead(query: { state: { status: string; error: unknown } }): boolean {
+export function isNotHersRead(query: { state: { status: string; error: unknown } }): boolean {
   return (
     query.state.status === 'error' && (query.state.error as ApiError | null)?.statusCode === 404
   );

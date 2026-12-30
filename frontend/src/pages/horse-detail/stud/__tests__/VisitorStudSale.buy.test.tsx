@@ -113,6 +113,8 @@ beforeEach(() => {
         data: { id, name, age, sex, breed: { name: breed }, forSale: false },
       });
     }),
+    // The owner's own page reads this too.
+    http.get(`${base}/api/v1/horses/:id/overview`, () => refuse(404, 'Horse not found')),
     http.get(`${base}/api/v1/horses/:id/visit`, async ({ params }) => {
       visitReads += 1;
       await holds.visit;
