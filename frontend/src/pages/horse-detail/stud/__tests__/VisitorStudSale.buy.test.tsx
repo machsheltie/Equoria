@@ -143,9 +143,14 @@ beforeEach(() => {
 const OtherHorse: React.FC = () => {
   const navigate = useNavigate();
   return (
-    <button type="button" onClick={() => navigate('/horses/98?tab=stud-sale')}>
-      Another horse
-    </button>
+    <>
+      <button type="button" onClick={() => navigate('/horses/98?tab=stud-sale')}>
+        Another horse
+      </button>
+      <button type="button" onClick={() => navigate('/horses/99?tab=stud-sale')}>
+        The first horse
+      </button>
+    </>
   );
 };
 
@@ -437,6 +442,24 @@ describe('Buy on another player’s horse page', () => {
     expect(
       await screen.findByRole('button', { name: 'Buy Little Sonata (3,250 EQ)' })
     ).toBeEnabled();
+    expect(screen.queryByText(words.notForSale)).not.toBeInTheDocument();
+  });
+
+  it('does not keep the words of a refusal that came when no page showed the horse', async () => {
+    open();
+    const button = await buyButton();
+    const release = hold('buy');
+    sell();
+    fireEvent.click(button);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Another horse' }));
+    await screen.findByRole('button', { name: 'Buy Little Sonata (3,250 EQ)' });
+    release();
+    await sends();
+
+    fireEvent.click(screen.getByRole('button', { name: 'The first horse' }));
+    expect(await screen.findByText('Not Listed')).toBeInTheDocument();
+    expect(anyBuy()).not.toBeInTheDocument();
     expect(screen.queryByText(words.notForSale)).not.toBeInTheDocument();
   });
 
