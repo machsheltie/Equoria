@@ -8,6 +8,8 @@ Recovered design intent • consolidated 6 October 2026
 > - There is **no generic +5 matching-trait bonus**. Active **Fragile** applies a separate **−1%** modifier in qualifying disciplines. Some other traits (Biddable, Brave and Excitable, for example) also change the score, each only through its own rule; the scorer linked below lists every one.
 > - See [`scoreShowEntries`, `rollLuckPercent` and `effectiveLuckPercent`](../../backend/modules/competition/services/competitionScoring.mjs) and the [golden ridden-show settlement test](../../backend/modules/competition/__tests__/goldenRiddenShowScore.integration.test.mjs) for the later rulings and regression coverage. These rules are for standard ridden shows, not conformation or parades.
 
+> **Show hosting limits (later owner ruling, Q-DESK-980 A).** A player may host **10 shows a week**; a Premium member may host **15** (Lantern), **20** (Moonlight) or **25** (Starlight). This replaces the allowance of 100 a week recorded below.
+
 Purpose of this volume
 Reconstructs Equoria’s competition engine in detail: eligibility and search, show hosting, exact 24-discipline stat-weight map, score components, riders/health/luck, prizes/stat gains/player XP, three active slots, result history, conformation/parade systems and special Cups/events.
 

@@ -22,11 +22,16 @@ import { msPerWeek } from '../../../constants/time.mjs';
 // Equoria-si69u: show money now routes through a named system-account escrow
 // so creator account deletion can never sink entry fees mid-flight. See the
 // si69u close note for the full design + the money-conservation sentinel.
-import { systemAccountShowEscrow, creditSystemAccount } from '../../economy/index.mjs';
+import {
+  systemAccountShowEscrow,
+  creditSystemAccount,
+  readPremiumStatus,
+} from '../../economy/index.mjs';
 import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 // The 24 competition disciplines, from the one bible table (Equoria-576c0 B3 review).
 import { isKnownDiscipline } from '../rules/disciplineRules.mjs';
-// Equoria-whfj4: a player hosts at most weeklyShowCreationLimit shows per game-time week.
+// Equoria-whfj4 / Equoria-aaycn: a player hosts at most weeklyShowCreationLimit shows per
+// game-time week; Premium raises it.
 import { startOfShowWeek, weeklyShowCreationLimit } from '../rules/showHostingLimits.mjs';
 import { showTextProblem } from '../../../constants/showTextRules.mjs';
 // Equoria-54vp8: the only fields a player is sent about a show.
@@ -110,9 +115,6 @@ export async function createShow(req, res) {
       levelMax = lvl;
     }
 
-    const openDate = new Date();
-    const closeDate = new Date(openDate.getTime() + msPerWeek);
-
     // Equoria-nx8t1 R5 + Equoria-si69u: charge the FULL prize to the creator
     // atomically with the show row, AND route it through SystemAccount[showEscrow]
     // so the prize money has a real counterparty for the lifetime of the show.
@@ -132,6 +134,11 @@ export async function createShow(req, res) {
           // also holds up the key-share a referencing insert takes (a progress row, a
           // notification), which deadlocked with the weekly task recorder.
           await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+          // Equoria-aaycn: the clock is read after the lock, so a create that waited is
+          // judged by the Premium status and the week of the moment it runs. This one
+          // moment is also the show's creation time, so it is counted in the same week.
+          const openDate = new Date();
+          const closeDate = new Date(openDate.getTime() + msPerWeek);
           const hosted = await tx.show.count({
             where: {
               createdByUserId: userId,
@@ -139,8 +146,9 @@ export async function createShow(req, res) {
               createdAt: { gte: startOfShowWeek(openDate) },
             },
           });
-          if (hosted >= weeklyShowCreationLimit(req.user)) {
-            throw new Error('weeklyShowLimitReached');
+          const limit = weeklyShowCreationLimit(await readPremiumStatus(tx, userId, openDate));
+          if (hosted >= limit) {
+            throw Object.assign(new Error('weeklyShowLimitReached'), { limit });
           }
           if (prize > 0) {
             const debited = await tx.user.updateMany({
@@ -170,6 +178,7 @@ export async function createShow(req, res) {
               status: 'open',
               openDate,
               closeDate,
+              createdAt: openDate,
               createdByUserId: userId,
               // Equoria-si69u: per-show accounting view of the escrow.
               // SystemAccount[showEscrow].balance always reconciles against
@@ -194,7 +203,7 @@ export async function createShow(req, res) {
         return res.status(409).json({
           success: false,
           code: 'weeklyShowLimitReached',
-          message: `You can host up to ${weeklyShowCreationLimit(req.user)} shows a week. Try again next week.`,
+          message: `You can host up to ${txError.limit} shows a week. Try again next week.`,
         });
       }
       if (txError.message === 'insufficientFunds') {
@@ -208,7 +217,7 @@ export async function createShow(req, res) {
     }
 
     logger.info(
-      `Show created: ${show.name} (id=${show.id}) by user ${userId} — prize ${prize} debited, executes ${closeDate.toISOString()}`,
+      `Show created: ${show.name} (id=${show.id}) by user ${userId} — prize ${prize} debited, executes ${show.closeDate.toISOString()}`,
     );
     return res.status(201).json({ success: true, data: { show: toCreatedShow(show) } });
   } catch (error) {
@@ -238,7 +247,8 @@ export async function getHostingStatus(req, res) {
     if (!userId) {
       return res.status(401).json({ success: false, message: 'Authentication required' });
     }
-    const weekStartedAt = startOfShowWeek(new Date());
+    const now = new Date();
+    const weekStartedAt = startOfShowWeek(now);
     const hostedThisWeek = await prisma.show.count({
       where: {
         createdByUserId: userId,
@@ -246,11 +256,12 @@ export async function getHostingStatus(req, res) {
         createdAt: { gte: weekStartedAt },
       },
     });
+    const premium = await readPremiumStatus(prisma, userId, now);
     return res.status(200).json({
       success: true,
       data: {
         hostedThisWeek,
-        weeklyLimit: weeklyShowCreationLimit(req.user),
+        weeklyLimit: weeklyShowCreationLimit(premium),
         weekStartedAt: weekStartedAt.toISOString(),
       },
     });

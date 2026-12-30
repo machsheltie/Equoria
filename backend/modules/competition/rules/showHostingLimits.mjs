@@ -1,14 +1,14 @@
 /**
  * Limits on hosting player-run shows (Equoria-whfj4, owner ruling 2026-10-23).
  *
- * A basic player may create up to ten shows a week. Future premium tiers
- * (unnamed, undesigned) will allow 15, 20 or 25; they extend
- * `weeklyShowCreationLimit` and nothing else, so no caller ever holds the
- * number. The week is a game-time week: it begins Monday 00:00 US Eastern
+ * A basic player may create up to ten shows a week. A Premium member may create
+ * 15, 20 or 25 by level (Equoria-aaycn, owner ruling Q-DESK-980 A). Callers ask
+ * `weeklyShowCreationLimit`, so none of them holds a number. The week is a game-time week: it begins Monday 00:00 US Eastern
  * (utils/gameTime.mjs), never UTC.
  */
 
 import { startOfGameWeek } from '../../../utils/gameTime.mjs';
+import { premiumLevels } from '../../economy/index.mjs';
 
 /** What a basic player may create in one game-time week. */
 export const basicWeeklyShowCreationLimit = 10;
@@ -17,15 +17,20 @@ export const basicWeeklyShowCreationLimit = 10;
 const showWeekStartDay = 1;
 
 /**
- * How many shows this player may create in one game-time week. The single
- * lookup a future premium tier extends.
+ * How many shows a player may create in one game-time week.
  *
- * @param {{ role?: string }|null|undefined} _user - the host; unused until a
- *   premium tier exists
+ * An active status whose level is not known throws: with no number there would
+ * be no limit at all.
+ *
+ * @param {{ active?: boolean, level?: number }|null|undefined} status - the
+ *   host's Premium status, from readPremiumStatus
  * @returns {number}
  */
-export function weeklyShowCreationLimit(_user) {
-  return basicWeeklyShowCreationLimit;
+export function weeklyShowCreationLimit(status) {
+  if (status?.active !== true) {
+    return basicWeeklyShowCreationLimit;
+  }
+  return premiumLevels[status.level].weeklyShows;
 }
 
 /**
