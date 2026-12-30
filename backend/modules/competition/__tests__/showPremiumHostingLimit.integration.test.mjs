@@ -1,0 +1,239 @@
+/**
+ * Premium members host more player-run shows a week (Equoria-aaycn, owner ruling Q-DESK-980 A):
+ * Lantern 15, Moonlight 20, Starlight 25; everyone else 10. Real routes, real database.
+ */
+
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from '@jest/globals';
+import { randomBytes } from 'node:crypto';
+import request from 'supertest';
+import app from '../../../app.mjs';
+import prisma from '../../../../packages/database/prismaClient.mjs';
+import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
+import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
+import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
+import { startOfShowWeek, weeklyShowCreationLimit } from '../rules/showHostingLimits.mjs';
+
+const uid = () => randomBytes(5).toString('hex');
+const cleanup = createCleanupTracker();
+const barrierClient = createBarrierClient();
+const dayMs = 24 * 3600 * 1000;
+let user;
+let token;
+let csrf;
+
+const createShowRequest = () =>
+  request(app)
+    .post('/api/v1/shows/create')
+    .set('Origin', 'http://localhost:3000')
+    .set('Cookie', csrf.cookieHeader)
+    .set('X-CSRF-Token', csrf.csrfToken)
+    .set('Authorization', `Bearer ${token}`)
+    .send({ name: `TestFixture-premwk-${uid()}`, discipline: 'Dressage' });
+
+const hostingStatus = () =>
+  request(app)
+    .get('/api/v1/shows/hosting')
+    .set('Origin', 'http://localhost:3000')
+    .set('Authorization', `Bearer ${token}`);
+
+/** `count` shows this host already made just after the week began. */
+function seedShows(count) {
+  const createdAt = new Date(startOfShowWeek(new Date()).getTime() + 1000);
+  const closeDate = new Date(createdAt.getTime() + 7 * dayMs);
+  return prisma.show.createMany({
+    data: Array.from({ length: count }, () => ({
+      name: `TestFixture-premwk-seed-${uid()}`,
+      discipline: 'Dressage',
+      levelMin: 1,
+      levelMax: 999,
+      entryFee: 0,
+      prize: 0,
+      runDate: closeDate,
+      openDate: createdAt,
+      closeDate,
+      createdAt,
+      createdByUserId: user.id,
+    })),
+  });
+}
+
+function giveMembership(
+  level,
+  { startsAt = new Date(Date.now() - dayMs), endsAt = new Date(Date.now() + 30 * dayMs) } = {},
+) {
+  return prisma.premiumMembership.create({
+    data: { userId: user.id, level, startsAt, endsAt, monthsGiven: 1 },
+  });
+}
+
+const endMembership = endsAt => prisma.premiumMembership.update({ where: { userId: user.id }, data: { endsAt } });
+
+const showCount = () => prisma.show.count({ where: { createdByUserId: user.id, status: { not: 'cancelled' } } });
+
+const holdHostRow = () =>
+  holdLock(barrierClient, tx => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${user.id} FOR NO KEY UPDATE`);
+
+/** Sends a create, changes the membership while it waits for the host's row, then lets it run. */
+async function createWhileWaiting(change) {
+  const barrier = await holdHostRow();
+  let inFlight;
+  try {
+    inFlight = Promise.resolve(createShowRequest());
+    await barrier.waitForQueued(1);
+    await change();
+  } finally {
+    await barrier.release();
+  }
+  return inFlight;
+}
+
+function expectRefusedAt(res, limit) {
+  expect(res.status).toBe(409);
+  expect(res.body.code).toBe('weeklyShowLimitReached');
+  expect(res.body.message).toBe(`You can host up to ${limit} shows a week. Try again next week.`);
+}
+
+beforeAll(async () => {
+  user = await prisma.user.create({
+    data: {
+      emailVerified: true,
+      email: `premwk-${uid()}@test.com`,
+      username: `pwk${uid()}`,
+      password: 'irrelevant-hash',
+      firstName: 'Premium',
+      lastName: 'Week',
+      money: 50000,
+    },
+  });
+  token = generateTestToken({ id: user.id, email: user.email, role: 'user' });
+  csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
+  cleanup.add(async () => {
+    await prisma.show.deleteMany({ where: { createdByUserId: user.id } });
+    await prisma.user.delete({ where: { id: user.id } });
+  }, 'premiumHostingUser');
+  cleanup.add(() => barrierClient.$disconnect(), 'barrierClient');
+}, 30000);
+
+beforeEach(async () => {
+  await prisma.show.deleteMany({ where: { createdByUserId: user.id } });
+  await prisma.premiumMembership.deleteMany({ where: { userId: user.id } });
+});
+
+afterAll(() => cleanup.run(), 30000);
+
+describe('the lookup takes the Premium status', () => {
+  it('gives each level its number and everyone else ten', () => {
+    expect([1, 2, 3].map(level => weeklyShowCreationLimit({ active: true, level }))).toEqual([15, 20, 25]);
+    expect(weeklyShowCreationLimit({ active: false, level: 0 })).toBe(10);
+  });
+
+  it('throws for an active status with no known level, never "no limit"', () => {
+    expect(() => weeklyShowCreationLimit({ active: true })).toThrow(TypeError);
+    expect(() => weeklyShowCreationLimit({ active: true, level: 4 })).toThrow(TypeError);
+  });
+});
+
+describe('a Premium member hosts by level', () => {
+  it.each([
+    [1, 15],
+    [2, 20],
+    [3, 25],
+  ])('level %i hosts %i a week, is refused the next, and the status agrees', async (level, limit) => {
+    await giveMembership(level);
+    await seedShows(limit - 1);
+
+    expect((await createShowRequest()).status).toBe(201);
+    expectRefusedAt(await createShowRequest(), limit);
+
+    expect(await showCount()).toBe(limit);
+    const status = await hostingStatus();
+    expect(status.body.data).toMatchObject({ hostedThisWeek: limit, weeklyLimit: limit });
+  });
+
+  it('adds places to the same week when Premium starts: 10 made, five more', async () => {
+    await seedShows(10);
+    expectRefusedAt(await createShowRequest(), 10);
+    await giveMembership(1);
+
+    for (let n = 0; n < 5; n += 1) {
+      expect((await createShowRequest()).status).toBe(201);
+    }
+
+    expectRefusedAt(await createShowRequest(), 15);
+  });
+
+  it('keeps the shows already made when Premium ends, and refuses the thirteenth at ten', async () => {
+    await giveMembership(1);
+    await seedShows(12);
+    await endMembership(new Date(Date.now() - 1000));
+
+    expectRefusedAt(await createShowRequest(), 10);
+
+    expect(await showCount()).toBe(12);
+    expect((await hostingStatus()).body.data).toMatchObject({ hostedThisWeek: 12, weeklyLimit: 10 });
+  });
+
+  it('raises the limit again when the end is moved ahead', async () => {
+    await giveMembership(1, { endsAt: new Date(Date.now() - 1000) });
+    await seedShows(12);
+    expectRefusedAt(await createShowRequest(), 10);
+
+    await endMembership(new Date(Date.now() + dayMs));
+
+    expect((await createShowRequest()).status).toBe(201);
+  });
+
+  it('gives a cancelled show its place back', async () => {
+    await giveMembership(1);
+    await seedShows(15);
+    const one = await prisma.show.findFirst({ where: { createdByUserId: user.id }, select: { id: true } });
+    await prisma.show.update({ where: { id: one.id }, data: { status: 'cancelled' } });
+
+    expect((await createShowRequest()).status).toBe(201);
+    expectRefusedAt(await createShowRequest(), 15);
+  });
+
+  it('two creates at the same moment get one last place', async () => {
+    await giveMembership(3);
+    await seedShows(24);
+
+    const results = await Promise.all([createShowRequest(), createShowRequest()]);
+
+    expect(results.map(r => r.status).sort()).toEqual([201, 409]);
+    expect(await showCount()).toBe(25);
+  });
+});
+
+describe('the clock is read after the host row is locked', () => {
+  it('refuses a create still waiting when Premium ends', async () => {
+    await giveMembership(1);
+    await seedShows(12);
+
+    const res = await createWhileWaiting(() => endMembership(new Date()));
+
+    expectRefusedAt(res, 10);
+    expect(await showCount()).toBe(12);
+  });
+
+  it('allows a create still waiting when Premium is given', async () => {
+    await seedShows(10);
+
+    const res = await createWhileWaiting(() => giveMembership(1, { startsAt: new Date() }));
+
+    expect(res.status).toBe(201);
+  });
+
+  it('dates the show and its week with one moment', async () => {
+    let releasedAfter;
+    const res = await createWhileWaiting(async () => {
+      releasedAfter = new Date();
+    });
+
+    expect(res.status).toBe(201);
+    const show = await prisma.show.findFirst({ where: { createdByUserId: user.id } });
+    expect(show.openDate.getTime()).toBeGreaterThanOrEqual(releasedAfter.getTime());
+    expect(show.createdAt).toEqual(show.openDate);
+    expect(show.closeDate.getTime() - show.openDate.getTime()).toBe(7 * dayMs);
+  });
+});
