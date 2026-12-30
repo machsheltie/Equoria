@@ -132,9 +132,11 @@ const horseBoards = {
   },
 };
 
-/** "gained", and the same horses as a sorted list for isGained. */
-const gainedHorses = gains => sql`
-  "gained" AS MATERIALIZED (${gains}),
+/**
+ * "gained", and the same horses as a sorted list for isGained. It starts on the line of its WITH:
+ * by `WITH "gained" AS` a running ranking is known in pg_stat_activity (leaderboardSales tests).
+ */
+const gainedHorses = gains => sql`"gained" AS MATERIALIZED (${gains}),
   "gainedList" AS (SELECT ARRAY(SELECT "subjectId" FROM "gained" ORDER BY 1) AS "ids")`;
 
 const isGained = horse => sql`((SELECT "ids" FROM "gainedList")[
