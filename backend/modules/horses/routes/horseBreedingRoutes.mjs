@@ -24,7 +24,7 @@
  */
 
 import express from 'express';
-import { body } from 'express-validator';
+import { body, query } from 'express-validator';
 import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
 import {
   mutationRateLimiter,
@@ -100,6 +100,7 @@ router.get(
  * POST /horses/:id/stud-listing  (Equoria-q072)
  * List a stallion at stud with a fee.
  * Body: { studFee: number (non-negative integer), mode?: 'public' | 'private' }
+ * ?feeOnly=true: the fee of a stallion already at stud, without a mode; 409 notAtStud otherwise.
  *
  * Security: requireOwnership('horse') validates the user owns the horse.
  * Controller enforces sex === 'Stallion' and studFee shape.
@@ -121,6 +122,11 @@ router.post(
       .optional()
       .isIn(['public', 'private'])
       .withMessage("mode must be 'public' or 'private'"),
+    // Any other value is refused: a mistyped mark must not list a stallion (Equoria-aqxv4.6).
+    query('feeOnly')
+      .optional()
+      .custom((mark, { req }) => mark === 'true' && req.body?.mode === undefined)
+      .withMessage("feeOnly must be 'true', without a mode"),
   ],
   handleValidationErrors,
   requireOwnership('horse'),
