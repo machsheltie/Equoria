@@ -155,14 +155,7 @@ function SheetOfHorse({ horseId, onTrained, onBack }: TrainingSheetProps) {
     <article className="tg-sheet" aria-label="Selected horse">
       {onBack && <BackButton onBack={onBack} />}
       <header className="tg-sheet__identity">
-        <HorseArch
-          horse={{
-            ...horse,
-            breed: horse.breed ?? undefined,
-            imageUrl: horse.imageUrl ?? undefined,
-          }}
-          className="tg-sheet__arch"
-        />
+        <HorseArch horse={horse} className="tg-sheet__arch" />
         <div className="tg-sheet__who">
           <h2 className="tg-sheet__name">
             <Link to={`/horses/${horse.id}`}>{horse.name}</Link>

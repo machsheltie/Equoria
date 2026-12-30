@@ -27,10 +27,7 @@ interface HorseLineProps {
 export function HorseLine({ horse, selected, onPick }: HorseLineProps) {
   return (
     <button type="button" className="tg-line" aria-pressed={selected} onClick={() => onPick(horse)}>
-      <HorseArch
-        horse={{ ...horse, breed: horse.breed ?? undefined, imageUrl: horse.imageUrl ?? undefined }}
-        className="tg-line__arch"
-      />
+      <HorseArch horse={horse} className="tg-line__arch" />
       <span className="tg-line__who">
         <span className="tg-line__name">{horse.name}</span>
         <span className="tg-line__about">

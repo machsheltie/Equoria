@@ -7,14 +7,13 @@
  * something near them moves, as it did in the list (RosterLedger).
  */
 import type { CSSProperties } from 'react';
-import type { HorseListItemDto } from '@/lib/api-client';
 import { crestInitial, useStallPicture } from '@/pages/stable-roster/stallPicture';
 import { archCrop } from './archCrop';
 import './stableScene.css';
 import './stableCard.css';
 
 interface HorseArchProps {
-  horse: Pick<HorseListItemDto, 'name' | 'imageUrl' | 'breed'>;
+  horse: { name: string } & Parameters<typeof useStallPicture>[0];
   className?: string;
 }
 
