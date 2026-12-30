@@ -75,6 +75,9 @@ export function useUserRankSummary(params: UseUserRankSummaryParams) {
     staleTime: 5 * 60 * 1000, // 5 minutes
     gcTime: 10 * 60 * 1000, // 10 minutes
     refetchOnWindowFocus: false,
+    // Offline this read fails instead of pausing for ever: see useLeaderboard.
+    networkMode: 'always',
+    refetchOnReconnect: true,
     enabled: enabled && userId.length > 0,
   });
 }

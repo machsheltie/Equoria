@@ -33,6 +33,9 @@ export function useOwnHorseStandings({ enabled = true, ...params }: UseOwnHorseS
     staleTime: 0,
     gcTime: 10 * 60 * 1000,
     refetchOnWindowFocus: false,
+    // Offline this read fails instead of pausing for ever: see useLeaderboard.
+    networkMode: 'always',
+    refetchOnReconnect: true,
     enabled: enabled && isHorseBoard(category),
   });
 }

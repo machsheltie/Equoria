@@ -4,11 +4,12 @@
  * Leaderboard System - Leaderboard data query
  *
  * Fetches ranked leaderboard entries for a specific category and time period.
- * Supports discipline-specific leaderboards, pagination, and conditional fetching.
+ * Supports discipline-specific leaderboards, turns of the board (`from`, `take`), pages
+ * (`page`, `limit`) and conditional fetching.
  *
  * Features:
- * - Parameterized query key including category, period, discipline, page, limit
- * - 5 minute staleTime (leaderboards do not change frequently)
+ * - Parameterized query key: see leaderboardQueryKeys; a monthly turn's key also ends in its month
+ * - 5 minute staleTime (none for club-wins and Friends)
  * - 10 minute gcTime for cache retention
  * - Conditional fetching via enabled flag
  * - Refetch function for manual refresh
@@ -17,8 +18,8 @@
  * const { data, isLoading, error } = useLeaderboard({
  *   category: 'player-xp',
  *   period: 'monthly',
- *   page: 1,
- *   limit: 50,
+ *   from: 4,
+ *   take: 11,
  * });
  *
  * @example
@@ -62,7 +63,8 @@ const turnKey = (from?: number, take?: number) => (from === undefined ? [] : [fr
  *
  * Structure:
  * - all: ['leaderboards'] - Base key for all leaderboard queries
- * - list: ['leaderboards', category, period, discipline, page, limit] - Specific leaderboard query
+ * - list: ['leaderboards', category, period, discipline, page, limit] - One page of a board. A
+ *   turn's key ends in its from and take as well.
  * - friends: ['friends', 'board', ...] - The same board among friends. Every friend change reads
  *   ['friends'] again (useFriends, usePlayerBlocks, useEventStream), and these boards with it.
  *
@@ -106,11 +108,12 @@ export const leaderboardQueryKeys = {
 /**
  * Fetch leaderboard data for a specific category and period.
  *
- * @param params - Leaderboard query parameters including category, period, discipline, page, limit
+ * @param params - Leaderboard query parameters: category, period, scope, discipline, and a turn
+ *   (from, take) or a page (page, limit)
  * @returns Query result with data, loading states, error, and refetch function
  *
  * Query Options:
- * - queryKey: ['leaderboards', category, period, discipline, page, limit], or the friends key
+ * - queryKey: the list key or the friends key, and for a monthly turn the game month
  * - enabled: Controlled by params.enabled (default true)
  * - staleTime: 5 minutes - leaderboards do not change frequently (none for club-wins and Friends)
  * - gcTime: 10 minutes - cache retained after unmount
@@ -141,6 +144,11 @@ export function useLeaderboard(params: UseLeaderboardParams) {
     staleTime: category === 'club-wins' || amongFriends ? 0 : 5 * 60 * 1000, // 5 minutes
     gcTime: 10 * 60 * 1000, // 10 minutes
     refetchOnWindowFocus: false,
+    // Offline this read fails, so the page can say so with a retry. The default networkMode
+    // 'online' pauses it instead: no data, no error. With 'always' it is made again by itself
+    // once the connection is back only when asked.
+    networkMode: 'always',
+    refetchOnReconnect: true,
     enabled,
   });
 }

@@ -63,13 +63,13 @@ const LeaderboardsPage = () => {
   const lastTurn = turnHolding(total, total);
   const lastFrom = lastTurn.on === 'board' ? lastTurn.from : firstTurnFrom;
   const isPastTheEnd = reply !== undefined && from > firstTurnFrom && from > total;
+  // A kept answer may be old while it is read again, or when that failed: these two wait.
+  const isOldAnswer = isFetching || isError;
   useEffect(() => {
-    if (isPastTheEnd) turnTo(lastFrom, { replace: true });
-  }, [isPastTheEnd, lastFrom, turnTo]);
-
-  // "No friends yet" may be an old answer: it is said only once the server has said it now.
+    if (isPastTheEnd && !isOldAnswer) turnTo(lastFrom, { replace: true });
+  }, [isPastTheEnd, isOldAnswer, lastFrom, turnTo]);
   const hasNoFriends = amongFriends && reply?.friendCount === 0;
-  const data = isPastTheEnd || (hasNoFriends && isFetching) ? undefined : reply;
+  const data = isPastTheEnd || (hasNoFriends && isOldAnswer) ? undefined : reply;
 
   // The champions and the player's clubs stay while the board turns.
   const [seen, setSeen] = useState<{ board: string; reply: LeaderboardResponse }>();
@@ -97,8 +97,8 @@ const LeaderboardsPage = () => {
 
   const {
     data: summary,
-    isLoading: isSummaryLoading,
-    isError: isSummaryError,
+    isPending: isSummaryPending,
+    isLoadingError: isSummaryError,
     error: summaryError,
     refetch: refetchSummary,
   } = useUserRankSummary({ userId: user?.id ?? '' });
@@ -129,7 +129,7 @@ const LeaderboardsPage = () => {
       return (
         <RosetteRail
           rankings={summary?.rankings ?? []}
-          isLoading={isSummaryLoading}
+          isLoading={isSummaryPending}
           isError={isSummaryError}
           errorMessage={isSummaryError ? userMessageFor(summaryError).message : undefined}
           onRetry={() => void refetchSummary()}
@@ -144,7 +144,7 @@ const LeaderboardsPage = () => {
       <OwnHorses
         category={category}
         data={ownHorses.data}
-        isError={ownHorses.isError}
+        isError={ownHorses.isLoadingError}
         onRetry={() => void ownHorses.refetch()}
         onHorsePress={findHorse}
         selectedHorseId={mark?.horseId}
@@ -190,7 +190,8 @@ const LeaderboardsPage = () => {
             scope={scope}
             discipline={disciplineName}
             data={data}
-            isError={isError}
+            // What is shown stays when only a later read failed.
+            isError={isError && !isFetching && !data}
             onRetry={() => void refetch()}
             onPeriodChange={(next) => change({ period: next })}
             onScopeChange={(next) => change({ view: next === 'friends' ? next : undefined })}
