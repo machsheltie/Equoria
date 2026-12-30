@@ -5,11 +5,15 @@
  * spotting is inherited with family likeness.
  *   - What a horse got from its parents, or a store horse from its breed, decides which names
  *     it can have: one copy of the leopard gene (LP) gives dark spots in the white (Blanket,
- *     Leopard), two copies give white with few or no spots (Snowcap, Fewspot Leopard). The
+ *     Leopard, Near Leopard, Peacock Leopard), two copies give white with few or no spots (Snowcap, Fewspot Leopard). The
  *     scattered names are open to both. PATN1 makes much white likely; it never decides a name.
  *   - Inside those limits a foal leans toward its family's amount of white, by a little only.
  *   - The name is drawn once, when the horse is made, and stored. Nothing here renames a horse,
  *     and keepsStoredCoat() tells the maintenance scripts which coats they may not work out again.
+ *   - Near Leopard (a leopard's body with a colored head and legs) and Peacock Leopard (each spot
+ *     ringed by a paler edge) came later, for new horses only (owner ruling Q-DESK-1284 A,
+ *     Equoria-2kyao). They take their share from Leopard alone. A repair of a horse that is here
+ *     already passes `existingHorse` and draws from the names there were before.
  *   - A drawn coat carries a small record of the family's lean (`leopardFamily`), so a horse named
  *     before the ruling, which has none, is known to say nothing about its family (Equoria-yew2m).
  *
@@ -30,11 +34,27 @@ const scatteredNames = Object.freeze({
   'Heavy Frost Roan Varnish': 1,
 });
 
+/** The names of a new horse with much white and one copy of LP. */
+const muchWhiteWithSpots = Object.freeze({
+  Leopard: 70,
+  'Near Leopard': 25,
+  'Peacock Leopard': 5,
+});
+
+/** The same for a horse that was here before Near Leopard and Peacock Leopard. */
+const muchWhiteBefore = Object.freeze({ Leopard: 1 });
+
+/** Names whose shades are those of another name, unless the breed has a list of their own. */
+export const shadesReadFrom = Object.freeze({
+  'Near Leopard': 'Leopard',
+  'Peacock Leopard': 'Leopard',
+});
+
 /** The amounts of white, least first, with the names of each by copies of LP. */
 const amountsOfWhite = Object.freeze([
   { white: -1, names: { 1: scatteredNames, 2: scatteredNames } },
   { white: 0, names: { 1: { Blanket: 1 }, 2: { Snowcap: 1 } } },
-  { white: 1, names: { 1: { Leopard: 1 }, 2: { 'Fewspot Leopard': 1 } } },
+  { white: 1, names: { 1: muchWhiteWithSpots, 2: { 'Fewspot Leopard': 1 } } },
 ]);
 
 /** Every leopard pattern name. */
@@ -129,12 +149,16 @@ function leaningShares([little, some, much], lean) {
  *
  * @param {{ lpCopies: 1|2, hasPattern1: boolean }} genes
  * @param {number} [familyWhite] - the family's lean, -1 (little white) to 1 (much)
+ * @param {{ existingHorse?: boolean }} [options] - existingHorse: a repair of a stored horse
  * @returns {[string, number][]}
  */
-export function leopardNameShares(genes, familyWhite = 0) {
+export function leopardNameShares(genes, familyWhite = 0, { existingHorse = false } = {}) {
   const shares = leaningShares(usualSharesOf(genes), withinOne(familyWhite));
   return amountsOfWhite.flatMap(({ names }, index) => {
-    const weights = Object.entries(names[genes.lpCopies]);
+    const group = names[genes.lpCopies];
+    const weights = Object.entries(
+      existingHorse && group === muchWhiteWithSpots ? muchWhiteBefore : group,
+    );
     const total = weights.reduce((sum, [, weight]) => sum + weight, 0);
     return weights.map(([name, weight]) => [name, (shares[index] * weight) / total]);
   });
@@ -146,10 +170,11 @@ export function leopardNameShares(genes, familyWhite = 0) {
  * @param {{ lpCopies: 1|2, hasPattern1: boolean }} genes
  * @param {number} familyWhite
  * @param {() => number} rng
+ * @param {{ existingHorse?: boolean }} [options] - existingHorse: a repair of a stored horse
  * @returns {string}
  */
-export function drawLeopardName(genes, familyWhite, rng) {
-  const shares = leopardNameShares(genes, familyWhite);
+export function drawLeopardName(genes, familyWhite, rng, options) {
+  const shares = leopardNameShares(genes, familyWhite, options);
   let left = rng() * 100;
   for (const [name, share] of shares) {
     left -= share;

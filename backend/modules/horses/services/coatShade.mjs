@@ -6,6 +6,8 @@
  * roll the shade comes from the genotype hash (deterministic).
  */
 
+import { shadesReadFrom } from './leopardPattern.mjs';
+
 /**
  * Turn a shadeBias weight map into integer slot counts, in the map's own order.
  * Weights are scaled to 10 slots (0.1 precision) so that, e.g.
@@ -75,7 +77,7 @@ export function pickShade(colorName, shadeBias, genotypeHash, shadeRng) {
     return plain;
   }
 
-  const shadeObj = shadeBias[colorName];
+  const shadeObj = shadeBias[colorName] ?? shadeBias[shadesReadFrom[colorName]];
   if (!shadeObj || typeof shadeObj !== 'object') {
     return plain;
   }

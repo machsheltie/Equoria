@@ -135,6 +135,8 @@ export async function backfillHorseColors({
         breedGeneticProfile,
         shadeRng,
         await readParents(horse, planned),
+        // Q-DESK-1284 A: this horse is here already, so it gets no name that is for new horses only.
+        { existingHorse: true },
       );
       // Equoria-9f1hr (Q-DESK-701 B): rolled from the breed, so the breed's
       // white-leg limit for the horse's sex applies.

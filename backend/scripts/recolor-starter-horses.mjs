@@ -79,8 +79,11 @@ export { isDefaultSignature };
  */
 export function recoloredStarter(sex, rng = Math.random) {
   const colorGenotype = generateGenotype(null, rng);
-  // Rolled as for any new horse: a leopard starter draws a pattern its genes allow (Q-DESK-1252).
-  const baseColor = calculateBreedPhenotype(colorGenotype, null, rng);
+  // Rolled as for any new horse: a leopard starter draws a pattern its genes allow (Q-DESK-1252),
+  // but this horse is here already, so it gets no name that is for new horses only (Q-DESK-1284 A).
+  const baseColor = calculateBreedPhenotype(colorGenotype, null, rng, null, {
+    existingHorse: true,
+  });
   const markings = generateMarkings(null, baseColor.colorName, rng, colorGenotype, sex);
   return {
     colorGenotype,

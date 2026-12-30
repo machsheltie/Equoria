@@ -89,9 +89,10 @@ export const greyColorNames = Object.freeze([
  * @param {{ general: number, leopard: number }} hashes - pick a grey, or a leopard pattern, without a roll
  * @param {(() => number)|null} [rng] - rolls the grey or the leopard pattern instead (new horses)
  * @param {number} [familyWhite] - a foal's family lean, for the leopard pattern
+ * @param {{ existingHorse?: boolean }} [options] - for the leopard pattern (drawLeopardName)
  * @returns {Object} { colorName, isGrey, isRoan, isAppaloosa, isWhite, hasTobiano, hasFrameOvero, hasSabino, hasSplash, isBrindle, isFemaleOnly }
  */
-function applyPatterns(genotype, hashes, rng = null, familyWhite = 0) {
+function applyPatterns(genotype, hashes, rng = null, familyWhite = 0, options = {}) {
   const result = {
     colorName: 'Unknown',
     isGrey: false,
@@ -144,8 +145,8 @@ function applyPatterns(genotype, hashes, rng = null, familyWhite = 0) {
     // Without a roll the hash draws from the same table, for a family that leans neither way.
     result.colorName =
       typeof rng === 'function'
-        ? drawLeopardName(leopard, familyWhite, rng)
-        : drawLeopardName(leopard, 0, () => hashes.leopard / 2 ** 32);
+        ? drawLeopardName(leopard, familyWhite, rng, options)
+        : drawLeopardName(leopard, 0, () => hashes.leopard / 2 ** 32, options);
   } else {
     result.colorName = dilutedColorName(genotype, result.isRoan);
   }
@@ -201,9 +202,17 @@ function applyPatterns(genotype, hashes, rng = null, familyWhite = 0) {
  * @param {Object|null} shadeBias - breed's shadeBias map (from breedGeneticProfile.shadeBias)
  * @param {(() => number)|null} [shadeRng] - rolls the shade by weight (new horses)
  * @param {number} [familyWhite] - a foal's family lean (familyWhiteOf), used only with a shadeRng
+ * @param {{ existingHorse?: boolean }} [options] - existingHorse: a repair of a stored horse, which
+ *   never gets a leopard name that is for new horses only (Q-DESK-1284 A)
  * @returns {Object} phenotype
  */
-export function calculatePhenotype(genotype, shadeBias = null, shadeRng = null, familyWhite = 0) {
+export function calculatePhenotype(
+  genotype,
+  shadeBias = null,
+  shadeRng = null,
+  familyWhite = 0,
+  options = {},
+) {
   // Equoria-liy7c: full four-part JSONB guard. Adding the !Array.isArray check
   // (typeof [] === 'object') ensures an array-shaped colorGenotype on a legacy
   // row resolves to the safe 'Unknown' phenotype rather than silently reading
@@ -242,6 +251,7 @@ export function calculatePhenotype(genotype, shadeBias = null, shadeRng = null, 
     { general: genotypeHash, leopard: leopardHash },
     shadeRng,
     familyWhite,
+    options,
   );
 
   // 2. Select shade; a color family's shade picks the owner's name (Bay + dark = Mahogany Bay)
@@ -283,6 +293,8 @@ export function calculatePhenotype(genotype, shadeBias = null, shadeRng = null, 
  * @param {() => number} [rng]
  * @param {{ sire?: object|null, dam?: object|null }|null} [parents] - a foal's parents, each with
  *   `colorGenotype` and `phenotype`
+ * @param {{ existingHorse?: boolean }} [options] - existingHorse: a repair of a stored horse, which
+ *   never gets a leopard name that is for new horses only (Q-DESK-1284 A)
  * @returns {Object} phenotype
  */
 export function calculateBreedPhenotype(
@@ -290,6 +302,7 @@ export function calculateBreedPhenotype(
   breedGeneticProfile,
   rng = Math.random,
   parents = null,
+  options = {},
 ) {
   const familyWhite = familyWhiteOf(parents);
   const phenotype = calculatePhenotype(
@@ -297,6 +310,7 @@ export function calculateBreedPhenotype(
     breedGeneticProfile?.shadeBias ?? null,
     rng,
     familyWhite,
+    options,
   );
   const isDrawn = typeof rng === 'function';
   if (isDrawn && (familyWhite !== 0 || leopardPatternNames.includes(phenotype.colorName))) {
