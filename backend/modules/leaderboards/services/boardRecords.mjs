@@ -67,40 +67,48 @@ const playerRecords = Prisma.sql`
 // negative, and each entrant still gets exactly their own prizes, so no prize is
 // counted twice.
 //
-// `ofGroup` narrows the prizes others entered: for the whole game they are summed up once and
-// read twice; for a group (Friends) once by who entered and once by who owns the horse now,
-// each by an index.
-const enteredByOthers = ofGroup => Prisma.sql`
-  SELECT r."horseId", r."entrantUserId" AS "subjectId", SUM(r."prizeWon")::float8 AS "amount",
-         COALESCE(SUM(r."prizeWon") FILTER (
-           WHERE r."createdAt" >= ${earningsTrackedSince}::timestamp
-         ), 0)::float8 AS "inStoredFigure"
-  FROM "competition_results" r
-  JOIN "horses" h ON h."id" = r."horseId"
-  WHERE r."prizeWon" > 0
-    AND r."entrantUserId" IS NOT NULL
-    AND r."entrantUserId" IS DISTINCT FROM h."userId"${ofGroup}
-  GROUP BY r."horseId", r."entrantUserId"`;
-
+// "moved" holds the prizes of every horse someone else entered; it adds to their entrants and
+// takes from the horses' owners. Of a group (Friends) both sides come from one read of the
+// results, by index: those its players entered and those of the horses they own ("owned"). A
+// horse that is not in "owned" is another's, so it needs no look at the horse.
 const playerLifetimeEarnings = playerIds => {
   const inGroup = player =>
     playerIds ? Prisma.sql` AND ${player} IN (${Prisma.join(playerIds)})` : Prisma.empty;
-  const owner = Prisma.sql`h."userId"`;
+  const [owned, horses, ofGroup] = playerIds
+    ? [
+        Prisma.sql`"owned" AS MATERIALIZED (
+          SELECT "id", "userId", "totalEarnings" FROM "horses"
+          WHERE "userId" IN (${Prisma.join(playerIds)})), `,
+        Prisma.sql`"owned"`,
+        Prisma.sql` AND (r."entrantUserId" IN (${Prisma.join(playerIds)})
+          OR r."horseId" = ANY(ARRAY(SELECT "id" FROM "owned")))`,
+      ]
+    : [Prisma.empty, Prisma.sql`"horses"`, Prisma.empty];
   return Prisma.sql`
-  WITH "credited" AS (${enteredByOthers(inGroup(Prisma.sql`r."entrantUserId"`))}),
-  "taken" AS (${playerIds ? enteredByOthers(inGroup(owner)) : Prisma.sql`SELECT * FROM "credited"`})
+  WITH ${owned}"moved" AS MATERIALIZED (
+    SELECT r."horseId", r."entrantUserId" AS "subjectId", SUM(r."prizeWon")::float8 AS "amount",
+           COALESCE(SUM(r."prizeWon") FILTER (
+             WHERE r."createdAt" >= ${earningsTrackedSince}::timestamp
+           ), 0)::float8 AS "inStoredFigure"
+    FROM "competition_results" r
+    LEFT JOIN ${horses} h ON h."id" = r."horseId"
+    WHERE r."prizeWon" > 0
+      AND r."entrantUserId" IS NOT NULL
+      AND r."entrantUserId" IS DISTINCT FROM h."userId"${ofGroup}
+    GROUP BY r."horseId", r."entrantUserId"
+  )
   SELECT "subjectId", SUM("amount")::float8 AS "value", ${noRecord}
   FROM (
-    SELECT "subjectId", "amount" FROM "credited"
+    SELECT "subjectId", "amount" FROM "moved" WHERE TRUE${inGroup(Prisma.sql`"subjectId"`)}
     UNION ALL
-    SELECT h."userId",
-           CASE WHEN o."inStoredFigure" IS NULL THEN h."totalEarnings"::float8
-                ELSE GREATEST(h."totalEarnings"::float8 - o."inStoredFigure", 0) END
-    FROM "horses" h
-    LEFT JOIN (
-      SELECT "horseId", SUM("inStoredFigure") AS "inStoredFigure" FROM "taken" GROUP BY "horseId"
-    ) o ON o."horseId" = h."id"
-    WHERE h."userId" IS NOT NULL${inGroup(owner)}
+    SELECT h."userId", h."totalEarnings"::float8 FROM ${horses} h WHERE h."userId" IS NOT NULL
+    UNION ALL
+    SELECT h."userId", -LEAST(o."inStoredFigure", h."totalEarnings"::float8)
+    FROM (
+      SELECT "horseId", SUM("inStoredFigure") AS "inStoredFigure" FROM "moved" GROUP BY "horseId"
+    ) o
+    JOIN "horses" h ON h."id" = o."horseId"
+    WHERE h."userId" IS NOT NULL${inGroup(Prisma.sql`h."userId"`)}
   ) AS "earned"
   GROUP BY "subjectId"
   HAVING SUM("amount") > 0`;

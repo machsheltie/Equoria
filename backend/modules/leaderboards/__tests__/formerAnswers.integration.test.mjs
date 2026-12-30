@@ -145,10 +145,12 @@ beforeAll(async () => {
       [disciplineWinsCategory('Dressage')]: draw(4),
     };
     totals.wins = Math.min(totals.wins, totals.shows);
+    // The month before has other figures in every category; no board of this month may show them.
     await prisma.horseMonthlyTotal.createMany({
-      data: Object.entries(totals)
-        .filter(([, value]) => value > 0)
-        .map(([category, value]) => ({ month, category, horseId: made.id, value })),
+      data: Object.entries(totals).flatMap(([category, value]) => [
+        ...(value > 0 ? [{ month, category, horseId: made.id, value }] : []),
+        { month: gameMonthKey(lastMonth), category, horseId: made.id, value: value + 1 + (i % 9) },
+      ]),
     });
   }
   // Exactly the 100 shows a win % needs, all placed and paid, twice and level; and one too few.
