@@ -1,5 +1,7 @@
 -- Equoria-bbxnj (owner ruling Q-DESK-1301 A, 2026-12-30): frame comes out of the Arabian until a named, registered Arabian with
--- it is found. 20261229120000 gave it to 1 new Arabian in 200; no new Arabian and no Arabian foal has it now.
+-- it is found. The first version of 20261229120000 gave it to 1 new Arabian in 200; no new Arabian and no Arabian foal has it
+-- now. That file no longer gives it, so this one matters only to a database that ran the first version: Prisma does not run an
+-- applied migration again. Everywhere else the row already holds these values and nothing is written.
 -- Data only; no schema change. Horses keep their genes and coats: no horse row is touched.
 -- The values equal the seed file in backend/data/breeds. Every other key of the profile stays. A row that already holds them is
 -- skipped, so a second run writes nothing. A breed that is not in the table yet comes with the seed load, with the right

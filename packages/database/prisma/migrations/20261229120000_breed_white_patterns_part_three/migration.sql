@@ -1,14 +1,16 @@
--- Equoria-bbxnj (owner ruling Q-DESK-969 A): white pattern genes that a lab study found in six breeds come to those breeds,
--- each gene on about 1 in 200 new horses and always in one copy.
+-- Equoria-bbxnj (owner ruling Q-DESK-969 A): white pattern genes that a lab study found in horses of the breed come to five
+-- breeds, each gene on about 1 in 200 new horses and always in one copy. The Arabian is the sixth breed here: Q-DESK-1301 A
+-- (2026-12-30) took its gene back, so this writes and checks that it has none. The first version of this file gave it the gene;
+-- 20261230140000 takes it out of a database that ran that version.
 --   1. Where both profile sections are proper objects and not empty, it writes only these genes. A row that already holds the
 --      values is skipped, so a second run writes nothing.
 --   2. Then it checks all six breeds. If one is still wrong it stops the deploy, names every faulty breed and its fault, and
 --      writes nothing. It never rebuilds a broken section: that needs the whole seed file, which the command in the message
 --      loads.
 -- It judges what a deploy can see without the seed file: a section that is missing, of the wrong type or empty, a gene of the
--- breed without weights (new horses would all get its first pair), and a ban on a pair that the ruled weights give (the game
--- would leave that pair out and give the others too often). Any other difference from the seed file is found by the dry run
--- of the seed command after the deploy.
+-- breed without weights or with weights that the game cannot use (new horses would all get its first pair, or the wrong
+-- shares), and a ban on a pair that the ruled weights give (the game would leave that pair out and give the others too often).
+-- Any other difference from the seed file is found by the dry run of the seed command after the deploy.
 -- An absent breed: a new database holds only the breeds that migrations insert, listed in "addedByMigrations", and the seed
 -- load brings the others later with the right values. Any other breed in the table proves that the seed load has begun; from
 -- then on all six must be there. The two that migrations insert must be there as soon as the table holds anything.
@@ -17,8 +19,7 @@
 -- the message prints its rename, which keeps the id that horses point at. Where the right name and another spelling are both stored, horses of the second row would keep
 -- breeding from its old genes. That is a fault too: the message prints the steps that move everything to the right row and
 -- delete the other.
--- The values equalled the seed files in backend/data/breeds when this was written; 20261230140000 takes one of them back
--- (Q-DESK-1301 A), so the seed command and this migration may write that gene in turn. Data only; no schema change. No horse row is touched, so a living
+-- The values equal the seed files in backend/data/breeds. Data only; no schema change. No horse row is touched, so a living
 -- horse keeps its genes and its look. One statement, so it applies whole or not at all.
 
 DO $$
@@ -30,8 +31,8 @@ DECLARE
   "targets" CONSTANT jsonb := jsonb_build_object(
     'American Miniature Horse', "splashRarely",
     'Arabian', '{
-      "allowedAlleles": {"O_FrameOvero": ["n/n", "O/n"]},
-      "alleleWeights": {"O_FrameOvero": {"n/n": 0.995, "O/n": 0.005}}
+      "allowedAlleles": {"O_FrameOvero": ["n/n"]},
+      "alleleWeights": {"O_FrameOvero": {"n/n": 1}}
     }'::jsonb,
     'Dutch Warmblood', "splashRarely",
     'Gypsy horse', "splashRarely",
@@ -73,6 +74,26 @@ DECLARE
     "Sumbawa Pony", "Tibetan Pony", "Timor Pony", "Trait du Maine", "Tswana", "Turkoman horse", "Ujumqin Horse",
     "Venezuelan Criollo horse", "Welara", "Western Sudan Pony", "Yorkshire Coach Horse", "Yushu Horse"
   ]';
+  -- The pairs that no horse gets, whatever its breed: lethalCombinations in allelePairRules.mjs when this was written.
+  "neverBorn" CONSTANT jsonb := '{
+    "O_FrameOvero": [
+      "O/O"
+    ],
+    "W_DominantWhite": [
+      "W1/W1", "W3/W3", "W5/W5", "W8/W8", "W10/W10", "W13/W13", "W21/W21", "W22/W22", "W1/W3", "W1/W4", "W1/W5", "W1/W8",
+      "W1/W10", "W1/W13", "W1/W21", "W1/W22", "W3/W4", "W3/W5", "W3/W8", "W10/W3", "W13/W3", "W21/W3", "W22/W3", "W4/W5",
+      "W4/W8", "W10/W4", "W13/W4", "W21/W4", "W22/W4", "W5/W8", "W10/W5", "W13/W5", "W21/W5", "W22/W5", "W10/W8", "W13/W8",
+      "W21/W8", "W22/W8", "W10/W13", "W10/W21", "W10/W22", "W13/W21", "W13/W22", "W21/W22"
+    ],
+    "SW_SplashWhite": [
+      "SW3/SW3", "SW4/SW4", "SW5/SW5", "SW6/SW6", "SW7/SW7", "SW8/SW8", "SW9/SW9", "SW10/SW10", "SW1/SW8", "SW1/SW9",
+      "SW3/SW5", "SW3/SW6", "SW3/SW7", "SW3/SW8", "SW3/SW9", "SW5/SW6", "SW5/SW7", "SW5/SW8", "SW5/SW9", "SW6/SW7",
+      "SW6/SW8", "SW6/SW9", "SW7/SW8", "SW7/SW9", "SW8/SW9", "SW2/SW4", "SW10/SW2", "SW10/SW4"
+    ],
+    "EDXW": [
+      "EDXW2/EDXW2"
+    ]
+  }';
   "tableHoldsBreeds" CONSTANT boolean := EXISTS (SELECT 1 FROM "breeds");
   "seedLoadHasBegun" CONSTANT boolean := EXISTS (SELECT 1 FROM "breeds" WHERE NOT ("addedByMigrations" ? "name"));
   "faults" text;
@@ -185,6 +206,67 @@ BEGIN
               OR "breeds"."breedGeneticProfile" -> 'alleleWeights' -> "gene"."place" = '{}'
           )
           THEN 'a gene in allowedAlleles has no weights in alleleWeights'
+      END, CASE
+        -- The game gives the weights as written only when each is a number, none is negative, and those of the pairs it may give
+        -- add up to 1. It may give a pair that is on the list of allowed pairs (without a list: any), not banned by the breed
+        -- and not in "neverBorn" (isMintable in genotypeGenerationService.mjs). Pairs are compared as allelePairKey does. The
+        -- ruled genes hold their exact values by now; the next check reads their bans.
+        WHEN EXISTS (
+          SELECT 1
+          FROM jsonb_each(
+            CASE WHEN jsonb_typeof("breeds"."breedGeneticProfile" -> 'allowedAlleles') = 'object'
+              THEN "breeds"."breedGeneticProfile" -> 'allowedAlleles' ELSE '{}' END
+          ) AS "gene" ("place", "pairs")
+          CROSS JOIN LATERAL (
+            SELECT
+              "breeds"."breedGeneticProfile" -> 'alleleWeights' -> "gene"."place" AS "weights",
+              "breeds"."breedGeneticProfile" -> 'disallowedCombinations' -> "gene"."place" AS "bans",
+              jsonb_typeof("gene"."pairs") = 'array' AND "gene"."pairs" <> '[]' AS "hasList"
+          ) AS "stored"
+          CROSS JOIN LATERAL (
+            SELECT min("pair"."lowest") AS "lowest",
+              sum("pair"."weight") FILTER (
+                WHERE NOT "pair"."isBanned" AND ("pair"."isAllowed" OR NOT "stored"."hasList")
+              ) AS "total"
+            FROM (
+              SELECT min("entry"."weight") AS "lowest", sum("entry"."weight") AS "weight",
+                bool_or("entry"."source" = 'allowed') AS "isAllowed", bool_or("entry"."source" = 'banned') AS "isBanned"
+              FROM (
+                SELECT 'given' AS "source", to_jsonb("given"."pair") AS "name",
+                  CASE WHEN jsonb_typeof("given"."weight") = 'number'
+                    THEN ("given"."weight" #>> '{}')::numeric ELSE -1 END AS "weight"
+                FROM jsonb_each(
+                  CASE WHEN jsonb_typeof("stored"."weights") = 'object' THEN "stored"."weights" ELSE '{}' END
+                ) AS "given" ("pair", "weight")
+                UNION ALL
+                SELECT 'allowed', "listed"."name", NULL
+                FROM jsonb_array_elements(CASE WHEN "stored"."hasList" THEN "gene"."pairs" ELSE '[]' END) AS "listed" ("name")
+                UNION ALL
+                SELECT 'banned', "listed"."name", NULL
+                FROM jsonb_array_elements(
+                  coalesce("neverBorn" -> "gene"."place", '[]')
+                    || CASE WHEN jsonb_typeof("stored"."bans") = 'array' THEN "stored"."bans" ELSE '[]' END
+                ) AS "listed" ("name")
+              ) AS "entry"
+              CROSS JOIN LATERAL (
+                SELECT string_to_array(
+                  CASE WHEN jsonb_typeof("entry"."name") = 'string' AND "entry"."name" <> '""'
+                    THEN "entry"."name" #>> '{}' ELSE 'n' END, '/'
+                ) AS "halves"
+              ) AS "read"
+              GROUP BY CASE
+                WHEN cardinality("read"."halves") <> 2 THEN "read"."halves" || "read"."halves"
+                WHEN "read"."halves"[1] COLLATE "C" > "read"."halves"[2] COLLATE "C"
+                  THEN ARRAY["read"."halves"[2], "read"."halves"[1]]
+                ELSE "read"."halves"
+              END
+            ) AS "pair"
+          ) AS "summed"
+          WHERE jsonb_typeof("stored"."weights") = 'object' AND "stored"."weights" <> '{}'
+            AND NOT ("target"."ruled" -> 'alleleWeights' ? "gene"."place")
+            AND ("summed"."lowest" < 0 OR coalesce("summed"."total", 0) NOT BETWEEN 0.999 AND 1.001)
+        )
+          THEN 'a gene in allowedAlleles has weights that the game cannot use'
       END, CASE
         -- The game reads the bans with buildDisallowedMap in allelePairRules.mjs, and this reads them alike: only a list counts,
         -- the halves of a pair may stand either way round, one half alone stands for both, and what is no text is n/n.
