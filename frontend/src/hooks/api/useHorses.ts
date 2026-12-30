@@ -75,24 +75,36 @@ export const useHorses = () =>
     networkMode: 'always',
   });
 
+/** Every read of a horse of the player's own is numbered as it is sent. */
+let ownReadsSent = 0;
+/** The highest number that had a good answer, for each horse a query client holds. */
+const newestGoodRead = new WeakMap<object, number>();
+
 /**
  * One horse of the player's own. A 404 says he is not hers (any more): the copy held from
  * before is dropped with it, so a late answer finds nothing to write into and a read that
  * merely fails brings nothing back. Only a good read makes him hers again (Equoria-aqxv4.6).
+ *
+ * Reads can overlap, and React Query ignores the answer of one it has replaced. Its 404
+ * counts all the same, unless a read sent after it has been good. What the cache says of
+ * itself cannot tell: a feeding or a stud save writes there too, and a refresh may be out.
  */
 export const useHorse = (horseId: number) =>
   useQuery<HorseSummary, ApiError>({
     queryKey: horseKeys.detail(horseId),
     queryFn: async ({ client, queryKey }) => {
       const query = client.getQueryCache().find<HorseSummary, ApiError>({ queryKey });
+      const read = (ownReadsSent += 1);
+      const hasNoNewerGood = () => read > ((query && newestGoodRead.get(query)) ?? 0);
       try {
-        return await horsesApi.get(horseId);
+        const horse = await horsesApi.get(horseId);
+        if (query && hasNoNewerGood()) newestGoodRead.set(query, read);
+        return horse;
       } catch (thrown) {
         const error = thrown as ApiError;
-        // A read that a newer one replaced can still say so, unless the newer one was good.
-        const isHersSince = query?.state.status === 'success' && query.state.fetchStatus === 'idle';
-        if (error.statusCode === 404 && !isHersSince) {
-          query?.setState({ data: undefined, error, status: 'error' });
+        // With nothing held there is nothing to drop: the read under way says what is so.
+        if (error.statusCode === 404 && query?.state.data && hasNoNewerGood()) {
+          query.setState({ data: undefined, error, status: 'error' });
         }
         throw error;
       }
