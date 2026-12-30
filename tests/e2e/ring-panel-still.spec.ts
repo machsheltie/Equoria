@@ -283,6 +283,38 @@ for (const screen of screens) {
   });
 }
 
+test('aqxv4.6: neither button moves for longer words in a window with room to spare', async ({
+  page,
+}) => {
+  // Nothing to scroll yet, and a picture that very large text left no room to give.
+  await openRing(page, { width: 320, height: 2400, text: 32 });
+  const start = await places(page);
+  const isFull = await page
+    .getByRole('dialog')
+    .evaluate((window) => window.scrollHeight > window.clientHeight);
+  expect(isFull).toBe(false);
+  const color = 'Silver Dapple Black Seal Brown Sabino Rabicano Splashed White';
+  await changeRing(page, { horse: { color } });
+  await expect(page.getByText(color)).toBeAttached();
+  expect(await places(page)).toEqual(start);
+});
+
+for (const [what, over] of [
+  ['Buy alone', { stud: null }],
+  ['Buy beside Breed', {}],
+] as const) {
+  test(`aqxv4.6: ${what} is as wide for a long price as for a short one`, async ({ page }) => {
+    await openRing(page, { width: 1366, height: 768 }, { ...over, sale: { price: 5 } });
+    await buy(page).scrollIntoViewIfNeeded();
+    const start = await places(page);
+    for (const price of [6700, 9_999_999]) {
+      await changeRing(page, { horse: { sale: { price } } });
+      await expect(buy(page)).toHaveText(`Buy for ${price.toLocaleString('en-US')} EQ`);
+      expect.soft(await places(page), `${price} EQ`).toEqual(start);
+    }
+  });
+}
+
 test('aqxv4.6: at the end of a small window the list shuts without moving a button', async ({
   page,
 }) => {
