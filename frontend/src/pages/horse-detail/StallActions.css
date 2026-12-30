@@ -28,7 +28,7 @@
 
 /* ── The panel of five ─────────────────────────────────────────────── */
 
-/* Five across, four for a horse too old to train. The narrow layouts below keep
+/* Five across, four for a foal or a horse too old to train. The narrow layouts below keep
    the longest word, "Feeding…", on one line. */
 .stall-actions__five {
   position: relative;
@@ -290,7 +290,7 @@
   }
 }
 
-/* Three and two; two and two for a horse too old to train. */
+/* Three and two; two and two for a foal or a horse too old to train. */
 @media (max-width: 19.49rem) {
   .stall-actions {
     --action-words: 0.8125rem;
@@ -404,7 +404,10 @@
 
   .stall-actions__tags {
     left: 2cqw;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    /* One row: three, or two for a foal, which takes no rider. */
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-template-columns: none;
     gap: 0.5cqw;
     width: 22.5cqw;
   }

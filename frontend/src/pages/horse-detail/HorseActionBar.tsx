@@ -66,7 +66,7 @@ const HorseActionBar: React.FC<HorseActionsProps> = ({
   refetch,
 }) => {
   const navigate = useNavigate();
-  const { feed, train, show, delist } = useHorseActions(horse, refetch);
+  const { feed, train, rider, show, delist } = useHorseActions(horse, refetch);
   const feedDisabledReason = feed.offReason && feedOffWords[feed.offReason];
   const hasTrainOffer = train.offer !== 'none' && train.offer !== 'tooYoung';
 
@@ -136,16 +136,18 @@ const HorseActionBar: React.FC<HorseActionsProps> = ({
           <Award className="w-3.5 h-3.5" />
           Enter Competition
         </Button>
-        <Button
-          type="button"
-          size="sm"
-          onClick={onAssignRider}
-          title="Assign a rider to this horse"
-          data-testid="action-assign-rider"
-        >
-          <Users className="w-3.5 h-3.5" />
-          Assign Rider
-        </Button>
+        {rider.offered && (
+          <Button
+            type="button"
+            size="sm"
+            onClick={onAssignRider}
+            title="Assign a rider to this horse"
+            data-testid="action-assign-rider"
+          >
+            <Users className="w-3.5 h-3.5" />
+            Assign Rider
+          </Button>
+        )}
         <GroomHorseAction horseId={Number(horse.id)} />
         <Button
           type="button"

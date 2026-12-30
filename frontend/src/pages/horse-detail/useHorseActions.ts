@@ -11,7 +11,7 @@ import { useTrainingOverview } from '@/hooks/api/useTraining';
 import { nextTrainingTime, trainOffer, useTrainingCooldown } from '@/hooks/useTrainingCooldown';
 import { gameDateKey } from '@/lib/gameTime';
 import { formatHealth } from '@/lib/healthWords';
-import { minActiveAgeYears } from '@/lib/horseAgePolicy';
+import { isTooYoungToTrain, minActiveAgeYears } from '@/lib/horseAgePolicy';
 import {
   actionMessageFor,
   delistHorseRefused,
@@ -98,6 +98,8 @@ export function useHorseActions(
         : null,
       path: `/${offer === 'assignTrainer' ? 'trainers' : 'training'}?horseId=${horse.id}`,
     },
+    // The server refuses a rider under the age a horse is ridden from (Equoria-y2ksc).
+    rider: { offered: !isTooYoungToTrain(horse.age) },
     show: {
       // Conformation Shows accept foals of any age (Q-DESK-880 A, Equoria-bopjj).
       path: tooYoung

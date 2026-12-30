@@ -218,7 +218,7 @@ export const VisitorCareTeam: React.FC<{ careTeam: VisitCareTeam | null }> = ({ 
 
 const CareTeamSection: React.FC<{
   horseId: number;
-  /** In game years. A horse too young or too old to train is offered no trainer. */
+  /** In game years. A foal is offered no trainer or rider; a horse too old to train, no trainer. */
   age?: number;
   onAssignRider?: () => void;
   /** The horse's care dates (Horse Details' read); absent while loading or failed. */
@@ -372,15 +372,16 @@ const CareTeamSection: React.FC<{
           ) : (
             <span className="horse-care__vacant">
               No rider assigned.{' '}
-              {onAssignRider ? (
-                <button type="button" className={assignLinkClass} onClick={onAssignRider}>
-                  Assign Rider
-                </button>
-              ) : (
-                <Link to="/riders" className={assignLinkClass}>
-                  Assign Rider
-                </Link>
-              )}
+              {!isTooYoungToTrain(age) &&
+                (onAssignRider ? (
+                  <button type="button" className={assignLinkClass} onClick={onAssignRider}>
+                    Assign Rider
+                  </button>
+                ) : (
+                  <Link to="/riders" className={assignLinkClass}>
+                    Assign Rider
+                  </Link>
+                ))}
             </span>
           )}
         </StaffRow>

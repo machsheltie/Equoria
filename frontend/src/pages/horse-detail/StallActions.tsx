@@ -62,7 +62,7 @@ export default function StallActions({
   refetch,
 }: HorseActionsProps) {
   const navigate = useNavigate();
-  const { feed, train, show, delist } = useHorseActions(horse, refetch, feedRefused);
+  const { feed, train, rider, show, delist } = useHorseActions(horse, refetch, feedRefused);
   const feedNoteId = useId();
   const delistNoteId = useId();
   const [groomNotes, setGroomNotes] = useState<HTMLElement | null>(null);
@@ -131,16 +131,18 @@ export default function StallActions({
         >
           Shoe Horse
         </ActionButton>
-        <ActionButton
-          picture={stallArt.tags?.rider}
-          icon={Users}
-          className="stall-tag"
-          onClick={onAssignRider}
-          title="Assign a rider to this horse"
-          data-testid="action-assign-rider"
-        >
-          Assign Rider
-        </ActionButton>
+        {rider.offered && (
+          <ActionButton
+            picture={stallArt.tags?.rider}
+            icon={Users}
+            className="stall-tag"
+            onClick={onAssignRider}
+            title="Assign a rider to this horse"
+            data-testid="action-assign-rider"
+          >
+            Assign Rider
+          </ActionButton>
+        )}
         {horse.forSale ? (
           <ActionButton
             picture={stallArt.tags?.sale}
