@@ -12,8 +12,9 @@
  * way down at the last turn, any of them when the turn fails) hands the keyboard to Retry,
  * else to the other way, else to the board's title.
  */
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useId, useState, type CSSProperties } from 'react';
 import { LoadingRegion } from '@/components/ui/state';
+import { useKeptFocus } from '@/hooks/useKeptFocus';
 import type { LeaderboardResponse } from '@/lib/api/leaderboards';
 import type { CrestCatalogReady, StoredCrest } from '@/lib/api/crest';
 import { counted } from '@/lib/leaderboardFigures';
@@ -134,16 +135,7 @@ export default function ChampionsBoard({
     setLastTurn({ board, reply: data });
   }
 
-  const inner = useRef<HTMLDivElement>(null);
-  const title = useRef<HTMLHeadingElement>(null);
-  /** What holds the keyboard on this board, so that it is handed on if the board takes it away. */
-  const held = useRef<Element | null>(null);
-  useLayoutEffect(() => {
-    if (!held.current || held.current.isConnected) return;
-    held.current = null;
-    const way = inner.current?.querySelector<HTMLElement>('[data-turn]');
-    (way ?? title.current)?.focus();
-  });
+  const { area, rest, watch } = useKeptFocus();
 
   const renderFoot = () => {
     const reply = data ?? (lastTurn?.board === board ? lastTurn.reply : undefined);
@@ -273,20 +265,10 @@ export default function ChampionsBoard({
     <section className="champions-board" aria-labelledby={titleId}>
       <BoardHorseshoe />
       <BoardCorners />
-      <div
-        ref={inner}
-        className="champions-board__inner"
-        onFocus={(event) => {
-          held.current = event.target;
-        }}
-        // Leaving the window keeps the control active; only a real move lets go.
-        onBlur={(event) => {
-          if (document.activeElement !== event.target) held.current = null;
-        }}
-      >
+      <div ref={area} className="champions-board__inner" {...watch}>
         <header className="champions-board__head">
           <h1>Leaderboards</h1>
-          <h2 id={titleId} ref={title} tabIndex={-1}>
+          <h2 id={titleId} ref={rest} tabIndex={-1}>
             {boardTitle(category, discipline)}
           </h2>
           <p>{boardAbout(category, period, shown)}</p>

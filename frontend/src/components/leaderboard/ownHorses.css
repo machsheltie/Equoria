@@ -26,6 +26,12 @@
   text-wrap: balance;
 }
 
+/* The title takes the keyboard only when a turn leaves no sign to hold it. */
+.own-horses h2:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
 .own-horses__list {
   margin: 0;
   padding: 0;
@@ -105,6 +111,10 @@
   font: 400 0.75rem var(--standings-figure-font);
 }
 
+.own-horses__retry {
+  margin-left: auto;
+}
+
 .own-horses__words {
   margin: 0;
   padding: 12px 6px;
@@ -166,7 +176,8 @@
     justify-self: start;
   }
 
-  .own-horses__foot .fingerpost--on {
+  .own-horses__foot .fingerpost--on,
+  .own-horses__retry {
     grid-area: 1 / 3;
     justify-self: end;
   }
@@ -181,5 +192,19 @@
   .own-horses__list {
     margin-top: 4px;
     border-top: 1px solid var(--standings-board-seam-lit);
+  }
+
+  /* The last horses may be fewer: the room of three keeps the winners above where they are. */
+  .own-horses__list--turns {
+    --own-row: max(48px, calc(2.375rem + 8px));
+
+    box-sizing: border-box;
+    min-height: calc(3 * var(--own-row) + 3px);
+  }
+
+  @media (pointer: fine) {
+    .own-horses__list--turns {
+      --own-row: max(40px, calc(2.375rem + 2px));
+    }
   }
 }

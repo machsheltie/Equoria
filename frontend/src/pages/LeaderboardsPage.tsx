@@ -17,7 +17,7 @@ import YourClubPlaces from '@/components/leaderboard/YourClubPlaces';
 import '@/components/leaderboard/leaderboardsPage.css';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePlayerCrests } from '@/hooks/api/useCrestBadges';
-import { useLeaderboard } from '@/hooks/api/useLeaderboard';
+import { useIsBoardOutdated, useLeaderboard } from '@/hooks/api/useLeaderboard';
 import { useLeaderboardHorseProfile } from '@/hooks/api/useLeaderboardHorseProfile';
 import { useOwnHorseStandings } from '@/hooks/api/useOwnHorseStandings';
 import { useUserRankSummary } from '@/hooks/api/useUserRankSummary';
@@ -44,32 +44,31 @@ const LeaderboardsPage = () => {
   const disciplineName = disciplineId ? formatDisciplineName(disciplineId) : undefined;
   const board = [category, period, scope, disciplineId].join('|');
 
-  const {
-    data: reply,
-    isFetching,
-    isError,
-    refetch,
-  } = useLeaderboard({
+  const asked = {
     category,
     period,
     scope,
     discipline: disciplineName,
     from,
     take: placesPerTurn,
-  });
+  };
+  const { data: reply, isFetching, isError, refetch } = useLeaderboard(asked);
+  const isOutdated = useIsBoardOutdated(asked);
 
   // The board no longer reaches the place asked for: friends left, or an old link.
   const total = reply?.totalEntries ?? 0;
   const lastTurn = turnHolding(total, total);
   const lastFrom = lastTurn.on === 'board' ? lastTurn.from : firstTurnFrom;
   const isPastTheEnd = reply !== undefined && from > firstTurnFrom && from > total;
-  // A kept answer may be old while it is read again, or when that failed: these two wait.
+  // A kept answer may be old while it is read again, or when that failed: the jump waits.
   const isOldAnswer = isFetching || isError;
   useEffect(() => {
     if (isPastTheEnd && !isOldAnswer) turnTo(lastFrom, { replace: true });
   }, [isPastTheEnd, isOldAnswer, lastFrom, turnTo]);
   const hasNoFriends = amongFriends && reply?.friendCount === 0;
-  const data = isPastTheEnd || (hasNoFriends && isOldAnswer) ? undefined : reply;
+  // The invitation goes only when a friend may have been made, or when reading again failed.
+  const isOldInvitation = hasNoFriends && (isOutdated || isError);
+  const data = isPastTheEnd || isOldInvitation ? undefined : reply;
 
   // The champions and the player's clubs stay while the board turns.
   const [seen, setSeen] = useState<{ board: string; reply: LeaderboardResponse }>();
@@ -143,6 +142,7 @@ const LeaderboardsPage = () => {
     return (
       <OwnHorses
         category={category}
+        board={board}
         data={ownHorses.data}
         isError={ownHorses.isLoadingError}
         onRetry={() => void ownHorses.refetch()}

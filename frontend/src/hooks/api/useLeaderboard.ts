@@ -33,7 +33,7 @@
  * Story 5-5: Leaderboards - Task 5
  */
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchLeaderboard, LeaderboardResponse } from '@/lib/api/leaderboards';
 import { useGameMonth } from '@/hooks/useGameMonth';
 import type { ApiError } from '@/lib/api-client';
@@ -105,6 +105,25 @@ export const leaderboardQueryKeys = {
     ] as const,
 };
 
+/** The key of one board as it is asked for now. */
+function useBoardKey(params: UseLeaderboardParams) {
+  const { category, period, scope, discipline, page = 1, limit = 50, from, take } = params;
+  // A monthly turn belongs to its month: a page left open over the 1st reads the new one.
+  const month = useGameMonth();
+  const monthKey = period === 'monthly' && from !== undefined ? [month] : [];
+  const boardKey = scope === 'friends' ? leaderboardQueryKeys.friends : leaderboardQueryKeys.list;
+  return [...boardKey(category, period, discipline, page, limit, from, take), ...monthKey];
+}
+
+/**
+ * True from the moment something changed that makes this board's answer wrong (a friend joined or
+ * left) until it is read again. An ordinary read of the same board again is not such a change.
+ */
+export function useIsBoardOutdated(params: UseLeaderboardParams): boolean {
+  const key = useBoardKey(params);
+  return useQueryClient().getQueryState(key)?.isInvalidated ?? false;
+}
+
 /**
  * Fetch leaderboard data for a specific category and period.
  *
@@ -122,13 +141,10 @@ export function useLeaderboard(params: UseLeaderboardParams) {
   const { category, period, scope, discipline, page = 1, limit = 50, enabled = true } = params;
   const { from, take } = params;
   const amongFriends = scope === 'friends';
-  // A monthly turn belongs to its month: a page left open over the 1st reads the new one.
-  const month = useGameMonth();
-  const monthKey = period === 'monthly' && from !== undefined ? [month] : [];
-  const boardKey = amongFriends ? leaderboardQueryKeys.friends : leaderboardQueryKeys.list;
+  const queryKey = useBoardKey(params);
 
   return useQuery<LeaderboardResponse, ApiError>({
-    queryKey: [...boardKey(category, period, discipline, page, limit, from, take), ...monthKey],
+    queryKey,
     queryFn: () =>
       fetchLeaderboard({
         category,

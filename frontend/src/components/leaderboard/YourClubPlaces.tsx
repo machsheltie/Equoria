@@ -1,7 +1,7 @@
 /**
  * The viewer's own clubs, one plain line each under the winners of the club board
- * (Equoria-1dhvv; under the stand since Equoria-yaagy.5): the place on the whole board, however far down, and the wins.
- * A player in no club gets nothing.
+ * (Equoria-1dhvv; under the stand since Equoria-yaagy.5): the place on the whole board, however
+ * far down, and the wins. A player in no club gets nothing.
  */
 import type { YourClubStanding } from '@/lib/api/leaderboards';
 import type { TimePeriod } from '@/types/leaderboard';

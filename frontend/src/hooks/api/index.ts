@@ -10,4 +10,3 @@ export * from './useEnterCompetition';
 export * from './usePrizeHistory';
 export * from './useLeaderboard';
 export * from './useUserRankSummary';
-export * from './useLeaderboardRefresh';
