@@ -36,6 +36,8 @@ const trainingKeys = {
     ['training', horseId, 'status', discipline] as const,
   eligibility: (horseId: number, discipline: string) =>
     ['training', horseId, 'eligibility', discipline] as const,
+  /** The key of the session itself (a mutation), not of a read. */
+  train: () => ['training', 'train'] as const,
 };
 
 /**
@@ -130,6 +132,7 @@ export const useTrainHorse = (userIdForInvalidate?: string) => {
   const readOnceGone = useReadOnceGone();
 
   return useMutation<TrainingResult, ApiError, TrainingPress>({
+    mutationKey: trainingKeys.train(),
     mutationFn: (payload) => trainingApi.train(payload),
     onSuccess: (data, variables) => {
       // Optimistic cache update: immediately mark the trained horse as on cooldown

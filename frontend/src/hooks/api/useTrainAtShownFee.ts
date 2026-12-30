@@ -7,18 +7,34 @@
  * that shows it, until the assignments have been read again (`feeOnly`, useHorseTrainer).
  * The re-read is never awaited, so one that hangs or fails cannot keep the button disabled.
  *
+ * One press sends one session (Equoria-4ixyu.8). Whether this horse is being trained is read
+ * from the mutation cache, so a page left and opened again still knows, and another horse is
+ * free meanwhile. A handler asks `isTrainingNow()` first: a second press can come before
+ * `isTraining` has been drawn.
+ *
  * In its own file because useTrainers and useMarketplace already import useTraining.
  */
 
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import type { TrainingPress } from '@/lib/api-client';
 import { currentPriceOf } from './useMarketplace';
+import { useMutationCacheNow } from './useMutatingNow';
 import { correctHorseTrainerFee, useHorseTrainer } from './useTrainers';
 import { trainingQueryKeys, useTrainHorse } from './useTraining';
+
+/** Whether a session for this horse is on its way, wherever it was pressed. */
+const isBeingTrained = (client: QueryClient, horseId: number): boolean =>
+  client.isMutating({
+    mutationKey: trainingQueryKeys.train(),
+    predicate: ({ state }) => (state.variables as TrainingPress | undefined)?.horseId === horseId,
+  }) > 0;
 
 export function useTrainAtShownFee(horseId: number) {
   const queryClient = useQueryClient();
   const trainer = useHorseTrainer(horseId);
-  const { mutateAsync, isPending } = useTrainHorse();
+  const { mutateAsync } = useTrainHorse();
+  const isTraining = useMutationCacheNow((client) => isBeingTrained(client, horseId));
+  const isTrainingNow = () => isBeingTrained(queryClient, horseId);
   const { fee, feeOnly } = trainer;
 
   const train = async (discipline: string) => {
@@ -38,5 +54,5 @@ export function useTrainAtShownFee(horseId: number) {
     }
   };
 
-  return { train, isTraining: isPending, fee, feeOnly, trainer };
+  return { train, isTraining, isTrainingNow, fee, feeOnly, trainer };
 }

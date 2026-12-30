@@ -95,7 +95,15 @@ const TrainingSessionModal = ({ horse, onClose, onCompleted }: TrainingSessionMo
   // click makes, so it goes on the button. No trainer read yet (or none assigned)
   // shows no price. The press sends the fee shown, and only that is ever charged
   // (Equoria-6ylxn.3): any other is refused, and the button then shows the fee now.
-  const { train, isTraining, fee: trainerFee } = useTrainAtShownFee(horse.id);
+  const { train, isTraining, isTrainingNow, fee: trainerFee } = useTrainAtShownFee(horse.id);
+  // Whether this popup is still on the page when its session is answered (Equoria-4ixyu.8).
+  const isOpen = useRef(false);
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
 
   // Equoria-i6lbj: the gain comes from the server's status for this horse (the
   // same figure the training transaction adds), so a revealed Eager Learner's +6
@@ -165,12 +173,14 @@ const TrainingSessionModal = ({ horse, onClose, onCompleted }: TrainingSessionMo
   };
 
   const handleTrain = async () => {
+    if (isTrainingNow()) return;
     try {
       setErrorMessage(null);
       const result = await train(discipline);
       onCompleted?.(result);
-      // The popup closes; the row on the page shows the new state (q173).
-      onClose();
+      // The popup closes; the row on the page shows the new state (q173). Closed by hand
+      // meanwhile, it must not close the popup opened since.
+      if (isOpen.current) onClose();
     } catch (error) {
       setErrorMessage(actionMessageFor(error, trainRefused, trainRefusalCodes));
     }

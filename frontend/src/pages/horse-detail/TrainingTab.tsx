@@ -32,6 +32,9 @@
  *
  * Equoria-6ylxn.3: Train sends the fee on its button. If the horse's trainer
  * charges another one now, nothing is charged and the button shows the new fee.
+ *
+ * Equoria-4ixyu.8: one press sends one session, and each horse has its own tab, so
+ * an answer never clears the pick or shows a refusal on another horse's page.
  */
 
 import { actionMessageFor, trainRefused, trainRefusalCodes } from '@/lib/http/actionMessage';
@@ -53,7 +56,7 @@ import '@/styles/horseTraining.css';
 
 const allDisciplineIds = DISCIPLINES.map((discipline) => discipline.id);
 
-const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
+const TrainingOfHorse: React.FC<{ horse: Horse }> = ({ horse }) => {
   // Training flow state
   const [selectedDiscipline, setSelectedDiscipline] = useState<string | null>(null);
   const [trainingError, setTrainingError] = useState<string | null>(null);
@@ -71,7 +74,14 @@ const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
     refetch: refetchOverview,
   } = useTrainingOverview(horse.id);
   // Equoria-r8a6h: the assigned trainer's per-session fee is what the button charges.
-  const { train, isTraining, fee: trainerFee, feeOnly, trainer } = useTrainAtShownFee(horse.id);
+  const {
+    train,
+    isTraining,
+    isTrainingNow,
+    fee: trainerFee,
+    feeOnly,
+    trainer,
+  } = useTrainAtShownFee(horse.id);
   // A fee just named by the server means there is a trainer, whatever the older read says.
   const isTrainerLoading = trainer.isLoading && !feeOnly;
   // Owner ruling 2026-10-26 (q81): a trainer is required to train. With none assigned
@@ -106,7 +116,7 @@ const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
 
   // One click on Train, the fee on the button (owner ruling q163).
   const handleTrain = async () => {
-    if (!selectedDiscipline) return;
+    if (!selectedDiscipline || isTrainingNow()) return;
 
     setTrainingError(null);
 
@@ -298,5 +308,9 @@ const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => {
     </div>
   );
 };
+
+const TrainingTab: React.FC<{ horse: Horse }> = ({ horse }) => (
+  <TrainingOfHorse key={horse.id} horse={horse} />
+);
 
 export default TrainingTab;
