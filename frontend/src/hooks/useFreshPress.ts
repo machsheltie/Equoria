@@ -19,27 +19,58 @@ import {
 /** Nobody has read new terms sooner than this. */
 const newTermsPauseMs = 500;
 
+/**
+ * A browser puts the click of a tap in line sooner than this after the lift. Whatever was done
+ * later than that is heard after the click, however slow the page is.
+ */
+const clickIsDueMs = 500;
+
 /** There is one mouse; each finger or pen has its number. */
 type Pointer = number | 'mouse';
+/** When something was done, and when the page heard of it. */
+type Moment = { done: number; heard: number };
+/** `terms` are those it went down on, when that is known. */
+type Press = { pointer: Pointer; terms?: string; lifted?: Moment };
+
+/** The mouse clicks as it is lifted, or never. */
+const canStillClick = ({ pointer, lifted }: Press, now: Moment) =>
+  !lifted ||
+  (pointer !== 'mouse' &&
+    Math.min(now.done - lifted.done, now.heard - lifted.heard) < clickIsDueMs);
 
 /**
- * Which terms each press began with (Equoria-gt5pt). A pointer clicks as its main button is
- * lifted, so a click ends the press whose lift was heard last. A new button for new terms would
- * not do: a tap clicks whatever is under the finger as it is lifted.
+ * Which terms each press began with (Equoria-gt5pt). WebKit and Firefox do not say which finger
+ * a click belongs to, so it must fit every press that was lifted and can still click. A new
+ * button for new terms would not do: a tap clicks whatever is under the finger as it is lifted.
  */
 function pressRecord(shownNow: () => string) {
-  const began = new Map<Pointer, string>();
-  let lifted: Pointer | undefined;
+  let presses: Press[] = [];
   let hasFingers = false;
   let spaceBegan: string | undefined;
 
+  const heldBy = (pointer: Pointer) =>
+    presses.find((press) => press.pointer === pointer && !press.lifted);
+  const begin = (pointer: Pointer) => {
+    const before = heldBy(pointer);
+    presses = [...presses.filter((press) => press !== before), { pointer, terms: shownNow() }];
+  };
+
   // With another button down already, the main one comes and goes as a move.
-  const heard = ({ type, button, buttons, pointerType, pointerId }: PointerEvent) => {
-    if (button !== 0) return;
-    const pointer = pointerType === 'mouse' ? 'mouse' : pointerId;
+  const heard = (event: PointerEvent) => {
+    if (event.button !== 0) return;
+    const pointer = event.pointerType === 'mouse' ? 'mouse' : event.pointerId;
     if (pointer !== 'mouse') hasFingers = true;
-    if (type === 'pointerdown' || buttons & 1) began.set(pointer, shownNow());
-    else lifted = pointer;
+    const now = { done: event.timeStamp, heard: performance.now() };
+    presses = presses.filter((press) => canStillClick(press, now));
+    if (event.type === 'pointerdown' || event.buttons & 1) begin(pointer);
+    else {
+      const press = heldBy(pointer);
+      // In the order of the lifts.
+      presses = [
+        ...presses.filter((each) => each !== press),
+        { pointer, terms: press?.terms, lifted: now },
+      ];
+    }
   };
 
   return {
@@ -50,7 +81,7 @@ function pressRecord(shownNow: () => string) {
       // Safari on a Mac can leave the pointerdown out after a list was used. Where there are
       // fingers, a mousedown can be the late echo of one.
       onMouseDown: ({ button }: MouseEvent) => {
-        if (button === 0 && !hasFingers) began.set('mouse', shownNow());
+        if (button === 0 && !hasFingers) begin('mouse');
       },
       onKeyDown: (event: KeyboardEvent) => {
         if (event.repeat && event.key === 'Enter') event.preventDefault();
@@ -68,15 +99,29 @@ function pressRecord(shownNow: () => string) {
       const { pointerType, pointerId } = nativeEvent as Partial<globalThis.PointerEvent>;
       // A key's, or one made by a screen reader: it is all of its press.
       if (detail === 0 && !pointerType) return true;
+      const isMeantBy = (some: Press[]) => some.every(({ terms }) => terms === shownNow());
       // The number tells two fingers apart. WebKit names the mouse for a tap too.
-      const isKnown = pointerType !== 'mouse' && pointerId !== undefined && began.has(pointerId);
-      const pointer = isKnown ? pointerId : lifted;
-      // With no lift heard it can be the end of any press, or of none.
-      const terms = pointer === undefined ? [...began.values()] : [began.get(pointer)];
-      if (pointer === undefined) began.clear();
-      else began.delete(pointer);
-      if (pointer === lifted) lifted = undefined;
-      return terms.every((each) => each === shownNow());
+      const named = presses.filter(
+        ({ pointer }) => pointerType !== 'mouse' && pointer === pointerId
+      );
+      const maybe = named.length > 0 ? named : presses.filter(({ lifted }) => lifted);
+      const last = maybe.at(-1);
+      if (!last) {
+        // With no lift heard it can be the end of any press, or of none.
+        const held = presses;
+        presses = [];
+        return isMeantBy(held);
+      }
+      // The mouse clicks at once. A finger's click can be that of any of them, so when their
+      // terms differ nobody knows which are still to come.
+      const ended = last.pointer === 'mouse' ? last : maybe[0];
+      const isSure = ended === last || maybe.every(({ terms }) => terms === last.terms);
+      presses = presses
+        .filter((press) => press !== ended)
+        .map((press) =>
+          isSure || !maybe.includes(press) ? press : { ...press, terms: undefined }
+        );
+      return isMeantBy(maybe);
     },
   };
 }

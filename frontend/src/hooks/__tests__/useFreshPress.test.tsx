@@ -584,6 +584,45 @@ it('buys by a click that counts as a pointer’s and comes with no pointer event
   expect(bought).toEqual(['3600']);
 });
 
+it('buys by such a click after a tap at the old price', () => {
+  tap(2);
+  newPrice();
+  fireEvent.click(button(), { detail: 1 });
+  expect(bought).toEqual(['3250', '3600']);
+});
+
+it('buys by a tap right after a mouse press that ended in no click', () => {
+  mouseDown();
+  newPrice();
+  // As in Chromium and WebKit when the right button is let go first.
+  fireEvent.pointerUp(button(), mouse);
+  fingerDown(2);
+  otherFingerUp(2);
+  clickOf('mouse');
+  expect(bought).toEqual(['3600']);
+});
+
+it('buys nothing by a held mouse when a finger with the mouse’s own number was lifted', () => {
+  mouseDown();
+  newPrice();
+  fingerDown(0);
+  otherFingerUp(0);
+  fireEvent.pointerUp(button(), mouse);
+  clickOf('mouse');
+  expect(bought).toEqual([]);
+});
+
+it('refuses such a click once at most after fingers that scrolled the page from Buy', () => {
+  for (const id of [2, 3, 4]) {
+    fingerDown(id);
+    fireEvent.pointerCancel(button(), finger(id));
+  }
+  newPrice();
+  fireEvent.click(button(), { detail: 1 });
+  fireEvent.click(button(), { detail: 1 });
+  expect(bought).toEqual(['3600']);
+});
+
 it('buys nothing by a finger that was down before this button was drawn', () => {
   fireEvent.pointerUp(button(), finger(2));
   clickOf('touch');
