@@ -649,6 +649,10 @@ const bothPresent = (first, second) => ({
     [second, 1],
   ],
 });
+const withAlso = (genome, ...calls) => ({
+  ...genome,
+  unphased: [...(genome.unphased ?? []), ...calls],
+});
 const lightCases = {
   twoSnowdrops: slc45a2Pair(['SLC45A2_Sno'], ['SLC45A2_Sno']),
   twoSnowdropsUnphased: { unphased: [['SLC45A2_Sno', 2]] },
@@ -656,6 +660,7 @@ const lightCases = {
   snowdropSunshineTrans: slc45a2Pair(['SLC45A2_Sno'], ['SLC45A2_Sun']),
   twoPearls: slc45a2Pair(['SLC45A2_Prl'], ['SLC45A2_Prl']),
   twoPearlsUnphased: { unphased: [['SLC45A2_Prl', 2]] },
+  creamAndTwoPearls: slc45a2Pair(['SLC45A2_Cr', 'SLC45A2_Prl'], ['SLC45A2_Prl']),
 };
 const ordinaryCases = [
   ['one Snowdrop', slc45a2Pair(['SLC45A2_Sno'], [])],
@@ -702,11 +707,7 @@ describe('pale skin for two Snowdrops, Snowdrop with Sunshine, and two Pearls (E
         groin: 'pale',
         forehead: 'pink',
       });
-      const withChampagne = {
-        ...genome,
-        unphased: [...(genome.unphased ?? []), ['SLC36A1_Ch', 1]],
-      };
-      expect(skinOf(withChampagne, masks)).toEqual({
+      expect(skinOf(withAlso(genome, ['SLC36A1_Ch', 1]), masks)).toEqual({
         muzzle: 'mottledFreckled',
         leftEye: 'partlyPink',
         rightEye: 'freckledPale',
@@ -715,4 +716,84 @@ describe('pale skin for two Snowdrops, Snowdrop with Sunshine, and two Pearls (E
       });
     },
   );
+});
+
+describe('light eyes for two Snowdrops, Snowdrop with Sunshine, and two Pearls (Equoria-yn6py)', () => {
+  const eyeMasks = (left, right) => ({
+    ...savedMaskAnatomy,
+    eyes: {
+      left: { iris: left, sclera: 'ordinary', sources: [] },
+      right: { iris: right, sclera: 'ordinary', sources: [] },
+    },
+  });
+  const eyesOf = (genome, { masks = eyeMasks('brown', 'brown'), ageDays = 70 } = {}) => {
+    const { eyes } = resolveLocalPigmentAnatomy({
+      ...resolvedGenome(genome),
+      irisBackgroundBlock: irisBackground(1.75),
+      savedMaskAnatomy: masks,
+      ageDays,
+    });
+    return eyes;
+  };
+  const bothEyes = iris => {
+    const eye = expect.objectContaining({ baseIris: iris, visibleIris: iris });
+    return { left: eye, right: eye };
+  };
+  const expectedIris = {
+    twoSnowdrops: 'paleBlueGreen',
+    twoSnowdropsUnphased: 'paleBlueGreen',
+    creamAndTwoSnowdrops: 'paleBlueGreen',
+    snowdropSunshineTrans: 'paleBlueGreen',
+    twoPearls: 'lightBrown',
+    twoPearlsUnphased: 'lightBrown',
+    creamAndTwoPearls: 'paleBlueGreen',
+  };
+  const irisCases = Object.entries(expectedIris).map(([name, iris]) => [name, lightCases[name], iris]);
+
+  it.each(irisCases)('gives %s two light eyes at every age', (_name, genome, expected) => {
+    for (const ageDays of [0, 14, 3650]) {
+      expect(eyesOf(genome, { ageDays })).toEqual(bothEyes(expected));
+    }
+  });
+
+  it.each(ordinaryCases)('keeps the ordinary eye color for %s', (_name, genome) => {
+    expect(eyesOf(genome)).toEqual(bothEyes('green'));
+  });
+
+  it.each(irisCases)('never reads light eyes for %s from raw gene counts', (_name, genome) => {
+    const { molecular: dosageInput } = resolvedGenome(genome);
+    const result = resolveLocalPigmentAnatomy({
+      molecular: dosageInput,
+      irisBackgroundBlock: irisBackground(1.75),
+      savedMaskAnatomy: eyeMasks('brown', 'brown'),
+    });
+    expect(result.eyes).toEqual(bothEyes('green'));
+  });
+
+  it.each(irisCases)('applies blue from white markings last for %s', (_name, genome, expected) => {
+    const sectoral = `sectoral${expected[0].toUpperCase()}${expected.slice(1)}`;
+    const oneSided = eyesOf(genome, { masks: eyeMasks('brown', 'blue') });
+    expect(oneSided.left).toMatchObject({ visibleIris: expected, whiteSector: 'none' });
+    expect(oneSided.right).toMatchObject({ visibleIris: 'blue', whiteSector: 'fullBlue' });
+    const mirrored = eyesOf(genome, { masks: eyeMasks('partBlue', 'brown') });
+    expect(mirrored.left).toMatchObject({ visibleIris: sectoral, whiteSector: 'partBlue' });
+    expect(mirrored.right).toMatchObject({ visibleIris: expected, whiteSector: 'none' });
+  });
+
+  it.each(irisCases)('keeps Tiger Eye above %s', (_name, genome) => {
+    const tigerEye = withAlso(genome, ['SLC24A5_TE1', 2]);
+    expect(eyesOf(tigerEye)).toEqual(bothEyes('tigerEye'));
+  });
+
+  it.each([
+    ['alone', {}, 'amber'],
+    ['with one Cream', slc45a2Pair(['SLC45A2_Cr'], []), 'amber'],
+    ['with two Pearls', lightCases.twoPearls, 'amber'],
+    ['with two Snowdrops', lightCases.twoSnowdrops, 'paleBlueGreen'],
+    ['with Snowdrop opposite Sunshine', lightCases.snowdropSunshineTrans, 'paleBlueGreen'],
+  ])('gives Champagne %s its eyes at 0, 14 and 3650 days', (_name, genome, expected) => {
+    for (const ageDays of [0, 14, 3650]) {
+      expect(eyesOf(withAlso(genome, ['SLC36A1_Ch', 1]), { ageDays })).toEqual(bothEyes(expected));
+    }
+  });
 });
