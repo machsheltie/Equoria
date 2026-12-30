@@ -187,6 +187,21 @@ describe('the mare list of BreedToStallion', () => {
     expect(sent).toEqual([{ path: 'bookings', body: { damId: 11, expectedStudFee: 700 } }]);
   });
 
+  // Firefox sends a mousedown on the chosen line itself, just before the change.
+  it('aqxv4.6: the mousedown Firefox sends on the chosen mare agrees to no new fee', async () => {
+    const sent = answerStud();
+    const { list, pick, termsBecome } = await openMares();
+    fireEvent.pointerDown(list);
+    fireEvent.mouseDown(list);
+    act(() => list.focus());
+    termsBecome({ fee: 700 });
+    fireEvent.mouseDown(screen.getByRole('option', { name: /Wren/ }));
+    pick('11', true);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/stud terms changed/);
+    await pause(60);
+    expect(sent).toEqual([]);
+  });
+
   const termsNow = {
     'a new fee': {
       now: { fee: 700 },
