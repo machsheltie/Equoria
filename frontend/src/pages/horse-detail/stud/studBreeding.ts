@@ -70,20 +70,26 @@ export function breedingDoneLine(
 }
 
 /** A refused breeding, as the player reads it. */
-export function breedingRefusal(error: unknown, stallionName: string): string {
+export function breedingRefusal(error: unknown, stallionName: string, kind?: BreedingKind): string {
   return actionMessageFor(
     error,
     {
       400: `That breeding couldn't go ahead. Check that the mare can go to ${stallionName} and that you have the stud fee.`,
-      404: `${stallionName} is no longer standing at stud.`,
+      // The server gives one answer for both, on purpose (CWE-639).
+      404:
+        kind === 'own'
+          ? `${stallionName} or that mare is no longer yours.`
+          : `${stallionName} is no longer standing at stud, or that mare is no longer yours.`,
       409: `${stallionName}'s stud terms or your mare changed. Please look again.`,
     },
     {
       // A Public booking or a Private request she cannot pay for (owner
-      // ruling q106; Equoria-e7tgc.9). The other stud codes are still
-      // SCREAMING_CASE until the camelCase conversion (Equoria-pjvp8) reaches
-      // them, so they are covered by the status copy above.
+      // ruling q106; Equoria-e7tgc.9).
       insufficientFunds: "You don't have enough EQ for this stud fee.",
+      studFeeChanged: 'The stud fee changed. The button shows the new fee.',
+      mareHasPendingRequest: 'That mare already has a request waiting for an answer.',
+      studOwnerUnavailable: `${stallionName} cannot take a mare right now. Nothing was charged.`,
+      ownStallion: `${stallionName} is your own stallion. Reload the page to breed to him free.`,
     }
   );
 }
@@ -92,7 +98,10 @@ export function breedingRefusal(error: unknown, stallionName: string): string {
 export function standingRefusal(error: unknown, horseName: string): string {
   return actionMessageFor(
     error,
-    { 400: `${horseName} can't stand at stud with that fee.` },
+    {
+      400: `${horseName} can't stand at stud with that fee.`,
+      404: `${horseName} is no longer yours.`,
+    },
     {
       stallionTooYoungForStud: `${horseName} can stand at stud from age 3.`,
       stallionRetiredFromStud: `${horseName} is retired and cannot stand at stud.`,

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { getHorseStallImage } from '@/lib/horseStallImage';
 import type { MarketplaceSearchHorse } from '@/lib/api-client';
 import { inEq, type CatalogMode } from '@/lib/utils/saleCatalogFilters';
+import { StarShape } from './StarShape';
 
 /** The horse against the rails of the sale ring, or its number when it has no painting. */
 export function CatalogPicture({
@@ -92,9 +93,7 @@ export function CatalogRow({
           aria-pressed={isStarred}
           onClick={() => onStar(horse, !isStarred)}
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 2.8l2.7 6.3 6.8.6-5.2 4.5 1.6 6.7-5.9-3.6-5.9 3.6 1.6-6.7-5.2-4.5 6.8-.6z" />
-          </svg>
+          <StarShape />
         </button>
       )}
     </li>

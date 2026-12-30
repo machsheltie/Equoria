@@ -2,6 +2,7 @@
  * The seller's side of the Sale Catalog (Equoria-aqxv4.6): a page of My listings, and
  * the changes "Edit listing" makes.
  */
+import { useCallback } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { horseMarketplaceApi } from '@/lib/api-client';
 import { studsApi, type StudMode } from '@/lib/api/studs';
@@ -24,6 +25,16 @@ export function useSaleListings(page: number) {
     networkMode: 'always',
     refetchOnReconnect: true,
   });
+}
+
+/** Reads a page of My listings again now: as useReadCatalogAgain. */
+export function useReadListingsAgain(page: number) {
+  const client = useQueryClient();
+  return useCallback(async () => {
+    const book = { queryKey: saleListingKeys.page(page), exact: true };
+    await client.cancelQueries(book);
+    await client.refetchQueries(book);
+  }, [client, page]);
 }
 
 /** One change to a horse's listing. Each is a request of its own. */

@@ -257,11 +257,13 @@ export const createShowRefusalCodes: ActionCodeCopy = {
  */
 export const listHorseRefused: ActionCopy = {
   400: "That horse couldn't be listed. Set a price from 100 to 9,999,999 EQ, and check it isn't already for sale.",
+  404: 'This horse is no longer yours.',
   409: 'That horse changed while you were listing it. It may already be listed or sold.',
 };
 
 export const delistHorseRefused: ActionCopy = {
   400: "That horse isn't listed for sale any more.",
+  404: 'This horse is no longer yours.',
   409: 'That listing changed. The horse may already be sold or off the Marketplace.',
 };
 
@@ -283,6 +285,9 @@ export const buyHorseRefusalCodes: ActionCodeCopy = {
   ...priceChangedCopy,
   colorChanged:
     'This horse has changed color since you opened it, so take another look before you buy.',
+  notForSale: 'This horse is no longer for sale. It was sold or taken off sale.',
+  alreadyYours: 'This horse is already yours. Nothing more was charged.',
+  insufficientFunds: 'You do not have enough EQ to buy this horse.',
 };
 
 export const buyHorseRefused: ActionCopy = {

@@ -1,0 +1,49 @@
+/**
+ * A press that spends must be meant for the terms on the button (Equoria-aqxv4.6). When a
+ * refusal has just changed them, the key still held down, the second click of a double click
+ * and a press begun before are all meant for the terms of before.
+ *
+ * Spread `watch` on the button, or on the form around it, and ask `isFresh` in its onClick.
+ */
+import { useLayoutEffect, useMemo, useRef, type KeyboardEvent, type MouseEvent } from 'react';
+
+/** Nobody has read new terms sooner than this. */
+const newTermsPauseMs = 500;
+
+/** `terms` is everything the press would agree to, in one string. */
+export function useFreshPress(terms: string) {
+  const shown = useRef(terms);
+  const changedAt = useRef(-Infinity);
+  const beganAt = useRef<string>(undefined);
+
+  useLayoutEffect(() => {
+    if (shown.current === terms) return;
+    shown.current = terms;
+    changedAt.current = performance.now();
+  }, [terms]);
+
+  return useMemo(() => {
+    const begin = () => {
+      beganAt.current = shown.current;
+    };
+    return {
+      watch: {
+        onPointerDown: begin,
+        onKeyDown: (event: KeyboardEvent) => {
+          if (!event.repeat) begin();
+          else if (event.key === 'Enter') event.preventDefault();
+        },
+      },
+      isFresh: ({ detail }: MouseEvent) => {
+        // Undefined for a click without a press, as a screen reader makes it.
+        const began = beganAt.current;
+        beganAt.current = undefined;
+        return (
+          detail <= 1 &&
+          (began === undefined || began === shown.current) &&
+          performance.now() >= changedAt.current + newTermsPauseMs
+        );
+      },
+    };
+  }, []);
+}
