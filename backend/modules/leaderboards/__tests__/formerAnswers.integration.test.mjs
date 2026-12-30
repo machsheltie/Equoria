@@ -151,6 +151,28 @@ beforeAll(async () => {
         .map(([category, value]) => ({ month, category, horseId: made.id, value })),
     });
   }
+  // Exactly the 100 shows a win % needs, all placed and paid, twice and level; and one too few.
+  for (const entered of [100, 100, 99]) {
+    const made = await createTestHorse({
+      name: `TestFixture-Former-exact-${horseIds.length}-${RUN}`,
+      userId: players[0].id,
+      horseXp: 80,
+      totalEarnings: 150,
+    });
+    horseIds.push(made.id);
+    await prisma.competitionResult.createMany({
+      data: shows.slice(10, 10 + entered).map((show, k) => ({
+        horseId: made.id,
+        entrantUserId: players[0].id,
+        showId: show.id,
+        showName: show.name,
+        discipline: show.discipline,
+        placement: 1 + (k % 2),
+        score: 100,
+        runDate: show.runDate,
+      })),
+    });
+  }
   await prisma.horse.updateMany({ where: { id: { in: horseIds.slice(5, 9) } }, data: { userId: players[3].id } });
   await prisma.show.deleteMany({ where: { id: { in: showIds.slice(0, 3) } } });
 }, 120_000);
