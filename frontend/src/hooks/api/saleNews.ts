@@ -16,7 +16,7 @@ export interface SaleNews {
   /** Its place among everything that was asked or refused. */
   asked: number;
   said: Said;
-  /** Forgotten when the horse leaves the page, whose words it is for. */
+  /** For the words of a page that shows the horse, so forgotten when the horse leaves it. */
   refusal?: { of: 'sale' | 'stud'; error: ApiError };
 }
 
@@ -65,6 +65,13 @@ function saidBy({ code, statusCode }: ApiError): Said {
 export const isKnownGone = (client: QueryClient, horseId: number) =>
   client.getQueryData<SaleNews>(newsKey(horseId))?.said.sale === null;
 
+/** Whether a page shows the horse now. */
+const isShown = (client: QueryClient, horseId: number) =>
+  (client
+    .getQueryCache()
+    .find({ queryKey: newsKey(horseId) })
+    ?.getObserversCount() ?? 0) > 0;
+
 export const noteRefusal = (
   client: QueryClient,
   horseId: number,
@@ -78,7 +85,7 @@ export const noteRefusal = (
     // A booking's 404 can be about the mare.
     said: { ...was?.said, ...shown, ...(of === 'sale' && saidBy(error)) },
     // The button that was pressed says the new price itself.
-    refusal: error.code === 'priceChanged' ? undefined : { of, error },
+    refusal: error.code === 'priceChanged' || !isShown(client, horseId) ? undefined : { of, error },
   }));
 
 export const noteBought = (client: QueryClient, horseId: number) =>
