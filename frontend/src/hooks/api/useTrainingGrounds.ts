@@ -3,7 +3,7 @@
  * session and everything that calls refreshWhoCanTrain reads them again.
  */
 
-import { queryOptions, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type { ApiError } from '@/lib/api-client';
 import {
   trainingGroundsApi,
@@ -32,12 +32,10 @@ export const useTrainingHorses = (search: TrainingSearch) =>
     networkMode: 'always',
   });
 
-export const trainingSheetOptions = (horseId: number) =>
-  queryOptions<TrainingSheetData, ApiError>({
+export const useTrainingSheet = (horseId: number) =>
+  useQuery<TrainingSheetData, ApiError>({
     queryKey: ['training', 'grounds', 'sheet', horseId],
     queryFn: () => trainingGroundsApi.sheet(horseId),
     staleTime: 0,
     networkMode: 'always',
   });
-
-export const useTrainingSheet = (horseId: number) => useQuery(trainingSheetOptions(horseId));

@@ -170,6 +170,9 @@ describe('the training sheet', () => {
       expect(onTrained).toHaveBeenCalledWith({ horseId: 1, line: 'Elegant Beauty · Saddleseat' })
     );
     expect(trainButtons()).toHaveLength(0);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'We couldn’t read this horse again.'
+    );
   });
 
   it('says a refusal in place', async () => {

@@ -9,10 +9,9 @@
 
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
 import Currency from '@/components/ui/Currency';
 import { ErrorState, SectionLoading } from '@/components/ui/state';
-import { trainingSheetOptions, useTrainingSheet } from '@/hooks/api/useTrainingGrounds';
+import { useTrainingSheet } from '@/hooks/api/useTrainingGrounds';
 import { useTrainAtShownFee } from '@/hooks/api/useTrainAtShownFee';
 import { useProfile } from '@/hooks/useAuth';
 import type { TrainingSheetData } from '@/lib/api/trainingGrounds';
@@ -42,7 +41,6 @@ const standingIn = (sheet: TrainingSheetData, discipline: string) =>
   sheet.disciplines.find((entry) => entry.name === discipline)?.standing;
 
 function SheetOfHorse({ horseId, onTrained, onBack }: TrainingSheetProps) {
-  const queryClient = useQueryClient();
   const query = useTrainingSheet(horseId);
   const { train, isTraining, isTrainingNow, fee, feeOnly, trainer } = useTrainAtShownFee(horseId);
   const money = useProfile().data?.user?.money;
@@ -85,15 +83,10 @@ function SheetOfHorse({ horseId, onTrained, onBack }: TrainingSheetProps) {
     }
     setJustTrained(true);
     let line = `${horse.name} · ${discipline}`;
-    try {
-      const after = standingIn(
-        await queryClient.fetchQuery(trainingSheetOptions(horseId)),
-        discipline
-      );
-      if (before !== undefined && after !== undefined) line += ` · ${before} → ${after}`;
-    } catch {
-      // The session counted; only its figures could not be read.
-    }
+    // A failed re-read is said below (query.isError); the line then names no figures.
+    const reread = await query.refetch();
+    const after = reread.isError || !reread.data ? undefined : standingIn(reread.data, discipline);
+    if (before !== undefined && after !== undefined) line += ` · ${before} → ${after}`;
     onTrained?.({ horseId, line });
   };
 
@@ -195,6 +188,14 @@ function SheetOfHorse({ horseId, onTrained, onBack }: TrainingSheetProps) {
       {refusal && (
         <p className="tg-sheet__refusal" role="alert">
           {refusal}
+        </p>
+      )}
+      {query.isError && (
+        <p className="tg-sheet__refusal" role="alert">
+          We couldn’t read this horse again.{' '}
+          <button type="button" className="tg-link" onClick={() => void query.refetch()}>
+            Try Again
+          </button>
         </p>
       )}
       {feeUnread && (
