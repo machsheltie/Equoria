@@ -4,8 +4,8 @@
  *
  * The model below knows what no page can: which press each click really ends. It says
  * nothing of how the hook decides. A click must not buy when its press began at another price
- * or when nobody could have read the new one yet. It must buy when its own press is good and
- * no press for another price can still click.
+ * or when nobody could have read the new one yet. Any other must buy. What a click says of its
+ * pointer is as Chromium, WebKit and older browsers say it (seen in GitHub run 52857629292).
  */
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -32,6 +32,8 @@ const kinds = { mouse: 'mouse', finger: 'touch', 'other finger': 'touch', pen: '
 const ids = { mouse: 1, finger: 2, 'other finger': 3, pen: 9 };
 /** A press as it really is. `liftedAt` is Infinity when the page was never told of the lift. */
 type Press = { by: Pointer | 'key'; price: number; liftedAt?: number };
+/** What a click names: its own pointer, the mouse also for a tap, or nothing. */
+type Names = 'its pointer' | 'the mouse' | 'nothing';
 
 /** One button and all that is done to it. */
 class Play {
@@ -49,7 +51,7 @@ class Play {
   page = render(<Buy price={1000} bought={this.bought} />);
   button = screen.getByRole('button', { name: 'Buy' });
 
-  constructor(readonly isNamed: boolean) {}
+  constructor(readonly names: Names) {}
 
   held(by: Press['by']) {
     return this.presses.find((press) => press.by === by && press.liftedAt === undefined);
@@ -60,8 +62,11 @@ class Play {
     const isFinger = kinds[by] === 'touch';
     const isPrimary = !isFinger || !(this.held('finger') || this.held('other finger'));
     this.presses.push({ by, price: this.price });
-    const more = { isPrimary, button, buttons: 1 };
-    fireEvent.pointerDown(this.button, { pointerId: ids[by], pointerType: kinds[by], ...more });
+    const pointer = { pointerId: ids[by], pointerType: kinds[by], isPrimary, button };
+    // With the right button down already, the left one comes as a move.
+    const isSecond = by === 'mouse' && button === 0 && this.hasRightButtonToo;
+    if (isSecond) fireEvent.pointerMove(this.button, { ...pointer, buttons: 3 });
+    else fireEvent.pointerDown(this.button, { ...pointer, buttons: button === 2 ? 2 : 1 });
     if (by === 'mouse') fireEvent.mouseDown(this.button, { button });
   }
   lift(by: Pointer, at: Element = this.button, button = 0) {
@@ -76,9 +81,14 @@ class Play {
     if (kind !== 'mouse') fireEvent.mouseDown(this.button);
     fireEvent.mouseUp(this.button);
     const more = { bubbles: true, cancelable: true, detail: 1 };
-    const click = this.isNamed
-      ? new PointerEvent('click', { ...more, pointerType: kind })
-      : new MouseEvent('click', more);
+    const named =
+      this.names === 'the mouse'
+        ? { pointerId: 1, pointerType: 'mouse' }
+        : { pointerId: ids[press.by as Pointer], pointerType: kind };
+    const click =
+      this.names === 'nothing'
+        ? new MouseEvent('click', more)
+        : new PointerEvent('click', { ...more, ...named });
     this.judge(press, () => fireEvent(this.button, click));
   }
   /** The click of a key, or of a screen reader. */
@@ -88,17 +98,10 @@ class Play {
   judge(press: Press, click: () => void) {
     const now = performance.now();
     const isGood = press.price === this.price && now - this.changedAt >= 500;
+    // Its click came so late that another press was lifted, or clicked, in between.
     const isInDoubt =
-      press.by !== 'key' &&
-      this.presses.some(
-        ({ by, price, liftedAt }) =>
-          by !== 'key' &&
-          price !== this.price &&
-          // The mouse clicks as it is lifted: its press before this one is over.
-          !(by === 'mouse' && press.by === 'mouse') &&
-          (!this.isNamed || kinds[by] === kinds[press.by as Pointer]) &&
-          (liftedAt === undefined || now - liftedAt < 500)
-      );
+      press.liftedAt !== undefined &&
+      this.presses.some(({ by, liftedAt }) => by !== 'key' && liftedAt! > press.liftedAt!);
     const before = this.bought.length;
     click();
     const hasBought = this.bought.length > before;
@@ -118,6 +121,7 @@ class Play {
   /** Whatever is held is let go, and then each press of its own buys. */
   end() {
     this.said.push('all let go, a while, a mouse click');
+    if (this.hasRightButtonToo) rightUp.run(this);
     for (const by of Object.keys(kinds) as Pointer[]) if (this.held(by)) this.lift(by);
     vi.advanceTimersByTime(600);
     this.down('mouse');
@@ -147,7 +151,8 @@ function stepsOf(by: Pointer) {
     down: step(
       `${by} down`,
       (play) => play.down(by),
-      (play) => !play.held(by)
+      // Only a click that names its finger tells two apart, when the first is still to click.
+      (play) => !play.held(by) && (by === 'mouse' || !play.late || play.names === 'its pointer')
     ),
     up: step(`${by} up`, (play) => play.click(play.lift(by)), isHeld),
     // The glass goes on telling the button of its finger; the mouse tells what is under it.
@@ -177,24 +182,60 @@ function stepsOf(by: Pointer) {
 const mouse = stepsOf('mouse');
 const finger = stepsOf('finger');
 
+// The mouse goes on being one pointer, so its other buttons come and go as moves.
+const aMove = { pointerId: 1, pointerType: 'mouse' };
+const rightToo = step(
+  'right button down too',
+  (play) => {
+    play.hasRightButtonToo = true;
+    fireEvent.pointerMove(play.button, { ...aMove, button: 2, buttons: 3 });
+    fireEvent.mouseDown(play.button, { button: 2 });
+  },
+  (play) => !!play.held('mouse') && !play.hasRightButtonToo
+);
+const rightFirst = step(
+  'right button down, on Buy',
+  (play) => {
+    play.hasRightButtonToo = true;
+    fireEvent.pointerDown(play.button, { ...aMove, button: 2, buttons: 2 });
+    fireEvent.mouseDown(play.button, { button: 2 });
+  },
+  (play) => !play.held('mouse') && !play.hasRightButtonToo
+);
+const rightBeside = step(
+  'right button down, beside Buy',
+  (play) => {
+    play.hasRightButtonToo = true;
+  },
+  (play) => !play.held('mouse') && !play.hasRightButtonToo
+);
+const leftUp = step(
+  'left button up, the right still down',
+  (play) => {
+    const press = play.held('mouse')!;
+    press.liftedAt = performance.now();
+    fireEvent.pointerMove(play.button, { ...aMove, button: 0, buttons: 2 });
+    play.click(press);
+  },
+  (play) => !!play.held('mouse') && play.hasRightButtonToo
+);
 const leftUpFirst = step(
   'left button up while the right is held',
   (play) => {
-    play.hasRightButtonToo = true;
-    // The mouse goes on being one pointer, so its other buttons come and go as moves.
-    const move = { pointerId: 1, pointerType: 'mouse' };
-    fireEvent.pointerMove(play.button, { ...move, button: 2, buttons: 3 });
-    fireEvent.mouseDown(play.button, { button: 2 });
-    fireEvent.pointerMove(play.button, { ...move, button: 0, buttons: 2 });
-    play.click(play.held('mouse')!);
+    rightToo.run(play);
+    leftUp.run(play);
   },
-  (play) => !!play.held('mouse') && !play.hasRightButtonToo
+  rightToo.can
 );
 const rightUp = step(
   'right button up',
   (play) => {
     play.hasRightButtonToo = false;
-    play.lift('mouse', play.button, 2);
+    if (play.held('mouse')) {
+      fireEvent.pointerMove(play.button, { ...aMove, button: 2, buttons: 1 });
+    } else {
+      fireEvent.pointerUp(play.button, { ...aMove, button: 2, buttons: 0 });
+    }
   },
   (play) => play.hasRightButtonToo
 );
@@ -211,8 +252,7 @@ const spaceUp = step(
   (play) => {
     const press = play.held('key')!;
     press.liftedAt = performance.now();
-    fireEvent.keyUp(play.button, { key: ' ' });
-    play.keyClick(press);
+    if (fireEvent.keyUp(play.button, { key: ' ' })) play.keyClick(press);
   },
   (play) => !!play.held('key')
 );
@@ -225,9 +265,14 @@ const newPriceRead = step('new price, read', (play) => {
   newPrice.run(play);
   vi.advanceTimersByTime(600);
 });
+const priceBefore = step('the price before, read', (play) => {
+  play.price -= 2;
+  newPriceRead.run(play);
+});
 
 const allSteps = [
   ...[mouse.down, mouse.up, mouse.off, mouse.cancel, leftUpFirst, rightUp, spaceDown, spaceUp],
+  ...[rightToo, rightFirst, rightBeside, leftUp, priceBefore],
   ...[finger, stepsOf('other finger'), stepsOf('pen')].flatMap((each) => Object.values(each)),
   newPrice,
   newPriceRead,
@@ -236,10 +281,10 @@ const allSteps = [
   step(
     'the late click',
     (play) => {
+      // A slow page can hear it at any time.
       const press = play.late!;
       play.late = undefined;
-      // Longer than this no browser waits.
-      if (performance.now() - press.liftedAt! < 400) play.click(press);
+      play.click(press);
     },
     (play) => !!play.late
   ),
@@ -267,7 +312,7 @@ const allSteps = [
       play.lift('mouse', play.button, 2);
       play.presses.pop();
     },
-    (play) => !play.held('mouse')
+    (play) => !play.held('mouse') && !play.hasRightButtonToo
   ),
   step('Enter', (play) => {
     if (fireEvent.keyDown(play.button, { key: 'Enter' })) play.keyClick();
@@ -325,9 +370,12 @@ function dice(seed: number) {
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
+  // There are fingers here, so a browser says so.
+  vi.stubGlobal('navigator', { ...navigator, maxTouchPoints: 5 });
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 /** The shortest wrong ones first. */
@@ -338,40 +386,40 @@ function wrongOf(plays: Play[]) {
 const total = (plays: Play[], of: 'mustBuy' | 'mustNot') =>
   plays.reduce((sum, play) => sum + play[of], 0);
 
-describe.each([
-  ['a click names its pointer', true],
-  ['a click names no pointer', false],
-])('when %s', (_how, isNamed) => {
-  it('every order of five steps', () => {
-    const plays = everyOrder(5).map((order) => {
-      const play = new Play(isNamed);
-      for (const next of order) {
-        if (play.hasRightButtonToo && next === mouse.down) play.take(rightUp);
-        play.take(next);
-      }
-      play.end();
-      return play;
-    });
-    expect(wrongOf(plays)).toEqual({ wrong: 0, first: [] });
-    expect(plays).toHaveLength(766);
-  }, 60_000);
+describe.each<[Names]>([['its pointer'], ['the mouse'], ['nothing']])(
+  'a click names %s',
+  (names) => {
+    it('every order of five steps', () => {
+      const plays = everyOrder(5).map((order) => {
+        const play = new Play(names);
+        for (const next of order) {
+          if (play.hasRightButtonToo && next === mouse.down) play.take(rightUp);
+          play.take(next);
+        }
+        play.end();
+        return play;
+      });
+      expect(wrongOf(plays)).toEqual({ wrong: 0, first: [] });
+      expect(plays).toHaveLength(766);
+    }, 60_000);
 
-  it('long orders of everything', () => {
-    const plays = Array.from({ length: 1000 }, (_play, seed) => {
-      const roll = dice(seed + 1);
-      // Half of what there is, another half each time: so rare things meet more often.
-      const some = allSteps.filter(() => roll(2) === 0);
-      const play = new Play(isNamed);
-      for (let turn = 0; turn < 24; turn += 1) {
-        const open = some.filter(({ can }) => can(play));
-        if (open.length > 0) play.take(open[roll(open.length)]);
-      }
-      play.end();
-      return play;
-    });
-    expect(wrongOf(plays)).toEqual({ wrong: 0, first: [] });
-    // Both halves of the rule were put to the test, many times over.
-    expect(total(plays, 'mustBuy')).toBeGreaterThan(1500);
-    expect(total(plays, 'mustNot')).toBeGreaterThan(500);
-  }, 60_000);
-});
+    it('long orders of everything', () => {
+      const plays = Array.from({ length: 1000 }, (_play, seed) => {
+        const roll = dice(seed + 1);
+        // Half of what there is, another half each time: so rare things meet more often.
+        const some = allSteps.filter(() => roll(2) === 0);
+        const play = new Play(names);
+        for (let turn = 0; turn < 24; turn += 1) {
+          const open = some.filter(({ can }) => can(play));
+          if (open.length > 0) play.take(open[roll(open.length)]);
+        }
+        play.end();
+        return play;
+      });
+      expect(wrongOf(plays)).toEqual({ wrong: 0, first: [] });
+      // Both halves of the rule were put to the test, many times over.
+      expect(total(plays, 'mustBuy')).toBeGreaterThan(1500);
+      expect(total(plays, 'mustNot')).toBeGreaterThan(500);
+    }, 60_000);
+  }
+);

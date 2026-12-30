@@ -90,9 +90,9 @@ function enter() {
   fireEvent.keyUp(button(), { key: 'Enter' });
 }
 const spaceDown = () => fireEvent.keyDown(button(), { key: ' ' });
+/** The browser makes the click as the key comes up, unless the page stops it. */
 function spaceUp() {
-  fireEvent.keyUp(button(), { key: ' ' });
-  fireEvent.click(button());
+  if (fireEvent.keyUp(button(), { key: ' ' })) fireEvent.click(button());
 }
 function space() {
   spaceDown();
@@ -319,8 +319,9 @@ describe('a click that could end more than one press', () => {
     expect(bought).toEqual(['3600']);
   });
 
-  // Codex, round 3: the refused tap must not settle the mouse press that is still held.
-  it('buys nothing by a held press after a tap was refused and another finger came and went', () => {
+  // Codex, round 3: the tap must not settle the mouse press that is still held. The tap is
+  // made for the new price, so it buys, once.
+  it('buys nothing by a held press after a tap, and another finger that came and went', () => {
     const click = () => void fireEvent.click(button(), { detail: 1 });
     mouseDown();
     newPrice();
@@ -330,12 +331,12 @@ describe('a click that could end more than one press', () => {
     fingerDown(3);
     otherFingerUp(3);
     chordedRelease(click);
-    expect(bought).toEqual([]);
+    expect(bought).toEqual(['3600']);
 
     fireEvent.pointerUp(button(), { ...mouse, button: 2 });
     wait();
     mouseClick();
-    expect(bought).toEqual(['3600']);
+    expect(bought).toEqual(['3600', '3600']);
   });
 
   it('buys nothing by a late tap when a held mouse button has clicked meanwhile', () => {
@@ -371,4 +372,121 @@ describe('a click that could end more than one press', () => {
     fingerUp(3);
     expect(bought).toEqual(['3600']);
   });
+});
+
+/** The left button pressed on Buy with the right one already down beside it: no pointerdown. */
+function chordedPress() {
+  fireEvent.pointerMove(button(), { ...mouse, button: 0, buttons: 3 });
+  fireEvent.mouseDown(button(), { button: 0, buttons: 3 });
+}
+/** The left button up, the right one still down: no pointerup either. */
+function chordedLift() {
+  fireEvent.pointerMove(button(), { ...mouse, button: 0, buttons: 2 });
+  fireEvent.mouseUp(button(), { button: 0, buttons: 2 });
+  clickOf('mouse');
+}
+
+describe('a left press made while the right button is down', () => {
+  beforeEach(() => {
+    vi.stubGlobal('navigator', { ...navigator, maxTouchPoints: 5 });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each<[string, () => void]>([
+    ['nothing before it', () => {}],
+    [
+      'a finger that scrolled the page from Buy',
+      () => {
+        fingerDown(2);
+        fireEvent.pointerCancel(button(), finger(2));
+      },
+    ],
+    [
+      'a finger that slid off Buy',
+      () => {
+        fingerDown(2);
+        otherFingerUp(2);
+      },
+    ],
+    ['a finger still on Buy', () => fingerDown(2)],
+    ['a tap on Buy at the old price', () => tap(2)],
+  ])('buys nothing at a price that came while it was held: %s', (_what, before) => {
+    before();
+    bought.length = 0;
+    chordedPress();
+    newPrice();
+    chordedLift();
+    expect(bought).toEqual([]);
+
+    chordedPress();
+    chordedLift();
+    expect(bought).toEqual(['3600']);
+  });
+
+  it('buys nothing by a left press held from before, once a finger has tapped Buy', () => {
+    mouseDown();
+    newPrice();
+    tap(2);
+    expect(bought).toEqual(['3600']);
+    mouseUp();
+    expect(bought).toEqual(['3600']);
+  });
+});
+
+describe('a tap whose click names the mouse, as WebKit names it', () => {
+  const webkitTapEnds = () => {
+    fireEvent.pointerUp(button(), finger(2));
+    fireEvent.mouseDown(button(), { buttons: 0 });
+    clickOf('mouse');
+  };
+
+  it('buys, and not when it began at the old price', () => {
+    fingerDown(2);
+    newPrice();
+    webkitTapEnds();
+    expect(bought).toEqual([]);
+
+    fingerDown(2);
+    webkitTapEnds();
+    expect(bought).toEqual(['3600']);
+  });
+});
+
+describe('a page so slow that a tap is heard long after the lift', () => {
+  const lateClick = () => {
+    act(() => void vi.advanceTimersByTime(800));
+    fireEvent.mouseDown(button());
+    clickOf('touch');
+  };
+
+  it('buys at the price it was made for', () => {
+    fingerDown(2);
+    otherFingerUp(2);
+    lateClick();
+    expect(bought).toEqual(['3250']);
+  });
+
+  it('buys nothing at another', () => {
+    fingerDown(2);
+    otherFingerUp(2);
+    drawn.rerender(<Buy price="3600" bought={bought} />);
+    lateClick();
+    expect(bought).toEqual([]);
+  });
+});
+
+it('buys by a click that counts as a pointer’s and comes with no pointer events', () => {
+  newPrice();
+  fireEvent.click(button(), { detail: 1 });
+  expect(bought).toEqual(['3600']);
+});
+
+it('buys nothing by a finger that was down before this button was drawn', () => {
+  fireEvent.pointerUp(button(), finger(2));
+  clickOf('touch');
+  expect(bought).toEqual([]);
+  tap(3);
+  expect(bought).toEqual(['3250']);
 });
