@@ -13,7 +13,7 @@
  */
 
 import React from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { describe, it, expect } from 'vitest';
@@ -370,5 +370,51 @@ describe('BreedToStallion', () => {
     ).toBeInTheDocument();
     expect(client.getQueryState(visitKey)?.isInvalidated).toBe(true);
     expect(client.getQueryState(searchKey)?.isInvalidated).toBe(true);
+  });
+
+  it('aqxv4.6: after a refusal the arrow keys look along the mares, and Enter sends the one shown', async () => {
+    const other = { ...myHorses.find(({ id }) => id === 11)!, id: 77, name: 'Ivory Lullaby' };
+    serveHorses([...myHorses, other]);
+    const sent: unknown[] = [];
+    server.use(
+      http.post(`${base}/api/v1/studs/99/bookings`, async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json(
+          { success: false, message: 'Wren is already in foal.' },
+          { status: 400 }
+        );
+      })
+    );
+    const user = userEvent.setup();
+    renderBreed();
+    await user.click(screen.getByRole('button', { name: /Breed to Moonrise Sonata/ }));
+    const list = await screen.findByLabelText('Choose one of your mares');
+    await user.selectOptions(list, '11');
+    await screen.findByText(/That breeding couldn't go ahead/);
+    await waitFor(() => expect(list).toBeEnabled());
+
+    // A shut list on Windows: every arrow press, held or not, is a new choice at once.
+    for (const [value, repeat] of [
+      ['77', false],
+      ['11', true],
+      ['77', true],
+    ] as const) {
+      fireEvent.keyDown(list, { key: 'ArrowDown', repeat });
+      fireEvent.change(list, { target: { value } });
+    }
+    expect(list).toHaveValue('77');
+    expect(screen.getByText('Press Enter to choose Ivory Lullaby.')).toBeInTheDocument();
+    fireEvent.keyDown(list, { key: 'Enter', repeat: true });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(sent).toEqual([{ damId: 11, expectedStudFee: 500 }]);
+
+    fireEvent.keyDown(list, { key: 'Enter' });
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toEqual({ damId: 77, expectedStudFee: 500 });
+
+    // By pointer, choosing the mare is still the one click.
+    await waitFor(() => expect(list).toBeEnabled());
+    await user.selectOptions(list, '11');
+    await waitFor(() => expect(sent).toHaveLength(3));
   });
 });

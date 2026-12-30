@@ -2,7 +2,7 @@
  * The horse in the ring (Equoria-aqxv4.6, Q-DESK-1251 A): the real panel, hooks and API
  * client; only the network is answered here, in the server's own shapes.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -16,20 +16,27 @@ import { server } from '@/test/msw/server';
 import { MockAuthProvider } from '@/test/utils';
 import { RingPanel } from '../RingPanel';
 import { RingWindow } from '../RingWindow';
-import { answerSearch, saleHorse } from './saleCatalogHarness';
+import { answerSearch, asked, saleHorse } from './saleCatalogHarness';
 
 const clients: QueryClient[] = [];
 afterEach(() => clients.splice(0).forEach((client) => client.clear()));
 
 const beauty = saleHorse({ name: 'Elegant Beauty' });
 
-/** The catalog's search holds the horses; the panel shows the first, as the page will. */
+/**
+ * The catalog's search holds the horses; the panel shows the first, as the page will. A horse
+ * that leaves the rows stays in the ring until another is chosen.
+ */
 function Ring({ chosen = 0, isPhone = false }: { chosen?: number; isPhone?: boolean }) {
   const { data } = useSaleCatalog({ forSale: true, atStud: true });
   const { onStar, trouble } = useStarHorse();
   const [bought, setBought] = useState<string[]>([]);
   const [isOpen, setIsOpen] = useState(true);
-  const horse = data?.horses[chosen];
+  const kept = useRef<MarketplaceSearchHorse>(undefined);
+  const horse = data?.horses[chosen] ?? kept.current;
+  useEffect(() => {
+    kept.current = horse;
+  }, [horse]);
   const ring = horse && {
     horse,
     isStarred: horse.isShortlisted === true,
@@ -47,7 +54,7 @@ function Ring({ chosen = 0, isPhone = false }: { chosen?: number; isPhone?: bool
 }
 
 async function openRing(horses: MarketplaceSearchHorse[], money = 10_000, isPhone = false) {
-  answerSearch({ horses });
+  const catalog = answerCatalog(horses);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   const page = (chosen: number) => (
@@ -61,10 +68,43 @@ async function openRing(horses: MarketplaceSearchHorse[], money = 10_000, isPhon
   );
   const { rerender } = render(page(0));
   await screen.findByRole('heading', { name: horses[0].name });
-  return { user: userEvent.setup(), choose: (chosen: number) => rerender(page(chosen)) };
+  const choose = (chosen: number) => rerender(page(chosen));
+  return { user: userEvent.setup(), catalog, choose };
 }
 
 type Refusal = { status: number; body: object };
+/** The answers buyHorseController.mjs gives; its own cases hold it to them (buyHorseShownPrice). */
+const serverSays = {
+  sold: {
+    status: 400,
+    body: { success: false, message: 'Horse is not for sale', code: 'notForSale' },
+  },
+  yours: {
+    status: 400,
+    body: { success: false, message: 'Horse is not for sale', code: 'alreadyYours' },
+  },
+  tooPoor: {
+    status: 400,
+    body: { success: false, message: 'Insufficient funds', code: 'insufficientFunds' },
+  },
+  soldThatMoment: {
+    status: 409,
+    body: { success: false, message: 'This listing changed before your purchase completed' },
+  },
+  noSuchHorse: { status: 404, body: { success: false, message: 'Horse not found' } },
+  priceIs3600: {
+    status: 409,
+    body: {
+      success: false,
+      message: 'The price changed',
+      code: 'priceChanged',
+      data: { currentPrice: 3600 },
+    },
+  },
+} satisfies Record<string, Refusal>;
+/** No answer came at all. */
+const lost: Refusal = { status: 0, body: {} };
+
 const refusal = (status: number, code?: string, data?: object): Refusal => ({
   status,
   body: { success: false, message: 'server words', ...(code && { code }), ...(data && { data }) },
@@ -78,6 +118,7 @@ function answerBuying(...refusals: Refusal[]) {
       sent.push({ horseId: String(params.horseId), body: await request.json() });
       await delay(30);
       const refused = refusals.shift();
+      if (refused === lost) return HttpResponse.error();
       if (refused) return HttpResponse.json(refused.body, { status: refused.status });
       return HttpResponse.json({
         success: true,
@@ -95,6 +136,28 @@ function answerBuying(...refusals: Refusal[]) {
 }
 
 const buyButton = () => screen.getByRole('button', { name: /^Buy for/ });
+const noBuyButton = () =>
+  expect(screen.queryByRole('button', { name: /^Buy for/ })).not.toBeInTheDocument();
+
+/** Long enough after new terms were shown that a press is a new one. */
+const lookFirst = () => act(() => delay(600));
+
+/** Enter as a browser gives it: the key, and a click unless the key was stopped. */
+function pressEnter(button: HTMLElement, repeat = false) {
+  if (fireEvent.keyDown(button, { key: 'Enter', repeat })) fireEvent.click(button);
+}
+
+/** The catalog holds the horses; `now` says what became of the first, who then leaves the page. */
+function answerCatalog(horses: MarketplaceSearchHorse[]) {
+  const state: { now?: Partial<MarketplaceSearchHorse> } = {};
+  answerSearch((query) => {
+    const rows = horses.map((each, at) => (at === 0 ? { ...each, ...state.now } : each));
+    const number = query.get('horseId');
+    if (number) return { horses: rows.filter(({ id }) => id === Number(number)) };
+    return { horses: state.now ? rows.slice(1) : rows };
+  });
+  return state;
+}
 
 describe('the horse in the ring', () => {
   it('says who it is, whose it is and where to read more', async () => {
@@ -154,6 +217,7 @@ describe('buying', () => {
     expect(buyButton()).not.toHaveAttribute('aria-disabled');
     expect(screen.getByTestId('bought')).toBeEmptyDOMElement();
 
+    await lookFirst();
     await user.click(buyButton());
     await waitFor(() => expect(screen.getByTestId('bought')).toHaveTextContent('Elegant Beauty'));
     expect(sent.map(({ body }) => body)).toEqual([
@@ -192,14 +256,97 @@ describe('buying', () => {
     expect(sent).toHaveLength(1);
   });
 
-  it('gives the button back when the horse was sold, and says so', async () => {
-    answerBuying(refusal(409));
+  it('buys nothing at the new price by a held Enter or the second click of a double click', async () => {
+    const sent = answerBuying(serverSays.priceIs3600);
+    await openRing([beauty]);
+    const button = buyButton();
+    button.focus();
+    pressEnter(button);
+    pressEnter(button, true);
+    await waitFor(() => expect(button).toHaveTextContent('Buy for 3,600 EQ'));
+    pressEnter(button, true);
+    fireEvent.click(button, { detail: 2 });
+    // Two quick taps are no better: nobody has read the new price yet.
+    pressEnter(button);
+    await lookFirst();
+    pressEnter(button, true);
+    fireEvent.click(button, { detail: 2 });
+    await act(() => delay(60));
+    expect(sent.map(({ body }) => body)).toEqual([{ price: 3250, color: 'Red Chestnut' }]);
+
+    pressEnter(button);
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1].body).toEqual({ price: 3600, color: 'Red Chestnut' });
+  });
+
+  it('buys nothing by a press that began before the new price was shown', async () => {
+    const sent = answerBuying(serverSays.priceIs3600);
+    await openRing([beauty]);
+    const button = buyButton();
+    fireEvent.click(button);
+    fireEvent.pointerDown(button);
+    await waitFor(() => expect(button).toHaveTextContent('Buy for 3,600 EQ'));
+    await lookFirst();
+    fireEvent.click(button, { detail: 1 });
+    await act(() => delay(60));
+    expect(sent).toHaveLength(1);
+  });
+
+  it.each([
+    ['sold before the press', serverSays.sold],
+    ['sold in the same moment', serverSays.soldThatMoment],
+    ['gone from the game', serverSays.noSuchHorse],
+  ])('takes the button away from a horse %s, says so and reads again', async (_, answer) => {
+    const sent = answerBuying(answer);
+    const { user, catalog } = await openRing([beauty]);
+    catalog.now = { sale: null, owner: { username: 'Clove Creek' } };
+    const before = asked.length;
+    await user.click(buyButton());
+    expect(
+      await screen.findByText('This horse is no longer for sale. It was sold or taken off sale.')
+    ).toBeInTheDocument();
+    noBuyButton();
+    expect(screen.queryByText(answer.body.message)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Elegant Beauty' })).toHaveFocus();
+    // The page of the book, not only this horse.
+    await waitFor(() =>
+      expect(asked.slice(before).some((query) => !query.has('horseId'))).toBe(true)
+    );
+    expect(await screen.findByRole('link', { name: 'Clove Creek' })).toBeInTheDocument();
+    expect(sent).toHaveLength(1);
+  });
+
+  it('takes the button away from a sold horse even when the catalog cannot be read', async () => {
+    answerBuying(serverSays.sold);
+    const { user } = await openRing([beauty]);
+    server.use(http.get('*/api/v1/marketplace/search', () => HttpResponse.error()));
+    await user.click(buyButton());
+    expect(await screen.findByText(/no longer for sale\./)).toBeInTheDocument();
+    noBuyButton();
+  });
+
+  it('says the horse is theirs when the purchase went through and its answer was lost', async () => {
+    answerBuying(lost, serverSays.yours);
+    const { user, catalog } = await openRing([beauty]);
+    await user.click(buyButton());
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(buyButton()).toHaveTextContent('Buy for 3,250 EQ');
+    catalog.now = { sale: null, isOwnHorse: true };
+    await user.click(buyButton());
+    expect(await screen.findByText('Your horse')).toBeInTheDocument();
+    expect(
+      screen.getByText('This horse is already yours. Nothing more was charged.')
+    ).toBeInTheDocument();
+    noBuyButton();
+    expect(screen.queryByText(/could.t be bought|no longer for sale/)).not.toBeInTheDocument();
+  });
+
+  it('says it is the EQ when only the EQ is short', async () => {
+    answerBuying(serverSays.tooPoor);
     const { user } = await openRing([beauty]);
     await user.click(buyButton());
-    expect(await screen.findByText(/It may already be sold/)).toBeInTheDocument();
-    expect(screen.queryByText('server words')).not.toBeInTheDocument();
+    expect(await screen.findByText('You do not have enough EQ to buy this horse.')).toBeVisible();
     expect(buyButton()).toHaveFocus();
-    expect(buyButton()).not.toHaveAttribute('aria-disabled');
   });
 
   it('keeps the price on a button the player cannot afford, and sends nothing', async () => {
@@ -221,6 +368,9 @@ describe('buying', () => {
     }));
     await user.click(buyButton());
     expect(await screen.findByText('Liver Chestnut · #100003')).toBeInTheDocument();
+    fireEvent.click(buyButton(), { detail: 2 });
+    await lookFirst();
+    expect(sent).toHaveLength(1);
     await user.click(buyButton());
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[1].body).toEqual({ price: 3250, color: 'Liver Chestnut' });
@@ -317,6 +467,43 @@ describe('a stallion at stud', () => {
     await waitFor(() => expect(screen.getByRole('link', { name: 'Open Wren' })).toHaveFocus());
   });
 
+  /** What studBookingShared.mjs answers for a stallion off stud and for a mare who was sold. */
+  const refuseBooking = (message: string) =>
+    server.use(
+      http.post('*/api/v1/studs/:sireId/bookings', () =>
+        HttpResponse.json({ success: false, message, status: 'fail' }, { status: 404 })
+      )
+    );
+  const atStud = { ...stallion, stud: { mode: 'public' as const, fee: 500 } };
+
+  it('takes the button away from a stallion who left stud, and says so', async () => {
+    answerStud();
+    refuseBooking('Stallion not available at stud');
+    const { user, catalog } = await openRing([atStud]);
+    catalog.now = { stud: null };
+    await user.click(screen.getByRole('button', { name: 'Breed · 500 EQ' }));
+    await user.selectOptions(await screen.findByLabelText('Choose one of your mares'), '11');
+    expect(
+      await screen.findByText('Midnight Sovereign is no longer standing at stud.')
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Breed/ })).not.toBeInTheDocument();
+  });
+
+  it('does not say the stallion left stud when it is the mare who is gone', async () => {
+    answerStud();
+    refuseBooking('Mare not found');
+    const { user } = await openRing([atStud]);
+    await user.click(screen.getByRole('button', { name: 'Breed · 500 EQ' }));
+    await user.selectOptions(await screen.findByLabelText('Choose one of your mares'), '11');
+    expect(
+      await screen.findByText(
+        'Midnight Sovereign is no longer standing at stud, or that mare is no longer yours.'
+      )
+    ).toBeInTheDocument();
+    await act(() => delay(60));
+    expect(screen.getByRole('button', { name: 'Breed · 500 EQ' })).toBeInTheDocument();
+  });
+
   it("keeps the horse page's words for the player's own stallion, free", async () => {
     const sent = answerStud();
     const { user } = await openRing([{ ...stallion, isOwnHorse: true }]);
@@ -363,6 +550,13 @@ describe('the star', () => {
     await user.click(screen.getByRole('button', { name: 'Remove from shortlist' }));
     expect(await screen.findByRole('button', { name: 'Add to shortlist' })).toBeInTheDocument();
     await waitFor(() => expect(sent).toEqual(['PUT 100003', 'DELETE 100003']));
+  });
+
+  it('is drawn, because the body letters hold no star', async () => {
+    await openRing([beauty]);
+    const star = screen.getByRole('button', { name: 'Add to shortlist' });
+    expect(star.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    expect(star.textContent).not.toMatch(/[★☆]/);
   });
 
   it('goes back with a message when the server refuses', async () => {
