@@ -5,8 +5,9 @@
 import { useCallback, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { horseMarketplaceApi, type ApiError, type SaleListing } from '@/lib/api-client';
-import { studsApi, type StudMode } from '@/lib/api/studs';
+import { studsApi, type StudChange } from '@/lib/api/studs';
 import { answerInTime, isAnswerLost } from '@/lib/http/answerInTime';
+import { standingOf } from '@/lib/utils/horseListing';
 import { currentPriceOf } from './useMarketplace';
 import { studKeys } from './useStuds';
 
@@ -42,11 +43,7 @@ export type ListingChange =
   | { kind: 'list'; price: number }
   | { kind: 'price'; price: number; expectedPrice: number }
   | { kind: 'offSale' }
-  /**
-   * `mode` only when the player chose one. `isNew` when the listing shown was not at stud:
-   * then he is Public without a mode, and nothing is changed when he is at stud after all.
-   */
-  | { kind: 'stud'; fee: number; mode?: StudMode; isNew?: boolean }
+  | ({ kind: 'stud' } & StudChange)
   | { kind: 'offStud' };
 
 /** The horse's terms, for sale and at stud. */
@@ -56,6 +53,8 @@ export interface ListingOutcome {
   change: ListingChange;
   /** Why it was not made; undefined when it was. */
   error?: unknown;
+  /** The stud listing as the server wrote it. */
+  stud?: ListingTerms['stud'];
   /** As it was read again, after an answer that was lost or told of another standing. */
   now?: ListingTerms;
 }
@@ -72,7 +71,9 @@ export const isAtStudAlready = ({ error }: ListingOutcome) =>
 /** As every change here is answered for a horse that is another player's now. */
 const notTheirs: ApiError = { message: 'Horse not found', status: 'fail', statusCode: 404 };
 
-function send(horseId: number, change: ListingChange, signal: AbortSignal): Promise<unknown> {
+type OtherChange = Exclude<ListingChange, { kind: 'stud' }>;
+
+function send(horseId: number, change: OtherChange, signal: AbortSignal): Promise<unknown> {
   switch (change.kind) {
     case 'list':
       return horseMarketplaceApi.listHorse({ horseId, price: change.price }, { signal });
@@ -82,13 +83,6 @@ function send(horseId: number, change: ListingChange, signal: AbortSignal): Prom
     }
     case 'offSale':
       return horseMarketplaceApi.delistHorse(horseId, { signal });
-    case 'stud':
-      if (change.isNew) {
-        return studsApi.listAnewAtStud(horseId, change.fee, change.mode, { signal });
-      }
-      return change.mode
-        ? studsApi.standAtStud(horseId, change.fee, change.mode, { signal })
-        : studsApi.changeStudFee(horseId, change.fee, { signal });
     case 'offStud':
       return studsApi.takeOffStud(horseId, { signal });
   }
@@ -96,6 +90,13 @@ function send(horseId: number, change: ListingChange, signal: AbortSignal): Prom
 
 async function make(horseId: number, change: ListingChange): Promise<ListingOutcome> {
   try {
+    if (change.kind === 'stud') {
+      const { studStatus, studFee } = await answerInTime((signal) =>
+        studsApi.saveStudListing(horseId, change, { signal })
+      );
+      const mode = standingOf(studStatus);
+      return { change, stud: mode === 'none' ? null : { mode, fee: studFee } };
+    }
     await answerInTime((signal) => send(horseId, change, signal));
   } catch (error) {
     // An earlier press whose answer was lost had already set this very price.
@@ -114,7 +115,8 @@ function isMade(change: ListingChange, { sale, stud }: ListingTerms): boolean {
       return sale === null;
     case 'stud': {
       const mode = change.mode ?? (change.isNew ? 'public' : stud?.mode);
-      return stud?.fee === change.fee && stud.mode === mode;
+      const isFeeMade = change.fee === undefined || stud?.fee === change.fee;
+      return stud !== null && stud.mode === mode && isFeeMade;
     }
     case 'offStud':
       return stud === null;

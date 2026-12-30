@@ -10,6 +10,7 @@
  *   GET    /api/v1/horses/:id/visit           — any horse as a visitor sees it
  *   POST   /api/v1/horses/:id/stud-listing    — stand a stallion at stud { studFee, mode }
  *          ?feeOnly=true                      — his fee alone { studFee }, 409 when not at stud
+ *          ?modeChange=true                   — his mode { mode, studFee? }, 409 when not at stud
  *          ?newListing=true                   — 409 when he is at stud already
  *   DELETE /api/v1/horses/:id/stud-listing    — take him off stud
  *   POST   /api/v1/horses/foals               — breed her own pair { sireId, damId }
@@ -27,6 +28,22 @@ import type { HorseConformation } from '@/hooks/api/useConformation';
 export type StudMode = 'public' | 'private';
 /** Where a horse stands: not at stud, or in one of the two stud modes. */
 export type StudStanding = 'none' | StudMode;
+
+/**
+ * What the player changed on a stud listing, and only that: whatever is left out stays as the
+ * server has it, which can be another than the page showed. `isNew` when the page showed him
+ * as not at stud; he is Public then without a mode.
+ */
+export type StudChange =
+  | { isNew: true; fee: number; mode?: StudMode }
+  | { isNew?: undefined; fee: number; mode?: undefined }
+  | { isNew?: undefined; fee?: number; mode: StudMode };
+
+/** The listing as it was written. */
+export interface StudAnswer {
+  studStatus: string;
+  studFee: number;
+}
 
 /** A horse as any player may see it (backend app/queries/horseVisitQuery.mjs). */
 /** A named trait a player may see: authored label, never the rarity. */
@@ -139,38 +156,22 @@ export const studsApi = {
   visit: (horseId: number, options?: RequestInit) =>
     apiClient.get<HorseVisit>(`/api/v1/horses/${horseId}/visit`, options),
 
-  /** Changes the fee alone: `notAtStud` for a stallion who has left stud (Equoria-aqxv4.6). */
-  changeStudFee: (horseId: number, studFee: number, options?: RequestInit) =>
-    apiClient.post<{ studStatus: string; studFee: number }>(
-      `/api/v1/horses/${horseId}/stud-listing?feeOnly=true`,
-      { studFee },
-      options
-    ),
-
-  /** For a stallion the page showed at stud, in a mode the player chose. */
-  standAtStud: (horseId: number, studFee: number, mode: StudMode, options?: RequestInit) =>
-    apiClient.post<{ studStatus: string; studFee: number }>(
-      `/api/v1/horses/${horseId}/stud-listing`,
-      { studFee, mode },
-      options
-    ),
-
   /**
-   * For a stallion the page showed as not at stud: Public when no mode was chosen, and
-   * `alreadyAtStud` for one who was listed meanwhile, who stays as he is (Equoria-aqxv4.6).
+   * Saves a stud listing as the player changed it (Equoria-aqxv4.6). The mark says what the
+   * page knew, and the server writes nothing when that is no longer so: `alreadyAtStud` for a
+   * new listing of one who is at stud by now, `notAtStud` for a change to one who has left.
    */
-  listAnewAtStud: (horseId: number, studFee: number, mode?: StudMode, options?: RequestInit) =>
-    apiClient.post<{ studStatus: string; studFee: number }>(
-      `/api/v1/horses/${horseId}/stud-listing?newListing=true`,
-      { studFee, mode },
+  saveStudListing: (horseId: number, { isNew, fee, mode }: StudChange, options?: RequestInit) => {
+    const change = mode ? 'modeChange' : 'feeOnly';
+    return apiClient.post<StudAnswer>(
+      `/api/v1/horses/${horseId}/stud-listing?${isNew ? 'newListing' : change}=true`,
+      { studFee: fee, mode },
       options
-    ),
+    );
+  },
 
   takeOffStud: (horseId: number, options?: RequestInit) =>
-    apiClient.delete<{ studStatus: string; studFee: number }>(
-      `/api/v1/horses/${horseId}/stud-listing`,
-      options
-    ),
+    apiClient.delete<StudAnswer>(`/api/v1/horses/${horseId}/stud-listing`, options),
 
   breedOwnPair: (sireId: number, damId: number) =>
     apiClient.post<{ foalDueDate?: string }>('/api/v1/horses/foals', { sireId, damId }),

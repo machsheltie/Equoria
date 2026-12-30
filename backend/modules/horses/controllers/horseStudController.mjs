@@ -124,6 +124,8 @@ function sendMappedError(res, error) {
  * (mode omitted: the current mode is kept; a first listing is Public)
  * ?feeOnly=true (Equoria-aqxv4.6): changes the fee of a stallion who is at stud and nothing
  * else; one who is not is refused with 409 `notAtStud`, never listed.
+ * ?modeChange=true: the same for the mode. The fee he has stays unless studFee is sent too, so a
+ * page never writes back a fee that was changed since it was read.
  * ?newListing=true: from a page that shows him as not at stud. One who is at stud by now is
  * left as he is with 409 `alreadyAtStud`, so his mode and his requests are never lost unseen.
  *
@@ -152,16 +154,19 @@ export async function listHorseAtStud(req, res) {
       return res.status(400).json(ageRefusal);
     }
 
-    const studFee = Number(req.body?.studFee);
-    if (!Number.isFinite(studFee) || !Number.isInteger(studFee) || studFee < 0) {
+    const isFeeOnly = req.query?.feeOnly === 'true';
+    const isModeChange = req.query?.modeChange === 'true';
+    const isNewListing = req.query?.newListing === 'true';
+
+    // Undefined leaves the fee he has.
+    const studFee =
+      isModeChange && req.body?.studFee === undefined ? undefined : Number(req.body?.studFee);
+    if (studFee !== undefined && (!Number.isInteger(studFee) || studFee < 0)) {
       return res.status(400).json({
         success: false,
         message: 'studFee must be a non-negative integer',
       });
     }
-
-    const isFeeOnly = req.query?.feeOnly === 'true';
-    const isNewListing = req.query?.newListing === 'true';
 
     // An omitted mode KEEPS the stallion's current mode (a fee edit must not
     // flip a Private stallion to Public and decline its requests); only a
@@ -196,7 +201,7 @@ export async function listHorseAtStud(req, res) {
               id: horseId,
               userId: ownerId,
               sex: { in: horseSexFilterValues('Stallion') },
-              ...(isFeeOnly && { studStatus: { in: listedStatuses } }),
+              ...((isFeeOnly || isModeChange) && { studStatus: { in: listedStatuses } }),
               // SQL's NOT IN never matches an empty column.
               ...(isNewListing && {
                 OR: [{ studStatus: null }, { studStatus: { notIn: listedStatuses } }],
@@ -207,15 +212,15 @@ export async function listHorseAtStud(req, res) {
           });
           if (claim.count !== 1) {
             const isStillTheirs =
-              (isFeeOnly || isNewListing) &&
+              (isFeeOnly || isModeChange || isNewListing) &&
               (await tx.horse.count({ where: { id: horseId, userId: ownerId } })) === 1;
             if (!isStillTheirs) {
               throw horseNotFound();
             }
             const { name } = req.horse;
-            throw isFeeOnly
-              ? new OtherStandingError('notAtStud', `${name} is not at stud.`)
-              : new OtherStandingError('alreadyAtStud', `${name} is already at stud.`);
+            throw isNewListing
+              ? new OtherStandingError('alreadyAtStud', `${name} is already at stud.`)
+              : new OtherStandingError('notAtStud', `${name} is not at stud.`);
           }
           await recordOwnerStudChangeTx(tx, horseId);
           // The claim holds the row now: ask his age again, as staff may have changed it
@@ -246,7 +251,7 @@ export async function listHorseAtStud(req, res) {
     }
 
     logger.info(
-      `[horseController.listHorseAtStud] horse ${updated.id} listed at stud for fee ${studFee}`,
+      `[horseController.listHorseAtStud] horse ${updated.id} listed at stud for fee ${updated.studFee}`,
     );
 
     return res.status(200).json({

@@ -101,6 +101,8 @@ router.get(
  * List a stallion at stud with a fee.
  * Body: { studFee: number (non-negative integer), mode?: 'public' | 'private' }
  * ?feeOnly=true: the fee of a stallion already at stud, without a mode; 409 notAtStud otherwise.
+ * ?modeChange=true: the mode of a stallion already at stud, and his fee only when one is sent;
+ * 409 notAtStud otherwise.
  * ?newListing=true: only a stallion who is not at stud; 409 alreadyAtStud otherwise.
  *
  * Security: requireOwnership('horse') validates the user owns the horse.
@@ -113,6 +115,7 @@ router.post(
   validateHorseId,
   [
     body('studFee')
+      .if((fee, { req }) => fee !== undefined || req.query.modeChange !== 'true')
       .exists()
       .withMessage('studFee is required')
       .bail()
@@ -128,10 +131,20 @@ router.post(
       .optional()
       .custom((mark, { req }) => mark === 'true' && req.body?.mode === undefined)
       .withMessage("feeOnly must be 'true', without a mode"),
+    query('modeChange')
+      .optional()
+      .custom(
+        (mark, { req }) =>
+          mark === 'true' && req.body?.mode !== undefined && req.query.feeOnly === undefined,
+      )
+      .withMessage("modeChange must be 'true', with a mode and without feeOnly"),
     query('newListing')
       .optional()
-      .custom((mark, { req }) => mark === 'true' && req.query.feeOnly === undefined)
-      .withMessage("newListing must be 'true', without feeOnly"),
+      .custom(
+        (mark, { req }) =>
+          mark === 'true' && req.query.feeOnly === undefined && req.query.modeChange === undefined,
+      )
+      .withMessage("newListing must be 'true', without feeOnly or modeChange"),
   ],
   handleValidationErrors,
   requireOwnership('horse'),

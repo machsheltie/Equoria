@@ -9,9 +9,10 @@
  */
 
 import React, { useId, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { InlineError } from '@/components/ui/state';
 import { useSetStudStanding } from '@/hooks/api/useStuds';
-import type { StudStanding as Standing } from '@/lib/api/studs';
+import type { StudChange, StudStanding as Standing } from '@/lib/api/studs';
 import { maxBreedingAge, minBreedingAge } from '@/lib/horseAgePolicy';
 import { standingOf } from '@/lib/utils/horseListing';
 import { standingRefusal } from './studBreeding';
@@ -48,38 +49,68 @@ const StudStanding: React.FC<StudStandingProps> = ({
   studFee,
 }) => {
   const feeId = useId();
+  const client = useQueryClient();
   const saved = standingOf(studStatus);
-  // A choice is made over the standing shown then: when that changes, the new one is shown.
-  const [picked, setPicked] = useState<{ standing: Standing; over: Standing }>();
-  const choice = picked?.over === saved ? picked.standing : saved;
+  /** Only what the player changed here, over the terms shown then. */
+  const [draft, setDraft] = useState<{ standing?: Standing; fee?: string }>({});
+  // Once the terms change the draft is gone for good, also when they change back
+  // (Equoria-aqxv4.6). Set while rendering, so that no old choice is ever shown or sent.
+  const [over, setOver] = useState({ saved, studFee });
+  if (over.saved !== saved || over.studFee !== studFee) {
+    setOver({ saved, studFee });
+    setDraft({});
+  }
+  const choice = draft.standing ?? saved;
   // An unknown fee is an empty field, never a believable 0 (doctrine §4).
-  const [feeInput, setFeeInput] = useState(typeof studFee === 'number' ? String(studFee) : '');
+  const feeInput = draft.fee ?? (typeof studFee === 'number' ? String(studFee) : '');
   const [feeProblem, setFeeProblem] = useState<string | null>(null);
+  const [isUnchanged, setIsUnchanged] = useState(false);
   const setStanding = useSetStudStanding(horseId);
   const tooYoung = ageYears !== null && ageYears < minBreedingAge;
   const retired = ageYears !== null && ageYears > maxBreedingAge;
   const cannotStand = tooYoung || retired;
-  /** The standing the server answered with, which can be another than this page showed. */
-  const written = setStanding.data && {
-    standing: standingOf(setStanding.data.studStatus),
-    fee: setStanding.data.studFee,
-  };
+  /** The standing the server answered with, or has, which can be another than this page showed. */
+  const answer = setStanding.data ?? (isUnchanged ? { studStatus, studFee } : undefined);
+  const written = answer && { standing: standingOf(answer.studStatus), fee: answer.studFee ?? 0 };
+
+  // What is saved is no draft any more, also when he is never read with it.
+  const send = (change: StudChange | 'offStud') =>
+    setStanding.mutate(change, { onSuccess: () => setDraft({}) });
 
   const save = (standing: Standing) => {
     setFeeProblem(null);
+    setIsUnchanged(false);
+    if (standing === 'none') {
+      send('offStud');
+      return;
+    }
     const fee = Number(feeInput);
-    if (standing !== 'none' && (feeInput.trim() === '' || !Number.isInteger(fee) || fee < 0)) {
+    if (feeInput.trim() === '' || !Number.isInteger(fee) || fee < 0) {
       setFeeProblem('The stud fee is a whole number of EQ, 0 or more.');
       return;
     }
-    setStanding.mutate({ standing, fee: standing === 'none' ? 0 : fee, saved });
+    // Only what was changed here: the listing may have another fee or mode by now.
+    const newFee = fee === studFee ? undefined : fee;
+    if (saved === 'none') send({ isNew: true, fee, mode: standing });
+    else if (standing !== saved) send({ fee: newFee, mode: standing });
+    else if (newFee !== undefined) send({ fee: newFee });
+    else {
+      setStanding.reset();
+      setIsUnchanged(true);
+      void client.invalidateQueries({ queryKey: ['horses', horseId], exact: true });
+    }
   };
 
   const pick = (standing: Standing) => {
-    setPicked({ standing, over: saved });
+    setDraft((before) => ({ ...before, standing }));
     setStanding.reset();
+    setIsUnchanged(false);
     if (standing === 'none' && saved !== 'none') save('none');
   };
+
+  const asked = setStanding.variables;
+  const isModeChange = asked !== undefined && asked !== 'offStud' && asked.mode !== undefined;
+  const refusal = standingRefusal(setStanding.error, horseName, isModeChange);
 
   return (
     <section className="stud-plaque" aria-labelledby={`${feeId}-title`}>
@@ -128,8 +159,12 @@ const StudStanding: React.FC<StudStandingProps> = ({
             step={1}
             inputMode="numeric"
             value={feeInput}
+            readOnly={setStanding.isPending}
             aria-invalid={feeProblem ? true : undefined}
-            onChange={(event) => setFeeInput(event.target.value)}
+            onChange={(event) => {
+              const { value } = event.target;
+              setDraft((before) => ({ ...before, fee: value }));
+            }}
           />
           <button
             type="submit"
@@ -149,7 +184,7 @@ const StudStanding: React.FC<StudStandingProps> = ({
       )}
       {setStanding.isError && (
         <div className="tack-room__refusal">
-          <InlineError message={standingRefusal(setStanding.error, horseName)} />
+          <InlineError message={refusal} />
         </div>
       )}
       {written && (

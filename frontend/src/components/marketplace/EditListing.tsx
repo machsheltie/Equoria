@@ -67,7 +67,7 @@ const isNoLongerTheirs = (outcome: ListingOutcome) => statusOf(outcome) === 404;
 
 /** The listing after a change that was made, or after a refusal that told what it is now. */
 function termsAfter(terms: ListingTerms, outcome: ListingOutcome): ListingTerms {
-  const { change, error, now } = outcome;
+  const { change, error, now, stud } = outcome;
   if (now) return now;
   if (isNotAtStud(outcome)) return { ...terms, stud: null };
   if (error) {
@@ -85,18 +85,15 @@ function termsAfter(terms: ListingTerms, outcome: ListingOutcome): ListingTerms 
     case 'offSale':
       return { ...terms, sale: null };
     case 'stud':
-      return {
-        ...terms,
-        stud: { mode: change.mode ?? terms.stud?.mode ?? 'public', fee: change.fee },
-      };
+      return stud === undefined ? terms : { ...terms, stud };
     case 'offStud':
       return { ...terms, stud: null };
   }
 }
 
 /** Only shown beside a change that failed, so a lone success has no words here. */
-function savedWords(change: ListingChange): string {
-  if (change.kind === 'stud') return `The stud listing is saved: ${inEq(change.fee)}.`;
+function savedWords({ change, now, stud = now?.stud }: ListingOutcome): string {
+  if (change.kind === 'stud' && stud) return `The stud listing is saved: ${inEq(stud.fee)}.`;
   return 'price' in change ? `The sale price is saved: ${inEq(change.price)}.` : 'Saved.';
 }
 
@@ -127,7 +124,9 @@ function failedWords(name: string, outcome: ListingOutcome): string {
   const { change, error, now } = outcome;
   if (isNoLongerTheirs(outcome)) return `${name} is no longer yours.`;
   if (isAnswerLost(error)) return lostWords(name, change, now);
-  if (isNotAtStud(outcome)) return standingRefusal(error, name);
+  if (isNotAtStud(outcome)) {
+    return standingRefusal(error, name, change.kind === 'stud' && change.mode !== undefined);
+  }
   if (isAtStudAlready(outcome)) {
     return now
       ? `The stud listing was not saved. ${studWords(name, now)}`
@@ -229,10 +228,12 @@ export function EditListing({ listing, onClose, onLeftRefusal }: EditListingProp
         done.some(({ change, error }) => !error && kinds.includes(change.kind));
       const isSaleDone = isSaved(['list', 'price']) || (terms.sale && !now.sale);
       const isStudDone = isSaved(['stud']) || (terms.stud && !now.stud);
-      write({
-        ...(isSaleDone && { price: undefined }),
-        ...(isStudDone && { fee: undefined, mode: undefined }),
-      });
+      // Nor is what the listing has by now: it would come back when another tab changes it.
+      setDraft(({ price, fee, mode }) => ({
+        price: isSaleDone ? undefined : price,
+        fee: isStudDone || (now.stud && wholeAmount(fee ?? '') === now.stud.fee) ? undefined : fee,
+        mode: isStudDone || mode === now.stud?.mode ? undefined : mode,
+      }));
       setOutcomes(done);
     });
   };
@@ -284,8 +285,11 @@ export function EditListing({ listing, onClose, onLeftRefusal }: EditListingProp
       const newMode = draft.mode === terms.stud?.mode ? undefined : draft.mode;
       if (!terms.stud) {
         changes.push({ kind: 'stud', fee: newFee, mode: newMode, isNew: true });
-      } else if (newMode || newFee !== terms.stud.fee) {
-        changes.push({ kind: 'stud', fee: newFee, mode: newMode });
+      } else {
+        // Nor a fee that was left alone.
+        const changedFee = newFee === terms.stud.fee ? undefined : newFee;
+        if (newMode) changes.push({ kind: 'stud', fee: changedFee, mode: newMode });
+        else if (changedFee !== undefined) changes.push({ kind: 'stud', fee: changedFee });
       }
     }
     if (changes.length === 0) onClose();
@@ -399,7 +403,7 @@ export function EditListing({ listing, onClose, onLeftRefusal }: EditListingProp
               key={each.change.kind}
               className={each.error ? 'ring-panel__trouble' : 'ring-panel__facts'}
             >
-              {each.error ? failedWords(name, each) : savedWords(each.change)}
+              {each.error ? failedWords(name, each) : savedWords(each)}
               {currentPriceOf(each.error) !== undefined && ' Press Save changes to set yours.'}
             </p>
           ))}

@@ -119,6 +119,10 @@ The shared rules include:
   mare-only breeding cooldown (`calendarDateDayIndex` / `00:00` Eastern;
   stallions never have a cooldown or weekly cap);
 - requester has enough coins for the applicable fee;
+- `POST /api/v1/horses/:id/stud-listing` takes one mark for what the page knew, checked in the
+  same guarded write: `?newListing=true` (not at stud), `?feeOnly=true` and `?modeChange=true`
+  (at stud). A save writes only what the player changed, so an old page never writes back an old
+  fee or mode and never reopens an ended listing (Equoria-aqxv4.6)
 - stud listing validation enforces ages `3–20` on `POST /api/v1/horses/:id/stud-listing`
   for both Public and Private modes and edits (refusing `<3` and `21+` while
   leaving listings and `PENDING` requests untouched, while allowing `DELETE`

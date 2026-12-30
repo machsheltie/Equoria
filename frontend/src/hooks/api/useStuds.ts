@@ -15,12 +15,13 @@ import type { ApiError } from '@/lib/api-client';
 import {
   studsApi,
   type HorseVisit,
+  type StudAnswer,
+  type StudChange,
   type StudMode,
   type StudRequestList,
   type StudRequestQuery,
-  type StudStanding,
 } from '@/lib/api/studs';
-import { refreshOnConflict } from '@/lib/http/conflict';
+import { isConflictError, isRefusal, refreshOnConflict } from '@/lib/http/conflict';
 
 export const studKeys = {
   visit: (horseId: number) => ['horses', horseId, 'visit'] as const,
@@ -67,33 +68,30 @@ export const useStudRequests = (query: StudRequestQuery, enabled = true) =>
     staleTime: 30 * 1000,
   });
 
-/**
- * Not at stud / Public Stud / Private Stud, with the fee beside the mode. `saved` is the
- * standing the page shows: an old page never changes a mode the player did not choose there,
- * nor a listing it does not know of (Equoria-aqxv4.6).
- */
+/** Saves what the player changed on a stud listing, or takes him off stud. */
 export function useSetStudStanding(horseId: number) {
   const qc = useQueryClient();
-  return useMutation<
-    { studStatus: string; studFee: number },
-    ApiError,
-    { standing: StudStanding; fee: number; saved: StudStanding }
-  >({
-    mutationFn: ({ standing, fee, saved }) => {
-      if (standing === 'none') return studsApi.takeOffStud(horseId);
-      if (saved === 'none') return studsApi.listAnewAtStud(horseId, fee, standing);
-      return standing === saved
-        ? studsApi.changeStudFee(horseId, fee)
-        : studsApi.standAtStud(horseId, fee, standing);
+  const readAgain = () => {
+    qc.invalidateQueries({ queryKey: ['horses'] });
+    qc.invalidateQueries({ queryKey: studKeys.allRequests });
+    // The Marketplace search lists stallions at stud with their terms.
+    qc.invalidateQueries({ queryKey: ['marketplace'] });
+  };
+  return useMutation<StudAnswer, ApiError, StudChange | 'offStud'>({
+    mutationFn: (change) =>
+      change === 'offStud'
+        ? studsApi.takeOffStud(horseId)
+        : studsApi.saveStudListing(horseId, change),
+    onSuccess: ({ studStatus, studFee }) => {
+      // The page shows what was written at once, not the older terms until he is read again.
+      const written = { studStatus, studFee };
+      qc.setQueryData(['horses', horseId], (horse?: object) => horse && { ...horse, ...written });
+      readAgain();
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['horses'] });
-      qc.invalidateQueries({ queryKey: studKeys.allRequests });
-      // The Marketplace search lists stallions at stud with their terms.
-      qc.invalidateQueries({ queryKey: ['marketplace'] });
+    // Without an answer it may have been saved, and the page must know before another save.
+    onError: (error) => {
+      if (isConflictError(error) || !isRefusal(error)) readAgain();
     },
-    onError: (error) =>
-      refreshOnConflict(qc, error, [['horses'], studKeys.allRequests, ['marketplace']]),
   });
 }
 
