@@ -32,6 +32,22 @@ export function hasActiveFocused(epigeneticModifiers) {
 }
 
 /**
+ * Every stat raise a session in this discipline may give: the session picks one of these,
+ * and the training sheet shows the highest they can reach (Equoria-dcpyc.10).
+ *
+ * @param {unknown} epigeneticModifiers
+ * @param {string} discipline - the canonical discipline name
+ * @returns {Array<{stat:string, amount:number}>} Empty when Focused is not active or the
+ *   discipline is not one of the 24.
+ */
+export function focusedStatGainOutcomes(epigeneticModifiers, discipline) {
+  if (!hasActiveFocused(epigeneticModifiers) || !isKnownDiscipline(discipline)) {
+    return [];
+  }
+  return getDisciplineStats(discipline).map(stat => ({ stat, amount: focusedStatGainAmount }));
+}
+
+/**
  * @param {unknown} epigeneticModifiers
  * @param {string} discipline - the canonical discipline name trained
  * @param {() => number} [rng] - random source in [0, 1)
@@ -39,10 +55,9 @@ export function hasActiveFocused(epigeneticModifiers) {
  *   Focused is not active or the discipline is not one of the 24.
  */
 export function focusedStatGain(epigeneticModifiers, discipline, rng = Math.random) {
-  if (!hasActiveFocused(epigeneticModifiers) || !isKnownDiscipline(discipline)) {
+  const outcomes = focusedStatGainOutcomes(epigeneticModifiers, discipline);
+  if (outcomes.length === 0) {
     return null;
   }
-  const stats = getDisciplineStats(discipline);
-  const index = Math.min(stats.length - 1, Math.floor(rng() * stats.length));
-  return { stat: stats[index], amount: focusedStatGainAmount };
+  return outcomes[Math.min(outcomes.length - 1, Math.floor(rng() * outcomes.length))];
 }

@@ -22,4 +22,5 @@ export {
   trainingRefusalReason,
 } from './services/trainingEligibility.mjs';
 // Equoria-dcpyc.10: the training sheet's before and after figures.
+export { focusedStatGainOutcomes } from './services/focusedTraining.mjs';
 export { nextSessionGain } from './services/nextSessionGain.mjs';

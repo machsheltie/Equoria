@@ -94,13 +94,14 @@ export const trainerRequiredReason = horseName =>
  * trainer. One query, used by the train call, the verdict and the list alike.
  *
  * @param {number[]} horseIds
+ * @param {object} [client] - a Prisma client
  * @returns {Promise<Set<number>>}
  */
-export async function horseIdsWithTrainer(horseIds) {
+export async function horseIdsWithTrainer(horseIds, client = prisma) {
   if (horseIds.length === 0) {
     return new Set();
   }
-  const rows = await prisma.trainerAssignment.findMany({
+  const rows = await client.trainerAssignment.findMany({
     where: { horseId: { in: horseIds }, isActive: true, trainer: { retired: false } },
     select: { horseId: true },
   });
@@ -115,10 +116,11 @@ export async function horseIdsWithTrainer(horseIds) {
  * `carry` is hidden from players (Horse.trainerStarCarry): never send it.
  *
  * @param {number} horseId
+ * @param {object} [client] - a Prisma client
  * @returns {Promise<{ name: string, starLevel: string, carry: number }|null>}
  */
-export async function trainerStarShareFor(horseId) {
-  const row = await prisma.trainerAssignment.findFirst({
+export async function trainerStarShareFor(horseId, client = prisma) {
+  const row = await client.trainerAssignment.findFirst({
     where: { horseId, isActive: true, trainer: { retired: false } },
     orderBy: { id: 'asc' },
     select: {

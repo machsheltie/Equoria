@@ -31,6 +31,7 @@ import {
 import { isShodThisWeek } from '../../modules/economy/index.mjs';
 import {
   activeTrainingCooldownEnd,
+  focusedStatGainOutcomes,
   horseIdsWithTrainer,
   nextSessionGain,
   trainerRequiredReason,
@@ -145,7 +146,10 @@ export async function getTrainingGrounds(
   client = prisma,
 ) {
   const stable = await client.horse.findMany({ where: { userId }, select: groupSelect });
-  const withTrainer = await horseIdsWithTrainer(stable.map(({ id }) => id));
+  const withTrainer = await horseIdsWithTrainer(
+    stable.map(({ id }) => id),
+    client,
+  );
   const counts = Object.fromEntries(trainingGroups.map(name => [name, 0]));
   let rows = [];
   for (const horse of stable) {
@@ -217,8 +221,9 @@ function showRows(shows, figuresIn, now) {
       continue;
     }
     const figures = figuresIn(discipline);
-    // Entry judges the level; the nightly run does not ask again, so an entry holds.
-    const level = figures.levelAfter ?? figures.level;
+    // Entry judges the level; the nightly run does not ask again, so an entry holds. Judged on
+    // the highest figure: a horse that may pass the band may rely on the entry too.
+    const level = figures.levelAfterHighest ?? figures.level;
     rows.set(key, {
       discipline,
       count: 1,
@@ -234,7 +239,10 @@ function showRows(shows, figuresIn, now) {
 /**
  * One horse's training sheet, or null when this player owns no such horse.
  *
- * `gain`, and every figure after a session, is null unless the horse can train now.
+ * `gain`, and every figure after a session, is null unless the horse can train now. A session
+ * never gives less than `standingAfter`. A revealed Focused also raises one stat of the
+ * discipline, drawn at the press, so `standingAfterHighest` is the most it can give; the two
+ * are equal without that trait.
  *
  * @param {string} userId - the signed-in player
  * @param {number} horseId
@@ -258,7 +266,7 @@ export async function getTrainingSheet(userId, horseId, now = new Date(), client
     return null;
   }
   const [trainer, shows] = await Promise.all([
-    trainerStarShareFor(horseId),
+    trainerStarShareFor(horseId, client),
     upcomingShows(userId, horseId, client),
   ]);
   const ageYears = liveHorseAgeYears(horse, now);
@@ -272,7 +280,13 @@ export async function getTrainingSheet(userId, horseId, now = new Date(), client
   const figuresIn = name => {
     const current = standingIn(name);
     if (gain === null) {
-      return { ...current, standingAfter: null, levelAfter: null };
+      return {
+        ...current,
+        standingAfter: null,
+        levelAfter: null,
+        standingAfterHighest: null,
+        levelAfterHighest: null,
+      };
     }
     const scores = asFlagObject(horse.disciplineScores);
     const trained = {
@@ -280,7 +294,19 @@ export async function getTrainingSheet(userId, horseId, now = new Date(), client
       disciplineScores: { ...scores, [name]: (Number(scores[name]) || 0) + gain },
     };
     const standingAfter = disciplineStandingScore(trained, name);
-    return { ...current, standingAfter, levelAfter: levelForScore(standingAfter) };
+    const standingAfterHighest = Math.max(
+      standingAfter,
+      ...focusedStatGainOutcomes(horse.epigeneticModifiers, name).map(({ stat, amount }) =>
+        disciplineStandingScore({ ...trained, [stat]: trained[stat] + amount }, name),
+      ),
+    );
+    return {
+      ...current,
+      standingAfter,
+      levelAfter: levelForScore(standingAfter),
+      standingAfterHighest,
+      levelAfterHighest: levelForScore(standingAfterHighest),
+    };
   };
 
   return {
