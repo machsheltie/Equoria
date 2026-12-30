@@ -175,6 +175,72 @@ describe('a security token that never comes', () => {
   });
 });
 
+describe('an abandoned question that is answered while an action is tried again', () => {
+  /** Lets the body of the third answer through; its cookie is set before that. */
+  let sendBody: () => void;
+  let accessValid: boolean;
+  let refusedByAccess: number;
+
+  beforeEach(() => {
+    accessValid = true;
+    refusedByAccess = 0;
+    const held = silence();
+    sendBody = held.end;
+    server.use(
+      http.get(`${base}/api/v1/auth/csrf-token`, async () => {
+        tokenCalls += 1;
+        const call = tokenCalls;
+        const token = cookie ?? `token-${call}`;
+        await silences[call - 1]?.ended;
+        cookie = token;
+        if (call !== 3) return HttpResponse.json({ success: true, csrfToken: token });
+        const body = new ReadableStream({
+          async start(controller) {
+            await held.ended;
+            controller.enqueue(new TextEncoder().encode(JSON.stringify({ csrfToken: token })));
+            controller.close();
+          },
+        });
+        return new HttpResponse(body, { headers: { 'Content-Type': 'application/json' } });
+      }),
+      http.post(`${base}/api/v1/auth/refresh-token`, () => {
+        accessValid = true;
+        return HttpResponse.json({ success: true, data: { rotated: true } });
+      }),
+      http.post(`${base}/api/v1/stable-ledger/feed`, () => {
+        if (accessValid) return undefined; // on to the token check
+        refusedByAccess += 1;
+        return HttpResponse.json({ success: false }, { status: 401 });
+      })
+    );
+  });
+
+  afterEach(() => sendBody());
+
+  it.each([
+    ['after a renewal', () => void (accessValid = false), 1, 0],
+    ['after a refused token', () => void (authSessionState.csrfToken = 'stale'), 0, 1],
+  ] as const)('%s: the action still works', async (_when, spoil, byAccess, byToken) => {
+    await pressInVain();
+    const second = press();
+    await until(() => second.result === 'done');
+    expect(cookie).toBe('token-2');
+
+    spoil();
+    const third = press();
+    await until(() => tokenCalls === 3);
+    await settle();
+    // Now the first question is answered at last: its cookie is the newest.
+    silences[0].end();
+    await until(() => cookie === 'token-1');
+    await settle();
+    sendBody();
+    await until(() => third.result !== 'waiting');
+    expect(third.result).toBe('done');
+    expect([refusedByAccess, refusedPosts, donePosts]).toEqual([byAccess, byToken, 2]);
+  });
+});
+
 describe('a security token that several actions wait for', () => {
   it('is given up for all of them 20 seconds after it was asked for', async () => {
     const first = press();

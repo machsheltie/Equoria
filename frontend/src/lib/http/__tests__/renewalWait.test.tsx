@@ -329,6 +329,43 @@ describe('a signed-in player while the renewal gets no answer', () => {
     expect(sessionEnds).toEqual(['expired']);
   });
 
+  it.each([400, 401, 403])(
+    'refused with %i when nobody waits any more: signed out once',
+    async (status) => {
+      refreshStatus = status;
+      await openStable();
+      feed();
+      await untilShown(() => refreshCalls === 1);
+      await pass(20_000);
+      await untilShown(() => feedStatus() === 'error');
+      await pass(10_000);
+      expectStillSignedIn();
+
+      answerRenewal();
+      await pass(1_000);
+      await pass(1_000);
+      expect(sessionEnds).toEqual(['expired']);
+      expect(screen.getByTestId('login-page')).toBeInTheDocument();
+      await pass(60_000);
+      expect(sessionEnds).toEqual(['expired']);
+    }
+  );
+
+  it('refused while only a read that was dropped still waits: signed out once', async () => {
+    refreshStatus = 401;
+    await openStable();
+    void client.refetchQueries({ queryKey: ['stable-ledger'] });
+    await untilShown(() => refreshCalls === 1);
+    // The transport goes on waiting, but what it says reaches nobody.
+    await act(() => client.cancelQueries({ queryKey: ['stable-ledger'] }));
+
+    answerRenewal();
+    await pass(1_000);
+    await pass(1_000);
+    expect(sessionEnds).toEqual(['expired']);
+    expect(screen.getByTestId('login-page')).toBeInTheDocument();
+  });
+
   it('a page opened meanwhile offers Try Again after 20 seconds, never /login', async () => {
     accessValid = false;
     stopTheClock();
