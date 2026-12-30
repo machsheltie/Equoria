@@ -14,7 +14,8 @@ import { calculatePhenotype } from '../modules/horses/services/phenotypeCalculat
 import { coatColorNames } from '../modules/horses/services/coatColorNames.mjs';
 import { readAppearanceGenomeRecord } from '../modules/horses/services/appearanceGenomeRecord.mjs';
 import { createLeopardOwner } from '../modules/horses/__tests__/leopardFamilyFixtures.mjs';
-import { copiesIn, elevenNames, namesByLpCopies } from '../modules/horses/__tests__/leopardSpellings.mjs';
+import { madeWithNameRoll, nameRolls } from '../modules/horses/__tests__/chosenCoatRolls.mjs';
+import { copiesIn, thirteenNames, namesByLpCopies } from '../modules/horses/__tests__/leopardSpellings.mjs';
 import { seedHorses as seedNamedHorses } from './horseSeed.mjs';
 import * as devData from './seedDevData.mjs';
 import * as performanceData from './seedPerformanceData.mjs';
@@ -35,7 +36,7 @@ function expectWholeCoat(horse) {
   expect(phenotype).toMatchObject({ shade: expect.any(String), legMarkings: expect.any(Object) });
   const { isGrey, isRoan, isAppaloosa, isWhite, isBrindle } = calculatePhenotype(colorGenotype);
   expect(phenotype).toMatchObject({ isGrey, isRoan, isAppaloosa, isWhite, isBrindle });
-  if (elevenNames.includes(phenotype.colorName)) {
+  if (thirteenNames.includes(phenotype.colorName)) {
     expect(namesByLpCopies[copiesIn(colorGenotype.LP_LeopardComplex)]).toContain(phenotype.colorName);
     expect(phenotype.leopardFamily).toEqual({ version: 1, familyWhite: 0 });
   }
@@ -96,6 +97,25 @@ describe('a seeded horse has genes and a coat', () => {
     expect(await horsesOf(owner.id)).toEqual(stored);
     await prisma.horse.deleteMany({ where: { userId: owner.id } });
   }, 60000);
+
+  it.each(['Near Leopard', 'Peacock Leopard'])(
+    'seedDevData can give a %s (Equoria-2kyao, Q-DESK-1284 A)',
+    async name => {
+      const breeds = await prisma.breed.findMany({ where: { name: 'Appaloosa' } });
+      let made = 0;
+      const horse = await madeWithNameRoll(breeds[0].breedGeneticProfile, nameRolls[name], async () => {
+        const horseName = `seedCoat-${tag}-${name.slice(0, 4)}${made++}`;
+        await devData.seedHorses([owner], breeds, [
+          { name: horseName, sex: 'Mare', age: 4, breed: 'Appaloosa', userIdx: 0 },
+        ]);
+        return (await horsesOf(owner.id)).find(stored => stored.name === horseName);
+      });
+      expect(horse.phenotype.colorName).toBe(name);
+      expectWholeCoat(horse);
+      await prisma.horse.deleteMany({ where: { userId: owner.id } });
+    },
+    60000,
+  );
 
   it('seedPerformanceData', async () => {
     await performanceData.seedPerformanceHorses();

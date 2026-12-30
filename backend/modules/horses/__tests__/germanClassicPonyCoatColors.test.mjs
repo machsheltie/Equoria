@@ -96,6 +96,8 @@ const leopardNames = [
   'Fewspot Leopard',
   'Varnish Roan',
   'Leopard',
+  'Near Leopard',
+  'Peacock Leopard',
   'Blanket',
   'Light Snowflake Leopard',
   'Moderate Snowflake Leopard',

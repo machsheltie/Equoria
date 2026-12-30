@@ -13,6 +13,9 @@
  * Old contract: ten breeds, the Alter Real's White Grey unpainted. New: twenty. Unpainted on purpose
  * for now: the leopard-spotting colors, Brindle, and Dominant White Sabino.
  *
+ * Equoria-2kyao (owner ruling Q-DESK-1284 A, 2026-12-30; it authorises this change). Old contract: eleven leopard
+ * names. New: thirteen, Near Leopard and Peacock Leopard too; both show the breed's picture, as every leopard does.
+ *
  * Leopard patterns follow the genes (Equoria-2shnm; owner ruling Q-DESK-1252, which authorises this change).
  * Old contract: a new American Miniature Horse could be a Snowcap or a Fewspot Leopard. New: those need two
  * copies of the leopard gene, which only a foal of the breed can have.
@@ -40,6 +43,8 @@ const leopardSpotting = [
   'Heavy Frost Roan Varnish',
   'Heavy Snowflake Leopard',
   'Leopard',
+  'Near Leopard',
+  'Peacock Leopard',
   'Light Frost Roan Varnish',
   'Light Snowflake Leopard',
   'Moderate Frost Roan Varnish',

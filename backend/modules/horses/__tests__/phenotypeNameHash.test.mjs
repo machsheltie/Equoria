@@ -17,7 +17,7 @@ import {
   greyColorNames,
 } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { elevenNames } from './leopardSpellings.mjs';
+import { thirteenNames, leopardGroup } from './leopardSpellings.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedsDir = join(here, '..', '..', '..', 'data', 'breeds');
@@ -42,8 +42,8 @@ function rollBreed(fileName, seed) {
 describe('names picked from the genotype hash (Equoria-mgw17)', () => {
   it('names every Appaloosa pattern for an LP + PATN1 breed', () => {
     const { names } = rollBreed('AraAppaloosa.txt', 20261211);
-    // Equoria-yew2m: the two lists are gone from the game, so the eleven names are written out by hand.
-    for (const name of elevenNames) {
+    // Equoria-yew2m: the two lists are gone from the game, so the names are written out by hand.
+    for (const name of thirteenNames) {
       expect(names.get(name) ?? 0).toBeGreaterThan(0);
     }
     // Q-DESK-1252 (Equoria-2shnm; it authorises changing this check). Old contract: the hash spread the
@@ -53,13 +53,19 @@ describe('names picked from the genotype hash (Equoria-mgw17)', () => {
     // contract: 70 in 100 of two copies without PATN1. New: 60, as Blanket has for one copy.
     const share = name => ((names.get(name) ?? 0) / rolls) * 100;
     for (const [name, percent] of [
-      ['Leopard', 70 * (0.85 * 0.8 + 0.15 * 0.05)],
+      // Equoria-2kyao, owner ruling Q-DESK-1284 A (2026-12-30; it authorises this change). Old contract: all of this share is
+      // named Leopard. New: Leopard, Near Leopard and Peacock Leopard divide it, and together they still have all of it.
+      ['Leopard', 0.7 * 70 * (0.85 * 0.8 + 0.15 * 0.05)],
+      ['Near Leopard', 0.25 * 70 * (0.85 * 0.8 + 0.15 * 0.05)],
+      ['Peacock Leopard', 0.05 * 70 * (0.85 * 0.8 + 0.15 * 0.05)],
       ['Blanket', 70 * (0.85 * 0.15 + 0.15 * 0.6)],
       ['Fewspot Leopard', 16 * (0.85 * 0.8 + 0.15 * 0.05)],
       ['Snowcap', 16 * (0.85 * 0.15 + 0.15 * 0.6)],
     ]) {
       expect([name, Math.abs(share(name) - percent) < 1.5]).toEqual([name, true]);
     }
+    const together = leopardGroup.reduce((sum, name) => sum + share(name), 0);
+    expect(Math.abs(together - 70 * (0.85 * 0.8 + 0.15 * 0.05))).toBeLessThan(1.5);
   });
 
   it('names every grey of the list', () => {

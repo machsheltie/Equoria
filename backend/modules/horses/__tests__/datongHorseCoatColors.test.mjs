@@ -104,7 +104,12 @@ const shadeTargets = [
   { names: ['Light Dapple Grey'], percent: 1.6667 },
   { names: ['Blanket'], percent: 1.49557 },
   { names: ['Varnish Roan'], percent: 0.43477 },
-  { names: ['Leopard'], percent: 0.18488 },
+  // Equoria-2kyao, owner ruling Q-DESK-1284 A (2026-12-30; it authorises this change). Old contract: all of this share is
+  // named Leopard. New: Leopard, Near Leopard and Peacock Leopard divide it, and together they still have all of it.
+  { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 0.18488 },
+  { names: ['Leopard'], percent: 0.129416 },
+  { names: ['Near Leopard'], percent: 0.04622 },
+  { names: ['Peacock Leopard'], percent: 0.009244 },
   { names: ['Light Snowflake Leopard'], percent: 0.07246 },
   { names: ['Moderate Snowflake Leopard'], percent: 0.07246 },
   { names: ['Heavy Snowflake Leopard'], percent: 0.07246 },

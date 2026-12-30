@@ -36,7 +36,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import bcrypt from 'bcryptjs';
 import app from '../../../app.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { elevenNames } from './leopardSpellings.mjs';
+import { thirteenNames } from './leopardSpellings.mjs';
 // ---------------------------------------------------------------------------
 // Deterministic RNG helper
 // ---------------------------------------------------------------------------
@@ -517,7 +517,7 @@ describe('snowflake and frost need the appaloosa gene (q252)', () => {
     expect(carriesAppaloosaGene(genotype)).toBe(carries);
     const { colorName, isAppaloosa } = calculatePhenotype(genotype);
     expect(isAppaloosa).toBe(carries);
-    expect(elevenNames.includes(colorName)).toBe(carries);
+    expect(thirteenNames.includes(colorName)).toBe(carries);
     const { snowflakePresent, frostPresent } = generateMarkings(
       null,
       colorName,

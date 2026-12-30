@@ -76,6 +76,7 @@ import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs'
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { generateFaceMarking, generateLegMarkings } from '../services/markingGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { leopardGroup } from './leopardSpellings.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Tushetian horse.txt');
@@ -112,6 +113,8 @@ const appaloosaNames = [
   'Blanket',
   'Heavy Frost Roan Varnish',
   'Leopard',
+  'Near Leopard',
+  'Peacock Leopard',
   'Light Snowflake Leopard',
 ];
 const wholeSeed = 20264801;
@@ -143,7 +146,12 @@ const shadeTargets = [
   { names: ['Light Dapple Grey'], percent: 2.22222 },
   { names: ['Blanket'], percent: 2.22 },
   { names: ['Varnish Roan'], percent: 0.64 },
-  { names: ['Leopard'], percent: 0.5 },
+  // Equoria-2kyao, owner ruling Q-DESK-1284 A (2026-12-30; it authorises this change). Old contract: all of this share is
+  // named Leopard. New: Leopard, Near Leopard and Peacock Leopard divide it, and together they still have all of it.
+  { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 0.5 },
+  { names: ['Leopard'], percent: 0.35 },
+  { names: ['Near Leopard'], percent: 0.125 },
+  { names: ['Peacock Leopard'], percent: 0.025 },
   { names: ['Light Snowflake Leopard'], percent: 0.10667 },
   { names: ['Moderate Snowflake Leopard'], percent: 0.10667 },
   { names: ['Heavy Snowflake Leopard'], percent: 0.10667 },
@@ -178,7 +186,9 @@ const familyShareTargets = [
 const lpTargets = [
   { name: 'Blanket', percent: 44.4 },
   { name: 'Varnish Roan', percent: 12.8 },
-  { name: 'Leopard', percent: 10 },
+  { name: 'Leopard', percent: 7 },
+  { name: 'Near Leopard', percent: 2.5 },
+  { name: 'Peacock Leopard', percent: 0.5 },
   { name: 'Light Snowflake Leopard', percent: 2.13333 },
   { name: 'Moderate Snowflake Leopard', percent: 2.13333 },
   { name: 'Heavy Snowflake Leopard', percent: 2.13333 },
@@ -459,6 +469,9 @@ describe('Tushetian horse coat colors (Equoria-q0ic2)', () => {
 
   it('rolls every Appaloosa and Grey-Appaloosa name within 0.15 points of its share of the forced LP/lp stream', () => {
     expect([...lpCounts.keys()].filter(name => !lpTargets.some(target => target.name === name))).toEqual([]);
+    // Together they still have the whole share Leopard had (Q-DESK-1284 A).
+    const together = leopardGroup.reduce((sum, name) => sum + (lpCounts.get(name) ?? 0), 0);
+    expect(Math.abs((together / lpRolls) * 100 - 10)).toBeLessThan(shareTolerance(10, lpRolls, shadeCap));
     for (const { name, percent } of lpTargets) {
       const share = ((lpCounts.get(name) ?? 0) / lpRolls) * 100;
       expect([name, Math.abs(share - percent) < shareTolerance(percent, lpRolls, shadeCap)]).toEqual([name, true]);

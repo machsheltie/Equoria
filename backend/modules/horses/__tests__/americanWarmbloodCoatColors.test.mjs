@@ -42,7 +42,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'American Warmblood.txt');
 const rolls = 400000;
 
-const leopardNames = [
+/** The leopard names with a shade table of their own. */
+const shadeTableNames = [
   'Varnish Roan',
   'Fewspot Leopard',
   'Snowcap',
@@ -55,6 +56,9 @@ const leopardNames = [
   'Moderate Frost Roan Varnish',
   'Heavy Frost Roan Varnish',
 ];
+// Equoria-2kyao, owner ruling Q-DESK-1284 A (2026-12-30; it authorises this change). Old contract: the breed's leopard
+// horses have those names only. New: also these two, which read the Leopard shades.
+const leopardNames = [...shadeTableNames, 'Near Leopard', 'Peacock Leopard'];
 
 describe('American Warmblood one-copy Champagne and Leopard Complex (Equoria-emkrd)', () => {
   let profile;
@@ -96,7 +100,9 @@ describe('American Warmblood one-copy Champagne and Leopard Complex (Equoria-emk
       }
       if (lpCarrier && genotype.G_Gray === 'g/g' && !/^(Dominant )?White/.test(phenotype.colorName)) {
         leopardCarrierShown++;
-        if (!leopardNames.includes(phenotype.colorName) || !profile.shadeBias[phenotype.colorName]) {
+        const readsLeopard = ['Near Leopard', 'Peacock Leopard'].includes(phenotype.colorName);
+        const shades = profile.shadeBias[readsLeopard ? 'Leopard' : phenotype.colorName];
+        if (!leopardNames.includes(phenotype.colorName) || !Object.hasOwn(shades ?? {}, phenotype.shade)) {
           leopardCarrierBadName++;
         }
       }
@@ -153,7 +159,7 @@ describe('American Warmblood one-copy Champagne and Leopard Complex (Equoria-emk
   it('stores one-copy Leopard Complex exactly and rolls it on 1 in 200 horses (was none), never LP/LP', () => {
     expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp', 'LP/lp']);
     expect(profile.alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.995, 'LP/lp': 0.005 });
-    expect(Object.keys(profile.shadeBias)).toEqual(expect.arrayContaining(leopardNames));
+    expect(Object.keys(profile.shadeBias)).toEqual(expect.arrayContaining(shadeTableNames));
     expect(profile.allowedAlleles.PATN1_Pattern1).toEqual(['patn1/patn1', 'PATN1/patn1']);
     expect(profile.alleleWeights.PATN1_Pattern1).toEqual({ 'patn1/patn1': 0.995, 'PATN1/patn1': 0.005 });
     expect(profile.advancedMarkingsBias.snowflakeProbabilityMultiplier).toBe(1.0);

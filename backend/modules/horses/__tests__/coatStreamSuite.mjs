@@ -29,6 +29,7 @@ import { generateMarkings } from '../services/markingGenerationService.mjs';
 import { isLethalCombination } from '../services/allelePairRules.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { shadeRollsFor } from './leopardShadeRolls.mjs';
+import { leopardGroup } from './leopardSpellings.mjs';
 
 const breedDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'data', 'breeds');
 const sigmas = 4.2;
@@ -107,6 +108,17 @@ export const misses = (map, expected, rolls, cap) =>
         ? share !== 0
         : !(Math.abs(share - percent) < shareTolerance(percent, rolls, cap)),
     );
+
+/**
+ * The three names that divide the share Leopard had alone (owner ruling Q-DESK-1284 A, Equoria-2kyao), checked together:
+ * dividing it may not change what all of them have.
+ */
+function leopardGroupMisses(names, expected, rolls) {
+  const totalOf = rows =>
+    rows.filter(([name]) => leopardGroup.includes(name)).reduce((sum, [, value]) => sum + value, 0);
+  const together = new Map([['Leopard group', totalOf([...names])]]);
+  return misses(together, [['Leopard group', totalOf(expected)]], rolls, shadeCap);
+}
 
 const combinations = choices =>
   Object.entries(choices).reduce(
@@ -265,6 +277,7 @@ export function describeBreedCoats({ breed, bead, discipline, streams, expected 
     it('rolls gray and every coat of the whole breed at its share, and names no unlisted coat', () => {
       expect(misses(whole.names, [['GREY', expected.gray]], whole.rolls, familyCap)).toEqual([]);
       expect(misses(whole.names, expected.whole, whole.rolls, shadeCap)).toEqual([]);
+      expect(leopardGroupMisses(whole.names, expected.whole, whole.rolls)).toEqual([]);
       const listed = new Set([
         'GREY',
         ...expected.whole.map(([name]) => name),
@@ -275,6 +288,7 @@ export function describeBreedCoats({ breed, bead, discipline, streams, expected 
 
     it('rolls every coat of the forced stream at its share, and names no unlisted coat', () => {
       expect(misses(forced.names, expected.forced, forced.rolls, shadeCap)).toEqual([]);
+      expect(leopardGroupMisses(forced.names, expected.forced, forced.rolls)).toEqual([]);
       const listed = new Set(expected.forced.map(([name]) => name));
       expect([...forced.names.keys()].filter(name => !listed.has(name))).toEqual([]);
       // Every coat too rare for a check on the whole breed is checked here.

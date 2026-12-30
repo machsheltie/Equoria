@@ -178,6 +178,38 @@ describe('a leopard foal through the real routes', () => {
     expect(others).toEqual([first, first]);
   }, 60000);
 
+  // Equoria-2kyao, owner ruling Q-DESK-1284 A: "new" means born after the names came, so old parents can have such foals.
+  it('of two horses named before the change can be a Near Leopard or a Peacock Leopard, and stays one', async () => {
+    const plainGenes = { ...sire.colorGenotype, LP_LeopardComplex: 'lp/lp' };
+    const oldSire = await stored(sire.id);
+    // One copy from the sire, no PATN1, no lean: the last 5 in 100 are divided 70, 25 and 5.
+    for (const [i, [name, roll]] of [
+      ['Leopard', 0.96],
+      ['Near Leopard', 0.99],
+      ['Peacock Leopard', 0.999],
+    ].entries()) {
+      const plainMare = await createLeopardParent({
+        breedId,
+        userId: owner.id,
+        name: `${prefix}-PlainMare${i}`,
+        sex: 'Mare',
+        colorName: 'Standard Bay',
+        extra: { colorGenotype: plainGenes, ...readyToFoal(sire.id, `${prefix}-PlainFoal${i}`) },
+      });
+      const { foal } = await createFoalFromPregnancy({ damId: plainMare.id, options: { coatRng: () => roll } });
+      const born = await stored(foal.id);
+      expect([born.colorGenotype.LP_LeopardComplex, born.phenotype.colorName]).toEqual(['LP/lp', name]);
+      const res = await request(app)
+        .get(`/api/v1/horses/${foal.id}`)
+        .set('Authorization', `Bearer ${token}`)
+        .set('Origin', 'http://localhost:3000');
+      expect(res.status).toBe(200);
+      expect(res.body.data.phenotype.colorName).toBe(name);
+      expect(await stored(foal.id)).toEqual(born);
+    }
+    expect(await stored(sire.id)).toEqual(oldSire);
+  }, 60000);
+
   it.each([
     ['before the ruling', () => [sire, mares[0]], 0],
     ['after it, with a record', () => [recordedSire, recordedMares[0]], 0.3],

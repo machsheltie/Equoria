@@ -49,7 +49,11 @@ export const expected = {
     ['Light Seal Brown', 0.64304],
     ['Standard Seal Brown', 0.64304],
     ['Blanket', 0.5112],
-    ['Leopard', 0.156],
+    // Equoria-2kyao, owner ruling Q-DESK-1284 A (2026-12-30; it authorises this change). Old contract: all of this share is
+    // named Leopard. New: Leopard, Near Leopard and Peacock Leopard divide it, and together they still have all of it.
+    ['Leopard', 0.1092],
+    ['Near Leopard', 0.039],
+    ['Peacock Leopard', 0.0078],
     ['Varnish Roan', 0.1464],
     ['Light Snowflake Leopard', 0.0244],
     ['Moderate Snowflake Leopard', 0.0244],
@@ -64,7 +68,9 @@ export const expected = {
     // Equoria-yew2m, the LP dosage plan Codex approved on 2026-12-29 (D1; it authorises these numbers). Old contract: two
     // copies of LP without PATN1 gave 25, 70 and 5 in 100. New: 35, 60 and 5, so Snowcap gives to the scattered names.
     ['Fewspot Leopard', 15],
-    ['Leopard', 15],
+    ['Leopard', 10.5],
+    ['Near Leopard', 3.75],
+    ['Peacock Leopard', 0.75],
     ['Snowcap', 9.9],
     ['Blanket', 9.9],
     ['Varnish Roan', 5.1],
@@ -209,6 +215,8 @@ export const expected = {
     'Light Snowflake Leopard',
     'Moderate Frost Roan Varnish',
     'Moderate Snowflake Leopard',
+    'Near Leopard',
+    'Peacock Leopard',
     'Seal Brown',
     'Snowcap',
     'Varnish Roan',

@@ -43,7 +43,7 @@ import {
   olderHorse,
   rowOf,
 } from './birthAppearanceTestUtils.mjs';
-import { elevenNames } from './leopardSpellings.mjs';
+import { thirteenNames } from './leopardSpellings.mjs';
 
 const resultKeys = [
   'appearanceGenome',
@@ -83,7 +83,7 @@ function expectCompleteCoat(birth) {
   // founder has it too, leaning neither way.
   const { leopardFamily, ...shown } = birth.phenotype;
   expect(Object.keys(shown).sort()).toEqual(phenotypeKeys);
-  const leopard = elevenNames.includes(birth.phenotype.colorName);
+  const leopard = thirteenNames.includes(birth.phenotype.colorName);
   if (leopard || leopardFamily !== undefined) {
     expect(leopardFamily).toEqual({ version: 1, familyWhite: expect.any(Number) });
     expect(Math.abs(leopardFamily.familyWhite)).toBeLessThanOrEqual(1);

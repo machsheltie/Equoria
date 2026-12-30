@@ -4,6 +4,8 @@
  * new account, the starter chosen in the wizard, the Horse Trader, the horse-creation service, foaling, and
  * the safety net of createHorse for a caller that brings no coat.
  *
+ * Equoria-2kyao, owner ruling Q-DESK-1284 A: each way can also give a Near Leopard and a Peacock Leopard.
+ *
  * Real database, real app, real auth. Which names fit which genes is written by hand in leopardSpellings.mjs. The
  * starters and Trader horses are rolled by the game's own random source, so each check makes horses until it has met a
  * leopard one. Fixtures are this file's own, removed by user.
@@ -20,7 +22,8 @@ import { createFoalFromPregnancy } from '../services/foalingService.mjs';
 import { createHorseFromRequest } from '../services/createHorseService.mjs';
 import { createHorse } from '../services/horseCreation.mjs';
 import { createLeopardOwner, createLeopardParent, readyToFoal, twoCopyGenes } from './leopardFamilyFixtures.mjs';
-import { copiesIn, elevenNames, namesByLpCopies } from './leopardSpellings.mjs';
+import { madeWithNameRoll, nameRolls } from './chosenCoatRolls.mjs';
+import { copiesIn, thirteenNames, namesByLpCopies } from './leopardSpellings.mjs';
 
 // The real function of the registration route, loaded as tenStatCutoverDeploy1.integration.test.mjs loads it.
 const { createStarterHorseForNewUser } = await import('../../auth/services/onboardingService.mjs');
@@ -33,6 +36,7 @@ const userIds = [];
 let accounts = 0;
 let owner;
 let breedId;
+let breedGeneticProfile;
 
 async function account(extra = {}) {
   accounts += 1;
@@ -58,7 +62,7 @@ const horsesOf = userId => prisma.horse.findMany({ where: { userId }, select: { 
 
 /** The stored name fits the stored genes, and the record is there exactly when a founder's coat shows a pattern. */
 function expectFounderCoat({ colorGenotype, phenotype }) {
-  if (elevenNames.includes(phenotype.colorName)) {
+  if (thirteenNames.includes(phenotype.colorName)) {
     expect(namesByLpCopies[copiesIn(colorGenotype.LP_LeopardComplex)]).toContain(phenotype.colorName);
     expect(phenotype.leopardFamily).toEqual(neutral);
     return true;
@@ -97,6 +101,8 @@ async function firstLeopard(make, most) {
 
 beforeAll(async () => {
   breedId = (await prisma.breed.findUniqueOrThrow({ where: { name: 'Appaloosa' }, select: { id: true } })).id;
+  // Read as the game reads it.
+  [{ breedGeneticProfile }] = await prisma.$queryRaw`SELECT "breedGeneticProfile" FROM breeds WHERE id = ${breedId}`;
   owner = await account({ money: 1000000 });
 }, 60000);
 
@@ -159,6 +165,62 @@ describe('horses without parents', () => {
     }, 60);
     await expectKept(leopard, owner);
   }, 120000);
+});
+
+describe('every way can give the two new names (Equoria-2kyao, Q-DESK-1284 A)', () => {
+  const lastOf = async userId => stored((await horsesOf(userId)).at(-1).id);
+  const ways = {
+    'the starter of a new account': {
+      profile: () => null,
+      make: async () => {
+        const player = await account();
+        await createStarterHorseForNewUser(player);
+        return { player, horse: await lastOf(player.id) };
+      },
+    },
+    'the starter chosen in the wizard': {
+      profile: () => breedGeneticProfile,
+      make: async () => {
+        const player = await account({ settings: { completedOnboarding: false, onboardingStep: 0 } });
+        const body = { horseName: 'Leopard Starter', breedId, gender: 'Mare' };
+        expect((await post(player, '/api/v1/auth/advance-onboarding', body)).status).toBe(200);
+        return { player, horse: await lastOf(player.id) };
+      },
+    },
+    'the Horse Trader': {
+      profile: () => breedGeneticProfile,
+      make: async () => {
+        const res = await post(owner, '/api/v1/marketplace/store/buy', { breedId, sex: 'Mare' });
+        expect(res.status).toBe(201);
+        return { player: owner, horse: await stored(res.body.data.horse.id) };
+      },
+    },
+    'the horse-creation service': {
+      profile: () => breedGeneticProfile,
+      make: async () => {
+        const name = `leopard-${tag}-chosen${randomBytes(4).toString('hex')}`;
+        const { status, body } = await createHorseFromRequest({ breedId, name, sex: 'Mare', age: 3 }, owner.id);
+        expect(status).toBe(201);
+        return { player: owner, horse: await stored(body.data.id) };
+      },
+    },
+  };
+
+  it.each(Object.keys(ways).flatMap(way => ['Near Leopard', 'Peacock Leopard'].map(name => [way, name])))(
+    '%s: %s, stored once',
+    async (way, name) => {
+      let player;
+      const horse = await madeWithNameRoll(ways[way].profile(), nameRolls[name], async () => {
+        const made = await ways[way].make();
+        ({ player } = made);
+        return made.horse;
+      });
+      expect(horse.phenotype.colorName).toBe(name);
+      expectFounderCoat(horse);
+      await expectKept(horse, player);
+    },
+    60000,
+  );
 });
 
 describe('horses with parents', () => {

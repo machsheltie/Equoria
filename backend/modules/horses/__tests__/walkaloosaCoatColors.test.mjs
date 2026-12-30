@@ -50,6 +50,7 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { generateBooleanModifiers } from '../services/markingBooleanModifiers.mjs';
 import { ruleComputedMeans } from '../../../scripts/generate-appearance-tendency-means.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { leopardGroup } from './leopardSpellings.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Walkaloosa.txt');
@@ -102,9 +103,17 @@ const leopardShares = {
   'Fewspot Leopard|porcelain': 10.5,
   'Heavy Frost Roan Varnish|heavy frost': 1.345833,
   'Heavy Snowflake Leopard|heavy snowflake': 1.345833,
-  'Leopard|bold spotted': 6,
-  'Leopard|freckled': 12,
-  'Leopard|light spotted': 12,
+  // Equoria-2kyao, owner ruling Q-DESK-1284 A (2026-12-30; it authorises this change). Old contract: all of this share is
+  // named Leopard. New: Leopard, Near Leopard and Peacock Leopard divide it, and together they still have all of it.
+  'Leopard|bold spotted': 4.2,
+  'Leopard|freckled': 8.4,
+  'Leopard|light spotted': 8.4,
+  'Near Leopard|bold spotted': 1.5,
+  'Near Leopard|freckled': 3,
+  'Near Leopard|light spotted': 3,
+  'Peacock Leopard|bold spotted': 0.3,
+  'Peacock Leopard|freckled': 0.6,
+  'Peacock Leopard|light spotted': 0.6,
   'Light Frost Roan Varnish|light frost': 1.345833,
   'Light Snowflake Leopard|light snowflake': 1.345833,
   'Moderate Frost Roan Varnish|moderate frost': 1.345833,
@@ -351,6 +360,15 @@ describe('Walkaloosa coat colours (Equoria-437zc)', () => {
     const rolled = Object.keys(counts.whole).filter(key => Object.hasOwn(leopardShares, key));
     expect(rolled.sort()).toEqual(Object.keys(leopardShares).sort());
     expect(outside('whole', leopardShares)).toEqual([]);
+    // Together they still have the whole share Leopard had (Q-DESK-1284 A).
+    for (const [shade, percent] of [
+      ['bold spotted', 6],
+      ['freckled', 12],
+      ['light spotted', 12],
+    ]) {
+      const together = leopardGroup.reduce((sum, name) => sum + (counts.whole[`${name}|${shade}`] ?? 0), 0);
+      expect([shade, Math.abs((together / rolls.whole) * 100 - percent) <= tolerance]).toEqual([shade, true]);
+    }
   });
 
   it('rolls every non-leopard name and shade at its share, and no name outside the list', () => {
@@ -382,11 +400,11 @@ describe('Walkaloosa coat colours (Equoria-437zc)', () => {
       ...Object.values(modifierShares).map(p => [p, rolls.modifiers]),
     ];
     expect(Object.keys(variedWeights)).toHaveLength(7);
-    expect(Object.keys(leopardShares)).toHaveLength(20);
+    expect(Object.keys(leopardShares)).toHaveLength(26);
     expect(Object.keys(nonLeopardShares)).toHaveLength(91);
     expect(Object.keys(sealBrownShares)).toHaveLength(18);
     expect(Object.keys(modifierShares)).toHaveLength(4);
-    expect(checks).toHaveLength(25 + 20 + 91 + 18 + 4);
+    expect(checks).toHaveLength(25 + 26 + 91 + 18 + 4);
     expect(checks.filter(([p, n]) => tolerance < 4 * sdPoints(p, n))).toEqual([]);
   });
 

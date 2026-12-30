@@ -135,6 +135,7 @@ import {
   sealRolling,
   shadeTable,
 } from './americanIndianHorseCoatShares.mjs';
+import { leopardGroup } from './leopardSpellings.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const seedFile = join(here, '..', '..', '..', 'data', 'breeds', 'American Indian Horse.txt');
@@ -356,8 +357,11 @@ describe('American Indian Horse coat colors (Equoria-eawdh)', () => {
     expect(unlisted(seal, firstNames(sealShades))).toEqual([]);
   });
 
-  it('rolls all nine coats one Leopard copy can give at their shares, and no other', () => {
-    expect(leopardNames).toHaveLength(9);
+  it('rolls all eleven coats one Leopard copy can give at their shares, and no other', () => {
+    // Together they still have the whole share Leopard had (Q-DESK-1284 A).
+    expect(leopardNames).toHaveLength(11);
+    near('Leopard group', shareOf(leopard, leopardGroup), 59.525, leopard.rolls, shadeCap);
+    near('Leopard group', shareOf(whole, leopardGroup), 1.81675, whole.rolls, shadeCap);
     for (const [name, percent] of leopardNames) {
       near(name, shareOf(leopard, [name]), percent, leopard.rolls, shadeCap);
     }

@@ -40,6 +40,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { leopardGroup } from './leopardSpellings.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'AraAppaloosa.txt');
@@ -162,10 +163,12 @@ describe('AraAppaloosa coat colors (Equoria-plm6c)', () => {
   // Owner ruling Q-DESK-1252 (Equoria-2shnm; it authorises changing this check). Old contract: PATN1 alone chose
   // between eight patterned names and three others. New: one LP copy gives dark spots, two copies few or none,
   // and PATN1 much white. Percent of the leopard horses, from the breed's own gene shares.
-  it('rolls leopard-complex coats by what LP and PATN1 give: Leopard 56.0, Blanket 17.7, Fewspot 12.8, Snowcap 4.0', () => {
+  it('rolls leopard-complex coats by what LP and PATN1 give: the three Leopards 56.0, Blanket 17.7, Fewspot 12.8, Snowcap 4.0', () => {
     const patterned = [
       'Blanket',
       'Leopard',
+      'Near Leopard',
+      'Peacock Leopard',
       'Heavy Snowflake Leopard',
       'Light Snowflake Leopard',
       'Moderate Snowflake Leopard',
@@ -175,7 +178,11 @@ describe('AraAppaloosa coat colors (Equoria-plm6c)', () => {
     ];
     const minimal = ['Varnish Roan', 'Fewspot Leopard', 'Snowcap'];
     for (const [name, percent] of [
-      ['Leopard', 55.959],
+      // Equoria-2kyao, owner ruling Q-DESK-1284 A (2026-12-30; it authorises this change). Old contract: all of this share is
+      // named Leopard. New: Leopard, Near Leopard and Peacock Leopard divide it, and together they still have all of it.
+      ['Leopard', 39.1713],
+      ['Near Leopard', 13.98975],
+      ['Peacock Leopard', 2.79795],
       ['Blanket', 17.703],
       ['Fewspot Leopard', 12.791],
       // Equoria-yew2m, the LP dosage plan Codex approved on 2026-12-29 (D1; it authorises these numbers). Old contract: two
@@ -186,6 +193,9 @@ describe('AraAppaloosa coat colors (Equoria-plm6c)', () => {
       const got = ((leopardNames.get(name) ?? 0) / leopard) * 100;
       expect([name, Math.abs(got - percent) < 0.8]).toEqual([name, true]);
     }
+    // Together they still have the whole share Leopard had (Q-DESK-1284 A).
+    const together = leopardGroup.reduce((sum, name) => sum + (leopardNames.get(name) ?? 0), 0);
+    expect(Math.abs((together / leopard) * 100 - 55.959)).toBeLessThan(0.8);
     // every leopard coat is a real Appaloosa name from the shared lists
     expect([...leopardNames.keys()].filter(name => !patterned.includes(name) && !minimal.includes(name))).toEqual([]);
   });

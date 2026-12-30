@@ -67,9 +67,12 @@ const scatteredPatterns = [
   'Moderate Frost Roan Varnish',
   'Heavy Frost Roan Varnish',
 ];
-/** The leopard names a horse can have by its copies of LP (Q-DESK-1252). */
+/**
+ * The leopard names a horse can have by its copies of LP (Q-DESK-1252). Equoria-2kyao, owner ruling Q-DESK-1284 A
+ * (2026-12-30; it authorises this change). Old contract: nine names for one copy. New: Near and Peacock Leopard too.
+ */
 const patternsByLpCopies = {
-  1: [...scatteredPatterns, 'Blanket', 'Leopard'],
+  1: [...scatteredPatterns, 'Blanket', 'Leopard', 'Near Leopard', 'Peacock Leopard'],
   2: [...scatteredPatterns, 'Snowcap', 'Fewspot Leopard'],
 };
 

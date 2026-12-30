@@ -18,7 +18,7 @@ import { fixtureColor } from '../tests/helpers/fixtureColor.mjs';
 import { gameCalendarDate } from '../utils/gameTime.mjs';
 import { testHorseData } from '../__tests__/helpers/createTestHorse.mjs';
 import { twoCopyGenes } from '../modules/horses/__tests__/leopardFamilyFixtures.mjs';
-import { elevenNames, namesByLpCopies } from '../modules/horses/__tests__/leopardSpellings.mjs';
+import { thirteenNames, namesByLpCopies } from '../modules/horses/__tests__/leopardSpellings.mjs';
 import {
   genesWith,
   oneCopySpellings,
@@ -171,7 +171,7 @@ describe('a leopard foal without a coat (Q-DESK-1252, Equoria-2shnm)', () => {
 
 describe('horses that carry the leopard gene (Equoria-yew2m, plan R3)', () => {
   const kept = oneCopySpellings.flatMap(LP_LeopardComplex => [
-    ...elevenNames.map(colorName => ({
+    ...thirteenNames.map(colorName => ({
       phenotype: storedCoat(colorName),
       colorGenotype: genesWith({ LP_LeopardComplex }),
     })),
@@ -211,6 +211,62 @@ describe('horses that carry the leopard gene (Equoria-yew2m, plan R3)', () => {
     }
     expect(await run()).toMatchObject({ found: 0, updated: 0 });
     expect(await horses.read()).toEqual(after);
+  }, 60000);
+});
+
+// Equoria-2kyao, owner ruling Q-DESK-1284 A: Near Leopard and Peacock Leopard are for new horses only, and a repair is for
+// a horse that is here already.
+describe('a horse without a coat never gets a new leopard name (Equoria-2kyao)', () => {
+  let horses;
+  let breedId;
+  beforeAll(async () => {
+    breedId = (await prisma.breed.findUniqueOrThrow({ where: { name: 'Appaloosa' }, select: { id: true } })).id;
+    const pattern1 = genesWith({ LP_LeopardComplex: 'LP/lp', PATN1_Pattern1: 'PATN1/patn1' });
+    horses = await storeHorses(`2kyao_${Date.now()}`, [
+      { phenotype: null, colorGenotype: genesWith({ LP_LeopardComplex: 'LP/lp' }) },
+      ...[0.5, 0.85, 0.98].map(() => ({ phenotype: null, colorGenotype: pattern1 })),
+      { phenotype: null, colorGenotype: {} },
+    ]);
+    await prisma.horse.updateMany({ where: { id: { in: horses.ids } }, data: { breedId } });
+  }, 60000);
+  afterAll(async () => {
+    expect(await horses?.remove()).toBe(5);
+  });
+  const nameBy = async (id, roll) => {
+    const run = await backfillHorseColors({ horseIds: [id], dryRun: true, log: () => {}, shadeRng: () => roll });
+    expect(run).toMatchObject({ found: 1, updated: 1, failed: 0 });
+    return Object.keys(run.colors)[0];
+  };
+
+  it('with its genes kept, over the whole of Leopard’s rolls', async () => {
+    // Leopard had the last 5 of 100 rolls without PATN1 and the last 80 with it; Blanket had those just below.
+    for (const [id, first] of [
+      [horses.ids[0], 0.95],
+      [horses.ids[1], 0.2],
+    ]) {
+      expect(await nameBy(id, first - 0.001)).toBe('Blanket');
+      for (let i = 0; i < 40; i++) {
+        const roll = first + ((i + 0.5) / 40) * (1 - first);
+        expect([roll, await nameBy(id, roll)]).toEqual([roll, 'Leopard']);
+      }
+    }
+  }, 60000);
+
+  it('with its genes drawn', async () => {
+    const met = new Set();
+    for (let i = 0; i < 80; i++) {
+      met.add(await nameBy(horses.ids[4], i % 2 ? 0.98 : 0.999));
+    }
+    expect([...met]).toEqual(expect.arrayContaining(['Leopard', 'Fewspot Leopard']));
+    expect([...met].filter(name => ['Near Leopard', 'Peacock Leopard'].includes(name))).toEqual([]);
+  }, 60000);
+
+  it('when it is written', async () => {
+    for (const [i, roll] of [0.5, 0.85, 0.98].entries()) {
+      await backfillHorseColors({ horseIds: [horses.ids[i + 1]], log: () => {}, shadeRng: () => roll });
+    }
+    const names = (await horses.read()).slice(1, 4).map(({ phenotype }) => phenotype.colorName);
+    expect(names).toEqual(['Leopard', 'Leopard', 'Leopard']);
   }, 60000);
 });
 

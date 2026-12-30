@@ -14,6 +14,7 @@ import {
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { foalPairs, misses, readBreed, rollMarkings, runStream } from './coatStreamSuite.mjs';
 import { whitePatternContract, whitePatternSeedState } from './breedWhitePatternsContract.mjs';
+import { leopardGroup } from './leopardSpellings.mjs';
 
 const rolls = 100000;
 const markingRolls = 20000;
@@ -70,9 +71,16 @@ const scattered = percent => [
  * approved on 2026-12-29 (D1; it authorises the numbers of two copies without PATN1). Old contract: 25, 70 and 5. New:
  * 35, 60 and 5, as for one copy: only PATN1 moves the amount of white.
  */
+// Equoria-2kyao, owner ruling Q-DESK-1284 A (2026-12-30; it authorises this change). Old contract: Leopard alone had the
+// last share of one copy. New: three names divide it 70, 25 and 5, and together they still have all of it.
+const dividedLeopard = percent => [
+  ['Leopard', percent * 0.7],
+  ['Near Leopard', percent * 0.25],
+  ['Peacock Leopard', percent * 0.05],
+];
 const oneCopyGroups = [
-  ['LP/lp', false, [...scattered(35), ['Blanket', 60], ['Leopard', 5]]],
-  ['LP/lp', true, [...scattered(5), ['Blanket', 15], ['Leopard', 80]]],
+  ['LP/lp', false, [...scattered(35), ['Blanket', 60], ...dividedLeopard(5)]],
+  ['LP/lp', true, [...scattered(5), ['Blanket', 15], ...dividedLeopard(80)]],
 ];
 const twoCopyGroups = [
   ['LP/LP', false, [...scattered(35), ['Snowcap', 60], ['Fewspot Leopard', 5]]],
@@ -196,6 +204,15 @@ export function describeWhitePatternBreeds(group) {
                 ...group,
                 [],
               ]);
+              if (lp === 'LP/lp') {
+                const together = leopardGroup.reduce((sum, name) => sum + met.get(name), 0);
+                const total = [['Leopard group', pattern1 ? 80 : 5]];
+                const metTogether = new Map([['Leopard group', together]]);
+                expect([...group, misses(metTogether, total, nameDraws, markingCap)]).toEqual([
+                  ...group,
+                  [],
+                ]);
+              }
               const names = shares.map(([name]) => name).sort();
               expect([...group, [...met.keys()].sort()]).toEqual([...group, names]);
             }
@@ -245,6 +262,15 @@ export function describeWhitePatternBreeds(group) {
                 ...group,
                 [],
               ]);
+              if (lp === 'LP/lp') {
+                const together = leopardGroup.reduce((sum, name) => sum + met.get(name), 0);
+                const total = [['Leopard group', pattern1 ? 80 : 5]];
+                const metTogether = new Map([['Leopard group', together]]);
+                expect([...group, misses(metTogether, total, nameDraws, markingCap)]).toEqual([
+                  ...group,
+                  [],
+                ]);
+              }
               const names = shares.map(([name]) => name).sort();
               expect([...group, [...met.keys()].sort()]).toEqual([...group, names]);
             }

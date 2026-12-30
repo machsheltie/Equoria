@@ -50,7 +50,11 @@ export const expected = {
     // Equoria-yew2m, the LP dosage plan Codex approved on 2026-12-29 (D1; it authorises these numbers). Old contract: two
     // copies of LP without PATN1 gave 25, 70 and 5 in 100. New: 35, 60 and 5, so Snowcap gives to the scattered names.
     ['Blanket', 11.925],
-    ['Leopard', 11.625],
+    // Equoria-2kyao, owner ruling Q-DESK-1284 A (2026-12-30; it authorises this change). Old contract: all of this share is
+    // named Leopard. New: Leopard, Near Leopard and Peacock Leopard divide it, and together they still have all of it.
+    ['Leopard', 8.1375],
+    ['Near Leopard', 2.90625],
+    ['Peacock Leopard', 0.58125],
     ['Varnish Roan', 3.7625],
     ['Snowcap', 1.9875],
     ['Fewspot Leopard', 1.9375],
@@ -397,7 +401,9 @@ export const expected = {
     'Light Snowflake Leopard',
     'Moderate Frost Roan Varnish',
     'Moderate Snowflake Leopard',
+    'Near Leopard',
     'Palomino',
+    'Peacock Leopard',
     'Perlino',
     'Perlino Dun',
     'Red Dun',

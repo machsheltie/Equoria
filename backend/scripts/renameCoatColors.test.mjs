@@ -200,6 +200,8 @@ describe('renameStoredCoatColors on stored horses (Equoria-7woyj)', () => {
 const leopardNames = [
   'Blanket',
   'Leopard',
+  'Near Leopard',
+  'Peacock Leopard',
   'Snowcap',
   'Fewspot Leopard',
   'Varnish Roan',

@@ -130,7 +130,12 @@ const wholeTargets = [
   { names: ['Golden Buckskin'], percent: 1.0873 },
   { names: ['Blanket'], percent: 1.61874 },
   { names: ['Varnish Roan'], percent: 0.47058 },
-  { names: ['Leopard'], percent: 0.2001 },
+  // Equoria-2kyao, owner ruling Q-DESK-1284 A (2026-12-30; it authorises this change). Old contract: all of this share is
+  // named Leopard. New: Leopard, Near Leopard and Peacock Leopard divide it, and together they still have all of it.
+  { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 0.2001 },
+  { names: ['Leopard'], percent: 0.14007 },
+  { names: ['Near Leopard'], percent: 0.050025 },
+  { names: ['Peacock Leopard'], percent: 0.010005 },
   { names: ['Light Snowflake Leopard'], percent: 0.07843 },
   { names: ['Moderate Snowflake Leopard'], percent: 0.07843 },
   { names: ['Heavy Snowflake Leopard'], percent: 0.07843 },
@@ -238,7 +243,10 @@ const sealTargets = [
   { names: ['Silver Seal'], percent: 1.4693 },
   { names: ['Blanket'], percent: 1.7595 },
   { names: ['Varnish Roan'], percent: 0.5115 },
-  { names: ['Leopard'], percent: 0.2175 },
+  { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 0.2175 },
+  { names: ['Leopard'], percent: 0.15225 },
+  { names: ['Near Leopard'], percent: 0.054375 },
+  { names: ['Peacock Leopard'], percent: 0.010875 },
   { names: ['Light Snowflake Leopard'], percent: 0.08525 },
   { names: ['Moderate Snowflake Leopard'], percent: 0.08525 },
   { names: ['Heavy Snowflake Leopard'], percent: 0.08525 },
@@ -275,7 +283,10 @@ const sealFamilies = [
 const lpTargets = [
   { names: ['Blanket'], percent: 53.958 },
   { names: ['Varnish Roan'], percent: 15.686 },
-  { names: ['Leopard'], percent: 6.67 },
+  { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 6.67 },
+  { names: ['Leopard'], percent: 4.669 },
+  { names: ['Near Leopard'], percent: 1.6675 },
+  { names: ['Peacock Leopard'], percent: 0.3335 },
   { names: ['Light Snowflake Leopard'], percent: 2.61433 },
   { names: ['Moderate Snowflake Leopard'], percent: 2.61433 },
   { names: ['Heavy Snowflake Leopard'], percent: 2.61433 },
@@ -311,7 +322,7 @@ const colourFamilies = {
     'Black Seal Brown|Chocolate Seal Brown|Dark Seal Brown|Light Seal Brown|Mahogany Seal Brown|Standard Seal Brown',
   ),
   'Appaloosa pattern': tail(
-    'Blanket|Fewspot Leopard|Heavy Frost Roan Varnish|Heavy Snowflake Leopard|Leopard|Light Frost Roan Varnish|Light Snowflake Leopard|Moderate Frost Roan Varnish|Moderate Snowflake Leopard|Snowcap|Varnish Roan',
+    'Blanket|Fewspot Leopard|Heavy Frost Roan Varnish|Heavy Snowflake Leopard|Leopard|Light Frost Roan Varnish|Light Snowflake Leopard|Moderate Frost Roan Varnish|Moderate Snowflake Leopard|Near Leopard|Peacock Leopard|Snowcap|Varnish Roan',
   ),
   Silver: tail(
     'Silver Bay|Silver Bay Dun|Silver Bay Roan|Silver Black|Silver Blue Roan|Silver Buckskin|Silver Dapple Grulla|Silver Dunskin|Silver Grulla|Silver Perlino|Silver Seal|Silver Seal Brown Dun|Silver Smoky Black|Silver Smoky Cream',

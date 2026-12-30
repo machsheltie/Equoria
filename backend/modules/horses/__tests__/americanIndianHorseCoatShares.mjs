@@ -281,6 +281,8 @@ export const families = [
       'Heavy Frost Roan Varnish',
       'Heavy Snowflake Leopard',
       'Leopard',
+      'Near Leopard',
+      'Peacock Leopard',
       'Light Frost Roan Varnish',
       'Light Snowflake Leopard',
       'Moderate Frost Roan Varnish',
@@ -302,7 +304,11 @@ export const wholeNames = [
   // copies of LP without PATN1 gave 25, 70 and 5 in 100. New: 35, 60 and 5, so Snowcap gives to the scattered names.
   ['Blanket', 5.95335],
   ['Varnish Roan', 1.96725],
-  ['Leopard', 1.81675],
+  // Equoria-2kyao, owner ruling Q-DESK-1284 A (2026-12-30; it authorises this change). Old contract: all of this share is
+  // named Leopard. New: Leopard, Near Leopard and Peacock Leopard divide it, and together they still have all of it.
+  ['Leopard', 1.271725],
+  ['Near Leopard', 0.4541875],
+  ['Peacock Leopard', 0.0908375],
   ['Snowcap', 0.9159],
   ['Light Snowflake Leopard', 0.327875],
   ['Moderate Snowflake Leopard', 0.327875],
@@ -576,7 +582,9 @@ export const sealShades = [
 ];
 
 export const leopardNames = [
-  ['Leopard', 59.525],
+  ['Leopard', 41.6675],
+  ['Near Leopard', 14.88125],
+  ['Peacock Leopard', 2.97625],
   ['Blanket', 27.285],
   ['Varnish Roan', 6.595],
   ['Light Snowflake Leopard', 1.099167],

@@ -20,7 +20,7 @@ import {
 } from '../services/appearancePhenotypeNaming.mjs';
 import * as namingAudit from '../services/appearancePhenotypeNamingAudit.mjs';
 import { calculatePhenotype } from '../services/phenotypeCalculationService.mjs';
-import { elevenNames, namesByLpCopies, spellings, copiesIn } from './leopardSpellings.mjs';
+import { thirteenNames, namesByLpCopies, spellings, copiesIn } from './leopardSpellings.mjs';
 
 const { auditMolecularPhenotypeNaming, compareNames } = namingAudit;
 
@@ -647,7 +647,7 @@ describe('a leopard name must fit its own genes (Equoria-yew2m, V4)', () => {
   it('accepts every fitting name and still sees two different coats', () => {
     for (const [lp, pattern] of spellings(copies => copies > 0)) {
       const genes = { LP_LeopardComplex: lp, PATN1_Pattern1: pattern };
-      for (const name of elevenNames) {
+      for (const name of thirteenNames) {
         const fits = namesByLpCopies[copiesIn(lp)].includes(name);
         expect([lp, name, compareFaulty(genes, name, name)]).toEqual([
           lp,

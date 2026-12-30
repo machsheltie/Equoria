@@ -14,12 +14,24 @@ export const scatteredNames = [
   'Moderate Frost Roan Varnish',
   'Heavy Frost Roan Varnish',
 ];
+/**
+ * The names that divide the share Leopard had alone. Equoria-2kyao, owner ruling Q-DESK-1284 A (2026-12-30; it authorises
+ * the changed checks that use this file). Old contract: eleven names, and all of that share is Leopard. New: thirteen;
+ * Near Leopard and Peacock Leopard take part of it on new horses with one copy of LP, whatever their PATN1.
+ */
+export const leopardGroup = ['Leopard', 'Near Leopard', 'Peacock Leopard'];
 /** The names a leopard horse can have, by its copies of LP. */
 export const namesByLpCopies = {
-  1: [...scatteredNames, 'Blanket', 'Leopard'],
+  1: [...scatteredNames, 'Blanket', ...leopardGroup],
   2: [...scatteredNames, 'Snowcap', 'Fewspot Leopard'],
 };
-export const elevenNames = [...scatteredNames, 'Blanket', 'Leopard', 'Snowcap', 'Fewspot Leopard'];
+export const thirteenNames = [
+  ...scatteredNames,
+  'Blanket',
+  ...leopardGroup,
+  'Snowcap',
+  'Fewspot Leopard',
+];
 
 export const wildType = {
   E_Extension: 'E/e',
@@ -86,10 +98,10 @@ const threeShades = weights => name => [
   name,
   Object.fromEntries(weights.map((weight, i) => [`shade ${i + 1} of ${name}`, weight])),
 ];
-/** Three made-up shades for each of the eleven names; the second table has a weight under 0.05. */
+/** Three made-up shades for each of the thirteen names; the second table has a weight under 0.05. */
 export const madeUpShades = {
-  'shades at 0.4, 0.4 and 0.2': Object.fromEntries(elevenNames.map(threeShades([0.4, 0.4, 0.2]))),
-  'a shade under 0.05': Object.fromEntries(elevenNames.map(threeShades([0.55, 0.42, 0.03]))),
+  'shades at 0.4, 0.4 and 0.2': Object.fromEntries(thirteenNames.map(threeShades([0.4, 0.4, 0.2]))),
+  'a shade under 0.05': Object.fromEntries(thirteenNames.map(threeShades([0.55, 0.42, 0.03]))),
 };
 
 export const greyNames = [

@@ -142,6 +142,8 @@ describe('a coat too pale to show a pattern names none, whatever it carries', ()
     ['White Grey', grey],
     ['Fleabitten Grey', grey],
     ['Leopard', leopard],
+    ['Near Leopard', leopard],
+    ['Peacock Leopard', leopard],
     ['Light Snowflake Leopard', leopard],
     ['Moderate Snowflake Leopard', leopard],
     ['Heavy Snowflake Leopard', leopard],

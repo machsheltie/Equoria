@@ -8,7 +8,7 @@ import prisma from '../../packages/database/prismaClient.mjs';
 import { backfillW20CoatColors, w20FixedPhenotype } from './backfill-w20-coat-colors.mjs';
 import { calculatePhenotype } from '../modules/horses/services/phenotypeCalculationService.mjs';
 import { inheritMarkings } from '../modules/horses/services/markingGenerationService.mjs';
-import { elevenNames } from '../modules/horses/__tests__/leopardSpellings.mjs';
+import { thirteenNames } from '../modules/horses/__tests__/leopardSpellings.mjs';
 import {
   genesWith,
   oneCopySpellings,
@@ -355,7 +355,7 @@ describe('a stored W20 horse that carries the leopard gene (Equoria-yew2m, plan 
       horse('W20/w', white('Dominant White')),
       horse('W20/W20', white('Compound Dominant White')),
       // Named already: nothing to repair.
-      ...elevenNames.map(colorName => horse('W20/w', storedCoat(colorName))),
+      ...thirteenNames.map(colorName => horse('W20/w', storedCoat(colorName))),
       horse('W20/w', storedCoat('Standard Bay')),
       horse('W20/w', storedCoat('Steel Grey', { isGrey: true })),
       // The two repairs that give no leopard name are still made.

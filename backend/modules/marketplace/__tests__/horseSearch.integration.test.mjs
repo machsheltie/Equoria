@@ -323,6 +323,16 @@ describe('marketplace all-horses search (Equoria-q4uem.9.1)', () => {
     expect(res.body.data).not.toContain('Sealskin');
   });
 
+  it.each(['Near Leopard', 'Peacock Leopard'])('lists %s and finds a horse of it (Equoria-2kyao)', async name => {
+    const label = name.replace(' ', '');
+    await horse({ label, phenotype: { colorName: name }, ...forSale(500) });
+    await horse({ label: `plain${label}`, phenotype: { colorName: 'Leopard' }, ...forSale(500) });
+    expect(labels(await search(`&forSale=true&color=${encodeURIComponent(name)}`))).toEqual([label]);
+
+    const res = await request(app).get('/api/v1/marketplace/colors').set('Authorization', `Bearer ${viewer.token}`);
+    expect(res.body.data).toContain(name);
+  });
+
   it('refuses a color that is not a coat color in the game (Equoria-merxy)', async () => {
     const res = await search('&forSale=true&color=grey');
     expect(res.status).toBe(400);

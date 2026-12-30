@@ -15,7 +15,8 @@ import prisma from '../../packages/database/prismaClient.mjs';
 import { isDefaultSignature, recoloredStarter, recolorStarterHorses } from './recolor-starter-horses.mjs';
 import { createBarrierClient, raceBehindLock } from '../__tests__/helpers/rowLockBarrier.mjs';
 import { seededRng } from '../__tests__/helpers/seededRng.mjs';
-import { elevenNames } from '../modules/horses/__tests__/leopardSpellings.mjs';
+import { markOf, thirteenNames } from '../modules/horses/__tests__/leopardSpellings.mjs';
+import { oneCopyRolls, rollsThenSeeded } from '../modules/horses/__tests__/chosenCoatRolls.mjs';
 import {
   genesWith,
   oneCopySpellings,
@@ -95,6 +96,22 @@ describe('recoloredStarter (Q-DESK-1252, Equoria-2shnm)', () => {
     expect([...met]).toEqual(expect.arrayContaining(oneCopyOnly));
   });
 
+  // Equoria-2kyao, owner ruling Q-DESK-1284 A: Near Leopard and Peacock Leopard are for new horses only, and a repair is
+  // for a horse that is here already.
+  it('never gives a new leopard name: every roll gives the coat it gave before those names', () => {
+    const { rolls } = oneCopyRolls(null);
+    // With PATN1 the last 80 of 100 rolls are Leopard's.
+    for (let i = 0; i < 400; i++) {
+      const nameRoll = 0.2 + ((i + 0.5) / 400) * 0.8;
+      const { phenotype } = recoloredStarter('Mare', rollsThenSeeded([...rolls, nameRoll], i));
+      expect([nameRoll, phenotype.colorName]).toEqual([nameRoll, 'Leopard']);
+    }
+    // The mark of 20,000 whole coats, written down from commit a235d11bb, before the names.
+    const rng = seededRng(20281230);
+    const coats = Array.from({ length: 20000 }, () => recoloredStarter('Mare', rng).phenotype);
+    expect(markOf(coats)).toBe('e11e9224f463baf0');
+  });
+
   it('keeps the genes, the genome and the markings of one horse together', () => {
     const { colorGenotype, phenotype, appearanceGenome } = recoloredStarter('Mare', seededRng(20281231));
     expect(Object.keys(colorGenotype).length).toBeGreaterThan(0);
@@ -120,10 +137,10 @@ describe('recolorStarterHorses on stored starters (Equoria-yew2m, plan R3)', () 
   ];
   const kept = [
     // A name she has now, whatever its genes say.
-    ...elevenNames.map(colorName => [storedCoat(colorName), legacyAllBay]),
+    ...thirteenNames.map(colorName => [storedCoat(colorName), legacyAllBay]),
     ...['Standard Bay', 'Steel Grey', 'Dominant White'].map(colorName => [storedCoat(colorName), legacyAllBay]),
     ...oneCopySpellings.flatMap(LP_LeopardComplex =>
-      [...elevenNames, 'Bay', 'Steel Grey', 'Dominant White'].map(colorName => [
+      [...thirteenNames, 'Bay', 'Steel Grey', 'Dominant White'].map(colorName => [
         storedCoat(colorName),
         genesWith({ LP_LeopardComplex }),
       ]),
@@ -165,6 +182,26 @@ describe('recolorStarterHorses on stored starters (Equoria-yew2m, plan R3)', () 
 
     expect(await run()).toMatchObject({ recolored: 0, skippedChanged: 0, failed: 0 });
     expect(await horses.read()).toEqual(after);
+  }, 60000);
+
+  it('gives a leopard starter the name Leopard, never a new one (Equoria-2kyao)', async () => {
+    const { rolls } = oneCopyRolls(null);
+    const cases = recolored.flatMap(old => [0.5, 0.85, 0.98].map(nameRoll => [old, nameRoll]));
+    const starters = await storeHorses(
+      stamp,
+      cases.map(([old], i) => starter(`leopard${i}`, ...old)),
+    );
+    try {
+      for (const [i, [, nameRoll]] of cases.entries()) {
+        const rng = rollsThenSeeded([...rolls, nameRoll], i);
+        const result = await recolorStarterHorses({ horseIds: [starters.ids[i]], rng, log: () => {} });
+        expect(result).toMatchObject({ recolored: 1, failed: 0 });
+      }
+      const names = (await starters.read()).map(({ phenotype }) => phenotype.colorName);
+      expect(names).toEqual(cases.map(() => 'Leopard'));
+    } finally {
+      expect(await starters.remove()).toBe(cases.length);
+    }
   }, 60000);
 
   const changedCoat = storedCoat('Copper Bay', { isAppaloosa: false });

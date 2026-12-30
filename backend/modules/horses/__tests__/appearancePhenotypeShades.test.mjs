@@ -10,6 +10,9 @@
  * approved matrix in naming); both authorise the changed checks below. Old contract: names without a roll came from two
  * PATN1 lists, and the game did not read a PATN1 pair written wild type first. New: they fit the copies of LP, written
  * out by hand here, and both namings read every spelling.
+ *
+ * Equoria-2kyao, owner ruling Q-DESK-1284 A (2026-12-30; it authorises the changed names in leopardSpellings.mjs): Near
+ * Leopard and Peacock Leopard read the breed's Leopard shades unless the breed has a list of their own.
  */
 
 import { describe, it, expect } from '@jest/globals';
@@ -23,8 +26,8 @@ import { coatsBeforeTheChange } from './leopardCoatsBeforeTheChange.mjs';
 import {
   baseCoats,
   copiesIn,
-  elevenNames,
-  madeUpShades as elevenNameShades,
+  thirteenNames,
+  madeUpShades as thirteenNameShades,
   markOf,
   masks,
   namesByLpCopies,
@@ -33,6 +36,7 @@ import {
   withLeopardGenes,
 } from './leopardSpellings.mjs';
 import { readBreed } from './coatStreamSuite.mjs';
+import { loadBreedSourceProfiles } from '../../../seed/syncBreedGeneticProfiles.mjs';
 
 function tendencyRecord(values) {
   return {
@@ -219,7 +223,7 @@ describe("Hidden names match the game's words (Equoria-8xxnf.35)", () => {
   });
 
   it('a horse whose pair the game reads as not grey still gets one of its own names and one roll', () => {
-    const everyName = madeUpShades([...greyColorNames, ...elevenNames]);
+    const everyName = madeUpShades([...greyColorNames, ...thirteenNames]);
     for (const [loci, names] of [
       [{ G_Gray: 'g/G' }, greyColorNames],
       [{ G_Gray: 'g/G', LP_LeopardComplex: 'LP/lp' }, greyColorNames],
@@ -239,7 +243,7 @@ describe("Hidden names match the game's words (Equoria-8xxnf.35)", () => {
 
   it('a new horse takes as many rolls as the game does, except that a family shade is inherited', () => {
     const rolls = [0.72, 0.15, 0.4];
-    const everyName = madeUpShades([...greyColorNames, ...elevenNames, 'Brindle', 'Dominant White', 'Red Roan']);
+    const everyName = madeUpShades([...greyColorNames, ...thirteenNames, 'Brindle', 'Dominant White', 'Red Roan']);
     for (const [loci, taken] of [
       [{ G_Gray: 'G/g' }, 2],
       [{ G_Gray: 'G/g', BR1_Brindle1: 'BR1/n' }, 2],
@@ -495,7 +499,7 @@ describe('both namings give a leopard horse one name, shade and draw (Equoria-ye
   };
   const shown = ({ baseColorName, shade, patterns }) => ({ baseColorName, shade, patterns });
   const tables = {
-    ...elevenNameShades,
+    ...thirteenNameShades,
     'the Appaloosa’s own table': readBreed('Appaloosa').profile.shadeBias,
   };
 
@@ -526,6 +530,64 @@ describe('both namings give a leopard horse one name, shade and draw (Equoria-ye
     }
     for (const name of ['Blanket', 'Leopard', 'Snowcap', 'Fewspot Leopard']) {
       expect([name, shadesMet.get(name).size >= 2]).toEqual([name, true]);
+    }
+  });
+
+  // With PATN1 and no lean, the rolls that give each name (the last 80 in 100, divided 70, 25 and 5).
+  const nameRolls = { Leopard: 0.5, 'Near Leopard': 0.85, 'Peacock Leopard': 0.98 };
+  const pattern1Genes = { ...wildType, LP_LeopardComplex: 'LP/lp', PATN1_Pattern1: 'PATN1/patn1' };
+  const newNames = ['Near Leopard', 'Peacock Leopard'];
+  /** The name, shade and rolls taken in both namings, which must agree. */
+  const bothGive = (name, shadeRoll, shadeBias) => {
+    const [gameRng, hiddenRng] = [0, 1].map(() => rollsOf([nameRolls[name], shadeRoll]));
+    const game = calculatePhenotype(pattern1Genes, shadeBias, gameRng);
+    const hidden = hiddenPhenotype(pattern1Genes, { shadeBias, shadeRng: hiddenRng });
+    expect([hidden.baseColorName, hidden.shade, hiddenRng.taken]).toEqual([game.colorName, game.shade, gameRng.taken]);
+    expect(game.colorName).toBe(name);
+    return [game.shade, gameRng.taken];
+  };
+
+  it.each(newNames)('%s has the breed’s Leopard shades, by the same rolls (Equoria-2kyao)', name => {
+    const { shadeBias } = readBreed('Appaloosa').profile;
+    const met = new Set();
+    for (let i = 0; i < 200; i++) {
+      const given = bothGive(name, (i + 0.5) / 200, shadeBias);
+      expect(given).toEqual(bothGive('Leopard', (i + 0.5) / 200, shadeBias));
+      expect(given[1]).toBe(2);
+      met.add(given[0]);
+    }
+    expect([...met].sort()).toEqual(['bold spotted', 'freckled', 'light spotted']);
+  });
+
+  it.each(newNames)('%s reads a list of its own first, and is plain without any (Equoria-2kyao)', name => {
+    const Leopard = { freckled: 1 };
+    expect(bothGive(name, 0.5, { Leopard, [name]: { ringed: 1 } })).toEqual(['ringed', 2]);
+    expect(bothGive(name, 0.5, { Leopard })).toEqual(['freckled', 2]);
+    expect(bothGive(name, 0.5, { Blanket: { ringed: 1 } })).toEqual(['standard', 1]);
+  });
+
+  it('in every breed with the leopard gene both names have each Leopard shade of the breed (Equoria-2kyao)', async () => {
+    const carriers = [...(await loadBreedSourceProfiles())].filter(([, { allowedAlleles }]) =>
+      allowedAlleles.LP_LeopardComplex?.some(pair => pair.split('/').includes('LP')),
+    );
+    expect(carriers.length).toBeGreaterThan(20);
+    const shadesOf = (name, shadeBias) => {
+      const met = Array.from({ length: 100 }, (_, i) => {
+        const read = calculatePhenotype(pattern1Genes, shadeBias, rollsOf([nameRolls[name], (i + 0.5) / 100]));
+        return `${read.colorName}: ${read.shade}`;
+      });
+      return [...new Set(met)].sort();
+    };
+    for (const [breed, { shadeBias }] of carriers) {
+      const listed = Object.keys(shadeBias.Leopard ?? {}).sort();
+      expect([breed, listed.length > 1]).toEqual([breed, true]);
+      for (const name of ['Leopard', ...newNames]) {
+        expect([breed, name, shadesOf(name, shadeBias)]).toEqual([
+          breed,
+          name,
+          listed.map(shade => `${name}: ${shade}`),
+        ]);
+      }
     }
   });
 
@@ -589,7 +651,7 @@ describe('both namings give a leopard horse one name, shade and draw (Equoria-ye
   ])('leopard genes under %s', (_label, others, name, changed, rolls) => {
     const expected = { ...flags, ...changed };
     const shadeBias = Object.fromEntries(
-      [...elevenNames, ...greyColorNames, 'Brindle', 'Dominant White'].map(color => [color, { light: 1, dark: 1 }]),
+      [...thirteenNames, ...greyColorNames, 'Brindle', 'Dominant White'].map(color => [color, { light: 1, dark: 1 }]),
     );
     for (const spelling of [leopard, reversed]) {
       const genotype = { ...wildType, ...others, ...spelling };
@@ -647,8 +709,8 @@ describe('both namings give a leopard horse one name, shade and draw (Equoria-ye
           expect([hidden.patterns.isAppaloosa, hidden.patterns.isRoan]).toEqual([false, roan]);
           expect(hidden.patterns).toEqual(hiddenNone.patterns);
           expect(hidden.baseColorName).toBe(hiddenNone.baseColorName);
-          expect(elevenNames).not.toContain(hidden.baseColorName);
-          expect(elevenNames).not.toContain(game.colorName);
+          expect(thirteenNames).not.toContain(hidden.baseColorName);
+          expect(thirteenNames).not.toContain(game.colorName);
           expect(hiddenRng?.taken).toBe(noneRng?.taken);
         }
         expect(JSON.stringify(genotype)).toBe(text);
