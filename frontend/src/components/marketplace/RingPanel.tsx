@@ -4,7 +4,7 @@
  * page and no receipt (owner ruling 2026-10-26). A refusal is said under the button, which
  * keeps the keyboard and then shows the price the horse has now.
  */
-import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
@@ -232,13 +232,15 @@ function BuyButton({ horse, listedPrice, isReading, onBought, onRefused }: BuyBu
   const cannotAfford = typeof user?.money === 'number' && user.money < buy.price;
   const press = useFreshPress(`${buy.price} ${horse.color}`);
 
-  // Each refusal is a new error. The hook tells its caller only of a changed color.
+  // Each refusal is a new error. The hook tells its caller only of a changed color. Told
+  // before anything is drawn: the panel says "no longer for sale" itself, and the same words
+  // would otherwise come here first, go again and be read out twice.
   const error = buy.error as unknown as ApiError | null;
   const tellRefused = useRef(onRefused);
-  useEffect(() => {
+  useLayoutEffect(() => {
     tellRefused.current = onRefused;
   });
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (error) tellRefused.current(error);
   }, [error]);
 
