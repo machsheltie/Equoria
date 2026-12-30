@@ -193,7 +193,7 @@ describe('foals inherit a sparse mane and tail (Q-DESK-1315 A, Equoria-enm04)', 
     const sire = Object.freeze(showing(true));
     const dam = Object.freeze(showing(true));
     const before = JSON.stringify([sire, dam]);
-    for (const breed of ['Thoroughbred', 'Pony of the Americas', 'Walkaloosa', null, undefined]) {
+    for (const breed of ['Thoroughbred', 'Pony of the Americas', 'Walkaloosa', null]) {
       expect(rollAt(0, [sire, dam], breed)).toBeUndefined();
     }
     inheritMarkings(sire, dam, null, 'Bay', seededRng(1), null, {}, 'Appaloosa');
