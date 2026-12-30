@@ -18,6 +18,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { InlineError } from '@/components/ui/state';
 import { useAuth } from '@/contexts/AuthContext';
 import { useHorses } from '@/hooks/api/useHorses';
+import { useFreshPress } from '@/hooks/useFreshPress';
 import {
   studKeys,
   useBreedToStallion,
@@ -49,19 +50,23 @@ export interface BreedToStallionProps {
 /** A choice this soon after a key came from the key itself. */
 const keyChoiceMs = 100;
 
+const arrowKeys = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'];
+
 const MarePicker: React.FC<{
   selectId: string;
   selectRef: React.Ref<HTMLSelectElement>;
   stallion: BreedToStallionProps['stallion'];
-  value: string;
+  fee: number;
   disabled: boolean;
   onChoose: (damId: number) => void;
-}> = ({ selectId, selectRef, stallion, value, disabled, onChoose }) => {
+}> = ({ selectId, selectRef, stallion, fee, disabled, onChoose }) => {
   const horses = useHorses();
   const lastKey = useRef(-Infinity);
-  const mayBeOpen = useRef(false);
-  const [lookedAt, setLookedAt] = useState('');
-  const isLooking = lookedAt !== '';
+  const press = useFreshPress(String(fee));
+  /** The mare the list stands on; after a refusal still the one who was sent. */
+  const [shown, setShown] = useState('');
+  /** A key brought the list there, so nothing is chosen until Enter. */
+  const [isLooking, setIsLooking] = useState(false);
   if (horses.isPending) return <SlateLoading label="Fetching your mares" />;
   if (horses.isError) {
     return (
@@ -81,6 +86,15 @@ const MarePicker: React.FC<{
   if (choices.length === 0) {
     return <p className="horse-page-quiet">You have no mares in your stable yet.</p>;
   }
+  const mareShown = choices.find(
+    ({ mare, unavailable }) => String(mare.id) === shown && unavailable === null
+  )?.mare;
+  // A list says nothing when the mare it already stands on is chosen again, and after a refusal
+  // she may be the only one. So an opened list starts from nobody: every choice in it is new.
+  const startAgain = () => {
+    setShown('');
+    setIsLooking(false);
+  };
   return (
     <>
       <label htmlFor={selectId} className="horse-page-label">
@@ -90,38 +104,34 @@ const MarePicker: React.FC<{
         ref={selectRef}
         id={selectId}
         className="horse-page-field"
-        value={isLooking ? lookedAt : value}
+        value={shown}
         disabled={disabled}
+        onPointerDown={startAgain}
         // In a shut list on Windows each arrow press is a new choice at once, so the first one
         // would book a mare nobody chose. A key only looks: it chooses no mare until Enter.
-        onPointerDown={() => {
-          mayBeOpen.current = true;
-        }}
         onKeyDown={(event) => {
-          const { key } = event;
+          const { key, altKey } = event;
+          const isArrow = arrowKeys.includes(key);
           lastKey.current = key === 'Enter' ? -Infinity : performance.now();
-          if (event.altKey || key === ' ' || key === 'F4') mayBeOpen.current = true;
-          if (key === 'Escape') mayBeOpen.current = false;
-          if (key !== 'Enter' || !isLooking) return;
-          // Enter in the open list chooses the mare marked there, not the one looked at before.
-          // The browser says which with a change; without one, the next Enter chooses.
-          if (mayBeOpen.current) {
-            mayBeOpen.current = false;
+          if (key === ' ' || key === 'F4' || (altKey && isArrow)) {
+            startAgain();
             return;
           }
-          event.preventDefault();
-          if (event.repeat) return;
-          setLookedAt('');
-          onChoose(Number(lookedAt));
+          if (!mareShown || (key !== 'Enter' && !isArrow)) return;
+          if (key === 'Enter') event.preventDefault();
+          if (!isLooking) {
+            setIsLooking(true);
+            return;
+          }
+          if (key !== 'Enter' || event.repeat || !press.isFresh(event)) return;
+          setIsLooking(false);
+          onChoose(mareShown.id);
         }}
         onChange={({ target }) => {
-          mayBeOpen.current = false;
-          if (performance.now() - lastKey.current < keyChoiceMs) {
-            setLookedAt(target.value);
-            return;
-          }
-          setLookedAt('');
-          if (target.value) onChoose(Number(target.value));
+          const isByKey = performance.now() - lastKey.current < keyChoiceMs;
+          setShown(target.value);
+          setIsLooking(isByKey);
+          if (!isByKey && target.value) onChoose(Number(target.value));
         }}
       >
         <option value="">Select a mare…</option>
@@ -133,10 +143,9 @@ const MarePicker: React.FC<{
           </option>
         ))}
       </select>
-      {isLooking && !disabled && (
+      {isLooking && mareShown && !disabled && (
         <p className="horse-page-quiet tack-room__words" role="status">
-          Press Enter to choose{' '}
-          {choices.find(({ mare }) => String(mare.id) === lookedAt)?.mare.name}.
+          Press Enter to choose {mareShown.name}.
         </p>
       )}
     </>
@@ -162,7 +171,6 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
   const result = useRef<HTMLAnchorElement>(null);
   const givesFocusBack = useRef(false);
   const [open, setOpen] = useState(false);
-  const [chosen, setChosen] = useState('');
   const [done, setDone] = useState<{ damId: number; mareName: string } | null>(null);
   const { data: horses } = useHorses();
 
@@ -188,7 +196,6 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
     });
     if (isRunning > 0) return;
     givesFocusBack.current = true;
-    setChosen(String(damId));
     const mareName = horses?.find((horse) => horse.id === damId)?.name ?? 'Your mare';
     breed.mutate(
       { kind, sireId: stallion.id, damId, fee },
@@ -196,7 +203,6 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
         onSuccess: () => {
           setDone({ damId, mareName });
           setOpen(false);
-          setChosen('');
         },
         onError: onRefused,
       }
@@ -234,7 +240,7 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
             selectId={selectId}
             selectRef={select}
             stallion={stallion}
-            value={chosen}
+            fee={fee}
             disabled={breed.isPending}
             onChoose={choose}
           />

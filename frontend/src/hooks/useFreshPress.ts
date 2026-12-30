@@ -4,8 +4,9 @@
  * and a press begun before are all meant for the terms of before.
  *
  * Spread `watch` on the button, or on the form around it, and ask `isFresh` in its onClick.
+ * Where a key chooses by itself, ask `isFresh` in its onKeyDown; `watch` is then not needed.
  */
-import { useLayoutEffect, useMemo, useRef, type KeyboardEvent, type MouseEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, type KeyboardEvent, type UIEvent } from 'react';
 
 /** Nobody has read new terms sooner than this. */
 const newTermsPauseMs = 500;
@@ -34,7 +35,7 @@ export function useFreshPress(terms: string) {
           else if (event.key === 'Enter') event.preventDefault();
         },
       },
-      isFresh: ({ detail }: MouseEvent) => {
+      isFresh: ({ detail }: UIEvent) => {
         // Undefined for a click without a press, as a screen reader makes it.
         const began = beganAt.current;
         beganAt.current = undefined;
