@@ -104,8 +104,8 @@ export const misses = (map, expected, rolls, cap) =>
   expected
     .map(([key, percent]) => [key, percent, percentIn(map, key, rolls)])
     .filter(([, percent, share]) =>
-      percent === 0
-        ? share !== 0
+      percent === 0 || percent === 100 // Never and always are exact: there the tolerance is 0.
+        ? share !== percent
         : !(Math.abs(share - percent) < shareTolerance(percent, rolls, cap)),
     );
 

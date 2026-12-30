@@ -11,6 +11,10 @@
  *
  * Part three (Equoria-bbxnj; Q-DESK-969 A) is whitePatternPartThree. Five of its six breeds are in part one too; the Arabian
  * is not. For four of the five it changes another gene; the Thoroughbred gets two more white genes at the same place.
+ *
+ * Taken back since (Q-DESK-1301 A, 2026-12-30; it authorises the change of this contract): part three gave the Arabian frame
+ * on 1 in 200 founders, from one unnamed horse in a study. New contract: no Arabian has it, until a named, registered one is
+ * found. Part three still ends at its own `after`; a later migration takes the gene out, and whitePatternSeedState knows.
  */
 const dominantWhite = 'W_DominantWhite';
 const none = { pairs: ['w/w'], weights: { 'w/w': 1 } };
@@ -117,10 +121,15 @@ export const whitePatternPartThree = {
   },
 };
 
+/** What an owner ruling took out again after part three. */
+export const whitePatternTakenBack = { Arabian: { O_FrameOvero: frameRarely.before } };
+
 /** What a part one breed holds for one of its genes after parts one and two, where 20261228210000 checks it. */
 export const whitePatternCheckedState = (breed, locus) =>
   (whitePatternPartTwo[breed]?.[locus] ?? whitePatternContract[breed][locus]).after;
 
-/** What the seed file of a part one breed holds today for one of its genes: the newest ruling. */
+/** What the seed file of a breed of any part holds today for one of its genes: the newest ruling. */
 export const whitePatternSeedState = (breed, locus) =>
-  whitePatternPartThree[breed]?.[locus]?.after ?? whitePatternCheckedState(breed, locus);
+  whitePatternTakenBack[breed]?.[locus] ??
+  whitePatternPartThree[breed]?.[locus]?.after ??
+  whitePatternCheckedState(breed, locus);

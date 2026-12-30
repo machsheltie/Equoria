@@ -12,12 +12,12 @@
  *             Hardy-Weinberg mating, allele frequency 0.0125, one-copy carriers 2 x 0.0125 x 0.9875.
  *             Two copies (0.016 percent) are left out. W20 only adds white to markings; it never makes
  *             a white horse, so no coat name changes.
- *   W3/w 0.002 unchanged; Tobiano and Splash White stay out (Dot on Tobiano: 1 of 180 in one cohort,
- *             pedigree confirmation needed before a founder change).
+ *   W3/w 0.002 unchanged; Tobiano and Splash White stay out. One of the 180 tested horses had Tobiano, but
+ *             it is an unnamed horse too, so Tobiano waits like frame below: for a named, registered Arabian.
  *
- * Frame (Equoria-bbxnj, Q-DESK-969 A, 2026-12-29; authorises changing this test). Old contract: no frame, pedigree
- * confirmation needed first. New contract: O/n on 1 in 200 founders, one copy (1 of 180 tested carries it, PMC9498372), so
- * 0.499 percent of starters show the flag (0.5 x 0.998; a W3 white horse hides it). No other share moves.
+ * Frame (Equoria-bbxnj, Q-DESK-1301 A, 2026-12-30; authorises changing this test). Old contract (Q-DESK-969 A): O/n on 1 in
+ * 200 founders, one copy (1 of 180 tested carries it, PMC9498372). New contract: no frame at all, until a named, registered
+ * Arabian with it is found. No other share moves.
  *
  * Targets are hard-coded percent of all starters. One stream of 400000 rolls on its own seed: every
  * tolerance is at least 4 sampling deviations (Grey 4.07, the carrier rates 4.8 to 9) and at most 0.3
@@ -86,23 +86,21 @@ describe('Arabian white-marking gene carrier rates (Equoria-8vdqf)', () => {
     expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.9733, 'W3/w': 0.002, 'W20/w': 0.0247 });
     expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W3/w', 'W20/w']);
     expect(profile.allowedAlleles.SB1_Sabino1).toEqual(['n/n', 'SB1/n']);
-    expect(profile.allowedAlleles.O_FrameOvero).toEqual(['n/n', 'O/n']);
-    expect(profile.alleleWeights.O_FrameOvero).toEqual({ 'n/n': 0.995, 'O/n': 0.005 });
+    expect(profile.allowedAlleles.O_FrameOvero).toEqual(['n/n']);
+    expect(profile.alleleWeights.O_FrameOvero).toEqual({ 'n/n': 1 });
   });
 
-  it('rolls Sabino 1 on 1.6 percent of starters (was 15), and no tobiano or splash', () => {
+  it('rolls Sabino 1 on 1.6 percent of starters (was 15), and no tobiano, frame or splash', () => {
     near('SB1/n', genotypePercent('SB1_Sabino1:SB1/n'), 1.6, 0.15);
     near('hasSabino', flagPercent('hasSabino'), 1.6, 0.15);
-    for (const flag of ['hasTobiano', 'hasSplash', 'isAppaloosa', 'isRoan', 'isBrindle']) {
+    for (const flag of ['hasTobiano', 'hasFrameOvero', 'hasSplash', 'isAppaloosa', 'isRoan', 'isBrindle']) {
       expect([flag, stream.flags.has(flag)]).toEqual([flag, false]);
     }
   });
 
-  it('rolls one-copy frame on 0.5 percent of starters (was 0), and never two copies', () => {
-    // 0.05 is 4.4 sampling deviations here, and a tenth of the share.
-    near('O/n', genotypePercent('O_FrameOvero:O/n'), 0.5, 0.05);
-    near('hasFrameOvero', flagPercent('hasFrameOvero'), 0.499, 0.05);
-    expect(stream.genotypes.has('O_FrameOvero:O/O')).toBe(false);
+  it('rolls no frame, ever (was one copy on 0.5 percent)', () => {
+    const met = [...stream.genotypes].filter(([key]) => key.startsWith('O_FrameOvero:'));
+    expect(met).toEqual([['O_FrameOvero:n/n', rolls]]);
   });
 
   it('rolls one-copy W20 on 2.47 percent of starters and W3 on 0.2 percent, and no two-copy W20', () => {

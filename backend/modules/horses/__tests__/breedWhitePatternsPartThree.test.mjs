@@ -1,7 +1,8 @@
 /**
  * White pattern genes, part three (Equoria-bbxnj; Q-DESK-969 A: a gene that a lab study found in horses of the breed is on
- * about 1 in 200 founders, never more). Four breeds get Splash White 1, the Arabian gets frame, and the Thoroughbred gets W5,
- * W22 and frame. This file follows each gene from the breed file to the foal: the share of new horses, the coat name, the
+ * about 1 in 200 founders, never more). Four breeds get Splash White 1, and the Thoroughbred gets W5, W22 and frame. The
+ * Arabian got frame too; Q-DESK-1301 A (2026-12-30; it authorises changing this test) took it back. Old contract: 1 new
+ * Arabian in 200 had one copy, and foals of a carrier could have it. New: no new Arabian and no Arabian foal has it. This file follows each gene from the breed file to the foal: the share of new horses, the coat name, the
  * hidden genetics and the pairs a foal can have. Old and new contract are in breedWhitePatternsContract.mjs.
  * Real breed files, real generators, seeded random sources; no database and no mocks.
  */
@@ -14,7 +15,7 @@ import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { misses, readBreed, runStream } from './coatStreamSuite.mjs';
 import { foalsOf, founderPair, olderHorse, profiles } from './birthAppearanceTestUtils.mjs';
-import { whitePatternPartThree } from './breedWhitePatternsContract.mjs';
+import { whitePatternPartThree, whitePatternSeedState } from './breedWhitePatternsContract.mjs';
 
 const white = 'W_DominantWhite';
 const splash = 'SW_SplashWhite';
@@ -33,12 +34,9 @@ const expected = {
   // and 1% of the Thoroughbreds.
   'American Miniature Horse': { pairs: splashShares, flags: [['hasSplash', 0.49375]] },
   Arabian: {
-    pairs: [
-      [`${frame} n/n`, 99.5],
-      [`${frame} O/n`, 0.5],
-    ],
+    pairs: [[`${frame} n/n`, 100]],
     flags: [
-      ['hasFrameOvero', 0.499],
+      ['hasFrameOvero', 0],
       ['isWhite', 0.2],
     ],
   },
@@ -63,7 +61,6 @@ const expected = {
 /** Each new gene: breed, place and the pair a founder has. */
 const newGenes = [
   ...splashBreeds.map(name => [name, splash, 'SW1/n']),
-  ['Arabian', frame, 'O/n'],
   ['Thoroughbred', white, 'W5/w'],
   ['Thoroughbred', white, 'W22/w'],
   ['Thoroughbred', frame, 'O/n'],
@@ -86,9 +83,10 @@ it('covers six breeds', () => {
 describe('new horses', () => {
   it.each(breeds)('%s: the seed allows and weighs each gene as ruled', breed => {
     const { profile } = readBreed(breed);
-    for (const [locus, { after }] of Object.entries(whitePatternPartThree[breed])) {
-      expect([locus, profile.allowedAlleles[locus]]).toEqual([locus, after.pairs]);
-      expect([locus, profile.alleleWeights[locus]]).toEqual([locus, after.weights]);
+    for (const locus of Object.keys(whitePatternPartThree[breed])) {
+      const { pairs, weights } = whitePatternSeedState(breed, locus);
+      expect([locus, profile.allowedAlleles[locus]]).toEqual([locus, pairs]);
+      expect([locus, profile.alleleWeights[locus]]).toEqual([locus, weights]);
     }
   });
 
@@ -168,8 +166,8 @@ describe('foals, through the whole new birth', () => {
     ['W22 and W20', white, 'W22/w', 'W20/w', ['W20/W22', 'W20/w', 'W22/w', 'w/w']],
   ].map(([label, ...rest]) => [`Thoroughbred, ${label}`, 'Thoroughbred', ...rest]);
   const arabianPairs = [
-    ['Arabian, one parent has frame', 'Arabian', frame, 'O/n', 'n/n', ['O/n', 'n/n']],
-    ['Arabian, both parents have frame', 'Arabian', frame, 'O/n', 'O/n', ['O/n', 'n/n']],
+    ['Arabian, one parent has frame', 'Arabian', frame, 'O/n', 'n/n', ['n/n']],
+    ['Arabian, both parents have frame', 'Arabian', frame, 'O/n', 'O/n', ['n/n']],
   ];
   const splashPairs = splashBreeds.flatMap(name => [
     [`${name}, one parent has splash`, name, splash, 'SW1/n', 'n/n', ['SW1/n', 'n/n']],
