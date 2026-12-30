@@ -158,3 +158,83 @@ describe('refreshAccessToken across two tabs sharing one cookie jar', () => {
     expect(result).toMatchObject({ statusCode: 401, sessionExpired: true });
   });
 });
+
+describe('two tabs while the renewal of one gets no answer (Equoria-decsn)', () => {
+  const realSetTimeout = globalThis.setTimeout;
+  const moment = () => new Promise((resolve) => realSetTimeout(resolve, 5));
+
+  /** Lets requests travel, without moving the stopped clock. */
+  async function settle() {
+    for (let i = 0; i < 10; i += 1) await moment();
+  }
+
+  async function until(isTrue: () => boolean) {
+    for (let i = 0; i < 400 && !isTrue(); i += 1) await moment();
+    expect(isTrue()).toBe(true);
+  }
+
+  function press(tab: Tab) {
+    const pressed: { result: unknown } = { result: 'waiting' };
+    tab.get('/api/v1/horses').then(
+      () => (pressed.result = 'answered'),
+      (error: unknown) => (pressed.result = error)
+    );
+    return pressed;
+  }
+
+  let answerRenewal: () => void;
+
+  beforeEach(() => {
+    const silence = new Promise<void>((resolve) => {
+      answerRenewal = resolve;
+    });
+    server.use(
+      http.post(`${base}/api/v1/auth/refresh-token`, async () => {
+        refreshArrivals += 1;
+        const sentWith = jarRefresh;
+        await silence;
+        if (familyRevoked || sentWith !== serverRefreshValid) {
+          familyRevoked = true;
+          return HttpResponse.json({ message: 'Invalid refresh token' }, { status: 401 });
+        }
+        rotations += 1;
+        serverRefreshValid = `refresh-${rotations}`;
+        jarRefresh = serverRefreshValid;
+        jarAccessValid = true;
+        return HttpResponse.json({ success: true, data: { rotated: true } });
+      })
+    );
+  });
+
+  afterEach(async () => {
+    answerRenewal();
+    await settle();
+    vi.useRealTimers();
+  });
+
+  it('both stop waiting, and after the late answer both are signed in with one rotation', async () => {
+    const tabA = await openTab();
+    const tabB = await openTab();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    const a = press(tabA);
+    await until(() => refreshArrivals === 1);
+    // B waits for the lock A holds: its own renewal has not gone out.
+    const b = press(tabB);
+    await settle();
+    await vi.advanceTimersByTimeAsync(20_000);
+    await settle();
+    expect(b.result).toMatchObject({ statusCode: 0, renewalUnavailable: true });
+    expect(a.result).toMatchObject({ statusCode: 0, renewalUnavailable: true });
+    expect(refreshArrivals).toBe(1);
+
+    answerRenewal();
+    await until(() => jarAccessValid);
+    const [laterA, laterB] = [press(tabA), press(tabB)];
+    await until(() => laterA.result === 'answered' && laterB.result === 'answered');
+    await settle();
+    expect(refreshArrivals).toBe(1);
+    expect(rotations).toBe(1);
+    expect(familyRevoked).toBe(false);
+  });
+});
