@@ -79,6 +79,7 @@ import trainerRoutes from '../modules/trainers/routes/trainerRoutes.mjs';
 import vetRoutes from '../modules/economy/vet/routes/vetRoutes.mjs';
 import tackShopRoutes from '../modules/economy/tackShop/routes/tackShopRoutes.mjs';
 import shopShelfRoutes from '../modules/economy/shopShelf/routes/shopShelfRoutes.mjs';
+import premiumThemeRoutes from '../modules/economy/premiumShop/routes/premiumThemeRoutes.mjs';
 import clothiersRoutes from '../modules/economy/clothiers/routes/clothiersRoutes.mjs';
 import farrierRoutes from '../modules/economy/farrier/routes/farrierRoutes.mjs';
 // Equoria-m1wpx: the player's weekly tasks and reward claim.
@@ -328,6 +329,8 @@ export function buildRouters() {
   authRouter.use('/bridleway-clothiers', clothiersRoutes);
   // Equoria-li9s4.4: the other shades the Premium Shop offers a horse (Q-DESK-1210).
   authRouter.use('/premium-shop', horseShadeRoutes);
+  // Equoria-li9s4.7: this month's theme tack, for Premium Tokens.
+  authRouter.use('/premium-shop', premiumThemeRoutes);
   authRouter.use('/farrier', farrierRoutes);
   authRouter.use('/weekly-tasks', weeklyRewardRoutes);
   authRouter.use('/seasonal-coming-up', seasonalComingUpRoutes);
