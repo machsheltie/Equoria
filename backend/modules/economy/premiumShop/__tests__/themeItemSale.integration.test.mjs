@@ -18,7 +18,7 @@ import { createBarrierClient, holdLock, raceBehindLock } from '../../../../__tes
 import { schemaRows } from '../../../../__tests__/helpers/schemaRows.mjs';
 import { generateTestToken } from '../../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../../tests/helpers/csrfHelper.mjs';
-import { grantPremiumTokensTx } from '../../services/premiumTokenLedgerService.mjs';
+import { grantPremiumTokensTx, spendPremiumTokensTx } from '../../services/premiumTokenLedgerService.mjs';
 import { tackInventory } from '../../tackShop/services/tackInventory.mjs';
 
 const sale = '3111-01';
@@ -202,11 +202,47 @@ async function stored(player) {
   };
 }
 
+// The words hold for a repeat too: the piece may have been used or sold since.
 const boughtAnswer = (piece, balance) => ({
   success: true,
-  message: `${piece.name} is in your inventory.`,
+  message: `You bought ${piece.name}.`,
   data: { item: { itemId: piece.id, name: piece.name }, balance },
 });
+/** A repeat for a piece the catalogue no longer has: its name is gone with it. */
+const goneAnswer = (piece, balance) => ({
+  success: true,
+  message: 'You bought that piece.',
+  data: { item: { itemId: piece.id, name: null }, balance },
+});
+const keyUsedForSomethingElse = {
+  success: false,
+  message: 'That request was already used for something else.',
+  data: { code: 'operationKeyReused' },
+};
+
+/** Run with these pieces out of the catalogue, as after a release that took them out. */
+async function withoutPieces(pieces, run) {
+  for (const piece of pieces) {
+    expect(tackInventory).toContain(piece);
+    tackInventory.splice(tackInventory.indexOf(piece), 1);
+  }
+  try {
+    return await run();
+  } finally {
+    tackInventory.push(...pieces);
+  }
+}
+
+/** Run while the release gate refuses this piece. */
+async function whileUnreleasable(piece, run) {
+  const { category } = piece;
+  piece.category = 'decorative';
+  try {
+    return await run();
+  } finally {
+    piece.category = category;
+  }
+}
 const notOnSale = {
   success: false,
   message: 'That piece is not on sale now. Please reload the Premium Shop.',
@@ -333,6 +369,21 @@ describe('buying a theme piece', () => {
     expect((await stored(player)).inventory).toHaveLength(3);
   });
 
+  it('is not for a visitor who is not signed in, and nothing is written', async () => {
+    const key = randomUUID();
+    // With the page's own token, so that only the sign-in is missing.
+    const { csrfToken, cookieHeader } = await fetchCsrf(app, { origin });
+    const answer = await request(app)
+      .post('/api/v1/premium-shop/theme-tack')
+      .set('Origin', origin)
+      .set('Cookie', cookieHeader)
+      .set('X-CSRF-Token', csrfToken)
+      .set('Idempotency-Key', key)
+      .send({ itemId: saddle.id, price: themePrice });
+    expect(answer.status).toBe(401);
+    expect(await prisma.premiumTokenEntry.count({ where: { operationKey: `themeItem:${key}` } })).toBe(0);
+  });
+
   it('does not put the piece in the Tack Shop', async () => {
     const player = await newPlayer(1, 900);
     expect((await buy(player, saddle.id)).status).toBe(200);
@@ -375,9 +426,12 @@ describe('a refused purchase costs nothing and changes nothing', () => {
     await expectRefused(player, () => buy(player, saddle.id), 409, notOnSale);
   });
 
-  it('for an id that names no piece, before the wallet is asked', async () => {
+  // With no tokens: a wallet that was asked to take one would say so instead.
+  it('for an id that names no piece, before the wallet would take anything', async () => {
     const player = await newPlayer(0);
     await expectRefused(player, () => buy(player, 7), 409, notOnSale);
+    await expectRefused(player, () => buy(player, 'testfixture-li9s47-nothing'), 409, notOnSale);
+    await withoutPieces([saddle], () => expectRefused(player, () => buy(player, saddle.id), 409, notOnSale));
   });
 
   it('with no tokens', async () => {
@@ -458,15 +512,57 @@ describe('the same press again', () => {
     expect(await stored(player)).toEqual(before);
   });
 
-  it('for another piece is refused', async () => {
+  it.each([
+    ['has left the catalogue', run => withoutPieces([saddle], run), goneAnswer],
+    ['no longer passes the release gate', run => whileUnreleasable(saddle, run), boughtAnswer],
+  ])('answers as bought when the piece %s', async (_what, meanwhile, expected) => {
+    const player = await newPlayer(1);
+    const key = randomUUID();
+    expect((await buy(player, saddle.id, { key })).body).toEqual(boughtAnswer(saddle, 0));
+    // The month is over and the button shows another price as well.
+    setClock(midMonth(noTheme));
+    const before = await stored(player);
+    const late = await meanwhile(() => buy(player, saddle.id, { key, price: themePrice + 1 }));
+    expect({ status: late.status, body: late.body }).toEqual({
+      status: 200,
+      body: expected(saddle, 0),
+    });
+    expect(await stored(player)).toEqual(before);
+  });
+
+  it.each([
+    ['both are in the catalogue', []],
+    ['the piece bought has left the catalogue', [saddle]],
+    ['the other piece has left the catalogue', [bridle]],
+    ['both have left the catalogue', [saddle, bridle]],
+  ])('for another piece is refused when %s', async (_what, gone) => {
     const player = await newPlayer(3);
     const key = randomUUID();
     expect((await buy(player, saddle.id, { key })).status).toBe(200);
-    await expectRefused(player, () => buy(player, bridle.id, { key }), 409, {
-      success: false,
-      message: 'That request was already used for something else.',
-      data: { code: 'operationKeyReused' },
-    });
+    await withoutPieces(gone, () =>
+      expectRefused(player, () => buy(player, bridle.id, { key }), 409, keyUsedForSomethingElse),
+    );
+  });
+
+  it.each([
+    ['is in the catalogue', []],
+    ['has left the catalogue', [saddle]],
+  ])('for another kind of purchase is refused when the piece %s', async (_what, gone) => {
+    const player = await newPlayer(3);
+    const key = randomUUID();
+    // The wallet's own writer, under the name this key has here.
+    await prisma.$transaction(tx =>
+      spendPremiumTokensTx(tx, {
+        userId: player.id,
+        price: themePrice,
+        source: 'themeSaleTest',
+        operationKey: `themeItem:${key}`,
+        details: { itemId: saddle.id },
+      }),
+    );
+    await withoutPieces(gone, () =>
+      expectRefused(player, () => buy(player, saddle.id, { key }), 409, keyUsedForSomethingElse),
+    );
   });
 
   it('by another player with the same key is a purchase of their own', async () => {
