@@ -77,6 +77,10 @@ async function open(page: Page, screen: Screen, horse: object = {}, address = '/
   if (screen.text) await setTextSize(page, screen.text);
   await horsePageApp(page, usualAnswers(horse), 'today');
   await page.goto(address);
+  // A phone's scroll bar takes no room; the computer's does.
+  if (screen.width < 768) {
+    await page.addStyleTag({ content: '* { scrollbar-width: none !important; }' });
+  }
   // Large text that did not take would prove nothing.
   await expect(page.locator('html')).toHaveCSS('font-size', `${screen.text ?? 16}px`);
   await expect(page.getByTestId('horse-stall-picture')).toBeVisible();
@@ -172,23 +176,27 @@ for (const screen of computers) {
     page,
   }) => {
     await open(page, screen);
-    const top = page.getByTestId('main-navigation');
-    const bar = page.getByTestId('contextual-bottom-actions');
-    const horse = page.locator('.stall-picture__horse');
-    await page.getByTestId('horse-stall-picture').evaluate((figure) => {
-      const header = document.querySelector('[data-testid="main-navigation"]')!;
-      window.scrollBy(
-        0,
-        figure.getBoundingClientRect().top - header.getBoundingClientRect().bottom
-      );
+    const room = await page.getByTestId('horse-stall-picture').evaluate((figure) => {
+      const box = (part: Element) => part.getBoundingClientRect();
+      const found = (selector: string) => box(document.querySelector(selector)!);
+      const top = found('[data-testid="main-navigation"]').bottom;
+      const under = found('[data-testid="contextual-bottom-actions"]').top;
+      const horse = figure.querySelector('.stall-picture__horse')!;
+      window.scrollBy(0, (box(horse).top + box(horse).bottom - top - under) / 2);
+      const [after, scene] = [box(horse), box(figure.querySelector(':scope > div')!)];
+      return {
+        top,
+        under,
+        horse: { top: after.top, bottom: after.bottom },
+        painting: scene.height,
+      };
     });
-    const [head, hooves, under] = [
-      (await top.boundingBox())!,
-      (await horse.boundingBox())!,
-      (await bar.boundingBox())!,
-    ];
-    expect(hooves.y).toBeGreaterThanOrEqual(head.y + head.height);
-    expect(hooves.y + hooves.height).toBeLessThanOrEqual(under.y);
+    expect(room.horse.top).toBeGreaterThanOrEqual(room.top);
+    expect(room.horse.bottom).toBeLessThanOrEqual(room.under);
+    // On a tall enough computer screen the whole painting fits there too.
+    if (screen.height >= 940) {
+      expect(room.painting).toBeLessThanOrEqual(room.under - room.top);
+    }
   });
 }
 
