@@ -4,6 +4,8 @@
  * `notAtStud` otherwise. So a page that still shows an old listing never puts him back at stud.
  * ?newListing=true is its mirror: only a stallion who is not at stud is listed, and one who is
  * stays as he is with 409 `alreadyAtStud`.
+ * ?modeChange=true changes the mode of a stallion who is at stud, and his fee only when one is
+ * sent: a fee the page did not know of stays, and an ended listing stays ended.
  *
  * Real DB, real HTTP, real CSRF, scoped fail-loud fixtures.
  */
@@ -218,6 +220,120 @@ describe('a change of the stud fee alone (Equoria-aqxv4.6)', () => {
     const theirs = await horse(mareOwner, 'Stallion', atPublic);
     expect((await listAnew(theirs, { studFee: 700 })).status).toBe(404);
     expect(await listingOf(theirs)).toEqual(atPublic);
+  });
+
+  const changeMode = (stallion, body = { mode: 'public' }) => changeFee(stallion, body, 'modeChange=true');
+  const raised = { studStatus: 'At Private Stud', studFee: 5000 };
+
+  it.each([
+    ['Public', atPrivate, 'public', 'At Public Stud', 'DECLINED'],
+    ['Private', atPublic, 'private', 'At Private Stud', 'PENDING'],
+  ])(
+    'a change to %s alone keeps the fee another page has set since',
+    async (_name, terms, mode, studStatus, status) => {
+      const stallion = await horse(owner, 'Stallion', terms);
+      const asked = await waitingRequest(stallion);
+      await prisma.horse.update({ where: { id: stallion.id }, data: { studFee: 5000 } });
+
+      const res = await changeMode(stallion, { mode });
+      expect(res.status).toBe(200);
+      expect(res.body.data).toMatchObject({ studStatus, studFee: 5000 });
+      expect(await listingOf(stallion)).toEqual({ studStatus, studFee: 5000 });
+      expect((await outcomeOf(asked)).status).toBe(status);
+    },
+  );
+
+  it('a change of the mode keeps the fee that is being raised at that moment', async () => {
+    const stallion = await horse(owner, 'Stallion', atPrivate);
+    const res = await holdRowLockUntil(
+      tx => tx.horse.update({ where: { id: stallion.id }, data: { studFee: 5000 } }),
+      () => changeMode(stallion),
+    );
+    expect(res.status).toBe(200);
+    expect(await listingOf(stallion)).toEqual({ studStatus: 'At Public Stud', studFee: 5000 });
+  });
+
+  it.each([
+    ['alone', { mode: 'public' }],
+    ['with a fee', { mode: 'public', studFee: 500 }],
+  ])('a change of the mode %s never reopens an ended listing', async (_name, body) => {
+    const stallion = await horse(owner, 'Stallion', atPrivate);
+    expect((await unlistAtStud(owner.token, stallion.id)).status).toBe(200);
+    expect(await changeMode(stallion, body)).toEqual({
+      status: 409,
+      body: { success: false, code: 'notAtStud', message: `${stallion.name} is not at stud.` },
+    });
+    expect(await listingOf(stallion)).toEqual(notAtStud);
+  });
+
+  it.each([
+    ['alone', { mode: 'public' }],
+    ['with a fee', { mode: 'public', studFee: 500 }],
+  ])('a change of the mode %s loses to a withdrawal at that moment', async (_name, body) => {
+    const stallion = await horse(owner, 'Stallion', atPrivate);
+    const res = await holdRowLockUntil(
+      tx => tx.horse.update({ where: { id: stallion.id }, data: notAtStud }),
+      () => changeMode(stallion, body),
+    );
+    expect(res).toMatchObject({ status: 409, body: { code: 'notAtStud' } });
+    expect(await listingOf(stallion)).toEqual(notAtStud);
+  });
+
+  it('a change of the mode keeps the fee of a listing that was ended and made again', async () => {
+    const stallion = await horse(owner, 'Stallion', atPrivate);
+    expect((await unlistAtStud(owner.token, stallion.id)).status).toBe(200);
+    const anew = { studFee: 5000, mode: 'private' };
+    expect((await changeFee(stallion, anew, 'newListing=true')).status).toBe(200);
+    expect(await listingOf(stallion)).toEqual(raised);
+    expect((await changeMode(stallion)).status).toBe(200);
+    expect(await listingOf(stallion)).toEqual({ studStatus: 'At Public Stud', studFee: 5000 });
+  });
+
+  it('a change of the mode with a fee writes both', async () => {
+    const stallion = await horse(owner, 'Stallion', atPrivate);
+    const asked = await waitingRequest(stallion);
+    expect((await changeMode(stallion, { mode: 'public', studFee: 0 })).status).toBe(200);
+    expect(await listingOf(stallion)).toEqual({ studStatus: 'At Public Stud', studFee: 0 });
+    expect(await outcomeOf(asked)).toEqual({ status: 'DECLINED', declineReason: 'listingChanged' });
+  });
+
+  it('a change of the mode never reaches a horse who is sold at that moment', async () => {
+    const stallion = await horse(owner, 'Stallion', atPrivate);
+    const res = await holdRowLockUntil(
+      tx =>
+        tx.horse.update({
+          where: { id: stallion.id },
+          data: { userId: mareOwner.user.id, ...raised },
+        }),
+      () => changeMode(stallion),
+    );
+    expect(res.status).toBe(404);
+    expect(await listingOf(stallion)).toEqual(raised);
+  });
+
+  it.each([
+    ['modeChange=1', { mode: 'public' }],
+    ['modeChange=false', { mode: 'public', studFee: 500 }],
+    ['modeChange=', { mode: 'public', studFee: 500 }],
+    ['modeChange=true', { studFee: 500 }],
+    ['modeChange=true', { mode: 'none' }],
+    ['modeChange=true', { mode: 'public', studFee: -1 }],
+    ['modeChange=true', { mode: 'public', studFee: null }],
+    ['modeChange=true', { mode: 'public', studFee: 2147483648 }],
+    ['modeChange=true&newListing=true', { mode: 'public', studFee: 500 }],
+    ['modeChange=true&feeOnly=true', { studFee: 500 }],
+    ['newListing=true', { mode: 'public' }],
+    ['', { mode: 'public' }],
+  ])('refuses ?%s with %j and changes nothing', async (mark, body) => {
+    const stallion = await horse(owner, 'Stallion', atPrivate);
+    expect((await changeFee(stallion, body, mark)).status).toBe(400);
+    expect(await listingOf(stallion)).toEqual(atPrivate);
+  });
+
+  it("answers a change of the mode of another player's stallion as one that is not there", async () => {
+    const theirs = await horse(mareOwner, 'Stallion', atPrivate);
+    expect((await changeMode(theirs)).status).toBe(404);
+    expect(await listingOf(theirs)).toEqual(atPrivate);
   });
 
   it('without the mark still lists a stallion as Public', async () => {

@@ -69,6 +69,16 @@ describe('a change to a listing', () => {
   });
 
   it.each([
+    ['is called made when he has the mode, whatever his fee', 'private' as const, true],
+    ['is not called made when he has another one', 'public' as const, false],
+  ])('of the mode alone whose answer was lost %s', async (_, mode, isMade) => {
+    server.use(http.post('*/api/v1/horses/7/stud-listing', () => HttpResponse.error()));
+    answerVisit();
+    const { error } = await outcomeOf({ kind: 'stud', mode });
+    expect(error === undefined).toBe(isMade);
+  });
+
+  it.each([
     ['without a mode, which would be Public', undefined, false],
     ['as Private', 'private' as const, true],
   ])('that lists him %s is told from a newer Private listing', async (_, mode, isMade) => {

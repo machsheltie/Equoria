@@ -6,6 +6,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import type userEvent from '@testing-library/user-event';
 import { delay } from 'msw';
 import { describe, expect, it } from 'vitest';
+import type { SaleListing } from '@/lib/api-client';
 import {
   answerListings,
   atServer,
@@ -69,7 +70,7 @@ describe('Edit listing, when the listing changed elsewhere or an answer is lost'
     expect(sent).toHaveLength(1);
   });
 
-  it('sends a fee alone with its mark, and a chosen mode without it', async () => {
+  it('sends a fee alone with its mark, and a chosen mode with its own', async () => {
     answerListings([listing()]);
     const { user, write, save } = await openEdit();
     await write('Stud fee EQ', '500');
@@ -81,7 +82,7 @@ describe('Edit listing, when the listing changed elsewhere or an answer is lost'
     await user.selectOptions(await screen.findByLabelText('Stud availability'), 'public');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await editGone();
-    expect(searches).toEqual(['?feeOnly=true', '']);
+    expect(searches).toEqual(['?feeOnly=true', '?modeChange=true']);
   });
 
   it('says that a stallion has left stud, shows it, and does not put him back', async () => {
@@ -100,6 +101,100 @@ describe('Edit listing, when the listing changed elsewhere or an answer is lost'
     await editGone();
     expect(sent).toHaveLength(1);
     expect(theHorse().stud).toBeNull();
+  });
+
+  it('keeps a fee that was raised meanwhile when only the mode is changed', async () => {
+    const sent = answerListings([listing()], ({ method }) =>
+      method === 'PATCH' ? { status: 500 } : undefined
+    );
+    const { user, edit, write, save } = await openEdit();
+    theHorse().stud = { mode: 'private', fee: 5000 };
+    await write('Sale price EQ', '2000');
+    await user.selectOptions(edit.getByLabelText('Stud availability'), 'public');
+    await user.click(save);
+    // The other change failed, so the window is still there to say what was saved.
+    expect(await edit.findByText('The stud listing is saved: 5,000 EQ.')).toBeInTheDocument();
+    expect(theHorse().stud).toEqual({ mode: 'public', fee: 5000 });
+    expect(edit.getByLabelText('Stud fee EQ')).toHaveValue('5000');
+    expect(sent.at(-1)?.body).toEqual({ mode: 'public' });
+  });
+
+  it('writes a fee beside the mode when the player wrote one', async () => {
+    const sent = answerListings([listing()]);
+    const { user, edit, write, save } = await openEdit();
+    await user.selectOptions(edit.getByLabelText('Stud availability'), 'public');
+    await write('Stud fee EQ', '600');
+    await user.click(save);
+    await editGone();
+    expect(sent.map(({ body }) => body)).toEqual([{ mode: 'public', studFee: 600 }]);
+    expect(searches).toEqual(['?modeChange=true']);
+  });
+
+  it.each([[''], ['600']])(
+    'never puts a stallion back at stud by a change of the mode (fee written: "%s")',
+    async (fee) => {
+      const sent = answerListings([listing()]);
+      const { user, edit, write, save } = await openEdit();
+      theHorse().stud = null;
+      await user.selectOptions(edit.getByLabelText('Stud availability'), 'public');
+      if (fee) await write('Stud fee EQ', fee);
+      await user.click(save);
+      expect(
+        await edit.findByText(
+          'The stud listing was not saved. Champagne Waltz is no longer at stud.'
+        )
+      ).toBeInTheDocument();
+      expect(edit.getByLabelText('Stud fee EQ')).toHaveValue('');
+      await lookFirst();
+      await user.click(save);
+      await editGone();
+      expect(sent).toHaveLength(1);
+      expect(theHorse().stud).toBeNull();
+    }
+  );
+
+  /** Every answer is lost and nothing is made; after each, another tab has set `elsewhere`. */
+  async function loseTwice(elsewhere: SaleListing['stud'][]) {
+    const sent = answerListings([listing()], () => {
+      const next = elsewhere.shift();
+      if (next === undefined) return undefined;
+      theHorse().stud = next;
+      return lost();
+    });
+    const { user, edit, write, save } = await openEdit();
+    await write('Stud fee EQ', '600');
+    await user.selectOptions(edit.getByLabelText('Stud availability'), 'public');
+    await user.click(save);
+    await edit.findByText(/^No answer came back\. Champagne Waltz is at .* Stud for/);
+    await lookFirst();
+    await user.click(save);
+    await edit.findByText(/ Private Stud for 700 EQ\.$/);
+    return { sent, user, edit, save };
+  }
+
+  it('forgets a written fee once the listing has it', async () => {
+    const { sent, edit } = await loseTwice([
+      { mode: 'private', fee: 600 },
+      { mode: 'private', fee: 700 },
+    ]);
+    expect(sent.map(({ body }) => body)).toEqual([
+      { mode: 'public', studFee: 600 },
+      { mode: 'public' },
+    ]);
+    expect(edit.getByLabelText('Stud fee EQ')).toHaveValue('700');
+  });
+
+  it('forgets a chosen mode once the listing has it, and never sends it later', async () => {
+    const { sent, user, edit, save } = await loseTwice([
+      { mode: 'public', fee: 5000 },
+      { mode: 'private', fee: 700 },
+    ]);
+    expect(edit.getByLabelText('Stud availability')).toHaveValue('private');
+    await lookFirst();
+    await user.click(save);
+    await editGone();
+    expect(sent.slice(1).map(({ body }) => body)).toEqual([{ studFee: 600 }, { studFee: 600 }]);
+    expect(theHorse().stud).toEqual({ mode: 'private', fee: 600 });
   });
 
   it('stands a stallion at Public Stud by a fee alone', async () => {

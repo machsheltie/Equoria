@@ -120,7 +120,8 @@ describe('Edit listing', () => {
     expect(edit.getByText(/will be declined/)).toBeInTheDocument();
     await user.click(save);
     await editGone();
-    expect(sent[0].body).toEqual({ studFee: 450, mode: 'public' });
+    // Not the fee, which the player left alone: another tab may have changed it.
+    expect(sent[0].body).toEqual({ mode: 'public' });
   });
 
   it('says which change was saved when the other fails, and sends only that one again', async () => {

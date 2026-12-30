@@ -101,7 +101,7 @@ export function answerListings(
   const horse = (params: object) =>
     held.find(({ id }) => id === Number((params as { id: string }).id))!;
   const change =
-    (apply: (body: Record<string, never>, params: object) => void) =>
+    (apply: (body: Record<string, never>, params: object) => object | void) =>
     async ({ request, params }: { request: Request; params: object }) => {
       const body = request.method === 'DELETE' ? null : await request.json();
       const asked = { method: request.method, path: new URL(request.url).pathname, body };
@@ -110,9 +110,12 @@ export function answerListings(
       const marks = new URL(request.url).searchParams;
       const isFeeOnly = marks.get('feeOnly') === 'true';
       const isNewListing = marks.get('newListing') === 'true';
+      const isModeChange = marks.get('modeChange') === 'true';
       const refused =
         (await refuse(asked)) ??
-        (isFeeOnly && !horse(params).stud ? { status: 409, code: 'notAtStud' } : undefined) ??
+        ((isFeeOnly || isModeChange) && !horse(params).stud
+          ? { status: 409, code: 'notAtStud' }
+          : undefined) ??
         (isNewListing && horse(params).stud ? { status: 409, code: 'alreadyAtStud' } : undefined);
       if (refused) {
         const { status, isMade, ...rest } = refused;
@@ -120,8 +123,7 @@ export function answerListings(
         if (status === 0) return HttpResponse.error();
         return HttpResponse.json({ success: false, message: 'server words', ...rest }, { status });
       }
-      apply(body, params);
-      return HttpResponse.json({ success: true, data: {} });
+      return HttpResponse.json({ success: true, data: apply(body, params) ?? {} });
     };
   server.use(
     http.get('*/api/v1/marketplace/my-listings', ({ request }) => {
@@ -161,7 +163,10 @@ export function answerListings(
       searches.push(search);
       const each = horse(params);
       return change((body) => {
-        each.stud = { mode: body.mode ?? each.stud?.mode ?? 'public', fee: body.studFee };
+        const fee = body.studFee ?? each.stud?.fee ?? 0;
+        each.stud = { mode: body.mode ?? each.stud?.mode ?? 'public', fee };
+        const studStatus = each.stud.mode === 'private' ? 'At Private Stud' : 'At Public Stud';
+        return { studStatus, studFee: fee };
       })({ request, params });
     }),
     http.get('*/api/v1/horses/:id/visit', ({ params }) => {
