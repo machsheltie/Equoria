@@ -105,9 +105,9 @@ export const passwordSchema = z
  */
 export const firstNameSchema = z
   .string()
+  .trim()
   .min(1, 'First name is required')
-  .max(50, 'First name must be at most 50 characters')
-  .trim();
+  .refine((name) => characterCount(name) <= 50, 'First name must be at most 50 characters');
 
 /**
  * Last name validation schema
@@ -122,9 +122,9 @@ export const firstNameSchema = z
  */
 export const lastNameSchema = z
   .string()
+  .trim()
   .min(1, 'Last name is required')
-  .max(50, 'Last name must be at most 50 characters')
-  .trim();
+  .refine((name) => characterCount(name) <= 50, 'Last name must be at most 50 characters');
 
 /**
  * Date of birth validation schema (Equoria-iqzn / Equoria-9tlha — COPPA)
