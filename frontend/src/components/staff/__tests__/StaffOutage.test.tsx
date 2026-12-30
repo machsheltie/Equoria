@@ -413,4 +413,114 @@ describe('StaffOutage', () => {
     expect(await screen.findByText('2 overdue foals delivered.')).toBeInTheDocument();
     expect(posts).toEqual([{ url: '/api/v1/admin/foaling/trigger', body: {} }]);
   });
+
+  // Equoria-slwfx, Q-DESK-1169 A: name a failed scheduled task and say it may not have finished.
+  it('names a failed scheduled task and keeps successful descriptions as they are', async () => {
+    server.use(
+      http.get(`${STAFF}/time-back/preview`, () =>
+        ok({
+          windowStart: '2026-11-15T14:00:00.000Z',
+          windowEnd: '2026-11-17T14:00:00.000Z',
+          pauseSeconds: 172_800,
+          pauseDays: 2,
+          fields: { 'Horse.lastGroomed': 1 },
+          horsesUnretired: 0,
+          jobRuns: [
+            {
+              jobName: 'nightlyShowExecution',
+              startedAt: '2026-11-16T05:30:00.000Z',
+              status: 'success',
+              effect: 'Shows were run and their prizes paid.',
+            },
+            {
+              jobName: 'hallOfFameRounds',
+              startedAt: '2026-11-16T06:00:00.000Z',
+              status: 'error',
+              effect: 'A scheduled task reported an error and may not have finished.',
+            },
+            {
+              jobName: 'docCoverageSnapshot',
+              startedAt: '2026-11-16T09:00:00.000Z',
+              status: 'error',
+              effect: 'A scheduled task reported an error and may not have finished.',
+            },
+          ],
+          unruledFields: [],
+          unprovableCounters: [],
+          overlapsTimeBackId: null,
+        })
+      )
+    );
+    const user = userEvent.setup();
+    renderWithClient(<StaffOutage onCheckinRequired={() => undefined} />);
+
+    enterOutage();
+    await user.click(screen.getByRole('button', { name: 'Show what moves' }));
+
+    const preview = await screen.findByLabelText('What would move');
+    expect(within(preview).getByText(/Shows were run and their prizes paid\./)).toBeInTheDocument();
+    expect(
+      within(preview).getByText(/Hall of Fame rounds reported an error and may not have finished\./)
+    ).toBeInTheDocument();
+    expect(
+      within(preview).getByText(
+        /Documentation coverage snapshot reported an error and may not have finished\./
+      )
+    ).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(
+      /hallOfFameRounds|docCoverageSnapshot|A job with no name yet/
+    );
+  });
+
+  it('uses the server sentence without showing a code when a retired or unknown task fails', async () => {
+    server.use(
+      http.get(`${STAFF}/time-back/preview`, () =>
+        ok({
+          windowStart: '2026-11-15T14:00:00.000Z',
+          windowEnd: '2026-11-17T14:00:00.000Z',
+          pauseSeconds: 172_800,
+          pauseDays: 2,
+          fields: {},
+          horsesUnretired: 0,
+          jobRuns: [
+            {
+              jobName: 'weeklyFlagEvaluation',
+              startedAt: '2026-11-16T05:30:00.000Z',
+              status: 'error',
+              effect: 'A scheduled task reported an error and may not have finished.',
+            },
+            {
+              jobName: 'toString',
+              startedAt: '2026-11-16T06:00:00.000Z',
+              status: 'error',
+              effect: 'A scheduled task reported an error and may not have finished.',
+            },
+            {
+              jobName: 'weeklyFlagEvaluation',
+              startedAt: '2026-11-16T07:00:00.000Z',
+              status: 'success',
+              effect: 'A housekeeping job ran.',
+            },
+          ],
+          unruledFields: [],
+          unprovableCounters: [],
+          overlapsTimeBackId: null,
+        })
+      )
+    );
+    const user = userEvent.setup();
+    renderWithClient(<StaffOutage onCheckinRequired={() => undefined} />);
+
+    enterOutage();
+    await user.click(screen.getByRole('button', { name: 'Show what moves' }));
+
+    const preview = await screen.findByLabelText('What would move');
+    expect(
+      within(preview).getAllByText(/A scheduled task reported an error and may not have finished\./)
+    ).toHaveLength(2);
+    expect(within(preview).getByText(/A housekeeping job ran\./)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(
+      /weeklyFlagEvaluation|toString|A job with no name yet|function/
+    );
+  });
 });
