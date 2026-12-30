@@ -6,13 +6,15 @@
  * Real components and React Query; the network boundary is stubbed with MSW.
  */
 
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { trainOffer } from '@/hooks/useTrainingCooldown';
 import { server } from '@/test/msw/server';
-import { MemoryRouter } from '@/test/utils';
+import { MemoryRouter, useLocation } from '@/test/utils';
 import HorseActionBar from '../HorseActionBar';
+import HorseTrainerPanel from '../HorseTrainerPanel';
 import OverviewTab from '../OverviewTab';
 import TrainingTab from '../TrainingTab';
 import type { Horse } from '../HorseDetailPageTypes';
@@ -68,13 +70,21 @@ function stubReads({
 const cooldownUntil = (nextEligibleDate: string) => () =>
   ok([{ discipline: 'Dressage', nextEligibleDate }]);
 
+const Where = () => {
+  const { pathname, search } = useLocation();
+  return <p data-testid="where">{pathname + search}</p>;
+};
+
 function renderWith(ui: React.ReactElement) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   const view = render(
     <MemoryRouter>
-      <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        {ui}
+        <Where />
+      </QueryClientProvider>
     </MemoryRouter>
   );
   return { ...view, queryClient };
@@ -184,12 +194,151 @@ describe('A horse of 21 or older is offered no training', () => {
     expect(within(line).queryByRole('link')).not.toBeInTheDocument();
   });
 
-  it.each([2, 20])('at age %i Care Team still offers Assign Trainer', async (age) => {
+  // Owner ruling Q-DESK-864 A (Equoria-bopjj): foals under 3 do not work with
+  // a trainer; old contract (Equoria-iuh05) offered Assign Trainer at age 2.
+  it.each([3, 20])('at age %i Care Team still offers Assign Trainer', async (age) => {
     stubReads({ trainer: false });
     renderWith(<OverviewTab horse={horseWith({ age })} onAssignRider={() => {}} />);
 
     const line = screen.getByTestId('care-team-trainer');
     expect(await within(line).findByRole('link', { name: 'Assign Trainer' })).toBeInTheDocument();
+  });
+});
+
+describe('A foal under 3 is offered no training or trainer (Q-DESK-864 A, Equoria-bopjj)', () => {
+  it.each([
+    [0, true, null],
+    [0, false, null],
+    [2, true, null],
+    [2, false, nextTraining],
+  ])(
+    'trainOffer returns tooYoung at age %i before checking trainer (%s)',
+    (age, needsTrainer, cooldown) => {
+      expect(trainOffer({ age, needsTrainer, cooldown })).toBe('tooYoung');
+    }
+  );
+
+  it.each([
+    [3, true, null, 'assignTrainer'],
+    [3, false, null, 'train'],
+    [20, false, null, 'train'],
+    [21, true, null, 'none'],
+    [21, false, null, 'none'],
+    [undefined, true, null, 'assignTrainer'],
+    [undefined, false, null, 'train'],
+    [null, false, nextTraining, 'wait'],
+  ] as const)(
+    'trainOffer keeps existing behavior at age %s (needsTrainer=%s)',
+    (age, needsTrainer, cooldown, expected) => {
+      expect(trainOffer({ age, needsTrainer, cooldown })).toBe(expected);
+    }
+  );
+
+  it.each([
+    [0, true],
+    [0, false],
+    [2, true],
+    [2, false],
+  ])(
+    'Quick Actions at age %i (trainer=%s) hides Train/Assign Trainer, shows the age note, and sends Show to Conformation',
+    async (age, trainer) => {
+      stubReads({ trainer });
+      const { queryClient } = renderWith(bar(horseWith({ age })));
+      await settled(queryClient);
+
+      expect(screen.queryByTestId('action-train')).not.toBeInTheDocument();
+      const actionBar = screen.getByTestId('horse-action-bar');
+      expect(actionBar).not.toHaveTextContent(/Assign Trainer|250/);
+      expect(actionBar).toHaveTextContent('Trains and enters ridden shows from age 3.');
+
+      const show = screen.getByTestId('action-enter-competition');
+      expect(show).toBeInTheDocument();
+      fireEvent.click(show);
+      expect(screen.getByTestId('where')).toHaveTextContent(
+        '/competitions?horseId=1&tab=conformation'
+      );
+    }
+  );
+
+  it.each([
+    [3, true, /Train Horse\s*250/],
+    [3, false, /^Assign Trainer$/],
+    [20, true, /Train Horse\s*250/],
+    [undefined, true, /Train Horse\s*250/],
+    [undefined, false, /^Assign Trainer$/],
+    [null, true, /Train Horse\s*250/],
+  ] as const)(
+    'Quick Actions at age %s (trainer=%s) keeps Train offer and plain Show link',
+    async (age, trainer, expectedLabel) => {
+      stubReads({ trainer });
+      const { queryClient } = renderWith(bar(horseWith({ age: age as unknown as number })));
+      await settled(queryClient);
+
+      expect(screen.getByTestId('action-train')).toHaveTextContent(expectedLabel);
+      expect(screen.getByTestId('horse-action-bar')).not.toHaveTextContent(
+        'Trains and enters ridden shows from age 3.'
+      );
+      fireEvent.click(screen.getByTestId('action-enter-competition'));
+      expect(screen.getByTestId('where')).toHaveTextContent('/competitions?horseId=1');
+      expect(screen.getByTestId('where').textContent).not.toContain('tab=conformation');
+    }
+  );
+
+  it('Quick Actions at 21 shows no too-young note and keeps plain Show link', async () => {
+    stubReads({ trainer: false });
+    const { queryClient } = renderWith(bar(horseWith({ age: 21 })));
+    await settled(queryClient);
+
+    expect(screen.queryByTestId('action-train')).not.toBeInTheDocument();
+    expect(screen.getByTestId('horse-action-bar')).not.toHaveTextContent(
+      'Trains and enters ridden shows from age 3.'
+    );
+    fireEvent.click(screen.getByTestId('action-enter-competition'));
+    expect(screen.getByTestId('where')).toHaveTextContent('/competitions?horseId=1');
+    expect(screen.getByTestId('where').textContent).not.toContain('tab=conformation');
+  });
+
+  it.each([0, 2])('at age %i Care Team has no Assign Trainer link', async (age) => {
+    stubReads({ trainer: false });
+    renderWith(<OverviewTab horse={horseWith({ age })} onAssignRider={() => {}} />);
+
+    const line = screen.getByTestId('care-team-trainer');
+    await waitFor(() => expect(line).toHaveTextContent('No trainer assigned.'));
+    expect(within(line).queryByRole('link', { name: 'Assign Trainer' })).not.toBeInTheDocument();
+  });
+
+  it.each([0, 2])('at age %i HorseTrainerPanel has no Assign Trainer link', async (age) => {
+    stubReads({ trainer: false });
+    renderWith(<HorseTrainerPanel horseId={horseId} age={age} />);
+
+    const panel = screen.getByTestId('horse-trainer-panel');
+    await waitFor(() => expect(panel).toHaveTextContent('No trainer assigned.'));
+    expect(within(panel).queryByRole('link', { name: 'Assign Trainer' })).not.toBeInTheDocument();
+  });
+
+  it.each([3, 20, undefined])(
+    'at age %s HorseTrainerPanel still offers Assign Trainer',
+    async (age) => {
+      stubReads({ trainer: false });
+      renderWith(<HorseTrainerPanel horseId={horseId} age={age} />);
+
+      const panel = screen.getByTestId('horse-trainer-panel');
+      expect(await within(panel).findByRole('link', { name: 'Assign Trainer' })).toHaveAttribute(
+        'href',
+        `/trainers?horseId=${horseId}`
+      );
+    }
+  );
+
+  it.each([0, 2])('at age %i TrainingTab has no Assign Trainer link', async (age) => {
+    stubReads({ trainer: false });
+    renderWith(<TrainingTab horse={horseWith({ age })} />);
+
+    await screen.findByText(/No trainer assigned\./);
+    expect(await screen.findByTestId('training-status-ineligible')).toHaveTextContent(
+      'Horse must be at least 3 years old to train'
+    );
+    expect(screen.queryAllByRole('link', { name: 'Assign Trainer' })).toHaveLength(0);
   });
 });
 

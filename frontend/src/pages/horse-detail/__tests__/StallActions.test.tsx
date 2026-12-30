@@ -180,7 +180,51 @@ describe('StallActions: the five buttons and three tags', () => {
     await renderActions({ age: 21, inFoalSinceDate: '2026-12-20T00:00:00Z' });
     expect(screen.queryByTestId('action-train')).not.toBeInTheDocument();
     expect(screen.getByTestId('horse-action-bar')).not.toHaveTextContent(/Train|1,250/);
+    expect(notes()).not.toHaveTextContent('Trains and enters ridden shows from age 3.');
+    press('action-enter-competition');
+    expect(screen.getByTestId('where')).toHaveTextContent('/competitions?horseId=7');
+    expect(screen.getByTestId('where').textContent).not.toContain('tab=conformation');
   });
+
+  it.each([
+    [0, 1250],
+    [0, 0],
+    [2, 1250],
+    [2, 0],
+  ])(
+    'at age %i (trainer fee %i) hides Train/Assign Trainer, notes age 3, and sends Show to Conformation',
+    async (age, fee) => {
+      stubTraining({ fee });
+      await renderActions({ age });
+      expect(screen.queryByTestId('action-train')).not.toBeInTheDocument();
+      expect(screen.getByTestId('horse-action-bar')).not.toHaveTextContent(/Assign Trainer|1,250/);
+      const note = within(notes()).getByText('Trains and enters ridden shows from age 3.');
+      expect(note).not.toHaveAttribute('aria-hidden', 'true');
+      press('action-enter-competition');
+      expect(screen.getByTestId('where')).toHaveTextContent(
+        '/competitions?horseId=7&tab=conformation'
+      );
+    }
+  );
+
+  it.each([
+    [3, 1250, 'Train Horse 1,250 EQ'],
+    [3, 0, 'Assign Trainer'],
+    [20, 1250, 'Train Horse 1,250 EQ'],
+    [undefined, 1250, 'Train Horse 1,250 EQ'],
+    [undefined, 0, 'Assign Trainer'],
+  ] as const)(
+    'at age %s (trainer fee %i) keeps Train offer (%s) and plain Show link',
+    async (age, fee, accessibleName) => {
+      stubTraining({ fee });
+      await renderActions({ age: age as unknown as number });
+      expect(screen.getByTestId('action-train')).toHaveAccessibleName(accessibleName);
+      expect(notes()).not.toHaveTextContent('Trains and enters ridden shows from age 3.');
+      press('action-enter-competition');
+      expect(screen.getByTestId('where')).toHaveTextContent('/competitions?horseId=7');
+      expect(screen.getByTestId('where').textContent).not.toContain('tab=conformation');
+    }
+  );
 
   it('Feed feeds her, and Delist takes her off the market and reads her again', async () => {
     const calls: string[] = [];

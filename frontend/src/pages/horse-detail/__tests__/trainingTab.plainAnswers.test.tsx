@@ -139,7 +139,11 @@ describe('A refusal is said once', () => {
   });
 
   it.each([
-    [2, 'Horse must be at least 3 years old to train', 1],
+    // Owner ruling Q-DESK-864 A (Equoria-bopjj): foals under 3 do not work with
+    // a trainer, so TrainingTab and HorseTrainerPanel offer no Assign Trainer link.
+    // Old contract (Equoria-wco76 / Equoria-iuh05) offered 1 link at age 2.
+    [0, 'Horse must be at least 3 years old to train', 0],
+    [2, 'Horse must be at least 3 years old to train', 0],
     // Equoria-iuh05: a horse that can never train is offered no trainer.
     [21, 'Horse is too old to train', 0],
   ])('at age %i with no trainer, the age is said once', async (age, reason, offers) => {
