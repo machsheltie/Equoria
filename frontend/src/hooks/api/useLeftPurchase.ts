@@ -154,7 +154,8 @@ export function useSaleGone(horseId: number, visit: VisitRead): string | undefin
         if (status === 'pending') setRefused(undefined);
         else if (status === 'error' && isRefusal(error)) {
           if (error.statusCode === 401 || error.statusCode === 429) return;
-          // The buy hook has just asked for the horse again, which drops a read on its way.
+          // The buy hook has just dropped the reads under way, so a success newer than this
+          // one was asked after the refusal.
           const readAt = client.getQueryState(studKeys.visit(horseId))?.dataUpdatedAt;
           setRefused({ horseId, error, readAt });
         }

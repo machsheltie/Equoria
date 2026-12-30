@@ -8,6 +8,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } 
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
+import { watchReadsAskedFromNow } from '@/hooks/api/useHorseShortlist';
 import { isBuying } from '@/hooks/api/useLeftPurchase';
 import { useBuyAtShownPrice, useReadHorseNow } from '@/hooks/api/useMarketplace';
 import { useFreshPress } from '@/hooks/useFreshPress';
@@ -62,12 +63,20 @@ function HorseInRing({
   const [isBought, setIsBought] = useState(false);
   const [refused, setRefused] = useState<'sale' | 'stud'>();
   // After a refusal the horse is not what the catalog showed: what it is now, until the
-  // catalog itself says something new.
+  // catalog itself says something new, or is asked again and answers with this horse.
   const [newer, setNewer] = useState<{
     from: MarketplaceSearchHorse;
     now: MarketplaceSearchHorse;
   }>();
   const horse = newer && saysTheSame(newer.from, listed) ? newer.now : listed;
+  // A horse listed again as before is read as the very row it was, so no difference shows it.
+  useEffect(() => {
+    if (!newer) return undefined;
+    return watchReadsAskedFromNow(client, (rows) => {
+      const now = rows.find(({ id }) => id === listed.id);
+      if (now) setNewer((was) => was && { ...was, now });
+    });
+  }, [client, listed.id, newer]);
   const { color, sale, stud } = horse;
   const showNow = (now: MarketplaceSearchHorse) => setNewer({ from: listed, now });
   const { mutate: readNow, isPending: isReading } = useReadHorseNow((now) =>

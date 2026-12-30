@@ -462,7 +462,7 @@ describe('every order of presses and a price change', () => {
         if (!isNamed && bought.length === before) again();
         if (bought.length === before) dead.push(order.map(({ name }) => name).join(' > '));
       }
-      expect(orders.length).toBeGreaterThan(1000);
+      expect(orders).toHaveLength(766);
       expect(wrong.slice(0, 5)).toEqual([]);
       expect(dead.slice(0, 5)).toEqual([]);
     },

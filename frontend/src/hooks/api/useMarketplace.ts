@@ -20,6 +20,7 @@ import {
   useQuery,
   useMutation,
   useQueryClient,
+  type QueryClient,
 } from '@tanstack/react-query';
 import {
   horseMarketplaceApi,
@@ -163,6 +164,19 @@ interface HorsePurchase {
   color: string | null;
 }
 
+/**
+ * Drops the reads of the catalog and of this horse that are under way. An invalidation alone
+ * lets a first read land, with the horse as it was before the refusal. What succeeds from
+ * now on was asked after it.
+ */
+function dropReadsUnderWay(qc: QueryClient, horseId: number) {
+  void qc.cancelQueries({ queryKey: ['marketplace'] });
+  void qc.cancelQueries({
+    queryKey: ['horses', horseId],
+    predicate: (query) => !isNotHersRead(query),
+  });
+}
+
 export function useBuyHorse() {
   const qc = useQueryClient();
   return useMutation({
@@ -186,6 +200,8 @@ export function useBuyHorse() {
     onError: (err: Error, { horseId }) => {
       const error = err as unknown as ApiError;
       if (!isRefusal(error) || error.statusCode === 401 || error.statusCode === 429) return;
+      // Dropped first: the reads asked again below are then the only ones that can land.
+      dropReadsUnderWay(qc, horseId);
       qc.invalidateQueries({ queryKey: ['marketplace'] });
       qc.invalidateQueries({ queryKey: ['horses'], predicate: (query) => !isNotHersRead(query) });
       // A horse that is the player's by now is shown by her own read of it, so that one is read.
