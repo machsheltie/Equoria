@@ -89,10 +89,18 @@ export async function buyHorse(req, res) {
             throw Object.assign(new Error('Horse not found'), { statusCode: 404 });
           }
           if (!horseSnapshot.forSale) {
-            throw Object.assign(new Error('Horse is not for sale'), { statusCode: 400 });
+            // Equoria-aqxv4.6: the new owner presses again when the answer to the purchase was
+            // lost, and must hear that the horse is theirs.
+            throw Object.assign(new Error('Horse is not for sale'), {
+              statusCode: 400,
+              refusalCode: horseSnapshot.userId === buyerId ? 'alreadyYours' : 'notForSale',
+            });
           }
           if (horseSnapshot.userId === buyerId) {
-            throw Object.assign(new Error('You already own this horse'), { statusCode: 400 });
+            throw Object.assign(new Error('You already own this horse'), {
+              statusCode: 400,
+              refusalCode: 'alreadyYours',
+            });
           }
 
           const salePrice = horseSnapshot.salePrice;
@@ -155,7 +163,10 @@ export async function buyHorse(req, res) {
             });
           } catch (error) {
             if (error instanceof InsufficientFundsError) {
-              throw Object.assign(new Error('Insufficient funds'), { statusCode: 400 });
+              throw Object.assign(new Error('Insufficient funds'), {
+                statusCode: 400,
+                refusalCode: 'insufficientFunds',
+              });
             }
             if (error instanceof TransferPayeeNotFoundError) {
               throw Object.assign(new Error('Seller account is unavailable'), { statusCode: 409 });

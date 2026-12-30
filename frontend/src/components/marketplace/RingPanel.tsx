@@ -4,16 +4,21 @@
  * page and no receipt (owner ruling 2026-10-26). A refusal is said under the button, which
  * keeps the keyboard and then shows the price the horse has now.
  */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router';
-import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
-import { useBuyAtShownPrice, useReadListingAgain } from '@/hooks/api/useMarketplace';
+import { isBuying } from '@/hooks/api/useLeftPurchase';
+import { useBuyAtShownPrice, useReadHorseNow } from '@/hooks/api/useMarketplace';
+import { useFreshPress } from '@/hooks/useFreshPress';
 import { humanizeTraitKey } from '@/hooks/useHorseTraits';
-import type { MarketplaceSearchHorse } from '@/lib/api-client';
+import type { ApiError, MarketplaceSearchHorse } from '@/lib/api-client';
 import { getHorseStallImage } from '@/lib/horseStallImage';
 import { actionMessageFor, buyHorseRefused, buyHorseRefusalCodes } from '@/lib/http/actionMessage';
+import { isRefusal } from '@/lib/http/conflict';
 import { inEq } from '@/lib/utils/saleCatalogFilters';
+import { isKeyboardLost } from './SaleRecord';
+import { StarShape } from './StarShape';
 import { StudPairing } from './StudPairing';
 import './saleCatalog.css';
 import './ringPanel.css';
@@ -29,6 +34,13 @@ export interface RingPanelProps {
   nameAs?: 'h2' | 'h3';
 }
 
+/** Whether the catalog still says of this horse what it said then. */
+const saysTheSame = (then: MarketplaceSearchHorse, now: MarketplaceSearchHorse) =>
+  then.color === now.color &&
+  then.sale === now.sale &&
+  then.stud === now.stud &&
+  then.isOwnHorse === now.isOwnHorse;
+
 /** Another horse starts afresh: no refusal, price or mare list of the one before. */
 export function RingPanel(props: RingPanelProps) {
   return <HorseInRing key={props.horse.id} {...props} />;
@@ -43,28 +55,52 @@ function HorseInRing({
   nameAs: Name = 'h2',
 }: RingPanelProps) {
   const name = useRef<HTMLHeadingElement>(null);
+  const client = useQueryClient();
   const [isBought, setIsBought] = useState(false);
-  // The horse got another color after it was shown (Equoria-li9s4.5): what it is now, until
-  // the catalog itself says so.
-  const [repainted, setRepainted] = useState<{
-    from: string | null;
+  const [refused, setRefused] = useState<'sale' | 'stud'>();
+  // After a refusal the horse is not what the catalog showed: what it is now, until the
+  // catalog itself says something new.
+  const [newer, setNewer] = useState<{
+    from: MarketplaceSearchHorse;
     now: MarketplaceSearchHorse;
   }>();
-  const { mutate: readAgain } = useReadListingAgain((now) =>
-    setRepainted({ from: listed.color, now })
+  const horse = newer && saysTheSame(newer.from, listed) ? newer.now : listed;
+  const { color, sale, stud } = horse;
+  const showNow = (now: MarketplaceSearchHorse) => setNewer({ from: listed, now });
+  const { mutate: readNow, isPending: isReading } = useReadHorseNow((now) =>
+    showNow(now ?? { ...horse, sale: null, stud: null })
   );
-  const { color, imageUrl, sale } =
-    repainted && repainted.from === listed.color ? repainted.now : listed;
-  const horse = { ...listed, color, imageUrl, sale };
-  const { stud } = horse;
   const isOwn = isBought || horse.isOwnHorse === true;
   const age =
     horse.age === null ? 'Age unknown' : `${horse.age} ${horse.age === 1 ? 'year' : 'years'}`;
 
-  // The Buy button goes once the horse is bought.
+  const handleRefused = (what: 'sale' | 'stud', error: ApiError) => {
+    // No answer, or a fault: nothing is known about the horse.
+    if (!isRefusal(error) || error.statusCode === 401 || error.statusCode === 429) return;
+    // This refusal carries the new price, which the button shows already.
+    if (error.code === 'priceChanged') return;
+    setRefused(what);
+    // The code is enough to take the button away, also when the read below fails.
+    if (error.code === 'notForSale') showNow({ ...horse, sale: null });
+    if (error.code === 'alreadyYours') showNow({ ...horse, sale: null, isOwnHorse: true });
+    readNow(horse.id);
+    for (const queryKey of [['marketplace'], ['horses'], ['profile']]) {
+      void client.invalidateQueries({ queryKey });
+    }
+  };
+
+  // A button goes once the horse is bought, or is no longer for sale or at stud.
+  const offers = `${isOwn} ${Boolean(sale)} ${Boolean(stud)}`;
   useEffect(() => {
-    if (isBought && document.activeElement === document.body) name.current?.focus();
-  }, [isBought]);
+    if ((isBought || refused) && isKeyboardLost()) name.current?.focus();
+  }, [isBought, refused, offers]);
+
+  let wordsInstead: string | undefined;
+  if (refused === 'sale' && horse.isOwnHorse) wordsInstead = buyHorseRefusalCodes.alreadyYours;
+  else if (refused === 'sale' && !sale) wordsInstead = buyHorseRefusalCodes.notForSale;
+  else if (refused === 'stud' && !stud) {
+    wordsInstead = `${horse.name} is no longer standing at stud.`;
+  }
 
   return (
     <section className="ring-panel" aria-label="In the ring">
@@ -91,16 +127,28 @@ function HorseInRing({
           <BuyButton
             horse={horse}
             listedPrice={sale.price}
+            isReading={isReading}
             onBought={() => {
               setIsBought(true);
               onPurchased(horse.name);
             }}
-            onColorChanged={() => readAgain(horse.id)}
+            onRefused={(error) => handleRefused('sale', error)}
           />
         )}
-        {!isOwn && !sale && !stud && <p className="ring-panel__facts">Unlisted</p>}
-        {stud && !isBought && <StudPairing stallion={horse} terms={stud} />}
+        {!isOwn && !sale && !stud && !wordsInstead && <p className="ring-panel__facts">Unlisted</p>}
+        {stud && !isBought && (
+          <StudPairing
+            stallion={horse}
+            terms={stud}
+            onRefused={(error) => handleRefused('stud', error)}
+          />
+        )}
       </div>
+      {wordsInstead && !isBought && (
+        <p className="ring-panel__trouble" role="alert">
+          {wordsInstead}
+        </p>
+      )}
       <div className="ring-panel__links">
         <Link className="ring-panel__link" to={`/horses/${horse.id}`}>
           Horse details
@@ -111,7 +159,7 @@ function HorseInRing({
             className="ring-panel__link"
             onClick={() => onStar(horse, !isStarred)}
           >
-            <span aria-hidden="true">{isStarred ? '★' : '☆'}</span>{' '}
+            <StarShape className="ring-panel__star" isFilled={isStarred} />
             {isStarred ? 'Remove from shortlist' : 'Add to shortlist'}
           </button>
         )}
@@ -167,42 +215,37 @@ function Traits({ horse: { revealedTraits, traitLabels } }: OneHorse) {
   );
 }
 
-/**
- * Whether this horse is being bought now, wherever the press was made. A purchase is known by
- * what it says it saw: the buy hook, shared with the horse page, has no key of its own.
- */
-function isBuying(client: QueryClient, horseId: number): boolean {
-  return (
-    client.isMutating({
-      predicate: ({ state: { variables } }) =>
-        typeof variables === 'object' &&
-        variables !== null &&
-        'color' in variables &&
-        'price' in variables &&
-        'horseId' in variables &&
-        variables.horseId === horseId,
-    }) > 0
-  );
-}
-
 interface BuyButtonProps extends OneHorse {
   listedPrice: number;
+  /** After a refusal the horse is read again; nothing is bought until it is known what it is. */
+  isReading: boolean;
   onBought: () => void;
-  onColorChanged: () => void;
+  onRefused: (error: ApiError) => void;
 }
 
-function BuyButton({ horse, listedPrice, onBought, onColorChanged }: BuyButtonProps) {
+function BuyButton({ horse, listedPrice, isReading, onBought, onRefused }: BuyButtonProps) {
   const wordsId = useId();
   const client = useQueryClient();
   const { user } = useAuth();
   const buy = useBuyAtShownPrice(listedPrice);
   // An unknown balance is not an empty one: the server then judges.
   const cannotAfford = typeof user?.money === 'number' && user.money < buy.price;
+  const press = useFreshPress(`${buy.price} ${horse.color}`);
 
-  const handleBuy = () => {
+  // Each refusal is a new error. The hook tells its caller only of a changed color.
+  const error = buy.error as unknown as ApiError | null;
+  const tellRefused = useRef(onRefused);
+  useEffect(() => {
+    tellRefused.current = onRefused;
+  });
+  useEffect(() => {
+    if (error) tellRefused.current(error);
+  }, [error]);
+
+  const handleBuy = (event: MouseEvent) => {
     // Asked of the cache, not the last render: a second press can come before the redraw.
-    if (cannotAfford || isBuying(client, horse.id)) return;
-    buy.mutate({ horseId: horse.id, color: horse.color }, { onSuccess: onBought, onColorChanged });
+    if (!press.isFresh(event) || cannotAfford || isReading || isBuying(client, horse.id)) return;
+    buy.mutate({ horseId: horse.id, color: horse.color }, { onSuccess: onBought });
   };
 
   return (
@@ -211,9 +254,10 @@ function BuyButton({ horse, listedPrice, onBought, onColorChanged }: BuyButtonPr
       <button
         type="button"
         className="ring-panel__button ring-panel__button--gilt"
-        aria-disabled={cannotAfford || buy.isPending || undefined}
+        aria-disabled={cannotAfford || buy.isPending || isReading || undefined}
         aria-busy={buy.isPending || undefined}
         aria-describedby={wordsId}
+        {...press.watch}
         onClick={handleBuy}
       >
         Buy for {inEq(buy.price)}
@@ -224,7 +268,7 @@ function BuyButton({ horse, listedPrice, onBought, onColorChanged }: BuyButtonPr
             {actionMessageFor(buy.error, buyHorseRefused, buyHorseRefusalCodes)}
           </p>
         )}
-        {cannotAfford && !buy.isPending && (
+        {cannotAfford && !buy.isPending && error?.code !== 'insufficientFunds' && (
           <p className="ring-panel__small">You do not have enough EQ to buy this horse.</p>
         )}
       </div>

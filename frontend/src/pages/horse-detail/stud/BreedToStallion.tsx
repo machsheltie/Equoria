@@ -23,6 +23,7 @@ import {
   type BreedingKind,
   type BreedToStallionVars,
 } from '@/hooks/api/useStuds';
+import type { ApiError } from '@/lib/api-client';
 import { toBreedingHorses } from '@/lib/api/breedingHorse';
 import { userMessageFor } from '@/lib/http/userMessage';
 import SlateLoading from './SlateLoading';
@@ -38,9 +39,14 @@ export interface BreedToStallionProps {
   ownerName?: string | null;
   /** Shorter words for the button, where the stallion is named beside it. They name the fee too. */
   label?: string;
+  /** A page that shows more of the stallion reads him again. */
+  onRefused?: (error: ApiError) => void;
   /** The button's look away from the horse page. */
   buttonClass?: string;
 }
+
+/** A choice this soon after a key came from the key itself: the list was shut. */
+const keyChoiceMs = 100;
 
 const MarePicker: React.FC<{
   selectId: string;
@@ -48,9 +54,14 @@ const MarePicker: React.FC<{
   stallion: BreedToStallionProps['stallion'];
   value: string;
   disabled: boolean;
+  /** After a refusal a key only looks: it chooses no mare until Enter. */
+  keysOnlyLook: boolean;
   onChoose: (damId: number) => void;
-}> = ({ selectId, selectRef, stallion, value, disabled, onChoose }) => {
+}> = ({ selectId, selectRef, stallion, value, disabled, keysOnlyLook, onChoose }) => {
   const horses = useHorses();
+  const lastKey = useRef(-Infinity);
+  const [lookedAt, setLookedAt] = useState('');
+  const isLooking = keysOnlyLook && lookedAt !== '';
   if (horses.isPending) return <SlateLoading label="Fetching your mares" />;
   if (horses.isError) {
     return (
@@ -79,10 +90,26 @@ const MarePicker: React.FC<{
         ref={selectRef}
         id={selectId}
         className="horse-page-field"
-        value={value}
+        value={isLooking ? lookedAt : value}
         disabled={disabled}
-        onChange={(event) => {
-          if (event.target.value) onChoose(Number(event.target.value));
+        // In a shut list on Windows each arrow press is a new choice at once. The keyboard comes
+        // back to the list after a refusal, so the next arrow would send another booking.
+        onKeyDown={(event) => {
+          const opensList = event.altKey || event.key === 'Enter' || event.key === ' ';
+          lastKey.current = opensList ? -Infinity : performance.now();
+          if (event.key !== 'Enter' || !isLooking) return;
+          event.preventDefault();
+          if (event.repeat) return;
+          setLookedAt('');
+          onChoose(Number(lookedAt));
+        }}
+        onChange={({ target }) => {
+          if (keysOnlyLook && performance.now() - lastKey.current < keyChoiceMs) {
+            setLookedAt(target.value);
+            return;
+          }
+          setLookedAt('');
+          if (target.value) onChoose(Number(target.value));
         }}
       >
         <option value="">Select a mare…</option>
@@ -94,6 +121,12 @@ const MarePicker: React.FC<{
           </option>
         ))}
       </select>
+      {isLooking && !disabled && (
+        <p className="horse-page-quiet tack-room__words" role="status">
+          Press Enter to choose{' '}
+          {choices.find(({ mare }) => String(mare.id) === lookedAt)?.mare.name}.
+        </p>
+      )}
     </>
   );
 };
@@ -104,6 +137,7 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
   fee,
   ownerName,
   label,
+  onRefused,
   buttonClass = 'horse-page-button horse-page-button--primary',
 }) => {
   const selectId = useId();
@@ -152,6 +186,7 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
           setOpen(false);
           setChosen('');
         },
+        onError: onRefused,
       }
     );
   };
@@ -189,6 +224,7 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
             stallion={stallion}
             value={chosen}
             disabled={breed.isPending}
+            keysOnlyLook={breed.isError}
             onChoose={choose}
           />
           {breed.isPending && (
@@ -198,7 +234,7 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
           )}
           {breed.isError && (
             <div className="tack-room__refusal">
-              <InlineError message={breedingRefusal(breed.error, stallion.name)} />
+              <InlineError message={breedingRefusal(breed.error, stallion.name, kind)} />
             </div>
           )}
         </div>

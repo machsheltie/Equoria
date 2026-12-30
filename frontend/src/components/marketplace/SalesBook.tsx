@@ -9,7 +9,7 @@ import { formatDate } from '@/lib/formatDate';
 import { noAnswer } from '@/lib/http/answerInTime';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { inEq } from '@/lib/utils/saleCatalogFilters';
-import { RecordsTrouble, SaleRecord } from './SaleRecord';
+import { isKeyboardLost, RecordsTrouble, SaleRecord } from './SaleRecord';
 
 /** "Dec 28", and "Dec 28, 2025" for another year. */
 function dayOf(soldAt: string): string {
@@ -29,6 +29,7 @@ export function SalesBook() {
   const history = useSaleHistory();
   const { data: sales, error, isFetchingNextPage: isReadingOlder } = history;
   const list = useRef<HTMLUListElement>(null);
+  const none = useRef<HTMLParagraphElement>(null);
   const older = useRef<HTMLButtonElement>(null);
   /** Where the first sale the button brings will stand. */
   const newAt = useRef<number>(undefined);
@@ -45,6 +46,12 @@ export function SalesBook() {
     if (held !== document.body && held !== older.current) return;
     list.current?.querySelectorAll<HTMLElement>('.sale-record')[at]?.focus();
   }, [shown]);
+
+  // Try again leaves when the sales are read, and the keyboard's place with it.
+  const isRead = sales !== undefined;
+  useEffect(() => {
+    if (isRead && isKeyboardLost()) (list.current ?? none.current)?.focus();
+  }, [isRead]);
 
   const showOlder = () => {
     if (isReadingOlder) return;
@@ -64,11 +71,15 @@ export function SalesBook() {
     );
   }
   if (sales.length === 0) {
-    return <p className="sale-records__none">You have not bought or sold a horse yet.</p>;
+    return (
+      <p ref={none} className="sale-records__none" tabIndex={-1}>
+        You have not bought or sold a horse yet.
+      </p>
+    );
   }
   return (
     <>
-      <ul ref={list} className="sale-records__list" aria-label="Sales and purchases">
+      <ul ref={list} className="sale-records__list" aria-label="Sales and purchases" tabIndex={-1}>
         {sales.map((sale) => (
           <SaleRecord
             key={sale.id}

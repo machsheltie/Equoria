@@ -201,6 +201,19 @@ export function useReadListingAgain(onRead: (_horse: MarketplaceSearchHorse) => 
 }
 
 /**
+ * Reads one horse as it is now, for sale or not: after a refusal the ring shows what is true
+ * (Equoria-aqxv4.6). Undefined when there is no such horse any more.
+ */
+export function useReadHorseNow(onRead: (_now: MarketplaceSearchHorse | undefined) => void) {
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: (horseId: number) =>
+      horseMarketplaceApi.search({ forSale: false, atStud: false, horseId }),
+    onSuccess: ({ horses: [now] }) => onRead(now),
+  });
+}
+
+/**
  * Buy a horse at the price on its button. When the seller has changed the
  * price, the refusal carries the new one and the button shows it; the next
  * click buys at that price. No confirm page (owner ruling 2026-10-26).

@@ -1,11 +1,11 @@
 /** My listings: the player's horses for sale and at stud, 30 a page (Equoria-aqxv4.6). */
 import { useEffect, useRef, useState } from 'react';
-import { useSaleListings } from '@/hooks/api/useSaleListings';
+import { useReadListingsAgain, useSaleListings } from '@/hooks/api/useSaleListings';
 import type { SaleListing } from '@/lib/api-client';
 import { inEq } from '@/lib/utils/saleCatalogFilters';
 import { CatalogPages } from './CatalogPages';
 import { EditListing } from './EditListing';
-import { RecordsTrouble, SaleRecord } from './SaleRecord';
+import { isKeyboardLost, RecordsTrouble, SaleRecord } from './SaleRecord';
 
 const factsOf = ({ breed, age, sex }: SaleListing) =>
   `${breed} · ${age === null ? 'Age unknown' : `${age} yr`} · ${sex}`;
@@ -15,7 +15,8 @@ export function MyListings() {
   const [editing, setEditing] = useState<SaleListing>();
   const list = useRef<HTMLUListElement>(null);
   const none = useRef<HTMLParagraphElement>(null);
-  const { data, isError, error, failureReason, isPlaceholderData, refetch } = useSaleListings(page);
+  const { data, isError, error, failureReason, isPlaceholderData } = useSaleListings(page);
+  const readAgain = useReadListingsAgain(page);
   const lastPage = Math.max(1, data?.pagination.totalPages ?? 1);
   const hasOwnPage = data !== undefined && !isPlaceholderData;
   const isPastEnd = hasOwnPage && page > lastPage;
@@ -27,12 +28,12 @@ export function MyListings() {
 
   // A line leaves with its listing, and the keyboard's place with it.
   useEffect(() => {
-    if (data && document.activeElement === document.body) (list.current ?? none.current)?.focus();
+    if (data && isKeyboardLost()) (list.current ?? none.current)?.focus();
   }, [data]);
 
   const trouble = isError ? error : hasOwnPage ? null : failureReason;
   const troubleWords = trouble ? (
-    <RecordsTrouble error={trouble} onRetry={() => void refetch()} />
+    <RecordsTrouble error={trouble} onRetry={() => void readAgain()} />
   ) : null;
   if (trouble && !hasOwnPage) return troubleWords;
   if (!data || isPastEnd) return <p role="status">Reading your listings…</p>;

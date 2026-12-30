@@ -4,7 +4,7 @@
  * is the one click. The player's own stallion is free and keeps the horse page's words.
  */
 import BreedToStallion from '@/pages/horse-detail/stud/BreedToStallion';
-import type { MarketplaceSearchHorse } from '@/lib/api-client';
+import type { ApiError, MarketplaceSearchHorse } from '@/lib/api-client';
 import { inEq } from '@/lib/utils/saleCatalogFilters';
 import '@/styles/horsePage.css';
 import '@/styles/horseTackRoom.css';
@@ -14,9 +14,10 @@ import './ringPanel.css';
 interface StudPairingProps {
   stallion: MarketplaceSearchHorse;
   terms: NonNullable<MarketplaceSearchHorse['stud']>;
+  onRefused: (error: ApiError) => void;
 }
 
-export function StudPairing({ stallion, terms: { mode, fee } }: StudPairingProps) {
+export function StudPairing({ stallion, terms: { mode, fee }, onRefused }: StudPairingProps) {
   const { id, name, breed, owner, isOwnHorse } = stallion;
   return (
     <BreedToStallion
@@ -24,6 +25,7 @@ export function StudPairing({ stallion, terms: { mode, fee } }: StudPairingProps
       kind={isOwnHorse ? 'own' : mode}
       fee={fee}
       ownerName={owner.username}
+      onRefused={onRefused}
       buttonClass="ring-panel__button"
       label={isOwnHorse ? undefined : `${mode === 'private' ? 'Request' : 'Breed'} · ${inEq(fee)}`}
     />
