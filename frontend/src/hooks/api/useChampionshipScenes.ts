@@ -22,26 +22,22 @@ const countProfileAnswers = (queryClient: QueryClient) =>
   queryClient.getQueryState(['profile'])?.dataUpdateCount;
 
 /**
- * Whether the profile says that a scene waits, in an answer that came after the list was asked
- * for. A win can settle between the two questions, so such a list cannot say that none waits,
- * however late its own answer comes: ask again.
+ * Whether the profile has answered since this list was asked for. A horse in the list may then
+ * have been seen in another tab, and a win may have settled that is not in it, however late the
+ * list itself came: it must be asked for again before anything in it is shown. Only when the
+ * list is empty and the profile says that nothing waits do both say the same.
  */
-function mayMissAWin(
-  queryClient: QueryClient,
-  userId: string | undefined,
-  { profileAnswers }: Scenes
-) {
+function isOvertaken(queryClient: QueryClient, userId: string | undefined, list: Scenes) {
   const user = queryClient.getQueryData<{ user: User }>(['profile'])?.user;
-  return (
-    user?.id === userId &&
-    user?.championshipSceneWaiting === true &&
-    countProfileAnswers(queryClient) !== profileAnswers
-  );
+  // Just signed in the profile does not say yet, and its answer has the list looked at again.
+  if (user?.id !== userId || user?.championshipSceneWaiting === undefined) return false;
+  if (countProfileAnswers(queryClient) === list.profileAnswers) return false;
+  return user.championshipSceneWaiting || list.scenes.length > 0;
 }
 
 /**
  * The list is empty now, so the kept profile must not go on saying that a scene waits: the next
- * win is noticed by its answer turning from no to yes. Not for a list that mayMissAWin.
+ * win is noticed by its answer turning from no to yes. Not for a list that isOvertaken.
  */
 function noteNoneWaiting(queryClient: QueryClient, userId: string | undefined) {
   const profile = queryClient.getQueryState<{ user: User }>(['profile']);
@@ -69,13 +65,16 @@ export function useChampionshipScenes(user: User | null, enabled: boolean) {
   const isOn = enabled && waiting !== undefined;
   const query = useQuery<Scenes, ApiError>({
     queryKey: scenesKey(userId),
-    queryFn: async () => {
+    queryFn: async (read) => {
+      // Asks again only after a profile answer that came during the last ask, and nothing here
+      // has the profile read, so this ends with the first list that no answer overtakes.
       for (;;) {
         const profileAnswers = countProfileAnswers(queryClient);
         const list = { ...(await championshipScenesApi.get()), profileAnswers };
-        if (list.scenes.length > 0) return list;
-        if (mayMissAWin(queryClient, userId, list)) continue;
-        noteNoneWaiting(queryClient, userId);
+        // Stopped by a save or by the end of the sign-in: nobody takes this list any more.
+        if (read.signal.aborted) return list;
+        if (isOvertaken(queryClient, userId, list)) continue;
+        if (list.scenes.length === 0) noteNoneWaiting(queryClient, userId);
         return list;
       }
     },
@@ -85,13 +84,13 @@ export function useChampionshipScenes(user: User | null, enabled: boolean) {
     refetchOnWindowFocus: 'always',
   });
 
-  // The profile turned to yes while the player is on a page. When the query above is asking
-  // already, this joins it. A list asked for after that yes, and here by now, is not asked again.
+  // The profile turned to yes or to no while the player is on a page. When the query above is
+  // asking already, this joins it. A list asked for after that answer is not asked for again.
   const { refetch } = query;
   useEffect(() => {
-    if (!isOn || !waiting) return;
+    if (!isOn) return;
     const list = queryClient.getQueryData<Scenes>(scenesKey(userId));
-    if (list && !mayMissAWin(queryClient, userId, list)) return;
+    if (list ? !isOvertaken(queryClient, userId, list) : !waiting) return;
     void refetch({ cancelRefetch: false });
   }, [isOn, waiting, refetch, queryClient, userId]);
   return query;
@@ -110,15 +109,18 @@ export function useMarkChampionshipSceneSeen(userId: string | undefined) {
       // another win, so a read that is stopped here is asked again.
       const wasAsking = (queryClient.getQueryState(queryKey)?.fetchStatus ?? 'idle') !== 'idle';
       await queryClient.cancelQueries({ queryKey });
-      queryClient.setQueryData<Scenes>(
-        queryKey,
-        (now) => now && { ...now, scenes: now.scenes.filter((scene) => scene.horseId !== horseId) }
-      );
       const now = queryClient.getQueryData<Scenes>(queryKey);
-      const isEmpty = now?.scenes.length === 0;
-      if (wasAsking || (isEmpty && mayMissAWin(queryClient, userId, now))) {
+      const rest = now && {
+        ...now,
+        scenes: now.scenes.filter((scene) => scene.horseId !== horseId),
+      };
+      // The next horse of a list that is asked for again may have been seen in another tab: it
+      // is shown once the new list names it.
+      const askAgain = wasAsking || (rest && isOvertaken(queryClient, userId, rest));
+      queryClient.setQueryData<Scenes>(queryKey, rest && askAgain ? { ...rest, scenes: [] } : rest);
+      if (askAgain) {
         void queryClient.invalidateQueries({ queryKey });
-      } else if (isEmpty) {
+      } else if (rest?.scenes.length === 0) {
         noteNoneWaiting(queryClient, userId);
       }
     },
