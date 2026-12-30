@@ -44,6 +44,7 @@ import { runSeasonalThemeParades } from '../services/jobs/seasonalThemeParadesJo
 import { runRiderPoolFill } from '../services/jobs/riderPoolFillJob.mjs';
 import { runMonthlyPresidentVotes } from '../services/jobs/monthlyPresidentVotesJob.mjs';
 import { runMembershipTokens } from '../services/jobs/membershipTokensJob.mjs';
+import { runRiderHallOfFame } from '../services/jobs/riderHallOfFameJob.mjs';
 import { runFoalingJobScheduled } from '../services/jobs/foalingJob.mjs';
 import { runRiderTrainerRetirement } from '../services/jobs/riderTrainerRetirementJob.mjs';
 import cronJobService from '../services/cronJobs.mjs';
@@ -181,6 +182,14 @@ const expectedJobs = [
     lockKey: 'cronJobService:membershipTokens',
     staleAfterMs: 30 * 60 * 60 * 1000,
   },
+  // Equoria-75ypl.1 (Q-DESK-1275 A): the rider Hall of Fame's rider of each ended month, nightly
+  // 00:45 Eastern (a free minute; a missed night is made up the next), appended last.
+  {
+    jobName: 'riderHallOfFame',
+    schedule: '45 0 * * *',
+    lockKey: 'cronJobService:riderHallOfFame',
+    staleAfterMs: 30 * 60 * 60 * 1000,
+  },
 ];
 
 afterEach(() => {
@@ -271,6 +280,7 @@ describe('cron job registry structure (Equoria-fx4e7)', () => {
       prestigeRankCatchUp: runPrestigeRankCatchUp,
       breederStandings: runBreederStandings,
       membershipTokens: runMembershipTokens,
+      riderHallOfFame: runRiderHallOfFame,
     };
 
     for (const job of cronJobRegistry) {
