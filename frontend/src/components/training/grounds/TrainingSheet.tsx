@@ -4,18 +4,26 @@
  * own Train button with the trainer's fee; there is no confirm step and no receipt.
  *
  * The fee and the press are useTrainAtShownFee's. After a session the result line is written
- * from the sheet read again, never from the figures promised before the press.
+ * from the sheet read again, never from the figures promised before the press. The buttons
+ * wait while the sheet is being read again, and while that read has failed.
+ *
+ * Keyboard focus goes to the horse's name on a press, so the buttons going away cannot drop
+ * it, and a key still held reaches no button when they come back.
  */
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import Currency from '@/components/ui/Currency';
 import { ErrorState, SectionLoading } from '@/components/ui/state';
 import { useTrainingSheet } from '@/hooks/api/useTrainingGrounds';
 import { useTrainAtShownFee } from '@/hooks/api/useTrainAtShownFee';
+import { refreshWhoCanTrain } from '@/hooks/api/useTraining';
 import { useProfile } from '@/hooks/useAuth';
+import type { ApiError } from '@/lib/api-client';
 import type { TrainingSheetData } from '@/lib/api/trainingGrounds';
 import { actionMessageFor, trainRefused, trainRefusalCodes } from '@/lib/http/actionMessage';
+import { isRefusal } from '@/lib/http/conflict';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { HorseArch } from '@/pages/stable/horseArch';
 import { DisciplineLesson } from './DisciplineLesson';
@@ -35,12 +43,25 @@ interface TrainingSheetProps {
   onTrained?: (_trained: TrainedLine) => void;
   /** Phones show one side at a time: the way back to the list. */
   onBack?: () => void;
+  /**
+   * Set when the player picks a horse: keyboard focus goes to its name, at once or when it
+   * has been read. `onNameFocused` then says to clear it, so the next pick asks again.
+   */
+  focusName?: boolean;
+  onNameFocused?: () => void;
 }
 
 const standingIn = (sheet: TrainingSheetData, discipline: string) =>
   sheet.disciplines.find((entry) => entry.name === discipline)?.standing;
 
-function SheetOfHorse({ horseId, onTrained, onBack }: TrainingSheetProps) {
+function SheetOfHorse({
+  horseId,
+  onTrained,
+  onBack,
+  focusName,
+  onNameFocused,
+}: TrainingSheetProps) {
+  const queryClient = useQueryClient();
   const query = useTrainingSheet(horseId);
   const { train, isTraining, isTrainingNow, fee, feeOnly, trainer } = useTrainAtShownFee(horseId);
   const money = useProfile().data?.user?.money;
@@ -48,7 +69,21 @@ function SheetOfHorse({ horseId, onTrained, onBack }: TrainingSheetProps) {
   // A session sent from this sheet: no second one is offered, even if the re-read fails.
   const [justTrained, setJustTrained] = useState(false);
 
+  const nameRef = useRef<HTMLHeadingElement>(null);
+  const focusGiven = useRef(false);
   const data = query.data;
+  const hasName = data !== undefined;
+  useEffect(() => {
+    if (!focusName) {
+      focusGiven.current = false;
+      return;
+    }
+    if (!hasName || focusGiven.current) return;
+    focusGiven.current = true;
+    nameRef.current?.focus();
+    onNameFocused?.();
+  }, [focusName, hasName, onNameFocused]);
+
   if (!data) {
     return (
       <article className="tg-sheet" aria-label="Selected horse">
@@ -70,15 +105,21 @@ function SheetOfHorse({ horseId, onTrained, onBack }: TrainingSheetProps) {
   const ready = group === 'ready' && !justTrained;
   const short = ready && typeof money === 'number' && fee > money;
   const feeUnread = ready && fee <= 0 && !feeOnly && !trainer.isLoading;
+  // A sheet kept from before may no longer be true: no press until it has been read.
+  const outOfDate = query.isFetching || query.isError;
 
   const handlePress = async (discipline: string) => {
     if (isTrainingNow()) return;
     setRefusal(null);
+    nameRef.current?.focus();
     const before = standingIn(data, discipline);
     try {
       await train(discipline);
     } catch (error) {
       setRefusal(actionMessageFor(error, trainRefused, trainRefusalCodes));
+      // The session may have counted. useTrainHorse reads again only once the control is
+      // gone, which is for popups; this sheet stays, so it reads now.
+      if (!isRefusal(error as ApiError)) refreshWhoCanTrain(queryClient);
       return;
     }
     setJustTrained(true);
@@ -93,7 +134,7 @@ function SheetOfHorse({ horseId, onTrained, onBack }: TrainingSheetProps) {
   const press: TrainPress | null = ready
     ? {
         fee,
-        disabled: isTraining || short || fee <= 0,
+        disabled: isTraining || outOfDate || short || fee <= 0,
         busy: isTraining,
         onPress: (discipline) => void handlePress(discipline),
       }
@@ -157,7 +198,7 @@ function SheetOfHorse({ horseId, onTrained, onBack }: TrainingSheetProps) {
       <header className="tg-sheet__identity">
         <HorseArch horse={horse} className="tg-sheet__arch" />
         <div className="tg-sheet__who">
-          <h2 className="tg-sheet__name">
+          <h2 ref={nameRef} tabIndex={-1} className="tg-sheet__name">
             <Link to={`/horses/${horse.id}`}>{horse.name}</Link>
           </h2>
           <p>{[horse.breed, `${horse.ageYears} years`].filter(Boolean).join(' · ')}</p>

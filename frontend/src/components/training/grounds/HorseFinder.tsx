@@ -96,6 +96,14 @@ export function HorseFinder({ group, onGroupChange, selectedId, onPick, note }: 
       <p className="tg-finder__note" role="status">
         {note}
       </p>
+      {list.isRefetchError && horses.length > 0 && (
+        <p className="tg-finder__stale" role="alert">
+          We couldn’t read your horses again.{' '}
+          <button type="button" className="tg-link" onClick={() => void list.refetch()}>
+            Try Again
+          </button>
+        </p>
+      )}
       <div className="tg-finder__herd">
         {list.isPending ? (
           <SectionLoading />
