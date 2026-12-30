@@ -4,12 +4,27 @@
  * The profile, which every page load reads, says whether one is waiting. Without one the list
  * starts empty and nothing is asked: the browser suite counts every request, and so does a player's
  * allowance.
+ *
+ * What is shown is always the server's newest word: a list, or the answer to a save, which names
+ * the scenes that remain. The player may have seen a scene on another computer, so the next horse
+ * is never taken from a list read before the save, and an answer that something newer has
+ * overtaken is asked for again instead of shown.
  */
-import { useEffect } from 'react';
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import {
+  notifyManager,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import type { User } from '@/hooks/useAuth';
 import type { ApiError } from '@/lib/api-client';
-import { championshipScenesApi, type ChampionshipSceneView } from '@/lib/api/championshipScenes';
+import {
+  championshipScenesApi,
+  type ChampionshipSceneSeen,
+  type ChampionshipSceneView,
+} from '@/lib/api/championshipScenes';
 
 type Scenes = {
   scenes: ChampionshipSceneView[];
@@ -21,11 +36,21 @@ const scenesKey = (userId: string | undefined) => ['championship-scenes', userId
 const countProfileAnswers = (queryClient: QueryClient) =>
   queryClient.getQueryState(['profile'])?.dataUpdateCount;
 
+/** Drawn again at every profile answer, one that says the same as the last one too. */
+function useProfileAnswers(queryClient: QueryClient) {
+  const subscribe = useCallback(
+    (onChange: () => void) =>
+      queryClient.getQueryCache().subscribe(notifyManager.batchCalls(onChange)),
+    [queryClient]
+  );
+  return useSyncExternalStore(subscribe, () => countProfileAnswers(queryClient));
+}
+
 /**
  * Whether the profile has answered since this list was asked for. A horse in the list may then
- * have been seen in another tab, and a win may have settled that is not in it, however late the
- * list itself came: it must be asked for again before anything in it is shown. Only when the
- * list is empty and the profile says that nothing waits do both say the same.
+ * have been seen elsewhere, and a win may have settled that is not in it, however late the list
+ * itself came. Only when the list is empty and the profile says that nothing waits do both say
+ * the same.
  */
 function isOvertaken(queryClient: QueryClient, userId: string | undefined, list: Scenes) {
   const user = queryClient.getQueryData<{ user: User }>(['profile'])?.user;
@@ -33,22 +58,6 @@ function isOvertaken(queryClient: QueryClient, userId: string | undefined, list:
   if (user?.id !== userId || user?.championshipSceneWaiting === undefined) return false;
   if (countProfileAnswers(queryClient) === list.profileAnswers) return false;
   return user.championshipSceneWaiting || list.scenes.length > 0;
-}
-
-/**
- * The list is empty now, so the kept profile must not go on saying that a scene waits: the next
- * win is noticed by its answer turning from no to yes. Not for a list that isOvertaken.
- */
-function noteNoneWaiting(queryClient: QueryClient, userId: string | undefined) {
-  const profile = queryClient.getQueryState<{ user: User }>(['profile']);
-  const user = profile?.data?.user;
-  if (!user?.championshipSceneWaiting || user.id !== userId) return;
-  queryClient.setQueryData<{ user: User }>(
-    ['profile'],
-    { ...profile?.data, user: { ...user, championshipSceneWaiting: false } },
-    // Not read again just now: the rest of the profile is as old as it was.
-    { updatedAt: profile?.dataUpdatedAt }
-  );
 }
 
 /**
@@ -65,18 +74,16 @@ export function useChampionshipScenes(user: User | null, enabled: boolean) {
   const isOn = enabled && waiting !== undefined;
   const query = useQuery<Scenes, ApiError>({
     queryKey: scenesKey(userId),
-    queryFn: async (read) => {
+    queryFn: async ({ signal }) => {
       // Asks again only after a profile answer that came during the last ask, and nothing here
-      // has the profile read, so this ends with the first list that no answer overtakes.
-      for (;;) {
+      // has the profile read, so this ends with the first list that no answer overtakes. Nobody
+      // takes the list of a read that a save or the end of the sign-in has stopped.
+      let list: Scenes;
+      do {
         const profileAnswers = countProfileAnswers(queryClient);
-        const list = { ...(await championshipScenesApi.get()), profileAnswers };
-        // Stopped by a save or by the end of the sign-in: nobody takes this list any more.
-        if (read.signal.aborted) return list;
-        if (isOvertaken(queryClient, userId, list)) continue;
-        if (list.scenes.length === 0) noteNoneWaiting(queryClient, userId);
-        return list;
-      }
+        list = { ...(await championshipScenesApi.get()), profileAnswers };
+      } while (!signal.aborted && isOvertaken(queryClient, userId, list));
+      return list;
     },
     enabled: isOn,
     initialData: waiting === false ? { scenes: [] } : undefined,
@@ -84,49 +91,62 @@ export function useChampionshipScenes(user: User | null, enabled: boolean) {
     refetchOnWindowFocus: 'always',
   });
 
-  // The profile turned to yes or to no while the player is on a page. When the query above is
-  // asking already, this joins it. A list asked for after that answer is not asked for again.
+  // Every profile answer is compared with what is open, and the list asked for when the two
+  // disagree. A further win while a scene is open needs no asking: the save's answer names it.
+  // When the query above is asking already, this joins it.
+  const profileAnswers = useProfileAnswers(queryClient);
   const { refetch } = query;
   useEffect(() => {
     if (!isOn) return;
     const list = queryClient.getQueryData<Scenes>(scenesKey(userId));
-    if (list ? !isOvertaken(queryClient, userId, list) : !waiting) return;
+    const isOpen = list !== undefined && list.scenes.length > 0;
+    if (isOpen === waiting || (list && !isOvertaken(queryClient, userId, list))) return;
     void refetch({ cancelRefetch: false });
-  }, [isOn, waiting, refetch, queryClient, userId]);
+  }, [isOn, waiting, profileAnswers, refetch, queryClient, userId]);
   return query;
 }
+
+/** What the page knew when a save was sent. */
+type AtTheSave = { list?: Scenes; profileAnswers?: number; stoppedRead: boolean };
 
 /** The scene leaves the list only once the server has saved that it was seen. */
 export function useMarkChampionshipSceneSeen(userId: string | undefined) {
   const queryClient = useQueryClient();
   const queryKey = scenesKey(userId);
-  return useMutation<{ horseId: number }, ApiError, number>({
+  const isAsking = () => (queryClient.getQueryState(queryKey)?.fetchStatus ?? 'idle') !== 'idle';
+  return useMutation<ChampionshipSceneSeen, ApiError, number, AtTheSave>({
     mutationFn: championshipScenesApi.markSeen,
     // Offline, fail at once and say so; a paused save leaves a dead button and no word.
     networkMode: 'always',
-    onSuccess: async (_data, horseId) => {
-      // An answer asked for before the save would bring the scene back. It may also have told of
-      // another win, so a read that is stopped here is asked again.
-      const wasAsking = (queryClient.getQueryState(queryKey)?.fetchStatus ?? 'idle') !== 'idle';
-      await queryClient.cancelQueries({ queryKey });
-      const now = queryClient.getQueryData<Scenes>(queryKey);
-      const rest = now && {
-        ...now,
-        scenes: now.scenes.filter((scene) => scene.horseId !== horseId),
+    onMutate: async () => {
+      const atTheSave = {
+        list: queryClient.getQueryData<Scenes>(queryKey),
+        profileAnswers: countProfileAnswers(queryClient),
+        stoppedRead: isAsking(),
       };
-      // The next horse of a list that is asked for again may have been seen in another tab: it
-      // is shown once the new list names it.
-      const askAgain = wasAsking || (rest && isOvertaken(queryClient, userId, rest));
-      queryClient.setQueryData<Scenes>(queryKey, rest && askAgain ? { ...rest, scenes: [] } : rest);
-      if (askAgain) {
-        void queryClient.invalidateQueries({ queryKey });
-      } else if (rest?.scenes.length === 0) {
-        noteNoneWaiting(queryClient, userId);
-      }
+      // Its answer may be from before the save and would bring the scene back.
+      await queryClient.cancelQueries({ queryKey });
+      return atTheSave;
     },
-    onError: (error) => {
-      // The horse is gone, so its scene is too: never hold the player on it.
-      if (error.statusCode === 404) void queryClient.invalidateQueries({ queryKey });
+    onSuccess: async ({ scenes }, _horseId, atTheSave) => {
+      const wasAsking = isAsking();
+      await queryClient.cancelQueries({ queryKey });
+      const list = queryClient.getQueryData<Scenes>(queryKey);
+      const answer = { scenes, profileAnswers: atTheSave.profileAnswers };
+      // Something else was asked or heard while the save ran, and which is newer is not known.
+      const askAgain =
+        atTheSave.stoppedRead ||
+        wasAsking ||
+        list !== atTheSave.list ||
+        isOvertaken(queryClient, userId, answer);
+      queryClient.setQueryData<Scenes>(queryKey, askAgain ? { ...answer, scenes: [] } : answer);
+      if (askAgain) void queryClient.invalidateQueries({ queryKey });
+    },
+    onError: (error, _horseId, atTheSave) => {
+      // On a 404 the horse is gone, so its scene is too: never hold the player on it.
+      if (error.statusCode === 404 || atTheSave?.stoppedRead) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
     },
   });
 }

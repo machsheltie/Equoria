@@ -4,8 +4,8 @@
  * GET  /api/v1/championship-scenes
  *   `{ scenes }`: the signed-in player's scenes still to see, earliest win first.
  * POST /api/v1/championship-scenes/:horseId/seen
- *   The player has seen this horse's scene. 404 alike for a horse that has none and for
- *   another player's.
+ *   The player has seen this horse's scene. `{ horseId, scenes }`: the scenes that remain, as GET
+ *   gives them. 404 alike for a horse that has none and for another player's.
  *
  * Mounted by backend/app/routers.mjs on the authRouter (session + CSRF). The player is always
  * the session's: any player id in the request is ignored.
@@ -45,10 +45,16 @@ router.post('/:horseId/seen', mutationRateLimiter, async (req, res) => {
     return res.status(400).json({ success: false, message: "That horse can't be read" });
   }
   try {
-    if (!(await markChampionshipSceneSeen(req.user.id, horseId))) {
+    const scenes = await markChampionshipSceneSeen(req.user.id, horseId);
+    if (!scenes) {
       return res.status(404).json({ success: false, message: 'There is no win to show here' });
     }
-    return res.json({ success: true, message: 'Championship win seen', data: { horseId } });
+    res.set('Cache-Control', 'no-store');
+    return res.json({
+      success: true,
+      message: 'Championship win seen',
+      data: { horseId, scenes },
+    });
   } catch (error) {
     return fail(res, 'POST /:horseId/seen', error);
   }

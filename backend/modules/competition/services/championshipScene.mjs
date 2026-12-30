@@ -12,6 +12,9 @@
  * Who has seen it is kept in the player's own settings, as horse id to true. Marking merges one
  * horse into that object in one statement, so two marks at once both stay.
  *
+ * The answer to a mark names the scenes that remain, so a page goes on to the next horse without
+ * trusting a list it read earlier: another computer may have shown those horses since.
+ *
  * The page asks for the scenes only when the player's profile answer says that one is waiting, so
  * a page load without one costs no request of its own. A page that is open when the show settles
  * is told by announceChampionshipScenes to read the profile again.
@@ -100,15 +103,19 @@ async function firstChampionshipsOf(
  * it, because a sold horse's page is no longer the player's to read.
  *
  * @param {string} userId - the signed-in player
+ * @param {{ client?: object }} [options] - `client`: the transaction to read in
  * @returns {Promise<Array<{ horseId: number, horseName: string, breed: string|null,
  *   imageUrl: string|null, championshipName: string }>>}
  */
-export async function getChampionshipScenes(userId) {
-  const player = await prisma.user.findUnique({
+export async function getChampionshipScenes(userId, { client = prisma } = {}) {
+  const player = await client.user.findUnique({
     where: { id: userId },
     select: { settings: true },
   });
-  const firsts = await firstChampionshipsOf(userId, { seen: seenHorseIds(player?.settings) });
+  const firsts = await firstChampionshipsOf(userId, {
+    seen: seenHorseIds(player?.settings),
+    client,
+  });
   return firsts.map(({ horseId, horse, prestigeEvent }) => ({
     horseId,
     horseName: horse.name,
@@ -178,11 +185,13 @@ export async function announceChampionshipScenes(showId) {
  *
  * The check and the write are one transaction, and the title is held until it ends: a title being
  * taken back at that moment (its horse or its show deleted) is waited for and then not marked.
- * The player's row is locked first, as every payout does.
+ * The player's row is locked first, as every payout does. The scenes that remain are read before
+ * it is let go, so of two marks at once the later answer knows of the earlier mark.
  *
  * @param {string} userId - the signed-in player
  * @param {number} horseId
- * @returns {Promise<boolean>} false, and nothing written, when the scene is not this player's
+ * @returns {Promise<object[]|false>} the scenes still to see, as getChampionshipScenes gives them;
+ *   false, and nothing written, when the scene is not this player's
  */
 export async function markChampionshipSceneSeen(userId, horseId) {
   return prisma.$transaction(async tx => {
@@ -199,6 +208,6 @@ export async function markChampionshipSceneSeen(userId, horseId) {
     const updated = await updateUserSettingsPaths(tx, userId, {
       merge: { [championshipScenesSeenKey]: { [String(horseId)]: true } },
     });
-    return updated === 1;
+    return updated === 1 && getChampionshipScenes(userId, { client: tx });
   });
 }
