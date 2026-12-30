@@ -16,6 +16,9 @@
  * Leopard patterns follow the genes (Equoria-2shnm; owner ruling Q-DESK-1252, which authorises this change).
  * Old contract: a new American Miniature Horse could be a Snowcap or a Fewspot Leopard. New: those need two
  * copies of the leopard gene, which only a foal of the breed can have.
+ *
+ * Owner ruling 2026-12-30 (chat-1230-cream-draft, Equoria-ivxf3), which authorises this change: the American Cream Draft
+ * comes only in the two colors she painted, foals too. Old contract: its foals could have fourteen unpainted colors.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readdirSync } from 'node:fs';
@@ -73,24 +76,6 @@ const breeds = [
     folder: '/images/breeds/americanCreamDraft',
     pictures: 2,
     comesIn: ['Gold Champagne', 'Gold Cream Champagne'],
-    // New horses have only the studbook colors, foals inherit naturally (Equoria-wboyb): two parents
-    // with one Champagne copy each can have a foal without it.
-    foalsOnly: [
-      'Chocolate Palomino',
-      'Classic Palomino',
-      'Cremello',
-      'Dark Chestnut',
-      'Dark Palomino',
-      'Golden Chestnut',
-      'Golden Palomino',
-      'Isabella Palomino',
-      'Ivory Champagne',
-      'Light Chestnut',
-      'Light Palomino',
-      'Liver Chestnut',
-      'Red Chestnut',
-      'Standard Chestnut',
-    ],
   },
   {
     breed: 'American Indian Horse',

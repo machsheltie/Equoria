@@ -88,7 +88,8 @@ const isAlwaysGrey = profile => {
 // main studbook, and the American Cream Draft's takes only chestnut-based horses with Champagne. Old contract: a breed
 // was chestnut-only when its allowed pairs had no E, and the American Cream Draft started bay and seal brown horses. New
 // contract: it is chestnut-only when no E pair has a starting weight; the American Cream Draft is one of them, and its
-// allowed E and At still reach the foals of owned horses.
+// allowed E and At still reach the foals of owned horses. Equoria-ivxf3 (owner ruling 2026-12-30): its file allows no E
+// any more, so only its At is left, which shows in a crossbred descendant.
 const startsBlackBased = profile =>
   Object.entries(profile.alleleWeights?.E_Extension ?? {}).some(
     ([pair, weight]) => alleles(pair).includes('E') && weight > 0,
@@ -97,12 +98,13 @@ const startsBlackBased = profile =>
 // Q-DESK-680 A (Stacey, 2026-12-14; Equoria-wboyb; authorises this change to an existing test): the main studbook of the
 // American Cream Draft takes only horses with Champagne, so every founder carries Ch, and seal brown with Champagne is
 // named Sable Champagne. Old contract: its founders could lack Champagne, so one had to read seal brown. New contract:
-// only the visible founder roll is exempt, and there Ch_Champagne is forced to n/n, which the breed still allows, so the
-// real generator and color engine still prove seal brown shows in a descendant without Champagne.
+// only the visible founder roll is exempt, and there Ch_Champagne is forced to n/n, so the real generator and color engine
+// still prove seal brown shows in a descendant without Champagne. Owner ruling 2026-12-30 (chat-1230-cream-draft,
+// Equoria-ivxf3; authorises this change): old contract, the breed also had to allow n/n, for its own foals. New: its foals
+// always have Champagne, so that descendant is a crossbred one and the starting weights alone decide.
 const isAlwaysChampagne = profile => {
-  const allowed = profile.allowedAlleles.Ch_Champagne ?? [];
   const weighted = Object.entries(profile.alleleWeights?.Ch_Champagne ?? {}).filter(([, weight]) => weight > 0);
-  return allowed.includes('n/n') && weighted.length > 0 && weighted.every(([pair]) => alleles(pair).includes('Ch'));
+  return weighted.length > 0 && weighted.every(([pair]) => alleles(pair).includes('Ch'));
 };
 
 describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672)', () => {

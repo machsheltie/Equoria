@@ -85,13 +85,12 @@ function expectedPicture(breedName, folder, { colorName }) {
 }
 
 /**
- * Unpainted colors only a foal comes in (Equoria-gfhcu); a new horse in one still fails here. Stacey
- * painted the two colors a new Cream Draft has, but two parents with one Champagne copy each can have a
- * foal without it. A Miniature foal can get a Cream from each parent. coatPortraitBreeds.test.mjs
- * names every one of these colors.
+ * Unpainted colors only a foal comes in (Equoria-gfhcu); a new horse in one still fails here. A Miniature
+ * foal can get a Cream from each parent. coatPortraitBreeds.test.mjs names every one of these colors.
+ * Owner ruling 2026-12-30 (chat-1230-cream-draft, Equoria-ivxf3), which authorises this change: old contract, a
+ * Cream Draft foal could have any color. New: only the two she painted, so its foals have no unpainted color.
  */
 const unpaintedInFoals = {
-  'American Cream Draft': /^(?!Gold Champagne$|Gold Cream Champagne$)/,
   'American Miniature Horse': /Cremello|Perlino|Smoky Cream|Ivory/,
 };
 
@@ -234,8 +233,10 @@ describe('coat portrait persistence (Equoria-de7ts)', () => {
     }
   });
 
-  // Each parent has two equal copies of every gene that shows, so the foal's color (but for the shade of
-  // a Chestnut or Palomino) is certain, whatever is drawn.
+  // Each parent has two equal copies of every gene that shows, so the foal's color is certain, whatever is drawn.
+  // Cream Draft, owner ruling 2026-12-30 (Equoria-ivxf3): old contract, parents without Champagne had Chestnut,
+  // Palomino or Cremello foals and two double Creams an Ivory Champagne one. New: the foal has Champagne and at
+  // most one Cream.
   it.each([
     ['American Cream Draft', 'n/n', 'n/n', 'Ch/Ch', /^Gold Champagne$/, 'americanCreamDraft/goldchampagne.webp'],
     [
@@ -246,10 +247,31 @@ describe('coat portrait persistence (Equoria-de7ts)', () => {
       /^Gold Cream Champagne$/,
       'americanCreamDraft/goldcreamchampagne.webp',
     ],
-    ['American Cream Draft', 'n/n', 'n/n', 'n/n', / Chestnut$/, null],
-    ['American Cream Draft', 'Cr/Cr', 'n/n', 'n/n', / Palomino$/, null],
-    ['American Cream Draft', 'Cr/Cr', 'Cr/Cr', 'n/n', /^Cremello$/, null],
-    ['American Cream Draft', 'Cr/Cr', 'Cr/Cr', 'Ch/Ch', /^Ivory Champagne$/, null],
+    ['American Cream Draft', 'n/n', 'n/n', 'n/n', /^Gold Champagne$/, 'americanCreamDraft/goldchampagne.webp'],
+    [
+      'American Cream Draft',
+      'Cr/Cr',
+      'n/n',
+      'n/n',
+      /^Gold Cream Champagne$/,
+      'americanCreamDraft/goldcreamchampagne.webp',
+    ],
+    [
+      'American Cream Draft',
+      'Cr/Cr',
+      'Cr/Cr',
+      'n/n',
+      /^Gold Cream Champagne$/,
+      'americanCreamDraft/goldcreamchampagne.webp',
+    ],
+    [
+      'American Cream Draft',
+      'Cr/Cr',
+      'Cr/Cr',
+      'Ch/Ch',
+      /^Gold Cream Champagne$/,
+      'americanCreamDraft/goldcreamchampagne.webp',
+    ],
     ['American Miniature Horse', 'Cr/Cr', 'Cr/Cr', 'n/n', /^Cremello$/, null],
   ])(
     'a %s foal, Cream %s by %s, Champagne %s, is %s and gets %s',

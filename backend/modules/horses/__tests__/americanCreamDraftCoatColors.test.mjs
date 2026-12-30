@@ -12,11 +12,17 @@
  * has neither pattern. Only the starting odds moved: allowedAlleles is as it was, so foals inherit every gene their
  * parents carry, and the shade tables of the other colors stay for those foals.
  *
+ * Owner ruling 2026-12-30 (chat-1230-cream-draft, Equoria-ivxf3; it authorises changing this test): the breed "only comes
+ * in the two colors I created colors for. The rest are incorrect for the breed". Old contract: foals of owned horses could
+ * have every other color, because allowedAlleles kept E, no Champagne and one more Cream. New contract: no foal of the breed
+ * can have them either (americanCreamDraftFoalColors.test.mjs), and the last sentence of the paragraph above no longer holds.
+ * New horses are as they were.
+ *
  * Every share below is a hard-coded percent, never read from the seed, and is checked at 4.2 sampling deviations of its
  * own share (caps 0.15 points for a name or shade, 0.3 for a family). A coat that must not roll must be absent from the
  * whole stream. Every seal brown name the real namer can produce (33 besides the plain family, enumerated over its coat
  * loci in a test) is among them. The engine's own shade is proved equal to the direct roll by a lockstep of 30,000 real
- * horses per Champagne family. The Amber and Classic families cannot start any more; their streams stand for foals.
+ * horses per Champagne family. The Amber and Classic families cannot start any more; their streams stand for owned horses.
  * Seeds (arbitrary, fixed before any run): whole breed 20261401, forced 20261402-20261404, markings 20261405, foals
  * 20261406-20261408.
  *
@@ -92,8 +98,8 @@ const startingShades = {
   'Gold Champagne': { light: 27.2727, standard: 45.4545, dark: 27.2727 },
   'Gold Cream Champagne': { light: 30, standard: 40, dark: 30 },
 };
-// Coats the breed's genes can make in a foal but the full register does not take: none may start.
-const foalOnlyNames = [
+// Coats an owned horse with older genes can have but the full register does not take: none may start.
+const olderHorseNames = [
   ...['Classic Champagne', 'Amber Champagne', 'Wild Amber Champagne'],
   ...['Classic Cream Champagne', 'Amber Cream Champagne', 'Wild Amber Cream Champagne'],
   ...['Standard', 'Red', 'Light', 'Golden', 'Dark', 'Liver'].map(shade => `${shade} Chestnut`),
@@ -109,8 +115,8 @@ const genotypeShareTargets = [
   { label: 'One Champagne copy (Ch/n)', percent: 59.8 },
   { label: 'Two Champagne copies (Ch/Ch)', percent: 40.2 },
 ];
-// Every seal brown name the real namer can produce besides the plain family (Seal Brown, named by shade). A foal can be one
-// of the first three; the breed has no gene for the rest (Seal Dun and Seal Brown Roan among them: no Dun or Roan gene).
+// Every seal brown name the real namer can produce besides the plain family (Seal Brown, named by shade). An owned horse can
+// be one of the first three; the breed never had a gene for the rest (Seal Dun and Seal Brown Roan among them: no Dun or Roan gene).
 // None starts. The namer lockstep test keeps this complete.
 const sealModifierNames = [
   'Sable Champagne',
@@ -261,11 +267,13 @@ describe('American Cream Draft coat colors (Equoria-2nchm, Equoria-wboyb)', () =
     expect(profile.booleanModifiersPrevalence.rabicano).toBe(0);
   });
 
-  it('still allows every gene owned horses carry, so no foal is changed', () => {
-    expect(profile.allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
-    expect(profile.allowedAlleles.Ch_Champagne).toEqual(['n/n', 'Ch/n', 'Ch/Ch']);
+  // Old contract (Equoria-wboyb): every gene owned horses carry was allowed, so no foal was changed. New contract
+  // (Equoria-ivxf3, owner ruling 2026-12-30): no E, always Champagne, never two Creams. Sabino 1 is no color: it stays.
+  it('allows a foal only the genes of the two colors, and Sabino 1', () => {
+    expect(profile.allowedAlleles.E_Extension).toEqual(['e/e']);
+    expect(profile.allowedAlleles.Ch_Champagne).toEqual(['Ch/n', 'Ch/Ch']);
     expect(profile.allowedAlleles.SB1_Sabino1).toEqual(['n/n', 'SB1/n']);
-    expect(profile.disallowedCombinations).toEqual({});
+    expect(profile.disallowedCombinations).toEqual({ Cr_Cream: ['Cr/Cr'], Ch_Champagne: ['n/n'] });
   });
 
   it('keeps the hidden agouti and dun starting odds as they were', () => {
@@ -362,7 +370,7 @@ describe('American Cream Draft coat colors (Equoria-2nchm, Equoria-wboyb)', () =
     expect([...shadeCounts.keys()].sort()).toEqual(['Gold Champagne', 'Gold Cream Champagne']);
   });
 
-  it.each(foalOnlyNames)('never starts a %s horse (the full register does not take it)', name => {
+  it.each(olderHorseNames)('never starts a %s horse (the full register does not take it)', name => {
     expect([name, shadeCounts.has(name)]).toEqual([name, false]);
   });
 
@@ -505,14 +513,15 @@ describe('American Cream Draft coat colors (Equoria-2nchm, Equoria-wboyb)', () =
     ...loci,
   });
 
-  it('lets black-based Champagne parents have Amber and Classic Champagne, bay, black and chestnut foals', () => {
+  // Old contract (Equoria-wboyb): such parents also had Amber and Classic Champagne, bay, black and chestnut foals. New
+  // contract (Equoria-ivxf3, owner ruling 2026-12-30): only the breed's own color.
+  it('gives black-based parents with one Champagne copy only Gold Champagne foals', () => {
     const names = inheritedNames(
       parent({ E_Extension: 'E/e', A_Agouti: 'A/a', Ch_Champagne: 'Ch/n' }),
       parent({ E_Extension: 'e/e', A_Agouti: 'a/a', Ch_Champagne: 'Ch/n' }),
       20261406,
     );
-    const expected = ['Amber Champagne', 'Classic Champagne', 'Gold Champagne', 'Standard Bay', 'Nonfading Black'];
-    expect([...expected, 'Standard Chestnut'].filter(name => !names.has(name))).toEqual([]);
+    expect([...names]).toEqual(['Gold Champagne']);
   });
 
   it('lets a Sabino 1 parent have a Sabino 1 foal, and a Rabicano parent a Rabicano foal', () => {
