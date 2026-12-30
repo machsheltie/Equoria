@@ -182,7 +182,8 @@ time back too, the same as every other game clock.**
   `RiderRetirementSchedule.assignedAt` is when the hidden age was rolled, a
   record like `GroomRetirementSchedule.assignedAt`. `Rider.hiredAt` (when a
   player hired the rider, Equoria-cs5sh.3) is a record too, like
-  `Groom.hiredDate`.
+  `Groom.hiredDate`. So are `Rider.retiredAt` and the rider Hall of Fame's
+  `chosenAt` and `keepsakeGrantedAt` (Equoria-75ypl.1).
 
 **Rule 3 — job counters:** `Groom.careerWeeks` (groomCareerProgression, Mon
 09:45 UTC), `Rider.careerWeeks` and `Trainer.careerWeeks`

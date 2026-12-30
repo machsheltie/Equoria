@@ -179,6 +179,11 @@ export const neverMovedFields = Object.freeze([
   'Rider.createdAt',
   // Equoria-cs5sh.3: when a player hired the rider is a record, like Groom.hiredDate.
   'Rider.hiredAt',
+  // Equoria-75ypl.1: when a rider retired, when it was chosen for the rider Hall of Fame and when
+  // its keepsake was given are records. The date names the Eastern month it retired in.
+  'Rider.retiredAt',
+  'RiderHallOfFameEntry.chosenAt',
+  'RiderHallOfFameEntry.keepsakeGrantedAt',
   'Rider.updatedAt',
   'RiderGrowthProfile.createdAt',
   'RiderGrowthProfile.updatedAt',

@@ -39,6 +39,10 @@
  * before staff rows (ascending ids; Equoria-r9u5k). The riders retire before their
  * assignments end, so an assign that was already holding a rider has its assignment
  * ended too (Equoria-n7mxo).
+ *
+ * The same transaction records when each rider retired and the player it worked for, for the
+ * rider Hall of Fame (Equoria-75ypl.1, Q-DESK-1275 A). The player is read from the locked row:
+ * a rider let go while the pass waited for it retires from nobody.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -74,10 +78,10 @@ async function loadScheduledRiders() {
  * Retire riders who have reached their retirement age and have had their week's
  * notice. Deactivates their active assignments.
  *
+ * @param {{ now?: Date }} [options] - the moment of the pass, stored as each rider's `retiredAt`
  * @returns {Promise<{retiredCount: number, deactivatedAssignmentCount: number, retiredIds: number[]}>}
  */
-export async function retireRidersAtTheirAge() {
-  const now = new Date();
+export async function retireRidersAtTheirAge({ now = new Date() } = {}) {
   const scheduled = await loadScheduledRiders();
   const ids = scheduled
     .filter(
@@ -93,7 +97,7 @@ export async function retireRidersAtTheirAge() {
     return { retiredCount: 0, deactivatedAssignmentCount: 0, retiredIds: [] };
   }
 
-  const { retired, deactivated } = await prisma.$transaction(async tx => {
+  const { retiredCount, deactivated } = await prisma.$transaction(async tx => {
     const active = await tx.riderAssignment.findMany({
       where: { riderId: { in: ids }, isActive: true },
       select: { horseId: true },
@@ -103,24 +107,29 @@ export async function retireRidersAtTheirAge() {
       await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ANY(${horseIds}) ORDER BY "id" FOR UPDATE`;
     }
     // In id order, as Pay Rider takes the same rows; an updateMany promises no order.
-    await tx.$queryRaw`SELECT "id" FROM "riders" WHERE "id" = ANY(${ids}) ORDER BY "id" FOR NO KEY UPDATE`;
-    const flipped = await tx.rider.updateMany({
-      where: { id: { in: ids }, retired: false },
-      data: { retired: true },
-    });
+    const locked = await tx.$queryRaw`
+      SELECT "id", "userId" FROM "riders" WHERE "id" = ANY(${ids}) ORDER BY "id" FOR NO KEY UPDATE`;
+    let flipped = 0;
+    for (const [userId, riders] of Map.groupBy(locked, rider => rider.userId)) {
+      const { count } = await tx.rider.updateMany({
+        where: { id: { in: riders.map(rider => rider.id) }, retired: false },
+        data: { retired: true, retiredAt: now, retiredFromUserId: userId },
+      });
+      flipped += count;
+    }
     const ended = await tx.riderAssignment.updateMany({
       where: { riderId: { in: ids }, isActive: true },
       data: { isActive: false },
     });
-    return { retired: flipped, deactivated: ended };
+    return { retiredCount: flipped, deactivated: ended };
   });
 
   logger.info(
-    `[riderRetirementService] Retired ${retired.count} riders (ids: ${ids.join(', ')}); ` +
+    `[riderRetirementService] Retired ${retiredCount} riders (ids: ${ids.join(', ')}); ` +
       `deactivated ${deactivated.count} active assignments.`,
   );
   return {
-    retiredCount: retired.count,
+    retiredCount,
     deactivatedAssignmentCount: deactivated.count,
     retiredIds: ids,
   };
@@ -129,9 +138,10 @@ export async function retireRidersAtTheirAge() {
 /**
  * Send the one-week notice for every rider who retires at the next tick.
  *
+ * @param {{ now?: Date }} [options] - the moment to date the notices; the clock when left out
  * @returns {Promise<{noticedCount: number, noticedIds: number[]}>}
  */
-export async function noticeRidersRetiringNextWeek() {
+export async function noticeRidersRetiringNextWeek({ now } = {}) {
   const scheduled = await loadScheduledRiders();
   const due = scheduled.filter(
     r =>
@@ -153,7 +163,7 @@ export async function noticeRidersRetiringNextWeek() {
       // Guarded claim: only one pass ever sends this rider's notice.
       const claimed = await tx.riderRetirementSchedule.updateMany({
         where: { riderId: rider.id, noticeSentAt: null },
-        data: { noticeSentAt: new Date() },
+        data: { noticeSentAt: now ?? new Date() },
       });
       if (claimed.count !== 1) {
         return null;
@@ -209,10 +219,12 @@ export async function noticeRidersRetiringNextWeek() {
 
 /**
  * The weekly rider pass: retire first, then send the one-week notices.
+ *
+ * @param {{ now?: Date }} [options] - the moment of the pass; the clock when left out
  * @returns {Promise<{retiredCount: number, deactivatedAssignmentCount: number, retiredIds: number[], noticedCount: number, noticedIds: number[]}>}
  */
-export async function processRiderRetirement() {
-  const retirement = await retireRidersAtTheirAge();
-  const notices = await noticeRidersRetiringNextWeek();
+export async function processRiderRetirement({ now } = {}) {
+  const retirement = await retireRidersAtTheirAge({ now });
+  const notices = await noticeRidersRetiringNextWeek({ now });
   return { ...retirement, ...notices };
 }
