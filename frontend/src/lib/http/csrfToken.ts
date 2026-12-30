@@ -32,7 +32,6 @@ async function askForCsrfToken(signIn: AbortSignal): Promise<string> {
       cache: 'no-store',
       signal: signIn,
     });
-    if (signIn.aborted) return '';
     newestToken = readToken(res);
     // An abandoned question may be answered while this body is still on its way. Its cookie
     // has then replaced this one, so its token is the one to use (Equoria-decsn).
