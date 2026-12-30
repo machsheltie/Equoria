@@ -118,11 +118,19 @@ const pass = (ms: number) =>
     for (let i = 0; i < 10; i += 1) await moment();
   });
 
-/** Lets requests travel, without moving the stopped clock. */
-async function until(isTrue: () => boolean) {
-  for (let i = 0; i < 400 && !isTrue(); i += 1) await act(async () => void (await moment()));
+/** Lets requests travel, without moving the stopped clock unless told to. */
+async function until(isTrue: () => boolean, msPerLook = 0) {
+  for (let i = 0; i < 400 && !isTrue(); i += 1) {
+    await act(async () => {
+      await moment();
+      if (msPerLook > 0) await vi.advanceTimersByTimeAsync(msPerLook);
+    });
+  }
   expect(isTrue()).toBe(true);
 }
+
+/** The same for what the page shows: React Query tells it on a short timer of its own. */
+const untilShown = (isTrue: () => boolean) => until(isTrue, 1);
 
 /** A request, and what became of it so far. */
 function press() {
@@ -256,7 +264,7 @@ describe('a signed-in player while the renewal gets no answer', () => {
   it('a read that waited in vain is not asked again by itself', async () => {
     await openStable();
     void client.refetchQueries({ queryKey: ['stable-ledger'] });
-    await until(() => refreshCalls === 1);
+    await untilShown(() => refreshCalls === 1);
     await pass(20_000);
 
     const read = () => client.getQueryState(['stable-ledger']);
@@ -275,9 +283,10 @@ describe('a signed-in player while the renewal gets no answer', () => {
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
       ),
     });
-    await until(() => refreshCalls === 1);
+    await untilShown(() => refreshCalls === 1);
     await pass(20_000);
-    expect(result.current).toMatchObject({ status: 'error', fetchStatus: 'idle' });
+    await untilShown(() => result.current.isError);
+    expect(result.current.fetchStatus).toBe('idle');
     await pass(60_000);
     expect(themeCalls).toBe(1);
   });
@@ -285,16 +294,16 @@ describe('a signed-in player while the renewal gets no answer', () => {
   it('answered after 30 seconds: the next press works and she is still signed in', async () => {
     await openStable();
     feed();
-    await until(() => refreshCalls === 1);
+    await untilShown(() => refreshCalls === 1);
     await pass(20_000);
-    expect(feedStatus()).toBe('error');
+    await untilShown(() => feedStatus() === 'error');
     expectStillSignedIn();
 
     await pass(10_000);
     answerRenewal();
-    await until(() => accessValid);
+    await untilShown(() => accessValid);
     feed();
-    await until(() => feedStatus() === 'success');
+    await untilShown(() => feedStatus() === 'success');
     expect(refreshCalls).toBe(1);
     expectStillSignedIn();
   });
@@ -303,19 +312,19 @@ describe('a signed-in player while the renewal gets no answer', () => {
     refreshStatus = status;
     await openStable();
     feed();
-    await until(() => refreshCalls === 1);
+    await untilShown(() => refreshCalls === 1);
     await pass(20_000);
-    expect(feedStatus()).toBe('error');
+    await untilShown(() => feedStatus() === 'error');
     expectStillSignedIn();
 
     // Two reads are waiting for it when the refusal comes.
     void client.refetchQueries({ queryKey: ['stable-ledger'] });
     void client.refetchQueries({ queryKey: ['profile'] });
-    await until(() => ledgerCalls === 2);
+    await untilShown(() => ledgerCalls === 2);
     await pass(10_000);
     expect(refreshCalls).toBe(1);
     answerRenewal();
-    await until(() => screen.queryByTestId('login-page') !== null);
+    await untilShown(() => screen.queryByTestId('login-page') !== null);
     await pass(60_000);
     expect(sessionEnds).toEqual(['expired']);
   });
@@ -324,16 +333,17 @@ describe('a signed-in player while the renewal gets no answer', () => {
     accessValid = false;
     stopTheClock();
     drawStable();
-    await until(() => refreshCalls === 1);
+    await untilShown(() => refreshCalls === 1);
     await pass(20_000);
+    await untilShown(() => screen.queryByRole('button', { name: 'Try Again' }) !== null);
 
     const tryAgain = screen.getByRole('button', { name: 'Try Again' });
     expect(screen.queryByTestId('login-page')).not.toBeInTheDocument();
 
     answerRenewal();
-    await until(() => accessValid);
+    await untilShown(() => accessValid);
     fireEvent.click(tryAgain);
-    await until(() => screen.queryByText('hay 12') !== null);
+    await untilShown(() => screen.queryByText('hay 12') !== null);
     expect(refreshCalls).toBe(1);
   });
 });
