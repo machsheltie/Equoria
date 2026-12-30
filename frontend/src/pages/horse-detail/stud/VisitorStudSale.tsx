@@ -122,8 +122,9 @@ const BuyHorseButton: React.FC<{ horse: HorseVisit; price: number }> = ({
   const price = buy.price;
   // Asked of the cache: this button may be a new one while the purchase still runs.
   const isBusy = useMutationCacheNow((cache) => isBuying(cache, horse.id));
-  // A new price must have stood a moment. A new color at the same price need not.
-  const press = useFreshPress(`${price} ${horse.colorName}`, `${price}`);
+  // A press on "Buying…" agrees to no price. A new price must have stood a moment; a new color
+  // at the same price need not.
+  const press = useFreshPress(isBusy ? '' : `${price} ${horse.colorName}`, `${price}`);
   return (
     <div>
       <button
