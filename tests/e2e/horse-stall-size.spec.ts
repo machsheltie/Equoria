@@ -148,13 +148,19 @@ for (const screen of everySize) {
           const { left, top, right, bottom, height } = part.getBoundingClientRect();
           return { left, top, right, bottom, height };
         };
-        return {
+        const page = document.documentElement;
+        const found = {
           frame: box(':scope > div')!,
           scene: box('.stall-picture__scene')!,
           horse: box('.stall-picture__horse')!,
           plate: box('.stall-picture__plate'),
-          slides: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          room: page.clientWidth,
+          slides: page.scrollWidth - page.clientWidth,
+          slidesWithoutPicture: 0,
         };
+        (figure as HTMLElement).style.display = 'none';
+        found.slidesWithoutPicture = page.scrollWidth - page.clientWidth;
+        return found;
       });
       const { frame: seen, scene, horse, plate } = measured;
       // An unnamed horse has a blank plate: the one painted on the wall.
@@ -166,7 +172,15 @@ for (const screen of everySize) {
         expect(part.bottom).toBeLessThanOrEqual(seen.bottom + 1);
       }
       expect(horse.height / scene.height).toBeCloseTo(share, 2);
-      expect(measured.slides).toBeLessThanOrEqual(0);
+
+      expect(seen.left).toBeGreaterThanOrEqual(0);
+      expect(seen.right).toBeLessThanOrEqual(measured.room);
+      expect(measured.slides).toBeLessThanOrEqual(measured.slidesWithoutPicture);
+      // At 320 px with double text the care team's trainer row in Overview already
+      // slides the page 4 px, with or without this change; everywhere else, nothing.
+      if (!(screen.width === 320 && screen.text)) {
+        expect(measured.slides).toBeLessThanOrEqual(0);
+      }
     });
   }
 }
