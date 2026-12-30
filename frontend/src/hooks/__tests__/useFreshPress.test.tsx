@@ -49,9 +49,12 @@ afterEach(() => {
 
 const mouse = { pointerId: 1, pointerType: 'mouse' };
 const finger = (pointerId: number) => ({ pointerId, pointerType: 'touch' });
-/** The click of a pointer's press. */
+/** The click of a pointer's press, which in a browser names its pointer. */
 const clickOf = (pointerType: string, detail = 1) =>
-  fireEvent.click(button(), { detail, pointerType });
+  fireEvent(
+    button(),
+    new PointerEvent('click', { bubbles: true, cancelable: true, detail, pointerType })
+  );
 
 function mouseDown() {
   fireEvent.pointerDown(button(), mouse);
@@ -121,6 +124,16 @@ describe('a press begun at the old price', () => {
       mouseDown,
       () => fireEvent.mouseDown(button(), { button: 2 }),
       mouseUp,
+    ],
+    [
+      'a finger, the mouse right-clicked while it is down',
+      () => fingerDown(2),
+      () => {
+        fireEvent.pointerDown(button(), { ...mouse, button: 2 });
+        fireEvent.mouseDown(button(), { button: 2 });
+        fireEvent.pointerUp(button(), { ...mouse, button: 2 });
+      },
+      () => fingerUp(2),
     ],
     [
       'a finger, a second finger put down and taken up',

@@ -147,7 +147,7 @@ const HorseDetailPage: React.FC = () => {
   const notOwn = isError && error?.statusCode === 404;
   const visit = useHorseVisit(Number(id), notOwn);
   // Kept here: a purchase can turn the horse into her own, which redraws the whole page.
-  const saleGone = useSaleGone(Number(id), visit.data);
+  const saleGone = useSaleGone(Number(id), visit);
 
   // Sire lookup for the in-foal panel (B6, Equoria-ta4s). useHorse() is
   // disabled when its argument is falsy (`enabled: Boolean(horseId)`), so

@@ -106,3 +106,86 @@ test('gt5pt: the mare list, a double click and a refusal buy nothing nobody mean
   await page.mouse.click(spot.x, spot.y);
   expect(purchases.map(({ price }) => price)).toEqual([3250, 3600]);
 });
+
+test('gt5pt: a press held while the price changes buys nothing, whatever else is pressed', async ({
+  page,
+}) => {
+  const horse = { ...visited, forSale: true, salePrice: 3250 };
+  const purchases: { price: number }[] = [];
+  await page.clock.install();
+  await horsePageApp(
+    page,
+    {
+      ...usualAnswers(),
+      '/horses': [wren],
+      '/horses/99/visit': (route: Route) => route.fulfill({ json: { success: true, data: horse } }),
+      // Every purchase is answered so that Buy stays, to be pressed again.
+      'POST /marketplace/buy/99': (route: Route) => {
+        purchases.push(route.request().postDataJSON());
+        return route.fulfill({
+          status: 400,
+          json: { success: false, message: 'server words', code: 'insufficientFunds' },
+        });
+      },
+    },
+    'today'
+  );
+  await page.goto('/horses/99?tab=stud-sale');
+
+  const buy = page.getByRole('button', { name: /^Buy Moonrise Sonata/ });
+  await buy.evaluate((button) => button.scrollIntoView({ block: 'center' }));
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const spot = await middleOf(buy);
+
+  /** The visit is read again, as when the player comes back to the window after a while. */
+  async function newPrice(price: number) {
+    horse.salePrice = price;
+    await page.clock.fastForward('01:01');
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    await expect(buy).toContainText(`(${price.toLocaleString('en-US')} EQ)`);
+    await page.waitForTimeout(600);
+  }
+  const prices = async () => {
+    await page.waitForTimeout(100);
+    return purchases.map(({ price }) => price);
+  };
+
+  // The mouse held down, another key pressed, the mouse let go.
+  await page.mouse.move(spot.x, spot.y);
+  await page.mouse.down();
+  await newPrice(3600);
+  await page.keyboard.press('Shift');
+  await page.mouse.up();
+  expect(await prices()).toEqual([]);
+
+  // The space bar held down the same way.
+  await buy.focus();
+  await page.keyboard.down('Space');
+  await newPrice(3700);
+  await page.keyboard.press('Shift');
+  await page.keyboard.up('Space');
+  expect(await prices()).toEqual([]);
+
+  // Enter pressed while the mouse is held is a press of its own; the mouse's is still old.
+  await page.mouse.move(spot.x, spot.y);
+  await page.mouse.down();
+  await newPrice(3800);
+  await page.keyboard.press('Enter');
+  expect(await prices()).toEqual([3800]);
+  await expect(buy).toBeEnabled();
+  await page.mouse.up();
+  expect(await prices()).toEqual([3800]);
+
+  // Let go off the button. What a screen reader presses afterwards buys.
+  await page.mouse.down();
+  await newPrice(3900);
+  await page.mouse.move(5, 5);
+  await page.mouse.up();
+  await buy.evaluate((button: HTMLButtonElement) => button.click());
+  expect(await prices()).toEqual([3800, 3900]);
+  await expect(buy).toBeEnabled();
+
+  // And so does the next press of the mouse.
+  await page.mouse.click(spot.x, spot.y);
+  expect(await prices()).toEqual([3800, 3900, 3900]);
+});

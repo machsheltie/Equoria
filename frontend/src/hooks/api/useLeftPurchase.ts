@@ -114,10 +114,16 @@ export function useLeftPurchase(
   return trouble;
 }
 
+/** The horse's read as a visitor; `dataUpdatedAt` is when it last succeeded. */
+interface VisitRead {
+  data?: HorseVisit;
+  dataUpdatedAt: number;
+}
+
 /** Why there is nothing to buy after this refusal, or undefined while the horse may be bought. */
-function whyGone(error: ApiError, from: HorseVisit | undefined, visit: HorseVisit | undefined) {
+function whyGone(error: ApiError, isReadSince: boolean, visit: HorseVisit | undefined) {
   if (error.code === 'alreadyYours' || visit?.isOwn) return buyHorseRefusalCodes.alreadyYours;
-  if (visit !== from) return visit?.forSale ? undefined : buyHorseRefusalCodes.notForSale;
+  if (isReadSince) return visit?.forSale ? undefined : buyHorseRefusalCodes.notForSale;
   // Nothing newer is known yet: only these two say by themselves that the horse is gone.
   return error.code === 'notForSale' || error.statusCode === 404
     ? actionMessageFor(error, buyHorseRefused, buyHorseRefusalCodes)
@@ -129,12 +135,13 @@ function whyGone(error: ApiError, from: HorseVisit | undefined, visit: HorseVisi
  * refusal is heard from the cache, so also when the button that was pressed is gone, and
  * the page keeps it, which stays where its tabs do not: through its loading skeleton.
  */
-export function useSaleGone(horseId: number, visit: HorseVisit | undefined): string | undefined {
+export function useSaleGone(horseId: number, visit: VisitRead): string | undefined {
   const client = useQueryClient();
   const [refused, setRefused] = useState<{
     horseId: number;
     error: ApiError;
-    from: HorseVisit | undefined;
+    /** When the last read before the refusal succeeded. A newer success was asked after it. */
+    readAt: number | undefined;
   }>();
   if (refused && refused.horseId !== horseId) setRefused(undefined);
 
@@ -147,12 +154,14 @@ export function useSaleGone(horseId: number, visit: HorseVisit | undefined): str
         if (status === 'pending') setRefused(undefined);
         else if (status === 'error' && isRefusal(error)) {
           if (error.statusCode === 401 || error.statusCode === 429) return;
-          const from = client.getQueryData<HorseVisit>(studKeys.visit(horseId));
-          setRefused({ horseId, error, from });
+          // The buy hook has just asked for the horse again, which drops a read on its way.
+          const readAt = client.getQueryState(studKeys.visit(horseId))?.dataUpdatedAt;
+          setRefused({ horseId, error, readAt });
         }
       }),
     [client, horseId]
   );
 
-  return refused?.horseId === horseId ? whyGone(refused.error, refused.from, visit) : undefined;
+  if (refused?.horseId !== horseId) return undefined;
+  return whyGone(refused.error, visit.dataUpdatedAt !== refused.readAt, visit.data);
 }
