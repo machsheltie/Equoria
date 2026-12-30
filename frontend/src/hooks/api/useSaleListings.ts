@@ -42,8 +42,11 @@ export type ListingChange =
   | { kind: 'list'; price: number }
   | { kind: 'price'; price: number; expectedPrice: number }
   | { kind: 'offSale' }
-  /** `mode` only when the player chose one: without it only a stallion at stud is changed. */
-  | { kind: 'stud'; fee: number; mode?: StudMode }
+  /**
+   * `mode` only when the player chose one. `isNew` when the listing shown was not at stud:
+   * then he is Public without a mode, and nothing is changed when he is at stud after all.
+   */
+  | { kind: 'stud'; fee: number; mode?: StudMode; isNew?: boolean }
   | { kind: 'offStud' };
 
 /** The horse's terms, for sale and at stud. */
@@ -53,7 +56,7 @@ export interface ListingOutcome {
   change: ListingChange;
   /** Why it was not made; undefined when it was. */
   error?: unknown;
-  /** The listing as it was read again, after an answer that was lost or said he left stud. */
+  /** As it was read again, after an answer that was lost or told of another standing. */
   now?: ListingTerms;
 }
 
@@ -62,6 +65,9 @@ export const isNotKnown = ({ error, now }: ListingOutcome) => isAnswerLost(error
 
 export const isNotAtStud = ({ error }: ListingOutcome) =>
   (error as Partial<ApiError> | undefined)?.code === 'notAtStud';
+
+export const isAtStudAlready = ({ error }: ListingOutcome) =>
+  (error as Partial<ApiError> | undefined)?.code === 'alreadyAtStud';
 
 /** As every change here is answered for a horse that is another player's now. */
 const notTheirs: ApiError = { message: 'Horse not found', status: 'fail', statusCode: 404 };
@@ -77,6 +83,9 @@ function send(horseId: number, change: ListingChange, signal: AbortSignal): Prom
     case 'offSale':
       return horseMarketplaceApi.delistHorse(horseId, { signal });
     case 'stud':
+      if (change.isNew) {
+        return studsApi.listAnewAtStud(horseId, change.fee, change.mode, { signal });
+      }
       return change.mode
         ? studsApi.standAtStud(horseId, change.fee, change.mode, { signal })
         : studsApi.changeStudFee(horseId, change.fee, { signal });
@@ -103,22 +112,26 @@ function isMade(change: ListingChange, { sale, stud }: ListingTerms): boolean {
       return sale?.price === change.price;
     case 'offSale':
       return sale === null;
-    case 'stud':
-      return stud?.fee === change.fee && (!change.mode || stud.mode === change.mode);
+    case 'stud': {
+      const mode = change.mode ?? (change.isNew ? 'public' : stud?.mode);
+      return stud?.fee === change.fee && stud.mode === mode;
+    }
     case 'offStud':
       return stud === null;
   }
 }
 
+const isToRead = (each: ListingOutcome) =>
+  isNotKnown(each) || isNotAtStud(each) || isAtStudAlready(each);
+
 /** Reads the horse again when an answer left open what became of the listing. */
 async function withTruth(horseId: number, outcomes: ListingOutcome[]): Promise<ListingOutcome[]> {
-  const isOpen = (each: ListingOutcome) => isNotKnown(each) || isNotAtStud(each);
   try {
     const horse = await answerInTime((signal) => studsApi.visit(horseId, { signal }));
     const { isOwn, forSale, salePrice, stud } = horse;
     const now = { sale: forSale && salePrice !== null ? { price: salePrice } : null, stud };
     return outcomes.map((each) => {
-      if (!isOpen(each)) return each;
+      if (!isToRead(each)) return each;
       if (!isOwn) return { change: each.change, error: notTheirs };
       const isLostButMade = isNotKnown(each) && isMade(each.change, now);
       return { change: each.change, error: isLostButMade ? undefined : each.error, now };
@@ -146,9 +159,8 @@ export function useChangeListing(horseId: number) {
     mutationFn: async ({ changes = [], earlier = [] }: ListingAsk) => {
       const outcomes = [...earlier];
       for (const change of changes) outcomes.push(await make(horseId, change));
-      const isAnyLost = outcomes.some(isNotKnown);
-      if (!isAnyLost && !outcomes.some(isNotAtStud)) return outcomes;
-      setIsReadingAgain(isAnyLost);
+      if (!outcomes.some(isToRead)) return outcomes;
+      setIsReadingAgain(outcomes.some(isNotKnown));
       const known = await withTruth(horseId, outcomes);
       setIsReadingAgain(false);
       return known;

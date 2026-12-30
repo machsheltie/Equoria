@@ -82,10 +82,11 @@ function studAgeRefusal({ name, dateOfBirth }) {
 }
 const busyMessage = 'The stud barn is busy right now, please retry in a moment.';
 
-/** A fee alone was sent for a stallion who has left stud (Equoria-aqxv4.6). */
-class NotAtStudError extends Error {
-  constructor(name) {
-    super(`${name} is not at stud.`);
+/** The page did not know that he had left stud, or been put at stud (Equoria-aqxv4.6). */
+class OtherStandingError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
   }
 }
 
@@ -123,6 +124,8 @@ function sendMappedError(res, error) {
  * (mode omitted: the current mode is kept; a first listing is Public)
  * ?feeOnly=true (Equoria-aqxv4.6): changes the fee of a stallion who is at stud and nothing
  * else; one who is not is refused with 409 `notAtStud`, never listed.
+ * ?newListing=true: from a page that shows him as not at stud. One who is at stud by now is
+ * left as he is with 409 `alreadyAtStud`, so his mode and his requests are never lost unseen.
  *
  * Owner ruling S-Q2 (2026-10-16): leaving Private Stud (here: switching to
  * Public) declines its pending requests in the same transaction; a fee change
@@ -158,6 +161,7 @@ export async function listHorseAtStud(req, res) {
     }
 
     const isFeeOnly = req.query?.feeOnly === 'true';
+    const isNewListing = req.query?.newListing === 'true';
 
     // An omitted mode KEEPS the stallion's current mode (a fee edit must not
     // flip a Private stallion to Public and decline its requests); only a
@@ -182,7 +186,7 @@ export async function listHorseAtStud(req, res) {
           const listedStatuses = Object.values(studStatusByMode);
           const statusToWrite =
             requestedStatus ??
-            (listedStatuses.includes(current?.studStatus)
+            (!isNewListing && listedStatuses.includes(current?.studStatus)
               ? current.studStatus
               : studStatusByMode.public);
           // Guarded claim: the caller must STILL own this stallion at write time. On his
@@ -193,15 +197,25 @@ export async function listHorseAtStud(req, res) {
               userId: ownerId,
               sex: { in: horseSexFilterValues('Stallion') },
               ...(isFeeOnly && { studStatus: { in: listedStatuses } }),
+              // SQL's NOT IN never matches an empty column.
+              ...(isNewListing && {
+                OR: [{ studStatus: null }, { studStatus: { notIn: listedStatuses } }],
+              }),
             },
             // Undefined leaves the mode he has.
             data: { studStatus: isFeeOnly ? undefined : statusToWrite, studFee },
           });
           if (claim.count !== 1) {
             const isStillTheirs =
-              isFeeOnly &&
+              (isFeeOnly || isNewListing) &&
               (await tx.horse.count({ where: { id: horseId, userId: ownerId } })) === 1;
-            throw isStillTheirs ? new NotAtStudError(req.horse.name) : horseNotFound();
+            if (!isStillTheirs) {
+              throw horseNotFound();
+            }
+            const { name } = req.horse;
+            throw isFeeOnly
+              ? new OtherStandingError('notAtStud', `${name} is not at stud.`)
+              : new OtherStandingError('alreadyAtStud', `${name} is already at stud.`);
           }
           await recordOwnerStudChangeTx(tx, horseId);
           // The claim holds the row now: ask his age again, as staff may have changed it
@@ -244,8 +258,8 @@ export async function listHorseAtStud(req, res) {
     if (error.studRefusal) {
       return res.status(400).json(error.studRefusal);
     }
-    if (error instanceof NotAtStudError) {
-      return res.status(409).json({ success: false, code: 'notAtStud', message: error.message });
+    if (error instanceof OtherStandingError) {
+      return res.status(409).json({ success: false, code: error.code, message: error.message });
     }
     const mapped = sendMappedError(res, error);
     if (mapped) {

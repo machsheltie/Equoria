@@ -101,6 +101,7 @@ router.get(
  * List a stallion at stud with a fee.
  * Body: { studFee: number (non-negative integer), mode?: 'public' | 'private' }
  * ?feeOnly=true: the fee of a stallion already at stud, without a mode; 409 notAtStud otherwise.
+ * ?newListing=true: only a stallion who is not at stud; 409 alreadyAtStud otherwise.
  *
  * Security: requireOwnership('horse') validates the user owns the horse.
  * Controller enforces sex === 'Stallion' and studFee shape.
@@ -127,6 +128,10 @@ router.post(
       .optional()
       .custom((mark, { req }) => mark === 'true' && req.body?.mode === undefined)
       .withMessage("feeOnly must be 'true', without a mode"),
+    query('newListing')
+      .optional()
+      .custom((mark, { req }) => mark === 'true' && req.query.feeOnly === undefined)
+      .withMessage("newListing must be 'true', without feeOnly"),
   ],
   handleValidationErrors,
   requireOwnership('horse'),

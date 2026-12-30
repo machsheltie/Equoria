@@ -2,12 +2,13 @@
  * The Sale Catalog's stars (Equoria-aqxv4.6). A star is kept in the rows the catalog has
  * read, so the book, the ring and the shortlist always show the same one.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   keepPreviousData,
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryCacheNotifyEvent,
   type QueryClient,
 } from '@tanstack/react-query';
 import {
@@ -68,13 +69,67 @@ async function readStar(horseId: number): Promise<boolean> {
   return horses[0]?.isShortlisted === true;
 }
 
+/** The rows of a search or a shortlist that has just come from the server. */
+function rowsJustRead(event: QueryCacheNotifyEvent): MarketplaceSearchHorse[] | undefined {
+  // `manual` is what `mark` writes itself.
+  if (event.type !== 'updated' || event.action.type !== 'success' || event.action.manual) {
+    return undefined;
+  }
+  const { queryKey, state } = event.query;
+  const isOfStars = [searches, shortlistKeys.lists].some((key) =>
+    key.every((part, at) => queryKey[at] === part)
+  );
+  return isOfStars ? (state.data as MarketplaceSearchResult).horses : undefined;
+}
+
+/** After a lost answer, once the star has been read: nothing to say when it is as asked. */
+const lostWords = ({ horse, isStarred }: StarPress, isStarredNow: boolean) =>
+  isStarredNow === isStarred
+    ? undefined
+    : `No answer came back. ${horse.name} is ${isStarred ? 'not' : 'still'} on your shortlist.`;
+
+const notKnownWords = ({ horse }: StarPress) =>
+  `No answer came back, so it is not known yet whether ${horse.name} is on your shortlist. Press the star again to be sure.`;
+
 /**
  * Stars a horse, or takes its star away: marked at once, and put back with `trouble` if
- * the server refuses. When its answer is lost the star is read again. `trouble` names the horse, because the ring may hold another by then.
+ * the server refuses. When its answer is lost the star is read again; when that fails too,
+ * the next read of the catalog that works settles it. `trouble` names the horse, because the
+ * ring may hold another by then.
  */
 export function useStarHorse() {
   const client = useQueryClient();
   const [trouble, setTrouble] = useState<string>();
+  /** The press of which nobody knows yet what became. */
+  const [open, setOpen] = useState<StarPress>();
+
+  useEffect(() => {
+    if (!open) return undefined;
+    let isOver = false;
+    const settle = (isStarred: boolean) => {
+      if (isOver) return;
+      mark(client, { ...open, isStarred });
+      // The words may be about another horse by now.
+      setTrouble((before) =>
+        before === notKnownWords(open) ? lostWords(open, isStarred) : before
+      );
+      setOpen(undefined);
+    };
+    const stopListening = client.getQueryCache().subscribe((event) => {
+      const rows = rowsJustRead(event);
+      if (!rows) return;
+      const row = rows.find(({ id }) => id === open.horse.id);
+      if (row) settle(row.isShortlisted === true);
+      // The server answers again, so the horse can be asked for by itself. When that fails
+      // the press stays open, and `trouble` goes on saying so.
+      else void readStar(open.horse.id).then(settle, () => undefined);
+    });
+    return () => {
+      isOver = true;
+      stopListening();
+    };
+  }, [client, open]);
+
   const { mutate } = useMutation({
     mutationKey: shortlistKeys.star(),
     networkMode: 'always',
@@ -90,12 +145,11 @@ export function useStarHorse() {
       } catch (error) {
         if (!isAnswerLost(error)) throw error;
         setTrouble(`No answer came back. Looking for ${horse.name} on your shortlist…`);
-        const isStarredNow = await readStar(horse.id);
-        setTrouble(
-          isStarredNow === isStarred
-            ? undefined
-            : `No answer came back. ${horse.name} is ${isStarred ? 'not' : 'still'} on your shortlist.`
-        );
+        // A check that fails, for whatever reason, refuses nothing: the first answer stays lost.
+        const isStarredNow = await readStar(horse.id).catch(() => {
+          throw error;
+        });
+        setTrouble(lostWords({ horse, isStarred }, isStarredNow));
         return isStarredNow;
       }
     },
@@ -113,10 +167,18 @@ export function useStarHorse() {
       mark(client, { ...press, isStarred: !press.isStarred });
       const { horse, isStarred } = press;
       if (isAnswerLost(error)) {
+        setOpen(press);
+        // `mark` made the rows look new. The next look at them must read them again, and a
+        // read that began before the press must not be taken for the truth.
+        for (const queryKey of [searches, shortlistKeys.lists]) {
+          void client.invalidateQueries({ queryKey, refetchType: 'none' });
+          void client.invalidateQueries({
+            queryKey,
+            predicate: ({ state }) => state.fetchStatus === 'fetching',
+          });
+        }
         // Pressed again it asks the same, which does no harm if it was kept.
-        setTrouble(
-          `No answer came back, so it is not known yet whether ${horse.name} is on your shortlist. Press the star again to be sure.`
-        );
+        setTrouble(notKnownWords(press));
         return;
       }
       setTrouble(
@@ -133,6 +195,7 @@ export function useStarHorse() {
       });
       if (isRunning > 0) return;
       setTrouble(undefined);
+      setOpen((before) => (before?.horse.id === horse.id ? undefined : before));
       mutate({ horse: { id: horse.id, name: horse.name }, isStarred });
     },
     [client, mutate]

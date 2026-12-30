@@ -92,6 +92,8 @@ const MarePicker: React.FC<{
   const [shown, setShown] = useState('');
   /** A key brought the list there, so nothing is chosen until Enter. */
   const [isLooking, setIsLooking] = useState(false);
+  /** A finger's or a pencil's press, whose mousedown comes only when it is lifted. */
+  const isMouseDownLate = useRef(false);
   if (horses.isPending) return <SlateLoading label="Fetching your mares" />;
   if (horses.isError) {
     return (
@@ -140,12 +142,18 @@ const MarePicker: React.FC<{
         className="horse-page-field"
         value={shown}
         disabled={disabled}
-        onPointerDown={startAgain}
+        onPointerDown={({ pointerType }) => {
+          isMouseDownLate.current = pointerType === 'touch' || pointerType === 'pen';
+          startAgain();
+        }}
         // Safari on a Mac: after a choice in its menu the next press can come without a
         // pointerdown. Both come before the list opens. Firefox sends another one on the chosen
         // mare, which opens nothing.
         onMouseDown={({ target, currentTarget }) => {
-          if (target === currentTarget) startAgain();
+          if (target !== currentTarget) return;
+          // The terms may have changed under the finger, so its press began before.
+          if (!isMouseDownLate.current) startAgain();
+          isMouseDownLate.current = false;
         }}
         // In a shut list on Windows each arrow press is a new choice at once, so the first one
         // would book a mare nobody chose. A key only looks: it chooses no mare until Enter.
@@ -212,7 +220,8 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
   const result = useRef<HTMLAnchorElement>(null);
   const givesFocusBack = useRef(false);
   const [open, setOpen] = useState(false);
-  const [done, setDone] = useState<{ damId: number; mareName: string } | null>(null);
+  /** What was sent, in words: the stallion's terms may be others by now. */
+  const [done, setDone] = useState<{ damId: number; mareName: string; words: string } | null>(null);
   /** How many choices in a row were not sent, because the terms had changed. */
   const [notSent, setNotSent] = useState(0);
   const { data: horses } = useHorses();
@@ -247,11 +256,12 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
     setNotSent(0);
     givesFocusBack.current = true;
     const mareName = horses?.find((horse) => horse.id === damId)?.name ?? 'Your mare';
+    const words = breedingDoneLine(kind, mareName, stallion.name, ownerName ?? null);
     breed.mutate(
       { kind, sireId: stallion.id, damId, fee },
       {
         onSuccess: () => {
-          setDone({ damId, mareName });
+          setDone({ damId, mareName, words });
           setOpen(false);
         },
         onError: onRefused,
@@ -301,7 +311,7 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
           />
           {breed.isPending && (
             <p className="horse-page-quiet tack-room__words" role="status">
-              {kind === 'private' ? 'Sending your request…' : 'Breeding…'}
+              {breed.variables.kind === 'private' ? 'Sending your request…' : 'Breeding…'}
             </p>
           )}
           {breed.isError && (
@@ -310,7 +320,7 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
                 message={breedingRefusal(
                   breed.error,
                   stallion.name,
-                  kind,
+                  breed.variables.kind,
                   fee !== breed.variables.fee
                 )}
               />
@@ -326,9 +336,7 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
 
       {done && (
         <div className="stud-breed__done" role="status">
-          <p className="stud-breed__done-line">
-            {breedingDoneLine(kind, done.mareName, stallion.name, ownerName ?? null)}
-          </p>
+          <p className="stud-breed__done-line">{done.words}</p>
           <Link
             ref={result}
             to={`/horses/${done.damId}`}

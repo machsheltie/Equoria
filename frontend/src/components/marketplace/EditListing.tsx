@@ -10,6 +10,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } f
 import { useQueryClient } from '@tanstack/react-query';
 import { currentPriceOf } from '@/hooks/api/useMarketplace';
 import {
+  isAtStudAlready,
   isNotAtStud,
   isNotKnown,
   saleListingKeys,
@@ -99,6 +100,11 @@ function savedWords(change: ListingChange): string {
   return 'price' in change ? `The sale price is saved: ${inEq(change.price)}.` : 'Saved.';
 }
 
+const studWords = (name: string, { stud }: ListingTerms) =>
+  stud
+    ? `${name} is at ${stud.mode === 'private' ? 'Private' : 'Public'} Stud for ${inEq(stud.fee)}.`
+    : `${name} is not at stud.`;
+
 /** The answer was lost: what the listing says now, or that nobody knows yet. */
 function lostWords(name: string, change: ListingChange, now: ListingTerms | undefined): string {
   const isSale = change.kind === 'list' || change.kind === 'price' || change.kind === 'offSale';
@@ -106,12 +112,7 @@ function lostWords(name: string, change: ListingChange, now: ListingTerms | unde
     const words = now.sale ? `for sale at ${inEq(now.sale.price)}` : 'not for sale';
     return `No answer came back. ${name} is ${words}.`;
   }
-  if (now) {
-    const words = now.stud
-      ? `at ${now.stud.mode === 'private' ? 'Private' : 'Public'} Stud for ${inEq(now.stud.fee)}`
-      : 'not at stud';
-    return `No answer came back. ${name} is ${words}.`;
-  }
+  if (now) return `No answer came back. ${studWords(name, now)}`;
   const open = {
     list: `the sale price of ${name} was saved`,
     price: `the sale price of ${name} was saved`,
@@ -126,7 +127,12 @@ function failedWords(name: string, outcome: ListingOutcome): string {
   const { change, error, now } = outcome;
   if (isNoLongerTheirs(outcome)) return `${name} is no longer yours.`;
   if (isAnswerLost(error)) return lostWords(name, change, now);
-  if (isNotAtStud(outcome)) return `The stud fee was not saved. ${name} is no longer at stud.`;
+  if (isNotAtStud(outcome)) return standingRefusal(error, name);
+  if (isAtStudAlready(outcome)) {
+    return now
+      ? `The stud listing was not saved. ${studWords(name, now)}`
+      : standingRefusal(error, name);
+  }
   switch (change.kind) {
     case 'list':
       return `${notSavedWords('The sale price', error)} ${actionMessageFor(error, listHorseRefused)}`;
@@ -236,7 +242,8 @@ export function EditListing({ listing, onClose, onLeftRefusal }: EditListingProp
     if (isGone || isOpen) return;
     const changes: ListingChange[] = [];
     const newPrice = wholeAmount(price);
-    if (price === '' ? terms.sale : newPrice !== terms.sale?.price) {
+    // What is no whole number is a change too, also of a horse who is not for sale.
+    if (price === '' ? terms.sale : newPrice === undefined || newPrice !== terms.sale?.price) {
       if (price !== '' && newPrice === undefined) {
         setProblem(notWhole('sale price'));
         return;
@@ -273,8 +280,11 @@ export function EditListing({ listing, onClose, onLeftRefusal }: EditListingProp
         setProblem('That stud fee is too high. The highest is 2,147,483,647 EQ.');
         return;
       }
-      const newMode = mode === terms.stud?.mode ? undefined : mode;
-      if (newMode || newFee !== terms.stud?.fee) {
+      // Only a mode the player chose here: the listing may be another one by now.
+      const newMode = draft.mode === terms.stud?.mode ? undefined : draft.mode;
+      if (!terms.stud) {
+        changes.push({ kind: 'stud', fee: newFee, mode: newMode, isNew: true });
+      } else if (newMode || newFee !== terms.stud.fee) {
         changes.push({ kind: 'stud', fee: newFee, mode: newMode });
       }
     }

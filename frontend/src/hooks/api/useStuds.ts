@@ -67,20 +67,33 @@ export const useStudRequests = (query: StudRequestQuery, enabled = true) =>
     staleTime: 30 * 1000,
   });
 
-/** Not at stud / Public Stud / Private Stud, with the fee beside the mode. */
+/**
+ * Not at stud / Public Stud / Private Stud, with the fee beside the mode. `saved` is the
+ * standing the page shows: an old page never changes a mode the player did not choose there,
+ * nor a listing it does not know of (Equoria-aqxv4.6).
+ */
 export function useSetStudStanding(horseId: number) {
   const qc = useQueryClient();
-  return useMutation<unknown, ApiError, { standing: StudStanding; fee: number }>({
-    mutationFn: ({ standing, fee }) =>
-      standing === 'none'
-        ? studsApi.takeOffStud(horseId)
-        : studsApi.standAtStud(horseId, fee, standing),
+  return useMutation<
+    { studStatus: string; studFee: number },
+    ApiError,
+    { standing: StudStanding; fee: number; saved: StudStanding }
+  >({
+    mutationFn: ({ standing, fee, saved }) => {
+      if (standing === 'none') return studsApi.takeOffStud(horseId);
+      if (saved === 'none') return studsApi.listAnewAtStud(horseId, fee, standing);
+      return standing === saved
+        ? studsApi.changeStudFee(horseId, fee)
+        : studsApi.standAtStud(horseId, fee, standing);
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['horses'] });
       qc.invalidateQueries({ queryKey: studKeys.allRequests });
       // The Marketplace search lists stallions at stud with their terms.
       qc.invalidateQueries({ queryKey: ['marketplace'] });
     },
+    onError: (error) =>
+      refreshOnConflict(qc, error, [['horses'], studKeys.allRequests, ['marketplace']]),
   });
 }
 

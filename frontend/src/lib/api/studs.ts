@@ -10,6 +10,7 @@
  *   GET    /api/v1/horses/:id/visit           — any horse as a visitor sees it
  *   POST   /api/v1/horses/:id/stud-listing    — stand a stallion at stud { studFee, mode }
  *          ?feeOnly=true                      — his fee alone { studFee }, 409 when not at stud
+ *          ?newListing=true                   — 409 when he is at stud already
  *   DELETE /api/v1/horses/:id/stud-listing    — take him off stud
  *   POST   /api/v1/horses/foals               — breed her own pair { sireId, damId }
  *   POST   /api/v1/studs/:sireId/bookings     — Public Stud { damId, expectedStudFee }
@@ -146,9 +147,21 @@ export const studsApi = {
       options
     ),
 
+  /** For a stallion the page showed at stud, in a mode the player chose. */
   standAtStud: (horseId: number, studFee: number, mode: StudMode, options?: RequestInit) =>
     apiClient.post<{ studStatus: string; studFee: number }>(
       `/api/v1/horses/${horseId}/stud-listing`,
+      { studFee, mode },
+      options
+    ),
+
+  /**
+   * For a stallion the page showed as not at stud: Public when no mode was chosen, and
+   * `alreadyAtStud` for one who was listed meanwhile, who stays as he is (Equoria-aqxv4.6).
+   */
+  listAnewAtStud: (horseId: number, studFee: number, mode?: StudMode, options?: RequestInit) =>
+    apiClient.post<{ studStatus: string; studFee: number }>(
+      `/api/v1/horses/${horseId}/stud-listing?newListing=true`,
       { studFee, mode },
       options
     ),

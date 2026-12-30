@@ -49,7 +49,9 @@ const StudStanding: React.FC<StudStandingProps> = ({
 }) => {
   const feeId = useId();
   const saved = standingOf(studStatus);
-  const [choice, setChoice] = useState<Standing>(saved);
+  // A choice is made over the standing shown then: when that changes, the new one is shown.
+  const [picked, setPicked] = useState<{ standing: Standing; over: Standing }>();
+  const choice = picked?.over === saved ? picked.standing : saved;
   // An unknown fee is an empty field, never a believable 0 (doctrine §4).
   const [feeInput, setFeeInput] = useState(typeof studFee === 'number' ? String(studFee) : '');
   const [feeProblem, setFeeProblem] = useState<string | null>(null);
@@ -57,6 +59,11 @@ const StudStanding: React.FC<StudStandingProps> = ({
   const tooYoung = ageYears !== null && ageYears < minBreedingAge;
   const retired = ageYears !== null && ageYears > maxBreedingAge;
   const cannotStand = tooYoung || retired;
+  /** The standing the server answered with, which can be another than this page showed. */
+  const written = setStanding.data && {
+    standing: standingOf(setStanding.data.studStatus),
+    fee: setStanding.data.studFee,
+  };
 
   const save = (standing: Standing) => {
     setFeeProblem(null);
@@ -65,11 +72,11 @@ const StudStanding: React.FC<StudStandingProps> = ({
       setFeeProblem('The stud fee is a whole number of EQ, 0 or more.');
       return;
     }
-    setStanding.mutate({ standing, fee: standing === 'none' ? 0 : fee });
+    setStanding.mutate({ standing, fee: standing === 'none' ? 0 : fee, saved });
   };
 
   const pick = (standing: Standing) => {
-    setChoice(standing);
+    setPicked({ standing, over: saved });
     setStanding.reset();
     if (standing === 'none' && saved !== 'none') save('none');
   };
@@ -145,11 +152,11 @@ const StudStanding: React.FC<StudStandingProps> = ({
           <InlineError message={standingRefusal(setStanding.error, horseName)} />
         </div>
       )}
-      {setStanding.isSuccess && (
+      {written && (
         <p className="stud-saved" role="status">
-          {choice === 'none'
+          {written.standing === 'none'
             ? `${horseName} is no longer standing at stud.`
-            : `${horseName} stands at ${choice === 'public' ? 'Public' : 'Private'} Stud for ${Number(feeInput).toLocaleString()} EQ.`}
+            : `${horseName} stands at ${written.standing === 'public' ? 'Public' : 'Private'} Stud for ${written.fee.toLocaleString()} EQ.`}
         </p>
       )}
     </section>
