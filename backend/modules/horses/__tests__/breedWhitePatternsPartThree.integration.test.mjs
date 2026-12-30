@@ -17,8 +17,14 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import { buildDisallowedMap, isDisallowedCombination } from '../services/allelePairRules.mjs';
-import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { buildDisallowedMap, canonicalAllelePair, isDisallowedCombination } from '../services/allelePairRules.mjs';
+import { generateGenotype, genericDefaults } from '../services/genotypeGenerationService.mjs';
+import {
+  fromLegacyColorGenotype,
+  isKnownLegacyPair,
+  legacyLocusKeys,
+  toLegacyColorGenotype,
+} from '../services/legacyColorGenotypeConversion.mjs';
 import { calculatePhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
@@ -137,11 +143,19 @@ const faults = [
 const bothUnfilled = 'alleleWeights does not hold the ruled values, allowedAlleles does not hold the ruled values';
 const lostWeights = 'a gene in allowedAlleles has no weights in alleleWeights';
 const unusableWeights = 'a gene in allowedAlleles has weights that the game cannot use';
+const unlistedLostWeights = 'a gene missing from allowedAlleles has no weights in alleleWeights';
+const unlistedUnusableWeights = 'a gene missing from allowedAlleles has weights that the game cannot use';
 const forbidden = 'disallowedCombinations forbids a pair that the ruled weights give';
 const without = (section, gene) => Object.fromEntries(Object.entries(section).filter(([key]) => key !== gene));
 const withWeights = (profile, value) => ({
   ...profile,
   alleleWeights: { ...profile.alleleWeights, E_Extension: value },
+});
+/** The profile with one gene set: `pairs` null takes it out of allowedAlleles, `weights` undefined out of alleleWeights. */
+const withGene = (profile, locus, weights, pairs) => ({
+  ...profile,
+  allowedAlleles: { ...without(profile.allowedAlleles, locus), ...(pairs !== null && { [locus]: pairs }) },
+  alleleWeights: { ...without(profile.alleleWeights, locus), ...(weights !== undefined && { [locus]: weights }) },
 });
 const forbid = (profile, disallowedCombinations) => ({ ...profile, disallowedCombinations });
 /** A place where part three gives this breed a gene: the pair without it, and the new pair with its halves turned round. */
@@ -178,6 +192,12 @@ const damagedSections = [
   ],
   ['another gene with a null weight', profile => withWeights(profile, { 'E/E': null }), unusableWeights],
   ['another gene with its weight on an unknown pair', profile => withWeights(profile, { 'X/x': 1 }), unusableWeights],
+  [
+    'another gene with only zeroes, missing from the allowed pairs',
+    profile => withGene(profile, 'E_Extension', { 'E/E': 0, 'e/e': 0 }, null),
+    unlistedUnusableWeights,
+  ],
+  ['another gene with half a pair', profile => withWeights(profile, { e: 1 }), unusableWeights],
   [
     'a ban on the pair without the gene',
     (profile, { locus, plain }) => forbid(profile, { [locus]: [plain] }),
@@ -370,7 +390,9 @@ describe('the white pattern genes, part three, in the real database (Equoria-bbx
   });
 
   describe('the weights of a gene, read as the game reads them', () => {
-    // The check must agree with generateGenotype: it passes exactly the weights that the game gives as written.
+    // The check must agree with generateGenotype. It passes the weights that the game gives as written, in pairs that the game
+    // reads right, and stops on the others. One shape passes although the game drops a part of it: weight on a pair that the
+    // game may not give, next to permitted pairs that add up to 1. No horse is wrong then; it has its own test below.
     const name = 'Thoroughbred';
     const base = 'E_Extension';
     const splash = 'SW_SplashWhite';
@@ -393,6 +415,33 @@ describe('the white pattern genes, part three, in the real database (Equoria-bbx
       Object.keys({ ...weights, ...shares }).every(
         pair => Math.abs((shares[pair] ?? 0) - (weights[pair] ?? 0)) < 0.0015,
       );
+    // Horses on which every gene can be seen: red and black, with and without a cream, a snowdrop and a sunshine.
+    const onlookers = ['e/e', 'E/E'].flatMap(red =>
+      [{}, { Cr_Cream: 'Cr/n' }, { Sdp_Snowdrop: 'sdp/n', Sun_Sunshine: 'sun/n' }].map(more => ({
+        E_Extension: red,
+        A_Agouti: 'A/A',
+        ...more,
+      })),
+    );
+    /** Whether the game reads a pair for what it says: it knows both halves, and the horse looks as with the usual spelling. */
+    const isRead = (locus, pair) => {
+      if (!legacyLocusKeys.includes(locus)) {
+        return /^[^/\s]+\/[^/\s]+$/.test(pair);
+      }
+      if (!isKnownLegacyPair(locus, pair)) {
+        return false;
+      }
+      const { genotype } = toLegacyColorGenotype(fromLegacyColorGenotype({ [locus]: pair }).genome);
+      const usual = canonicalAllelePair(locus, genotype[locus]);
+      return onlookers.every(horse => {
+        const looks = text => calculatePhenotype({ ...horse, [locus]: text }, null, () => 0.5);
+        return JSON.stringify(looks(pair)) === JSON.stringify(looks(usual));
+      });
+    };
+    const isUsable = (locus, weights, shares = {}) =>
+      givenAsWritten(weights, shares) &&
+      Object.entries(weights).every(([pair, weight]) => weight === 0 || isRead(locus, pair));
+    const other = 'xOther';
 
     it.each([
       ['two pairs', false, base, half],
@@ -403,6 +452,14 @@ describe('the white pattern genes, part three, in the real database (Equoria-bbx
       ['a text for the allowed pairs', false, base, half, { pairs: 'E/E' }],
       ['an empty list of allowed pairs', false, base, half, { pairs: [] }],
       ['a ban on a pair without weight', false, base, half, { bans: ['E/e'] }],
+      ['one pair in both spellings', false, base, { 'E/e': 0.5, 'e/E': 0.5 }],
+      ['half a pair of weight 0', false, base, { ...half, e: 0 }],
+      ['a gene that is missing from the allowed pairs', false, base, half, { pairs: null }],
+      ['null for the allowed pairs', false, base, half, { pairs: null, listed: true }],
+      ['a cream turned round, as in the breed files', false, 'Cr_Cream', { 'n/Cr': 1 }, { pairs: ['n/Cr'] }],
+      ['a pearl turned round', false, 'Prl_Pearl', { 'n/prl': 1 }, { pairs: ['n/prl'] }],
+      ['a leopard turned round', false, 'LP_LeopardComplex', { 'lp/LP': 1 }, { pairs: ['LP/lp'] }],
+      ['a gene that the game does not know', false, other, { 'x/y': 1 }, { pairs: ['x/y'] }],
       ['two splashed whites that are born together', false, splash, { 'SW1/SW3': 1 }, { pairs: ['SW1/SW3'] }],
       ['only zeroes', true, base, { 'E/E': 0, 'E/e': 0, 'e/e': 0 }],
       ['only a zero, any pair allowed', true, base, { 'E/E': 0 }, { pairs: [] }],
@@ -425,20 +482,64 @@ describe('the white pattern genes, part three, in the real database (Equoria-bbx
       ['percentages', true, base, { 'E/E': 50, 'e/e': 50 }],
       ['a total far below 1', true, base, { 'E/E': 0.4, 'e/e': 0.4 }],
       ['the weight of a rare pair lost', true, base, { 'E/E': 0.6, 'e/e': 0.395 }],
+      // The gene is in one section only.
+      ['only zeroes, missing from the allowed pairs', true, base, { 'E/E': 0, 'e/e': 0 }, { pairs: null }],
+      ['a low total, missing from the allowed pairs', true, base, { 'E/E': 0.5 }, { pairs: null }],
+      ['never born, missing from the allowed pairs', true, splash, { 'SW3/SW3': 1 }, { pairs: null }],
+      ['banned, missing from the allowed pairs', true, base, { 'E/e': 1 }, { pairs: null, bans: ['E/e'] }],
+      ['a gene that needs the allowed pairs, missing there', true, 'Sdp_Snowdrop', { 'n/n': 1 }, { pairs: null }],
+      ['an unknown gene, missing from the allowed pairs', true, other, { 'x/x': 1 }, { pairs: null }],
+      // The game gives the name of a pair as it stands.
+      ['half a pair', true, base, { e: 1 }],
+      ['half a pair that is on the list as such', true, base, { e: 1 }, { pairs: ['e'] }],
+      ['half a pair, part of the weight', true, base, { 'E/E': 0.5, e: 0.5 }],
+      ['half a pair, missing from the allowed pairs', true, base, { e: 1 }, { pairs: null }],
+      ['an empty name', true, 'Cr_Cream', { '': 1 }, { pairs: ['n/n'] }],
+      ['an empty second half', true, base, { 'e/': 1 }, { pairs: ['e/'] }],
+      ['an empty first half', true, base, { '/e': 1 }, { pairs: ['/e'] }],
+      ['three halves', true, base, { 'e/e/e': 1 }, { pairs: ['e/e/e'] }],
+      ['a space in a pair that is on the list as such', true, base, { 'e/e ': 1 }, { pairs: ['e/e '] }],
+      ['another separator', true, base, { 'e|e': 1 }, { pairs: ['e|e'] }],
+      ['an allele of another gene, on the list', true, base, { 'n/n': 1 }, { pairs: ['n/n'] }],
+      ['an unknown allele, any pair allowed', true, base, { 'E/X': 1 }, { pairs: [] }],
+      ['half a pair of an unknown gene', true, other, { x: 1 }, { pairs: ['x'] }],
+      ['an empty half of an unknown gene', true, other, { 'x/': 1 }, { pairs: ['x/'] }],
+      ['a hard space in an unknown gene', true, other, { 'x\u00a0/x': 1 }, { pairs: ['x\u00a0/x'] }],
+      ['a grey turned round', true, 'G_Gray', { 'g/G': 1 }, { pairs: ['G/g'] }],
+      ['a roan turned round', true, 'Rn_Roan', { 'rn/Rn': 1 }, { pairs: ['Rn/rn'] }],
+      ['a tobiano turned round', true, 'TO_Tobiano', { 'to/TO': 1 }, { pairs: ['TO/to'] }],
+      ['a sabino turned round', true, 'SB1_Sabino1', { 'n/SB1': 1 }, { pairs: ['SB1/n'] }],
+      ['a capital in the pair without a splash', true, splash, { 'N/N': 1 }, { pairs: ['N/N'] }],
+      ['a capital in the pair without a brindle', true, 'BR1_Brindle1', { 'N/N': 1 }, { pairs: ['N/N'] }],
+      ['a capital in the pair without the black gene', true, 'EDXW', { 'N/N': 1 }, { pairs: ['N/N'] }],
+      ['a capital in a pearl', true, 'Prl_Pearl', { 'Prl/Prl': 1 }, { pairs: ['Prl/Prl'] }],
+      // No weights at all: every new horse gets the first pair of the list, or the generic one.
+      ['a text for the weights', true, base, 'E/E', { fault: lostWeights }],
+      ['a list for the weights', true, base, [1], { fault: lostWeights }],
+      ['a number for the weights', true, base, 1, { fault: lostWeights }],
+      ['nothing for the weights', true, base, undefined, { fault: lostWeights }],
+      ['null, missing from the allowed pairs', true, base, null, { pairs: null, fault: unlistedLostWeights }],
+      ['empty, missing from the allowed pairs', true, base, {}, { pairs: null, fault: unlistedLostWeights }],
+      ['a list, missing from the allowed pairs', true, base, [1], { pairs: null, fault: unlistedLostWeights }],
     ])(
       '%s: the deploy stops: %s, exactly when the game would not give the weights as written',
-      async (_label, stops, locus, weights, { pairs = allBase, bans } = {}) => {
-        const damage = profile => ({
-          ...profile,
-          allowedAlleles: { ...profile.allowedAlleles, [locus]: pairs },
-          alleleWeights: { ...profile.alleleWeights, [locus]: weights },
-          ...(bans && { disallowedCombinations: { [locus]: bans } }),
-        });
-        expect(givenAsWritten(weights, sharesOf(damage(profileAt(name, 'after')))[locus])).toBe(!stops);
+      async (_label, stops, locus, weights, { pairs = allBase, listed = pairs !== null, bans, fault } = {}) => {
+        const damage = profile => {
+          const damaged = withGene(profile, locus, weights, pairs);
+          return {
+            ...damaged,
+            ...(listed && { allowedAlleles: { ...damaged.allowedAlleles, [locus]: pairs } }),
+            ...(bans && { disallowedCombinations: { [locus]: bans } }),
+          };
+        };
+        const shares = sharesOf(damage(profileAt(name, 'after')))[locus];
+        const isObject = typeof weights === 'object' && weights !== null && !Array.isArray(weights);
+        expect(isUsable(locus, isObject ? weights : {}, shares)).toBe(!stops);
         const before = rowsAt('before').set(name, damage(profileAt(name, 'before')));
         const result = await migrate(before);
         if (stops) {
-          expect(result.message).toContain(`seed files. ${name}: ${unusableWeights}. To repair`);
+          const expected = fault ?? (listed ? unusableWeights : unlistedUnusableWeights);
+          expect(result.message).toContain(`seed files. ${name}: ${expected}. To repair`);
           expect(result.after).toEqual(before);
         } else {
           expect(result).toEqual(passed(rowsAt('after').set(name, damage(profileAt(name, 'after')))));
@@ -446,14 +547,52 @@ describe('the white pattern genes, part three, in the real database (Equoria-bbx
       },
     );
 
-    it('would pass every breed file: the game gives the weights of every gene as written', async () => {
-      // The rule stops a release, so it is held against all real rows, not only the six that part three judges.
+    it.each([
+      ['not on the list', { pairs: ['E/E', 'e/e'] }],
+      ['banned', { bans: ['e/E'] }],
+    ])('passes weight on a pair that is %s when the others add up to 1: no horse is wrong', async (_label, options) => {
+      const damage = profile => ({
+        ...withGene(profile, base, { ...half, 'E/e': 0.5 }, options.pairs ?? allBase),
+        ...(options.bans && { disallowedCombinations: { [base]: options.bans } }),
+      });
+      const shares = sharesOf(damage(profileAt(name, 'after')))[base];
+      expect(Object.keys(shares).sort()).toEqual(['E/E', 'e/e']);
+      expect(givenAsWritten(half, shares)).toBe(true);
+      const result = await migrate(rowsAt('before').set(name, damage(profileAt(name, 'before'))));
+      expect(result).toEqual(passed(rowsAt('after').set(name, damage(profileAt(name, 'after')))));
+    });
+
+    it('passes a gene that is in neither section: there is nothing to judge, and the game gives its own pair', async () => {
+      const bare = profile => withGene(profile, base, undefined, null);
+      expect(sharesOf(bare(profileAt(name, 'after')))[base]).toEqual({ [genericDefaults[base]]: expect.closeTo(1) });
+      const result = await migrate(rowsAt('before').set(name, bare(profileAt(name, 'before'))));
+      expect(result).toEqual(passed(rowsAt('after').set(name, bare(profileAt(name, 'after')))));
+    });
+
+    it('passes the genes of every breed file, each in place of one of the six', async () => {
+      // The check stops a release, so the migration itself is held against all real rows, not only the six that it judges.
+      const files = [...(await loadBreedSourceRows())];
+      expect(files.length).toBeGreaterThan(400);
+      const stopped = [];
+      for (let at = 0; at < files.length; at += breedNames.length) {
+        const some = files.slice(at, at + breedNames.length);
+        const before = rowsAt('before');
+        some.forEach(([, { profile }], i) => before.set(breedNames[i], profile));
+        const { message } = await migrate(before);
+        if (message !== null) {
+          stopped.push(`${some.map(([breed]) => breed).join(', ')}: ${message}`);
+        }
+      }
+      expect(stopped).toEqual([]);
+    }, 120000);
+
+    it('the game gives the weights of every gene in every breed file as written, in pairs that it reads', async () => {
       const files = await loadBreedSourceRows();
       expect(files.size).toBeGreaterThan(400);
       const unusable = [...files].flatMap(([breed, { profile }]) => {
         const shares = sharesOf(profile);
         return Object.keys(profile.allowedAlleles)
-          .filter(locus => !givenAsWritten(profile.alleleWeights[locus] ?? {}, shares[locus]))
+          .filter(locus => !isUsable(locus, profile.alleleWeights[locus] ?? {}, shares[locus]))
           .map(locus => `${breed} ${locus}`);
       });
       expect(unusable).toEqual([]);
