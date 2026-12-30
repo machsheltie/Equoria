@@ -46,12 +46,21 @@
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
+-- Two Creams and two leopard copies (Equoria-qjrqr; owner ruling 2026-12-30, chat-1230-no-foal-only-colors:
+-- no breed has colors only foals can have, because all foundation stock comes from the store). New horses
+-- can now come in Cremello, Perlino, Smoky Cream and Ivory Champagne with all their variants, Fewspot
+-- Leopard and Snowcap. She named no odds. They follow from the breed's own frequencies: the share of horses
+-- without the gene stays (0.7955 and 0.875), so the gene frequency is q = 1 - sqrt(that share), two copies
+-- are q x q and one copy is the rest. Cream: q 0.1081, two 0.0117, one 0.1928. Leopard: q 0.0646, two
+-- 0.0042, one 0.1208. Every coat without Cream and the leopard total stay at their targets; palomino,
+-- buckskin and Smoky Black give up about one in seventeen of their horses. This replaces any line above
+-- that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('American Miniature Horse', 'Pleasure Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E", "E/e", "e/e"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
-    "Cr_Cream": ["n/n", "n/Cr"],
+    "Cr_Cream": ["n/n", "n/Cr", "Cr/Cr"],
     "D_Dun": ["D/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n", "Z/n"],
     "Ch_Champagne": ["n/n", "Ch/n"],
@@ -62,7 +71,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "O_FrameOvero": ["n/n", "O/n"],
     "SB1_Sabino1": ["n/n", "SB1/n"],
     "SW_SplashWhite": ["n/n", "SW1/n"],
-    "LP_LeopardComplex": ["lp/lp", "LP/lp"],
+    "LP_LeopardComplex": ["lp/lp", "LP/lp", "LP/LP"],
     "PATN1_Pattern1": ["patn1/patn1", "PATN1/patn1"],
     "EDXW": ["n/n"],
     "MFSD12_Mushroom": ["N/N"],
@@ -75,7 +84,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "alleleWeights": {
     "E_Extension": {"E/E": 0.1707, "E/e": 0.45, "e/e": 0.3793},
     "A_Agouti": {"a/a": 0.3529, "A/a": 0.3564, "A/A": 0.1248, "A/At": 0.0631, "At/At": 0.0079, "At/a": 0.09, "A+/A": 0.0013, "A+/a": 0.0036},
-    "Cr_Cream": {"n/n": 0.7955, "n/Cr": 0.2045},
+    "Cr_Cream": {"n/n": 0.7955, "n/Cr": 0.1928, "Cr/Cr": 0.0117},
     "D_Dun": {"D/nd2": 0.0333, "nd2/nd2": 0.9667},
     "Z_Silver": {"n/n": 0.9444, "Z/n": 0.0556},
     "Ch_Champagne": {"n/n": 0.9841, "Ch/n": 0.0159},
@@ -86,7 +95,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "O_FrameOvero": {"n/n": 0.95, "O/n": 0.05},
     "SB1_Sabino1": {"n/n": 0.933, "SB1/n": 0.067},
     "SW_SplashWhite": {"n/n": 0.995, "SW1/n": 0.005},
-    "LP_LeopardComplex": {"lp/lp": 0.875, "LP/lp": 0.125},
+    "LP_LeopardComplex": {"lp/lp": 0.875, "LP/lp": 0.1208, "LP/LP": 0.0042},
     "PATN1_Pattern1": {"patn1/patn1": 0.4, "PATN1/patn1": 0.6},
     "EDXW": {"n/n": 1.0},
     "MFSD12_Mushroom": {"N/N": 1.0},

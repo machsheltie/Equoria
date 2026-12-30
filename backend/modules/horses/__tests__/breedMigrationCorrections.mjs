@@ -461,6 +461,8 @@ export const correctingMigrations = {
   ],
   // Its other four breeds came with the base seed load, so no migration inserts them (Equoria-bbxnj).
   '20261229120000_breed_white_patterns_part_three': ['American Miniature Horse', 'Gypsy horse'],
+  // Its other breed, the American Cream Draft, came with the base seed load (Equoria-ivxf3, Equoria-qjrqr).
+  '20261230130000_foal_and_store_colors': ['American Miniature Horse'],
 };
 
 /**

@@ -1,6 +1,8 @@
 -- Equoria-ivxf3 (owner ruling 2026-12-30, chat-1230-cream-draft): the American Cream Draft comes only in Gold Champagne and
 -- Gold Cream Champagne, foals too. Its foals can no longer get a black base, no Champagne or two Creams, whatever their
 -- parents carry. New horses are as they were.
+-- Equoria-qjrqr (owner ruling 2026-12-30, chat-1230-no-foal-only-colors): new American Miniature Horses can have two Creams or
+-- two leopard copies, so every color a foal of the breed can have is sold too.
 -- Data only; no schema change. Horses keep their genes and coats: no horse row is touched.
 -- The values equal the seed files in backend/data/breeds. Every other key of a profile stays. A row that already holds them is
 -- skipped, so a second run writes nothing. A breed that is not in the table yet comes with the seed load, with the right
@@ -13,6 +15,16 @@ DECLARE
     "American Cream Draft": {
       "allowedAlleles": {"E_Extension": ["e/e"], "Ch_Champagne": ["Ch/n", "Ch/Ch"]},
       "disallowedCombinations": {"Cr_Cream": ["Cr/Cr"], "Ch_Champagne": ["n/n"]}
+    },
+    "American Miniature Horse": {
+      "allowedAlleles": {
+        "Cr_Cream": ["n/n", "n/Cr", "Cr/Cr"],
+        "LP_LeopardComplex": ["lp/lp", "LP/lp", "LP/LP"]
+      },
+      "alleleWeights": {
+        "Cr_Cream": {"n/n": 0.7955, "n/Cr": 0.1928, "Cr/Cr": 0.0117},
+        "LP_LeopardComplex": {"lp/lp": 0.875, "LP/lp": 0.1208, "LP/LP": 0.0042}
+      }
     }
   }';
   "broken" text;
