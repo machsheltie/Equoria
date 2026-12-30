@@ -187,7 +187,7 @@ describe('the sale catalog across Eastern midnight (Equoria-aqxv4.4)', () => {
   it(
     'answers an at-stud search with the stud terms it matched, though the day ends before the rows are made',
     nearMidnight(barrierClient, async night => {
-      const stallion = await lastDayStallion(night, { studFee: 300 });
+      const stallion = await lastDayStallion(night, { studFee: 300, lastVettedDate: night.beforeMidnight });
 
       // The shortlist is read after the search, so the request waits there.
       const res = await night.waitPastMidnight(
@@ -197,6 +197,8 @@ describe('the sale catalog across Eastern midnight (Equoria-aqxv4.4)', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.data.horses.map(h => [h.id, h.stud])).toEqual([[stallion.id, { mode: 'public', fee: 300 }]]);
+      // At stud and retired would contradict each other on one row.
+      expect(res.body.data.horses[0].displayedHealth).toBe('Excellent');
     }),
   );
 
