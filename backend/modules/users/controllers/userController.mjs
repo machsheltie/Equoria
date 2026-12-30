@@ -40,6 +40,7 @@ import AppError from '../../../errors/AppError.mjs';
 // Extracted from getUserCompetitionStats so /progress and /competition-stats
 // compute identical numbers from one code path (no copy-paste drift).
 import { computeUserCompetitionStats, countUserBredFoals } from '../services/userStatsService.mjs';
+import { activitySentences } from '../services/activitySentences.mjs';
 import { resultsOfSettledShows } from '../rules/playerResults.mjs';
 import { hiddenAuthorIdsFor } from '../../community/index.mjs';
 
@@ -164,11 +165,12 @@ export const getUserActivity = async (req, res, next) => {
     });
 
     // Map to activity format expected by frontend
-    const activities = xpEvents.map(event => ({
+    const sentences = await activitySentences(xpEvents.map(event => event.reason));
+    const activities = xpEvents.map((event, index) => ({
       id: event.id,
       userId: event.userId,
       type: 'xpGain',
-      description: event.reason,
+      description: sentences[index],
       timestamp: event.timestamp,
       metadata: { amount: event.amount },
     }));
@@ -247,7 +249,8 @@ export const getCommunityActivity = async (req, res, next) => {
       ...wins.map(w => ({
         id: `win-${w.id}`,
         type: 'competitionWin',
-        description: `${(w.entrantUserId ? w.entrant?.username : w.horse.user?.username) || 'Someone'}'s horse ${w.horse.name} won the ${w.showName}!`,
+        // A show named "The ..." is not given a second "the" (Equoria-mko1d).
+        description: `${(w.entrantUserId ? w.entrant?.username : w.horse.user?.username) || 'Someone'}'s horse ${w.horse.name} won ${/^the\s/i.test(w.showName) ? '' : 'the '}${w.showName}!`,
         timestamp: w.runDate,
         metadata: { horseId: w.horseId, score: w.score },
       })),

@@ -183,7 +183,7 @@ const ProfilePage: React.FC = () => {
       id: String(activity.id),
       type,
       timestamp: activity.timestamp,
-      data: activity.metadata ?? {},
+      data: { ...activity.metadata, description: activity.description },
     };
   });
 

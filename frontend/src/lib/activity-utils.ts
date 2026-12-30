@@ -188,6 +188,13 @@ function formatNumber(n: number): string {
 export function getActivityDescription(activity: Activity): string {
   const { type, data } = activity;
 
+  // Both activity endpoints send a finished sentence (Equoria-mko1d). The typed
+  // fields below word a row that comes without one.
+  const sentence = data?.description;
+  if (typeof sentence === 'string' && sentence.trim() !== '') {
+    return sentence;
+  }
+
   // Handle null/undefined data
   if (!data || Object.keys(data).length === 0) {
     const label = getActivityLabel(type).toLowerCase();
