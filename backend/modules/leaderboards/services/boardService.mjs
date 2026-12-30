@@ -42,6 +42,9 @@ import { horsePageSql } from './horseBoardQueries.mjs';
 
 export const boardPeriods = ['overall', 'monthly'];
 
+// Beyond the end of any board, and still a whole number for Postgres however far a page asks.
+const pastEveryBoard = 2_000_000_000;
+
 // Wait for a free connection as a plain read does; Prisma's own limit is 2 seconds.
 const oneSnapshot = { isolationLevel: 'RepeatableRead', maxWait: 10_000 };
 
@@ -54,10 +57,12 @@ const forRankings = Prisma.sql`
 
 /**
  * Runs `read` in a transaction that sees the database as it was at its first statement, with
- * the settings the rankings are quick with. Every ranking belongs in one.
+ * the settings the rankings are quick with. Every ranking belongs in one. `begun` is called when
+ * it holds its connection, just before that first statement.
  */
-export const inOneSnapshot = (read, client = prisma) =>
+export const inOneSnapshot = (read, client = prisma, begun = () => {}) =>
   client.$transaction(async tx => {
+    begun();
     await tx.$executeRaw(forRankings);
     return read(tx);
   }, oneSnapshot);
@@ -301,8 +306,9 @@ export async function loadBoard(boardName, period, { take, skip }, options = {})
   const { discipline, playerIds } = options;
   const query = board.kind === 'horse' ? horsePageSql : pageSql;
   const read = async tx => {
+    const window = { take, skip: Math.min(skip, pastEveryBoard) };
     const found = await tx.$queryRaw(
-      query(boardName, { period, month, discipline, playerIds }, { take, skip }),
+      query(boardName, { period, month, discipline, playerIds }, window),
     );
     const rows = found.filter(row => row.subjectId !== null);
     const people = await readSubjects(

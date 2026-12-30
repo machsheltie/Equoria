@@ -37,9 +37,6 @@ export function readTogether(key, read, member, { client } = {}) {
     }
   };
   waiting.set(key, group);
-  group.answer = inOneSnapshot(tx => {
-    close();
-    return read(tx, group.members);
-  }, client).finally(close); // also when no connection came free
+  group.answer = inOneSnapshot(tx => read(tx, group.members), client, close).finally(close); // also when no connection came free
   return group.answer;
 }

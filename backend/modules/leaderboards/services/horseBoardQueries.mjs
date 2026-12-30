@@ -299,10 +299,11 @@ const lifetimePlaces = (column, horseIds) => sql`
     ) a ON TRUE
     WHERE (l."subjectId" IN (SELECT "subjectId" FROM "mine" WHERE "value" > 0)) IS TRUE)`;
 
-// Where a horse stands among the given ones, as one number: how many of their values ("marks")
-// its value reaches, then its id.
-const placeOf = sql`
-  width_bucket("value", (SELECT "values" FROM "marks"))::bigint * 4294967296 + "subjectId"`;
+// How many of the given horses' values ("marks") the value of a horse reaches.
+const markOf = sql`width_bucket("value", (SELECT "values" FROM "marks"))`;
+
+// Where a horse stands among the given ones, as one number: its mark, then its id.
+const placeOf = sql`${markOf}::bigint * 4294967296 + "subjectId"`;
 
 const isGiven = (horse, horseIds) => sql`(${horse} IN (SELECT unnest(${horseIds}::int[]))) IS TRUE`;
 
@@ -324,13 +325,15 @@ const sortedPlaces = (counted, share, horseIds) => sql`
 /**
  * "own" of a counted board of the whole game. Every horse falls in a part: the horses of one
  * value, cut again where a given horse stands, so each given horse is the first of its part. A
- * part tells how many horses it has and its first and last one; adding up the parts gives the
- * places, and the horse ahead is the last of the part before. On a `share` board a horse is
- * told with its wins and shows.
+ * value no given horse has is never cut: with many given horses level, cutting it at each of
+ * them left a part for nearly every horse of the game. A part tells how many horses it has and
+ * its first and last one; adding up the parts gives the places, and the horse ahead is the last
+ * of the part before. On a `share` board a horse is told with its wins and shows.
  */
 const countedPlaces = ({ horses }, share, horseIds) => {
   const told = share ? sql`ARRAY["subjectId", "wins", "shows"]` : sql`ARRAY["subjectId"]`;
-  const part = sql`width_bucket(${placeOf}, (SELECT "places" FROM "starts"))`;
+  const part = sql`CASE WHEN "value" = (SELECT "values" FROM "marks")[${markOf}]
+    THEN width_bucket(${placeOf}, (SELECT "places" FROM "starts")) ELSE 0 END`;
   return sql`
   "given" AS MATERIALIZED (
     SELECT "subjectId", "value" FROM (
