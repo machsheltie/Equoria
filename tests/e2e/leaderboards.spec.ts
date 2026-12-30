@@ -105,16 +105,33 @@ test('the winners stand still through the turns of your own horses', async ({ br
     // tall, so the yard has room to spare and the winners rest on whatever the list takes.
     for (const width of [1100, 1440]) {
       await page.setViewportSize({ width, height: 1100 });
-      await page.goto('/leaderboards?category=horse-earnings', { waitUntil: 'networkidle' });
+      await page.goto('/leaderboards?category=horse-earnings', { waitUntil: 'domcontentloaded' });
       const own = board(page, 'My horses in the running');
       const winners = page.getByRole('list', { name: 'The first three' });
+      // The list has no box of its own, so a winner's place is what gets measured.
+      const first = winners.getByRole('listitem').first();
+      // Everything that decides where the winners stand: the three places, your own list, the
+      // board beside them, the paintings (they have no set height) and the lettering.
+      await expect(winners.getByRole('listitem')).toHaveCount(3);
       await expect(own.getByText('3 of 5')).toBeVisible();
+      await expect(board(page, 'Most prize money').getByRole('row').nth(1)).toBeVisible();
+      await expect
+        .poll(() =>
+          page
+            .locator('.winners-stand img')
+            .evaluateAll(
+              (imgs) =>
+                imgs.length > 0 &&
+                (imgs as HTMLImageElement[]).every((img) => img.complete && img.naturalWidth > 0)
+            )
+        )
+        .toBe(true);
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       // From the top of the page, so that scrolling to a sign does not count.
       const whole = page.getByTestId('leaderboards-page');
-      const top = async () => (await winners.boundingBox())!.y - (await whole.boundingBox())!.y;
+      const top = async () => (await first.boundingBox())!.y - (await whole.boundingBox())!.y;
       // Above the list, so what the list takes can move them.
-      expect((await winners.boundingBox())!.y).toBeLessThan((await own.boundingBox())!.y);
+      expect((await first.boundingBox())!.y).toBeLessThan((await own.boundingBox())!.y);
       const before = await top();
 
       await own.getByRole('button', { name: 'More of my horses' }).click();

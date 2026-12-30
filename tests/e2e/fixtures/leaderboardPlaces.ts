@@ -76,7 +76,7 @@ export async function fillFriendsBoards(
 /**
  * The player's starter and four more mares, each with prize money: five places on the horse
  * earnings board, so the list of own horses has a full turn and a last turn of two.
- * Returns a function that removes the four.
+ * Returns a function that deletes all the player's horses, the starter too.
  */
 export async function fillOwnHorses(player: {
   userId: string;
