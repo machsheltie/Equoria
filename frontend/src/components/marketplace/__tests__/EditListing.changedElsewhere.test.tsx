@@ -92,7 +92,7 @@ describe('Edit listing, when the listing changed elsewhere or an answer is lost'
     await write('Stud fee EQ', '500');
     await user.click(save);
     expect(
-      await edit.findByText('The stud fee was not saved. Champagne Waltz is no longer at stud.')
+      await edit.findByText('The stud listing was not saved. Champagne Waltz is no longer at stud.')
     ).toBeInTheDocument();
     expect(edit.getByLabelText('Stud fee EQ')).toHaveValue('');
     expect(edit.queryByRole('button', { name: 'End stud listing' })).not.toBeInTheDocument();

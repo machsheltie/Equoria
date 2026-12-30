@@ -47,9 +47,12 @@ async function openPage(terms: Terms) {
   let afterSave = () => {};
   let isAnswerLost = false;
   let areReadsDown = false;
+  /** While set, no read is answered yet. */
+  let heldBack: Promise<void> | undefined;
   server.use(
-    http.get('*/api/v1/horses/5', () => {
+    http.get('*/api/v1/horses/5', async () => {
       reads += 1;
+      await heldBack;
       if (areReadsDown) return HttpResponse.error();
       return HttpResponse.json({
         success: true,
@@ -95,6 +98,18 @@ async function openPage(terms: Terms) {
     },
     failReads: () => {
       areReadsDown = true;
+    },
+    /** Returns what lets the reads held back from now on be answered. */
+    holdReads: () => {
+      let answer = () => {};
+      heldBack = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      return () =>
+        act(async () => {
+          answer();
+          await delay(20);
+        });
     },
     loseAnswers: () => {
       isAnswerLost = true;
@@ -252,5 +267,54 @@ describe('StudStanding, when the listing changed in another tab', () => {
     expect(page.sent).toEqual([]);
     expect(page.held).toEqual({ studStatus: atPrivate, studFee: 5000 });
     await isChosen(page.radio('Private Stud'));
+  });
+
+  it('says that the listing was not saved when only the fee was written on an ended listing', async () => {
+    const page = await openPage({ studStatus: atPrivate, studFee: 500 });
+    Object.assign(page.held, { studStatus: notAtStud, studFee: 0 });
+    await page.write('600');
+    await page.save();
+    // The words of owner ruling Q-DESK-1322.
+    expect(
+      await screen.findByText(
+        'The stud listing was not saved. Thunder Orchard is no longer at stud.'
+      )
+    ).toBeInTheDocument();
+    expect(page.sent).toEqual([{ search: '?feeOnly=true', body: { studFee: 600 } }]);
+  });
+
+  it('states no terms for a Save that changes nothing before he is read again', async () => {
+    const page = await openPage({ studStatus: atPublic, studFee: 500 });
+    Object.assign(page.held, { studStatus: atPrivate, studFee: 5000 });
+    const answerReads = page.holdReads();
+    await page.save();
+    await waitFor(() => expect(page.reads()).toBe(2));
+    expect(screen.queryByText(/stands at/)).not.toBeInTheDocument();
+    await answerReads();
+    expect(
+      await screen.findByText('Thunder Orchard stands at Private Stud for 5,000 EQ.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/stands at Public Stud/)).not.toBeInTheDocument();
+  });
+
+  it('says that he could not be read, and states no terms, when that read fails', async () => {
+    const page = await openPage({ studStatus: atPublic, studFee: 500 });
+    page.failReads();
+    await page.save();
+    expect(
+      await screen.findByText("Can't reach the stable. Check your connection and try again.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/stands at/)).not.toBeInTheDocument();
+    expect(page.sent).toEqual([]);
+  });
+
+  it('says nothing about an older Save once the player has chosen something else', async () => {
+    const page = await openPage({ studStatus: atPublic, studFee: 500 });
+    const answerReads = page.holdReads();
+    await page.save();
+    await waitFor(() => expect(page.reads()).toBe(2));
+    await page.choose('Private Stud');
+    await answerReads();
+    expect(screen.queryByText(/stands at/)).not.toBeInTheDocument();
   });
 });
