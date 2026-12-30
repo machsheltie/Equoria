@@ -194,7 +194,8 @@ const all = [
     async (p, { choose, say }) => {
       await choose(beauty);
       await button(p, /^Buy for/).dblclick();
-      await p.getByText('Your horse').first().waitFor();
+      await p.locator('.ring-panel').getByText('Your horse').waitFor();
+      await p.waitForTimeout(100);
       await say('after the purchase the keyboard is on');
     },
   ],
@@ -215,6 +216,18 @@ const all = [
       await choose(stop);
       await button(p, /^Request/).click();
       await p.getByLabel('Choose one of your mares').waitFor();
+    },
+  ],
+  [
+    'mare-looked',
+    {},
+    async (p, { choose, say }) => {
+      await choose(stop);
+      await button(p, /^Request/).click();
+      await p.getByLabel('Choose one of your mares').focus();
+      await p.keyboard.press('ArrowDown');
+      await p.getByText('Press Enter to choose').waitFor();
+      await say('after one arrow the keyboard is on');
     },
   ],
   [

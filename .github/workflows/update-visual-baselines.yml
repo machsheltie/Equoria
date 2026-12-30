@@ -20,6 +20,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
           node-version: '22.x'
@@ -38,6 +39,16 @@ jobs:
           path: frontend/preview-check/out
       - if: always()
         run: rm -rf frontend/preview-check
+      - name: The arrow key case fails on the code of before
+        if: always()
+        working-directory: frontend
+        run: |
+          cp src/pages/horse-detail/stud/BreedToStallion.tsx /tmp/new.tsx
+          git show 82a6af781:frontend/src/pages/horse-detail/stud/BreedToStallion.tsx > src/pages/horse-detail/stud/BreedToStallion.tsx
+          rc=0; npx vitest run --maxWorkers=2 src/pages/horse-detail/stud/__tests__/BreedToStallion.test.tsx 2>&1 | tail -60 || rc=$?
+          cp /tmp/new.tsx src/pages/horse-detail/stud/BreedToStallion.tsx
+          test $rc -ne 0
+        shell: bash
       - if: always()
         run: npm run typecheck
       - if: always()
@@ -59,17 +70,18 @@ jobs:
         with:
           node-version: '22.x'
       - run: npm ci && cd frontend && npm ci
-      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright install --with-deps chromium webkit firefox
       - name: Build
         working-directory: frontend
         run: |
           mkdir -p preview-check/oldsrc
           git -C .. archive f5134f998 frontend/src | tar -x -C preview-check/oldsrc
-          for each in catalog-new catalog-old; do PREVIEW=$each npx vite build --logLevel=error --config preview-check/vite.config.mjs; done
+          for each in catalog-new catalog-old horse-new; do PREVIEW=$each npx vite build --logLevel=error --config preview-check/vite.config.mjs; done
       - name: Pictures
         working-directory: frontend
         run: |
           node preview-check/server.mjs & sleep 2
+          for e in chromium firefox webkit; do node preview-check/keys.mjs $e; done
           for side in old new; do node preview-check/shots.mjs chromium $side; node preview-check/shots.mjs webkit $side; done
           cd preview-check/out/old
           for each in */*.png; do cmp -s "$each" "../new/$each" && echo "same      $each" || echo "DIFFERENT $each"; done | tee ../same.txt
