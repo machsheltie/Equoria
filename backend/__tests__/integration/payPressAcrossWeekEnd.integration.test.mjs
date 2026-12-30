@@ -17,7 +17,11 @@ import config from '../../config/config.mjs';
 import * as groomPay from '../../modules/grooms/__tests__/helpers/groomPayFixtures.mjs';
 import { acquirePayWeekLockTx } from '../../modules/grooms/services/groomEngagementService.mjs';
 import { recordUncollectedFees } from '../../modules/grooms/services/groomFeeArrearsService.mjs';
-import { settleEndedGroomPayWeek } from '../../modules/grooms/services/groomPlayerPayService.mjs';
+import {
+  getGroomPayStatus,
+  payGroom,
+  settleEndedGroomPayWeek,
+} from '../../modules/grooms/services/groomPlayerPayService.mjs';
 import { processWeeklySalaries } from '../../modules/grooms/services/groomSalaryService.mjs';
 import * as riderPay from '../../modules/riders/__tests__/helpers/riderPayFixtures.mjs';
 import { acquireRiderPayWeekLockTx } from '../../modules/riders/services/riderPayWeek.mjs';
@@ -277,6 +281,95 @@ describe.each(Object.keys(kinds))('a %s whose old week is closed while something
       expect(await kind.payLine(player, staff)).toMatchObject({ paidThisWeek: true });
     });
   }, 60_000);
+
+  // Equoria-ywieu.6. Only a groom can owe the running week: riders have no payday run by hand.
+  if (name === 'groom') {
+    /** The Owner's payday of the new week finds too few coins; then the player has `money`. */
+    const paydayFellShort = async (player, money) => {
+      await groomPay.setMoney(player, 10);
+      await processWeeklySalaries(new Date(), { userId: player.id });
+      expect(await rowsOf(player, nextWeek)).toEqual([kind.owed]);
+      await groomPay.setMoney(player, money);
+    };
+    /** The new week costs one fee, and with it paid the groom owes nothing. */
+    const payNewWeekOnce = async (player, staff) => {
+      const before = await kind.moneyOf(player);
+      await payGroom(player.id, staff.id);
+      expect(await kind.moneyOf(player)).toBe(before - weekPrice);
+      expect(await kind.unpaidSince(staff)).toBeNull();
+    };
+
+    it('the new week fell short meanwhile: the press pays the old one, and the groom stays marked for the new', async () => {
+      await inTheLastSecond(1000, async (player, staff) => {
+        const pressed = await pressOvertaken(player, staff, weekPrice, () => paydayFellShort(player, 1000));
+
+        expect(pressed.status).toBe(200);
+        expect(await kind.moneyOf(player)).toBe(1000 - weekPrice);
+        expect(await rowsOf(player, pressedWeek)).toEqual(['arrearsSettled', 'paid']);
+        expect(await rowsOf(player, nextWeek)).toEqual([kind.owed]);
+        expect(await kind.unpaidSince(staff)).toEqual(nextWeek);
+        // Told of it inside that week, so the whole week after it is there to pay.
+        const { grooms } = await getGroomPayStatus(player.id, new Date());
+        expect(grooms).toMatchObject([{ groomId: staff.id, lastDayToPay: '2026-05-23' }]);
+        await payNewWeekOnce(player, staff);
+      });
+    }, 60_000);
+
+    it('the same with an older week paid by the press as well', async () => {
+      await inTheLastSecond(2000, async (player, staff) => {
+        await kind.missedWeek(player, staff, weekBefore);
+        // Told late, so nobody leaves.
+        await kind.toldAt(staff, midnight(3));
+        const pressed = await pressOvertaken(player, staff, 2 * weekPrice, () => paydayFellShort(player, 2000));
+
+        expect(pressed.status).toBe(200);
+        expect(await kind.moneyOf(player)).toBe(2000 - 2 * weekPrice);
+        expect(await rowsOf(player, nextWeek)).toEqual([kind.owed]);
+        expect(await kind.unpaidSince(staff)).toEqual(nextWeek);
+        await payNewWeekOnce(player, staff);
+      });
+    }, 60_000);
+
+    it('the pressed week was paid before, and the press pays an older one: still marked for the new', async () => {
+      await inTheLastSecond(1000, async (player, staff) => {
+        await kind.missedWeek(player, staff, weekBefore);
+        await kind.payRow(player, staff, pressedWeek, 'paid');
+        const week = await holdLock(barrierClient, kind.lockWeek(player, pressedWeek));
+        let pressing;
+        try {
+          pressing = kind.press(player, staff, { price: weekPrice });
+          await week.waitForQueued(1);
+          setClock(sundayMorning);
+          await paydayFellShort(player, 1000);
+        } finally {
+          await week.release();
+        }
+
+        expect((await pressing).status).toBe(200);
+        expect(await kind.moneyOf(player)).toBe(1000 - weekPrice);
+        expect(await rowsOf(player, weekBefore)).toEqual(['arrearsSettled']);
+        expect(await rowsOf(player, nextWeek)).toEqual([kind.owed]);
+        expect(await kind.unpaidSince(staff)).toEqual(nextWeek);
+        await payNewWeekOnce(player, staff);
+      });
+    }, 60_000);
+
+    it('the press can pay its own week alone: marked for the oldest one still owed', async () => {
+      await inTheLastSecond(weekPrice, async (player, staff) => {
+        await kind.missedWeek(player, staff, weekBefore);
+        await kind.toldAt(staff, midnight(3));
+        const shown = (await kind.payLine(player, staff)).amountDue;
+        expect(shown).toBe(weekPrice);
+        const pressed = await pressOvertaken(player, staff, shown, () => paydayFellShort(player, weekPrice));
+
+        expect(pressed.status).toBe(200);
+        expect(await kind.moneyOf(player)).toBe(0);
+        expect(await rowsOf(player, weekBefore)).toEqual([kind.owed]);
+        expect(await rowsOf(player, nextWeek)).toEqual([kind.owed]);
+        expect(await kind.unpaidSince(staff)).toEqual(weekBefore);
+      });
+    }, 60_000);
+  }
 
   it('with an older week paid as well: the waiting press says paid, not that the price changed', async () => {
     await inTheLastSecond(2000, async (player, staff) => {
