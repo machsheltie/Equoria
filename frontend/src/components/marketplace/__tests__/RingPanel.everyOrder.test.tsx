@@ -267,12 +267,15 @@ async function playAll(first: number) {
   await waitFor(() => expect(rings.every((ring) => buyIn(ring))).toBe(true));
   await settles();
 
-  // A read of each kind is under way when the first refusal comes.
+  // A read of each kind is under way when the first refusal comes. Some are sold just then.
   isPlaying = true;
   act(() => sales.forEach(({ client }) => void client.invalidateQueries()));
   await settles();
   act(() => sales.forEach(refuseBooking));
   await settles();
+  sales.forEach((sale, index) => {
+    if (index % 4 > 1) sale.price = null;
+  });
 
   const rolls = sales.map(({ id }) => dice(id));
   const seen = { gone: 0, 'for sale': 0 };

@@ -16,6 +16,7 @@
 import { useCallback, useState } from 'react';
 import {
   keepPreviousData,
+  notifyManager,
   useInfiniteQuery,
   useQuery,
   useMutation,
@@ -202,16 +203,19 @@ export function useBuyHorse() {
     onError: (err: Error, { horseId }) => {
       const error = err as unknown as ApiError;
       if (!isRefusal(error) || error.statusCode === 401 || error.statusCode === 429) return;
-      // Before anything is asked again below, which then counts as newer.
-      noteRefusal(qc, horseId, 'sale', error);
-      dropReadsUnderWay(qc, horseId);
-      qc.invalidateQueries({ queryKey: ['marketplace'] });
-      qc.invalidateQueries({ queryKey: ['horses'], predicate: (query) => !isNotHersRead(query) });
-      // A horse that is the player's by now is shown by her own read of it, so that one is read.
-      if (error.code === 'alreadyYours') {
-        qc.invalidateQueries({ queryKey: ['horses', horseId], exact: true });
-      }
-      qc.invalidateQueries({ queryKey: ['profile'] });
+      // Drawn in one go: the words must not come on a page that is just being replaced.
+      notifyManager.batch(() => {
+        // Before anything is asked again below, which then counts as newer.
+        noteRefusal(qc, horseId, 'sale', error);
+        dropReadsUnderWay(qc, horseId);
+        qc.invalidateQueries({ queryKey: ['marketplace'] });
+        qc.invalidateQueries({ queryKey: ['horses'], predicate: (query) => !isNotHersRead(query) });
+        // A horse that is the player's by now is shown by her own read of it, so that one is read.
+        if (error.code === 'alreadyYours') {
+          qc.invalidateQueries({ queryKey: ['horses', horseId], exact: true });
+        }
+        qc.invalidateQueries({ queryKey: ['profile'] });
+      });
     },
     // An answer that comes while the player is on another page waits for the way back to the
     // Sale Catalog, however long that takes (useLeftPurchase).

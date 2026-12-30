@@ -349,12 +349,14 @@ describe.each([
   }, 60_000);
 
   it('long orders of everything', () => {
-    const plays = Array.from({ length: 500 }, (_play, seed) => {
+    const plays = Array.from({ length: 1000 }, (_play, seed) => {
       const roll = dice(seed + 1);
+      // Half of what there is, another half each time: so rare things meet more often.
+      const some = allSteps.filter(() => roll(2) === 0);
       const play = new Play(isNamed);
       for (let turn = 0; turn < 24; turn += 1) {
-        const open = allSteps.filter(({ can }) => can(play));
-        play.take(open[roll(open.length)]);
+        const open = some.filter(({ can }) => can(play));
+        if (open.length > 0) play.take(open[roll(open.length)]);
       }
       play.end();
       return play;

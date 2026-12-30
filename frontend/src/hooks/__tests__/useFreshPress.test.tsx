@@ -335,6 +335,21 @@ describe('a click that could end more than one press', () => {
     expect(bought).toEqual(['3600']);
   });
 
+  it('buys nothing by a late tap when a held mouse button has clicked meanwhile', () => {
+    const click = () => void fireEvent.click(button(), { detail: 1 });
+    mouseDown();
+    fingerDown(2);
+    newPrice();
+    otherFingerUp(2);
+    chordedRelease(click);
+    fireEvent.pointerUp(button(), { ...mouse, button: 2 });
+    click();
+    expect(bought).toEqual([]);
+
+    mouseClick();
+    expect(bought).toEqual(['3600']);
+  });
+
   it('buys nothing by a Space that was already down when it reached the button', () => {
     newPrice();
     fireEvent.keyDown(button(), { key: ' ', repeat: true });
