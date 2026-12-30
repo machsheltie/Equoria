@@ -30,7 +30,15 @@ const Buy: React.FC<{ price: number; bought: number[] }> = ({ price, bought }) =
 type Pointer = 'mouse' | 'finger' | 'other finger' | 'pen';
 const kinds = { mouse: 'mouse', finger: 'touch', 'other finger': 'touch', pen: 'pen' };
 /** A press as it really is. `liftedAt` is Infinity when the page was never told of the lift. */
-type Press = { by: Pointer | 'key'; price: number; id?: number; liftedAt?: number };
+type Press = {
+  by: Pointer | 'key';
+  price: number;
+  id?: number;
+  liftedAt?: number;
+  hasClicked?: boolean;
+  /** Nothing tells its click from that of another press lifted at about the same time. */
+  isInDoubt?: boolean;
+};
 /** What a click names: its own pointer, the mouse also for a tap, or nothing. */
 type Names = 'its pointer' | 'the mouse' | 'nothing';
 
@@ -40,7 +48,7 @@ class Play {
   changedAt = -Infinity;
   bought: number[] = [];
   presses: Press[] = [];
-  /** Lifted, with the click still to come. */
+  /** Lifted, with the click still to come, as the page is slow. */
   late: Press | undefined;
   hasRightButtonToo = false;
   /** The mouse is 1. Each touch of a finger or a pen has a number of its own. */
@@ -52,7 +60,14 @@ class Play {
   page = render(<Buy price={1000} bought={this.bought} />);
   button = screen.getByRole('button', { name: 'Buy' });
 
-  constructor(readonly names: Names) {}
+  constructor(readonly names: Names) {
+    // What jsdom stamps an event with. A browser puts a tap's click in line within a third of a
+    // second, so what is heard before a late one was done by then, however late it is heard.
+    vi.spyOn(Date, 'now').mockImplementation(() => {
+      const now = performance.now();
+      return this.late ? Math.min(now, this.late.liftedAt! + 300) : now;
+    });
+  }
 
   held(by: Press['by']) {
     return this.presses.find((press) => press.by === by && press.liftedAt === undefined);
@@ -73,9 +88,20 @@ class Play {
   }
   lift(by: Pointer, at: Element = this.button, button = 0) {
     const press = this.held(by)!;
-    press.liftedAt = performance.now();
+    this.noteLift(press);
     fireEvent.pointerUp(at, { pointerId: press.id, pointerType: kinds[by], button });
     return press;
+  }
+  noteLift(press: Press) {
+    press.liftedAt = performance.now();
+    if (this.names === 'its pointer' && kinds[press.by as Pointer] === 'touch') return;
+    for (const other of this.presses) {
+      if (other === press || other.by === 'key' || other.liftedAt === undefined) continue;
+      const isNear = this.late === other || press.liftedAt - other.liftedAt < 500;
+      if (!isNear || (other.hasClicked && !other.isInDoubt)) continue;
+      press.isInDoubt = true;
+      if (!other.hasClicked) other.isInDoubt = true;
+    }
   }
   /** The click that ends a pointer's `press`. */
   click(press: Press) {
@@ -101,13 +127,14 @@ class Play {
     const now = performance.now();
     const isGood = press.price === this.price && now - this.changedAt >= 500;
     // Its click came so late that another press was lifted, or clicked, in between.
-    const isInDoubt =
+    const isOvertaken =
       press.liftedAt !== undefined &&
       this.presses.some(({ by, liftedAt }) => by !== 'key' && liftedAt! > press.liftedAt!);
+    press.hasClicked = true;
     const before = this.bought.length;
     click();
     const hasBought = this.bought.length > before;
-    const must = isGood && !isInDoubt;
+    const must = isGood && !press.isInDoubt && !isOvertaken;
     if (must) this.mustBuy += 1;
     if (!isGood) this.mustNot += 1;
     if (hasBought ? !isGood : must) {
@@ -123,6 +150,7 @@ class Play {
   /** Whatever is held is let go, and then each press of its own buys. */
   end() {
     this.said.push('all let go, a while, a mouse click');
+    this.late = undefined;
     if (this.hasRightButtonToo) rightUp.run(this);
     for (const by of Object.keys(kinds) as Pointer[]) if (this.held(by)) this.lift(by);
     vi.advanceTimersByTime(600);
@@ -152,8 +180,7 @@ function stepsOf(by: Pointer) {
     down: step(
       `${by} down`,
       (play) => play.down(by),
-      // Only a click that names its finger tells two apart, when the first is still to click.
-      (play) => !play.held(by) && (by === 'mouse' || !play.late || play.names === 'its pointer')
+      (play) => !play.held(by)
     ),
     up: step(`${by} up`, (play) => play.click(play.lift(by)), isHeld),
     // The glass goes on telling the button of its finger; the mouse tells what is under it.
@@ -214,7 +241,7 @@ const leftUp = step(
   'left button up, the right still down',
   (play) => {
     const press = play.held('mouse')!;
-    press.liftedAt = performance.now();
+    play.noteLift(press);
     fireEvent.pointerMove(play.button, { ...aMove, button: 0, buttons: 2 });
     play.click(press);
   },
@@ -373,6 +400,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 

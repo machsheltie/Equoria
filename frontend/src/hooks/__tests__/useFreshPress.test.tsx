@@ -38,7 +38,8 @@ function newPrice() {
 }
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['performance'] });
+  // Date is what jsdom stamps an event with: when it was made.
+  vi.useFakeTimers({ toFake: ['performance', 'Date'] });
   bought = [];
   drawn = render(<Buy price="3250" bought={bought} />);
 });
@@ -467,6 +468,113 @@ describe('a page so slow that a tap is heard long after the lift', () => {
     drawn.rerender(<Buy price="3600" bought={bought} />);
     lateClick();
     expect(bought).toEqual([]);
+  });
+});
+
+/** The page hears nothing for 800 ms. What was done meanwhile is heard after that. */
+function busy(hear: () => void) {
+  const before = Date.now();
+  act(() => void vi.advanceTimersByTime(800));
+  const after = Date.now();
+  // The browser stamps an event as it is made, not as the page hears it.
+  vi.setSystemTime(before + 100);
+  hear();
+  vi.setSystemTime(after);
+}
+
+// WebKit names the mouse for a tap, Firefox gives every tap the number 0, older ones nothing.
+describe.each<[string, () => void]>([
+  ['the mouse', () => void clickOf('mouse')],
+  ['a finger, by no number of its own', () => void clickOf('touch')],
+  ['nothing', () => void fireEvent.click(button(), { detail: 1 })],
+])('a second finger down and up before the first one clicks, the clicks naming %s', (_n, click) => {
+  const down = (id: number) => fireEvent.pointerDown(button(), finger(id));
+  const up = (id: number) => fireEvent.pointerUp(button(), finger(id));
+  const priceDrawn = () => drawn.rerender(<Buy price="3600" bought={bought} />);
+
+  /** Two presses that nobody could tell apart: both are refused, and the next one is not. */
+  function nothingBoughtThenATapBuys() {
+    click();
+    expect(bought).toEqual([]);
+    click();
+    expect(bought).toEqual([]);
+    wait();
+    down(9);
+    up(9);
+    click();
+    expect(bought).toEqual(['3600']);
+  }
+
+  // A browser may number every touch anew, or give each the same number.
+  it.each([3, 2])('buys nothing: the first held over the new price, the second is %i', (second) => {
+    down(2);
+    newPrice();
+    up(2);
+    down(second);
+    up(second);
+    nothingBoughtThenATapBuys();
+  });
+
+  it('buys nothing: the price came between the two, on a page slow to hear the clicks', () => {
+    down(2);
+    up(2);
+    priceDrawn();
+    down(3);
+    up(3);
+    wait();
+    nothingBoughtThenATapBuys();
+  });
+
+  it('buys nothing: the second finger is heard long after it was there', () => {
+    down(2);
+    up(2);
+    priceDrawn();
+    busy(() => {
+      down(3);
+      up(3);
+    });
+    nothingBoughtThenATapBuys();
+  });
+
+  it('buys nothing: the first lift is heard so late that the second finger comes right after', () => {
+    down(2);
+    newPrice();
+    const lifted = Date.now();
+    act(() => void vi.advanceTimersByTime(800));
+    const heard = Date.now();
+    vi.setSystemTime(lifted);
+    up(2);
+    vi.setSystemTime(lifted + 600);
+    down(3);
+    up(3);
+    vi.setSystemTime(heard);
+    nothingBoughtThenATapBuys();
+  });
+
+  it('buys by both when both were pressed at the price that stands', () => {
+    newPrice();
+    down(2);
+    up(2);
+    down(3);
+    up(3);
+    click();
+    click();
+    expect(bought).toEqual(['3600', '3600']);
+  });
+
+  it('buys by assistive technology soon after two such fingers that never clicked', () => {
+    down(2);
+    newPrice();
+    up(2);
+    down(3);
+    up(3);
+    assistive();
+    expect(bought).toEqual(['3600']);
+    // One that counts its clicks looks like a finger's, so it is refused for each of them.
+    click();
+    click();
+    click();
+    expect(bought).toEqual(['3600', '3600']);
   });
 });
 
