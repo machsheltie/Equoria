@@ -178,6 +178,63 @@ describe.each(Object.keys(kinds))('an unpaid %s, and time given back that is cor
   }, 90_000);
 });
 
+// Week 0 owed, two weeks given back, all paid; then week 2 unpaid, the week that mark had been on.
+describe.each(Object.keys(kinds))('an unpaid %s whose mark an undone time-back for a paid debt takes back', name => {
+  const steps = {
+    undo: (life, at, first) => life.act(at, () => undo(first)),
+    hire: (life, at) => hiredBack(life, at),
+    'four weeks': (life, at) => life.act(at, () => giveBack(time(-5, 3, 12), time(-1, 3, 12))),
+    'three weeks': (life, at) => life.act(at, () => giveBack(time(-4, 3, 12), time(-1, 3, 12))),
+  };
+  it.each([
+    [['undo', 'four weeks'], 5],
+    [['undo', 'hire', 'four weeks'], 5],
+    [['hire', 'undo', 'four weeks'], 5],
+    [['undo', 'four weeks', 'hire'], 5],
+    [['undo', 'three weeks'], 4],
+    [['undo', 'hire', 'three weeks'], 4],
+  ])(
+    '%j: hiring back loses no week, Saturday of week %i',
+    async (order, week) => {
+      const life = await lifeOf(name, 5000);
+      await life.settle(sunday(1));
+      const first = await life.act(time(1, 3, 13), firstOutage);
+      await life.payAll(time(1, 4, 9));
+      await life.settle(sunday(2));
+      await life.settle(sunday(3));
+      expect([await life.dayAt(time(3, 0, 9)), await markOf(life)]).toEqual([saturday(3), dayStart(2)]);
+      for (const [n, step] of order.entries()) {
+        await steps[step](life, time(3, 1, 9 + n), first);
+      }
+
+      expect(await life.dayAt(time(3, 1, 13))).toBe(saturday(week));
+      await life.expectLeavesOnSunday(week + 1, 4);
+    },
+    90_000,
+  );
+});
+
+// Codex ywieu.6-r1. The payday of the new week falls short before the press of the old week's last
+// second is through, twice running: something was owed all the time, so the day named first holds.
+it('two old presses, each after the payday of the new week fell short: a day named before both holds', async () => {
+  const life = await lifeOf('groom', 0);
+  const { kind, player, staff } = life;
+  await life.settle(sunday(1));
+  const fourWeeks = await life.act(time(1, 3, 13), () => giveBack(time(-4, 3, 12), time(0, 3, 12)));
+  await life.act(time(1, 3, 14), () => undo(fourWeeks));
+  expect(await life.dayAt(time(1, 3, 15))).toBe(saturday(5));
+  for (const week of [2, 3]) {
+    await life.payday(time(week, 0, 0, 5));
+    await groomPay.setMoney(player, 5000);
+    const lastSecond = new Date(dayStart(week).getTime() - 1000);
+    await life.act(time(week, 0, 0, 6), () => kind.pay(player.id, staff.id, lastSecond));
+    await groomPay.setMoney(player, 0);
+    expect(await kind.owedWeeks(player, staff)).toEqual([dayStart(week).getTime()]);
+    expect([week, await life.dayAt(time(week, 0, 0, 7))]).toEqual([week, saturday(5)]);
+  }
+  await life.expectLeavesOnSunday(6, 4);
+}, 90_000);
+
 // Only the Owner's payday can mark the running week before an older one is written down: the page
 // counts from the running week, and hiring back puts the mark on the older one.
 describe('a groom marked by a payday, an older week written down since, and hired back', () => {

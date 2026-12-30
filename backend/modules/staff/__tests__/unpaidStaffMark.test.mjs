@@ -110,6 +110,52 @@ describe('the furthest unpaid mark', () => {
     expect(markedWeek([moved(threeWeeks, 0, 3)], debt)).toBe(4);
   });
 
+  it.each([
+    [
+      'an outage that began after the marked week gives no week, whatever was given back before it',
+      [stood(laterWeek()), moved(outage([-2, 3], [0, 3], [2, 6]), 0, 2), stood(outage([2, 6], [3, 6], [3, 6]))],
+      2,
+    ],
+    [
+      'a week undone, then two: the first was over when that one was given, the second was not',
+      [moved(outage([-2, 3], [-1, 3], [1, 3], [1, 4]), 0, 1), moved(outage([-1, 3], [1, 4], [1, 5]), 0, 2)],
+      2,
+    ],
+    [
+      'two weeks undone, then a later one that is partly the same lost time',
+      [moved(outage([-2, 6], [0, 6], [1, 3], [1, 4]), 0, 2), stood(outage([0, 4], [1, 4], [1, 5]))],
+      2,
+    ],
+  ])('%s', (_, met, wanted) => {
+    expect(markedWeek(met, { stored: week(2) })).toBe(wanted);
+  });
+
+  it('the time-back of a paid debt undone, then hired back, then older time given back: as without the hire', () => {
+    const older = [moved(twoWeeks([3, 1]), 0, 2)];
+    const debt = { first: week(2), oldest: week(2), older, since: noon(3, 0).getTime() };
+    const fourWeeks = outage([-5, 3], [-1, 3], [3, 2]);
+    expect(markedWeek([moved(fourWeeks, 0, 4)], { ...debt, stored: week(4) })).toBe(4);
+    expect(markedWeek([moved(fourWeeks, 2, 6)], { ...debt, stored: week(6) })).toBe(4);
+  });
+
+  it('200 outages, all undone and all given back again: every week once, and answered at once', () => {
+    const at = (day, n) => new Date(noon(1, day).getTime() + n * 60_000);
+    const all = (given, undone) =>
+      Array.from({ length: 200 }, (_, n) => ({
+        windowStart: noon(n - 200, 3),
+        windowEnd: noon(n - 199, 3),
+        appliedAt: at(given, n),
+        reversedAt: undone && at(undone, n),
+      }));
+    const met = [
+      ...all(3, 4).map((timeBack, n) => moved(timeBack, n, n + 1)),
+      ...all(5, null).map((timeBack, n) => moved(timeBack, n + 199, n + 200)),
+    ];
+    const began = performance.now();
+    expect(markedWeek(met, { stored: week(399) })).toBe(200);
+    expect(performance.now() - began).toBeLessThan(2000);
+  });
+
   it('no owed week on record: the marks the time-backs met, and the one on the row', () => {
     const nothingOwed = { first: null, oldest: null };
     expect(markedWeek([moved(twoWeeks([1, 4]), 0, 2)], nothingOwed)).toBe(2);
