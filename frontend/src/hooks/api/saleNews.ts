@@ -62,12 +62,14 @@ export const noteRefusal = (
   client: QueryClient,
   horseId: number,
   of: 'sale' | 'stud',
-  error: ApiError
+  error: ApiError,
+  /** The horse as the page shows it: a read asked before the refusal can still change that. */
+  shown?: Said
 ) =>
   change(client, horseId, (was) => ({
     asked: nextNumber(),
     // A booking's 404 can be about the mare.
-    said: { ...was?.said, ...(of === 'sale' && saidBy(error)) },
+    said: { ...was?.said, ...shown, ...(of === 'sale' && saidBy(error)) },
     // The button that was pressed says the new price itself.
     refusal: error.code === 'priceChanged' ? undefined : { of, error },
   }));

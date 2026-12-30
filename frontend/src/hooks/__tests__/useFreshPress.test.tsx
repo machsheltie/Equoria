@@ -271,7 +271,10 @@ describe('a press of its own, after one that never ended in a click', () => {
 
 /** The left button let go while another is held: a click, and no pointerup with it. */
 function chordedRelease(click: () => void = () => void clickOf('mouse')) {
+  // The mouse goes on being one pointer, so its other buttons come and go as moves.
+  fireEvent.pointerMove(button(), { ...mouse, button: 2, buttons: 3 });
   fireEvent.mouseDown(button(), { button: 2 });
+  fireEvent.pointerMove(button(), { ...mouse, button: 0, buttons: 2 });
   fireEvent.mouseUp(button());
   click();
 }

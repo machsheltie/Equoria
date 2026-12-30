@@ -79,7 +79,7 @@ function HorseInRing({
   const handleStudRefused = (error: ApiError) => {
     // No answer, or a fault: nothing is known about the horse.
     if (!isRefusal(error) || error.statusCode === 401 || error.statusCode === 429) return;
-    noteRefusal(client, horse.id, 'stud', error);
+    noteRefusal(client, horse.id, 'stud', error, horse);
     for (const queryKey of [['marketplace'], ['horses'], ['profile']]) {
       void client.invalidateQueries({ queryKey });
     }

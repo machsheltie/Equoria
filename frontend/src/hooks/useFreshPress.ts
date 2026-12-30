@@ -51,8 +51,8 @@ const mayClick = ({ liftedAt }: Press) =>
  */
 function pressRecord(shownNow: () => string) {
   let presses: Press[] = [];
-  /** The space bar clicks when it comes up; `null` when it went down somewhere else. */
   let spaceDown: string | undefined;
+  /** The space bar clicks when it comes up; `null` when it went down somewhere else. */
   let spaceUp: string | null | undefined;
   /** A pointerdown came, so the mousedown after it tells nothing new. */
   let isAnnounced = false;
@@ -71,9 +71,12 @@ function pressRecord(shownNow: () => string) {
     const { type, button, buttons } = event;
     const press = presses.find(({ by, liftedAt }) => by === whoOf(event) && liftedAt === undefined);
     if (!press) return;
+    if (type === 'pointercancel') drop(press);
+    // A second button of the mouse comes and goes as a move, with the first still down.
+    else if (buttons) return;
     // The right button's press ends in no click either.
-    if (type === 'pointercancel' || button > 0) drop(press);
-    else if (!buttons) press.liftedAt = performance.now();
+    else if (button > 0) drop(press);
+    else press.liftedAt = performance.now();
   };
 
   /** Whether a pointer's click is meant for the terms now shown. */

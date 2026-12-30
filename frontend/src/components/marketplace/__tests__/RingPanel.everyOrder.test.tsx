@@ -140,7 +140,8 @@ const buyIn = (ring: Element) =>
 /** A stallion's booking was refused: nothing is said of his sale, and he is looked up. */
 function refuseBooking(sale: Sale) {
   sale.known.asked = later();
-  noteRefusal(sale.client, sale.id, 'stud', { statusCode: 409 } as ApiError);
+  const shown = rowOf(sale, sale.known.isForSale ? 3250 : null);
+  noteRefusal(sale.client, sale.id, 'stud', { statusCode: 409 } as ApiError, shown);
 }
 
 /** What can happen now, by its name. */
@@ -267,11 +268,20 @@ async function playAll(first: number) {
   await waitFor(() => expect(rings.every((ring) => buyIn(ring))).toBe(true));
   await settles();
 
-  // A read of each kind is under way when the first refusal comes. Some are sold just then.
+  // A read of each kind is under way when the first refusal comes, of a booking or of a
+  // purchase. Some are sold just then.
   isPlaying = true;
   act(() => sales.forEach(({ client }) => void client.invalidateQueries()));
   await settles();
-  act(() => sales.forEach(refuseBooking));
+  const isFirstBuying = (index: number) => index % 8 > 3;
+  act(() => sales.forEach((_sale, index) => isFirstBuying(index) && buyIn(rings[index])!.click()));
+  await settles();
+  act(() =>
+    sales.forEach((sale, index) => {
+      if (!isFirstBuying(index)) refuseBooking(sale);
+      else open(sale, rings[index]).find(([name]) => name.startsWith('buy'))![1]();
+    })
+  );
   await settles();
   sales.forEach((sale, index) => {
     if (index % 4 > 1) sale.price = null;

@@ -179,7 +179,11 @@ const leftUpFirst = step(
   'left button up while the right is held',
   (play) => {
     play.hasRightButtonToo = true;
+    // The mouse goes on being one pointer, so its other buttons come and go as moves.
+    const move = { pointerId: 1, pointerType: 'mouse' };
+    fireEvent.pointerMove(play.button, { ...move, button: 2, buttons: 3 });
     fireEvent.mouseDown(play.button, { button: 2 });
+    fireEvent.pointerMove(play.button, { ...move, button: 0, buttons: 2 });
     play.click(play.held('mouse')!);
   },
   (play) => !!play.held('mouse') && !play.hasRightButtonToo
@@ -246,8 +250,10 @@ const allSteps = [
     (play) => !!play.held('mouse') && !play.hasRightButtonToo
   ),
   step('the mouse moves', (play) => {
-    const buttons = play.held('mouse') ? 1 : 0;
-    fireEvent.pointerMove(document.body, { pointerId: 1, pointerType: 'mouse', buttons });
+    const left = play.hasRightButtonToo ? 2 : 1;
+    const buttons = play.held('mouse') ? left : 0;
+    const move = { pointerId: 1, pointerType: 'mouse', button: -1, buttons };
+    fireEvent.pointerMove(document.body, move);
     for (const press of play.presses) {
       if (press.liftedAt === Infinity) press.liftedAt = performance.now();
     }
