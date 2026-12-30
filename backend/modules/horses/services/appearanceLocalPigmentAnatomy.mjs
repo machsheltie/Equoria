@@ -19,7 +19,7 @@ const dosageOf = (molecular, variantId) => {
 const sanitizeAgeDays = value =>
   typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
 
-// Double Cream and expressed Cream/Pearl dilute both iris and skin. Only
+// Double Cream and expressed Cream/Pearl give a double-dilute iris. Only
 // the molecular resolver can establish the compound from opposite copies.
 function hasDoubleCreamEffect(dilutions) {
   const doubleCream = (dilutions?.cream?.copies ?? 0) >= 2;
@@ -28,6 +28,29 @@ function hasDoubleCreamEffect(dilutions) {
     dilutions?.pearl?.expression === 'expressed' &&
     dilutions?.pearl?.compoundWithCream === 'trans';
   return doubleCream || creamPearlTrans;
+}
+
+// Two Snowdrops, or one opposite a Sunshine. The molecular resolver alone reads
+// the phase, and calls Snowdrop expressed only in those two cases.
+function hasSnowdropEffect(limitedCalls) {
+  return limitedCalls?.snowdrop?.expression === 'expressed';
+}
+
+const hasTwoPearls = dilutions => (dilutions?.pearl?.copies ?? 0) >= 2;
+
+/**
+ * Pale skin. How sure each case is (Equoria-yn6py):
+ *   - double Cream, Cream/Pearl in trans, two Pearls: sourced;
+ *   - two Snowdrops: PROVISIONAL. A cream-like coat is published, the skin is not;
+ *   - Snowdrop/Sunshine in trans: a GAME RULE, no such horse is described.
+ *     Sunshine stays research-only (q408); alone it changes no skin here.
+ */
+function hasPaleSkin(interpretation) {
+  return (
+    hasDoubleCreamEffect(interpretation?.dilutions) ||
+    hasTwoPearls(interpretation?.dilutions) ||
+    hasSnowdropEffect(interpretation?.limitedCalls)
+  );
 }
 
 const ordinaryIrisSteps = Object.freeze([
@@ -101,9 +124,9 @@ function irisPigmentationOf(pigmentVector) {
     : null;
 }
 
-function skinFromMasks(savedSkin, molecular, paleCream) {
+function skinFromMasks(savedSkin, molecular, paleSkin) {
   const champagne = dosageOf(molecular, 'SLC36A1_Ch') > 0;
-  const baseTone = paleCream ? 'pale' : 'dark';
+  const baseTone = paleSkin ? 'pale' : 'dark';
   const pigmented = champagne ? `freckled${capitalize(baseTone)}` : baseTone;
   return Object.fromEntries(
     Object.entries(savedSkin ?? {}).map(([cellId, state]) => {
@@ -147,7 +170,7 @@ export function resolveLocalPigmentAnatomy({
       left: eyeFromMask(baseIris, savedMasks.eyes?.left, irisPigmentation),
       right: eyeFromMask(baseIris, savedMasks.eyes?.right, irisPigmentation),
     },
-    skin: skinFromMasks(savedMasks.skin, molecular, paleCream),
+    skin: skinFromMasks(savedMasks.skin, molecular, hasPaleSkin(interpretation)),
     hooves: cloneJson(savedMasks.hooves ?? {}),
     savedMasks,
   };
