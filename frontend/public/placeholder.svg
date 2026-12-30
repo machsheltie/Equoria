@@ -21,6 +21,4 @@
     <!-- Tail -->
     <path d="M288,160 Q320,140 315,190 Q310,220 295,240" stroke="rgba(148,163,184,0.3)" stroke-width="12" stroke-linecap="round" fill="none"/>
   </g>
-  <!-- Subtle text -->
-  <text x="200" y="292" text-anchor="middle" font-family="sans-serif" font-size="12" fill="rgba(148,163,184,0.4)">No image available</text>
 </svg>

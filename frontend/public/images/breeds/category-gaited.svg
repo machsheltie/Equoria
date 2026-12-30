@@ -20,5 +20,4 @@
     <!-- Tail (long, flowing) -->
     <path d="M294,154 Q330,140 328,202 Q326,244 306,266" stroke="rgba(148,163,184,0.3)" stroke-width="14" stroke-linecap="round" fill="none"/>
   </g>
-  <text x="200" y="292" text-anchor="middle" font-family="sans-serif" font-size="12" fill="rgba(148,163,184,0.4)">Gaited breed — no portrait available</text>
 </svg>

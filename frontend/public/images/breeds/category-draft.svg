@@ -20,5 +20,4 @@
     <!-- Tail (full) -->
     <path d="M308,150 Q346,132 340,190 Q336,228 318,252" stroke="rgba(148,163,184,0.3)" stroke-width="16" stroke-linecap="round" fill="none"/>
   </g>
-  <text x="200" y="292" text-anchor="middle" font-family="sans-serif" font-size="12" fill="rgba(148,163,184,0.4)">Draft breed — no portrait available</text>
 </svg>
