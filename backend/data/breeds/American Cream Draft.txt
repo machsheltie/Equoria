@@ -14,17 +14,28 @@
 -- country main studbook): Gold Champagne and, very rarely, Gold Cream Champagne. The base color and
 -- Champagne roll apart, so their weights belong together: a black base gives a dark mane, and no Champagne
 -- gives dark skin. Sabino 1 and Rabicano do not start either (Q-DESK-1090 A, 1091 A: no registered horse
--- with them was found). allowedAlleles keeps E, no Champagne and Sabino 1 on purpose: foals of owned
--- horses inherit through it, and the shade tables of the other colors are theirs.
+-- with them was found). allowedAlleles keeps Sabino 1 on purpose: foals of owned horses inherit it. The
+-- shade tables of the other colors are for owned horses.
+-- Equoria-ivxf3 (owner ruling 2026-12-30, chat-1230-cream-draft): the breed comes only in those two colors,
+-- foals too, whatever genes the two parents carry. This replaces any line above that says otherwise. How a
+-- breed keeps its foals to its colors, here and in any other breed file:
+--   allowedAlleles leaves out a gene the breed does not have (here E): a foal that inherits it gets the
+--   breed's own gene instead;
+--   disallowedCombinations names a pair the breed does not have, though it has both genes (here two Creams,
+--   and no Champagne): such a pair is re-rolled from the same parents.
+-- Two parents who can only give a forbidden pair (two owned horses without Champagne) still have a foal: it
+-- gets the first pair in the allowedAlleles list that they can give, else the first pair of the list. So the
+-- order of the list matters. The rule reads one gene at a time: it cannot forbid a color that only a mix of
+-- two genes makes while the breed keeps both genes.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('American Cream Draft', 'Pleasure Driving', $json${
   "allowedAlleles": {
-    "E_Extension": ["e/e", "E/e", "E/E"],
+    "E_Extension": ["e/e"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
     "Cr_Cream": ["n/n", "n/Cr"],
     "D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
-    "Ch_Champagne": ["n/n", "Ch/n", "Ch/Ch"],
+    "Ch_Champagne": ["Ch/n", "Ch/Ch"],
     "G_Gray": ["g/g"],
     "Rn_Roan": ["rn/rn"],
     "W_DominantWhite": ["w/w"],
@@ -39,7 +50,10 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Prl_Pearl": ["n/n"],
     "BR1_Brindle1": ["n/n"]
   },
-  "disallowedCombinations": {},
+  "disallowedCombinations": {
+    "Cr_Cream": ["Cr/Cr"],
+    "Ch_Champagne": ["n/n"]
+  },
   "alleleWeights": {
     "E_Extension": {"e/e": 1.0},
     "A_Agouti": {"a/a": 0.55, "A/a": 0.2376, "A/A": 0.095, "A/At": 0.048, "At/At": 0.006, "At/a": 0.06, "A+/A": 0.001, "A+/a": 0.0024},
