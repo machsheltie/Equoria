@@ -36,6 +36,14 @@ model Rider {
   prestige     Int               @default(0)
   /// Retirement status
   retired      Boolean           @default(false)
+  /// Equoria-75ypl.1 (Q-DESK-1275 A): when this rider retired and the player it worked for,
+  /// written with `retired` by the weekly pass. Null while it works, for a rider retired before
+  /// this was recorded, and (the player) for one nobody employed. Never sent to a player: with
+  /// the age, the date gives away the hidden retirement age. No foreign key on purpose: it
+  /// would make the retiring transaction lock the player after the rider, against the game's
+  /// lock order.
+  retiredAt         DateTime?
+  retiredFromUserId String?
   /// Owner ruling 2026-10-27 (q111): the Eastern Monday (pay week) whose weekly pay this
   /// rider went unpaid. NULL = paid up. While set the rider cannot ride; a full pay week
   /// later, still unpaid, the rider leaves. Mirrors Groom.feeUnpaidSince.
@@ -67,6 +75,7 @@ model Rider {
   /// retirement schedule, so no rider read can serialise the unrevealed items.
   growthProfile RiderGrowthProfile?
   salaryPayments RiderSalaryPayment[]
+  hallOfFameEntry RiderHallOfFameEntry?
 
   /// Equoria-cmw85.25: the roster pages and the weekly retirement job. Each replaces a
   /// plain single-column index (userId, retired) that it covers.
@@ -98,6 +107,30 @@ model RiderRetirementSchedule {
   rider         Rider     @relation(fields: [riderId], references: [id], onDelete: Cascade)
 
   @@map("rider_retirement_schedules")
+}
+
+/// Equoria-75ypl.1 (Q-DESK-1275 A): the rider Hall of Fame, one row for each ended Eastern
+/// month. A month with nobody to choose keeps a row without a rider, so it stays closed. The
+/// name and the figures are copied when the rider is chosen. Neither the rider's age nor its
+/// career weeks belong here: they would give away the hidden retirement age.
+model RiderHallOfFameEntry {
+  id                Int       @id @default(autoincrement())
+  /// 'YYYY-MM', the Eastern month the rider retired in (gameMonthKey)
+  monthKey          String    @unique
+  /// Null for a month with nobody
+  riderId           Int?      @unique
+  rider             Rider?    @relation(fields: [riderId], references: [id], onDelete: SetNull)
+  firstName         String?
+  lastName          String?
+  totalWins         Int?
+  totalCompetitions Int?
+  /// The player the rider worked for on retiring, who gets the keepsake; null for nobody
+  keepsakeUserId    String?
+  keepsakeUser      User?     @relation("RiderHallOfFameKeepsakes", fields: [keepsakeUserId], references: [id], onDelete: SetNull)
+  keepsakeGrantedAt DateTime?
+  chosenAt          DateTime  @default(now())
+
+  @@map("rider_hall_of_fame")
 }
 
 /// A rider's hidden growth profile (owner rulings 2026-10-28, q160/q177/q244; Equoria-xlw03).
