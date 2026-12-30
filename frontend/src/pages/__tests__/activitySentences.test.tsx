@@ -8,6 +8,7 @@
  * backend/modules/competition/__tests__/activitySentences.integration.test.mjs).
  */
 
+import type { ReactElement } from 'react';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
@@ -24,7 +25,7 @@ const at = (day: number) => `2026-12-${day}T12:00:00.000Z`;
 const reply = (path: string, data: unknown) =>
   http.get(`${base}${path}`, () => HttpResponse.json({ success: true, data }));
 
-async function rowTexts(path: string, page: JSX.Element, count: number) {
+async function rowTexts(path: string, page: ReactElement, count: number) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
