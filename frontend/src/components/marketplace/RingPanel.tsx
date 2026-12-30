@@ -90,9 +90,10 @@ function HorseInRing({
   };
 
   // A button goes once the horse is bought, or is no longer for sale or at stud.
+  // Without scrolling: on a small phone the words about it would be left below the edge.
   const offers = `${isOwn} ${Boolean(sale)} ${Boolean(stud)}`;
   useEffect(() => {
-    if ((isBought || refused) && isKeyboardLost()) name.current?.focus();
+    if ((isBought || refused) && isKeyboardLost()) name.current?.focus({ preventScroll: true });
   }, [isBought, refused, offers]);
 
   let wordsInstead: string | undefined;

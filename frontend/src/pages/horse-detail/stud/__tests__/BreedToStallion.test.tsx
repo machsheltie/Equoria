@@ -409,6 +409,50 @@ describe('BreedToStallion', () => {
     expect(sent).toEqual([{ damId: 77, expectedStudFee: 500 }]);
   });
 
+  it.each([
+    ['Space', { key: ' ' }],
+    ['Alt and Down', { key: 'ArrowDown', altKey: true }],
+  ])(
+    'aqxv4.6: Enter in the list opened by %s never sends the mare looked at before',
+    async (_, opens) => {
+      const other = { ...myHorses.find(({ id }) => id === 11)!, id: 77, name: 'Ivory Lullaby' };
+      serveHorses([...myHorses, other]);
+      const sent: unknown[] = [];
+      server.use(
+        http.post(`${base}/api/v1/studs/99/bookings`, async ({ request }) => {
+          sent.push(await request.json());
+          return HttpResponse.json({ success: true, data: { pregnancyStarted: true } });
+        })
+      );
+      const user = userEvent.setup();
+      renderBreed();
+      await user.click(screen.getByRole('button', { name: /Breed to Moonrise Sonata/ }));
+      const list = await screen.findByLabelText('Choose one of your mares');
+      fireEvent.keyDown(list, { key: 'ArrowDown' });
+      fireEvent.change(list, { target: { value: '11' } });
+
+      // Firefox hands the page every key of its open list, and the choice only at the end.
+      fireEvent.keyDown(list, opens);
+      fireEvent.keyDown(list, { key: 'ArrowDown' });
+      fireEvent.keyDown(list, { key: 'Enter' });
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(sent).toEqual([]);
+      fireEvent.change(list, { target: { value: '77' } });
+      await waitFor(() => expect(sent).toEqual([{ damId: 77, expectedStudFee: 500 }]));
+    }
+  );
+
+  it('aqxv4.6: Alt and Down only looks where it does not open the list', async () => {
+    serveHorses();
+    const user = userEvent.setup();
+    renderBreed();
+    await user.click(screen.getByRole('button', { name: /Breed to Moonrise Sonata/ }));
+    const list = await screen.findByLabelText('Choose one of your mares');
+    fireEvent.keyDown(list, { key: 'ArrowDown', altKey: true });
+    fireEvent.change(list, { target: { value: '11' } });
+    expect(screen.getByRole('status')).toHaveTextContent('Press Enter to choose Wren.');
+  });
+
   it('aqxv4.6: after a refusal the arrow keys look along the mares, and Enter sends the one shown', async () => {
     const other = { ...myHorses.find(({ id }) => id === 11)!, id: 77, name: 'Ivory Lullaby' };
     serveHorses([...myHorses, other]);
