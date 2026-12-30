@@ -415,6 +415,28 @@ test.describe('Phones with double-size browser text (Equoria-kzp5o)', () => {
     expect(row.badge!.left).toBeGreaterThanOrEqual(row.horse!.right - 1);
   });
 
+  test('Prize celebration keeps the word Congratulations whole at 320 px with double text', async ({
+    page,
+    phoneData,
+  }) => {
+    await openAtTextSize(page, '/competition-results', 320, 32);
+    await page.getByTestId('result-card').filter({ hasText: phoneData.prize.showName }).click();
+
+    const heading = page.getByTestId('congratulations-heading');
+    await expect(heading).toBeVisible({ timeout: 15000 });
+    await expect(heading).toContainText('Congratulations!');
+    await page.evaluate(() => document.fonts.ready);
+
+    const lines = await heading.evaluate((el) => {
+      const text = el.firstChild as Text;
+      const range = document.createRange();
+      range.setStart(text, 0);
+      range.setEnd(text, 'Congratulations!'.length);
+      return new Set(Array.from(range.getClientRects(), (r) => Math.round(r.top))).size;
+    });
+    expect(lines, 'Congratulations! is broken in the middle of the word').toBe(1);
+  });
+
   test('Prize celebration shows the whole six-digit prize amount at 320 px with double text', async ({
     page,
     phoneData,
