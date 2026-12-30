@@ -17,7 +17,7 @@ import { useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useStudRequests } from '@/hooks/api/useStuds';
 import { useBuyAtShownPrice } from '@/hooks/api/useMarketplace';
-import { takesBuyAway } from '@/hooks/api/saleNews';
+import { isKnownGone } from '@/hooks/api/saleNews';
 import { isBuying } from '@/hooks/api/useLeftPurchase';
 import { useMutationCacheNow } from '@/hooks/api/useMutatingNow';
 import { useFreshPress } from '@/hooks/useFreshPress';
@@ -140,7 +140,7 @@ const BuyHorseButton: React.FC<{ horse: HorseVisit; price: number }> = ({
       >
         {isBusy ? 'Buying…' : `Buy ${horse.name} (${price.toLocaleString()} EQ)`}
       </button>
-      {buy.isError && !takesBuyAway(buy.error) && (
+      {buy.isError && !isKnownGone(client, horse.id) && (
         <div className="tack-room__refusal">
           <InlineError
             message={actionMessageFor(buy.error, buyHorseRefused, buyHorseRefusalCodes)}

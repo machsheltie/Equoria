@@ -59,10 +59,11 @@ function saidBy({ code, statusCode }: ApiError): Said {
 }
 
 /**
- * Whether the refusal takes the Buy button away. The page then says why, where Buy stood; the
+ * Whether the horse is known to be off sale. The page then says why, where Buy stood; the
  * button, which can be drawn once more before it goes, must not say it too.
  */
-export const takesBuyAway = (error: unknown) => saidBy(error as ApiError).sale === null;
+export const isKnownGone = (client: QueryClient, horseId: number) =>
+  client.getQueryData<SaleNews>(newsKey(horseId))?.said.sale === null;
 
 export const noteRefusal = (
   client: QueryClient,
