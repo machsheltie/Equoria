@@ -64,6 +64,14 @@ const test = base.extend<object, { phoneData: DoubleTextFixture }>({
       });
       expect(listRes.ok(), `listing horse failed: ${listRes.status()}`).toBe(true);
 
+      const muteRes = await csrfMutate(
+        player,
+        'PUT',
+        `/api/v1/player-blocks/${encodeURIComponent(seller.userId)}`,
+        { kind: 'mute' }
+      );
+      expect(muteRes.ok(), `muting seller failed: ${muteRes.status()}`).toBe(true);
+
       try {
         await use({
           player,
@@ -73,6 +81,11 @@ const test = base.extend<object, { phoneData: DoubleTextFixture }>({
           listedHorseName,
         });
       } finally {
+        await csrfMutate(
+          player,
+          'DELETE',
+          `/api/v1/player-blocks/${encodeURIComponent(seller.userId)}`
+        ).catch(() => {});
         await csrfMutate(seller, 'DELETE', `/api/v1/marketplace/list/${listedHorse.id}`).catch(
           () => {}
         );
@@ -305,6 +318,95 @@ test.describe('Phones with double-size browser text (Equoria-kzp5o)', () => {
     ).toBeVisible({ timeout: 20000 });
 
     await expectNoHorizontalOverflow(page, 'My results 320px 200%');
+
+    // Stat values must stay at full 1.5rem (48px at 200% text), never shrunk.
+    const prizeStat = await page.getByTestId('stat-total-prize-money').evaluate((card) => {
+      const valueEl = card.querySelector('.competition-stats__value') as HTMLElement;
+      const currencyEl =
+        (valueEl.querySelector('[data-testid="currency"]') as HTMLElement) ?? valueEl;
+      const fontSize = parseFloat(getComputedStyle(valueEl).fontSize);
+      const cardBox = card.getBoundingClientRect();
+      const clientWidth = document.documentElement.clientWidth;
+      // 4 = DOM text-node filter
+      const walker = document.createTreeWalker(currencyEl, 4);
+      const rects: DOMRect[] = [];
+      let node: Node | null;
+      while ((node = walker.nextNode())) {
+        if (!node.textContent?.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        rects.push(
+          ...Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0)
+        );
+      }
+      const lines = new Set(rects.map((r) => Math.round(r.top))).size;
+      return {
+        text: currencyEl.textContent?.trim() ?? '',
+        fontSize,
+        lines,
+        textLeft: Math.round(Math.min(...rects.map((r) => r.left))),
+        textRight: Math.round(Math.max(...rects.map((r) => r.right))),
+        cardLeft: Math.round(cardBox.left),
+        cardRight: Math.round(cardBox.right),
+        clientWidth,
+      };
+    });
+    expect(prizeStat.text).toBe('125,000 EQ');
+    expect(
+      prizeStat.fontSize,
+      `Total Prize Money stat shrank to ${prizeStat.fontSize}px instead of full 1.5rem (48px)`
+    ).toBeGreaterThanOrEqual(47.5);
+    expect(prizeStat.lines, 'Total Prize Money stat broke across lines').toBe(1);
+    expect(prizeStat.textLeft).toBeGreaterThanOrEqual(prizeStat.cardLeft - 1);
+    expect(prizeStat.textRight).toBeLessThanOrEqual(
+      Math.min(prizeStat.cardRight, prizeStat.clientWidth) + 1
+    );
+  });
+
+  test('My results keeps horse name and placement badge on one line at desktop 1366 px (16 px text)', async ({
+    page,
+    phoneData,
+  }) => {
+    await openAtTextSize(page, '/competition-results', 1366, 16);
+    const card = page.getByTestId('result-card').filter({ hasText: phoneData.prize.showName });
+    await expect(card).toBeVisible({ timeout: 20000 });
+
+    const row = await card
+      .locator('.competition-results__horse-row')
+      .first()
+      .evaluate((el) => {
+        const children = Array.from(el.children) as HTMLElement[];
+        const horseBox = children[0]?.getBoundingClientRect();
+        const badgeBox = children[1]?.getBoundingClientRect();
+        return {
+          count: children.length,
+          horse: horseBox
+            ? {
+                left: Math.round(horseBox.left),
+                right: Math.round(horseBox.right),
+                top: Math.round(horseBox.top),
+                bottom: Math.round(horseBox.bottom),
+              }
+            : null,
+          badge: badgeBox
+            ? {
+                left: Math.round(badgeBox.left),
+                right: Math.round(badgeBox.right),
+                top: Math.round(badgeBox.top),
+                bottom: Math.round(badgeBox.bottom),
+              }
+            : null,
+        };
+      });
+
+    expect(row.count).toBe(2);
+    const horseMidY = (row.horse!.top + row.horse!.bottom) / 2;
+    const badgeMidY = (row.badge!.top + row.badge!.bottom) / 2;
+    expect(
+      Math.abs(badgeMidY - horseMidY),
+      `Placement badge wrapped onto a second line on desktop: horse=${JSON.stringify(row.horse)} badge=${JSON.stringify(row.badge)}`
+    ).toBeLessThan(12);
+    expect(row.badge!.left).toBeGreaterThanOrEqual(row.horse!.right - 1);
   });
 
   test('Prize celebration shows the whole six-digit prize amount at 320 px with double text', async ({
@@ -389,6 +491,10 @@ test.describe('Phones with double-size browser text (Equoria-kzp5o)', () => {
         })
         .filter(Boolean);
 
+      const compNameEl = dialogEl.querySelector('[data-testid="competition-name"]') as HTMLElement;
+      const awardIcon = compNameEl?.parentElement?.querySelector('svg');
+      const awardRect = awardIcon?.getBoundingClientRect();
+
       return {
         text: currencyEl.textContent?.trim() ?? '',
         lines,
@@ -401,6 +507,8 @@ test.describe('Phones with double-size browser text (Equoria-kzp5o)', () => {
         dialogLeft: Math.round(dialogBox.left),
         dialogRight: Math.round(dialogBox.right),
         coveredAt,
+        awardIconWidth: awardRect ? Math.round(awardRect.width) : 0,
+        awardIconHeight: awardRect ? Math.round(awardRect.height) : 0,
         scrollWidth: document.documentElement.scrollWidth,
         clientWidth: document.documentElement.clientWidth,
       };
@@ -417,6 +525,11 @@ test.describe('Phones with double-size browser text (Equoria-kzp5o)', () => {
       `prize amount right ${check.textRight} clipped by ${check.clipRight} (dialog ${check.dialogLeft}..${check.dialogRight})`
     ).toBeLessThanOrEqual(check.clipRight + 1);
     expect(check.coveredAt, 'prize amount is covered').toEqual([]);
+    expect(
+      check.awardIconWidth,
+      `Award icon crushed to ${check.awardIconWidth}x${check.awardIconHeight}`
+    ).toBeGreaterThanOrEqual(28);
+    expect(check.awardIconWidth).toBeGreaterThanOrEqual(check.awardIconHeight - 1);
     expect(check.scrollWidth, 'page scrolls sideways with prize modal open').toBeLessThanOrEqual(
       check.clientWidth
     );
@@ -457,7 +570,10 @@ test.describe('Phones with double-size browser text (Equoria-kzp5o)', () => {
   });
 
   for (const width of [320, 390]) {
-    test(`Settings does not scroll sideways at ${width} px with double text`, async ({ page }) => {
+    test(`Settings does not scroll sideways at ${width} px with double text`, async ({
+      page,
+      phoneData,
+    }) => {
       await openAtTextSize(page, '/settings', width, 32);
       await expect(page.getByTestId('settings-account')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Use a different address' })).toBeVisible({
@@ -473,6 +589,50 @@ test.describe('Phones with double-size browser text (Equoria-kzp5o)', () => {
       await page.getByRole('button', { name: 'Use a different address' }).click();
       await expect(page.getByTestId('recovery-address-submit')).toBeVisible();
       await expectNoHorizontalOverflow(page, `Settings (recovery form) ${width}px 200%`);
+
+      await page.getByTestId('settings-nav-sound').click();
+      await expect(page.getByTestId('settings-sound')).toBeVisible();
+      const soundSwitch = page.getByTestId('sound-effects-toggle').getByRole('switch');
+      if ((await soundSwitch.getAttribute('aria-checked')) !== 'true') {
+        await soundSwitch.click();
+      }
+      await expect(page.getByTestId('sound-preview-trait-discovery')).toBeVisible({
+        timeout: 15000,
+      });
+      await expectNoHorizontalOverflow(page, `Settings (sound previews) ${width}px 200%`);
+
+      const previewOverflow = await page
+        .locator('.settings-sound__buttons button')
+        .evaluateAll((buttons) =>
+          buttons
+            .map((btn) => {
+              const box = btn.getBoundingClientRect();
+              // 4 = DOM text-node filter
+              const walker = document.createTreeWalker(btn, 4);
+              const rects: DOMRect[] = [];
+              let node: Node | null;
+              while ((node = walker.nextNode())) {
+                if (!node.textContent?.trim()) continue;
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                rects.push(...Array.from(range.getClientRects()).filter((r) => r.width > 0));
+              }
+              const textLeft = Math.min(...rects.map((r) => r.left));
+              const textRight = Math.max(...rects.map((r) => r.right));
+              if (textLeft < box.left - 1 || textRight > box.right + 1) {
+                return `${btn.textContent?.trim()}: text=${Math.round(textLeft)}..${Math.round(textRight)} box=${Math.round(box.left)}..${Math.round(box.right)}`;
+              }
+              return null;
+            })
+            .filter(Boolean)
+        );
+      expect(previewOverflow, 'Sound preview button text spilled outside its box').toEqual([]);
+
+      await page.getByTestId('settings-nav-blocked').click();
+      await expect(page.getByTestId(`blocked-player-${phoneData.seller.userId}`)).toBeVisible({
+        timeout: 15000,
+      });
+      await expectNoHorizontalOverflow(page, `Settings (muted & blocked) ${width}px 200%`);
     });
   }
 });
