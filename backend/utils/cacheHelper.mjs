@@ -215,6 +215,8 @@ export function resetCacheStatistics() {
   cacheStats.misses = 0;
   cacheStats.errors = 0;
   cacheStats.invalidations = 0;
+  cacheStats.localHits = 0;
+  cacheStats.localMisses = 0;
   cacheStats.lastUpdate = new Date();
   logger.info('[cacheHelper] Cache statistics reset');
 }

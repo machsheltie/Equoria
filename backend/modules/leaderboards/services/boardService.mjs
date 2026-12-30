@@ -17,7 +17,8 @@
  * settlement and XP transactions add to (utils/monthlyTotals.mjs) for the
  * current Eastern game month. Win percentage needs at least
  * winPercentageMinShows shows entered in the period. Ties break on the subject
- * id, ascending. Everything a board shows is computed in SQL (boardRecords.mjs).
+ * id, ascending. Everything a board shows is computed in SQL (boardRecords.mjs,
+ * horseBoardQueries.mjs).
  *
  * A show counts on a board once all its placements are paid (owner ruling
  * Q-DESK-1053 A, Equoria-g31m4), as on the horse's visit page and leaderboard
@@ -36,7 +37,8 @@
 
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { gameMonthKey } from '../../../utils/gameTime.mjs';
-import { boards, ofPlayers } from './boardRecords.mjs';
+import { boards, pageSql } from './boardRecords.mjs';
+import { horsePageSql } from './horseBoardQueries.mjs';
 
 export const boardPeriods = ['overall', 'monthly'];
 
@@ -271,22 +273,19 @@ export function secondaryStatsOf(board, period, row, percent) {
 export async function loadBoard(boardName, period, { take, skip }, options = {}) {
   const board = boards[boardName];
   const month = gameMonthKey(options.now ?? new Date());
-  const whole = board.records(period, { month, discipline: options.discipline });
-  const records = options.playerIds ? ofPlayers(board.kind, whole, options.playerIds) : whole;
+  const { discipline, playerIds } = options;
+  const query = board.kind === 'horse' ? horsePageSql : pageSql;
   const read = async tx => {
-    const rows = await tx.$queryRaw(Prisma.sql`
-      SELECT * FROM (${records}) AS "board"
-      ORDER BY "value" DESC, "subjectId" ASC
-      LIMIT ${take} OFFSET ${skip}`);
-    const totals = await tx.$queryRaw(
-      Prisma.sql`SELECT COUNT(*)::int AS "total" FROM (${records}) AS "board"`,
+    const found = await tx.$queryRaw(
+      query(boardName, { period, month, discipline, playerIds }, { take, skip }),
     );
+    const rows = found.filter(row => row.subjectId !== null);
     const people = await readSubjects(
       tx,
       board.kind,
       rows.map(row => row.subjectId),
     );
-    return { rows, total: Number(totals[0]?.total ?? 0), people };
+    return { rows, total: found[0].total, people };
   };
   const { rows, total, people } = await (options.tx
     ? read(options.tx)

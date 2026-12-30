@@ -7,9 +7,10 @@
  * from one moment.
  */
 
-import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
-import { boards, ofPlayers } from './boardRecords.mjs';
+import prisma from '../../../../packages/database/prismaClient.mjs';
+import { boards } from './boardRecords.mjs';
 import { percentOf, secondaryStatsOf } from './boardService.mjs';
+import { ownPlacesSql } from './horseBoardQueries.mjs';
 
 export const isHorseBoard = name => boards[name]?.kind === 'horse';
 
@@ -47,26 +48,9 @@ function differenceOf(board, ahead, own) {
 export async function loadOwnHorseStandings(boardName, period, horseIds, options) {
   const { month, discipline, playerIds, client = prisma } = options;
   const board = boards[boardName];
-  const whole = board.records(period, { month, discipline });
-  const records = playerIds ? ofPlayers(board.kind, whole, playerIds) : whole;
-  const rows = await client.$queryRaw(Prisma.sql`
-    WITH "ranked" AS (
-      SELECT "subjectId", "value", "wins", "shows",
-             (ROW_NUMBER() OVER "inOrder")::int AS "rank",
-             LAG("subjectId") OVER "inOrder" AS "aheadId",
-             LAG("value") OVER "inOrder" AS "aheadValue",
-             LAG("wins") OVER "inOrder" AS "aheadWins",
-             LAG("shows") OVER "inOrder" AS "aheadShows"
-      FROM (${records}) AS "board"
-      WINDOW "inOrder" AS (ORDER BY "value" DESC, "subjectId" ASC)
-    ), "own" AS MATERIALIZED (
-      SELECT * FROM "ranked" WHERE "subjectId" = ANY(${horseIds}::int[])
-    )
-    SELECT "own".*, h."name" AS "horseName", a."name" AS "aheadName"
-    FROM "own"
-    JOIN "horses" h ON h."id" = "own"."subjectId"
-    LEFT JOIN "horses" a ON a."id" = "own"."aheadId"
-    ORDER BY "own"."rank"`);
+  const rows = await client.$queryRaw(
+    ownPlacesSql(boardName, { period, month, discipline, playerIds }, horseIds),
+  );
 
   return rows.map(row => {
     const percent = board.stat === 'winPercentage' ? percentOf(row) : null;
