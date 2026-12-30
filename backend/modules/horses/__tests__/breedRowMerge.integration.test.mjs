@@ -21,35 +21,56 @@ const sqlOf = dir =>
     fileURLToPath(new URL(`../../../../packages/database/prisma/migrations/${dir}/migration.sql`, import.meta.url)),
     'utf8',
   );
-const printedSteps = text => {
-  const steps = text.match(/BEGIN; (.*?) COMMIT;/)?.[1].match(/[^;]+;/g);
-  if (!steps) {
-    throw new Error(`no steps are printed: ${text}`);
+/** Each statement that the steps for these two rows may hold, in any table. Anything else is refused. */
+const isStepOf = (step, kept, extra) =>
+  step === `SELECT "id" FROM "breeds" WHERE "id" = ${extra} FOR UPDATE;` ||
+  step === `DELETE FROM "breeds" WHERE "id" = ${extra};` ||
+  new RegExp(`^UPDATE [\\w".]+ SET ("?\\w+"?) = ${kept} WHERE \\1 = ${extra};$`).test(step);
+/**
+ * The printed steps for exactly these two rows. One message can print the steps of several pairs, and the database can hold
+ * an older second spelling that is not this suite's: those are never picked, and nothing runs when a step names another row.
+ */
+const printedSteps = (text, keptId, extraId) => {
+  const wanted = [String(keptId), String(extraId)].sort().join();
+  const own = [...text.matchAll(/BEGIN; (.*?) COMMIT;/g)].filter(
+    ([, block]) => [...new Set(block.match(/\d+/g))].sort().join() === wanted,
+  );
+  const steps = own.length === 1 ? own[0][1].match(/[^;]+;/g)?.map(step => step.trim()) : undefined;
+  if (!steps || !steps.every(step => isStepOf(step, keptId, extraId))) {
+    throw new Error(`no steps are printed for rows ${keptId} and ${extraId} alone: ${text}`);
   }
-  return steps.map(step => step.trim());
+  return steps;
 };
 
 class RollBack extends Error {}
 
-/** What a migration prints for a second spelling of one of its breeds, with the ids of this suite's rows put in. */
+/**
+ * What a migration prints when its breed is also stored under a second spelling, which is added here. The migration's own
+ * writes are undone; the caller's transaction must be rolled back to remove the added row.
+ */
+const printedByMigration = async (tx, dir, breed) => {
+  const { id: keptId } = await tx.breed.findUnique({ where: { name: breed }, select: { id: true } });
+  const { id: extraId } = await tx.breed.create({ data: { name: `${breed}\u2003\u2003` } });
+  await tx.$executeRaw`SAVEPOINT "beforeMigration"`;
+  const message = await tx.$executeRawUnsafe(sqlOf(dir)).then(
+    () => 'the migration passed',
+    error => error.message,
+  );
+  await tx.$executeRaw`ROLLBACK TO SAVEPOINT "beforeMigration"`;
+  return { message, keptId, extraId };
+};
+/** Those steps, with the ids of this suite's rows put in. */
 const fromMigration = (dir, breed) => async (kept, extra) => {
   let steps;
   await expect(
     prisma.$transaction(
       async tx => {
-        const { id: keptId } = await tx.breed.findUnique({ where: { name: breed }, select: { id: true } });
-        const { id: extraId } = await tx.breed.create({ data: { name: `${breed}\u2003\u2003` } });
-        await tx.$executeRaw`SAVEPOINT "beforeMigration"`;
-        const message = await tx.$executeRawUnsafe(sqlOf(dir)).then(
-          () => 'the migration passed',
-          error => error.message,
-        );
-        await tx.$executeRaw`ROLLBACK TO SAVEPOINT "beforeMigration"`;
+        const { message, keptId, extraId } = await printedByMigration(tx, dir, breed);
         const ours = new Map([
           [String(keptId), kept.id],
           [String(extraId), extra.id],
         ]);
-        steps = printedSteps(message).map(step => step.replace(/\d+/g, id => ours.get(id) ?? id));
+        steps = printedSteps(message, keptId, extraId).map(step => step.replace(/\d+/g, id => ours.get(id)));
         throw new RollBack();
       },
       { timeout: 20000 },
@@ -57,9 +78,9 @@ const fromMigration = (dir, breed) => async (kept, extra) => {
   ).rejects.toThrow(RollBack);
   return steps;
 };
-const fromSeedCommand = async kept => {
+const fromSeedCommand = async (kept, extra) => {
   const { nearDuplicateRepairs } = await syncBreedGeneticProfiles(prisma, { profiles: new Map([[kept.name, {}]]) });
-  return printedSteps(nearDuplicateRepairs.join(' '));
+  return printedSteps(nearDuplicateRepairs.join(' '), kept.id, extra.id);
 };
 
 describe.each([
@@ -146,4 +167,70 @@ describe.each([
     expect(await breedOf(horse.id)).toBe(kept.id);
     expect(await prisma.breed.findUnique({ where: { id: extra.id } })).toBeNull();
   }, 60000);
+});
+
+// An older second spelling in the database, of the same breed or of another, is printed before this suite's own pair.
+describe.each([
+  ['the check of the 25 ruled breeds', '20261228210000_ruled_breed_genes_are_complete', 'Selle Français'],
+  ['white patterns, part three', '20261229120000_breed_white_patterns_part_three', 'Oldenburger'],
+])('the steps printed by %s, with older second spellings stored', (_source, dir, breed) => {
+  it('run for the new pair alone and leave the older rows and their horses as they were', async () => {
+    // One transaction that is rolled back, so no row outlives this test, also when it fails.
+    await expect(
+      prisma.$transaction(
+        async tx => {
+          const older = [];
+          for (const name of ['American Quarter Horse', breed]) {
+            const row = await tx.breed.create({ data: { name: `${name}\u2003` } });
+            const horse = await createTestHorse(tx, {
+              name: `TestFixture-BreedMerge-${tag}-older row ${row.id}`,
+              sex: 'Mare',
+              dateOfBirth: new Date(),
+              breedId: row.id,
+            });
+            older.push({ breedId: row.id, horseId: horse.id });
+          }
+          const { message, keptId, extraId } = await printedByMigration(tx, dir, breed);
+          const { id: horseId } = await createTestHorse(tx, {
+            name: `TestFixture-BreedMerge-${tag}-new row ${extraId}`,
+            sex: 'Mare',
+            dateOfBirth: new Date(),
+            breedId: extraId,
+          });
+          // The first printed steps are not the new pair's.
+          expect(message.match(/BEGIN; (.*?) COMMIT;/)[1]).not.toContain(`= ${extraId};`);
+          for (const step of printedSteps(message, keptId, extraId)) {
+            await tx.$executeRawUnsafe(step);
+          }
+          for (const { breedId, horseId: olderHorseId } of older) {
+            expect(await tx.breed.findUnique({ where: { id: breedId } })).not.toBeNull();
+            expect((await tx.horse.findUnique({ where: { id: olderHorseId } })).breedId).toBe(breedId);
+          }
+          expect((await tx.horse.findUnique({ where: { id: horseId } })).breedId).toBe(keptId);
+          expect(await tx.breed.findUnique({ where: { id: extraId } })).toBeNull();
+          throw new RollBack();
+        },
+        { timeout: 40000 },
+      ),
+    ).rejects.toThrow(RollBack);
+  }, 60000);
+});
+
+describe('the choice of printed steps', () => {
+  const block = (kept, extra, more = '') =>
+    `BEGIN; SELECT "id" FROM "breeds" WHERE "id" = ${extra} FOR UPDATE; UPDATE horses SET "breedId" = ${kept} ` +
+    `WHERE "breedId" = ${extra}; ${more}DELETE FROM "breeds" WHERE "id" = ${extra}; COMMIT;`;
+
+  it('takes the pair that is asked for, wherever it is printed', () => {
+    expect(printedSteps(`${block(1, 2)} ${block(1, 3)}`, 1, 3).at(-1)).toBe('DELETE FROM "breeds" WHERE "id" = 3;');
+  });
+
+  it.each([
+    ['only other rows are printed', block(1, 2)],
+    ['a step names a third row', block(1, 3, 'DELETE FROM "breeds" WHERE "id" = 2; ')],
+    ['the two rows are swapped', block(3, 1)],
+    ['a step is of no known shape', block(1, 3, 'DELETE FROM horses; ')],
+  ])('refuses when %s', (_case, text) => {
+    expect(() => printedSteps(text, 1, 3)).toThrow('no steps are printed for rows 1 and 3 alone');
+  });
 });
