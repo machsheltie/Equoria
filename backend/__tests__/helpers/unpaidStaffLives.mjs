@@ -43,7 +43,12 @@ import {
   checkFreshCode,
   requestFreshCode,
 } from '../../modules/staff/services/staffFreshCodeService.mjs';
-import { applyTimeBack, undoTimeBack } from '../../modules/staff/services/timeBackService.mjs';
+import {
+  applyTimeBack,
+  easternWallTimeInstants,
+  undoTimeBack,
+  wallTimeOccurrences,
+} from '../../modules/staff/services/timeBackService.mjs';
 import { atInstant } from './atInstant.mjs';
 import { deleteUsersInLockOrder } from './deleteUsersInLockOrder.mjs';
 
@@ -68,6 +73,12 @@ export function weeksFrom(firstSunday) {
 
 const mayAndJune = weeksFrom('2026-05-03');
 export const { dayStart, time, sunday, saturday, byDatabaseClock } = mayAndJune;
+
+/** Which reading of its Eastern time `instant` is: the time-back asks when the clocks repeat it. */
+const occurrenceOf = instant => {
+  const readings = easternWallTimeInstants(easternWall(instant));
+  return wallTimeOccurrences[readings.findIndex(at => at.getTime() === instant.getTime())];
+};
 
 /**
  * Everything one test file needs. Call it once, at the top of the file: it registers the file's
@@ -159,7 +170,12 @@ export function createUnpaidStaffLives(prefix, ownerTag, weeks = mayAndJune) {
   const giveBack = async (start, end) => {
     const { id } = await applyTimeBack({
       ...(await ownerWithProof('timeBackApply')),
-      input: { start: easternWall(start), end: easternWall(end) },
+      input: {
+        start: easternWall(start),
+        end: easternWall(end),
+        startOccurrence: occurrenceOf(start),
+        endOccurrence: occurrenceOf(end),
+      },
     });
     // Dated by the real clock, not the one these tests set.
     await prisma.timeBack.update({ where: { id }, data: { appliedAt: new Date() } });

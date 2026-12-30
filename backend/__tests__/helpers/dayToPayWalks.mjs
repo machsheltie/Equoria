@@ -224,6 +224,12 @@ export function describeDayToPayWalks(lives, { seeds, mix, settleWeeks }) {
               withCoins(5000, () => kind.pay(player.id, staff.id, lastSecond).catch(nothingDue)),
             day => same(later(day, saturday(week + 1))),
           );
+          // Also when it was refused: then there was nothing left to pay.
+          const owed = await kind.owedWeeks(player, staff);
+          check(
+            owed.every(start => start >= dayStart(week).getTime()),
+            'an older week still owed after the press of last week',
+          );
         };
         const letGo = instant =>
           step(

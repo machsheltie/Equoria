@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
+import { gameDateKey, gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { furthestMark } from '../services/unpaidStaffMark.mjs';
 
 const firstDay = gameDayIndex(new Date('2026-05-03T12:00:00Z'));
@@ -136,6 +136,87 @@ describe('the furthest unpaid mark', () => {
     const fourWeeks = outage([-5, 3], [-1, 3], [3, 2]);
     expect(markedWeek([moved(fourWeeks, 0, 4)], { ...debt, stored: week(4) })).toBe(4);
     expect(markedWeek([moved(fourWeeks, 2, 6)], { ...debt, stored: week(6) })).toBe(4);
+  });
+
+  // A time read twice (November 1) or skipped (March 8): the outages carry the real moments.
+  describe('nights the clocks change', () => {
+    const at = text => new Date(`${text}Z`);
+    const lost = (from, to, given, undone = null) => ({
+      windowStart: at(from),
+      windowEnd: at(to),
+      appliedAt: at(given),
+      reversedAt: undone && at(undone),
+    });
+
+    it.each([
+      [
+        'ended at the second 1:30, the undone one was given at the first 1:40: a week of its own',
+        '2026-10-25',
+        [
+          lost('2026-10-11T16:00', '2026-10-18T16:00', '2026-11-01T05:40', '2026-11-01T05:45'),
+          lost('2026-10-25T05:30', '2026-11-01T06:30', '2026-11-01T06:45'),
+        ],
+        '2026-11-08',
+      ],
+      [
+        'two weeks, the first over at a 1:30 that came twice: counted back from the end, the second',
+        '2026-10-25',
+        [
+          lost('2026-10-11T16:00', '2026-10-18T16:00', '2026-11-01T05:40', '2026-11-01T05:45'),
+          lost('2026-10-25T05:30', '2026-11-08T06:30', '2026-11-08T07:00'),
+        ],
+        '2026-11-15',
+      ],
+      [
+        'began where the undone one ended, and ended at the second 1:15: none of it is the same time',
+        '2026-10-25',
+        [
+          lost('2026-10-18T05:30', '2026-10-25T05:30', '2026-11-01T05:00', '2026-11-01T05:05'),
+          lost('2026-10-25T05:30', '2026-11-01T06:15', '2026-11-01T06:45'),
+        ],
+        '2026-11-08',
+      ],
+      [
+        'began after the undone one ended at 2:30, and ended at 3:10 on the night without a 2:30',
+        '2026-03-01',
+        [
+          lost('2026-02-22T07:30', '2026-03-01T07:30', '2026-03-08T06:00', '2026-03-08T06:30'),
+          lost('2026-03-01T08:05', '2026-03-08T07:10', '2026-03-08T07:30'),
+        ],
+        '2026-03-15',
+      ],
+      [
+        'ended at the first 1:30, before the undone one was given at the first 1:40: in its place',
+        '2026-10-25',
+        [
+          lost('2026-10-11T16:00', '2026-10-18T16:00', '2026-11-01T05:40', '2026-11-01T05:45'),
+          lost('2026-10-25T05:30', '2026-11-01T05:30', '2026-11-01T05:50'),
+        ],
+        '2026-11-01',
+      ],
+      [
+        'the same week again, up to the second 1:30: once',
+        '2026-11-01',
+        [
+          lost('2026-10-25T05:30', '2026-11-01T06:30', '2026-11-01T06:31', '2026-11-01T06:32'),
+          lost('2026-10-25T05:30', '2026-11-01T06:30', '2026-11-01T06:40'),
+        ],
+        '2026-11-08',
+      ],
+      [
+        'partly the same week, which was over at 3:10 on the night without a 2:30: once',
+        '2026-03-08',
+        [
+          lost('2026-03-01T07:10', '2026-03-08T07:10', '2026-03-08T07:11', '2026-03-08T07:12'),
+          lost('2026-03-02T07:10', '2026-03-09T06:10', '2026-03-09T07:30'),
+        ],
+        '2026-03-15',
+      ],
+    ])('%s', (_, sunday, timeBacks, wanted) => {
+      const first = startOfGameDayIndex(gameDayIndex(at(`${sunday}T12:00`))).getTime();
+      const mark = furthestMark({ first, oldest: first, stored: first, met: timeBacks.map(stood) });
+      expect(gameDateKey(mark)).toBe(wanted);
+    });
   });
 
   it('200 outages, all undone and all given back again: every week once, and answered at once', () => {
