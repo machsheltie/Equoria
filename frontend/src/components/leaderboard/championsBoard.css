@@ -231,7 +231,8 @@
 .board-row__stall {
   display: grid;
   place-items: center;
-  min-width: 36px;
+  /* As wide as the longest place of the turn, so that the names start in one line. */
+  min-width: max(36px, calc(var(--place-length) * 1ch + 14px));
   min-height: 25px;
   padding: 0 7px;
   border-radius: 6px / 10px;

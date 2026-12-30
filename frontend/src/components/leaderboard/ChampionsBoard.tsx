@@ -12,7 +12,7 @@
  * way down at the last turn, any of them when the turn fails) hands the keyboard to Retry,
  * else to the other way, else to the board's title.
  */
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { LoadingRegion } from '@/components/ui/state';
 import type { LeaderboardResponse } from '@/lib/api/leaderboards';
 import type { CrestCatalogReady, StoredCrest } from '@/lib/api/crest';
@@ -219,6 +219,7 @@ export default function ChampionsBoard({
     }
 
     const { entries, totalEntries: total = 0 } = data;
+    const longestPlace = Math.max(...entries.map(({ rank }) => grouped(rank).length));
     const empty = emptyBoardWords(category, period, shown);
     return (
       <>
@@ -233,6 +234,7 @@ export default function ChampionsBoard({
               role="table"
               className={shown === 'friends' ? 'board-rows friends-standings' : 'board-rows'}
               aria-labelledby={titleId}
+              style={{ '--place-length': longestPlace } as CSSProperties}
             >
               <thead role="rowgroup" className="board-hidden">
                 <tr role="row">
