@@ -25,6 +25,13 @@ const oldValues = {
     allowedAlleles: { E_Extension: ['e/e', 'E/e', 'E/E'], Ch_Champagne: ['n/n', 'Ch/n', 'Ch/Ch'] },
     disallowedCombinations: { Cr_Cream: undefined, Ch_Champagne: undefined },
   },
+  'American Miniature Horse': {
+    allowedAlleles: { Cr_Cream: ['n/n', 'n/Cr'], LP_LeopardComplex: ['lp/lp', 'LP/lp'] },
+    alleleWeights: {
+      Cr_Cream: { 'n/n': 0.7955, 'n/Cr': 0.2045 },
+      LP_LeopardComplex: { 'lp/lp': 0.875, 'LP/lp': 0.125 },
+    },
+  },
 };
 const breedNames = Object.keys(oldValues);
 const copyOf = value => JSON.parse(JSON.stringify(value));

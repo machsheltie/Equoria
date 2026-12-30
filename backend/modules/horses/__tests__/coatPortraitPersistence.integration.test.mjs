@@ -71,10 +71,24 @@ const paintedBreeds = [
  */
 const unpainted = /Leopard|Snowcap|Blanket|Varnish|^Brindle$|^Dominant White Sabino$/;
 
+/**
+ * Unpainted colors of one breed. coatPortraitBreeds.test.mjs names every one of them.
+ * Owner rulings 2026-12-30, which authorise this change. chat-1230-cream-draft (Equoria-ivxf3): old contract, a
+ * Cream Draft foal could have any color; new, only the two she painted. chat-1230-no-foal-only-colors
+ * (Equoria-qjrqr): old contract, only a foal of the American Miniature Horse could have two Creams, and a new
+ * horse in such a color failed here; new, new horses come in them too, without a picture until she paints them.
+ */
+const unpaintedInBreed = {
+  'American Miniature Horse': /Cremello|Perlino|Smoky Cream|Ivory/,
+};
+
 /** The picture a new horse must have, from its color name alone. */
 function expectedPicture(breedName, folder, { colorName }) {
   // The Saddlebred's Sabino borrows the Dominant White painting, below.
   if (breedName !== saddlebred && unpainted.test(colorName)) {
+    return defaultHorseImageUrl;
+  }
+  if (unpaintedInBreed[breedName]?.test(colorName)) {
     return defaultHorseImageUrl;
   }
   // Dominant White Sabino has shared a picture since q315. Equoria-jrqpy (owner rulings 2026-12-23,
@@ -82,23 +96,6 @@ function expectedPicture(breedName, folder, { colorName }) {
   // Sealskin and showed Seal Buckskin. New contract: no horse has that name.
   const shown = colorName === 'Dominant White Sabino' ? 'Dominant White' : colorName;
   return `${folder}/${shown.toLowerCase().replaceAll(' ', '')}.webp`;
-}
-
-/**
- * Unpainted colors only a foal comes in (Equoria-gfhcu); a new horse in one still fails here. A Miniature
- * foal can get a Cream from each parent. coatPortraitBreeds.test.mjs names every one of these colors.
- * Owner ruling 2026-12-30 (chat-1230-cream-draft, Equoria-ivxf3), which authorises this change: old contract, a
- * Cream Draft foal could have any color. New: only the two she painted, so its foals have no unpainted color.
- */
-const unpaintedInFoals = {
-  'American Miniature Horse': /Cremello|Perlino|Smoky Cream|Ivory/,
-};
-
-/** The picture a foal must have, from its color name alone. */
-function expectedFoalPicture(breedName, folder, phenotype) {
-  return unpaintedInFoals[breedName]?.test(phenotype.colorName)
-    ? defaultHorseImageUrl
-    : expectedPicture(breedName, folder, phenotype);
 }
 
 const bayDunGenotype = {
@@ -216,15 +213,15 @@ describe('coat portrait persistence (Equoria-de7ts)', () => {
 
       const stored = await foalOf(user, sire, dam);
       expect(stored).toMatchObject({ breedId: breedIds[breedName], damId: dam.id });
-      expect(stored.imageUrl).toBe(expectedFoalPicture(breedName, folder, stored.phenotype));
+      expect(stored.imageUrl).toBe(expectedPicture(breedName, folder, stored.phenotype));
     },
     60000,
   );
 
-  it('a foal of a painted color is always expected to have its painting', () => {
+  it('a horse of a painted color is always expected to have its painting', () => {
     for (const [breedName, folder] of paintedBreeds) {
       for (const colorName of Object.keys(coatImages[breedName].colors)) {
-        expect([breedName, colorName, expectedFoalPicture(breedName, folder, { colorName })]).toEqual([
+        expect([breedName, colorName, expectedPicture(breedName, folder, { colorName })]).toEqual([
           breedName,
           colorName,
           coatImageUrl(breedName, { colorName }),

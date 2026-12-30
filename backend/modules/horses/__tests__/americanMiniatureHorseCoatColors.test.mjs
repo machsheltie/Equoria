@@ -51,11 +51,11 @@
  *
  * Drives the real generator and color engine with the breed's real seed file profile and a
  * seeded RNG, so every run checks the same reproducible sample.
- * Equoria-5bb5p checks all 14 reachable seal brown modifier names individually. Ten use a
+ * Equoria-5bb5p checks all 19 reachable seal brown modifier names individually (14 before Equoria-qjrqr). Fourteen use a
  * separate 40000-roll stream that draws the seed's positive Dun, Silver and Champagne pairs
  * equally within each locus. It checks reachability while the original streams measure breed
- * frequencies. The shared namer list supplies the other 19 names, checked across all three streams.
- * The probability of missing any of the 14 names in the supplemental sample is bounded at
+ * frequencies. The shared namer list supplies the other 14 names, checked across all three streams.
+ * The probability of missing any of the 19 names in the supplemental sample is bounded at
  * less than one in 100 million by summing the unmasked genotype routes to each name.
  *
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
@@ -66,6 +66,15 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams and two leopard copies (Equoria-qjrqr; owner ruling 2026-12-30, chat-1230-no-foal-only-colors: "ALL American
+ * Miniature Horses have a chance at coming in these colors from the store"; it authorises changing this test). Old contract:
+ * new horses had at most one copy of either gene, so fifteen colors, Fewspot Leopard and Snowcap came only in foals. New
+ * contract: two copies are as frequent as the breed's own share of horses without the gene implies, and they come out of the
+ * share of horses with one copy. So every coat without Cream keeps its share, and so does the leopard category. Horses with
+ * one Cream are 0.9428 of what they were (0.1928 for 0.2045): palomino 4.45 to 4.2, buckskin 4.5 to 4.24, Smoky Black 2.41
+ * to 2.27. That puts palomino further from its bead target and buckskin nearer; the sum of the squared gaps is smaller than
+ * with the two-copy horses taken from those without the gene.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -98,8 +107,18 @@ const sealBrownNames = [
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const wholeBreedSealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
+const wholeBreedSealModifierNames = [
+  'Seal Brown Roan',
+  'Seal Dun',
+  'Seal Buckskin',
+  'Seal Brown Dunskin',
+  'Seal Perlino',
+];
 const supplementalSealModifierNames = [
+  'Ivory Champagne',
+  'Ivory Dun Champagne',
+  'Silver Ivory Champagne',
+  'Silver Ivory Dun Champagne',
   'Sable Champagne',
   'Sable Champagne Dun',
   'Sable Cream Champagne',
@@ -132,6 +151,7 @@ const palominoNames = [
   'Chocolate Palomino',
   'Isabella Palomino',
 ];
+const doubleCreamNames = ['Cremello', 'Perlino', 'Seal Perlino', 'Wild Perlino', 'Smoky Cream'];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
 const white = 'Dominant White Sabino';
 
@@ -260,11 +280,26 @@ describe('American Miniature Horse coat colors (Equoria-bgzgl, Equoria-tknio)', 
     near(family, [...bayNames, ...sealBrownNames], 17.28, familyTolerance);
     near(family, sealBrownNames, 2.6, familyTolerance);
     near(family, chestnutNames, 17.25, familyTolerance);
-    near(family, [...blackNames, 'Smoky Black'], 11.84, familyTolerance);
-    near(family, palominoNames, 4.45, familyTolerance);
-    near(family, [...buckskinNames, 'Seal Buckskin'], 4.5, familyTolerance);
-    near(family, ['Seal Buckskin'], 0.72, familyTolerance);
-    near(family, ['Smoky Black'], 2.41, familyTolerance);
+    near(family, [...blackNames, 'Smoky Black'], 11.7, familyTolerance);
+    near(family, palominoNames, 4.2, familyTolerance);
+    near(family, [...buckskinNames, 'Seal Buckskin'], 4.24, familyTolerance);
+    near(family, ['Seal Buckskin'], 0.68, familyTolerance);
+    near(family, ['Smoky Black'], 2.27, familyTolerance);
+  });
+
+  // 0.0572 (0.0117 for 0.2045) of the old one-Cream shares: palomino 4.45, buckskin 4.5, Smoky Black 2.41. The tolerance is
+  // at least 5 sampling deviations of the largest.
+  it('rolls the coats with two Creams at their shares, each of them in the whole-breed sample (Equoria-qjrqr)', () => {
+    near(shade, ['Cremello'], 0.25, 0.05);
+    near(shade, ['Perlino', 'Seal Perlino', 'Wild Perlino'], 0.26, 0.05);
+    near(shade, ['Smoky Cream'], 0.14, 0.05);
+    expect(doubleCreamNames.filter(coat => !shade.counts.has(coat))).toEqual([]);
+  });
+
+  it('rolls Fewspot Leopard and Snowcap, and allows and weighs the two-copy pairs (Equoria-qjrqr)', () => {
+    expect(['Fewspot Leopard', 'Snowcap'].filter(coat => !shade.named.has(coat))).toEqual([]);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.7955, 'n/Cr': 0.1928, 'Cr/Cr': 0.0117 });
+    expect(profile.alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.875, 'LP/lp': 0.1208, 'LP/LP': 0.0042 });
   });
 
   it('keeps the documented cream cost off the bead targets, constants only (Equoria-bgzgl; W13 adds 1.25 percent)', () => {
@@ -273,9 +308,10 @@ describe('American Miniature Horse coat colors (Equoria-bgzgl, Equoria-tknio)', 
     const costs = [
       { family: 'bay', fit: 17.28, target: 18, gap: 0.8 },
       { family: 'chestnut', fit: 17.25, target: 17, gap: 0.5 },
-      { family: 'black with smoky', fit: 11.84, target: 12, gap: 0.3 },
-      { family: 'palomino', fit: 4.45, target: 5, gap: 0.6 },
-      { family: 'buckskin', fit: 4.5, target: 4, gap: 0.6 },
+      // Equoria-qjrqr: one-Cream horses gave way to those with two, so palomino is further off and buckskin nearer.
+      { family: 'black with smoky', fit: 11.7, target: 12, gap: 0.31 },
+      { family: 'palomino', fit: 4.2, target: 5, gap: 0.81 },
+      { family: 'buckskin', fit: 4.24, target: 4, gap: 0.3 },
     ];
     for (const { family: label, fit, target, gap } of costs) {
       expect([label, Math.abs(fit - target) < gap]).toEqual([label, true]);
@@ -347,7 +383,7 @@ describe('American Miniature Horse coat colors (Equoria-bgzgl, Equoria-tknio)', 
   it('rolls only the named plain coats and Dominant White Sabino, never brindle, and no genotype outside the starting list', () => {
     const known = new Set([
       'Wild Buckskin',
-      'Wild Perlino',
+      ...doubleCreamNames,
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
@@ -369,8 +405,8 @@ describe('American Miniature Horse coat colors (Equoria-bgzgl, Equoria-tknio)', 
     expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n']);
     expect(profile.allowedAlleles.O_FrameOvero.sort()).toEqual(['O/n', 'n/n']);
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
-    expect(profile.allowedAlleles.LP_LeopardComplex.sort()).toEqual(['LP/lp', 'lp/lp']);
-    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['n/Cr', 'n/n']);
+    expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp', 'LP/lp', 'LP/LP']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
   });
 });

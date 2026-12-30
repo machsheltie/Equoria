@@ -78,9 +78,12 @@ const twoCopyGroups = [
   ['LP/LP', false, [...scattered(35), ['Snowcap', 60], ['Fewspot Leopard', 5]]],
   ['LP/LP', true, [...scattered(5), ['Snowcap', 15], ['Fewspot Leopard', 80]]],
 ];
-/** The American Miniature Horse has no horse with two copies. */
+/**
+ * Owner ruling 2026-12-30 (chat-1230-no-foal-only-colors, Equoria-qjrqr), which authorises this change. Old contract: no
+ * new American Miniature Horse had two copies. New: a few have, as in the other two breeds.
+ */
 const leopardGroups = {
-  'American Miniature Horse': oneCopyGroups,
+  'American Miniature Horse': [...oneCopyGroups, ...twoCopyGroups],
   Appaloosa: [...oneCopyGroups, ...twoCopyGroups],
   Knabstrupper: [...oneCopyGroups, ...twoCopyGroups],
 };
@@ -93,13 +96,17 @@ export const whitePatternGroups = {
   D: ['Gypsy horse', 'Kazakh Horse', 'Menorquín horse', 'New Altai', 'Thoroughbred'],
 };
 
+/** Horses with two leopard copies are too few among 5,000 of this breed to check their names, so more are added. */
+const addedTwoCopyHorses = { 'American Miniature Horse': 400 };
+
 /** 5,000 new horses without a white gene, and those of them that show a leopard pattern (gray hides it). */
-function rollHorses(profile) {
+function rollHorses(profile, breed) {
   const rng = seededRng(20281403);
-  const horses = Array.from({ length: 5000 }, () => ({
-    ...generateGenotype(profile, rng),
-    [dominantWhite]: 'w/w',
-  }));
+  const newHorse = () => ({ ...generateGenotype(profile, rng), [dominantWhite]: 'w/w' });
+  const horses = Array.from({ length: 5000 }, newHorse);
+  for (let i = 0; i < (addedTwoCopyHorses[breed] ?? 0); i++) {
+    horses.push({ ...newHorse(), LP_LeopardComplex: 'LP/LP' });
+  }
   const leopards = new Set(
     horses.filter(horse => horse.LP_LeopardComplex !== 'lp/lp' && horse.G_Gray === 'g/g'),
   );
@@ -143,7 +150,7 @@ export function describeWhitePatternBreeds(group) {
 
     it.each(breeds)('%s: W20 changes no coat name and makes no white horse', breed => {
       const { profile } = readBreed(breed);
-      const { horses, leopards } = rollHorses(profile);
+      const { horses, leopards } = rollHorses(profile, breed);
       const changed = [];
       for (const [i, genotype] of horses.entries()) {
         // The same rolls for both. A new gray and a new leopard horse draw their names from them (Q-DESK-1252), so W20
@@ -168,7 +175,7 @@ export function describeWhitePatternBreeds(group) {
         '%s: W20 leaves a new leopard horse the pattern names of its genes at their shares',
         breed => {
           const { profile } = readBreed(breed);
-          const leopards = [...rollHorses(profile).leopards];
+          const leopards = [...rollHorses(profile, breed).leopards];
           for (const [lp, pattern1, shares] of leopardGroups[breed]) {
             const horses = leopards.filter(
               horse =>
@@ -214,7 +221,7 @@ export function describeWhitePatternBreeds(group) {
         '%s: W20 leaves a leopard coat read back without a roll the same names at the same shares',
         breed => {
           const { profile } = readBreed(breed);
-          const leopards = [...rollHorses(profile).leopards];
+          const leopards = [...rollHorses(profile, breed).leopards];
           for (const [lp, pattern1, shares] of leopardGroups[breed]) {
             const horses = leopards.filter(
               horse =>

@@ -19,6 +19,11 @@
  *
  * Owner ruling 2026-12-30 (chat-1230-cream-draft, Equoria-ivxf3), which authorises this change: the American Cream Draft
  * comes only in the two colors she painted, foals too. Old contract: its foals could have fourteen unpainted colors.
+ *
+ * Owner ruling 2026-12-30 (chat-1230-no-foal-only-colors, Equoria-qjrqr), which authorises this change: no breed has colors
+ * only foals can have, because all foundation stock comes from the store. Old contract: fifteen colors with two Creams, the
+ * Fewspot Leopard and the Snowcap came only in foals of the American Miniature Horse (Equoria-2shnm, above). New: new
+ * horses of the breed come in them too, so no breed here has an unpainted color of foals alone.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readdirSync } from 'node:fs';
@@ -42,8 +47,24 @@ const leopardSpotting = [
   'Snowcap',
   'Varnish Roan',
 ];
-/** The two that need two copies of the leopard gene. */
-const twoCopySpotting = ['Fewspot Leopard', 'Snowcap'];
+/** Two Creams, one with Champagne; the American Miniature Horse has them (Equoria-qjrqr). */
+const doubleCreams = [
+  'Cremello',
+  'Cremello Dun',
+  'Ivory Champagne',
+  'Ivory Dun Champagne',
+  'Perlino',
+  'Perlino Dun',
+  'Perlino Roan',
+  'Seal Perlino',
+  'Silver Ivory Champagne',
+  'Silver Ivory Dun Champagne',
+  'Silver Perlino',
+  'Silver Smoky Cream',
+  'Smoky Cream',
+  'Smoky Cream Dun',
+  'Wild Perlino',
+];
 const brindleAndSabino = ['Brindle', 'Dominant White Sabino'];
 
 /**
@@ -51,7 +72,6 @@ const brindleAndSabino = ['Brindle', 'Dominant White Sabino'];
  * borrowed: colors that show another color's picture.
  * unpainted: colors the breed can have that she has not painted. waiting: painted colors no new horse
  * of the breed comes in today. comesIn: every color, for a breed of too few to check by number.
- * foalsOnly: unpainted colors that only a foal of the breed comes in.
  */
 const breeds = [
   { breed: 'Abaco Barb', folder: '/images/breeds/abacoBarb', pictures: 25 },
@@ -87,30 +107,7 @@ const breeds = [
     breed: 'American Miniature Horse',
     folder: '/images/breeds/americanMiniatureHorse',
     pictures: 100,
-    unpainted: [
-      ...leopardSpotting.filter(colorName => !twoCopySpotting.includes(colorName)),
-      'Dominant White Sabino',
-    ].sort(),
-    // Two Creams or two leopard genes, one from each parent; no new horse has both.
-    foalsOnly: [
-      'Cremello',
-      'Cremello Dun',
-      'Fewspot Leopard',
-      'Ivory Champagne',
-      'Ivory Dun Champagne',
-      'Perlino',
-      'Perlino Dun',
-      'Perlino Roan',
-      'Seal Perlino',
-      'Silver Ivory Champagne',
-      'Silver Ivory Dun Champagne',
-      'Silver Perlino',
-      'Silver Smoky Cream',
-      'Smoky Cream',
-      'Smoky Cream Dun',
-      'Snowcap',
-      'Wild Perlino',
-    ],
+    unpainted: [...leopardSpotting, ...doubleCreams, 'Dominant White Sabino'].sort(),
   },
   {
     breed: 'American Paint Horse',
@@ -143,7 +140,7 @@ it('covers every breed with coat pictures', () => {
 
 describe.each(breeds)(
   '$breed coat pictures',
-  ({ breed, folder, pictures, borrowed = {}, unpainted = [], waiting = [], comesIn, foalsOnly = [] }) => {
+  ({ breed, folder, pictures, borrowed = {}, unpainted = [], waiting = [], comesIn }) => {
     const colorNames = Object.keys(coatImages[breed].colors);
     const pictureOf = colorName => coatImageUrl(breed, { colorName, shade: 'standard' });
     let rolled;
@@ -173,8 +170,8 @@ describe.each(breeds)(
 
     it('has a picture for every color a foal can have, but the ones named as unpainted', () => {
       const missing = [...foalCoatColors(breed)].filter(colorName => pictureOf(colorName) === null);
-      expect(missing.filter(colorName => !unpainted.includes(colorName)).sort()).toEqual(foalsOnly);
-      expect(foalsOnly.filter(colorName => rolled.includes(colorName))).toEqual([]);
+      // The test above proved that new horses come in every one of the unpainted colors.
+      expect(missing.filter(colorName => !unpainted.includes(colorName))).toEqual([]);
     });
 
     it('borrows a picture only where named', () => {
