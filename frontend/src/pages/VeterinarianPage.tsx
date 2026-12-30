@@ -45,13 +45,18 @@ function unavailableReason(service: VetService, horse: VetHorse): string | undef
   return horse.vetted ? 'already vetted' : undefined;
 }
 
-/** The hunger line for a vetted horse that is still unwell because it is hungry. */
-function hungerLine(name: string, horse: VetAppointmentResult['horse']): string | undefined {
+/** Confirmation line for a completed vet visit (Q-DESK-1194, Equoria-a35kp). */
+function confirmationLine(serviceId: string, horse: VetAppointmentResult['horse']): string {
+  const { name } = horse;
+  if (serviceId === 'genetic-testing') {
+    return `${name}'s color panel is done.`;
+  }
   // Only Fair or Bad hunger lowers health. Read the hunger itself: a mare of 21
   // in foal shows 'retired' as her health however well she has been fed.
-  return horse.feedHealth === 'Fair' || horse.feedHealth === 'Bad'
-    ? `${name} is hungry. Feed it to bring its health up.`
-    : undefined;
+  if (horse.feedHealth === 'Fair' || horse.feedHealth === 'Bad') {
+    return `The vet has treated ${name}, but it is hungry. Feed it to bring its health up.`;
+  }
+  return `${name} is in Excellent health.`;
 }
 
 interface Outcome {
@@ -83,16 +88,9 @@ const VeterinarianPage: React.FC = () => {
       { horseId, serviceId: service.id, price },
       {
         onSuccess: (result) => {
-          const name = result.horse.name;
-          const done =
-            service.id === 'genetic-testing'
-              ? `${name}'s color panel is done.`
-              : `${name} is in Excellent health.`;
-          const hunger =
-            service.id === 'genetic-testing' ? undefined : hungerLine(name, result.horse);
           setOutcome({
             serviceId: service.id,
-            confirmation: hunger ? `${done} ${hunger}` : done,
+            confirmation: confirmationLine(service.id, result.horse),
           });
         },
         onError: (error) => {
