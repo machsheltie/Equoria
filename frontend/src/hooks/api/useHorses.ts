@@ -77,41 +77,49 @@ export const useHorses = () =>
 
 /** Every read of a horse of the player's own is numbered each time it is sent. */
 let ownReadsSent = 0;
-/** The highest number that had a good answer, for each horse a query client holds. */
-const newestGoodRead = new WeakMap<object, number>();
+/** What the server said of a horse to one read: here he is, or a 404. */
+type OwnHorseAnswer = { sent: number; horse: HorseSummary } | { sent: number; gone: ApiError };
+/** The answer to the read sent last of those answered, for each horse a query client holds. */
+const decidingAnswer = new WeakMap<object, OwnHorseAnswer>();
 
 /**
  * One horse of the player's own. A 404 says he is not hers (any more): the copy held from
  * before is dropped with it, so a late answer finds nothing to write into and a read that
  * merely fails brings nothing back. Only a good read makes him hers again (Equoria-aqxv4.6).
  *
- * Reads can overlap, and React Query ignores the answer of one it has replaced. Its 404
- * counts all the same, unless a read sent after it has been good. What the cache says of
- * itself cannot tell: a feeding or a stud save writes there too, and a refresh may be out.
- * A read sent again after the sign-in was renewed counts from then (Equoria-sf5jw).
+ * Reads can overlap and be answered in any order, also after React Query has replaced them.
+ * Of those answered with the horse or a 404 the one sent last decides: an older one ends as
+ * that one did. Any other failure decides nothing. A read sent again after the sign-in was
+ * renewed counts from then (Equoria-sf5jw). What the cache says of itself cannot tell: a
+ * feeding or a stud save writes there too. Nor can an answer outlive a change of player or
+ * a purchase: every read after that is sent later.
  */
 export const useHorse = (horseId: number) =>
   useQuery<HorseSummary, ApiError>({
     queryKey: horseKeys.detail(horseId),
     queryFn: async ({ client, queryKey }) => {
       const query = client.getQueryCache().find<HorseSummary, ApiError>({ queryKey });
-      let read = 0;
-      const numberIt = () => {
-        read = ownReadsSent += 1;
-      };
-      const hasNoNewerGood = () => read > ((query && newestGoodRead.get(query)) ?? 0);
+      let sent = 0;
+      let answer: OwnHorseAnswer;
       try {
-        const horse = await horsesApi.get(horseId, numberIt);
-        if (query && hasNoNewerGood()) newestGoodRead.set(query, read);
-        return horse;
+        const horse = await horsesApi.get(horseId, () => {
+          sent = ownReadsSent += 1;
+        });
+        answer = { sent, horse };
       } catch (thrown) {
         const error = thrown as ApiError;
-        // With nothing held there is nothing to drop: the read under way says what is so.
-        if (error.statusCode === 404 && query?.state.data && hasNoNewerGood()) {
-          query.setState({ data: undefined, error, status: 'error' });
-        }
-        throw error;
+        if (error.statusCode !== 404) throw error;
+        answer = { sent, gone: error };
       }
+      const decided = query && decidingAnswer.get(query);
+      if (decided && decided.sent > sent) answer = decided;
+      if (query) decidingAnswer.set(query, answer);
+      if ('horse' in answer) return answer.horse;
+      // With nothing held there is nothing to drop: the read under way says what is so.
+      if (query?.state.data) {
+        query.setState({ data: undefined, error: answer.gone, status: 'error' });
+      }
+      throw answer.gone;
     },
     enabled: Boolean(horseId),
     staleTime: 60 * 1000,
