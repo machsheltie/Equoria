@@ -6,9 +6,10 @@
  * waiting after 20 seconds, and the next press asks anew.
  *
  * Unlike the renewal, asking twice is harmless. The server below does what
- * backend/middleware/csrf.mjs and csrf-csrf do: each answer sets the cookie to the very
- * token in its body, one already in the cookie is handed out again, and an action is
- * refused unless its token is the one in the cookie.
+ * backend/middleware/csrf.mjs and csrf-csrf do: a token belongs to the sign-in it was asked
+ * under, and a renewal starts another. Each answer sets the cookie to the very token in its
+ * body, a good one already in the cookie is handed out again, and an action is refused
+ * unless its token is the one in the cookie and belongs to the sign-in of now.
  *
  * Real transport; the network is answered by MSW. Only setTimeout is faked.
  */
@@ -34,35 +35,37 @@ function silence() {
   return { end, ended };
 }
 
-let cookie: string | null;
+/** The sign-in of now: a token of an earlier one is refused. */
+let signIn: number;
+let cookie: { token: string; signIn: number } | null;
 let tokenCalls: number;
 /** The silence of the first question and of the second; later ones are answered at once. */
 let silences: ReturnType<typeof silence>[];
-/** The first question breaks off instead of being answered. */
-let breaksOff: boolean;
 let refusedPosts: number;
 let donePosts: number;
 
 beforeEach(() => {
+  signIn = 1;
   cookie = null;
   tokenCalls = 0;
   silences = [silence()];
-  breaksOff = false;
   refusedPosts = 0;
   donePosts = 0;
   authSessionState.clear();
   server.use(
-    http.get(`${base}/api/v1/auth/csrf-token`, async () => {
+    http.get(`${base}/api/v1/auth/csrf-token`, async ({ request }) => {
       tokenCalls += 1;
       const call = tokenCalls;
-      const token = cookie ?? `token-${call}`;
+      const askedUnder = signIn;
+      const token = cookie?.signIn === askedUnder ? cookie.token : `token-${call}`;
       await silences[call - 1]?.ended;
-      if (breaksOff && call === 1) return HttpResponse.error();
-      cookie = token;
+      // The browser takes neither cookie nor token from an answer it broke off.
+      if (request.signal.aborted) return HttpResponse.error();
+      cookie = { token, signIn: askedUnder };
       return HttpResponse.json({ success: true, csrfToken: token });
     }),
     http.post(`${base}/api/v1/stable-ledger/feed`, ({ request }) => {
-      if (cookie === null || request.headers.get('X-CSRF-Token') !== cookie) {
+      if (cookie?.signIn !== signIn || request.headers.get('X-CSRF-Token') !== cookie.token) {
         refusedPosts += 1;
         return HttpResponse.json({ success: false, code: 'invalidCsrfToken' }, { status: 403 });
       }
@@ -142,102 +145,78 @@ describe('a security token that never comes', () => {
     expect(refusedPosts).toBe(0);
   });
 
-  it('the late answer to the old question does not spoil the actions after it', async () => {
+  it('the question given up is broken off, and its late answer changes nothing', async () => {
     await pressInVain();
     const second = press();
     await until(() => second.result === 'done');
 
-    // Its cookie replaces the newer one, so its token must be used from here on.
     silences[0].end();
-    await until(() => cookie === 'token-1');
     await settle();
+    expect(cookie).toEqual({ token: 'token-2', signIn: 1 });
     const third = press();
     await until(() => third.result === 'done');
     expect(refusedPosts).toBe(0);
     expect(tokenCalls).toBe(2);
   });
-
-  it('the end of the old question does not cut the newer one loose', async () => {
-    breaksOff = true;
-    silences.push(silence());
-    await pressInVain();
-    const again = press();
-    await until(() => tokenCalls === 2);
-
-    silences[0].end();
-    await settle();
-    const joined = press();
-    await settle();
-    expect(tokenCalls).toBe(2);
-
-    silences[1].end();
-    await until(() => again.result === 'done' && joined.result === 'done');
-  });
 });
 
-describe('an abandoned question that is answered while an action is tried again', () => {
-  /** Lets the body of the third answer through; its cookie is set before that. */
-  let sendBody: () => void;
+describe('an action whose token is refused', () => {
   let accessValid: boolean;
-  let refusedByAccess: number;
+  let renewals: number;
+  let sends: number;
+  /** What happens to the token cookie just before an action arrives. */
+  let beforeSend: () => void;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     accessValid = true;
-    refusedByAccess = 0;
-    const held = silence();
-    sendBody = held.end;
+    renewals = 0;
+    sends = 0;
+    beforeSend = () => {};
+    silences = [];
     server.use(
-      http.get(`${base}/api/v1/auth/csrf-token`, async () => {
-        tokenCalls += 1;
-        const call = tokenCalls;
-        const token = cookie ?? `token-${call}`;
-        await silences[call - 1]?.ended;
-        cookie = token;
-        if (call !== 3) return HttpResponse.json({ success: true, csrfToken: token });
-        const body = new ReadableStream({
-          async start(controller) {
-            await held.ended;
-            controller.enqueue(new TextEncoder().encode(JSON.stringify({ csrfToken: token })));
-            controller.close();
-          },
-        });
-        return new HttpResponse(body, { headers: { 'Content-Type': 'application/json' } });
-      }),
       http.post(`${base}/api/v1/auth/refresh-token`, () => {
+        renewals += 1;
         accessValid = true;
+        signIn += 1;
         return HttpResponse.json({ success: true, data: { rotated: true } });
       }),
       http.post(`${base}/api/v1/stable-ledger/feed`, () => {
+        sends += 1;
+        beforeSend();
         if (accessValid) return undefined; // on to the token check
-        refusedByAccess += 1;
         return HttpResponse.json({ success: false }, { status: 401 });
       })
     );
+    const first = press();
+    await until(() => first.result === 'done');
+    sends = 0;
   });
 
-  afterEach(() => sendBody());
+  /** An answer to a question of an earlier sign-in, of this tab or another, lands now. */
+  const oldAnswerLands = () => void (cookie = { token: 'token-old', signIn: 0 });
+
+  it('after its sign-in was renewed, it is sent a third time and works', async () => {
+    accessValid = false;
+    beforeSend = () => {
+      if (sends === 2) oldAnswerLands();
+    };
+    const pressed = press();
+    await until(() => pressed.result !== 'waiting');
+    expect(pressed.result).toBe('done');
+    expect([sends, renewals, refusedPosts, donePosts]).toEqual([3, 1, 1, 2]);
+  });
 
   it.each([
-    ['after a renewal', () => void (accessValid = false), 1, 0],
-    ['after a refused token', () => void (authSessionState.csrfToken = 'stale'), 0, 1],
-  ] as const)('%s: the action still works', async (_when, spoil, byAccess, byToken) => {
-    await pressInVain();
-    const second = press();
-    await until(() => second.result === 'done');
-    expect(cookie).toBe('token-2');
-
-    spoil();
-    const third = press();
-    await until(() => tokenCalls === 3);
+    ['after its sign-in was renewed', false, 3],
+    ['under a good sign-in', true, 2],
+  ])('every time, %s: it is given up', async (_when, startsValid, expectedSends) => {
+    accessValid = startsValid;
+    beforeSend = oldAnswerLands;
+    const pressed = press();
+    await until(() => pressed.result !== 'waiting');
     await settle();
-    // Now the first question is answered at last: its cookie is the newest.
-    silences[0].end();
-    await until(() => cookie === 'token-1');
-    await settle();
-    sendBody();
-    await until(() => third.result !== 'waiting');
-    expect(third.result).toBe('done');
-    expect([refusedByAccess, refusedPosts, donePosts]).toEqual([byAccess, byToken, 2]);
+    expect(pressed.result).toMatchObject({ statusCode: 403, code: 'invalidCsrfToken' });
+    expect([sends, donePosts]).toEqual([expectedSends, 1]);
   });
 });
 
@@ -280,6 +259,22 @@ describe('a security token that several actions wait for', () => {
 
     silences[1].end();
     await until(() => second.result === 'done' && joined.result === 'done');
+  });
+
+  it('dropped at a renewal and then answered, it stops neither action', async () => {
+    silences.push(silence());
+    const first = press();
+    await until(() => tokenCalls === 1);
+    signIn += 1;
+    authSessionState.invalidate();
+    const second = press();
+    await until(() => tokenCalls === 2);
+
+    silences[0].end();
+    await until(() => first.result === 'done');
+    silences[1].end();
+    await until(() => second.result === 'done');
+    expect([refusedPosts, donePosts]).toEqual([1, 2]);
   });
 });
 

@@ -167,22 +167,6 @@ describe('the transport: a renewal that gets no answer', () => {
     expect(userMessageFor(pressed.result).message).toBe(lostConnection);
   });
 
-  it('a request that still waits hears a refusal before the app ends the sign-in', async () => {
-    refreshStatus = 401;
-    client.setQueryData(['profile'], { user: player });
-    const order: string[] = [];
-    const stop = subscribeSessionEnd(() => order.push('sign-in ended'));
-    accessValid = false;
-    apiClient.get('/api/v1/stable-ledger').catch(() => order.push('request failed'));
-    await until(() => refreshCalls === 1);
-    answerRenewal();
-    await until(() => order.length > 0);
-    await pass(1);
-    stop();
-    // Log Out, for one, then ends as a log-out and not as an expired sign-in.
-    expect(order).toEqual(['request failed', 'sign-in ended']);
-  });
-
   it('a later press waits its own 20 seconds for the same renewal: no second one is sent', async () => {
     const first = await pressIntoSilence();
     await pass(20_000);
@@ -345,41 +329,47 @@ describe('a signed-in player while the renewal gets no answer', () => {
     expect(sessionEnds).toEqual(['expired']);
   });
 
+  /** Her press gave up after 20 seconds, and nobody waits for the renewal any more. */
+  async function giveUp() {
+    await openStable();
+    feed();
+    await untilShown(() => refreshCalls === 1);
+    await pass(20_000);
+    await untilShown(() => feedStatus() === 'error');
+    await pass(10_000);
+  }
+
   it.each([400, 401, 403])(
-    'refused with %i when nobody waits any more: signed out once',
+    'refused with %i when nobody waits any more: the next press signs out, once',
     async (status) => {
       refreshStatus = status;
-      await openStable();
-      feed();
-      await untilShown(() => refreshCalls === 1);
-      await pass(20_000);
-      await untilShown(() => feedStatus() === 'error');
-      await pass(10_000);
-      expectStillSignedIn();
-
+      await giveUp();
       answerRenewal();
       await pass(1_000);
       await pass(1_000);
-      expect(sessionEnds).toEqual(['expired']);
-      expect(screen.getByTestId('login-page')).toBeInTheDocument();
+      expectStillSignedIn();
+
+      feed();
+      await untilShown(() => screen.queryByTestId('login-page') !== null);
       await pass(60_000);
       expect(sessionEnds).toEqual(['expired']);
+      expect(refreshCalls).toBe(2);
     }
   );
 
-  it('refused while only a read that was dropped still waits: signed out once', async () => {
+  it('refused after she signed in again in another tab: nothing ends, the next press works', async () => {
     refreshStatus = 401;
-    await openStable();
-    void client.refetchQueries({ queryKey: ['stable-ledger'] });
-    await untilShown(() => refreshCalls === 1);
-    // The transport goes on waiting, but what it says reaches nobody.
-    await act(() => client.cancelQueries({ queryKey: ['stable-ledger'] }));
-
+    await giveUp();
+    accessValid = true; // the cookies of the new sign-in, which all tabs share
     answerRenewal();
     await pass(1_000);
     await pass(1_000);
-    expect(sessionEnds).toEqual(['expired']);
-    expect(screen.getByTestId('login-page')).toBeInTheDocument();
+    expectStillSignedIn();
+
+    feed();
+    await untilShown(() => feedStatus() === 'success');
+    expect(refreshCalls).toBe(1);
+    expectStillSignedIn();
   });
 
   it('a page opened meanwhile offers Try Again after 20 seconds, never /login', async () => {
@@ -398,5 +388,20 @@ describe('a signed-in player while the renewal gets no answer', () => {
     fireEvent.click(tryAgain);
     await untilShown(() => screen.queryByText('hay 12') !== null);
     expect(refreshCalls).toBe(1);
+  });
+
+  it('refused on a page opened meanwhile: Try Again leads to /login', async () => {
+    refreshStatus = 401;
+    accessValid = false;
+    stopTheClock();
+    drawStable();
+    await untilShown(() => refreshCalls === 1);
+    await pass(20_000);
+    await untilShown(() => screen.queryByRole('button', { name: 'Try Again' }) !== null);
+    answerRenewal();
+    await pass(1_000);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    await untilShown(() => screen.queryByTestId('login-page') !== null);
   });
 });

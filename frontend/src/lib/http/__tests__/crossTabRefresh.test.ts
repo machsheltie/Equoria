@@ -237,4 +237,36 @@ describe('two tabs while the renewal of one gets no answer (Equoria-decsn)', () 
     expect(rotations).toBe(1);
     expect(familyRevoked).toBe(false);
   });
+
+  it('an action that waited for the renewal of the other tab is sent with the token of now', async () => {
+    const posts: { access: boolean; token: string | null }[] = [];
+    server.use(
+      http.get(`${base}/api/v1/auth/csrf-token`, () =>
+        HttpResponse.json({ csrfToken: jarAccessValid ? 'csrf-new' : 'csrf-old' })
+      ),
+      http.post(`${base}/api/v1/horses/feed`, ({ request }) => {
+        const token = request.headers.get('X-CSRF-Token');
+        posts.push({ access: jarAccessValid, token });
+        if (!jarAccessValid) return HttpResponse.json({}, { status: 401 });
+        return token === 'csrf-new'
+          ? HttpResponse.json({ success: true, data: { fed: true } })
+          : HttpResponse.json({ code: 'invalidCsrfToken' }, { status: 403 });
+      })
+    );
+    const tabA = await openTab();
+    vi.resetModules();
+    const { apiClient: tabB } = await import('../apiClient');
+    const a = press(tabA);
+    await until(() => refreshArrivals === 1);
+    const b = tabB.post('/api/v1/horses/feed', {});
+    await until(() => posts.length === 1);
+    await settle();
+
+    answerRenewal();
+    expect(await b).toEqual({ fed: true });
+    await until(() => a.result === 'answered');
+    expect(posts[0]).toEqual({ access: false, token: 'csrf-old' });
+    expect(posts.at(-1)).toEqual({ access: true, token: 'csrf-new' });
+    expect(refreshArrivals).toBe(1);
+  });
 });
