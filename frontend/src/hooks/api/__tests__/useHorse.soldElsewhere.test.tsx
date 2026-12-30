@@ -24,6 +24,7 @@ const good = (data: object = stallion) => HttpResponse.json({ success: true, dat
 const gone = () =>
   HttpResponse.json({ success: false, message: 'Horse not found' }, { status: 404 });
 const fails = () => HttpResponse.json({ success: false }, { status: 500 });
+const expired = () => HttpResponse.json({ success: false }, { status: 401 });
 
 /** An answer that comes when the test says so. */
 function later() {
@@ -206,6 +207,8 @@ describe('a horse sold elsewhere', () => {
 /**
  * Reads that overlap: the 404 of a read counts exactly when no read sent after it has been
  * good. Reads are numbered as they are sent, and the page starts with the good read 0.
+ * A read refused for an expired sign-in ('expired') is sent again after the renewal, and
+ * takes the next number then (Equoria-sf5jw).
  * 'feed' is the late answer to a feeding, 'other player' a sign-in noticed in another tab.
  */
 describe('the answers of overlapping reads', () => {
@@ -272,9 +275,23 @@ describe('the answers of overlapping reads', () => {
       steps: ['send', 'other player', '1 good', '2 gone'],
       status: 404,
     },
+    {
+      what: 'the 404 of a read sent again counts after a good read sent before that',
+      steps: ['send', 'send', '2 expired', '3 good', '1 expired', '4 gone'],
+      status: 404,
+    },
+    {
+      what: 'a good read sent again outweighs the 404 of a read sent between its two sends',
+      steps: ['send', 'send', 'send', '1 expired', '4 good', '2 gone', '3 fails'],
+      name: 'Read 0',
+      status: 500,
+    },
   ])('$what', async ({ steps, name, status }) => {
     const feeding = later();
-    server.use(http.post('*/api/v1/horses/5/feed', feeding.answer));
+    server.use(
+      http.post('*/api/v1/horses/5/feed', feeding.answer),
+      http.post('*/api/v1/auth/refresh-token', () => good({}))
+    );
     const reads = steps.map(() => later());
     const { client, page, isSent, startsRead, holdsNothing } = await held(
       () => useFeedHorse(5),
@@ -295,6 +312,9 @@ describe('the answers of overlapping reads', () => {
       } else if (step === 'feed') {
         await feeding.come(good(fed));
         await passes();
+      } else if (answer === 'expired') {
+        await reads[Number(number) - 1].come(expired());
+        await isSent((sent += 1));
       } else {
         const answers = { good: () => good(named(`Read ${number}`)), gone, fails };
         await reads[Number(number) - 1].come(answers[answer as keyof typeof answers]());
