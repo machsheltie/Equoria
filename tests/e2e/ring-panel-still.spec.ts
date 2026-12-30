@@ -297,6 +297,10 @@ test('aqxv4.6: neither button moves for longer words in a window with room to sp
   await changeRing(page, { horse: { color } });
   await expect(page.getByText(color)).toBeAttached();
   expect(await places(page)).toEqual(start);
+  const below = await page
+    .getByRole('dialog')
+    .evaluate((window) => window.scrollHeight - window.clientHeight - window.scrollTop);
+  expect(below, 'no empty room is left under the links').toBeLessThanOrEqual(2);
 });
 
 for (const [what, over] of [
