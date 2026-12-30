@@ -21,6 +21,7 @@
 import authSessionState from '../authSessionState.js';
 import { leaveToOtherPlayer, playerOnPage, signedInPlayer } from '../keptPage';
 import type { ApiError, ApiResponse, RenewalOutcome } from './types.js';
+import { answerInTime, noAnswer as noAnswerInTime } from './answerInTime.js';
 import { refreshAcrossTabs } from './crossTabRefresh.js';
 
 // Nullish coalescing: empty string = relative URLs (correct for monolithic deploy).
@@ -50,7 +51,7 @@ const accountRefusalCodes: unknown[] = ['accountBanned', 'accountFrozen'];
 
 /** A renewal that could not be done, as the error of the request that needed it. */
 function renewalUnavailable(
-  cause: Pick<ApiError, 'message' | 'statusCode' | 'retryAfter'>
+  cause: Pick<ApiError, 'message' | 'statusCode' | 'retryAfter' | 'waitedInVain'>
 ): RenewalOutcome {
   return { state: 'unavailable', error: { ...cause, status: 'error', renewalUnavailable: true } };
 }
@@ -132,6 +133,28 @@ export async function refreshAccessToken(): Promise<RenewalOutcome> {
 }
 
 /**
+ * What became of the shared renewal, for one request (Equoria-decsn). The request waits
+ * at most `longestWaitMs`, the queue behind another tab included; then it fails like one
+ * whose connection was lost.
+ *
+ * Only the wait ends. The renewal stays out and stays shared, however long it is silent:
+ * the server may have done it already, and the same cookie sent again would count as
+ * stolen and end the whole sign-in (tokenRotationService.mjs).
+ */
+async function renewalInTime(): Promise<RenewalOutcome> {
+  try {
+    return await answerInTime(refreshAccessToken);
+  } catch (error) {
+    if (error !== noAnswerInTime) throw error;
+    return renewalUnavailable({
+      message: 'The sign-in could not be renewed just now.',
+      statusCode: 0,
+      waitedInVain: true,
+    });
+  }
+}
+
+/**
  * Read and drop a response body the transport does not need (Equoria-svpri).
  *
  * The browser keeps a fetch open until its body is consumed. The 401 answer
@@ -191,11 +214,9 @@ function isRenewalEndpoint(endpoint: string): boolean {
   return renewalEndpoints.includes(pathOnly);
 }
 
-export async function getCsrfToken(): Promise<string> {
-  if (authSessionState.csrfToken) return authSessionState.csrfToken;
-  if (authSessionState.csrfFetching) return authSessionState.csrfFetching;
-
-  authSessionState.csrfFetching = (async () => {
+/** Ask the server for a CSRF token. Never throws: '' when there is none to be had. */
+function askForCsrfToken(): Promise<string> {
+  const question = (async () => {
     try {
       const res = await fetch(`${apiBaseUrl}/api/v1/auth/csrf-token`, {
         credentials: 'include',
@@ -213,12 +234,35 @@ export async function getCsrfToken(): Promise<string> {
       return authSessionState.csrfToken;
     } catch {
       return '';
-    } finally {
-      authSessionState.csrfFetching = null;
     }
   })();
+  // An older question that ends late must not cut a newer one loose.
+  void question.then(() => forgetCsrfQuestion(question));
+  return question;
+}
 
-  return authSessionState.csrfFetching;
+function forgetCsrfQuestion(question: Promise<string>): void {
+  if (authSessionState.csrfFetching === question) authSessionState.csrfFetching = null;
+}
+
+/**
+ * The CSRF token, asked for once for all actions that need it. An action waits at most
+ * `longestWaitMs` and then fails unsent, like one whose connection was lost; the next
+ * press asks anew (Equoria-decsn).
+ *
+ * Asking twice is harmless here, unlike a renewal: each answer sets the cookie to the
+ * token it carries. For the same reason a late answer is still kept: its cookie is the
+ * one the browser sends from then on.
+ */
+export async function getCsrfToken(): Promise<string> {
+  if (authSessionState.csrfToken) return authSessionState.csrfToken;
+  const question = (authSessionState.csrfFetching ??= askForCsrfToken());
+  try {
+    return await answerInTime(() => question);
+  } catch (error) {
+    forgetCsrfQuestion(question);
+    throw { ...(error as ApiError), waitedInVain: true } as ApiError;
+  }
 }
 
 /**
@@ -348,7 +392,7 @@ async function send<T>(
       await releaseBody(response);
       // A renewal call never renews itself
       if (!isRenewalEndpoint(endpoint)) {
-        const renewal = await refreshAccessToken();
+        const renewal = await renewalInTime();
         if (renewal.state === 'renewed') {
           // Retry the original request
           return send<T>(endpoint, options, retryCount + 1, envelope);

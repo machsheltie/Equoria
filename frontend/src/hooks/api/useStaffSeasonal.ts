@@ -6,6 +6,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { staffSeasonalApi, type ThemeInput, type WeekInput } from '@/lib/api/staffSeasonal';
 import { statusOf } from '@/hooks/api/useStaff';
+import { hasWaitedInVain } from '@/lib/queryClient';
 
 export const seasonalKeys = {
   options: ['staff', 'seasonal', 'options'] as const,
@@ -35,7 +36,7 @@ export function useSeasonalTheme(monthKey: string) {
   return useQuery({
     queryKey: seasonalKeys.theme(monthKey),
     queryFn: () => staffSeasonalApi.theme(monthKey),
-    retry: (count, error) => statusOf(error) !== 404 && count < 2,
+    retry: (count, error) => statusOf(error) !== 404 && !hasWaitedInVain(error) && count < 2,
   });
 }
 

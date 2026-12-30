@@ -36,6 +36,12 @@ export interface ApiError {
    */
   renewalUnavailable?: boolean;
   /**
+   * True only when the request gave up waiting for something all requests share, a
+   * sign-in renewal or the CSRF token (Equoria-decsn), with `statusCode` 0. She has
+   * waited long enough: a read is not asked again by itself, only when she asks.
+   */
+  waitedInVain?: boolean;
+  /**
    * True only on the 403 that says staff banned or froze the signed-in account
    * itself (Equoria-zvgzh): the sign-in is over. Any other 403 is about that one
    * request, and a refused log-in is about the account named in the form.

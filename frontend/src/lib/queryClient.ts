@@ -9,7 +9,8 @@
  *
  * A refresh that could not be done (dropped connection, 429, 5xx) carries that
  * status instead of 401 and never ends the session (Equoria-zvgzh); as a network
- * error or 5xx it gets the same three retries as any other read, then stops.
+ * error or 5xx it gets the same three retries as any other read, then stops. One that
+ * was waited for in vain gets none: each would be another 20 seconds (Equoria-decsn).
  *
  * A 403 that says staff banned or froze the account ends it the same way, on
  * whatever request it comes: the access token is good for up to 15 more minutes,
@@ -37,8 +38,13 @@ function isClientError(error: unknown): boolean {
   return typeof statusCode === 'number' && statusCode >= 400 && statusCode < 500;
 }
 
+/** The request has already waited its full time for a silent server (Equoria-decsn). */
+export function hasWaitedInVain(error: unknown): boolean {
+  return (error as ApiError | undefined)?.waitedInVain === true;
+}
+
 function shouldRetry(failureCount: number, error: unknown): boolean {
-  if (isClientError(error)) return false;
+  if (isClientError(error) || hasWaitedInVain(error)) return false;
   return failureCount < 3;
 }
 
