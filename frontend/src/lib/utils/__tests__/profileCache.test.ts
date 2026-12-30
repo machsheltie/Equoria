@@ -140,4 +140,98 @@ describe('the profile cache after a change (Equoria-8czo4)', () => {
       vi.useRealTimers();
     }
   });
+
+  describe('a press that needs a fresh answer (Equoria-gjkrh)', () => {
+    const hasBegun = (user: User) => user.onboardingStep === 1;
+    const press = () => {
+      const outcome = vi.fn();
+      askWhetherThere(client, hasBegun).then(() => outcome('read'), outcome);
+      return outcome;
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('asks anew after a silent one, though the first read never ends', async () => {
+      const first = press();
+      await vi.advanceTimersByTimeAsync(longestWaitMs);
+      expect(first).toHaveBeenCalledExactlyOnceWith(noAnswer);
+
+      const before = reads.length;
+      const second = press();
+      await vi.advanceTimersByTimeAsync(5);
+      expect(reads).toHaveLength(before + 1);
+      reads[before](atStep(1));
+      await vi.advanceTimersByTimeAsync(5);
+      expect(second).toHaveBeenCalledExactlyOnceWith('read');
+
+      // The silent ones answer at last, with what was true when they were asked.
+      reads.slice(0, before).forEach((answer) => answer(atStep(0)));
+      await vi.advanceTimersByTimeAsync(5);
+      expect(cachedStep()).toBe(1);
+    });
+
+    it('does not wait for a read that was already silent before the press', async () => {
+      void client.invalidateQueries({ queryKey: profileKey });
+      const outcome = press();
+      await vi.advanceTimersByTimeAsync(5);
+      expect(reads).toHaveLength(2);
+      reads[1](atStep(1));
+      await vi.advanceTimersByTimeAsync(5);
+      expect(outcome).toHaveBeenCalledExactlyOnceWith('read');
+    });
+
+    it.each([
+      ['keeps the profile it has', atStep(0)],
+      ['still waits for its first one', undefined],
+    ])('ends in silence: the rest of the page %s, and gets the next answer', async (_, known) => {
+      const page = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      if (known) page.setQueryData(profileKey, known);
+      const observer = new QueryObserver<Profile>(page, {
+        queryKey: profileKey,
+        queryFn: () => new Promise<Profile>((resolve) => reads.push(resolve)),
+        staleTime: Infinity,
+      });
+      const leave = observer.subscribe(() => {});
+      askWhetherThere(page, hasBegun).catch(() => {});
+      await vi.advanceTimersByTimeAsync(longestWaitMs - 1);
+      const silent = reads.length;
+      await vi.advanceTimersByTimeAsync(10);
+
+      expect(observer.getCurrentResult().data).toEqual(known);
+      expect(observer.getCurrentResult().isLoading).toBe(known === undefined);
+      expect(reads).toHaveLength(silent + 1);
+      reads[silent](atStep(2));
+      await vi.advanceTimersByTimeAsync(5);
+      expect(observer.getCurrentResult().data).toEqual(atStep(2));
+      leave();
+      page.clear();
+    });
+
+    it('ends in silence and leaves a younger read of the rest of the page alone', async () => {
+      const outcome = press();
+      await vi.advanceTimersByTimeAsync(longestWaitMs - 1000);
+      void client.refetchQueries({ queryKey: profileKey });
+      expect(reads).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(outcome).toHaveBeenCalledExactlyOnceWith(noAnswer);
+
+      expect(reads).toHaveLength(2);
+      reads[1](atStep(2));
+      await vi.advanceTimersByTimeAsync(5);
+      expect(cachedStep()).toBe(2);
+    });
+
+    it('has no answer when the rest of the page drops its read', async () => {
+      const outcome = press();
+      await vi.advanceTimersByTimeAsync(5);
+      await dropProfileReads(client);
+      await vi.advanceTimersByTimeAsync(5);
+      expect(outcome).toHaveBeenCalledExactlyOnceWith(noAnswer);
+    });
+  });
 });
