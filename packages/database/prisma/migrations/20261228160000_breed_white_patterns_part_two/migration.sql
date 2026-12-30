@@ -8,8 +8,9 @@
 -- An absent breed: a new database holds only the breeds that migrations add, and the seed load brings these two later with
 -- the right values, so there is nothing to check. Once either of them, or the Thoroughbred (it only ever comes from the seed
 -- load), is there, the breeds were loaded, and an absent one is a fault.
--- A name stored in another spelling (accents, capitals, spaces) counts as absent. The seed command refuses to add a second
--- breed of nearly the same name, so the message names the row and prints its rename, which keeps the id that horses point at.
+-- A name stored in another spelling (accents, capitals, spaces, invisible characters) counts as absent.
+-- The seed command refuses to add a second breed of nearly the same name, so the message names the row and prints its rename,
+-- which keeps the id that horses point at.
 -- When the right name and another spelling are both stored, this one passes, and 20261228210000 behind it stops.
 -- The values equal the seed files in backend/data/breeds. Data only; no schema change. No horse row is touched, so a living
 -- horse keeps its genes and its look. One statement, so it applies whole or not at all.
@@ -49,11 +50,11 @@ BEGIN
       OR "breeds"."breedGeneticProfile" #> '{alleleWeights,W_DominantWhite}' IS DISTINCT FROM "target"."gene" -> 'weights'
     );
 
-  -- Two names are the same breed when only accents, capitals or spaces differ. The rule is foldBreedNameSql in
-  -- backend/seed/syncBreedGeneticProfiles.mjs; breedNameSpelling.integration.test.mjs keeps the two alike.
+  -- Two names are the same breed when only accents, capitals, spaces or invisible characters differ. The rule is
+  -- foldBreedNameSql in backend/seed/syncBreedGeneticProfiles.mjs; breedNameSpelling.integration.test.mjs keeps the two alike.
   WITH "folded" AS (
     SELECT "names"."id", "names"."name",
-      lower(regexp_replace(normalize("names"."name", NFD), '[\u0300-\u036f\u0009-\u000d\u0020\u0085\u00a0\u1680\u180e\u2000-\u200d\u2028\u2029\u202f\u205f\u2060\u3000\ufeff]', '', 'g')) AS "plain"
+      lower(regexp_replace(normalize("names"."name", NFD), '[\u0001-\u0020\u007f-\u00a0\u00ad\u0300-\u036f\u0600-\u0605\u061c\u06dd\u070f\u0890-\u0891\u08e2\u115f-\u1160\u1680\u17b4-\u17b5\u180b-\u180f\u1ab0-\u1aff\u1dc0-\u1dff\u2000-\u200f\u2028-\u202f\u205f-\u206f\u20d0-\u20ff\u2800\u3000\u3164\ufe00-\ufe0f\ufe20-\ufe2f\ufeff\uffa0\ufff0-\ufffb\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]', '', 'g')) AS "plain"
     FROM (
       SELECT "breeds"."id", "breeds"."name" FROM "breeds"
       UNION ALL

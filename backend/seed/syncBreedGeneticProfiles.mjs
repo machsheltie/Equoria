@@ -17,7 +17,7 @@
  * could not add them. With the flag, a file breed with no row is inserted with
  * the file's name, default_trait and profile (ON CONFLICT DO NOTHING, so a
  * second run inserts 0). A file breed whose name matches an existing row once
- * accents, case and spaces are folded is NOT inserted.
+ * accents, case, spaces and invisible characters are folded is NOT inserted.
  *
  * With or without the flag, every row that is a file breed in another spelling is
  * reported as a near duplicate, also when the right name has a row too, together
@@ -145,12 +145,57 @@ export async function loadBreedSourceRows(dataDir = defaultBreedDataDir) {
   return rows;
 }
 
-// What a breed name may differ in and still be the same breed, besides capitals: accents, every
-// kind of space, and invisible characters. Written so that JavaScript and Postgres both read it.
-const spellingNoise = String.raw`[\u0300-\u036f\u0009-\u000d\u0020\u0085\u00a0\u1680\u180e\u2000-\u200d\u2028\u2029\u202f\u205f\u2060\u3000\ufeff]`;
-const spellingNoisePattern = new RegExp(spellingNoise, 'g');
+// What a breed name may differ in and still be the same breed, besides capitals: accents (the four
+// blocks of combining marks), and everything with nothing to see: Unicode's spaces, control, format
+// and default-ignorable characters, and the empty Braille cell. A list and not the Unicode classes,
+// because Postgres does not know them; the suite named below holds the list against the classes.
+const spellingNoise = [
+  [0x1, 0x20],
+  [0x7f, 0xa0],
+  [0xad],
+  [0x300, 0x36f],
+  [0x600, 0x605],
+  [0x61c],
+  [0x6dd],
+  [0x70f],
+  [0x890, 0x891],
+  [0x8e2],
+  [0x115f, 0x1160],
+  [0x1680],
+  [0x17b4, 0x17b5],
+  [0x180b, 0x180f],
+  [0x1ab0, 0x1aff],
+  [0x1dc0, 0x1dff],
+  [0x2000, 0x200f],
+  [0x2028, 0x202f],
+  [0x205f, 0x206f],
+  [0x20d0, 0x20ff],
+  [0x2800],
+  [0x3000],
+  [0x3164],
+  [0xfe00, 0xfe0f],
+  [0xfe20, 0xfe2f],
+  [0xfeff],
+  [0xffa0],
+  [0xfff0, 0xfffb],
+  [0x110bd],
+  [0x110cd],
+  [0x13430, 0x1343f],
+  [0x1bca0, 0x1bca3],
+  [0x1d173, 0x1d17a],
+  [0xe0000, 0xe0fff],
+];
+const hex = (code, width) => code.toString(16).padStart(width, '0');
+const noiseSet = write => `[${spellingNoise.map(range => range.map(write).join('-')).join('')}]`;
+const spellingNoisePattern = new RegExp(
+  noiseSet(code => `\\u{${hex(code, 4)}}`),
+  'gu',
+);
+const spellingNoiseSql = noiseSet(code =>
+  code > 0xffff ? `\\U${hex(code, 8)}` : `\\u${hex(code, 4)}`,
+);
 
-/** Fold a breed name for near-duplicate detection: accents, case and spaces removed. */
+/** Fold a breed name for near-duplicate detection: accents, case, spaces and invisible characters removed. */
 export function foldBreedName(name) {
   return name.normalize('NFD').replace(spellingNoisePattern, '').toLowerCase();
 }
@@ -162,7 +207,40 @@ export function foldBreedName(name) {
  * @param {string} expression - SQL for the name
  */
 export function foldBreedNameSql(expression) {
-  return `lower(regexp_replace(normalize(${expression}, NFD), '${spellingNoise}', '', 'g'))`;
+  return `lower(regexp_replace(normalize(${expression}, NFD), '${spellingNoiseSql}', '', 'g'))`;
+}
+
+/**
+ * What a person must run when a breed has a second row: one transaction, as a format() template
+ * where %1$s is the row to keep and %2$s the extra one, with an UPDATE for every table that points
+ * at a breed. The lock comes first: a horse needs a lock on its breed's row to be stored, so from
+ * there on none can be added to the extra row, and one being added is waited for and moved. Without
+ * it, deleting the row would leave such a horse without a breed (ON DELETE SET NULL).
+ * A migration that prints these steps carries this text (breedNameSpelling.integration.test.mjs).
+ */
+export const breedMergeSql = `"moves" AS (
+    SELECT 'BEGIN; SELECT "id" FROM "breeds" WHERE "id" = %2$s FOR UPDATE; ' || coalesce(string_agg(
+      format('UPDATE %s SET %I = %%1$s WHERE %I = %%2$s; ', "key"."conrelid"::regclass, "column"."attname", "column"."attname"),
+      '' ORDER BY "key"."conrelid"::regclass::text, "column"."attname"
+    ), '') || 'DELETE FROM "breeds" WHERE "id" = %2$s; COMMIT;' AS "template"
+    FROM "pg_constraint" AS "key"
+    JOIN "pg_attribute" AS "column" ON "column"."attrelid" = "key"."conrelid" AND "column"."attnum" = "key"."conkey"[1]
+    WHERE "key"."contype" = 'f' AND "key"."confrelid" = '"breeds"'::regclass
+  )`;
+
+/** The steps of breedMergeSql for these pairs of rows, in the same order. */
+async function printedMerges(db, pairs) {
+  if (pairs.length === 0) {
+    return [];
+  }
+  const rows = await db.$queryRawUnsafe(
+    `WITH ${breedMergeSql}
+     SELECT format("moves"."template", "pair"."row" ->> 'kept', "pair"."row" ->> 'extra') AS "steps"
+       FROM "moves" CROSS JOIN jsonb_array_elements($1::jsonb) WITH ORDINALITY AS "pair" ("row", "at")
+      ORDER BY "pair"."at"`,
+    JSON.stringify(pairs),
+  );
+  return rows.map(row => row.steps);
 }
 
 /**
@@ -209,9 +287,15 @@ export async function syncBreedGeneticProfiles(
     .filter(r => !profiles.has(r.name) && fileByFold.has(foldBreedName(r.name)))
     .map(r => ({ id: r.id, db: r.name, file: fileByFold.get(foldBreedName(r.name)) }));
   const nearDuplicates = respelled.map(({ file, db: stored }) => ({ file, db: stored }));
+  const merges = await printedMerges(
+    db,
+    respelled
+      .filter(({ file }) => existingIds.has(file))
+      .map(({ id, file }) => ({ kept: existingIds.get(file), extra: id })),
+  );
   const nearDuplicateRepairs = respelled.map(({ id, file }) =>
     existingIds.has(file)
-      ? `both rows exist: move the horses, breeder standings and shows of row ${id} to row ${existingIds.get(file)}, then delete row ${id}`
+      ? `both rows exist: move everything of row ${id} to row ${existingIds.get(file)} and delete row ${id} (if a line is refused, the whole step is undone: ask before going on): ${merges.shift()}`
       : `UPDATE "breeds" SET "name" = '${file.replace(/'/g, "''")}' WHERE "id" = ${id};`,
   );
   if (insertMissing && missingInDb.length > 0) {

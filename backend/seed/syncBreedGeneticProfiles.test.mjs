@@ -208,6 +208,7 @@ describe('syncBreedGeneticProfiles (Equoria-hxhqk)', () => {
   ])('insertMissing never inserts a breed whose stored name has %s; it prints the rename', async (label, respell) => {
     const name = `TestFixture-BreedSync-${tag}-odd ${label}`;
     const { id } = await prisma.breed.create({ data: { name: respell(name) } });
+    respelledIds.push(id);
     const r = await syncBreedGeneticProfiles(prisma, {
       profiles: new Map([[name, profileA]]),
       defaultTraits: new Map([[name, 'Endurance']]),

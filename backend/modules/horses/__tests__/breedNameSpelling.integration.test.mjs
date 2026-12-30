@@ -71,8 +71,10 @@ describe('the one rule for a breed name in another spelling', () => {
 
   it('ignores accents, and nothing else that can be seen', () => {
     expect(foldBreedName('Selle Franc\u200d\u0327ais\u1dc4')).toBe('sellefrancais');
+    // Not counted: the empty places (Cn) that Unicode keeps for more accents in their blocks.
     const lost = everyCharacter.filter(
-      character => !nothingToSee.test(character) && !/\p{M}/u.test(character) && foldBreedName(character) === '',
+      character =>
+        !nothingToSee.test(character) && !/[\p{M}\p{Cn}]/u.test(character) && foldBreedName(character) === '',
     );
     expect(lost.map(codeOf)).toEqual([]);
   });

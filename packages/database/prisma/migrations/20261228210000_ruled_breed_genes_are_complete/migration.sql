@@ -15,8 +15,9 @@
 -- then on every one of the 25 must be there. The four that migrations insert must be there as soon as the table holds
 -- anything. SQL cannot read the other migrations, so breedsAddedByMigrations.test.mjs compares the list with them and fails
 -- when it misses a breed. The list only names breeds; it changes none of them.
--- A name stored in another spelling (accents, capitals, spaces) counts as absent. The seed command refuses to add a second
--- breed of nearly the same name, so the message names the row and prints its rename, which keeps the id that horses point at.
+-- A name stored in another spelling (accents, capitals, spaces, invisible characters) counts as absent.
+-- The seed command refuses to add a second breed of nearly the same name, so the message names the row and prints its rename,
+-- which keeps the id that horses point at.
 -- Where the right name and another spelling are both stored, horses of the second row would keep breeding from its old genes.
 -- That is a fault too: the message prints the steps that move everything to the right row and delete the other.
 -- Limit: the seed command cannot bring back a breed whose seed file a later ruling removed or renamed. The last sentence of
@@ -135,23 +136,25 @@ BEGIN
         IS DISTINCT FROM "breeds"."breedGeneticProfile" -> 'alleleWeights'
     );
 
-  -- Two names are the same breed when only accents, capitals or spaces differ. The rule is foldBreedNameSql in
-  -- backend/seed/syncBreedGeneticProfiles.mjs; breedNameSpelling.integration.test.mjs keeps the two alike.
+  -- Two names are the same breed when only accents, capitals, spaces or invisible characters differ. The rule is
+  -- foldBreedNameSql in backend/seed/syncBreedGeneticProfiles.mjs; breedNameSpelling.integration.test.mjs keeps the two alike.
   WITH "folded" AS (
     SELECT "names"."id", "names"."name",
-      lower(regexp_replace(normalize("names"."name", NFD), '[\u0300-\u036f\u0009-\u000d\u0020\u0085\u00a0\u1680\u180e\u2000-\u200d\u2028\u2029\u202f\u205f\u2060\u3000\ufeff]', '', 'g')) AS "plain"
+      lower(regexp_replace(normalize("names"."name", NFD), '[\u0001-\u0020\u007f-\u00a0\u00ad\u0300-\u036f\u0600-\u0605\u061c\u06dd\u070f\u0890-\u0891\u08e2\u115f-\u1160\u1680\u17b4-\u17b5\u180b-\u180f\u1ab0-\u1aff\u1dc0-\u1dff\u2000-\u200f\u2028-\u202f\u205f-\u206f\u20d0-\u20ff\u2800\u3000\u3164\ufe00-\ufe0f\ufe20-\ufe2f\ufeff\uffa0\ufff0-\ufffb\U000110bd\U000110cd\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]', '', 'g')) AS "plain"
     FROM (
       SELECT "breeds"."id", "breeds"."name" FROM "breeds"
       UNION ALL
       SELECT NULL, "target"."name" FROM jsonb_object_keys("targets") AS "target" ("name")
     ) AS "names"
   ),
-  -- One UPDATE for every table that points at a breed; %1$s is the row to keep, %2$s the extra one.
+  -- One transaction: it locks the extra row, or a horse born meanwhile would lose its breed; then one UPDATE for every table
+  -- that points at a breed; then the row goes. %1$s is the row to keep, %2$s the extra one. The text is breedMergeSql in the
+  -- same seed command, kept alike by the same suite.
   "moves" AS (
-    SELECT string_agg(
+    SELECT 'BEGIN; SELECT "id" FROM "breeds" WHERE "id" = %2$s FOR UPDATE; ' || coalesce(string_agg(
       format('UPDATE %s SET %I = %%1$s WHERE %I = %%2$s; ', "key"."conrelid"::regclass, "column"."attname", "column"."attname"),
       '' ORDER BY "key"."conrelid"::regclass::text, "column"."attname"
-    ) AS "template"
+    ), '') || 'DELETE FROM "breeds" WHERE "id" = %2$s; COMMIT;' AS "template"
     FROM "pg_constraint" AS "key"
     JOIN "pg_attribute" AS "column" ON "column"."attrelid" = "key"."conrelid" AND "column"."attnum" = "key"."conkey"[1]
     WHERE "key"."contype" = 'f' AND "key"."confrelid" = '"breeds"'::regclass
@@ -163,11 +166,7 @@ BEGIN
         format('UPDATE "breeds" SET "name" = %L WHERE "id" = %s;', "wanted"."name", "stored"."id"),
         ' ' ORDER BY "stored"."id"
       ) AS "renames",
-      string_agg(
-        'BEGIN; ' || format(coalesce("moves"."template", ''), "kept"."id", "stored"."id")
-          || format('DELETE FROM "breeds" WHERE "id" = %s; COMMIT;', "stored"."id"),
-        ' ' ORDER BY "stored"."id"
-      ) AS "merges"
+      string_agg(format("moves"."template", "kept"."id", "stored"."id"), ' ' ORDER BY "stored"."id") AS "merges"
     FROM "folded" AS "wanted"
     CROSS JOIN "moves"
     JOIN "folded" AS "stored" ON "stored"."plain" = "wanted"."plain" AND "stored"."id" IS NOT NULL
