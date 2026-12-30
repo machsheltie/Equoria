@@ -19,7 +19,7 @@ import '@testing-library/jest-dom';
 import { describe, it, expect } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { server } from '@/test/msw/server';
 import { MockAuthProvider } from '@/test/utils';
 import BreedToStallion, { type BreedToStallionProps } from '../BreedToStallion';
@@ -588,6 +588,8 @@ describe('BreedToStallion', () => {
         path: new URL(request.url).pathname.replace('/api/v1/studs/99/', ''),
         body: await request.json(),
       });
+      // As over a network: the page shows that it waits.
+      await delay(30);
       if (refusal && sent.length === 1) {
         const { status, code } = refusal;
         return HttpResponse.json({ success: false, message: 'server words', code }, { status });
