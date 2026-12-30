@@ -134,10 +134,10 @@ are done with, and a later unpaid week has its own. The day is worked out from w
 (`unpaidStaffMark.mjs`, Equoria-ywieu.6): it is counted from the owed week the player was told
 of first, and every time-back since moves it on by its whole weeks, wherever hiring back or undoing
 has put the unpaid mark on the row. A time-back that leaves that mark alone therefore still
-records that it met it (`unpaidMarkStood`). After an undo the day moves on only for an outage that
-lasted beyond the day the undone time-back was given, and by none of the undone one's lost time;
-what is given back in its place counts as if it had been given first, so the same lost time never
-counts twice. A week the undone time-back
+records that it met it (`unpaidMarkStood`). Undoing a time-back frees the weeks it had moved the
+day by: the player keeps them, but time given back later may stand in their place. A week of it does
+when it was over before the undone one was given, or is partly the same lost time; a week lost later
+moves the day on like any other. So every week given back counts once, neither lost nor twice. A week the undone time-back
 had given back is owed again, but costs nobody. The same holds when a later time-back meets
 an earlier one and the two, as one, give other weeks back than the first did alone
 (`outagesEverGivenBack`, Equoria-mcazm).

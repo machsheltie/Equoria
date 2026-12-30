@@ -5,41 +5,15 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import { startOfGameWeek } from '../../../utils/gameTime.mjs';
 import { unpaidMarkField, unpaidMarkStoodField } from './timeBackUnpaidMarks.mjs';
 import { outagesEverGivenBack } from './timeBackWindows.mjs';
-import { furthestMark } from './unpaidStaffMark.mjs';
+import { furthestMark, payWeekOf, presentDebt } from './unpaidStaffMark.mjs';
 
 /** The scheduled jobs that settle staff pay weeks. */
 const settlementJobs = ['weeklySalaries', 'staffPayCatchUp'];
 
-/** The start of the pay week holding `instant`: old rows are not dated with it. In milliseconds. */
-const payWeekOf = instant => startOfGameWeek(instant, 0).getTime();
-
-/** The same for a recorded timestamp: the column's own text, in UTC and without a zone. */
+/** The start of the pay week of a recorded timestamp: the column's own text, in UTC and without a zone. */
 const recordedWeek = value => (value === null ? null : payWeekOf(new Date(`${value}Z`)));
-
-/**
- * The debt this player has now: `since` when they have owed this groom or rider something without a
- * break, the week they were told of `first`, and the `oldest` one owed. The earliest record of a week
- * still owed says so, or of a week paid since then: the two were owed together (an Owner's payday can
- * take the running week and leave an older one). With no owed week on record nothing tells, and it
- * is always.
- */
-function presentDebt({ owed, settled }) {
-  if (owed.length === 0) {
-    return { since: -Infinity, first: null, oldest: null };
-  }
-  const began = Math.min(...owed.map(week => week.createdAt));
-  const rows = [...owed, ...settled.filter(week => week.settledAt > began)];
-  const since = Math.min(...rows.map(week => week.createdAt));
-  const weeksOf = some => Math.min(...some.map(week => payWeekOf(week.paymentDate)));
-  return {
-    since,
-    first: weeksOf(rows.filter(week => week.createdAt.getTime() === since)),
-    oldest: weeksOf(owed),
-  };
-}
 
 /** Was the last hire by `instant` this player's? With none on record they never left the player. */
 function withPlayer(hires, userId, instant) {
