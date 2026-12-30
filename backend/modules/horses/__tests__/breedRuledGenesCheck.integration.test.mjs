@@ -385,6 +385,10 @@ describe('the check after the ruled genes of 25 breeds (Equoria-0nmvf, Equoria-n
       ['American Paint Horse', 'American Paint Horse\u2003'],
       ['American Paint Horse', 'American\u00a0Paint  Horse'],
       ['Thoroughbred', '\ufeffThoroughbred\u200b'],
+      // The same reviews, next round: a mark that only turns the writing direction, which no screen shows.
+      ['Adaev', 'Adaev\u200e'],
+      ['American Paint Horse', 'American Paint Horse\u200e'],
+      ['Icelandic horse', 'Icelandic\u200e horse'],
     ];
     const sync = async tx => {
       const rows = await loadBreedSourceRows();
@@ -399,7 +403,7 @@ describe('the check after the ruled genes of 25 breeds (Equoria-0nmvf, Equoria-n
     it.each(spellings)('stops when %s is stored as "%s", and its printed steps end the stop', async (name, stored) => {
       const noSpaces = text =>
         plainLetters(text)
-          .replace(/[\s\u200b]/g, '')
+          .replace(/[\s\u200b\u200e]/g, '')
           .toLowerCase();
       expect(noSpaces(stored)).toBe(noSpaces(name));
       await prisma.$transaction(
@@ -439,6 +443,9 @@ describe('the check after the ruled genes of 25 breeds (Equoria-0nmvf, Equoria-n
       ['American Paint Horse', 'American Paint horse'],
       ['Connemara pony', 'Connemara pony\u2003'],
       ['Adaev', 'ADAEV'],
+      ['Adaev', 'Adaev\u200e'],
+      ['American Paint Horse', 'American Paint Horse\u200e'],
+      ['Icelandic horse', 'Icelandic\u200e horse'],
     ])('stops when %s is stored and "%s" too, and writes nothing', async (name, stored) => {
       const before = rowsAt('before').set(stored, profileAt(name, 'before'));
       const { message, after } = await migrate(before);
@@ -477,11 +484,13 @@ describe('the check after the ruled genes of 25 breeds (Equoria-0nmvf, Equoria-n
             expect(message).toContain('BEGIN; ');
             const [, printed] = message.match(/BEGIN; (.*?) COMMIT;/);
             const steps = printed.match(/[^;]+;/g).map(step => step.trim());
-            // Every table that points at a breed is moved first, then the extra row goes.
+            // Old contract: the moves come first. New contract (Codex 0nmvf-r1 and 5faem-r1): the extra row is locked before
+            // them, or a horse born in between loses its breed. Then every table that points at a breed is moved, then it goes.
+            expect(steps[0]).toBe(`SELECT "id" FROM "breeds" WHERE "id" = ${extra.id} FOR UPDATE;`);
             const references = await tx.$queryRaw`SELECT "conrelid"::regclass::text AS "table"
               FROM "pg_constraint" WHERE "contype" = 'f' AND "confrelid" = '"breeds"'::regclass ORDER BY 1`;
             expect(references.length).toBeGreaterThanOrEqual(3);
-            expect(steps.slice(0, -1).map(step => step.match(/^UPDATE (\S+) SET/)[1])).toEqual(
+            expect(steps.slice(1, -1).map(step => step.match(/^UPDATE (\S+) SET/)?.[1])).toEqual(
               references.map(({ table }) => table),
             );
             expect(steps.at(-1)).toBe(`DELETE FROM "breeds" WHERE "id" = ${extra.id};`);

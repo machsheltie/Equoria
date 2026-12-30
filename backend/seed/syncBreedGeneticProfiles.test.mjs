@@ -33,6 +33,8 @@ const absentName = `TestFixture-BreedSync-${tag}-absent`;
 
 describe('syncBreedGeneticProfiles (Equoria-hxhqk)', () => {
   const cleanup = createCleanupTracker();
+  // A respelled name need not begin with this suite's prefix, so its row is removed by id.
+  const respelledIds = [];
   let sources;
   let profileA;
   let profileB;
@@ -46,6 +48,16 @@ describe('syncBreedGeneticProfiles (Equoria-hxhqk)', () => {
       () => prisma.breed.deleteMany({ where: { name: { startsWith: `TestFixture-BreedSync-${tag}-` } } }),
       'fixture breeds',
     );
+    cleanup.add(() => prisma.breed.deleteMany({ where: { id: { in: respelledIds } } }), 'respelled fixture breeds');
+    cleanup.add(async () => {
+      const left = await prisma.breed.findMany({
+        where: { name: { contains: tag } },
+        select: { id: true, name: true },
+      });
+      if (left.length > 0) {
+        throw new Error(`this suite left breed rows behind: ${JSON.stringify(left)}`);
+      }
+    }, 'no breed row of this suite is left');
     await prisma.breed.create({ data: { name: nullName, description: 'keep me', defaultTrait: 'keepTrait' } });
     await prisma.breed.create({ data: { name: staleName, breedGeneticProfile: profileB } });
     await prisma.breed.create({ data: { name: syncedName, breedGeneticProfile: profileA } });
@@ -190,6 +202,9 @@ describe('syncBreedGeneticProfiles (Equoria-hxhqk)', () => {
     ['a no-break space inside', name => name.replace(' ', '\u00a0')],
     ['two spaces inside', name => name.replace(' ', '  ')],
     ['a zero-width space after it', name => `${name}\u200b`],
+    ['a left-to-right mark after it', name => `${name}\u200e`],
+    ['a left-to-right mark inside', name => name.replace(' ', '\u200e ')],
+    ['a tag character after it', name => `${name}\u{e0020}`],
   ])('insertMissing never inserts a breed whose stored name has %s; it prints the rename', async (label, respell) => {
     const name = `TestFixture-BreedSync-${tag}-odd ${label}`;
     const { id } = await prisma.breed.create({ data: { name: respell(name) } });
@@ -216,6 +231,8 @@ describe('syncBreedGeneticProfiles (Equoria-hxhqk)', () => {
     expect(r.nearDuplicates).toEqual(others.map(db => ({ file: name, db })));
     extras.forEach(({ id }, at) => {
       expect(r.nearDuplicateRepairs[at]).toContain(`of row ${id} to row ${kept.id}`);
+      expect(r.nearDuplicateRepairs[at]).toContain(`BEGIN; SELECT "id" FROM "breeds" WHERE "id" = ${id} FOR UPDATE; `);
+      expect(r.nearDuplicateRepairs[at]).toContain(`DELETE FROM "breeds" WHERE "id" = ${id}; COMMIT;`);
     });
     // Reported only: a person moves the horses.
     const stored = await prisma.breed.findUnique({ where: { id: extras[0].id } });

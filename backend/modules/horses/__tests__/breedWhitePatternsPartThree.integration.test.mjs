@@ -313,6 +313,7 @@ describe('the white pattern genes, part three, in the real database (Equoria-bbx
       ['Thoroughbred', '\ufeffThoroughbred\u200b'],
       ['Dutch Warmblood', 'Dutch\u00a0Warmblood'],
       ['Gypsy horse', 'Gypsy  Horse '],
+      ['Oldenburger', 'Oldenburger\u200e'],
     ])('stops when %s is stored as "%s", and its printed steps end the stop', async (name, stored) => {
       const { id } = rows.get(name);
       await undone(async tx => {

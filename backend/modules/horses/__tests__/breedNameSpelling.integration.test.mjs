@@ -12,17 +12,21 @@ import { fileURLToPath } from 'node:url';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import * as seedCommand from '../../../seed/syncBreedGeneticProfiles.mjs';
 
-const { foldBreedName, loadBreedSourceRows, foldBreedNameSql } = seedCommand;
+const { foldBreedName, loadBreedSourceRows, foldBreedNameSql, breedMergeSql } = seedCommand;
 const migrationsDir = fileURLToPath(new URL('../../../../packages/database/prisma/migrations/', import.meta.url));
 const comparing = readdirSync(migrationsDir)
   .filter(dir => /^\d+_/.test(dir))
   .map(dir => ({ dir, sql: readFileSync(join(migrationsDir, dir, 'migration.sql'), 'utf8') }))
   .filter(({ sql }) => /normalize\(/i.test(sql));
 
-// Everything JavaScript calls a space, and the invisible characters that come along with copied text.
-const spaces = Array.from({ length: 0xffff }, (_, at) => String.fromCharCode(at + 1)).filter(
-  character => /\s/.test(character) || '\u0085\u180e\u200b\u200c\u200d\u2060'.includes(character),
-);
+// Every character with nothing to see, by Unicode's own classes: spaces, control and format characters, and those that a
+// screen leaves out; also the empty Braille cell. Postgres cannot store U+0000. (Codex 0nmvf-r1: U+200E hid a second breed.)
+const nothingToSee = /[\p{White_Space}\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/u;
+const everyCharacter = Array.from({ length: 0x10ffff }, (_, at) => at + 1)
+  .filter(code => code < 0xd800 || code > 0xdfff)
+  .map(code => String.fromCodePoint(code));
+const spaces = everyCharacter.filter(character => nothingToSee.test(character));
+const codeOf = character => character.codePointAt(0).toString(16);
 
 describe('the one rule for a breed name in another spelling', () => {
   afterAll(async () => {
@@ -42,15 +46,38 @@ describe('the one rule for a breed name in another spelling', () => {
     expect(comparing.filter(({ sql }) => !sql.includes(rule)).map(({ dir }) => dir)).toEqual([]);
   });
 
-  it('ignores every kind of space, wherever it stands', () => {
-    expect(spaces.length).toBeGreaterThan(25);
+  it('prints the same steps for a second row in every migration that prints them', () => {
+    const printing = comparing.filter(({ sql }) => sql.includes('DELETE FROM "breeds"'));
+    expect(printing.map(({ dir }) => dir)).toEqual(
+      expect.arrayContaining([
+        '20261228210000_ruled_breed_genes_are_complete',
+        '20261229120000_breed_white_patterns_part_three',
+      ]),
+    );
+    const steps = breedMergeSql ?? 'the seed command has no steps in SQL';
+    expect(printing.filter(({ sql }) => !sql.includes(steps)).map(({ dir }) => dir)).toEqual([]);
+  });
+
+  it('ignores every kind of space and every invisible character, wherever it stands', () => {
+    expect(spaces.length).toBeGreaterThan(4000);
+    for (const known of '\t \u00a0\u00ad\u061c\u200b\u200e\u200f\u202e\u2060\u2066\u3164\ufe0f\ufeff\u{e0020}') {
+      expect([codeOf(known), spaces.includes(known)]).toEqual([codeOf(known), true]);
+    }
     const kept = spaces.filter(
       space => foldBreedName(`${space}Selle${space}${space}Français${space}`) !== 'sellefrancais',
     );
-    expect(kept.map(space => space.charCodeAt(0).toString(16))).toEqual([]);
+    expect(kept.map(codeOf)).toEqual([]);
   });
 
-  it('gives the same answer in SQL and in JavaScript for every breed file and every kind of space', async () => {
+  it('ignores accents, and nothing else that can be seen', () => {
+    expect(foldBreedName('Selle Franc\u200d\u0327ais\u1dc4')).toBe('sellefrancais');
+    const lost = everyCharacter.filter(
+      character => !nothingToSee.test(character) && !/\p{M}/u.test(character) && foldBreedName(character) === '',
+    );
+    expect(lost.map(codeOf)).toEqual([]);
+  });
+
+  it('gives the same answer in SQL and in JavaScript for every breed file, space and invisible character', async () => {
     const files = [...(await loadBreedSourceRows()).keys()];
     const names = [
       ...files,

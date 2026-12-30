@@ -188,6 +188,7 @@ describe('the check after the brindle move (Equoria-nmnbp)', () => {
     ['American Paint Horse', 'American Paint horse'],
     ['Noriker horse', 'Noriker  horse'],
     ['Quarab', 'Quarab\u2003'],
+    ['Quarab', 'Quarab\u200e'],
   ])('stops when %s is stored as "%s"; the printed rename ends the stop and keeps the id', async (name, stored) => {
     const rows = seedRows();
     rows.set(stored, rows.get(name));

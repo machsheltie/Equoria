@@ -225,6 +225,7 @@ describe('the white pattern genes, part two, in the real database (Equoria-5faem
     ['Icelandic horse', 'Icelandic Horse'],
     ['Icelandic horse', 'Icelandic\u00a0horse'],
     ['Icelandic horse', '\u2003Icelandic horse'],
+    ['Icelandic horse', 'Icelandic\u200e horse'],
     ['Freiberger', 'FREIBERGER'],
     ['Freiberger', 'Freiberger\u2003'],
   ])('stops when %s is stored as "%s"; the printed rename ends the stop and keeps the id', async (name, stored) => {
