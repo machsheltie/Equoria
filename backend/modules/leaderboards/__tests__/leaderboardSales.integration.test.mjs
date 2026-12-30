@@ -197,6 +197,53 @@ describe('a sale', () => {
     expect(await read()).toEqual(unmoved.map(([, value]) => value));
     expect(await lees('playerEarnings?period=overall')).toBeUndefined();
   });
+
+  // A result that names no entrant counts for the player who owns its horse.
+  it('counts overall Friends wins again only when a horse with a result of no entrant is sold', async () => {
+    const [kim, lee, max] = [await f.player(), await f.player(), await f.player()];
+    await placeRow(kim, lee, 'friends');
+    await placeRow(kim, max, 'friends');
+    const [entered, unnamed] = [await horse('entered', lee), await horse('unnamed', lee)];
+    const show = await prisma.show.create({
+      data: {
+        name: `TestFixture-Sales-show-${RUN}`,
+        discipline: 'Dressage',
+        runDate: new Date(),
+        prize: 0,
+        entryFee: 0,
+        levelMin: 1,
+        levelMax: 10,
+      },
+    });
+    const win = (subject, entrantUserId) => ({
+      horseId: subject.id,
+      entrantUserId,
+      showId: show.id,
+      showName: show.name,
+      discipline: show.discipline,
+      placement: 1,
+      score: 100,
+      runDate: show.runDate,
+    });
+    const wins = async () =>
+      (await reply(kim, 'playerWins?scope=friends')).entries.map(entry => [entry.ownerId, entry.primaryStat]);
+    try {
+      await prisma.competitionResult.createMany({ data: [win(entered, lee.id), win(unnamed, null)] });
+      expect(await wins()).toEqual([[lee.id, 2]]);
+      // One more win, so an answer that is counted again shows it.
+      await prisma.competitionResult.create({ data: win(await horse('late', kim), lee.id) });
+      await change(entered, { userId: max.id });
+      expect(await wins()).toEqual([[lee.id, 2]]);
+      await change(unnamed, { userId: max.id });
+      expect(await wins()).toEqual([
+        [lee.id, 2],
+        [max.id, 1],
+      ]);
+    } finally {
+      await prisma.competitionResult.deleteMany({ where: { showId: show.id } });
+      await prisma.show.delete({ where: { id: show.id } });
+    }
+  });
 });
 
 describe('a crowd at once', () => {
@@ -263,7 +310,7 @@ describe('a crowd at once', () => {
   it('60 players who open one board at once are all answered', async () => {
     const players = await crowdOf(60);
     const first = await horse('first', players[0], { totalEarnings: 2_000_000_000 });
-    const answers = await withSlowRankings(500, () =>
+    const answers = await withSlowRankings(700, () =>
       Promise.all(players.map(player => ask(player, 'horseEarnings?from=1&take=11'))),
     );
     expect(answers.filter(res => res.status !== 200).map(res => [res.status, res.body.message])).toEqual([]);
