@@ -36,9 +36,10 @@ export interface ApiError {
    */
   renewalUnavailable?: boolean;
   /**
-   * True only when the request gave up waiting for something all requests share, a
-   * sign-in renewal or the CSRF token (Equoria-decsn), with `statusCode` 0. She has
-   * waited long enough: a read is not asked again by itself, only when she asks.
+   * True only when a wait with a time limit ran out, with `statusCode` 0: for a sign-in
+   * renewal or the CSRF token, which all requests share, or for a request that limits its
+   * own wait (answerInTime.ts) (Equoria-decsn). She has waited long enough: a read is not
+   * asked again by itself, only when she asks.
    */
   waitedInVain?: boolean;
   /**

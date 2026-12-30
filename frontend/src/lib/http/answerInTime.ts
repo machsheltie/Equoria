@@ -7,8 +7,16 @@ import type { ApiError } from './types';
 
 export const longestWaitMs = 20_000;
 
-/** The error for an answer that did not come in time: to the player, a lost connection. */
-export const noAnswer: ApiError = { message: 'No answer in time', status: 'error', statusCode: 0 };
+/**
+ * The error for an answer that did not come in time: to the player, a lost connection. A read
+ * that ends in it is not asked again by itself (`waitedInVain`, lib/queryClient.ts).
+ */
+export const noAnswer: ApiError = {
+  message: 'No answer in time',
+  status: 'error',
+  statusCode: 0,
+  waitedInVain: true,
+};
 
 /**
  * No answer from the server itself: the connection broke, or something in between gave up

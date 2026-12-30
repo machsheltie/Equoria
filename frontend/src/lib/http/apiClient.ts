@@ -215,34 +215,39 @@ function isRenewalEndpoint(endpoint: string): boolean {
 }
 
 /** Ask the server for a CSRF token. Never throws: '' when there is none to be had. */
-function askForCsrfToken(): Promise<string> {
-  const question = (async () => {
-    try {
-      const res = await fetch(`${apiBaseUrl}/api/v1/auth/csrf-token`, {
-        credentials: 'include',
-        // Equoria-ckcbx: never serve the CSRF token from the browser HTTP
-        // cache. Without this, after a full page reload (which wipes the
-        // in-memory authSessionState cache), this re-fetch is served the STALE
-        // cached response bound to the pre-login (anonymous) session
-        // identifier, so the next mutation 403s (invalidCsrfToken). Mirrors
-        // fetchWithAuth's cache:'no-store' ("auth state changes must never be
-        // served from browser HTTP cache").
-        cache: 'no-store',
-      });
-      const data = await res.json();
-      authSessionState.csrfToken = data.csrfToken || '';
-      return authSessionState.csrfToken;
-    } catch {
-      return '';
-    }
-  })();
-  // An older question that ends late must not cut a newer one loose.
-  void question.then(() => forgetCsrfQuestion(question));
-  return question;
+async function askForCsrfToken(): Promise<string> {
+  try {
+    const res = await fetch(`${apiBaseUrl}/api/v1/auth/csrf-token`, {
+      credentials: 'include',
+      // Equoria-ckcbx: never serve the CSRF token from the browser HTTP
+      // cache. Without this, after a full page reload (which wipes the
+      // in-memory authSessionState cache), this re-fetch is served the STALE
+      // cached response bound to the pre-login (anonymous) session
+      // identifier, so the next mutation 403s (invalidCsrfToken). Mirrors
+      // fetchWithAuth's cache:'no-store' ("auth state changes must never be
+      // served from browser HTTP cache").
+      cache: 'no-store',
+    });
+    const data = await res.json();
+    authSessionState.csrfToken = data.csrfToken || '';
+    return authSessionState.csrfToken;
+  } catch {
+    return '';
+  }
 }
 
-function forgetCsrfQuestion(question: Promise<string>): void {
-  if (authSessionState.csrfFetching === question) authSessionState.csrfFetching = null;
+/**
+ * The question all waiting actions share. It is given up `longestWaitMs` after it was asked,
+ * for all of them, so that none waits on for a question the others have dropped.
+ */
+function shareCsrfQuestion(): Promise<string> {
+  const shared = answerInTime(askForCsrfToken);
+  // Only its own question: a newer one must not be cut loose.
+  const forget = () => {
+    if (authSessionState.csrfFetching === shared) authSessionState.csrfFetching = null;
+  };
+  void shared.then(forget, forget);
+  return shared;
 }
 
 /**
@@ -256,12 +261,12 @@ function forgetCsrfQuestion(question: Promise<string>): void {
  */
 export async function getCsrfToken(): Promise<string> {
   if (authSessionState.csrfToken) return authSessionState.csrfToken;
-  const question = (authSessionState.csrfFetching ??= askForCsrfToken());
   try {
-    return await answerInTime(() => question);
+    return await (authSessionState.csrfFetching ??= shareCsrfQuestion());
   } catch (error) {
-    forgetCsrfQuestion(question);
-    throw { ...(error as ApiError), waitedInVain: true } as ApiError;
+    // A copy: `noAnswer` itself leaves open whether the action was saved (actionMessage.ts),
+    // and this one was never sent.
+    throw { ...(error as ApiError) } as ApiError;
   }
 }
 

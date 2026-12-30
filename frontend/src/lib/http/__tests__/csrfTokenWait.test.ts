@@ -194,6 +194,27 @@ describe('a security token that several actions wait for', () => {
     await until(() => next.result === 'done');
     expect(tokenCalls).toBe(2);
   });
+
+  it('dropped at a renewal, its end does not cut the newer question loose', async () => {
+    silences.push(silence());
+    const first = press();
+    await until(() => tokenCalls === 1);
+    await pass(10_000);
+    // What a renewed sign-in does to a question that is out.
+    authSessionState.invalidate();
+    const second = press();
+    await until(() => tokenCalls === 2);
+
+    // The dropped question is given up while the newer one is still out.
+    await pass(10_000);
+    expect(first.result).toMatchObject({ statusCode: 0, status: 'error' });
+    const joined = press();
+    await settle();
+    expect(tokenCalls).toBe(2);
+
+    silences[1].end();
+    await until(() => second.result === 'done' && joined.result === 'done');
+  });
 });
 
 describe('a security token that comes in time', () => {
