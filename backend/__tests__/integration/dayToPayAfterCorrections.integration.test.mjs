@@ -161,6 +161,12 @@ describe.each(Object.keys(kinds))('an unpaid %s, and time given back that is cor
     await atInstant(time(3, 1, 13), () => giveBack(time(-5, 3, 12), time(-1, 3, 12)));
 
     expect(await dayOfOther(time(3, 1, 14))).toBe(saturday(7));
+    // Theirs until that day has ended, and gone right after it: no unpaid mark is left for another case.
+    for (let week = 4; week <= 8; week++) {
+      await atInstant(sunday(week), () => settleStaffPayWeeks(new Date(), { userId: other.id }));
+      expect([week, (await kind.row(staff)).userId === other.id]).toEqual([week, week < 8]);
+    }
+    expect(await markOf(life)).toBeNull();
   }, 90_000);
 
   it('paid in full after both, then unpaid anew: every week paid once, and the new debt has its own day', async () => {
