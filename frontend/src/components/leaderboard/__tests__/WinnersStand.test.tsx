@@ -219,4 +219,23 @@ describe('WinnersStand with a horse to find (Equoria-yaagy.4)', () => {
     rerender(stand({ horseId: 102 }));
     expect(press).toHaveFocus();
   });
+
+  it('uses a press once: a stand drawn again takes no keyboard for it (Equoria-yaagy.5)', () => {
+    const mark = { horseId: 102 };
+    const stand = (
+      <WinnersStand
+        champions={threeHorses}
+        category="horse-earnings"
+        onHorseClick={() => {}}
+        mark={mark}
+      />
+    );
+    const first = render(stand);
+    expect(screen.getByRole('button', { name: /Thunder/ })).toHaveFocus();
+    first.unmount();
+
+    render(stand);
+    expect(screen.getByRole('button', { name: /Thunder/ })).not.toHaveFocus();
+    expect(places()[1]).toHaveClass('stand-winner--marked');
+  });
 });

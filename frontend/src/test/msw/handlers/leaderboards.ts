@@ -5,8 +5,7 @@ import {
   validCategories,
 } from '../../fixtures/leaderboards';
 import { boardNames } from '@/lib/api/leaderboards';
-import type { LeaderboardCategory } from '@/components/leaderboard/LeaderboardCategorySelector';
-import type { LeaderboardEntryData } from '@/components/leaderboard/LeaderboardEntry';
+import type { LeaderboardCategory, LeaderboardEntryData } from '@/types/leaderboard';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -126,13 +125,26 @@ export const leaderboardHandlers = [
       .slice(startIdx, endIdx)
       .map((entry) => toBackendEntry(entry, category as LeaderboardCategory));
 
-    // The real envelope: { entries, currentPage, totalPages, totalEntries }.
+    // A turn (`from`, `take`): its rows, and places 1 to 3 beside them.
+    const from = url.searchParams.get('from');
+    const place = (entry: LeaderboardEntryData) =>
+      toBackendEntry(entry, category as LeaderboardCategory);
+    const places =
+      from === null
+        ? { entries, currentPage: page, totalPages }
+        : {
+            champions: allEntries.slice(0, 3).map(place),
+            from: Number(from),
+            entries: allEntries
+              .slice(Number(from) - 1, Number(from) - 1 + Number(url.searchParams.get('take')))
+              .map(place),
+          };
+
+    // The real envelope: { entries, currentPage, totalPages, totalEntries }, or a turn's.
     return HttpResponse.json({
       success: true,
       data: {
-        entries,
-        currentPage: page,
-        totalPages,
+        ...places,
         totalEntries,
         ...(scope === 'friends' && { friendCount: 2 }),
         ...(category === 'club-wins' && {
