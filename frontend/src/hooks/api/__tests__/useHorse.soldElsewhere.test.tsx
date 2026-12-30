@@ -286,6 +286,36 @@ describe('the answers of overlapping reads', () => {
       name: 'Read 0',
       status: 500,
     },
+    {
+      what: 'an older good answer to the read the page waits for does not undo a newer 404',
+      steps: ['send', 'send', '2 expired', '1 expired', '4 gone', '3 good'],
+      status: 404,
+    },
+    {
+      what: 'an older 404 to the read the page waits for gives way to a newer good answer',
+      steps: ['send', 'send', '1 expired', '3 good', '2 gone'],
+      name: 'Read 3',
+    },
+    {
+      what: 'a horse bought back is hers at the next good read, whatever comes late',
+      steps: ['send', 'send', '2 gone', 'send', '3 good', '1 gone'],
+      name: 'Read 3',
+    },
+    {
+      what: 'a horse bought back and sold again is gone, whatever comes late',
+      steps: ['send', 'send', '2 gone', 'send', '3 good', 'send', '4 gone', '1 good'],
+      status: 404,
+    },
+    {
+      what: 'the 404 of the player before does not hide the horse from the next one',
+      steps: ['send', '1 gone', 'other player', '2 good'],
+      name: 'Read 2',
+    },
+    {
+      what: 'the good answer of the player before does not show the horse to the next one',
+      steps: ['send', '1 good', 'other player', '2 gone'],
+      status: 404,
+    },
   ])('$what', async ({ steps, name, status }) => {
     const feeding = later();
     server.use(
@@ -324,6 +354,29 @@ describe('the answers of overlapping reads', () => {
     if (name) expect(page.result.current.horse.data?.name).toBe(name);
     else holdsNothing();
     expect(page.result.current.horse.error?.statusCode).toBe(status);
+  });
+
+  it('a read sent again counts from then, not from when its sign-in was refused', async () => {
+    const [first, second, again, renewal] = [later(), later(), later(), later()];
+    server.use(http.post('*/api/v1/auth/refresh-token', renewal.answer));
+    const { page, isSent, startsRead, holdsNothing } = await held(
+      () => useFeedHorse(5),
+      [first.answer, second.answer, again.answer]
+    );
+    await startsRead();
+    await isSent(2);
+    await first.come(expired());
+    await passes();
+    await startsRead();
+    await isSent(3);
+    await renewal.come(good({}));
+    await isSent(4);
+    await again.come(gone());
+    await waitFor(holdsNothing);
+    await second.come(good());
+    await passes();
+    holdsNothing();
+    expect(page.result.current.horse.error?.statusCode).toBe(404);
   });
 
   it.each(['a sign-out', 'a long time away'])(
