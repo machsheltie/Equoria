@@ -1,0 +1,69 @@
+name: 'ywieu.6 fix 4 probes'
+on:
+  push:
+    branches: ['probe/ywieu6-fix4d']
+permissions:
+  contents: read
+env:
+  DATABASE_URL: 'postgresql://test:test@localhost:5432/equoria_test'
+  JWT_SECRET: 'Test-JWT-Secret-For-CI-Minimum-32-Chars-Long-A1'
+  JWT_REFRESH_SECRET: 'Test-Refresh-Secret-For-CI-Minimum-32-Chars-B2'
+  NODE_ENV: 'test'
+  PORT: '3000'
+  FIELD_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+jobs:
+  probe:
+    name: '${{ matrix.files }} ${{ matrix.only }} ${{ matrix.shard }}'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { files: rev5Orders, only: 'UNDO of the second' }
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: equoria_test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          filter: 'blob:none'
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.x'
+          cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+            packages/database/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+        working-directory: backend
+      - run: npm ci --no-audit --no-fund
+        working-directory: packages/database
+      - working-directory: packages/database
+        run: |
+          npx prisma generate --schema=prisma
+          npx prisma migrate deploy --schema=prisma
+      - working-directory: backend
+        run: |
+          npm run seed
+          npm run seed:breeds
+      - name: Probes
+        working-directory: backend
+        env:
+          PROBE_SHARD: '${{ matrix.shard }}'
+        run: node --experimental-vm-modules --max-old-space-size=1536 node_modules/jest/bin/jest.js --runInBand --forceExit --verbose --testPathPatterns "integration/${{ matrix.files }}\.integration" -t "${{ matrix.only }}"
