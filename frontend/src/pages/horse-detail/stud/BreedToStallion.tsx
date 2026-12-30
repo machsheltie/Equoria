@@ -29,7 +29,13 @@ import type { ApiError } from '@/lib/api-client';
 import { toBreedingHorses } from '@/lib/api/breedingHorse';
 import { userMessageFor } from '@/lib/http/userMessage';
 import SlateLoading from './SlateLoading';
-import { breedButtonLabel, breedingDoneLine, breedingRefusal, mareChoices } from './studBreeding';
+import {
+  breedButtonLabel,
+  breedingDoneLine,
+  breedingRefusal,
+  mareChoices,
+  termsChangedLine,
+} from './studBreeding';
 import '@/styles/horsePage.css';
 import '@/styles/horseTackRoom.css';
 
@@ -52,17 +58,35 @@ const keyChoiceMs = 100;
 
 const arrowKeys = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'];
 
+/**
+ * Safari remembers the last mare chosen and says nothing when she is chosen again. Setting the
+ * list from code does not change what it remembers; getting the focus does. So the list gets
+ * the focus while it stands on no option at all, and then shows its mare again.
+ */
+function focusAfresh(list: HTMLSelectElement) {
+  const { value } = list;
+  list.blur();
+  list.selectedIndex = -1;
+  list.focus();
+  list.value = value;
+}
+
 const MarePicker: React.FC<{
   selectId: string;
   selectRef: React.Ref<HTMLSelectElement>;
   stallion: BreedToStallionProps['stallion'];
-  fee: number;
+  /** What a choice agrees to, in one string. */
+  terms: string;
   disabled: boolean;
   onChoose: (damId: number) => void;
-}> = ({ selectId, selectRef, stallion, fee, disabled, onChoose }) => {
+  /** A mare was chosen in a list opened under other terms, so she is not sent. */
+  onOtherTerms: () => void;
+}> = ({ selectId, selectRef, stallion, terms, disabled, onChoose, onOtherTerms }) => {
   const horses = useHorses();
   const lastKey = useRef(-Infinity);
-  const press = useFreshPress(String(fee));
+  const press = useFreshPress(terms);
+  /** The terms on the page when the player opened the list, which can stay open for long. */
+  const termsSeen = useRef(terms);
   /** The mare the list stands on; after a refusal still the one who was sent. */
   const [shown, setShown] = useState('');
   /** A key brought the list there, so nothing is chosen until Enter. */
@@ -92,8 +116,17 @@ const MarePicker: React.FC<{
   // A list says nothing when the mare it already stands on is chosen again, and after a refusal
   // she may be the only one. So an opened list starts from nobody: every choice in it is new.
   const startAgain = () => {
+    termsSeen.current = terms;
     setShown('');
     setIsLooking(false);
+  };
+  const chooseMare = (damId: number) => {
+    if (termsSeen.current === terms) {
+      onChoose(damId);
+      return;
+    }
+    startAgain();
+    onOtherTerms();
   };
   return (
     <>
@@ -120,18 +153,19 @@ const MarePicker: React.FC<{
           if (!mareShown || (key !== 'Enter' && !isArrow)) return;
           if (key === 'Enter') event.preventDefault();
           if (!isLooking) {
+            termsSeen.current = terms;
             setIsLooking(true);
             return;
           }
           if (key !== 'Enter' || event.repeat || !press.isFresh(event)) return;
           setIsLooking(false);
-          onChoose(mareShown.id);
+          chooseMare(mareShown.id);
         }}
         onChange={({ target }) => {
           const isByKey = performance.now() - lastKey.current < keyChoiceMs;
           setShown(target.value);
           setIsLooking(isByKey);
-          if (!isByKey && target.value) onChoose(Number(target.value));
+          if (!isByKey && target.value) chooseMare(Number(target.value));
         }}
       >
         <option value="">Select a mare…</option>
@@ -172,20 +206,28 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
   const givesFocusBack = useRef(false);
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState<{ damId: number; mareName: string } | null>(null);
+  /** How many choices in a row were not sent, because the terms had changed. */
+  const [notSent, setNotSent] = useState(0);
   const { data: horses } = useHorses();
 
   const balance = typeof user?.money === 'number' ? user.money : null;
   const cannotAfford = kind !== 'own' && balance !== null && balance < fee;
 
   // The list is shut while the answer is awaited, and gone when it is yes: the keyboard's
-  // place goes with it. It comes back to the list, or to the mare in foal.
+  // place goes with it in most browsers. It comes back to the list, or to the mare in foal.
   useEffect(() => {
     if (breed.isPending || !givesFocusBack.current) return;
     givesFocusBack.current = false;
+    const list = select.current;
     const held = document.activeElement;
-    if (held && held !== document.body) return;
-    (select.current ?? result.current ?? button.current)?.focus();
+    if (held && held !== document.body && held !== list) return;
+    if (list) focusAfresh(list);
+    else (result.current ?? button.current)?.focus();
   }, [breed.isPending]);
+
+  useEffect(() => {
+    if (notSent > 0 && select.current) focusAfresh(select.current);
+  }, [notSent]);
 
   const choose = (damId: number) => {
     // Asked of the cache, not the last render: a second press can come before the redraw.
@@ -195,6 +237,7 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
         (state.variables as BreedToStallionVars | undefined)?.sireId === stallion.id,
     });
     if (isRunning > 0) return;
+    setNotSent(0);
     givesFocusBack.current = true;
     const mareName = horses?.find((horse) => horse.id === damId)?.name ?? 'Your mare';
     breed.mutate(
@@ -222,6 +265,7 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
         onClick={() => {
           setOpen((was) => !was);
           setDone(null);
+          setNotSent(0);
           breed.reset();
         }}
       >
@@ -240,9 +284,13 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
             selectId={selectId}
             selectRef={select}
             stallion={stallion}
-            fee={fee}
+            terms={`${kind} ${fee}`}
             disabled={breed.isPending}
             onChoose={choose}
+            onOtherTerms={() => {
+              breed.reset();
+              setNotSent((before) => before + 1);
+            }}
           />
           {breed.isPending && (
             <p className="horse-page-quiet tack-room__words" role="status">
@@ -251,7 +299,19 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
           )}
           {breed.isError && (
             <div className="tack-room__refusal">
-              <InlineError message={breedingRefusal(breed.error, stallion.name, kind)} />
+              <InlineError
+                message={breedingRefusal(
+                  breed.error,
+                  stallion.name,
+                  kind,
+                  fee !== breed.variables.fee
+                )}
+              />
+            </div>
+          )}
+          {notSent > 0 && (
+            <div className="tack-room__refusal">
+              <InlineError message={termsChangedLine(kind, stallion.name, fee)} />
             </div>
           )}
         </div>

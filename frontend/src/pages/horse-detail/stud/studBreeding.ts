@@ -69,8 +69,24 @@ export function breedingDoneLine(
   return `${mareName} is in foal to ${stallionName}. The foal is due in 7 days.`;
 }
 
-/** A refused breeding, as the player reads it. */
-export function breedingRefusal(error: unknown, stallionName: string, kind?: BreedingKind): string {
+/** A mare was chosen while the terms changed: nothing went out, and these are the terms now. */
+export function termsChangedLine(kind: BreedingKind, stallionName: string, fee: number): string {
+  const cost = `${fee.toLocaleString()} EQ`;
+  const now = {
+    own: 'He is yours now, and breeding to him is free.',
+    public: `He is now a Public Stud at ${cost}, and the breeding happens at once.`,
+    private: `He is now a Private Stud at ${cost}, and his owner answers your request.`,
+  }[kind];
+  return `${stallionName}'s stud terms changed while you were choosing. Nothing was sent. ${now} Choose your mare again to go ahead.`;
+}
+
+/** A refused breeding, as the player reads it. `isNewFeeShown`: the changed fee was read since. */
+export function breedingRefusal(
+  error: unknown,
+  stallionName: string,
+  kind?: BreedingKind,
+  isNewFeeShown = false
+): string {
   return actionMessageFor(
     error,
     {
@@ -86,7 +102,9 @@ export function breedingRefusal(error: unknown, stallionName: string, kind?: Bre
       // A Public booking or a Private request she cannot pay for (owner
       // ruling q106; Equoria-e7tgc.9).
       insufficientFunds: "You don't have enough EQ for this stud fee.",
-      studFeeChanged: 'The stud fee changed. The button shows the new fee.',
+      studFeeChanged: isNewFeeShown
+        ? 'The stud fee changed. The button shows the new fee.'
+        : 'The stud fee changed. Nothing was charged.',
       mareHasPendingRequest: 'That mare already has a request waiting for an answer.',
       studOwnerUnavailable: `${stallionName} cannot take a mare right now. Nothing was charged.`,
       ownStallion: `${stallionName} is your own stallion. Reload the page to breed to him free.`,

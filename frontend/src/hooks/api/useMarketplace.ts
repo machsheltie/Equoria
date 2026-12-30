@@ -183,6 +183,9 @@ export function useBuyHorse() {
       // (owner ruling 2026-10-28, q161), never the server's own message.
       refreshOnConflict(qc, err, [['marketplace'], ['horses']]);
     },
+    // An answer that comes while the player is on another page waits for the way back to the
+    // Sale Catalog, however long that takes (useLeftPurchase).
+    gcTime: Infinity,
   });
 }
 

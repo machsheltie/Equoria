@@ -3,7 +3,7 @@
  * the horse page, has no key of its own (Equoria-aqxv4.6).
  */
 import { useEffect, useRef, useState } from 'react';
-import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQueryClient, type Mutation, type QueryClient } from '@tanstack/react-query';
 import type { ApiError, MarketplaceSearchResult } from '@/lib/api-client';
 import { actionMessageFor, buyHorseRefused, buyHorseRefusalCodes } from '@/lib/http/actionMessage';
 import { isRefusal } from '@/lib/http/conflict';
@@ -48,10 +48,14 @@ function wordsFor(name: string, error: ApiError): string {
   return `${name} was not bought. ${why}`;
 }
 
+/** Purchases whose panel is gone and whose answer nobody was told, with the horse's name. */
+const untold = new WeakMap<object, string>();
+
 /**
  * What became of a purchase whose horse left the ring before the answer came. The panel that
  * was pressed is gone by then, so the page asks here: a success goes to `onPurchased`, and
- * the words for anything else come back, to be shown until the next purchase.
+ * the words for anything else come back, to be shown until the next purchase. An answer that
+ * came while the player was on another page is told once, on the way back.
  */
 export function useLeftPurchase(
   inRing: number | undefined,
@@ -59,39 +63,51 @@ export function useLeftPurchase(
 ): string | undefined {
   const client = useQueryClient();
   const [trouble, setTrouble] = useState<string>();
-  const left = useRef(new Set<object>());
   const report = useRef(onPurchased);
   useEffect(() => {
     report.current = onPurchased;
   }, [onPurchased]);
 
-  // Another horse in the ring, or the page opened just now: whatever is still running was
-  // pressed in a panel that is gone, also when its horse is the one in the ring again.
+  // Another horse in the ring, or the page opened or left just now: whatever is still running
+  // was pressed in a panel that is gone, also when its horse is the one in the ring again.
   useEffect(() => {
-    for (const each of client.getMutationCache().findAll({ status: 'pending' })) {
-      if (horseBought(each) !== undefined) left.current.add(each);
-    }
+    const leaveRunning = () => {
+      for (const each of client.getMutationCache().findAll({ status: 'pending' })) {
+        const horseId = horseBought(each);
+        if (horseId !== undefined && !untold.has(each)) untold.set(each, nameOf(client, horseId));
+      }
+    };
+    leaveRunning();
+    return leaveRunning;
   }, [client, inRing]);
 
-  useEffect(
-    () =>
-      client.getMutationCache().subscribe(({ mutation, type }) => {
-        if (!mutation || type !== 'updated') return;
-        const horseId = horseBought(mutation);
-        if (horseId === undefined) return;
-        const { status, data, error } = mutation.state;
-        if (status === 'pending') setTrouble(undefined);
-        if (status === 'pending' || !left.current.delete(mutation)) return;
-        if (status === 'success') {
-          report.current((data as { horseName: string }).horseName);
-          return;
-        }
-        setTrouble(wordsFor(nameOf(client, horseId), error as ApiError));
-        for (const queryKey of [['marketplace'], ['horses'], ['profile']]) {
-          void client.invalidateQueries({ queryKey });
-        }
-      }),
-    [client]
-  );
+  useEffect(() => {
+    const purchases = client.getMutationCache();
+    /** The words for a purchase that did not go through; a success is reported. */
+    const tell = (purchase: Mutation<unknown, unknown, unknown>): string | undefined => {
+      const { status, data, error } = purchase.state;
+      const name = untold.get(purchase);
+      if (status === 'pending' || name === undefined) return undefined;
+      untold.delete(purchase);
+      if (status === 'success') {
+        report.current((data as { horseName: string }).horseName);
+        return undefined;
+      }
+      for (const queryKey of [['marketplace'], ['horses'], ['profile']]) {
+        void client.invalidateQueries({ queryKey });
+      }
+      return wordsFor(name, error as ApiError);
+    };
+
+    const cameWhileAway = purchases.getAll().flatMap((each) => tell(each) ?? []);
+    if (cameWhileAway.length > 0) setTrouble(cameWhileAway.join(' '));
+
+    return purchases.subscribe(({ mutation, type }) => {
+      if (!mutation || type !== 'updated' || horseBought(mutation) === undefined) return;
+      if (mutation.state.status === 'pending') setTrouble(undefined);
+      const words = tell(mutation);
+      if (words) setTrouble(words);
+    });
+  }, [client]);
   return trouble;
 }
