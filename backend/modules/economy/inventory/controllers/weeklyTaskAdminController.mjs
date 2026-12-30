@@ -56,6 +56,7 @@ export const putTheme = handle(async (req, res) =>
         story: req.body.story,
         itemIds: req.body.itemIds,
         parades: req.body.parades,
+        crafts: req.body.crafts,
       }),
     ),
   ),

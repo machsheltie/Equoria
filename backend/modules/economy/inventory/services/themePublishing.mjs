@@ -6,7 +6,7 @@
 import prisma, { Prisma } from '../../../../../packages/database/prismaClient.mjs';
 import { isSavableText } from '../../../../constants/savableText.mjs';
 import { withRetryableTxMapping } from '../../../../utils/retryableTransaction.mjs';
-import { startOfGameDayIndex } from '../../../../utils/gameTime.mjs';
+import { gameDayIndex, startOfGameDayIndex } from '../../../../utils/gameTime.mjs';
 import { themeNameMaxLength, themeStoryMaxLength } from '../../../../constants/staffTextLimits.mjs';
 import { recordStaffActionTx } from '../../../staff/index.mjs';
 import { allTackItems } from '../../tackShop/services/tackInventory.mjs';
@@ -16,6 +16,13 @@ import {
   themeItemReleaseProblem,
 } from '../../tackShop/services/themeItemReleaseGate.mjs';
 import { describeParades, paradePlanProblem, paradePlanUpdate } from './themeParadePlan.mjs';
+import {
+  announcedCraftIds,
+  craftChanges,
+  craftListProblem,
+  describeCrafts,
+  writeCraftChangesTx,
+} from './themeCraftPlan.mjs';
 
 export const weeklyTaskScheduleCapability = 'seasonal.schedule';
 
@@ -74,13 +81,14 @@ export function describeTheme(theme) {
     status: theme.status,
     publishedAt: theme.publishedAt,
     parades: describeParades(theme),
+    crafts: describeCrafts(theme),
     items: theme.items
       .map(item => ({ itemId: item.itemId, name: itemName(item.itemId) }))
       .sort((a, b) => a.itemId.localeCompare(b.itemId)),
   };
 }
 
-export const themeInclude = { items: true };
+export const themeInclude = { items: true, crafts: true };
 
 function validateThemeText({ name, story }) {
   if (typeof name !== 'string' || name.trim() === '' || name.trim().length > themeNameMaxLength) {
@@ -137,9 +145,9 @@ export function mapUnique(error, code, message) {
 
 /**
  * Create a month's theme as a draft, or change an existing one.
- * @param {{ actor: {id: string, role: string}, monthKey: string, name: string, story?: string|null, itemIds: string[], parades?: {disciplines: string[], entryFee: number|null}, now?: Date }} input
+ * @param {{ actor: {id: string, role: string}, monthKey: string, name: string, story?: string|null, itemIds: string[], parades?: {disciplines: string[], entryFee: number|null}, crafts?: Array<{id?: number, name: string, details: string, startsOn: string, endsOn: string}>, now?: Date }} input
  */
-export async function saveTheme({ actor, monthKey, name, story, itemIds, parades, now }) {
+export async function saveTheme({ actor, monthKey, name, story, itemIds, parades, crafts, now }) {
   if (!isThemeMonthKey(monthKey)) {
     throw refuse(400, 'monthKey', 'A theme month is written YYYY-MM.');
   }
@@ -152,6 +160,10 @@ export async function saveTheme({ actor, monthKey, name, story, itemIds, parades
   const paradeProblem = paradePlanProblem(parades);
   if (paradeProblem) {
     throw refuse(400, 'themeParades', paradeProblem);
+  }
+  const craftProblem = craftListProblem(crafts);
+  if (craftProblem) {
+    throw refuse(craftProblem.status, craftProblem.code, craftProblem.message);
   }
   const { startsAt, endsAt } = monthBounds(monthKey);
   // The clock is read again inside the transaction, once the theme lock is held: a save
@@ -184,6 +196,20 @@ export async function saveTheme({ actor, monthKey, name, story, itemIds, parades
             'paradesOpened',
             'This month’s Parades have opened, so they can no longer be changed.',
           );
+        }
+        // Judged under the theme lock. News may post between this read and the write; the day
+        // in each News key then lets a corrected post go out.
+        const storedCrafts = existing?.crafts ?? [];
+        const craftPlan = craftChanges({
+          stored: storedCrafts,
+          wanted: crafts,
+          announced: await announcedCraftIds(tx, storedCrafts),
+          monthKey,
+          today: gameDayIndex(clock()),
+        });
+        if (craftPlan.problem) {
+          const { status, code, message } = craftPlan.problem;
+          throw refuse(status, code, message);
         }
         let themeId;
         if (!existing) {
@@ -228,6 +254,7 @@ export async function saveTheme({ actor, monthKey, name, story, itemIds, parades
         await tx.seasonalThemeItem.createMany({
           data: itemIds.map(itemId => ({ themeId, itemId })),
         });
+        await writeCraftChangesTx(tx, themeId, craftPlan);
         const saved = await tx.seasonalTheme.findUnique({
           where: { id: themeId },
           include: themeInclude,

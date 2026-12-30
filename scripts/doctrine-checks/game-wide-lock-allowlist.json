@@ -1377,7 +1377,12 @@
     {
       "name": "collectSeasonalShowNews",
       "files": ["backend/modules/competition/services/seasonalShowNews.mjs"],
-      "reason": "Equoria-4m2ca.1: reads the recent themes and their event Parades to word the News due; no writes."
+      "reason": "Equoria-4m2ca.1: reads the recent themes and their event Parades to word the News due, and hands on collectSeasonalCraftNews (Equoria-4m2ca.4); no writes."
+    },
+    {
+      "name": "collectSeasonalCraftNews",
+      "files": ["backend/modules/economy/inventory/services/themeCraftNews.mjs"],
+      "reason": "Equoria-4m2ca.4: reads the crafts of published themes to word the News due; no writes."
     },
     {
       "name": "createEventParade",
@@ -1444,6 +1449,7 @@
       "backend/modules/crafting/data/themedRecipes.mjs",
       "backend/modules/crafting/services/themedMaterialGrant.mjs",
       "backend/modules/economy/feedShop/services/feedCatalog.mjs",
+      "backend/modules/economy/inventory/services/themeCraftPlan.mjs",
       "backend/modules/economy/tackShop/services/groomingProducts.mjs",
       "backend/modules/economy/tackShop/services/paradeDecorationPlaces.mjs",
       "backend/modules/economy/tackShop/services/tackBonusLabels.mjs",

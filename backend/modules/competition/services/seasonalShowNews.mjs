@@ -1,5 +1,6 @@
 /**
- * The News entries due for the month's event Parades (Equoria-4m2ca.1).
+ * The News entries due for the month's event Parades (Equoria-4m2ca.1). The month's crafts are
+ * handed on with them (Equoria-4m2ca.4), so the hourly job posts all the seasonal News at once.
  *
  * Owner ruling (2026-10-23, on Equoria-4m2ca): News posts when something opens, the day
  * before and when it closes; only seasonal shows, never regular ones.
@@ -37,6 +38,7 @@ import {
   startOfGameDayIndex,
 } from '../../../utils/gameTime.mjs';
 import { msPerWeek } from '../../../constants/time.mjs';
+import { collectSeasonalCraftNews } from '../../economy/index.mjs';
 
 const lookbackGameDays = 2;
 // The News only speaks of the game's own event Parades.
@@ -131,7 +133,8 @@ function entriesForSet({ themeName, openedAt, shows }, now) {
  * module's postGameNewsEntries (one call per type).
  *
  * @param {Date} now
- * @returns {Promise<{ seasonalCompetitionOpen: object[], seasonalCompetitionClose: object[] }>}
+ * @returns {Promise<{ seasonalCompetitionOpen: object[], seasonalCompetitionClose: object[],
+ *   seasonalCraft: object[] }>}
  */
 export async function collectSeasonalShowNews(now) {
   // Every set with something left to say has a Parade that closes no earlier than this,
@@ -164,5 +167,5 @@ export async function collectSeasonalShowNews(now) {
     news.seasonalCompetitionOpen.push(...open);
     news.seasonalCompetitionClose.push(...close);
   }
-  return news;
+  return { ...news, seasonalCraft: await collectSeasonalCraftNews(now) };
 }

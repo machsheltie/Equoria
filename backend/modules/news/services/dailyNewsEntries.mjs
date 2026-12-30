@@ -12,7 +12,8 @@
  * seasonalCompetitionClose) come from the hourly event Parade job
  * (services/jobs/seasonalThemeParadesJob.mjs, Equoria-4m2ca.1), which hands
  * postGameNewsEntries the entries the competition module collects, one call per
- * type. seasonalCraft has no source yet.
+ * type. seasonalCraft comes from the same job: the crafts of published themes
+ * (Equoria-4m2ca.4).
  *
  * Regular shows never post News (owner ruling 2026-10-23: they open and close
  * by the hundreds every day); nothing here reads shows.
