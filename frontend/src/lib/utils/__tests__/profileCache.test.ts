@@ -253,9 +253,15 @@ describe('the profile cache after a change (Equoria-8czo4)', () => {
       expect(cachedStep()).toBe(2);
     });
 
-    it('has no answer when the rest of the page drops its read', async () => {
+    it.each([
+      ['', 0],
+      [', also after an older one said no', 1],
+    ])('has no answer when the rest of the page drops its read%s', async (_label, older) => {
+      if (older) void client.invalidateQueries({ queryKey: profileKey });
       const outcome = press();
+      if (older) reads[0](atStep(0));
       await vi.advanceTimersByTimeAsync(5);
+      expect(reads).toHaveLength(older + 1);
       await dropProfileReads(client);
       await vi.advanceTimersByTimeAsync(5);
       expect(outcome).toHaveBeenCalledExactlyOnceWith(noAnswer);

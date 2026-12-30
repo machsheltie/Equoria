@@ -14,6 +14,9 @@ const profile = { queryKey: ['profile'], exact: true };
 
 type Profile = { user?: User } | undefined;
 
+/** How long a press waits for a read already on its way before it sends its own. */
+const longestJoinMs = 3000;
+
 /**
  * The one rule for everything written to the cached profile, a read or a patch alike
  * (Equoria-gjkrh): how far a player is with the wizard, the welcome note and the tour only
@@ -75,9 +78,10 @@ export async function commitProfile(
 /**
  * For a press that goes on only as far as the player has come (Equoria-gjkrh). As progress
  * only goes forward, an answer that says she `isThere` is good however old it is. One that
- * does not say so decides only if it was asked for after the press. Resolves once the page
- * knows it, or the server says the sign-in is over. Rejects with the reason when that answer
- * did not come: she then stays where she is, as the page knows only the old one.
+ * does not say so decides only if it was asked for after the press. A read already on its way
+ * may be a silent one, so it is waited for only shortly. Resolves once the page knows the
+ * answer, or the server says the sign-in is over. Rejects with the reason when it did not
+ * come: she then stays where she is, as the page knows only the old one.
  */
 export async function askWhetherThere(
   queryClient: QueryClient,
@@ -88,20 +92,47 @@ export async function askWhetherThere(
     return user !== undefined && isThere(user);
   };
   if (known()) return;
-  await answerInTime(async () => {
-    if (queryClient.isFetching(profile) > 0) {
-      await queryClient.refetchQueries(profile, { cancelRefetch: false });
-    }
-    if (!known()) {
+  const answersSoFar = () => queryClient.getQueryState(profile.queryKey)?.dataUpdateCount;
+  let answersBefore: number | undefined;
+  // React Query keeps one promise for each read: it tells this press's read from a later one.
+  const readUnderWay = () => queryClient.getQueryCache().find(profile)?.promise;
+  let ownRead: ReturnType<typeof readUnderWay>;
+  try {
+    await answerInTime(async () => {
+      if (queryClient.isFetching(profile) > 0) {
+        await Promise.race([
+          queryClient.refetchQueries(profile, { cancelRefetch: false }),
+          new Promise((resolve) => setTimeout(resolve, longestJoinMs)),
+        ]);
+        if (known()) return;
+      }
       await dropProfileReads(queryClient);
-      await queryClient.refetchQueries(profile);
+      answersBefore = answersSoFar();
+      const answered = queryClient.refetchQueries(profile);
+      ownRead = readUnderWay();
+      await answered;
+    });
+  } catch (silence) {
+    // Dropped, so that the next press and the rest of the page ask anew. A page still without
+    // a profile would take her for signed out, so there it is asked for at once. A younger
+    // read, which another part of the page has started since, is left alone.
+    if (ownRead && readUnderWay() === ownRead) {
+      await dropProfileReads(queryClient);
+      const hasProfile = queryClient.getQueryData(profile.queryKey) !== undefined;
+      void queryClient.invalidateQueries({
+        ...profile,
+        refetchType: hasProfile ? 'none' : 'active',
+      });
     }
-  });
+    throw silence;
+  }
   if (!known()) {
-    // `refetchQueries` ends the same way for a read that failed, or waits for the connection.
-    const { fetchStatus, error } = queryClient.getQueryState(profile.queryKey) ?? {};
+    // `refetchQueries` ends the same way for a read that failed, waits for the connection, or
+    // was dropped by another part of the page. With no profile left she is signed out.
+    const { fetchStatus, error, data } = queryClient.getQueryState(profile.queryKey) ?? {};
     if (fetchStatus === 'paused') throw noAnswer;
     if (error && !isSignInOverError(error)) throw error;
+    if (!error && data && answersSoFar() === answersBefore) throw noAnswer;
   }
   // As above: the cache tells the page on a timer.
   await new Promise((resolve) => setTimeout(resolve, 0));

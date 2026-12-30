@@ -8,7 +8,7 @@
  * - All behavior (auto-verify on mount, resend, state machine) preserved exactly.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams, useNavigate, useLocation } from 'react-router';
 import { Mail, CheckCircle, XCircle, RefreshCw, Loader2 } from 'lucide-react';
@@ -55,6 +55,14 @@ const VerifyEmailPage: React.FC = () => {
   const [state, setState] = useState<VerificationState>('idle');
   const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
   const [enterRefusal, setEnterRefusal] = useState<string | null>(null);
+  const [isEntering, setIsEntering] = useState(false);
+  const onCard = useRef(false);
+  useEffect(() => {
+    onCard.current = true;
+    return () => {
+      onCard.current = false;
+    };
+  }, []);
 
   // Only a page without a link is answered by the signed-in player's profile: a link may be
   // another player's, so the server alone answers for it (Equoria-gjkrh).
@@ -102,9 +110,11 @@ const VerifyEmailPage: React.FC = () => {
   // Equoria-voasj: play opens once the profile says the email is confirmed, so wait for
   // that before leaving, or the email gate sends her back. Equoria-gjkrh: the wizard also
   // holds her back, which she may have finished in another tab since. While that cannot be
-  // read she stays here and can press again.
+  // read she stays here and can press again. One press at a time: after a good answer the
+  // button stays pending until the card is gone, or a second press would open the wizard anew.
   const enterGame = async () => {
     setEnterRefusal(null);
+    setIsEntering(true);
     try {
       await askWhetherThere(
         queryClient,
@@ -112,13 +122,21 @@ const VerifyEmailPage: React.FC = () => {
       );
     } catch (error) {
       setEnterRefusal(userMessageFor(error).message);
+      setIsEntering(false);
       return;
     }
-    navigate('/');
+    // She may have gone elsewhere while the answer was on its way.
+    if (onCard.current) navigate('/');
   };
   const enterButton = (label: string) => (
     <div className="auth-actions">
-      <Button type="button" className="auth-button" onClick={enterGame}>
+      <Button
+        type="button"
+        className="auth-button"
+        onClick={enterGame}
+        pending={isEntering}
+        keepFocusWhilePending
+      >
         {label}
       </Button>
       {enterRefusal && (
