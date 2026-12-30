@@ -26,7 +26,7 @@ const winsPath = `${base}/api/v1/leaderboards/boards/horseWins`;
 
 const emptySummary = { userId, userName: 'Tester', rankings: [], bestRankings: [] };
 
-const board = (entries: { rank: number }[]) => turnReply(entries);
+const board = turnReply;
 
 const moonflower = {
   rank: 1,

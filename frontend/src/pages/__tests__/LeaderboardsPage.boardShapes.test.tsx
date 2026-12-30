@@ -28,7 +28,7 @@ const boardPath = (board: string) => `${base}/api/v1/leaderboards/boards/${board
 
 const emptySummary = { userId, userName: 'Tester', rankings: [], bestRankings: [] };
 
-const board = (entries: { rank: number }[]) => turnReply(entries);
+const board = turnReply;
 
 /** The words of an empty board; a failed one has a heading inside its alert. */
 const emptyWords = () => screen.queryByRole('heading', { name: /^No / });
