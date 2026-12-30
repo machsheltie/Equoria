@@ -182,6 +182,43 @@ describe('going on after the wizard was finished in another tab (Equoria-gjkrh)'
     }
   );
 
+  it.each([
+    ['confirmed', () => linkConfirms(ada)],
+    ['used before', () => linkRefused('Verification token has already been used')],
+  ])(
+    'a link that was %s: an answer from before the wizard was finished, still on its way, does not decide',
+    async (_label, answer) => {
+      const held: Array<() => void> = [];
+      server.use(
+        http.get(`${base}/api/v1/auth/profile`, async () => {
+          const user = { ...ada };
+          await new Promise<void>((resolve) => held.push(resolve));
+          return HttpResponse.json({ data: { user } });
+        })
+      );
+      answer();
+      openWithProfileThere(link);
+      const button = await enter();
+      if (queryClient.isFetching({ queryKey: ['profile'] }) === 0) {
+        void queryClient.invalidateQueries({ queryKey: ['profile'] });
+      }
+      await waitFor(() => expect(held.length).toBeGreaterThan(0));
+
+      ada = { ...ada, onboardingStep: 1 };
+      await userEvent.click(button);
+      await aMoment();
+      expect(visited).toEqual(['/verify-email']);
+      // Answered in the order they were asked: the old answer first.
+      for (let next = 0; next < 4; next += 1) {
+        held[next]?.();
+        await aMoment();
+      }
+
+      expect(await screen.findByText('Stable page')).toBeInTheDocument();
+      expect(visited).toEqual(['/verify-email', '/']);
+    }
+  );
+
   it('a player who has not finished it still goes to the wizard', async () => {
     linkConfirms(ada);
     openWithProfileThere(link);
