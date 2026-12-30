@@ -631,7 +631,7 @@ describe('today’s path', () => {
               { sire: sire.colorGenotype, dam: dam.colorGenotype },
               breedName,
             )
-          : generateMarkings(...args, sex, breedName);
+          : generateMarkings(...args, sex, breedName, [sire?.phenotype, dam?.phenotype]); // Q-DESK-1315 A
       return { colorGenotype, phenotype: { ...baseColor, ...limitFaceToSex(markings, breedGeneticProfile, sex) } };
     }
 
