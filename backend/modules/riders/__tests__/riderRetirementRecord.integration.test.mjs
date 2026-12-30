@@ -243,7 +243,7 @@ describe('the rider Hall of Fame table (Equoria-75ypl.1)', () => {
 
     const row = await add({ monthKey: months[0], keepsakeUserId: player.id, ...chosen });
     expect(row).toMatchObject({ ...chosen, keepsakeUserId: player.id, keepsakeGrantedAt: null });
-    expect(row.chosenAt).toBeInstanceOf(Date);
+    expect(row.chosenAt?.getTime()).toBeGreaterThan(0);
     await expect(add({ monthKey: months[0] })).rejects.toMatchObject({ code: 'P2002' });
     await expect(add({ monthKey: months[1], ...chosen })).rejects.toMatchObject({ code: 'P2002' });
     for (const monthKey of months.slice(1)) {
