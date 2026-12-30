@@ -220,6 +220,7 @@ describe('monthly crafts: saving', () => {
     ['a day not on the calendar', [craft('2041-02-31', '2041-03-05')], 422, 'craftDay'],
     ['a last day not on the calendar', [craft('2041-02-04', '2041-02-30')], 422, 'craftDay'],
     ['no last day', [craft('2041-02-04', undefined)], 422, 'craftDay'],
+    ['no days at all', [craft(undefined, undefined)], 422, 'craftDay'],
     ['a first day outside the month', [craft('2041-03-01', '2041-03-05')], 422, 'craftMonth'],
     ['an end before its start', [craft('2041-02-04', '2041-02-03')], 422, 'craftOrder'],
     ['more than 92 days', [craft('2041-02-01', '2041-05-04')], 422, 'craftTooLong'],

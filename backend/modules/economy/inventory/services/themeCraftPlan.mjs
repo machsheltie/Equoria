@@ -178,8 +178,9 @@ export function craftChanges({ stored, wanted, announced, monthKey, today }) {
       };
     }
     const data = { name: name.trim(), details: details.trim(), startsOn, endsOn };
-    const startChanged = before?.startsOn !== startsOn;
-    if (startChanged || before?.endsOn !== endsOn) {
+    // A new craft is judged even when it names no day at all.
+    const startChanged = !before || before.startsOn !== startsOn;
+    if (startChanged || before.endsOn !== endsOn) {
       if (before && announced.has(before.id)) {
         return { problem: announcedProblem };
       }
