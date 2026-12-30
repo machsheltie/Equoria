@@ -180,6 +180,8 @@ export function useProfile() {
   return useQuery<{ user: User }, ApiError>({
     queryKey: ['profile'],
     queryFn: readProfile,
+    // Only this query has the rule: any other useQuery or fetchQuery on ['profile'] must
+    // carry it too, or it is off for everyone. Read the profile through this hook.
     structuralSharing: keepProgress,
     retry: false, // Don't retry on 401
     staleTime: 5 * 60 * 1000, // 5 minutes
