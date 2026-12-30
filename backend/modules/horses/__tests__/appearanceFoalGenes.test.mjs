@@ -98,7 +98,18 @@ describe('the breed rules', () => {
     const rng = seededRng(38);
     const [allele] = splitAlleles(pair);
     const wild = splitAlleles(generateGenotype(null, () => 0.5)[locus])[1];
-    const carrier = sex => row(sex, { ...generateGenotype(profiles.get(breed), rng), [locus]: `${allele}/${wild}` });
+    // Equoria-ivxf3 (owner ruling 2026-12-30, chat-1230-cream-draft: American Cream Drafts come only in Gold
+    // Champagne and Gold Cream Champagne, foals too; it authorises changing this test). Old contract: a carrier
+    // holds the pair's first gene beside the plain gene. No breed forbade two plain genes then; this one now
+    // forbids no Champagne (n/n), and n/n x n/n parents can give nothing else. Carriers of such a pair hold one
+    // plain gene and one copy of the breed's own gene.
+    const other = splitAlleles(pair).every(a => a === wild)
+      ? profiles
+          .get(breed)
+          .allowedAlleles[locus].flatMap(splitAlleles)
+          .find(a => a !== wild)
+      : wild;
+    const carrier = sex => row(sex, { ...generateGenotype(profiles.get(breed), rng), [locus]: `${allele}/${other}` });
     let carriers = 0;
     for (let i = 0; i < 200; i++) {
       const pairs = foalPairs(carrier('Stallion'), carrier('Mare'), breed, rng);

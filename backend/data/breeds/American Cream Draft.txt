@@ -23,8 +23,10 @@
 --   breed's own gene instead;
 --   disallowedCombinations names a pair the breed does not have, though it has both genes (here two Creams,
 --   and no Champagne): such a pair is re-rolled from the same parents.
--- Two parents who can only give a forbidden pair (two owned horses without Champagne) still have a foal: it
--- gets the first pair in the allowedAlleles list that they can give, else the first pair of the list. So the
+-- Two parents who can only give a forbidden pair still have a foal. If each can give only the same one gene,
+-- the foal gets one copy of it beside the normal n (two owned horses with two Creams: Cr/n). If that is no
+-- pair of the breed either (two owned horses without Champagne: n/n), it gets the first pair in the
+-- allowedAlleles list that the parents can give, else the first pair of the list (for Champagne: Ch/n). So the
 -- order of the list matters. The rule reads one gene at a time: it cannot forbid a color that only a mix of
 -- two genes makes while the breed keeps both genes.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES

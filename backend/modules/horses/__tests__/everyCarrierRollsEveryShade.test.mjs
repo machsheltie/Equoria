@@ -240,6 +240,11 @@ describe('every carrier rolls every shade (Equoria-j6cg4)', () => {
         return [name, calculatePhenotype(foal, p.shadeBias, () => 0.5).colorName];
       })
       .filter(([, color]) => color !== 'Cremello');
-    expect(off).toEqual([]);
+    // Equoria-ivxf3 (owner ruling 2026-12-30, chat-1230-cream-draft: American Cream Drafts come only in Gold
+    // Champagne and Gold Cream Champagne, foals too; it authorises changing this test). Old contract: every
+    // breed that carries cream and chestnut, this one included, can have a cremello foal. New contract: this
+    // one breed cannot, and its foal of the same two carriers is Gold Cream Champagne. Every breed stays in
+    // the list above, so any other breed without a cremello foal still fails here.
+    expect(off).toEqual([['American Cream Draft', 'Gold Cream Champagne']]);
   });
 });
