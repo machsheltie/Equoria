@@ -30,6 +30,12 @@ export const evenMix = { give: 0.32, undo: 0.62, payAll: 0.72, letGo: 0.84, hire
 /** More second outages and hires back, and fewer debts paid, so that a debt lives longer. */
 export const correctionsMix = { give: 0.36, undo: 0.58, payAll: 0.63, letGo: 0.86, hireBack: 0.85 };
 
+/**
+ * And on many Sundays the payday of the new week falls short before the press of the old week's last
+ * second is through: a groom then owes something without a break, though every old week was paid.
+ */
+export const latePressMix = { ...correctionsMix, latePress: 0.6 };
+
 /** `count` seeds from `first` on. */
 export const seedsFrom = (first, count) => Array.from({ length: count }, (_, n) => first + n);
 
@@ -206,6 +212,16 @@ export function describeDayToPayWalks(lives, { seeds, mix, settleWeeks }) {
             () => withCoins(coins, () => processWeeklySalaries(new Date(), { userId: player.id })),
             coins > 0 ? oneMoreWeek(instant) : same,
           );
+        const pressedLate = async week => {
+          await payday(time(week, 0, 0, 5), 0);
+          const lastSecond = new Date(dayStart(week).getTime() - 1000);
+          await step(
+            'the press of last week is through',
+            time(week, 0, 0, 6),
+            () => withCoins(5000, () => kind.pay(player.id, staff.id, lastSecond)),
+            day => same(later(day, saturday(week + 1))),
+          );
+        };
         const letGo = instant =>
           step(
             'let go',
@@ -226,6 +242,9 @@ export function describeDayToPayWalks(lives, { seeds, mix, settleWeeks }) {
           );
 
         for (let week = 1; week <= 7; week++) {
+          if (mix.latePress && name === 'groom' && (await isHere()) && random() < mix.latePress) {
+            await pressedLate(week);
+          }
           if (random() < 0.85) {
             await settle(sunday(week));
           }
