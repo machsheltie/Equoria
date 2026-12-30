@@ -65,36 +65,46 @@ const playerRecords = Prisma.sql`
 // credited to its entrant. Even so the stored figure can be smaller than the
 // tracked prizes others entered; the owner's share is then clamped at 0, never
 // negative, and each entrant still gets exactly their own prizes, so no prize is
-// counted twice. The per-horse sums are computed once (enteredByOthers) and read
-// twice.
-const playerLifetimeEarnings = Prisma.sql`
-  WITH "enteredByOthers" AS (
-    SELECT r."horseId", r."entrantUserId" AS "subjectId", SUM(r."prizeWon")::float8 AS "amount",
-           COALESCE(SUM(r."prizeWon") FILTER (
-             WHERE r."createdAt" >= ${earningsTrackedSince}::timestamp
-           ), 0)::float8 AS "inStoredFigure"
-    FROM "competition_results" r
-    JOIN "horses" h ON h."id" = r."horseId"
-    WHERE r."prizeWon" > 0
-      AND r."entrantUserId" IS NOT NULL
-      AND r."entrantUserId" IS DISTINCT FROM h."userId"
-    GROUP BY r."horseId", r."entrantUserId"
-  )
+// counted twice.
+//
+// `ofGroup` narrows the prizes others entered: for the whole game they are summed up once and
+// read twice; for a group (Friends) once by who entered and once by who owns the horse now,
+// each by an index.
+const enteredByOthers = ofGroup => Prisma.sql`
+  SELECT r."horseId", r."entrantUserId" AS "subjectId", SUM(r."prizeWon")::float8 AS "amount",
+         COALESCE(SUM(r."prizeWon") FILTER (
+           WHERE r."createdAt" >= ${earningsTrackedSince}::timestamp
+         ), 0)::float8 AS "inStoredFigure"
+  FROM "competition_results" r
+  JOIN "horses" h ON h."id" = r."horseId"
+  WHERE r."prizeWon" > 0
+    AND r."entrantUserId" IS NOT NULL
+    AND r."entrantUserId" IS DISTINCT FROM h."userId"${ofGroup}
+  GROUP BY r."horseId", r."entrantUserId"`;
+
+const playerLifetimeEarnings = playerIds => {
+  const inGroup = player =>
+    playerIds ? Prisma.sql` AND ${player} IN (${Prisma.join(playerIds)})` : Prisma.empty;
+  const owner = Prisma.sql`h."userId"`;
+  return Prisma.sql`
+  WITH "credited" AS (${enteredByOthers(inGroup(Prisma.sql`r."entrantUserId"`))}),
+  "taken" AS (${playerIds ? enteredByOthers(inGroup(owner)) : Prisma.sql`SELECT * FROM "credited"`})
   SELECT "subjectId", SUM("amount")::float8 AS "value", ${noRecord}
   FROM (
-    SELECT "subjectId", "amount" FROM "enteredByOthers"
+    SELECT "subjectId", "amount" FROM "credited"
     UNION ALL
     SELECT h."userId",
            CASE WHEN o."inStoredFigure" IS NULL THEN h."totalEarnings"::float8
                 ELSE GREATEST(h."totalEarnings"::float8 - o."inStoredFigure", 0) END
     FROM "horses" h
     LEFT JOIN (
-      SELECT "horseId", SUM("inStoredFigure") AS "inStoredFigure" FROM "enteredByOthers" GROUP BY "horseId"
+      SELECT "horseId", SUM("inStoredFigure") AS "inStoredFigure" FROM "taken" GROUP BY "horseId"
     ) o ON o."horseId" = h."id"
-    WHERE h."userId" IS NOT NULL
+    WHERE h."userId" IS NOT NULL${inGroup(owner)}
   ) AS "earned"
   GROUP BY "subjectId"
   HAVING SUM("amount") > 0`;
+};
 
 const monthlyRecords = month => Prisma.sql`
   SELECT s."playerId" AS "subjectId", COALESCE(w."value", 0)::int AS "wins", s."value"::int AS "shows"
@@ -189,7 +199,8 @@ const playerCounter = (month, category) => Prisma.sql`
 
 /** The Overall figure each value board reads from the tables the game keeps. */
 const overallValues = {
-  playerXp: Prisma.sql`SELECT "id" AS "subjectId", "xp"::float8 AS "value" FROM "User" WHERE "xp" > 0`,
+  playerXp: () =>
+    Prisma.sql`SELECT "id" AS "subjectId", "xp"::float8 AS "value" FROM "User" WHERE "xp" > 0`,
   playerEarnings: playerLifetimeEarnings,
 };
 
@@ -197,10 +208,10 @@ const overallValues = {
 const valueBoard = (name, gain) => ({
   kind: 'player',
   stat: 'value',
-  records: (period, { month }) =>
+  records: (period, { month, playerIds }) =>
     period === 'monthly'
       ? settledValues(playerCounter(month, gain), gainsOfUnsettledShows('player', gain, { month }))
-      : settledValues(overallValues[name], gainsOfUnsettledShows('player', gain)),
+      : settledValues(overallValues[name](playerIds), gainsOfUnsettledShows('player', gain)),
 });
 
 /** Every player's settled wins and shows entered in the period. */
@@ -211,8 +222,8 @@ const recordsOf = (period, month) =>
 
 /**
  * Each board: its subject kind and which figure ranks it. A player or club board has
- * `records(period, context)`, SQL with the columns subjectId, value, wins, shows; the horse
- * boards are in horseBoardQueries.mjs.
+ * `records(period, { month, playerIds })`, SQL with the columns subjectId, value, wins, shows;
+ * with `playerIds` only their rows are needed. The horse boards are in horseBoardQueries.mjs.
  */
 export const boards = {
   playerXp: valueBoard('playerXp', 'xp'),
@@ -260,7 +271,7 @@ export const pageOfBoard = ({ take, skip }) => Prisma.sql`
 
 /** One page of a player or club board, as horsePageSql gives a horse board's. */
 export function pageSql(name, { period, month, playerIds }, window) {
-  const whole = boards[name].records(period, { month });
+  const whole = boards[name].records(period, { month, playerIds });
   return Prisma.sql`
     WITH "board" AS (${playerIds ? ofPlayers(whole, playerIds) : whole}), ${pageOfBoard(window)}
     SELECT t."total", p.* FROM "tally" t LEFT JOIN "page" p ON TRUE

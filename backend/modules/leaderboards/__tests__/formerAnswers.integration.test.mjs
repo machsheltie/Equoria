@@ -122,7 +122,8 @@ beforeAll(async () => {
         horsePointsAwarded: pick([null, 0, 10, 20]),
         score: 100,
         runDate: show.runDate,
-        createdAt: show.runDate,
+        // Some from before a horse's stored earnings took in its prizes (2026-10-23).
+        createdAt: draw(8) === 0 ? new Date('2026-10-01T12:00:00Z') : show.runDate,
       };
     });
     await prisma.competitionResult.createMany({ data: results });
@@ -189,6 +190,7 @@ describe('the answers of the queries these replaced', () => {
     for (const where of [
       { placement: null },
       { entrantUserId: null, placement: 1 },
+      { entrantUserId: { not: null }, prizeWon: { gt: 0 }, createdAt: { lt: new Date('2026-10-23T09:11:30Z') } },
       { show: { stagedOrdering: { not: Prisma.DbNull } }, prizeWon: { gt: 0 } },
     ]) {
       expect(await prisma.competitionResult.count({ where: { ...mine.where, ...where } })).toBeGreaterThan(3);

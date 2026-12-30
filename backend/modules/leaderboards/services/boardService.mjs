@@ -149,32 +149,43 @@ export const isBoardName = name => Object.hasOwn(boards, name);
 export const isClubBoard = name => boards[name]?.kind === 'club';
 
 /**
- * The viewer's clubs with their places on the whole club board, however far down, in one
- * read: clubs with a win first, then by club id. A club with no win has rank null. This
- * is one player's answer, so it is never put in the shared page cache.
+ * The clubs of each of these players with their places on the whole club board, however far
+ * down, in one read: clubs with a win first, then by club id. A club with no win has rank
+ * null. These are the answers of single players, so they are never put in the shared page
+ * cache.
  *
- * @param {string} userId - the viewer.
+ * @param {string[]} userIds - the viewers, at least one.
  * @param {'overall'|'monthly'} period
  * @param {{ now?: Date, client?: object }} [options]
- * @returns {Promise<Array<{ clubId: number, clubName: string, rank: number | null, wins: number }>>}
+ * @returns {Promise<Map<string, Array<{ clubId: number, clubName: string, rank: number | null,
+ *   wins: number }>>>} by viewer
  */
-export async function loadYourClubs(userId, period, options = {}) {
+export async function loadClubsOf(userIds, period, options = {}) {
   const month = gameMonthKey(options.now ?? new Date());
   const client = options.client ?? prisma;
-  return client.$queryRaw(Prisma.sql`
+  const rows = await client.$queryRaw(Prisma.sql`
     WITH "ranked" AS (
       SELECT "subjectId", "value",
              (ROW_NUMBER() OVER (ORDER BY "value" DESC, "subjectId" ASC))::int AS "rank"
       FROM (${boards.clubWins.records(period, { month })}) AS "board"
     )
-    SELECT c."id" AS "clubId", c."name" AS "clubName", r."rank",
+    SELECT mine."userId", c."id" AS "clubId", c."name" AS "clubName", r."rank",
            COALESCE(r."value", 0)::int AS "wins"
     FROM "ClubMembership" mine
     JOIN "Club" c ON c."id" = mine."clubId"
     LEFT JOIN "ranked" r ON r."subjectId" = c."id"
-    WHERE mine."userId" = ${userId}
+    WHERE mine."userId" IN (${Prisma.join(userIds)})
     ORDER BY (r."rank" IS NULL), c."id"`);
+  const clubsOf = new Map(userIds.map(id => [id, []]));
+  for (const { userId, ...club } of rows) {
+    clubsOf.get(userId).push(club);
+  }
+  return clubsOf;
 }
+
+/** The clubs of one viewer (loadClubsOf). */
+export const loadYourClubs = async (userId, period, options) =>
+  (await loadClubsOf([userId], period, options)).get(userId);
 
 /**
  * Win percentage to one decimal place, halves up, for display only: ranking uses the exact

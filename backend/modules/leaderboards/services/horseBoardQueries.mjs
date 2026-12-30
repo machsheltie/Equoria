@@ -40,26 +40,39 @@ const monthTotals = (only, month, category, atLeast = 1) => sql`
     sql`t."horseId"`,
   )}`;
 
-const lifetimeFigures = (only, column) => sql`
-  SELECT h."id" AS "subjectId", h.${column} AS "value"
-  FROM "horses" h WHERE h.${column} > 0${only(sql`h."id"`)}`;
+// Of the horses of a group only; those of the whole game are counted by value (horsesByValue).
+const groupFigures = only => sql`
+  SELECT "id" AS "subjectId", "value" FROM "group" WHERE "value" > 0${only(sql`"id"`)}`;
+
+const countOf = (horse, placement) => sql`(
+  SELECT COUNT(*)::int FROM "competition_results" r
+  WHERE r."placement" ${placement} AND r."horseId" = ${horse})`;
 
 // Wins and shows of the horses with enough shows. A result with no placement is no show; there
-// are few, so they are taken off the count of all results, which an index gives alone.
-const lifetimeRecords = only => sql`
-  SELECT e."subjectId", COALESCE(w."value", 0) AS "wins",
-         e."entered" - COALESCE(n."unplaced", 0) AS "shows"
-  FROM (
+// are few, so they are taken off the count of all results, which an index gives alone. Of a few
+// horses (`few`) each is looked up in the index; of all, the index is read once.
+const lifetimeRecords = (only, few) => {
+  const entered = sql`
     SELECT r."horseId" AS "subjectId", COUNT(*)::int AS "entered"
     FROM "competition_results" r WHERE TRUE${only(sql`r."horseId"`)}
-    GROUP BY r."horseId" HAVING COUNT(*) >= ${winPercentageMinShows}
-  ) e
-  LEFT JOIN (
-    SELECT r."horseId" AS "subjectId", COUNT(*)::int AS "unplaced"
-    FROM "competition_results" r WHERE r."placement" IS NULL${only(sql`r."horseId"`)}
-    GROUP BY r."horseId"
-  ) n ON n."subjectId" = e."subjectId"
-  LEFT JOIN (${firstPlaces(only)}) w ON w."subjectId" = e."subjectId"`;
+    GROUP BY r."horseId" HAVING COUNT(*) >= ${winPercentageMinShows}`;
+  if (few) {
+    return sql`
+      SELECT e."subjectId", ${countOf(sql`e."subjectId"`, sql`= 1`)} AS "wins",
+             e."entered" - ${countOf(sql`e."subjectId"`, sql`IS NULL`)} AS "shows"
+      FROM (${entered}) e`;
+  }
+  return sql`
+    SELECT e."subjectId", COALESCE(w."value", 0) AS "wins",
+           e."entered" - COALESCE(n."unplaced", 0) AS "shows"
+    FROM (${entered}) e
+    LEFT JOIN (
+      SELECT r."horseId" AS "subjectId", COUNT(*)::int AS "unplaced"
+      FROM "competition_results" r WHERE r."placement" IS NULL
+      GROUP BY r."horseId"
+    ) n ON n."subjectId" = e."subjectId"
+    LEFT JOIN (${firstPlaces(() => empty)}) w ON w."subjectId" = e."subjectId"`;
+};
 
 const monthRecords = (only, month) => sql`
   SELECT s."subjectId", COALESCE(w."value", 0) AS "wins", s."value" AS "shows"
@@ -81,9 +94,10 @@ const showsOf = (horse, { period, month, discipline }) => {
 };
 
 /**
- * Each board: which gain of unsettled shows it takes off, and `figures(only, context)`, what
- * every horse has: `value`, or `wins` and `shows` on a `share` board. `column` is where the
- * horse itself holds the lifetime value.
+ * Each board: which gain of unsettled shows it takes off, and `figures(only, context, few)`,
+ * what every horse has: `value`, or `wins` and `shows` on a `share` board. `only` narrows it to
+ * some horses, and `few` says that it does. `column` is where the horse itself holds the
+ * lifetime value.
  */
 const horseBoards = {
   horsePoints: {
@@ -105,8 +119,8 @@ const horseBoards = {
   horseWinPercentage: {
     gain: 'wins',
     share: true,
-    figures: (only, { period, month }) =>
-      period === 'monthly' ? monthRecords(only, month) : lifetimeRecords(only),
+    figures: (only, { period, month }, few) =>
+      period === 'monthly' ? monthRecords(only, month) : lifetimeRecords(only, few),
   },
   discipline: {
     gain: 'wins',
@@ -123,30 +137,34 @@ const isGained = horse => sql`(${horse} IN (SELECT "subjectId" FROM "gained")) I
 /** "board": every horse of the board, counted; with a group, of the horses those players own. */
 function countedBoard({ share, column, figures }, context) {
   const { period, playerIds } = context;
-  const figuresOf = only =>
-    column && period === 'overall' ? lifetimeFigures(only, column) : figures(only, context);
+  const held = column !== undefined && period === 'overall';
+  const figuresOf = (only, few) => (held ? groupFigures(only) : figures(only, context, few));
   // ANY(ARRAY(...)), not IN (SELECT ...): so Postgres reads only these horses, by index.
   const inGroup = horse =>
-    playerIds
-      ? sql` AND ${horse} = ANY(ARRAY(
-          SELECT o."id" FROM "horses" o WHERE o."userId" IN (${join(playerIds)})))`
-      : empty;
-  const inGroupAndGained = horse =>
-    sql`${inGroup(horse)} AND ${horse} = ANY(ARRAY(SELECT "subjectId" FROM "gained"))`;
+    playerIds && !held ? sql` AND ${horse} = ANY(ARRAY(SELECT "id" FROM "group"))` : empty;
+  const inGroupAndGained = horse => sql` AND ${horse} = ANY(ARRAY(
+    SELECT "subjectId" FROM "gained"${
+      playerIds ? sql` WHERE ("subjectId" IN (SELECT "id" FROM "group")) IS TRUE` : empty
+    }))`;
+  const group = playerIds
+    ? sql`"group" AS MATERIALIZED (
+        SELECT o."id"${held ? sql`, o.${column} AS "value"` : empty}
+        FROM "horses" o WHERE o."userId" IN (${join(playerIds)})), `
+    : empty;
   const settled = share
     ? sql`f."wins" - g."wins", f."shows" - g."shows"`
     : sql`f."value"::float8 - g."value"`;
   const horses = sql`
     SELECT f."subjectId", ${share ? sql`f."wins", f."shows"` : sql`f."value"::float8 AS "value"`}
-    FROM (${figuresOf(inGroup)}) f WHERE NOT (${isGained(sql`f."subjectId"`)})
+    FROM (${figuresOf(inGroup, Boolean(playerIds))}) f WHERE NOT (${isGained(sql`f."subjectId"`)})
     UNION ALL
     SELECT f."subjectId", ${settled}
-    FROM (${figuresOf(inGroupAndGained)}) f JOIN "gained" g ON g."subjectId" = f."subjectId"`;
+    FROM (${figuresOf(inGroupAndGained, true)}) f JOIN "gained" g ON g."subjectId" = f."subjectId"`;
   return share
-    ? sql`"board" AS (
+    ? sql`${group}"board" AS (
         SELECT "subjectId", "wins"::float8 / "shows" AS "value", "wins", "shows"
         FROM (${horses}) s WHERE "shows" >= ${winPercentageMinShows})`
-    : sql`"board" AS (SELECT * FROM (${horses}) s WHERE "value" > 0)`;
+    : sql`${group}"board" AS (SELECT * FROM (${horses}) s WHERE "value" > 0)`;
 }
 
 /** "changed": the horses whose lifetime figure holds gains of unsettled shows, before and after. */

@@ -323,6 +323,34 @@ describe('a crowd at once', () => {
     );
   }, 120_000);
 
+  it('60 players who open the club board at once are all told their own clubs', async () => {
+    const players = await crowdOf(60);
+    const clubs = await prisma.club.createManyAndReturn({
+      data: [0, 1].map(i => ({
+        name: `TestFixture-Sale-club-${i}-${RUN}`,
+        type: 'discipline',
+        category: 'Dressage',
+        description: 'x',
+      })),
+    });
+    try {
+      // The last player is in no club, the one before in both.
+      const clubsOf = players.map((_, i) => (i === 59 ? [] : i === 58 ? clubs : [clubs[i % 2]]));
+      await prisma.clubMembership.createMany({
+        data: players.flatMap(({ id: userId }, i) => clubsOf[i].map(({ id: clubId }) => ({ userId, clubId }))),
+      });
+      const answers = await withSlowRankings(700, () =>
+        Promise.all(players.map(player => ask(player, 'clubWins?from=1&take=11'))),
+      );
+      expect(answers.filter(res => res.status !== 200).map(res => [res.status, res.body.message])).toEqual([]);
+      expect(answers.map(({ body }) => body.data.yourClubs)).toEqual(
+        clubsOf.map(own => own.map(({ id, name }) => ({ clubId: id, clubName: name, rank: null, wins: 0 }))),
+      );
+    } finally {
+      await prisma.club.deleteMany({ where: { id: { in: clubs.map(({ id }) => id) } } });
+    }
+  }, 120_000);
+
   it('a list asked for while another is being ranked has the sale made in between', async () => {
     const [kim, buyer] = await crowdOf(2);
     const sold = await horse('between', kim, { totalEarnings: 300 });

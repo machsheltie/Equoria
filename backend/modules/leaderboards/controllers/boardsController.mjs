@@ -50,7 +50,7 @@ import {
   isBoardName,
   isClubBoard,
   loadBoard,
-  loadYourClubs,
+  loadClubsOf,
 } from '../services/boardService.mjs';
 import { followsOwners } from '../services/boardRecords.mjs';
 import { blockSize, maxTurn, readTurn } from '../services/boardTurns.mjs';
@@ -160,7 +160,14 @@ export async function boardHandler(req, res) {
       ? await askedOfFriends()
       : { friendIds: null, ranked: await askedFrom(ofEveryone) };
 
-    const yourClubs = isClubBoard(board) ? await loadYourClubs(req.user.id, period) : null;
+    const clubsOf =
+      isClubBoard(board) &&
+      (await readTogether(
+        `yourClubs:${choice.key}`,
+        (tx, viewerIds) => loadClubsOf(viewerIds, period, { client: tx }),
+        req.user.id,
+      ));
+    const yourClubs = clubsOf ? clubsOf.get(req.user.id) : null;
     const yourClubIds = new Set(yourClubs?.map(club => club.clubId));
     const forViewer = entries =>
       entries.map(entry => ({

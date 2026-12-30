@@ -68,6 +68,35 @@ const clubWinsOf = records => sql`
   FROM (${winsOf(records)}) AS w JOIN "ClubMembership" m ON m."userId" = w."subjectId"
   GROUP BY m."clubId"`;
 
+const playerEarnings = sql`
+  WITH "enteredByOthers" AS (
+    SELECT r."horseId", r."entrantUserId" AS "subjectId", SUM(r."prizeWon")::float8 AS "amount",
+           COALESCE(SUM(r."prizeWon") FILTER (
+             WHERE r."createdAt" >= '2026-10-23 09:11:30'::timestamp
+           ), 0)::float8 AS "inStoredFigure"
+    FROM "competition_results" r
+    JOIN "horses" h ON h."id" = r."horseId"
+    WHERE r."prizeWon" > 0
+      AND r."entrantUserId" IS NOT NULL
+      AND r."entrantUserId" IS DISTINCT FROM h."userId"
+    GROUP BY r."horseId", r."entrantUserId"
+  )
+  SELECT "subjectId", SUM("amount")::float8 AS "value", ${noRecord}
+  FROM (
+    SELECT "subjectId", "amount" FROM "enteredByOthers"
+    UNION ALL
+    SELECT h."userId",
+           CASE WHEN o."inStoredFigure" IS NULL THEN h."totalEarnings"::float8
+                ELSE GREATEST(h."totalEarnings"::float8 - o."inStoredFigure", 0) END
+    FROM "horses" h
+    LEFT JOIN (
+      SELECT "horseId", SUM("inStoredFigure") AS "inStoredFigure" FROM "enteredByOthers" GROUP BY "horseId"
+    ) o ON o."horseId" = h."id"
+    WHERE h."userId" IS NOT NULL
+  ) AS "earned"
+  GROUP BY "subjectId"
+  HAVING SUM("amount") > 0`;
+
 const lifetimeWins = kind =>
   settledRecords(
     kind === 'player' ? playerRecords : horseRecords(),
@@ -94,6 +123,7 @@ const lifetime = {
         gainsOfUnsettledShows('horse', 'wins', { discipline }),
       ),
     ),
+  playerEarnings: () => settledValues(playerEarnings, gainsOfUnsettledShows('player', 'earnings')),
   playerWins: () => winsOf(lifetimeWins('player')),
   playerWinPercentage: () => shareOf(lifetimeWins('player')),
   clubWins: () => clubWinsOf(lifetimeWins('player')),
