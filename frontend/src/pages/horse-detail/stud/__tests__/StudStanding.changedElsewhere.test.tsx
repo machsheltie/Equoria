@@ -10,7 +10,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { server } from '@/test/msw/server';
 import { useHorse } from '@/hooks/api/useHorses';
@@ -42,12 +42,18 @@ function StandingOnPage() {
 async function openPage(terms: Terms) {
   const held = { ...terms };
   const sent: { search: string; body: unknown }[] = [];
+  let reads = 0;
   /** What another tab does between the answer to a save and the page's next read. */
   let afterSave = () => {};
+  let isAnswerLost = false;
   server.use(
-    http.get('*/api/v1/horses/5', () =>
-      HttpResponse.json({ success: true, data: { id: 5, name: 'Thunder Orchard', ...held } })
-    ),
+    http.get('*/api/v1/horses/5', () => {
+      reads += 1;
+      return HttpResponse.json({
+        success: true,
+        data: { id: 5, name: 'Thunder Orchard', ...held },
+      });
+    }),
     http.post('*/api/v1/horses/5/stud-listing', async ({ request }) => {
       const { search, searchParams } = new URL(request.url);
       const body = (await request.json()) as { studFee?: number; mode?: string };
@@ -63,7 +69,7 @@ async function openPage(terms: Terms) {
       held.studFee = body.studFee ?? held.studFee;
       const answer = HttpResponse.json({ success: true, data: { ...held } });
       afterSave();
-      return answer;
+      return isAnswerLost ? HttpResponse.error() : answer;
     })
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -79,11 +85,14 @@ async function openPage(terms: Terms) {
   return {
     held,
     sent,
-    user,
+    reads: () => reads,
     radio,
     fee,
     setAfterSave: (change: () => void) => {
       afterSave = change;
+    },
+    loseAnswers: () => {
+      isAnswerLost = true;
     },
     choose: (name: string) => user.click(radio(name)),
     write: async (text: string) => {
@@ -91,8 +100,12 @@ async function openPage(terms: Terms) {
       await user.type(fee(), text);
     },
     save: () => user.click(screen.getByRole('button', { name: 'Save' })),
-    /** Coming back to the tab reads him again. */
-    readAgain: () => act(() => client.refetchQueries({ queryKey: ['horses', 5], exact: true })),
+    /** Coming back to the tab reads him again, and the page shows what was read. */
+    readAgain: () =>
+      act(async () => {
+        await client.refetchQueries({ queryKey: ['horses', 5], exact: true });
+        await delay(20);
+      }),
   };
 }
 
@@ -130,6 +143,20 @@ describe('StudStanding, when the listing changed in another tab', () => {
     await page.save();
     await screen.findByText('Thunder Orchard stands at Private Stud for 700 EQ.');
     expect(page.sent.at(-1)).toEqual({ search: '?feeOnly=true', body: { studFee: 700 } });
+  });
+
+  it('never brings it back when it was saved and the answer was lost', async () => {
+    const page = await openPage({ studStatus: atPrivate, studFee: 500 });
+    page.loseAnswers();
+    await page.choose('Public Stud');
+    await page.write('600');
+    await page.save();
+    // He is read again, so the page knows that it was saved.
+    await waitFor(() => expect(page.fee()).not.toHaveAttribute('readonly'));
+    await waitFor(() => expect(page.reads()).toBe(2));
+    page.held.studStatus = atPrivate;
+    await page.readAgain();
+    await isChosen(page.radio('Private Stud'));
   });
 
   it('drops a choice that was never saved once his standing changed, for good', async () => {
