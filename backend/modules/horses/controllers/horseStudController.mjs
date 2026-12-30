@@ -49,9 +49,10 @@ const studListingSelect = {
   studFee: true,
 };
 
-/** The written listing, with the sex the horse has today (Equoria-wa1ze). */
+/** The written listing, with the sex the horse has today (Equoria-wa1ze). An old empty fee is 0. */
 const listingOf = ({ age, dateOfBirth, ...listing }) => ({
   ...listing,
+  studFee: listing.studFee ?? 0,
   sex: liveHorseSex({ sex: listing.sex, age, dateOfBirth }),
 });
 

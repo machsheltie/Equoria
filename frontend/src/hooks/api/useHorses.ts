@@ -75,10 +75,24 @@ export const useHorses = () =>
     networkMode: 'always',
   });
 
+/**
+ * One horse of the player's own. A 404 says he is not hers (any more), and the copy held from
+ * before stays in the cache. A later read that merely fails knows nothing new, so it repeats
+ * that 404: only a good read makes him hers again (Equoria-aqxv4.6).
+ */
 export const useHorse = (horseId: number) =>
   useQuery<HorseSummary, ApiError>({
     queryKey: horseKeys.detail(horseId),
-    queryFn: () => horsesApi.get(horseId),
+    queryFn: async ({ client, queryKey }) => {
+      try {
+        return await horsesApi.get(horseId);
+      } catch (error) {
+        // While a held horse is read again, the state keeps the answer of the read before.
+        const before = client.getQueryState<HorseSummary, ApiError>(queryKey);
+        if (before?.data !== undefined && before.error?.statusCode === 404) throw before.error;
+        throw error;
+      }
+    },
     enabled: Boolean(horseId),
     staleTime: 60 * 1000,
   });
