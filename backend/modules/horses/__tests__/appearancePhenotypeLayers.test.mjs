@@ -641,3 +641,78 @@ describe('Cream dilution of pigmented skin (Equoria-8xxnf.29)', () => {
     expect(masks).toEqual(original);
   });
 });
+
+const slc45a2Pair = (copyA, copyB) => ({ phased: { ECA21: [copyA, copyB] } });
+const bothPresent = (first, second) => ({
+  unphased: [
+    [first, 1],
+    [second, 1],
+  ],
+});
+const lightCases = {
+  twoSnowdrops: slc45a2Pair(['SLC45A2_Sno'], ['SLC45A2_Sno']),
+  twoSnowdropsUnphased: { unphased: [['SLC45A2_Sno', 2]] },
+  creamAndTwoSnowdrops: slc45a2Pair(['SLC45A2_Cr', 'SLC45A2_Sno'], ['SLC45A2_Sno']),
+  snowdropSunshineTrans: slc45a2Pair(['SLC45A2_Sno'], ['SLC45A2_Sun']),
+  twoPearls: slc45a2Pair(['SLC45A2_Prl'], ['SLC45A2_Prl']),
+  twoPearlsUnphased: { unphased: [['SLC45A2_Prl', 2]] },
+};
+const ordinaryCases = [
+  ['one Snowdrop', slc45a2Pair(['SLC45A2_Sno'], [])],
+  ['one Pearl', slc45a2Pair(['SLC45A2_Prl'], [])],
+  ['one Sunshine', slc45a2Pair(['SLC45A2_Sun'], [])],
+  ['two Sunshines', slc45a2Pair(['SLC45A2_Sun'], ['SLC45A2_Sun'])],
+  ['Cream with one Snowdrop', slc45a2Pair(['SLC45A2_Cr'], ['SLC45A2_Sno'])],
+  ['Snowdrop and Sunshine on the same copy', slc45a2Pair(['SLC45A2_Sno', 'SLC45A2_Sun'], [])],
+  ['Snowdrop and Sunshine of unknown phase', bothPresent('SLC45A2_Sno', 'SLC45A2_Sun')],
+  ['Cream and Pearl on the same copy', eyeCases.creamPearlCis],
+  ['Cream and Pearl of unknown phase', eyeCases.creamPearlUnknown],
+];
+
+describe('pale skin for two Snowdrops, Snowdrop with Sunshine, and two Pearls (Equoria-yn6py)', () => {
+  const plain = localAnatomyFromMasks(combinePatternMasks({}), {});
+  const skinOf = (genome, masks = plain) =>
+    resolveLocalPigmentAnatomy({ ...resolvedGenome(genome), savedMaskAnatomy: masks }).skin;
+
+  it.each(Object.entries(lightCases))('gives %s a pale muzzle', (_name, genome) => {
+    expect(skinOf(genome).muzzle).toBe('pale');
+  });
+
+  it.each(ordinaryCases)('keeps the muzzle dark for %s', (_name, genome) => {
+    expect(skinOf(genome).muzzle).toBe('dark');
+  });
+
+  it.each(Object.entries(lightCases))('never reads pale skin for %s from raw gene counts', (_name, genome) => {
+    const { molecular: dosageInput } = resolvedGenome(genome);
+    const result = resolveLocalPigmentAnatomy({ molecular: dosageInput, savedMaskAnatomy: plain });
+    expect(result.skin.muzzle).toBe('dark');
+  });
+
+  it.each(Object.entries(lightCases))(
+    'keeps pink, partly pink and mottled areas of %s, and puts Champagne freckles on the pale tone',
+    (_name, genome) => {
+      const masks = {
+        ...savedMaskAnatomy,
+        skin: { ...savedMaskAnatomy.skin, forehead: 'pink' },
+      };
+      expect(skinOf(genome, masks)).toEqual({
+        muzzle: 'mottled',
+        leftEye: 'partlyPink',
+        rightEye: 'pale',
+        groin: 'pale',
+        forehead: 'pink',
+      });
+      const withChampagne = {
+        ...genome,
+        unphased: [...(genome.unphased ?? []), ['SLC36A1_Ch', 1]],
+      };
+      expect(skinOf(withChampagne, masks)).toEqual({
+        muzzle: 'mottledFreckled',
+        leftEye: 'partlyPink',
+        rightEye: 'freckledPale',
+        groin: 'freckledPale',
+        forehead: 'pink',
+      });
+    },
+  );
+});
