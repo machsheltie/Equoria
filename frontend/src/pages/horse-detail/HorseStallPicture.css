@@ -7,20 +7,18 @@
  * never stretched or cropped.
  */
 
-/* The same panel and width as the picture on the vet's page. */
+/*
+ * As wide as the card, edge to edge (Equoria-mz0at.16, Q-DESK-1298): -1.5rem is
+ * the card's own padding.
+ */
 .stall-picture {
   box-sizing: border-box;
-  max-width: 896px;
-  margin: 0 auto 1.5rem;
-  padding: var(--space-5);
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-md);
+  margin: 0 -1.5rem 1.5rem;
+  border-block: 1px solid var(--glass-border);
 }
 
 .stall-picture__frame {
   overflow: hidden;
-  border-radius: var(--radius-md);
 }
 
 .stall-picture__scene {
@@ -125,7 +123,8 @@
 }
 
 .stall-picture__note {
-  margin: 0.75rem 0 0;
+  margin-block: 0.5rem;
+  padding-inline: 0.75rem;
   text-align: center;
   font-family: var(--font-body);
   font-size: 0.875rem;
@@ -135,27 +134,18 @@
 
 /* The place kept for the picture while the horse is read. */
 .stall-picture__waiting {
-  max-width: 896px;
+  max-width: 1152px;
   margin-inline: auto;
   aspect-ratio: 2636 / 1472;
 }
 
 /*
- * Phone: the frame reaches the edges of the card (-1.5rem is the card's own
- * padding), and the painting is shown closer, 4:3 from just left of the plate to
- * the tack, so the horse is not tiny. A short name is lettered as big as it fits.
+ * Phone: the painting is shown closer, 4:3 from just left of the plate to the
+ * tack, so the horse is not tiny. A short name is lettered as big as it fits.
  */
 @media (max-width: 767px) {
-  .stall-picture {
-    margin-inline: -1.5rem;
-    padding: 0;
-    border-inline: 0;
-    border-radius: 0;
-  }
-
   .stall-picture__frame {
     aspect-ratio: 4 / 3;
-    border-radius: 0;
   }
 
   .stall-picture__waiting {
@@ -169,10 +159,5 @@
 
   .stall-picture__plate {
     --plate-letters-most: 2cqw;
-  }
-
-  .stall-picture__note {
-    margin-block: 0.5rem;
-    padding-inline: 0.75rem;
   }
 }

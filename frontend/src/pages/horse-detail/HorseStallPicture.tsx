@@ -1,6 +1,6 @@
 /**
  * HorseStallPicture: the horse standing on the straw of Stacey's stall painting,
- * above its stats (Equoria-jta8l; Q-DESK-1250 A).
+ * above its stats (Equoria-jta8l; Q-DESK-1250 A), as wide as the card (Q-DESK-1298).
  *
  * The horse picture has no background and gets none here. The painting, the
  * shadows, the straw over the hooves and the lettered plate are all scenery: a
@@ -57,7 +57,7 @@ export function HorseStallPicture({ horse }: HorseStallPictureProps) {
             className="stall-picture__painting"
             src={`${art}1760.webp`}
             srcSet={`${art}900.webp 900w, ${art}1760.webp 1760w`}
-            sizes="(max-width: 767px) 134vw, 846px"
+            sizes="(max-width: 767px) 134vw, (max-width: 1215px) calc(100vw - 66px), 1150px"
             alt={picture.src ? '' : 'An empty horse stall at night'}
             draggable={false}
           />
