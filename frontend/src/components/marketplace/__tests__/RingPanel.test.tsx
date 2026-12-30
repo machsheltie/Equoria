@@ -457,6 +457,93 @@ describe('buying', () => {
   });
 });
 
+describe('a horse the ring read for itself after a refusal', () => {
+  /** What the catalog's page says of the first horse; the ring's own read says it is off sale. */
+  type Page = 'the same as before' | 'at 3,600' | 'off sale' | 'a fault' | 'without it';
+
+  const pageOf = (horses: MarketplaceSearchHorse[]) =>
+    HttpResponse.json({
+      success: true,
+      data: { horses, pagination: { page: 1, limit: 30, total: horses.length, totalPages: 1 } },
+    });
+
+  async function refusedWhileThePageCannotBeRead() {
+    answerBuying(serverSays.sold);
+    const { user } = await openRing([beauty]);
+    const client = clients[clients.length - 1];
+    const catalog: { page: Page; held?: Promise<void>; reads: number } = {
+      page: 'a fault',
+      reads: 0,
+    };
+    server.use(
+      http.get('*/api/v1/marketplace/search', async ({ request }) => {
+        if (new URL(request.url).searchParams.has('horseId')) {
+          return pageOf([{ ...beauty, sale: null }]);
+        }
+        const { page, held } = catalog;
+        catalog.reads += 1;
+        await held;
+        if (page === 'a fault') return HttpResponse.error();
+        const rows = {
+          'the same as before': [beauty],
+          'at 3,600': [{ ...beauty, sale: { ...beauty.sale!, price: 3600 } }],
+          'off sale': [{ ...beauty, sale: null }],
+          'without it': [],
+        }[page];
+        return pageOf(rows);
+      })
+    );
+    const readPage = () =>
+      act(() => client.invalidateQueries({ queryKey: ['marketplace', 'search'] }));
+    const refused = () => user.click(buyButton());
+    return { catalog, client, readPage, refused };
+  }
+
+  it.each<[Page, string | null]>([
+    ['the same as before', 'Buy for 3,250 EQ'],
+    ['at 3,600', 'Buy for 3,600 EQ'],
+    ['off sale', null],
+    ['a fault', null],
+    ['without it', null],
+  ])('when the page is read later and is %s', async (page, label) => {
+    const { catalog, readPage, refused } = await refusedWhileThePageCannotBeRead();
+    await refused();
+    await screen.findByText(/no longer for sale\./);
+    await act(() => delay(60));
+    noBuyButton();
+
+    catalog.page = page;
+    await readPage();
+    await act(() => delay(60));
+    if (label) {
+      expect(buyButton()).toHaveTextContent(label);
+      expect(screen.queryByText(/no longer for sale\./)).not.toBeInTheDocument();
+    } else {
+      noBuyButton();
+    }
+  });
+
+  it('keeps what it read against a page asked before, and takes one asked after', async () => {
+    const { catalog, client, readPage, refused } = await refusedWhileThePageCannotBeRead();
+    let answer!: () => void;
+    catalog.page = 'the same as before';
+    catalog.held = new Promise<void>((resolve) => (answer = resolve));
+    await refused();
+    await screen.findByText(/no longer for sale\./);
+    await act(() => delay(60));
+    noBuyButton();
+    expect(client.isFetching({ queryKey: ['marketplace', 'search'] })).toBe(1);
+
+    answer();
+    await act(() => delay(60));
+    noBuyButton();
+
+    catalog.held = undefined;
+    await readPage();
+    expect(await screen.findByRole('button', { name: /^Buy for/ })).toHaveTextContent('3,250');
+  });
+});
+
 describe('a stallion at stud', () => {
   const stallion = saleHorse({
     name: 'Midnight Sovereign',

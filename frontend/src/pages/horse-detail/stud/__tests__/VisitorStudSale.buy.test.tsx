@@ -19,6 +19,7 @@ import { server } from '@/test/msw/server';
 import { MockAuthProvider } from '@/test/utils';
 import { createAppQueryClient } from '@/lib/queryClient';
 import HorseDetailPage from '@/pages/HorseDetailPage';
+import { useBuyHorse } from '@/hooks/api/useMarketplace';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -148,6 +149,19 @@ const OtherHorse: React.FC = () => {
   );
 };
 
+/** The same purchase, begun on another screen: the old Marketplace window, say. */
+const Elsewhere: React.FC = () => {
+  const buyHorse = useBuyHorse();
+  return (
+    <button
+      type="button"
+      onClick={() => buyHorse.mutate({ horseId: 99, price: 3250, color: 'Black' })}
+    >
+      Bought elsewhere
+    </button>
+  );
+};
+
 function open() {
   const client = createAppQueryClient();
   render(
@@ -155,6 +169,7 @@ function open() {
       <MockAuthProvider userOverrides={{ money: 5000 }}>
         <MemoryRouter initialEntries={['/horses/99?tab=stud-sale']}>
           <OtherHorse />
+          <Elsewhere />
           <Routes>
             <Route path="/horses/:id" element={<HorseDetailPage />} />
           </Routes>
@@ -469,5 +484,118 @@ describe('Buy on another player’s horse page', () => {
     expect(skeleton()).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(words.insufficientFunds);
     expect(await buyButton()).toBeEnabled();
+  });
+});
+
+/** What a held read of the horse comes back with. */
+type Answer = 'as before' | 'sold' | 'listed again' | 'listed at 3,600' | 'a fault' | 'signed out';
+
+/** Every read of the horse waits, and is told then what to answer. */
+function holdReads() {
+  const reads: ((answer: Answer) => void)[] = [];
+  server.use(
+    http.get(`${base}/api/v1/horses/:id/visit`, async () => {
+      const answer = await new Promise<Answer>((resolve) => reads.push(resolve));
+      if (answer === 'a fault') return refuse(500, 'Something went wrong');
+      if (answer === 'signed out') return refuse(401, 'Token expired');
+      const data = {
+        ...listed,
+        forSale: answer !== 'sold',
+        salePrice: answer === 'sold' ? 0 : answer === 'listed at 3,600' ? 3600 : 3250,
+      };
+      return HttpResponse.json({ success: true, data });
+    })
+  );
+  return reads;
+}
+
+const sell = () => {
+  stable = { ...stable, forSale: false, salePrice: 0 };
+};
+
+/** The page's first read of the horse is still under way when the refusal comes. */
+async function refusedDuringTheFirstRead() {
+  const reads = holdReads();
+  open();
+  await waitFor(() => expect(reads).toHaveLength(1));
+  sell();
+  fireEvent.click(screen.getByRole('button', { name: 'Bought elsewhere' }));
+  return { before: 0, reads };
+}
+
+/** The page shows the horse, and is reading it again when the refusal comes. */
+async function refusedDuringAReadAgain() {
+  const reads = holdReads();
+  const client = open();
+  await waitFor(() => expect(reads).toHaveLength(1));
+  reads[0]('as before');
+  const button = await buyButton();
+  act(() => void client.invalidateQueries({ queryKey: ['horses', 99, 'visit'] }));
+  await waitFor(() => expect(reads).toHaveLength(2));
+  sell();
+  fireEvent.click(button);
+  return { before: 1, reads };
+}
+
+describe('a read asked before a refusal, and the one asked after it', () => {
+  const after: [Answer, string | null][] = [
+    ['sold', null],
+    ['listed again', '3,250'],
+    ['listed at 3,600', '3,600'],
+    ['a fault', null],
+  ];
+  const cases = [
+    ['the first read', refusedDuringTheFirstRead],
+    ['a read again', refusedDuringAReadAgain],
+  ].flatMap(([under, begin]) =>
+    after.flatMap(([says, price]) =>
+      ['answers first', 'answers last'].map((order) => [under, order, says, price, begin] as const)
+    )
+  );
+
+  it.each(cases)(
+    '%s, under way, %s; the newer one says %s',
+    async (_under, order, says, price, begin) => {
+      const { before, reads } = await (begin as typeof refusedDuringTheFirstRead)();
+      await waitFor(() => expect(reads).toHaveLength(before + 2));
+      const older = () => reads[before]('as before');
+      const newer = () => reads[before + 1](says as Answer);
+
+      if (order === 'answers first') {
+        older();
+        await sends();
+        expect(anyBuy()).not.toBeInTheDocument();
+        newer();
+      } else {
+        newer();
+        await sends();
+        older();
+      }
+      await sends();
+
+      if (price) {
+        expect(await buyButton(price as string)).toBeEnabled();
+        expect(screen.queryByText(words.notForSale)).not.toBeInTheDocument();
+      } else {
+        expect(anyBuy()).not.toBeInTheDocument();
+      }
+      expect(sent).toHaveLength(1);
+    }
+  );
+
+  it('a read sent again after a renewed sign-in does not count either', async () => {
+    server.use(
+      http.post('*/api/v1/auth/refresh-token', () => HttpResponse.json({ success: true, data: {} }))
+    );
+    const { reads } = await refusedDuringTheFirstRead();
+    await waitFor(() => expect(reads).toHaveLength(2));
+    reads[1]('sold');
+    await screen.findByText(words.notForSale);
+    reads[0]('signed out');
+    await waitFor(() => expect(reads).toHaveLength(3));
+    reads[2]('as before');
+    await sends();
+    expect(screen.getByRole('alert')).toHaveTextContent(words.notForSale);
+    expect(anyBuy()).not.toBeInTheDocument();
   });
 });
