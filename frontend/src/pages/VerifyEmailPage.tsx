@@ -53,19 +53,21 @@ const VerifyEmailPage: React.FC = () => {
   const [state, setState] = useState<VerificationState>('idle');
   const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
 
+  // Only a page without a link is answered by the signed-in player's profile: a link may be
+  // another player's, so the server alone answers for it (Equoria-gjkrh).
   useEffect(() => {
-    if (isAuthLoading) return;
+    if (token || isAuthLoading) return;
     if (isEmailVerified) {
       setState('already-verified');
       setVerifiedEmail(confirmedEmail);
-    } else if (!token && state === 'already-verified' && confirmed === false) {
+    } else if (state === 'already-verified' && confirmed === false) {
       setState('idle');
       setVerifiedEmail(null);
     }
   }, [isAuthLoading, isEmailVerified, confirmed, confirmedEmail, token, state]);
 
   useEffect(() => {
-    if (!token || state !== 'idle' || isEmailVerified) return;
+    if (!token || state !== 'idle') return;
     // One send per link (Equoria-gjkrh): React's development double run clears the first
     // timer before it fires. The answer then reaches the component that stayed.
     const send = setTimeout(() => {
@@ -87,7 +89,7 @@ const VerifyEmailPage: React.FC = () => {
       });
     }, 0);
     return () => clearTimeout(send);
-  }, [token, state, isEmailVerified, verifyEmail]);
+  }, [token, state, verifyEmail]);
 
   const handleResend = () => {
     resetResend();
@@ -96,9 +98,10 @@ const VerifyEmailPage: React.FC = () => {
 
   // Equoria-voasj: play opens once the profile says the email is confirmed, so
   // wait for the fresh profile before leaving, or the email gate sends her back.
-  // Equoria-gjkrh: the profile is asked only while it does not yet say so.
+  // Equoria-gjkrh: it is asked only while the one at hand would hold her back: here, or in
+  // the wizard and tour, which she may have finished in another tab since.
   const enterGame = async () => {
-    if (!isEmailVerified) {
+    if (!isEmailVerified || user?.completedOnboarding === false) {
       // The read started as the link was confirmed may still be on its way: join it.
       if (state === 'success') {
         await queryClient.refetchQueries({ queryKey: ['profile'] }, { cancelRefetch: false });
@@ -215,6 +218,10 @@ const VerifyEmailPage: React.FC = () => {
               <Loader2 className="auth-small-icon animate-spin" aria-hidden="true" />
               Checking your account…
             </p>
+          ) : isEmailVerified ? (
+            <Button type="button" className="auth-button" onClick={enterGame}>
+              Continue to Home
+            </Button>
           ) : isAuthenticated ? (
             <div className="auth-actions auth-actions--spaced">
               <p className="auth-note">Would you like us to send a new verification email?</p>
