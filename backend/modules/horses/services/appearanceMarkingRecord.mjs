@@ -73,14 +73,15 @@ import {
   drawConditionedOrdinaryWhite,
   drawFoundationOrdinaryWhite,
   drawInheritedOrdinaryWhite,
+  drawPatternEffects,
   isLatentOrdinaryWhiteValue,
   ordinaryWhiteModelVersion,
   ordinaryWhitePatternFacts,
-  ordinaryWhitePatternShifts,
   ordinaryWhitePriorMeans,
   parentAverageOrdinaryWhite,
   realizedOrdinaryWhiteLiabilities,
   saveWhiteLeftOutOfFit,
+  sumPatternEffects,
 } from './appearanceMarkingModel.mjs';
 import { mendelianSamplingScale } from './appearancePigmentModel.mjs';
 import { splashMarkingStrength } from './splashMarkingStrength.mjs';
@@ -214,12 +215,13 @@ function realize({
   const attempts = words === null ? 1 : maxSeedAttempts;
   for (let attempt = 0; attempt < attempts; attempt++) {
     const seed = nextSeed();
-    const wholeShifts = ordinaryWhitePatternShifts({ seed, ...genes });
+    const effects = drawPatternEffects({ seed, ...genes });
+    const wholeShifts = sumPatternEffects(effects);
     if (words === null) {
       const values = { ...prior.freeDraw(), patternShifts: wholeShifts };
       return finish(seed, values, values, provenance);
     }
-    const patternShifts = ordinaryWhitePatternShifts({ seed, ...genes, leftOut: leftOutOfFit });
+    const patternShifts = sumPatternEffects(effects, leftOutOfFit);
     const intervals = {};
     for (const region of ordinaryWhiteRegions) {
       intervals[region] = liabilityIntervalsForLiveWord({

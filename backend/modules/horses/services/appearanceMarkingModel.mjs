@@ -210,6 +210,16 @@ const byRegion = values =>
   Object.fromEntries(ordinaryWhiteRegions.map((region, i) => [region, round4(values[i])]));
 
 /**
+ * The values of a free draw as they are saved. One past the limit of a saved value is held
+ * at it, so a parent at the limit never has a foal whose record cannot be read
+ * (Equoria-nh9na). Held rather than drawn again: the random numbers used stay the same and
+ * every value inside the limit stays exactly as drawn. The masks are made from the held
+ * values. A fit to words is not held, which could change its words: it is tried again.
+ */
+const freeByRegion = values =>
+  byRegion(values.map(value => Math.min(latentBound, Math.max(-latentBound, value))));
+
+/**
  * The founder mean of each region on the liability scale, and its source:
  * a breed's share of marked faces and its per-leg marking chance where its
  * marking data has them, else the live engine's defaults.
@@ -262,8 +272,8 @@ export function drawFoundationOrdinaryWhite(means, rng) {
   const deviation = correlatedDraw(additiveCholesky, 1, rng);
   const breedingValues = ordinaryWhiteRegions.map((region, i) => means[region] + deviation[i]);
   return {
-    breedingValues: byRegion(breedingValues),
-    residuals: byRegion(correlatedDraw(residualCholesky, 1, rng)),
+    breedingValues: freeByRegion(breedingValues),
+    residuals: freeByRegion(correlatedDraw(residualCholesky, 1, rng)),
   };
 }
 
@@ -281,8 +291,8 @@ export function drawInheritedOrdinaryWhite(sireValues, damValues, rng, relatedne
     (region, i) => (sireValues[region] + damValues[region]) / 2 + sampling[i],
   );
   return {
-    breedingValues: byRegion(breedingValues),
-    residuals: byRegion(correlatedDraw(residualCholesky, 1, rng)),
+    breedingValues: freeByRegion(breedingValues),
+    residuals: freeByRegion(correlatedDraw(residualCholesky, 1, rng)),
   };
 }
 
@@ -438,44 +448,61 @@ export function ordinaryWhitePatternFacts(colorGenotype) {
 }
 
 /**
- * The liability shift of each region from the horse's white-pattern genes:
- * every effect is drawn from the developmental seed whether or not the gene
- * is carried, so the draws never shift with the genotype. The sum of all genes
- * is cut at the limit of a saved value; such a region is white either way.
+ * The white each of the horse's white-pattern genes gives each region: every
+ * effect is drawn from the developmental seed whether or not the gene is
+ * carried, so the draws never shift with the genotype. Draw once for a seed and
+ * add up as often as needed (sumPatternEffects).
  *
- * `splashStrength` multiplies the drawn splash effect (Equoria-nh9na);
- * `leftOut` names covariates that do not count in this sum (their effects are
- * still drawn).
+ * `splashStrength` multiplies the drawn splash effect (Equoria-nh9na).
  *
  * @param {{ seed: string, facts: object, splashStrength?: { face: number, legs: number },
- *   leftOut?: string[], covariates?: object[] }} input
- * @returns {Object<string, number>}
+ *   covariates?: object[] }} input
+ * @returns {Array<{ id: string, byRegion: number[] }>} the genes that count, in region order
  */
-export function ordinaryWhitePatternShifts({
+export function drawPatternEffects({
   seed,
   facts,
   splashStrength = { face: 1, legs: 1 },
-  leftOut = [],
   covariates = ordinaryWhitePatternCovariates,
 }) {
   const rng = seededDevelopmentRandom(seed, 'patternExpressivity');
-  const shifts = Object.fromEntries(ordinaryWhiteRegions.map(region => [region, 0]));
-  for (const covariate of covariates) {
+  const drawn = covariates.map(covariate => {
     const fact = facts?.[covariate.fact];
     const dose = typeof fact === 'number' ? fact : fact === true ? 1 : 0;
-    const counts = covariate.enabledByDefault === true && !leftOut.includes(covariate.id);
-    for (const region of ordinaryWhiteRegions) {
+    const effects = ordinaryWhiteRegions.map(region => {
       const part = region === 'face' ? 'face' : 'legs';
-      const effect = covariate[part];
+      const { meanShift, sd } = covariate[part];
       const strength = covariate.id === 'splashWhite' ? splashStrength[part] : 1;
-      const z = standardNormalDraw(rng);
-      if (counts && dose > 0) {
-        shifts[region] += dose * strength * Math.max(0, effect.meanShift + effect.sd * z);
-      }
-    }
-  }
-  return byRegion(ordinaryWhiteRegions.map(region => Math.min(latentBound, shifts[region])));
+      return dose * strength * Math.max(0, meanShift + sd * standardNormalDraw(rng));
+    });
+    return { id: covariate.id, counts: covariate.enabledByDefault === true && dose > 0, effects };
+  });
+  return drawn.filter(({ counts }) => counts).map(({ id, effects }) => ({ id, byRegion: effects }));
 }
+
+/**
+ * The liability shift of each region: the drawn effects added up, without the
+ * genes named in `leftOut`. The sum is cut at the limit of a saved value; such a
+ * region is white either way.
+ *
+ * @param {Array<{ id: string, byRegion: number[] }>} effects - from drawPatternEffects
+ * @param {string[]} [leftOut] - covariate ids
+ * @returns {Object<string, number>}
+ */
+export function sumPatternEffects(effects, leftOut = []) {
+  const counted = effects.filter(({ id }) => !leftOut.includes(id));
+  return byRegion(
+    ordinaryWhiteRegions.map((_, i) =>
+      Math.min(
+        latentBound,
+        counted.reduce((sum, effect) => sum + effect.byRegion[i], 0),
+      ),
+    ),
+  );
+}
+
+/** The shifts of every white-pattern gene the horse carries (input: see drawPatternEffects). */
+export const ordinaryWhitePatternShifts = input => sumPatternEffects(drawPatternEffects(input));
 
 /**
  * What a horse fitted to its marks saves when some of its white genes were left
