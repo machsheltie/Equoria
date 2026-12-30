@@ -33,7 +33,7 @@ export function hasActiveFocused(epigeneticModifiers) {
 
 /**
  * Every stat raise a session in this discipline may give: the session picks one of these,
- * and the training sheet shows the highest they can reach (Equoria-dcpyc.10).
+ * and the training sheet shows the lowest and highest they can reach (Equoria-dcpyc.10).
  *
  * @param {unknown} epigeneticModifiers
  * @param {string} discipline - the canonical discipline name

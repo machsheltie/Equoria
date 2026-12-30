@@ -239,10 +239,10 @@ function showRows(shows, figuresIn, now) {
 /**
  * One horse's training sheet, or null when this player owns no such horse.
  *
- * `gain`, and every figure after a session, is null unless the horse can train now. A session
- * never gives less than `standingAfter`. A revealed Focused also raises one stat of the
- * discipline, drawn at the press, so `standingAfterHighest` is the most it can give; the two
- * are equal without that trait.
+ * `gain`, and every figure after a session, is null unless the horse can train now. A revealed
+ * Focused also raises one stat of the discipline, drawn at the press: `standingAfter` is the
+ * lowest a session can then give and `standingAfterHighest` the highest. The two are equal
+ * without that trait.
  *
  * @param {string} userId - the signed-in player
  * @param {number} horseId
@@ -293,13 +293,14 @@ export async function getTrainingSheet(userId, horseId, now = new Date(), client
       ...horse,
       disciplineScores: { ...scores, [name]: (Number(scores[name]) || 0) + gain },
     };
-    const standingAfter = disciplineStandingScore(trained, name);
-    const standingAfterHighest = Math.max(
-      standingAfter,
-      ...focusedStatGainOutcomes(horse.epigeneticModifiers, name).map(({ stat, amount }) =>
+    const focused = focusedStatGainOutcomes(horse.epigeneticModifiers, name).map(
+      ({ stat, amount }) =>
         disciplineStandingScore({ ...trained, [stat]: trained[stat] + amount }, name),
-      ),
     );
+    // A Focused session always raises one of those stats, so without the raise is no outcome.
+    const reachable = focused.length ? focused : [disciplineStandingScore(trained, name)];
+    const standingAfter = Math.min(...reachable);
+    const standingAfterHighest = Math.max(...reachable);
     return {
       ...current,
       standingAfter,
