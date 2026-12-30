@@ -8,8 +8,8 @@ interface Ranked {
   rank: number;
 }
 
-export const turnReply = (
-  rows: Ranked[],
+export const turnReply = <Row extends Ranked>(
+  rows: Row[],
   { from = 4, ...more }: { from?: number; [key: string]: unknown } = {}
 ) => ({
   success: true,
