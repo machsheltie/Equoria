@@ -279,18 +279,22 @@ describe('buying', () => {
     expect(sent[1].body).toEqual({ price: 3600, color: 'Red Chestnut' });
   });
 
-  it('buys nothing by a press that began before the new price was shown', async () => {
-    const sent = answerBuying(serverSays.priceIs3600);
-    await openRing([beauty]);
-    const button = buyButton();
-    fireEvent.click(button);
-    fireEvent.pointerDown(button);
-    await waitFor(() => expect(button).toHaveTextContent('Buy for 3,600 EQ'));
-    await lookFirst();
-    fireEvent.click(button, { detail: 1 });
-    await act(() => delay(60));
-    expect(sent).toHaveLength(1);
-  });
+  // Safari on a Mac can leave the pointerdown out after a list was used.
+  it.each(['pointerDown', 'mouseDown'] as const)(
+    'buys nothing by a press that began before the new price was shown: %s',
+    async (began) => {
+      const sent = answerBuying(serverSays.priceIs3600);
+      await openRing([beauty]);
+      const button = buyButton();
+      fireEvent.click(button);
+      fireEvent[began](button);
+      await waitFor(() => expect(button).toHaveTextContent('Buy for 3,600 EQ'));
+      await lookFirst();
+      fireEvent.click(button, { detail: 1 });
+      await act(() => delay(60));
+      expect(sent).toHaveLength(1);
+    }
+  );
 
   it.each([
     ['sold before the press', serverSays.sold],

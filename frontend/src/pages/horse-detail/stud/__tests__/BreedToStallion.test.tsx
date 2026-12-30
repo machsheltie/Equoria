@@ -672,6 +672,41 @@ describe('BreedToStallion', () => {
     }
   );
 
+  /**
+   * Safari 27.2 on a Mac, seen on 2026-12-29: its menu can swallow the end of a press, and the
+   * next press on the list then comes as a mousedown alone, without a pointerdown.
+   */
+  const openOnMac = (list: HTMLSelectElement) => {
+    fireEvent.mouseDown(list);
+    act(() => list.focus());
+  };
+
+  it('aqxv4.6: the only mare is sent again when Safari on a Mac opens the list by mousedown alone', async () => {
+    const sent = answerStud({ status: 400 });
+    const { list, pick } = await openMares();
+    pick('11');
+    await screen.findByRole('alert');
+    await waitFor(() => expect(list).toHaveValue('11'));
+    await waitFor(() => expect(list).toBeEnabled());
+    openOnMac(list);
+    expect(list).toHaveValue('');
+    pick('11', true);
+    await screen.findByText(/Wren is in foal to Moonrise Sonata/);
+    expect(sent).toHaveLength(2);
+  });
+
+  it('aqxv4.6: a list opened by mousedown alone agrees to the terms shown then', async () => {
+    const sent = answerStud();
+    const { list, pick, termsBecome } = await openMares();
+    fireEvent.pointerDown(list);
+    act(() => list.focus());
+    termsBecome({ fee: 700 });
+    openOnMac(list);
+    pick('11', true);
+    await screen.findByText(/Open Wren/);
+    expect(sent).toEqual([{ path: 'bookings', body: { damId: 11, expectedStudFee: 700 } }]);
+  });
+
   const termsNow = {
     'a new fee': {
       now: { fee: 700 },
