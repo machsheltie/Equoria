@@ -155,9 +155,11 @@ describe.each(Object.keys(kinds))('an unpaid %s, and time given back that is cor
     await life.expectLeavesOnSunday(5, 5);
   }, 90_000);
 
-  // A time-back moves every unpaid mark in the game, so the Owner's summary counts them all: the
-  // cases before this one leave some behind.
-  it('undoing a time-back that left their mark alone puts nothing back on them', async () => {
+  // A time-back moves every unpaid mark in the game, so the Owner's summary counts them all: here one
+  // neighbour's, whose mark was never put back.
+  it('undoing a time-back that left their mark alone puts back only the marks it moved', async () => {
+    const neighbour = await lifeOf(name);
+    await neighbour.settle(sunday(1));
     const { life } = await firstGivenBack();
     await hiredBack(life, time(1, 4, 9));
     const second = await life.act(time(2, 5, 13), secondOutage);
@@ -165,17 +167,14 @@ describe.each(Object.keys(kinds))('an unpaid %s, and time given back that is cor
       where: { timeBackId: second, tableName: `${name}s`, field: 'feeUnpaidSince' },
       select: { rowId: true },
     });
-    const moved = changes.map(({ rowId }) => Number(rowId));
-    const ours = { id: { in: moved }, [name === 'groom' ? 'name' : 'firstName']: { startsWith: prefix } };
-    expect(moved).not.toContain(life.staff.id);
-    expect(await prisma[name].count({ where: ours })).toBe(moved.length);
-    const before = await life.kind.row(life.staff);
+    expect(changes).toEqual([{ rowId: String(neighbour.staff.id) }]);
+    expect([await markOf(life), await markOf(neighbour)]).toEqual([dayStart(0), dayStart(3)]);
     await life.act(time(2, 5, 15), () => undo(second));
 
-    expect(await life.kind.row(life.staff)).toEqual(before);
+    expect([await markOf(life), await markOf(neighbour)]).toEqual([dayStart(0), dayStart(2)]);
     const { reverseSummary } = await prisma.timeBack.findUnique({ where: { id: second } });
     const key = `${name === 'groom' ? 'Groom' : 'Rider'}.feeUnpaidSince`;
-    expect([reverseSummary.restored[key], reverseSummary.skipped[key]]).toEqual([moved.length, 0]);
+    expect([reverseSummary.restored[key], reverseSummary.skipped[key]]).toEqual([1, 0]);
   }, 90_000);
 });
 
