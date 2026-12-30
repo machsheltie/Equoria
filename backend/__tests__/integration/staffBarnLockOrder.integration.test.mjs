@@ -20,6 +20,7 @@ import { createEntryStaffLeaveFixtures, groomRow, riderRow } from '../helpers/en
 import { createCleanupTracker } from '../helpers/failLoudCleanup.mjs';
 import { appPoolSessionPids, horseRowLock } from '../helpers/rowLockBarrier.mjs';
 import { giveStaffGrowthProfile } from '../helpers/staffGrowthFixture.mjs';
+import { storeRowAfter } from '../helpers/storeRowAfter.mjs';
 
 const prefix = 'TestFixture-83sgo';
 const uid = () => randomBytes(4).toString('hex');
@@ -173,7 +174,7 @@ describe('a barn and the staff of its horses', () => {
       });
       const [lower, higher] = [c.horse, second].sort((a, b) => a.id - b.id);
       const barn = await putInBarn(c, lower, higher);
-      await storeAfter(lower, higher);
+      await storeRowAfter(prisma, lower.id, higher.id);
 
       const race = await inStoredOrder(async () => {
         // What the case stands on: asked for no order, the barn's horses come higher one first.
@@ -253,20 +254,6 @@ async function setIndexUse(value) {
   await Promise.all(
     Array.from({ length: size }, () => prisma.$transaction(setOne, { maxWait: 10_000, timeout: 20_000 })),
   );
-}
-
-/** Rewrites `horse` until its row is stored after `other`'s. */
-async function storeAfter(horse, other) {
-  for (let tries = 0; tries < 50; tries += 1) {
-    const [{ after }] = await prisma.$queryRaw`
-      SELECT a."ctid" > b."ctid" AS "after" FROM "horses" a, "horses" b
-      WHERE a."id" = ${horse.id} AND b."id" = ${other.id}`;
-    if (after) {
-      return;
-    }
-    await prisma.horse.update({ where: { id: horse.id }, data: { updatedAt: new Date() } });
-  }
-  throw new Error('The lower horse could not be stored after the higher one');
 }
 
 describe('hiring a trainer onto a horse', () => {

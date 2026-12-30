@@ -43,6 +43,7 @@ import {
   openRowLockBarrier,
   waitForBlockedSessions,
 } from '../../../__tests__/helpers/rowLockBarrier.mjs';
+import { storeRowAfter } from '../../../__tests__/helpers/storeRowAfter.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { setJobHold } from '../services/jobHoldService.mjs';
 import { checkFreshCode, requestFreshCode } from '../services/staffFreshCodeService.mjs';
@@ -185,20 +186,6 @@ const everyHorseClock = {
   studFee: true,
 };
 
-/** Rewrites the lower horse until its row is stored after the higher one's. */
-async function storeLowerLast({ lower, higher }) {
-  for (let tries = 0; tries < 50; tries += 1) {
-    const [{ after }] = await prisma.$queryRaw`
-      SELECT a."ctid" > b."ctid" AS "after" FROM "horses" a, "horses" b
-      WHERE a."id" = ${lower} AND b."id" = ${higher}`;
-    if (after) {
-      return;
-    }
-    await prisma.horse.update({ where: { id: lower }, data: { updatedAt: new Date() } });
-  }
-  throw new Error('The lower horse could not be stored after the higher one');
-}
-
 /** Both horses' clock and barn. */
 async function horsesNow({ lower, higher }) {
   const read = id =>
@@ -233,7 +220,7 @@ describe('the Owner’s time-back while a player deletes a barn of two horses', 
     async () => {
       const two = await barnOfTwo();
       const proof = await ownerProof('timeBackApply');
-      await storeLowerLast(two);
+      await storeRowAfter(prisma, two.lower, two.higher);
 
       const race = await overlap(
         horseRowLock(two.lower),
@@ -265,7 +252,7 @@ describe('the Owner’s time-back while a player deletes a barn of two horses', 
         [two.lower, 'lastShod'],
       ]);
       const proof = await ownerProof('timeBackUndo');
-      await storeLowerLast(two);
+      await storeRowAfter(prisma, two.lower, two.higher);
 
       const race = await overlap(
         horseRowLock(two.lower),
