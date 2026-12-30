@@ -325,6 +325,44 @@ describe("one horse's training sheet", () => {
     ]);
   });
 
+  it('promises one figure when every Focused outcome adds the same point', async () => {
+    const player = await makePlayer();
+    const stats = disciplineStats.Dressage;
+    const horses = [];
+    for (const slot of stats.keys()) {
+      horses.push(
+        await makeReadyHorse(player, `Certain ${slot}`, {
+          // One point of the lightest stat leaves the weighted stats at 22.2.
+          obedience: 23,
+          disciplineScores: { Dressage: 122 },
+          epigeneticModifiers: { positive: ['focused'], negative: [], hidden: [] },
+        }),
+      );
+    }
+    await makeShow(player, horses, { levelMin: 3, levelMax: 3 });
+
+    const reached = [];
+    for (const [slot, horse] of horses.entries()) {
+      expect((await player.sheet(horse.id)).shows).toMatchObject([
+        {
+          standing: 144,
+          standingAfter: 150,
+          levelAfter: 4,
+          standingAfterHighest: 150,
+          levelAfterHighest: 4,
+          staysInLevel: true,
+        },
+      ]);
+      const result = await trainHorse(horse.id, 'Dressage', {
+        rng: () => (slot + 0.5) / stats.length,
+      });
+      expect(result.focusedStatGain.stat).toBe(stats[slot]);
+      const [row] = (await player.sheet(horse.id)).shows;
+      reached.push([row.standing, row.level]);
+    }
+    expect(reached).toEqual(stats.map(() => [150, 4]));
+  });
+
   it.each(['hidden', 'dormant'])('shows no trace of a %s Focused trait', async list => {
     const player = await makePlayer();
     const make = modifiers =>
