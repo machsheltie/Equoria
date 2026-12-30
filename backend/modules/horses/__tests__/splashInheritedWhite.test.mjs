@@ -10,6 +10,8 @@
 
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { foalBirthMarkings } from '../services/birthMarkings.mjs';
+import { developOrdinaryWhiteMasks, newDevelopmentSeed } from '../services/appearanceMarkingGeometry.mjs';
+import { realizedOrdinaryWhiteLiabilities } from '../services/appearanceMarkingModel.mjs';
 import {
   buildInheritedOrdinaryWhite,
   developmentBlockProblems,
@@ -168,10 +170,23 @@ const parentShowing = (seed, marks) => ({
 const plainParent = parentShowing(9001, plainMarks);
 const whiteParent = parentShowing(9002, whiteMarks);
 
-/** One newborn; its hidden random source breaks on that one draw only (0: never). */
-function newborn({ seed, colorGenotype, sire = plainParent, dam = whiteParent, brokenDraw = 0 }) {
+/** A newborn's hidden random source; it breaks on that one draw only (0: never). */
+function hiddenSource(seed, brokenDraw = 0) {
   const source = seededRng(seed + 5000);
-  let draws = 0;
+  const hidden = { draws: 0 };
+  hidden.rng = () => {
+    hidden.draws += 1;
+    if (hidden.draws === brokenDraw) {
+      throw new Error('the random source broke');
+    }
+    return source();
+  };
+  return hidden;
+}
+
+/** One newborn, and how many hidden random numbers it used. */
+function newborn({ seed, colorGenotype, sire = plainParent, dam = whiteParent, brokenDraw }) {
+  const hidden = hiddenSource(seed, brokenDraw);
   const birth = foalBirthMarkings({
     sire,
     dam,
@@ -181,20 +196,14 @@ function newborn({ seed, colorGenotype, sire = plainParent, dam = whiteParent, b
     colorGenotype,
     sex: 'Filly',
     rng: seededRng(seed),
-    hiddenRng: () => {
-      draws += 1;
-      if (draws === brokenDraw) {
-        throw new Error('the random source broke');
-      }
-      return source();
-    },
+    hiddenRng: hidden.rng,
   });
-  return { birth, draws };
+  return { birth, draws: hidden.draws };
 }
 
 /** The first, free build of that newborn, and a way to build once more after it. */
-function freeBuildOf({ seed, colorGenotype, sire = plainParent, dam = whiteParent }) {
-  const rng = seededRng(seed + 5000);
+function freeBuildOf({ seed, colorGenotype, sire = plainParent, dam = whiteParent, brokenDraw }) {
+  const { rng } = hiddenSource(seed, brokenDraw);
   const buildAgain = options =>
     buildInheritedOrdinaryWhite({
       sireBlock: sire.ordinaryWhite,
@@ -265,10 +274,17 @@ describe('a foal cut back to its breed’s limits keeps the inherited part of it
         continue;
       }
       const { birth } = newborn({ seed, colorGenotype, brokenDraw: whole.draws });
-      const { free } = freeBuildOf({ seed, colorGenotype });
+      const { free, buildAgain } = freeBuildOf({ seed, colorGenotype, brokenDraw: whole.draws });
+      const { breedingValues: keptBreedingValues } = free.ordinaryWhite;
       expect(marksOf(birth.markings)).toEqual(liveMarksOf({ seed, colorGenotype }));
       expect(wordsOf(usable(birth).development)).toEqual(marksOf(birth.markings));
-      expect(birth.ordinaryWhite.breedingValues).toEqual(free.ordinaryWhite.breedingValues);
+      expect(birth.ordinaryWhite.breedingValues).toEqual(keptBreedingValues);
+      // The limited fit breaks on the same draw. The live marks were rolled without its splash,
+      // so the next fit leaves that white out and takes it off the own part.
+      const limited = buildAgain({ liveMarkings: whole.birth.markings, keptBreedingValues, leftOutOfFit: [] });
+      expect(limited.ordinaryWhite.status).toBe('quarantined');
+      const { markings, ...white } = birth;
+      expect(white).toEqual(buildAgain({ liveMarkings: markings, keptBreedingValues, leftOutOfFit: ['splashWhite'] }));
       fellBack += 1;
     }
     expect(fellBack).toBeGreaterThanOrEqual(20);
@@ -321,6 +337,85 @@ describe('the whole record can be saved and read, whatever the genes', () => {
     const built = usable(builders.storeHorse({ seed, colorGenotype: strongest }));
     expectReadable(storeRecord(seed, built), wordsOf(built.development));
     expect(built.ordinaryWhite.patternShifts[region]).toBe(12);
+  });
+
+  // Without the limit check on a fit, each of these would save an own part below -12.
+  it.each([830, 1018, 1265, 2247])('a limited fit past the limit (seed %i) is tried again', seed => {
+    const { birth } = newborn({ seed, colorGenotype: strongest, sire: whiteParent });
+    expect(wasCut(birth)).toBe(true);
+    const { markings, ...white } = birth;
+    expectReadable(foalRecord(seed, white), marksOf(markings));
+  });
+
+  describe('parents at the very limit of what can be read', () => {
+    const everyRegion = value => Object.fromEntries(regions.map(region => [region, value]));
+    const parentAt = value => ({ ...plainParent.ordinaryWhite, breedingValues: everyRegion(value) });
+    const expectSaved = (seed, built) => expectReadable(foalRecord(seed, usable(built)), wordsOf(built.development));
+    /** A free draw's masks are the ones its saved values give. */
+    const expectMasksOfSavedValues = ({ ordinaryWhite, development: { seed, ordinaryWhiteMasks } }) =>
+      expect(ordinaryWhiteMasks).toEqual(
+        developOrdinaryWhiteMasks({ seed, liabilities: realizedOrdinaryWhiteLiabilities(ordinaryWhite) }),
+      );
+
+    it.each([
+      [-12, 0.25],
+      [12, 0.75],
+    ])('two parents at %i: a foal drawn past it is held at it', (limit, firstDraw) => {
+      const forSeed = hiddenSource(1);
+      newDevelopmentSeed(forSeed.rng);
+      const hidden = hiddenSource(1);
+      // Ordinary numbers, but for the first one after the developmental seed: the face's.
+      const rng = () => {
+        const ordinary = hidden.rng();
+        return hidden.draws === forSeed.draws + 1 ? firstDraw : ordinary;
+      };
+      const parents = [parentAt(limit), parentAt(limit)];
+      const built = builders.foal({ colorGenotype: {}, parents, rng });
+      expect(built.ordinaryWhite.breedingValues.face).toBe(limit);
+      expectSaved(1, built);
+      expectMasksOfSavedValues(built);
+    });
+
+    it.each(['foal', 'lateFoal'])('%s: every value stays readable, free and fitted', builder => {
+      for (const limit of [-12, 12]) {
+        const parents = [parentAt(limit), parentAt(limit)];
+        let held = 0;
+        for (const seed of listedSeeds(100)) {
+          for (const colorGenotype of [{}, strongest]) {
+            const free = builders[builder]({ seed, colorGenotype, parents });
+            expectSaved(seed, free);
+            expectMasksOfSavedValues(free);
+            held += Object.values(free.ordinaryWhite.breedingValues).filter(value => value === limit).length;
+          }
+        }
+        expect(held).toBeGreaterThan(100);
+        for (const seed of listedSeeds(8)) {
+          for (const marks of [plainMarks, whiteMarks]) {
+            const fitted = builders[builder]({ seed, colorGenotype: strongest, marks, parents });
+            expectSaved(seed, fitted);
+            expect(wordsOf(fitted.development)).toEqual(marks);
+          }
+        }
+      }
+    });
+
+    it.each(['foal', 'lateFoal'])('%s: eighty generations bred for the most and the least white', builder => {
+      const total = ({ ordinaryWhite }) =>
+        Object.values(ordinaryWhite.breedingValues).reduce((sum, value) => sum + value, 0);
+      for (const way of [1, -1]) {
+        let parents = [plainParent.ordinaryWhite, whiteParent.ordinaryWhite];
+        for (let generation = 0; generation < 80; generation++) {
+          const foals = listedSeeds(12, generation * 12).map(seed =>
+            builders[builder]({ seed, colorGenotype: strongest, parents }),
+          );
+          foals.forEach((foal, i) => expectSaved(i, foal));
+          foals.sort((a, b) => way * (total(b) - total(a)));
+          parents = foals.slice(0, 2).map(({ ordinaryWhite }) => ordinaryWhite);
+        }
+        // The line did reach the limit, so the limit was put to the test.
+        expect(Object.values(parents[0].breedingValues)).toContain(way * 12);
+      }
+    });
   });
 
   describe.each(geneSets)('%s', (_, colorGenotype) => {

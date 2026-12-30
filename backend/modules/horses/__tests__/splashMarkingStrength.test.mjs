@@ -8,7 +8,7 @@
  * evidence. Real code, seeded random sources, no database.
  */
 
-import { describe, it, expect } from '@jest/globals';
+import { describe, it, expect, jest } from '@jest/globals';
 import { createHash } from 'node:crypto';
 import { splashMarkingStrength } from '../services/splashMarkingStrength.mjs';
 import {
@@ -126,6 +126,30 @@ describe('the strength reaches the saved white', () => {
           expect(Math.abs(both[region] - splash[region] - alone[region])).toBeLessThan(0.0002);
         }
       }
+    }
+  });
+
+  // The pattern step draws from a source of its own, opened by hashing its purpose and the
+  // horse's seed. Only watched here: every hash is still the real one.
+  it.each(Object.keys(builders))('%s: the pattern draws are made once for each seed it tries', builder => {
+    const hashed = jest.spyOn(Object.getPrototypeOf(createHash('sha256')), 'update');
+    try {
+      const fits = [plainMarks, whiteMarks];
+      for (const marks of builder === 'oldHorse' ? fits : [undefined, ...fits]) {
+        for (const pair of [undefined, 'SW1/n', 'SW1/SW3']) {
+          for (const seed of listedSeeds(10)) {
+            hashed.mockClear();
+            const { development } = usable(builders[builder]({ seed, colorGenotype: withSplash(pair), marks }));
+            const opened = hashed.mock.calls
+              .map(([text]) => String(text))
+              .filter(text => text.includes(':patternExpressivity:'));
+            expect(opened.at(-1)).toContain(development.seed);
+            expect(new Set(opened).size).toBe(opened.length);
+          }
+        }
+      }
+    } finally {
+      hashed.mockRestore();
     }
   });
 });
