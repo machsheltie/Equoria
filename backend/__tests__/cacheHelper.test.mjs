@@ -5,6 +5,8 @@
 
 import { describe, it, expect, beforeEach } from '@jest/globals';
 import {
+  createCachePool,
+  readCached,
   getCachedQuery,
   invalidateCache,
   invalidateCachePattern,
@@ -33,6 +35,36 @@ describe('Cache Helper', () => {
     resetCacheStatistics();
     // No explicit cleanup of localCache Map since it's private in the module,
     // but we can use different keys for each test.
+  });
+
+  describe('createCachePool()', () => {
+    const keep = (key, value, pool, ttl = 10) => getCachedQuery(key, async () => value, ttl, pool);
+
+    it('drops its own oldest answer when it is full, and none of the shared cache', async () => {
+      const run = randomBytes(8).toString('hex');
+      const pool = createCachePool(2);
+      await keep(`pool:${run}:shared`, 'shared');
+      for (const name of ['a', 'b', 'c']) {
+        await keep(`pool:${run}:${name}`, name, pool);
+      }
+      expect(['a', 'b', 'c'].map(name => readCached(`pool:${run}:${name}`, pool))).toEqual([undefined, 'b', 'c']);
+      expect(readCached(`pool:${run}:shared`)).toBe('shared');
+      // The same key in another pool is another answer.
+      expect(readCached(`pool:${run}:b`)).toBeUndefined();
+    });
+
+    it('is cleared by key and by pattern like the shared cache, and forgets on time', async () => {
+      const run = randomBytes(8).toString('hex');
+      const pool = createCachePool(10);
+      const keys = ['a', 'b', 'c', 'd'].map(name => `pool:${run}:${name}`);
+      await Promise.all(keys.map(key => keep(key, key, pool)));
+      expect(await invalidateCache(keys[0])).toBe(1);
+      expect(await invalidateCacheMultiple([keys[1], keys[0]])).toBe(1);
+      expect(await invalidateCachePattern(`pool:${run}:*`)).toBe(2);
+      expect(keys.map(key => readCached(key, pool))).toEqual(Array(4).fill(undefined));
+      await keep(keys[0], 'gone at once', pool, 0);
+      expect(readCached(keys[0], pool)).toBeUndefined();
+    });
   });
 
   describe('generateCacheKey()', () => {

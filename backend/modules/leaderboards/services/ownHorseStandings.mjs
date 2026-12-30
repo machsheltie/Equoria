@@ -9,7 +9,7 @@
 
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { boards, ofPlayers } from './boardRecords.mjs';
-import { secondaryStatsOf, toPercent } from './boardService.mjs';
+import { percentOf, secondaryStatsOf } from './boardService.mjs';
 
 export const isHorseBoard = name => boards[name]?.kind === 'horse';
 
@@ -69,13 +69,12 @@ export async function loadOwnHorseStandings(boardName, period, horseIds, options
     ORDER BY "own"."rank"`);
 
   return rows.map(row => {
-    const value = Number(row.value);
-    const percent = board.stat === 'winPercentage' ? toPercent(value) : null;
+    const percent = board.stat === 'winPercentage' ? percentOf(row) : null;
     return {
       horseId: row.subjectId,
       horseName: row.horseName,
       rank: row.rank,
-      primaryStat: percent ?? value,
+      primaryStat: percent ?? Number(row.value),
       secondaryStats: secondaryStatsOf(board, period, row, percent),
       ahead:
         row.aheadId === null

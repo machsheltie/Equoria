@@ -27,9 +27,13 @@
  * those players own now) and adds `friendCount`; with no friend there is no entry, not
  * a board of one. The club board has no such view. A friends page is one viewer's own:
  * its cache key, and that of every block of a turn, names the viewer, a digest of the
- * friend list and one of the horses the group owns, both read before the cache on every
- * request, so a removal, a block or a sale counts at once (Equoria-yaagy.2). The list, the
- * horses and whatever is not cached are read in one snapshot.
+ * friend list and one of the group's horses that this board depends on, both read before the
+ * cache on every request, so a removal, a block or a sale counts at once (Equoria-yaagy.2),
+ * and a sale that cannot change the board counts nothing again (Equoria-yaagy.6). The list,
+ * the horses and whatever is not cached are read in one snapshot.
+ *
+ * Players who ask at once for the same uncached places of an Everyone board share one read
+ * (sharedReads).
  */
 
 import { createHash } from 'node:crypto';
@@ -48,7 +52,9 @@ import {
   loadBoard,
   loadYourClubs,
 } from '../services/boardService.mjs';
+import { followsOwners } from '../services/boardRecords.mjs';
 import { blockSize, maxTurn, readTurn } from '../services/boardTurns.mjs';
+import { readTogether } from '../services/sharedReads.mjs';
 
 export const cacheTtl = 300; // 5 minutes, the leaderboard convention
 const boardScopes = ['everyone', 'friends'];
@@ -114,15 +120,17 @@ export async function boardHandler(req, res) {
   const boardKey = `leaderboard:board:${choice.key}`;
   try {
     const { page, limit, skip } = parsePaginationParams(req, { defaultLimit: 50, maxLimit: 100 });
-    /** A source of places skip + 1 to skip + limit of one view of the board, cached. */
-    const cached =
-      (viewKey, group = {}) =>
-      (limit, skip) =>
-        getCachedQuery(
-          `${boardKey}:${limit}:${skip}${viewKey}`,
-          () => loadBoard(board, period, { take: limit, skip }, { discipline, ...group }),
-          cacheTtl,
-        );
+    const load = (limit, skip, options) =>
+      loadBoard(board, period, { take: limit, skip }, { discipline, ...options });
+    /** Places skip + 1 to skip + limit of the whole board, cached. */
+    const ofEveryone = (limit, skip) => {
+      const key = `${boardKey}:${limit}:${skip}`;
+      return getCachedQuery(
+        key,
+        () => readTogether(key, tx => load(limit, skip, { tx })),
+        cacheTtl,
+      );
+    };
     /** The turn or the page asked for, from such a source. */
     const askedFrom = readPlaces =>
       byPlace
@@ -135,13 +143,22 @@ export async function boardHandler(req, res) {
           return { friendIds, ranked: await askedFrom(async () => ({ entries: [], total: 0 })) };
         }
         const playerIds = [req.user.id, ...friendIds];
-        const horses = await digestOfGroupHorses(tx, playerIds, { withOwners: true });
+        const horses = await digestOfGroupHorses(tx, playerIds, {
+          withOwners: true,
+          withoutEntrant: !followsOwners(board, period),
+        });
         const viewKey = `:friends:${req.user.id}:${digestOf(friendIds)}:${horses}`;
-        return { friendIds, ranked: await askedFrom(cached(viewKey, { playerIds, tx })) };
+        const ofFriends = (limit, skip) =>
+          getCachedQuery(
+            `${boardKey}:${limit}:${skip}${viewKey}`,
+            () => load(limit, skip, { playerIds, tx }),
+            cacheTtl,
+          );
+        return { friendIds, ranked: await askedFrom(ofFriends) };
       });
     const { friendIds, ranked } = friendsOnly
       ? await askedOfFriends()
-      : { friendIds: null, ranked: await askedFrom(cached('')) };
+      : { friendIds: null, ranked: await askedFrom(ofEveryone) };
 
     const yourClubs = isClubBoard(board) ? await loadYourClubs(req.user.id, period) : null;
     const yourClubIds = new Set(yourClubs?.map(club => club.clubId));

@@ -23,9 +23,25 @@
 
 import logger from './logger.mjs';
 
-// In-memory cache (per process)
-const localCache = new Map();
-const localCacheMaxItems = 1000;
+// In-memory cache (per process). A pool drops its oldest answer when it is full, so answers of
+// one kind that come in great numbers get a pool of their own (createCachePool).
+const sharedPool = { items: new Map(), maxItems: 1000 };
+const pools = [sharedPool];
+
+/**
+ * A cache of its own size, for getCachedQuery and readCached. Clearing by key or pattern
+ * reaches every pool.
+ *
+ * @param {number} maxItems
+ */
+export function createCachePool(maxItems) {
+  const pool = { items: new Map(), maxItems };
+  pools.push(pool);
+  return pool;
+}
+
+/** Removes a key from every pool; how many held it. */
+const removeEverywhere = key => pools.filter(({ items }) => items.delete(key)).length;
 
 // Cache statistics
 export const cacheStats = {
@@ -52,28 +68,41 @@ export function generateCacheKey(...components) {
 }
 
 /**
+ * The answer kept under a key, or undefined when there is none or it has expired.
+ *
+ * @param {string} cacheKey
+ * @param {object} [pool] - from createCachePool; the shared cache when not given
+ */
+export function readCached(cacheKey, pool = sharedPool) {
+  const item = pool.items.get(cacheKey);
+  if (!item) {
+    cacheStats.localMisses++;
+    return undefined;
+  }
+  if (item.expires <= Date.now()) {
+    pool.items.delete(cacheKey);
+    return undefined;
+  }
+  cacheStats.localHits++;
+  cacheStats.lastUpdate = new Date();
+  logger.debug(`[cacheHelper] Local Cache HIT: ${cacheKey}`);
+  return item.data;
+}
+
+/**
  * Get cached query result or execute query and cache it
  * Results are held in the in-memory cache until their TTL expires
  *
  * @param {string} cacheKey - Cache key
  * @param {Function} queryFn - Async function that executes the query
  * @param {number} ttl - Time to live in seconds (default: 60)
+ * @param {object} [pool] - from createCachePool; the shared cache when not given
  * @returns {Promise<any>} Query result (from cache or fresh)
  */
-export async function getCachedQuery(cacheKey, queryFn, ttl = 60) {
-  const localItem = localCache.get(cacheKey);
-  if (localItem) {
-    const now = Date.now();
-    if (localItem.expires > now) {
-      cacheStats.localHits++;
-      cacheStats.lastUpdate = new Date();
-      logger.debug(`[cacheHelper] Local Cache HIT: ${cacheKey}`);
-      return localItem.data;
-    } else {
-      localCache.delete(cacheKey); // Expired
-    }
-  } else {
-    cacheStats.localMisses++;
+export async function getCachedQuery(cacheKey, queryFn, ttl = 60, pool = sharedPool) {
+  const kept = readCached(cacheKey, pool);
+  if (kept !== undefined) {
+    return kept;
   }
 
   const result = await queryFn();
@@ -81,13 +110,13 @@ export async function getCachedQuery(cacheKey, queryFn, ttl = 60) {
   // Cache the result
   if (result !== undefined && result !== null) {
     // Enforce size limit
-    if (localCache.size >= localCacheMaxItems) {
+    if (pool.items.size >= pool.maxItems) {
       // Simple eviction: delete first item (FIFO-ish since Maps preserve insertion order)
-      const firstKey = localCache.keys().next().value;
-      localCache.delete(firstKey);
+      const firstKey = pool.items.keys().next().value;
+      pool.items.delete(firstKey);
     }
 
-    localCache.set(cacheKey, {
+    pool.items.set(cacheKey, {
       data: result,
       expires: Date.now() + ttl * 1000,
     });
@@ -102,12 +131,7 @@ export async function getCachedQuery(cacheKey, queryFn, ttl = 60) {
  * @returns {Promise<number>} Number of keys deleted
  */
 export async function invalidateCache(cacheKey) {
-  let deletedCount = 0;
-
-  // Invalidate local
-  if (localCache.delete(cacheKey)) {
-    deletedCount++;
-  }
+  const deletedCount = removeEverywhere(cacheKey);
 
   if (deletedCount > 0) {
     cacheStats.invalidations++;
@@ -128,10 +152,12 @@ export async function invalidateCachePattern(pattern) {
   // Convert pattern 'horses:*' to Regex '^horses:.*'
   const regex = new RegExp(`^${pattern.replace(/\*/g, '.*')}$`);
 
-  for (const key of localCache.keys()) {
-    if (regex.test(key)) {
-      localCache.delete(key);
-      deletedCount++;
+  for (const { items } of pools) {
+    for (const key of items.keys()) {
+      if (regex.test(key)) {
+        items.delete(key);
+        deletedCount++;
+      }
     }
   }
 
@@ -150,9 +176,7 @@ export async function invalidateCachePattern(pattern) {
 export async function invalidateCacheMultiple(cacheKeys) {
   let deleted = 0;
   for (const key of cacheKeys) {
-    if (localCache.delete(key)) {
-      deleted++;
-    }
+    deleted += removeEverywhere(key);
   }
   if (deleted > 0) {
     cacheStats.invalidations += deleted;
@@ -166,7 +190,7 @@ export async function invalidateCacheMultiple(cacheKeys) {
  * @returns {Promise<boolean>} Success status
  */
 export async function clearAllCache() {
-  localCache.clear();
+  pools.forEach(({ items }) => items.clear());
   cacheStats.invalidations++;
   logger.warn('[cacheHelper] Cleared ALL cache keys');
   return true;

@@ -30,7 +30,8 @@
  * A player or horse board can be narrowed to a group of players (the Friends view,
  * Equoria-korit.3, owner ruling Q-DESK-883): the players themselves, or the horses
  * they own now. Places then count within the group. A cached answer for a group is keyed
- * by the horses the group owns (digestOfGroupHorses), so no sale leaves it standing.
+ * by the horses of the group that the board depends on (digestOfGroupHorses), so no sale
+ * leaves a wrong answer standing.
  */
 
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
@@ -47,18 +48,29 @@ export const inOneSnapshot = (read, client = prisma) => client.$transaction(read
 
 /**
  * A fingerprint of the horses these players own now; `withOwners` also tells which of them
- * owns each, for an answer that names owners (Equoria-yaagy.2).
+ * owns each, for an answer that names owners (Equoria-yaagy.2). `withoutEntrant` takes only
+ * the horses with a result that names no entrant, for an answer no other horse decides
+ * (followsOwners in boardRecords.mjs).
  *
  * It goes in the key of every cached answer about a group of players, so a horse sold, bought
  * or made by any path gives a new key: no path has to remember to clear anything. It reads
  * only these players' horses (index on userId), however many the game holds. Read it in the
  * same snapshot as the answer it keys.
  */
-export async function digestOfGroupHorses(db, playerIds, { withOwners = false } = {}) {
+export async function digestOfGroupHorses(
+  db,
+  playerIds,
+  { withOwners = false, withoutEntrant = false } = {},
+) {
   const horse = withOwners ? Prisma.sql`"id"::text || ':' || "userId"` : Prisma.sql`"id"::text`;
   const [{ digest }] = await db.$queryRaw(Prisma.sql`
     SELECT md5(COALESCE(string_agg(${horse}, ',' ORDER BY "id"), '')) AS "digest"
-    FROM "horses" WHERE "userId" IN (${Prisma.join(playerIds)})`);
+    FROM "horses" WHERE "userId" IN (${Prisma.join(playerIds)})${
+      withoutEntrant
+        ? Prisma.sql` AND "id" IN (
+            SELECT "horseId" FROM "competition_results" WHERE "entrantUserId" IS NULL)`
+        : Prisma.empty
+    }`);
   return digest;
 }
 
@@ -105,11 +117,10 @@ export async function loadPlayerStanding(boardName, userId, db = prisma) {
   if (!row) {
     return null;
   }
-  const value = Number(row.value);
   return {
     rank: row.rank,
     total: row.total,
-    primaryStat: boards[boardName].stat === 'winPercentage' ? toPercent(value) : value,
+    primaryStat: boards[boardName].stat === 'winPercentage' ? percentOf(row) : Number(row.value),
   };
 }
 
@@ -163,8 +174,12 @@ export async function loadYourClubs(userId, period, options = {}) {
     ORDER BY (r."rank" IS NULL), c."id"`);
 }
 
-/** Win percentage to one decimal place, for display only (ranking uses the exact ratio). */
-export const toPercent = ratio => Math.round(ratio * 1000) / 10;
+/**
+ * Win percentage to one decimal place, halves up, for display only: ranking uses the exact
+ * share. Worked in whole numbers, because 201 of 400 as a fraction comes out a hair under
+ * 50.25. It never falls when the share rises, so it cannot contradict a place.
+ */
+export const percentOf = ({ wins, shows }) => Math.floor((wins * 2000 + shows) / (shows * 2)) / 10;
 
 /**
  * Names for a page of subjects: player usernames, horse names with their owners, picture
@@ -279,13 +294,12 @@ export async function loadBoard(boardName, period, { take, skip }, options = {})
 
   const entries = rows.map((row, index) => {
     const subject = people.get(row.subjectId);
-    const value = Number(row.value);
-    const percent = board.stat === 'winPercentage' ? toPercent(value) : null;
+    const percent = board.stat === 'winPercentage' ? percentOf(row) : null;
     const entry = {
       rank: skip + index + 1,
       ownerId: subject?.ownerId ?? null,
       ownerName: subject?.ownerName ?? null,
-      primaryStat: percent ?? value,
+      primaryStat: percent ?? Number(row.value),
       secondaryStats: secondaryStatsOf(board, period, row, percent),
     };
     if (board.kind === 'horse') {
