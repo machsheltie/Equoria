@@ -340,7 +340,7 @@ const rows = {
       fn: 'disciplineGainBreakdown',
     },
     appliedBy: [trainingTx],
-    previewBy: ['backend/modules/training/controllers/trainingController.mjs'],
+    previewBy: ['backend/modules/training/services/nextSessionGain.mjs'],
     tests: ['backend/modules/training/__tests__/eagerLearnerTraining.integration.test.mjs'],
     summary: 'Training: +6 to the discipline instead of +5.',
   }),
