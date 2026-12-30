@@ -148,7 +148,7 @@ describe('InventoryPage — feed catalog failure (Equoria-gejdf)', () => {
 
     await screen.findByTestId('inventory-item-inv-tack-1');
     // Let the failed catalog request settle before asserting absence.
-    await waitFor(() => expect(screen.getByTestId('item-count')).toHaveTextContent('1 items'));
+    await waitFor(() => expect(screen.getByTestId('item-count')).toHaveTextContent(/^1 item$/));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByTestId('feed-details-error')).not.toBeInTheDocument();
   });

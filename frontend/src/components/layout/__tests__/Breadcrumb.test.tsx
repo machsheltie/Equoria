@@ -285,6 +285,24 @@ const sample = (address: string) =>
     .replace(':marketplaceId', 'mkt-trainer-81-a')
     .replace(/:[A-Za-z]+/g, '42');
 
+describe('Breadcrumb on a trainer page reached from a horse (Equoria-ktdmo)', () => {
+  it.each(['/trainers/42?horseId=9', '/trainers/offers/offerAda?horseId=9'])(
+    '%s: the way back to Trainers still keeps the horse',
+    (address) => {
+      server.use(
+        http.get(hiredTrainers, answer([])),
+        http.get(trainerMarket, answer({ trainers: [] }))
+      );
+      renderAt(address);
+      const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
+      expect(within(trail).getByRole('link', { name: 'Trainers' })).toHaveAttribute(
+        'href',
+        '/trainers?horseId=9'
+      );
+    }
+  );
+});
+
 describe('Breadcrumb on every page (Equoria-zwwky)', () => {
   it('has an expected path for each page, so a new page cannot go unnamed', () => {
     expect(listed.filter((address) => !(address in pages))).toEqual([]);
