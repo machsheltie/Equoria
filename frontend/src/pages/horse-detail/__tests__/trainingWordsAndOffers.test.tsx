@@ -298,6 +298,22 @@ describe('A foal under 3 is offered no training or trainer (Q-DESK-864 A, Equori
     expect(screen.getByTestId('where').textContent).not.toContain('tab=conformation');
   });
 
+  // The server refuses a rider under 3 (Equoria-y2ksc).
+  it.each([0, 2])('Quick Actions at age %i offers no Assign Rider', async (age) => {
+    stubReads();
+    const { queryClient } = renderWith(bar(horseWith({ age })));
+    await settled(queryClient);
+    expect(screen.queryByTestId('action-assign-rider')).not.toBeInTheDocument();
+    expect(screen.getByTestId('horse-action-bar')).not.toHaveTextContent('Assign Rider');
+  });
+
+  it.each([3, 20, 21, undefined])('Quick Actions at age %s keeps Assign Rider', async (age) => {
+    stubReads();
+    const { queryClient } = renderWith(bar(horseWith({ age: age as unknown as number })));
+    await settled(queryClient);
+    expect(screen.getByTestId('action-assign-rider')).toBeInTheDocument();
+  });
+
   it.each([0, 2])('at age %i Care Team has no Assign Trainer link', async (age) => {
     stubReads({ trainer: false });
     renderWith(<OverviewTab horse={horseWith({ age })} onAssignRider={() => {}} />);

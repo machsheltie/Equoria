@@ -227,6 +227,35 @@ describe('OverviewTab Care Team (Equoria-a6t0u)', () => {
     );
   });
 
+  // Equoria-bopjj: the server refuses a rider under 3 (Equoria-y2ksc), so neither
+  // the picker's button nor the Riders link is offered to a foal.
+  it.each([0, 2])('offers no Assign Rider at age %i, with or without the picker', async (age) => {
+    for (const onAssignRider of [vi.fn(), undefined]) {
+      staff();
+      const view = renderTab({ ...HORSE, age }, onAssignRider);
+      const riderLine = screen.getByTestId('care-team-rider');
+      expect(await within(riderLine).findByText(/No rider assigned\./)).toBeInTheDocument();
+      expect(within(riderLine).queryByRole('button')).not.toBeInTheDocument();
+      expect(within(riderLine).queryByRole('link')).not.toBeInTheDocument();
+      view.unmount();
+    }
+  });
+
+  it.each([3, 20, undefined])('still offers Assign Rider at age %s', async (age) => {
+    staff();
+    renderTab({ ...HORSE, age: age as unknown as number }, vi.fn());
+    const riderLine = screen.getByTestId('care-team-rider');
+    expect(
+      await within(riderLine).findByRole('button', { name: 'Assign Rider' })
+    ).toBeInTheDocument();
+  });
+
+  it('still names a rider a foal already has', async () => {
+    staff({ riders: [riderAssignment] });
+    renderTab({ ...HORSE, age: 2 });
+    expect(await screen.findByText('TestFixture-Maya Reyes')).toBeInTheDocument();
+  });
+
   it('shows a failed line with Try Again while the other lines still load', async () => {
     let riderCalls = 0;
     staff({ trainers: [trainerAssignment], groom: { id: 3, name: 'TestFixture-Rosa Bell' } });

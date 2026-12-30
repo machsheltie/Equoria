@@ -226,6 +226,21 @@ describe('StallActions: the five buttons and three tags', () => {
     }
   );
 
+  // Equoria-bopjj: the server refuses a rider under 3 (Equoria-y2ksc).
+  it.each([0, 2])('at age %i offers no Assign Rider', async (age) => {
+    await renderActions({ age });
+    expect(screen.queryByTestId('action-assign-rider')).not.toBeInTheDocument();
+    expect(screen.getByTestId('horse-action-bar')).not.toHaveTextContent('Assign Rider');
+    expect(screen.getByTestId('action-shoe-horse')).toBeInTheDocument();
+    expect(screen.getByTestId('action-list-for-sale')).toBeInTheDocument();
+  });
+
+  it.each([3, 20, 21, undefined])('at age %s keeps Assign Rider', async (age) => {
+    const { onAssignRider } = await renderActions({ age: age as unknown as number });
+    press('action-assign-rider');
+    expect(onAssignRider).toHaveBeenCalledOnce();
+  });
+
   it('Feed feeds her, and Delist takes her off the market and reads her again', async () => {
     const calls: string[] = [];
     let answerFeed = () => {};
