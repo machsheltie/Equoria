@@ -6,6 +6,7 @@
  * a board that never asks, asks for the wrong thing or gets an error fails here.
  */
 import { test, expect, type Page } from '@playwright/test';
+import { fillFriendLists } from './fixtures/friends';
 import { fillOwnHorses } from './fixtures/leaderboardPlaces';
 import { createSeededPlayerSession } from './fixtures/seededPlayer';
 
@@ -99,13 +100,20 @@ test('a discipline is asked for by its name', async ({ page }) => {
 test('the winners stand still through the turns of your own horses', async ({ browser }) => {
   const player = await createSeededPlayerSession(browser);
   const remove = await fillOwnHorses(player);
+  // The Friends board: the server keeps an Everyone board for five minutes, so an earlier case
+  // can leave it without these horses. A Friends board is read afresh for a new player.
+  const removeFriend = await fillFriendLists(player.userId, {
+    friends: [`standstill_${player.userId.slice(0, 8)}`],
+  });
   try {
     const page = await player.context.newPage();
     // A computer too narrow for the signs beside the list's title, and a full-size one. Both
     // tall, so the yard has room to spare and the winners rest on whatever the list takes.
     for (const width of [1100, 1440]) {
       await page.setViewportSize({ width, height: 1100 });
-      await page.goto('/leaderboards?category=horse-earnings', { waitUntil: 'domcontentloaded' });
+      await page.goto('/leaderboards?category=horse-earnings&view=friends', {
+        waitUntil: 'domcontentloaded',
+      });
       const own = board(page, 'My horses in the running');
       const winners = page.getByRole('list', { name: 'The first three' });
       // The list has no box of its own, so a winner's place is what gets measured.
@@ -144,6 +152,7 @@ test('the winners stand still through the turns of your own horses', async ({ br
       expect(Math.abs((await top()) - before), `winners moved back at ${width}px`).toBeLessThan(1);
     }
   } finally {
+    await removeFriend();
     await remove();
     await player.context.close();
   }
