@@ -3,7 +3,7 @@
  * (Equoria-y4oni, Equoria-mcazm): each step is done at its own date, and the page read around it.
  *
  * Real DB, the real pay routes, settlement, payday, let go and hire, and the real time-back with the
- * Owner's fresh codes. Only the date is set: the weeks run in May and June 2026. It holds the
+ * Owner's fresh codes. Only the date is set, by the weeks a file plays. It holds the
  * nightly jobs and moves every player's rows, so a file that uses it takes the game-wide lock.
  */
 
@@ -47,16 +47,27 @@ import { applyTimeBack, undoTimeBack } from '../../modules/staff/services/timeBa
 import { atInstant } from './atInstant.mjs';
 import { deleteUsersInLockOrder } from './deleteUsersInLockOrder.mjs';
 
-/** `hour`:`min` Eastern on day `day` (0 = Sunday) of pay week `n`; week 0 begins May 3, 2026. */
-export const dayStart = (n, day = 0) =>
-  startOfGameDayIndex(gameDayIndex(new Date('2026-05-03T12:00:00Z')) + 7 * n + day);
-export const time = (n, day, hour = 0, min = 0) =>
-  new Date(dayStart(n, day).getTime() + (hour * 60 + min) * 60_000);
-export const sunday = n => time(n, 0, 0, 7);
-export const saturday = n => gameDateKey(dayStart(n, 6));
+/**
+ * The weeks a test file plays, numbered from the one that begins on `firstSunday`, 'YYYY-MM-DD'.
+ * `time`: `hour`:`min` Eastern on day `day` (0 = Sunday) of pay week `n`.
+ */
+export function weeksFrom(firstSunday) {
+  const first = gameDayIndex(new Date(`${firstSunday}T12:00:00Z`));
+  const dayStart = (n, day = 0) => startOfGameDayIndex(first + 7 * n + day);
+  const time = (n, day, hour = 0, min = 0) =>
+    new Date(dayStart(n, day).getTime() + (hour * 60 + min) * 60_000);
+  return {
+    dayStart,
+    time,
+    sunday: n => time(n, 0, 0, 7),
+    saturday: n => gameDateKey(dayStart(n, 6)),
+    /** What the database dates by its own clock, which these tests do not move, is later than any week here. */
+    byDatabaseClock: { gt: time(10, 0) },
+  };
+}
 
-/** What the database dates by its own clock, which these tests do not move, is later than any week here. */
-export const byDatabaseClock = { gt: time(20, 0) };
+const mayAndJune = weeksFrom('2026-05-03');
+export const { dayStart, time, sunday, saturday, byDatabaseClock } = mayAndJune;
 
 /**
  * Everything one test file needs. Call it once, at the top of the file: it registers the file's
@@ -64,8 +75,10 @@ export const byDatabaseClock = { gt: time(20, 0) };
  *
  * @param {string} prefix - the file's own, for the names of what it makes
  * @param {string} ownerTag - the same for its Owners
+ * @param {ReturnType<typeof weeksFrom>} [weeks] - the weeks it plays; May and June 2026 if not given
  */
-export function createUnpaidStaffLives(prefix, ownerTag) {
+export function createUnpaidStaffLives(prefix, ownerTag, weeks = mayAndJune) {
+  const { dayStart, time, sunday, saturday, byDatabaseClock } = weeks;
   const { makeUser, createdUserIds } = createUserFactory(ownerTag);
   const groomSide = groomPay.createGroomPayFixtures(prefix);
   const riderSide = riderPay.createRiderPayFixtures(prefix);
@@ -307,5 +320,5 @@ export function createUnpaidStaffLives(prefix, ownerTag) {
     };
   }
 
-  return { groomSide, kinds, lifeOf, giveBack, undo, ownerWithProof, logRun, settledJob };
+  return { weeks, groomSide, kinds, lifeOf, giveBack, undo, ownerWithProof, logRun, settledJob };
 }
