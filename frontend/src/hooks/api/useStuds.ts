@@ -11,7 +11,7 @@
  */
 
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import type { ApiError } from '@/lib/api-client';
+import type { ApiError, MarketplaceSearchHorse } from '@/lib/api-client';
 import {
   studsApi,
   type HorseVisit,
@@ -22,6 +22,7 @@ import {
   type StudRequestQuery,
 } from '@/lib/api/studs';
 import { isConflictError, isRefusal, refreshOnConflict } from '@/lib/http/conflict';
+import { takeDown } from './saleNews';
 
 export const studKeys = {
   visit: (horseId: number) => ['horses', horseId, 'visit'] as const,
@@ -49,11 +50,24 @@ function refreshAfterBreeding(qc: QueryClient) {
   qc.invalidateQueries({ queryKey: ['profile'] });
 }
 
+/** The visit in the catalog's words. */
+const visitSays = (visit: HorseVisit): [number, Partial<MarketplaceSearchHorse>][] => [
+  [
+    visit.id,
+    {
+      color: visit.colorName,
+      sale: visit.forSale && visit.salePrice !== null ? { price: visit.salePrice } : null,
+      stud: visit.stud,
+      isOwnHorse: visit.isOwn,
+    },
+  ],
+];
+
 /** Another player's horse (or any horse) as a visitor sees it. */
 export const useHorseVisit = (horseId: number, enabled = true) =>
   useQuery<HorseVisit, ApiError>({
     queryKey: studKeys.visit(horseId),
-    queryFn: () => studsApi.visit(horseId),
+    queryFn: ({ client }) => takeDown(client, () => studsApi.visit(horseId), visitSays),
     enabled: enabled && Boolean(horseId),
     staleTime: 60 * 1000,
     retry: false,

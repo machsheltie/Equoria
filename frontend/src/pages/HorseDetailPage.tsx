@@ -16,7 +16,7 @@
  *   `pages/**\/*.tsx` to prevent re-bloat.
  */
 
-import React, { lazy, Suspense, useState } from 'react';
+import React, { lazy, Suspense, useMemo, useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router';
 import { useHorseTab } from '@/hooks/useHorseTab';
 import { Button } from '@/components/ui/button';
@@ -60,7 +60,7 @@ import { SkeletonBase } from '@/components/ui/SkeletonCard';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUserRiders } from '@/hooks/api/useRiders';
 import { useDelistHorse } from '@/hooks/api/useMarketplace';
-import { useSaleGone } from '@/hooks/api/useLeftPurchase';
+import { useSaleNow } from '@/hooks/api/useLeftPurchase';
 // Competition history (Story 5-3)
 import ShowResultsTab from './horse-detail/ShowResultsTab';
 import PrestigeSection from './horse-detail/PrestigeSection';
@@ -147,7 +147,7 @@ const HorseDetailPage: React.FC = () => {
   const notOwn = isError && error?.statusCode === 404;
   const visit = useHorseVisit(Number(id), notOwn);
   // Kept here: a purchase can turn the horse into her own, which redraws the whole page.
-  const saleGone = useSaleGone(Number(id), visit);
+  const { sale, gone: saleGone } = useSaleNow(Number(id));
 
   // Sire lookup for the in-foal panel (B6, Equoria-ta4s). useHorse() is
   // disabled when its argument is falsy (`enabled: Boolean(horseId)`), so
@@ -157,7 +157,15 @@ const HorseDetailPage: React.FC = () => {
 
   // Visitor mode only for a horse that is not hers: a visit that says the
   // horse is her own never opens the read-only page (it is an error below).
-  const visitData = notOwn && visit.data && !visit.data.isOwn ? visit.data : null;
+  const visited = notOwn && visit.data && !visit.data.isOwn ? visit.data : null;
+  // Something asked after the visit may know better whether the horse is for sale.
+  const visitData = useMemo(
+    () =>
+      visited && sale !== undefined
+        ? { ...visited, forSale: sale !== null, salePrice: sale?.price ?? null }
+        : visited,
+    [visited, sale]
+  );
 
   // Loading state — detail page skeleton (name, stall, stats)
   if (isLoading || (notOwn && visit.isPending)) {

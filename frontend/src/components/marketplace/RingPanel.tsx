@@ -8,7 +8,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } 
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
-import { watchReadsAskedFromNow } from '@/hooks/api/useHorseShortlist';
+import { noteRefusal, noteRowGiven, useSaleNews } from '@/hooks/api/saleNews';
 import { isBuying } from '@/hooks/api/useLeftPurchase';
 import { useBuyAtShownPrice, useReadHorseNow } from '@/hooks/api/useMarketplace';
 import { useFreshPress } from '@/hooks/useFreshPress';
@@ -37,13 +37,6 @@ export interface RingPanelProps {
   nameAs?: 'h2' | 'h3';
 }
 
-/** Whether the catalog still says of this horse what it said then. */
-const saysTheSame = (then: MarketplaceSearchHorse, now: MarketplaceSearchHorse) =>
-  then.color === now.color &&
-  then.sale === now.sale &&
-  then.stud === now.stud &&
-  then.isOwnHorse === now.isOwnHorse;
-
 /** Another horse starts afresh: no refusal, price or mare list of the one before. */
 export function RingPanel(props: RingPanelProps) {
   return <HorseInRing key={props.horse.id} {...props} />;
@@ -61,43 +54,32 @@ function HorseInRing({
   const still = useStillRing();
   const client = useQueryClient();
   const [isBought, setIsBought] = useState(false);
-  const [refused, setRefused] = useState<'sale' | 'stud'>();
-  // After a refusal the horse is not what the catalog showed: what it is now, until the
-  // catalog itself says something new, or is asked again and answers with this horse.
-  const [newer, setNewer] = useState<{
-    from: MarketplaceSearchHorse;
-    now: MarketplaceSearchHorse;
-  }>();
-  const horse = newer && saysTheSame(newer.from, listed) ? newer.now : listed;
-  // A horse listed again as before is read as the very row it was, so no difference shows it.
-  useEffect(() => {
-    if (!newer) return undefined;
-    return watchReadsAskedFromNow(client, (rows) => {
-      const now = rows.find(({ id }) => id === listed.id);
-      if (now) setNewer((was) => was && { ...was, now });
-    });
-  }, [client, listed.id, newer]);
+  // After a refusal the horse is not what the catalog showed, but what is known since.
+  const news = useSaleNews(listed.id);
+  const refusal = news?.refusal;
+  const horse = { ...listed, ...news?.said };
   const { color, sale, stud } = horse;
-  const showNow = (now: MarketplaceSearchHorse) => setNewer({ from: listed, now });
-  const { mutate: readNow, isPending: isReading } = useReadHorseNow((now) =>
-    showNow(now ?? { ...horse, sale: null, stud: null })
-  );
+  const given = useRef(listed);
+  useLayoutEffect(() => {
+    if (given.current === listed) return;
+    given.current = listed;
+    noteRowGiven(client, listed);
+  }, [client, listed]);
+  // In the same moment, so that nothing is bought before it is known what the horse is.
+  const { mutate: readNow, isPending: isReading } = useReadHorseNow();
+  useLayoutEffect(() => {
+    if (refusal) readNow(listed.id);
+  }, [refusal, readNow, listed.id]);
   const isOwn = isBought || horse.isOwnHorse === true;
   const [wasOwn] = useState(isOwn);
   const { rows, isHeld } = useOfferPlaces(!isOwn && sale !== null, stud !== null && !isBought);
   const age =
     horse.age === null ? 'Age unknown' : `${horse.age} ${horse.age === 1 ? 'year' : 'years'}`;
 
-  const handleRefused = (what: 'sale' | 'stud', error: ApiError) => {
+  const handleStudRefused = (error: ApiError) => {
     // No answer, or a fault: nothing is known about the horse.
     if (!isRefusal(error) || error.statusCode === 401 || error.statusCode === 429) return;
-    // This refusal carries the new price, which the button shows already.
-    if (error.code === 'priceChanged') return;
-    setRefused(what);
-    // The code is enough to take the button away, also when the read below fails.
-    if (error.code === 'notForSale') showNow({ ...horse, sale: null });
-    if (error.code === 'alreadyYours') showNow({ ...horse, sale: null, isOwnHorse: true });
-    readNow(horse.id);
+    noteRefusal(client, horse.id, 'stud', error);
     for (const queryKey of [['marketplace'], ['horses'], ['profile']]) {
       void client.invalidateQueries({ queryKey });
     }
@@ -107,13 +89,13 @@ function HorseInRing({
   // Without scrolling: on a small phone the words about it would be left below the edge.
   const offers = `${isOwn} ${Boolean(sale)} ${Boolean(stud)}`;
   useEffect(() => {
-    if ((isBought || refused) && isKeyboardLost()) name.current?.focus({ preventScroll: true });
-  }, [isBought, refused, offers]);
+    if ((isBought || refusal) && isKeyboardLost()) name.current?.focus({ preventScroll: true });
+  }, [isBought, refusal, offers]);
 
   let wordsInstead: string | undefined;
-  if (refused === 'sale' && horse.isOwnHorse) wordsInstead = buyHorseRefusalCodes.alreadyYours;
-  else if (refused === 'sale' && !sale) wordsInstead = buyHorseRefusalCodes.notForSale;
-  else if (refused === 'stud' && !stud) {
+  if (refusal?.of === 'sale' && horse.isOwnHorse) wordsInstead = buyHorseRefusalCodes.alreadyYours;
+  else if (refusal?.of === 'sale' && !sale) wordsInstead = buyHorseRefusalCodes.notForSale;
+  else if (refusal?.of === 'stud' && !stud) {
     wordsInstead = `${horse.name} is no longer standing at stud.`;
   }
 
@@ -162,17 +144,12 @@ function HorseInRing({
               setIsBought(true);
               onPurchased(horse.name);
             }}
-            onRefused={(error) => handleRefused('sale', error)}
           />
         )}
         {!isOwn && !sale && !stud && !wordsInstead && <p className="ring-panel__facts">Unlisted</p>}
         {isHeld('stud') && <HeldPlace />}
         {stud && !isBought && (
-          <StudPairing
-            stallion={horse}
-            terms={stud}
-            onRefused={(error) => handleRefused('stud', error)}
-          />
+          <StudPairing stallion={horse} terms={stud} onRefused={handleStudRefused} />
         )}
       </div>
       {wordsInstead && !isBought && (
@@ -277,10 +254,9 @@ interface BuyButtonProps extends OneHorse {
   /** After a refusal the horse is read again; nothing is bought until it is known what it is. */
   isReading: boolean;
   onBought: () => void;
-  onRefused: (error: ApiError) => void;
 }
 
-function BuyButton({ horse, listedPrice, isReading, onBought, onRefused }: BuyButtonProps) {
+function BuyButton({ horse, listedPrice, isReading, onBought }: BuyButtonProps) {
   const wordsId = useId();
   const client = useQueryClient();
   const { user } = useAuth();
@@ -289,17 +265,7 @@ function BuyButton({ horse, listedPrice, isReading, onBought, onRefused }: BuyBu
   const cannotAfford = typeof user?.money === 'number' && user.money < buy.price;
   const press = useFreshPress(`${buy.price} ${horse.color}`);
 
-  // Each refusal is a new error. The hook tells its caller only of a changed color. Told
-  // before anything is drawn: the panel says "no longer for sale" itself, and the same words
-  // would otherwise come here first, go again and be read out twice.
   const error = buy.error as unknown as ApiError | null;
-  const tellRefused = useRef(onRefused);
-  useLayoutEffect(() => {
-    tellRefused.current = onRefused;
-  });
-  useLayoutEffect(() => {
-    if (error) tellRefused.current(error);
-  }, [error]);
 
   const label = `Buy for ${inEq(buy.price)}`;
   const handleBuy = (event: MouseEvent) => {

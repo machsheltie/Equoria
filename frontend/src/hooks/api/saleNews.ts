@@ -1,0 +1,113 @@
+/**
+ * What is known of a horse whose purchase or booking was refused, and when that was asked
+ * (Equoria-gt5pt). The pages of the catalog and the shortlist, a visit to the horse's page
+ * and the ring's own lookup can overlap and be answered in any order. Whatever was asked last
+ * decides, and a refusal beats everything asked before it came. A read that fails or is
+ * dropped says nothing. Until something is refused or bought there is no news of a horse, and
+ * the pages show what they read.
+ */
+import { useEffect } from 'react';
+import { skipToken, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import type { ApiError, MarketplaceSearchHorse, MarketplaceSearchResult } from '@/lib/api-client';
+
+type Said = Partial<MarketplaceSearchHorse>;
+
+export interface SaleNews {
+  /** Its place among everything that was asked or refused. */
+  asked: number;
+  said: Said;
+  /** Forgotten when the horse leaves the page, whose words it is for. */
+  refusal?: { of: 'sale' | 'stud'; error: ApiError };
+}
+
+/** Everything asked or refused is numbered as it happens. */
+let lastNumber = 0;
+const nextNumber = () => (lastNumber += 1);
+
+const newsKey = (horseId: number) => ['saleNews', horseId] as const;
+
+const change = (
+  client: QueryClient,
+  horseId: number,
+  next: (_was: SaleNews | undefined) => SaleNews | undefined
+) => client.setQueryData<SaleNews>(newsKey(horseId), next);
+
+const learn = (client: QueryClient, horseId: number, asked: number, said: Said) =>
+  change(client, horseId, (was) =>
+    was && was.asked < asked ? { ...was, asked, said } : undefined
+  );
+
+/** Makes a read and takes down what it says of each horse, as of when it was asked. */
+export async function takeDown<T>(
+  client: QueryClient,
+  read: () => Promise<T>,
+  says: (_answer: T) => [horseId: number, said: Said][]
+): Promise<T> {
+  const asked = nextNumber();
+  const answer = await read();
+  for (const [horseId, said] of says(answer)) learn(client, horseId, asked, said);
+  return answer;
+}
+
+export const rowsSay = ({ horses }: MarketplaceSearchResult): [number, Said][] =>
+  horses.map((row) => [row.id, row]);
+
+/** What a refusal says by itself, before anything is read again. */
+function saidBy({ code, statusCode }: ApiError): Said {
+  if (code === 'alreadyYours') return { sale: null, isOwnHorse: true };
+  return code === 'notForSale' || statusCode === 404 ? { sale: null } : {};
+}
+
+export const noteRefusal = (
+  client: QueryClient,
+  horseId: number,
+  of: 'sale' | 'stud',
+  error: ApiError
+) =>
+  change(client, horseId, (was) => ({
+    asked: nextNumber(),
+    // A booking's 404 can be about the mare.
+    said: { ...was?.said, ...(of === 'sale' && saidBy(error)) },
+    // The button that was pressed says the new price itself.
+    refusal: error.code === 'priceChanged' ? undefined : { of, error },
+  }));
+
+export const noteBought = (client: QueryClient, horseId: number) =>
+  change(client, horseId, (was) => ({
+    asked: nextNumber(),
+    said: { ...was?.said, sale: null, isOwnHorse: true },
+  }));
+
+const saysTheSame = (one: MarketplaceSearchHorse, other: MarketplaceSearchHorse) =>
+  one.id === other.id &&
+  one.color === other.color &&
+  one.sale === other.sale &&
+  one.stud === other.stud &&
+  one.isOwnHorse === other.isOwnHorse;
+
+/**
+ * A row put into the ring in place of another. One that a page holds was taken down when it
+ * was read, and may be old by now. One that no read brought is told now.
+ */
+export function noteRowGiven(client: QueryClient, row: MarketplaceSearchHorse) {
+  const isRead = client
+    .getQueriesData<Partial<MarketplaceSearchResult>>({ queryKey: ['marketplace'] })
+    .some(([, page]) => page?.horses?.some((each) => saysTheSame(each, row)));
+  if (!isRead) learn(client, row.id, nextNumber(), row);
+}
+
+/** The news of the horse this page shows. */
+export function useSaleNews(horseId: number): SaleNews | undefined {
+  const client = useQueryClient();
+  useEffect(
+    () => () => {
+      change(client, horseId, (was) => (was?.refusal ? { ...was, refusal: undefined } : undefined));
+    },
+    [client, horseId]
+  );
+  return useQuery<SaleNews>({
+    queryKey: newsKey(horseId),
+    queryFn: skipToken,
+    gcTime: Infinity,
+  }).data;
+}

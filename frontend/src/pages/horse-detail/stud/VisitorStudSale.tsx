@@ -150,17 +150,14 @@ const BuyHorseButton: React.FC<{ horse: HorseVisit; price: number }> = ({
   );
 };
 
-const VisitorStudSale: React.FC<{ horse: HorseVisit; isSaleGone: boolean }> = ({
-  horse,
-  isSaleGone,
-}) => {
+const VisitorStudSale: React.FC<{ horse: HorseVisit }> = ({ horse }) => {
   const [params] = useSearchParams();
   const requestId = Number(params.get('request'));
   return (
     <>
       {requestId > 0 && <RequestFromLink horse={horse} requestId={requestId} />}
       <StudPlaque horse={horse} />
-      {!isSaleGone && horse.forSale && typeof horse.salePrice === 'number' && !horse.isOwn && (
+      {horse.forSale && typeof horse.salePrice === 'number' && !horse.isOwn && (
         <BuyHorseButton horse={horse} price={horse.salePrice} />
       )}
     </>

@@ -113,7 +113,7 @@ const StudSaleTab: React.FC<StudSaleTabProps> = ({
         </div>
       )}
 
-      {visit && <VisitorStudSale horse={visit} isSaleGone={saleGone !== undefined} />}
+      {visit && <VisitorStudSale horse={visit} />}
       {saleGone && (
         <div className="tack-room__refusal">
           <InlineError message={saleGone} />

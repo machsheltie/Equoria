@@ -4,11 +4,10 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient, type Mutation, type QueryClient } from '@tanstack/react-query';
-import type { ApiError, MarketplaceSearchResult } from '@/lib/api-client';
-import type { HorseVisit } from '@/lib/api/studs';
-import { studKeys } from './useStuds';
+import type { ApiError, MarketplaceSearchHorse, MarketplaceSearchResult } from '@/lib/api-client';
 import { actionMessageFor, buyHorseRefused, buyHorseRefusalCodes } from '@/lib/http/actionMessage';
 import { isRefusal } from '@/lib/http/conflict';
+import { useSaleNews } from './saleNews';
 
 /** The horse a purchase is for; undefined for any other change. */
 function horseBought({ state }: { state: { variables: unknown } }): number | undefined {
@@ -114,55 +113,26 @@ export function useLeftPurchase(
   return trouble;
 }
 
-/** The horse's read as a visitor; `dataUpdatedAt` is when it last succeeded. */
-interface VisitRead {
-  data?: HorseVisit;
-  dataUpdatedAt: number;
-}
-
-/** Why there is nothing to buy after this refusal, or undefined while the horse may be bought. */
-function whyGone(error: ApiError, isReadSince: boolean, visit: HorseVisit | undefined) {
-  if (error.code === 'alreadyYours' || visit?.isOwn) return buyHorseRefusalCodes.alreadyYours;
-  if (isReadSince) return visit?.forSale ? undefined : buyHorseRefusalCodes.notForSale;
-  // Nothing newer is known yet: only these two say by themselves that the horse is gone.
-  return error.code === 'notForSale' || error.statusCode === 404
-    ? actionMessageFor(error, buyHorseRefused, buyHorseRefusalCodes)
-    : undefined;
-}
-
 /**
- * Another player's horse page (Equoria-gt5pt): the words that stand where Buy was. The
- * refusal is heard from the cache, so also when the button that was pressed is gone, and
- * the page keeps it, which stays where its tabs do not: through its loading skeleton.
+ * Another player's horse page (Equoria-gt5pt): the sale as it is known now, undefined while
+ * the visit is all that is known, and the words that stand where Buy was. The page asks here,
+ * and not its tab, so the words stay through its loading skeleton.
  */
-export function useSaleGone(horseId: number, visit: VisitRead): string | undefined {
-  const client = useQueryClient();
-  const [refused, setRefused] = useState<{
-    horseId: number;
-    error: ApiError;
-    /** When the last read before the refusal succeeded. A newer success was asked after it. */
-    readAt: number | undefined;
-  }>();
-  if (refused && refused.horseId !== horseId) setRefused(undefined);
-
-  useEffect(
-    () =>
-      client.getMutationCache().subscribe(({ mutation, type }) => {
-        if (type !== 'updated' || !mutation || horseBought(mutation) !== horseId) return;
-        const { status } = mutation.state;
-        const error = mutation.state.error as ApiError;
-        if (status === 'pending') setRefused(undefined);
-        else if (status === 'error' && isRefusal(error)) {
-          if (error.statusCode === 401 || error.statusCode === 429) return;
-          // The buy hook has just dropped the reads under way, so a success newer than this
-          // one was asked after the refusal.
-          const readAt = client.getQueryState(studKeys.visit(horseId))?.dataUpdatedAt;
-          setRefused({ horseId, error, readAt });
-        }
-      }),
-    [client, horseId]
-  );
-
-  if (refused?.horseId !== horseId) return undefined;
-  return whyGone(refused.error, visit.dataUpdatedAt !== refused.readAt, visit.data);
+export function useSaleNow(horseId: number): {
+  sale?: MarketplaceSearchHorse['sale'];
+  gone?: string;
+} {
+  const news = useSaleNews(horseId);
+  if (!news) return {};
+  const { said, refusal } = news;
+  if (refusal?.of !== 'sale') return { sale: said.sale };
+  if (said.isOwnHorse) return { sale: null, gone: buyHorseRefusalCodes.alreadyYours };
+  if (said.sale !== null) return { sale: said.sale };
+  return {
+    sale: null,
+    gone:
+      refusal.error.statusCode === 404
+        ? actionMessageFor(refusal.error, buyHorseRefused, buyHorseRefusalCodes)
+        : buyHorseRefusalCodes.notForSale,
+  };
 }

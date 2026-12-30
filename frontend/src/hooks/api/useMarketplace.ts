@@ -28,6 +28,7 @@ import {
   MarketplaceSearchFilters,
   MarketplaceSearchHorse,
 } from '@/lib/api-client';
+import { noteBought, noteRefusal, rowsSay, takeDown } from './saleNews';
 import { isNotHersRead } from './useStuds';
 import { refreshWhoCanTrain } from './useTraining';
 import { isRefusal } from '@/lib/http/conflict';
@@ -35,7 +36,7 @@ import { isRefusal } from '@/lib/http/conflict';
 export function useMarketplaceSearch(filters: MarketplaceSearchFilters, enabled = true) {
   return useQuery({
     queryKey: ['marketplace', 'search', filters],
-    queryFn: () => horseMarketplaceApi.search(filters),
+    queryFn: ({ client }) => takeDown(client, () => horseMarketplaceApi.search(filters), rowsSay),
     // Owner ruling 2026-12-04 (Equoria-h3b6u / BF-02): unticking both For sale
     // and At stud searches ALL horses in Equoria, so every combination is valid.
     enabled,
@@ -60,7 +61,8 @@ const catalogKey = (filters: MarketplaceSearchFilters) => [
 export function useSaleCatalog(filters: MarketplaceSearchFilters) {
   return useQuery({
     queryKey: catalogKey(filters),
-    queryFn: () => horseMarketplaceApi.search(filters, catalogPageSize),
+    queryFn: ({ client }) =>
+      takeDown(client, () => horseMarketplaceApi.search(filters, catalogPageSize), rowsSay),
     placeholderData: keepPreviousData,
     staleTime: 60_000,
     // Offline this read fails, so the catalog can say so with Try again. The default
@@ -166,8 +168,7 @@ interface HorsePurchase {
 
 /**
  * Drops the reads of the catalog and of this horse that are under way. An invalidation alone
- * lets a first read land, with the horse as it was before the refusal. What succeeds from
- * now on was asked after it.
+ * waits for a first read, asked before the refusal, and asks nothing after it.
  */
 function dropReadsUnderWay(qc: QueryClient, horseId: number) {
   void qc.cancelQueries({ queryKey: ['marketplace'] });
@@ -182,7 +183,8 @@ export function useBuyHorse() {
   return useMutation({
     mutationFn: ({ horseId, price, color }: HorsePurchase) =>
       horseMarketplaceApi.buyHorse(horseId, price, color),
-    onSuccess: (result) => {
+    onSuccess: (result, { horseId }) => {
+      noteBought(qc, horseId);
       qc.setQueryData(['profile'], (old: { user: Record<string, unknown> } | undefined) => {
         if (!old?.user) return old;
         return { ...old, user: { ...old.user, money: result.newBalance } };
@@ -200,7 +202,8 @@ export function useBuyHorse() {
     onError: (err: Error, { horseId }) => {
       const error = err as unknown as ApiError;
       if (!isRefusal(error) || error.statusCode === 401 || error.statusCode === 429) return;
-      // Dropped first: the reads asked again below are then the only ones that can land.
+      // Before anything is asked again below, which then counts as newer.
+      noteRefusal(qc, horseId, 'sale', error);
       dropReadsUnderWay(qc, horseId);
       qc.invalidateQueries({ queryKey: ['marketplace'] });
       qc.invalidateQueries({ queryKey: ['horses'], predicate: (query) => !isNotHersRead(query) });
@@ -232,14 +235,19 @@ export function useReadListingAgain(onRead: (_horse: MarketplaceSearchHorse) => 
 
 /**
  * Reads one horse as it is now, for sale or not: after a refusal the ring shows what is true
- * (Equoria-aqxv4.6). Undefined when there is no such horse any more.
+ * (Equoria-aqxv4.6). The answer goes to the horse's news (saleNews), where a newer one stands.
  */
-export function useReadHorseNow(onRead: (_now: MarketplaceSearchHorse | undefined) => void) {
+export function useReadHorseNow() {
+  const client = useQueryClient();
   return useMutation({
     networkMode: 'always',
     mutationFn: (horseId: number) =>
-      horseMarketplaceApi.search({ forSale: false, atStud: false, horseId }),
-    onSuccess: ({ horses: [now] }) => onRead(now),
+      takeDown(
+        client,
+        () => horseMarketplaceApi.search({ forSale: false, atStud: false, horseId }),
+        // No such horse any more: nothing to buy, and nobody at stud.
+        ({ horses: [now] }) => [[horseId, now ?? { sale: null, stud: null }]]
+      ),
   });
 }
 

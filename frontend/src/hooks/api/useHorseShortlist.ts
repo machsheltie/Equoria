@@ -19,6 +19,7 @@ import {
 import { horseShortlistApi } from '@/lib/api/horseShortlist';
 import { actionMessageFor, starHorseRefused } from '@/lib/http/actionMessage';
 import { answerInTime, isAnswerLost } from '@/lib/http/answerInTime';
+import { rowsSay, takeDown } from './saleNews';
 
 const searches = ['marketplace', 'search'] as const;
 
@@ -31,7 +32,7 @@ export const shortlistKeys = {
 export function useHorseShortlist(page: number, enabled = true) {
   return useQuery({
     queryKey: [...shortlistKeys.lists, page],
-    queryFn: () => horseShortlistApi.list(page),
+    queryFn: ({ client }) => takeDown(client, () => horseShortlistApi.list(page), rowsSay),
     placeholderData: keepPreviousData,
     enabled,
     // Offline: as in useSaleCatalog.
@@ -80,31 +81,6 @@ function rowsJustRead(event: QueryCacheNotifyEvent): MarketplaceSearchHorse[] | 
     key.every((part, at) => queryKey[at] === part)
   );
   return isOfStars ? (state.data as MarketplaceSearchResult).horses : undefined;
-}
-
-/**
- * Hands `onRows` the rows of each read of the catalog or the shortlist that was asked after
- * this call. A read already under way shows the horses as they were before, so it is passed
- * over.
- */
-export function watchReadsAskedFromNow(
-  client: QueryClient,
-  onRows: (rows: MarketplaceSearchHorse[]) => void
-): () => void {
-  const cache = client.getQueryCache();
-  // How many successes each query must pass before one of them was asked from now on.
-  const passed = new Map(
-    cache
-      .findAll()
-      .map((query) => [
-        query,
-        query.state.dataUpdateCount + (query.state.fetchStatus === 'idle' ? 0 : 1),
-      ])
-  );
-  return cache.subscribe((event) => {
-    const rows = rowsJustRead(event);
-    if (rows && event.query.state.dataUpdateCount > (passed.get(event.query) ?? 0)) onRows(rows);
-  });
 }
 
 /** After a lost answer, once the star has been read: nothing to say when it is as asked. */
