@@ -36,7 +36,11 @@ function later() {
  * The horse held by two readers. Each later read takes the next of `reads`; the last one
  * answers every read after it.
  */
-async function held(useWrite: () => object, reads: (() => Response | Promise<Response>)[]) {
+async function held(
+  useWrite: () => object,
+  reads: (() => Response | Promise<Response>)[],
+  gcTime?: number
+) {
   let sent = 0;
   const answers = [() => good(), ...reads];
   server.use(
@@ -47,7 +51,7 @@ async function held(useWrite: () => object, reads: (() => Response | Promise<Res
     })
   );
   const client = createAppQueryClient();
-  client.setDefaultOptions({ queries: { retry: false } });
+  client.setDefaultOptions({ queries: { retry: false, gcTime } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
@@ -70,8 +74,16 @@ async function held(useWrite: () => object, reads: (() => Response | Promise<Res
     expect(page.result.current.horse.data).toBeUndefined();
     expect(page.result.current.again.data).toBeUndefined();
   };
-  return { client, page, isSent, isRead, readAgain, startsRead, holdsNothing };
+  return { client, wrapper, page, isSent, isRead, readAgain, startsRead, holdsNothing };
 }
+
+/** Long enough for an answer to pass through the API client, also when nobody waits for it. */
+const passes = () => act(() => new Promise((done) => setTimeout(done, 50)));
+const named = (name: string) => ({ ...stallion, name });
+const fed = {
+  skipped: false,
+  horse: { id: 5, lastFedDate: '2026-12-30', equippedFeedType: 'basic' },
+};
 
 describe('a horse sold elsewhere', () => {
   it.each([
@@ -80,10 +92,7 @@ describe('a horse sold elsewhere', () => {
       useWrite: () => useFeedHorse(5),
       address: 'feed',
       change: undefined,
-      answer: {
-        skipped: false,
-        horse: { id: 5, lastFedDate: '2026-12-30', equippedFeedType: 'basic' },
-      },
+      answer: fed,
     },
     {
       what: 'a chosen feed',
@@ -170,8 +179,7 @@ describe('a horse sold elsewhere', () => {
     await isSent(3);
     await isRead();
     await older.come(gone());
-    // Long enough for the late answer to pass through the API client.
-    await act(() => new Promise((done) => setTimeout(done, 50)));
+    await passes();
     expect(client.getQueryState(key)).toMatchObject({ status: 'success', data: newest });
     expect(page.result.current.horse.data).toEqual(newest);
   });
@@ -192,5 +200,159 @@ describe('a horse sold elsewhere', () => {
     await waitFor(() => expect(page.result.current.horse.data).toEqual(stallion));
     expect(page.result.current.again.data).toEqual(stallion);
     expect(page.result.current.horse.error).toBeNull();
+  });
+});
+
+/**
+ * Reads that overlap: the 404 of a read counts exactly when no read sent after it has been
+ * good. Reads are numbered as they are sent, and the page starts with the good read 0.
+ * 'feed' is the late answer to a feeding, 'other player' a sign-in noticed in another tab.
+ */
+describe('the answers of overlapping reads', () => {
+  it.each([
+    {
+      what: 'a 404 counts when only a feeding made the horse look read',
+      steps: ['send', 'send', '2 fails', 'feed', '1 gone'],
+      status: 404,
+    },
+    {
+      what: 'an older 404 does not count while a refresh follows a newer good read',
+      steps: ['send', 'send', '2 good', 'send', '1 gone'],
+      name: 'Read 2',
+    },
+    {
+      what: 'nor once that refresh has failed',
+      steps: ['send', 'send', '2 good', 'send', '1 gone', '3 fails'],
+      name: 'Read 2',
+      status: 500,
+    },
+    {
+      what: 'the 404 of that refresh itself counts',
+      steps: ['send', 'send', '2 good', 'send', '1 gone', '3 gone'],
+      status: 404,
+    },
+    {
+      what: 'an older good answer after a newer 404 brings nothing back, nor does a feeding',
+      steps: ['send', 'send', '2 gone', '1 good', 'feed'],
+      status: 404,
+    },
+    {
+      what: 'an older good answer does not outweigh a newer 404 that comes after it',
+      steps: ['send', 'send', 'send', '1 good', '3 fails', '2 gone'],
+      status: 404,
+    },
+    {
+      what: 'a good answer counts though its read was replaced',
+      steps: ['send', 'send', 'send', '2 good', '1 gone', '3 fails'],
+      name: 'Read 0',
+      status: 500,
+    },
+    {
+      what: 'the newest good read is remembered when an older good one comes after it',
+      steps: ['send', 'send', 'send', '3 good', '1 good', '2 gone'],
+      name: 'Read 3',
+    },
+    {
+      what: 'a good read sent after the 404 brings him back',
+      steps: ['send', 'send', 'send', '1 gone', '3 good'],
+      name: 'Read 3',
+    },
+    {
+      what: 'a replaced good read does not bring him back once he is dropped',
+      steps: ['send', 'send', 'send', '1 gone', '2 good', '3 fails'],
+      status: 500,
+    },
+    {
+      what: 'the 404 of the player before says nothing about the read of the next one',
+      steps: ['send', 'other player', '2 fails', '1 gone'],
+      status: 500,
+    },
+    {
+      what: 'the good read of the player before does not outweigh the 404 of the next one',
+      steps: ['send', 'other player', '1 good', '2 gone'],
+      status: 404,
+    },
+  ])('$what', async ({ steps, name, status }) => {
+    const feeding = later();
+    server.use(http.post('*/api/v1/horses/5/feed', feeding.answer));
+    const reads = steps.map(() => later());
+    const { client, page, isSent, startsRead, holdsNothing } = await held(
+      () => useFeedHorse(5),
+      reads.map((read) => read.answer)
+    );
+    act(() => void client.setQueryData(key, named('Read 0')));
+    act(() => page.result.current.write.mutate(undefined));
+    let sent = 1;
+    for (const step of steps) {
+      const [number, answer] = step.split(' ');
+      if (step === 'send') {
+        await startsRead();
+        await isSent((sent += 1));
+      } else if (step === 'other player') {
+        // As readProfile (useAuth.ts) does when somebody else has signed in meanwhile.
+        await act(async () => void client.resetQueries({ queryKey: key, exact: true }));
+        await isSent((sent += 1));
+      } else if (step === 'feed') {
+        await feeding.come(good(fed));
+        await passes();
+      } else {
+        const answers = { good: () => good(named(`Read ${number}`)), gone, fails };
+        await reads[Number(number) - 1].come(answers[answer as keyof typeof answers]());
+        await passes();
+      }
+    }
+    if (name) expect(page.result.current.horse.data?.name).toBe(name);
+    else holdsNothing();
+    expect(page.result.current.horse.error?.statusCode).toBe(status);
+  });
+
+  it.each(['a sign-out', 'a long time away'])(
+    'an answer from before %s says nothing about the horse of the reopened page',
+    async (away) => {
+      const [older, newer, refresh] = [later(), later(), later()];
+      const { client, wrapper, page, isSent, isRead, startsRead } = await held(
+        () => useFeedHorse(5),
+        [older.answer, newer.answer, () => good(named('Read 3')), refresh.answer],
+        0
+      );
+      await startsRead();
+      await isSent(2);
+      await startsRead();
+      await isSent(3);
+      await newer.come(fails());
+      await isRead();
+      page.unmount();
+      if (away === 'a sign-out') client.clear();
+      await waitFor(() => expect(client.getQueryState(key)).toBeUndefined());
+
+      const reopened = renderHook(() => useHorse(5), { wrapper });
+      await waitFor(() => expect(reopened.result.current.data?.name).toBe('Read 3'));
+      await act(async () => void client.refetchQueries({ queryKey: key, exact: true }));
+      await isSent(5);
+      await older.come(gone());
+      await passes();
+      expect(reopened.result.current.data?.name).toBe('Read 3');
+      await refresh.come(fails());
+      await isRead();
+      expect(reopened.result.current.data?.name).toBe('Read 3');
+    }
+  );
+
+  it('a good read of another horse, or on another client, does not outweigh a 404', async () => {
+    const older = later();
+    const { wrapper, isSent, startsRead, holdsNothing } = await held(
+      () => useFeedHorse(5),
+      [older.answer]
+    );
+    await startsRead();
+    await isSent(2);
+    server.use(http.get('*/api/v1/horses/6', () => good({ ...stallion, id: 6 })));
+    const other = renderHook(() => useHorse(6), { wrapper });
+    await waitFor(() => expect(other.result.current.data?.id).toBe(6));
+    const elsewhere = await held(() => useFeedHorse(5), []);
+    await older.come(gone());
+    await waitFor(holdsNothing);
+    expect(other.result.current.data?.id).toBe(6);
+    expect(elsewhere.page.result.current.horse.data).toEqual(stallion);
   });
 });
