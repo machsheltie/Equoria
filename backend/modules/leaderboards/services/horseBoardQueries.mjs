@@ -10,7 +10,8 @@
  * - Lifetime points and earnings of the whole game are counted from the index on the figure
  *   and never list every horse: reading that many horse rows is what takes the time.
  * - Every other board is counted from an index. Its places are counted too, not numbered one by
- *   one: putting every horse in order is what takes the time.
+ *   one: putting every horse in order is what takes the time. The horses of a group of players
+ *   are few, so those are read once and put in order, which is quicker.
  *
  * Postgres plans these without their values (inOneSnapshot in boardService.mjs). So what is
  * looked up for every horse of a board is looked up in a sorted list by halving (isGained,
@@ -182,14 +183,21 @@ function countedBoard({ share, column, figures }, context) {
   };
 }
 
+/** "board": every horse of a counted board, kept. */
+const keptBoard = ({ horses }) => sql`"board" AS (${horses()} UNION ALL SELECT * FROM "settled")`;
+
 /**
  * "tally" and "page" of a counted board. The horses of a month are read twice, once to count
  * them, once for the first `skip` and `take`: each is done by several processes, and neither
- * keeps every horse. A lifetime board takes longer to count, so it is counted once and kept.
+ * keeps every horse. A lifetime board takes longer to count, and a group has few horses, so
+ * those are counted once and kept.
  */
-const countedPage = ({ horses }, period, { take, skip }) =>
-  period === 'monthly'
-    ? sql`
+const countedPage = (counted, { period, playerIds }, { take, skip }) => {
+  if (period === 'overall' || playerIds) {
+    return sql`${keptBoard(counted)}, ${pageOfBoard({ take, skip })}`;
+  }
+  const { horses } = counted;
+  return sql`
   "tally" AS (
     SELECT ((SELECT COUNT(*) FROM (${horses()}) b) + (SELECT COUNT(*) FROM "settled"))::int AS "total"),
   "page" AS (
@@ -198,8 +206,8 @@ const countedPage = ({ horses }, period, { take, skip }) =>
        LIMIT ${take}::int + ${skip}::int)
       UNION ALL SELECT * FROM "settled"
     ) b
-    ORDER BY "value" DESC, "subjectId" LIMIT ${take}::int OFFSET ${skip}::int)`
-    : sql`"board" AS (${horses()} UNION ALL SELECT * FROM "settled"), ${pageOfBoard({ take, skip })}`;
+    ORDER BY "value" DESC, "subjectId" LIMIT ${take}::int OFFSET ${skip}::int)`;
+};
 
 /** "changed": the horses whose lifetime figure holds gains of unsettled shows, before and after. */
 const changedHorses = column => sql`"changed" AS (
@@ -296,15 +304,31 @@ const lifetimePlaces = (column, horseIds) => sql`
 const placeOf = sql`
   width_bucket("value", (SELECT "values" FROM "marks"))::bigint * 4294967296 + "subjectId"`;
 
+const isGiven = (horse, horseIds) => sql`(${horse} IN (SELECT unnest(${horseIds}::int[]))) IS TRUE`;
+
+/** "own" of a group's board: every horse numbered in order, the given ones kept. */
+const sortedPlaces = (counted, share, horseIds) => sql`
+  ${keptBoard(counted)},
+  "ranked" AS (
+    SELECT b.*, (ROW_NUMBER() OVER "inOrder")::int AS "rank",
+           LAG("subjectId") OVER "inOrder" AS "aheadId",
+           LAG("value") OVER "inOrder" AS "aheadValue"${
+             share
+               ? sql`, LAG("wins") OVER "inOrder" AS "aheadWins", LAG("shows") OVER "inOrder" AS "aheadShows"`
+               : empty
+           }
+    FROM "board" b
+    WINDOW "inOrder" AS (ORDER BY "value" DESC, "subjectId" ASC)),
+  "own" AS (SELECT * FROM "ranked" WHERE ${isGiven(sql`"subjectId"`, horseIds)})`;
+
 /**
- * "own" of a counted board. Every horse falls in a part: the horses of one value, cut again
- * where a given horse stands, so each given horse is the first of its part. A part tells how
- * many horses it has and its first and last one; adding up the parts gives the places, and the
- * horse ahead is the last of the part before. On a `share` board a horse is told with its wins
- * and shows.
+ * "own" of a counted board of the whole game. Every horse falls in a part: the horses of one
+ * value, cut again where a given horse stands, so each given horse is the first of its part. A
+ * part tells how many horses it has and its first and last one; adding up the parts gives the
+ * places, and the horse ahead is the last of the part before. On a `share` board a horse is
+ * told with its wins and shows.
  */
 const countedPlaces = ({ horses }, share, horseIds) => {
-  const isGiven = horse => sql`(${horse} IN (SELECT unnest(${horseIds}::int[]))) IS TRUE`;
   const told = share ? sql`ARRAY["subjectId", "wins", "shows"]` : sql`ARRAY["subjectId"]`;
   const part = sql`width_bucket(${placeOf}, (SELECT "places" FROM "starts"))`;
   return sql`
@@ -312,7 +336,7 @@ const countedPlaces = ({ horses }, share, horseIds) => {
     SELECT "subjectId", "value" FROM (
       ${horses(horse => sql` AND ${horse} = ANY(${horseIds}::int[])`, true)}
       UNION ALL SELECT * FROM "settled"
-    ) b WHERE ${isGiven(sql`"subjectId"`)}),
+    ) b WHERE ${isGiven(sql`"subjectId"`, horseIds)}),
   "marks" AS (SELECT ARRAY(SELECT DISTINCT "value" FROM "given" ORDER BY 1) AS "values"),
   "starts" AS (SELECT ARRAY(SELECT ${placeOf} FROM "given" ORDER BY 1) AS "places"),
   "parts" AS (
@@ -334,7 +358,7 @@ const countedPlaces = ({ horses }, share, horseIds) => {
              "ahead"[2] AS "aheadWins", "ahead"[3] AS "aheadShows"`
         : empty
     }
-    FROM "ranked" WHERE ${isGiven(sql`"first"[1]`)})`;
+    FROM "ranked" WHERE ${isGiven(sql`"first"[1]`, horseIds)})`;
 };
 
 /**
@@ -379,7 +403,7 @@ export function horsePageSql(name, asked, window) {
   const counted = countedBoard(board, context);
   const page = readsFigureIndex(board, context)
     ? sql`${changedHorses(board.column)}, ${lifetimePage(board.column, window)}`
-    : sql`${counted.tables}, ${countedPage(counted, context.period, window)}`;
+    : sql`${counted.tables}, ${countedPage(counted, context, window)}`;
   return sql`
     WITH ${gainedHorses(gainedOf(board, context))}, ${page}
     SELECT t."total", p.*${recordOf(board, sql`p`, context)}
@@ -396,9 +420,10 @@ export function ownPlacesSql(name, asked, horseIds) {
   const board = horseBoards[name];
   const context = contextOf(name, asked);
   const counted = countedBoard(board, context);
+  const placesOf = context.playerIds ? sortedPlaces : countedPlaces;
   const places = readsFigureIndex(board, context)
     ? sql`${changedHorses(board.column)}, ${lifetimePlaces(board.column, horseIds)}`
-    : sql`${counted.tables}, ${countedPlaces(counted, board.share, horseIds)}`;
+    : sql`${counted.tables}, ${placesOf(counted, board.share, horseIds)}`;
   // Names one by one: a join could read every horse when Postgres expects many rows.
   return sql`
     WITH ${gainedHorses(gainedOf(board, context))}, ${places}
