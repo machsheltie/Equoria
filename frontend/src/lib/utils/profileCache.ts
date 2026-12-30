@@ -5,10 +5,32 @@
  * undo the change: the guards would send her back to a page she has finished with.
  */
 
-import type { QueryClient } from '@tanstack/react-query';
+import { replaceEqualDeep, type QueryClient } from '@tanstack/react-query';
 import type { User } from '@/hooks/useAuth';
 
 const profile = { queryKey: ['profile'], exact: true };
+
+type Profile = { user?: User } | undefined;
+
+/**
+ * The one rule for everything written to the cached profile, a read or a patch alike
+ * (Equoria-gjkrh): how far a player is with the wizard, the welcome note and the tour only
+ * goes forward, as it does on the server. So answers may arrive in any order. It is one
+ * player's own: another player's profile, or the first one after a sign-in or a reload,
+ * is taken as the server says it.
+ */
+export function keepProgress(known: unknown, answer: unknown): unknown {
+  const before = (known as Profile)?.user;
+  const now = (answer as Profile)?.user;
+  if (!before || !now || before.id !== now.id) return replaceEqualDeep(known, answer);
+  const ahead: Partial<User> = {};
+  if (before.completedOnboarding) ahead.completedOnboarding = true;
+  if (before.welcomeSeen) ahead.welcomeSeen = true;
+  if ((before.onboardingStep ?? 0) > (now.onboardingStep ?? 0)) {
+    ahead.onboardingStep = before.onboardingStep;
+  }
+  return replaceEqualDeep(known, { ...(answer as object), user: { ...now, ...ahead } });
+}
 
 /**
  * Drop every profile read under way; resolves to whether there was one. Whoever drops a
@@ -46,4 +68,30 @@ export async function commitProfile(
   // The cache tells the page on a timer: without this wait the next page sees the old profile.
   await new Promise((resolve) => setTimeout(resolve, 0));
   return wanted;
+}
+
+/**
+ * For a press that goes on only as far as the player has come (Equoria-gjkrh). As progress
+ * only goes forward, an answer that says she `isThere` is good however old it is. One that
+ * does not say so decides only if it was asked for after the press. Resolves once the page
+ * knows it.
+ */
+export async function askWhetherThere(
+  queryClient: QueryClient,
+  isThere: (user: User) => boolean
+): Promise<void> {
+  const known = () => {
+    const user = queryClient.getQueryData<Profile>(profile.queryKey)?.user;
+    return user !== undefined && isThere(user);
+  };
+  if (known()) return;
+  if (queryClient.isFetching(profile) > 0) {
+    await queryClient.refetchQueries(profile, { cancelRefetch: false });
+  }
+  if (!known()) {
+    await dropProfileReads(queryClient);
+    await queryClient.refetchQueries(profile);
+  }
+  // As above: the cache tells the page on a timer.
+  await new Promise((resolve) => setTimeout(resolve, 0));
 }

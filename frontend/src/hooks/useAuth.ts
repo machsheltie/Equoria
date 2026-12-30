@@ -23,7 +23,7 @@ import { claimRosterPlace } from '@/lib/rosterPlace';
 import { endSession, isSignInOverError } from '@/lib/sessionEnd';
 import { askSignOut, askUnnamedSignOut, finishSignOut, isSignOutCardUp } from '@/lib/signOut';
 import type { SignOutResult } from '@/lib/signOut';
-import { dropProfileReads } from '@/lib/utils/profileCache';
+import { dropProfileReads, keepProgress } from '@/lib/utils/profileCache';
 import { authApi, ApiError } from '../lib/api-client';
 import type {
   AuthenticatedSessionResult,
@@ -180,6 +180,7 @@ export function useProfile() {
   return useQuery<{ user: User }, ApiError>({
     queryKey: ['profile'],
     queryFn: readProfile,
+    structuralSharing: keepProgress,
     retry: false, // Don't retry on 401
     staleTime: 5 * 60 * 1000, // 5 minutes
   });
