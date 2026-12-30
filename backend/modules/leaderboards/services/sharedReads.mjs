@@ -22,8 +22,9 @@ const waiting = new Map();
  * @param {(tx: object, members: any[]) => Promise<any>} read - gets what each caller passed
  *   as `member`; its answer goes to all of them.
  * @param {any} [member]
+ * @param {{ client?: object }} [options] a Prisma client
  */
-export function readTogether(key, read, member) {
+export function readTogether(key, read, member, { client } = {}) {
   const open = waiting.get(key);
   if (open) {
     open.members.push(member);
@@ -39,6 +40,6 @@ export function readTogether(key, read, member) {
   group.answer = inOneSnapshot(tx => {
     close();
     return read(tx, group.members);
-  }).finally(close); // also when no connection came free
+  }, client).finally(close); // also when no connection came free
   return group.answer;
 }

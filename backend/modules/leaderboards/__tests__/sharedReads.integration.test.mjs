@@ -3,10 +3,16 @@
  * the real database.
  */
 
-import { describe, it, expect } from '@jest/globals';
+import { describe, it, expect, afterAll } from '@jest/globals';
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { friendFixtures } from '../../../__tests__/helpers/friendFixtures.mjs';
 import { inOneSnapshot } from '../services/boardService.mjs';
 import { readTogether } from '../services/sharedReads.mjs';
+
+const cleanup = createCleanupTracker();
+const f = friendFixtures('sharedReads', cleanup);
+afterAll(() => cleanup.run());
 
 describe('inOneSnapshot', () => {
   const settingsOf = async db => {
@@ -43,6 +49,28 @@ describe('readTogether', () => {
     expect(first).toEqual(Array(3).fill({ own: 1, level: 'repeatable read' }));
     expect(await later).toEqual({ own: 2, level: 'repeatable read' });
     expect(groups).toEqual([['ann', 'bob', 'cal'], ['kim']]);
+  });
+
+  it('one who asks after the snapshot is taken is not given it, however late the database replies', async () => {
+    const [{ id }] = await f.crowd(1);
+    const xpIs = xp => prisma.user.update({ where: { id }, data: { xp } });
+    const read = async tx => (await tx.user.findUnique({ where: { id }, select: { xp: true } })).xp;
+    await xpIs(7);
+    let later;
+    // The first statement of the read has run, so its snapshot is taken. Before its reply comes
+    // back, the player gains a point on another connection, and asks.
+    const client = prisma.$extends({
+      query: {
+        async $executeRaw({ args, query }) {
+          const done = await query(args);
+          await xpIs(8);
+          later = readTogether('late', read);
+          return done;
+        },
+      },
+    });
+    expect(await readTogether('late', read, undefined, { client })).toBe(7);
+    expect(await later).toBe(8);
   });
 
   it('keeps different keys apart', async () => {

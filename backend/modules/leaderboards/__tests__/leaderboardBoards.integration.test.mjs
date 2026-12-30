@@ -251,6 +251,18 @@ describe('Overall boards are counted live', () => {
     const anon = await request(app).get('/api/v1/leaderboards/boards/horseWins').set('Origin', ORIGIN);
     expect(anon.status).toBe(401);
   });
+
+  it.each(['30000000', '99999999999999999999'])('page %s, far past the end, is empty and has the total', async page => {
+    const answers = [];
+    for (const board of ['playerXp', 'playerWins', 'clubWins', 'horsePoints', 'horseWins', 'horseWinPercentage']) {
+      for (const period of ['overall', 'monthly']) {
+        const path = `/api/v1/leaderboards/boards/${board}?period=${period}&limit=100`;
+        const [first, far] = [await get(path), await get(`${path}&page=${page}`)];
+        answers.push([board, period, far.status, far.body.data?.entries, far.body.data?.totalEntries]);
+        expect(answers.at(-1)).toEqual([board, period, 200, [], first.body.data.totalEntries]);
+      }
+    }
+  });
 });
 
 describe('Monthly boards read the monthly totals of the current game month', () => {
