@@ -61,7 +61,7 @@ function Page() {
 }
 
 /** Presses Buy; the answer comes when the returned function is called. */
-async function buyBeauty(answer: () => Response) {
+async function buyBeauty(answer: () => Response, gcTime?: number) {
   answerSearch({ horses: [beauty, lullaby] });
   let release = () => {};
   const held = new Promise<void>((resolve) => {
@@ -73,7 +73,9 @@ async function buyBeauty(answer: () => Response) {
       return answer();
     })
   );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { gcTime } },
+  });
   clients.push(client);
   render(
     <QueryClientProvider client={client}>
@@ -161,5 +163,47 @@ describe('a purchase left behind', () => {
     expect(await screen.findByRole('button', { name: 'Buy for 3,250 EQ' })).toBeInTheDocument();
     release();
     await waitFor(() => expect(trouble()).toHaveTextContent('Elegant Beauty was not bought.'));
+  });
+
+  /** The answer comes while the player is on another page, and is forgotten as soon as it may be. */
+  async function answeredWhileAway(answer: () => Response) {
+    const release = await buyBeauty(answer, 0);
+    press('Go away');
+    release();
+    await waitFor(() => expect(clients[0].isMutating()).toBe(0));
+    await delay(30);
+    press('Come back');
+  }
+  const goAndComeBack = async () => {
+    press('Go away');
+    press('Come back');
+    await screen.findByRole('button', { name: 'Buy for 3,250 EQ' });
+  };
+
+  it.each([
+    ['refused', sold, /^Elegant Beauty was not bought\. This horse is no longer for sale/],
+    ['lost', () => HttpResponse.error(), /^No answer came about Elegant Beauty\./],
+  ])('tells an answer that came while the player was away, once: %s', async (_, answer, words) => {
+    await answeredWhileAway(answer);
+    await waitFor(() => expect(trouble()).toHaveTextContent(words));
+    expect(bought()).toBeEmptyDOMElement();
+    await goAndComeBack();
+    expect(trouble()).toBeEmptyDOMElement();
+  });
+
+  it('celebrates once a purchase that went through while the player was away', async () => {
+    await answeredWhileAway(yes);
+    await waitFor(() => expect(bought()).toHaveTextContent(/^Elegant Beauty$/));
+    expect(trouble()).toBeEmptyDOMElement();
+    await goAndComeBack();
+    expect(bought()).toBeEmptyDOMElement();
+  });
+
+  it('does not repeat on return what the ring has said already', async () => {
+    const release = await buyBeauty(sold);
+    release();
+    await screen.findByRole('alert');
+    await goAndComeBack();
+    expect(trouble()).toBeEmptyDOMElement();
   });
 });

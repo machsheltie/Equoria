@@ -584,6 +584,28 @@ describe('a stallion at stud', () => {
     expect(sent).toHaveLength(1);
   });
 
+  it('pays no fee that came while the list was open, says so, and pays it when chosen again', async () => {
+    const sent = answerStud();
+    const { user } = await openRing([stallion]);
+    await user.click(screen.getByRole('button', { name: 'Request · 500 EQ' }));
+    const list = await screen.findByLabelText<HTMLSelectElement>('Choose one of your mares');
+    fireEvent.pointerDown(list);
+    // The player's return to the tab, or any other change on the page, reads the catalog again.
+    answerSearch({ horses: [{ ...stallion, stud: { mode: 'public', fee: 700 } }] });
+    act(() => void clients[0].invalidateQueries({ queryKey: ['marketplace'] }));
+    await screen.findByRole('button', { name: 'Breed · 700 EQ' });
+    pickInOpenList(list, '11');
+    expect(await screen.findByText(/stud terms changed.*Public Stud at 700 EQ/)).toBeVisible();
+    await act(() => delay(60));
+    expect(sent).toEqual([]);
+    fireEvent.pointerDown(list);
+    pickInOpenList(list, '11');
+    await screen.findByText(/Wren is in foal to Midnight Sovereign/);
+    expect(sent).toEqual([
+      { path: '/api/v1/studs/100003/bookings', body: { damId: 11, expectedStudFee: 700 } },
+    ]);
+  });
+
   /** What studBookingShared.mjs answers for a stallion off stud and for a mare who was sold. */
   const refuseBooking = (message: string) =>
     server.use(

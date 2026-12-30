@@ -13,7 +13,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { describe, it, expect } from 'vitest';
@@ -554,5 +554,209 @@ describe('BreedToStallion', () => {
     expect(screen.queryByText(/Press Enter/)).not.toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 60));
     expect(sent).toHaveLength(1);
+  });
+
+  /**
+   * A finger on an iPhone's list. WebKit remembers the last choice (HTMLSelectElement,
+   * m_lastOnChangeIndex) and gives no change for the same one again. A focus event renews
+   * that memory; setting the list from code does not. (On a Mac opening the list renews it too.)
+   */
+  function iphoneList(list: HTMLSelectElement) {
+    let remembered = -1;
+    list.addEventListener('focus', () => {
+      remembered = list.selectedIndex;
+    });
+    return (value: string) => {
+      fireEvent.pointerDown(list);
+      act(() => list.focus());
+      const picked = [...list.options].findIndex((option) => option.value === value);
+      if (picked === list.selectedIndex) return;
+      act(() => {
+        list.selectedIndex = picked;
+        if (picked === remembered) return;
+        remembered = picked;
+        list.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    };
+  }
+
+  /** Every booking and request sent; the first is refused when asked for. */
+  function answerStud(refusal?: { status: number; code?: string }) {
+    const sent: { path: string; body: unknown }[] = [];
+    const answer = async ({ request }: { request: Request }) => {
+      sent.push({
+        path: new URL(request.url).pathname.replace('/api/v1/studs/99/', ''),
+        body: await request.json(),
+      });
+      if (refusal && sent.length === 1) {
+        const { status, code } = refusal;
+        return HttpResponse.json({ success: false, message: 'server words', code }, { status });
+      }
+      return HttpResponse.json({ success: true, data: { pregnancyStarted: true, requestId: 7 } });
+    };
+    server.use(
+      http.post(`${base}/api/v1/studs/99/bookings`, answer),
+      http.post(`${base}/api/v1/studs/99/requests`, answer)
+    );
+    return sent;
+  }
+
+  /** The open mare list of a stallion whose terms the test can change, as a new read does. */
+  async function openMares(first: Partial<BreedToStallionProps> = {}) {
+    serveHorses(myHorses.filter(({ id }) => id === 11));
+    let show = (_: Partial<BreedToStallionProps>) => {};
+    function Stallion() {
+      const [terms, setTerms] = React.useState(first);
+      show = setTerms;
+      return (
+        <BreedToStallion
+          stallion={stallion}
+          kind="public"
+          fee={500}
+          ownerName="Alder Hollow"
+          {...terms}
+        />
+      );
+    }
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MockAuthProvider userOverrides={{ money: 5000 }}>
+          <MemoryRouter>
+            <Stallion />
+            <button type="button">Elsewhere</button>
+          </MemoryRouter>
+        </MockAuthProvider>
+      </QueryClientProvider>
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Breed to Moonrise Sonata/ }));
+    const list = await screen.findByLabelText<HTMLSelectElement>('Choose one of your mares');
+    return {
+      list,
+      pick: iphoneList(list),
+      termsBecome: (terms: Partial<BreedToStallionProps>) => act(() => show(terms)),
+    };
+  }
+
+  const pause = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+
+  it.each(['the list', 'nothing'])(
+    'aqxv4.6: the only mare is sent again by finger on an iPhone when %s kept the focus',
+    async (kept) => {
+      const sent = answerStud({ status: 400 });
+      const { list, pick } = await openMares();
+      pick('11');
+      // Some browsers take the focus from the shut list, others leave it there.
+      if (kept === 'nothing') {
+        await waitFor(() => expect(list).toBeDisabled());
+        act(() => {
+          const button = screen.getByRole('button', { name: 'Elsewhere' });
+          button.focus();
+          button.blur();
+        });
+      }
+      await screen.findByRole('alert');
+      await waitFor(() => expect(list).toBeEnabled());
+      await pause(60);
+      expect(sent).toHaveLength(1);
+      expect(list).toHaveValue('11');
+      expect(list).toHaveFocus();
+      pick('11');
+      await screen.findByText(/Wren is in foal to Moonrise Sonata/);
+      expect(sent).toHaveLength(2);
+    }
+  );
+
+  const termsNow = {
+    'a new fee': {
+      now: { fee: 700 },
+      words: /stud terms changed.*Nothing was sent.*Public Stud at 700 EQ/,
+      sends: { path: 'bookings', body: { damId: 11, expectedStudFee: 700 } },
+    },
+    'Private to Public at the same fee': {
+      first: { kind: 'private' as const },
+      now: { kind: 'public' as const },
+      words: /stud terms changed.*Nothing was sent.*Public Stud at 500 EQ.*at once/,
+      sends: { path: 'bookings', body: { damId: 11, expectedStudFee: 500 } },
+    },
+    'Public to Private at the same fee': {
+      now: { kind: 'private' as const },
+      words: /stud terms changed.*Nothing was sent.*Private Stud at 500 EQ.*request/,
+      sends: { path: 'requests', body: { damId: 11, expectedStudFee: 500 } },
+    },
+  };
+
+  it.each(Object.entries(termsNow))(
+    'aqxv4.6: a choice in a list opened before %s sends nothing, says so, and a fresh one agrees',
+    async (_, { now, words, sends, ...rest }) => {
+      const sent = answerStud();
+      const first = 'first' in rest ? rest.first : {};
+      const { list, pick, termsBecome } = await openMares(first);
+      fireEvent.pointerDown(list);
+      act(() => list.focus());
+      termsBecome({ ...first, ...now });
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      // Chosen in the list that is still open: no new press on it.
+      act(() => {
+        list.selectedIndex = 1;
+        list.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      expect(await screen.findByRole('alert')).toHaveTextContent(words);
+      expect(list).toHaveValue('');
+      await pause(60);
+      expect(sent).toEqual([]);
+
+      pick('11');
+      await screen.findByText(/Open Wren/);
+      expect(sent).toEqual([sends]);
+    }
+  );
+
+  it('aqxv4.6: Enter on a mare looked at before the terms changed sends nothing either', async () => {
+    const sent = answerStud();
+    const { list, termsBecome } = await openMares({ kind: 'private' });
+    act(() => list.focus());
+    fireEvent.keyDown(list, { key: 'ArrowDown' });
+    fireEvent.change(list, { target: { value: '11' } });
+    termsBecome({ kind: 'public' });
+    await pause(600);
+    fireEvent.keyDown(list, { key: 'Enter' });
+    expect(await screen.findByRole('alert')).toHaveTextContent(/stud terms changed/);
+    await pause(60);
+    expect(sent).toEqual([]);
+
+    for (const _ of [1, 2]) fireEvent.keyDown(list, { key: 'Enter' });
+    await pause(60);
+    expect(sent).toEqual([]);
+    fireEvent.keyDown(list, { key: 'ArrowDown' });
+    fireEvent.change(list, { target: { value: '11' } });
+    fireEvent.keyDown(list, { key: 'Enter' });
+    await screen.findByText(/Open Wren/);
+    expect(sent).toEqual([{ path: 'bookings', body: { damId: 11, expectedStudFee: 500 } }]);
+  });
+
+  it('aqxv4.6: a list opened after the terms changed sends at once, with no words before', async () => {
+    const sent = answerStud();
+    const { pick, termsBecome } = await openMares();
+    termsBecome({ fee: 700 });
+    pick('11');
+    await screen.findByText(/Open Wren/);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(sent).toEqual([{ path: 'bookings', body: { damId: 11, expectedStudFee: 700 } }]);
+  });
+
+  it('aqxv4.6: points to the new fee on the button only once it is there', async () => {
+    answerStud({ status: 409, code: 'studFeeChanged' });
+    const { pick, termsBecome } = await openMares();
+    pick('11');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The stud fee changed. Nothing was charged.'
+    );
+    expect(screen.queryByText(/The button shows/)).not.toBeInTheDocument();
+    termsBecome({ fee: 700 });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The stud fee changed. The button shows the new fee.'
+    );
   });
 });
