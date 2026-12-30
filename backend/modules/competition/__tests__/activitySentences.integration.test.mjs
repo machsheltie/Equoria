@@ -102,4 +102,23 @@ describe('activity sentences from a real show run (Equoria-mko1d)', () => {
       `1st place with horse Comet in Conformation at ${name}`,
     ]);
   }, 300_000);
+
+  it('says the names a show and a horse have now, after both were renamed', async () => {
+    const show = await buildRegularShow();
+    const oldName = await showName(show.showId);
+    await run(show.showId);
+    const [result] = await prisma.competitionResult.findMany({
+      where: { showId: show.showId, placement: 1 },
+      include: { horse: true, entrant: true },
+    });
+    const name = `${oldName} renamed`;
+    const horseName = `${result.horse.name} renamed`;
+    await prisma.show.update({ where: { id: show.showId }, data: { name } });
+    await prisma.horse.update({ where: { id: result.horseId }, data: { name: horseName } });
+
+    expect(await winNews(result.entrant, result.horseId)).toBe(
+      `${result.entrant.username}'s horse ${horseName} won the ${name}!`,
+    );
+    expect(await ownList(result.entrant)).toEqual([`1st place with horse ${horseName} in Dressage at ${name}`]);
+  }, 300_000);
 });
