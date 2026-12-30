@@ -96,7 +96,7 @@ async function scene(name, size, cookies, steps, query = '') {
   line.brokenWords = await page.evaluate(() => {
     const broken = [];
     for (const e of document.querySelectorAll('.ring-panel__name, .ring-panel__seller')) {
-      const walker = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+      const walker = document.createTreeWalker(e, 4 /* text only */);
       while (walker.nextNode())
         for (const { 0: word, index } of walker.currentNode.data.matchAll(/\S+/g)) {
           const range = document.createRange();
