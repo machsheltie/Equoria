@@ -45,8 +45,22 @@ export const boardPeriods = ['overall', 'monthly'];
 // Wait for a free connection as a plain read does; Prisma's own limit is 2 seconds.
 const oneSnapshot = { isolationLevel: 'RepeatableRead', maxWait: 10_000 };
 
-/** Runs `read` in a transaction that sees the database as it was at its first statement. */
-export const inOneSnapshot = (read, client = prisma) => client.$transaction(read, oneSnapshot);
+// Two settings of Postgres, for the transaction only (measured with 300,000 horses, 2.3 million
+// results). `jit`: compiling a ranking before running it took longer than running it, up to 550
+// of 740 ms. `plan_cache_mode`: a plan made for one month goes wrong in the first days of the
+// next, of which Postgres knows nothing yet (1,600 ms for 160); the general plan does not.
+const forRankings = Prisma.sql`
+  SELECT set_config('jit', 'off', true), set_config('plan_cache_mode', 'force_generic_plan', true)`;
+
+/**
+ * Runs `read` in a transaction that sees the database as it was at its first statement, with
+ * the settings the rankings are quick with. Every ranking belongs in one.
+ */
+export const inOneSnapshot = (read, client = prisma) =>
+  client.$transaction(async tx => {
+    await tx.$executeRaw(forRankings);
+    return read(tx);
+  }, oneSnapshot);
 
 /**
  * A fingerprint of the horses these players own now; `withOwners` also tells which of them
@@ -135,13 +149,13 @@ export async function loadPlayerStanding(boardName, userId, db = prisma) {
  *   the order of playerBoardNames
  */
 export async function loadPlayerStandings(userId, { client = prisma } = {}) {
-  return client.$transaction(async tx => {
+  return inOneSnapshot(async tx => {
     const standings = [];
     for (const name of playerBoardNames) {
       standings.push(await loadPlayerStanding(name, userId, tx));
     }
     return standings;
-  }, oneSnapshot);
+  }, client);
 }
 
 export const isBoardName = name => Object.hasOwn(boards, name);

@@ -4,7 +4,27 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
+import prisma from '../../../../packages/database/prismaClient.mjs';
+import { inOneSnapshot } from '../services/boardService.mjs';
 import { readTogether } from '../services/sharedReads.mjs';
+
+describe('inOneSnapshot', () => {
+  const settingsOf = async db => {
+    const [settings] = await db.$queryRaw`
+      SELECT current_setting('jit') AS "jit", current_setting('plan_cache_mode') AS "plans"`;
+    return settings;
+  };
+
+  it('has the settings the rankings are quick with, and leaves none behind on the connection', async () => {
+    const usual = await settingsOf(prisma);
+    const seen = await inOneSnapshot(settingsOf);
+    expect(seen).toEqual({ jit: 'off', plans: 'force_generic_plan' });
+    // More reads than there are connections, so the one used above is among them.
+    const after = await Promise.all(Array.from({ length: 12 }, () => settingsOf(prisma)));
+    expect(after).toEqual(Array(12).fill(usual));
+    expect(usual.plans).toBe('auto');
+  });
+});
 
 describe('readTogether', () => {
   it('reads once for all who ask before it starts, and again for one who asks after', async () => {

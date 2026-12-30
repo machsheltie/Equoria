@@ -11,11 +11,10 @@
  *   and never list every horse: reading that many horse rows is what takes the time.
  * - Every other board is counted from an index and put in order.
  *
- * Postgres plans a statement without its values from the sixth run on a connection, and it
- * knows nothing yet of a month that has just begun. So whatever is looked up for every horse
- * of a board is `(x IN (SELECT ...)) IS TRUE` or `IS NOT TRUE`: written so, Postgres always
- * looks it up in a hash table. As a join or as `= ANY(list)` it may go through the whole list
- * for every horse, which took seconds.
+ * Postgres plans these without their values (inOneSnapshot in boardService.mjs). So whatever is
+ * looked up for every horse of a board is `(x IN (SELECT ...)) IS TRUE` or `IS NOT TRUE`:
+ * written so, Postgres always looks it up in a hash table. As a join or as `= ANY(list)` it may
+ * go through the whole list for every horse, which took seconds.
  */
 
 import { Prisma } from '../../../../packages/database/prismaClient.mjs';
@@ -74,11 +73,16 @@ const lifetimeRecords = (only, few) => {
     LEFT JOIN (${firstPlaces(() => empty)}) w ON w."subjectId" = e."subjectId"`;
 };
 
+// Added up, not joined: a join of a month's two lists can go through one for each horse.
 const monthRecords = (only, month) => sql`
-  SELECT s."subjectId", COALESCE(w."value", 0) AS "wins", s."value" AS "shows"
-  FROM (${monthTotals(only, month, 'shows', winPercentageMinShows)}) s
-  LEFT JOIN "horse_monthly_totals" w
-    ON w."month" = ${month} AND w."category" = 'wins' AND w."horseId" = s."subjectId"`;
+  SELECT "subjectId", SUM("wins")::int AS "wins", SUM("shows")::int AS "shows"
+  FROM (
+    SELECT s."subjectId", 0 AS "wins", s."value" AS "shows"
+    FROM (${monthTotals(only, month, 'shows', winPercentageMinShows)}) s
+    UNION ALL
+    SELECT w."subjectId", w."value", 0 FROM (${monthTotals(only, month, 'wins')}) w
+  ) r
+  GROUP BY "subjectId" HAVING SUM("shows") > 0`;
 
 /** The settled shows of one horse, for a board that ranks wins. */
 const showsOf = (horse, { period, month, discipline }) => {
