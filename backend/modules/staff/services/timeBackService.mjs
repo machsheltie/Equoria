@@ -118,6 +118,7 @@ const jobEffects = Object.freeze({
   breederStandings: 'Breeders may have been given a standing in a breed.',
   membershipTokens: 'Premium members may have been given their monthly tokens.',
   hallOfFameRounds: 'Hall of Fame rounds were decided.',
+  riderHallOfFame: 'A retired rider may have been chosen for the rider Hall of Fame.',
   dailyNewsPosting: 'Daily news was posted.',
   emailOutboxDelivery: 'Staff ticket emails may have been sent.',
   tokenCleanup: 'Expired sign-ins were cleared.',

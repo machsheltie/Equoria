@@ -31,6 +31,7 @@ import { runSeasonalThemeParades } from './jobs/seasonalThemeParadesJob.mjs';
 import { runRiderPoolFill } from './jobs/riderPoolFillJob.mjs';
 import { runMonthlyPresidentVotes } from './jobs/monthlyPresidentVotesJob.mjs';
 import { runMembershipTokens } from './jobs/membershipTokensJob.mjs';
+import { runRiderHallOfFame } from './jobs/riderHallOfFameJob.mjs';
 import { runEmailOutbox } from '../modules/staff/index.mjs';
 import { postClubNews, postDailyNewsEntries } from '../modules/news/index.mjs';
 import { runNightlyTraitReveal } from '../modules/traits/index.mjs';
@@ -419,6 +420,10 @@ class CronJobService {
 
   async runMembershipTokens() {
     return runMembershipTokens();
+  }
+
+  async runRiderHallOfFame() {
+    return runRiderHallOfFame();
   }
 
   /**

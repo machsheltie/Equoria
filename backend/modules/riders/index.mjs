@@ -18,5 +18,7 @@ export { fillRiderPool } from './services/riderPoolNewcomers.mjs';
 export { rotateRiderPool } from './services/riderPoolNewcomers.mjs';
 export { repairRiderHireDates } from './services/riderHireDateRepair.mjs';
 export { processRiderRetirement } from './services/riderRetirementService.mjs';
+// Equoria-75ypl.1: run by the nightly riderHallOfFame job.
+export { chooseRidersOfTheMonth } from './services/riderHallOfFameService.mjs';
 export { backfillRiderRetirementSchedules } from './services/riderRetirementBackfillService.mjs';
 export { applyRiderModifiers, computeRiderModifiers } from './services/riderBonus.mjs';

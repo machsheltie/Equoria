@@ -205,6 +205,10 @@ export const allRowEntryPoints = [
   // then fills (Equoria-cs5sh.11).
   'rotateRiderPool',
   'runRiderPoolFill',
+  // The rider Hall of Fame (Equoria-75ypl.1): reads every retired rider and closes whole months,
+  // and the nightly job's run.
+  'chooseRidersOfTheMonth',
+  'runRiderHallOfFame',
   // Hall of fame rounds, daily news.
   'runHallOfFameRounds',
   'postDailyNewsEntries',

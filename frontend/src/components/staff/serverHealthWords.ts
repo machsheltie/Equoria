@@ -37,6 +37,7 @@ const jobNames: Record<string, string> = {
     'Giving horses Prestige ranks they had already earned, and Laurel Gold for new ranks',
   breederStandings: 'Giving breeders their standing in each breed',
   membershipTokens: 'Giving Premium members their monthly tokens',
+  riderHallOfFame: 'Choosing the rider of the month for the rider Hall of Fame',
 };
 
 /** The plain name of a known job, or null for an unknown or retired one. */
