@@ -1508,6 +1508,7 @@
       "backend/modules/horses/services/phenotypeCalculationService.mjs",
       "backend/modules/horses/services/pregnancyBonus.mjs",
       "backend/modules/horses/services/sparseManeTail.mjs",
+      "backend/modules/horses/services/splashMarkingStrength.mjs",
       "backend/modules/horses/services/staffFamiliarityRules.mjs",
       "backend/modules/horses/services/temperamentService.mjs",
       "backend/modules/news/newsPostTypes.mjs",
