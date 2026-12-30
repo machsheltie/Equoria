@@ -76,7 +76,7 @@ async function layoutProblems(page: Page, scopeSelector?: string): Promise<strin
   return page.evaluate((selector) => {
     const problems: string[] = [];
     const root = document.documentElement;
-    if (!selector && root.scrollWidth > root.clientWidth) {
+    if (root.scrollWidth > root.clientWidth) {
       const wide = [...document.querySelectorAll('main *')]
         .filter((el) => el.getBoundingClientRect().right > root.clientWidth + 1)
         .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)}`);
@@ -377,7 +377,9 @@ test.describe('My Grooms narrow layout, Choose a horse, and stacked dialog butto
         `TrainerList selected horse at ${screen.label}`
       ).toBeNull();
       await expect
-        .poll(() => layoutProblems(page), { message: `TrainerList at ${screen.label}` })
+        .poll(() => layoutProblems(page, '[role="tabpanel"]'), {
+          message: `TrainerList at ${screen.label}`,
+        })
         .toEqual([]);
     });
 
