@@ -3,8 +3,8 @@
  * a profile read from before the change does. Real React Query client, no network.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { onlineManager, QueryClient, QueryObserver } from '@tanstack/react-query';
 import type { User } from '@/hooks/useAuth';
 import { longestWaitMs, noAnswer } from '@/lib/http/answerInTime';
 import { askWhetherThere, commitProfile, dropProfileReads } from '../profileCache';
@@ -139,5 +139,126 @@ describe('the profile cache after a change (Equoria-8czo4)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('a press that needs a fresh answer (Equoria-gjkrh)', () => {
+    const hasBegun = (user: User) => user.onboardingStep === 1;
+    const press = () => {
+      const outcome = vi.fn();
+      askWhetherThere(client, hasBegun).then(() => outcome('read'), outcome);
+      return outcome;
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('asks anew after a silent one, though the first read never ends', async () => {
+      const first = press();
+      await vi.advanceTimersByTimeAsync(longestWaitMs);
+      expect(first).toHaveBeenCalledExactlyOnceWith(noAnswer);
+
+      const before = reads.length;
+      const second = press();
+      await vi.advanceTimersByTimeAsync(5);
+      expect(reads).toHaveLength(before + 1);
+      reads[before](atStep(1));
+      await vi.advanceTimersByTimeAsync(5);
+      expect(second).toHaveBeenCalledExactlyOnceWith('read');
+
+      // The silent ones answer at last, with what was true when they were asked.
+      reads.slice(0, before).forEach((answer) => answer(atStep(0)));
+      await vi.advanceTimersByTimeAsync(5);
+      expect(cachedStep()).toBe(1);
+    });
+
+    it('waits only seconds for a read that was already silent before the press', async () => {
+      void client.invalidateQueries({ queryKey: profileKey });
+      const outcome = press();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(reads).toHaveLength(2);
+      reads[1](atStep(1));
+      await vi.advanceTimersByTimeAsync(5);
+      expect(outcome).toHaveBeenCalledExactlyOnceWith('read');
+    });
+
+    async function pageThatFallsSilent(known: Profile | undefined) {
+      const page = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      if (known) page.setQueryData(profileKey, known);
+      const observer = new QueryObserver<Profile>(page, {
+        queryKey: profileKey,
+        queryFn: () => new Promise<Profile>((resolve) => reads.push(resolve)),
+        staleTime: Infinity,
+      });
+      onTestFinished(observer.subscribe(() => {}));
+      onTestFinished(() => page.clear());
+      askWhetherThere(page, hasBegun).catch(() => {});
+      await vi.advanceTimersByTimeAsync(longestWaitMs - 1);
+      const silent = reads.length;
+      await vi.advanceTimersByTimeAsync(10);
+      return { page, now: () => observer.getCurrentResult(), silent };
+    }
+
+    it('ends in silence: the rest of the page keeps its profile, to be read again', async () => {
+      const { page, now, silent } = await pageThatFallsSilent(atStep(0));
+      expect(now()).toMatchObject({ data: atStep(0), isFetching: false, isStale: true });
+      expect(reads).toHaveLength(silent);
+
+      void page.refetchQueries({ queryKey: profileKey, stale: true });
+      expect(reads).toHaveLength(silent + 1);
+      reads[silent](atStep(2));
+      await vi.advanceTimersByTimeAsync(5);
+      expect(now().data).toEqual(atStep(2));
+    });
+
+    it('ends in silence: a page that has no profile yet goes on waiting and gets one', async () => {
+      const { now, silent } = await pageThatFallsSilent(undefined);
+      expect(now()).toMatchObject({ data: undefined, isLoading: true });
+      expect(reads).toHaveLength(silent + 1);
+      reads[silent](atStep(2));
+      await vi.advanceTimersByTimeAsync(5);
+      expect(now().data).toEqual(atStep(2));
+    });
+
+    it('has no answer offline, also before the first profile', async () => {
+      onTestFinished(() => onlineManager.setOnline(true));
+      onlineManager.setOnline(false);
+      const page = new QueryClient();
+      onTestFinished(() => page.clear());
+      const observer = new QueryObserver<Profile>(page, {
+        queryKey: profileKey,
+        queryFn: () => new Promise<Profile>((resolve) => reads.push(resolve)),
+      });
+      onTestFinished(observer.subscribe(() => {}));
+      const outcome = vi.fn();
+      askWhetherThere(page, hasBegun).catch(outcome);
+      await vi.advanceTimersByTimeAsync(5);
+      expect(outcome).toHaveBeenCalledExactlyOnceWith(noAnswer);
+    });
+
+    it('ends in silence and leaves a younger read of the rest of the page alone', async () => {
+      const outcome = press();
+      await vi.advanceTimersByTimeAsync(longestWaitMs - 1000);
+      void client.refetchQueries({ queryKey: profileKey });
+      expect(reads).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(outcome).toHaveBeenCalledExactlyOnceWith(noAnswer);
+
+      expect(reads).toHaveLength(2);
+      reads[1](atStep(2));
+      await vi.advanceTimersByTimeAsync(5);
+      expect(cachedStep()).toBe(2);
+    });
+
+    it('has no answer when the rest of the page drops its read', async () => {
+      const outcome = press();
+      await vi.advanceTimersByTimeAsync(5);
+      await dropProfileReads(client);
+      await vi.advanceTimersByTimeAsync(5);
+      expect(outcome).toHaveBeenCalledExactlyOnceWith(noAnswer);
+    });
   });
 });
