@@ -149,14 +149,9 @@ test.describe('Celestial Night Feature Pages', () => {
 
     await expect(page.locator('h1')).toContainText('Leaderboards', { timeout: 15000 });
 
-    // LeaderboardCategorySelector renders category buttons or tabs
-    const hasSelector = await page.locator('select, [role="tablist"], [role="combobox"]').count();
-    const hasCategoryText = await page
-      .getByText(/top earners|category|all-time/i)
-      .first()
-      .isVisible({ timeout: 5000 })
-      .catch(() => false);
-
-    expect(hasSelector > 0 || hasCategoryText).toBeTruthy();
+    // The four hanging signs (Equoria-yaagy)
+    for (const name of ['Players', 'Horses', 'Disciplines', 'Clubs']) {
+      await expect(page.getByRole('tab', { name, exact: true })).toBeVisible();
+    }
   });
 });
