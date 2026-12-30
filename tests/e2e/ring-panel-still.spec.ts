@@ -88,6 +88,8 @@ async function openRing(page: Page, screen: Screen, over: Partial<Horse> = {}) {
     const path = new URL(request.url()).pathname;
     const say = (body: object, status = 200) => route.fulfill({ status, json: body });
     if (path.endsWith('/csrf-token')) return say({ csrfToken: 'x' });
+    // The sign-in page under the ring may still be asking to renew a sign-in it never had.
+    if (path.startsWith('/api/v1/auth/')) return say({ success: false, message: 'none' }, 400);
     if (request.method() === 'GET') {
       if (path === '/api/v1/horses') return say({ success: true, data: [wren] });
       if (path !== '/api/v1/marketplace/search') return route.abort();
