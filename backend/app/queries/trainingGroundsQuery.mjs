@@ -277,7 +277,7 @@ export async function getTrainingSheet(userId, horseId, now = new Date(), client
     const scores = asFlagObject(horse.disciplineScores);
     const trained = {
       ...horse,
-      disciplineScores: { ...scores, [name]: (scores[name] ?? 0) + gain },
+      disciplineScores: { ...scores, [name]: (Number(scores[name]) || 0) + gain },
     };
     const standingAfter = disciplineStandingScore(trained, name);
     return { ...current, standingAfter, levelAfter: levelForScore(standingAfter) };
