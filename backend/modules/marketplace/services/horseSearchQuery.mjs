@@ -178,7 +178,7 @@ const range = (min, max) => ({
  * sex, color, and age. When `forSale` and/or `atStud` is ticked, marketplace
  * listing mode applies (other players' horses matching the ticked market sides).
  */
-export function horseSearchWhere(p, viewerId) {
+export function horseSearchWhere(p, viewerId, now) {
   const isMarketFilter = p.forSale || p.atStud;
   // Ownerless (erased) horses are never listed; marketplace listing mode hides
   // the viewer's own horses so players cannot buy their own listings.
@@ -215,10 +215,10 @@ export function horseSearchWhere(p, viewerId) {
   // Game-year age convention (birthDateForAge): at least minAge old means born on or
   // before that date; at most maxAge means born after the maxAge + 1 date.
   if (p.minAge !== undefined) {
-    and.push({ dateOfBirth: { lte: birthDateForAge(p.minAge) } });
+    and.push({ dateOfBirth: { lte: birthDateForAge(p.minAge, now) } });
   }
   if (p.maxAge !== undefined) {
-    and.push({ dateOfBirth: { gt: birthDateForAge(p.maxAge + 1) } });
+    and.push({ dateOfBirth: { gt: birthDateForAge(p.maxAge + 1, now) } });
   }
 
   if (isMarketFilter) {
@@ -228,7 +228,7 @@ export function horseSearchWhere(p, viewerId) {
       sides.push({ forSale: true, ...(Object.keys(price).length ? { salePrice: price } : {}) });
     }
     if (p.atStud) {
-      const stud = atStudWhere(p.studStatuses);
+      const stud = atStudWhere(now, p.studStatuses);
       const fee = range(p.minStudFee, p.maxStudFee);
       if (Object.keys(fee).length) {
         // A null studFee is a legacy 0.
@@ -272,19 +272,20 @@ async function horsesAt(tx, places) {
  *
  * @param {object} params - from parseHorseSearch
  * @param {string} viewerId
- * @param {{ client?: object }} [options] a Prisma client
+ * @param {{ client?: object, now?: Date }} [options] a Prisma client, and the one moment
+ *   every age in this search is read at
  * @returns {Promise<{ items: object[], total: number|undefined, pageInfo: { nextCursor: string|null, hasMore: boolean } }>}
  *   `total` is how many horses match; a cursor page has none
  */
-export function horseSearchPage(params, viewerId, { client = prisma } = {}) {
+export function horseSearchPage(params, viewerId, { client = prisma, now = new Date() } = {}) {
   const limit = clampLimit(params.limit);
   return client.$transaction(
     async tx => {
       const skip = (Math.max(1, params.page || 1) - 1) * limit;
-      const where = horseSearchWhere(params, viewerId);
+      const where = horseSearchWhere(params, viewerId, now);
       const total = params.cursor ? undefined : await tx.horse.count({ where });
       const { items, pageInfo } = params.offerPriceDir
-        ? await findOfferPricePage(tx, { params, viewerId, limit, skip, total })
+        ? await findOfferPricePage(tx, { params, viewerId, now, limit, skip, total })
         : await findKeysetPage(args => tx.horse.findMany(args), {
             where,
             sort: params.sort,

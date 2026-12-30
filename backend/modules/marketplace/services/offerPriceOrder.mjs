@@ -20,31 +20,33 @@ const liveStudStatuses = Object.freeze([studStatuses.public, studStatuses.privat
 const maleSexes = horseSexFilterValues('Stallion');
 
 /**
- * The horses standing at stud now, the `where` twin of marketTermsOf's rule: stallions
+ * The horses standing at stud at `now`, the `where` twin of marketTermsOf's rule: stallions
  * from 3 to 20. A younger or retired stallion is never offered, whatever his stored status.
+ * One request hands the same `now` to every read and row, so Eastern midnight cannot split it.
  */
-export function atStudWhere(statuses = liveStudStatuses) {
+export function atStudWhere(now, statuses = liveStudStatuses) {
   return {
     studStatus: { in: statuses },
     sex: { in: maleSexes },
     AND: [
-      { dateOfBirth: { lte: birthDateForAge(minBreedingAgeYears) } },
-      { dateOfBirth: { gt: birthDateForAge(maxBreedingAgeYears + 1) } },
+      { dateOfBirth: { lte: birthDateForAge(minBreedingAgeYears, now) } },
+      { dateOfBirth: { gt: birthDateForAge(maxBreedingAgeYears + 1, now) } },
     ],
   };
 }
 
 const { sql } = Prisma;
 /** A birth date for a date-only column, free of the connection's time zone. */
-const bornFor = ageYears => sql`${birthDateForAge(ageYears).toISOString().slice(0, 10)}::date`;
+const bornFor = (ageYears, now) =>
+  sql`${birthDateForAge(ageYears, now).toISOString().slice(0, 10)}::date`;
 const containsName = value => sql`h."name" ILIKE ${`%${escapeLike(value)}%`}`;
 
 /** atStudWhere() in SQL. */
-const atStudSql = statuses => sql`(
+const atStudSql = (statuses, now) => sql`(
   h."studStatus" IN (${Prisma.join(statuses)})
   AND h."sex" IN (${Prisma.join(maleSexes)})
-  AND h."dateOfBirth" <= ${bornFor(minBreedingAgeYears)}
-  AND h."dateOfBirth" > ${bornFor(maxBreedingAgeYears + 1)}
+  AND h."dateOfBirth" <= ${bornFor(minBreedingAgeYears, now)}
+  AND h."dateOfBirth" > ${bornFor(maxBreedingAgeYears + 1, now)}
 )`;
 
 function within(column, min, max) {
@@ -58,10 +60,10 @@ function within(column, min, max) {
  * horseSearchWhere() in SQL, for a search with both sides ticked. The two must name the same
  * horses; horseSearch.integration compares them filter by filter.
  */
-function offersWhereSql(p, viewerId) {
+function offersWhereSql(p, viewerId, now) {
   const saleSide = [sql`h."forSale"`, ...within(sql`h."salePrice"`, p.minPrice, p.maxPrice)];
   const studSide = [
-    atStudSql(p.studStatuses),
+    atStudSql(p.studStatuses, now),
     ...within(sql`COALESCE(h."studFee", 0)`, p.minStudFee, p.maxStudFee),
   ];
   const and = [
@@ -91,10 +93,10 @@ function offersWhereSql(p, viewerId) {
     and.push(sql`LOWER(h."sex") IN (${Prisma.join(p.sexValues.map(sex => sex.toLowerCase()))})`);
   }
   if (p.minAge !== undefined) {
-    and.push(sql`h."dateOfBirth" <= ${bornFor(p.minAge)}`);
+    and.push(sql`h."dateOfBirth" <= ${bornFor(p.minAge, now)}`);
   }
   if (p.maxAge !== undefined) {
-    and.push(sql`h."dateOfBirth" > ${bornFor(p.maxAge + 1)}`);
+    and.push(sql`h."dateOfBirth" > ${bornFor(p.maxAge + 1, now)}`);
   }
   return Prisma.join(and, ' AND ');
 }
@@ -104,9 +106,9 @@ function offersWhereSql(p, viewerId) {
  * null of an offer not made). A missing price or fee is a legacy 0, placed just below 0; a
  * missing fee beside a sale price of 0 leaves the horse at that 0.
  */
-const placePriceSql = () => sql`LEAST(
+const placePriceSql = now => sql`LEAST(
   CASE WHEN h."forSale" THEN COALESCE(h."salePrice", -1) END,
-  CASE WHEN ${atStudSql(liveStudStatuses)} THEN COALESCE(
+  CASE WHEN ${atStudSql(liveStudStatuses, now)} THEN COALESCE(
     h."studFee",
     CASE WHEN h."forSale" AND h."salePrice" <= 0 THEN h."salePrice" ELSE -1 END
   ) END
@@ -125,21 +127,21 @@ function afterSql(cursor, descending) {
  * the end (pageWindow).
  *
  * @param {object} tx - a transaction client
- * @param {{ params: object, viewerId: string, limit: number, skip?: number, total?: number }} spec
- *   `params` from parseHorseSearch with both sides ticked
+ * @param {{ params: object, viewerId: string, now: Date, limit: number, skip?: number, total?: number }} spec
+ *   `params` from parseHorseSearch with both sides ticked; `now` the moment `total` was counted at
  * @returns {Promise<{ items: { id: number, price: number }[], pageInfo: { nextCursor: string|null, hasMore: boolean } }>}
  * @throws {InvalidCursorError}
  */
-export async function findOfferPricePage(tx, { params, viewerId, limit, skip = 0, total }) {
+export async function findOfferPricePage(tx, { params, viewerId, now, limit, skip = 0, total }) {
   const descending = params.offerPriceDir === 'desc';
   const window = pageWindow(params.cursor ? { skip: 0, limit } : { skip, limit, total });
   const after = params.cursor ? afterSql(params.cursor, descending) : Prisma.empty;
   const places = await tx.$queryRaw`
     SELECT o."id", o."price"
     FROM (
-      SELECT h."id", ${placePriceSql()} AS "price"
+      SELECT h."id", ${placePriceSql(now)} AS "price"
       FROM "horses" h
-      WHERE ${offersWhereSql(params, viewerId)}
+      WHERE ${offersWhereSql(params, viewerId, now)}
     ) o
     ${after}
     ORDER BY o."price" ${descending === window.fromEnd ? sql`ASC` : sql`DESC`},

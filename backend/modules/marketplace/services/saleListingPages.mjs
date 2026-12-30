@@ -26,12 +26,12 @@ const listingSelect = {
   breed: { select: { name: true } },
 };
 
-const listingRow = horse => ({
+const listingRow = (horse, now) => ({
   id: horse.id,
   name: horse.name,
   breed: horse.breed?.name ?? 'Unknown',
   age: horse.age,
-  sex: liveHorseSex(horse),
+  sex: liveHorseSex(horse, now),
   imageUrl: horse.imageUrl,
 });
 
@@ -59,7 +59,8 @@ export async function findSaleListings(userId) {
  * @param {number} page - from parseListingsPage
  */
 export async function findMyListingsPage(userId, page) {
-  const where = { userId, OR: [{ forSale: true }, atStudWhere()] };
+  const now = new Date(); // one moment for the choice and the rows
+  const where = { userId, OR: [{ forSale: true }, atStudWhere(now)] };
   const [horses, total] = await prisma.$transaction([
     prisma.horse.findMany({
       where,
@@ -71,7 +72,7 @@ export async function findMyListingsPage(userId, page) {
     prisma.horse.count({ where }),
   ]);
   return {
-    listings: horses.map(horse => ({ ...listingRow(horse), ...marketTermsOf(horse) })),
+    listings: horses.map(horse => ({ ...listingRow(horse, now), ...marketTermsOf(horse, now) })),
     pagination: {
       page,
       limit: listingsPerPage,

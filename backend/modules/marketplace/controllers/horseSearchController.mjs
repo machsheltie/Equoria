@@ -20,14 +20,14 @@ import { shortlistedAmong } from '../services/horseShortlist.mjs';
 /** A parent as a search row names it. Horse pages and pedigrees are public (BF-05-06). */
 const parentOf = parent => (parent ? { id: parent.id, name: parent.name } : null);
 
-function toSearchRow(view, viewerId, isShortlisted) {
+function toSearchRow(view, viewerId, isShortlisted, now) {
   const traits = view.epigeneticModifiers ?? {};
   return {
     id: view.id,
     name: view.name,
     breed: view.breed?.name ?? 'Unknown',
     age: view.age,
-    sex: liveHorseSex(view),
+    sex: liveHorseSex(view, now),
     color: view.phenotype?.colorName ?? null,
     owner: { username: view.user?.username ?? 'Unknown' },
     sire: parentOf(view.sire),
@@ -48,7 +48,7 @@ function toSearchRow(view, viewerId, isShortlisted) {
     traitLabels: playerTraitLabels([...(traits.positive ?? []), ...(traits.negative ?? [])]),
     displayedHealth: getDisplayedHealth(view),
     imageUrl: view.imageUrl,
-    ...marketTermsOf(view),
+    ...marketTermsOf(view, now),
   };
 }
 
@@ -59,9 +59,10 @@ function toSearchRow(view, viewerId, isShortlisted) {
  * @param {object} horse - read with rowInclude (horseSearchQuery.mjs)
  * @param {string} viewerId - the signed-in player
  * @param {boolean} isShortlisted - whether that player has starred the horse
+ * @param {Date} [now] - the moment a search chose the horse at
  */
-export function searchRowOf(horse, viewerId, isShortlisted) {
-  return toSearchRow(withoutUnrevealedTraits(horse), viewerId, isShortlisted);
+export function searchRowOf(horse, viewerId, isShortlisted, now) {
+  return toSearchRow(withoutUnrevealedTraits(horse), viewerId, isShortlisted, now);
 }
 
 export async function searchHorses(req, res) {
@@ -72,7 +73,8 @@ export async function searchHorses(req, res) {
     }
     const pageNum = Math.max(1, params.page || 1);
     const pageSize = clampLimit(params.limit);
-    const { items, total, pageInfo } = await horseSearchPage(params, req.user.id);
+    const now = new Date();
+    const { items, total, pageInfo } = await horseSearchPage(params, req.user.id, { now });
 
     const starred = await shortlistedAmong(
       req.user.id,
@@ -82,7 +84,7 @@ export async function searchHorses(req, res) {
     return res.json({
       success: true,
       data: {
-        horses: items.map(h => searchRowOf(h, req.user.id, starred.has(h.id))),
+        horses: items.map(h => searchRowOf(h, req.user.id, starred.has(h.id), now)),
         pagination: {
           page: pageNum,
           limit: pageSize,

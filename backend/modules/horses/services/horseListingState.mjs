@@ -13,24 +13,25 @@ const modeByStatus = Object.freeze({
 });
 
 /** A stallion stands at stud only from 3 to 20, whatever his stored status says. */
-function standsAtStud(horse) {
+function standsAtStud(horse, now) {
   const born = new Date(horse.dateOfBirth);
   return (
     isMaleHorse(horse) &&
     modeByStatus[horse.studStatus] !== undefined &&
-    born <= birthDateForAge(minBreedingAgeYears) &&
-    born > birthDateForAge(maxBreedingAgeYears + 1)
+    born <= birthDateForAge(minBreedingAgeYears, now) &&
+    born > birthDateForAge(maxBreedingAgeYears + 1, now)
   );
 }
 
 /**
  * The horse's sale and stud terms, each null when it is not offered that way. Needs `forSale`,
- * `salePrice`, `sex`, `dateOfBirth`, `studStatus` and `studFee`.
+ * `salePrice`, `sex`, `dateOfBirth`, `studStatus` and `studFee`. A caller that chose the horse by
+ * its age hands in the `now` it chose with.
  */
-export function marketTermsOf(horse) {
+export function marketTermsOf(horse, now = new Date()) {
   return {
     sale: horse.forSale === true ? { price: horse.salePrice ?? 0 } : null,
-    stud: standsAtStud(horse)
+    stud: standsAtStud(horse, now)
       ? { mode: modeByStatus[horse.studStatus], fee: horse.studFee ?? 0 }
       : null,
   };
