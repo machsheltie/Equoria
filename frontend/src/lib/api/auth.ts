@@ -387,9 +387,15 @@ export const authApi = {
 
   /**
    * Record that the player has seen the one-time welcome note (Equoria-kd2dd).
-   * Idempotent: the server sets User.settings.welcomeSeen and nothing else.
+   * Idempotent: the server sets User.settings.welcomeSeen and nothing else, and says how
+   * far she is with the tour.
    */
-  markWelcomeSeen: () => apiClient.post<{ welcomeSeen: boolean }>('/api/v1/auth/welcome-seen', {}),
+  markWelcomeSeen: () =>
+    apiClient.post<{
+      welcomeSeen: boolean;
+      completedOnboarding?: boolean;
+      onboardingStep?: number;
+    }>('/api/v1/auth/welcome-seen', {}),
 
   /**
    * Advance the authenticated user's onboarding step by 1.

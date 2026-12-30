@@ -56,15 +56,16 @@ export function useCompleteOnboarding() {
  * Record that the player has seen the one-time welcome note (Equoria-kd2dd).
  *
  * The cached profile is patched with what the server confirmed, so the note cannot flash
- * back. Nothing is patched when the request fails: the note then stays up and says so.
+ * back, nor a tour start that she ended in another tab. Nothing is patched when the request
+ * fails: the note then stays up and says so.
  */
 export function useMarkWelcomeSeen() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: () => authApi.markWelcomeSeen(),
-    onSuccess: async () => {
-      await noteOnProfile(queryClient, { welcomeSeen: true });
+    onSuccess: async (recorded) => {
+      await noteOnProfile(queryClient, { ...recorded, welcomeSeen: true });
     },
   });
 }
