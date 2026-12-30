@@ -133,6 +133,11 @@
     min-height: 40px;
     padding-block: 1px;
   }
+
+  /* As tall as the sign it stands in for, so nothing above moves. */
+  .own-horses .own-horses__retry {
+    min-height: 34px;
+  }
 }
 
 @container ownHorses (max-width: 17rem) {
@@ -187,6 +192,10 @@
     max-width: calc(100% - 9.5rem); /* the sign's own width */
     padding: 0;
     text-wrap: balance;
+  }
+
+  .own-horses__count[role='alert'] {
+    max-width: calc(100% - 5.5rem); /* Retry is narrower */
   }
 
   .own-horses__list {
