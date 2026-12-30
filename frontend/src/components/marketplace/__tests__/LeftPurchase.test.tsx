@@ -1,0 +1,142 @@
+/**
+ * A purchase whose horse left the ring before the answer came: another row was chosen, or the
+ * phone's window was shut (Equoria-aqxv4.6).
+ */
+import { useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { delay, http, HttpResponse } from 'msw';
+import { MemoryRouter } from 'react-router';
+import { afterEach, describe, expect, it } from 'vitest';
+import { useLeftPurchase } from '@/hooks/api/useLeftPurchase';
+import { useSaleCatalog } from '@/hooks/api/useMarketplace';
+import { server } from '@/test/msw/server';
+import { MockAuthProvider } from '@/test/utils';
+import { RingPanel } from '../RingPanel';
+import { answerSearch, asked, saleHorse } from './saleCatalogHarness';
+
+const clients: QueryClient[] = [];
+afterEach(() => clients.splice(0).forEach((client) => client.clear()));
+
+const beauty = saleHorse({ name: 'Elegant Beauty' });
+const lullaby = saleHorse({ id: 100005, name: 'Ivory Lullaby' });
+
+function Page() {
+  const { data } = useSaleCatalog({ forSale: true, atStud: true });
+  const [chosenId, setChosenId] = useState<number | undefined>(beauty.id);
+  const [bought, setBought] = useState<string[]>([]);
+  const onPurchased = (name: string) => setBought((before) => [...before, name]);
+  const trouble = useLeftPurchase(chosenId, onPurchased);
+  const horse = data?.horses.find(({ id }) => id === chosenId);
+  return (
+    <>
+      {horse && (
+        <RingPanel horse={horse} isStarred={false} onStar={() => {}} onPurchased={onPurchased} />
+      )}
+      {[beauty, lullaby].map(({ id, name }) => (
+        <button key={id} type="button" onClick={() => setChosenId(id)}>
+          Choose {name}
+        </button>
+      ))}
+      <button type="button" onClick={() => setChosenId(undefined)}>
+        Shut
+      </button>
+      <p data-testid="trouble">{trouble}</p>
+      <output data-testid="bought">{bought.join(', ')}</output>
+    </>
+  );
+}
+
+/** Presses Buy; the answer comes when the returned function is called. */
+async function buyBeauty(answer: () => Response) {
+  answerSearch({ horses: [beauty, lullaby] });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  server.use(
+    http.post('*/api/v1/marketplace/buy/:horseId', async () => {
+      await held;
+      return answer();
+    })
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <MockAuthProvider userOverrides={{ money: 10_000 }}>
+        <MemoryRouter>
+          <Page />
+        </MemoryRouter>
+      </MockAuthProvider>
+    </QueryClientProvider>
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Buy for 3,250 EQ' }));
+  await waitFor(() => expect(client.isMutating()).toBe(1));
+  return release;
+}
+
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const trouble = () => screen.getByTestId('trouble');
+const bought = () => screen.getByTestId('bought');
+
+const sold = () =>
+  HttpResponse.json(
+    { success: false, message: 'Horse is not for sale', code: 'notForSale' },
+    { status: 400 }
+  );
+const yes = () =>
+  HttpResponse.json({
+    success: true,
+    data: {
+      horseName: 'Elegant Beauty',
+      salePrice: 3250,
+      sellerUsername: 'Alder Hollow',
+      saleId: 1,
+      newBalance: 6750,
+    },
+  });
+
+describe('a purchase left behind', () => {
+  it.each(['Choose Ivory Lullaby', 'Shut'])('names the refused horse after: %s', async (leave) => {
+    const release = await buyBeauty(sold);
+    press(leave);
+    const before = asked.length;
+    release();
+    await waitFor(() =>
+      expect(trouble()).toHaveTextContent(
+        'Elegant Beauty was not bought. This horse is no longer for sale. It was sold or taken off sale.'
+      )
+    );
+    await waitFor(() => expect(asked.length).toBeGreaterThan(before));
+  });
+
+  it('is celebrated once when it went through, also back at the same horse', async () => {
+    const release = await buyBeauty(yes);
+    press('Choose Ivory Lullaby');
+    press('Choose Elegant Beauty');
+    release();
+    await waitFor(() => expect(bought()).toHaveTextContent(/^Elegant Beauty$/));
+    await delay(50);
+    expect(bought()).toHaveTextContent(/^Elegant Beauty$/);
+    expect(trouble()).toBeEmptyDOMElement();
+  });
+
+  it('does not say "not bought" when no answer came', async () => {
+    const release = await buyBeauty(() => HttpResponse.error());
+    press('Choose Ivory Lullaby');
+    release();
+    await waitFor(() =>
+      expect(trouble()).toHaveTextContent(
+        'No answer came about Elegant Beauty. If the purchase went through, the horse is in your stable.'
+      )
+    );
+  });
+
+  it('says nothing here when the horse is still in the ring', async () => {
+    const release = await buyBeauty(sold);
+    release();
+    await screen.findByRole('alert');
+    expect(trouble()).toBeEmptyDOMElement();
+  });
+});

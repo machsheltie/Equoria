@@ -3,7 +3,7 @@
  * windows, hooks and API client; only the network is answered here, as the server does.
  */
 import { useState } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, type DefaultOptions } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
@@ -31,8 +31,11 @@ function Books({ first }: { first: SaleBookName }) {
   );
 }
 
-async function openBook(first: SaleBookName) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+async function openBook(
+  first: SaleBookName,
+  queries: DefaultOptions['queries'] = { retry: false }
+) {
+  const client = new QueryClient({ defaultOptions: { queries } });
   clients.push(client);
   render(
     <QueryClientProvider client={client}>
@@ -63,7 +66,10 @@ interface Sent {
   path: string;
   body: unknown;
 }
-type Refusal = { status: number; code?: string; data?: object };
+type Refusal = { status: number; message?: string; code?: string; data?: object };
+
+/** Long enough after new terms were shown that a press is a new one. */
+const lookFirst = () => act(() => delay(600));
 
 /** Keeps the player's listings as the server would, and refuses what `refuse` names. */
 function answerListings(
@@ -188,6 +194,22 @@ describe('My listings', () => {
     expect(await screen.findByText('You have no active listings.')).toBeInTheDocument();
   });
 
+  it('reads again at once, also while the failed read still waits to try by itself', async () => {
+    let isDown = true;
+    answerListings([listing()]);
+    server.use(
+      http.get('*/api/v1/marketplace/my-listings', () =>
+        isDown ? HttpResponse.json({ success: false }, { status: 500 }) : undefined
+      )
+    );
+    const user = await openBook('listings', { retry: 1, retryDelay: 60_000 });
+    const again = await screen.findByRole('button', { name: 'Try again' });
+    isDown = false;
+    await user.click(again);
+    const list = await screen.findByRole('list', { name: 'My listings' });
+    await waitFor(() => expect(list).toHaveFocus());
+  });
+
   it('turns pages of 30, and steps back when the last page empties', async () => {
     answerListings(
       Array.from({ length: 31 }, (_, index) =>
@@ -270,6 +292,7 @@ describe('Edit listing', () => {
     expect(save).toHaveFocus();
     expect(save).not.toHaveAttribute('aria-disabled');
     isDown = false;
+    await lookFirst();
     await user.click(save);
     await editGone();
     expect(sent.map(({ method }) => method)).toEqual(['PATCH', 'POST', 'POST']);
@@ -286,9 +309,61 @@ describe('Edit listing', () => {
     await write('Sale price EQ', '2000');
     await user.click(save);
     expect(await edit.findByText(/already changed to 1,900 EQ/)).toBeInTheDocument();
+    // The second click of a double click, or a held Enter in the box or on the button.
+    fireEvent.click(save, { detail: 2 });
+    expect(fireEvent.keyDown(save, { key: 'Enter', repeat: true })).toBe(false);
+    const box = edit.getByLabelText('Sale price EQ');
+    expect(fireEvent.keyDown(box, { key: 'Enter', repeat: true })).toBe(false);
+    await lookFirst();
+    expect(sent).toHaveLength(1);
     await user.click(save);
     await editGone();
     expect(sent[1].body).toEqual({ price: 2000, expectedPrice: 1900 });
+  });
+
+  it('asks once to take a horse off sale for a double click, also when it fails', async () => {
+    const sent = answerListings([listing()], () => ({ status: 500 }));
+    const { edit } = await openEdit();
+    const button = edit.getByRole('button', { name: 'Take off sale' });
+    fireEvent.click(button, { detail: 1 });
+    await waitFor(() => expect(edit.getByRole('alert')).not.toBeEmptyDOMElement());
+    fireEvent.click(button, { detail: 2 });
+    await act(() => delay(60));
+    expect(sent).toHaveLength(1);
+  });
+
+  it.each(['Save changes', 'Take off sale', 'End stud listing'])(
+    'says that a horse sold meanwhile is no longer theirs: %s',
+    async (press) => {
+      // requireOwnership's answer for another player's horse.
+      const sent = answerListings([listing()], () => ({ status: 404, message: 'Horse not found' }));
+      const { user, edit, write } = await openEdit();
+      await write('Sale price EQ', '2000');
+      await user.click(edit.getByRole('button', { name: press }));
+      expect(await edit.findByText(/Champagne Waltz is no longer yours\./)).toBeInTheDocument();
+      expect(edit.queryByText(/couldn.t find what/)).not.toBeInTheDocument();
+      expect(
+        edit.queryByRole('button', { name: /Save changes|Take off sale|End stud listing/ })
+      ).not.toBeInTheDocument();
+      expect(sent).toHaveLength(1);
+    }
+  );
+
+  it('takes "Take off sale" away once the horse is not for sale', async () => {
+    answerListings([listing()], () => ({ status: 400, message: 'Horse is not listed for sale' }));
+    const { user, edit } = await openEdit();
+    await user.click(edit.getByRole('button', { name: 'Take off sale' }));
+    expect(await edit.findByText(/isn't listed for sale any more/)).toBeInTheDocument();
+    expect(edit.queryByRole('button', { name: 'Take off sale' })).not.toBeInTheDocument();
+  });
+
+  it('asks for a fee when Private is chosen without one', async () => {
+    const sent = answerListings([listing({ stud: null })]);
+    const { user, edit, save } = await openEdit();
+    await user.selectOptions(edit.getByLabelText('Stud availability'), 'private');
+    await user.click(save);
+    expect(edit.getByText('Set a stud fee to stand Champagne Waltz at stud.')).toBeInTheDocument();
+    expect(sent).toHaveLength(0);
   });
 
   it('takes a horse off sale, and ends a stud listing, each by itself', async () => {
@@ -403,6 +478,23 @@ describe('the Sales book', () => {
     const first = (await screen.findByText('TestFixture-Horse 1')).closest('li');
     await waitFor(() => expect(first).toHaveFocus());
     expect(screen.queryByRole('button', { name: 'Show older sales' })).not.toBeInTheDocument();
+  });
+
+  it('gives the keyboard back after Try again: to the button, then to the sales', async () => {
+    let isDown = true;
+    answerSales([sale(1)]);
+    server.use(
+      http.get('*/api/v1/marketplace/history', () =>
+        isDown ? HttpResponse.json({ success: false }, { status: 500 }) : undefined
+      )
+    );
+    const user = await openBook('sales');
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus());
+    isDown = false;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    const list = await screen.findByRole('list', { name: 'Sales and purchases' });
+    await waitFor(() => expect(list).toHaveFocus());
   });
 
   it('changes places with My listings in the same window', async () => {

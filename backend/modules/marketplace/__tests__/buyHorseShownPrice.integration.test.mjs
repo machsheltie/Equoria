@@ -153,6 +153,33 @@ describe('buyHorse — the request carries the price the buyer saw (Equoria-b6zb
     expect(after.userId).toBe(buyer.user.id);
   });
 
+  // Equoria-aqxv4.6: the page tells these apart by `code`; status and words are as they were.
+  it('says why with a code: sold to somebody else, already theirs, or too little money', async () => {
+    await prisma.user.update({ where: { id: otherBuyer.user.id }, data: { money: shownPrice - 1 } });
+    const poor = await buy(otherBuyer.token, horse.id, { price: shownPrice });
+    expect(poor.status).toBe(400);
+    expect(poor.body).toEqual({ success: false, message: 'Insufficient funds', code: 'insufficientFunds' });
+
+    const listed = await buy(seller.token, horse.id, { price: shownPrice });
+    expect(listed.status).toBe(400);
+    expect(listed.body).toEqual({
+      success: false,
+      message: 'You already own this horse',
+      code: 'alreadyYours',
+    });
+
+    expect((await buy(buyer.token, horse.id, { price: shownPrice })).status).toBe(200);
+    // The answer was lost and the new owner presses again.
+    const again = await buy(buyer.token, horse.id, { price: shownPrice });
+    expect(again.status).toBe(400);
+    expect(again.body).toEqual({ success: false, message: 'Horse is not for sale', code: 'alreadyYours' });
+    expect(await money(buyer.user.id)).toBe(20000 - shownPrice);
+
+    const sold = await buy(otherBuyer.token, horse.id, { price: shownPrice });
+    expect(sold.status).toBe(400);
+    expect(sold.body).toEqual({ success: false, message: 'Horse is not for sale', code: 'notForSale' });
+  });
+
   it('refuses when the horse was re-listed at a higher price, moves nothing and returns the new price', async () => {
     expect((await delist(seller.token, horse.id)).status).toBe(200);
     const relist = await post(seller.token, '/api/v1/marketplace/list', { horseId: horse.id, price: relistPrice });
