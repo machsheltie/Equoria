@@ -146,32 +146,18 @@ function showsWithRankRule(shows, rankRuleOf) {
 }
 
 /**
- * A horse's level for a show in next-actions (Equoria-ldebz). Only a
- * level-limited Conformation Show with missing or incomplete conformation
- * scores is skipped with a warning; ridden rows missing stats, shows missing
- * level bounds, and unread conformationScores still fail loudly.
+ * A level-limited Conformation Show cannot judge a horse whose conformation
+ * scores are missing or incomplete, and `horseLevelForShow` throws for one
+ * (Equoria-ldebz). Home passes such a horse over. Every other unreadable row
+ * still fails loudly, scores that were never read (undefined) included.
  */
-function resolveHorseLevel(horseLevelForShow, show, horse) {
-  if (
-    show.showType !== 'conformation' ||
-    !isLevelLimited(show) ||
-    horse.conformationScores === undefined
-  ) {
-    return { ok: true, level: horseLevelForShow(show, horse) };
-  }
-  try {
-    return { ok: true, level: horseLevelForShow(show, horse) };
-  } catch (levelErr) {
-    logger.warn(
-      'nextActionsController: horse skipped for limited conformation show, incomplete conformation scores',
-      {
-        showId: show.id,
-        horseId: horse.id,
-        error: levelErr.message,
-      },
-    );
-    return { ok: false, level: null };
-  }
+function lacksConformationLevel(overallConformationOrNull, show, horse) {
+  return (
+    show.showType === 'conformation' &&
+    isLevelLimited(show) &&
+    horse.conformationScores !== undefined &&
+    overallConformationOrNull(horse.conformationScores) === null
+  );
 }
 
 const isRested = (h, now) => !h.trainingCooldown || new Date(h.trainingCooldown) <= now;
@@ -184,13 +170,14 @@ const isRested = (h, now) => !h.trainingCooldown || new Date(h.trainingCooldown)
  * @param {object} res
  * @param {object} rules - handed in by the app layer because this module cannot
  *   import them: the competition module's level read (horseLevelForShow,
- *   horseLevelSelect; Equoria-eb13w), its rank read (rankRuleOf, showEventSelect;
+ *   horseLevelSelect; Equoria-eb13w) and its complete-scores check
+ *   (overallConformationOrNull; Equoria-ldebz), its rank read (rankRuleOf, showEventSelect;
  *   Equoria-3siaj.3) and the training module's refusals
  *   (trainingRefusalReason, horseIdsWithTrainer; Equoria-k219j).
  */
 export async function getNextActions(req, res, rules) {
   const { horseLevelForShow, horseLevelSelect, trainingRefusalReason, horseIdsWithTrainer } = rules;
-  const { rankRuleOf, showEventSelect } = rules;
+  const { rankRuleOf, showEventSelect, overallConformationOrNull } = rules;
   try {
     const userId = req.user?.id;
     if (!userId) {
@@ -401,8 +388,11 @@ export async function getNextActions(req, res, rules) {
           if (show.showType === 'conformation' && !groomReady.has(h.id)) {
             return false;
           }
-          const { ok, level } = resolveHorseLevel(horseLevelForShow, show, h);
-          if (!ok) {
+          if (lacksConformationLevel(overallConformationOrNull, show, h)) {
+            logger.warn(
+              'nextActionsController: horse passed over for a limited Conformation Show, incomplete conformation scores',
+              { showId: show.id, horseId: h.id },
+            );
             return false;
           }
           return (
@@ -414,7 +404,7 @@ export async function getNextActions(req, res, rules) {
               activeTypes: activeTypes.get(h.id),
               userId,
               groomReady: groomReady.has(h.id),
-              horseLevel: level,
+              horseLevel: horseLevelForShow(show, h),
               rankNeeded,
               ranksHeld: ranksHeldBy(h.id, rankScope),
               now,

@@ -150,6 +150,7 @@ import {
   openThemeParades,
   horseLevelForShow,
   horseLevelSelect,
+  overallConformationOrNull,
   rankRuleOf,
   showEventSelect,
 } from '../modules/competition/index.mjs';
@@ -346,6 +347,7 @@ export function buildRouters() {
     createNextActionsRoutes({
       horseLevelForShow,
       horseLevelSelect,
+      overallConformationOrNull,
       rankRuleOf,
       showEventSelect,
       ...trainingRules,

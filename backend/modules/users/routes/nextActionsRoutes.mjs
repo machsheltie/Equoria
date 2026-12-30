@@ -13,6 +13,7 @@ import { getNextActions } from '../controllers/nextActionsController.mjs';
 
 /**
  * @param {{ horseLevelForShow: Function, horseLevelSelect: object,
+ *   overallConformationOrNull: Function,
  *   rankRuleOf: Function, showEventSelect: object,
  *   trainingRefusalReason: Function, horseIdsWithTrainer: Function }} rules
  * @returns {import('express').Router}
@@ -20,6 +21,9 @@ import { getNextActions } from '../controllers/nextActionsController.mjs';
 export function createNextActionsRoutes(rules) {
   if (typeof rules?.horseLevelForShow !== 'function' || !rules.horseLevelSelect) {
     throw new TypeError('createNextActionsRoutes needs horseLevelForShow and horseLevelSelect');
+  }
+  if (typeof rules.overallConformationOrNull !== 'function') {
+    throw new TypeError('createNextActionsRoutes needs overallConformationOrNull');
   }
   if (typeof rules.rankRuleOf !== 'function' || !rules.showEventSelect) {
     throw new TypeError('createNextActionsRoutes needs rankRuleOf and showEventSelect');
