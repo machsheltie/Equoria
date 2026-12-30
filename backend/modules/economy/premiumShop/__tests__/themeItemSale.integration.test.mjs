@@ -14,7 +14,14 @@ import request from 'supertest';
 
 import app from '../../../../app.mjs';
 import prisma from '../../../../../packages/database/prismaClient.mjs';
-import { createBarrierClient, holdLock, raceBehindLock } from '../../../../__tests__/helpers/rowLockBarrier.mjs';
+import {
+  appPoolSessionPids,
+  createBarrierClient,
+  holdLock,
+  openRowLockBarrier,
+  raceBehindLock,
+  waitForBlockedSessions,
+} from '../../../../__tests__/helpers/rowLockBarrier.mjs';
 import { schemaRows } from '../../../../__tests__/helpers/schemaRows.mjs';
 import { generateTestToken } from '../../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../../tests/helpers/csrfHelper.mjs';
@@ -633,6 +640,64 @@ describe('presses at the same time', () => {
     }
     const answer = await inFlight;
     expect({ status: answer.status, body: answer.body }).toEqual({ status: 409, body: notOnSale });
+    expect(await stored(player)).toEqual(before);
+  });
+});
+
+// A release can take a piece out of the catalogue while the server before it is still saving a
+// purchase of it. Here the first press is held inside its own transaction, after the token was
+// taken and before it commits: it reads the theme there, and the test holds the theme table.
+describe('the same press again while the first is still being saved, the piece gone', () => {
+  const themeTableLock = tx => tx.$executeRaw`LOCK TABLE "SeasonalTheme" IN ACCESS EXCLUSIVE MODE`;
+
+  /** The answers of the first press and of a repeat that was seen waiting for it. */
+  async function repeatWhileSaving(player, key) {
+    // Only this process's sessions: another suite reading a theme would queue here too.
+    const among = await appPoolSessionPids(prisma);
+    const barrier = await openRowLockBarrier(barrierClient, themeTableLock);
+    const queued = count => waitForBlockedSessions(barrierClient, barrier.pid, count, 15000, { among });
+    let first;
+    let repeat;
+    try {
+      first = Promise.resolve(buy(player, saddle.id, { key }));
+      await queued(1);
+      // The piece is back before the first press goes on: it is the server that still has it.
+      await withoutPieces([saddle], async () => {
+        repeat = Promise.resolve(buy(player, saddle.id, { key }));
+        const early = await Promise.race([queued(2).then(() => null), repeat]);
+        expect(early && { status: early.status, body: early.body }).toBeNull();
+      });
+    } finally {
+      await barrier.release();
+      await Promise.allSettled([first, repeat]);
+    }
+    return Promise.all([first, repeat]);
+  }
+
+  it('waits, and answers as bought once the first is saved: one charge, one piece', async () => {
+    const player = await newPlayer(3);
+    const [first, repeat] = await repeatWhileSaving(player, randomUUID());
+    expect({ status: first.status, body: first.body }).toEqual({ status: 200, body: boughtAnswer(saddle, 2) });
+    expect({ status: repeat.status, body: repeat.body }).toEqual({ status: 200, body: goneAnswer(saddle, 2) });
+    const after = await stored(player);
+    expect(after.entries).toHaveLength(2);
+    expect(after.balance).toBe(2);
+    expect(after.inventory).toHaveLength(1);
+  });
+
+  it('waits, and is refused when the first is rolled back: nothing is charged', async () => {
+    const player = await newPlayer(3);
+    // The record is named after the ledger row. Take the names of the rows to come, so that the
+    // first press fails when it saves the piece.
+    const [{ last }] = await prisma.$queryRaw`
+      SELECT nextval(pg_get_serial_sequence('"PremiumTokenEntry"', 'id'))::int AS last`;
+    const inventory = Array.from({ length: 500 }, (_, index) => ({ id: `premiumShop-${last + index + 1}` }));
+    await prisma.user.update({ where: { id: player.id }, data: { settings: { inventory } } });
+    const before = await stored(player);
+
+    const [first, repeat] = await repeatWhileSaving(player, randomUUID());
+    expect(first.status).toBe(500);
+    expect({ status: repeat.status, body: repeat.body }).toEqual({ status: 409, body: notOnSale });
     expect(await stored(player)).toEqual(before);
   });
 });
