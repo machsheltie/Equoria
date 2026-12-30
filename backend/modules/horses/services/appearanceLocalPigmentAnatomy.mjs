@@ -75,7 +75,15 @@ function ordinaryIris(irisBackgroundBlock) {
   return ordinaryIrisSteps[ordinaryIrisCuts.filter(cut => hue >= cut).length];
 }
 
-function molecularIris(molecular, iris, paleCream, ordinaryBackground) {
+/**
+ * The iris a genotype decides, or the horse's ordinary color. How sure
+ * (Equoria-yn6py): the Snowdrop color is a PROVISIONAL game mapping by likeness
+ * to double Cream, no source found reports it; lightBrown for two Pearls is a
+ * game approximation of the published "amber or tan". Champagne stays amber
+ * (Q-DESK-1110), also with two Pearls.
+ */
+function molecularIris(molecular, interpretation, ordinaryBackground) {
+  const iris = interpretation?.iris;
   const tigerEye =
     (iris?.tigerEye1?.copies ?? 0) >= 2 ||
     (iris?.tigerEye2?.copies ?? 0) >= 2 ||
@@ -83,11 +91,17 @@ function molecularIris(molecular, iris, paleCream, ordinaryBackground) {
   if (tigerEye) {
     return 'tigerEye';
   }
-  if (paleCream) {
+  if (
+    hasDoubleCreamEffect(interpretation?.dilutions) ||
+    hasSnowdropEffect(interpretation?.limitedCalls)
+  ) {
     return 'paleBlueGreen';
   }
   if (dosageOf(molecular, 'SLC36A1_Ch') > 0) {
     return 'amber';
+  }
+  if (hasTwoPearls(interpretation?.dilutions)) {
+    return 'lightBrown';
   }
   return ordinaryBackground;
 }
@@ -155,13 +169,7 @@ export function resolveLocalPigmentAnatomy({
 } = {}) {
   const savedMasks = cloneJson(savedMaskAnatomy ?? { eyes: {}, skin: {}, hooves: {} });
   const safeAgeDays = sanitizeAgeDays(ageDays);
-  const paleCream = hasDoubleCreamEffect(interpretation?.dilutions);
-  const baseIris = molecularIris(
-    molecular,
-    interpretation?.iris,
-    paleCream,
-    ordinaryIris(irisBackgroundBlock),
-  );
+  const baseIris = molecularIris(molecular, interpretation, ordinaryIris(irisBackgroundBlock));
   const irisPigmentation = irisPigmentationOf(pigmentVector);
   return {
     anatomyVersion: localPigmentAnatomyVersion,
