@@ -146,3 +146,6 @@ export { registerThemeParades } from './inventory/services/themeParadePort.mjs';
 
 // Equoria-4m2ca.2: the hourly seasonal job reminds the Head Admin of an unpublished month.
 export { remindOfUnpublishedTheme } from './inventory/services/themeReminder.mjs';
+
+// Equoria-4m2ca.4: the News entries due for the month's crafts.
+export { collectSeasonalCraftNews } from './inventory/services/themeCraftNews.mjs';

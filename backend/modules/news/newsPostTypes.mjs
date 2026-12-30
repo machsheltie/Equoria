@@ -24,7 +24,8 @@
  *   seasonalCompetitionClose  seasonal event competitions closing
  *   seasonalCraft             the month's special craft
  * The two seasonal competition types are posted by the hourly event Parade job
- * (services/jobs/seasonalThemeParadesJob.mjs); seasonalCraft has no source yet.
+ * (services/jobs/seasonalThemeParadesJob.mjs); seasonalCraft comes from the same job, for the
+ * crafts of published themes (Equoria-4m2ca.4).
  * Every game entry goes through postGameNewsEntries (services/dailyNewsEntries.mjs).
  */
 

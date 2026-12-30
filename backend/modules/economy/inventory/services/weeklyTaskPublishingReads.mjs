@@ -23,6 +23,7 @@ import {
   setInclude,
   themeInclude,
 } from './weeklyTaskPublishing.mjs';
+import { announcedCraftIds } from './themeCraftPlan.mjs';
 
 /** One theme with the state of each week that starts in its month. */
 export async function readTheme(monthKey) {
@@ -41,8 +42,12 @@ export async function readTheme(monthKey) {
     include: setInclude,
   });
   const byWeek = new Map(sets.map(set => [set.weekKey, set]));
+  const described = describeTheme(theme);
+  // Read for the screen only: the staff log stores the theme as described, without this mark.
+  const announced = await announcedCraftIds(prisma, theme.crafts);
   return {
-    ...describeTheme(theme),
+    ...described,
+    crafts: described.crafts.map(craft => ({ ...craft, announced: announced.has(craft.id) })),
     weeks: weeklyTaskWeekKeysForMonth(monthKey).map(weekKey => ({
       weekKey,
       set: byWeek.has(weekKey) ? describeSet(byWeek.get(weekKey)) : null,

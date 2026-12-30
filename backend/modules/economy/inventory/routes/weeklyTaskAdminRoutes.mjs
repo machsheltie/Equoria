@@ -7,7 +7,8 @@
  *   GET  /options                   -> allowed task kinds (with wording) and usable tack pieces
  *   GET  /themes/:monthKey          -> a theme, its pieces and each week's stored set
  *   PUT  /themes/:monthKey          -> create or change a theme { name, story?, itemIds,
- *                                   parades?: { disciplines, entryFee } }
+ *                                   parades?: { disciplines, entryFee },
+ *                                   crafts?: [{ id?, name, details, startsOn, endsOn }] }
  *   POST /themes/:monthKey/publish  -> publish a draft theme
  *   POST /themes/:monthKey/publish-with-weeks -> publish a draft theme and create every week
  *                                   in one step { weeks: [{ weekKey, rewardItemId, tasks? }] }
@@ -48,13 +49,14 @@ router.get('/options', getOptions);
 router.get('/themes/:monthKey', [monthParam, invalid], getTheme);
 router.put(
   '/themes/:monthKey',
-  allowOnlyBodyFields(['name', 'story', 'itemIds', 'parades']),
+  allowOnlyBodyFields(['name', 'story', 'itemIds', 'parades', 'crafts']),
   [
     monthParam,
     body('name').isString(),
     body('story').optional({ values: 'null' }).isString(),
     body('itemIds').isArray(),
     body('parades').optional().isObject(),
+    body('crafts').optional().isArray(),
     invalid,
   ],
   putTheme,

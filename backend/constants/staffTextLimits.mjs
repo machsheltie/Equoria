@@ -5,4 +5,6 @@
 export const jobHoldReasonMaxLength = 500;
 export const themeNameMaxLength = 120;
 export const themeStoryMaxLength = 4000;
+export const themeCraftNameMaxLength = 120;
+export const themeCraftDetailsMaxLength = 4000;
 export const payrollSearchMaxLength = 60;
