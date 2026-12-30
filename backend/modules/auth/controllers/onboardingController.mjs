@@ -152,6 +152,8 @@ export const completeOnboarding = async (req, res, next) => {
  * settings jsonb (no schema change), so "once" follows the player across
  * browsers. Idempotent, and it writes ONLY that key (path update, Finding 1
  * Equoria-6p398.1) so a concurrent bank claim or inventory write is never undone.
+ * The answer says how far she is with the tour, as the profile does: the page keeps it
+ * instead of reading the whole profile again (Equoria-gjkrh).
  */
 export const markWelcomeSeen = async (req, res, next) => {
   try {
@@ -161,14 +163,23 @@ export const markWelcomeSeen = async (req, res, next) => {
       set: { welcomeSeen: true },
     });
 
-    if (affected !== 1) {
+    const user =
+      affected === 1
+        ? await prisma.user.findUnique({ where: { id: userId }, select: { settings: true } })
+        : null;
+    if (!user) {
       throw new AppError('User not found', 404);
     }
+    const { completedOnboarding, onboardingStep } = user.settings;
 
     res.status(200).json({
       success: true,
       message: 'Welcome note recorded',
-      data: { welcomeSeen: true },
+      data: {
+        welcomeSeen: true,
+        completedOnboarding: completedOnboarding === true,
+        onboardingStep: typeof onboardingStep === 'number' ? onboardingStep : 0,
+      },
     });
   } catch (error) {
     logger.error('[onboardingController.markWelcomeSeen] Error:', maskEmailsInError(error));
