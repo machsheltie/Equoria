@@ -11,6 +11,18 @@
  */
 
 import type { Groom, GroomAssignment, SalarySummary } from '@/lib/api-client';
+import { staffLevelLabel, staffLevelOrder } from '@/lib/staffLevels';
+
+export const groomStarLevelOptions = [
+  { value: 'all', label: 'All Levels' },
+  ...staffLevelOrder.map((level) => ({ value: level, label: staffLevelLabel(level) })),
+];
+
+export const groomSortOptions = [
+  { value: 'name', label: 'Name' },
+  { value: 'salary', label: 'Weekly fee' },
+  { value: 'slots', label: 'Room for horses' },
+];
 
 /** Equoria-95yrv: the server publishes the cap; this is the pre-load fallback. */
 export const defaultMaxHorsesPerGroom = 20;

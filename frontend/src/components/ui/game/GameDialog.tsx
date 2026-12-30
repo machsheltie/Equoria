@@ -21,6 +21,7 @@
 import * as React from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import '@/styles/gameDialog.css';
 import {
   Dialog,
   DialogClose,
@@ -129,7 +130,7 @@ const GameDialogContent = React.forwardRef<
           size ? sizeClass[size] : 'max-w-lg',
           'translate-x-[-50%] translate-y-[-50%]',
           // glass-panel-heavy sets radius-lg; override with radius-xl per DECISIONS §3/§4
-          'glass-panel-heavy rounded-[var(--radius-xl)] p-6',
+          'game-dialog-panel glass-panel-heavy rounded-[var(--radius-xl)] p-6',
           'duration-200',
           'data-[state=open]:animate-in data-[state=closed]:animate-out',
           'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
@@ -193,7 +194,7 @@ GameDialogHeader.displayName = 'GameDialogHeader';
 const GameDialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <DialogFooter
     className={cn(
-      'flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2 pt-4 border-t border-[var(--dialog-footer-border)]',
+      'game-dialog-footer flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2 pt-4 border-t border-[var(--dialog-footer-border)]',
       className
     )}
     {...props}

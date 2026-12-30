@@ -27,6 +27,7 @@ import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Surface } from '@/components/ui/Surface';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/game';
+import '@/styles/myGrooms.css';
 
 type GroomsTab = 'manage' | 'hire';
 
@@ -86,10 +87,10 @@ const GroomsPage: React.FC = () => {
         }
       />
 
-      <div className="mt-6">
+      <div className="grooms-page mt-6">
         {/* Manage / Hire Tabs — CanonicalTabs underline variant (Equoria-o5hub.11) */}
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as GroomsTab)}>
-          <TabsList aria-label="Grooms section">
+          <TabsList className="grooms-tabs" aria-label="Grooms section">
             <TabsTrigger value="manage" data-testid="manage-tab">
               <Users className="w-4 h-4 inline-block mr-2" aria-hidden="true" />
               Manage Grooms

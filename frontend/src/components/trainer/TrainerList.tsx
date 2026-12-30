@@ -40,7 +40,7 @@ import {
 import { useAuth } from '@/contexts/AuthContext';
 import { useHorses } from '@/hooks/api/useHorses';
 import { Button } from '@/components/ui/button';
-import { Select } from '@/components/ui/form';
+import { Select, WholeNameSelect } from '@/components/ui/form';
 import { Surface } from '@/components/ui/Surface';
 import Currency from '@/components/ui/Currency';
 import { SectionLoading, ErrorState, InlineError } from '@/components/ui/state';
@@ -381,21 +381,18 @@ const TrainerList: React.FC<TrainerListProps> = ({
           <label htmlFor="assign-horse-select" className="type-label block">
             Assign to which horse?
           </label>
-          <Select
+          <WholeNameSelect
             id="assign-horse-select"
             value={pickedHorseId}
             onChange={choose(setPickedHorseId)}
-            className="w-full sm:max-w-xs"
-          >
-            <option value="">Choose a horse</option>
-            {(horses ?? [])
-              .filter((horse) => !isTooOldToTrain(horse.age))
-              .map((horse) => (
-                <option key={horse.id} value={String(horse.id)}>
-                  {horse.name}
-                </option>
-              ))}
-          </Select>
+            wrapperClassName="returning-staff__horse-select"
+            options={[
+              { value: '', label: 'Choose a horse' },
+              ...(horses ?? [])
+                .filter((horse) => !isTooOldToTrain(horse.age))
+                .map((horse) => ({ value: String(horse.id), label: horse.name })),
+            ]}
+          />
         </Surface>
       )}
 

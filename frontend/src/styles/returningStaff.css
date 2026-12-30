@@ -197,6 +197,12 @@
   color: var(--text-primary);
 }
 
+@media (min-width: 640px) {
+  .returning-staff__horse-select {
+    max-width: 20rem;
+  }
+}
+
 /* A list that failed to load: the message, and Try Again beside it or under it. */
 .returning-staff__reload {
   display: flex;

@@ -17,8 +17,9 @@ import { formatDate } from '@/lib/formatDate';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { Users, AlertCircle, Heart, Trash2, Wallet } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Select } from '@/components/ui/form';
+import { WholeNameSelect } from '@/components/ui/form';
 import { Surface } from '@/components/ui/Surface';
+import '@/styles/myGrooms.css';
 import Currency from '@/components/ui/Currency';
 import EmptyState from '@/components/ui/EmptyState';
 import {
@@ -52,9 +53,10 @@ import {
   ageLabel,
   feeForGroom as feeForGroomIn,
   filterAndSortGrooms,
+  groomSortOptions,
+  groomStarLevelOptions,
 } from './myGroomsRoster';
 import StaffLevelStars from '@/components/common/StaffLevelStars';
-import { staffLevelLabel, staffLevelOrder } from '@/lib/staffLevels';
 
 interface MyGroomsDashboardProps {
   userId: string | number;
@@ -251,15 +253,15 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
   });
 
   return (
-    <div className="py-6">
+    <div className="my-grooms py-6">
       {/* Header */}
       <div className="mb-8">
         <h2 className="type-section-heading text-[var(--gold-primary)] mb-6">My Grooms</h2>
 
         {/* Salary Summary */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div className="my-grooms__summary grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           <Surface variant="panel" className="p-6">
-            <div className="flex items-center justify-between">
+            <div className="my-grooms__summary-row flex items-center justify-between">
               <div>
                 <p className="type-label text-[var(--text-secondary)] mb-1">Weekly Cost</p>
                 <Currency
@@ -275,7 +277,7 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
           </Surface>
 
           <Surface variant="panel" className="p-6">
-            <div className="flex items-center justify-between">
+            <div className="my-grooms__summary-row flex items-center justify-between">
               <div>
                 {/* Equoria-95yrv: what the weekly cost is made of. This tile read
                     "Monthly Cost" from a field the API has never sent. */}
@@ -289,7 +291,7 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
           </Surface>
 
           <Surface variant="panel" className="p-6">
-            <div className="flex items-center justify-between">
+            <div className="my-grooms__summary-row flex items-center justify-between">
               <div>
                 <p className="type-label text-[var(--text-secondary)] mb-1">Total Grooms</p>
                 <p className="text-2xl font-semibold text-[var(--text-primary)]">
@@ -305,7 +307,7 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
 
         {/* Unassigned Grooms Warning */}
         {unassignedGroomsCount > 0 && (
-          <div className="border-l-4 p-4 mb-8 rounded-r-[var(--radius-md)] bg-[var(--role-warning-bg)] border-l-[var(--role-warning-text)]">
+          <div className="my-grooms__warning border-l-4 p-4 mb-8 rounded-r-[var(--radius-md)] bg-[var(--role-warning-bg)] border-l-[var(--role-warning-text)]">
             <div className="flex items-center">
               <AlertCircle
                 className="w-6 h-6 text-[var(--role-warning-text)] mr-3 flex-shrink-0"
@@ -323,50 +325,39 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
         )}
 
         {/* Filters and Sort */}
-        <Surface variant="subtle" className="flex flex-wrap gap-6 mb-8 p-4">
-          <div className="flex-1 min-w-[200px]">
+        <Surface variant="subtle" className="my-grooms__filters flex flex-wrap gap-6 mb-8 p-4">
+          <div className="my-grooms__filter">
             <label
               htmlFor="groom-star-filter"
               className="type-label block text-[var(--text-secondary)] mb-2"
             >
               Filter by Level
             </label>
-            <Select
+            <WholeNameSelect
               id="groom-star-filter"
               value={starLevelFilter}
               onChange={(e) => setStarLevelFilter(e.target.value)}
-              className="w-full"
-            >
-              <option value="all">All Levels</option>
-              {staffLevelOrder.map((level) => (
-                <option key={level} value={level}>
-                  {staffLevelLabel(level)}
-                </option>
-              ))}
-            </Select>
+              options={groomStarLevelOptions}
+            />
           </div>
 
-          <div className="flex-1 min-w-[200px]">
+          <div className="my-grooms__filter">
             <label htmlFor="sort-by" className="type-label block text-[var(--text-secondary)] mb-2">
               Sort By
             </label>
-            <Select
+            <WholeNameSelect
               id="sort-by"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="w-full"
-            >
-              <option value="name">Name</option>
-              <option value="salary">Weekly fee</option>
-              <option value="slots">Room for horses</option>
-            </Select>
+              options={groomSortOptions}
+            />
           </div>
         </Surface>
       </div>
 
       {/* Groom Grid */}
       <div
-        className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
+        className="my-grooms__grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
         data-testid="groom-grid"
       >
         {filteredAndSortedGrooms.map((groom) => {
@@ -383,14 +374,14 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
               data-testid={`groom-card-${groom.id}`}
               aria-label={`Groom: ${groom.name}`}
               // Static card — no hover lift/glow (D-05, Equoria-o5hub.26)
-              className="p-6"
+              className="my-grooms__card p-6"
             >
               {/* Groom Header */}
               <div className="mb-6">
                 <h3 className="type-card-title text-2xl" data-testid="groom-name">
                   {groom.name}
                 </h3>
-                <div className="flex items-center gap-2 mt-3">
+                <div className="my-grooms__badges flex items-center gap-2 mt-3">
                   <span className="px-3 py-1 text-xs font-bold uppercase tracking-tighter rounded-[var(--radius-sm)] bg-[var(--role-neutral-bg)] text-[var(--role-neutral-text)] border border-[var(--role-neutral-border)]">
                     <StaffLevelStars level={groom.starLevel} />
                   </span>
@@ -403,7 +394,7 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
               </div>
 
               {/* Groom Details */}
-              <Surface variant="subtle" className="space-y-3 mb-6 p-4">
+              <Surface variant="subtle" className="my-grooms__details space-y-3 mb-6 p-4">
                 <div className="flex justify-between items-center">
                   <span className="type-label text-xs text-[var(--text-secondary)]">
                     Experience
@@ -507,7 +498,10 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
                   <div className="space-y-3">
                     {groomAssignments.map((assignment) => (
                       <div key={assignment.id}>
-                        <Surface variant="subtle" className="flex items-center justify-between p-3">
+                        <Surface
+                          variant="subtle"
+                          className="my-grooms__assignment flex items-center justify-between p-3"
+                        >
                           <div className="flex-1">
                             <p className="text-sm font-bold text-[var(--text-primary)]">
                               <Link

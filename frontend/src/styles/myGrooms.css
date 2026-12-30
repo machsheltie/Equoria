@@ -1,0 +1,177 @@
+/*
+ * My Grooms / Groom Quarters narrow-viewport and 200%-text layout (Equoria-xn02e / z3yub).
+ * Keeps computer (1366px) and ordinary phone (390px) appearances unchanged while ensuring
+ * nothing overflows or clips at 320px with 200% text (10em viewport).
+ */
+
+/* Tab strip wraps on GroomsPage only (follows horseMarket.css; CanonicalTabs stays untouched). */
+@media (max-width: 24.5em) {
+  .grooms-page .grooms-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  .grooms-page .grooms-tabs [role='tab'] {
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
+  }
+
+  .grooms-page .grooms-tabs [role='tab'] svg {
+    flex-shrink: 0;
+  }
+}
+
+.grooms-page {
+  overflow-wrap: anywhere;
+}
+
+/* Grid children may shrink below intrinsic content width so long values never push tracks wider. */
+.my-grooms__summary > *,
+.my-grooms__grid > * {
+  min-width: 0;
+}
+
+.my-grooms__summary-row {
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.my-grooms__summary-row > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.my-grooms__warning > div {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.my-grooms__warning p {
+  min-width: 0;
+  flex: 1 1 8rem;
+  overflow-wrap: anywhere;
+}
+
+/* Filters: two columns side-by-side on wider viewports, full-width stacked on narrow/zoomed ones. */
+.my-grooms__filter {
+  flex: 1 1 12.5rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.my-grooms__card {
+  overflow-wrap: anywhere;
+}
+
+.my-grooms__card h3 {
+  overflow-wrap: anywhere;
+}
+
+.my-grooms__badges {
+  flex-wrap: wrap;
+}
+
+.my-grooms__badges > span {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.my-grooms__badges .staff-level {
+  flex-wrap: wrap;
+}
+
+/* Key-value rows inside groom details wrap cleanly instead of pushing past the card edge. */
+.my-grooms__details > div {
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+.my-grooms__details > div > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.my-grooms__details .space-y-1 > div:first-child {
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+.my-grooms__details [data-testid='personality-badge'] {
+  flex-wrap: wrap;
+  max-width: 100%;
+  white-space: normal;
+}
+
+/* Disclosure buttons and expanded panels inside cards. */
+.my-grooms__card button[aria-expanded] {
+  gap: var(--space-2);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.my-grooms__card [data-testid='personality-display'] > div {
+  flex-wrap: wrap;
+}
+
+.my-grooms__card [data-testid='personality-display'] > div > div {
+  min-width: 0;
+  flex: 1 1 8rem;
+  overflow-wrap: anywhere;
+}
+
+.my-grooms__card [data-testid^='groom-detail-panel-'] li > div:first-child {
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* Current assignment rows wrap and never push the unassign button past the edge. */
+.my-grooms__assignment {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.my-grooms__assignment > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Card-level primary and release actions wrap cleanly when text is doubled; min-height matches h-11. */
+.my-grooms .my-grooms__card > button {
+  height: auto;
+  min-height: 2.75rem;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* Portaled horse-picker dialog options wrap cleanly for long horse names. */
+[data-testid='groom-assign-horse-picker'] ul button {
+  height: auto;
+  min-height: 2.75rem;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * At 200% text on a 320px phone (10em viewport), rem-based card paddings (p-6 = 48px/side)
+ * collapse inner room. Cap horizontal padding using fixed px tokens while leaving computer
+ * (85em), 390px phone (24.4em), and 320px normal text (20em) untouched.
+ */
+@media (max-width: 18em) {
+  .my-grooms .my-grooms__summary > *,
+  .my-grooms .my-grooms__card,
+  .my-grooms .my-grooms__filters,
+  .my-grooms .my-grooms__details,
+  .my-grooms .my-grooms__assignment,
+  .my-grooms .my-grooms__warning {
+    padding-inline: var(--space-3);
+  }
+
+  .my-grooms .my-grooms__card [data-testid^='groom-detail-panel-'] {
+    padding-inline: var(--space-3);
+  }
+}

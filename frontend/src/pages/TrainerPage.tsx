@@ -27,7 +27,7 @@ import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Surface } from '@/components/ui/Surface';
 import { Button } from '@/components/ui/button';
-import { Select } from '@/components/ui/form';
+import { WholeNameSelect } from '@/components/ui/form';
 import Currency from '@/components/ui/Currency';
 import EmptyState from '@/components/ui/EmptyState';
 import { SectionLoading, ErrorState, InlineError } from '@/components/ui/state';
@@ -353,27 +353,23 @@ const TrainerPage: React.FC = () => {
                   <label htmlFor="trainer-page-horse" className="type-label block mb-1.5">
                     Which horse?
                   </label>
-                  <Select
+                  <WholeNameSelect
                     id="trainer-page-horse"
                     value={pickedHorseId}
                     onChange={(e) => setPickedHorseId(e.target.value)}
-                    className="w-full"
-                  >
-                    <option value="">Choose a horse</option>
-                    {(horses ?? [])
-                      .filter((horse) => !isTooOldToTrain(horse.age))
-                      .map((horse) => (
-                        <option
-                          key={horse.id}
-                          value={String(horse.id)}
-                          disabled={noteFor(horse.id)?.isTheirs}
-                        >
-                          {noteFor(horse.id)?.isTheirs
+                    options={[
+                      { value: '', label: 'Choose a horse' },
+                      ...(horses ?? [])
+                        .filter((horse) => !isTooOldToTrain(horse.age))
+                        .map((horse) => ({
+                          value: String(horse.id),
+                          label: noteFor(horse.id)?.isTheirs
                             ? `${horse.name} (already with this trainer)`
-                            : horse.name}
-                        </option>
-                      ))}
-                  </Select>
+                            : horse.name,
+                          disabled: noteFor(horse.id)?.isTheirs,
+                        })),
+                    ]}
+                  />
                 </div>
               )}
               <p ref={noteRef} role="status" tabIndex={-1} className="trainer-horse-choice__note">

@@ -1,0 +1,39 @@
+/*
+ * Shared GameDialog narrow-viewport layout (Equoria-xn02e).
+ *
+ * Below Tailwind's sm breakpoint (640px), GameDialogFooter stacks buttons
+ * vertically (flex-col-reverse) with no gap; sm:space-x-2 only applies at
+ * >= 640px. Scoping gap here to < 640px gives stacked buttons an 8px gap
+ * on phones (390px and 320px), keeps desktop footers unchanged, and avoids
+ * doubling the gap on dialogs such as RoleChangeDialog that also pass gap-2.
+ */
+@media (max-width: 639.98px) {
+  .game-dialog-footer {
+    gap: var(--space-2);
+  }
+
+  /* Allow stacked footer button labels to wrap at 320px with 200% text rather
+     than overflowing their button box while keeping the 44px touch target. */
+  .game-dialog-footer > button {
+    height: auto;
+    min-height: 2.75rem;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+/*
+ * At 320px with 200% text (10em viewport), 1.5rem dialog padding eats 96px of
+ * width. Cap horizontal padding to the fixed token while leaving computer
+ * (85em), 390px phone (24.4em), and 320px normal text (20em) untouched.
+ */
+@media (max-width: 18em) {
+  .game-dialog-panel {
+    padding-inline: var(--space-4);
+    overflow-wrap: anywhere;
+  }
+
+  .game-dialog-panel h2 {
+    padding-right: 2rem;
+  }
+}

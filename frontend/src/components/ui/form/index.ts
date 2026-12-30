@@ -9,6 +9,7 @@ export * from './fieldStyles';
 export * from './Input';
 export * from './PasswordInput';
 export * from './Select';
+export * from './WholeNameSelect';
 export * from './Textarea';
 export * from './NumberInput';
 export * from './Checkbox';

@@ -1,0 +1,55 @@
+/*
+ * WholeNameSelect — keeps a closed native <select>'s chosen label readable in full
+ * on narrow phones and at 200% text size (Equoria-g1i3m, Equoria-xn02e).
+ *
+ * The chosen label is mirrored in an aria-hidden wrapping span occupying the exact
+ * same grid cell as the native <select>. Side padding is capped in px so 200% text
+ * does not double the gutter around the dropdown chevron, while normal text (16px)
+ * matches Select's 0.75rem / 2rem padding identically.
+ */
+.whole-name-select {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+}
+
+.whole-name-select > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.whole-name-select > select {
+  align-self: stretch;
+  padding-left: min(0.75rem, 12px);
+  padding-right: min(2rem, 36px);
+  color: transparent;
+}
+
+.whole-name-select > select option {
+  color: var(--text-primary);
+}
+
+.whole-name-select__label {
+  padding: 0.5rem min(2rem, 36px) 0.5rem min(0.75rem, 12px);
+  border: 1px solid transparent;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+/*
+ * High contrast themes paint the native <select>'s own text regardless of
+ * color: transparent, so cover it with Canvas inside the field border.
+ */
+@media (forced-colors: active) {
+  .whole-name-select__label {
+    margin: 2px;
+    padding: calc(0.5rem - 1px) calc(min(2rem, 36px) - 1px) calc(0.5rem - 1px)
+      calc(min(0.75rem, 12px) - 1px);
+    border: 0;
+    border-radius: var(--radius-md);
+    background-color: Canvas;
+  }
+}
