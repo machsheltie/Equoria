@@ -56,4 +56,34 @@ describe('WholeNameSelect (Equoria-xn02e)', () => {
     }) as HTMLOptionElement;
     expect(disabledOption.disabled).toBe(true);
   });
+
+  it('mirrors placeholder when value is empty and no empty-value option exists', () => {
+    const { container } = render(
+      <WholeNameSelect
+        aria-label="Which horse?"
+        placeholder="Pick a horse"
+        value=""
+        onChange={() => undefined}
+        options={[
+          { value: '7', label: 'Starlight Sovereign' },
+          { value: '9', label: 'Comet' },
+        ]}
+      />
+    );
+    const mirrored = container.querySelector('.whole-name-select__label');
+    expect(mirrored).toHaveTextContent('Pick a horse');
+  });
+
+  it('forwards disabled to the native select', () => {
+    render(
+      <WholeNameSelect
+        aria-label="Which horse?"
+        disabled
+        value="7"
+        onChange={() => undefined}
+        options={options}
+      />
+    );
+    expect(screen.getByLabelText('Which horse?')).toBeDisabled();
+  });
 });

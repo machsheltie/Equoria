@@ -98,11 +98,20 @@ async function layoutProblems(page: Page, scopeSelector?: string): Promise<strin
       );
     }
 
+    const pen = document.createElement('canvas').getContext('2d');
+    const innerWidthOf = (el: Element): number => {
+      const st = getComputedStyle(el);
+      return (
+        el.clientWidth - (parseFloat(st.paddingLeft) || 0) - (parseFloat(st.paddingRight) || 0)
+      );
+    };
+
     const walker = document.createTreeWalker(scope);
     while (walker.nextNode()) {
       const text = walker.currentNode;
       if (text.nodeName !== '#text') continue;
-      const words = text.textContent?.trim();
+      const raw = text.textContent ?? '';
+      const words = raw.trim();
       const parent = text.parentElement;
       if (!words || !parent || !parent.checkVisibility()) continue;
       // Ignore native <option> text inside a closed <select> (measured separately below).
@@ -141,6 +150,61 @@ async function layoutProblems(page: Page, scopeSelector?: string): Promise<strin
         if (el.tagName === 'BUTTON' && (box.bottom > own.bottom + 1 || box.top < own.top - 1)) {
           problems.push(`"${words}" is taller than its button`);
           break;
+        }
+      }
+
+      // Catch mid-word breaks (e.g. overflow-wrap: anywhere collapsing a flex item to 1ch).
+      if (pen) {
+        const pStyle = getComputedStyle(parent);
+        const fontSize = parseFloat(pStyle.fontSize) || 16;
+        const letterSpacing = parseFloat(pStyle.letterSpacing) || 0;
+        pen.font = `${pStyle.fontStyle} ${pStyle.fontWeight} ${pStyle.fontSize} ${pStyle.fontFamily}`;
+
+        let blockEl: Element = parent;
+        while (blockEl !== scope && getComputedStyle(blockEl).display === 'inline') {
+          if (!blockEl.parentElement) break;
+          blockEl = blockEl.parentElement;
+        }
+        const flexParent =
+          blockEl.parentElement && getComputedStyle(blockEl.parentElement).display.includes('flex')
+            ? blockEl.parentElement
+            : null;
+        const roomWidth = Math.max(
+          innerWidthOf(blockEl),
+          flexParent ? innerWidthOf(flexParent) : 0
+        );
+
+        for (const match of raw.matchAll(/[A-Za-z0-9]{3,}/g)) {
+          const token = match[0];
+          const start = match.index ?? 0;
+          const wordRange = document.createRange();
+          wordRange.setStart(text, start);
+          wordRange.setEnd(text, start + token.length);
+          const rects = [...wordRange.getClientRects()].filter(
+            (r) => r.width > 0.5 && r.height > 0.5
+          );
+          const lineTops: number[] = [];
+          for (const rect of rects) {
+            if (!lineTops.some((y) => Math.abs(y - rect.top) <= Math.max(4, fontSize * 0.35))) {
+              lineTops.push(rect.top);
+            }
+          }
+          if (lineTops.length > 1) {
+            const rendered =
+              pStyle.textTransform === 'uppercase'
+                ? token.toUpperCase()
+                : pStyle.textTransform === 'lowercase'
+                  ? token.toLowerCase()
+                  : token;
+            const singleLineWidth =
+              pen.measureText(rendered).width + Math.max(0, letterSpacing) * rendered.length;
+            if (singleLineWidth + 8 <= roomWidth) {
+              problems.push(
+                `"${token}" broke mid-word across ${lineTops.length} lines (${Math.round(singleLineWidth)}px word in ${Math.round(roomWidth)}px room)`
+              );
+              break;
+            }
+          }
         }
       }
     }
@@ -221,6 +285,14 @@ async function expectFooterButtonSpacing(
       verticalGap,
       `stacked dialog buttons vertical gap at ${screen.label} must be >= 8px`
     ).toBeGreaterThanOrEqual(7.5);
+    expect(
+      upper.y,
+      `upper stacked dialog button stays inside viewport at ${screen.label}`
+    ).toBeGreaterThanOrEqual(-1);
+    expect(
+      lower.y + lower.height,
+      `lower stacked dialog button stays inside ${screen.height}px viewport at ${screen.label}`
+    ).toBeLessThanOrEqual(screen.height + 1);
   } else {
     // Desktop: side-by-side on one row, 8px horizontal gap (not doubled to 16px)
     expect(
@@ -285,6 +357,11 @@ test.describe('My Grooms narrow layout, Choose a horse, and stacked dialog butto
         assignModal.getByRole('button', { name: 'Assign groom' }),
         screen
       );
+      await expect
+        .poll(() => layoutProblems(page), {
+          message: `AssignGroomModal layout at ${screen.label}`,
+        })
+        .toEqual([]);
     });
 
     // Complete the assignment so Manage Grooms shows a live assigned horse link too.
@@ -337,6 +414,9 @@ test.describe('My Grooms narrow layout, Choose a horse, and stacked dialog butto
     await page.locator('[data-testid^="groom-detail-toggle-"]').first().click();
     await expect(page.locator('[data-testid^="personality-panel-"]').first()).toBeVisible();
     await expect(page.locator('[data-testid^="groom-detail-panel-"]').first()).toBeVisible();
+    await expect(page.getByTestId('groom-discovery-panel').first()).toBeVisible({
+      timeout: 20_000,
+    });
 
     const session = await page.context().newCDPSession(page);
     try {
