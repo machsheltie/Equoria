@@ -17,12 +17,22 @@ export const riderArrearsOwedStatus = 'missed';
 export const riderName = rider => `${rider.firstName} ${rider.lastName}`.trim();
 
 /**
- * Every hire of these riders, by whichever player: each writes one line in the ledger naming the
+ * The hires of these riders, by whichever player: each writes one line in the ledger naming the
  * rider (riderHireDateRepair.mjs). A rider has no other record of who had them.
+ *
+ * Only of players with a pay row for one of them, so the ledger is read by player and not through
+ * every rider hire in the game (Equoria-ywieu.6). Whoever has none never owed a week, so no time-back
+ * met an unpaid mark while they had the rider, and their hire decides nothing.
  */
 async function readRiderHires(client, riderIds) {
+  const holders = await client.riderSalaryPayment.findMany({
+    where: { riderId: { in: riderIds } },
+    distinct: ['userId'],
+    select: { userId: true },
+  });
   const lines = await client.userTransaction.findMany({
     where: {
+      userId: { in: holders.map(row => row.userId) },
       category: 'riderHire',
       OR: riderIds.map(id => ({ metadata: { path: ['riderId'], equals: id } })),
     },
