@@ -52,6 +52,8 @@
  * GET    /api/v1/training/status/:horseId           all disciplines status
  * GET    /api/v1/training/status/:horseId/:discipline  single discipline status
  * GET    /api/v1/training/trainable/:userId         trainable horses list
+ * GET    /api/v1/training-grounds                   Training Grounds horse list
+ * GET    /api/v1/training-grounds/:horseId          one horse training sheet
  *
  * ── Competitions ─────────────────────────────────────────────────────────
  * GET    /api/v1/competition                        show list (singular)
@@ -154,6 +156,7 @@ import { prizeHandlers } from './handlers/prizes';
 import { leaderboardHandlers } from './handlers/leaderboards';
 import { catalogHandlers } from './handlers/catalog';
 import { v1MirrorHandlers } from './handlers/v1-mirrors';
+import { trainingGroundsHandlers } from './handlers/trainingGrounds';
 import { forumHandlers } from './handlers/forum';
 import { messageHandlers } from './handlers/messages';
 import { clubHandlers } from './handlers/clubs';
@@ -197,4 +200,5 @@ export const handlers = [
   ...shopShelvesHandlers,
   ...seasonalComingUpHandlers,
   ...championshipSceneHandlers,
+  ...trainingGroundsHandlers,
 ];
