@@ -132,25 +132,37 @@ async function madeWith(way, source) {
   return horse;
 }
 
-/** The draws a request makes before it draws the genes. */
+/** Where in these draws the real generator gives the horse's own genes. */
+function placesOfGenes(draws, horse) {
+  const stored = JSON.stringify(coreLoci.map(locus => horse.colorGenotype[locus]));
+  return draws
+    .map((_, i) => i)
+    .filter(i => {
+      const window = listedRng(draws.slice(i, i + coreLoci.length), () => 0);
+      const genes = generateGenotype(breed.breedGeneticProfile, window);
+      return JSON.stringify(coreLoci.map(locus => genes[locus])) === stored;
+    });
+}
+
+/**
+ * The draws a request makes before it draws the genes. A horse with ordinary genes can fit other draws of the request by
+ * chance. The real place always fits, so a request with one place that fits shows the real one: try seeds until then.
+ */
 async function drawsBeforeGenes(way) {
-  const source = seededRng(20301301);
-  const draws = [];
-  const horse = await madeWith(way, () => {
-    draws.push(source());
-    return draws.at(-1);
-  });
-  const profile = breed.breedGeneticProfile;
-  const isPlace = i =>
-    JSON.stringify(
-      generateGenotype(
-        profile,
-        listedRng(draws.slice(i, i + coreLoci.length), () => 0),
-      ),
-    ) === JSON.stringify(Object.fromEntries(coreLoci.map(locus => [locus, horse.colorGenotype[locus]])));
-  const places = draws.map((_, i) => i).filter(isPlace);
-  expect(places).toHaveLength(1);
-  return draws.slice(0, places[0]);
+  for (let seed = 20301301; seed < 20301331; seed++) {
+    const source = seededRng(seed);
+    const draws = [];
+    const horse = await madeWith(way, () => {
+      draws.push(source());
+      return draws.at(-1);
+    });
+    const places = placesOfGenes(draws, horse);
+    expect(places).not.toEqual([]);
+    if (places.length === 1) {
+      return draws.slice(0, places[0]);
+    }
+  }
+  throw new Error('no request showed one place where its genes are drawn');
 }
 
 async function signedIn(user) {
