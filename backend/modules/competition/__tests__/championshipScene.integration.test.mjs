@@ -15,7 +15,9 @@ import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { createTestHorse, cleanupTestHorses } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { competitionDateOfBirth } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
+import { updateUserSettingsPaths } from '../../../utils/userSettingsPaths.mjs';
 import { recordHorsePrestigeTx } from '../../horses/index.mjs';
 import * as sceneService from '../services/championshipScene.mjs';
 import { majorEventColumns } from './helpers/prestigeRankFixtures.mjs';
@@ -29,6 +31,7 @@ const userIds = [];
 const horseIds = [];
 const showIds = [];
 const cleanup = createCleanupTracker();
+const barrierClient = createBarrierClient();
 // Its own breed: a borrowed one can be deleted by a file running beside this one (Equoria-zvib4).
 let registryBreedId;
 let csrf;
@@ -163,7 +166,10 @@ beforeAll(async () => {
   }
 }, 60000);
 
-afterAll(() => cleanup.run(), 60000);
+afterAll(async () => {
+  await barrierClient.$disconnect();
+  await cleanup.run();
+}, 60000);
 
 describe('the scene of a first Championship win', () => {
   it('names the horse, its picture and the Championship, and waits until it is marked seen', async () => {
@@ -224,6 +230,74 @@ describe('the scene of a first Championship win', () => {
     await winShow(second, player.id, { daysAgo: 1 });
     await markSeen(player, first.id);
     expect(await horsesOf(player)).toEqual([second.id]);
+  });
+
+  /** The horses that the answer to a "seen" still names. */
+  const stillNamed = res => {
+    expect(res.status).toBe(200);
+    expect(res.text).not.toContain('runOwner');
+    return res.body.data.scenes.map(({ horseId }) => horseId);
+  };
+
+  it('answers a mark with the scenes that remain, as the list itself gives them', async () => {
+    const player = await makeUser();
+    const first = await makeHorse(player.id, 'AnswerFirst');
+    const second = await makeHorse(player.id, 'AnswerSecond', { imageUrl: '/images/second.webp' });
+    const third = await makeHorse(player.id, 'AnswerThird');
+    await winShow(first, player.id, { daysAgo: 3 });
+    await winShow(second, player.id, { daysAgo: 2 });
+    await winShow(third, player.id, { daysAgo: 1 });
+    // This one's show still pays its placings.
+    await winShow(await makeHorse(player.id, 'AnswerUnpaid'), player.id, { staged: true });
+
+    const answer = await markSeen(player, first.id);
+    expect(stillNamed(answer)).toEqual([second.id, third.id]);
+    expect(answer.body.data.horseId).toBe(first.id);
+    expect(answer.body.data.scenes).toEqual(await scenesOf(player));
+    expect(answer.headers['cache-control']).toBe('no-store');
+
+    // Another computer marks the other two; this one still shows the first and marks it again.
+    expect(stillNamed(await markSeen(player, second.id))).toEqual([third.id]);
+    expect(stillNamed(await markSeen(player, third.id))).toEqual([]);
+    expect(stillNamed(await markSeen(player, first.id))).toEqual([]);
+  });
+
+  it('has the later of two marks at the same moment know of the other', async () => {
+    const player = await makeUser();
+    const first = await makeHorse(player.id, 'MomentFirst');
+    const second = await makeHorse(player.id, 'MomentSecond');
+    await winShow(first, player.id, { daysAgo: 2 });
+    await winShow(second, player.id, { daysAgo: 1 });
+
+    const both = await Promise.all([markSeen(player, first.id), markSeen(player, second.id)]);
+    // Whichever the server took first still names the other horse.
+    expect([
+      [[second.id], []],
+      [[], [first.id]],
+    ]).toContainEqual(both.map(stillNamed));
+  });
+
+  it('does not name a horse whose own mark was under way when this one came', async () => {
+    const player = await makeUser();
+    const first = await makeHorse(player.id, 'WaitsFirst');
+    const second = await makeHorse(player.id, 'WaitsSecond');
+    await winShow(first, player.id, { daysAgo: 2 });
+    await winShow(second, player.id, { daysAgo: 1 });
+
+    const barrier = await holdLock(barrierClient, tx =>
+      updateUserSettingsPaths(tx, player.id, {
+        merge: { [sceneService.championshipScenesSeenKey]: { [String(second.id)]: true } },
+      }),
+    );
+    let marking;
+    try {
+      // supertest sends a request only once it is waited for.
+      marking = markSeen(player, first.id).then(res => res);
+      await barrier.waitForQueued(1);
+    } finally {
+      await barrier.release();
+    }
+    expect(stillNamed(await marking)).toEqual([]);
   });
 
   it('gives no second scene for a later Championship in another discipline', async () => {

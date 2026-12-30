@@ -88,7 +88,7 @@ beforeEach(() => {
       const horseId = Number(params.horseId);
       marked.push(horseId);
       waiting = waiting.filter((scene) => scene.horseId !== horseId);
-      return HttpResponse.json({ success: true, data: { horseId } });
+      return HttpResponse.json({ success: true, data: { horseId, scenes: waiting } });
     })
   );
 });
@@ -144,6 +144,50 @@ describe('a list and a profile answer that cross each other', () => {
     queryClient
       .getQueryData<{ scenes: ChampionshipSceneView[] }>(['championship-scenes', 'u-1'])
       ?.scenes.map((scene) => scene.horseName);
+  /** Long enough for an answer let go just now to come and be drawn. */
+  const aMoment = () => act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  const pressContinue = () => userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  const noScene = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+  /** The server takes the next save at once, and its answer, from that moment, comes when let go. */
+  const holdNextSave = () => {
+    let letGo = () => {};
+    const held = new Promise<void>((resolve) => {
+      letGo = resolve;
+    });
+    server.use(
+      http.post(
+        `${base}/api/v1/championship-scenes/:horseId/seen`,
+        async ({ params }) => {
+          const horseId = Number(params.horseId);
+          waiting = waiting.filter((scene) => scene.horseId !== horseId);
+          const scenes = waiting;
+          marked.push(horseId);
+          await held;
+          return HttpResponse.json({ success: true, data: { horseId, scenes } });
+        },
+        { once: true }
+      )
+    );
+    return letGo;
+  };
+  const refuseNextSave = () =>
+    server.use(
+      http.post(
+        `${base}/api/v1/championship-scenes/:horseId/seen`,
+        () => HttpResponse.json({ success: false, message: 'no' }, { status: 500 }),
+        { once: true }
+      )
+    );
+  /** Moonflower and Juniper wait, and Moonflower's scene is open. */
+  const openWithTwo = async () => {
+    waiting = [win(1, 'Moonflower'), win(2, 'Juniper')];
+    const page = visit();
+    await theScene();
+    await settled();
+    return page;
+  };
+
   const quietPage = async () => {
     waiting = [];
     visit();
@@ -290,7 +334,7 @@ describe('a list and a profile answer that cross each other', () => {
         async () => {
           await held;
           waiting = waiting.filter((scene) => scene.horseId !== 1);
-          return HttpResponse.json({ success: true, data: { horseId: 1 } });
+          return HttpResponse.json({ success: true, data: { horseId: 1, scenes: waiting } });
         },
         { once: true }
       )
@@ -324,7 +368,8 @@ describe('a list and a profile answer that cross each other', () => {
     await waitFor(() => expect(screen.getByRole('dialog')).toHaveAccessibleName('Clover'));
     await settled();
     expect(shown).toEqual(['Moonflower', 'Clover']);
-    expect(asked).toBe(2);
+    // The answer to the save names Clover: no further request.
+    expect(asked).toBe(1);
   });
 
   it('does not go on to a horse whose list was being read again at the save', async () => {
@@ -338,10 +383,18 @@ describe('a list and a profile answer that cross each other', () => {
     const answer = holdNextList();
     returnToTab();
     await waitFor(() => expect(asked).toBe(2));
+    const answerThird = holdNextList();
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(asked).toBe(3));
+    // The third list has not come: nothing but the save itself can have closed the scene.
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await aMoment();
+    expect(queryClient.isFetching()).toBe(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     answer();
+    await aMoment();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    answerThird();
     await settled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(shown).toEqual(['Moonflower']);
@@ -372,6 +425,192 @@ describe('a list and a profile answer that cross each other', () => {
     await waitFor(() => expect(screen.getByRole('dialog')).toHaveAccessibleName('Juniper'));
     await settled();
     expect(asked).toBe(3);
+  });
+
+  it('does not go on to a horse that another computer has marked seen', async () => {
+    await openWithTwo();
+    const shown = horsesShown();
+    // Both are seen on the other computer, and this page hears nothing of it.
+    waiting = [];
+    await pressContinue();
+    await noScene();
+    await settled();
+    expect(marked).toEqual([1]);
+    expect(shown).toEqual(['Moonflower']);
+    expect(asked).toBe(1);
+  });
+
+  it('goes on to a win it has not heard of, past a horse seen on another computer', async () => {
+    await openWithTwo();
+    const shown = horsesShown();
+    waiting = [win(1, 'Moonflower'), win(3, 'Clover')];
+    await pressContinue();
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveAccessibleName('Clover'));
+    await settled();
+    expect(shown).toEqual(['Moonflower', 'Clover']);
+    expect(asked).toBe(1);
+  });
+
+  it('shows a win told of between the last save and the next redraw', async () => {
+    visit();
+    await theScene();
+    await settled();
+    // Juniper's show settles as soon as the list is empty, and the profile's yes comes at once:
+    // the page is drawn again only later, and to it the yes looks the same as the one before.
+    const { user } = queryClient.getQueryData<{ user: object }>(['profile'])!;
+    const stopWatching = queryClient.getQueryCache().subscribe(() => {
+      if (listed()?.length !== 0) return;
+      stopWatching();
+      waiting = [win(2, 'Juniper')];
+      queueMicrotask(() =>
+        queryClient.setQueryData(['profile'], { user: { ...user, championshipSceneWaiting: true } })
+      );
+    });
+    await pressContinue();
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveAccessibleName('Juniper'));
+    await settled();
+    expect(marked).toEqual([1]);
+    expect(asked).toBe(2);
+  });
+
+  it("shows a win told of before the last save's answer came", async () => {
+    visit();
+    await theScene();
+    await settled();
+    const answerSave = holdNextSave();
+    await pressContinue();
+    await waitFor(() => expect(marked).toEqual([1]));
+    waiting = [win(2, 'Juniper')];
+    await profileAgain();
+    answerSave();
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveAccessibleName('Juniper'));
+    await settled();
+    expect(asked).toBe(2);
+  });
+
+  it("does not take a save's answer that a newer yes has overtaken", async () => {
+    await openWithTwo();
+    const shown = horsesShown();
+    const answerSave = holdNextSave();
+    await pressContinue();
+    await waitFor(() => expect(marked).toEqual([1]));
+    // The answer names Juniper. Then Juniper is seen on another computer and Clover wins.
+    waiting = [win(3, 'Clover')];
+    await profileAgain();
+    answerSave();
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveAccessibleName('Clover'));
+    await settled();
+    expect(shown).toEqual(['Moonflower', 'Clover']);
+    expect(asked).toBe(2);
+  });
+
+  it("does not take a save's answer older than the list of a return to the tab", async () => {
+    await openWithTwo();
+    const shown = horsesShown();
+    const answerSave = holdNextSave();
+    await pressContinue();
+    await waitFor(() => expect(marked).toEqual([1]));
+    waiting = [];
+    returnToTab();
+    await noScene();
+    await settled();
+    answerSave();
+    await aMoment();
+    await settled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(shown).toEqual(['Moonflower']);
+  });
+
+  it("does not take a save's answer while the list of a return to the tab is on its way", async () => {
+    await openWithTwo();
+    const shown = horsesShown();
+    const answerSave = holdNextSave();
+    await pressContinue();
+    await waitFor(() => expect(marked).toEqual([1]));
+    waiting = [];
+    const answer = holdNextList();
+    returnToTab();
+    await waitFor(() => expect(asked).toBe(2));
+    answerSave();
+    await noScene();
+    answer();
+    await aMoment();
+    await settled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(shown).toEqual(['Moonflower']);
+  });
+
+  it('keeps the scene when the save fails, and asks again for a list the save had stopped', async () => {
+    visit();
+    await theScene();
+    await settled();
+    waiting = [win(1, 'Moonflower'), win(2, 'Juniper')];
+    const answerStopped = holdNextList();
+    returnToTab();
+    await waitFor(() => expect(asked).toBe(2));
+    refuseNextSave();
+    await pressContinue();
+    expect(await screen.findByText(/Press Continue to try again/)).toBeInTheDocument();
+    await waitFor(() => expect(asked).toBe(3));
+    answerStopped();
+    await settled();
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('Moonflower');
+    expect(screen.getByText(/Press Continue to try again/)).toBeInTheDocument();
+    expect(listed()).toEqual(['Moonflower', 'Juniper']);
+    expect(marked).toEqual([]);
+  });
+
+  it('goes on at the second press when the answer to the first save was lost', async () => {
+    await openWithTwo();
+    server.use(
+      http.post(
+        `${base}/api/v1/championship-scenes/:horseId/seen`,
+        () => {
+          waiting = [win(2, 'Juniper')];
+          return HttpResponse.error();
+        },
+        { once: true }
+      )
+    );
+    await pressContinue();
+    expect(await screen.findByText(/Press Continue to try again/)).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('Moonflower');
+    await pressContinue();
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveAccessibleName('Juniper'));
+    expect(marked).toEqual([1]);
+  });
+
+  it('shows the scene again after a reload when its save had failed', async () => {
+    refuseNextSave();
+    const page = visit();
+    await theScene();
+    await pressContinue();
+    await screen.findByText(/Press Continue to try again/);
+    page.unmount();
+    queryClient.clear();
+    visit();
+    expect(await theScene()).toHaveAccessibleName('Moonflower');
+  });
+
+  it("does not take a save's answer from before the same player signed in again", async () => {
+    const page = await openWithTwo();
+    const shown = horsesShown();
+    const answerSave = holdNextSave();
+    await pressContinue();
+    await waitFor(() => expect(marked).toEqual([1]));
+    // Juniper is seen on another computer; here the sign-in ends and the same player is back.
+    waiting = [];
+    await act(async () => endSession(queryClient, 'signed-out-elsewhere'));
+    await noScene();
+    await waitFor(() => expect(listed()).toEqual([]));
+    answerSave();
+    await aMoment();
+    await settled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(shown).toEqual(['Moonflower']);
+
+    page.unmount();
+    endSession(queryClient, 'expired'); // the next test's page starts with nobody
   });
 
   it("does not show the last player's late list to the next one", async () => {

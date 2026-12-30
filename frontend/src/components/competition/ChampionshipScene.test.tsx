@@ -105,7 +105,7 @@ beforeEach(() => {
       const horseId = Number(params.horseId);
       marked.push(horseId);
       waiting = waiting.filter((scene) => scene.horseId !== horseId);
-      return HttpResponse.json({ success: true, data: { horseId } });
+      return HttpResponse.json({ success: true, data: { horseId, scenes: waiting } });
     })
   );
 });
@@ -369,7 +369,9 @@ describe('ChampionshipScene', () => {
         `${base}/api/v1/championship-scenes/1/seen`,
         async () => {
           await held;
-          return HttpResponse.json({ success: true, data: { horseId: 1 } });
+          // Another win of the first player still waits.
+          const scenes = [win(3, 'Clover')];
+          return HttpResponse.json({ success: true, data: { horseId: 1, scenes } });
         },
         { once: true }
       )
@@ -385,7 +387,10 @@ describe('ChampionshipScene', () => {
     await act(async () => endSession(queryClient, 'signed-out-elsewhere'));
     await waitFor(() => expect(screen.getByRole('dialog')).toHaveAccessibleName('Juniper'));
     answer();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
     await settled();
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('Juniper');
+    expect(queryClient.getQueryData(['championship-scenes', 'u-1'])).toBeUndefined();
     expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -625,10 +630,11 @@ describe('what the scene asks of the server', () => {
     await profileAgain();
     expect(asked).toBe(1);
 
+    // The answer to the save names it: no further request.
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(screen.getByRole('dialog')).toHaveAccessibleName('Juniper'));
     await settled();
-    expect(asked).toBe(2);
+    expect(asked).toBe(1);
   });
 
   it('shows a win that only a list still under way at the save would have told of', async () => {
