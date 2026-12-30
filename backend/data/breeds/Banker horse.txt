@@ -2,12 +2,15 @@
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
+-- No colors only foals can have (Equoria-dklvd.1, owner ruling 2026-12-30, chat-1230-no-foal-only-colors):
+-- a new horse can have two Creams or two splash genes too. Before, it had at most one copy, and two were for foals. The horses with
+-- one copy or two are together as many as before. This replaces any line above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Banker horse', 'Gymkhana', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
-    "Cr_Cream": ["n/n", "n/Cr"],
+    "Cr_Cream": ["n/n", "n/Cr", "Cr/Cr"],
     "D_Dun": ["D/nd1", "D/nd2", "nd1/nd1", "nd1/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n"],
@@ -29,7 +32,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "alleleWeights": {
     "E_Extension": {"e/e": 0.32, "E/e": 0.42, "E/E": 0.26},
     "A_Agouti": {"a/a": 0.32, "A/a": 0.3326, "A/A": 0.1647, "A/At": 0.0832, "At/At": 0.0104, "At/a": 0.084, "A+/A": 0.0017, "A+/a": 0.0034},
-    "Cr_Cream": {"n/n": 0.96, "n/Cr": 0.04},
+    "Cr_Cream": {"n/n": 0.96, "n/Cr": 0.039, "Cr/Cr": 0.001},
     "D_Dun": {"D/nd1": 0.06, "D/nd2": 0.06, "nd1/nd1": 0.10, "nd1/nd2": 0.13, "nd2/nd2": 0.65},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
@@ -39,7 +42,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 0.97, "O/n": 0.03},
     "SB1_Sabino1": {"n/n": 0.90, "SB1/n": 0.10},
-    "SW_SplashWhite": {"n/n": 0.97, "SW1/n": 0.03},
+    "SW_SplashWhite": {"n/n": 0.97, "SW1/n": 0.029, "SW1/SW1": 0.001},
     "LP_LeopardComplex": {"lp/lp": 1.0},
     "PATN1_Pattern1": {"patn1/patn1": 1.0},
     "EDXW": {"n/n": 1.0},
