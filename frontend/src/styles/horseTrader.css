@@ -37,6 +37,7 @@
   }
 
   .horse-trader .horse-trader__buy {
+    flex-wrap: wrap;
     max-width: 100%;
     height: auto;
     min-height: 3rem;

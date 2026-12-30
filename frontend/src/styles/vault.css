@@ -88,6 +88,9 @@
 /* Allow the Collect button to wrap onto two lines at 200% text on a narrow
    phone while keeping the currency amount unbroken (Equoria-kzp5o). */
 .vault .vault__claim {
+  flex-wrap: wrap;
+  column-gap: 0.35em;
+  row-gap: 0.15rem;
   max-width: 100%;
   height: auto;
   min-height: 3rem;

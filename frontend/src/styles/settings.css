@@ -216,6 +216,7 @@
 /* Allow long button labels in settings panels to wrap at 200% text without
    altering the shared Button component (Equoria-kzp5o). */
 .settings-panel .settings-panel__action {
+  flex-wrap: wrap;
   max-inline-size: 100%;
   block-size: auto;
   min-block-size: 2.75rem;

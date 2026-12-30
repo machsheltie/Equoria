@@ -425,9 +425,35 @@ test.describe('Phones with double-size browser text (Equoria-kzp5o)', () => {
   test('Bank does not scroll sideways at 320 px with double text', async ({ page }) => {
     await openAtTextSize(page, '/bank', 320, 32);
     await expect(page.getByTestId('bank-page')).toBeVisible();
-    await expect(page.getByTestId('claim-button')).toBeEnabled({ timeout: 15000 });
+    const claimButton = page.getByTestId('claim-button');
+    await expect(claimButton).toBeEnabled({ timeout: 15000 });
 
     await expectNoHorizontalOverflow(page, 'Bank 320px 200%');
+
+    // The Collect button's label stays completely inside its own box.
+    const claimFit = await claimButton.evaluate((btn) => {
+      const box = btn.getBoundingClientRect();
+      // 4 = DOM text-node filter
+      const walker = document.createTreeWalker(btn, 4);
+      const rects: DOMRect[] = [];
+      let node: Node | null;
+      while ((node = walker.nextNode())) {
+        if (!node.textContent?.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        rects.push(...Array.from(range.getClientRects()).filter((r) => r.width > 0));
+      }
+      const textLeft = Math.min(...rects.map((r) => r.left));
+      const textRight = Math.max(...rects.map((r) => r.right));
+      return {
+        boxLeft: Math.round(box.left),
+        boxRight: Math.round(box.right),
+        textLeft: Math.round(textLeft),
+        textRight: Math.round(textRight),
+      };
+    });
+    expect(claimFit.textLeft).toBeGreaterThanOrEqual(claimFit.boxLeft - 1);
+    expect(claimFit.textRight).toBeLessThanOrEqual(claimFit.boxRight + 1);
   });
 
   for (const width of [320, 390]) {
