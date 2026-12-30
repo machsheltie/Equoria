@@ -297,6 +297,13 @@ describe('a change of the stud fee alone (Equoria-aqxv4.6)', () => {
     expect(await outcomeOf(asked)).toEqual({ status: 'DECLINED', declineReason: 'listingChanged' });
   });
 
+  it('a change of the mode of an old listing without a fee answers a fee of 0', async () => {
+    const stallion = await horse(owner, 'Stallion', { studStatus: 'At Private Stud', studFee: null });
+    const res = await changeMode(stallion);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ studStatus: 'At Public Stud', studFee: 0 });
+  });
+
   it('a change of the mode never reaches a horse who is sold at that moment', async () => {
     const stallion = await horse(owner, 'Stallion', atPrivate);
     const res = await holdRowLockUntil(

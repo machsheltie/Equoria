@@ -5,7 +5,7 @@
  *
  * The real HorseDetailPage at /horses/:id. MSW at the HTTP boundary only.
  */
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -68,7 +68,7 @@ async function openStudTab(saveAnswer: () => Response, later: () => Response) {
     await waitFor(() => expect(readsAfterSave).toBeGreaterThan(0));
     await waitFor(() => expect(client.isFetching()).toBe(0));
   };
-  return { settled };
+  return { client, settled };
 }
 
 describe('the horse page after a stud save, when the horse cannot be read again', () => {
@@ -101,4 +101,35 @@ describe('the horse page after a stud save, when the horse cannot be read again'
     expect(await screen.findByText('Horse Not Found')).toBeInTheDocument();
     expect(screen.queryByLabelText('Stud fee (EQ)')).not.toBeInTheDocument();
   });
+
+  it.each([
+    ['the server fails', () => HttpResponse.json({ success: false }, { status: 500 })],
+    ['the connection fails', () => HttpResponse.error()],
+  ])(
+    'does not give a horse that is no longer hers back when %s, only a good read does',
+    async (_how, fail) => {
+      const gone = () =>
+        HttpResponse.json({ success: false, message: 'Horse not found' }, { status: 404 });
+      server.use(http.get('*/api/v1/horses/5/visit', gone));
+      let later = gone;
+      const page = await openStudTab(
+        () => HttpResponse.error(),
+        () => later()
+      );
+      await page.settled();
+      expect(await screen.findByText('Horse Not Found')).toBeInTheDocument();
+
+      later = fail;
+      // Twice: the failure must not count as the last word the second time either.
+      for (let read = 0; read < 2; read += 1) {
+        await act(() => page.client.refetchQueries({ queryKey: ['horses', 5], exact: true }));
+        expect(screen.getByText('Horse Not Found')).toBeInTheDocument();
+        expect(screen.queryByRole('tab', { name: 'Stud / Sale' })).not.toBeInTheDocument();
+      }
+
+      later = () => HttpResponse.json({ success: true, data: stallion });
+      await act(() => page.client.refetchQueries({ queryKey: ['horses', 5], exact: true }));
+      expect(await screen.findByRole('tab', { name: 'Stud / Sale' })).toBeInTheDocument();
+    }
+  );
 });
