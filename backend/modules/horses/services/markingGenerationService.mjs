@@ -338,6 +338,7 @@ export function generateAdvancedMarkings(advancedMarkingsBias, rng, hasAppaloosa
  * @param {Object|null} [colorGenotype=null] - the horse's colour genotype (LP gate, q252)
  * @param {string} [founderSex] - the horse's sex; omitted when markings are inherited
  * @param {string} [breedName] - the horse's breed (sparse mane and tail, sparseManeTail.mjs)
+ * @param {Array<Object|null>|null} [parents] - a foal's `[sirePhenotype, damPhenotype]`, for that look only
  * @returns {{ faceMarking, legMarkings, advancedMarkings, modifiers }}
  */
 export function generateMarkings(
@@ -347,6 +348,7 @@ export function generateMarkings(
   colorGenotype = null,
   founderSex,
   breedName,
+  parents,
 ) {
   const markingBias = breedGeneticProfile?.markingBias ?? null;
   const advancedBias = breedGeneticProfile?.advancedMarkingsBias ?? null;
@@ -363,7 +365,7 @@ export function generateMarkings(
     },
     modifiers: generateBooleanModifiers(modifierPrevalence, colorName, rng),
   };
-  return withSparseManeTail(markings, breedName, rng); // Equoria-41k97: drawn last
+  return withSparseManeTail(markings, breedName, rng, parents); // Equoria-41k97: drawn last
 }
 
 // ---------------------------------------------------------------------------
@@ -404,7 +406,7 @@ export function inheritMarkings(
   // If both parents have no markings, fall back to fresh random generation
   if (!sireMarkings && !damMarkings) {
     const fresh = generateMarkings(breedGeneticProfile, colorName, rng, colorGenotype);
-    return withSparseManeTail(fresh, breedName, rng);
+    return withSparseManeTail(fresh, breedName, rng, [sireMarkings, damMarkings]);
   }
   const hasAppaloosaGene = carriesAppaloosaGene(colorGenotype);
   // Equoria-a5x2w: a parent's marking carries that parent's W20 white. The foal
@@ -578,10 +580,11 @@ export function inheritMarkings(
     ),
   };
 
-  // Equoria-41k97: rolled fresh from the foal's own breed, never a parent's
+  // Equoria-enm04 (Q-DESK-1315 A): one roll, drawn last; the parents' looks set its chance
   return withSparseManeTail(
     { faceMarking, legMarkings: limitedLegMarkings, advancedMarkings, modifiers },
     breedName,
     rng,
+    [sireMarkings, damMarkings],
   );
 }

@@ -8,7 +8,8 @@
  *     those words;
  *   - a foal takes its face and legs from its parents' hidden white (Q-DESK-590,
  *     Q-DESK-591). Everything else keeps today's rules: bloody shoulder, snowflake,
- *     frost, body white, sooty, flaxen, pangare, rabicano, sparse mane and tail.
+ *     frost, body white, sooty, flaxen, pangare, rabicano, and the sparse mane and
+ *     tail, inherited from what the parents show (Q-DESK-1315 A).
  *
  * The hidden white knows no breed limits, so a foal's words are then held to the marks its
  * breed has (Q-DESK-1143 A, see reachableWords), to its breed's white legs and to the face
@@ -177,7 +178,7 @@ export function foalBirthMarkings({
         { sire: sire.colorGenotype, dam: dam.colorGenotype },
         breedName,
       )
-    : generateMarkings(...liveArgs, legLimitSex, breedName);
+    : generateMarkings(...liveArgs, legLimitSex, breedName, [sire.phenotype, dam.phenotype]);
 
   const markingBias = breedGeneticProfile?.markingBias;
   const isCrossbred = [sire, dam].some(parent => isOfAnotherBreed(parent, breedId));

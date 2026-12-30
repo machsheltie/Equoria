@@ -374,7 +374,7 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
         },
         breedName,
       )
-    : generateMarkings(...markingArgs, rolledSex, breedName);
+    : generateMarkings(...markingArgs, rolledSex, breedName, [sirePhenotype, damPhenotype]);
 
   const resolvedSex = rolledSex ?? drawSex();
   // Its face white follows the breed's table for its sex (Q-DESK-964 A); nothing is drawn.

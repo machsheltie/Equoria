@@ -97,7 +97,8 @@ export async function parentInbreeding(client, sireId, damId) {
 
 /**
  * The genes and coats of the parents that are known, for the leopard family's amount of white
- * (Q-DESK-1252, Equoria-yew2m), read on the insert's client; null for a horse without parents.
+ * (Q-DESK-1252, Equoria-yew2m) and the sparse mane and tail (Q-DESK-1315 A), read on the insert's
+ * client; null for a horse without parents.
  */
 async function coatParentsOf(client, sireId, damId) {
   const ids = [sireId, damId].filter(Boolean);
@@ -214,12 +215,8 @@ async function rolledCoat(client, { breedId, sex, sireId, damId, colorGenotype, 
   if (coat !== null) {
     return { colorGenotype: newGenes, phenotype };
   }
-  const baseColor = calculateBreedPhenotype(
-    newGenes,
-    breedGeneticProfile,
-    Math.random,
-    await coatParentsOf(client, sireId, damId),
-  );
+  const parents = await coatParentsOf(client, sireId, damId);
+  const baseColor = calculateBreedPhenotype(newGenes, breedGeneticProfile, Math.random, parents);
   const markings = generateMarkings(
     breedGeneticProfile,
     baseColor.colorName,
@@ -227,6 +224,7 @@ async function rolledCoat(client, { breedId, sex, sireId, damId, colorGenotype, 
     newGenes,
     sireId || damId ? undefined : sex,
     breedName,
+    parents ? [parents.sire?.phenotype, parents.dam?.phenotype] : undefined, // Equoria-enm04
   );
   return { colorGenotype: newGenes, phenotype: { ...baseColor, ...markings } };
 }

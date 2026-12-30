@@ -246,7 +246,7 @@ function todaysFoal(input) {
   const markings =
     sire?.phenotype && dam?.phenotype
       ? inheritMarkings(sire.phenotype, dam.phenotype, ...markingArgs, genesOf, breedName)
-      : generateMarkings(...markingArgs, sex, breedName);
+      : generateMarkings(...markingArgs, sex, breedName, [sire?.phenotype, dam?.phenotype]);
   const phenotype = { ...color, ...limitFaceToSex(markings, breedGeneticProfile, sex) };
   return {
     colorGenotype,

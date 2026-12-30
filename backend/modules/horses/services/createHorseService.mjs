@@ -194,6 +194,8 @@ export async function createHorseFromRequest(reqBody, userId) {
       colorGenotype,
       sireId || damId ? undefined : reqBody.sex,
       breedName,
+      // Equoria-enm04: a foal's sparse mane and tail follows the parents that are known.
+      sireId || damId ? [sireHorse?.phenotype, damHorse?.phenotype] : undefined,
     );
   }
   // A foal's face white follows the breed's table for its sex (Q-DESK-964 A).
