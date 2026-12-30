@@ -46,7 +46,7 @@ function toSearchRow(view, viewerId, isShortlisted, now) {
     revealedTraits: { positive: traits.positive ?? [], negative: traits.negative ?? [] },
     // Equoria-no441: each revealed trait id with its authored name.
     traitLabels: playerTraitLabels([...(traits.positive ?? []), ...(traits.negative ?? [])]),
-    displayedHealth: getDisplayedHealth(view),
+    displayedHealth: getDisplayedHealth(view, now),
     imageUrl: view.imageUrl,
     ...marketTermsOf(view, now),
   };
