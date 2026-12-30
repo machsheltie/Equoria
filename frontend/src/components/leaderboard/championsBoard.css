@@ -427,25 +427,6 @@
   background: var(--standings-board-stripe);
 }
 
-.champions-board .friends-invitation {
-  border: 0;
-  background: none;
-}
-
-.champions-board .friends-invitation__words {
-  color: var(--standings-cream);
-  font: 400 1.375rem/1.4 var(--font-entity);
-}
-
-.champions-board .friends-invitation__link {
-  justify-content: center;
-  padding: 0 20px;
-  border-radius: 5px;
-  background: var(--standings-brass-choice);
-  color: var(--standings-ink);
-  text-decoration: none;
-}
-
 /* ---------- a phone: the horse's name takes a whole line ---------- */
 
 @container championsBoard (max-width: 27rem) {

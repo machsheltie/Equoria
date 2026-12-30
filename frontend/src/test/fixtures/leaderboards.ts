@@ -18,9 +18,12 @@
  * - currentUserId - user ID of the current/logged-in user in fixtures
  */
 
-import type { LeaderboardEntryData } from '@/components/leaderboard/LeaderboardEntry';
-import type { LeaderboardCategory } from '@/components/leaderboard/LeaderboardCategorySelector';
-import type { CategoryRanking, BestRanking } from '@/components/leaderboard/UserRankDashboard';
+import type {
+  BestRanking,
+  CategoryRanking,
+  LeaderboardCategory,
+  LeaderboardEntryData,
+} from '@/types/leaderboard';
 
 // ---------------------------------------------------------------------------
 // Constants

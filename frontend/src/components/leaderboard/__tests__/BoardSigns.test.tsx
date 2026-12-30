@@ -6,7 +6,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DISCIPLINES } from '@/lib/utils/training-utils';
 import BoardSigns, { type BoardSignsProps } from '../BoardSigns';
-import type { LeaderboardCategory } from '../LeaderboardCategorySelector';
+import type { LeaderboardCategory } from '@/types/leaderboard';
 
 const show = (overrides: Partial<BoardSignsProps> = {}) => {
   const props: BoardSignsProps = {

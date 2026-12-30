@@ -34,7 +34,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { http, HttpResponse, delay } from 'msw';
 import { useLeaderboard, leaderboardQueryKeys } from '../useLeaderboard';
 import type { LeaderboardResponse } from '@/lib/api/leaderboards';
-import type { LeaderboardEntryData } from '@/components/leaderboard/LeaderboardEntry';
+import type { LeaderboardEntryData } from '@/types/leaderboard';
 import { server } from '../../../test/msw/server';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';

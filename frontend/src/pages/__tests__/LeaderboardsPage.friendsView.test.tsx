@@ -153,6 +153,18 @@ describe('LeaderboardsPage: Friends', () => {
     expect(choice('Everyone')).toBeInTheDocument();
   });
 
+  it.each(['horse-earnings', 'discipline'])(
+    'with no friends yet the rosettes hang under the %s stand, as there is no board to find a horse on',
+    async (category) => {
+      serve(none);
+      renderPage(`?category=${category}&view=friends`);
+
+      expect(await screen.findByText(invitation)).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Your rosettes' })).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'My horses in the running' })).toBeNull();
+    }
+  );
+
   it('does not invite before it knows', async () => {
     serve(async () => {
       await delay('infinite');

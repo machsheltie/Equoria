@@ -124,7 +124,8 @@ const LeaderboardsPage = () => {
 
   /** The space under the stand holds the player's own: one place decides what. */
   const renderOwn = () => {
-    if (kind === 'player') {
+    // With no friends there is no board to find a horse on, so the rosettes stand there too.
+    if (kind === 'player' || (kind === 'horse' && hasNoFriends)) {
       return (
         <RosetteRail
           rankings={summary?.rankings ?? []}
@@ -139,8 +140,7 @@ const LeaderboardsPage = () => {
     if (kind === 'club') {
       return <YourClubPlaces clubs={known?.yourClubs ?? []} period={period} />;
     }
-    // With no friends there is no board to find a horse on.
-    return hasNoFriends ? null : (
+    return (
       <OwnHorses
         category={category}
         data={ownHorses.data}

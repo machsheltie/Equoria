@@ -5,8 +5,12 @@
  */
 
 .leaderboards {
+  /* Into the shell's gutters on both sides: the platform runs from edge to edge. */
+  --gutter: 1rem;
+
   container: leaderboards / inline-size;
-  margin-inline: -1rem; /* the shell's gutters: the platform runs from edge to edge */
+  width: calc(100% + 2 * var(--gutter));
+  margin-inline: calc(-1 * var(--gutter));
 }
 
 .leaderboards__hall,
@@ -47,7 +51,7 @@
 
 @media (min-width: 768px) {
   .leaderboards {
-    margin-inline: -2rem;
+    --gutter: 2rem;
   }
 }
 
@@ -97,7 +101,7 @@
    * bottom menu; never smaller than 230px, and never wider than drawn in the pictures.
    */
   .leaderboards__hall--horse .stand-winner__horse {
-    --horse-room: max(230px, 100dvh - var(--hall-top) - var(--bottom-nav-height) - 35rem);
+    --horse-room: max(230px, 100dvh - var(--hall-top) - var(--bottom-nav-height) - 30.5rem);
 
     width: min(112%, 0.86 * var(--horse-room));
   }

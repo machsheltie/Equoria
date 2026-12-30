@@ -29,10 +29,7 @@ import { useState, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { leaderboardQueryKeys } from './useLeaderboard';
 import { userRankSummaryQueryKeys } from './useUserRankSummary';
-import type {
-  LeaderboardCategory,
-  TimePeriod,
-} from '@/components/leaderboard/LeaderboardCategorySelector';
+import type { LeaderboardCategory, TimePeriod } from '@/types/leaderboard';
 
 /**
  * Return type for the useLeaderboardRefresh hook.

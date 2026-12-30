@@ -8,6 +8,13 @@ import './FriendsBoard.css';
 export default function FriendsInvitation() {
   return (
     <section className="friends-invitation" aria-label="Friends leaderboard">
+      <img
+        className="friends-invitation__horse"
+        src="/images/leaderboard/friends-horse.webp"
+        alt=""
+        width={190}
+        height={165}
+      />
       <p className="friends-invitation__words">
         Add a friend and you will be ranked here together.
       </p>

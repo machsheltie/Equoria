@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import RosetteRail from '../RosetteRail';
-import type { CategoryRanking } from '../UserRankDashboard';
+import type { CategoryRanking } from '@/types/leaderboard';
 
 const ranking = (category: string, rank: number, primaryStat: number): CategoryRanking => ({
   category,

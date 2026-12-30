@@ -19,8 +19,9 @@ import XPLevelDisplay from '../common/XPLevelDisplay';
 import StatisticsCard from '../common/StatisticsCard';
 import CompetitionList from '../competition/CompetitionList';
 import CompetitionCard from '../competition/CompetitionCard';
-import RankSummaryCard from '../leaderboard/RankSummaryCard';
-import UserRankDashboard from '../leaderboard/UserRankDashboard';
+import ChampionsBoard from '../leaderboard/ChampionsBoard';
+import OwnHorses from '../leaderboard/OwnHorses';
+import RosetteRail from '../leaderboard/RosetteRail';
 import LeaderboardHorseDetailModal from '../leaderboard/LeaderboardHorseDetailModal';
 
 function expectOneBusyStatus() {
@@ -61,18 +62,28 @@ describe('loading skeletons expose a live region (Equoria-2fzcy)', () => {
     expectOneBusyStatus();
   });
 
-  it('RankSummaryCard', () => {
-    render(
-      <RankSummaryCard
-        ranking={null as unknown as React.ComponentProps<typeof RankSummaryCard>['ranking']}
-        isLoading
-      />
-    );
+  it('RosetteRail announces once, not once per rosette', () => {
+    render(<RosetteRail rankings={[]} isLoading onOpenBoard={() => {}} />);
     expectOneBusyStatus();
   });
 
-  it('UserRankDashboard announces once, not once per placeholder card', () => {
-    render(<UserRankDashboard userName="Ada" rankings={[]} bestRankings={[]} isLoading />);
+  it('OwnHorses', () => {
+    render(<OwnHorses category="horse-wins" onRetry={() => {}} onHorsePress={() => {}} />);
+    expectOneBusyStatus();
+  });
+
+  it('ChampionsBoard announces once, not once per waiting row', () => {
+    render(
+      <ChampionsBoard
+        category="horse-wins"
+        period="overall"
+        scope="everyone"
+        onRetry={() => {}}
+        onPeriodChange={() => {}}
+        onScopeChange={() => {}}
+        onTurn={() => {}}
+      />
+    );
     expectOneBusyStatus();
   });
 
