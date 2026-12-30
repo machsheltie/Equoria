@@ -1,0 +1,411 @@
+/**
+ * Buy on another player's horse page (Equoria-gt5pt). One press pays, with no confirm page,
+ * so a press meant for other terms must buy nothing, and Buy must not stay for a horse that
+ * is no longer for sale.
+ *
+ * The real HorseDetailPage with the app's query client. MSW at the HTTP boundary answers as
+ * buyHorseController.mjs does.
+ */
+
+import React from 'react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import '@testing-library/jest-dom';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
+import { http, HttpResponse } from 'msw';
+import { server } from '@/test/msw/server';
+import { MockAuthProvider } from '@/test/utils';
+import { createAppQueryClient } from '@/lib/queryClient';
+import HorseDetailPage from '@/pages/HorseDetailPage';
+
+const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+const words = {
+  priceChanged: 'The price changed. The button shows the new price.',
+  colorChanged:
+    'This horse has changed color since you opened it, so take another look before you buy.',
+  notForSale: 'This horse is no longer for sale. It was sold or taken off sale.',
+  alreadyYours: 'This horse is already yours. Nothing more was charged.',
+  insufficientFunds: 'You do not have enough EQ to buy this horse.',
+  notFound: "That horse couldn't be found. It may already have been sold.",
+};
+
+const listed = {
+  id: 99,
+  name: 'Moonrise Sonata',
+  breed: 'Friesian',
+  sex: 'Mare',
+  age: 7,
+  colorName: 'Black',
+  imageUrl: '/images/breeds/morgan/goldenbay.webp',
+  stats: {},
+  revealedTraits: { positive: [], negative: [] },
+  displayedHealth: 'Good',
+  dateOfBirth: '2020-01-01T00:00:00.000Z',
+  sire: null,
+  dam: null,
+  owner: { username: 'Alder Hollow' },
+  isOwn: false,
+  stud: null,
+  forSale: true as boolean,
+  salePrice: 3250 as number | null,
+};
+
+/** The horse as the server has it, and what the page has asked and sent. */
+let stable: typeof listed;
+let isMine: boolean;
+let isDeleted: boolean;
+let canPay: boolean;
+let losesAnswer: boolean;
+let sent: unknown[];
+let ownReads: number;
+let visitReads: number;
+/** Set to keep an answer back until it is called. */
+let holds: Partial<Record<'own' | 'visit' | 'buy', Promise<void>>>;
+
+function hold(what: 'own' | 'visit' | 'buy') {
+  let release!: () => void;
+  holds[what] = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return () => release();
+}
+
+const refuse = (status: number, message: string, more: object = {}) =>
+  HttpResponse.json({ success: false, message, ...more }, { status });
+
+/** In the order the buy route asks. */
+function buy(shown: { price: number; color: string }) {
+  if (isDeleted) return refuse(404, 'Horse not found');
+  if (!stable.forSale) {
+    return refuse(400, 'Horse is not for sale', { code: isMine ? 'alreadyYours' : 'notForSale' });
+  }
+  if (shown.price !== stable.salePrice) {
+    const data = { currentPrice: stable.salePrice };
+    return refuse(409, 'The price changed', { code: 'priceChanged', data });
+  }
+  if (shown.color !== stable.colorName) {
+    return refuse(409, 'This horse has changed color.', { code: 'colorChanged' });
+  }
+  if (!canPay) return refuse(400, 'Insufficient funds', { code: 'insufficientFunds' });
+  isMine = true;
+  stable = { ...stable, forSale: false, salePrice: 0 };
+  return HttpResponse.json({ success: true, data: { horseName: stable.name, newBalance: 800 } });
+}
+
+beforeEach(() => {
+  stable = { ...listed };
+  isMine = isDeleted = losesAnswer = false;
+  canPay = true;
+  sent = [];
+  ownReads = visitReads = 0;
+  holds = {};
+  server.use(
+    http.get(`${base}/api/v1/horses/:id`, async () => {
+      ownReads += 1;
+      await holds.own;
+      if (!isMine) return refuse(404, 'Horse not found');
+      const { id, name, age, sex, breed } = stable;
+      return HttpResponse.json({
+        success: true,
+        data: { id, name, age, sex, breed: { name: breed }, forSale: false },
+      });
+    }),
+    http.get(`${base}/api/v1/horses/:id/visit`, async ({ params }) => {
+      visitReads += 1;
+      await holds.visit;
+      if (params.id === '98') {
+        return HttpResponse.json({
+          success: true,
+          data: { ...listed, id: 98, name: 'Little Sonata' },
+        });
+      }
+      if (isDeleted) return refuse(404, 'Horse not found');
+      return HttpResponse.json({ success: true, data: { ...stable, isOwn: isMine } });
+    }),
+    http.post(`${base}/api/v1/marketplace/buy/:id`, async ({ request }) => {
+      const shown = (await request.json()) as { price: number; color: string };
+      sent.push(shown);
+      await holds.buy;
+      const answer = buy(shown);
+      if (!losesAnswer) return answer;
+      losesAnswer = false;
+      return HttpResponse.error();
+    })
+  );
+});
+
+const OtherHorse: React.FC = () => {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => navigate('/horses/98?tab=stud-sale')}>
+      Another horse
+    </button>
+  );
+};
+
+function open() {
+  const client = createAppQueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <MockAuthProvider userOverrides={{ money: 5000 }}>
+        <MemoryRouter initialEntries={['/horses/99?tab=stud-sale']}>
+          <OtherHorse />
+          <Routes>
+            <Route path="/horses/:id" element={<HorseDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </MockAuthProvider>
+    </QueryClientProvider>
+  );
+  return client;
+}
+
+const buyName = (price: string) => `Buy Moonrise Sonata (${price} EQ)`;
+const buyButton = (price = '3,250') => screen.findByRole('button', { name: buyName(price) });
+const anyBuy = () => screen.queryByRole('button', { name: /^(Buy |Buying)/ });
+const skeleton = () => screen.queryByLabelText('Loading horse details');
+const tab = (name: string) => userEvent.click(screen.getByRole('tab', { name }));
+const wait = (ms: number) => act(() => new Promise<void>((done) => setTimeout(done, ms)));
+/** Long enough for a press that is going to send to have sent. */
+const sends = () => wait(60);
+/** Longer than the pause after new terms. */
+const readTheTerms = () => wait(600);
+function pressEnter(button: HTMLElement, repeat = false) {
+  if (fireEvent.keyDown(button, { key: 'Enter', repeat })) fireEvent.click(button);
+}
+const readVisitAgain = (client: ReturnType<typeof open>) =>
+  act(() => client.invalidateQueries({ queryKey: ['horses', 99, 'visit'] }));
+
+describe('Buy on another player’s horse page', () => {
+  it('keeps the page and the words when the price has changed', async () => {
+    open();
+    const button = await buyButton();
+    stable.salePrice = 3600;
+    const release = hold('own');
+    fireEvent.click(button);
+
+    await waitFor(() => expect(visitReads).toBe(2));
+    await sends();
+    expect(skeleton()).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(words.priceChanged);
+    expect(await buyButton('3,600')).toBeEnabled();
+    expect(ownReads).toBe(1);
+    release();
+  });
+
+  it('after the price changed, buys only on a press made for the new price', async () => {
+    open();
+    const button = await buyButton();
+    stable.salePrice = 3600;
+    fireEvent.click(button);
+
+    const now = await buyButton('3,600');
+    await waitFor(() => expect(now).toBeEnabled());
+    pressEnter(now, true);
+    fireEvent.click(now, { detail: 2 });
+    fireEvent.click(now);
+    await sends();
+    expect(sent).toEqual([{ price: 3250, color: 'Black' }]);
+
+    await readTheTerms();
+    pressEnter(await buyButton('3,600'));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toEqual({ price: 3600, color: 'Black' });
+  });
+
+  it('a press begun before the price changed buys nothing', async () => {
+    const client = open();
+    const button = await buyButton();
+    fireEvent.pointerDown(button);
+    stable.salePrice = 3600;
+    await readVisitAgain(client);
+    const now = await buyButton('3,600');
+    await readTheTerms();
+    fireEvent.click(now, { detail: 1 });
+    await sends();
+    expect(sent).toEqual([]);
+  });
+
+  it('a press begun before the color changed, a double click and a held key buy nothing', async () => {
+    const client = open();
+    const button = await buyButton();
+    fireEvent.pointerDown(button);
+    stable = { ...stable, colorName: 'Bay', imageUrl: '/images/breeds/morgan/copperbay.webp' };
+    await readVisitAgain(client);
+    await waitFor(() =>
+      expect(screen.getByRole('img', { name: 'Moonrise Sonata' }).getAttribute('src')).toContain(
+        'copperbay'
+      )
+    );
+    const now = await buyButton();
+    fireEvent.click(now, { detail: 1 });
+    pressEnter(now, true);
+    fireEvent.click(now, { detail: 2 });
+    await sends();
+    expect(sent).toEqual([]);
+
+    // A press of its own buys at once: the price is the one already read.
+    fireEvent.click(now);
+    await waitFor(() => expect(sent).toEqual([{ price: 3250, color: 'Bay' }]));
+  });
+
+  it.each([
+    [
+      'sold to someone else or taken off sale',
+      () => {
+        stable = { ...stable, forSale: false, salePrice: 0 };
+      },
+      words.notForSale,
+    ],
+    [
+      'gone from the game',
+      () => {
+        isDeleted = true;
+      },
+      words.notFound,
+    ],
+  ])('takes Buy away at once and says so when the horse is %s', async (_what, change, sentence) => {
+    open();
+    const button = await buyButton();
+    change();
+    const release = hold('visit');
+    fireEvent.click(button);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(sentence);
+    expect(anyBuy()).not.toBeInTheDocument();
+    release();
+    await sends();
+    expect(screen.getByRole('alert')).toHaveTextContent(sentence);
+    expect(anyBuy()).not.toBeInTheDocument();
+    expect(skeleton()).not.toBeInTheDocument();
+    expect(sent).toHaveLength(1);
+    expect(ownReads).toBe(1);
+  });
+
+  it('brings Buy back, without the words, when the horse is listed again', async () => {
+    const client = open();
+    const button = await buyButton();
+    stable = { ...stable, forSale: false, salePrice: 0 };
+    fireEvent.click(button);
+    await screen.findByText(words.notForSale);
+    await waitFor(() => expect(screen.getByText('Not Listed')).toBeInTheDocument());
+
+    stable = { ...stable, forSale: true, salePrice: 5000 };
+    await readVisitAgain(client);
+    expect(await buyButton('5,000')).toBeEnabled();
+    expect(screen.queryByText(words.notForSale)).not.toBeInTheDocument();
+  });
+
+  it('says why Buy went when a refusal without a reason turns out to be a sale', async () => {
+    open();
+    const button = await buyButton();
+    server.use(
+      http.post(`${base}/api/v1/marketplace/buy/:id`, () => {
+        stable = { ...stable, forSale: false, salePrice: 0 };
+        return refuse(409, 'This listing changed before your purchase completed');
+      })
+    );
+    fireEvent.click(button);
+
+    expect(await screen.findByText(words.notForSale)).toBeInTheDocument();
+    expect(anyBuy()).not.toBeInTheDocument();
+  });
+
+  it('tells the new owner after a lost answer that the horse is theirs, on their page', async () => {
+    open();
+    const button = await buyButton();
+    losesAnswer = true;
+    fireEvent.click(button);
+    await screen.findByRole('alert');
+    pressEnter(await buyButton());
+
+    expect(await screen.findByText(words.alreadyYours)).toBeInTheDocument();
+    expect(await screen.findByTestId('sale-listing-btn')).toBeInTheDocument();
+    expect(screen.getByText(words.alreadyYours)).toBeInTheDocument();
+    expect(anyBuy()).not.toBeInTheDocument();
+    expect(screen.queryByText('Error Loading Horse')).not.toBeInTheDocument();
+    expect(sent).toHaveLength(2);
+  });
+
+  it('tells it too when the player is on another tab as the answer comes', async () => {
+    open();
+    const button = await buyButton();
+    isMine = true;
+    stable = { ...stable, forSale: false, salePrice: 0 };
+    const release = hold('buy');
+    fireEvent.click(button);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await tab('Overview');
+    await waitFor(() => expect(anyBuy()).not.toBeInTheDocument());
+    release();
+    await waitFor(() => expect(ownReads).toBe(2));
+    await sends();
+    expect(screen.queryByText('Error Loading Horse')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Stud / Sale' })).toBeVisible());
+    await tab('Stud / Sale');
+    expect(await screen.findByText(words.alreadyYours)).toBeInTheDocument();
+  });
+
+  it('drops the words on another horse’s page', async () => {
+    open();
+    const button = await buyButton();
+    stable = { ...stable, forSale: false, salePrice: 0 };
+    fireEvent.click(button);
+    await screen.findByText(words.notForSale);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Another horse' }));
+    expect(
+      await screen.findByRole('button', { name: 'Buy Little Sonata (3,250 EQ)' })
+    ).toBeEnabled();
+    expect(screen.queryByText(words.notForSale)).not.toBeInTheDocument();
+  });
+
+  it('is still busy after leaving and coming back during the purchase', async () => {
+    open();
+    const button = await buyButton();
+    const release = hold('buy');
+    fireEvent.click(button);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await tab('Overview');
+    await waitFor(() => expect(anyBuy()).not.toBeInTheDocument());
+    await tab('Stud / Sale');
+
+    const busy = await screen.findByRole('button', { name: 'Buying…' });
+    expect(busy).toBeDisabled();
+    expect(busy).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(busy);
+    await sends();
+    expect(sent).toHaveLength(1);
+    release();
+    await waitFor(() => expect(anyBuy()).not.toBeInTheDocument());
+  });
+
+  it('two presses before the page is drawn again send one purchase', async () => {
+    open();
+    const button = await buyButton();
+    const release = hold('buy');
+    act(() => {
+      button.click();
+      button.click();
+    });
+    await sends();
+    expect(sent).toHaveLength(1);
+    release();
+  });
+
+  it('keeps Buy and says why when the EQ is short', async () => {
+    open();
+    const button = await buyButton();
+    canPay = false;
+    fireEvent.click(button);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(words.insufficientFunds);
+    await sends();
+    expect(skeleton()).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(words.insufficientFunds);
+    expect(await buyButton()).toBeEnabled();
+  });
+});
