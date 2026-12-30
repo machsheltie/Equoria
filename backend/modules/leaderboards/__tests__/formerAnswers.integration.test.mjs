@@ -31,6 +31,7 @@ const horseIds = [];
 const showIds = [];
 const clubIds = [];
 let players;
+let horseless;
 
 // The same draw every time (mulberry32), so a failure can be repeated.
 let state = 20261229;
@@ -47,20 +48,26 @@ beforeAll(async () => {
   cleanup.add(() => prisma.show.deleteMany({ where: { id: { in: showIds } } }), 'shows');
   cleanup.add(() => prisma.club.deleteMany({ where: { id: { in: clubIds } } }), 'clubs');
   const f = friendFixtures('formerAnswers', cleanup);
-  // The second and third are level on every player board that a stored figure decides.
-  players = [];
-  for (const xp of [900, 700, 700, 500]) {
-    players.push(await f.player({ xp }));
-  }
-  const months = [
-    { xp: 300, earnings: 400, shows: 120, wins: 40 },
-    { xp: 200, earnings: 300, shows: 110, wins: 30 },
-    { xp: 200, earnings: 300, shows: 110, wins: 30 },
-    { xp: 250, earnings: 350, shows: 105, wins: 35 },
+  // The first four own the horses. The shows still paying take much off their figures of the
+  // month, so those are high. The other three have no horse and nothing taken off: two are
+  // level on every board, and the last has one show too few for a win %.
+  const figures = [
+    { xp: 9000, earnings: 40_000, shows: 900, wins: 400 },
+    { xp: 7000, earnings: 30_000, shows: 800, wins: 300 },
+    { xp: 7000, earnings: 30_000, shows: 800, wins: 300 },
+    { xp: 5000, earnings: 20_000, shows: 700, wins: 350 },
+    { xp: 6000, earnings: 25_000, shows: 100, wins: 40 },
+    { xp: 6000, earnings: 25_000, shows: 100, wins: 40 },
+    { xp: 6000, earnings: 25_000, shows: 99, wins: 60 },
   ];
+  const everybody = [];
+  for (const { xp } of figures) {
+    everybody.push(await f.player({ xp }));
+  }
+  [players, horseless] = [everybody.slice(0, 4), everybody.slice(4)];
   await prisma.playerMonthlyTotal.createMany({
-    data: months.flatMap((totals, i) =>
-      Object.entries(totals).map(([category, value]) => ({ month, category, playerId: players[i].id, value })),
+    data: figures.flatMap((totals, i) =>
+      Object.entries(totals).map(([category, value]) => ({ month, category, playerId: everybody[i].id, value })),
     ),
   });
   for (const [i, member] of [players.slice(0, 2), players.slice(1)].entries()) {
@@ -204,7 +211,7 @@ describe('the answers of the queries these replaced', () => {
         period,
         month,
         discipline: 'Dressage',
-        playerIds: scope === 'friends' ? players.slice(0, 3).map(p => p.id) : undefined,
+        playerIds: scope === 'friends' ? [...players.slice(0, 3), ...horseless].map(p => p.id) : undefined,
       };
       const isHorses = boards[name].kind === 'horse';
       const share = boards[name].stat === 'winPercentage';

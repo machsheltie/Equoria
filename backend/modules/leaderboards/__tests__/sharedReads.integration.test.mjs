@@ -19,7 +19,7 @@ describe('inOneSnapshot', () => {
     const usual = await settingsOf(prisma);
     const seen = await inOneSnapshot(settingsOf);
     expect(seen).toEqual({ jit: 'off', plans: 'force_generic_plan' });
-    // More reads than there are connections, so the one used above is among them.
+    // Many more reads than connections, so that the one used above is asked again.
     const after = await Promise.all(Array.from({ length: 12 }, () => settingsOf(prisma)));
     expect(after).toEqual(Array(12).fill(usual));
     expect(usual.plans).toBe('auto');
