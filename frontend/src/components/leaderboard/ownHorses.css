@@ -154,6 +154,25 @@
   }
 }
 
+/* The last horses may be fewer: the room of three keeps what stands above where it is. */
+.own-horses__list--turns {
+  --own-row: max(48px, calc(2.375rem + 8px));
+}
+
+@media (pointer: fine) {
+  .own-horses__list--turns {
+    --own-row: max(40px, calc(2.375rem + 2px));
+  }
+}
+
+/* Where the page has two columns the winners stand on this list, however narrow it is. */
+@container leaderboards (min-width: 66rem) {
+  .own-horses__list--turns {
+    box-sizing: border-box;
+    min-height: calc(3 * var(--own-row) + 2px);
+  }
+}
+
 /* A computer: how many and the signs stand beside the title, which leaves the winners more room. */
 @container ownHorses (min-width: 44rem) {
   .own-horses__board {
@@ -192,6 +211,12 @@
     max-width: calc(100% - 9.5rem); /* the sign's own width */
     padding: 0;
     text-wrap: balance;
+
+    /*
+     * Three lines beside its sign spill evenly above and below, instead of making the row
+     * taller and moving the winners. Shorter words stand where they would without this.
+     */
+    margin-block: -6px;
   }
 
   .own-horses__count[role='alert'] {
@@ -203,17 +228,9 @@
     border-top: 1px solid var(--standings-board-seam-lit);
   }
 
-  /* The last horses may be fewer: the room of three keeps the winners above where they are. */
+  /* One pixel more than above, for the line over the list. */
   .own-horses__list--turns {
-    --own-row: max(48px, calc(2.375rem + 8px));
-
     box-sizing: border-box;
     min-height: calc(3 * var(--own-row) + 3px);
-  }
-
-  @media (pointer: fine) {
-    .own-horses__list--turns {
-      --own-row: max(40px, calc(2.375rem + 2px));
-    }
   }
 }

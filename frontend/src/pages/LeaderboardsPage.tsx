@@ -93,6 +93,9 @@ const LeaderboardsPage = () => {
     take: ownHorsesPerTurn,
     enabled: !hasNoFriends,
   });
+  // Horses sold since can leave a later turn past the end of the list: back to the best.
+  const left = ownHorses.isFetching ? undefined : ownHorses.data?.total;
+  if (skip > 0 && left !== undefined && skip >= left) setOwnTurn({ board, skip: 0 });
 
   const {
     data: summary,
