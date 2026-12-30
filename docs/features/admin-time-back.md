@@ -137,7 +137,8 @@ has put the unpaid mark on the row. A time-back that leaves that mark alone ther
 records that it met it (`unpaidMarkStood`). Undoing a time-back frees the weeks it had moved the
 day by: the player keeps them, but time given back later may stand in their place. A week of it does
 when it was over before the undone one was given, or is partly the same lost time; a week lost later
-moves the day on like any other. So every week given back counts once, neither lost nor twice. A week the undone time-back
+moves the day on like any other. After a payment that leaves only later weeks owed, the day is also
+counted from the oldest of those, with the time given back since, and the later day holds. So every week given back counts once, neither lost nor twice. A week the undone time-back
 had given back is owed again, but costs nobody. The same holds when a later time-back meets
 an earlier one and the two, as one, give other weeks back than the first did alone
 (`outagesEverGivenBack`, Equoria-mcazm).
