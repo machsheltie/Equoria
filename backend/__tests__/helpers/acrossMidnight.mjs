@@ -29,17 +29,21 @@ const realExceptDate = [
 /** As text: a Date made while the clock is set by hand does not print in a failure. */
 export const iso = date => date?.toISOString() ?? null;
 
+const nextMidnight = () => startOfGameDayIndex(gameDayIndex(new Date()) + 1);
+
 /**
- * A test body run one second before the next Eastern midnight. It gets
+ * A test body run one second before the next Eastern midnight, or before the one that
+ * `findMidnight` gives. It gets
  * `{ beforeMidnight, afterMidnight, waitPastMidnight }`; the real clock is back when it ends,
  * however it ends.
  * @param {object} barrierClient - from createBarrierClient()
  * @param {(night: object, ...args: unknown[]) => Promise<void>} body
+ * @param {() => Date} [findMidnight]
  */
 export const nearMidnight =
-  (barrierClient, body) =>
+  (barrierClient, body, findMidnight = nextMidnight) =>
   async (...args) => {
-    const midnight = startOfGameDayIndex(gameDayIndex(new Date()) + 1).getTime();
+    const midnight = findMidnight().getTime();
     const beforeMidnight = new Date(midnight - 1000);
     const afterMidnight = new Date(midnight + 1000);
 

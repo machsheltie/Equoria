@@ -167,7 +167,7 @@ describe('a sale', () => {
     expect([after.total, after.notRanked]).toEqual([1, 0]);
   });
 
-  it('keeps the Friends boards that no sale can change, and recounts player earnings', async () => {
+  it('has every Friends player board counted again, also those that go by who entered', async () => {
     const [kim, lee, stranger] = [await f.player({ xp: 40 }), await f.player({ xp: 30 }), await f.player()];
     await placeRow(kim, lee, 'friends');
     const going = await horse('kept', lee, { totalEarnings: 300 });
@@ -184,30 +184,33 @@ describe('a sale', () => {
       const { entries } = await reply(kim, `${path}&scope=friends`);
       return entries.find(entry => entry.ownerId === lee.id)?.primaryStat;
     };
-    const unmoved = [
-      ['playerXp?period=overall', 30],
-      ['playerWins?period=monthly', 5],
-      ['playerWinPercentage?period=monthly', 5],
-      ['playerEarnings?period=monthly', 70],
+    const boards = [
+      ['playerXp?period=overall', 30, 35],
+      ['playerWins?period=monthly', 5, 15],
+      ['playerWinPercentage?period=monthly', 5, 13.6],
+      ['playerEarnings?period=monthly', 70, 80],
     ];
-    const read = () => Promise.all(unmoved.map(([path]) => lees(path)));
-    expect(await read()).toEqual(unmoved.map(([, value]) => value));
+    const read = () => Promise.all(boards.map(([path]) => lees(path)));
+    const before = boards.map(([, value]) => value);
+    expect(await read()).toEqual(before);
     expect(await lees('playerEarnings?period=overall')).toBe(300);
 
-    // Every figure moves, so an answer that is counted again shows it.
+    // Every figure moves. The kept answers stand until the sale.
     await prisma.user.update({ where: { id: lee.id }, data: { xp: 35 } });
     await prisma.playerMonthlyTotal.updateMany({ where: counted, data: { value: { increment: 10 } } });
+    expect(await read()).toEqual(before);
     await change(going, { userId: stranger.id });
-    expect(await read()).toEqual(unmoved.map(([, value]) => value));
+    expect(await read()).toEqual(boards.map(([, , after]) => after));
     expect(await lees('playerEarnings?period=overall')).toBeUndefined();
   });
 
   // A result that names no entrant counts for the player who owns its horse.
-  it('counts overall Friends wins again only when a horse with a result of no entrant is sold', async () => {
+  it('counts overall Friends wins again when a horse is sold, whether or not its result names an entrant', async () => {
     const [kim, lee, max] = [await f.player(), await f.player(), await f.player()];
     await placeRow(kim, lee, 'friends');
     await placeRow(kim, max, 'friends');
     const [entered, unnamed] = [await horse('entered', lee), await horse('unnamed', lee)];
+    const late = await horse('late', kim);
     const show = await prisma.show.create({
       data: {
         name: `TestFixture-Sales-show-${RUN}`,
@@ -234,10 +237,11 @@ describe('a sale', () => {
     try {
       await prisma.competitionResult.createMany({ data: [win(entered, lee.id), win(unnamed, null)] });
       expect(await wins()).toEqual([[lee.id, 2]]);
-      // One more win, so an answer that is counted again shows it.
-      await prisma.competitionResult.create({ data: win(await horse('late', kim), lee.id) });
-      await change(entered, { userId: max.id });
+      // One more win: the kept answer stands until the sale.
+      await prisma.competitionResult.create({ data: win(late, lee.id) });
       expect(await wins()).toEqual([[lee.id, 2]]);
+      await change(entered, { userId: max.id });
+      expect(await wins()).toEqual([[lee.id, 3]]);
       await change(unnamed, { userId: max.id });
       expect(await wins()).toEqual([
         [lee.id, 2],
