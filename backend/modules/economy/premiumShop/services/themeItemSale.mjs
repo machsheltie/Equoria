@@ -14,6 +14,7 @@ import { gameMonthKey } from '../../../../utils/gameTime.mjs';
 import { runRetryableTransaction } from '../../../../utils/retryableTransaction.mjs';
 import { grantInventoryItemTx } from '../../inventory/services/inventoryGrant.mjs';
 import {
+  findPremiumTokenEntry,
   readPremiumTokenBalance,
   spendPremiumTokensTx,
 } from '../../services/premiumTokenLedgerService.mjs';
@@ -93,31 +94,34 @@ export async function getThemeTackOffer(userId) {
 
 /**
  * Buy one piece. The same `requestKey` again is the same press: it is charged once and answered
- * as bought, also after the month is over.
+ * from the ledger as bought, whatever has happened to the sale or the piece since.
  *
  * @param {{ userId: string, itemId: string, price: number, requestKey: string }} purchase
  *   `price` is what the button showed; it is compared, never charged
- * @returns {Promise<{ item: { itemId: string, name: string }, balance: number }>}
+ * @returns {Promise<{ item: { itemId: string, name: string|null }, balance: number }>} `name` is
+ *   null only for a repeat whose piece the catalogue no longer has
  * @throws {ThemeItemSaleRefusedError}
  * @throws the wallet's PremiumTokenRefusedError and the shown price's PriceChangedError
  */
 export async function buyThemeTack({ userId, itemId, price, requestKey }) {
-  // Before the wallet, which would try to store whatever it is given.
   const named = catalogueItem(itemId);
-  if (!named) {
-    throw new ThemeItemSaleRefusedError();
-  }
-  const answer = balance => ({ item: { itemId: named.id, name: named.name }, balance });
+  const answer = balance => ({ item: { itemId, name: named?.name ?? null }, balance });
+  // The prefix keeps a key sent by a player away from the keys other features make.
+  const operationKey = `themeItem:${requestKey}`;
 
   return runRetryableTransaction(prisma, async tx => {
+    // An id the catalogue does not have goes to the wallet only under a key it already knows:
+    // under a new key the wallet would take a token and try to store whatever it was given.
+    if (!named && !(await findPremiumTokenEntry(tx, { userId, operationKey }))) {
+      throw new ThemeItemSaleRefusedError();
+    }
     // `details` is compared when the press is repeated: only what the request itself says.
     const { entry, balance, replayed } = await spendPremiumTokensTx(tx, {
       userId,
       price: themeTackPriceInTokens,
       source: 'themeItem',
-      // The prefix keeps a key sent by a player away from the keys other features make.
-      operationKey: `themeItem:${requestKey}`,
-      details: { itemId: named.id },
+      operationKey,
+      details: { itemId },
     });
     if (replayed) {
       return answer(balance);

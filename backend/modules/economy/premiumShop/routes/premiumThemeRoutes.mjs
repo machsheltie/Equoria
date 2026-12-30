@@ -65,9 +65,11 @@ router.post('/theme-tack', mutationRateLimiter, authenticateToken, async (req, r
       price: req.body?.price,
       requestKey,
     });
+    // True for a repeat as well: the piece may have been used, sold or taken out of the game.
+    const { name } = data.item;
     return res.status(200).json({
       success: true,
-      message: `${data.item.name} is in your inventory.`,
+      message: name ? `You bought ${name}.` : 'You bought that piece.',
       data,
     });
   } catch (error) {
