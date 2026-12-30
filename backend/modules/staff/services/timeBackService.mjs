@@ -74,6 +74,7 @@ import {
   rulesBeforeCounters,
   windowParams,
 } from './timeBackRules.mjs';
+import { recordMarksThatStoodTx, unpaidMarkField } from './timeBackUnpaidMarks.mjs';
 
 const msPerDay = 86_400_000;
 export const maxWindowMs = 30 * msPerDay;
@@ -372,6 +373,9 @@ async function applyOnce({ actor, input, proof }, now) {
           fields[rule.key] = ruleIsIdle(rule, w)
             ? 0
             : (await applyFieldRuleTx(tx, record.id, rule, w, heldIds)).changed;
+          if (rule.column === unpaidMarkField && !ruleIsIdle(rule, w)) {
+            await recordMarksThatStoodTx(tx, record.id, rule);
+          }
         }
       };
       await moveFields(rulesBeforeCounters);

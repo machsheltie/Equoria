@@ -31,8 +31,8 @@ import {
 } from './groomFeeBasisService.mjs';
 import { getPayWeekEnd, owedWeeksByGroom } from './groomPayWeek.mjs';
 
-/** What each groom still owes this player for the pay weeks before `payWeekStart`. */
-export async function readOwedWeeks(client, { userId, groomIds, payWeekStart }) {
+/** What each groom still owes this player for the pay weeks before `payWeekStart`, or for any. */
+export async function readOwedWeeks(client, { userId, groomIds, payWeekStart = null }) {
   const rows = await client.groomSalaryPayment.findMany({
     where: {
       userId,
@@ -41,7 +41,7 @@ export async function readOwedWeeks(client, { userId, groomIds, payWeekStart }) 
       groomId: { in: groomIds },
       // A missed row is dated with its own week, so this is exactly "an EARLIER week": a failure
       // from THIS week is never taken for a debt, which would charge the week twice.
-      paymentDate: { lt: payWeekStart },
+      paymentDate: payWeekStart ? { lt: payWeekStart } : undefined,
     },
     select: { id: true, groomId: true, amount: true, paymentDate: true },
     orderBy: { id: 'asc' },
@@ -126,12 +126,14 @@ async function settleOwedRowsTx(tx, rowIds) {
 
 /**
  * Bring the unpaid mark of these grooms (rows locked by the caller, ascending id) in line with
- * what they still owe: the oldest owed week, or cleared. An outage time-back moves the mark on and
+ * what they still owe after the payment: the oldest owed week, or cleared. Of any week: a press that
+ * waited past the week's end may find the new week owed (Equoria-ywieu.6). An outage time-back moves the mark on and
  * leaves the pay rows, so while a week is owed a mark never moves back to an earlier week: the
  * groom would leave sooner than the time-back allows (Equoria-83sgo). Then clear the player's own
  * pointer, which the salary summary renders, once none of their grooms is marked.
  */
-async function updateUnpaidMarksTx(tx, { userId, grooms, stillOwed }) {
+async function updateUnpaidMarksTx(tx, { userId, grooms }) {
+  const stillOwed = await readOwedWeeks(tx, { userId, groomIds: grooms.map(groom => groom.id) });
   for (const groom of grooms) {
     const oldestOwed = stillOwed.get(groom.id)?.oldest ?? null;
     const movedOn = oldestOwed !== null && groom.feeUnpaidSince > oldestOwed;
@@ -353,7 +355,6 @@ export async function collectGroomFeesTx(tx, params) {
   await updateUnpaidMarksTx(tx, {
     userId,
     grooms: unpaidAssignments.map(entry => entry.groom),
-    stillOwed: arrearsSettledNow ? new Map() : owedWeeks,
   });
 
   return {
@@ -399,6 +400,6 @@ export async function collectGroomDebtTx(tx, { userId, groomId, payWeekStart, de
     where: { id: groomId },
     select: { id: true, feeUnpaidSince: true },
   });
-  await updateUnpaidMarksTx(tx, { userId, grooms: [groom], stillOwed: new Map() });
+  await updateUnpaidMarksTx(tx, { userId, grooms: [groom] });
   return { amount: owed.total };
 }
