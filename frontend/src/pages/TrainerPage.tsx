@@ -13,9 +13,12 @@
 import React, { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { GraduationCap } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { useHorses } from '@/hooks/api/useHorses';
+import { useIsMutatingNow } from '@/hooks/api/useMutatingNow';
 import {
+  trainerKeys,
   useAssignTrainer,
   useHireTrainer,
   useTrainerAssignments,
@@ -89,6 +92,9 @@ const TrainerPage: React.FC = () => {
   const assignments = useTrainerAssignments();
   const hireMutation = useHireTrainer();
   const assignMutation = useAssignTrainer();
+  // Also a hire started from a dialog since closed, or before this page was left.
+  const queryClient = useQueryClient();
+  const hirePending = useIsMutatingNow(trainerKeys.hire());
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [pickedHorseId, setPickedHorseId] = useState('');
@@ -130,7 +136,7 @@ const TrainerPage: React.FC = () => {
   const horseToAssign = viewedHorseId ?? (pickedHorseId ? Number(pickedHorseId) : null);
   const assignedHorseName = (horses ?? []).find((h) => h.id === assignedHorseId)?.name;
   const viewedHorseName = (horses ?? []).find((h) => h.id === viewedHorseId)?.name;
-  const pending = hireMutation.isPending || assignMutation.isPending;
+  const pending = marketplaceId ? hirePending : assignMutation.isPending;
   const refusal = marketplaceId
     ? hireMutation.isError
       ? actionMessageFor(hireMutation.error, hireRefused, {
@@ -169,6 +175,8 @@ const TrainerPage: React.FC = () => {
       setAssignedHorseId(horseToAssign);
     };
     if (marketplaceId) {
+      // Asked of the cache: a second press can come before the redraw (Equoria-4ixyu.3).
+      if (queryClient.isMutating({ mutationKey: trainerKeys.hire() }) > 0) return;
       setHiredOffer(offer ?? null);
       hireMutation.mutate({ marketplaceId, horseId: horseToAssign }, { onSuccess: done });
     } else if (hiredTrainer) {

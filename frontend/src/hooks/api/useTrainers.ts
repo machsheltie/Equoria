@@ -41,6 +41,9 @@ export const trainerKeys = {
   correctedFee: (horseId: number) => [...trainerKeys.all, 'correctedFee', Number(horseId)] as const,
   marketplace: () => [...trainerKeys.all, 'marketplace'] as const,
   rosterLimit: () => [...trainerKeys.all, 'rosterLimit'] as const,
+  // Mutation keys: one request at a time (Equoria-4ixyu.3). Both hire buttons share one.
+  hire: () => [...trainerKeys.all, 'hire'] as const,
+  refresh: () => [...trainerKeys.all, 'refresh'] as const,
 };
 
 /** The fee a refused Train press named, and the assignments read it is newer than. */
@@ -177,6 +180,7 @@ export function useHireTrainer() {
     ApiError,
     { marketplaceId: string; horseId?: number }
   >({
+    mutationKey: trainerKeys.hire(),
     mutationFn: ({ marketplaceId, horseId }) => trainersApi.hireTrainer(marketplaceId, horseId),
     onSuccess: async (_result, { marketplaceId }) => {
       await takeFromList<TrainerMarketplaceData>(queryClient, trainerKeys.marketplace(), (old) => ({
@@ -198,6 +202,7 @@ export function useRefreshTrainerMarketplace() {
   const queryClient = useQueryClient();
 
   return useMutation<TrainerMarketplaceData, ApiError, boolean | undefined>({
+    mutationKey: trainerKeys.refresh(),
     mutationFn: (force) => trainersApi.refreshMarketplace(force),
     onSuccess: async () => {
       // A paid refresh spends EQ: refresh the live balance (nav + Bank) — Equoria-7rh8m

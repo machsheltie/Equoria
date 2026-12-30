@@ -28,9 +28,11 @@
  */
 
 import React, { useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { GraduationCap, RefreshCw, Wallet } from 'lucide-react';
 import TrainerOfferCard from './TrainerOfferCard';
 import {
+  trainerKeys,
   useTrainerMarketplace,
   useHireTrainer,
   useRefreshTrainerMarketplace,
@@ -38,6 +40,7 @@ import {
   type TrainerAssignmentEntry,
 } from '@/hooks/api/useTrainers';
 import { useAuth } from '@/contexts/AuthContext';
+import { useIsMutatingNow } from '@/hooks/api/useMutatingNow';
 import { useHorses } from '@/hooks/api/useHorses';
 import { Button } from '@/components/ui/button';
 import { Select, WholeNameSelect } from '@/components/ui/form';
@@ -104,6 +107,12 @@ const TrainerList: React.FC<TrainerListProps> = ({
   const hireMutation = useHireTrainer();
   const refreshMutation = useRefreshTrainerMarketplace();
   const [joined, setJoined] = useState<Joined | null>(null);
+  // Also true for a request started before the player left this page and came back.
+  const queryClient = useQueryClient();
+  const hirePending = useIsMutatingNow(trainerKeys.hire());
+  const refreshing = useIsMutatingNow(trainerKeys.refresh());
+  // Asked of the cache, not the last render: a second press can come before the redraw.
+  const running = (mutationKey: readonly unknown[]) => queryClient.isMutating({ mutationKey }) > 0;
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   const listed = useMemo(() => {
@@ -159,7 +168,7 @@ const TrainerList: React.FC<TrainerListProps> = ({
 
   // Owner ruling 2026-10-28 (q230): one click hires and assigns; no confirmation box.
   const handleHireClick = (trainer: MarketplaceTrainer) => {
-    if (assignHorseId === null) return;
+    if (assignHorseId === null || running(trainerKeys.hire())) return;
     // Where the card will stand once this click has cleared an earlier refused card.
     const at = listed.indexOf(trainer);
     const index = at >= 0 ? at : shown.indexOf(trainer);
@@ -177,6 +186,7 @@ const TrainerList: React.FC<TrainerListProps> = ({
   };
 
   const handleRefresh = () => {
+    if (running(trainerKeys.refresh())) return;
     const force = !data?.canRefreshFree;
     clearAttempt();
     refreshMutation.mutate(force);
@@ -192,7 +202,7 @@ const TrainerList: React.FC<TrainerListProps> = ({
         trainer={trainer}
         horseId={horseId}
         hiring={hireMutation.isPending && attempted}
-        disabled={hireMutation.isPending || assignHorseId === null}
+        disabled={hirePending || assignHorseId === null}
         onHire={() => handleHireClick(trainer)}
         errorMessage={
           refused
@@ -262,10 +272,10 @@ const TrainerList: React.FC<TrainerListProps> = ({
           size="sm"
           data-testid="refresh-marketplace-button"
           onClick={handleRefresh}
-          disabled={refreshMutation.isPending}
+          disabled={refreshing}
           aria-label="Refresh marketplace"
         >
-          <RefreshCw className={`w-4 h-4 ${refreshMutation.isPending ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
           {data?.canRefreshFree ? (
             'Free Refresh'
           ) : (
