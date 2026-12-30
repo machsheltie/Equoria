@@ -7,7 +7,6 @@
 
 import { apiClient } from '../http/apiClient.js';
 import authSessionState from '../authSessionState.js';
-import { noteNewSignIn } from '../http/currentSignIn.js';
 
 /**
  * User preference shape persisted server-side and surfaced on /settings.
@@ -128,7 +127,6 @@ interface RawAuthResponse {
  * one-shot retry to recover.
  */
 function finalizeAuthenticatedSession(raw: RawAuthResponse): AuthenticatedSessionResult {
-  noteNewSignIn(); // first: it drops the token of before
   if (raw?.csrfToken) {
     authSessionState.csrfToken = raw.csrfToken;
   }
@@ -231,7 +229,6 @@ export const authApi = {
     // (invalidCsrfToken). Seed the freshly-bound token returned in the
     // register response so the first post-registration mutation succeeds
     // without depending on the apiClient's 403 retry.
-    if (result?.user && result.sessionIssued !== false) noteNewSignIn();
     if (result?.csrfToken) {
       authSessionState.csrfToken = result.csrfToken;
     }

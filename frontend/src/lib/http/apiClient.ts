@@ -22,18 +22,15 @@ import authSessionState from '../authSessionState.js';
 import { leaveToOtherPlayer, playerOnPage, signedInPlayer } from '../keptPage';
 import type { ApiError, ApiResponse, RenewalOutcome } from './types.js';
 import { answerInTime, noAnswer as noAnswerInTime } from './answerInTime.js';
-import { apiBaseUrl } from './apiBaseUrl.js';
 import { refreshAcrossTabs } from './crossTabRefresh.js';
-import { getCsrfToken } from './csrfToken.js';
-import { currentSignIn, renewalWatch } from './currentSignIn.js';
 
-export { apiBaseUrl };
+// Nullish coalescing: empty string = relative URLs (correct for monolithic deploy).
+// Set VITE_API_URL only for split-deploy scenarios.
+export const apiBaseUrl = import.meta.env.VITE_API_URL ?? '';
 
-/**
- * The renewal that is out, shared by every request that meets a 401 under the same
- * sign-in. A newer sign-in never joins it (currentSignIn.ts).
- */
-let renewal: { signIn: AbortSignal; outcome: Promise<RenewalOutcome> } | null = null;
+// Single promise acts as deduplication lock — no separate boolean flag needed.
+// All concurrent 401 callers await the same promise until it settles.
+let refreshPromise: Promise<RenewalOutcome> | null = null;
 
 /**
  * The refresh answers that mean the sign-in is over (Equoria-zvgzh): 401 the
@@ -52,11 +49,13 @@ const refusedRenewalStatuses = [400, 401, 403];
  */
 const accountRefusalCodes: unknown[] = ['accountBanned', 'accountFrozen'];
 
-/** A renewal that could not be done, as the error of the request that needed it. */
+/**
+ * A renewal that could not be done, as the error of the request that needed it. The server
+ * had refused that request before it did anything (`notDone`, Equoria-decsn).
+ */
 function renewalUnavailable(
   cause: Pick<ApiError, 'message' | 'statusCode' | 'retryAfter' | 'waitedInVain'>
 ): RenewalOutcome {
-  // The request itself was refused with a 401, so the server did nothing for it.
   return {
     state: 'unavailable',
     error: { ...cause, status: 'error', renewalUnavailable: true, notDone: true },
@@ -69,71 +68,10 @@ function retryAfterSeconds(response: Response): number {
   return header ? parseInt(header, 10) : 60;
 }
 
-/** Send the one renewal request. A newer sign-in stops it: its cookie is then no longer kept. */
-async function askForRenewal(signIn: AbortSignal): Promise<RenewalOutcome> {
-  let response: Response;
-  try {
-    response = await fetch(`${apiBaseUrl}/api/v1/auth/refresh-token`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      signal: signIn,
-    });
-  } catch (error) {
-    return renewalUnavailable({
-      message: error instanceof Error ? error.message : 'Network error',
-      statusCode: 0,
-    });
-  }
-  // Only the status matters here; the body is read so the request ends.
-  await releaseBody(response);
-
-  if (response.ok) return { state: 'renewed' };
-  if (refusedRenewalStatuses.includes(response.status)) return { state: 'refused' };
-  if (response.status === 429) {
-    return renewalUnavailable({
-      message: 'Too many requests. Please try again later.',
-      statusCode: 429,
-      retryAfter: retryAfterSeconds(response),
-    });
-  }
-  return renewalUnavailable({
-    message: 'The sign-in could not be renewed just now.',
-    // An answer that is neither a refusal nor a server fault (a proxy's 404
-    // during a deploy) is still the server being unavailable, not a "not found".
-    statusCode: response.status >= 500 ? response.status : 503,
-  });
-}
-
-/** Renew this sign-in, and settle what its outcome means for the whole tab. */
-async function renew(signIn: AbortSignal): Promise<RenewalOutcome> {
-  const tellRefused = renewalWatch(signIn);
-  const outcome = await refreshAcrossTabs(() => askForRenewal(signIn));
-  if (currentSignIn() !== signIn) {
-    // Somebody has signed in since: this says nothing about them, and a request of the
-    // sign-in before is not sent again under theirs.
-    return renewalUnavailable({
-      message: 'The sign-in could not be renewed just now.',
-      statusCode: 0,
-    });
-  }
-  if (outcome.state === 'renewed') {
-    // Also when another tab renewed it — the next mutation fetches a CSRF token
-    // bound to the new session context.
-    authSessionState.invalidate();
-  } else if (outcome.state === 'refused') {
-    // Session is dead; wipe all cached state. The app is told here as well as by the
-    // requests that wait: they may all have given up by now (Equoria-decsn).
-    authSessionState.clear();
-    tellRefused();
-  }
-  return outcome;
-}
-
 /**
  * Attempt to refresh the access token using the refresh token cookie.
  *
- * Single-flight within this tab and sign-in (`renewal`) and ordered across tabs
+ * Single-flight within this tab (refreshPromise) and ordered across tabs
  * (refreshAcrossTabs, Equoria-jwfzj): the server honours each refresh token
  * once, so two tabs refreshing with the same cookie at once would end one
  * tab's session although the cookie jar holds a valid rotated one.
@@ -142,17 +80,61 @@ async function renew(signIn: AbortSignal): Promise<RenewalOutcome> {
  * retries a failed read three times; an action waits for the player).
  */
 export async function refreshAccessToken(): Promise<RenewalOutcome> {
-  const signIn = currentSignIn();
-  if (renewal?.signIn === signIn) return renewal.outcome;
+  // If a refresh is already in flight, every caller shares the same promise.
+  if (refreshPromise) {
+    return refreshPromise;
+  }
 
-  // Kept before anything is awaited, so concurrent callers see it at once.
-  const mine = { signIn, outcome: renew(signIn) };
-  renewal = mine;
+  // Create the refresh promise *before* any async work so concurrent callers
+  // that arrive between now and the first await see it immediately.
+  refreshPromise = refreshAcrossTabs(async () => {
+    let response: Response;
+    try {
+      response = await fetch(`${apiBaseUrl}/api/v1/auth/refresh-token`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+      });
+    } catch (error) {
+      return renewalUnavailable({
+        message: error instanceof Error ? error.message : 'Network error',
+        statusCode: 0,
+      });
+    }
+    // Only the status matters here; the body is read so the request ends.
+    await releaseBody(response);
+
+    if (response.ok) {
+      // New access token issued — invalidate cached CSRF so the next mutation
+      // fetches a fresh token bound to the new session context.
+      authSessionState.invalidate();
+      return { state: 'renewed' };
+    }
+    if (refusedRenewalStatuses.includes(response.status)) {
+      // Refresh rejected — session is dead; wipe all cached state.
+      authSessionState.clear();
+      return { state: 'refused' };
+    }
+    if (response.status === 429) {
+      return renewalUnavailable({
+        message: 'Too many requests. Please try again later.',
+        statusCode: 429,
+        retryAfter: retryAfterSeconds(response),
+      });
+    }
+    return renewalUnavailable({
+      message: 'The sign-in could not be renewed just now.',
+      // An answer that is neither a refusal nor a server fault (a proxy's 404
+      // during a deploy) is still the server being unavailable, not a "not found".
+      statusCode: response.status >= 500 ? response.status : 503,
+    });
+  });
+
   try {
-    return await mine.outcome;
+    return await refreshPromise;
   } finally {
-    // Only its own: a newer sign-in may have a renewal out by now.
-    if (renewal === mine) renewal = null;
+    // Clear AFTER the promise settles so all concurrent awaiters resolve first.
+    refreshPromise = null;
   }
 }
 
@@ -161,9 +143,9 @@ export async function refreshAccessToken(): Promise<RenewalOutcome> {
  * at most `longestWaitMs`, the queue behind another tab included; then it fails like one
  * whose connection was lost.
  *
- * Only the wait ends. The renewal stays out and stays shared, however long it is silent,
- * until somebody signs in anew: the server may have done it already, and the same cookie
- * sent again would count as stolen and end the whole sign-in (tokenRotationService.mjs).
+ * Only the wait ends. The renewal stays out and stays shared, however long it is silent:
+ * the server may have done it already, and the same cookie sent again would count as
+ * stolen and end the whole sign-in (tokenRotationService.mjs).
  */
 async function renewalInTime(): Promise<RenewalOutcome> {
   try {
@@ -236,6 +218,62 @@ const renewalEndpoints = ['/api/v1/auth/refresh-token', '/api/v1/auth/refresh'];
 function isRenewalEndpoint(endpoint: string): boolean {
   const [pathOnly] = endpoint.split(/[?#]/);
   return renewalEndpoints.includes(pathOnly);
+}
+
+/** Ask the server for a CSRF token. Never throws: '' when there is none to be had. */
+async function askForCsrfToken(stop: AbortSignal): Promise<string> {
+  try {
+    const res = await fetch(`${apiBaseUrl}/api/v1/auth/csrf-token`, {
+      credentials: 'include',
+      // Equoria-ckcbx: never serve the CSRF token from the browser HTTP
+      // cache. Without this, after a full page reload (which wipes the
+      // in-memory authSessionState cache), this re-fetch is served the STALE
+      // cached response bound to the pre-login (anonymous) session
+      // identifier, so the next mutation 403s (invalidCsrfToken). Mirrors
+      // fetchWithAuth's cache:'no-store' ("auth state changes must never be
+      // served from browser HTTP cache").
+      cache: 'no-store',
+      signal: stop,
+    });
+    const data = await res.json();
+    authSessionState.csrfToken = data.csrfToken || '';
+    return authSessionState.csrfToken;
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * The question all waiting actions share. It is given up `longestWaitMs` after it was asked,
+ * for all of them, so that none waits on for a question the others have dropped.
+ */
+function shareCsrfQuestion(): Promise<string> {
+  const shared = answerInTime(askForCsrfToken);
+  // Only its own question: a newer one must not be cut loose.
+  const forget = () => {
+    if (authSessionState.csrfFetching === shared) authSessionState.csrfFetching = null;
+  };
+  void shared.then(forget, forget);
+  return shared;
+}
+
+/**
+ * The CSRF token, asked for once for all actions that need it. An action waits at most
+ * `longestWaitMs` and then fails unsent, like one whose connection was lost; the next
+ * press asks anew (Equoria-decsn).
+ *
+ * Unlike a renewal, a question spends nothing on the server. So one that is given up is
+ * broken off, and its cookie cannot replace that of a newer one later.
+ */
+export async function getCsrfToken(): Promise<string> {
+  if (authSessionState.csrfToken) return authSessionState.csrfToken;
+  try {
+    return await (authSessionState.csrfFetching ??= shareCsrfQuestion());
+  } catch (error) {
+    // A copy: `noAnswer` itself leaves open whether the action was saved (actionMessage.ts),
+    // and this one was never sent.
+    throw { ...(error as ApiError), notDone: true } as ApiError;
+  }
 }
 
 /**
@@ -365,13 +403,13 @@ async function send<T>(
       await releaseBody(response);
       // A renewal call never renews itself
       if (!isRenewalEndpoint(endpoint)) {
-        const outcome = await renewalInTime();
-        if (outcome.state === 'renewed') {
+        const renewal = await renewalInTime();
+        if (renewal.state === 'renewed') {
           // Retry the original request
           return send<T>(endpoint, options, retryCount + 1, envelope);
         }
         // Still signed in: only this request fails (Equoria-zvgzh).
-        if (outcome.state === 'unavailable') throw outcome.error;
+        if (renewal.state === 'unavailable') throw renewal.error;
       }
       // Refresh refused, throw 401 error. `sessionExpired` tells the app
       // QueryClient (lib/queryClient.ts) to end the session (Equoria-bvddn.29).
@@ -383,15 +421,17 @@ async function send<T>(
       } as ApiError;
     }
 
-    // Handle 403 CSRF error — refresh token and retry once
-    if (response.status === 403 && retryCount === 0 && isMutation) {
+    // Handle 403 CSRF error — refresh token and retry once, also after a renewal: a token
+    // asked for under the sign-in before it is refused (Equoria-decsn). The 2 ends it, so an
+    // action is sent three times at most, each time after a refusal that did nothing.
+    if (response.status === 403 && retryCount < 2 && isMutation) {
       const body = await response
         .clone()
         .json()
         .catch(() => ({}));
       if (body?.code === 'invalidCsrfToken') {
         authSessionState.invalidate();
-        return send<T>(endpoint, options, retryCount + 1, envelope);
+        return send<T>(endpoint, options, 2, envelope);
       }
     }
 
