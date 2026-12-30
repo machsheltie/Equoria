@@ -2,11 +2,11 @@
  * The seller's side of the Sale Catalog (Equoria-aqxv4.6): a page of My listings, and
  * the changes "Edit listing" makes.
  */
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { horseMarketplaceApi } from '@/lib/api-client';
+import { horseMarketplaceApi, type ApiError, type SaleListing } from '@/lib/api-client';
 import { studsApi, type StudMode } from '@/lib/api/studs';
-import { answerInTime } from '@/lib/http/answerInTime';
+import { answerInTime, isAnswerLost } from '@/lib/http/answerInTime';
 import { currentPriceOf } from './useMarketplace';
 import { studKeys } from './useStuds';
 
@@ -42,15 +42,29 @@ export type ListingChange =
   | { kind: 'list'; price: number }
   | { kind: 'price'; price: number; expectedPrice: number }
   | { kind: 'offSale' }
-  /** `mode` only when the player changed it: without one the server keeps his. */
+  /** `mode` only when the player chose one: without it only a stallion at stud is changed. */
   | { kind: 'stud'; fee: number; mode?: StudMode }
   | { kind: 'offStud' };
+
+/** The horse's terms, for sale and at stud. */
+export type ListingTerms = Pick<SaleListing, 'sale' | 'stud'>;
 
 export interface ListingOutcome {
   change: ListingChange;
   /** Why it was not made; undefined when it was. */
   error?: unknown;
+  /** The listing as it was read again, after an answer that was lost or said he left stud. */
+  now?: ListingTerms;
 }
+
+/** The answer was lost and the listing could not be read since: it may have been made. */
+export const isNotKnown = ({ error, now }: ListingOutcome) => isAnswerLost(error) && !now;
+
+export const isNotAtStud = ({ error }: ListingOutcome) =>
+  (error as Partial<ApiError> | undefined)?.code === 'notAtStud';
+
+/** As every change here is answered for a horse that is another player's now. */
+const notTheirs: ApiError = { message: 'Horse not found', status: 'fail', statusCode: 404 };
 
 function send(horseId: number, change: ListingChange, signal: AbortSignal): Promise<unknown> {
   switch (change.kind) {
@@ -63,7 +77,9 @@ function send(horseId: number, change: ListingChange, signal: AbortSignal): Prom
     case 'offSale':
       return horseMarketplaceApi.delistHorse(horseId, { signal });
     case 'stud':
-      return studsApi.standAtStud(horseId, change.fee, change.mode, { signal });
+      return change.mode
+        ? studsApi.standAtStud(horseId, change.fee, change.mode, { signal })
+        : studsApi.changeStudFee(horseId, change.fee, { signal });
     case 'offStud':
       return studsApi.takeOffStud(horseId, { signal });
   }
@@ -80,16 +96,62 @@ async function make(horseId: number, change: ListingChange): Promise<ListingOutc
   return { change };
 }
 
+function isMade(change: ListingChange, { sale, stud }: ListingTerms): boolean {
+  switch (change.kind) {
+    case 'list':
+    case 'price':
+      return sale?.price === change.price;
+    case 'offSale':
+      return sale === null;
+    case 'stud':
+      return stud?.fee === change.fee && (!change.mode || stud.mode === change.mode);
+    case 'offStud':
+      return stud === null;
+  }
+}
+
+/** Reads the horse again when an answer left open what became of the listing. */
+async function withTruth(horseId: number, outcomes: ListingOutcome[]): Promise<ListingOutcome[]> {
+  const isOpen = (each: ListingOutcome) => isNotKnown(each) || isNotAtStud(each);
+  try {
+    const horse = await answerInTime((signal) => studsApi.visit(horseId, { signal }));
+    const { isOwn, forSale, salePrice, stud } = horse;
+    const now = { sale: forSale && salePrice !== null ? { price: salePrice } : null, stud };
+    return outcomes.map((each) => {
+      if (!isOpen(each)) return each;
+      if (!isOwn) return { change: each.change, error: notTheirs };
+      const isLostButMade = isNotKnown(each) && isMade(each.change, now);
+      return { change: each.change, error: isLostButMade ? undefined : each.error, now };
+    });
+  } catch {
+    // swallowed-catch: listing-read-again - the outcomes stay open, and the window says so
+    return outcomes;
+  }
+}
+
+interface ListingAsk {
+  changes?: ListingChange[];
+  /** What an earlier press left open: it is only read again, nothing is sent twice. */
+  earlier?: ListingOutcome[];
+}
+
 /** Makes the changes one after the other and says how each went. It never fails itself. */
 export function useChangeListing(horseId: number) {
   const client = useQueryClient();
-  return useMutation({
+  /** An answer was lost, and the listing is being read again. */
+  const [isReadingAgain, setIsReadingAgain] = useState(false);
+  const save = useMutation({
     mutationKey: saleListingKeys.change(horseId),
     networkMode: 'always',
-    mutationFn: async (changes: ListingChange[]) => {
-      const outcomes: ListingOutcome[] = [];
+    mutationFn: async ({ changes = [], earlier = [] }: ListingAsk) => {
+      const outcomes = [...earlier];
       for (const change of changes) outcomes.push(await make(horseId, change));
-      return outcomes;
+      const isAnyLost = outcomes.some(isNotKnown);
+      if (!isAnyLost && !outcomes.some(isNotAtStud)) return outcomes;
+      setIsReadingAgain(isAnyLost);
+      const known = await withTruth(horseId, outcomes);
+      setIsReadingAgain(false);
+      return known;
     },
     // After a refusal too: the listing is then not what the player was shown.
     onSettled: () => {
@@ -98,4 +160,5 @@ export function useChangeListing(horseId: number) {
       }
     },
   });
+  return { save, isReadingAgain };
 }

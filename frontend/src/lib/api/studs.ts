@@ -9,6 +9,7 @@
  *
  *   GET    /api/v1/horses/:id/visit           — any horse as a visitor sees it
  *   POST   /api/v1/horses/:id/stud-listing    — stand a stallion at stud { studFee, mode }
+ *          ?feeOnly=true                      — his fee alone { studFee }, 409 when not at stud
  *   DELETE /api/v1/horses/:id/stud-listing    — take him off stud
  *   POST   /api/v1/horses/foals               — breed her own pair { sireId, damId }
  *   POST   /api/v1/studs/:sireId/bookings     — Public Stud { damId, expectedStudFee }
@@ -134,10 +135,18 @@ function requestQuery({ role, sireId, damId }: StudRequestQuery): string {
 }
 
 export const studsApi = {
-  visit: (horseId: number) => apiClient.get<HorseVisit>(`/api/v1/horses/${horseId}/visit`),
+  visit: (horseId: number, options?: RequestInit) =>
+    apiClient.get<HorseVisit>(`/api/v1/horses/${horseId}/visit`, options),
 
-  /** Without a mode the server keeps the one the stallion has. */
-  standAtStud: (horseId: number, studFee: number, mode?: StudMode, options?: RequestInit) =>
+  /** Changes the fee alone: `notAtStud` for a stallion who has left stud (Equoria-aqxv4.6). */
+  changeStudFee: (horseId: number, studFee: number, options?: RequestInit) =>
+    apiClient.post<{ studStatus: string; studFee: number }>(
+      `/api/v1/horses/${horseId}/stud-listing?feeOnly=true`,
+      { studFee },
+      options
+    ),
+
+  standAtStud: (horseId: number, studFee: number, mode: StudMode, options?: RequestInit) =>
     apiClient.post<{ studStatus: string; studFee: number }>(
       `/api/v1/horses/${horseId}/stud-listing`,
       { studFee, mode },

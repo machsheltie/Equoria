@@ -11,6 +11,13 @@ export const longestWaitMs = 20_000;
 export const noAnswer: ApiError = { message: 'No answer in time', status: 'error', statusCode: 0 };
 
 /**
+ * No answer from the server itself: the connection broke, or something in between gave up
+ * waiting. What was asked may have been done all the same (Equoria-aqxv4.6).
+ */
+export const isAnswerLost = (error: unknown): boolean =>
+  [0, 408, 502, 504].includes((error as Partial<ApiError> | undefined)?.statusCode ?? -1);
+
+/**
  * The answer to `ask`, or `noAnswer` once the longest wait is over. It covers everything the
  * request waits for (its security token, a sign-in renewal), and `signal` stops a request
  * that had not been sent by then from going out later.

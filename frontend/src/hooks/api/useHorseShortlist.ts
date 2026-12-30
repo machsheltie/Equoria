@@ -10,10 +10,14 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
-import type { MarketplaceSearchHorse, MarketplaceSearchResult } from '@/lib/api-client';
+import {
+  horseMarketplaceApi,
+  type MarketplaceSearchHorse,
+  type MarketplaceSearchResult,
+} from '@/lib/api-client';
 import { horseShortlistApi } from '@/lib/api/horseShortlist';
 import { actionMessageFor, starHorseRefused } from '@/lib/http/actionMessage';
-import { answerInTime } from '@/lib/http/answerInTime';
+import { answerInTime, isAnswerLost } from '@/lib/http/answerInTime';
 
 const searches = ['marketplace', 'search'] as const;
 
@@ -56,9 +60,17 @@ function mark(client: QueryClient, { horse, isStarred }: StarPress) {
   }
 }
 
+/** Whether the horse is on the shortlist now, for sale or not. */
+async function readStar(horseId: number): Promise<boolean> {
+  const { horses } = await answerInTime(() =>
+    horseMarketplaceApi.search({ forSale: false, atStud: false, horseId })
+  );
+  return horses[0]?.isShortlisted === true;
+}
+
 /**
  * Stars a horse, or takes its star away: marked at once, and put back with `trouble` if
- * the server refuses. `trouble` names the horse, because the ring may hold another by then.
+ * the server refuses. When its answer is lost the star is read again. `trouble` names the horse, because the ring may hold another by then.
  */
 export function useStarHorse() {
   const client = useQueryClient();
@@ -66,15 +78,30 @@ export function useStarHorse() {
   const { mutate } = useMutation({
     mutationKey: shortlistKeys.star(),
     networkMode: 'always',
-    mutationFn: ({ horse, isStarred }: StarPress) =>
-      answerInTime((signal) =>
-        isStarred
-          ? horseShortlistApi.star(horse.id, { signal })
-          : horseShortlistApi.unstar(horse.id, { signal })
-      ),
+    /** Answers whether the horse has its star now. */
+    mutationFn: async ({ horse, isStarred }: StarPress) => {
+      try {
+        await answerInTime((signal) =>
+          isStarred
+            ? horseShortlistApi.star(horse.id, { signal })
+            : horseShortlistApi.unstar(horse.id, { signal })
+        );
+        return isStarred;
+      } catch (error) {
+        if (!isAnswerLost(error)) throw error;
+        setTrouble(`No answer came back. Looking for ${horse.name} on your shortlist…`);
+        const isStarredNow = await readStar(horse.id);
+        setTrouble(
+          isStarredNow === isStarred
+            ? undefined
+            : `No answer came back. ${horse.name} is ${isStarred ? 'not' : 'still'} on your shortlist.`
+        );
+        return isStarredNow;
+      }
+    },
     onMutate: (press) => mark(client, press),
-    onSuccess: (_answer, press) => {
-      mark(client, press);
+    onSuccess: (isStarred, press) => {
+      mark(client, { ...press, isStarred });
       // A search that was being read meanwhile may still answer with the star of before.
       void client.invalidateQueries({
         queryKey: searches,
@@ -85,6 +112,13 @@ export function useStarHorse() {
     onError: (error, press) => {
       mark(client, { ...press, isStarred: !press.isStarred });
       const { horse, isStarred } = press;
+      if (isAnswerLost(error)) {
+        // Pressed again it asks the same, which does no harm if it was kept.
+        setTrouble(
+          `No answer came back, so it is not known yet whether ${horse.name} is on your shortlist. Press the star again to be sure.`
+        );
+        return;
+      }
       setTrouble(
         `${horse.name} was not ${isStarred ? 'added to' : 'removed from'} your shortlist. ${actionMessageFor(error, starHorseRefused)}`
       );

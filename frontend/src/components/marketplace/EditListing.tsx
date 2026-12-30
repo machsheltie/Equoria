@@ -3,16 +3,20 @@
  * Private, Take off sale, End stud listing. Each change is a request of its own, and when
  * one fails the window stays and says how each went. When all went well it closes: the
  * change is in the list (owner ruling q173). Shut before the answer, it leaves what was
- * refused to My listings.
+ * refused to My listings. Only what the player wrote here is sent; the rest of the boxes
+ * follow what the server is known to hold.
  */
 import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { currentPriceOf } from '@/hooks/api/useMarketplace';
 import {
+  isNotAtStud,
+  isNotKnown,
   saleListingKeys,
   useChangeListing,
   type ListingChange,
   type ListingOutcome,
+  type ListingTerms,
 } from '@/hooks/api/useSaleListings';
 import { useFreshPress } from '@/hooks/useFreshPress';
 import type { ApiError, SaleListing } from '@/lib/api-client';
@@ -25,23 +29,34 @@ import {
   listHorseRefused,
   notSavedWords,
 } from '@/lib/http/actionMessage';
+import { isAnswerLost } from '@/lib/http/answerInTime';
 import { isMaleHorseSex } from '@/lib/utils';
-import { inEq } from '@/lib/utils/saleCatalogFilters';
+import { inEq, textOf } from '@/lib/utils/saleCatalogFilters';
 import { standingRefusal } from '@/pages/horse-detail/stud/studBreeding';
 import { CatalogSelect } from './CatalogSelect';
 import { CatalogWindow } from './CatalogWindow';
-import { digitsOf, longestPrice } from './MoreFilters';
+import { isKeyboardLost } from './SaleRecord';
 
 const lowestSale = 100;
 const highestSale = 9_999_999;
-const longestSale = 7;
+/** The largest number the server's column holds. */
+const highestFee = 2_147_483_647;
+
+/** A whole number as it was written, 1800 or 1,800. Anything else is not guessed at. */
+function wholeAmount(text: string): number | undefined {
+  const written = text.trim();
+  return /^(\d+|\d{1,3}(,\d{3})+)$/.test(written) ? Number(written.replace(/,/g, '')) : undefined;
+}
+
+const notWhole = (what: string) => `Write the ${what} as a whole number, like 1,800.`;
 
 const modeOptions: { value: StudMode; label: string }[] = [
   { value: 'public', label: 'Public' },
   { value: 'private', label: 'Private' },
 ];
 
-type Terms = Pick<SaleListing, 'sale' | 'stud'>;
+/** Only what the player changed here. */
+type Draft = { price?: string; fee?: string; mode?: StudMode };
 
 const statusOf = ({ error }: ListingOutcome) =>
   (error as Partial<ApiError> | undefined)?.statusCode;
@@ -50,8 +65,10 @@ const statusOf = ({ error }: ListingOutcome) =>
 const isNoLongerTheirs = (outcome: ListingOutcome) => statusOf(outcome) === 404;
 
 /** The listing after a change that was made, or after a refusal that told what it is now. */
-function termsAfter(terms: Terms, mode: StudMode, outcome: ListingOutcome): Terms {
-  const { change, error } = outcome;
+function termsAfter(terms: ListingTerms, outcome: ListingOutcome): ListingTerms {
+  const { change, error, now } = outcome;
+  if (now) return now;
+  if (isNotAtStud(outcome)) return { ...terms, stud: null };
   if (error) {
     const price = currentPriceOf(error);
     if (price !== undefined) return { ...terms, sale: { price } };
@@ -67,7 +84,10 @@ function termsAfter(terms: Terms, mode: StudMode, outcome: ListingOutcome): Term
     case 'offSale':
       return { ...terms, sale: null };
     case 'stud':
-      return { ...terms, stud: { mode, fee: change.fee } };
+      return {
+        ...terms,
+        stud: { mode: change.mode ?? terms.stud?.mode ?? 'public', fee: change.fee },
+      };
     case 'offStud':
       return { ...terms, stud: null };
   }
@@ -79,8 +99,34 @@ function savedWords(change: ListingChange): string {
   return 'price' in change ? `The sale price is saved: ${inEq(change.price)}.` : 'Saved.';
 }
 
-function failedWords(name: string, change: ListingChange, error: unknown): string {
-  if (isNoLongerTheirs({ change, error })) return `${name} is no longer yours.`;
+/** The answer was lost: what the listing says now, or that nobody knows yet. */
+function lostWords(name: string, change: ListingChange, now: ListingTerms | undefined): string {
+  const isSale = change.kind === 'list' || change.kind === 'price' || change.kind === 'offSale';
+  if (now && isSale) {
+    const words = now.sale ? `for sale at ${inEq(now.sale.price)}` : 'not for sale';
+    return `No answer came back. ${name} is ${words}.`;
+  }
+  if (now) {
+    const words = now.stud
+      ? `at ${now.stud.mode === 'private' ? 'Private' : 'Public'} Stud for ${inEq(now.stud.fee)}`
+      : 'not at stud';
+    return `No answer came back. ${name} is ${words}.`;
+  }
+  const open = {
+    list: `the sale price of ${name} was saved`,
+    price: `the sale price of ${name} was saved`,
+    offSale: `${name} is still for sale`,
+    stud: `the stud listing of ${name} was saved`,
+    offStud: `${name} is still at stud`,
+  }[change.kind];
+  return `No answer came back, so it is not known yet whether ${open}.`;
+}
+
+function failedWords(name: string, outcome: ListingOutcome): string {
+  const { change, error, now } = outcome;
+  if (isNoLongerTheirs(outcome)) return `${name} is no longer yours.`;
+  if (isAnswerLost(error)) return lostWords(name, change, now);
+  if (isNotAtStud(outcome)) return `The stud fee was not saved. ${name} is no longer at stud.`;
   switch (change.kind) {
     case 'list':
       return `${notSavedWords('The sale price', error)} ${actionMessageFor(error, listHorseRefused)}`;
@@ -116,12 +162,15 @@ export function EditListing({ listing, onClose, onLeftRefusal }: EditListingProp
   const { id, name, age, sex } = listing;
   const modeId = useId();
   const client = useQueryClient();
-  const save = useChangeListing(id);
+  const { save, isReadingAgain } = useChangeListing(id);
   /** What the server is known to hold, so that a second press sends only what is left. */
-  const [terms, setTerms] = useState<Terms>({ sale: listing.sale, stud: listing.stud });
-  const [price, setPrice] = useState(String(listing.sale?.price ?? ''));
-  const [fee, setFee] = useState(String(listing.stud?.fee ?? ''));
-  const [mode, setMode] = useState<StudMode>(listing.stud?.mode ?? 'public');
+  const [terms, setTerms] = useState<ListingTerms>({ sale: listing.sale, stud: listing.stud });
+  const [draft, setDraft] = useState<Draft>({});
+  const write = (part: Draft) => setDraft((before) => ({ ...before, ...part }));
+  const price = draft.price ?? textOf(terms.sale?.price);
+  const fee = draft.fee ?? textOf(terms.stud?.fee);
+  // Public is what the box says of a stallion not at stud.
+  const mode = draft.mode ?? terms.stud?.mode ?? 'public';
   const [problem, setProblem] = useState<string>();
   const [outcomes, setOutcomes] = useState<ListingOutcome[]>([]);
   // Over 20 he can only be taken off stud.
@@ -129,6 +178,12 @@ export function EditListing({ listing, onClose, onLeftRefusal }: EditListingProp
     isMaleHorseSex(sex) && age !== null && age >= minBreedingAge && age <= maxBreedingAge;
   const isBusy = save.isPending || undefined;
   const isGone = outcomes.some(isNoLongerTheirs);
+  const isOpen = outcomes.some(isNotKnown);
+  const mainButton = useRef<HTMLButtonElement>(null);
+  // The button that was pressed left with the terms it was for.
+  useEffect(() => {
+    if (outcomes.length > 0 && isKeyboardLost()) mainButton.current?.focus();
+  }, [outcomes]);
   const isShut = useRef(false);
   useEffect(() => {
     isShut.current = false;
@@ -138,41 +193,60 @@ export function EditListing({ listing, onClose, onLeftRefusal }: EditListingProp
   }, []);
   const press = useFreshPress(JSON.stringify(terms));
   const send = (kind: 'offSale' | 'offStud') => (event: MouseEvent) => {
-    if (press.isFresh(event)) change([{ kind }]);
+    if (press.isFresh(event)) ask({ changes: [{ kind }] });
   };
 
-  const change = (changes: ListingChange[]) => {
+  const ask = (asked: Parameters<typeof save.mutateAsync>[0]) => {
     // Asked of the cache, not the last render: a second press can come before the redraw.
     if (client.isMutating({ mutationKey: saleListingKeys.change(id) }) > 0) return;
     setProblem(undefined);
     setOutcomes([]);
     // Its promise, not mutate's own callbacks, which say nothing once the window is shut. It
     // never fails: each change says how it went.
-    void save.mutateAsync(changes).then((done) => {
+    void save.mutateAsync(asked).then((done) => {
       const refused = onceGone(done).filter(({ error }) => error);
       if (isShut.current) {
         if (refused.length === 0) return;
-        const why = refused.map(({ change: each, error }) => failedWords(name, each, error));
-        onLeftRefusal(`Not every change to ${name} was made. ${why.join(' ')}`);
+        const why = refused.map((each) => failedWords(name, each)).join(' ');
+        const isAllLost = refused.every(({ error }) => isAnswerLost(error));
+        onLeftRefusal(isAllLost ? why : `Not every change to ${name} was made. ${why}`);
         return;
       }
       if (refused.length === 0) {
         onClose();
         return;
       }
-      setTerms((before) => done.reduce((now, each) => termsAfter(now, mode, each), before));
+      const now = done.reduce(termsAfter, terms);
+      setTerms(now);
+      // What was saved, or was meant for a listing that has ended, is not asked for again.
+      const isSaved = (kinds: ListingChange['kind'][]) =>
+        done.some(({ change, error }) => !error && kinds.includes(change.kind));
+      const isSaleDone = isSaved(['list', 'price']) || (terms.sale && !now.sale);
+      const isStudDone = isSaved(['stud']) || (terms.stud && !now.stud);
+      write({
+        ...(isSaleDone && { price: undefined }),
+        ...(isStudDone && { fee: undefined, mode: undefined }),
+      });
       setOutcomes(done);
     });
   };
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (isGone) return;
+    if (isGone || isOpen) return;
     const changes: ListingChange[] = [];
-    const newPrice = Number(price);
+    const newPrice = wholeAmount(price);
     if (price === '' ? terms.sale : newPrice !== terms.sale?.price) {
-      if (newPrice < lowestSale || newPrice > highestSale) {
+      if (price !== '' && newPrice === undefined) {
+        setProblem(notWhole('sale price'));
+        return;
+      }
+      if (newPrice === undefined || newPrice < lowestSale) {
         setProblem('Set a sale price from 100 to 9,999,999 EQ.');
+        return;
+      }
+      if (newPrice > highestSale) {
+        setProblem('That sale price is too high. Set one from 100 to 9,999,999 EQ.');
         return;
       }
       changes.push(
@@ -181,7 +255,6 @@ export function EditListing({ listing, onClose, onLeftRefusal }: EditListingProp
           : { kind: 'list', price: newPrice }
       );
     }
-    // Public is what the box says of a stallion not at stud.
     if (canStand && (fee !== '' || terms.stud || mode === 'private')) {
       if (fee === '') {
         setProblem(
@@ -191,13 +264,22 @@ export function EditListing({ listing, onClose, onLeftRefusal }: EditListingProp
         );
         return;
       }
+      const newFee = wholeAmount(fee);
+      if (newFee === undefined) {
+        setProblem(notWhole('stud fee'));
+        return;
+      }
+      if (newFee > highestFee) {
+        setProblem('That stud fee is too high. The highest is 2,147,483,647 EQ.');
+        return;
+      }
       const newMode = mode === terms.stud?.mode ? undefined : mode;
-      if (newMode || Number(fee) !== terms.stud?.fee) {
-        changes.push({ kind: 'stud', fee: Number(fee), mode: newMode });
+      if (newMode || newFee !== terms.stud?.fee) {
+        changes.push({ kind: 'stud', fee: newFee, mode: newMode });
       }
     }
     if (changes.length === 0) onClose();
-    else change(changes);
+    else ask({ changes });
   };
 
   return (
@@ -213,7 +295,7 @@ export function EditListing({ listing, onClose, onLeftRefusal }: EditListingProp
               autoComplete="off"
               className="catalog-refine__box"
               value={price}
-              onChange={(event) => setPrice(digitsOf(event.target.value, longestSale))}
+              onChange={(event) => write({ price: event.target.value })}
             />
           </label>
           {canStand && (
@@ -225,7 +307,7 @@ export function EditListing({ listing, onClose, onLeftRefusal }: EditListingProp
                 autoComplete="off"
                 className="catalog-refine__box"
                 value={fee}
-                onChange={(event) => setFee(digitsOf(event.target.value, longestPrice))}
+                onChange={(event) => write({ fee: event.target.value })}
               />
             </label>
           )}
@@ -237,7 +319,7 @@ export function EditListing({ listing, onClose, onLeftRefusal }: EditListingProp
               id={modeId}
               value={mode}
               options={modeOptions}
-              onChange={(value) => setMode(value as StudMode)}
+              onChange={(value) => write({ mode: value as StudMode })}
             />
             {terms.stud?.mode === 'private' && mode === 'public' && (
               <span className="ring-panel__small">
@@ -246,9 +328,24 @@ export function EditListing({ listing, onClose, onLeftRefusal }: EditListingProp
             )}
           </div>
         )}
-        {!isGone && (
+        {isOpen && !isGone && (
           <div className="edit-listing__buttons">
             <button
+              ref={mainButton}
+              type="button"
+              className="ring-panel__button ring-panel__button--gilt"
+              aria-disabled={isBusy}
+              aria-busy={isBusy}
+              onClick={() => ask({ earlier: outcomes })}
+            >
+              Read the listing again
+            </button>
+          </div>
+        )}
+        {!isOpen && !isGone && (
+          <div className="edit-listing__buttons">
+            <button
+              ref={mainButton}
               type="submit"
               className="ring-panel__button ring-panel__button--gilt"
               aria-disabled={isBusy}
@@ -284,10 +381,16 @@ export function EditListing({ listing, onClose, onLeftRefusal }: EditListingProp
         )}
         <div role="alert">
           {problem && <p className="ring-panel__trouble">{problem}</p>}
-          {onceGone(outcomes).map(({ change: each, error }) => (
-            <p key={each.kind} className={error ? 'ring-panel__trouble' : 'ring-panel__facts'}>
-              {error ? failedWords(name, each, error) : savedWords(each)}
-              {currentPriceOf(error) !== undefined && ' Press Save changes to set yours.'}
+          {isReadingAgain && (
+            <p className="ring-panel__trouble">No answer came back. Reading the listing again…</p>
+          )}
+          {onceGone(outcomes).map((each) => (
+            <p
+              key={each.change.kind}
+              className={each.error ? 'ring-panel__trouble' : 'ring-panel__facts'}
+            >
+              {each.error ? failedWords(name, each) : savedWords(each.change)}
+              {currentPriceOf(each.error) !== undefined && ' Press Save changes to set yours.'}
             </p>
           ))}
         </div>
