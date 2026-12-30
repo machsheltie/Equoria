@@ -43,10 +43,14 @@ async function openTab() {
   vi.resetModules();
   const { apiClient } = await import('../apiClient');
   const { authApi } = await import('@/lib/api/auth');
+  const { announceSignIn } = await import('../currentSignIn');
   return {
     read: () => watch(apiClient.get('/api/v1/horses')),
     feed: () => watch(apiClient.post('/api/v1/horses/feed', {})),
-    signIn: () => authApi.login({ email: 'rider@example.com', password: 'secret' }),
+    signIn: async () => {
+      await authApi.login({ email: 'rider@example.com', password: 'secret' });
+      announceSignIn(); // as AuthProvider does (newSignIn.test.tsx)
+    },
   };
 }
 

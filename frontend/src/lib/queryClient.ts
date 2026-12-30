@@ -16,12 +16,16 @@
  * whatever request it comes: the access token is good for up to 15 more minutes,
  * so no renewal is refused until then (Equoria-zvgzh). Any other 403 does not.
  *
+ * A refusal can also come when every request that waited for it has given up, so the
+ * transport tells it here too (Equoria-decsn).
+ *
  * `hasCachedSession` gates the end: a signed-out visitor (no profile in the
  * cache) has no session to end, and once the cache is cleared the follow-up
  * profile refetch cannot re-trigger it — no clear -> refetch -> refusal loop.
  */
 
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
+import { watchRenewals } from './http/currentSignIn';
 import type { ApiError } from './http/types';
 import { endSession, hasCachedSession, isSignInOverError } from './sessionEnd';
 
@@ -62,10 +66,11 @@ export function retryOnMountUnlessClientError(query: { state: { error: unknown }
 }
 
 export function createAppQueryClient(): QueryClient {
+  const endIfSignedIn = () => {
+    if (hasCachedSession(client)) endSession(client, 'expired');
+  };
   const handleError = (error: unknown) => {
-    if (isSignInOverError(error) && hasCachedSession(client)) {
-      endSession(client, 'expired');
-    }
+    if (isSignInOverError(error)) endIfSignedIn();
   };
 
   const client: QueryClient = new QueryClient({
@@ -75,5 +80,6 @@ export function createAppQueryClient(): QueryClient {
     queryCache: new QueryCache({ onError: handleError }),
     mutationCache: new MutationCache({ onError: handleError }),
   });
+  watchRenewals(() => (hasCachedSession(client) ? endIfSignedIn : () => {}));
   return client;
 }

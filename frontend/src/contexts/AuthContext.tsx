@@ -27,6 +27,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useProfile, useLogout, useEmailConfirmation, User, UserRole } from '../hooks/useAuth';
 import { useRenewalHold } from '../hooks/useRenewalHold';
 import type { ApiError } from '../lib/api-client';
+import { announceSignIn } from '../lib/http/currentSignIn';
 import { isPageOfAnother, leaveToOtherPlayer, noteOnPage, signedInKey } from '../lib/keptPage';
 import { endSession, forceLogoutStorageKey, subscribeSessionEnd } from '../lib/sessionEnd';
 
@@ -224,7 +225,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const userId = user?.id;
   // A layout effect runs before any read this page starts: all are asked in her name.
   useLayoutEffect(() => {
-    if (userId) noteOnPage(userId); // for Back to a kept page (Equoria-qzsgh)
+    if (!userId) return;
+    noteOnPage(userId); // for Back to a kept page (Equoria-qzsgh)
+    announceSignIn(); // to the other tabs, after a log-in here (Equoria-decsn)
   }, [userId]);
   const isAuthenticated = !!user;
 

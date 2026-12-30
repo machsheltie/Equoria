@@ -43,6 +43,12 @@ export interface ApiError {
    */
   waitedInVain?: boolean;
   /**
+   * True when the server certainly did nothing for this request, whatever `statusCode`
+   * says (Equoria-decsn): it was never sent, or was only refused for want of a renewed
+   * sign-in. A `statusCode` 0 without it leaves open whether the action was done.
+   */
+  notDone?: boolean;
+  /**
    * True only on the 403 that says staff banned or froze the signed-in account
    * itself (Equoria-zvgzh): the sign-in is over. Any other 403 is about that one
    * request, and a refused log-in is about the account named in the form.

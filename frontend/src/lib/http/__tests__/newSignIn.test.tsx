@@ -17,6 +17,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/msw/server';
+import { AuthProvider } from '@/contexts/AuthContext';
 import { useLogin } from '@/hooks/useAuth';
 import authSessionState from '@/lib/authSessionState';
 import { apiClient } from '@/lib/http/apiClient';
@@ -54,6 +55,12 @@ beforeEach(() => {
       accessValid = true;
       return HttpResponse.json({ success: true, data: { user: nextPlayer, csrfToken: 'token' } });
     }),
+    http.get(`${base}/api/v1/auth/profile`, () =>
+      HttpResponse.json({ success: true, data: { user: nextPlayer } })
+    ),
+    http.get(`${base}/api/v1/auth/verification-status`, () =>
+      HttpResponse.json({ success: true, data: { verified: true } })
+    ),
     http.get(`${base}/api/v1/stable-ledger`, () =>
       accessValid
         ? HttpResponse.json({ success: true, data: { hay: 12 } })
@@ -98,16 +105,20 @@ function press() {
   return pressed;
 }
 
+const Bare = ({ children }: { children: ReactNode }) => <>{children}</>;
+
 /** The next player signs in; then their access cookie runs out as well. */
-async function nextPlayerSignsIn() {
+async function nextPlayerSignsIn(Page: (_: { children: ReactNode }) => ReactNode = Bare) {
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    <QueryClientProvider client={client}>
+      <Page>{children}</Page>
+    </QueryClientProvider>
   );
   const { result } = renderHook(() => useLogin(), { wrapper });
   act(() => result.current.mutate({ email: nextPlayer.email, password: 'secret' }));
   await pass(1);
   await pass(1);
-  expect(client.getQueryData(['profile'])).toEqual({ user: nextPlayer });
+  expect(client.getQueryData(['profile'])).toMatchObject({ user: nextPlayer });
   accessValid = false;
 }
 
@@ -123,6 +134,16 @@ describe('a new sign-in while the renewal of the last one gets no answer', () =>
     await pass(1);
     expect(renewals).toEqual(['old', 'new']);
     expect(after.result).toBe('answered');
+  });
+
+  it('is told to the other tabs once the player is on the page', async () => {
+    window.localStorage.clear();
+    const signInMark = () => window.localStorage.getItem('equoria:signInMark');
+    await nextPlayerSignsIn(({ children }) => <AuthProvider>{children}</AuthProvider>);
+    const mark = signInMark();
+    expect(mark).not.toBeNull();
+    // Nothing of the player or the sign-in itself.
+    expect(mark).toMatch(/^[\d.e-]+$/);
   });
 
   it('is not ended by the late refusal of the old renewal', async () => {
