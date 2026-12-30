@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from 'react';
 import { formatDateTime } from '@/lib/formatDate';
-import { isTooOldToTrain } from '@/lib/horseAgePolicy';
+import { isTooOldToTrain, isTooYoungToTrain } from '@/lib/horseAgePolicy';
 
 /** "Wednesday, December 30 at 3:05 PM EST": a horse trains again a full week to the minute. */
 const nextTrainingOptions: Intl.DateTimeFormatOptions = {
@@ -58,12 +58,13 @@ export function useTrainingCooldown(
   return cooldown;
 }
 
-export type TrainOffer = 'none' | 'assignTrainer' | 'wait' | 'train';
+export type TrainOffer = 'none' | 'tooYoung' | 'assignTrainer' | 'wait' | 'train';
 
 /**
  * What a Train button offers. A horse too old to train is offered nothing, with
- * a trainer or without (Equoria-tvpa2); otherwise a horse without a trainer is
- * offered one (q81), and a resting horse is told when it can train.
+ * a trainer or without (Equoria-tvpa2); a foal under 3 gets no trainer or
+ * training offer (Q-DESK-864 A, Equoria-bopjj); otherwise a horse without a
+ * trainer is offered one (q81), and a resting horse is told when it can train.
  */
 export function trainOffer({
   age,
@@ -75,6 +76,7 @@ export function trainOffer({
   cooldown: string | null;
 }): TrainOffer {
   if (isTooOldToTrain(age)) return 'none';
+  if (isTooYoungToTrain(age)) return 'tooYoung';
   if (needsTrainer) return 'assignTrainer';
   return cooldown ? 'wait' : 'train';
 }

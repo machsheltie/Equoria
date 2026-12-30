@@ -11,6 +11,7 @@ import { useTrainingOverview } from '@/hooks/api/useTraining';
 import { nextTrainingTime, trainOffer, useTrainingCooldown } from '@/hooks/useTrainingCooldown';
 import { gameDateKey } from '@/lib/gameTime';
 import { formatHealth } from '@/lib/healthWords';
+import { minActiveAgeYears } from '@/lib/horseAgePolicy';
 import {
   actionMessageFor,
   delistHorseRefused,
@@ -73,6 +74,7 @@ export function useHorseActions(
   const trainingRead = useTrainingOverview(Number(horse.id));
   const cooldown = useTrainingCooldown(trainingRead.isError ? undefined : trainingRead.data);
   const offer = trainOffer({ age: horse.age, needsTrainer, cooldown });
+  const tooYoung = offer === 'tooYoung';
 
   return {
     feed: {
@@ -90,7 +92,17 @@ export function useHorseActions(
       fee,
       /** The day and time it can train, while it rests. */
       nextTime: offer === 'wait' && cooldown ? nextTrainingTime(cooldown) : null,
+      /** Why there is no Train or Assign Trainer offer for a foal under 3 (Q-DESK-864 A). */
+      tooYoungNote: tooYoung
+        ? `Trains and enters ridden shows from age ${minActiveAgeYears}.`
+        : null,
       path: `/${offer === 'assignTrainer' ? 'trainers' : 'training'}?horseId=${horse.id}`,
+    },
+    show: {
+      // Conformation Shows accept foals of any age (Q-DESK-880 A, Equoria-bopjj).
+      path: tooYoung
+        ? `/competitions?horseId=${horse.id}&tab=conformation`
+        : `/competitions?horseId=${horse.id}`,
     },
     delist: {
       pending: delist.isPending,

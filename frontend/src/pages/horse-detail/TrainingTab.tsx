@@ -49,6 +49,7 @@ import { useTrainAtShownFee } from '../../hooks/api/useTrainAtShownFee';
 import { useTrainingOverview } from '../../hooks/api/useTraining';
 import { canTrain, DISCIPLINES } from '../../lib/utils/training-utils';
 import { isBadHealth } from '../../lib/healthWords';
+import { isTooOldToTrain, isTooYoungToTrain } from '@/lib/horseAgePolicy';
 import HorseTrainerPanel from './HorseTrainerPanel';
 import type { Horse } from './HorseDetailPageTypes';
 import '@/styles/horsePage.css';
@@ -138,7 +139,11 @@ const TrainingOfHorse: React.FC<{ horse: Horse }> = ({ horse }) => {
   const isRefused = !eligibility.eligible && !isIneligibleDueToCooldown;
   // The missing trainer is the refusal: Training Status says it with the one
   // Assign Trainer link, so the trainer panel does not say it as well.
-  const isRefusedForTrainer = isRefused && eligibility.reason === trainerReason;
+  const isRefusedForTrainer =
+    isRefused &&
+    eligibility.reason === trainerReason &&
+    !isTooYoungToTrain(horse.age) &&
+    !isTooOldToTrain(horse.age);
 
   return (
     <div data-testid="training-tab">

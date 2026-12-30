@@ -314,7 +314,8 @@
   .horse-markings__part,
   .horse-markings__title,
   .horse-care__fee,
-  .horse-care__vacant {
+  .horse-care__vacant,
+  .horse-action-bar__note {
     color: CanvasText;
   }
 }
@@ -376,6 +377,18 @@
 
 .horse-action-next > svg {
   flex-shrink: 0;
+}
+
+/* Foal-under-3 note in Quick Actions (Q-DESK-864 A, Equoria-bopjj): stays whole
+   and centred beneath the row on every viewport without pushing buttons off-screen. */
+.horse-action-bar__note {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-2);
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  text-align: center;
 }
 
 /* ── Groom Horse in Quick Actions (Equoria-7dje4) ───────────────────── */

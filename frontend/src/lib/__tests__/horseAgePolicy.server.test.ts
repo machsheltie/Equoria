@@ -6,7 +6,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { minActiveAgeYears, retirementAgeYears } from '../horseAgePolicy';
+import {
+  isTooOldToTrain,
+  isTooYoungToTrain,
+  minActiveAgeYears,
+  retirementAgeYears,
+} from '../horseAgePolicy';
 
 const serverRules = readFileSync(
   path.resolve(__dirname, '../../../../backend/constants/horseAgePolicy.mjs'),
@@ -22,5 +27,19 @@ describe('horse age rules, page and server', () => {
 
   it('retire at the same age', () => {
     expect(retirementAgeYears).toBe(serverValue('retirementAgeYears'));
+  });
+
+  it('marks ages under 3 as too young to train and keeps unknown ages open', () => {
+    expect(isTooYoungToTrain(0)).toBe(true);
+    expect(isTooYoungToTrain(1)).toBe(true);
+    expect(isTooYoungToTrain(2)).toBe(true);
+    expect(isTooYoungToTrain(3)).toBe(false);
+    expect(isTooYoungToTrain(20)).toBe(false);
+    expect(isTooYoungToTrain(21)).toBe(false);
+    expect(isTooYoungToTrain(null)).toBe(false);
+    expect(isTooYoungToTrain(undefined)).toBe(false);
+    expect(isTooYoungToTrain(Number.NaN)).toBe(false);
+    expect(isTooOldToTrain(21)).toBe(true);
+    expect(isTooOldToTrain(20)).toBe(false);
   });
 });

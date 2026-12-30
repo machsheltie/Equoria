@@ -62,13 +62,14 @@ export default function StallActions({
   refetch,
 }: HorseActionsProps) {
   const navigate = useNavigate();
-  const { feed, train, delist } = useHorseActions(horse, refetch, feedRefused);
+  const { feed, train, show, delist } = useHorseActions(horse, refetch, feedRefused);
   const feedNoteId = useId();
   const delistNoteId = useId();
   const [groomNotes, setGroomNotes] = useState<HTMLElement | null>(null);
 
   const feedOff = feed.offReason && feedOffWords[feed.offReason];
   const feedLine = feed.refusal ?? feedOff;
+  const hasTrainOffer = train.offer !== 'none' && train.offer !== 'tooYoung';
 
   return (
     <div className="stall-actions" data-testid="horse-action-bar">
@@ -87,7 +88,7 @@ export default function StallActions({
           {feed.pending ? 'Feeding…' : 'Feed'}
         </ActionButton>
         <StallGroomAction horseId={Number(horse.id)} notesHost={groomNotes} />
-        {train.offer !== 'none' && (
+        {hasTrainOffer && (
           <ActionButton
             picture={stallArt.actions?.train}
             icon={Dumbbell}
@@ -112,7 +113,7 @@ export default function StallActions({
           picture={stallArt.actions?.show}
           icon={Award}
           className="stall-action stall-action--show"
-          onClick={() => navigate(`/competitions?horseId=${horse.id}`)}
+          onClick={() => navigate(show.path)}
           data-testid="action-enter-competition"
         >
           <SaidInFull shown="Show" said="Show: Enter Competition" />
@@ -178,6 +179,11 @@ export default function StallActions({
         {train.nextTime && (
           <p className="stall-note" aria-hidden="true">
             <strong className="stall-note__action">Train:</strong> Can train {train.nextTime}
+          </p>
+        )}
+        {train.tooYoungNote && (
+          <p className="stall-note" data-testid="action-train-age-note">
+            {train.tooYoungNote}
           </p>
         )}
         {delist.refusal && (

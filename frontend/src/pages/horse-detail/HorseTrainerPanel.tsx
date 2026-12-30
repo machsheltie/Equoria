@@ -14,7 +14,7 @@ import { Link } from 'react-router';
 import Currency from '@/components/ui/Currency';
 import TrainerPersonalityBadge from '@/components/trainer/TrainerPersonalityBadge';
 import { useHorseTrainer } from '@/hooks/api/useTrainers';
-import { isTooOldToTrain } from '@/lib/horseAgePolicy';
+import { isTooOldToTrain, isTooYoungToTrain } from '@/lib/horseAgePolicy';
 import '@/styles/horsePage.css';
 import '@/styles/horseTraining.css';
 
@@ -45,7 +45,7 @@ const HorseTrainerPanel: React.FC<{ horseId: number; age?: number }> = ({ horseI
       ) : (
         <p className="horse-page-text">
           No trainer assigned.{' '}
-          {!isTooOldToTrain(age) && (
+          {!isTooOldToTrain(age) && !isTooYoungToTrain(age) && (
             <Link to={`/trainers?horseId=${horseId}`} className="horse-page-link">
               Assign Trainer
             </Link>

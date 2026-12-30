@@ -66,8 +66,9 @@ const HorseActionBar: React.FC<HorseActionsProps> = ({
   refetch,
 }) => {
   const navigate = useNavigate();
-  const { feed, train, delist } = useHorseActions(horse, refetch);
+  const { feed, train, show, delist } = useHorseActions(horse, refetch);
   const feedDisabledReason = feed.offReason && feedOffWords[feed.offReason];
+  const hasTrainOffer = train.offer !== 'none' && train.offer !== 'tooYoung';
 
   return (
     /* Fully opaque bg: the bar overlays page content (gold CTAs at load) and a
@@ -104,7 +105,7 @@ const HorseActionBar: React.FC<HorseActionsProps> = ({
             <InlineError message={feed.refusal} />
           </span>
         )}
-        {train.offer !== 'none' && (
+        {hasTrainOffer && (
           <Button
             type="button"
             size="sm"
@@ -129,7 +130,7 @@ const HorseActionBar: React.FC<HorseActionsProps> = ({
         <Button
           type="button"
           size="sm"
-          onClick={() => navigate(`/competitions?horseId=${horse.id}`)}
+          onClick={() => navigate(show.path)}
           data-testid="action-enter-competition"
         >
           <Award className="w-3.5 h-3.5" />
@@ -195,6 +196,11 @@ const HorseActionBar: React.FC<HorseActionsProps> = ({
           </span>
         )}
       </div>
+      {train.tooYoungNote && (
+        <p className="horse-action-bar__note" data-testid="action-train-age-note">
+          {train.tooYoungNote}
+        </p>
+      )}
     </div>
   );
 };

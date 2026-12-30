@@ -20,6 +20,13 @@ export const minBreedingAge = minActiveAgeYears;
 export const maxBreedingAge = retirementAgeYears - 1;
 
 /**
+ * A foal under the active age cannot work with a trainer or train yet
+ * (Q-DESK-864 A, Equoria-bopjj). An unknown age says nothing, so keeps the offer.
+ */
+export const isTooYoungToTrain = (age: number | null | undefined): boolean =>
+  typeof age === 'number' && age < minActiveAgeYears;
+
+/**
  * A horse that will never train again (Equoria-iuh05): offer it neither a
  * trainer nor a training day. An unknown age says nothing, so keeps the offer.
  */
