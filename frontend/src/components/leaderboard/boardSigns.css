@@ -235,13 +235,16 @@
   }
 }
 
-/* ---------- hardly any: a narrow phone with very large text ---------- */
-
-@container boardSigns (max-width: 16rem) {
+/* A phone with large text: two by two, or "Disciplines" would break in the middle. */
+@container boardSigns (max-width: 17rem) {
   .board-signs__row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
 
+/* ---------- hardly any: a narrow phone with very large text ---------- */
+
+@container boardSigns (max-width: 16rem) {
   .board-plates .brass-plate {
     min-width: 0;
     padding-inline: 10px;
