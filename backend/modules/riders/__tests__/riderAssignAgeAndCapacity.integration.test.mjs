@@ -30,6 +30,8 @@ const prefix = 'TestFixture-y2ksc-rider';
 const rand = () => randomBytes(4).toString('hex');
 const cleanup = createCleanupTracker();
 const horseIds = [];
+const userIds = [];
+const breedIds = [];
 let user;
 let token;
 let breedId;
@@ -75,6 +77,13 @@ async function assign(riderId, horseId) {
 }
 
 beforeAll(async () => {
+  // Registered before anything is made, so a setup that fails part way leaves nothing behind
+  // (Equoria-zvib4). The breed goes last, after the horses that use it.
+  cleanup.add(() => prisma.riderAssignment.deleteMany({ where: { userId: { in: userIds } } }), 'rider assignments');
+  cleanup.add(() => prisma.rider.deleteMany({ where: { userId: { in: userIds } } }), 'riders');
+  cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
+  cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'user');
+  cleanup.add(() => prisma.breed.deleteMany({ where: { id: { in: breedIds } } }), 'breed');
   // Its own breed: a borrowed one can be deleted by a file running beside this one (Equoria-zvib4).
   const breed = await prisma.breed.create({
     data: {
@@ -83,6 +92,7 @@ beforeAll(async () => {
     },
   });
   breedId = breed.id;
+  breedIds.push(breed.id);
   user = await prisma.user.create({
     data: {
       emailVerified: true,
@@ -93,12 +103,8 @@ beforeAll(async () => {
       lastName: 'Rules',
     },
   });
+  userIds.push(user.id);
   token = jwt.sign({ id: user.id, role: user.role }, config.jwtSecret, { expiresIn: '1h' });
-  cleanup.add(() => prisma.riderAssignment.deleteMany({ where: { userId: user.id } }), 'rider assignments');
-  cleanup.add(() => prisma.rider.deleteMany({ where: { userId: user.id } }), 'riders');
-  cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
-  cleanup.add(() => prisma.user.deleteMany({ where: { id: user.id } }), 'user');
-  cleanup.add(() => prisma.breed.deleteMany({ where: { id: breed.id } }), 'breed');
 }, 60000);
 
 afterAll(() => cleanup.run(), 60000);

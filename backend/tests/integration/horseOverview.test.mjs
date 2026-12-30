@@ -29,7 +29,7 @@
  *    complete workflow and actual business logic implementation
  */
 
-import { describe, it, expect, beforeEach, afterEach, afterAll } from '@jest/globals';
+import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import app from '../../app.mjs';
@@ -50,7 +50,12 @@ describe('🏇 INTEGRATION: Horse Overview API - Real Database Integration', () 
   let __csrf__;
   beforeAll(async () => {
     __csrf__ = await fetchCsrf(app);
+    // A named seeded breed, only read (Equoria-zvib4): no file deletes it, and making breeds here
+    // would move the breed counts that paintHorseMerge reads in the same shard.
+    testBreed = await prisma.breed.findUniqueOrThrow({ where: { name: 'Thoroughbred' }, select: { id: true } });
   });
+
+  let testBreed;
 
   let testHorse;
   let testUser;
@@ -112,15 +117,6 @@ describe('🏇 INTEGRATION: Horse Overview API - Real Database Integration', () 
     // Generate JWT token for authentication
     authToken = generateTestToken({ id: testUser.id, email: testUser.email });
 
-    // Its own breed: a borrowed one can be deleted by a file running beside this one (Equoria-zvib4).
-    testBreed = await prisma.breed.create({
-      data: {
-        name: `TestFixture-zvib4-overview-${randomBytes(6).toString('hex')}`,
-        description: 'Test breed for horse overview integration',
-      },
-    });
-    breedIds.push(testBreed.id);
-
     // Create test horse with real data
     testHorse = await prisma.horse.create({
       data: await testHorseData(prisma, {
@@ -144,14 +140,6 @@ describe('🏇 INTEGRATION: Horse Overview API - Real Database Integration', () 
       }),
     });
   }, 120000); // 120s — cleanup + user/horse create can be slow under full-suite load
-
-  const breedIds = [];
-  let testBreed;
-
-  // After the last afterEach has removed the horses that use them.
-  afterAll(async () => {
-    await prisma.breed.deleteMany({ where: { id: { in: breedIds } } });
-  });
 
   afterEach(async () => {
     // Clean up test data (scoped by every fixture identity prefix this
