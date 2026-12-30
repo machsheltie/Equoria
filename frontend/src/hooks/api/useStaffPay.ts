@@ -15,6 +15,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type MutationKey,
   type QueryClient,
   type QueryKey,
 } from '@tanstack/react-query';
@@ -29,12 +30,42 @@ import {
 } from '@/lib/api/staffPay';
 import { groomKeys } from './useGrooms';
 import { currentPriceOf } from './useMarketplace';
+import { useMutationCacheNow } from './useMutatingNow';
 import { riderKeys } from './useRiders';
 
 export const staffPayKeys = {
   grooms: () => [...groomKeys.all, 'pay'] as const,
   riders: () => [...riderKeys.all, 'pay'] as const,
+  /** The presses. The two above are the reads. */
+  payGroom: () => [...groomKeys.all, 'payPress'] as const,
+  payRider: () => [...riderKeys.all, 'payPress'] as const,
 };
+
+/**
+ * Whose pay is on its way, read from the mutation cache (Equoria-4ixyu.9): a mutation observer
+ * follows its latest press only, and is new on a page opened again.
+ */
+function useBeingPaid<Press>(mutationKey: MutationKey, idOf: (press: Press) => number) {
+  const queryClient = useQueryClient();
+  const idsIn = (client: QueryClient) =>
+    client
+      .getMutationCache()
+      .findAll({ mutationKey, status: 'pending' })
+      .map((mutation) => String(idOf(mutation.state.variables as Press)));
+  const shown = useMutationCacheNow((client) => idsIn(client).join(' ')).split(' ');
+  return {
+    /** For the look of a button, as of this render. */
+    looksBusy: (id: number) => shown.includes(String(id)),
+    /** For a press, as of now: a second one can come before the redraw. */
+    isBusy: (id: number) => idsIn(queryClient).includes(String(id)),
+  };
+}
+
+export const useGroomsBeingPaid = () =>
+  useBeingPaid<GroomPayPress>(staffPayKeys.payGroom(), (press) => press.groomId);
+
+export const useRidersBeingPaid = () =>
+  useBeingPaid<RiderPayPress>(staffPayKeys.payRider(), (press) => press.riderId);
 
 function setProfileMoney(queryClient: QueryClient, money: number) {
   queryClient.setQueryData(['profile'], (old: { user: Record<string, unknown> } | undefined) => {
@@ -81,6 +112,7 @@ export function useRiderPay(enabled = true) {
 export function usePayGroom() {
   const queryClient = useQueryClient();
   return useMutation<GroomPayStatus, ApiError, GroomPayPress>({
+    mutationKey: staffPayKeys.payGroom(),
     mutationFn: (press) => staffPayApi.payGroom(press),
     onSuccess: (status) => {
       queryClient.setQueryData(staffPayKeys.grooms(), status);
@@ -115,6 +147,7 @@ export function usePayGroom() {
 export function usePayRider() {
   const queryClient = useQueryClient();
   return useMutation<RiderPayStatus, ApiError, RiderPayPress>({
+    mutationKey: staffPayKeys.payRider(),
     mutationFn: (press) => staffPayApi.payRider(press),
     onSuccess: (status) => {
       queryClient.setQueryData(staffPayKeys.riders(), status);

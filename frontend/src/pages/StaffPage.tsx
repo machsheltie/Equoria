@@ -29,7 +29,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useUserGrooms } from '@/hooks/api/useGrooms';
 import { useUserRiders } from '@/hooks/api/useRiders';
 import { useUserTrainers } from '@/hooks/api/useTrainers';
-import { useGroomPay, usePayGroom, usePayRider, useRiderPay } from '@/hooks/api/useStaffPay';
+import {
+  useGroomPay,
+  useGroomsBeingPaid,
+  usePayGroom,
+  usePayRider,
+  useRiderPay,
+  useRidersBeingPaid,
+} from '@/hooks/api/useStaffPay';
 import type { StaffPayLine } from '@/lib/api/staffPay';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -251,6 +258,8 @@ const StaffPage: React.FC = () => {
   const trainers = useUserTrainers(userId);
   const payGroom = usePayGroom();
   const payRider = usePayRider();
+  const groomsBeingPaid = useGroomsBeingPaid();
+  const ridersBeingPaid = useRidersBeingPaid();
 
   const groomPayFor = (groomId: number) =>
     groomPay.data?.grooms.find((entry) => entry.groomId === groomId);
@@ -404,10 +413,11 @@ const StaffPage: React.FC = () => {
                           <PayAction
                             label="Pay Groom"
                             line={pay}
-                            onPay={() =>
-                              payGroom.mutate({ groomId: groom.id, price: pay.amountDue })
-                            }
-                            pending={payGroom.isPending && payGroom.variables.groomId === groom.id}
+                            onPay={() => {
+                              if (groomsBeingPaid.isBusy(groom.id)) return;
+                              payGroom.mutate({ groomId: groom.id, price: pay.amountDue });
+                            }}
+                            pending={groomsBeingPaid.looksBusy(groom.id)}
                             error={payGroom.variables?.groomId === groom.id ? payGroom.error : null}
                             testId={`pay-groom-${groom.id}`}
                             unpaidLabel="Not paid — not working until paid"
@@ -480,10 +490,11 @@ const StaffPage: React.FC = () => {
                           <PayAction
                             label="Pay Rider"
                             line={pay}
-                            onPay={() =>
-                              payRider.mutate({ riderId: rider.id, price: pay.amountDue })
-                            }
-                            pending={payRider.isPending && payRider.variables.riderId === rider.id}
+                            onPay={() => {
+                              if (ridersBeingPaid.isBusy(rider.id)) return;
+                              payRider.mutate({ riderId: rider.id, price: pay.amountDue });
+                            }}
+                            pending={ridersBeingPaid.looksBusy(rider.id)}
                             error={payRider.variables?.riderId === rider.id ? payRider.error : null}
                             testId={`pay-rider-${rider.id}`}
                             unpaidLabel="Not paid — not riding until paid"
