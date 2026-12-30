@@ -51,10 +51,16 @@ export function rollsThenSeeded(rolls, seed) {
   return () => (taken < rolls.length ? rolls[taken++] : rest());
 }
 
+/**
+ * The same loci with the same alleles. Both are copied first: under Jest a stored row's object is made in another realm
+ * than genes rolled here, and isDeepStrictEqual tells the two apart by that alone. A genotype is one flat map of words.
+ */
+const sameGenes = (stored, rolled) => isDeepStrictEqual({ ...stored }, { ...rolled });
+
 /** Where in `rolls` these genes were rolled, or -1. */
 function placeOfGenes(profile, rolls, genes) {
   return rolls.findIndex((_, start) =>
-    isDeepStrictEqual(generateGenotype(profile, rollsThenSeeded(rolls.slice(start), 1)), genes),
+    sameGenes(genes, generateGenotype(profile, rollsThenSeeded(rolls.slice(start), 1))),
   );
 }
 
@@ -66,6 +72,7 @@ function placeOfGenes(profile, rolls, genes) {
  */
 export async function madeWithNameRoll(profile, nameRoll, make) {
   const wanted = oneCopyRolls(profile);
+  let failure;
   for (let attempt = 1; attempt <= 5; attempt++) {
     const rng = seededRng(20281300 + attempt);
     const rolls = [];
@@ -74,13 +81,17 @@ export async function madeWithNameRoll(profile, nameRoll, make) {
       return rolls.at(-1);
     }, make);
     const start = placeOfGenes(profile, rolls, first.colorGenotype);
-    if (start >= 0) {
-      const chosen = [...rolls.slice(0, start), ...wanted.rolls, nameRoll];
-      const horse = await onRolls(rollsThenSeeded(chosen, attempt), make);
-      if (isDeepStrictEqual(horse.colorGenotype, wanted.genes)) {
-        return horse;
-      }
+    if (start < 0) {
+      failure = 'the genes of a horse were not found among the rolls it took from Math.random';
+      continue;
     }
+    const chosen = [...rolls.slice(0, start), ...wanted.rolls, nameRoll];
+    const horse = await onRolls(rollsThenSeeded(chosen, attempt), make);
+    if (sameGenes(horse.colorGenotype, wanted.genes)) {
+      return horse;
+    }
+    failure =
+      'a second horse on the same rolls up to its genes, then on the wanted ones, got other genes';
   }
-  throw new Error('The path did not roll its genes from Math.random.');
+  throw new Error(`The path could not be given chosen genes: ${failure}.`);
 }

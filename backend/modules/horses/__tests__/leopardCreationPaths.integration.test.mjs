@@ -190,6 +190,9 @@ describe('every way can give the two new names (Equoria-2kyao, Q-DESK-1284 A)', 
     'the Horse Trader': {
       profile: () => breedGeneticProfile,
       make: async () => {
+        // The Trader names its horse on a roll too and draws again for a name that is taken, which takes one roll more
+        // before the genes. A horse bought on the same rolls as another would meet that, so the earlier ones go first.
+        await prisma.horse.deleteMany({ where: { userId: owner.id, name: { startsWith: 'Appaloosa #' } } });
         const res = await post(owner, '/api/v1/marketplace/store/buy', { breedId, sex: 'Mare' });
         expect(res.status).toBe(201);
         return { player: owner, horse: await stored(res.body.data.horse.id) };

@@ -7,7 +7,7 @@
  *
  * Real seed functions on the real test database. The horses are this file's own and are removed again.
  */
-import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { describe, it, expect, beforeAll, afterEach, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { calculatePhenotype } from '../modules/horses/services/phenotypeCalculationService.mjs';
@@ -60,10 +60,16 @@ beforeAll(async () => {
   owner = await createLeopardOwner(`seed${tag}`, { email: `perftest-${tag}@test.invalid` });
 }, 60000);
 
-afterAll(async () => {
+// Every check starts with no horse of the owner's and no seeded account, also after a check that failed half way.
+afterEach(async () => {
   await removeTestUser();
   if (owner) {
     await prisma.horse.deleteMany({ where: { userId: owner.id } });
+  }
+}, 60000);
+
+afterAll(async () => {
+  if (owner) {
     await prisma.user.delete({ where: { id: owner.id } });
   }
 }, 60000);
@@ -75,7 +81,6 @@ describe('a seeded horse has genes and a coat', () => {
     const stored = await horsesOf(owner.id);
     expect(stored.map(({ id }) => id)).toEqual(made.map(({ id }) => id));
     stored.forEach(expectWholeCoat);
-    await prisma.horse.deleteMany({ where: { userId: owner.id } });
   }, 60000);
 
   it('seedDevData', async () => {
@@ -95,7 +100,6 @@ describe('a seeded horse has genes and a coat', () => {
     // A horse that is there already keeps everything it has.
     await devData.seedHorses([owner], breeds, horses);
     expect(await horsesOf(owner.id)).toEqual(stored);
-    await prisma.horse.deleteMany({ where: { userId: owner.id } });
   }, 60000);
 
   it.each(['Near Leopard', 'Peacock Leopard'])(
@@ -112,7 +116,6 @@ describe('a seeded horse has genes and a coat', () => {
       });
       expect(horse.phenotype.colorName).toBe(name);
       expectWholeCoat(horse);
-      await prisma.horse.deleteMany({ where: { userId: owner.id } });
     },
     60000,
   );
@@ -122,7 +125,6 @@ describe('a seeded horse has genes and a coat', () => {
     const stored = await horsesOf(owner.id);
     expect(stored).toHaveLength(20);
     stored.forEach(expectWholeCoat);
-    await prisma.horse.deleteMany({ where: { userId: owner.id } });
   }, 60000);
 
   it('userSeed', async () => {
@@ -131,7 +133,6 @@ describe('a seeded horse has genes and a coat', () => {
     const stored = await horsesOf(id);
     expect(stored.map(({ name }) => name).sort()).toEqual(['Lightning', 'Thunder', 'Young Star']);
     stored.forEach(expectWholeCoat);
-    await removeTestUser();
   }, 60000);
 
   it('createTestData', async () => {
@@ -139,6 +140,5 @@ describe('a seeded horse has genes and a coat', () => {
     const stored = await horsesOf(user.id);
     expect(stored.map(({ name }) => name)).toEqual(['Test Foal', 'Test Young Horse', 'Test Adult Horse']);
     stored.forEach(expectWholeCoat);
-    await removeTestUser();
   }, 60000);
 });

@@ -5,8 +5,9 @@
  * spotting is inherited with family likeness.
  *   - What a horse got from its parents, or a store horse from its breed, decides which names
  *     it can have: one copy of the leopard gene (LP) gives dark spots in the white (Blanket,
- *     Leopard, Near Leopard, Peacock Leopard), two copies give white with few or no spots (Snowcap, Fewspot Leopard). The
- *     scattered names are open to both. PATN1 makes much white likely; it never decides a name.
+ *     Leopard, Near Leopard, Peacock Leopard), two copies give white with few or no spots
+ *     (Snowcap, Fewspot Leopard). The scattered names are open to both. PATN1 makes much white
+ *     likely; it never decides a name.
  *   - Inside those limits a foal leans toward its family's amount of white, by a little only.
  *   - The name is drawn once, when the horse is made, and stored. Nothing here renames a horse,
  *     and keepsStoredCoat() tells the maintenance scripts which coats they may not work out again.

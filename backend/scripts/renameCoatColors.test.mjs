@@ -14,7 +14,7 @@ import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import app from '../app.mjs';
 import prisma from '../../packages/database/prismaClient.mjs';
-import { renamedPhenotype, renameStoredCoatColors } from './rename-coat-colors.mjs';
+import { previousCoatColorNames, renamedPhenotype, renameStoredCoatColors } from './rename-coat-colors.mjs';
 import {
   calculateBreedPhenotype,
   calculatePhenotype,
@@ -197,11 +197,9 @@ describe('renameStoredCoatColors on stored horses (Equoria-7woyj)', () => {
   });
 });
 
-const leopardNames = [
+const oldLeopardNames = [
   'Blanket',
   'Leopard',
-  'Near Leopard',
-  'Peacock Leopard',
   'Snowcap',
   'Fewspot Leopard',
   'Varnish Roan',
@@ -212,6 +210,10 @@ const leopardNames = [
   'Moderate Frost Roan Varnish',
   'Heavy Frost Roan Varnish',
 ];
+// Equoria-2kyao, owner ruling Q-DESK-1284 A: the two names that came later. Its build card keeps them off the script's
+// list of old names, so the script never touches the name or shade of a horse of theirs.
+const newLeopardNames = ['Near Leopard', 'Peacock Leopard'];
+const leopardNames = [...oldLeopardNames, ...newLeopardNames];
 
 describe('a stored leopard pattern name (Q-DESK-1252, Equoria-2shnm)', () => {
   const geneSets = [
@@ -222,13 +224,21 @@ describe('a stored leopard pattern name (Q-DESK-1252, Equoria-2shnm)', () => {
     {},
   ].map(genes);
 
-  it.each(leopardNames)('%s is kept with any genes or none, and so is its shade', colorName => {
+  it.each(oldLeopardNames)('%s is kept with any genes or none, and so is its shade', colorName => {
     for (const genotype of [...geneSets, {}, null]) {
       const stored = { colorName, shade: 'dark', isGrey: false, isAppaloosa: true };
       expect(renamedPhenotype(stored, genotype)).toBeNull();
       // The spelling of an older horse is still mended.
       const older = { colorName, shade: 'cool gray', isGray: false };
       expect(renamedPhenotype(older, genotype)).toEqual({ colorName, shade: 'cool grey', isGrey: false });
+    }
+  });
+
+  it.each(newLeopardNames)('%s is no old name: it is kept with any genes or none, and so is its shade', colorName => {
+    expect(previousCoatColorNames.has(colorName)).toBe(false);
+    for (const genotype of [...geneSets, {}, null]) {
+      const stored = { colorName, shade: 'dark', isGrey: false, isAppaloosa: true };
+      expect(renamedPhenotype(stored, genotype)).toBeNull();
     }
   });
 
