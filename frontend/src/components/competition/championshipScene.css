@@ -13,7 +13,10 @@
   width: 100%;
   max-width: none;
   height: 100dvh;
-  /* The shared dialog caps its height for large text (gameDialog.css); this one is the screen. */
+  /* For large text the shared dialog caps its height and stacks its parts in a column
+     (gameDialog.css). This one is the screen, and as a column part the stage would be held to
+     the screen's height, leaving no room under the button. */
+  display: block;
   max-height: none;
   padding: 0;
   overflow-y: auto;
