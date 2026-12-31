@@ -17,12 +17,7 @@
  * per-copy effects.
  */
 
-import {
-  dominantWhiteAlleles,
-  dominantWhiteName,
-  whiteEnhancerAllele,
-  whiteEnhancerCopies,
-} from './coatColorNaming.mjs';
+import { dominantWhiteName, mildWhiteCopies, whiteEnhancerCopies } from './coatColorNaming.mjs';
 
 /** Face markings from least to most white ('none' is never stepped). */
 export const faceMarkingLadder = Object.freeze(['snip', 'star', 'strip', 'blaze']);
@@ -31,13 +26,14 @@ export const faceMarkingLadder = Object.freeze(['snip', 'star', 'strip', 'blaze'
 export const legMarkingLadder = Object.freeze(['coronet', 'pastern', 'sock', 'stocking']);
 
 /**
- * Whether a colour genotype carries a white gene besides W20: tobiano, frame
- * overo, sabino1, any splash, or another dominant-white (W) allele.
+ * Whether a colour genotype carries a white-pattern gene: tobiano, frame overo,
+ * sabino1, any splash, or a strong dominant-white (W) allele. W20 and the mild W34
+ * and W35 are none: they count by their copies (whiteEnhancementLevel).
  *
  * @param {Object} colorGenotype
  * @returns {boolean}
  */
-function carriesOtherWhiteGene(colorGenotype) {
+export function carriesWhitePatternGene(colorGenotype) {
   const has = (locus, allele) =>
     typeof colorGenotype[locus] === 'string' && colorGenotype[locus].split('/').includes(allele);
   const splash = colorGenotype.SW_SplashWhite;
@@ -46,17 +42,16 @@ function carriesOtherWhiteGene(colorGenotype) {
     has('O_FrameOvero', 'O') ||
     has('SB1_Sabino1', 'SB1') ||
     (typeof splash === 'string' && splash !== 'n/n') ||
-    dominantWhiteAlleles(colorGenotype.W_DominantWhite).some(
-      allele => allele !== whiteEnhancerAllele,
-    )
+    dominantWhiteName(colorGenotype.W_DominantWhite) !== null
   );
 }
 
 /**
- * How many steps of extra white W20 gives a horse: 0 without W20, else one per
+ * How many steps of extra white a horse has. From W20: 0 without it, else one per
  * W20 copy plus one when another white gene is present (W20 adds to the other
  * white genes; Brooks et al. 2020, Anim Genet 51:707; Haase et al. 2013, PLoS
- * ONE 8:e75071: white-spotting loci act additively). 0..3.
+ * ONE 8:e75071: white-spotting loci act additively). Each mild copy (W34, W35) is one
+ * step as well (Q-DESK-1273 A), and is not also W20's "another white gene". 0..3.
  *
  * @param {Object|null} colorGenotype
  * @returns {number}
@@ -66,10 +61,8 @@ export function whiteEnhancementLevel(colorGenotype) {
     return 0;
   }
   const w20 = whiteEnhancerCopies(colorGenotype.W_DominantWhite);
-  if (w20 === 0) {
-    return 0;
-  }
-  return w20 + (carriesOtherWhiteGene(colorGenotype) ? 1 : 0);
+  const besideW20 = w20 > 0 && carriesWhitePatternGene(colorGenotype) ? 1 : 0;
+  return w20 + mildWhiteCopies(colorGenotype.W_DominantWhite) + besideW20;
 }
 
 /**

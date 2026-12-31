@@ -35,7 +35,8 @@ const bornSplashPairs = new Set(['SW1/SW3', 'SW1/SW5', 'SW1/SW6', 'SW1/SW7']);
  *
  * W1, W8 and W21 came into the game after the ruling (Equoria-5faem). They count as
  * strong here because no horse with two of them is on record and the hidden genetics
- * already refused such a pair, not because each one makes a mostly white horse.
+ * already refused such a pair, not because each one makes a mostly white horse. W34 and
+ * W35 are mild by Q-DESK-1231 A (Equoria-lvdh1).
  */
 export const strongWhites = Object.freeze([
   'W1',
@@ -48,7 +49,7 @@ export const strongWhites = Object.freeze([
   'W21',
   'W22',
 ]);
-export const mildWhites = Object.freeze(['W20', 'TO', 'SB1']);
+export const mildWhites = Object.freeze(['W20', 'TO', 'SB1', 'W34', 'W35']);
 
 /** Every pair of two different alleles of the list, each pair once. */
 function pairsOfTwo(alleles) {

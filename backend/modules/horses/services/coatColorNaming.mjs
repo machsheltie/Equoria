@@ -436,7 +436,6 @@ export const spottedDominantWhiteAlleles = Object.freeze([
   'W22',
   'W31',
   'W32',
-  'W35',
 ]);
 
 /**
@@ -450,6 +449,9 @@ export const spottedDominantWhiteAlleles = Object.freeze([
  * adds W20's white to the markings.
  */
 export const whiteEnhancerAllele = 'W20';
+
+/** Mild white genes that also keep the horse's own color (Q-DESK-1231 A; mildWhite.mjs has their white). */
+export const mildWhiteAlleles = Object.freeze(['W34', 'W35']);
 
 /**
  * Every dominant-white (KIT W) allele the pair carries, W20 included.
@@ -471,11 +473,16 @@ export function whiteEnhancerCopies(wPair) {
   return copies(wPair ?? 'w/w', whiteEnhancerAllele);
 }
 
+/** How many mild white copies (W34, W35) the pair carries (0, 1 or 2). */
+export function mildWhiteCopies(wPair) {
+  return dominantWhiteAlleles(wPair).filter(allele => mildWhiteAlleles.includes(allele)).length;
+}
+
 /**
- * The dominant-white name, or null when the horse carries none. W20 is left
- * out (it only adds white): W20/w and W20/W20 keep their own color, and W20
- * with another W allele is named by that allele. Two other dominant white
- * alleles (W5/W10, W32/W35...) are compound dominant white; one copy of a
+ * The dominant-white name, or null when the horse carries none. W20, W34 and W35 are
+ * left out (they only add white): alone or together they keep the horse's own color, and
+ * beside another W allele that allele names the horse. Two other dominant white
+ * alleles (W5/W10, W31/W32...) are compound dominant white; one copy of a
  * spotting allele is dominant white sabino; any other one copy is dominant white.
  * Each of the owner's two long entries offers two names; the first is shown.
  *
@@ -483,7 +490,9 @@ export function whiteEnhancerCopies(wPair) {
  * @returns {string|null}
  */
 export function dominantWhiteName(wPair) {
-  const whites = dominantWhiteAlleles(wPair).filter(allele => allele !== whiteEnhancerAllele);
+  const whites = dominantWhiteAlleles(wPair).filter(
+    allele => allele !== whiteEnhancerAllele && !mildWhiteAlleles.includes(allele),
+  );
   if (whites.length === 0) {
     return null;
   }

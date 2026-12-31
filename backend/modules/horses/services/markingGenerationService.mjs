@@ -30,17 +30,14 @@
  * recorded (q409: no invented masks; the art is the owner's overlays). Two W20
  * copies also give a sabino-like body white (owner Q-DESK-534 A, 2026-12-08:
  * W20 keeps the horse's own color and only adds white, a sabino-like look),
- * recorded as advancedMarkings.bodyWhitePresent and shown on the horse page
- * with the other markings, so a W20/W20 horse always shows white even when its
- * face and legs are bare. It is read from the horse's own genes
- * (markingWhiteEnhancer.hasW20BodyWhite), never inherited from a parent's
- * markings, and needs no roll. Every new horse has the key (false without two
- * W20 copies), so the stored keys never tell a player the genotype (q72, q164).
- * See whiteEnhancementLevel. A horse without W20 rolls exactly as before, draw
- * for draw.
+ * recorded as advancedMarkings.bodyWhitePresent (markingWhiteEnhancer.mjs says
+ * more). Every new horse has the key, so it never tells a player the genotype.
+ * W34 and W35 are decided last, in mildWhite.mjs (Equoria-lvdh1). A horse without
+ * any of them rolls exactly as before, draw for draw.
  */
 
 import { leopardGenes } from './leopardPattern.mjs';
+import { keepClearWhite, withMildWhite } from './mildWhite.mjs';
 import { withSparseManeTail } from './sparseManeTail.mjs';
 import {
   generateBooleanModifiers,
@@ -185,7 +182,7 @@ export function limitFaceToSex(markings, profile, sex) {
   }
   return faceWeightsFor(bias, sex)[markings.faceMarking] > 0
     ? markings
-    : { ...markings, faceMarking: 'none' };
+    : keepClearWhite({ ...markings, faceMarking: 'none' }); // Equoria-lvdh1: a lost blaze
 }
 
 /**
@@ -329,6 +326,18 @@ export function generateAdvancedMarkings(advancedMarkingsBias, rng, hasAppaloosa
 // Full marking generation
 // ---------------------------------------------------------------------------
 
+/** withMildWhite, with the marks the breed gives a chance for a horse that needs one more. */
+function decideMildWhite(markings, horse, bias, sex) {
+  const chance = bias?.legsGeneralProbability ?? legMarkingDefaults.legsGeneralProbability;
+  const legTable = bias?.legSpecificProbabilities ?? legMarkingDefaults.legSpecificProbabilities;
+  const breedLimits = {
+    faceTable: faceWeightsFor(bias, sex),
+    legTable: chance > 0 && maxMarkedLegs(bias, sex) > 0 ? legTable : {},
+    pickWord: sampleWeightedFromMap,
+  };
+  return withMildWhite(markings, { ...horse, breedLimits });
+}
+
 /**
  * Generate a complete set of markings for a horse.
  *
@@ -365,7 +374,8 @@ export function generateMarkings(
     },
     modifiers: generateBooleanModifiers(modifierPrevalence, colorName, rng),
   };
-  return withSparseManeTail(markings, breedName, rng, parents); // Equoria-41k97: drawn last
+  const finished = withSparseManeTail(markings, breedName, rng, parents); // Equoria-41k97: drawn last
+  return decideMildWhite(finished, { colorGenotype, colorName, rng }, markingBias, founderSex);
 }
 
 // ---------------------------------------------------------------------------
@@ -581,10 +591,11 @@ export function inheritMarkings(
   };
 
   // Equoria-enm04 (Q-DESK-1315 A): one roll, drawn last; the parents' looks set its chance
-  return withSparseManeTail(
+  const finished = withSparseManeTail(
     { faceMarking, legMarkings: limitedLegMarkings, advancedMarkings, modifiers },
     breedName,
     rng,
     [sireMarkings, damMarkings],
   );
+  return decideMildWhite(finished, { colorGenotype, colorName, rng }, markingBias);
 }
