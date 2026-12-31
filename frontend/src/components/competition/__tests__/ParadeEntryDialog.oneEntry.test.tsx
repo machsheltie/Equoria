@@ -157,7 +157,7 @@ describe('ParadeEntryDialog sends one entry at a time per Parade (Equoria-4ixyu.
     await waitFor(() => expect(otherButton).toBeEnabled());
     await pressAtOnce(otherButton);
     await waitFor(() => expect(posts()).toBe(2));
-    expect(bodies[1]).toMatchObject({ competitionId: 32 });
+    expect(bodies[1]).toMatchObject({ showId: 32 });
     other.unmount();
 
     render(tree(qc));
