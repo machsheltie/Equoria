@@ -69,14 +69,14 @@ export function premiumOffice(prefix) {
     send(who, 'post', `${officeBase}/${userId}/${action}`, { body, ...extra });
   const look = (userId, who = accounts.owner) => send(who, 'get', `${officeBase}/${userId}`);
 
-  /** What the page would send back: the run's level and dates exactly as the office answered them. */
+  /** What the page would send back: the run and its newest change exactly as the office answered them. */
   async function seenOf(userId, who) {
     const { membership } = (await look(userId, who)).body.data;
     if (membership === null) {
       return null;
     }
-    const { level, startsAt, endsAt } = membership;
-    return { level, startsAt, endsAt };
+    const { level, startsAt, endsAt, lastChangeId } = membership;
+    return { level, startsAt, endsAt, lastChangeId };
   }
 
   /** A new player (or `role`) holding the run `run`. */
