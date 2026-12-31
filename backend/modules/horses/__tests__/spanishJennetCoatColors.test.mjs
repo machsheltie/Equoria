@@ -65,6 +65,13 @@
  * with one copy is never a Snowcap or a Fewspot Leopard. The shares are worked out from the breed's gene shares and the
  * approved pattern shares, not from a run; the share of all leopard horses together is unchanged. This replaces any
  * line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays; every name of two Creams is rolled in the forced
+ * stream, where one Cream is on a quarter and two are on a quarter.
+ * The coverage table above was measured before this; the suite itself checks every tolerance against 4 sampling deviations.
+ * This replaces any line above that says otherwise.
  */
 import { describeAllowedCoats, describeBreedCoats, sealLoci } from './coatStreamSuite.mjs';
 import { expected } from './spanishJennetCoatShares.mjs';
@@ -83,7 +90,7 @@ describeBreedCoats({
         E_Extension: { 'e/e': 0.25, 'E/e': 0.75 },
         A_Agouti: { 'a/a': 0.25, 'A/a': 0.25, 'At/a': 0.25, 'A+/a': 0.25 },
         LP_LeopardComplex: { 'lp/lp': 1 },
-        Cr_Cream: { 'n/n': 0.5, 'n/Cr': 0.5 },
+        Cr_Cream: { 'n/n': 0.5, 'n/Cr': 0.25, 'Cr/Cr': 0.25 },
         D_Dun: { 'nd2/nd2': 0.5, 'D/nd2': 0.5 },
       },
     },
