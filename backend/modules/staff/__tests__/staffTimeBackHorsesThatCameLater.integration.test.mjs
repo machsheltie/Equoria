@@ -25,7 +25,7 @@ import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { getHorseAgeYears } from '../../../utils/horseAge.mjs';
 import { checkFreshCode, requestFreshCode } from '../services/staffFreshCodeService.mjs';
-import { parseWindow, undoTimeBack } from '../services/timeBackService.mjs';
+import { parseWindow, previewTimeBack, undoTimeBack } from '../services/timeBackService.mjs';
 import {
   checkIn,
   createUserFactory,
@@ -102,6 +102,14 @@ async function preview(body = firstWindow) {
     declined: fields['BreedingRecord.declined'],
     unretired: horsesUnretired,
   };
+}
+
+/** The preview's horses back below 21, and how many of them did not turn 21 during the outage. */
+async function againCounts(body) {
+  const res = await get(`${staffApi}/time-back/preview?${new URLSearchParams(body)}`, owner, device);
+  expect(res.status).toBe(200);
+  const { horsesUnretired, horsesUnretiredOtherwise } = res.body.data;
+  return { all: horsesUnretired, otherwise: horsesUnretiredOtherwise };
 }
 
 const counts = summary => ({
@@ -587,6 +595,60 @@ describe('a time-back and the horses that came after the outage (Q-DESK-1198)', 
     expect(await reload(mare.id)).toMatchObject({ dateOfBirth: dayKey(147), age: 21 });
     expect(counts(second.summary)).toEqual(added(previewed, { born: -1, listings: 0, declined: 0, unretired: -1 }));
     await undo(second.id);
+    await undo(first.id);
+  }, 120_000);
+
+  it('counts apart the horses back below 21 that did not turn 21 during the outage', async () => {
+    const before = await againCounts(firstWindow);
+    // Born `born` days ago: it turned 21 `born - 147` days ago. The outage ended 2 days ago.
+    const mare = born => horse('Mare', dayKey(born), { createdAt: longAgo });
+    const inside = await mare(150);
+    const endDay = await mare(149);
+    await mare(148); // the day after the end
+    await mare(147); // today
+    await setAge(await mare(70), 147);
+
+    const after = await againCounts(firstWindow);
+
+    expect(after).toEqual({ all: before.all + 5, otherwise: before.otherwise + 3 });
+    const applied = await applyWindow(firstWindow);
+    expect(applied.summary.horsesUnretired).toBe(after.all);
+    expect(await reloadAll({ inside, endDay })).toMatchObject({ inside: { age: 20 }, endDay: { age: 20 } });
+    await undo(applied.id);
+  }, 120_000);
+
+  it('counts a birthday on the day after the start, not one on the start day, as turned during', async () => {
+    // A past moment to read from, 23:30 Eastern on the outage's last day. 2 May 01:00 to
+    // 12 May 23:00 is 11 game days, so a horse that turned 21 just inside goes back below 21.
+    const window = { start: '2026-05-02T01:00', end: '2026-05-12T23:00' };
+    const readAt = new Date('2026-05-13T03:30:00.000Z');
+    const read = async () => {
+      const { horsesUnretired, horsesUnretiredOtherwise } = await previewTimeBack(window, readAt);
+      return { all: horsesUnretired, otherwise: horsesUnretiredOtherwise };
+    };
+    const before = await read();
+    expect(before.otherwise).toEqual(expect.any(Number));
+    await horse('Mare', '2025-12-06', { createdAt: longAgo }); // 21 on the start day: left alone
+    await horse('Mare', '2025-12-07', { createdAt: longAgo }); // the day after
+    await horse('Mare', '2025-12-16', { createdAt: longAgo }); // the end day
+
+    expect(await read()).toEqual({ all: before.all + 2, otherwise: before.otherwise });
+  }, 120_000);
+
+  it('counts a horse born during the older outage apart: it turned 21 long after it', async () => {
+    const older = { start: `${dayKey(160)}T03:00`, end: `${dayKey(150)}T03:00` };
+    const newer = { start: `${dayKey(30)}T03:00`, end: `${dayKey(23)}T03:00` };
+    const mare = await horse('Mare', dayKey(155), { createdAt: new Date(`${dayKey(155)}T17:00:00.000Z`) });
+    const first = await applyWindow(newer);
+
+    // Her own share: the count with her in it, less the count once she is young.
+    const withHer = await againCounts(older);
+    await prisma.horse.update({ where: { id: mare.id }, data: { dateOfBirth: new Date(dayKey(70)) } });
+    const without = await againCounts(older);
+    expect({ all: withHer.all - without.all, otherwise: withHer.otherwise - without.otherwise }).toEqual({
+      all: 1,
+      otherwise: 1,
+    });
     await undo(first.id);
   }, 120_000);
 
