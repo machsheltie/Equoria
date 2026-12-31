@@ -1,0 +1,49 @@
+name: 'dcpyc.12 review 6: is a meant tap lost in WebKit (throwaway, never merge)'
+on:
+  push:
+    branches: ['probe/dcpyc12-review6']
+permissions:
+  contents: read
+env:
+  DATABASE_URL: 'postgresql://test:test@localhost:5432/equoria_test'
+  NODE_ENV: 'test'
+jobs:
+  taps:
+    name: taps ${{ matrix.n }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: equoria_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+      - run: npm ci && (cd frontend && npm ci)
+      - name: db migrate
+        run: cd packages/database && npm ci && npx prisma migrate deploy --schema=prisma
+      - run: npx playwright install --with-deps webkit
+      - name: trace the press guard (this copy only)
+        run: node scripts/dcpyc12-review6-trace.mjs && git diff --stat
+      - env:
+          NODE_ENV: development
+        run: npx playwright test --config probe.playwright.config.ts --project=webkit --max-failures=0 --repeat-each=8 -g "a double tap on a row trains nothing"
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: taps-${{ matrix.n }}
+          path: test-results
