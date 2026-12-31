@@ -77,6 +77,15 @@ function holdTrainerReads() {
       // Long enough for the answer to reach the page, or to be dropped.
       await new Promise((resolve) => setTimeout(resolve, 80));
     },
+    /**
+     * Answers every read from `n` on. Where a trainer has been read before, each refresh a
+     * change makes begins one of its own, so their number is not fixed.
+     */
+    answerFrom: async (n: number, ...rows: unknown[]) => {
+      await waitFor(() => expect(held.length).toBeGreaterThanOrEqual(n));
+      held.slice(n - 1).forEach((answer) => answer(rows));
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    },
   };
 }
 
@@ -331,9 +340,9 @@ describe('the trainer is changed after the refusal (Equoria-6ylxn.3)', () => {
     show([actionBar, <StaffButtons key="staff" />]);
     await userEvent.click(screen.getByRole('button', { name: button }));
     await waitFor(() => expect(changed).toBe(1));
-    await reads.begun(3);
     await reads.answer(2, assignment('Bram Vale', 500));
-    await reads.answer(3, ...after);
+    expect(screen.getByTestId('action-train')).not.toHaveTextContent(shown);
+    await reads.answerFrom(3, ...after);
     expect(screen.getByTestId('action-train')).toHaveTextContent(shown);
   });
 });
