@@ -51,8 +51,9 @@
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
-import { generateGenotype } from '../services/genotypeGenerationService.mjs';
+import { generateGenotype, genericDefaults } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { shadeRollsFor } from './leopardShadeRolls.mjs';
 import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const file = new URL('../../../data/breeds/Kentucky Mountain Saddle.txt', import.meta.url);
@@ -204,8 +205,6 @@ const shadeCases = [
   ['Silver Sable Cream Champagne', 'E/e', 'At/At', 'n/Cr', 'Z/n', norm({ light: 0.333, standard: 0.333, dark: 0.333 })],
   ['Wild Amber Champagne', 'E/e', 'A+/A', 'n/n', 'n/n', { light: 30, standard: 40, dark: 30 }],
   ['Wild Amber Cream Champagne', 'E/e', 'A+/A', 'n/Cr', 'n/n', { light: 30, standard: 40, dark: 30 }],
-  ['Ivory Champagne', 'E/e', 'a/a', 'Cr/Cr', 'n/n', norm({ light: 0.333, standard: 0.333, dark: 0.333 })],
-  ['Silver Ivory Champagne', 'E/e', 'a/a', 'Cr/Cr', 'Z/n', norm({ light: 0.333, standard: 0.333, dark: 0.333 })],
 ];
 // Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
 const twoCreamNames = [
@@ -419,5 +418,32 @@ describe('Kentucky Mountain Saddle coat colors (Equoria-c18kq)', () => {
     within(percentOf(twoCreamNames), 0.153, 0.016);
     within(forcedPercent('Ivory Champagne'), 0.1369, 0.0125);
     within(forcedPercent('Silver Ivory Champagne'), 0.0161, 0.0045);
+  });
+
+  // 4,200 evenly spaced rolls are exact to 0.024 points, so these two add no long stream.
+  it.each([
+    ['Ivory Champagne', 'n/n'],
+    ['Silver Ivory Champagne', 'Z/n'],
+  ])('%s rolls each of its three shades on a third of its horses', (name, silver) => {
+    const steps = 4200;
+    const genotype = {
+      ...genericDefaults,
+      E_Extension: 'E/e',
+      A_Agouti: 'a/a',
+      Cr_Cream: 'Cr/Cr',
+      Z_Silver: silver,
+      Ch_Champagne: 'Ch/n',
+    };
+    const rollsAt = shadeRollsFor(name, genotype, profile);
+    const counts = { light: 0, standard: 0, dark: 0 };
+    for (let i = 0; i < steps; i++) {
+      const phenotype = namedBreedPhenotype(genotype, profile, rollsAt((i + 0.5) / steps));
+      expect(phenotype.colorName).toBe(name);
+      counts[phenotype.shade] = (counts[phenotype.shade] ?? 0) + 1;
+    }
+    expect(Object.keys(counts)).toEqual(['light', 'standard', 'dark']);
+    for (const count of Object.values(counts)) {
+      within((count / steps) * 100, 100 / 3, 0.15);
+    }
   });
 });
