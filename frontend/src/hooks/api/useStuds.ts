@@ -10,7 +10,7 @@
  * failure in place (FRONTEND_ASYNC_STATE_DOCTRINE §3).
  */
 
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import {
   useMutation,
   useQuery,
@@ -145,6 +145,8 @@ export interface BreedToStallionVars {
   doneLine: string;
 }
 
+const dayMs = 24 * 60 * 60 * 1000;
+
 /** The one click: her own pair, a Public Stud booking, or a Private Stud request. */
 export function useBreedToStallion() {
   const qc = useQueryClient();
@@ -159,8 +161,9 @@ export function useBreedToStallion() {
       noteBookingSent(qc, sireId);
     },
     onSuccess: () => refreshAfterBreeding(qc),
-    // Kept until it is told, however late the player is back (useBookingToTell).
-    gcTime: Infinity,
+    // Kept for a player who comes back late (useBookingToTell), but not until "due in 7 days"
+    // is plainly wrong.
+    gcTime: dayMs,
     // Not `refreshOnConflict`: like a completed breeding, a refused one must not put this
     // horse's own (404) read back to pending and flash the page to its skeleton
     // (Equoria-gt5pt).
@@ -172,16 +175,17 @@ export function useBreedToStallion() {
   });
 }
 
-function lastBooking(client: QueryClient, sireId: number) {
+type Booking = Mutation<unknown, ApiError, BreedToStallionVars>;
+
+/** The last booking of this stallion. A sign-out forgets it, also while it runs. */
+export function lastBooking(client: QueryClient, sireId: number) {
   const ofHim = client.getMutationCache().findAll({
     mutationKey: studKeys.breed(),
     predicate: ({ state }) =>
       (state.variables as BreedToStallionVars | undefined)?.sireId === sireId,
   });
   // The cache does not say what kind of change each one is; the key above does.
-  return ofHim[ofHim.length - 1] as unknown as
-    | Mutation<unknown, ApiError, BreedToStallionVars>
-    | undefined;
+  return ofHim[ofHim.length - 1] as unknown as Booking | undefined;
 }
 
 /**
@@ -198,25 +202,45 @@ export function useLastBooking(sireId: number) {
   return lastBooking(client, sireId);
 }
 
-/** The part that has drawn an answer. No other part says it again. */
-const drawnBy = new WeakMap<object, object>();
+/** Answers that a part of a page has taken, and whether it has drawn them. */
+const taken = new WeakMap<Booking, 'toDraw' | 'drawn'>();
 
 /**
- * The booking that this part of a page has to tell. An answer is told by one part only, the
- * first to draw it, which keeps it until `forget`.
+ * The booking that this part of a page has to tell. While it runs every part shows it. Its
+ * answer is told by one part only, the first to take it, and by nobody after that part has
+ * turned to another stallion, gone, or been told to `forget`.
+ *
+ * It is taken in an effect: React may draw a part and throw it away. Until then `isTaking`
+ * says that there is an answer and it is not yet known whose it is; that is never painted.
  */
 export function useBookingToTell(sireId: number) {
-  const [part] = useState(() => ({}));
   const last = useLastBooking(sireId);
-  const isAnswered = last !== undefined && last.state.status !== 'pending';
-  const booking = last && (!isAnswered || (drawnBy.get(last) ?? part) === part) ? last : undefined;
-  useEffect(() => {
-    if (booking && isAnswered) drawnBy.set(booking, part);
-  }, [booking, isAnswered, part]);
-  const forget = () => {
-    if (booking && isAnswered) drawnBy.set(booking, {});
+  const answered = last && last.state.status !== 'pending' ? last : undefined;
+  const [mine, setMine] = useState<{ answered: Booking; isToldHere: boolean }>();
+  useLayoutEffect(() => {
+    if (!answered) return;
+    const isToldHere = !taken.has(answered);
+    if (isToldHere) taken.set(answered, 'toDraw');
+    setMine({ answered, isToldHere });
+    return () => {
+      setMine(undefined);
+      // Taken by a part that was gone before it could draw it (React runs effects twice in
+      // development): it is still to be told.
+      if (isToldHere && taken.get(answered) === 'toDraw') taken.delete(answered);
+    };
+  }, [answered]);
+
+  const isTaking = answered !== undefined && mine?.answered !== answered;
+  const isToldHere = !isTaking && mine?.isToldHere === true;
+  useLayoutEffect(() => {
+    if (answered && isToldHere) taken.set(answered, 'drawn');
+  }, [answered, isToldHere]);
+
+  return {
+    booking: answered && !isToldHere ? undefined : last,
+    isTaking,
+    forget: () => setMine((was) => was && { ...was, isToldHere: false }),
   };
-  return { booking, forget };
 }
 
 /** Accept or reject a request (stallion owner), or withdraw one (mare owner). */

@@ -9,7 +9,7 @@ import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { isKnownGone, noteRefusal, noteRowGiven, useSaleNews } from '@/hooks/api/saleNews';
-import { isBuying } from '@/hooks/api/useLeftPurchase';
+import { isBuying, isToldByPage, wordsFor } from '@/hooks/api/useLeftPurchase';
 import { useBuyAtShownPrice, useReadHorseNow } from '@/hooks/api/useMarketplace';
 import { useMutationCacheNow } from '@/hooks/api/useMutatingNow';
 import { useLastBooking } from '@/hooks/api/useStuds';
@@ -56,6 +56,9 @@ function HorseInRing({
   const still = useStillRing();
   const client = useQueryClient();
   const [isBought, setIsBought] = useState(false);
+  // The listed price when Buy was pressed, until what came of it is told. A read can take Buy
+  // away before the answer comes, also because the horse is the player's by then.
+  const [askedAt, setAskedAt] = useState<number>();
   // After a refusal the horse is not what the catalog showed, but what is known since.
   const news = useSaleNews(listed.id);
   const { sale: saleRefusal, stud: studRefusal } = news?.refusals ?? {};
@@ -88,7 +91,10 @@ function HorseInRing({
   }, [saleRefusal, studRefusal, readNow, listed.id]);
   const isOwn = isBought || horse.isOwnHorse === true;
   const [wasOwn] = useState(isOwn);
-  const { rows, isHeld } = useOfferPlaces(!isOwn && sale !== null, stud !== null && !isBought);
+  const canBuy = !isOwn && sale !== null;
+  const { rows, isHeld } = useOfferPlaces(canBuy, stud !== null && !isBought);
+  // Its part stays for the answer, as his Breed part does for a booking.
+  const buyPrice = isBought ? undefined : canBuy ? sale.price : askedAt;
   const age =
     horse.age === null ? 'Age unknown' : `${horse.age} ${horse.age === 1 ? 'year' : 'years'}`;
 
@@ -110,8 +116,10 @@ function HorseInRing({
 
   // Where a button stood: one line for each that was refused and is gone.
   const wordsInstead: string[] = [];
-  if (saleRefusal && horse.isOwnHorse) wordsInstead.push(buyHorseRefusalCodes.alreadyYours);
-  else if (saleRefusal && !sale) wordsInstead.push(buyHorseRefusalCodes.notForSale);
+  if (saleRefusal && !isToldByPage(saleRefusal)) {
+    if (horse.isOwnHorse) wordsInstead.push(buyHorseRefusalCodes.alreadyYours);
+    else if (!sale) wordsInstead.push(buyHorseRefusalCodes.notForSale);
+  }
   const hasLeftStud = Boolean(studRefusal) && !stud;
   if (hasLeftStud) wordsInstead.push(`${horse.name} is no longer standing at stud.`);
 
@@ -151,10 +159,13 @@ function HorseInRing({
           </p>
         )}
         {isHeld('sale') && <HeldPlace of="ring-panel__button--gilt" />}
-        {!isOwn && sale && (
+        {buyPrice !== undefined && (
           <BuyButton
             horse={horse}
-            listedPrice={sale.price}
+            listedPrice={buyPrice}
+            isAnswerOnly={!canBuy}
+            isToldInstead={(error) => error === saleRefusal}
+            onAsked={setAskedAt}
             isReading={isReading}
             onBought={() => {
               setIsBought(true);
@@ -278,10 +289,24 @@ interface BuyButtonProps extends OneHorse {
   listedPrice: number;
   /** After a refusal the horse is read again; nothing is bought until it is known what it is. */
   isReading: boolean;
+  /** The horse cannot be bought here any more: only what became of a purchase is said. */
+  isAnswerOnly: boolean;
+  /** Once Buy is gone, whether the ring says why itself. */
+  isToldInstead: (_error: ApiError) => boolean;
+  /** The listed price when Buy is pressed; nothing once a refusal of it was told. */
+  onAsked: (_listedPrice: number | undefined) => void;
   onBought: () => void;
 }
 
-function BuyButton({ horse, listedPrice, isReading, onBought }: BuyButtonProps) {
+function BuyButton({
+  horse,
+  listedPrice,
+  isReading,
+  isAnswerOnly,
+  isToldInstead,
+  onAsked,
+  onBought,
+}: BuyButtonProps) {
   const wordsId = useId();
   const client = useQueryClient();
   const { user } = useAuth();
@@ -293,11 +318,26 @@ function BuyButton({ horse, listedPrice, isReading, onBought }: BuyButtonProps) 
   const press = useFreshPress(`${buy.price} ${horse.color}`);
 
   const error = buy.error as unknown as ApiError | null;
+  // Told beside the button, or by the ring where it stood: nothing more is awaited.
+  const told = error && (!isAnswerOnly || isToldInstead(error)) ? error : null;
+  useEffect(() => {
+    if (told) onAsked(undefined);
+  }, [told, onAsked]);
+
+  if (isAnswerOnly) {
+    if (!error || told) return null;
+    return (
+      <p className="ring-panel__trouble" role="alert">
+        {wordsFor(horse.name, error)}
+      </p>
+    );
+  }
 
   const label = `Buy for ${inEq(buy.price)}`;
   const handleBuy = (event: MouseEvent) => {
     // Asked of the cache, not the last render: a second press can come before the redraw.
     if (!press.isFresh(event) || cannotAfford || isReading || isBuying(client, horse.id)) return;
+    onAsked(listedPrice);
     buy.mutate({ horseId: horse.id, color: horse.color }, { onSuccess: onBought });
   };
 
