@@ -86,7 +86,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "A_Agouti": {"a/a": 0.05, "A/a": 0.3564, "A/A": 0.3168, "A/At": 0.16, "At/At": 0.02, "At/a": 0.09, "A+/A": 0.0032, "A+/a": 0.0036},
     "Cr_Cream": {
       "n/n": 0.92,
-      "n/Cr": 0.0783,
+      "n/Cr": 0.08,
       "Cr/Cr": 0.0017
     },
     "D_Dun": {
