@@ -486,3 +486,4 @@ describe('what the Owner sees', () => {
     refusedAs(await look('%00'), 404, 'playerNotFound');
   });
 });
+// Equoria-hoawb.3: throwaway run by name

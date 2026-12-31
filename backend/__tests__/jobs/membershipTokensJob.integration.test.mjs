@@ -53,3 +53,4 @@ describe('the nightly monthly-tokens job', () => {
     expect(await tokensOf(userId)).toEqual([4]);
   }, 60000);
 });
+// Equoria-hoawb.3: throwaway run by name
