@@ -114,6 +114,124 @@ describe('foundation and foal pigment blocks', () => {
   });
 });
 
+describe('an inherited pigment value is held at the limit the reader allows (Equoria-6f3re)', () => {
+  // The limit is written here as a plain number on purpose: 8 either way.
+  const founder = buildFoundationPigmentBlock({ rng: seededPigmentRandom(1, 'limitFounder') });
+  const parentAt = value => ({
+    ...founder,
+    breedingValues: Object.fromEntries(pigmentTraits.map(trait => [trait, value])),
+  });
+  const foalOf = (sire, dam, rng) => buildInheritedPigmentBlock({ sirePigment: sire, damPigment: dam, rng });
+  const drawsFor = parent => {
+    const rng = seededPigmentRandom(1, 'limitFoal');
+    let count = 0;
+    foalOf(parent, parent, () => {
+      count += 1;
+      return rng();
+    });
+    return count;
+  };
+  const digest = blocks => createHash('sha256').update(JSON.stringify(blocks)).digest('hex');
+
+  it.each([[8], [-8]])('every foal of two parents at %i on every axis can be read back', value => {
+    const parent = parentAt(value);
+    expect(readPigmentBlock(parent).state).toBe('current');
+    const refused = Array.from({ length: 30 }, (_, i) => i + 1).filter(
+      seed => readPigmentBlock(foalOf(parent, parent, seededPigmentRandom(seed, 'limitFoal'))).state !== 'current',
+    );
+    expect(refused).toEqual([]);
+  });
+
+  // Seed 1. The values typed below as 8 or -8 were drawn past the limit; the others are the plain sums.
+  it.each([
+    [
+      8,
+      {
+        pheomelaninDepth: 8,
+        pheomelaninHue: 7.6692,
+        eumelaninDepth: 8,
+        pigmentSaturation: 7.6565,
+        maneTailContrast: 7.725,
+        sunFadeLiability: 8,
+        rabicanoLiability: 7.756,
+      },
+    ],
+    [
+      -8,
+      {
+        pheomelaninDepth: -7.5666,
+        pheomelaninHue: -8,
+        eumelaninDepth: -7.9089,
+        pigmentSaturation: -8,
+        maneTailContrast: -8,
+        sunFadeLiability: -7.8794,
+        rabicanoLiability: -8,
+      },
+    ],
+  ])('from parents at %i only a value past the limit moves, and it moves to the limit', (value, expected) => {
+    const parent = parentAt(value);
+    expect(foalOf(parent, parent, seededPigmentRandom(1, 'limitFoal')).breedingValues).toEqual(expected);
+  });
+
+  it('a foal of a held foal and an ordinary mate can be read back', () => {
+    const parent = parentAt(8);
+    const held = foalOf(parent, parent, seededPigmentRandom(1, 'limitFoal'));
+    const foal = foalOf(held, founder, seededPigmentRandom(2, 'limitFoal'));
+    expect(foal.status).toBe('current');
+    expect(readPigmentBlock(foal).state).toBe('current');
+  });
+
+  it('a line bred for one trait for 40 generations never gives a foal that cannot be read', () => {
+    const rng = seededPigmentRandom(1, 'limitLine:pheomelaninDepth');
+    let herd = Array.from({ length: 12 }, () => buildFoundationPigmentBlock({ rng }));
+    let firstRefusedGeneration = null;
+    for (let generation = 1; generation <= 40 && firstRefusedGeneration === null; generation++) {
+      herd.sort((a, b) => b.breedingValues.pheomelaninDepth - a.breedingValues.pheomelaninDepth);
+      const [sireOne, sireTwo, damOne, damTwo] = herd;
+      herd = Array.from({ length: 12 }, (_, i) => foalOf(i % 2 ? sireOne : sireTwo, i % 4 < 2 ? damOne : damTwo, rng));
+      if (herd.some(foal => readPigmentBlock(foal).state !== 'current')) {
+        firstRefusedGeneration = generation;
+      }
+    }
+    expect(firstRefusedGeneration).toBeNull();
+    // The line did reach the limit, so the hold was used.
+    expect(Math.max(...herd.map(foal => foal.breedingValues.pheomelaninDepth))).toBe(8);
+  });
+
+  it('a founder drawn past the limit is held as well', () => {
+    const highest = buildFoundationPigmentBlock({
+      rabicanoPrevalence: 1,
+      pigmentPriorScores: Object.fromEntries(pigmentTraits.map(trait => [trait, { value: 1000 }])),
+      rng: () => 1 - 1e-12,
+    });
+    expect(readPigmentBlock(highest).state).toBe('current');
+    expect(highest.breedingValues).toEqual({
+      pheomelaninDepth: 8,
+      pheomelaninHue: 8,
+      eumelaninDepth: 8,
+      pigmentSaturation: 8,
+      maneTailContrast: 8,
+      sunFadeLiability: 6.5241,
+      rabicanoLiability: 6.6075,
+    });
+  });
+
+  it('the hold takes no random draw', () => {
+    expect(drawsFor(parentAt(0))).toBe(14);
+    expect(drawsFor(parentAt(8))).toBe(14);
+  });
+
+  // Both digests were recorded from the code before the hold.
+  it('200 founders and 200 foals inside the limit are exactly as they were', () => {
+    const founders = Array.from({ length: 200 }, (_, i) =>
+      buildFoundationPigmentBlock({ rng: seededPigmentRandom(i, 'limitFounder') }),
+    );
+    const foals = founders.map((sire, i) => foalOf(sire, founders[(i + 1) % 200], seededPigmentRandom(i, 'limitFoal')));
+    expect(digest(founders)).toBe('564bd2fb748a6745b2733d11b9f4a0da7214c8162e5a0cc26a5ef3d91a43bb4d');
+    expect(digest(foals)).toBe('54bbbf7280c44957cef7b92ae98b6ec5d4a68d5f2cf3ba3a71e6a0d4a3e3c37a');
+  });
+});
+
 describe('a new horse’s block fits the color it is given (Equoria-8xxnf.36)', () => {
   const named = (phenotype, seed, extra = {}) =>
     buildNamedPigmentBlock({ phenotype, rabicanoPrevalence: 0.05, rng: seededPigmentRandom(seed, 'named'), ...extra });

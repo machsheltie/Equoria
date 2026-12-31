@@ -11,6 +11,7 @@
  */
 
 import { describe, it, expect } from '@jest/globals';
+import { createHash } from 'node:crypto';
 import { choleskyLower } from '../services/appearancePigmentModel.mjs';
 import {
   awaitsParentHair,
@@ -200,6 +201,136 @@ describe('a foal inherits breeding values only (spec §6.1)', () => {
     expect(late).toEqual(
       buildInheritedHairBlock({ sireHair: sire, damHair: dam, rng: seededHairRandom(99, 'inherited') }),
     );
+  });
+});
+
+describe('an inherited hair value is held at the limit the reader allows (Equoria-6f3re)', () => {
+  // The limit is written here as a plain number on purpose: 8 either way.
+  const founder = buildFoundationHairBlock({ rng: seededHairRandom(1, 'limitFounder') });
+  const parentAt = value => ({
+    ...founder,
+    breedingValues: Object.fromEntries(hairTraits.map(trait => [trait, value])),
+  });
+  const foalOf = (sire, dam, rng) => buildInheritedHairBlock({ sireHair: sire, damHair: dam, rng });
+  const drawsFor = parent => {
+    const rng = seededHairRandom(1, 'limitFoal');
+    let count = 0;
+    foalOf(parent, parent, () => {
+      count += 1;
+      return rng();
+    });
+    return count;
+  };
+  const digest = blocks => createHash('sha256').update(JSON.stringify(blocks)).digest('hex');
+
+  it.each([[8], [-8]])('every foal of two parents at %i on every axis can be read back', value => {
+    const parent = parentAt(value);
+    expect(readHairBlock(parent).state).toBe('current');
+    const refused = Array.from({ length: 30 }, (_, i) => i + 1).filter(
+      seed => readHairBlock(foalOf(parent, parent, seededHairRandom(seed, 'limitFoal'))).state !== 'current',
+    );
+    expect(refused).toEqual([]);
+  });
+
+  // Seed 1. The values typed below as 8 or -8 were drawn past the limit; the others are the plain sums.
+  it.each([
+    [
+      8,
+      {
+        maneLength: 8,
+        tailLength: 7.6868,
+        maneDensity: 7.9378,
+        tailDensity: 8,
+        forelockDensity: 8,
+        feathering: 7.8201,
+        hairWave: 7.5428,
+        hairSheen: 7.856,
+        uprightManeLiability: 7.3223,
+        whorlPosition: 7.2365,
+        whorlCount: 7.7221,
+      },
+    ],
+    [
+      -8,
+      {
+        maneLength: -7.8882,
+        tailLength: -8,
+        maneDensity: -8,
+        tailDensity: -7.3822,
+        forelockDensity: -7.9206,
+        feathering: -8,
+        hairWave: -8,
+        hairSheen: -8,
+        uprightManeLiability: -8,
+        whorlPosition: -8,
+        whorlCount: -8,
+      },
+    ],
+  ])('from parents at %i only a value past the limit moves, and it moves to the limit', (value, expected) => {
+    const parent = parentAt(value);
+    expect(foalOf(parent, parent, seededHairRandom(1, 'limitFoal')).breedingValues).toEqual(expected);
+  });
+
+  it('a foal of a held foal and an ordinary mate can be read back', () => {
+    const parent = parentAt(8);
+    const held = foalOf(parent, parent, seededHairRandom(1, 'limitFoal'));
+    const foal = foalOf(held, founder, seededHairRandom(2, 'limitFoal'));
+    expect(foal.status).toBe('current');
+    expect(readHairBlock(foal).state).toBe('current');
+  });
+
+  it('a line bred for one trait for 40 generations never gives a foal that cannot be read', () => {
+    const rng = seededHairRandom(2, 'limitLine:maneLength');
+    let herd = Array.from({ length: 12 }, () => buildFoundationHairBlock({ rng }));
+    let firstRefusedGeneration = null;
+    for (let generation = 1; generation <= 40 && firstRefusedGeneration === null; generation++) {
+      herd.sort((a, b) => b.breedingValues.maneLength - a.breedingValues.maneLength);
+      const [sireOne, sireTwo, damOne, damTwo] = herd;
+      herd = Array.from({ length: 12 }, (_, i) => foalOf(i % 2 ? sireOne : sireTwo, i % 4 < 2 ? damOne : damTwo, rng));
+      if (herd.some(foal => readHairBlock(foal).state !== 'current')) {
+        firstRefusedGeneration = generation;
+      }
+    }
+    expect(firstRefusedGeneration).toBeNull();
+    // The line did reach the limit, so the hold was used.
+    expect(Math.max(...herd.map(foal => foal.breedingValues.maneLength))).toBe(8);
+  });
+
+  it('a founder drawn past the limit is held as well', () => {
+    const highest = buildFoundationHairBlock({
+      hairPriorScores: Object.fromEntries(hairTraits.map(trait => [trait, sourced(1000)])),
+      rng: () => 1 - 1e-12,
+    });
+    expect(readHairBlock(highest).state).toBe('current');
+    expect(highest.breedingValues).toEqual({
+      maneLength: 8,
+      tailLength: 8,
+      maneDensity: 8,
+      tailDensity: 8,
+      forelockDensity: 8,
+      feathering: 8,
+      hairWave: 7.5333,
+      hairSheen: 7.5333,
+      uprightManeLiability: 7.5353,
+      whorlPosition: 8,
+      whorlCount: 8,
+    });
+  });
+
+  // The foal of parents at 8 has two more whorls, at four draws each; so it had before the hold.
+  it('the hold takes no random draw', () => {
+    expect(drawsFor(parentAt(0))).toBe(26);
+    expect(drawsFor(parentAt(8))).toBe(34);
+  });
+
+  // Both digests were recorded from the code before the hold.
+  it('200 founders and 200 foals inside the limit are exactly as they were', () => {
+    const founders = Array.from({ length: 200 }, (_, i) =>
+      buildFoundationHairBlock({ rng: seededHairRandom(i, 'limitFounder') }),
+    );
+    const foals = founders.map((sire, i) => foalOf(sire, founders[(i + 1) % 200], seededHairRandom(i, 'limitFoal')));
+    expect(digest(founders)).toBe('df8b74a32e03a19b5a7424ba567ece50947035e2767ca3d6879e56ac7ccac75f');
+    expect(digest(foals)).toBe('ab151012b3dff86fa3e758ab234639ab340dc8491461709265182952e20abd76');
   });
 });
 

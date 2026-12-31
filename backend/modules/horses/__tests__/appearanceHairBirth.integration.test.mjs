@@ -144,4 +144,36 @@ describe('hair is set once at birth (Equoria-8xxnf.16)', () => {
     );
     expect([await hairOf(sire.id), await hairOf(dam.id)]).toEqual(before);
   });
+
+  // Equoria-6f3re: parents bred to the limit of a saved value (8). The foal is saved through the
+  // real insert, and both its hidden blocks must read back; so must those of its own foal.
+  it('a foal of parents at the limit is saved with hair and pigment that can be read, and so is its foal', async () => {
+    const tendenciesOf = async id =>
+      (await prisma.horse.findUnique({ where: { id }, select: { appearanceTendencies: true } })).appearanceTendencies;
+    const blockStatesOf = async id => {
+      const { record } = readAppearanceTendencyRecord(await tendenciesOf(id));
+      return { hair: record.hair?.status, pigment: record.pigment?.status };
+    };
+    const limitSire = await newHorse({ name: `LimitSire${tag}`, sex: 'Stallion' }, half);
+    const limitDam = await newHorse({ name: `LimitDam${tag}`, sex: 'Mare' }, half);
+    const mate = await newHorse({ name: `LimitMate${tag}`, sex: 'Mare' }, half);
+    for (const { id } of [limitSire, limitDam]) {
+      const appearanceTendencies = await tendenciesOf(id);
+      for (const block of [appearanceTendencies.hair, appearanceTendencies.pigment]) {
+        block.breedingValues = Object.fromEntries(Object.keys(block.breedingValues).map(trait => [trait, 8]));
+      }
+      await prisma.horse.update({ where: { id }, data: { appearanceTendencies } });
+      expect(await blockStatesOf(id)).toEqual({ hair: 'current', pigment: 'current' });
+    }
+    const foal = await newHorse(
+      { name: `LimitFoal${tag}`, sex: 'Stallion', sireId: limitSire.id, damId: limitDam.id },
+      seededHairRandom(4, 'testLimitFoal'),
+    );
+    expect(await blockStatesOf(foal.id)).toEqual({ hair: 'current', pigment: 'current' });
+    const grandfoal = await newHorse(
+      { name: `LimitGrandfoal${tag}`, sex: 'Filly', sireId: foal.id, damId: mate.id },
+      seededHairRandom(5, 'testLimitFoal'),
+    );
+    expect(await blockStatesOf(grandfoal.id)).toEqual({ hair: 'current', pigment: 'current' });
+  });
 });
