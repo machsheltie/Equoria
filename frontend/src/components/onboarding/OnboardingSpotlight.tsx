@@ -198,10 +198,12 @@ const OnboardingSpotlight: React.FC = () => {
       setWindowSize({ w: window.innerWidth, h: window.innerHeight });
     };
 
-    window.addEventListener('scroll', refresh, { passive: true });
+    // The scroll of a box inside the page does not rise to the window: hear it on the way down.
+    const scrolls = { passive: true, capture: true };
+    window.addEventListener('scroll', refresh, scrolls);
     window.addEventListener('resize', refresh, { passive: true });
     return () => {
-      window.removeEventListener('scroll', refresh);
+      window.removeEventListener('scroll', refresh, scrolls);
       window.removeEventListener('resize', refresh);
     };
   }, [isActive, activeStep]);
