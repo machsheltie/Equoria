@@ -222,7 +222,7 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
   const queryClient = useQueryClient();
   const breed = useBreedToStallion();
   // Not `breed`: the answer can come after this part was taken away and put back.
-  const { booking, isTaking, forget } = useBookingToTell(stallion.id);
+  const { booking, isTakingYes, forget } = useBookingToTell(stallion.id);
   const button = useRef<HTMLButtonElement>(null);
   const select = useRef<HTMLSelectElement>(null);
   const result = useRef<HTMLAnchorElement>(null);
@@ -245,14 +245,15 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
   // The list is shut while the answer is awaited, and gone when it is yes: the keyboard's
   // place goes with it in most browsers. It comes back to the list, or to the mare in foal.
   useEffect(() => {
-    if (isPending || isTaking || !givesFocusBack.current) return;
+    // A yes takes the list away in the next draw; after a refusal it stays and is ready now.
+    if (isPending || isTakingYes || !givesFocusBack.current) return;
     givesFocusBack.current = false;
     const list = select.current;
     const held = document.activeElement;
     if (held && held !== document.body && held !== list) return;
     if (list) focusAfresh(list);
     else (result.current ?? button.current)?.focus();
-  }, [isPending, isTaking]);
+  }, [isPending, isTakingYes]);
 
   useEffect(() => {
     if (notSent > 0 && select.current) focusAfresh(select.current);
