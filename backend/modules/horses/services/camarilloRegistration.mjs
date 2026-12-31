@@ -2,9 +2,10 @@
  * Camarillo White Horse automatic breed registration eligibility
  * (Equoria-5n9gq, owner ruling Q-DESK-753).
  *
- * Non-white Camarillo descendants (lacking the W4 Dominant White allele) keep
- * their Camarillo White Horse breed ancestry and true inherited base coat,
- * while being marked ineligible for automatic Camarillo White registration.
+ * Non-white Camarillos (lacking the W4 Dominant White allele), whether bought
+ * from the store or descended from Camarillos, keep their Camarillo White Horse
+ * breed and true base coat, while being marked ineligible for automatic
+ * Camarillo White registration.
  * Pure: no database access, and never exposes raw genotype alleles.
  */
 import { dominantWhiteAlleles } from './coatColorNaming.mjs';
