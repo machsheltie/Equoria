@@ -42,6 +42,7 @@ import customBarnRoutes, {
   adminCustomBarnRouter,
 } from '../modules/horses/routes/customBarnRoutes.mjs';
 import horseShadeRoutes from '../modules/horses/routes/horseShadeRoutes.mjs';
+import barnSpaceRoutes from '../modules/horses/routes/barnSpaceRoutes.mjs';
 import breedRoutes from '../modules/horses/routes/breedRoutes.mjs';
 // Equoria-7p4xe: GET-only public breed router for the unauthenticated
 // onboarding mount. The full breedRoutes (which contains the admin-gated
@@ -331,6 +332,8 @@ export function buildRouters() {
   authRouter.use('/premium-shop', horseShadeRoutes);
   // Equoria-li9s4.7: this month's theme tack, for Premium Tokens.
   authRouter.use('/premium-shop', premiumThemeRoutes);
+  // Equoria-li9s4.8: one more barn space, for Premium Tokens.
+  authRouter.use('/premium-shop', barnSpaceRoutes);
   authRouter.use('/farrier', farrierRoutes);
   authRouter.use('/weekly-tasks', weeklyRewardRoutes);
   authRouter.use('/seasonal-coming-up', seasonalComingUpRoutes);
