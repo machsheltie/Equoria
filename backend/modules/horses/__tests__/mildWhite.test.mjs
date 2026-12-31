@@ -17,12 +17,15 @@ import {
   whiteEnhancementLevel,
 } from '../services/markingGenerationService.mjs';
 import { hasPreW20WhiteName } from '../services/markingWhiteEnhancer.mjs';
-import { showsClearWhite } from '../services/mildWhite.mjs';
+import { showsClearWhite, withMildWhite } from '../services/mildWhite.mjs';
 import { hasWhiteMarkings, showsWhite, visibleWhitePattern } from '../services/storedMarkings.mjs';
 import { withoutHiddenGenotype } from '../services/publicGenotypeView.mjs';
 import { vetAppearanceView } from '../services/vetAppearanceView.mjs';
 import { founderBirthMarkings, foalBirthMarkings } from '../services/birthMarkings.mjs';
-import { ordinaryWhitePatternFacts } from '../services/appearanceMarkingModel.mjs';
+import { newDevelopmentSeed } from '../services/appearanceMarkingGeometry.mjs';
+import { ordinaryWhitePatternFacts, ordinaryWhitePatternShifts } from '../services/appearanceMarkingModel.mjs';
+import { buildAppearanceGenomeRecord } from '../services/appearanceGenomeRecord.mjs';
+import { auditMolecularPhenotypeNaming } from '../services/appearancePhenotypeNamingAudit.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
 const plainGenes = {
@@ -271,6 +274,22 @@ describe('how much white', () => {
     });
   });
 
+  it('one in twenty of them has no white, but never one whose white another gene gave', () => {
+    const marks = {
+      faceMarking: 'blaze',
+      legMarkings: { frontLeft: 'sock', hindLeft: 'stocking' },
+      advancedMarkings: {},
+    };
+    const decide = colorGenotype => {
+      const rolls = [0.9, 0.01]; // the answer is no, and it is the one in twenty
+      return withMildWhite(marks, { colorGenotype, colorName: 'Bay', rng: () => rolls.shift(), breedLimits: {} });
+    };
+    const bare = { faceMarking: 'none', legMarkings: { frontLeft: 'none', hindLeft: 'none' }, mildWhiteShows: false };
+    expect(decide(genesWith('W35/w'))).toMatchObject(bare);
+    expect(decide(genesWith('W20/W35'))).toEqual({ ...marks, mildWhiteShows: false });
+    expect(decide(genesWith('W34/w', { TO_Tobiano: 'TO/to' }))).toEqual({ ...marks, mildWhiteShows: false });
+  });
+
   it('they have every kind of ordinary mark', () => {
     const quiet = seedsUpTo(1500)
       .map(seed => storeHorse(seed, genesWith('W34/w')))
@@ -389,7 +408,32 @@ describe('the hidden genetics', () => {
     expect(facts('W5/w')).toMatchObject({ mildWhiteCopies: 0, dominantWhite: true });
   });
 
-  it.each(['W35/w', 'W34/W35'])('a store horse with %s shows what the live game shows', pair => {
+  it('gives each copy one step of white, as W20 has', () => {
+    const totalOf = pair =>
+      seedsUpTo(500).reduce((sum, seed) => {
+        const shifts = ordinaryWhitePatternShifts({
+          seed: newDevelopmentSeed(seededRng(seed)),
+          facts: ordinaryWhitePatternFacts(genesWith(pair)),
+        });
+        return sum + Object.values(shifts).reduce((white, shift) => white + shift, 0);
+      }, 0);
+    const oneW20 = totalOf('W20/w');
+    expect(oneW20).toBeGreaterThan(0);
+    for (const [pair, steps] of [...oneCopyPairs.map(one => [one, 1]), ...twoCopyPairs.map(two => [two, 2])]) {
+      expect(totalOf(pair) / oneW20).toBeGreaterThan(steps * 0.9);
+      expect(totalOf(pair) / oneW20).toBeLessThan(steps * 1.1);
+    }
+  });
+
+  const namedPairs = [...oneCopyPairs, ...twoCopyPairs, 'W20/W34', 'W5/W35', 'W4/W34'];
+  it.each(namedPairs)('names a horse with %s as the live game does', pair => {
+    const colorGenotype = genesWith(pair, { E_Extension: 'E/e' });
+    const storedGenome = buildAppearanceGenomeRecord(colorGenotype, 'Mare');
+    expect(storedGenome).toMatchObject({ unresolved: [], problems: [] });
+    expect(auditMolecularPhenotypeNaming({ storedGenome, colorGenotype }).outcome).toBe('match');
+  });
+
+  it.each(['W35/w', 'W34/W35', 'W20/W35'])('a store horse with %s shows what the live game shows', pair => {
     for (const seed of seedsUpTo(60)) {
       const colorGenotype = genesWith(pair);
       const birth = birthOf(seed, colorGenotype);
