@@ -6,11 +6,11 @@
  * happened. A take-back takes what the player still has and writes off the rest.
  */
 
-import React, { useEffect, useId, useState } from 'react';
+import React, { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { FormField, Input } from '@/components/ui/form';
 import { ErrorState, InlineError, SectionLoading } from '@/components/ui/state';
-import { isCheckinRequired, useLookupUser } from '@/hooks/api/useStaff';
+import { useLookupUser } from '@/hooks/api/useStaff';
 import {
   useGivePremiumTokens,
   usePlayerPremiumTokens,
@@ -18,6 +18,7 @@ import {
 } from '@/hooks/api/useStaffPremiumTokens';
 import type { NewTokenGift, PlayerTokens, TokenGift } from '@/lib/api/staffPremiumTokens';
 import { userMessageFor } from '@/lib/http/userMessage';
+import { useCheckinWatch, wraps } from './premiumOfficeParts';
 import {
   earlierGiftWentThrough,
   giftWords,
@@ -36,20 +37,10 @@ import '@/styles/staffPremium.css';
 /** The most the server keeps for one player. */
 const mostTokens = 2147483647;
 
-/** A button that names its amount breaks onto two lines before it leaves a narrow screen. */
-const wraps = 'h-auto min-h-11 whitespace-normal text-balance';
-
 const lookupMessages = {
   400: 'Enter a username.',
   404: 'No player goes by that name.',
 };
-
-function useCheckinWatch(errors: unknown[], onCheckinRequired: () => void) {
-  const lapsed = errors.some(isCheckinRequired);
-  useEffect(() => {
-    if (lapsed) onCheckinRequired();
-  }, [lapsed, onCheckinRequired]);
-}
 
 /**
  * After a lost answer the same request goes again and the server names the gift it already made.

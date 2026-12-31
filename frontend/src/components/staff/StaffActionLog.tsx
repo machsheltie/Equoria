@@ -27,6 +27,7 @@ import { formatDateTime } from '@/lib/formatDate';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { formerSteward, staffTimeOptions, staffErrorMessage } from './staffMessages';
 import { tokenLedgerWords } from './premiumTokenWords';
+import { premiumLedgerWords } from './premiumWords';
 import RefreshFailedNotice from './RefreshFailedNotice';
 import StaffSection from './StaffSection';
 
@@ -56,6 +57,7 @@ const actionOptions = [
   { value: 'staff.checkin', label: 'Check-ins' },
   { value: 'thread.pin', label: 'Pinning threads' },
   { value: 'clubs.create', label: 'creating clubs' },
+  { value: 'premium.membership', label: 'giving, changing or ending Premium' },
   { value: 'premium.tokens', label: 'giving or taking back Premium Tokens' },
 ];
 
@@ -206,6 +208,8 @@ function describeEntry(
     }
     case 'clubs.create':
       return `${actor} created the club “${String(after.name ?? '')}”`;
+    case 'premium.membership':
+      return premiumLedgerWords(actor, target, entry.before ?? {}, after);
     case 'premium.tokens':
       return tokenLedgerWords(actor, target, after);
     case 'report.review':
