@@ -33,7 +33,7 @@ import { trainerCareRules } from './timeBackTrainerRules.mjs';
 
 export { wholeGameWeeks, windowParams } from './timeBackWindow.mjs';
 
-const daysUntilRetirement = 21 * 7; // a horse retires at 21 game-years; 7 days each
+export const daysUntilRetirement = 21 * 7; // a horse retires at 21 game-years; 7 days each
 
 /**
  * The moved fields. `key` is the classification key ('Model.field'); `table`,

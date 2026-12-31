@@ -11,7 +11,7 @@ import { maxActiveAgeYears, minActiveAgeYears } from '../../../constants/horseAg
 import { listedStudStatuses, studStatuses } from '../../../constants/schema.mjs';
 import { declineStudRequestsTx } from './studRequestPort.mjs';
 import { ownerAgeChangeField } from './timeBackHorseDays.mjs';
-import { birthDateExpressions, updateAndRecordTx } from './timeBackRules.mjs';
+import { birthDateExpressions, daysUntilRetirement, updateAndRecordTx } from './timeBackRules.mjs';
 
 /**
  * Values that follow a moved birth date, recorded like every other change. Undo
@@ -71,6 +71,20 @@ export async function countStudEndings(client, w) {
 }
 
 /**
+ * The horses this time-back did take from 21 or older to under 21, read from the birth dates
+ * it recorded (Equoria-vzc92). A count made before the horses are held can include one whose
+ * age the Owner sets in between, which the rule then leaves alone.
+ */
+async function countRecordedUnretired(tx, timeBackId, w) {
+  const [{ n }] = await tx.$queryRaw`
+    SELECT count(*)::int AS n FROM "time_back_changes"
+    WHERE "timeBackId" = ${timeBackId} AND "tableName" = 'horses' AND "field" = 'dateOfBirth'
+      AND (${w.todayDate}::date - ("oldValue" #>> '{}')::date) >= ${daysUntilRetirement}::int
+      AND (${w.todayDate}::date - ("newValue" #>> '{}')::date) < ${daysUntilRetirement}::int`;
+  return n;
+}
+
+/**
  * Recompute Horse.age for each birth date moved by this time-back, and for a horse
  * that is under 3 again (Equoria-wa1ze): call it a filly or colt again (the nightly
  * pass stored Mare or Stallion when it turned 3 inside the window) and end its stud
@@ -80,7 +94,8 @@ export async function countStudEndings(client, w) {
  * @param {Set<string>} lockedAccounts the accounts locked before the horses: a request from
  *   anyone else (sent in between) throws `studRequestOwnersChanged`, and apply starts again
  * @returns {Promise<{ changes: Array<{ key: string, changed: number }>,
- *   notifications: object[] }>} `notifications`: to finalize after the commit
+ *   notifications: object[], horsesUnretired: number }>} `notifications`: to finalize after
+ *   the commit
  */
 export async function applyDerivedRulesTx(tx, timeBackId, w, lockedAccounts) {
   const moved = Prisma.sql`
@@ -145,6 +160,7 @@ export async function applyDerivedRulesTx(tx, timeBackId, w, lockedAccounts) {
   return {
     changes: [age, sex, stud, { key: declinedRequestsKey, changed: notifications.length }],
     notifications,
+    horsesUnretired: await countRecordedUnretired(tx, timeBackId, w),
   };
 }
 

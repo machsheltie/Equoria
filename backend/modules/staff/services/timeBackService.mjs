@@ -345,7 +345,6 @@ async function applyOnce({ actor, input, proof }, now) {
         tackClockPlayers(),
       );
       const owner = await consumeFreshCodeTx(tx, actor, proof);
-      const horsesUnretired = await countHorsesUnretired(tx, w);
       const runs = await jobRunsInWindow(tx, window);
       const unprovable = await unprovableCounters(tx, window);
       const record = await tx.timeBack.create({
@@ -404,7 +403,7 @@ async function applyOnce({ actor, input, proof }, now) {
       const summary = {
         pauseDays: w.days,
         fields,
-        horsesUnretired,
+        horsesUnretired: derived.horsesUnretired,
         jobRuns: describeRuns(runs).map(r => ({ ...r, startedAt: r.startedAt.toISOString() })),
         unruledFields: [...unruledFields],
         unprovableCounters: unprovable,
