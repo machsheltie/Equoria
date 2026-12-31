@@ -7,6 +7,10 @@
  * signal, or crashes, when the test tells it to. The last case is a stream that is still opening,
  * which needs the real app in this process.
  *
+ * A crash is taken by server.mjs alone, which stops the server in order (Equoria-tl359). app.mjs
+ * and what it loads have no handler of their own, so a program that only loads the app, and a
+ * server that fails while it starts, end with Node's own error.
+ *
  * Game-wide suite lock exclusive: a starting server fills the shared rider pool and runs the
  * staff pay catch-up, and the last case holds LOCK TABLE on refresh_tokens.
  *
@@ -52,6 +56,7 @@ process.on('message', message => {
   if (message === 'count answers') process.send(queryObjects(ServerResponse, { format: 'count' }));
   else if (message === 'throw') setImmediate(() => { throw new Error('planted crash'); });
   else if (message === 'reject') Promise.reject(new Error('planted crash'));
+  else if (message === 'reject text') Promise.reject('planted crash');
   else process.emit(message, message);
 });`;
 
@@ -97,14 +102,12 @@ async function freePort() {
   return port;
 }
 
-/** A real server process, started and done with what it does at start. */
-async function startServer(nodeEnv, extraEnv = {}) {
-  const port = await freePort();
+/** A real process of this game, which obeys the test and is killed by the test's clean-up. */
+function launch(program, port, nodeEnv, extraEnv = {}) {
   const { JEST_WORKER_ID: _worker, ...env } = process.env;
-  const catchUpBefore = (await lastRun('staffPayCatchUp'))?.id ?? 0;
   const child = spawn(
     process.execPath,
-    ['--max-old-space-size=512', '--import', `data:text/javascript,${encodeURIComponent(obey)}`, 'backend/server.mjs'],
+    ['--max-old-space-size=512', '--import', `data:text/javascript,${encodeURIComponent(obey)}`, ...program],
     {
       cwd: repoRoot,
       env: {
@@ -128,6 +131,7 @@ async function startServer(nodeEnv, extraEnv = {}) {
   const exited = once(child, 'exit').then(([code]) => code);
   const running = () => child.exitCode === null && child.signalCode === null;
   const server = {
+    child,
     address: () => ({ port }),
     url: route => `http://localhost:${port}${route}`,
     output: () => output,
@@ -158,6 +162,14 @@ async function startServer(nodeEnv, extraEnv = {}) {
     printed: text => server.until(() => output.includes(text), `printed "${text}"`),
   };
   children.push(server);
+  return server;
+}
+
+/** A real server process, started and done with what it does at start. */
+async function startServer(nodeEnv, extraEnv = {}) {
+  const port = await freePort();
+  const catchUpBefore = (await lastRun('staffPayCatchUp'))?.id ?? 0;
+  const server = launch(['backend/server.mjs'], port, nodeEnv, extraEnv);
   await server.printed('new riders to the pool');
   if (nodeEnv === 'production') {
     await server.until(async () => {
@@ -314,6 +326,23 @@ async function whileASignInIsHeld(server, work, send = logIn) {
 }
 
 const stopsStarted = server => server.output().split('Starting graceful shutdown').length - 1;
+
+/** The log's error lines that name the planted crash. */
+const crashLines = server =>
+  server
+    .output()
+    .split('\n')
+    .filter(line => / error: .*planted crash/.test(line));
+
+/** One line, and it is server.mjs's own. */
+const expectLoggedOnce = server =>
+  expect(crashLines(server)).toEqual([expect.stringMatching(/ error: (Uncaught Exception|Unhandled Rejection at):/)]);
+
+const crashes = [
+  ['an uncaught exception', 'throw'],
+  ['an unhandled rejection', 'reject'],
+  ['a rejection whose reason is no Error', 'reject text'],
+];
 
 describe('a server told to stop (Equoria-71iqo)', () => {
   it('cuts its live connection and stops at once, and the next server takes the same sign-in', async () => {
@@ -505,39 +534,103 @@ describe('a server told to stop (Equoria-71iqo)', () => {
     }
   }, 120_000);
 
-  // The crash cases prove server.mjs's own handlers, which work alone only in test mode. On the
-  // live site app.mjs still adds a second pair that exits 1 at once, with no clean-up, until
-  // Equoria-tl359 removes it.
-  it.each([
-    ['an uncaught exception', 'throw'],
-    ['an unhandled rejection', 'reject'],
-  ])(
-    'after %s still cleans up, and exits as an error',
-    async (_what, crash) => {
-      const server = await startServer('test');
+  // In test mode and as the live site runs, for a crash is taken the same way in both
+  // (Equoria-tl359).
+  it.each(['test', 'production'].flatMap(mode => crashes.map(([what, crash]) => [what, mode, crash])))(
+    'after %s in %s mode still cleans up, logs it once, and exits as an error',
+    async (_what, mode, crash) => {
+      const server = await startServer(mode);
       const stream = await openStream(server, await signedInToken(server));
 
       server.tell(crash);
 
       await expectCut(stream);
       await expectCleanStop(server, 1);
+      expectLoggedOnce(server);
+      expect(stopsStarted(server)).toBe(1);
     },
     120_000,
   );
 
-  // In test mode for the same reason (Equoria-tl359).
-  it('exits as an error when it crashes while a signal is stopping it', async () => {
-    const server = await startServer('test');
+  it.each(['test', 'production'])(
+    'exits as an error when it crashes in %s mode while a signal is stopping it',
+    async mode => {
+      const server = await startServer(mode);
 
-    await whileASignInIsHeld(server, async () => {
-      server.tell('SIGTERM');
-      await server.printed('Starting graceful shutdown');
-      server.tell('reject');
-      await server.printed('Unhandled Rejection at');
-    });
+      await whileASignInIsHeld(server, async () => {
+        server.tell('SIGTERM');
+        await server.printed('Starting graceful shutdown');
+        server.tell('reject');
+        await server.printed('Unhandled Rejection at');
+      });
 
-    await expectCleanStop(server, 1);
-    expect(stopsStarted(server)).toBe(1);
+      await expectCleanStop(server, 1);
+      expect(stopsStarted(server)).toBe(1);
+    },
+    120_000,
+  );
+
+  it('is forced to exit as an error when a request hangs after a crash', async () => {
+    const server = await startServer('production');
+    const user = await makeUser();
+    const barrier = await holdSignIn(user);
+    try {
+      const hanging = expect(logIn(server, user)).rejects.toThrow('fetch failed');
+      await barrier.waitForQueued(1);
+      server.tell('throw');
+
+      expect(await server.exited).toBe(1);
+      expect(server.output()).toContain('Forced shutdown after timeout');
+      expectLoggedOnce(server);
+      await hanging;
+    } finally {
+      await barrier.release();
+    }
+  }, 120_000);
+});
+
+describe('a crash that server.mjs does not stop (Equoria-tl359)', () => {
+  it.each(crashes)(
+    'ends a program that only loads the app, when it has %s',
+    async (_what, crash) => {
+      const loadOnly = "await import('./backend/app.mjs'); process.send('loaded');";
+      const program = launch(['--input-type=module', '--eval', loadOnly], 0, 'production');
+      let loaded = false;
+      program.child.once('message', () => {
+        loaded = true;
+      });
+      await program.until(() => loaded, 'loaded the app');
+
+      program.tell(crash);
+
+      expect(await holdsWithin(program.hasExited, promptlyMs)).toBe(true);
+      expect(await program.exited).toBe(1);
+      expect(program.output()).toContain('planted crash');
+    },
+    120_000,
+  );
+
+  it('ends a server that fails while it starts, and says why', async () => {
+    // No such port, so listening throws before server.mjs has set its own handlers.
+    const server = launch(['backend/server.mjs'], 0, 'production', { PORT: '70000' });
+
+    expect(await holdsWithin(server.hasExited, 45_000)).toBe(true);
+
+    expect(await server.exited).toBe(1);
+    expect(server.output()).toContain('ERR_SOCKET_BAD_PORT');
+  }, 120_000);
+
+  it('stops a server whose port is taken, and exits as an error', async () => {
+    const taken = net.createServer().listen(0);
+    await once(taken, 'listening');
+    cleanup.add(() => new Promise(done => taken.close(done)), 'the taken port');
+
+    const server = launch(['backend/server.mjs'], 0, 'production', { PORT: String(taken.address().port) });
+
+    expect(await server.exited).toBe(1);
+    expect(server.output()).toContain('EADDRINUSE');
+    expect(server.output()).toContain('Graceful shutdown complete');
+    expect(server.output()).not.toContain('Forced shutdown');
   }, 120_000);
 });
 
