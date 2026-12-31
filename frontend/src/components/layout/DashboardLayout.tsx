@@ -79,6 +79,8 @@ type PageGround = string | { painting: string };
 const stableGround: PageGround = { painting: '/images/bg-stable.webp' };
 
 function groundOf(pathname: string): PageGround | null {
+  // The Training Grounds (Equoria-dcpyc.12): its two sides are its own ground.
+  if (pathname === '/training' || pathname === '/training/') return 'var(--bg-night-sky)';
   return ['/', '/stable', '/stable/'].includes(pathname) ? stableGround : null;
 }
 
