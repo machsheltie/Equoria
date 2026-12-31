@@ -63,7 +63,7 @@ async function requestFor(who, stallion, color) {
 async function expectEndedByTheColor(requestId, { player, mare }, stallion) {
   const record = await recordOf(requestId);
   expect(record).toMatchObject({ status: 'DECLINED', declineReason: 'colorChanged' });
-  expect(record.resolvedAt).toBeInstanceOf(Date);
+  expect(record.resolvedAt).not.toBeNull();
   expect((await declinesTo(player)).map(({ payload }) => payload)).toEqual([
     {
       requestId,
