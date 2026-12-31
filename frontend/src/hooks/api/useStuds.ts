@@ -10,7 +10,14 @@
  * failure in place (FRONTEND_ASYNC_STATE_DOCTRINE §3).
  */
 
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type Mutation,
+  type QueryClient,
+} from '@tanstack/react-query';
 import type { ApiError, MarketplaceSearchHorse } from '@/lib/api-client';
 import {
   studsApi,
@@ -22,7 +29,8 @@ import {
   type StudRequestQuery,
 } from '@/lib/api/studs';
 import { isConflictError, isRefusal, refreshOnConflict } from '@/lib/http/conflict';
-import { takeDown } from './saleNews';
+import { noteBookingSent, takeDown } from './saleNews';
+import { useMutationCacheNow } from './useMutatingNow';
 
 export const studKeys = {
   visit: (horseId: number) => ['horses', horseId, 'visit'] as const,
@@ -132,6 +140,9 @@ export interface BreedToStallionVars {
   sireId: number;
   damId: number;
   fee: number;
+  /** The mare and the words for a yes, kept with what was sent: the terms may change. */
+  mareName: string;
+  doneLine: string;
 }
 
 /** The one click: her own pair, a Public Stud booking, or a Private Stud request. */
@@ -144,7 +155,12 @@ export function useBreedToStallion() {
       if (kind === 'public') return studsApi.bookPublicStud(sireId, damId, fee);
       return studsApi.requestPrivateStud(sireId, damId, fee);
     },
+    onMutate: ({ sireId }) => {
+      noteBookingSent(qc, sireId);
+    },
     onSuccess: () => refreshAfterBreeding(qc),
+    // Kept until it is told, however late the player is back (useBookingToTell).
+    gcTime: Infinity,
     // Not `refreshOnConflict`: like a completed breeding, a refused one must not put this
     // horse's own (404) read back to pending and flash the page to its skeleton
     // (Equoria-gt5pt).
@@ -154,6 +170,50 @@ export function useBreedToStallion() {
       qc.invalidateQueries({ queryKey: ['marketplace'] });
     },
   });
+}
+
+function lastBooking(client: QueryClient, sireId: number) {
+  const ofHim = client.getMutationCache().findAll({
+    mutationKey: studKeys.breed(),
+    predicate: ({ state }) =>
+      (state.variables as BreedToStallionVars | undefined)?.sireId === sireId,
+  });
+  return ofHim[ofHim.length - 1] as Mutation<unknown, ApiError, BreedToStallionVars> | undefined;
+}
+
+/**
+ * The last booking of this stallion, running or answered (Equoria-aqxv4.7). It is read from the
+ * mutation cache, which outlives the part that sent it: his Breed button can go, or another
+ * horse come into the ring, before the answer does.
+ */
+export function useLastBooking(sireId: number) {
+  const client = useQueryClient();
+  useMutationCacheNow((cache) => {
+    const last = lastBooking(cache, sireId);
+    return last ? `${last.mutationId} ${last.state.status}` : '';
+  });
+  return lastBooking(client, sireId);
+}
+
+/** The part that has drawn an answer. No other part says it again. */
+const drawnBy = new WeakMap<object, object>();
+
+/**
+ * The booking that this part of a page has to tell. An answer is told by one part only, the
+ * first to draw it, which keeps it until `forget`.
+ */
+export function useBookingToTell(sireId: number) {
+  const [part] = useState(() => ({}));
+  const last = useLastBooking(sireId);
+  const isAnswered = last !== undefined && last.state.status !== 'pending';
+  const booking = last && (!isAnswered || (drawnBy.get(last) ?? part) === part) ? last : undefined;
+  useEffect(() => {
+    if (booking && isAnswered) drawnBy.set(booking, part);
+  }, [booking, isAnswered, part]);
+  const forget = () => {
+    if (booking && isAnswered) drawnBy.set(booking, {});
+  };
+  return { booking, forget };
 }
 
 /** Accept or reject a request (stallion owner), or withdraw one (mare owner). */
