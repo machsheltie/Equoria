@@ -7,7 +7,8 @@
  * weights: a gene without a weight can not be picked, whatever is drawn.
  *
  * Where in a request the genes are drawn is found, not assumed: one plain request is recorded, and the place is where the
- * real generator, fed the recorded draws, gives the horse's own genes.
+ * real generator, fed the recorded draws, gives the horse's own genes. When several places do, the request is made again
+ * with the breed's rarest genes drawn at each, and the place is the one where the horse gets them.
  */
 import { expect, jest } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
@@ -155,9 +156,40 @@ const placesOfGenes = (draws, horse, profile) =>
       return genesOf(generateGenotype(profile, window)) === genesOf(horse.colorGenotype);
     });
 
+/** A draw for the rarest pair of each gene that new horses of the breed can have. */
+const rarestDraws = profile =>
+  coreLoci.map(locus => {
+    const sold = Object.entries(profile.alleleWeights[locus]).filter(([, weight]) => weight > 0);
+    const [rarest] = sold.reduce((least, entry) => (entry[1] < least[1] ? entry : least));
+    return drawFor(profile, locus, rarest);
+  });
+
+/** Which of these places give a horse the rarest genes of its breed when those are drawn there. The real place always does. */
+async function placesThatGiveTheGenes(way, breed, draws, places) {
+  const profile = breed.breedGeneticProfile;
+  const rarest = rarestDraws(profile);
+  const wanted = genesOf(
+    generateGenotype(
+      profile,
+      listedRng(rarest, () => 0),
+    ),
+  );
+  const giving = [];
+  for (const place of places) {
+    const source = listedRng([...draws.slice(0, place), ...rarest], seededRng(place));
+    const horse = await madeWith(way, breed, source);
+    if (genesOf(horse.colorGenotype) === wanted) {
+      giving.push(place);
+    }
+  }
+  return giving;
+}
+
 /**
  * The draws a request makes before it draws the genes. A horse with ordinary genes can fit other draws of the request by
- * chance. The real place always fits, so a request with one place that fits shows the real one: try seeds until then.
+ * chance, and in a breed of few colors nearly every request has such draws. So when more than one place fits, the rarest
+ * genes are asked for at each. The real place always fits and always gives them, so a request with one place left shows
+ * the real one: try seeds until then.
  */
 export async function drawsBeforeGenes(way, breed) {
   for (let seed = 20301301; seed < 20301331; seed++) {
@@ -167,7 +199,10 @@ export async function drawsBeforeGenes(way, breed) {
       draws.push(source());
       return draws.at(-1);
     });
-    const places = placesOfGenes(draws, horse, breed.breedGeneticProfile);
+    let places = placesOfGenes(draws, horse, breed.breedGeneticProfile);
+    if (places.length > 1) {
+      places = await placesThatGiveTheGenes(way, breed, draws, places);
+    }
     expect(places).not.toEqual([]);
     if (places.length === 1) {
       return draws.slice(0, places[0]);
