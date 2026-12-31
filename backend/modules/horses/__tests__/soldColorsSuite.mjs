@@ -25,6 +25,7 @@ import { createHorseFromRequest } from '../services/createHorseService.mjs';
 import { coreLoci, generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { allelePairKey } from '../services/allelePairRules.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
+import { visibleWhitePattern } from '../services/storedMarkings.mjs';
 
 const origin = 'http://localhost:3000';
 
@@ -211,9 +212,20 @@ export async function drawsBeforeGenes(way, breed) {
   throw new Error('no request showed one place where its genes are drawn');
 }
 
+/** The genes of a saved horse that are none of the pairs asked for, as they were saved. */
+const genesNotAsked = (genotype, asked) =>
+  coreLoci
+    .filter(locus => {
+      const pairs = [asked[locus]].flat().map(allelePairKey);
+      return !pairs.includes(allelePairKey(genotype[locus]));
+    })
+    .map(locus => `${locus} ${genotype[locus]}`);
+
 /**
  * Asks this way in for a horse of each [color name, genes that make it] and gives what did not come: [name, what came or
- * why it can not]. The horse must also have the very genes that were drawn. `onHorse` gets the color name and the saved horse.
+ * why it can not]. The saved horse must have the genes asked for, read from the ask and not from the generator, and the very
+ * genes that were drawn. A horse asked for with two splash genes must also show them. `onHorse` gets the color name and the
+ * saved horse.
  */
 export async function colorsNotSold(way, breed, before, colors, onHorse = () => {}) {
   const profile = breed.breedGeneticProfile;
@@ -242,10 +254,18 @@ export async function colorsNotSold(way, breed, before, colors, onHorse = () => 
     );
     expect(horse.breedId).toBe(breed.id);
     onHorse(colorName, horse);
+    const notAsked = genesNotAsked(horse.colorGenotype, genes);
     if (horse.phenotype.colorName !== colorName) {
       missing.push([colorName, horse.phenotype.colorName]);
+    } else if (notAsked.length > 0) {
+      missing.push([colorName, `not the genes asked for: ${notAsked.join(', ')}`]);
     } else if (genesOf(horse.colorGenotype) !== genesOf(drawn)) {
       missing.push([colorName, 'other genes than the ones drawn']);
+    } else if (
+      genes.SW_SplashWhite === 'SW1/SW1' &&
+      visibleWhitePattern(horse) !== 'Splash White'
+    ) {
+      missing.push([colorName, `two splash genes show as ${visibleWhitePattern(horse)}`]);
     }
   }
   return missing;
