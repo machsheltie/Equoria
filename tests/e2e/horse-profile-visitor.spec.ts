@@ -175,9 +175,11 @@ test('a visitor keeps an opened control after leaving the window and returning',
       await held;
       await route.continue();
     });
-    const answered = page.waitForResponse(
-      (response) => new URL(response.url()).pathname === `/api/v1/horses/${stallion.id}`
-    );
+    // Gathered as they come: a wait left pending would hide the assertion that failed.
+    const answers: number[] = [];
+    page.on('response', (response) => {
+      if (ownRead.test(response.url())) answers.push(response.status());
+    });
 
     for (const state of ['hidden', 'visible']) {
       await page.evaluate((value) => {
@@ -193,7 +195,7 @@ test('a visitor keeps an opened control after leaving the window and returning',
     await expect(page.getByLabel('Loading horse details')).toHaveCount(0);
     await expect(picker).toBeVisible();
     release();
-    expect((await answered).status()).toBe(404);
+    await expect.poll(() => answers).toEqual([404]);
     await expect(page.getByLabel('Loading horse details')).toHaveCount(0);
     await expect(picker).toBeVisible();
     await expect(page.getByTestId('horse-owner-line')).toHaveText(`Owned by ${owner.username}`);
