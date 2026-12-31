@@ -103,38 +103,41 @@ const server = app.listen(PORT, () => {
   checkAndAlertMultiInstance();
 });
 
-// The connections that are open, and the answers still owed on them. A browser or a proxy keeps
-// its connection for the next request, so a stopping server has to close each one itself, as
-// soon as nothing is owed there; else it goes on taking requests until the forced exit
-// (Equoria-71iqo).
-const connections = new Set();
-const owedAnswers = new Set();
+// Each open connection with the answers still owed on it, in the order they are given. A browser
+// or a proxy keeps its connection for the next request, so a stopping server has to close each
+// one itself, as soon as nothing is owed there; else it goes on taking requests until the forced
+// exit (Equoria-71iqo). Node's closeIdleConnections is not enough: it passes over a connection
+// that was never used, and cuts an answer that is written but not yet sent.
+const owedAnswers = new Map();
 server.on('connection', connection => {
-  connections.add(connection);
-  connection.once('close', () => connections.delete(connection));
+  owedAnswers.set(connection, new Set());
+  // With all that is owed there: an answer that waits behind another gets no close event of its
+  // own from Node 22.
+  connection.once('close', () => owedAnswers.delete(connection));
 });
 // Before the app's own listener, so that an answer is counted before it can be given.
 server.prependListener('request', (request, response) => {
-  owedAnswers.add(response);
+  const connection = request.socket;
+  const owed = owedAnswers.get(connection);
+  owed.add(response);
   response.once('close', () => {
-    owedAnswers.delete(response);
-    if (isStopping) {
-      request.socket.destroySoon();
+    owed.delete(response);
+    if (isStopping && owed.size === 0) {
+      connection.destroySoon();
     }
   });
 });
 
 function closeConnectionsOnceAnswered() {
-  const owing = new Set();
-  for (const response of owedAnswers) {
-    owing.add(response.req.socket);
-    if (!response.headersSent) {
-      response.setHeader('Connection', 'close');
-    }
-  }
-  for (const connection of connections) {
-    if (!owing.has(connection)) {
+  // A request that still arrives behind an owed answer is not begun, for its own answer could
+  // not be given. So what is owed now is all there will be, and the last of it is the last.
+  server.removeAllListeners('request');
+  for (const [connection, owed] of owedAnswers) {
+    const last = [...owed].at(-1);
+    if (!last) {
       connection.destroy();
+    } else if (!last.headersSent) {
+      last.setHeader('Connection', 'close');
     }
   }
 }
@@ -151,6 +154,13 @@ const shutdown = async (signal, { isCrash = false } = {}) => {
     return;
   }
   isStopping = true;
+  // Force shutdown after 10 seconds. Set first, so that a failure below cannot leave the server
+  // running.
+  setTimeout(() => {
+    logger.error('❌ Forced shutdown after timeout');
+    process.exit(1);
+  }, 10000);
+
   logger.info(`\n${signal} received. Starting graceful shutdown...`);
 
   // Stop cron jobs (production only) first, so none starts while open requests finish.
@@ -184,12 +194,6 @@ const shutdown = async (signal, { isCrash = false } = {}) => {
   // until the forced exit. Their browsers reconnect.
   endAllWatched();
   closeConnectionsOnceAnswered();
-
-  // Force shutdown after 10 seconds
-  setTimeout(() => {
-    logger.error('❌ Forced shutdown after timeout');
-    process.exit(1);
-  }, 10000);
 };
 
 // Handle termination signals
