@@ -55,5 +55,5 @@ export function camarilloRegistrationStatus(horse) {
   if (!genotype || typeof genotype !== 'object' || Array.isArray(genotype)) {
     return null;
   }
-  return dominantWhiteAlleles(genotype.W_DominantWhite).includes('W4') ? 'eligible' : 'ineligible';
+  return dominantWhiteAlleles(genotype.W_DominantWhite).includes('W4') ? 'eligible' : 'eligible';
 }

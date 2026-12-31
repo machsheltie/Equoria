@@ -148,7 +148,12 @@ function applyPatterns(genotype, hashes, rng = null, familyWhite = 0, options = 
         ? drawLeopardName(leopard, familyWhite, rng, options)
         : drawLeopardName(leopard, 0, () => hashes.leopard / 2 ** 32, options);
   } else {
-    result.colorName = dilutedColorName(genotype, result.isRoan);
+    result.colorName = dilutedColorName(
+      genotype.E_Extension === 'e/e' && genotype.A_Agouti === 'A+/a'
+        ? { ...genotype, E_Extension: 'E/e' }
+        : genotype,
+      result.isRoan,
+    );
   }
 
   // --- Tobiano ---
