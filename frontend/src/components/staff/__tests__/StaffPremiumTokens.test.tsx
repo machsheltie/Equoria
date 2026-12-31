@@ -238,6 +238,23 @@ describe('giving tokens', () => {
     expect(sent[1].id).toBe(sent[0].id);
   });
 
+  it('empties the amount once told it had gone through, so it is not given again', async () => {
+    const { sent, state } = gifts(serve());
+    state.loseAnswer = true;
+    const user = await find();
+    const box = await amount();
+    await user.type(box, '5');
+    await user.click(button('Give 5 tokens'));
+    await screen.findByText('Moonrise has 5 Premium Tokens.');
+    await waitFor(() => expect(button('Give 5 tokens')).toBeEnabled());
+    await user.click(button('Give 5 tokens'));
+    expect(await screen.findByText(earlier)).toBeInTheDocument();
+    await waitFor(() => expect(box).toHaveValue(''));
+    expect(button('Give tokens')).toBeDisabled();
+    expect(screen.getByText(earlier)).toBeInTheDocument();
+    expect(sent).toHaveLength(2);
+  });
+
   it('gives a second gift an id of its own, and names the gift the page has seen', async () => {
     const { sent } = gifts(serve());
     const user = await find();

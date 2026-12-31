@@ -6,7 +6,7 @@
  * HTTP boundary.
  */
 import { describe, it, expect } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse, delay } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -133,6 +133,56 @@ describe('BankPage — the week’s pay pickup (Equoria-lvq5w)', () => {
         'You collected 5,000 EQ. Come back next week — a new pay week starts Sunday, Eastern time.'
       )
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['after the page saw the new week open', true],
+    ['when the page first reads the new week as collected', false],
+  ])('keeps what was paid to its own pay week, %s (Equoria-hoawb.3)', async (_when, seenOpen) => {
+    stubBank();
+    const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+    const thisSunday = inDays(3);
+    const nextSunday = inDays(10);
+    const open = { canClaim: true, nextClaimDate: null, rewardAmount: 10000, claimAmount: 10000 };
+    const taken = (nextClaimDate: string) => ({
+      canClaim: false,
+      nextClaimDate,
+      rewardAmount: 10000,
+      claimAmount: 0,
+    });
+    let status: object = open;
+    server.use(
+      http.get(`${base}/api/v1/bank/claim-status`, () =>
+        HttpResponse.json({ success: true, data: status })
+      ),
+      http.post(`${base}/api/v1/bank/claim`, () =>
+        HttpResponse.json({
+          success: true,
+          data: { amount: 5000, newBalance: 20000, nextClaimDate: thisSunday },
+        })
+      )
+    );
+    const queryClient = newClient();
+    renderVault(queryClient);
+    const readAgain = () =>
+      act(() => queryClient.refetchQueries({ queryKey: ['bank', 'claim-status'] }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Collect 10,000 EQ' }));
+    expect(await screen.findByText(/^You collected 5,000 EQ\./)).toBeInTheDocument();
+
+    status = taken(thisSunday);
+    await readAgain();
+    expect(screen.getByText(/^You collected 5,000 EQ\./)).toBeInTheDocument();
+
+    // The next week: its pay is collected in another tab.
+    if (seenOpen) {
+      status = open;
+      await readAgain();
+      expect(await screen.findByRole('button', { name: 'Collect 10,000 EQ' })).toBeEnabled();
+    }
+    status = taken(nextSunday);
+    await readAgain();
+    expect(await screen.findByText(/^Come back next week/)).toBeInTheDocument();
+    expect(screen.queryByText(/You collected/)).not.toBeInTheDocument();
   });
 
   it('a double click sends one claim', async () => {

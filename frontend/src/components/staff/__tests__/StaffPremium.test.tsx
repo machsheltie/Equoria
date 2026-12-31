@@ -499,3 +499,124 @@ describe('everyone with Premium', () => {
     expect(screen.queryByText(/RAW-SERVER-TEXT/)).not.toBeInTheDocument();
   });
 });
+
+describe('a press whose answer was lost', () => {
+  const april = '2027-04-28T04:00:00.000Z';
+  const nowApril = 'Moonrise has Moonlight Premium until April 28, 2027.';
+  const lost = () => HttpResponse.json({ success: false }, { status: 500 });
+
+  it('empties the months once the refresh shows they were added, so none are added twice', async () => {
+    const books = serve(run());
+    const sent = onChange(() => {
+      books.player.membership = run({ endsAt: april, lastChangeId: 42 });
+      return lost();
+    });
+    const user = await find();
+    const box = await monthsToAdd();
+    await user.type(box, '3');
+    await user.click(button('Add 3 months'));
+    expect(await screen.findByText(nowApril)).toBeInTheDocument();
+    await waitFor(() => expect(button('End Premium now')).toBeEnabled());
+    expect(box).toHaveValue('');
+    expect(button('Add months')).toBeDisabled();
+    await user.click(box);
+    await user.keyboard('{Enter}');
+    expect(sent).toHaveLength(1);
+    expect(screen.getByText(changed)).toBeInTheDocument();
+  });
+
+  it('empties them also when the change shows only on a later read', async () => {
+    const books = serve(run());
+    onChange(() => {
+      books.player.membership = run({ endsAt: april, lastChangeId: 42 });
+      server.use(http.get(playerUrl, lost, { once: true }));
+      return lost();
+    });
+    const user = await find();
+    const box = await monthsToAdd();
+    await user.type(box, '3');
+    await user.click(button('Add 3 months'));
+    expect(await screen.findByText(/^Could not refresh the player's Premium/)).toBeInTheDocument();
+    // Nothing is known yet: the amount stays for another try.
+    expect(box).toHaveValue('3');
+    await user.click(button('Try again'));
+    expect(await screen.findByText(nowApril)).toBeInTheDocument();
+    expect(box).toHaveValue('');
+  });
+
+  it('empties them when the press was refused because someone else changed it', async () => {
+    const books = serve(run());
+    onChange(() => {
+      books.player.membership = run({ endsAt: april, lastChangeId: 43 });
+      return refusal('changedMeanwhile', 409);
+    });
+    const user = await find();
+    const box = await monthsToAdd();
+    await user.type(box, '3');
+    await user.click(button('Add 3 months'));
+    expect(await screen.findByText(nowApril)).toBeInTheDocument();
+    await waitFor(() => expect(box).toHaveValue(''));
+  });
+
+  it('keeps the months when the refresh shows that nothing changed', async () => {
+    serve(run());
+    onChange(lost);
+    const user = await find();
+    const box = await monthsToAdd();
+    await user.type(box, '3');
+    await user.click(button('Add 3 months'));
+    expect(await screen.findByText(again)).toBeInTheDocument();
+    expect(box).toHaveValue('3');
+    expect(button('Add 3 months')).toBeEnabled();
+  });
+
+  it('empties the months to give when the given Premium was ended before the refresh', async () => {
+    const books = serve();
+    onChange(() => {
+      books.player.membership = run({ level: 1, active: false, lastChangeId: 43 });
+      return lost();
+    });
+    const user = await find();
+    const box = await screen.findByRole('textbox', { name: 'Months' });
+    await user.type(box, '3');
+    await user.click(button('Give 3 months of Lantern'));
+    expect(
+      await screen.findByText('Moonrise had Lantern Premium. It ended January 28, 2027.')
+    ).toBeInTheDocument();
+    await waitFor(() => expect(box).toHaveValue(''));
+    expect(button('Give Premium')).toBeDisabled();
+  });
+
+  it('leaves no amount to give again once the gift shows', async () => {
+    const books = serve();
+    onChange(() => {
+      books.player.membership = run({ level: 1, lastChangeId: 42 });
+      return lost();
+    });
+    const user = await find();
+    await user.type(await screen.findByRole('textbox', { name: 'Months' }), '3');
+    await user.click(button('Give 3 months of Lantern'));
+    expect(await screen.findByText(nowLantern)).toBeInTheDocument();
+    expect(await monthsToAdd()).toHaveValue('');
+    expect(screen.queryByRole('textbox', { name: 'Months' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'Change to Starlight',
+      run({ level: 3, lastChangeId: 42 }),
+      ['Add months', 'Change to Lantern', 'Change to Moonlight', 'End Premium now'],
+    ],
+    ['End Premium now', run({ active: false, lastChangeId: 42 }), ['Give Premium']],
+  ])('takes "%s" away once it shows as done', async (name, after, left) => {
+    const books = serve(run());
+    onChange(() => {
+      books.player.membership = after;
+      return lost();
+    });
+    const user = await find();
+    await screen.findByText(running);
+    await user.click(button(name));
+    await waitFor(() => expect(buttonsOf()).toEqual(left));
+  });
+});

@@ -2,7 +2,7 @@
  * The member's Premium line on their own Profile (Equoria-hoawb.3). Real page, hooks and apiClient;
  * MSW only at the HTTP boundary.
  */
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect } from 'vitest';
 import { http, HttpResponse } from 'msw';
@@ -80,6 +80,33 @@ describe('the Premium line on Profile', () => {
     expect(screen.queryByText(/RAW-SERVER-TEXT/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText(/Starlight Premium/)).toBeInTheDocument();
+    expect(screen.queryByText(failed)).not.toBeInTheDocument();
+  });
+
+  const readAgain = (queryClient: QueryClient) =>
+    act(() => queryClient.refetchQueries({ queryKey: ['premium', 'own'] }));
+
+  it('says so when a later read fails after one that found no Premium', async () => {
+    const queryClient = renderPage(null, 'failed', {
+      levelName: 'Lantern',
+      endsAt,
+      nextTokens: null,
+    });
+    await waitFor(() =>
+      expect(queryClient.getQueryData(['premium', 'own'])).toEqual({ premium: null })
+    );
+    await readAgain(queryClient);
+    expect(await screen.findByText(failed)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText(/Lantern Premium/)).toBeInTheDocument();
+    expect(screen.queryByText(failed)).not.toBeInTheDocument();
+  });
+
+  it('keeps the line it has when a later read fails', async () => {
+    const queryClient = renderPage({ levelName: 'Lantern', endsAt, nextTokens: null }, 'failed');
+    await screen.findByText(/Lantern Premium/);
+    await readAgain(queryClient);
+    expect(screen.getByText(/Lantern Premium/)).toBeInTheDocument();
     expect(screen.queryByText(failed)).not.toBeInTheDocument();
   });
 });
