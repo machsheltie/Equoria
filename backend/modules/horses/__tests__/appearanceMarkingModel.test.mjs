@@ -29,7 +29,9 @@ import {
   drawConditionedOrdinaryWhite,
   drawFoundationOrdinaryWhite,
   drawInheritedOrdinaryWhite,
+  drawPatternEffects,
   ordinaryWhiteAdditiveCovariance,
+  ordinaryWhitePatternCovariates,
   ordinaryWhitePatternFacts,
   ordinaryWhitePatternShifts,
   ordinaryWhitePriorMeans,
@@ -264,6 +266,36 @@ describe('white-pattern genes shift the carrier’s liabilities (phenotype only)
     const two = ordinaryWhitePatternShifts({ seed, facts: { ...none, w20Copies: 2 } });
     for (const region of ordinaryWhiteRegions) {
       expect(two[region]).toBeCloseTo(2 * one[region], 3);
+    }
+  });
+});
+
+// Equoria-lvdh1: a random number the mild gene used up would move every effect drawn after it, so the
+// mild gene is put first here. Then a horse without it has the effects of a list without the gene.
+describe('the mild white genes use no random number of a horse without them', () => {
+  const [mild] = ordinaryWhitePatternCovariates.filter(({ id }) => id === 'mildWhite');
+  const others = ordinaryWhitePatternCovariates.filter(({ id }) => id !== 'mildWhite');
+  const allOtherGenes = {
+    W_DominantWhite: 'W20/W5',
+    TO_Tobiano: 'TO/to',
+    O_FrameOvero: 'O/n',
+    SB1_Sabino1: 'SB1/n',
+    SW_SplashWhite: 'SW1/n',
+  };
+  const effectsOf = (seed, colorGenotype, covariates) =>
+    drawPatternEffects({ seed, facts: ordinaryWhitePatternFacts(colorGenotype), covariates });
+
+  it('and use them for a horse with one', () => {
+    const rng = seededRng(0x34);
+    for (let i = 0; i < 200; i++) {
+      const seed = newDevelopmentSeed(rng);
+      const without = effectsOf(seed, allOtherGenes, others);
+      expect(without).toHaveLength(6);
+      expect(effectsOf(seed, allOtherGenes, [mild, ...others])).toEqual(without);
+      expect(effectsOf(seed, allOtherGenes, undefined)).toEqual(without);
+      const carrier = effectsOf(seed, { ...allOtherGenes, W_DominantWhite: 'W5/W35' }, [mild, ...others]);
+      expect(carrier.map(({ id }) => id)).toContain('mildWhite');
+      expect(carrier.at(-1)).not.toEqual(without.at(-1));
     }
   });
 });

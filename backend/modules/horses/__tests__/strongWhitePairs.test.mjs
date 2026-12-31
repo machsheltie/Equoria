@@ -3,8 +3,9 @@
  *
  * Owner ruling Q-DESK-1161 A (2026-12-26, Equoria-8xxnf.47): two different strong
  * whites are never together in a foal, it gets one or neither; a strong white with a
- * mild white is born. Strong: W3, W4, W5, W10, W13, W22. Mild: W20, tobiano (TO) and
- * sabino (SB1). Horses already in the game keep their genes, name and picture. A pair
+ * mild white is born. Strong: W3, W4, W5, W10, W13, W22. Mild: W20, tobiano (TO),
+ * sabino (SB1) and, since Q-DESK-1231 A (Equoria-lvdh1), W34 and W35; two mild whites are
+ * born together too. Horses already in the game keep their genes, name and picture. A pair
  * that is refused is bred again, so a birth always ends in a foal (q394).
  *
  * Equoria-5faem adds W1, W8 and W21 to the strong ones: they came into the game after
