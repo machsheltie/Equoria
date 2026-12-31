@@ -407,6 +407,24 @@ describe('the Sales book', () => {
     );
   }
 
+  it('says that nothing was bought or sold yet, and a failed read does not', async () => {
+    let isDown = true;
+    answerSales([]);
+    server.use(
+      http.get('*/api/v1/marketplace/history', () =>
+        isDown ? HttpResponse.json({ success: false }, { status: 500 }) : undefined
+      )
+    );
+    const user = await openBook('sales');
+    const again = await screen.findByRole('button', { name: 'Try again' });
+    const none = 'You have not bought or sold a horse yet.';
+    expect(screen.queryByText(none)).not.toBeInTheDocument();
+    isDown = false;
+    await user.click(again);
+    expect(await screen.findByText(none)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show older sales' })).not.toBeInTheDocument();
+  });
+
   it('says who each horse went to or came from, when, and for how much', async () => {
     answerSales([
       sale(2),

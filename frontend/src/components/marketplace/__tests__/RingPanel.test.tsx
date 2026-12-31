@@ -385,6 +385,20 @@ describe('buying', () => {
     expect(sent).toHaveLength(0);
   });
 
+  it('cannot be pressed when the new price is more than the player has', async () => {
+    const sent = answerBuying(serverSays.priceIs3600);
+    const { user } = await openRing([beauty], 3500);
+    expect(buyButton()).not.toHaveAttribute('aria-disabled');
+    await user.click(buyButton());
+    await waitFor(() => expect(buyButton()).toHaveTextContent('Buy for 3,600 EQ'));
+    expect(buyButton()).toHaveAttribute('aria-disabled', 'true');
+    expect(buyButton()).toHaveAccessibleDescription(/not have enough EQ/);
+    await lookFirst();
+    await user.click(buyButton());
+    await act(() => delay(50));
+    expect(sent.map(({ body }) => body)).toEqual([{ price: 3250, color: 'Red Chestnut' }]);
+  });
+
   it('shows the color a horse has now when it changed, and buys that one next', async () => {
     const sent = answerBuying(refusal(409, 'colorChanged'));
     const { user } = await openRing([beauty]);
