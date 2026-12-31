@@ -214,6 +214,10 @@ for (const screen of screens) {
           return { x: Math.round(x), y: Math.round(y) };
         };
         const start = await linkAt();
+        // The picture gives the room, so the page under the menu stays too.
+        const scrolled = () => page.evaluate(() => window.scrollY);
+        const isRoomy = !screen.text;
+        const scrolledAtStart = await scrolled();
         const buyTop = (await places(page)).buy!.y;
         const isOverBuy = async (part: ReturnType<typeof mares>) => {
           const box = (await part.boundingBox())!;
@@ -224,6 +228,9 @@ for (const screen of screens) {
         await expect(mares(page)).toBeVisible();
         expect.soft(await linkAt(), 'the mare list is open').toEqual(start);
         expect.soft(await isOverBuy(mares(page)), 'the list is in sight above Buy').toBe(true);
+        // Past the list's own way in, which must not count as room it needs.
+        await page.waitForTimeout(600);
+        if (isRoomy) expect.soft(await scrolled(), 'the list is open').toBe(scrolledAtStart);
         await breed(page).click();
 
         server.refusal = { status: 409, code: 'priceChanged', data: { currentPrice: 7000 } };
@@ -233,6 +240,7 @@ for (const screen of screens) {
         await expect(page.getByRole('alert')).toBeVisible();
         expect.soft(await linkAt(), 'the horse was refused').toEqual(start);
         expect.soft(await isOverBuy(page.getByRole('alert')), 'so are the words').toBe(true);
+        if (isRoomy) expect.soft(await scrolled(), 'the horse was refused').toBe(scrolledAtStart);
       });
     }
 
