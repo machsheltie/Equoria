@@ -12,8 +12,13 @@ const readyFormatter = new Intl.DateTimeFormat('en-US', {
   minute: '2-digit',
 });
 
+/** "15 years", "1 year"; "15 yrs", "1 yr" in the list. */
+export const ageWords = (years: number, unit: 'year' | 'yr') =>
+  `${years} ${unit}${years === 1 ? '' : 's'}`;
+
 /** "Ready Tue · 3 pm", on the game's Eastern clock; minutes only when there are any. */
 export function readyWords(instant: string): string {
+  if (Number.isNaN(Date.parse(instant))) return 'Date unavailable';
   const parts = Object.fromEntries(
     readyFormatter.formatToParts(new Date(instant)).map(({ type, value }) => [type, value])
   );
