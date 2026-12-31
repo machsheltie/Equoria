@@ -199,12 +199,12 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ fullWidthGround = gro
             />
             <div className="py-8 text-center">
               <p
-                className="text-sm tracking-[0.2em] uppercase opacity-30 select-none"
+                className="text-sm tracking-[0.2em] uppercase select-none"
                 style={{
                   fontFamily: 'var(--font-wordmark)',
                   fontWeight: 400,
                   fontSynthesis: 'none',
-                  color: 'var(--gold-primary)',
+                  color: 'var(--alpha-gold-primary-80)',
                   textShadow: 'var(--footer-gold-glow)',
                 }}
               >
