@@ -7,11 +7,15 @@ import { useState } from 'react';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { delay, http, HttpResponse } from 'msw';
 import { server } from '../../../../test/msw/server';
 import { TrainingSheet } from '../TrainingSheet';
-import { base, ok, renderWithClient, serveSheet, sheet, show } from './fixtures';
+import { base, clockAt, ok, renderWithClient, serveSheet, sheet, show } from './fixtures';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const trainButtons = () => screen.queryAllByRole('button', { name: /^Train Elegant Beauty in / });
 const saddleseat = () =>
@@ -222,10 +226,11 @@ describe('the training sheet', () => {
   });
 
   it.each([
-    ['trained', 'trained', null, 'Ready Sun · 4 pm'],
+    ['trained', 'trained', null, 'Ready Sun · 4 pm ET'],
     ['ineligible', 'underAge', 'Under 3', 'Under 3'],
     ['ineligible', 'retired', 'Retired', 'Retired'],
   ] as const)('a %s horse (%s) has no Train button', async (group, reasonKind, reason, words) => {
+    clockAt('2031-03-05T17:00:00Z');
     serveSheet(() =>
       sheet({
         group,
@@ -239,6 +244,24 @@ describe('the training sheet', () => {
     expect(await screen.findByText(words)).toBeInTheDocument();
     expect(screen.queryAllByRole('button', { name: /^Train/ })).toHaveLength(0);
     expect(screen.getByRole('region', { name: 'Other disciplines' })).toBeInTheDocument();
+  });
+
+  it('offers Train again when the week of the open horse ends', async () => {
+    const due = Date.now() + 100;
+    serveSheet(() =>
+      Date.now() < due
+        ? sheet({
+            group: 'trained',
+            reasonKind: 'trained',
+            gain: null,
+            nextEligibleAt: new Date(due).toISOString(),
+          })
+        : sheet()
+    );
+    renderWithClient(<TrainingSheet horseId={1} />);
+    expect(await screen.findByText(/^Ready (Sun|Mon|Tue|Wed|Thu|Fri|Sat) · /)).toBeInTheDocument();
+    expect(trainButtons()).toHaveLength(0);
+    await waitFor(() => expect(trainButtons()).toHaveLength(23), { timeout: 4000 });
   });
 
   it('gives the way to a trainer', async () => {
@@ -441,7 +464,7 @@ describe('no live buttons on figures that may be out of date', () => {
     for (const button of trainButtons()) expect(button).toBeDisabled();
     release();
     if (!fails) {
-      expect(await screen.findByText('Ready Sun · 4 pm')).toBeInTheDocument();
+      expect(await screen.findByText('Ready Sun · 4 pm ET')).toBeInTheDocument();
       expect(trainButtons()).toHaveLength(0);
     }
   });
@@ -457,7 +480,7 @@ describe('no live buttons on figures that may be out of date', () => {
     );
     renderWithClient(<TrainingSheet horseId={1} />);
     await userEvent.click(await saddleseat());
-    expect(await screen.findByText('Ready Sun · 4 pm')).toBeInTheDocument();
+    expect(await screen.findByText('Ready Sun · 4 pm ET')).toBeInTheDocument();
     expect(trainButtons()).toHaveLength(0);
   });
 

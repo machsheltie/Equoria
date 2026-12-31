@@ -13,7 +13,8 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { delay, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { clockAt } from '@/components/training/grounds/__tests__/fixtures';
 import { actionMessageFor, trainRefused, trainRefusalCodes } from '@/lib/http/actionMessage';
 import {
   groupButton,
@@ -37,6 +38,14 @@ const pressTrain = async (name: string) => {
 /** Lets a request that should not have been made reach the server. */
 const settle = () => act(() => delay(50));
 
+// The stable's trained horses are ready a week from this very time: its words carry the date.
+beforeEach(() => {
+  clockAt('2031-02-25T20:00:00Z');
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe('after a session', () => {
   it('the horse is counted and listed as trained, with its next date, and nothing pops up', async () => {
     serveStable();
@@ -51,7 +60,7 @@ describe('after a session', () => {
     expect(ready.queryByRole('button', { name: /Elegant Beauty/ })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Trained 1' }));
-    expect(await row('Elegant Beauty')).toHaveTextContent('Ready Tue · 3 pm');
+    expect(await row('Elegant Beauty')).toHaveTextContent('Ready Tue, Mar 4 · 3 pm ET');
   });
 
   it.each([
@@ -173,7 +182,7 @@ describe('when the server goes down at the press', () => {
       stable.back();
       const horse = within(screen.getByRole('article', { name: 'Selected horse' }));
       await userEvent.click(horse.getByRole('button', { name: 'Try Again' }));
-      expect(await horse.findByText('Ready Tue · 3 pm')).toBeInTheDocument();
+      expect(await horse.findByText('Ready Tue, Mar 4 · 3 pm ET')).toBeInTheDocument();
       expect(trainButtons()).toHaveLength(0);
       expect(stable.sent).toHaveLength(1);
     }
@@ -186,7 +195,7 @@ describe('when the server goes down at the press', () => {
     open('/training', view.client);
     expect(await screen.findByRole('button', { name: 'Trained 1' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Trained 1' }));
-    expect(await row('Elegant Beauty')).toHaveTextContent('Ready Tue · 3 pm');
+    expect(await row('Elegant Beauty')).toHaveTextContent('Ready Tue, Mar 4 · 3 pm ET');
   });
 });
 
