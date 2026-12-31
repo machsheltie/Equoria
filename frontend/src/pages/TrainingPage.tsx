@@ -8,9 +8,11 @@
  */
 
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { giveTourPlace } from '@/components/onboarding/tourPlace';
 import { HorseFinder } from '@/components/training/grounds/HorseFinder';
 import { TrainingSheet, type TrainedLine } from '@/components/training/grounds/TrainingSheet';
+import { isEmptyStable } from '@/components/training/grounds/words';
 import { SectionLoading } from '@/components/ui/state';
 import { useAuth } from '@/contexts/AuthContext';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -34,6 +36,19 @@ function namedIn(search: string) {
 const openGroupIn = (page: HTMLElement | null) =>
   page?.querySelector<HTMLElement>('.tg-finder__group[aria-pressed="true"]');
 
+/** A stable with no horses, in the stable page's own words (StablePage.tsx). */
+function NoHorses() {
+  return (
+    <div className="tg-page__none">
+      <p>Buy your first horse to get started.</p>
+      <p className="tg-page__ways">
+        <Link to="/marketplace/horse-trader">Horse Trader</Link>
+        <Link to="/marketplace/horses">Horse Marketplace</Link>
+      </p>
+    </div>
+  );
+}
+
 function TrainingGrounds() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -41,6 +56,7 @@ function TrainingGrounds() {
   const { horseId, group: namedGroup } = namedIn(location.search);
   const group = namedGroup ?? 'ready';
   const [note, setNote] = useState<string>();
+  const [hasNoHorses, setHasNoHorses] = useState(false);
   /** The horse just picked, whose name takes keyboard focus. */
   const [focusFor, setFocusFor] = useState<number | null>(null);
   /** What the page was opened on, until its choice is made or the player makes one. */
@@ -116,10 +132,11 @@ function TrainingGrounds() {
     if (horseId !== null) write({ horseId: null, group });
   };
 
-  // On arrival only: a computer opens the first ready horse; with none ready, the page
-  // opens the first group that has horses.
+  // The rest is for arrival only: a computer opens the first ready horse; with none ready, the
+  // page opens the first group that has horses.
   const onRead = useCallback(
     (read: TrainingListData) => {
+      setHasNoHorses(isEmptyStable(read.counts));
       const { namedGroup: kept, isPhone: narrow } = now.current;
       if (arrival.current.settled) return;
       arrival.current.settled = true;
@@ -181,6 +198,8 @@ function TrainingGrounds() {
 
   return (
     <div ref={page} className="tg-page" data-testid="training-page">
+      {/* The tour's card takes room here, and so covers no button and nothing said below. */}
+      <div ref={giveTourPlace} className="tg-page__tour" />
       <div
         className={listAway ? 'tg-page__list tg-page__list--away' : 'tg-page__list'}
         style={listAway ? { visibility: 'hidden' } : undefined}
@@ -196,6 +215,7 @@ function TrainingGrounds() {
           onSearch={search}
           tourRow={isPhone}
           away={listAway}
+          noHorses={isPhone && <NoHorses />}
         />
       </div>
       {listAway && <h1 className="tg-page__title">Training Grounds</h1>}
@@ -211,11 +231,14 @@ function TrainingGrounds() {
           tourButton={!isPhone}
         />
       ) : (
-        !isPhone && (
+        !isPhone &&
+        (hasNoHorses ? (
+          <NoHorses />
+        ) : (
           <p className="tg-page__none">
             Select a name to see that horse’s show entries and discipline levels.
           </p>
-        )
+        ))
       )}
     </div>
   );

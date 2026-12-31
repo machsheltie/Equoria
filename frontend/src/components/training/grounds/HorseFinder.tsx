@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type ReactNode,
   type RefObject,
 } from 'react';
 import { ErrorState, SectionLoading } from '@/components/ui/state';
@@ -23,6 +24,7 @@ import { HorseLine } from './HorseLine';
 import { ReadAgain } from './ReadAgain';
 import { useFocusAfterTryAgain } from './useFocusAfterTryAgain';
 import { useReadWhenReady } from './useReadWhenReady';
+import { isEmptyStable } from './words';
 import './trainingGrounds.css';
 
 const groups: [TrainingGroup, string][] = [
@@ -72,6 +74,8 @@ interface HorseFinderProps {
   /** The first-visit tour rings the first horse. */
   tourRow?: boolean;
   away?: boolean;
+  /** Said to a player with no horses, under the words that say so. */
+  noHorses?: ReactNode;
 }
 
 export function HorseFinder({
@@ -84,6 +88,7 @@ export function HorseFinder({
   onSearch,
   tourRow,
   away = false,
+  noHorses,
 }: HorseFinderProps) {
   const [typed, setTyped] = useState('');
   const [find, setFind] = useState('');
@@ -157,12 +162,11 @@ export function HorseFinder({
   const tryAgain = useFocusAfterTryAgain(() => (list.isPending ? null : openGroup.current));
 
   const groupName = groups.find(([key]) => key === group)![1];
+  const isSearch = Boolean(find || entered);
+  const hasNoHorses = !isSearch && counts !== undefined && isEmptyStable(counts);
   const emptyWords = () => {
-    if (find || entered) return `No horses match this search in ${groupName}.`;
-    if (counts && Object.values(counts).every((count) => count === 0)) {
-      return 'You have no horses to train yet.';
-    }
-    return `No horses in ${groupName}.`;
+    if (isSearch) return `No horses match this search in ${groupName}.`;
+    return hasNoHorses ? 'You have no horses to train yet.' : `No horses in ${groupName}.`;
   };
 
   return (
@@ -232,7 +236,10 @@ export function HorseFinder({
             retry={{ label: 'Try Again', onClick: () => tryAgain(list.refetch) }}
           />
         ) : horses.length === 0 ? (
-          <p className="tg-finder__empty">{emptyWords()}</p>
+          <>
+            <p className="tg-finder__empty">{emptyWords()}</p>
+            {hasNoHorses && noHorses}
+          </>
         ) : (
           <>
             <ul ref={rows} className="tg-finder__list" aria-label="Horses">

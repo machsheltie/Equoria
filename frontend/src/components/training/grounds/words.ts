@@ -3,6 +3,7 @@
  * by a no-break space (\u00a0), so a narrow line never parts them.
  */
 
+import type { TrainingListData } from '@/lib/api/trainingGrounds';
 import { gameDayIndex, gameTimeZone } from '@/lib/gameTime';
 
 const readyFormatter = new Intl.DateTimeFormat('en-US', {
@@ -88,3 +89,7 @@ export const staysWords = (min: number | null, max: number | null) =>
 /** One figure, or "149–150" when the next session can reach either. */
 export const rangeWords = (low: number, high: number) =>
   low === high ? String(low) : `${low}–${high}`;
+
+/** Not a horse in any of the four groups: the stable has none. */
+export const isEmptyStable = (counts: TrainingListData['counts']) =>
+  Object.values(counts).every((count) => count === 0);
