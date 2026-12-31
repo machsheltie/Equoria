@@ -67,6 +67,7 @@ import {
   restoreHold,
   snapshotHold,
   toMinute,
+  inGameBeforeTheOutage,
 } from './helpers/timeBackFixtures.mjs';
 
 const cleanup = createCleanupTracker();
@@ -102,6 +103,7 @@ async function horse(sex, days, extra = {}) {
     data: await testHorseData(prisma, {
       name: `TestFixture-tbyoung-${uid()}`,
       userId: player.id,
+      createdAt: inGameBeforeTheOutage,
       sex,
       age: Math.floor(days / 7),
       dateOfBirth: gameCalendarDate(new Date(now), -days),

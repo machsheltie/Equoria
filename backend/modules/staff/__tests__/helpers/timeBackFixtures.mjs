@@ -10,6 +10,13 @@ import { waitUntilClock } from '../../../../__tests__/helpers/waitUntilClock.mjs
 import { gameDateParts } from '../../../../utils/gameTime.mjs';
 import { post, staffApi } from './staffFixtures.mjs';
 
+/**
+ * An arrival time before any outage a suite gives back, for its horses' `createdAt`. A fixture
+ * horse is otherwise made now, and a time-back leaves alone a horse that came into the game after
+ * the outage (Equoria-vzc92, owner ruling Q-DESK-1198).
+ */
+export const inGameBeforeTheOutage = new Date('2020-01-01T12:00:00.000Z');
+
 /** The fresh one-time codes the email service captured for this address. */
 export function actionCodesFor(email) {
   const file = process.env.EMAIL_CAPTURE_FILE;

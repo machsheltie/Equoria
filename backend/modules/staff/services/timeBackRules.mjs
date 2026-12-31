@@ -21,14 +21,14 @@
  * columns (`@db.Date`) move by the pause rounded to whole days, read on the
  * Eastern game calendar (owner ruling 2026-10-09).
  *
- * Table and column names come only from the constant list below, never from a
- * request.
+ * Table and column names come only from the constant list below, never from a request.
  */
 
 import { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { gameTimeZone } from '../../../utils/gameTime.mjs';
 import { careerTickTables } from '../../../utils/staffCareerTicks.mjs';
 import { pastEventFields, pendingDeadlineFields } from './timeBackClassification.mjs';
+import { daysHere } from './timeBackHorseDays.mjs';
 import { trainerCareRules } from './timeBackTrainerRules.mjs';
 
 export { wholeGameWeeks, windowParams } from './timeBackWindow.mjs';
@@ -64,8 +64,7 @@ const fieldRules = Object.freeze([
     table: 'horses',
     column: 'dateOfBirth',
     type: 'date',
-    // Only horses under 21 at the outage start; one that turned 21 inside the
-    // window goes back to 20.
+    days: daysHere, // Only horses under 21 at the start; one that turned 21 inside goes back to 20.
     extra: w => Prisma.sql`t."dateOfBirth" > (${w.startDate}::date - ${daysUntilRetirement}::int)`,
   },
   {
@@ -312,9 +311,9 @@ function fieldExpressions(rule, w) {
   let newValue;
   let condition;
   if (rule.type === 'date') {
-    const sd = Prisma.sql`${w.startDate}::date`;
     const ed = Prisma.sql`${w.endDate}::date`;
-    newValue = Prisma.sql`CASE WHEN ${col} <= ${sd} THEN ${col} + ${w.days}::int ELSE ${ed} END`;
+    const moved = Prisma.sql`${col} + ${rule.days?.(w) ?? Prisma.sql`${w.days}::int`}`;
+    newValue = Prisma.sql`CASE WHEN ${col} <= ${w.startDate}::date THEN ${moved} ELSE LEAST(${moved}, ${ed}) END`;
     condition = Prisma.sql`${col} IS NOT NULL AND ${col} < ${ed}`;
   } else if (rule.rule === 'pastEvent') {
     // An event inside the window lands on its end, or is undone (clearInWindow).
@@ -487,7 +486,7 @@ export async function countHorsesUnretired(client, w) {
     WHERE t."dateOfBirth" <= ${w.startDate}::date
       AND t."dateOfBirth" > (${w.startDate}::date - ${daysUntilRetirement}::int)
       AND (${w.todayDate}::date - t."dateOfBirth") >= ${daysUntilRetirement}::int
-      AND (${w.todayDate}::date - (t."dateOfBirth" + ${w.days}::int)) < ${daysUntilRetirement}::int`;
+      AND (${w.todayDate}::date - (t."dateOfBirth" + ${daysHere(w)})) < ${daysUntilRetirement}::int`;
   return n;
 }
 

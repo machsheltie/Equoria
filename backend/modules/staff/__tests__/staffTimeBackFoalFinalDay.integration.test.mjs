@@ -39,6 +39,7 @@ import {
   restoreHold,
   snapshotHold,
   toMinute,
+  inGameBeforeTheOutage,
 } from './helpers/timeBackFixtures.mjs';
 
 const cleanup = createCleanupTracker();
@@ -72,6 +73,7 @@ async function finishedFoal(daysOld, finishedAt) {
       age: 1,
       dateOfBirth: gameCalendarDate(new Date(now), -daysOld),
       userId: player.id,
+      createdAt: inGameBeforeTheOutage,
       epigeneticModifiers: { hidden: ['fearful'], revealEvaluatedThroughDay: 21 },
     }),
   });

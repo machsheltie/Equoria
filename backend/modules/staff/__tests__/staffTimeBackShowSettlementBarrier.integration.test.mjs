@@ -54,7 +54,7 @@ import {
   stopEmailCapture,
   uid,
 } from './helpers/staffFixtures.mjs';
-import { actionCodesFor, restoreHold, snapshotHold } from './helpers/timeBackFixtures.mjs';
+import { actionCodesFor, restoreHold, snapshotHold, inGameBeforeTheOutage } from './helpers/timeBackFixtures.mjs';
 
 const cleanup = createCleanupTracker();
 const { makeUser, createdUserIds } = createUserFactory('sttbshow');
@@ -233,6 +233,7 @@ async function makeQuarantinedRiddenShow() {
       dateOfBirth: competitionDateOfBirth(),
       age: 7,
       userId: rider.id,
+      createdAt: inGameBeforeTheOutage,
       healthStatus: 'Excellent',
       lastFedDate: new Date(),
       lastVettedDate: new Date(),

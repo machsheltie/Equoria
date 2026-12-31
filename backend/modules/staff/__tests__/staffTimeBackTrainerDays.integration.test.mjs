@@ -37,6 +37,7 @@ import {
   restoreHold,
   snapshotHold,
   toMinute,
+  inGameBeforeTheOutage,
 } from './helpers/timeBackFixtures.mjs';
 
 const cleanup = createCleanupTracker();
@@ -69,6 +70,7 @@ async function assignedHorse({ startDate, endedAt }) {
       age: 1,
       dateOfBirth: gameCalendarDate(new Date(now), -30),
       userId: player.id,
+      createdAt: inGameBeforeTheOutage,
     }),
   });
   madeHorses.push(horse.id);

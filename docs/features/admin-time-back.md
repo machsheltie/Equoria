@@ -108,6 +108,14 @@ to the nearest whole day (a 23- or 25-hour daylight-saving day is one game day).
 Ages are counted in whole Eastern calendar days, so no precision is lost for
 play.
 
+A horse gets back only the days it was in the game (owner ruling Q-DESK-1198,
+2026-12-28, Equoria-vzc92; `timeBackHorseDays.mjs`). Its arrival is
+`Horse.createdAt`, read on the Eastern calendar: in the game when the outage
+began, or with no arrival time, its birth date moves by the whole pause; arrived
+during the outage, by the days from its arrival day to the day of `E`, never
+more than the pause; arrived after the outage, not at all. So a horse bought or
+given afterwards keeps its age, sex, stud listing and waiting stud requests.
+
 The weekly-bucketed fields (`Groom.feeUnpaidSince`, `Rider.feeUnpaidSince`)
 move by the window's whole game weeks: the most `k` for which `k` Eastern
 calendar weeks after `S`, at the same Eastern clock time, is not after `E`. A
@@ -138,7 +146,8 @@ an earlier one and the two, as one, give other weeks back than the first did alo
 ### Classification (2026-10-06 code survey)
 
 **Rule 1 — past events:** `Horse.dateOfBirth` (only horses under 21 at `S`; a
-horse that turned 21 inside the window returns to 20), `Horse.lastBredDate`,
+horse that turned 21 inside the window returns to 20; only the days the horse
+was in the game, see above), `Horse.lastBredDate`,
 `Horse.inFoalSinceDate`, `Horse.lastVettedDate`, `Horse.lastGroomed`,
 `Horse.lastShod`, `Horse.lastFedDate`, `TrainingLog.trainedAt` (the
 7-day `canTrain` gate — moves together with `Horse.trainingCooldown`),
@@ -429,6 +438,9 @@ Real database and real admin HTTP path (role, CSRF, MFA); no mocks.
 
 - Every rule with fields before, during, and after the window; day rounding;
   un-retirement at 21; passed deadlines stay passed; both training gates move.
+- Horses that came into the game during or after the outage get only the days
+  they were there, read on the Eastern calendar across both clock changes
+  (`staffTimeBackHorsesThatCameLater.integration.test.mjs`).
 - Preview writes nothing.
 - Apply refuses without a hold, without MFA, for a non-admin, for an overlapping
   window, a future end, and a window over 30 days.

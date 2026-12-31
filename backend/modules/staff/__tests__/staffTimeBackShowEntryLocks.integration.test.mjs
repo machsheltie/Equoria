@@ -64,6 +64,7 @@ import {
   restoreHold,
   snapshotHold,
   toMinute,
+  inGameBeforeTheOutage,
 } from './helpers/timeBackFixtures.mjs';
 
 const cleanup = createCleanupTracker();
@@ -167,6 +168,7 @@ async function makeEntrant(label, userExtra = {}) {
   const horse = await createTestHorse({
     name: `${fixture}-${label}-${uid()}`,
     userId: user.id,
+    createdAt: inGameBeforeTheOutage,
     healthStatus: 'Excellent',
     lastFedDate: now,
     lastVettedDate: now,

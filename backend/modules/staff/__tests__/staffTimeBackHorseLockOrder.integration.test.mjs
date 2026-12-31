@@ -49,7 +49,13 @@ import { setJobHold } from '../services/jobHoldService.mjs';
 import { checkFreshCode, requestFreshCode } from '../services/staffFreshCodeService.mjs';
 import { applyTimeBack, undoTimeBack } from '../services/timeBackService.mjs';
 import { createUserFactory, startEmailCapture, stopEmailCapture, uid } from './helpers/staffFixtures.mjs';
-import { actionCodesFor, easternWall, restoreHold, snapshotHold } from './helpers/timeBackFixtures.mjs';
+import {
+  actionCodesFor,
+  easternWall,
+  restoreHold,
+  snapshotHold,
+  inGameBeforeTheOutage,
+} from './helpers/timeBackFixtures.mjs';
 
 const minute = 60_000;
 const hour = 60 * minute;
@@ -288,6 +294,7 @@ describe('the Owner’s time-back while a player deletes a barn of two horses', 
         late = await saveHorse(tx, player, {
           dateOfBirth: competitionDateOfBirth(3),
           age: 3,
+          createdAt: inGameBeforeTheOutage,
           customBarnId: barn.id,
           ...Object.fromEntries(Object.keys(noClocks).map(field => [field, clock])),
           trainingCooldown: new Date(Date.now() + 48 * hour),
