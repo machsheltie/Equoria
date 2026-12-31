@@ -6,7 +6,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { newPlayerGuide, type GuideBlock } from '../newPlayerGuide';
-import { disciplineStatMap } from '@/components/training/DisciplineSelector';
+import { disciplineStatMap } from '../disciplines';
 
 const tenStats = [
   'Agility',
