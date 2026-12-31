@@ -445,6 +445,18 @@ describe('The price in the Marketplace window after a refusal at a higher one', 
     expect(purchased).toHaveBeenCalledWith('Nimbus');
   });
 
+  it('is that of a refusal, also when such a read is answered while the purchase is', async () => {
+    const answers = await colorReadWaits();
+    sell(2_000);
+    const answer = hold('buy');
+    await press();
+    expect(sent).toHaveLength(2);
+    answers[0]();
+    await showsCopper();
+    answer();
+    await showsPrice('2,000');
+  });
+
   it('is that of a newer read of the search, not of an older color read', async () => {
     const answers = await colorReadWaits();
     sell(2_000);

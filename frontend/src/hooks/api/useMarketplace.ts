@@ -13,7 +13,7 @@
  *   - useBuyHorse()                    → mutation: purchase a horse atomically
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import {
   keepPreviousData,
   notifyManager,
@@ -29,7 +29,14 @@ import {
   MarketplaceSearchFilters,
   MarketplaceSearchHorse,
 } from '@/lib/api-client';
-import { noteBought, noteRefusal, rowsSay, takeDown, useKnownPrice } from './saleNews';
+import {
+  noteBought,
+  noteRefusal,
+  readSinceRefusal,
+  rowsSay,
+  takeDown,
+  useKnownPrice,
+} from './saleNews';
 import { isNotHersRead } from './useStuds';
 import { refreshWhoCanTrain } from './useTraining';
 import { isRefusal } from '@/lib/http/conflict';
@@ -226,6 +233,8 @@ export function useBuyHorse() {
 /**
  * Reads one horse for sale again by its number: a search with a color in it may no longer hold
  * it (Equoria-li9s4.5). If the read fails, the buyer's next press is refused again and reads again.
+ * The same when a refusal came after it was asked; after a newer read, what that one says is
+ * passed on (Equoria-s942n).
  */
 export function useReadListingAgain(onRead: (_horse: MarketplaceSearchHorse) => void) {
   const client = useQueryClient();
@@ -237,7 +246,8 @@ export function useReadListingAgain(onRead: (_horse: MarketplaceSearchHorse) => 
         rowsSay
       ),
     onSuccess: ({ horses: [now] }) => {
-      if (now) onRead(now);
+      const said = now && readSinceRefusal(client, now.id);
+      if (said?.sale) onRead({ ...now, ...said });
     },
   });
 }
@@ -266,8 +276,9 @@ export function useReadHorseNow() {
  * click buys at that price. No confirm page (owner ruling 2026-10-26).
  *
  * `horseId` lets a price read since the last refusal, lower than the one it gave, bring the
- * button back down again (Equoria-s942n); the sale ring asks for none, so its own price stays
- * as the refusal left it until the next one.
+ * button back down again, and `isGone` say that the horse is known to be off sale
+ * (Equoria-s942n); the sale ring asks for none, so its own price stays as the refusal left it
+ * until the next one.
  *
  * `onColorChanged` runs when the horse got another color after it was shown
  * (Equoria-li9s4.5): the caller reads the listing again.
@@ -275,7 +286,13 @@ export function useReadHorseNow() {
 export function useBuyAtShownPrice(listedPrice: number, horseId?: number) {
   const buy = useBuyHorse();
   const [seen, setSeen] = useState<{ listed: number; price: number } | null>(null);
-  const known = useKnownPrice(horseId);
+  // A read can renew the listing while a purchase is under way; its refusal is newer still.
+  const listedNow = useRef(listedPrice);
+  useLayoutEffect(() => {
+    listedNow.current = listedPrice;
+  }, [listedPrice]);
+  const latest = useKnownPrice(horseId);
+  const known = latest ?? undefined;
   const kept = seen && seen.listed === listedPrice ? seen.price : listedPrice;
   const price = known === undefined ? kept : Math.min(kept, known);
   if (known !== undefined && (seen?.listed !== listedPrice || seen?.price !== price)) {
@@ -291,10 +308,11 @@ export function useBuyAtShownPrice(listedPrice: number, horseId?: number) {
         onSuccess,
         onError: (error) => {
           const current = currentPriceOf(error);
-          if (current !== undefined) setSeen({ listed: listedPrice, price: current });
+          if (current !== undefined) setSeen({ listed: listedNow.current, price: current });
           if (isColorChanged(error)) onColorChanged?.();
         },
       }
     );
-  return { price, mutate, isPending: buy.isPending, isError: buy.isError, error: buy.error };
+  const { isPending, isError, error } = buy;
+  return { price, isGone: latest === null, mutate, isPending, isError, error };
 }

@@ -129,11 +129,21 @@ export function noteRowGiven(client: QueryClient, row: MarketplaceSearchHorse) {
 }
 
 /**
- * The price a read has given the horse since its last refusal, for a button whose own listing
- * is a copy that no read renews (Equoria-s942n). Unlike useSaleNews, it does not mark the horse
- * as shown, so it keeps no refusal's words for a page that shows it.
+ * What the last read of the horse says, unless it was refused since: then no read, however late
+ * its answer comes, knows it as it is now (Equoria-s942n).
  */
-export function useKnownPrice(horseId: number | undefined): number | undefined {
+export function readSinceRefusal(client: QueryClient, horseId: number): Said | undefined {
+  const news = client.getQueryData<SaleNews>(newsKey(horseId));
+  return news?.priceRead && news.said;
+}
+
+/**
+ * The price a read has given the horse since its last refusal, for a button whose own listing
+ * is a copy that no read renews (Equoria-s942n); null when it is known to be off sale. Unlike
+ * useSaleNews, it does not mark the horse as shown, so it keeps no refusal's words for a page
+ * that shows it.
+ */
+export function useKnownPrice(horseId: number | undefined): number | null | undefined {
   const client = useQueryClient();
   const subscribe = useCallback(
     (changed: () => void) => client.getQueryCache().subscribe(notifyManager.batchCalls(changed)),
@@ -141,8 +151,8 @@ export function useKnownPrice(horseId: number | undefined): number | undefined {
   );
   return useSyncExternalStore(subscribe, () => {
     if (horseId === undefined) return undefined;
-    const news = client.getQueryData<SaleNews>(newsKey(horseId));
-    return news?.priceRead ? news.said.sale?.price : undefined;
+    if (isKnownGone(client, horseId)) return null;
+    return readSinceRefusal(client, horseId)?.sale?.price;
   });
 }
 

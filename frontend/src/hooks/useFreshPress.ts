@@ -1,7 +1,8 @@
 /**
  * A press that spends must be meant for the terms on the button (Equoria-aqxv4.6). When a
  * refusal has just changed them, the key still held down, the second click of a double click
- * and a press begun before are all meant for the terms of before.
+ * and a press begun before are all meant for the terms of before. So is one made while the page
+ * was busy with the redraw, which hears of it only afterwards (Equoria-s942n).
  *
  * Spread `watch` on the button, or on the form around it, and ask `isFresh` in its onClick.
  * Where a key chooses by itself, ask `isFresh` in its onKeyDown; `watch` is then not needed.
@@ -25,11 +26,19 @@ const newTermsPauseMs = 500;
  */
 const clickIsDueMs = 500;
 
+/**
+ * When something was done, by the clock of performance.now. The page can hear of it much later,
+ * and the browser's stamp says how long it waited; not every browser stamps by that same clock.
+ * A stamp that makes no sense, such as 0 or one still to come, counts as long ago.
+ */
+const doneAt = ({ timeStamp }: Event) =>
+  performance.now() - Math.abs(new Event('now').timeStamp - timeStamp);
+
 /** There is one mouse, or a device that is not said; each finger or pen has its number. */
 type Pointer = number | 'mouse';
 /** When something was done, and when the page heard of it. */
 type Moment = { done: number; heard: number };
-/** `terms` are those it went down on, when that is known. */
+/** `terms` are those it was made for, when that is known. */
 type Press = { pointer: Pointer; terms?: string; lifted?: Moment };
 
 /** The mouse clicks as it is lifted, or never. */
@@ -43,17 +52,22 @@ const canStillClick = ({ pointer, lifted }: Press, now: Moment) =>
  * a click belongs to, so it must fit every press that was lifted and can still click. A new
  * button for new terms would not do: a tap clicks whatever is under the finger as it is lifted.
  */
-function pressRecord(shownNow: () => string) {
+function pressRecord(shownNow: () => string, isMadeSince: (_event: Event) => boolean) {
   let presses: Press[] = [];
   /** Or a device that is not said, which can be one. */
   let hasFingers = false;
   let spaceBegan: string | undefined;
+  /** An Enter from before these terms: a browser may stamp its click as the page hears it. */
+  let isEnterLate = false;
+
+  // What is made before these terms were shown was meant for others, nobody knows which.
+  const termsOf = ({ nativeEvent }: UIEvent) => (isMadeSince(nativeEvent) ? shownNow() : undefined);
 
   const heldBy = (pointer: Pointer) =>
     presses.find((press) => press.pointer === pointer && !press.lifted);
-  const begin = (pointer: Pointer) => {
+  const begin = (pointer: Pointer, event: UIEvent) => {
     const before = heldBy(pointer);
-    presses = [...presses.filter((press) => press !== before), { pointer, terms: shownNow() }];
+    presses = [...presses.filter((press) => press !== before), { pointer, terms: termsOf(event) }];
   };
 
   // With another button down already, the main one comes and goes as a move.
@@ -64,7 +78,7 @@ function pressRecord(shownNow: () => string) {
     if (event.pointerType !== 'mouse') hasFingers = true;
     const now = { done: event.timeStamp, heard: performance.now() };
     presses = presses.filter((press) => canStillClick(press, now));
-    if (event.type === 'pointerdown' || event.buttons & 1) begin(pointer);
+    if (event.type === 'pointerdown' || event.buttons & 1) begin(pointer, event);
     else {
       const press = heldBy(pointer);
       // In the order of the lifts.
@@ -82,12 +96,14 @@ function pressRecord(shownNow: () => string) {
       onPointerUp: heard,
       // Safari on a Mac can leave the pointerdown out after a list was used. Where there are
       // fingers, a mousedown can be the late echo of one.
-      onMouseDown: ({ button }: MouseEvent) => {
-        if (button === 0 && !hasFingers) begin('mouse');
+      onMouseDown: (event: MouseEvent) => {
+        if (event.button === 0 && !hasFingers) begin('mouse', event);
       },
       onKeyDown: (event: KeyboardEvent) => {
         if (event.repeat && event.key === 'Enter') event.preventDefault();
-        if (!event.repeat && event.key === ' ') spaceBegan = shownNow();
+        if (event.repeat) return;
+        if (event.key === 'Enter') isEnterLate = !isMadeSince(event.nativeEvent);
+        if (event.key === ' ') spaceBegan = termsOf(event);
       },
       // The space bar clicks as it comes up, unless it is stopped here.
       onKeyUp: (event: KeyboardEvent) => {
@@ -100,7 +116,11 @@ function pressRecord(shownNow: () => string) {
     isMeant({ detail, nativeEvent }: UIEvent): boolean {
       const { pointerType, pointerId } = nativeEvent as Partial<globalThis.PointerEvent>;
       // A key's, or one made by a screen reader: it is all of its press.
-      if (detail === 0 && !pointerType) return true;
+      if (detail === 0 && !pointerType) {
+        const isInTime = !isEnterLate;
+        isEnterLate = false;
+        return isInTime;
+      }
       const isMeantBy = (some: Press[]) => some.every(({ terms }) => terms === shownNow());
       // The number tells two fingers apart. WebKit names the mouse for a tap too.
       const named = presses.filter(
@@ -135,22 +155,26 @@ function pressRecord(shownNow: () => string) {
 export function useFreshPress(terms: string, readFirst = terms) {
   const shown = useRef(terms);
   const read = useRef(readFirst);
+  const shownSince = useRef(0);
   const changedAt = useRef(-Infinity);
 
   useLayoutEffect(() => {
     shown.current = terms;
+    shownSince.current = performance.now();
     if (read.current === readFirst) return;
     read.current = readFirst;
     changedAt.current = performance.now();
   }, [terms, readFirst]);
 
   return useMemo(() => {
-    const { watch, isMeant } = pressRecord(() => shown.current);
+    const isMadeSince = (event: Event) => doneAt(event) >= shownSince.current;
+    const { watch, isMeant } = pressRecord(() => shown.current, isMadeSince);
     return {
       watch,
       isFresh: (event: UIEvent) =>
         // Asked first, whatever the rest says: this press has ended.
         isMeant(event) &&
+        isMadeSince(event.nativeEvent) &&
         event.detail <= 1 &&
         performance.now() >= changedAt.current + newTermsPauseMs,
     };

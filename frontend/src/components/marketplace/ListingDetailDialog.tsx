@@ -150,7 +150,7 @@ export const ListingDetailDialog: React.FC<ListingDetailDialogProps> = ({
             <Button
               type="button"
               className="w-full"
-              disabled={!canBuy || buyMutation.isPending}
+              disabled={!canBuy || buyMutation.isPending || buyMutation.isGone}
               pending={buyMutation.isPending}
               {...press.watch}
               onClick={handleBuy}
