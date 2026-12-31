@@ -123,3 +123,63 @@ describe('CompetitionResultsPage — discipline filter (Equoria-piih8)', () => {
     expect(shownShows()).toEqual(everything);
   });
 });
+
+function renderResults(rows: typeof results) {
+  server.use(
+    http.get(`${base}/api/v1/competition/user-results`, () =>
+      HttpResponse.json({ success: true, results: rows, count: rows.length })
+    )
+  );
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <MockAuthProvider userOverrides={{ id: '123', username: 'TestUser' }}>
+        <MemoryRouter initialEntries={['/competitions/results']}>
+          <Routes>
+            <Route path="/competitions/results" element={<CompetitionResultsPage />} />
+          </Routes>
+        </MemoryRouter>
+      </MockAuthProvider>
+    </QueryClientProvider>
+  );
+}
+
+// A filter that finds nothing is not an empty record (Equoria-w3dol).
+describe('CompetitionResultsPage — a filter that finds nothing (Equoria-w3dol)', () => {
+  const oneSecondPlace = [summary(1, 'Halcyon Dressage Cup', 'Dressage')];
+
+  it.each([
+    ['discipline', 'filter-discipline', 'Reining'],
+    ['status', 'filter-status', 'Wins (1st Place)'],
+  ])(
+    'says no result matches the %s filter, and Clear Filters brings them back',
+    async (_name, testId, choice) => {
+      const user = userEvent.setup();
+      renderResults(oneSecondPlace);
+      await screen.findByText('Halcyon Dressage Cup');
+
+      await user.selectOptions(screen.getByTestId(testId), choice);
+
+      const empty = screen.getByTestId('filtered-empty-state');
+      expect(empty).toHaveTextContent('No results match your filters');
+      expect(empty).toHaveTextContent('Try adjusting your filters to see more results.');
+      expect(screen.queryByText('Enter competitions to see your results here.')).toBeNull();
+
+      await user.click(screen.getByTestId('clear-filters'));
+      expect(shownShows()).toEqual(['Halcyon Dressage Cup']);
+      expect(screen.queryByTestId('filtered-empty-state')).toBeNull();
+    }
+  );
+
+  it('keeps the words for a player with no results at all, whatever is chosen', async () => {
+    const user = userEvent.setup();
+    renderResults([]);
+    await screen.findByText('Enter competitions to see your results here.');
+
+    await user.selectOptions(screen.getByTestId('filter-discipline'), 'Reining');
+
+    expect(screen.getByText('Enter competitions to see your results here.')).toBeInTheDocument();
+    expect(screen.queryByTestId('filtered-empty-state')).toBeNull();
+  });
+});
