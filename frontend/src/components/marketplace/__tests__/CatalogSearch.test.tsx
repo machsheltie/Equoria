@@ -92,6 +92,25 @@ describe('the strip', () => {
     expect(box).toHaveValue('150');
   });
 
+  it('searches for a breed and a sex together', async () => {
+    const user = userEvent.setup();
+    openCatalog('?breedId=5');
+    await waitFor(() => expect(breedList()).toHaveDisplayValue('American Saddlebred'));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sex' }), 'Mare');
+    await waitFor(() => expect(lastAsked().get('sex')).toBe('Mare'));
+    expect(lastAsked().get('breedId')).toBe('5');
+  });
+
+  it('sends any number as it is typed, for the server to look up', async () => {
+    const user = userEvent.setup();
+    openCatalog();
+    for (const typed of ['100038', '#0', '9999999999']) {
+      await user.clear(findBox());
+      await user.type(findBox(), typed);
+      await waitFor(() => expect(lastAsked().get('find')).toBe(typed));
+    }
+  });
+
   it('says that a sex takes in the young horses', () => {
     openCatalog();
     const sexes = within(screen.getByRole('combobox', { name: 'Sex' })).getAllByRole('option');

@@ -263,6 +263,14 @@ for (const screen of screens) {
       }
     });
 
+    // Equoria-3tg70: a picture shows the whole horse, never a crop of it.
+    test('aqxv4.7: the picture shows the whole horse', async ({ page }) => {
+      await openRing(page, screen);
+      const picture = page.getByRole('region', { name: 'In the ring' }).getByRole('img');
+      await expect(picture).toBeVisible();
+      await expect(picture).toHaveCSS('object-fit', 'contain');
+    });
+
     test('aqxv4.6: neither button moves when the words above them change', async ({ page }) => {
       const server = await openRing(page, screen);
       await bringIntoView(page);
