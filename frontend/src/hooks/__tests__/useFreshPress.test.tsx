@@ -7,7 +7,7 @@
  */
 
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useFreshPress } from '@/hooks/useFreshPress';
 
@@ -650,4 +650,81 @@ it('buys nothing by a finger that was down before this button was drawn', () => 
   expect(bought).toEqual([]);
   tap(3);
   expect(bought).toEqual(['3250']);
+});
+
+/**
+ * Made while the page was busy with the redraw, and heard once the new price has stood for
+ * long: the browser stamps it as it is made (Codex, s942n round 1).
+ */
+describe('a press made at the old price and heard at the new one', () => {
+  const late: [string, () => Event, () => void, () => void][] = [
+    ['the mouse', () => createEvent.pointerDown(button(), mouse), mouseUp, mouseClick],
+    [
+      'a finger',
+      () => createEvent.pointerDown(button(), finger(2)),
+      () => {
+        otherFingerUp(2);
+        clickOf('touch');
+      },
+      () => tap(3),
+    ],
+    [
+      'a mousedown without a pointerdown',
+      () => createEvent.mouseDown(button()),
+      () => void fireEvent.click(button(), { detail: 1 }),
+      mouseClick,
+    ],
+    ['Space', () => createEvent.keyDown(button(), { key: ' ' }), spaceUp, space],
+    // Its click may be stamped as the page makes it.
+    ['Enter', () => createEvent.keyDown(button(), { key: 'Enter' }), assistive, enter],
+    ['a click alone', () => createEvent.click(button()), () => {}, assistive],
+  ];
+
+  it.each(late)('buys nothing by %s, and the next press buys', (_by, make, end, next) => {
+    wait();
+    const made = make();
+    act(() => void vi.advanceTimersByTime(5));
+    newPrice();
+    fireEvent(button(), made);
+    end();
+    expect(bought).toEqual([]);
+
+    next();
+    expect(bought).toEqual(['3600']);
+  });
+
+  it.each(late)('buys nothing by %s when nobody can tell when it was made', (...row) => {
+    const [, make, end, next] = row;
+    newPrice();
+    const made = make();
+    Object.defineProperty(made, 'timeStamp', { value: 0 });
+    fireEvent(button(), made);
+    end();
+    expect(bought).toEqual([]);
+
+    next();
+    expect(bought).toEqual(['3600']);
+  });
+
+  it('buys by a press made at the new price, however late it is heard', () => {
+    newPrice();
+    const made = createEvent.pointerDown(button(), mouse);
+    wait();
+    fireEvent(button(), made);
+    mouseUp();
+    expect(bought).toEqual(['3600']);
+  });
+
+  it('buys nothing by a press made before the button was there', () => {
+    const made = createEvent.pointerDown(button(), mouse);
+    drawn.unmount();
+    wait();
+    drawn = render(<Buy price="3600" bought={bought} />);
+    fireEvent(button(), made);
+    mouseUp();
+    expect(bought).toEqual([]);
+
+    mouseClick();
+    expect(bought).toEqual(['3600']);
+  });
 });

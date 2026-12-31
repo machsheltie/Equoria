@@ -1,13 +1,14 @@
 /**
  * News that comes late on another player's horse page (Equoria-gt5pt, Equoria-s942n): a lower
  * price read after a refusal is the price again, and a booking refused late neither brings Buy
- * back for a horse that is gone nor takes the words of a refusal away.
+ * back for a horse that is gone nor takes the words of a refusal away. A press made before a new
+ * price buys nothing at it, however late the page hears of it.
  *
  * The real HorseDetailPage with the app's query client; MSW answers at the HTTP boundary as the
  * buy and stud routes do.
  */
 
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { delay, http, HttpResponse } from 'msw';
@@ -172,6 +173,24 @@ describe('The price on another player’s horse page after a refusal at a higher
     readsFail = false;
     await readAgain(client, 3250);
     expect(await buyButton()).toBeEnabled();
+  });
+});
+
+describe('A press on another player’s horse page that is heard late', () => {
+  it('buys nothing at a price that came after it was made', async () => {
+    const client = open();
+    const made = createEvent.pointerDown(await buyButton());
+    await readAgain(client, 3600);
+    const button = await buyButton('3,600');
+    fireEvent(button, made);
+    await readTheTerms();
+    fireEvent.pointerUp(button);
+    fireEvent.click(button, { detail: 1 });
+    await settle();
+    expect(sent).toEqual([]);
+
+    await userEvent.click(button);
+    await waitFor(() => expect(sent).toEqual([3600]));
   });
 });
 
