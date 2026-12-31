@@ -43,6 +43,10 @@ import {
   toCreatedShow,
 } from '../services/playerShowView.mjs';
 
+// What a create or the hosting status answers (503 serviceBusy) when its transaction runs
+// out of time waiting, as it can behind a show cancellation that holds the host's row.
+const showServiceBusyMessage = 'Show service is busy right now, please retry in a moment.';
+
 // ── BA-2 / Equoria-nx8t1: Create a 7-day deferred-window show ──────────────────
 //
 // User spec (2026-05-18): the creating player chooses discipline + level, sets
@@ -201,7 +205,7 @@ export async function createShow(req, res) {
           });
           return created;
         }),
-        { message: 'Show service is busy right now, please retry in a moment.' },
+        { message: showServiceBusyMessage },
       );
     } catch (txError) {
       if (txError.message === 'weeklyShowLimitReached') {
@@ -255,7 +259,7 @@ export async function getHostingStatus(req, res) {
     // Equoria-aaycn: the lock a create takes, then the clock, so a read that starts as
     // Premium begins or the week turns never mixes the count of one moment with the limit
     // or the week of another. Held for these reads only.
-    const data = await prisma.$transaction(async tx => {
+    const read = prisma.$transaction(async tx => {
       await lockShowHost(tx, userId);
       const now = new Date();
       const weekStartedAt = startOfShowWeek(now);
@@ -272,8 +276,12 @@ export async function getHostingStatus(req, res) {
         weekStartedAt: weekStartedAt.toISOString(),
       };
     });
+    const data = await withRetryableTxMapping(read, { message: showServiceBusyMessage });
     return res.status(200).json({ success: true, data });
   } catch (error) {
+    if (error?.status === 503) {
+      return res.status(503).json({ success: false, code: 'serviceBusy', message: error.message });
+    }
     logger.error('showController.getHostingStatus error:', error);
     return res.status(500).json({
       success: false,
