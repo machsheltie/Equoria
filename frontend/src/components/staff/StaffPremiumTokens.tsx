@@ -67,15 +67,9 @@ function GiveForm({ userId, player, onCheckinRequired }: PlayerProps & { player:
     event.preventDefault();
     if (!ready || give.isPending) return;
     const lastGiftId = player.gifts.find((gift) => gift.from === 'gift')?.id ?? null;
-    // What was typed stays until the server has made this gift.
-    give.mutate(
-      { tokens, lastGiftId },
-      {
-        onSuccess: (given, gift) => {
-          if (!isEarlierGift(given, gift)) setTyped('');
-        },
-      }
-    );
+    // What was typed stays until the server says this gift is made, now or by an earlier press,
+    // so it is not offered a second time.
+    give.mutate({ tokens, lastGiftId }, { onSuccess: () => setTyped('') });
   };
 
   return (
