@@ -22,6 +22,7 @@ import { AuthProvider } from '@/contexts/AuthContext';
 import {
   newClient,
   onAPhone,
+  pressTrain,
   row,
   serveStable,
   sheetName,

@@ -144,8 +144,8 @@ export function renderWithClient(ui: React.ReactElement) {
  * Presses a Train button as a player does who has seen it: one that has only just come takes no
  * press (useSettledPress). TrainingSheet.press.test.tsx has the presses that come sooner.
  */
-export async function pressOnceSeen(find: () => Promise<HTMLElement>) {
+export async function pressOnceSeen(find: () => Promise<HTMLElement>, press = userEvent.click) {
   await waitFor(async () => expect(await find()).toBeEnabled());
   await act(() => delay(600));
-  await userEvent.click(await find());
+  await press(await find());
 }

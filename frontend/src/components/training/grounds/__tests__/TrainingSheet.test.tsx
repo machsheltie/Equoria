@@ -179,8 +179,7 @@ describe('the training sheet', () => {
     }, 50);
     const onTrained = vi.fn();
     renderWithClient(<TrainingSheet horseId={1} onTrained={onTrained} />);
-    const button = await saddleseat();
-    await userEvent.dblClick(button);
+    await pressOnceSeen(saddleseat, userEvent.dblClick);
     // Every button of this horse waits while the session is on its way.
     for (const other of trainButtons()) expect(other).toBeDisabled();
     await waitFor(() => expect(onTrained).toHaveBeenCalledTimes(1));
