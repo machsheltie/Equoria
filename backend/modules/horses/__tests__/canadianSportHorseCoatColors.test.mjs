@@ -107,19 +107,22 @@ const dunNames = [
   'Smoky Grulla',
   'Seal Dun',
   'Seal Brown Dunskin',
+  'Cremello Dun',
+  'Perlino Dun',
+  'Smoky Cream Dun',
 ];
 
 // Documented fit, as percent of the whole breed: bay-like horses 47.14 (plain bay coats 42.43, seal
-// brown 4.71), plain buckskin 0.87 (Seal Buckskin the other 0.10), plain black 11.86 (Smoky Black
-// the other 0.24), chestnut 24.30, palomino 0.50.
+// brown 4.71), plain buckskin 0.82 (Seal Buckskin the other 0.09), plain black 11.86 (Smoky Black
+// the other 0.23), chestnut 24.30, palomino 0.47. One Cream: 0.7082 x 0.7191 x 0.019 x 0.85005 = 0.8225 buckskin.
 const bayFit = 1.003;
 const plainBayTotal = 47 * bayKept * bayFit;
 const sealTotal = 47 * (1 - bayKept) * bayFit;
 const chestnutFit = 1.0125;
 const plainBlackFit = 0.9882;
-const plainBuckskinTotal = 0.866;
+const plainBuckskinTotal = 0.8225;
 // Fitted family shares of the whole breed (percent), the numbers the cost check below compares with the bead.
-const fitted = { bay: 47.14, chestnut: 24.3, black: 12.1, palomino: 0.475, buckskin: 0.912 };
+const fitted = { bay: 47.14, chestnut: 24.3, black: 12.09, palomino: 0.4713, buckskin: 0.9139 };
 
 // Each shade check: the names counted, the percent of the whole breed (the bead's share, scaled by
 // the documented fit), the tolerance, the forced stream, and the family and key that carry its
@@ -364,9 +367,9 @@ describe('Canadian Sport Horse coat colors (Equoria-zg36a)', () => {
   it.each([
     ['bay with seal brown', 47, fitted.bay, 0.14],
     ['chestnut', 24, fitted.chestnut, 0.3],
-    ['black with Smoky Black', 12, fitted.black, 0.1],
-    ['palomino', 2, fitted.palomino, -1.5],
-    ['unlisted buckskin', 0, fitted.buckskin, 0.96],
+    ['black with Smoky Black', 12, fitted.black, 0.09],
+    ['palomino', 2, fitted.palomino, -1.53],
+    ['unlisted buckskin', 0, fitted.buckskin, 0.91],
   ])(
     'documents the cost of the fit for %s (owner question Q-DESK-733): bead %s, fit %s, gap %s',
     (name, bead, fit, gap) => {

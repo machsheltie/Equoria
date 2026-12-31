@@ -68,6 +68,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -79,6 +83,7 @@ import { selectShade } from '../services/coatShade.mjs';
 import { dilutedColorName, familyShadeName, getBaseColor } from '../services/coatColorNaming.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Belarusian Harness Horse.txt');
@@ -148,25 +153,25 @@ const shadeTargets = [
   { names: ['Red Dun'], percent: 6.9513 },
   { names: ['Grulla'], percent: 4.2306 },
   { names: ['Seal Dun'], percent: 1.4022 },
-  { names: ['Classic Palomino'], percent: 0.1071 },
-  { names: ['Golden Palomino'], percent: 0.0765 },
-  { names: ['Light Palomino'], percent: 0.0459 },
-  { names: ['Dark Palomino'], percent: 0.0367 },
-  { names: ['Chocolate Palomino'], percent: 0.0245 },
-  { names: ['Isabella Palomino'], percent: 0.0153 },
-  { names: ['Classic Buckskin'], percent: 0.1877 },
-  { names: ['Golden Buckskin'], percent: 0.1168 },
-  { names: ['Buttermilk Buckskin'], percent: 0.0709 },
-  { names: ['Copper Buckskin'], percent: 0.0417 },
-  { names: ['Seal Buckskin'], percent: 0.0617 },
-  { names: ['Smoky Black'], percent: 0.1862 },
-  { names: ['Dunalino'], percent: 0.088 },
-  { names: ['Dunskin'], percent: 0.12 },
-  { names: ['Seal Brown Dunskin'], percent: 0.0177 },
-  { names: ['Smoky Grulla'], percent: 0.0536 },
+  { names: ['Classic Palomino'], percent: 0.0985 },
+  { names: ['Golden Palomino'], percent: 0.0704 },
+  { names: ['Light Palomino'], percent: 0.0422 },
+  { names: ['Dark Palomino'], percent: 0.0338 },
+  { names: ['Chocolate Palomino'], percent: 0.0225 },
+  { names: ['Isabella Palomino'], percent: 0.0141 },
+  { names: ['Classic Buckskin'], percent: 0.1712 },
+  { names: ['Golden Buckskin'], percent: 0.1065 },
+  { names: ['Buttermilk Buckskin'], percent: 0.0647 },
+  { names: ['Copper Buckskin'], percent: 0.038 },
+  { names: ['Seal Buckskin'], percent: 0.0568 },
+  { names: ['Smoky Black'], percent: 0.1713 },
+  { names: ['Dunalino'], percent: 0.081 },
+  { names: ['Dunskin'], percent: 0.1104 },
+  { names: ['Seal Brown Dunskin'], percent: 0.0163 },
+  { names: ['Smoky Grulla'], percent: 0.0493 },
 ];
-// Smoky Black keeps its name and stores its one Standard shade (all of 0.1862; Q-DESK-808 A).
-const smokyShades = [{ shade: 'standard', percent: 0.1862 }];
+// Smoky Black keeps its name and stores its one Standard shade (all of 0.1713; Q-DESK-808 A).
+const smokyShades = [{ shade: 'standard', percent: 0.1713 }];
 const palominoNames = [
   'Classic Palomino',
   'Golden Palomino',
@@ -176,6 +181,18 @@ const palominoNames = [
   'Isabella Palomino',
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
+// Two Creams: some are too rare for a stream, so they may appear there and are proven from the genes.
+const doubleCreamNames = [
+  'Cremello',
+  'Cremello Dun',
+  'Perlino',
+  'Perlino Dun',
+  'Seal Perlino',
+  'Smoky Cream',
+  'Smoky Cream Dun',
+  'Wild Perlino',
+];
+const doubleCreamDunNames = ['Cremello Dun', 'Perlino Dun', 'Smoky Cream Dun'];
 const familyShareTargets = [
   {
     label: 'Bay (plain)',
@@ -198,11 +215,21 @@ const familyShareTargets = [
   { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 14.7069 },
   {
     label: 'Dun (every coat that carries D)',
-    names: ['Bay Dun', 'Red Dun', 'Grulla', 'Seal Dun', 'Dunalino', 'Dunskin', 'Seal Brown Dunskin', 'Smoky Grulla'],
+    names: [
+      'Bay Dun',
+      'Red Dun',
+      'Grulla',
+      'Seal Dun',
+      'Dunalino',
+      'Dunskin',
+      'Seal Brown Dunskin',
+      'Smoky Grulla',
+      ...doubleCreamDunNames,
+    ],
     percent: 22.34,
   },
-  { label: 'Palomino (all six shades)', names: palominoNames, percent: 0.306 },
-  { label: 'Buckskin (all four shades)', names: buckskinNames, percent: 0.4171 },
+  { label: 'Palomino (all six shades)', names: palominoNames, percent: 0.2814 },
+  { label: 'Buckskin (all four shades)', names: buckskinNames, percent: 0.3805 },
   {
     label: 'Every Cream coat',
     names: [
@@ -214,6 +241,7 @@ const familyShareTargets = [
       'Dunskin',
       'Seal Brown Dunskin',
       'Smoky Grulla',
+      ...doubleCreamNames,
     ],
     percent: 1.25,
   },
@@ -224,10 +252,11 @@ const genotypeShareTargets = [
   { label: 'No Chestnut gene E/E', percent: 38.49 },
   { label: 'Dun carriers', percent: 22.34 },
   { label: 'Cream carriers', percent: 1.25 },
+  { label: 'Two Creams (Cr/Cr)', percent: 0.1 },
 ];
-// Every seal brown name the real namer can produce besides the plain family (Seal Brown, named by shade): the three the
+// Every seal brown name the real namer can produce besides the plain family (Seal Brown, named by shade): the four the
 // breed's Dun and Cream genes roll, and all the rest, which it has no gene for. The namer lockstep test keeps this complete.
-const rollingSealModifierNames = ['Seal Brown Dunskin', 'Seal Buckskin', 'Seal Dun'];
+const rollingSealModifierNames = ['Seal Brown Dunskin', 'Seal Buckskin', 'Seal Dun', 'Seal Perlino'];
 const absentSealModifierNames = [
   'Ivory Champagne',
   'Ivory Dun Champagne',
@@ -242,7 +271,6 @@ const absentSealModifierNames = [
   'Seal Brown Roan',
   'Seal Pearl',
   'Seal Pearl Dun',
-  'Seal Perlino',
   'Seal Perlino Pearl',
   'Silver Ivory Champagne',
   'Silver Ivory Dun Champagne',
@@ -345,12 +373,11 @@ describe('Belarusian Harness Horse coat colors (Equoria-m0yjs, Equoria-2oe5m)', 
   it('reads its own seed file: the parsed breed name is exactly Belarusian Harness Horse, and only listed genotypes roll', () => {
     expect(breedName).toBe('Belarusian Harness Horse');
     expect(offList).toBe(0);
-    expect(doubleCream).toBe(0);
   });
 
-  it('carries one Cream copy at 1 in 80 founders, no double copy, and keeps every other starting list as it was', () => {
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.9875, 'n/Cr': 0.0125 });
+  it('carries Cream at 1 in 80 founders, 1 in 1,000 with two copies, and keeps every other starting list as it was', () => {
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.9875, 'n/Cr': 0.0115, 'Cr/Cr': 0.001 });
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.3151, 'E/e': 0.3, 'E/E': 0.3849 });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'D/nd2': 0.2234, 'nd2/nd2': 0.7766 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
@@ -449,6 +476,7 @@ describe('Belarusian Harness Horse coat colors (Equoria-m0yjs, Equoria-2oe5m)', 
       'No Chestnut gene E/E': genotypeCounts['E/E'],
       'Dun carriers': genotypeCounts.dun,
       'Cream carriers': genotypeCounts.cream,
+      'Two Creams (Cr/Cr)': doubleCream,
     })[label] / wholeRolls;
 
   it('rolls the genotype shares at the seed weights: Chestnut pair, Dun carriers and the rare Cream copy', () => {
@@ -466,11 +494,17 @@ describe('Belarusian Harness Horse coat colors (Equoria-m0yjs, Equoria-2oe5m)', 
     ]);
 
   it('rolls only the named coats, every named coat appears, and no Grey, Roan, white or pinto gene ever shows', () => {
-    expect([...shadeCounts.keys()].filter(name => !knownNames.has(name))).toEqual([]);
+    expect([...shadeCounts.keys()].filter(name => !knownNames.has(name) && !doubleCreamNames.includes(name))).toEqual(
+      [],
+    );
     for (const name of knownNames) {
       expect([name, shadeCounts.has(name)]).toEqual([name, true]);
     }
     expect([...flags]).toEqual([]);
+  });
+
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(doubleCreamNames);
   });
 
   it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
@@ -567,11 +601,12 @@ describe('Belarusian Harness Horse coat colors (Equoria-m0yjs, Equoria-2oe5m)', 
     expect([name, shadeCounts.has(name)]).toEqual([name, false]);
   });
 
-  it('rolls the seal brown modifiers it does have by their own names, Seal Dun, Seal Buckskin and Seal Brown Dunskin', () => {
-    expect(rollingSealModifierNames).toEqual(['Seal Brown Dunskin', 'Seal Buckskin', 'Seal Dun']);
+  it('rolls the seal brown modifiers it does have by their own names (Dun, one Cream, both, two Creams)', () => {
+    expect(rollingSealModifierNames).toEqual(['Seal Brown Dunskin', 'Seal Buckskin', 'Seal Dun', 'Seal Perlino']);
     near(['Seal Dun'], 1.4022, shadeCap);
-    near(['Seal Buckskin'], 0.0617, shadeCap);
-    near(['Seal Brown Dunskin'], 0.0177, shadeCap);
+    near(['Seal Buckskin'], 0.0568, shadeCap);
+    near(['Seal Brown Dunskin'], 0.0163, shadeCap);
+    near(['Seal Perlino'], 0.0064, shadeCap);
   });
 
   it('checks every seal brown name the real namer can produce: a name added to the namer fails here until it is listed', () => {

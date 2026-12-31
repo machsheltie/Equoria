@@ -95,7 +95,7 @@ const sealShare = 0.0578 / 0.657;
 const bayKept = 1 - sealShare;
 
 // Family shares of the whole breed at the shipped fit (gray 0.11, roan 0.0562, e/e 0.30, a/a 0.343,
-// n/Cr 0.04 on the remaining 83.9982 percent). Bay and Buckskin include their seal brown horses.
+// n/Cr 0.039 on the remaining 83.9982 percent). Bay and Buckskin include their seal brown horses.
 const fitPercent = {
   Bay: 37.0855,
   Chestnut: 24.1915,
@@ -321,9 +321,9 @@ describe('Bhirum Pony coat colors (Equoria-fmeua)', () => {
   it.each([
     ['bay with seal brown', 37, fitPercent.Bay, 0.09],
     ['chestnut', 24, fitPercent.Chestnut, 0.19],
-    ['black with Smoky Black', 20, fitPercent.Black + fitPercent.SmokyBlack, 0.17],
-    ['palomino', 3, fitPercent.Palomino, -1.99],
-    ['unlisted buckskin', 0, fitPercent.Buckskin, 1.55],
+    ['black with Smoky Black', 20, fitPercent.Black + fitPercent.SmokyBlack, 0.15],
+    ['palomino', 3, fitPercent.Palomino, -2.02],
+    ['unlisted buckskin', 0, fitPercent.Buckskin, 1.51],
   ])(
     'documents the cost of the fit for %s (owner question Q-DESK-709): bead %s, fit %s, gap %s',
     (name, bead, fit, gap) => {
@@ -336,7 +336,7 @@ describe('Bhirum Pony coat colors (Equoria-fmeua)', () => {
       (names.reduce((sum, name) => sum + (families[family].counts.get(name) ?? 0), 0) / families[family].horses) *
       fitPercent[family];
     expect(Math.abs(sealOf('Bay', sealBrownNames) - 37.0855 * sealShare)).toBeLessThan(0.1);
-    expect(Math.abs(sealOf('Buckskin', ['Seal Buckskin']) - 1.5452 * sealShare)).toBeLessThan(0.02);
+    expect(Math.abs(sealOf('Buckskin', ['Seal Buckskin']) - 1.5066 * sealShare)).toBeLessThan(0.02);
     // roan on a seal brown base (At/At or At/a on a non-chestnut base) is named Seal Brown Roan: the
     // roan family 5.0018 percent times 0.7 times 0.0578
     expect(

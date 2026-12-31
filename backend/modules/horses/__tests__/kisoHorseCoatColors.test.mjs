@@ -86,6 +86,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -97,6 +101,7 @@ import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs'
 import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Kiso horse.txt');
@@ -211,9 +216,9 @@ const forcedStreams = [
     shares: { standard: 100 },
   },
 ];
-// Seal brown modifiers the profile can roll: Dun (D/nd1, D/nd2) and one Cream copy on the seal brown base.
-const rollingSealModifierNames = ['Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
-// Every other name the namer gives a seal brown base: the profile has no gene (or no double Cream) for it.
+// Seal brown modifiers the profile can roll: Dun (D/nd1, D/nd2) and Cream, one copy or two, on the seal brown base.
+const rollingSealModifierNames = ['Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin', 'Seal Perlino'];
+// Every other name the namer gives a seal brown base: the profile has no gene for it.
 const absentSealModifierNames = [
   'Seal Brown Roan',
   'Ivory Champagne',
@@ -228,7 +233,6 @@ const absentSealModifierNames = [
   'Seal Brown Pearl Cream',
   'Seal Pearl',
   'Seal Pearl Dun',
-  'Seal Perlino',
   'Seal Perlino Pearl',
   'Silver Ivory Champagne',
   'Silver Ivory Dun Champagne',
@@ -246,8 +250,8 @@ const absentSealModifierNames = [
   'Sunshine Seal Buckskin',
   'Sunshine Seal Pearl',
 ];
-// Double-Cream and other base colors the profile cannot produce (one Cream copy at most, no Grey, Roan or pattern).
-const neverRollNames = ['Perlino', 'Cremello', 'Smoky Cream', 'Brindle', 'Champagne', 'Silver Bay'];
+// Other base colors the profile cannot produce (no Grey, Roan or pattern).
+const neverRollNames = ['Brindle', 'Champagne', 'Silver Bay'];
 // Equoria-upc1k: percent of the whole breed, hard-coded (enumerated by script, see the header).
 const shadeTargets = [
   { names: ['Standard Bay'], percent: 28.2466 },
@@ -269,23 +273,23 @@ const shadeTargets = [
   { names: ['Red Dun'], percent: 1.92 },
   { names: ['Grulla'], percent: 0.76896 },
   { names: ['Seal Dun'], percent: 1.98029 },
-  { names: ['Dunskin'], percent: 0.60545 },
-  { names: ['Dunalino'], percent: 0.08 },
-  { names: ['Smoky Grulla'], percent: 0.03204 },
-  { names: ['Seal Brown Dunskin'], percent: 0.08251 },
-  { names: ['Golden Buckskin'], percent: 0.6725 },
-  { names: ['Buttermilk Buckskin'], percent: 0.4083 },
-  { names: ['Classic Buckskin'], percent: 1.0809 },
-  { names: ['Copper Buckskin'], percent: 0.2402 },
-  { names: ['Wild Buckskin'], percent: 0.0199 },
-  { names: ['Seal Buckskin'], percent: 0.33005 },
-  { names: ['Smoky Black'], percent: 0.12816 },
-  { names: ['Golden Palomino'], percent: 0.08 },
-  { names: ['Light Palomino'], percent: 0.048 },
-  { names: ['Dark Palomino'], percent: 0.0384 },
-  { names: ['Classic Palomino'], percent: 0.112 },
-  { names: ['Chocolate Palomino'], percent: 0.0256 },
-  { names: ['Isabella Palomino'], percent: 0.016 },
+  { names: ['Dunskin'], percent: 0.59031 },
+  { names: ['Dunalino'], percent: 0.078 },
+  { names: ['Smoky Grulla'], percent: 0.03124 },
+  { names: ['Seal Brown Dunskin'], percent: 0.08045 },
+  { names: ['Golden Buckskin'], percent: 0.6557 },
+  { names: ['Buttermilk Buckskin'], percent: 0.3981 },
+  { names: ['Classic Buckskin'], percent: 1.0538 },
+  { names: ['Copper Buckskin'], percent: 0.2342 },
+  { names: ['Wild Buckskin'], percent: 0.0194 },
+  { names: ['Seal Buckskin'], percent: 0.3218 },
+  { names: ['Smoky Black'], percent: 0.12496 },
+  { names: ['Golden Palomino'], percent: 0.078 },
+  { names: ['Light Palomino'], percent: 0.0468 },
+  { names: ['Dark Palomino'], percent: 0.03744 },
+  { names: ['Classic Palomino'], percent: 0.1092 },
+  { names: ['Chocolate Palomino'], percent: 0.02496 },
+  { names: ['Isabella Palomino'], percent: 0.0156 },
 ];
 const familyShareTargets = [
   {
@@ -309,7 +313,19 @@ const familyShareTargets = [
   { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 3.07584 },
   {
     label: 'Dun (all names)',
-    names: ['Bay Dun', 'Red Dun', 'Grulla', 'Seal Dun', 'Dunskin', 'Dunalino', 'Smoky Grulla', 'Seal Brown Dunskin'],
+    names: [
+      'Bay Dun',
+      'Red Dun',
+      'Grulla',
+      'Seal Dun',
+      'Dunskin',
+      'Dunalino',
+      'Smoky Grulla',
+      'Seal Brown Dunskin',
+      'Cremello Dun',
+      'Perlino Dun',
+      'Smoky Cream Dun',
+    ],
     percent: 20,
   },
   {
@@ -333,17 +349,29 @@ const familyShareTargets = [
       'Smoky Grulla',
       'Seal Brown Dunskin',
     ],
-    percent: 4,
+    percent: 3.9,
   },
 ];
 const genotypeTargets = [
   { label: 'Chestnut carriers (e/e)', percent: 10 },
   { label: 'Black (E_ with a/a)', percent: 4.005 },
   { label: 'Bay family (E_ with A_)', percent: 85.995 },
-  { label: 'Cream carriers (n/Cr)', percent: 4 },
+  { label: 'Cream carriers (n/Cr, Cr/Cr)', percent: 4 },
+  { label: 'Two Creams (Cr/Cr)', percent: 0.1 },
   { label: 'true Dun (D/nd1, D/nd2)', percent: 20 },
 ];
 const knownNames = new Set(shadeTargets.flatMap(target => target.names));
+// Two Creams: some are too rare for a stream, so they may appear there and are proven from the genes.
+const doubleCreamNames = [
+  'Cremello',
+  'Cremello Dun',
+  'Perlino',
+  'Perlino Dun',
+  'Seal Perlino',
+  'Smoky Cream',
+  'Smoky Cream Dun',
+  'Wild Perlino',
+];
 const patternFlags = ['isAppaloosa', 'isWhite', 'hasFrameOvero', 'hasSabino', 'hasSplash', 'isBrindle', 'hasTobiano'];
 
 describe('Kiso horse coat colors (Equoria-upc1k)', () => {
@@ -377,6 +405,9 @@ describe('Kiso horse coat colors (Equoria-upc1k)', () => {
       }
       if (genotype.Cr_Cream.includes('Cr')) {
         bump('cream');
+      }
+      if (genotype.Cr_Cream === 'Cr/Cr') {
+        bump('twoCreams');
       }
       if (genotype.D_Dun.includes('D/')) {
         bump('dun');
@@ -473,7 +504,7 @@ describe('Kiso horse coat colors (Equoria-upc1k)', () => {
     expect(profile.alleleWeights.E_Extension['e/e']).not.toBe(0.05);
     expect(Math.abs((genotypeCounts.chestnut / wholeRolls) * 100 - 5)).toBeGreaterThan(4);
   });
-  it('leaves true Dun, Cream, every other locus, the shade maps and the white markings as they were', () => {
+  it('leaves true Dun, the total of Cream, every other locus, the shade maps and the white markings as they were', () => {
     expect(profile.alleleWeights.D_Dun).toEqual({
       'D/nd1': 0.1,
       'D/nd2': 0.1,
@@ -481,8 +512,8 @@ describe('Kiso horse coat colors (Equoria-upc1k)', () => {
       'nd1/nd2': 0.15,
       'nd2/nd2': 0.55,
     });
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.96, 'n/Cr': 0.04 });
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.96, 'n/Cr': 0.039, 'Cr/Cr': 0.001 });
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['D/nd1', 'D/nd2', 'nd1/nd1', 'nd1/nd2', 'nd2/nd2']);
     for (const locus of ['G_Gray', 'Rn_Roan', 'Z_Silver', 'Ch_Champagne', 'Prl_Pearl']) {
       expect([locus, Object.values(profile.alleleWeights[locus])]).toEqual([locus, [1]]);
@@ -605,7 +636,8 @@ describe('Kiso horse coat colors (Equoria-upc1k)', () => {
       'Chestnut carriers (e/e)': genotypeCounts.chestnut,
       'Black (E_ with a/a)': genotypeCounts.black,
       'Bay family (E_ with A_)': genotypeCounts.bayFamily,
-      'Cream carriers (n/Cr)': genotypeCounts.cream,
+      'Cream carriers (n/Cr, Cr/Cr)': genotypeCounts.cream,
+      'Two Creams (Cr/Cr)': genotypeCounts.twoCreams,
       'true Dun (D/nd1, D/nd2)': genotypeCounts.dun,
     };
     for (const { label, percent } of genotypeTargets) {
@@ -618,11 +650,17 @@ describe('Kiso horse coat colors (Equoria-upc1k)', () => {
   });
 
   it('rolls only the named coats: no Grey, Roan, Silver, Champagne, Pearl, Mushroom, pattern or white', () => {
-    expect([...shadeCounts.keys()].filter(name => !knownNames.has(name))).toEqual([]);
+    expect([...shadeCounts.keys()].filter(name => !knownNames.has(name) && !doubleCreamNames.includes(name))).toEqual(
+      [],
+    );
     for (const name of knownNames) {
       expect([name, shadeCounts.has(name)]).toEqual([name, true]);
     }
     expect([...flags]).toEqual([]);
+  });
+
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(doubleCreamNames);
   });
 
   it('rolls every coat name and shade within its own tolerance of the hard-coded share (cap 0.15 points of the breed)', () => {
@@ -673,12 +711,9 @@ describe('Kiso horse coat colors (Equoria-upc1k)', () => {
     expect(multiples.filter(([, multiple]) => multiple < 4)).toEqual([]);
   });
 
-  it.each([...neverRollNames, ...absentSealModifierNames])(
-    'never rolls %s (no gene or no second Cream copy for it in this profile)',
-    name => {
-      expect([name, shadeCounts.has(name)]).toEqual([name, false]);
-    },
-  );
+  it.each([...neverRollNames, ...absentSealModifierNames])('never rolls %s (no gene for it in this profile)', name => {
+    expect([name, shadeCounts.has(name)]).toEqual([name, false]);
+  });
 
   it('checks every seal brown name the real namer can produce: a name added to the namer fails here until it is listed', () => {
     // Every combination of the namer's coat loci on a seal brown base (At/a and At/At with E/e), roan shown or not,

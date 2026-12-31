@@ -62,6 +62,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.3; owner ruling 2026-12-30, chat-1230-no-foal-only-colors and Q-DESK-1307; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -71,6 +75,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
 import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -122,6 +127,9 @@ const chestnutNames = [
   'Dark Chestnut',
   'Liver Chestnut',
 ];
+// Two Creams: rare on the whole breed, so they may appear there and are proven from the genes.
+const doubleCreamDunNames = ['Cremello Dun', 'Perlino Dun', 'Smoky Cream Dun'];
+const doubleCreamPlainNames = ['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'];
 const dunNames = [
   'Bay Dun',
   'Red Dun',
@@ -131,6 +139,7 @@ const dunNames = [
   'Dunalino',
   'Smoky Grulla',
   'Seal Brown Dunskin',
+  ...doubleCreamDunNames,
 ];
 const nonDunNames = [
   ...bayNames,
@@ -142,11 +151,12 @@ const nonDunNames = [
   ...palominoNames,
   'Smoky Black',
   'Seal Buckskin',
+  ...doubleCreamPlainNames,
 ];
 const knownNames = new Set([...dunNames, ...nonDunNames]);
 // Seal brown modifier names this breed's own seed genes can roll (D_Dun and Cr_Cream). Every other name of the namer is absent.
-const rollingSealModifierNames = ['Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
-// Seal brown names the namer has but the Henson profile cannot make (no Roan, Champagne, Silver, Pearl or second Cream copy).
+const rollingSealModifierNames = ['Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin', 'Seal Perlino'];
+// Seal brown names the namer has but the Henson profile cannot make (no Roan, Champagne, Silver or Pearl).
 // 'Sable' alone is not a name the namer has; its check was here before and stays.
 const absentSealModifierNames = [...absentSealBrownModifierNames(rollingSealModifierNames), 'Sable'];
 // Percent of each stream, hard-coded (see the header for the arithmetic); cap in points.
@@ -203,7 +213,7 @@ describe('Henson horse coat colors (Equoria-tq7xh)', () => {
   let profile;
   let breedName;
   let offList = 0;
-  const genotypeCounts = { 'D/D': 0, 'nd2/nd2': 0, dun: 0 };
+  const genotypeCounts = { 'D/D': 0, 'nd2/nd2': 0, dun: 0, twoCreams: 0 };
   const flags = new Set();
   const wholeCounts = new Map();
   const creamCounts = new Map();
@@ -228,6 +238,9 @@ describe('Henson horse coat colors (Equoria-tq7xh)', () => {
         if (genotype.D_Dun.startsWith('D/')) {
           genotypeCounts.dun++;
         }
+        if (genotype.Cr_Cream === 'Cr/Cr') {
+          genotypeCounts.twoCreams++;
+        }
       }
       const phenotype = calculateBreedPhenotype(genotype, rollProfile, rng);
       for (const flag of patternFlags) {
@@ -242,7 +255,7 @@ describe('Henson horse coat colors (Equoria-tq7xh)', () => {
   beforeAll(() => {
     ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Henson horse.txt'));
     roll(profile, wholeRolls, wholeSeed, wholeCounts, true);
-    // Forced loci: only Cream carriers (one Cream copy), everything else as seeded. Buckskin, Palomino and Smoky Black are each
+    // Forced loci: only horses with one Cream copy, everything else as seeded. Buckskin, Palomino and Smoky Black are each
     // under 1% of founders, so they are checked within this stream.
     const cream = JSON.parse(JSON.stringify(profile));
     cream.alleleWeights.Cr_Cream = { 'n/Cr': 1 };
@@ -291,7 +304,7 @@ describe('Henson horse coat colors (Equoria-tq7xh)', () => {
       'A+/A': 0.0026,
       'A+/a': 0.0036,
     });
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.95, 'n/Cr': 0.05 });
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.95, 'n/Cr': 0.049, 'Cr/Cr': 0.001 });
     expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 536, status: 'derived' });
   });
 
@@ -364,9 +377,19 @@ describe('Henson horse coat colors (Equoria-tq7xh)', () => {
     }
   });
 
+  it('rolls two Creams at 0.1% of founders, and sells these colors with them', () => {
+    const share = (genotypeCounts.twoCreams / wholeRolls) * 100;
+    expect(Math.abs(share - 0.1)).toBeLessThan(shareTolerance(0.1, wholeRolls, genotypeTolerance));
+    expect(namesWithTwoCreams(profile)).toEqual([...doubleCreamDunNames, ...doubleCreamPlainNames].sort());
+  });
+
   it('rolls only the named coats on every stream: no Grey, Roan, Silver, Champagne, Pearl, pattern or white', () => {
     for (const counts of [wholeCounts, creamCounts, sealCounts]) {
       expect([...counts.keys()].filter(name => !knownNames.has(name))).toEqual([]);
+    }
+    // The two forced streams hold no horse with two Creams.
+    for (const counts of [creamCounts, sealCounts]) {
+      expect([...doubleCreamDunNames, ...doubleCreamPlainNames].filter(name => counts.has(name))).toEqual([]);
     }
     expect([...flags]).toEqual([]);
   });
@@ -383,8 +406,9 @@ describe('Henson horse coat colors (Equoria-tq7xh)', () => {
     }
   });
 
-  it('names Seal Dun (whole breed) and Seal Buckskin and Seal Brown Dunskin (Cream carrier stream) and rolls each of them', () => {
+  it('names Seal Dun and Seal Perlino (whole breed) and Seal Buckskin and Seal Brown Dunskin (Cream carrier stream) and rolls each of them', () => {
     expect(wholeCounts.get('Seal Dun')).toBeGreaterThan(0);
+    expect(wholeCounts.get('Seal Perlino')).toBeGreaterThan(0);
     expect(creamCounts.get('Seal Buckskin')).toBeGreaterThan(0);
     expect(creamCounts.get('Seal Brown Dunskin')).toBeGreaterThan(0);
   });

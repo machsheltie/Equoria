@@ -47,6 +47,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -58,6 +62,7 @@ import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs'
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { generateFaceMarking, generateLegMarkings } from '../services/markingGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Dosanko.txt');
@@ -103,19 +108,19 @@ const shadeTargets = [
   { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 4.6443 },
   { names: ['Nonfading Black'], percent: 8.17384 },
   { names: ['Fading Black'], percent: 2.441537 },
-  { names: ['Classic Buckskin'], percent: 0.720603 },
-  { names: ['Golden Buckskin'], percent: 0.448375 },
-  { names: ['Buttermilk Buckskin'], percent: 0.272228 },
-  { names: ['Copper Buckskin'], percent: 0.160134 },
-  { names: ['Wild Buckskin'], percent: 0.014313 },
-  { names: ['Seal Buckskin'], percent: 0.293418 },
-  { names: ['Classic Palomino'], percent: 0.407392 },
-  { names: ['Golden Palomino'], percent: 0.290994 },
-  { names: ['Light Palomino'], percent: 0.174596 },
-  { names: ['Dark Palomino'], percent: 0.139677 },
-  { names: ['Chocolate Palomino'], percent: 0.093118 },
-  { names: ['Isabella Palomino'], percent: 0.058199 },
-  { names: ['Smoky Black'], percent: 0.558704 },
+  { names: ['Classic Buckskin'], percent: 0.70619 },
+  { names: ['Golden Buckskin'], percent: 0.439407 },
+  { names: ['Buttermilk Buckskin'], percent: 0.266783 },
+  { names: ['Copper Buckskin'], percent: 0.156931 },
+  { names: ['Wild Buckskin'], percent: 0.014027 },
+  { names: ['Seal Buckskin'], percent: 0.28755 },
+  { names: ['Classic Palomino'], percent: 0.399244 },
+  { names: ['Golden Palomino'], percent: 0.285174 },
+  { names: ['Light Palomino'], percent: 0.171104 },
+  { names: ['Dark Palomino'], percent: 0.136884 },
+  { names: ['Chocolate Palomino'], percent: 0.091256 },
+  { names: ['Isabella Palomino'], percent: 0.057035 },
+  { names: ['Smoky Black'], percent: 0.54753 },
 ];
 const familyShareTargets = [
   {
@@ -147,14 +152,15 @@ const familyShareTargets = [
       'Wild Buckskin',
       'Seal Buckskin',
     ],
-    percent: 1.90907,
+    percent: 1.870889,
   },
 ];
 const genotypeShareTargets = [
   { label: 'Chestnut carriers (e/e)', percent: 32.05 },
   { label: 'Chestnut carrier E/e', percent: 45 },
   { label: 'No Chestnut gene E/E', percent: 22.95 },
-  { label: 'Cream carriers (n/Cr)', percent: 5 },
+  { label: 'Cream carriers (n/Cr, Cr/Cr)', percent: 5 },
+  { label: 'Two Creams (Cr/Cr)', percent: 0.1 },
   { label: 'Grey carriers', percent: 0.5 },
   { label: 'Roan carriers (Rn/rn)', percent: 27 },
 ];
@@ -174,8 +180,8 @@ const legTargets = [
   { key: 'sock', percent: 3.6 },
   { key: 'stocking', percent: 2.4 },
 ];
-// Every seal brown name the real namer can produce besides the plain family and Seal Buckskin (the one Cream form the breed
-// rolls). The breed has no gene for any of these (its Dun allele is nd2 only, no double Cream), so none rolls. The namer test
+// Every seal brown name the real namer can produce besides the plain family, Seal Buckskin, Seal Perlino and Seal Brown
+// Roan, which the breed rolls. The breed has no gene for any of these (its Dun allele is nd2 only), so none rolls. The namer test
 // keeps this list complete.
 const absentSealModifierNames = [
   'Seal Dun',
@@ -192,7 +198,6 @@ const absentSealModifierNames = [
   'Seal Brown Pearl Cream',
   'Seal Pearl',
   'Seal Pearl Dun',
-  'Seal Perlino',
   'Seal Perlino Pearl',
   'Silver Ivory Champagne',
   'Silver Ivory Dun Champagne',
@@ -211,13 +216,15 @@ const absentSealModifierNames = [
   'Sunshine Seal Pearl',
 ];
 const knownNames = new Set(shadeTargets.flatMap(target => target.names));
+// Two Creams: some are too rare for a stream, so they may appear there and are proven from the genes.
+const doubleCreamNames = ['Cremello', 'Perlino', 'Perlino Roan', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'];
 const patternFlags = ['isAppaloosa', 'isWhite', 'hasFrameOvero', 'hasSabino', 'hasSplash', 'isBrindle', 'hasTobiano'];
 
 describe('Dosanko coat colors (Equoria-xk48m)', () => {
   let profile;
   let breedName;
   let offList = 0;
-  const genotypeCounts = { 'e/e': 0, 'E/e': 0, 'E/E': 0, cream: 0, grey: 0, dun: 0, roan: 0 };
+  const genotypeCounts = { 'e/e': 0, 'E/e': 0, 'E/E': 0, cream: 0, twoCreams: 0, grey: 0, dun: 0, roan: 0 };
   const flags = new Set();
   const shadeCounts = new Map();
   const roanCounts = new Map();
@@ -240,6 +247,9 @@ describe('Dosanko coat colors (Equoria-xk48m)', () => {
       genotypeCounts[genotype.E_Extension]++;
       if (genotype.Cr_Cream.includes('Cr')) {
         genotypeCounts.cream++;
+      }
+      if (genotype.Cr_Cream === 'Cr/Cr') {
+        genotypeCounts.twoCreams++;
       }
       if (genotype.G_Gray.includes('G')) {
         genotypeCounts.grey++;
@@ -287,12 +297,12 @@ describe('Dosanko coat colors (Equoria-xk48m)', () => {
     expect(offList).toBe(0);
   });
 
-  it('rolls no Dun and no pattern flag (nd2 is not Dun); one Cream copy only, never double Cream', () => {
+  it('rolls no Dun and no pattern flag (nd2 is not Dun); Cream with one copy or two', () => {
     expect([...shadeCounts.keys()].filter(name => name.includes('Dun'))).toEqual([]);
     expect(genotypeCounts.dun).toBe(0);
     expect([...flags]).toEqual([]);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
@@ -301,7 +311,7 @@ describe('Dosanko coat colors (Equoria-xk48m)', () => {
   it('takes Roan, Cream and Grey one step each (Q-DESK-682 B, Q-DESK-681 A) and leaves the E and A weights alone', () => {
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.73, 'Rn/rn': 0.27 });
     expect(profile.alleleWeights.Rn_Roan['Rn/rn'] - 0.22).toBeCloseTo(0.05, 12);
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.95, 'n/Cr': 0.05 });
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.95, 'n/Cr': 0.049, 'Cr/Cr': 0.001 });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.995, 'G/g': 0.005 });
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.3205, 'E/e': 0.45, 'E/E': 0.2295 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
@@ -353,7 +363,8 @@ describe('Dosanko coat colors (Equoria-xk48m)', () => {
       'Chestnut carriers (e/e)': genotypeCounts['e/e'],
       'Chestnut carrier E/e': genotypeCounts['E/e'],
       'No Chestnut gene E/E': genotypeCounts['E/E'],
-      'Cream carriers (n/Cr)': genotypeCounts.cream,
+      'Cream carriers (n/Cr, Cr/Cr)': genotypeCounts.cream,
+      'Two Creams (Cr/Cr)': genotypeCounts.twoCreams,
       'Grey carriers': genotypeCounts.grey,
       'Roan carriers (Rn/rn)': genotypeCounts.roan,
     })[label] / wholeRolls;
@@ -368,11 +379,17 @@ describe('Dosanko coat colors (Equoria-xk48m)', () => {
   const near = (names, percent, cap) => within(names, shareOf(names) * 100, percent, wholeRolls, cap);
 
   it('rolls only the named coats and every named coat appears', () => {
-    expect([...shadeCounts.keys()].filter(name => !knownNames.has(name))).toEqual([]);
+    expect([...shadeCounts.keys()].filter(name => !knownNames.has(name) && !doubleCreamNames.includes(name))).toEqual(
+      [],
+    );
     expect(shadeCounts.get('Liver Chestnut')).toBeGreaterThan(0);
     for (const name of knownNames) {
       expect([name, shadeCounts.has(name)]).toEqual([name, true]);
     }
+  });
+
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(doubleCreamNames);
   });
 
   it('rolls every coat name and shade within its own tolerance of the hard-coded share (cap 0.15 points)', () => {
@@ -390,7 +407,7 @@ describe('Dosanko coat colors (Equoria-xk48m)', () => {
   it('rolls Roan at 26.865% (27% less the Roan a Grey horse hides) and Grey at 0.5%, with only listed names', () => {
     within('roan', (roanShown / wholeRolls) * 100, 26.865, wholeRolls, familyCap);
     within('grey', (greyShown / wholeRolls) * 100, 0.5, wholeRolls, familyCap);
-    expect([...roanCounts.keys()].filter(name => !roanNames.includes(name))).toEqual([]);
+    expect([...roanCounts.keys()].filter(name => name !== 'Perlino Roan' && !roanNames.includes(name))).toEqual([]);
     expect([...greyCounts.keys()].filter(name => !greyNames.includes(name))).toEqual([]);
     for (const name of ['Bay Roan', 'Red Roan', 'Blue Roan', 'Seal Brown Roan', 'Buckskin Roan', 'Palomino Roan']) {
       expect([name, roanCounts.has(name)]).toEqual([name, true]);
@@ -492,7 +509,13 @@ describe('Dosanko coat colors (Equoria-xk48m)', () => {
         }
       }
     }
-    const checked = new Set(['Seal Brown', 'Seal Buckskin', 'Seal Brown Roan', ...absentSealModifierNames]);
+    const checked = new Set([
+      'Seal Brown',
+      'Seal Buckskin',
+      'Seal Perlino',
+      'Seal Brown Roan',
+      ...absentSealModifierNames,
+    ]);
     expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });
