@@ -78,7 +78,8 @@ export function ShortlistBook({
   );
   const close = () => {
     const opener = document.querySelector<HTMLElement>('.catalog-modes__shortlist');
-    if (opener) opener.focus();
+    // It can be out of sight, and the page stays where the player has it.
+    if (opener) opener.focus({ preventScroll: true });
     else wantsCount.current = true;
     onShortlist(undefined);
   };

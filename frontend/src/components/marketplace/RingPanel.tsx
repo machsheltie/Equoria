@@ -11,6 +11,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { isKnownGone, noteRefusal, noteRowGiven, useSaleNews } from '@/hooks/api/saleNews';
 import { isBuying } from '@/hooks/api/useLeftPurchase';
 import { useBuyAtShownPrice, useReadHorseNow } from '@/hooks/api/useMarketplace';
+import { useMutationCacheNow } from '@/hooks/api/useMutatingNow';
 import { useFreshPress } from '@/hooks/useFreshPress';
 import { humanizeTraitKey } from '@/hooks/useHorseTraits';
 import { useStillRing } from '@/hooks/useStillRing';
@@ -56,9 +57,15 @@ function HorseInRing({
   const [isBought, setIsBought] = useState(false);
   // After a refusal the horse is not what the catalog showed, but what is known since.
   const news = useSaleNews(listed.id);
-  const refusal = news?.refusal;
+  const { sale: saleRefusal, stud: studRefusal } = news?.refusals ?? {};
+  const hasRefusal = Boolean(saleRefusal || studRefusal);
   const horse = { ...listed, ...news?.said };
   const { color, sale, stud } = horse;
+  // A booking can be refused long after the mare was chosen: as he is shown by then.
+  const shownNow = useRef<MarketplaceSearchHorse>(horse);
+  useLayoutEffect(() => {
+    shownNow.current = horse;
+  });
   const given = useRef(listed);
   useLayoutEffect(() => {
     if (given.current === listed) return;
@@ -68,8 +75,8 @@ function HorseInRing({
   // In the same moment, so that nothing is bought before it is known what the horse is.
   const { mutate: readNow, isPending: isReading } = useReadHorseNow();
   useLayoutEffect(() => {
-    if (refusal) readNow(listed.id);
-  }, [refusal, readNow, listed.id]);
+    if (saleRefusal || studRefusal) readNow(listed.id);
+  }, [saleRefusal, studRefusal, readNow, listed.id]);
   const isOwn = isBought || horse.isOwnHorse === true;
   const [wasOwn] = useState(isOwn);
   const { rows, isHeld } = useOfferPlaces(!isOwn && sale !== null, stud !== null && !isBought);
@@ -79,7 +86,7 @@ function HorseInRing({
   const handleStudRefused = (error: ApiError) => {
     // No answer, or a fault: nothing is known about the horse.
     if (!isRefusal(error) || error.statusCode === 401 || error.statusCode === 429) return;
-    noteRefusal(client, horse.id, 'stud', error, horse);
+    noteRefusal(client, horse.id, 'stud', error, shownNow.current);
     for (const queryKey of [['marketplace'], ['horses'], ['profile']]) {
       void client.invalidateQueries({ queryKey });
     }
@@ -89,15 +96,14 @@ function HorseInRing({
   // Without scrolling: on a small phone the words about it would be left below the edge.
   const offers = `${isOwn} ${Boolean(sale)} ${Boolean(stud)}`;
   useEffect(() => {
-    if ((isBought || refusal) && isKeyboardLost()) name.current?.focus({ preventScroll: true });
-  }, [isBought, refusal, offers]);
+    if ((isBought || hasRefusal) && isKeyboardLost()) name.current?.focus({ preventScroll: true });
+  }, [isBought, hasRefusal, saleRefusal, studRefusal, offers]);
 
-  let wordsInstead: string | undefined;
-  if (refusal?.of === 'sale' && horse.isOwnHorse) wordsInstead = buyHorseRefusalCodes.alreadyYours;
-  else if (refusal?.of === 'sale' && !sale) wordsInstead = buyHorseRefusalCodes.notForSale;
-  else if (refusal?.of === 'stud' && !stud) {
-    wordsInstead = `${horse.name} is no longer standing at stud.`;
-  }
+  // Where a button stood: one line for each that was refused and is gone.
+  const wordsInstead: string[] = [];
+  if (saleRefusal && horse.isOwnHorse) wordsInstead.push(buyHorseRefusalCodes.alreadyYours);
+  else if (saleRefusal && !sale) wordsInstead.push(buyHorseRefusalCodes.notForSale);
+  if (studRefusal && !stud) wordsInstead.push(`${horse.name} is no longer standing at stud.`);
 
   return (
     <section ref={still.panel} className="ring-panel" aria-label="In the ring">
@@ -146,17 +152,20 @@ function HorseInRing({
             }}
           />
         )}
-        {!isOwn && !sale && !stud && !wordsInstead && <p className="ring-panel__facts">Unlisted</p>}
+        {!isOwn && !sale && !stud && wordsInstead.length === 0 && (
+          <p className="ring-panel__facts">Unlisted</p>
+        )}
         {isHeld('stud') && <HeldPlace />}
         {stud && !isBought && (
           <StudPairing stallion={horse} terms={stud} onRefused={handleStudRefused} />
         )}
       </div>
-      {wordsInstead && !isBought && (
-        <p className="ring-panel__trouble" role="alert">
-          {wordsInstead}
-        </p>
-      )}
+      {!isBought &&
+        wordsInstead.map((words) => (
+          <p key={words} className="ring-panel__trouble" role="alert">
+            {words}
+          </p>
+        ))}
       <div className="ring-panel__links">
         <Link className="ring-panel__link" to={`/horses/${horse.id}`}>
           Horse details
@@ -261,6 +270,8 @@ function BuyButton({ horse, listedPrice, isReading, onBought }: BuyButtonProps) 
   const client = useQueryClient();
   const { user } = useAuth();
   const buy = useBuyAtShownPrice(listedPrice);
+  // Asked of the cache: the ring may have been opened again while the purchase still runs.
+  const isBusy = useMutationCacheNow((cache) => isBuying(cache, horse.id));
   // An unknown balance is not an empty one: the server then judges.
   const cannotAfford = typeof user?.money === 'number' && user.money < buy.price;
   const press = useFreshPress(`${buy.price} ${horse.color}`);
@@ -281,8 +292,8 @@ function BuyButton({ horse, listedPrice, isReading, onBought }: BuyButtonProps) 
         type="button"
         className="ring-panel__button ring-panel__button--priced ring-panel__button--gilt"
         style={priceLetters(label)}
-        aria-disabled={cannotAfford || buy.isPending || isReading || undefined}
-        aria-busy={buy.isPending || undefined}
+        aria-disabled={cannotAfford || isBusy || isReading || undefined}
+        aria-busy={isBusy || undefined}
         aria-describedby={wordsId}
         {...press.watch}
         onClick={handleBuy}
@@ -295,7 +306,7 @@ function BuyButton({ horse, listedPrice, isReading, onBought }: BuyButtonProps) 
             {actionMessageFor(buy.error, buyHorseRefused, buyHorseRefusalCodes)}
           </p>
         )}
-        {cannotAfford && !buy.isPending && error?.code !== 'insufficientFunds' && (
+        {cannotAfford && !isBusy && error?.code !== 'insufficientFunds' && (
           <p className="ring-panel__small">You do not have enough EQ to buy this horse.</p>
         )}
       </div>

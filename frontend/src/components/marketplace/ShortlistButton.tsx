@@ -23,6 +23,10 @@ export function ShortlistButton({ shortlistPage, onShortlist }: ShortlistButtonP
         type="button"
         className="catalog-modes__mode catalog-modes__shortlist"
         aria-pressed={isOpen}
+        // Enter held on "Close shortlist" goes on here, where the keyboard is by then.
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && event.repeat) event.preventDefault();
+        }}
         onClick={() => onShortlist(isOpen ? undefined : 1)}
       >
         <StarShape isFilled />
