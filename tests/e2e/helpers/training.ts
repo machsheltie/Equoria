@@ -1,29 +1,56 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /**
- * Train a horse from the Training Center and assert the result shows on the
- * page itself (owner ruling q173, 2026-10-28: no popups, no log).
- *
- * Old contract (Equoria-8gwtm): the session popup turned into a "Training
- * Results" view, and this helper read its rendered "Next Training:" date. That
- * view is removed: the popup closes and the horse's row moves to On Cooldown.
- * The 8gwtm guard (the next-eligible date is real, never 'Invalid Date' or the
- * 'Date unavailable' fallback) now reads the real train response, the value
- * the row's cooldown is built from.
+ * Find a horse on the Training Grounds by name and open it, as a player does; answers with its
+ * side of the page (Equoria-dcpyc.12; Q-DESK-1215 A). Old contract: its card's Train button
+ * opened a popup.
  *
  * Shared by core-game-flows.spec.ts (AC4) and training-flow.spec.ts.
  */
-export async function trainAndAssertInPlace(page: Page, horseId: number): Promise<void> {
-  // The press sends the fee on the button, so wait until it shows one (Equoria-6ylxn.3; old
-  // contract: 'Start Training', with no fee, trained too).
-  const startBtn = page.getByRole('button', { name: /train horse\s*\d/i });
-  await expect(startBtn).toBeVisible({ timeout: 10000 });
+export async function openHorseToTrain(page: Page, horseName: string): Promise<Locator> {
+  await page.goto('/training', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('[data-testid="training-page"]')).toBeVisible({ timeout: 20000 });
+  await page.getByRole('searchbox', { name: 'Find a horse by name' }).fill(horseName);
+  const row = listedHorse(page, horseName);
+  await expect(row).toBeVisible({ timeout: 15000 });
+  await row.click();
+  const sheet = page.getByRole('article', { name: 'Selected horse' });
+  await expect(sheet.getByRole('heading', { level: 2, name: horseName })).toBeVisible({
+    timeout: 15000,
+  });
+  return sheet;
+}
+
+const listedHorse = (page: Page, horseName: string) =>
+  page.getByRole('list', { name: 'Horses' }).getByRole('button', { name: horseName });
+
+/** The Train button of one discipline, with the trainer's fee on it. */
+export const trainButton = (sheet: Locator, horseName: string, discipline: string) =>
+  sheet.getByRole('button', {
+    name: new RegExp(`^Train ${horseName} in ${discipline} for [\\d,]+ EQ$`),
+  });
+
+/**
+ * Train the open horse and assert the result shows on the page itself (owner ruling q173,
+ * 2026-10-28: no popups, no log).
+ *
+ * The 8gwtm guard: the next-eligible date is real, never 'Invalid Date' or the 'Date
+ * unavailable' fallback, in the real train response and on the horse's row under Trained.
+ * Old contract: the session popup closed and the row moved to On Cooldown.
+ */
+export async function trainAndAssertInPlace(
+  page: Page,
+  sheet: Locator,
+  horseName: string
+): Promise<void> {
+  const button = trainButton(sheet, horseName, 'Dressage');
+  await expect(button).toBeEnabled({ timeout: 10000 });
 
   const trainResp = page.waitForResponse(
     (r) => r.url().includes('/api/v1/training/train') && r.request().method() === 'POST',
     { timeout: 20000 }
   );
-  await startBtn.click();
+  await button.click();
   const resp = await trainResp;
   expect(resp.status(), 'POST /api/v1/training/train must succeed').toBe(200);
   const body = await resp.json();
@@ -37,10 +64,18 @@ export async function trainAndAssertInPlace(page: Page, horseId: number): Promis
   expect(parsed.getTime()).toBeGreaterThan(nowMs - 2 * 864e5);
   expect(parsed.getTime()).toBeLessThan(nowMs + 30 * 864e5);
 
-  // No popup: the session dialog closes, and the horse's row moves on the page.
-  await expect(page.getByRole('dialog')).toBeHidden({ timeout: 10000 });
+  // The page says what the session made of the horse, and offers no second one.
+  await expect(page.getByText(new RegExp(`^${horseName} · Dressage · \\d+ → \\d+$`))).toBeVisible({
+    timeout: 15000,
+  });
+  await expect(sheet.getByRole('button', { name: /^Train / })).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText(/training results|training complete/i)).toHaveCount(0);
-  await expect(
-    page.locator(`[data-testid="section-cooldown"] [data-testid="horse-card-${horseId}"]`)
-  ).toBeVisible({ timeout: 15000 });
+
+  // It has moved to Trained, with its next date.
+  await page.getByRole('button', { name: /^Trained \d+$/ }).click();
+  await expect(listedHorse(page, horseName)).toContainText(
+    /Ready (Sun|Mon|Tue|Wed|Thu|Fri|Sat) · \d/,
+    { timeout: 15000 }
+  );
 }
