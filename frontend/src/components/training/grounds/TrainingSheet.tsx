@@ -17,6 +17,8 @@
  *
  * Keyboard focus goes to the horse's name on a press, so the buttons going away cannot drop
  * it, and a key still held reaches no button when they come back.
+ *
+ * A sheet left open is read again when the horse's week ends.
  */
 
 import {
@@ -43,10 +45,12 @@ import { isRefusal } from '@/lib/http/conflict';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { HorseArch } from '@/pages/stable/horseArch';
 import { DisciplineLesson } from './DisciplineLesson';
+import { ignoreHeldEnter } from './heldEnter';
 import { ReadAgain } from './ReadAgain';
 import { ShowLesson } from './ShowLesson';
 import type { TrainPress } from './TrainButton';
 import { useFocusAfterTryAgain } from './useFocusAfterTryAgain';
+import { useReadWhenReady } from './useReadWhenReady';
 import { ageWords, readyWords } from './words';
 import './trainingGrounds.css';
 
@@ -61,6 +65,8 @@ interface TrainingSheetProps {
   onTrained?: (_trained: TrainedLine) => void;
   /** Phones show one side at a time: the way back to the list. */
   onBack?: () => void;
+  /** Computers show both: the keyboard's way to the list without passing every row. */
+  onToList?: () => void;
   /**
    * Set when the player picks a horse: keyboard focus goes to its name, at once or when it
    * has been read, unless the player has moved it elsewhere by then. `onNameFocused` then says
@@ -98,6 +104,7 @@ function SheetOfHorse({
   horseId,
   onTrained,
   onBack,
+  onToList,
   focusName,
   onNameFocused,
   onGroupRead,
@@ -117,6 +124,8 @@ function SheetOfHorse({
   /** Where keyboard focus was when the player picked. */
   const pickedFrom = useRef<Element | null>(null);
   const data = query.data;
+  // A week after a session sent from this sheet, it offers one again.
+  useReadWhenReady([data?.nextEligibleAt ?? null], () => setTrainedAt(null));
   const readGroup = query.isFetchedAfterMount && !query.isError ? data?.group : undefined;
   useEffect(() => {
     if (readGroup) onGroupRead?.(readGroup);
@@ -272,6 +281,7 @@ function SheetOfHorse({
   return (
     <article className="tg-sheet" aria-label="Selected horse">
       {onBack && <BackButton onBack={onBack} />}
+      {onToList && <BackButton onBack={onToList} forKeys />}
       <header className="tg-sheet__identity">
         <HorseArch horse={horse} className="tg-sheet__arch" />
         <div className="tg-sheet__who">
@@ -370,9 +380,15 @@ function SheetOfHorse({
   );
 }
 
-function BackButton({ onBack }: { onBack: () => void }) {
+/** A phone's way back; or `forKeys`, a computer's, seen only while it has keyboard focus. */
+function BackButton({ onBack, forKeys }: { onBack: () => void; forKeys?: boolean }) {
   return (
-    <button type="button" className="tg-sheet__back" onClick={onBack}>
+    <button
+      type="button"
+      className={forKeys ? 'tg-sheet__tolist' : 'tg-sheet__back'}
+      onKeyDown={forKeys ? ignoreHeldEnter : undefined}
+      onClick={onBack}
+    >
       ‹ Back to horses
     </button>
   );
