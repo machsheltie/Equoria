@@ -115,6 +115,8 @@ began, or with no arrival time, its birth date moves by the whole pause; arrived
 during the outage, by the days from its arrival day to the day of `E`, never
 more than the pause; arrived after the outage, not at all. So a horse bought or
 given afterwards keeps its age, sex, stud listing and waiting stud requests.
+Its training wait still follows Rule 2, so one begun after the outage moves too:
+that is wrong for every horse, older ones included, and is Equoria-p6lzp.
 
 The weekly-bucketed fields (`Groom.feeUnpaidSince`, `Rider.feeUnpaidSince`)
 move by the window's whole game weeks: the most `k` for which `k` Eastern
