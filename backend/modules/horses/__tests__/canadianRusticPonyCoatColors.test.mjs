@@ -42,6 +42,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -50,7 +54,7 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Canadian Rustic Pony.txt');
@@ -98,19 +102,22 @@ const dunNames = [
   'Smoky Grulla',
   'Seal Dun',
   'Seal Brown Dunskin',
+  'Perlino Dun',
+  'Cremello Dun',
+  'Smoky Cream Dun',
 ];
 
 // Documented fit, as percent of the whole breed: plain bay coats 21.84 of the 24.01 bay-like
-// horses (seal brown 2.18), plain buckskin 10.76 (Seal Buckskin the other 1.07), plain black
+// horses (seal brown 2.18), plain buckskin 9.61 (Seal Buckskin the other 0.96), plain black
 // 1.29, chestnut 1.50.
 const bayFit = 1.0005;
 const plainBayTotal = 24 * bayKept * bayFit;
 const sealTotal = 24 * (1 - bayKept) * bayFit;
 const chestnutFit = 0.7504;
 const plainBlackFit = 0.6426;
-const plainBuckskinTotal = 10.756;
+const plainBuckskinTotal = 9.609;
 // Fitted family shares of the whole breed (percent), the numbers the cost check below compares with the bead.
-const fitted = { bay: 24.01, buckskin: 11.83, black: 1.92, chestnut: 1.5, palomino: 0.74 };
+const fitted = { bay: 24.01, buckskin: 10.57, black: 1.86, chestnut: 1.5, palomino: 0.67 };
 
 // Each shade check: the names counted, the percent of the whole breed (the bead's share, scaled by
 // the documented fit), the tolerance, the forced stream, and the family and key that carry its
@@ -223,6 +230,18 @@ const streamTotals = {
   buckskin: plainBuckskinTotal,
 };
 const shadeTolerance = 0.15;
+// Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
+const twoCreamNames = [
+  'Cremello',
+  'Cremello Dun',
+  'Perlino',
+  'Perlino Dun',
+  'Perlino Roan',
+  'Seal Perlino',
+  'Smoky Cream',
+  'Smoky Cream Dun',
+  'Wild Perlino',
+];
 
 describe('Canadian Rustic Pony coat colors (Equoria-soebo)', () => {
   let profile;
@@ -320,7 +339,8 @@ describe('Canadian Rustic Pony coat colors (Equoria-soebo)', () => {
     // 200,000 seeded rolls: one standard deviation of a 48% share is about 0.11 points.
     near(grayCount / familyRolls, 11, 0.2);
     near(roanShare(), 1, 0.1);
-    near(dunShare(), 48, 0.3);
+    // A seal brown with two Creams is Seal Perlino, with or without Dun: 0.13 of the 48.
+    near(dunShare(), 47.87, 0.3);
   });
 
   it('rolls bay, buckskin, black, chestnut and palomino at the documented fit', () => {
@@ -337,10 +357,10 @@ describe('Canadian Rustic Pony coat colors (Equoria-soebo)', () => {
   // share is compared with a bead target at a wider tolerance than the caps.
   it.each([
     ['bay with seal brown', 24, fitted.bay, 0.01],
-    ['buckskin with Seal Buckskin', 12, fitted.buckskin, -0.17],
-    ['black with Smoky Black', 2, fitted.black, -0.08],
+    ['buckskin with Seal Buckskin', 12, fitted.buckskin, -1.43],
+    ['black with Smoky Black', 2, fitted.black, -0.14],
     ['chestnut', 2, fitted.chestnut, -0.5],
-    ['unlisted palomino', 0, fitted.palomino, 0.74],
+    ['unlisted palomino', 0, fitted.palomino, 0.67],
   ])(
     'documents the cost of the fit for %s (owner question Q-DESK-722): bead %s, fit %s, gap %s',
     (name, bead, fit, gap) => {
@@ -419,7 +439,7 @@ describe('Canadian Rustic Pony coat colors (Equoria-soebo)', () => {
   it('rolls only the named coats, never white, pinto, leopard, splash or brindle, and no genotype outside the starting list', () => {
     const known = new Set([
       'Wild Buckskin',
-      'Wild Perlino',
+      ...twoCreamNames,
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
@@ -448,7 +468,8 @@ describe('Canadian Rustic Pony coat colors (Equoria-soebo)', () => {
 
   it('keeps the seed file honest about its starting pairs', () => {
     expect(profile.allowedAlleles.G_Gray.sort()).toEqual(['G/G', 'G/g', 'g/g']);
-    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['n/Cr', 'n/n']);
+    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['Cr/Cr', 'n/Cr', 'n/n']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.67, 'n/Cr': 0.2971, 'Cr/Cr': 0.0329 });
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
     expect(profile.allowedAlleles.D_Dun.sort()).toEqual(['D/nd2', 'nd2/nd2']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
@@ -469,5 +490,10 @@ describe('Canadian Rustic Pony coat colors (Equoria-soebo)', () => {
     expect(profile.advancedMarkingsBias.snowflakeProbabilityMultiplier).toBe(0);
     expect(profile.advancedMarkingsBias.frostProbabilityMultiplier).toBe(0);
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
+  });
+
+  it('sells these colors with two Creams, together at their share', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
+    near(share(twoCreamNames), 2.9281, 0.16);
   });
 });

@@ -71,6 +71,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -81,7 +85,7 @@ import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { selectShade } from '../services/coatShade.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { allowedGenotypeSpace } from '../../../__tests__/helpers/allowedGenotypeSpace.mjs';
-import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Belgian Riding Pony.txt');
@@ -93,7 +97,7 @@ const wholeSeed = 20261214;
 const wholeRolls = 1963000;
 const forcedRolls = { Bay: 213239, 'Seal Brown': 1700, Black: 28263, Chestnut: 93629, Buckskin: 6579, Palomino: 5450 };
 const spaceDraws = 400;
-const spaceGenotypes = 96;
+const spaceGenotypes = 144;
 // Small families: a 0.05 weight change moves their shades only a little, so their tolerance is
 // smaller than the 0.15 default (the last tests prove each is below that shift).
 const palominoTolerance = 0.06;
@@ -135,13 +139,13 @@ const bayFit = 38.78; // 38 / 0.98
 const sealBrownFit = 4.13;
 const bayKeptFit = 34.64;
 const chestnutFit = 24.6; // 24 / 0.98 = 24.49
-const blackFit = 16.38; // 16 / 0.98 = 16.33
-const smokyBlackFit = 1.41;
+const blackFit = 16.35; // 16 / 0.98 = 16.33
+const smokyBlackFit = 1.38;
 const plainBlackFit = 14.97;
-const buckskinFit = 3.65; // 3 / 0.98 = 3.06
-const sealBuckskinFit = 0.39;
-const buckskinKeptFit = 3.26;
-const palominoFit = 2.31; // 3 / 0.98 = 3.06
+const buckskinFit = 3.54; // 3 / 0.98 = 3.06
+const sealBuckskinFit = 0.38;
+const buckskinKeptFit = 3.16;
+const palominoFit = 2.26; // 3 / 0.98 = 3.06
 
 // Each shade check: the names counted, the percent of the whole breed (bead shade share scaled to
 // the fitted family), the family and shadeBias key whose weight sets it, and the family percent.
@@ -172,16 +176,16 @@ const shadeChecks = [
     key: 'dark',
     familyPercent: chestnutFit,
   },
-  { names: ['Classic Buckskin'], percent: 1.467, family: 'Buckskin', key: 'standard', familyPercent: buckskinKeptFit },
-  { names: ['Golden Buckskin'], percent: 0.9128, family: 'Buckskin', key: 'golden', familyPercent: buckskinKeptFit },
-  { names: ['Buttermilk Buckskin'], percent: 0.5542, family: 'Buckskin', key: 'cream', familyPercent: buckskinKeptFit },
-  { names: ['Copper Buckskin'], percent: 0.326, family: 'Buckskin', key: 'copper', familyPercent: buckskinKeptFit },
-  { names: ['Classic Palomino'], percent: 0.8155, family: 'Palomino', key: 'standard', familyPercent: palominoFit },
-  { names: ['Golden Palomino'], percent: 0.5825, family: 'Palomino', key: 'golden', familyPercent: palominoFit },
-  { names: ['Light Palomino'], percent: 0.3495, family: 'Palomino', key: 'light', familyPercent: palominoFit },
-  { names: ['Dark Palomino'], percent: 0.2796, family: 'Palomino', key: 'dark', familyPercent: palominoFit },
-  { names: ['Chocolate Palomino'], percent: 0.1864, family: 'Palomino', key: 'chocolate', familyPercent: palominoFit },
-  { names: ['Isabella Palomino'], percent: 0.1165, family: 'Palomino', key: 'isabella', familyPercent: palominoFit },
+  { names: ['Classic Buckskin'], percent: 1.422, family: 'Buckskin', key: 'standard', familyPercent: buckskinKeptFit },
+  { names: ['Golden Buckskin'], percent: 0.8848, family: 'Buckskin', key: 'golden', familyPercent: buckskinKeptFit },
+  { names: ['Buttermilk Buckskin'], percent: 0.5372, family: 'Buckskin', key: 'cream', familyPercent: buckskinKeptFit },
+  { names: ['Copper Buckskin'], percent: 0.316, family: 'Buckskin', key: 'copper', familyPercent: buckskinKeptFit },
+  { names: ['Classic Palomino'], percent: 0.791, family: 'Palomino', key: 'standard', familyPercent: palominoFit },
+  { names: ['Golden Palomino'], percent: 0.565, family: 'Palomino', key: 'golden', familyPercent: palominoFit },
+  { names: ['Light Palomino'], percent: 0.339, family: 'Palomino', key: 'light', familyPercent: palominoFit },
+  { names: ['Dark Palomino'], percent: 0.2712, family: 'Palomino', key: 'dark', familyPercent: palominoFit },
+  { names: ['Chocolate Palomino'], percent: 0.1808, family: 'Palomino', key: 'chocolate', familyPercent: palominoFit },
+  { names: ['Isabella Palomino'], percent: 0.113, family: 'Palomino', key: 'isabella', familyPercent: palominoFit },
 ];
 
 const allowedFor = family => ({ Palomino: palominoTolerance, Buckskin: buckskinTolerance })[family] ?? tolerance;
@@ -337,6 +341,8 @@ function rollForced(profile, stream) {
   }
   return { rolls, tallies, namesByShade, mismatches };
 }
+// Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
+const twoCreamNames = ['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'];
 
 describe('Belgian Riding Pony coat colors (Equoria-vxs6e)', () => {
   let profile;
@@ -371,7 +377,7 @@ describe('Belgian Riding Pony coat colors (Equoria-vxs6e)', () => {
     expect(Math.abs((families.grays / families.rolls) * 100 - grayTarget)).toBeLessThan(tolerance);
   });
 
-  it('rolls bay (seal brown inside it) at 38.78 and black at 16.38, with Smoky Black 1.41 inside it', () => {
+  it('rolls bay (seal brown inside it) at 38.78 and black at 16.35, with Smoky Black 1.38 inside it', () => {
     near(families, [...bayNames, ...sealBrownNames], bayFit);
     near(families, sealBrownNames, sealBrownFit);
     near(families, blackNames, blackFit);
@@ -379,7 +385,7 @@ describe('Belgian Riding Pony coat colors (Equoria-vxs6e)', () => {
     near(families, ['Smoky Black'], smokyBlackFit);
   });
 
-  it('rolls chestnut 24.6, palomino 2.31 (bead 3.06) and buckskin 3.65 with Seal Buckskin 0.39 (bead 3.06)', () => {
+  it('rolls chestnut 24.6, palomino 2.26 (bead 3.06) and buckskin 3.54 with Seal Buckskin 0.38 (bead 3.06)', () => {
     near(families, chestnutNames, chestnutFit);
     near(families, palominoNames, palominoFit);
     near(families, [...buckskinNames, 'Seal Buckskin'], buckskinFit);
@@ -444,10 +450,10 @@ describe('Belgian Riding Pony coat colors (Equoria-vxs6e)', () => {
     }
   });
 
-  it('rolls only the named coats, never dun, white, roan, pinto or cremello, and no genotype outside the list', () => {
+  it('rolls only the named coats, never dun, white, roan or pinto, and no genotype outside the list', () => {
     const known = new Set([
       'Wild Buckskin',
-      'Wild Perlino',
+      ...twoCreamNames,
       ...bayNames,
       ...sealBrownNames,
       ...blackNames,
@@ -514,7 +520,8 @@ describe('Belgian Riding Pony coat colors (Equoria-vxs6e)', () => {
   it('keeps the seed file honest: gray, cream and the base loci only', () => {
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.E_Extension.sort()).toEqual(['E/E', 'E/e', 'e/e']);
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.914, 'n/Cr': 0.0841, 'Cr/Cr': 0.0019 });
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
@@ -536,5 +543,11 @@ describe('Belgian Riding Pony coat colors (Equoria-vxs6e)', () => {
       'Wild Perlino',
     ]);
     expect(profile.disallowedCombinations).toEqual({});
+  });
+
+  it('sells these colors with two Creams, together at their share', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
+    // 0.19 percent, less the 14.29 percent of it that gray covers
+    near(families, twoCreamNames, 0.1628, 0.02);
   });
 });
