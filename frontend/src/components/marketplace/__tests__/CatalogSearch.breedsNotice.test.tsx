@@ -66,3 +66,50 @@ it('keeps the keyboard while the breeds are read again, and hands it to the bree
   await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
   expect(screen.getByRole('combobox', { name: 'Breed' })).toHaveFocus();
 });
+
+/** The first read failed, and the one the player asked for is held. */
+async function readAgainHeld() {
+  const user = userEvent.setup();
+  answerSearch({ total: 200 });
+  server.use(
+    http.get('*/api/v1/breeds', () =>
+      HttpResponse.json({ success: false, message: 'down' }, { status: 500 })
+    )
+  );
+  openCatalog();
+  const again = await screen.findByRole('button', { name: 'Read the breeds again' });
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  server.use(
+    http.get('*/api/v1/breeds', async () => {
+      await held;
+      return HttpResponse.json({ success: true, data: [{ id: 5, name: 'American Saddlebred' }] });
+    })
+  );
+  await user.click(again);
+  await new Promise((done) => setTimeout(done, 50));
+  expect(screen.getByRole('alert')).toBeInTheDocument();
+  return { user, release };
+}
+
+it('leaves the keyboard with a player who types a name while the breeds are read again', async () => {
+  const { user, release } = await readAgainHeld();
+  const find = screen.getByRole('textbox', { name: 'Horse name or number' });
+  await user.type(find, 'Sto');
+  release();
+  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  expect(find).toHaveFocus();
+  await user.keyboard('rm');
+  expect(find).toHaveValue('Storm');
+});
+
+it('is put away at once while the breeds are still being read again', async () => {
+  const { user, release } = await readAgainHeld();
+  await user.click(screen.getByRole('button', { name: 'Close this notice' }));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  release();
+  expect(await screen.findByRole('option', { name: 'American Saddlebred' })).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
