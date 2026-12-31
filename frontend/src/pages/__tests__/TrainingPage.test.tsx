@@ -267,6 +267,8 @@ describe('on a phone, one side at a time', () => {
     await userEvent.click(await row('Elegant Beauty'));
     await sheetName('Elegant Beauty');
     expect(screen.queryByRole('searchbox')).toBeNull();
+    // The list and its title are away: the page still says where the player is.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Training Grounds');
     await act(async () => route.go!(-1));
     expect(sheets()).toHaveLength(0);
     expect(screen.getByRole('searchbox')).toBeInTheDocument();
