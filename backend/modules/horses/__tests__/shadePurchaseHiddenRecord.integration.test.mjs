@@ -10,9 +10,11 @@
 import { randomUUID } from 'node:crypto';
 import { describe, it, expect, jest, afterAll } from '@jest/globals';
 
+import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import logger from '../../../utils/logger.mjs';
+import { premiumShopOpenSetting } from '../../economy/index.mjs';
 import { quarantinedPigmentBlock } from '../services/appearancePigmentRecord.mjs';
 import { foalBirthAppearance } from '../services/birthAppearance.mjs';
 import { coatImageUrl } from '../services/coatImageService.mjs';
@@ -30,6 +32,9 @@ import {
   shadeShop,
   stored,
 } from './shadePurchaseTestUtils.mjs';
+
+// The shop ships closed (Equoria-li9s4.13); these are the tests of what it sells once open.
+app.set(premiumShopOpenSetting, true);
 
 const shop = shadeShop('TestFixture-li9s45h');
 afterAll(() => shop.cleanUp(), 60000);
