@@ -5,23 +5,14 @@
  * and racing red accents set the tone.
  */
 
-import {
-  actionMessageFor,
-  enterShowRefusalCodes,
-  enterShowRefused,
-} from '@/lib/http/actionMessage';
 import { type JSX, useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Trophy, ChevronLeft, ChevronRight } from 'lucide-react';
-import {
-  competitionKeys,
-  useCompetitionsPage,
-  useShowEntryOptions,
-} from '@/hooks/api/useCompetitions';
+import { useCompetitionsPage, useShowEntryOptions } from '@/hooks/api/useCompetitions';
+import { isEnteringShow, useEnterShow } from '@/hooks/api/useEnterCompetition';
+import { useMutationCacheNow } from '@/hooks/api/useMutatingNow';
 import { useHorses } from '@/hooks/api/useHorses';
-import { useAuth } from '@/contexts/AuthContext';
-import { competitionsApi, ApiError } from '@/lib/api-client';
 import CompetitionFilters, {
   type DisciplineFilter,
   type DateRangeFilter,
@@ -31,8 +22,6 @@ import CompetitionFilters, {
 } from '@/components/competition/CompetitionFilters';
 import { CompetitionList } from '@/components/competition';
 import ActiveDisciplineTypes from '@/components/competition/ActiveDisciplineTypes';
-import { activeDisciplineTypesQueryKeys } from '@/hooks/api/useActiveDisciplineTypes';
-import { stableHomeQueryKey } from '@/hooks/api/useStableHome';
 import CompetitionDetailModal, {
   type Competition as ModalCompetition,
 } from '@/components/competition/CompetitionDetailModal';
@@ -139,7 +128,6 @@ const CompetitionBrowserPage = (): JSX.Element => {
     () => horsesForActiveBarn(horses, customBarnRoster, customBarnRosterFailed),
     [horses, customBarnRoster, customBarnRosterFailed]
   );
-  const { refetchProfile } = useAuth();
   const queryClient = useQueryClient();
 
   // When the server returns a paginated envelope, all filters ran server-side
@@ -301,31 +289,17 @@ const CompetitionBrowserPage = (): JSX.Element => {
     setPick((prev) => pickAfterClose(prev, enteredShowId));
   }, []);
 
-  const enterCompetition = useMutation<
-    { entryId: number; horseId: number; showId: number; entryFee: number },
-    ApiError,
-    { competitionId: number; horseId: number }
-  >({
-    mutationFn: ({ competitionId, horseId }) => competitionsApi.enter({ competitionId, horseId }),
-    onSuccess: async (_entry, { competitionId }) => {
+  const { mutate: enterShow } = useEnterShow({
+    onEntered: (competitionId) => {
       setEntryError(undefined);
       closeWindow(competitionId);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: competitionKeys.all }),
-        queryClient.invalidateQueries({ queryKey: activeDisciplineTypesQueryKeys.all }),
-        queryClient.invalidateQueries({ queryKey: stableHomeQueryKey }),
-        refetchProfile(),
-        queryClient.invalidateQueries({ queryKey: ['transactions'] }),
-      ]);
     },
-    onError: (apiError, { competitionId }) => {
-      setEntryError(actionMessageFor(apiError, enterShowRefused, enterShowRefusalCodes));
-      // The horse may have changed since its verdict was read.
-      void queryClient.invalidateQueries({
-        queryKey: competitionKeys.entryOptions(competitionId),
-      });
-    },
+    onRefused: setEntryError,
   });
+  // Equoria-4ixyu.6: read from the cache, so a page left and opened again shows it running.
+  const enteringOpenShow = useMutationCacheNow(
+    (client) => selectedCompetition !== null && isEnteringShow(client, selectedCompetition.id)
+  );
 
   const handleClearFilters = useCallback(() => {
     setDisciplineFilter('all');
@@ -365,15 +339,17 @@ const CompetitionBrowserPage = (): JSX.Element => {
 
   const handleEnterCompetition = useCallback(
     (competitionId: number) => {
+      // Asked of the cache, not the last render: a second press can come before the redraw.
+      if (isEnteringShow(queryClient, competitionId)) return;
       if (!chosenHorseId) {
         setEntryError('Choose a horse before entering this competition.');
         return;
       }
       // The horse sent stays on screen if the entry is refused, with its new reason.
       setPick((prev) => pickSent(prev, chosenHorseId));
-      enterCompetition.mutate({ competitionId, horseId: chosenHorseId });
+      enterShow({ competitionId, horseId: chosenHorseId });
     },
-    [enterCompetition, chosenHorseId]
+    [enterShow, queryClient, chosenHorseId]
   );
 
   const handleTabChange = useCallback((next: string) => selectTab(next as BrowserTab), [selectTab]);
@@ -584,7 +560,7 @@ const CompetitionBrowserPage = (): JSX.Element => {
         selectedHorseId={chosenHorseId}
         selectedHorseNote={chosenHorseId ? <ActiveDisciplineTypes horseId={chosenHorseId} /> : null}
         onSelectedHorseIdChange={(horseId) => setPick({ horseId, heldBy: 'window' })}
-        isSubmitting={enterCompetition.isPending}
+        isSubmitting={enteringOpenShow}
         error={entryError}
         fieldData={fieldData ?? null}
         fieldLoading={fieldLoading}

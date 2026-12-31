@@ -15,6 +15,7 @@
  */
 
 import React, { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Surface } from '@/components/ui/Surface';
@@ -23,7 +24,8 @@ import { FormField, Input, NumberInput, Select } from '@/components/ui/form';
 import { actionMessageFor, type ActionCodeCopy, type ActionCopy } from '@/lib/http/actionMessage';
 import { DISCIPLINES } from '@/lib/utils/training-utils';
 import { showNameMaxLength } from '@/constants/showTextLimits';
-import { useCreateClubParade } from '@/hooks/api/useClubs';
+import { isOpeningClubParade, useCreateClubParade } from '@/hooks/api/useClubs';
+import { useMutationCacheNow } from '@/hooks/api/useMutatingNow';
 import type { ClubMembership } from '@/lib/api-client';
 
 /** The EQ the club pays out as the Parade's prize (Q-DESK-800: a regular club show). */
@@ -52,6 +54,9 @@ interface ClubParadeFormProps {
 
 export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onClose }) => {
   const createParade = useCreateClubParade();
+  const queryClient = useQueryClient();
+  // Equoria-4ixyu.6: this club's Parade, read from the cache, so a reopened form shows it.
+  const opening = useMutationCacheNow((client) => isOpeningClubParade(client, membership.club.id));
   const [name, setName] = useState('');
   const [discipline, setDiscipline] = useState('');
   const [entryFee, setEntryFee] = useState<number | string>(0);
@@ -61,7 +66,8 @@ export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onCl
   const ready = name.trim().length >= 2 && discipline !== '' && feeValid;
 
   const submit = () => {
-    if (!ready || createParade.isPending) return;
+    // Asked of the cache, not the last render: a second press can come before the redraw.
+    if (!ready || isOpeningClubParade(queryClient, membership.club.id)) return;
     createParade.mutate(
       {
         clubId: membership.club.id,
@@ -148,13 +154,11 @@ export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onCl
         <Button
           type="button"
           size="sm"
-          disabled={!ready || createParade.isPending}
+          disabled={!ready || opening}
           onClick={submit}
           data-testid="club-parade-submit"
         >
-          {createParade.isPending
-            ? 'Opening…'
-            : `Open the Parade (${clubParadePrize.toLocaleString()} EQ)`}
+          {opening ? 'Opening…' : `Open the Parade (${clubParadePrize.toLocaleString()} EQ)`}
         </Button>
       </div>
     </Surface>

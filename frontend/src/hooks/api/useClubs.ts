@@ -14,7 +14,13 @@
  *   - useClubVoteResults()→ { data: { results }, isLoading }
  */
 
-import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useQuery,
+  useMutation,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { clubsApi, ClubType } from '@/lib/api-client';
 import type { ClubPageInfo, ClubParadeInput } from '@/lib/api/clubs';
 
@@ -81,10 +87,23 @@ export function useLeaveClub() {
   });
 }
 
+const clubParadeKey = ['clubs', 'parade'] as const;
+
+/** Whether this club's Parade is being opened, wherever it was started (Equoria-4ixyu.6). */
+export function isOpeningClubParade(client: QueryClient, clubId: number): boolean {
+  return (
+    client.isMutating({
+      mutationKey: clubParadeKey,
+      predicate: ({ state }) => (state.variables as ClubParadeInput | undefined)?.clubId === clubId,
+    }) > 0
+  );
+}
+
 /** A club president opens a club Parade (Equoria-ni6lx); the shows lists then include it. */
 export function useCreateClubParade() {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: clubParadeKey,
     mutationFn: (payload: ClubParadeInput) => clubsApi.createClubParade(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['competitions'] });
