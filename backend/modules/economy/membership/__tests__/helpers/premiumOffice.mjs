@@ -147,3 +147,7 @@ export const refusedAs = (res, status, code) => {
 };
 
 export const tokenNotice = tokens => ['premiumTokens', { tokens, from: 'membership' }];
+
+// The staff record needs the actor's role, and is written last. Matched as an object: Prisma's error
+// comes from another realm, where toThrow does not take it for an error.
+export const noRoleRefusal = { message: expect.stringMatching(/actorRole/) };

@@ -18,7 +18,14 @@ import { subscribeUserEvents } from '../../../../services/eventBus.mjs';
 import { gameDateKey, gameMonthsLater } from '../../../../utils/gameTime.mjs';
 import { grantPremiumTokensTx } from '../../services/premiumTokenLedgerService.mjs';
 import { givePremium } from '../services/premiumMembershipService.mjs';
-import { daysFromNow, officeBase, premiumOffice, refusedAs, tokenNotice } from './helpers/premiumOffice.mjs';
+import {
+  daysFromNow,
+  noRoleRefusal,
+  officeBase,
+  premiumOffice,
+  refusedAs,
+  tokenNotice,
+} from './helpers/premiumOffice.mjs';
 
 const office = premiumOffice('premiumGive');
 const { accounts, rows, post, look, seenOf, member, left, expectUntouched, rowOf } = office;
@@ -282,7 +289,7 @@ describe('giving Premium', () => {
     // The record needs the giver's role, and is written last.
     await expect(
       givePremium({ actor: { id: accounts.owner.id }, userId, level: 2, months: 1, seen: null }),
-    ).rejects.toThrow(/actorRole/);
+    ).rejects.toMatchObject(noRoleRefusal);
     await expectUntouched(userId, null);
   });
 });

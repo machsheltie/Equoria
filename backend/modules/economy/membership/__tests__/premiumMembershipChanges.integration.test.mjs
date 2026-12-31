@@ -13,7 +13,7 @@ import { holdLock, raceBehindLock } from '../../../../__tests__/helpers/rowLockB
 import { gameDateParts, gameMonthsLater } from '../../../../utils/gameTime.mjs';
 import { payMembershipTokens } from '../services/membershipTokens.mjs';
 import { addPremiumMonths, changePremiumLevel, endPremium } from '../services/premiumMembershipService.mjs';
-import { dayMs, daysFromNow, premiumOffice, refusedAs, tokenNotice } from './helpers/premiumOffice.mjs';
+import { dayMs, daysFromNow, noRoleRefusal, premiumOffice, refusedAs, tokenNotice } from './helpers/premiumOffice.mjs';
 
 const office = premiumOffice('premiumChange');
 const { accounts, post, seenOf, member, left, expectUntouched, rowOf, playerLock } = office;
@@ -252,7 +252,7 @@ describe('a change whose staff record cannot be written', () => {
   ])('saves nothing when %s', async (_what, change) => {
     const userId = await member({ startsAt: daysFromNow(-1), tokenPaymentsMade: 0 });
     const row = await rowOf(userId);
-    await expect(change(userId, await seenOf(userId))).rejects.toThrow(/actorRole/);
+    await expect(change(userId, await seenOf(userId))).rejects.toMatchObject(noRoleRefusal);
     await expectUntouched(userId, row);
   });
 });
