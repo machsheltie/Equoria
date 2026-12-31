@@ -116,6 +116,56 @@ describe('which horse is open', () => {
     expect(address()).toEqual({ group: 'ready' });
   });
 
+  it('choosing Training again, with a horse open, arrives afresh', async () => {
+    serveStable({ 1: 'ready', 2: 'trained' });
+    open('/training?horseId=2');
+    await sheetName('Bold Heritage');
+    await waitFor(() => expect(address()).toEqual({ horseId: '2', group: 'trained' }));
+    // What the menu's link does.
+    await act(async () => route.go!('/training'));
+    await sheetName('Elegant Beauty');
+    expect(address()).toEqual({ horseId: '1', group: 'ready' });
+    expect(screen.queryByText(none)).toBeNull();
+  });
+
+  it('a pick keeps the room of the last line, so the list does not move', async () => {
+    serveStable();
+    open();
+    await userEvent.click(await trainIn('Elegant Beauty'));
+    const line = await screen.findByText('Elegant Beauty · Barrel Racing · 15 → 15');
+    await userEvent.click(await row('Bold Heritage'));
+    expect(line).toBeEmptyDOMElement();
+    // trainingGrounds.css draws it unseen, in the room it had.
+    expect(line).toHaveAttribute('data-last', 'Elegant Beauty · Barrel Racing · 15 → 15');
+  });
+
+  it('after a session, one step back from the name leads to the next horse', async () => {
+    serveStable();
+    open();
+    await userEvent.click(await trainIn('Elegant Beauty'));
+    await screen.findByText('Elegant Beauty · Barrel Racing · 15 → 15');
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('list', { name: 'Horses' })).getAllByRole('button')
+      ).toHaveLength(1)
+    );
+    expect(await sheetName('Elegant Beauty')).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(screen.getByRole('button', { name: /Back to horses/ })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(await row('Bold Heritage')).toHaveFocus();
+  });
+
+  it('the step back returns to the open horse’s own row while it is listed', async () => {
+    serveStable();
+    open();
+    await userEvent.click(await row('Bold Heritage'));
+    expect(await sheetName('Bold Heritage')).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    await userEvent.keyboard('{Enter}');
+    expect(await row('Bold Heritage')).toHaveFocus();
+  });
+
   it('the tour’s mark is on the first Train button', async () => {
     serveStable();
     open();
