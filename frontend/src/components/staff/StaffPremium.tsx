@@ -71,21 +71,21 @@ function MonthsForm({
   onSubmit: (months: number, onDone: () => void) => void;
 }) {
   const [typed, setTyped] = useState('');
-  const [sent, setSent] = useState<{ typed: string; shown: string } | null>(null);
+  const [sent, setSent] = useState<{ months: number; shown: string } | null>(null);
+  const months = /^\d+$/.test(typed.trim()) ? Number(typed) : 0;
   // The membership changed after the amount was sent, so it may be in it already (the answer can
-  // be lost): the box does not offer it a second time.
+  // be lost): the box does not offer it a second time. By number: "03" and "3" are one amount.
   if (sent && sent.shown !== shown) {
     setSent(null);
-    if (typed === sent.typed) setTyped('');
+    if (months === sent.months) setTyped('');
   }
-  const months = /^\d+$/.test(typed.trim()) ? Number(typed) : 0;
   const tooMany = months > mostMonths;
   const ready = months > 0 && !tooMany;
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!ready || waiting) return;
-    setSent({ typed, shown });
+    setSent({ months, shown });
     onSubmit(months, () => setTyped(''));
   };
 
