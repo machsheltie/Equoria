@@ -31,6 +31,7 @@ import {
   createUserFactory,
   get,
   post,
+  raceUnderLock,
   staffApi,
   startEmailCapture,
   stopEmailCapture,
@@ -559,6 +560,34 @@ describe('a time-back and the horses that came after the outage (Q-DESK-1198)', 
     await undo(second.id);
     await undo(first.id);
     expect(await reload(mare.id)).toMatchObject({ dateOfBirth: dayKey(155), age: 22 });
+  }, 120_000);
+
+  it('saves the count of the horses it really moved when an age is set while it runs', async () => {
+    const older = { start: `${dayKey(160)}T03:00`, end: `${dayKey(150)}T03:00` };
+    const newer = { start: `${dayKey(30)}T03:00`, end: `${dayKey(23)}T03:00` };
+    const mare = await horse('Mare', dayKey(154), { createdAt: new Date(`${dayKey(154)}T17:00:00.000Z`) });
+    const first = await applyWindow(newer);
+    expect(await reload(mare.id)).toMatchObject({ dateOfBirth: dayKey(147), age: 21 });
+    // Counted before the race: the mare is one of them (horses of earlier tests are the others).
+    const previewed = await preview(older);
+    const code = await freshCode(owner, device, 'timeBackApply');
+
+    // The set age queues for the mare first, the time-back behind it; both go when she is let go.
+    const [, applied] = await raceUnderLock(
+      tx => tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${mare.id} FOR NO KEY UPDATE`,
+      [
+        () => post(`/api/v1/admin/horses/${mare.id}/set-age`, owner, { gameAge: 21 }, device),
+        () => post(`${staffApi}/time-back/apply`, owner, { ...older, code }, device),
+      ],
+    );
+    expect([applied.status, applied.body.message]).toEqual([200, undefined]);
+    const second = applied.body.data;
+
+    // With her age set after the newer outage, the older one has nothing to move.
+    expect(await reload(mare.id)).toMatchObject({ dateOfBirth: dayKey(147), age: 21 });
+    expect(counts(second.summary)).toEqual(added(previewed, { born: -1, listings: 0, declined: 0, unretired: -1 }));
+    await undo(second.id);
+    await undo(first.id);
   }, 120_000);
 
   it('reads the arrival day on the Eastern calendar across both clock changes', async () => {
