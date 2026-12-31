@@ -1,0 +1,83 @@
+/**
+ * The Training Grounds page (Equoria-dcpyc.12; Q-DESK-1215 A): the screen between the top
+ * bar and the bottom menu, the list on the left and the horse on the right, each scrolling
+ * inside. The sides themselves are trainingGrounds.css.
+ */
+
+.tg-page {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(16rem, 37%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+  height: calc(100dvh - var(--roster-pin-top) - var(--bottom-nav-height) - var(--safe-area-bottom));
+}
+
+.tg-page__list {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--glass-border);
+}
+
+.tg-page__list > .tg-finder {
+  flex: 1;
+}
+
+.tg-page__none {
+  margin: 0;
+  padding: 3rem 2rem;
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  text-align: center;
+}
+
+.tg-page--shut {
+  display: block;
+  padding: 2rem 1rem;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  text-align: center;
+}
+
+/* One side at a time, in the same place. */
+@media (max-width: 730px) {
+  .tg-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tg-page > * {
+    grid-area: 1 / 1;
+  }
+
+  .tg-page__list {
+    border: 0;
+  }
+}
+
+/* A short screen, or large text: there is no room to scroll inside, so the page scrolls as
+   a whole, and the foot of the sheet keeps to the bottom of the screen. */
+@media (max-height: 36em) {
+  .tg-page {
+    height: auto;
+  }
+
+  .tg-page .tg-finder__herd,
+  .tg-page .tg-sheet__lessons {
+    overflow: visible;
+  }
+
+  .tg-page .tg-sheet__foot {
+    position: sticky;
+    bottom: calc(var(--bottom-nav-height) + var(--safe-area-bottom));
+    /* Large text makes a long line: rows stay in sight above it. */
+    max-height: 30vh;
+  }
+}
+
+@media (max-height: 36em) and (max-width: 730px) {
+  .tg-page__list--away {
+    display: none;
+  }
+}
