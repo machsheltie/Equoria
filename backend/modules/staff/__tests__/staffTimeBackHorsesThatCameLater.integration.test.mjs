@@ -132,6 +132,12 @@ async function undo(timeBackId) {
   expect(res.status).toBe(200);
 }
 
+/** The Owner's set-age tool: the horse was born `days` days ago (7 days are one year). */
+async function setAge(row, days) {
+  const res = await post(`/api/v1/admin/horses/${row.id}/set-age`, owner, { gameAge: days / 7 }, device);
+  expect([res.status, res.body.success]).toEqual([200, true]);
+}
+
 beforeAll(async () => {
   holdBefore = await snapshotHold();
   const scope = () => ({ in: createdUserIds });
@@ -379,11 +385,8 @@ describe('a time-back and the horses that came after the outage (Q-DESK-1198)', 
     };
     const newest = await applyWindow(firstWindow);
     expect(bornOn(await reloadAll(named))).toEqual({ foal: dayKey(11), ageSet: dayKey(11) });
-    // As the Owner's set-age tool does: from here its birth date owes nothing to the newest outage.
-    await prisma.horse.update({
-      where: { id: named.ageSet.id },
-      data: { dateOfBirth: new Date(dayKey(7)), age: 1 },
-    });
+    // From here its birth date owes nothing to the newest outage.
+    await setAge(named.ageSet, 7);
 
     // The oldest before the middle one: only the newest outage came after either.
     const oldest = await applyWindow(secondWindow);
@@ -404,8 +407,8 @@ describe('a time-back and the horses that came after the outage (Q-DESK-1198)', 
     const foal = await horse('Filly', dayKey(18), { createdAt: at(`${dayKey(18)}T12:00`) });
     const born = async () => (await reload(foal.id)).dateOfBirth;
     const newest = await applyWindow(firstWindow);
-    // As the Owner's set-age tool does; the new birth date is inside the middle outage.
-    await prisma.horse.update({ where: { id: foal.id }, data: { dateOfBirth: new Date(dayKey(13)), age: 1 } });
+    // The new birth date is inside the middle outage.
+    await setAge(foal, 13);
 
     const middle = await applyWindow(middleWindow);
     expect(await born()).toBe(dayKey(12));
@@ -424,6 +427,78 @@ describe('a time-back and the horses that came after the outage (Q-DESK-1198)', 
     await undo(oldestFirst.id);
     await undo(newest.id);
     expect(await born()).toBe(dayKey(13));
+  }, 120_000);
+
+  it('counts nothing from before a set age when an undone time-back fits between the two dates', async () => {
+    const oldest = { start: `${dayKey(26)}T03:00`, end: `${dayKey(22)}T03:00` };
+    const listed = { studStatus: 'At Public Stud', studFee: fee };
+    const sire = await horse('Stallion', dayKey(35), { ...listed, createdAt: longAgo });
+    const mare = await horse('Mare', dayKey(70), { userId: mareOwner.id });
+    const request = await prisma.breedingRecord.create({
+      data: {
+        kind: 'privateStud',
+        status: 'PENDING',
+        fee,
+        sireId: sire.id,
+        damId: mare.id,
+        mareOwnerId: mareOwner.id,
+        stallionOwnerId: player.id,
+        sireName: sire.name,
+        damName: mare.name,
+        mareOwnerName: 'mare owner',
+        stallionOwnerName: 'stud owner',
+      },
+    });
+    const first = await applyWindow({ start: `${dayKey(20)}T03:00`, end: `${dayKey(13)}T03:00` });
+    const second = await applyWindow({ start: `${dayKey(12)}T03:00`, end: `${dayKey(5)}T03:00` });
+    expect((await reload(sire.id)).dateOfBirth).toBe(dayKey(21));
+    await undo(second.id);
+    expect((await reload(sire.id)).dateOfBirth).toBe(dayKey(28));
+    // Three years old: the very date the undone time-back had written.
+    await setAge(sire, 21);
+    const set = await reload(sire.id);
+    expect(set).toEqual({ dateOfBirth: dayKey(21), age: 3, sex: 'Stallion', ...listed });
+
+    // Born after the oldest outage, as the Owner has it: nothing to give back.
+    const previewed = await preview(oldest);
+    const last = await applyWindow(oldest);
+
+    expect(counts(last.summary)).toEqual(previewed);
+    expect(await reload(sire.id)).toEqual(set);
+    expect(await prisma.breedingRecord.findUnique({ where: { id: request.id } })).toMatchObject({
+      status: 'PENDING',
+    });
+    await undo(last.id);
+    await undo(first.id);
+    expect(await reload(sire.id)).toEqual(set);
+  }, 120_000);
+
+  it('leaves alone an age the Owner set to the very date a time-back wrote: not counted, not undone', async () => {
+    const older = { start: `${dayKey(26)}T03:00`, end: `${dayKey(22)}T03:00` };
+    const filly = await horse('Mare', dayKey(28), { createdAt: longAgo });
+    const untouched = await horse('Mare', dayKey(28), { createdAt: longAgo });
+    const newer = await applyWindow({ start: `${dayKey(20)}T03:00`, end: `${dayKey(13)}T03:00` });
+    expect((await reload(filly.id)).dateOfBirth).toBe(dayKey(21));
+    await setAge(filly, 21);
+    await setAge(filly, 21);
+    expect(
+      await prisma.timeBackChange.count({
+        where: { timeBackId: newer.id, rowId: String(filly.id), field: 'birthDateByOwner' },
+      }),
+    ).toBe(1);
+
+    const last = await applyWindow(older);
+    const born = async () => bornOn(await reloadAll({ filly, untouched }));
+    expect(await born()).toEqual({ filly: dayKey(21), untouched: dayKey(17) });
+
+    await undo(last.id);
+    await undo(newer.id);
+    expect(await born()).toEqual({ filly: dayKey(21), untouched: dayKey(28) });
+    const { reverseSummary } = await prisma.timeBack.findUnique({ where: { id: newer.id } });
+    for (const key of ['Horse.dateOfBirth', 'Horse.age']) {
+      expect(reverseSummary.skippedRows[key]).toContain(String(filly.id));
+      expect(reverseSummary.skippedRows[key]).not.toContain(String(untouched.id));
+    }
   }, 120_000);
 
   it('still counts an earlier time-back when the one after it was undone out of order', async () => {
@@ -465,6 +540,25 @@ describe('a time-back and the horses that came after the outage (Q-DESK-1198)', 
     await undo(second.id);
     await undo(first.id);
     expect(await reload(retired.id)).toMatchObject({ dateOfBirth: dayKey(175), age: 25 });
+  }, 120_000);
+
+  it('counts a horse born during the older outage that it makes 20 again', async () => {
+    const older = { start: `${dayKey(160)}T03:00`, end: `${dayKey(150)}T03:00` };
+    const newer = { start: `${dayKey(30)}T03:00`, end: `${dayKey(23)}T03:00` };
+    const before = await preview(older);
+    const mare = await horse('Mare', dayKey(155), { createdAt: new Date(`${dayKey(155)}T17:00:00.000Z`) });
+    const first = await applyWindow(newer);
+    expect(await reload(mare.id)).toMatchObject({ dateOfBirth: dayKey(148), age: 21 });
+
+    const previewed = await preview(older);
+    expect(previewed.unretired).toBe(before.unretired + 1);
+    const second = await applyWindow(older);
+
+    expect(counts(second.summary)).toEqual(previewed);
+    expect(await reload(mare.id)).toMatchObject({ dateOfBirth: dayKey(143), age: 20 });
+    await undo(second.id);
+    await undo(first.id);
+    expect(await reload(mare.id)).toMatchObject({ dateOfBirth: dayKey(155), age: 22 });
   }, 120_000);
 
   it('reads the arrival day on the Eastern calendar across both clock changes', async () => {
