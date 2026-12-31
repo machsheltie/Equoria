@@ -334,7 +334,12 @@ describe('The price in the Marketplace window after a refusal at a higher one', 
     await readAgain(2_000);
     await showsPrice('2,000');
     sell(3_000);
+    // The read after the refusal is slow, so the button is seen before it.
+    const answer = hold('search');
     await press();
+    await showsPrice('3,000');
+    answer();
+    await settle();
     await showsPrice('3,000');
     await press();
     expect(sent.map(({ price }) => price)).toEqual([1_000, 2_000, 3_000]);
