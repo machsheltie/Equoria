@@ -46,13 +46,14 @@ function playerIdOf(req) {
 const isLevel = value => Number.isInteger(value) && Object.hasOwn(premiumLevels, value);
 /** Too many is the service's answer, not a malformed request. */
 const isMonths = value => Number.isInteger(value) && value >= 1;
-/** The run as the page showed it, or null. `undefined` is neither. */
+/** The run as the page was given it, or null. `undefined` is neither. */
 const isSeen = value =>
   value === null ||
   (typeof value === 'object' &&
     Number.isInteger(value.level) &&
     typeof value.startsAt === 'string' &&
-    typeof value.endsAt === 'string');
+    typeof value.endsAt === 'string' &&
+    (value.lastChangeId === null || Number.isInteger(value.lastChangeId)));
 
 const fieldChecks = { level: isLevel, months: isMonths, seen: isSeen };
 
