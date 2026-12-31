@@ -19,7 +19,6 @@
  */
 
 import net from 'node:net';
-import { inspect } from 'node:util';
 import dotenv from 'dotenv';
 import { validateEnvironment } from './utils/validateEnvironment.mjs';
 import app from './app.mjs';
@@ -201,13 +200,33 @@ const shutdown = async (signal, { isCrash = false } = {}) => {
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
 
-// The logger drops a second argument that is not an object, so what was thrown or rejected goes
-// into the line itself unless it is an Error.
-function logCrash(label, reason) {
+// What was thrown or rejected, as one short text: an Error's message and stack, a primitive's
+// value, and of anything else only its type and message. None of its own properties go to the
+// logger, which takes some as its own settings and drops the line (`exception: true`).
+function describeCrash(reason) {
   if (reason instanceof Error) {
-    logger.error(label, reason);
-  } else {
-    logger.error(`${label} ${inspect(reason)}`);
+    return String(reason.stack || reason.message).slice(0, 4000);
+  }
+  if (Object(reason) !== reason) {
+    return `${typeof reason}: ${String(reason).slice(0, 500)}`;
+  }
+  const { message } = reason;
+  return `${typeof reason}: ${typeof message === 'string' ? message.slice(0, 500) : '(no message)'}`;
+}
+
+// Never throws, for the orderly stop has to start whatever was thrown: putting a value into
+// words can itself fail, and so can the logger.
+function logCrash(label, reason) {
+  let text;
+  try {
+    text = describeCrash(reason);
+  } catch {
+    text = '(it could not be put into words)';
+  }
+  try {
+    logger.error(`${label} ${text}`);
+  } catch {
+    process.stderr.write(`${label} ${text}\n`);
   }
 }
 
