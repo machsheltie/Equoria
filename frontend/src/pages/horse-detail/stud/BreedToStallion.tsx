@@ -21,6 +21,7 @@ import { useHorses } from '@/hooks/api/useHorses';
 import { useFreshPress } from '@/hooks/useFreshPress';
 import {
   studKeys,
+  useBookingToTell,
   useBreedToStallion,
   type BreedingKind,
   type BreedToStallionVars,
@@ -51,6 +52,10 @@ export interface BreedToStallionProps {
   onRefused?: (error: ApiError) => void;
   /** The button's look away from the horse page. */
   buttonClass?: string;
+  /** He cannot be booked here any more: only what became of a booking is said. */
+  isAnswerOnly?: boolean;
+  /** The page says itself that he left stud, so a 404 is not told a second time. */
+  isLeftStudSaid?: boolean;
 }
 
 /** A choice this soon after a key came from the key itself. */
@@ -209,22 +214,31 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
   label,
   onRefused,
   buttonClass = 'horse-page-button horse-page-button--primary',
+  isAnswerOnly = false,
+  isLeftStudSaid = false,
 }) => {
   const selectId = useId();
   const pickerId = useId();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const breed = useBreedToStallion();
+  // Not `breed`: the answer can come after this part was taken away and put back.
+  const { booking, forget } = useBookingToTell(stallion.id);
   const button = useRef<HTMLButtonElement>(null);
   const select = useRef<HTMLSelectElement>(null);
   const result = useRef<HTMLAnchorElement>(null);
   const givesFocusBack = useRef(false);
   const [open, setOpen] = useState(false);
-  /** What was sent, in words: the stallion's terms may be others by now. */
-  const [done, setDone] = useState<{ damId: number; mareName: string; words: string } | null>(null);
   /** How many choices in a row were not sent, because the terms had changed. */
   const [notSent, setNotSent] = useState(0);
   const { data: horses } = useHorses();
+
+  const status = booking?.state.status;
+  const sent = booking?.state.variables;
+  const error = booking?.state.error;
+  const isPending = status === 'pending';
+  const done = status === 'success' ? sent : undefined;
+  const isOpen = open && !done && !isAnswerOnly;
 
   const balance = typeof user?.money === 'number' ? user.money : null;
   const cannotAfford = kind !== 'own' && balance !== null && balance < fee;
@@ -232,14 +246,14 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
   // The list is shut while the answer is awaited, and gone when it is yes: the keyboard's
   // place goes with it in most browsers. It comes back to the list, or to the mare in foal.
   useEffect(() => {
-    if (breed.isPending || !givesFocusBack.current) return;
+    if (isPending || !givesFocusBack.current) return;
     givesFocusBack.current = false;
     const list = select.current;
     const held = document.activeElement;
     if (held && held !== document.body && held !== list) return;
     if (list) focusAfresh(list);
     else (result.current ?? button.current)?.focus();
-  }, [breed.isPending]);
+  }, [isPending]);
 
   useEffect(() => {
     if (notSent > 0 && select.current) focusAfresh(select.current);
@@ -256,76 +270,79 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
     setNotSent(0);
     givesFocusBack.current = true;
     const mareName = horses?.find((horse) => horse.id === damId)?.name ?? 'Your mare';
-    const words = breedingDoneLine(kind, mareName, stallion.name, ownerName ?? null);
-    breed.mutate(
-      { kind, sireId: stallion.id, damId, fee },
-      {
-        onSuccess: () => {
-          setDone({ damId, mareName, words });
-          setOpen(false);
-        },
-        onError: onRefused,
-      }
+    const doneLine = breedingDoneLine(kind, mareName, stallion.name, ownerName ?? null);
+    // The promise, not the callbacks of `mutate`: those are dropped once this part is gone.
+    breed.mutateAsync({ kind, sireId: stallion.id, damId, fee, mareName, doneLine }).then(
+      () => setOpen(false),
+      (refusal: ApiError) => onRefused?.(refusal)
     );
   };
 
+  const words = (
+    <>
+      {isPending && (
+        <p className="horse-page-quiet tack-room__words" role="status">
+          {sent?.kind === 'private' ? 'Sending your request…' : 'Breeding…'}
+        </p>
+      )}
+      {error && !(isLeftStudSaid && error.statusCode === 404) && (
+        <div className="tack-room__refusal">
+          <InlineError
+            message={breedingRefusal(
+              error,
+              stallion.name,
+              sent?.kind,
+              !isAnswerOnly && fee !== sent?.fee
+            )}
+          />
+        </div>
+      )}
+    </>
+  );
+
   return (
     <div className="stud-breed">
-      <button
-        ref={button}
-        type="button"
-        className={buttonClass}
-        aria-expanded={open}
-        aria-controls={pickerId}
-        disabled={cannotAfford || breed.isPending}
-        aria-busy={breed.isPending || undefined}
-        onClick={() => {
-          setOpen((was) => !was);
-          setDone(null);
-          setNotSent(0);
-          breed.reset();
-        }}
-      >
-        {label ?? breedButtonLabel(stallion.name, kind, fee)}
-      </button>
-      {cannotAfford && (
+      {!isAnswerOnly && (
+        <button
+          ref={button}
+          type="button"
+          className={buttonClass}
+          aria-expanded={isOpen}
+          aria-controls={pickerId}
+          disabled={cannotAfford || isPending}
+          aria-busy={isPending || undefined}
+          onClick={() => {
+            setOpen((was) => !was);
+            setNotSent(0);
+            forget();
+          }}
+        >
+          {label ?? breedButtonLabel(stallion.name, kind, fee)}
+        </button>
+      )}
+      {!isAnswerOnly && cannotAfford && (
         <p className="horse-page-quiet tack-room__words">
           You need {fee.toLocaleString()} EQ to {kind === 'private' ? 'ask for' : 'breed to'}{' '}
           {stallion.name}.
         </p>
       )}
 
-      {open && (
+      {!isOpen && words}
+      {isOpen && (
         <div className="stud-breed__picker" id={pickerId}>
           <MarePicker
             selectId={selectId}
             selectRef={select}
             stallion={stallion}
             terms={`${kind} ${fee}`}
-            disabled={breed.isPending}
+            disabled={isPending}
             onChoose={choose}
             onOtherTerms={() => {
-              breed.reset();
+              forget();
               setNotSent((before) => before + 1);
             }}
           />
-          {breed.isPending && (
-            <p className="horse-page-quiet tack-room__words" role="status">
-              {breed.variables.kind === 'private' ? 'Sending your request…' : 'Breeding…'}
-            </p>
-          )}
-          {breed.isError && (
-            <div className="tack-room__refusal">
-              <InlineError
-                message={breedingRefusal(
-                  breed.error,
-                  stallion.name,
-                  breed.variables.kind,
-                  fee !== breed.variables.fee
-                )}
-              />
-            </div>
-          )}
+          {words}
           {notSent > 0 && (
             <div className="tack-room__refusal">
               <InlineError message={termsChangedLine(kind, stallion.name, fee)} />
@@ -336,7 +353,7 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
 
       {done && (
         <div className="stud-breed__done" role="status">
-          <p className="stud-breed__done-line">{done.words}</p>
+          <p className="stud-breed__done-line">{done.doneLine}</p>
           <Link
             ref={result}
             to={`/horses/${done.damId}`}

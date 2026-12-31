@@ -3,8 +3,8 @@
  * (Equoria-gt5pt). The pages of the catalog and the shortlist, a visit to the horse's page
  * and the ring's own lookup can overlap and be answered in any order. Whatever was asked last
  * decides, and a refusal beats everything asked before it came. A read that fails or is
- * dropped says nothing. Until something is refused or bought there is no news of a horse, and
- * the pages show what they read.
+ * dropped says nothing. Until something is refused or bought, or a booking of him is sent, there
+ * is no news of a horse, and the pages show what they read.
  */
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import {
@@ -146,6 +146,14 @@ export const noteUnanswered = (client: QueryClient, horseId: number) =>
   change(client, horseId, (was) =>
     was && !was.said.isOwnHorse ? { ...was, isOffSaleOutdated: true } : undefined
   );
+
+/**
+ * A booking is sent. Its refusal can come long after, and even before the page is drawn again,
+ * so from now on every read of him is taken down: what the page shows then only fills in what
+ * no read has said (Equoria-aqxv4.7).
+ */
+export const noteBookingSent = (client: QueryClient, horseId: number) =>
+  change(client, horseId, (was) => was ?? { asked: 0, said: {} });
 
 export const noteBought = (client: QueryClient, horseId: number) =>
   change(client, horseId, (was) => ({
