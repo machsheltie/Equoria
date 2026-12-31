@@ -133,10 +133,12 @@ async function places(page: Page) {
   );
 }
 
-/** What is on top at the middle of an element is the element itself, or a part of it. */
+/** Nothing lies over an element: not at its middle, nor just inside its top and bottom. */
 const isOnTop = (element: Element) => {
   const { x, y, width, height } = element.getBoundingClientRect();
-  return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+  return [2, height / 2, height - 2].every((down) =>
+    element.contains(document.elementFromPoint(x + width / 2, y + down))
+  );
 };
 
 for (const screen of screens) {
@@ -168,10 +170,14 @@ for (const screen of screens) {
           expect(await pressed.evaluate(isOnTop), 'the last button is not covered').toBe(true);
         }
 
-        // The next press takes the line away: the list must not slide.
+        // The next press takes the line away: the list must not slide. It is a press on the
+        // same spot of the glass, as a finger's is: `click()` would first scroll the list.
         server.answer = undefined;
         await page.waitForTimeout(600);
-        await pressed.click();
+        const [x, y, width, height] = start[where === 'end' ? start.length - 1 : 0]
+          .split(' ')
+          .map(Number);
+        await page.mouse.click(x + width / 2, y + height / 2);
         await expect(refusal).toHaveCount(0);
         await stand('the line is gone again');
         await expect.poll(() => server.answer).toBeDefined();
