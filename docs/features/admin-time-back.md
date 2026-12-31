@@ -144,7 +144,7 @@ A wait gets back only the time it lost to the outage (the same ruling, Equoria-p
 - `ClubElection` and `HallOfFameRound`: `startsAt`. A vote opened during the outage starts at
   `E`; one still to open now moves whole. `endsAt` moves before `startsAt`, which it reads.
 - `ClubPrestigeQuarter.closesAt`: 00:00 Eastern on the day after its `quarter`, for every club of
-  the quarter, also one named later.
+  the quarter, also one named after the outage but before the time-back.
 - `Groom.feeUnpaidSince` and `Rider.feeUnpaidSince` are the exception: a mark made during or after
   the outage still moves by its whole game weeks, as below. The last day to pay rests on it.
 
