@@ -2,7 +2,7 @@
 
 import type { TrainingListHorse } from '@/lib/api/trainingGrounds';
 import { HorseArch } from '@/pages/stable/horseArch';
-import { readyWords } from './words';
+import { ageWords, readyWords } from './words';
 
 /** The words at the right of a row: its entered shows, or why it cannot train. */
 function RowEnd({ horse }: { horse: TrainingListHorse }) {
@@ -39,7 +39,7 @@ export function HorseLine({ horse, selected, onPick, tourTarget }: HorseLineProp
       <span className="tg-line__who">
         <span className="tg-line__name">{horse.name}</span>
         <span className="tg-line__about">
-          {[horse.breed, `${horse.ageYears} yrs`].filter(Boolean).join(' · ')}
+          {[horse.breed, ageWords(horse.ageYears, 'yr')].filter(Boolean).join(' · ')}
         </span>
       </span>
       <span className="tg-line__end">

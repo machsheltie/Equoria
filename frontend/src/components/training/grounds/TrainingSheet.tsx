@@ -45,7 +45,7 @@ import { HorseArch } from '@/pages/stable/horseArch';
 import { DisciplineLesson } from './DisciplineLesson';
 import { ShowLesson } from './ShowLesson';
 import type { TrainPress } from './TrainButton';
-import { readyWords } from './words';
+import { ageWords, readyWords } from './words';
 import './trainingGrounds.css';
 
 export interface TrainedLine {
@@ -127,6 +127,23 @@ function SheetOfHorse({
     if (height > footRoom) setFootRoom(height);
   });
 
+  // A Try Again that worked is gone, and keyboard focus with it: the name takes it, unless
+  // the player has gone elsewhere.
+  const triedAgain = useRef<Element | null>(null);
+  const tryAgain = (read: () => unknown) => {
+    triedAgain.current = document.activeElement;
+    void read();
+  };
+  useEffect(() => {
+    const now = document.activeElement;
+    if (!triedAgain.current || now === triedAgain.current) return;
+    if (now && now !== document.body) triedAgain.current = null;
+    else if (nameRef.current) {
+      triedAgain.current = null;
+      nameRef.current.focus();
+    }
+  });
+
   const hasName = data !== undefined;
   useEffect(() => {
     if (!focusName) {
@@ -160,7 +177,7 @@ function SheetOfHorse({
           <ErrorState
             title="Unable to load this horse"
             message={userMessageFor(query.error).message}
-            retry={{ label: 'Try Again', onClick: () => void query.refetch() }}
+            retry={{ label: 'Try Again', onClick: () => tryAgain(query.refetch) }}
           />
         ) : (
           <SectionLoading />
@@ -273,7 +290,7 @@ function SheetOfHorse({
           <h2 ref={nameRef} tabIndex={-1} className="tg-sheet__name">
             <Link to={`/horses/${horse.id}`}>{horse.name}</Link>
           </h2>
-          <p>{[horse.breed, `${horse.ageYears} years`].filter(Boolean).join(' · ')}</p>
+          <p>{[horse.breed, ageWords(horse.ageYears, 'year')].filter(Boolean).join(' · ')}</p>
           <p className="tg-sheet__trainer">
             {data.trainer ? `Trainer · ${data.trainer.name}` : 'No trainer assigned'}
           </p>
@@ -345,7 +362,7 @@ function SheetOfHorse({
           {query.isError && (
             <p className="tg-sheet__refusal" role="alert">
               We couldn’t read this horse again.{' '}
-              <button type="button" className="tg-link" onClick={() => void query.refetch()}>
+              <button type="button" className="tg-link" onClick={() => tryAgain(query.refetch)}>
                 Try Again
               </button>
             </p>
@@ -353,7 +370,7 @@ function SheetOfHorse({
           {feeUnread && (
             <p className="tg-sheet__refusal" role="alert">
               We couldn’t read your trainer’s fee.{' '}
-              <button type="button" className="tg-link" onClick={() => void trainer.refetch()}>
+              <button type="button" className="tg-link" onClick={() => tryAgain(trainer.refetch)}>
                 Try Again
               </button>
             </p>
