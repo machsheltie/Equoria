@@ -126,6 +126,12 @@ export {
 // port the app layer fills (users imports grooms and horses, which import economy).
 export { registerClothiersGrant } from './clothiers/services/clothiersGrantPort.mjs';
 
+// Equoria-li9s4.13: the Premium Shop's one switch (Horses sells two of its goods).
+export {
+  premiumShopOpenSetting,
+  requirePremiumShopOpen,
+} from './premiumShop/services/premiumShopSwitch.mjs';
+
 // Equoria-m1wpx: items a player is given rather than buys (the weekly reward claim and the
 // show-prize writer call it; the Premium Shop is meant to).
 export {

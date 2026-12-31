@@ -4,6 +4,8 @@
  *   GET  /theme-tack → this month's theme, its pieces on sale and the player's tokens
  *   POST /theme-tack → { itemId, price }: buy one piece. `price` is the price the button showed;
  *                      the Idempotency-Key header names the press
+ *
+ * The POST is refused while the shop is closed (premiumShopSwitch.mjs).
  */
 
 import express from 'express';
@@ -17,6 +19,7 @@ import { RetryableTransactionError } from '../../../../utils/retryableTransactio
 import { PremiumTokenRefusedError } from '../../services/premiumTokenLedgerService.mjs';
 import { requestKeyRefusal } from '../../services/purchaseRepeat.mjs';
 import { PriceChangedError, sendPriceChanged } from '../../services/shownPrice.mjs';
+import { requirePremiumShopOpen } from '../services/premiumShopSwitch.mjs';
 import {
   buyThemeTack,
   getThemeTackOffer,
@@ -52,29 +55,35 @@ function sendPurchaseError(res, error) {
   return res.status(500).json({ success: false, message: 'Internal server error' });
 }
 
-router.post('/theme-tack', mutationRateLimiter, authenticateToken, async (req, res) => {
-  const requestKey = req.get('Idempotency-Key');
-  const refusal = requestKeyRefusal(requestKey);
-  if (refusal) {
-    return res.status(refusal.status).json({ success: false, message: refusal.message });
-  }
-  try {
-    const data = await buyThemeTack({
-      userId: req.user.id,
-      itemId: req.body?.itemId,
-      price: req.body?.price,
-      requestKey,
-    });
-    // True for a repeat as well: the piece may have been used, sold or taken out of the game.
-    const { name } = data.item;
-    return res.status(200).json({
-      success: true,
-      message: name ? `You bought ${name}.` : 'You bought that piece.',
-      data,
-    });
-  } catch (error) {
-    return sendPurchaseError(res, error);
-  }
-});
+router.post(
+  '/theme-tack',
+  mutationRateLimiter,
+  authenticateToken,
+  requirePremiumShopOpen,
+  async (req, res) => {
+    const requestKey = req.get('Idempotency-Key');
+    const refusal = requestKeyRefusal(requestKey);
+    if (refusal) {
+      return res.status(refusal.status).json({ success: false, message: refusal.message });
+    }
+    try {
+      const data = await buyThemeTack({
+        userId: req.user.id,
+        itemId: req.body?.itemId,
+        price: req.body?.price,
+        requestKey,
+      });
+      // True for a repeat as well: the piece may have been used, sold or taken out of the game.
+      const { name } = data.item;
+      return res.status(200).json({
+        success: true,
+        message: name ? `You bought ${name}.` : 'You bought that piece.',
+        data,
+      });
+    } catch (error) {
+      return sendPurchaseError(res, error);
+    }
+  },
+);
 
 export default router;

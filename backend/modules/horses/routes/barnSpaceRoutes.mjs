@@ -5,6 +5,8 @@
  *   POST /barn-space → { price }: buy one more. `price` is the price the button showed; the
  *                      Idempotency-Key header names the press
  *
+ * The POST is refused while the shop is closed (economy's premiumShopSwitch.mjs).
+ *
  * It lives here, not in economy: horses imports economy, so not the other way.
  */
 
@@ -20,6 +22,7 @@ import {
   PremiumTokenRefusedError,
   PriceChangedError,
   requestKeyRefusal,
+  requirePremiumShopOpen,
   sendPriceChanged,
 } from '../../economy/index.mjs';
 import {
@@ -67,6 +70,7 @@ router.post(
   '/barn-space',
   mutationRateLimiter,
   authenticateToken,
+  requirePremiumShopOpen,
   rejectPollutedRequest,
   async (req, res) => {
     const requestKey = req.get('Idempotency-Key');

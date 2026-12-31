@@ -7,6 +7,8 @@
  *   POST /horses/:id/shade  → { colorName, price }: buy one of them. `price` is the price the
  *                             button showed; the Idempotency-Key header names the press
  *
+ * The POST is refused while the shop is closed (economy's premiumShopSwitch.mjs).
+ *
  * It lives here, not in economy: horses imports economy, so not the other way. Owner-only: one
  * 404 for a missing horse and for someone else's.
  */
@@ -24,6 +26,7 @@ import {
   PremiumTokenRefusedError,
   PriceChangedError,
   requestKeyRefusal,
+  requirePremiumShopOpen,
   sendPriceChanged,
 } from '../../economy/index.mjs';
 import { getShadeOffer } from '../services/shadeOffer.mjs';
@@ -74,6 +77,7 @@ router.post(
   '/horses/:id/shade',
   mutationRateLimiter,
   authenticateToken,
+  requirePremiumShopOpen,
   rejectPollutedRequest,
   validateHorseId,
   requireOwnership('horse'),
