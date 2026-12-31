@@ -1,0 +1,75 @@
+name: 'dcpyc.12 accessibility, journeys and pictures (throwaway, never merge)'
+on:
+  push:
+    branches: ['remoteCheck/dcpyc.12probe-**']
+permissions:
+  contents: read
+env:
+  DATABASE_URL: 'postgresql://test:test@localhost:5432/equoria_test'
+  JWT_SECRET: 'Test-JWT-Secret-For-CI-Minimum-32-Chars-Long-A1'
+  JWT_REFRESH_SECRET: 'Test-Refresh-Secret-For-CI-Minimum-32-Chars-B2'
+  NODE_ENV: 'test'
+  PORT: '3000'
+  FIELD_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+jobs:
+  game:
+    name: game (${{ matrix.look }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        look: [new, today]
+    env:
+      E2E_RATE_LIMIT_MAX: '100000'
+      LOOK: ${{ matrix.look }}
+      BASE_URL: 'http://localhost:3000'
+      PLAYWRIGHT_HTML_OPEN: never
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: equoria_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+      - if: matrix.look == 'today'
+        run: rm -rf frontend/src && git checkout origin/master -- frontend/src
+      - run: npm ci && (cd backend && npm ci) && (cd frontend && npm ci) && (cd packages/database && npm ci)
+      - working-directory: packages/database
+        run: npx prisma generate --schema=prisma && npx prisma migrate deploy --schema=prisma
+      - working-directory: backend
+        run: npm run seed && npm run seed:breeds
+      - run: npx playwright install --with-deps chromium
+      - working-directory: frontend
+        run: npm run build
+      - if: matrix.look == 'new'
+        run: >-
+          npx playwright test --project=chromium --reporter=list
+          training-flow core-game-flows horse-detail-progression celestial-night-features
+          celestial-night-navigation page-never-blank
+      - if: ${{ !cancelled() && matrix.look == 'new' }}
+        run: npx playwright test --project=a11y --reporter=list
+      - if: ${{ !cancelled() }}
+        run: npx playwright test --project=chromium --reporter=list --retries=0 dcpyc12-pictures
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: game-shots-${{ matrix.look }}
+          path: shots
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: game-results-${{ matrix.look }}
+          path: test-results
