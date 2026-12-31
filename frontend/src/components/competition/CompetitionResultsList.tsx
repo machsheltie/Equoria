@@ -423,7 +423,10 @@ const CompetitionResultsList = ({
 
     // Apply discipline filter
     if (disciplineFilter !== 'all') {
-      filtered = filtered.filter((r) => r.discipline === disciplineFilter);
+      // Options carry ids, stored results carry names: compare the authored
+      // name both read as (Equoria-piih8).
+      const wanted = competitionDisciplineLabel(disciplineFilter);
+      filtered = filtered.filter((r) => competitionDisciplineLabel(r.discipline) === wanted);
     }
 
     return filtered;
