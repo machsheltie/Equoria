@@ -175,7 +175,7 @@ function HorseInRing({
             {horse.breed} · {age} · {horse.sex}
           </p>
           <p className="ring-panel__small">
-            {color ?? 'Color unknown'} · #{horse.id}
+            {color ?? 'Color unknown'} · <span className="type-record">#{horse.id}</span>
           </p>
           <p className="ring-panel__seller">
             <span>

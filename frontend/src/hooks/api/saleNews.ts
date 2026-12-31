@@ -113,6 +113,12 @@ function saidBy({ code, statusCode }: ApiError): Said {
 }
 
 /**
+ * Whether a refusal proves the horse is for sale at the price that was sent: the server looks at
+ * the sale and the price before the color and the EQ (buyHorseController.mjs).
+ */
+const provesSale = ({ code }: ApiError) => code === 'colorChanged' || code === 'insufficientFunds';
+
+/**
  * Whether the horse is known to be off sale. The page then says why, where Buy stood; the
  * button, which can be drawn once more before it goes, must not say it too.
  */
@@ -138,7 +144,9 @@ export const noteRefusal = (
   /** The horse as the page shows it: a read asked before the refusal can still change that. */
   shown?: Said,
   /** The press it answers; a number of its own when nobody asks whose it is. */
-  press = nextPress()
+  press = nextPress(),
+  /** The price a refused purchase was sent at. */
+  sentPrice?: number
 ) =>
   change(client, horseId, (was) => {
     // The button that was pressed says the new price itself.
@@ -149,6 +157,11 @@ export const noteRefusal = (
     // that is known stays, and what the page shows only fills in what is not.
     if (of === 'stud') return { ...was, asked, said: { ...shown, ...was?.said }, refusals };
     const now = saidBy(error);
+    // A read asked before can have the horse off sale: this is newer, so Buy comes back, at the
+    // price its button had (Equoria-aqxv4.7).
+    if (sentPrice !== undefined && provesSale(error) && !was?.said.sale) {
+      now.sale = { price: sentPrice };
+    }
     const isPriceOver = was?.priceRead || now.sale === null;
     return {
       asked,

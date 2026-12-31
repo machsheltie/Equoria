@@ -209,7 +209,7 @@ export function useBuyHorse() {
     // (Equoria-6p398.13, Equoria-gt5pt); without an answer nothing is known. The refusal
     // itself is said by the surface that owns the button (owner ruling 2026-10-28, q161),
     // never in the server's own words.
-    onError: (err: Error, { horseId, press }) => {
+    onError: (err: Error, { horseId, press, price }) => {
       const error = err as unknown as ApiError;
       if (!isRefusal(error) || error.statusCode === 401 || error.statusCode === 429) {
         noteUnanswered(qc, horseId);
@@ -218,7 +218,7 @@ export function useBuyHorse() {
       // Drawn in one go: the words must not come on a page that is just being replaced.
       notifyManager.batch(() => {
         // Before anything is asked again below, which then counts as newer.
-        noteRefusal(qc, horseId, 'sale', error, undefined, press);
+        noteRefusal(qc, horseId, 'sale', error, undefined, press, price);
         dropReadsUnderWay(qc, horseId);
         qc.invalidateQueries({ queryKey: ['marketplace'] });
         qc.invalidateQueries({ queryKey: ['horses'], predicate: (query) => !isNotHersRead(query) });
