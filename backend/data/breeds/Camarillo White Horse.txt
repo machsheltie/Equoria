@@ -6,9 +6,10 @@
 -- conditional on spawning the recognized white cohort; actual mating odds differ. The odds are game estimates,
 -- never observations, and are never shown to players.
 --
--- Coat: Dominant White W4 100 percent. Every spawned horse carries exactly one copy of the game's dominant
--- white, W4/w (W_DominantWhite allowed list is W4/w only, weight 1.0), so every horse is named by the engine
--- as Dominant White (it hides every other coat). W4/W4 is disallowed in disallowedCombinations as in the other
+-- Coat: Dominant White W4 99.5 percent. A spawned horse carries one copy of the game's dominant white, W4/w
+-- (weight 0.995), and is named by the engine as Dominant White (it hides every other coat). Two white parents
+-- can foal a w/w, which shows its color, so that horse is sold too, rarely (Equoria-dklvd.3, owner ruling 2026-12-30, chat-1230-no-foal-only-colors,
+-- Q-DESK-1310 C): w/w 0.005. It is not registered (Q-DESK-753). W4/W4 is disallowed in disallowedCombinations as in the other
 -- W4 breeds (Newfoundland pony, Sandalwood Pony); breeding still keeps a non-lethal w/w foal, and W4/W4 is
 -- always removed. The bead says no grey, cream or dapple is allocated within W4 and W4 expression is
 -- independent of the hidden base colour, so G_Gray, Cr_Cream, D_Dun, Rn_Roan, TO_Tobiano and the rest are
@@ -21,9 +22,8 @@
 -- E/e and E/E split equally and A/A and A/a split equally before seal brown (documented defaults, no research).
 -- Seal brown (Q-DESK-672): 20 percent of the A copies are At, so the A genotypes are A/A 0.2461, A/At 0.1231,
 -- At/At 0.0154, A/a 0.3077, At/a 0.0769, a/a 0.2308 (sum 1). Seal brown (At/At and At/a) is inside the hidden
--- bay share. The hidden base is never shown, since the white hides it, but it is read from the genotype and
--- passed to offspring. Bay, Chestnut, Black and Seal Brown shade maps are the standard splits (they also never
--- show). Face and leg markings are not in the bead; documented default of ordinary white-pony markings. Not
+-- bay share. The hidden base shows only on a w/w horse, since the white hides it, but it is read from the genotype and
+-- passed to offspring. Bay, Chestnut, Black and Seal Brown shade maps are the standard splits. Face and leg markings are not in the bead; documented default of ordinary white-pony markings. Not
 -- gaited. Default discipline Dressage. Looks only: genetics carry no health effect (owner ruling) and no foal
 -- dies. Q-DESK-612 and Q-DESK-720 cover the dominant-white W4 placeholder, pending the owner's answers.
 -- appearanceTendencyMeans are ruleComputedMeans on this profile, status derived.
@@ -42,7 +42,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": ["n/n"],
     "G_Gray": ["g/g"],
     "Rn_Roan": ["rn/rn"],
-    "W_DominantWhite": ["W4/w"],
+    "W_DominantWhite": ["W4/w", "w/w"],
     "TO_Tobiano": ["to/to"],
     "O_FrameOvero": ["n/n"],
     "SB1_Sabino1": ["n/n"],
@@ -66,7 +66,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 1.0},
     "Rn_Roan": {"rn/rn": 1.0},
-    "W_DominantWhite": {"W4/w": 1.0},
+    "W_DominantWhite": {"W4/w": 0.995, "w/w": 0.005},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
     "SB1_Sabino1": {"n/n": 1.0},
