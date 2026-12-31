@@ -106,6 +106,9 @@ const ownerOnly = [
   // Owner rulings Q-DESK-468, 618 and 619 (Equoria-li9s4.2): only the owner gives a player Premium
   // Tokens or takes them back.
   'premium.tokens',
+  // Owner ruling Q-DESK-1044 (2026-12-22, Equoria-hoawb.3): before real payments exist, only the
+  // owner gives Premium, extends it, changes its level or ends it.
+  'premium.membership',
 ];
 
 // Private and frozen (STAFF-CR-12): no importer can reach a mutable copy of

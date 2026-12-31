@@ -27,15 +27,12 @@ import { premiumLevels } from '../premiumLevels.mjs';
 
 const isMoment = value => isDate(value) && !Number.isNaN(value.getTime());
 
-/**
- * The token days that have come and are not paid yet, oldest first. None once the Owner has ended
- * the run: ending it pays what is due first.
- * @param {{startsAt: Date, monthsGiven: number, tokenPaymentsMade: number, endedAt: Date|null}} row
- * @param {Date} now
- * @returns {Date[]}
- * @throws {TypeError} on a missing value, which would otherwise read as "nothing due"
- */
-export function dueTokenDays(row, now) {
+/** Token day `month` of a run: the start itself, then the same Eastern day each month after. */
+const tokenDayOf = (row, month) =>
+  month === 0 ? row.startsAt : gameMonthsLater(row.startsAt, month);
+
+/** A missing value would otherwise read as "no token day". */
+function requireWholeRow(row, now) {
   const complete =
     isMoment(now) &&
     isMoment(row?.startsAt) &&
@@ -45,18 +42,50 @@ export function dueTokenDays(row, now) {
   if (!complete) {
     throw new TypeError('Token days need the whole membership row and a valid moment.');
   }
+}
+
+/**
+ * The token days that have come and are not paid yet, oldest first. None once the Owner has ended
+ * the run: ending it pays what is due first.
+ * @param {{startsAt: Date, monthsGiven: number, tokenPaymentsMade: number, endedAt: Date|null}} row
+ * @param {Date} now
+ * @returns {Date[]}
+ * @throws {TypeError} on a missing value, which would otherwise read as "nothing due"
+ */
+export function dueTokenDays(row, now) {
+  requireWholeRow(row, now);
   const days = [];
   if (row.endedAt !== null) {
     return days;
   }
   for (let month = row.tokenPaymentsMade; month < row.monthsGiven; month += 1) {
-    const day = month === 0 ? row.startsAt : gameMonthsLater(row.startsAt, month);
+    const day = tokenDayOf(row, month);
     if (day > now) {
       break;
     }
     days.push(day);
   }
   return days;
+}
+
+/**
+ * The first token day later than `now`, paid or not: a day that has come is no longer "next", even
+ * before the nightly job pays it. Null when none is left or the Owner has ended the run.
+ * @param {{startsAt: Date, monthsGiven: number, tokenPaymentsMade: number, endedAt: Date|null}} row
+ * @param {Date} now
+ * @returns {Date|null}
+ * @throws {TypeError} as dueTokenDays
+ */
+export function nextTokenDay(row, now) {
+  requireWholeRow(row, now);
+  const months = row.endedAt === null ? row.monthsGiven : 0;
+  for (let month = 0; month < months; month += 1) {
+    const day = tokenDayOf(row, month);
+    if (day > now) {
+      return day;
+    }
+  }
+  return null;
 }
 
 /**

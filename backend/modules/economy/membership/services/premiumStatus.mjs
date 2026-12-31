@@ -12,8 +12,18 @@ import { isDate } from 'node:util/types';
  * Prisma drops an undefined bound, which would list every membership as active.
  */
 function requireMoment(now) {
-  if (!isDate(now) || Number.isNaN(now.getTime())) {
+  if (!isMoment(now)) {
     throw new TypeError('Premium status needs the moment to check, as a valid Date.');
+  }
+}
+
+const isMoment = value => isDate(value) && !Number.isNaN(value.getTime());
+
+/** A row read without one of these would be judged on the others, and answered wrongly. */
+function requireWholeRun(row) {
+  const whole = isMoment(row?.startsAt) && isMoment(row.endsAt) && Number.isInteger(row.level);
+  if (!whole) {
+    throw new TypeError('Premium status needs the membership with its startsAt, endsAt and level.');
   }
 }
 
@@ -24,6 +34,9 @@ function requireMoment(now) {
  */
 export function premiumStatusOf(row, now) {
   requireMoment(now);
+  if (row !== null) {
+    requireWholeRun(row);
+  }
   const active = row !== null && row.startsAt <= now && now < row.endsAt;
   return { active, level: active ? row.level : 0 };
 }

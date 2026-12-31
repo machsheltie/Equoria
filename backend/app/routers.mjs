@@ -87,6 +87,8 @@ import farrierRoutes from '../modules/economy/farrier/routes/farrierRoutes.mjs';
 import weeklyRewardRoutes from '../modules/economy/inventory/routes/weeklyRewardRoutes.mjs';
 import weeklyTaskAdminRoutes from '../modules/economy/inventory/routes/weeklyTaskAdminRoutes.mjs';
 import premiumTokenAdminRoutes from '../modules/economy/membership/routes/premiumTokenAdminRoutes.mjs';
+import premiumMembershipAdminRoutes from '../modules/economy/membership/routes/premiumMembershipAdminRoutes.mjs';
+import premiumRoutes from '../modules/economy/membership/routes/premiumRoutes.mjs';
 import feedShopRoutes from '../modules/economy/feedShop/routes/feedShopRoutes.mjs';
 import inventoryRoutes from '../modules/economy/inventory/routes/inventoryRoutes.mjs';
 import forumRoutes from '../modules/community/routes/forumRoutes.mjs';
@@ -328,6 +330,8 @@ export function buildRouters() {
   authRouter.use('/shop-shelves', shopShelfRoutes);
   // Equoria-e31ko.4: Bridleway Clothiers, show pieces for the rider (Q-DESK-467).
   authRouter.use('/bridleway-clothiers', clothiersRoutes);
+  // Equoria-hoawb.3: the signed-in player's own Premium.
+  authRouter.use('/premium', premiumRoutes);
   // Equoria-li9s4.4: the other shades the Premium Shop offers a horse (Q-DESK-1210).
   authRouter.use('/premium-shop', horseShadeRoutes);
   // Equoria-li9s4.7: this month's theme tack, for Premium Tokens.
@@ -408,6 +412,8 @@ export function buildRouters() {
   adminRouter.use('/weekly-tasks', weeklyTaskAdminRoutes);
   // Equoria-li9s4.2: the Owner gives a player Premium Tokens and takes them back (owner only).
   adminRouter.use('/premium-tokens', premiumTokenAdminRoutes);
+  // Equoria-hoawb.3: the Owner gives, extends, changes and ends Premium (Q-DESK-1044).
+  adminRouter.use('/premium-memberships', premiumMembershipAdminRoutes);
   adminRouter.use('/', adminRoutes);
 
   // STAFF ROUTES (Equoria-puj1e.1) — the Steward's Office API. Deliberately
