@@ -161,17 +161,23 @@ export function describeAllowedCoats(breed, expected) {
   describe(`${breed}: every genotype the seed allows`, () => {
     let profile;
     let named;
+    const wrongCreamNames = new Set();
 
     beforeAll(() => {
       ({ profile } = readBreed(breed));
       named = everyAllowedGenotype(profile).map(genotype => {
         const { colorName, isGrey } = calculatePhenotype(genotype, null);
+        noteWrongCreamName(wrongCreamNames, genotype, colorName);
         return [genotype, isGrey ? 'GREY' : (familyOf.get(colorName) ?? colorName)];
       });
     });
 
     it('can be exactly these coats', () => {
       expect([...new Set(named.map(([, name]) => name))].sort()).toEqual(expected.everyName);
+    });
+
+    it('gives a name of two Creams only to a genotype with two Creams, and the right one for its genes', () => {
+      expect([...wrongCreamNames]).toEqual([]);
     });
 
     it('has no Sealskin in any shade table, and Seal Buckskin needs cream', () => {
@@ -298,12 +304,9 @@ export function describeBreedCoats({ breed, bead, discipline, streams, expected 
       expect(expected.wholeRare.filter(name => !listed.has(name))).toEqual([]);
     });
 
-    // In a breed that sells no two Creams the lists above have no such name, so none can pass there.
-    if (expected.genotypes.some(([key]) => key === 'Cr_Cream Cr/Cr')) {
-      it('gives a name of two Creams only to a horse with two Creams, and the right one for its genes', () => {
-        expect([whole, forced, seal].flatMap(stream => [...stream.wrongCreamNames])).toEqual([]);
-      });
-    }
+    it('gives a name of two Creams only to a horse with two Creams, and the right one for its genes', () => {
+      expect([whole, forced, seal].flatMap(stream => [...stream.wrongCreamNames])).toEqual([]);
+    });
 
     it('rolls each of the six seal browns at one sixth of the seal browns', () => {
       const sixths = sealNames.map(name => [name, 100 / 6]);
@@ -320,11 +323,15 @@ export function describeBreedCoats({ breed, bead, discipline, streams, expected 
         Cr_Cream: withDoubleCream(allowed.Cr_Cream),
         A_Agouti: ['At/a', 'At/At'],
       };
+      const wrongCreamNames = new Set();
       const named = combinations(choices).map(pairs => {
         const genotype = { ...genericDefaults, E_Extension: 'E/e', ...pairs };
         expect(getBaseColor(genotype)).toBe('sealBrown');
-        return dilutedColorName(genotype, genotype.Rn_Roan === 'Rn/rn');
+        const name = dilutedColorName(genotype, genotype.Rn_Roan === 'Rn/rn');
+        noteWrongCreamName(wrongCreamNames, genotype, name);
+        return name;
       });
+      expect([...wrongCreamNames]).toEqual([]);
       const checked = new Set([...expected.forced.map(([name]) => name), ...expected.foalOnly]);
       expect(
         [...new Set(named)].filter(name => name !== 'Seal Brown' && !checked.has(name)),

@@ -649,6 +649,7 @@ describe('Marwari horse coat colors (Equoria-rewjo, Q-DESK-682 B)', () => {
     // Every combination of the namer's coat loci on a seal brown base (At/a and At/At with E/e), roan shown or not,
     // named by the real dilutedColorName.
     const named = new Set();
+    const wrongSealNames = new Set();
     for (const A_Agouti of ['At/a', 'At/At']) {
       for (const Cr_Cream of ['n/n', 'Cr/n', 'Cr/Cr']) {
         for (const Prl_Pearl of ['n/n', 'n/prl', 'prl/prl']) {
@@ -672,7 +673,9 @@ describe('Marwari horse coat colors (Equoria-rewjo, Q-DESK-682 B)', () => {
                           MFSD12_Mushroom,
                         };
                         expect(getBaseColor(genotype)).toBe('sealBrown');
-                        named.add(dilutedColorName(genotype, roanShows));
+                        const name = dilutedColorName(genotype, roanShows);
+                        noteWrongCreamName(wrongSealNames, genotype, name);
+                        named.add(name);
                       }
                     }
                   }
@@ -683,6 +686,7 @@ describe('Marwari horse coat colors (Equoria-rewjo, Q-DESK-682 B)', () => {
         }
       }
     }
+    expect([...wrongSealNames]).toEqual([]);
     const checked = new Set(['Seal Brown', ...absentSealModifierNames, ...rollingSealModifierNames]);
     expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);

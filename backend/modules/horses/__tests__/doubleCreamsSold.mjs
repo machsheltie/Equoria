@@ -18,7 +18,10 @@ const plainPairs = {
   BR1_Brindle1: 'n/n',
 };
 
-/** Every color name, sorted, of a new horse with two Creams that no gray or pattern covers; none when no weight allows two. */
+/**
+ * Every color name, sorted, of a new horse with two Creams that no gray or pattern covers; none when no weight allows two.
+ * Refused when any of these horses has the name of another one: the list alone would stay the same.
+ */
 export function namesWithTwoCreams(profile) {
   const pairsAt = locus => {
     const sold = Object.entries(profile.alleleWeights[locus])
@@ -32,7 +35,15 @@ export function namesWithTwoCreams(profile) {
       list.flatMap(genotype => pairsAt(locus).map(pair => ({ ...genotype, [locus]: pair }))),
     [{}],
   );
-  return [...new Set(genotypes.map(genotype => calculatePhenotype(genotype).colorName))].sort();
+  const names = new Set();
+  const wrong = new Set();
+  for (const genotype of genotypes) {
+    const { colorName } = calculatePhenotype(genotype);
+    noteWrongCreamName(wrong, genotype, colorName);
+    names.add(colorName);
+  }
+  refuseWrongCreamNames(wrong);
+  return [...names].sort();
 }
 
 /** True for a name of two Creams on any base: the five plain ones, and the same with Dun, Roan or Silver. */
@@ -93,6 +104,13 @@ export function noteWrongCreamName(wrong, genotype, name) {
   }
 }
 
+/** Fails, with every horse in it, when noteWrongCreamName recorded one. */
+function refuseWrongCreamNames(wrong) {
+  if (wrong.size > 0) {
+    throw new Error(`wrong name for its Creams: ${[...wrong].join('; ')}`);
+  }
+}
+
 /**
  * The breed's phenotype for this genotype, refused when its name and its Creams disagree. For loops that only collect
  * names or count shares: there a wrong name that is right for another horse would pass unseen.
@@ -101,9 +119,7 @@ export function namedBreedPhenotype(genotype, profile, rng) {
   const phenotype = calculateBreedPhenotype(genotype, profile, rng);
   const wrong = new Set();
   noteWrongCreamName(wrong, genotype, phenotype.colorName);
-  if (wrong.size > 0) {
-    throw new Error(`wrong name for its Creams: ${[...wrong].join('; ')}`);
-  }
+  refuseWrongCreamNames(wrong);
   return phenotype;
 }
 

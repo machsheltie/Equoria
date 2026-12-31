@@ -342,6 +342,7 @@ describe('Orlov Trotter coat colors (Equoria-eiarx)', () => {
 
   it('checks every Seal Brown modifier name the real namer can produce', () => {
     const named = new Set();
+    const wrongSealNames = new Set();
     const choices = {
       A_Agouti: ['At/a', 'At/At'],
       Cr_Cream: ['n/n', 'Cr/n', 'Cr/Cr'],
@@ -360,9 +361,12 @@ describe('Orlov Trotter coat colors (Equoria-eiarx)', () => {
     for (const genotype of genotypes) {
       expect(getBaseColor(genotype)).toBe('sealBrown');
       for (const roanShows of [false, true]) {
-        named.add(dilutedColorName(genotype, roanShows));
+        const name = dilutedColorName(genotype, roanShows);
+        noteWrongCreamName(wrongSealNames, genotype, name);
+        named.add(name);
       }
     }
+    expect([...wrongSealNames]).toEqual([]);
     const checked = new Set(['Seal Brown', 'Seal Buckskin', 'Seal Perlino', ...absentSealModifierNames]);
     expect(absentSealModifierNames).toHaveLength(31);
     expect(checked.size).toBe(34);

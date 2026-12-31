@@ -584,6 +584,7 @@ describe('Timor Pony coat colors (Equoria-053k3)', () => {
     // Every combination of the namer's coat loci on a seal brown base (At/a and At/At with E/e), roan shown or not,
     // named by the real dilutedColorName.
     const producedNames = new Set();
+    const wrongSealNames = new Set();
     for (const A_Agouti of ['At/a', 'At/At']) {
       for (const Cr_Cream of ['n/n', 'Cr/n', 'Cr/Cr']) {
         for (const Prl_Pearl of ['n/n', 'n/prl', 'prl/prl']) {
@@ -607,7 +608,9 @@ describe('Timor Pony coat colors (Equoria-053k3)', () => {
                           MFSD12_Mushroom,
                         };
                         expect(getBaseColor(genotype)).toBe('sealBrown');
-                        producedNames.add(dilutedColorName(genotype, roanShows));
+                        const name = dilutedColorName(genotype, roanShows);
+                        noteWrongCreamName(wrongSealNames, genotype, name);
+                        producedNames.add(name);
                       }
                     }
                   }
@@ -618,6 +621,7 @@ describe('Timor Pony coat colors (Equoria-053k3)', () => {
         }
       }
     }
+    expect([...wrongSealNames]).toEqual([]);
     expect(rollingSealModifierNames).toHaveLength(4);
     expect(absentSealModifierNames).toHaveLength(29);
     const checked = new Set(['Seal Brown', ...absentSealModifierNames, ...rollingSealModifierNames]);
