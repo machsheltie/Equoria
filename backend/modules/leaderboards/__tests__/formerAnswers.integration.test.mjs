@@ -4,8 +4,8 @@
  * game and one group of players, pages from anywhere on the board, and the places of horses.
  *
  * The horses, shows and results are drawn, full of equal figures and of horses near the 100 shows
- * a win % needs. Real database; both answers are read in one snapshot, so what else is in the
- * database counts as well.
+ * a win % needs. Real database; the two answers of each comparison are read in one snapshot, so
+ * what else is in the database counts as well.
  */
 
 import { randomBytes } from 'node:crypto';
@@ -239,45 +239,64 @@ describe('the answers of the queries these replaced', () => {
       };
       const isHorses = boards[name].kind === 'horse';
       const share = boards[name].stat === 'winPercentage';
-      await inOneSnapshot(async tx => {
-        const former = (await tx.$queryRaw(formerBoardSql(name, context))).map(numbers);
-        expect(former.length).toBeGreaterThan(1);
+      // Each comparison reads the board as it was counted before and what is asked of it now in
+      // one snapshot, its own: the two cannot differ by what happens between them. One snapshot
+      // for a whole case held up to 60 queries against Prisma's time limit for a transaction,
+      // which it once passed (Equoria-hk1me).
+      const compare = comparison =>
+        inOneSnapshot(async tx => {
+          const former = (await tx.$queryRaw(formerBoardSql(name, context))).map(numbers);
+          expect(former.length).toBeGreaterThan(1);
+          await comparison(tx, former);
+          return former.length;
+        });
 
-        const page = isHorses ? horsePageSql : pageSql;
-        const middle = Math.floor(former.length / 2);
-        const windows = [
-          [former.length + 10, 0],
-          [3, 0],
-          ...Array.from({ length: Math.min(former.length, 12) }, (_, i) => [5, i + 1]),
-          [7, middle],
-          [10, Math.max(former.length - 4, 0)],
-          [10, former.length],
-          [10, former.length + 25],
-        ];
-        for (const [take, skip] of windows) {
+      const page = isHorses ? horsePageSql : pageSql;
+      // The windows are told from the board's size in the snapshot that reads them.
+      const comparePage = windowOf =>
+        compare(async (tx, former) => {
+          const [take, skip] = windowOf(former.length);
           const rows = await tx.$queryRaw(page(name, context, { take, skip }));
           expect(rows.map(row => row.total)).toEqual(rows.map(() => former.length));
           const entries = rows.filter(row => row.subjectId !== null).map(numbers);
           expect({ take, skip, entries }).toEqual({ take, skip, entries: former.slice(skip, skip + take) });
-        }
+        });
 
-        if (isHorses) {
-          const group = context.playerIds ?? players.map(p => p.id);
-          const owned = await tx.horse.findMany({
-            where: { id: { in: horseIds }, userId: { in: group } },
-            select: { id: true },
-          });
-          const all = owned.map(horse => horse.id);
-          const first = former[0].subjectId;
-          for (const ids of [all, ...all.slice(0, 12).map(id => [id]), all.filter((_, i) => i % 3 === 0), [first]]) {
+      const size = await comparePage(length => [length + 10, 0]);
+      for (const windowOf of [
+        () => [3, 0],
+        ...Array.from({ length: Math.min(size, 12) }, (_, i) => () => [5, i + 1]),
+        length => [7, Math.floor(length / 2)],
+        length => [10, Math.max(length - 4, 0)],
+        length => [10, length],
+        length => [10, length + 25],
+      ]) {
+        await comparePage(windowOf);
+      }
+
+      if (isHorses) {
+        const group = context.playerIds ?? players.map(p => p.id);
+        const owned = await prisma.horse.findMany({
+          where: { id: { in: horseIds }, userId: { in: group } },
+          select: { id: true },
+        });
+        const all = owned.map(horse => horse.id);
+        for (const idsOf of [
+          () => all,
+          ...all.slice(0, 12).map(id => () => [id]),
+          () => all.filter((_, i) => i % 3 === 0),
+          former => [former[0].subjectId],
+        ]) {
+          await compare(async (tx, former) => {
+            const ids = idsOf(former);
             const [was, is] = [
               await tx.$queryRaw(formerPlacesSql(name, context, ids)),
               await tx.$queryRaw(ownPlacesSql(name, context, ids)),
             ];
             expect(is.map(row => placed(row, share))).toEqual(was.map(row => placed(row, share)));
-          }
+          });
         }
-      });
+      }
     },
     60_000,
   );
