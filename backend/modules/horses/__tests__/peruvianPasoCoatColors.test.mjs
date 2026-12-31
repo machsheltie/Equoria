@@ -694,3 +694,4 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
     expect(profile.shadeBias['Smoky Black']).toEqual({ standard: 1 });
   });
 });
+// throwaway: run by name for Equoria-lvdh1

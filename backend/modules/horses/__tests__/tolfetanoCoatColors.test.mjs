@@ -472,3 +472,4 @@ describe('Tolfetano coat colors (Equoria-3rpss)', () => {
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

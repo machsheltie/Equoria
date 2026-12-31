@@ -413,3 +413,4 @@ describe('Eriskay Pony coat colors (Equoria-9crtv)', () => {
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

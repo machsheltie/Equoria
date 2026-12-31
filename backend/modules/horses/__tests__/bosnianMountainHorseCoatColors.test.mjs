@@ -588,3 +588,4 @@ describe('Bosnian Mountain Horse coat colors (Equoria-6q7fq)', () => {
     expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 546, status: 'derived' });
   });
 });
+// throwaway: run by name for Equoria-lvdh1

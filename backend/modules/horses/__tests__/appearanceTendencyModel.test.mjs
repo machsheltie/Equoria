@@ -702,3 +702,4 @@ describe('five generations do not move a breed’s hidden averages', () => {
     expect(all.end.pangare).toBeGreaterThan(750);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

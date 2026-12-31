@@ -760,3 +760,4 @@ describe('Kiso horse coat colors (Equoria-upc1k)', () => {
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

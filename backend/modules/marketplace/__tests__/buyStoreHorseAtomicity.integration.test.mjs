@@ -181,3 +181,4 @@ describe('buyStoreHorse — money+horse atomicity (Equoria-gumnp)', () => {
     expect(persisted.phenotype).not.toBeNull(); // colorGenotype/phenotype invariant
   }, 60000);
 });
+// throwaway: run by name for Equoria-lvdh1

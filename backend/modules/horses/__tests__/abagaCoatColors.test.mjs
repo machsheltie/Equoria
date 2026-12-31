@@ -196,3 +196,4 @@ describe('Abaga markings and modifiers (Q-DESK-646 B, Equoria-h25uq)', () => {
     expect(Math.abs((faceCounts.get('star') ?? 0) / markingRolls - 0.355)).toBeLessThan(0.02);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

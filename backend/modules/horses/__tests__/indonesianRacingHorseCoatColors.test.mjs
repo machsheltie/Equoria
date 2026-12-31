@@ -445,3 +445,4 @@ describe('Indonesian Racing Horse coat colors (Equoria-7uwnz, Equoria-3mnth)', (
     expect(unwanted).toEqual([]);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

@@ -696,3 +696,4 @@ describe('Sandalwood Pony coat colors (Equoria-f9ys0)', () => {
     expect(0.12 + 0.05 + 0.08 - (0.1 + 0.04 + 0.06)).toBeCloseTo(0.05, 12);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

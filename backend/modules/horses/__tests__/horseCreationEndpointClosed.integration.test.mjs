@@ -443,3 +443,4 @@ describe('Finding 2 — internal createHorse callers still work', () => {
     expect(await prisma.horse.count({ where: { name } })).toBe(0);
   }, 60000);
 });
+// throwaway: run by name for Equoria-lvdh1

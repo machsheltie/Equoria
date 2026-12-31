@@ -60,3 +60,4 @@ describe('seal brown modifier names (Equoria-ivjec)', () => {
     expect(() => absentSealBrownModifierNames(['Seal Bukskin'])).toThrow('Seal Bukskin');
   });
 });
+// throwaway: run by name for Equoria-lvdh1

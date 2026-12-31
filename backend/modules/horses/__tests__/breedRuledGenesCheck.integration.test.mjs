@@ -550,3 +550,4 @@ describe('the check after the ruled genes of 25 breeds (Equoria-0nmvf, Equoria-n
     expect(after.get('Percheron')).toEqual(profileAt('Percheron', 'after'));
   });
 });
+// throwaway: run by name for Equoria-lvdh1

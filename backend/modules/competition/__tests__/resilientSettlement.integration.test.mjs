@@ -266,3 +266,4 @@ describe('Resilient at overnight settlement (Equoria-2014i)', () => {
     expect(born.epigeneticModifiers.hidden ?? []).not.toContain('excitable');
   }, 60000);
 });
+// throwaway: run by name for Equoria-lvdh1

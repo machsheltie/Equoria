@@ -401,3 +401,4 @@ describe('Datong horse coat colors (Equoria-3qddn)', () => {
     expect(profile.markingBias.legsGeneralProbability).toBe(0.28);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

@@ -474,3 +474,4 @@ describe('Iomud coat colors (Equoria-w8kq6)', () => {
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

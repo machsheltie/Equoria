@@ -260,3 +260,4 @@ describe('Equoria-u7xr5.3: createHorse writes no standalone shade', () => {
     expect(row.phenotype).toEqual({ colorName: 'Bay', shade: 'dark' });
   });
 });
+// throwaway: run by name for Equoria-lvdh1

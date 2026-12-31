@@ -654,3 +654,4 @@ describe('Belarusian Harness Horse coat colors (Equoria-m0yjs, Equoria-2oe5m)', 
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

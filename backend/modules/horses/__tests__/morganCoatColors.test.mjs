@@ -194,3 +194,4 @@ describe('Morgan coat colors (Equoria-svj33)', () => {
     expect(sabinoCount).toBe(0);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

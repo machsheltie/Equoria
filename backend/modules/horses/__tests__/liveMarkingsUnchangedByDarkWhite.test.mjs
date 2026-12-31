@@ -96,3 +96,4 @@ describe('Equoria-8xxnf.13: live markings are identical before and after the dar
     expect(fingerprint(liveRolls().foals)).toBe('751857abcd3c13117e6be2b0c3a9a1ad145138f5acd714136d4892c55df9de60');
   });
 });
+// throwaway: run by name for Equoria-lvdh1

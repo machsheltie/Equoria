@@ -177,3 +177,4 @@ describe('hair is set once at birth (Equoria-8xxnf.16)', () => {
     expect(await blockStatesOf(grandfoal.id)).toEqual({ hair: 'current', pigment: 'current' });
   });
 });
+// throwaway: run by name for Equoria-lvdh1

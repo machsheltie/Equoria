@@ -465,3 +465,4 @@ describe('Camargue horse white markings default (Equoria-vrfd1)', () => {
     expect(profile.markingBias.maxLegsMarked).toBe(2);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

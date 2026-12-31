@@ -549,3 +549,4 @@ describe('Poitevin coat colors (Equoria-3756d)', () => {
     expect(0.12 + 0.04 + 0.07 - (0.1 + 0.03 + 0.05)).toBeCloseTo(0.05, 12);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

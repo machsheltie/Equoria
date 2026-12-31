@@ -322,3 +322,4 @@ describe('calculatePhenotype — seal names (Equoria-de7ts)', () => {
     expect(calculatePhenotype({ E_Extension: 'E/e', A_Agouti: 'At/At' }).colorName).toBe('Standard Seal Brown');
   });
 });
+// throwaway: run by name for Equoria-lvdh1

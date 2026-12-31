@@ -547,3 +547,4 @@ describe('Jutland horse coat colors (Equoria-uho65, Q-DESK-682 B)', () => {
     expect(absentSealModifierNames.length + rollingSealModifierNames.length).toBe(33);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

@@ -413,3 +413,4 @@ describe('Yakutian horse coat colors (Equoria-3h6v5)', () => {
     expect(multiples.filter(([, multiple]) => multiple < 4)).toEqual([]);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

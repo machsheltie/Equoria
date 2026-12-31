@@ -700,3 +700,4 @@ describe('Jeju horse coat colors (Equoria-3edyc)', () => {
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.25, flaxen: 0.1, pangare: 0.12, rabicano: 0.05 });
   });
 });
+// throwaway: run by name for Equoria-lvdh1

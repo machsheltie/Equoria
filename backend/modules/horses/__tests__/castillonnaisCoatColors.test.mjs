@@ -136,3 +136,4 @@ describe('Castillonnais coat and ordinary white (Equoria-al5q2)', () => {
     expect(markedLegs(inherited)).toEqual(['coronet']);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

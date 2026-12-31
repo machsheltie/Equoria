@@ -577,3 +577,4 @@ describe('Asturcon coat colors (Equoria-ogbfd)', () => {
     expect(after.black + after.bay + after.seal + after.chestnut).toBeCloseTo(100, 6);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

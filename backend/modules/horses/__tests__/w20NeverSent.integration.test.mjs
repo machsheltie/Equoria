@@ -250,3 +250,4 @@ describe('player-facing horse responses never reveal an untested horse W20', () 
     expect(res.body.data.colorGenotype.W_DominantWhite).toBe('W20/w');
   });
 });
+// throwaway: run by name for Equoria-lvdh1

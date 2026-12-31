@@ -474,3 +474,4 @@ describe('Russian Don coat colors (Equoria-v5m87)', () => {
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

@@ -189,3 +189,4 @@ describe('Mallorquín horse white markings step (Equoria-ivsqb)', () => {
     });
   });
 });
+// throwaway: run by name for Equoria-lvdh1

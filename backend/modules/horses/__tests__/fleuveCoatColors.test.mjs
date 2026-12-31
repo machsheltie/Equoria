@@ -333,3 +333,4 @@ describe('Fleuve coat colors (Equoria-oa8ic)', () => {
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown'].sort());
   });
 });
+// throwaway: run by name for Equoria-lvdh1

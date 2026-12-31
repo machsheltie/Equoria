@@ -444,3 +444,4 @@ describe('Kabarda (Kabardin) coat colors (Equoria-mk5lx)', () => {
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

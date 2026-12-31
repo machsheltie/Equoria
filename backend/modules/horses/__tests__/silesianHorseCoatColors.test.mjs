@@ -477,3 +477,4 @@ describe('Silesian horse coat colors (Equoria-dvm7f, Q-DESK-682 B)', () => {
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

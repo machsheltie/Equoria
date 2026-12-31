@@ -136,3 +136,4 @@ describe('a breeding record is linked to the foal it produced (Equoria-wnlf0)', 
     expect((await prisma.breedingRecord.findUnique({ where: { id: open.id } })).foalId).toBe(foal.id);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

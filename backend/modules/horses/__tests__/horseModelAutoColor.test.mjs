@@ -120,3 +120,4 @@ describe('horseModel.createHorse — auto color genetics (Equoria-ennm)', () => 
     expect(phenotype.colorName).toBe('Black');
   });
 });
+// throwaway: run by name for Equoria-lvdh1

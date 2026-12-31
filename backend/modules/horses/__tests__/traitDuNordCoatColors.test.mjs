@@ -363,3 +363,4 @@ describe('Trait du Nord coat colors (Equoria-oc271)', () => {
     expect(multiples.filter(([, value]) => value < 4)).toEqual([]);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

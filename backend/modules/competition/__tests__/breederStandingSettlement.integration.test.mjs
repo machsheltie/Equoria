@@ -217,3 +217,4 @@ describe('what a standing changes in the game', () => {
     expect(await world()).toEqual(before);
   }, 120_000);
 });
+// throwaway: run by name for Equoria-lvdh1

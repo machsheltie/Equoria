@@ -111,3 +111,4 @@ describe('Tiger Horse boolean coat modifiers (Equoria-256aj)', () => {
     expect(computed).toEqual({ bayBlackDistribution: 543, sooty: 396, pangare: 345, flaxen: 372 });
   });
 });
+// throwaway: run by name for Equoria-lvdh1

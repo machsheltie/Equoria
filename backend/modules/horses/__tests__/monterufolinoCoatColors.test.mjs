@@ -357,3 +357,4 @@ describe('Monterufolino coat colors and white markings (Equoria-3ejh8)', () => {
     expect(unwanted).toEqual([]);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

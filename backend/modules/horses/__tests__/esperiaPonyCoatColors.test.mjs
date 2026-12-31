@@ -165,3 +165,4 @@ describe('Esperia Pony white markings (Equoria-kejse)', () => {
     expect(Math.abs((markedLegHorses / rolls) * 100 - (1 - 0.95 ** 4) * 100)).toBeLessThan(0.5);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

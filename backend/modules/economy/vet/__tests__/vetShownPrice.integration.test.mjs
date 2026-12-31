@@ -295,3 +295,4 @@ describe('a Vet press charges only the fee its button showed', () => {
     expect(before).toMatchObject({ money: startMoney, ledger: [] });
   });
 });
+// throwaway: run by name for Equoria-lvdh1

@@ -551,3 +551,4 @@ describe('American Cream Draft coat colors (Equoria-2nchm, Equoria-wboyb)', () =
     expect(rabicano).toBeGreaterThan(600);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

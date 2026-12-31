@@ -236,3 +236,4 @@ describeBreedCoats({
   },
 });
 describeAllowedCoats('Adaev', expected);
+// throwaway: run by name for Equoria-lvdh1

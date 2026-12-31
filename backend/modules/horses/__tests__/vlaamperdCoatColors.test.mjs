@@ -392,3 +392,4 @@ describe('Vlaamperd coat colors (Equoria-eypd9)', () => {
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

@@ -330,3 +330,4 @@ describe('French Trotter coat colors (Equoria-8yb59)', () => {
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown'].sort());
   });
 });
+// throwaway: run by name for Equoria-lvdh1

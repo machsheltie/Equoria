@@ -526,3 +526,4 @@ describe('Soviet Heavy Draft coat colors (Equoria-qh1mw, Q-DESK-682 B)', () => {
     expect(absentSealModifierNames.length + rollingSealModifierNames.length).toBe(33);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

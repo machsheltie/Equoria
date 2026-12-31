@@ -53,3 +53,4 @@ describe('pedigree and breed ids respect the Postgres Int range (Equoria-16tb5)'
     expect((await post({ ...base, [field]: 0 })).status).toBe(400);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

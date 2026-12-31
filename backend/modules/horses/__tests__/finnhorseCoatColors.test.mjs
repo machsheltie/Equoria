@@ -610,3 +610,4 @@ describe('Finnhorse coat colors (Equoria-3x5ap)', () => {
     near(['Silver Seal'], 0.0537, shadeCap);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

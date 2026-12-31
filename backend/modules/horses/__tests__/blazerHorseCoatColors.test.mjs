@@ -523,3 +523,4 @@ describe('Blazer horse coat colors (Equoria-3hsla, Q-DESK-687)', () => {
     expect(profile.markingBias.legsGeneralProbability).toBe(0.35);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

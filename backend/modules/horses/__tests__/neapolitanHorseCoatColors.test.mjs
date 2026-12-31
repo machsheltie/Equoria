@@ -461,3 +461,4 @@ describe('Neapolitan horse coat colors (Equoria-azbku, corrected by Equoria-yygp
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

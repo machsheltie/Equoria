@@ -456,3 +456,4 @@ describe('Karachai horse coat colors (Equoria-ivd3x)', () => {
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

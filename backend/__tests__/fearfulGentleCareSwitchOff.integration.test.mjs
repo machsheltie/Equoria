@@ -351,3 +351,4 @@ describe('deactivation preserves inheritance', () => {
     expect(born.epigeneticModifiers.negative ?? []).not.toContain('fearful');
   }, 60_000);
 });
+// throwaway: run by name for Equoria-lvdh1

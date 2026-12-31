@@ -176,3 +176,4 @@ describe('POST /horses/:id/foal-now — the gestation bypass is gone (Equoria-6n
     expect(module.isFoalNowEnabled).toBeUndefined();
   });
 });
+// throwaway: run by name for Equoria-lvdh1

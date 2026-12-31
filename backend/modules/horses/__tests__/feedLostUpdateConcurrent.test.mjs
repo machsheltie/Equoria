@@ -340,3 +340,4 @@ describe('feedHorse — atomic-triple lost-update under concurrency (Equoria-kv2
     });
   });
 });
+// throwaway: run by name for Equoria-lvdh1

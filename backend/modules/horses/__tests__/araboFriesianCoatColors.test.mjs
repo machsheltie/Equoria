@@ -138,3 +138,4 @@ describe('Arabo-Friesian white markings (Equoria-7j4v4)', () => {
     expect(Math.abs((markedLegHorses / rolls) * 100 - (1 - 0.95 ** 4) * 100)).toBeLessThan(0.5);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

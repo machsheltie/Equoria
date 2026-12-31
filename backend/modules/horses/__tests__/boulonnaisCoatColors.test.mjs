@@ -530,3 +530,4 @@ describe('Boulonnais coat colors (Equoria-z5q0t, Q-DESK-688)', () => {
     expect(Math.abs(sealParts - sealStream.familyPercent)).toBeLessThan(0.001);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

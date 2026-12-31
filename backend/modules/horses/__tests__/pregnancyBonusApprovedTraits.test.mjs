@@ -84,3 +84,4 @@ describe('pregnancy feed-tier mechanic still biases foal outcomes (Equoria-9o3n7
     expect(fed.negativeChance).toBe(0);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

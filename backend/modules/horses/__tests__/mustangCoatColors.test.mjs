@@ -623,3 +623,4 @@ describe('Mustang coat colors, part 1 (Equoria-u3dwe)', () => {
     expect(tolerance(0.5, streamSpecs.whole.rolls, familyCap)).toBeLessThan(0.25);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

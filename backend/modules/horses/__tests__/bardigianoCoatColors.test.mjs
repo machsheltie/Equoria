@@ -161,3 +161,4 @@ describe('Bardigiano coat colors and markings (Equoria-9f1hr)', () => {
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd1/nd1', 'nd1/nd2', 'nd2/nd2']);
   });
 });
+// throwaway: run by name for Equoria-lvdh1

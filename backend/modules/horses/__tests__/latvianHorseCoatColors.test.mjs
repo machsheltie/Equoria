@@ -342,3 +342,4 @@ describe('Latvian horse coat colors (Equoria-4f9dv)', () => {
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Chestnut', 'Seal Brown'].sort());
   });
 });
+// throwaway: run by name for Equoria-lvdh1
