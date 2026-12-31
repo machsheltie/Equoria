@@ -136,7 +136,7 @@ async function settle() {
   while (idle < 4 && performance.now() - start < 300_000) {
     await sleep(1000);
     const [{ busy }] = await read(
-      'SELECT count(*)::int AS busy FROM pg_stat_activity WHERE backend_type = \'autovacuum worker\'',
+      "SELECT count(*)::int AS busy FROM pg_stat_activity WHERE backend_type = 'autovacuum worker'",
     );
     idle = busy === 0 ? idle + 1 : 0;
   }
