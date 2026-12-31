@@ -107,7 +107,9 @@ describe('who may give, change and end Premium', () => {
     ['end', {}],
     ['end', { seen: 'none' }],
     ['end', { seen: { level: 1 } }],
-    ['end', { seen: { endsAt: '2027-01-01T05:00:00.000Z' } }],
+    ['end', { seen: { startsAt: '2026-12-01T17:00:00.000Z', endsAt: '2027-01-01T05:00:00.000Z' } }],
+    ['end', { seen: { level: 1, endsAt: '2027-01-01T05:00:00.000Z' } }],
+    ['end', { seen: { level: 1, startsAt: '2026-12-01T17:00:00.000Z' } }],
   ];
   it.each(badBodies)('refuses %s with %j', async (action, body) => {
     const userId = await newPlayer();
@@ -158,7 +160,12 @@ describe('giving Premium', () => {
       userId: player.id,
       username: player.username,
       isPlayer: true,
-      membership: { level: 2, endsAt: row.endsAt.toISOString(), active: true },
+      membership: {
+        level: 2,
+        startsAt: row.startsAt.toISOString(),
+        endsAt: row.endsAt.toISOString(),
+        active: true,
+      },
     });
   });
 
@@ -312,6 +319,7 @@ describe('what the Owner sees', () => {
     const userId = await member({ level: 2, endsAt: endedAt, endedAt });
     expect((await look(userId)).body.data.membership).toEqual({
       level: 2,
+      startsAt: (await rowOf(userId)).startsAt.toISOString(),
       endsAt: endedAt.toISOString(),
       active: false,
     });
@@ -336,6 +344,7 @@ describe('what the Owner sees', () => {
       username: expect.any(String),
       isPlayer: true,
       level: 1,
+      startsAt: (await rowOf(sooner)).startsAt.toISOString(),
       endsAt: (await rowOf(sooner)).endsAt.toISOString(),
     });
   });

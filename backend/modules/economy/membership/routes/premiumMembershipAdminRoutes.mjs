@@ -2,7 +2,7 @@
  * The Owner's Premium memberships (Equoria-hoawb.3). Mounted on adminRouter at
  * /api/v1/admin/premium-memberships, so authenticateToken, requireRole('admin'), the emailed staff
  * check-in and CSRF already apply. Only the Owner gives Premium (Q-DESK-1044), so that gate is
- * here. `seen` is the level and end date as the page showed them, or null.
+ * here. `seen` is { level, startsAt, endsAt } as the page showed them, or null.
  *
  *   GET  /                    -> the levels and everyone with Premium now
  *   GET  /:userId             -> one player and their run; every POST answers the same

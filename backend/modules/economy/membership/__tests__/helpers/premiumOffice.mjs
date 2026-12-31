@@ -69,10 +69,14 @@ export function premiumOffice(prefix) {
     send(who, 'post', `${officeBase}/${userId}/${action}`, { body, ...extra });
   const look = (userId, who = accounts.owner) => send(who, 'get', `${officeBase}/${userId}`);
 
-  /** What the page would send back: the level and end date exactly as the office answered them. */
-  async function seenOf(userId) {
-    const { membership } = (await look(userId)).body.data;
-    return membership === null ? null : { level: membership.level, endsAt: membership.endsAt };
+  /** What the page would send back: the run's level and dates exactly as the office answered them. */
+  async function seenOf(userId, who) {
+    const { membership } = (await look(userId, who)).body.data;
+    if (membership === null) {
+      return null;
+    }
+    const { level, startsAt, endsAt } = membership;
+    return { level, startsAt, endsAt };
   }
 
   /** A new player (or `role`) holding the run `run`. */
@@ -145,6 +149,24 @@ export function premiumOffice(prefix) {
 export const refusedAs = (res, status, code) => {
   expect([res.status, res.body.success, res.body.data?.code]).toEqual([status, false, code]);
 };
+
+/** For jest.useFakeTimers: only the clock is set by hand, so the database and its locks still run. */
+export const realExceptDate = [
+  'hrtime',
+  'nextTick',
+  'performance',
+  'queueMicrotask',
+  'requestAnimationFrame',
+  'cancelAnimationFrame',
+  'requestIdleCallback',
+  'cancelIdleCallback',
+  'setImmediate',
+  'clearImmediate',
+  'setInterval',
+  'clearInterval',
+  'setTimeout',
+  'clearTimeout',
+];
 
 export const tokenNotice = tokens => ['premiumTokens', { tokens, from: 'membership' }];
 

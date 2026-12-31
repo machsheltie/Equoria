@@ -4,8 +4,10 @@
  *
  * Each change is one transaction: the player's User row, then the membership row (the order
  * payDueMembershipTokensTx takes), then the clock, the tokens already due, the change and the staff
- * record. The page sends `seen`, the level and end date exactly as it showed them (null for a
- * player with no membership), and both must still be true once the rows are locked.
+ * record. The page sends `seen`, the level, start date and end date exactly as it showed them (null
+ * for a player with no membership), and all three must still be true once the rows are locked. The
+ * start date tells one run from the next: the row is reused, giving Premium sets a new start and
+ * nothing else moves it. Level and end date alone repeat, since a run ends at the start of a day.
  *
  * When each change pays the tokens already due:
  *   give        before the new run replaces the old one (nothing for a run ended by hand), and after
@@ -58,7 +60,10 @@ function requireMonthsInTheCalendar(startsAt, months) {
 const isAsSeen = (row, seen) =>
   row === null
     ? seen === null
-    : seen !== null && seen.level === row.level && seen.endsAt === row.endsAt.toISOString();
+    : seen !== null &&
+      seen.level === row.level &&
+      seen.startsAt === row.startsAt.toISOString() &&
+      seen.endsAt === row.endsAt.toISOString();
 
 function requireActive(active) {
   if (!active) {
@@ -71,7 +76,8 @@ function requireActive(active) {
  * @param {object} request
  * @param {{ id: string, role: string }} request.actor - the Owner
  * @param {string} request.userId
- * @param {{ level: number, endsAt: string }|null} request.seen - the run as the page showed it
+ * @param {{ level: number, startsAt: string, endsAt: string }|null} request.seen - the run as the
+ *   page showed it
  * @param {(change: object) => Promise<object>} apply
  * @param {{ staffToo?: boolean }} [options] `staffToo` lets the change reach a staff account
  * @returns {Promise<object>} the player as readPlayerPremium answers
@@ -219,7 +225,7 @@ export function endPremium({ actor, userId, seen }) {
  * What the Owner sees of one player.
  * @param {string} userId
  * @returns {Promise<{ userId: string, username: string, isPlayer: boolean,
- *   membership: { level: number, endsAt: Date, active: boolean }|null }>}
+ *   membership: { level: number, startsAt: Date, endsAt: Date, active: boolean }|null }>}
  * @throws {PremiumRefusedError} playerNotFound
  */
 export async function readPlayerPremium(userId) {
@@ -237,6 +243,7 @@ export async function readPlayerPremium(userId) {
     isPlayer: !isStaffRole(role),
     membership: row && {
       level: row.level,
+      startsAt: row.startsAt,
       endsAt: row.endsAt,
       active: premiumStatusOf(row, new Date()).active,
     },
@@ -251,6 +258,7 @@ export async function listPremiumMembers() {
     select: {
       userId: true,
       level: true,
+      startsAt: true,
       endsAt: true,
       user: { select: { username: true, role: true } },
     },
@@ -260,11 +268,12 @@ export async function listPremiumMembers() {
       level: Number(level),
       ...what,
     })),
-    members: rows.map(({ userId, level, endsAt, user }) => ({
+    members: rows.map(({ userId, level, startsAt, endsAt, user }) => ({
       userId,
       username: user.username,
       isPlayer: !isStaffRole(user.role),
       level,
+      startsAt,
       endsAt,
     })),
   };

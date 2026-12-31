@@ -7,13 +7,21 @@
  * are in premiumMembership.integration.test.mjs.
  */
 
-import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { describe, it, expect, jest, beforeAll, beforeEach, afterEach, afterAll } from '@jest/globals';
 import prisma from '../../../../../packages/database/prismaClient.mjs';
 import { holdLock, raceBehindLock } from '../../../../__tests__/helpers/rowLockBarrier.mjs';
 import { gameDateParts, gameMonthsLater } from '../../../../utils/gameTime.mjs';
 import { payMembershipTokens } from '../services/membershipTokens.mjs';
 import { addPremiumMonths, changePremiumLevel, endPremium } from '../services/premiumMembershipService.mjs';
-import { dayMs, daysFromNow, noRoleRefusal, premiumOffice, refusedAs, tokenNotice } from './helpers/premiumOffice.mjs';
+import {
+  dayMs,
+  daysFromNow,
+  noRoleRefusal,
+  premiumOffice,
+  realExceptDate,
+  refusedAs,
+  tokenNotice,
+} from './helpers/premiumOffice.mjs';
 
 const office = premiumOffice('premiumChange');
 const { accounts, post, seenOf, member, left, expectUntouched, rowOf, playerLock } = office;
@@ -93,7 +101,8 @@ describe('adding months', () => {
     const startsAt = daysFromNow(-10);
     const { year, month } = gameDateParts(startsAt);
     const toDecember9999 = (9999 - year) * 12 + (12 - month) - 1;
-    const userId = await member({ startsAt });
+    // The calendar end, with no returned time: any extra would be carried past the last year.
+    const userId = await member({ startsAt, endsAt: gameMonthsLater(startsAt, 1) });
     const row = await rowOf(userId);
 
     refusedAs(await addMonths(userId, toDecember9999 + 1), 400, 'tooManyMonths');
@@ -125,7 +134,7 @@ describe('changing the level', () => {
     expect(row).toMatchObject({ level: 3, tokenPaymentsMade: 1, endedAt: null });
     expect(row.endsAt.toISOString()).toBe(seen.endsAt);
     expect(logs[0]).toMatchObject({
-      before: seen,
+      before: { level: seen.level, endsAt: seen.endsAt },
       after: { action: 'changedLevel', level: 3, endsAt: seen.endsAt },
     });
   });
@@ -166,7 +175,7 @@ describe('ending Premium', () => {
     expect(row).toMatchObject({ level: 3, monthsGiven: 4, tokenPaymentsMade: 1 });
     expect(res.body.data.membership).toMatchObject({ active: false, endsAt: row.endsAt.toISOString() });
     expect(logs[0]).toMatchObject({
-      before: seen,
+      before: { level: seen.level, endsAt: seen.endsAt },
       after: { action: 'ended', level: 3, endsAt: row.endsAt.toISOString() },
     });
 
@@ -174,6 +183,23 @@ describe('ending Premium', () => {
     refusedAs(await post(userId, 'end', { seen }), 409, 'changedMeanwhile');
     expect((await left(userId)).logged).toEqual([['premium.membership', 'ended']]);
     expect(await rowOf(userId)).toEqual(row);
+  });
+
+  it('pays the due day once when End meets the nightly payday', async () => {
+    const userId = await member({ startsAt: daysFromNow(-1), tokenPaymentsMade: 0 });
+    const seen = await seenOf(userId);
+    const [pressed, payday] = await raceBehindLock(office.barrierClient, playerLock(userId), [
+      () => post(userId, 'end', { seen }),
+      () => payMembershipTokens({ userIds: [userId] }),
+    ]);
+
+    expect(pressed.status).toBe(200);
+    expect(payday.errors).toBe(0);
+    const { row, tokens, notices } = await left(userId);
+    expect(tokens).toEqual([['membership', 2, 1]]);
+    expect(notices).toEqual([tokenNotice(2)]);
+    expect(row.tokenPaymentsMade).toBe(1);
+    expect(row.endedAt).not.toBeNull();
   });
 
   it('closes the run of an account later made staff, and writes no tokens', async () => {
@@ -205,12 +231,14 @@ describe('what the page showed must still be true', () => {
     ['end', {}, {}],
     ['give', { level: 3, months: 1 }, { endsAt: daysFromNow(-1) }],
   ];
-  it.each(actions)('refuses %s when the level or the end date differs', async (action, body, run) => {
+  it.each(actions)('refuses %s when the level or either date differs', async (action, body, run) => {
     const userId = await member(run);
     const row = await rowOf(userId);
     const seen = await seenOf(userId);
     const otherMoment = new Date(row.endsAt.getTime() + 1).toISOString();
-    for (const shown of [{ ...seen, level: 2 }, { ...seen, endsAt: otherMoment }, null]) {
+    const otherStart = new Date(row.startsAt.getTime() + 1).toISOString();
+    const differing = [{ level: 2 }, { startsAt: otherStart }, { endsAt: otherMoment }];
+    for (const shown of [...differing.map(part => ({ ...seen, ...part })), null]) {
       refusedAs(await post(userId, action, { ...body, seen: shown }), 409, 'changedMeanwhile');
     }
     await expectUntouched(userId, row);
@@ -254,5 +282,60 @@ describe('a change whose staff record cannot be written', () => {
     const row = await rowOf(userId);
     await expect(change(userId, await seenOf(userId))).rejects.toMatchObject(noRoleRefusal);
     await expectUntouched(userId, row);
+  });
+});
+
+describe('on fixed dates', () => {
+  beforeEach(() => jest.useFakeTimers({ doNotFake: realExceptDate }));
+  afterEach(() => jest.useRealTimers());
+
+  /** Set the clock and sign the Owner in there: a token from another day may have run out. */
+  async function ownerAt(instant) {
+    jest.setSystemTime(new Date(instant));
+    return office.account('owner');
+  }
+
+  /** The Owner presses with what the page shows now, and it goes through. */
+  async function press(owner, userId, action, body) {
+    const seen = await seenOf(userId, owner);
+    const res = await post(userId, action, { ...body, seen }, owner);
+    expect(res.status).toBe(200);
+    return seen;
+  }
+
+  // Given on 30 January and again on 31 January, a month each: both end as 28 February begins.
+  it.each([
+    ['give', { level: 1, months: 1 }],
+    ['add-months', { months: 1 }],
+    ['level', { level: 3 }],
+    ['end', {}],
+  ])('refuses a late %s meant for the run this one replaced', async (action, body) => {
+    const { id: userId } = await office.rows.player();
+    let owner = await ownerAt('2027-01-30T17:00:00.000Z');
+    await press(owner, userId, 'give', { level: 1, months: 1 });
+    owner = await ownerAt('2027-01-31T17:00:00.000Z');
+    const first = await press(owner, userId, 'end', {});
+    await press(owner, userId, 'give', { level: 1, months: 1 });
+    const replacement = await left(userId);
+    expect(first.endsAt).toBe('2027-02-28T05:00:00.000Z');
+    expect(replacement.row.endsAt.toISOString()).toBe(first.endsAt);
+    expect(replacement.row.level).toBe(first.level);
+
+    refusedAs(await post(userId, action, { ...body, seen: first }, owner), 409, 'changedMeanwhile');
+    expect(await left(userId)).toEqual(replacement);
+  });
+
+  it.each([
+    ['2027-01-31T17:00:00.000Z', '2027-02-28T05:00:00.000Z', '2027-03-31T04:00:00.000Z'],
+    ['2028-01-31T17:00:00.000Z', '2028-02-29T05:00:00.000Z', '2028-03-31T04:00:00.000Z'],
+  ])('given on %s, ends with February and a month added reaches 31 March', async (now, one, two) => {
+    const { id: userId } = await office.rows.player();
+    const owner = await ownerAt(now);
+    await press(owner, userId, 'give', { level: 1, months: 1 });
+    expect((await rowOf(userId)).endsAt.toISOString()).toBe(one);
+    await press(owner, userId, 'add-months', { months: 1 });
+    const { row, tokens } = await left(userId);
+    expect(row).toMatchObject({ monthsGiven: 2, endsAt: new Date(two) });
+    expect(tokens).toEqual([['membership', 2, 1]]);
   });
 });
