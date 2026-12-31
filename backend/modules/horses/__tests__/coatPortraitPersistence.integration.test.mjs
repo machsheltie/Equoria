@@ -363,3 +363,4 @@ describe('coat portrait persistence (Equoria-de7ts)', () => {
     expect(after.imageUrl).toBe(coatImageUrl(saddlebred, after.phenotype) ?? defaultHorseImageUrl);
   }, 60000);
 });
+// Named for one wide run, never to land (Equoria-dklvd.3).

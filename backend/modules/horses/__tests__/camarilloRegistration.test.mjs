@@ -106,3 +106,4 @@ describe('camarilloRegistrationStatus (Equoria-5n9gq, Q-DESK-753)', () => {
     expect(String(ineligible)).not.toMatch(/W4|w\/w|W_DominantWhite/);
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.3).

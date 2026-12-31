@@ -353,3 +353,4 @@ describe('syncBreedGeneticProfiles (Equoria-hxhqk)', () => {
     await expect(syncBreedGeneticProfiles(prisma, { profiles: new Map() })).rejects.toThrow(/non-empty Map/);
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.3).
