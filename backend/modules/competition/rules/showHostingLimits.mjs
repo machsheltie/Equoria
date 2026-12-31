@@ -3,8 +3,8 @@
  *
  * A basic player may create up to ten shows a week. A Premium member may create
  * 15, 20 or 25 by level (Equoria-aaycn, owner ruling Q-DESK-980 A). Callers ask
- * `weeklyShowCreationLimit`, so none of them holds a number. The week is a game-time week: it begins Monday 00:00 US Eastern
- * (utils/gameTime.mjs), never UTC.
+ * `weeklyShowCreationLimit`, so none of them holds a number. The week is a game-time week:
+ * it begins Monday 00:00 US Eastern (utils/gameTime.mjs), never UTC.
  */
 
 import { startOfGameWeek } from '../../../utils/gameTime.mjs';
