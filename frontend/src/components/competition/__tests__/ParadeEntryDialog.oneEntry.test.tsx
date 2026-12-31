@@ -127,13 +127,20 @@ describe('ParadeEntryDialog sends one entry at a time per Parade (Equoria-4ixyu.
     const view = await sendHeld(qc, posts);
     answer();
     await idle(qc);
+
+    // The window still open sends again, so nothing in it is left holding the guard.
+    const same = await enterButton();
+    await waitFor(() => expect(same).toBeEnabled());
+    await pressAtOnce(same);
+    await waitFor(() => expect(posts()).toBe(2));
+    await idle(qc);
     view.unmount();
 
     render(tree(qc));
     const button = await enterButton();
     await waitFor(() => expect(button).toBeEnabled());
     await pressAtOnce(button);
-    await waitFor(() => expect(posts()).toBe(2));
+    await waitFor(() => expect(posts()).toBe(3));
   });
 
   it('a window opened again shows it running; another Parade still sends', async () => {
