@@ -179,12 +179,15 @@ describe('what stays exactly as it was', () => {
     expect(digestFor(beside)).toBe(besideOthers);
   });
 
+  // Old contract: beside W20, tobiano and sabino too, a fitted horse is what it was. New: beside
+  // W20 only, because tobiano and sabino are left out of the fit like splash (Q-DESK-1328;
+  // storeHorsePatternWhite holds them to their twins). The W20 values are from master e19caaa83.
   it.each([
-    ['storeHorse', 'f5a78d62add60cb5f7729283', '034ddb41ef37e1238ba049d5'],
-    ['foal', 'd09585b921dcdc0ad2f2c514', 'f8adcd9338244d63acde9bd3'],
-    ['lateFoal', '331c55bd8063ab8a8729441b', '74f0fd4e9ce1471c04392388'],
-    ['oldHorse', 'efca6fb2451fded152f2c62b', 'c6892bd0aedf4d1f222c400b'],
-  ])('fitted to its marks, no splash: %s', (builder, alone, besideOthers) => {
+    ['storeHorse', 'f5a78d62add60cb5f7729283', '5f76a2ba44120cc8c23fe2c6'],
+    ['foal', 'd09585b921dcdc0ad2f2c514', 'fc93602d43765f1cdd3b400a'],
+    ['lateFoal', '331c55bd8063ab8a8729441b', '94125467e9849077d8f1d142'],
+    ['oldHorse', 'efca6fb2451fded152f2c62b', '9b671372c0f60433e844df80'],
+  ])('fitted to its marks, no splash: %s', (builder, alone, besideW20) => {
     const digestFor = colorGenotype =>
       digest(
         listedSeeds(40).flatMap(seed =>
@@ -192,7 +195,7 @@ describe('what stays exactly as it was', () => {
         ),
       );
     expect(digestFor({})).toBe(alone);
-    expect(digestFor(beside)).toBe(besideOthers);
+    expect(digestFor({ W_DominantWhite: 'W20/w' })).toBe(besideW20);
   });
 
   // Their inherited part, own part and mask details change on purpose (splashInheritedWhite).

@@ -12,12 +12,25 @@
 
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { createHash } from 'node:crypto';
-import { founderBirthMarkings } from '../services/birthMarkings.mjs';
-import { buildFoundationOrdinaryWhite, readOrdinaryWhiteBlock } from '../services/appearanceMarkingRecord.mjs';
+import { foalBirthMarkings, founderBirthMarkings } from '../services/birthMarkings.mjs';
+import {
+  buildFoundationOrdinaryWhite,
+  buildInheritedOrdinaryWhite,
+  readOrdinaryWhiteBlock,
+} from '../services/appearanceMarkingRecord.mjs';
 import { buildBreedSeedTendencyRecord, readAppearanceTendencyRecord } from '../services/appearanceTendencyRecord.mjs';
 import { loadBreedSourceProfiles } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { legNames, listedSeeds, regions, usable, wordsOf } from './splashWhiteTestUtils.mjs';
+import {
+  builders,
+  legNames,
+  listedSeeds,
+  plainMarks,
+  regions,
+  usable,
+  whiteMarks,
+  wordsOf,
+} from './splashWhiteTestUtils.mjs';
 
 const w20 = { W_DominantWhite: 'W20/w' };
 /** Each pattern gene, one copy: alone, and beside one W20 (a strong white takes its place in the pair). */
@@ -389,5 +402,81 @@ describe('a horse cut back to its breed’s limits', () => {
       expect(birth.ordinaryWhite.status).toBe('quarantined');
       expect(birth.ordinaryWhite.problems).toEqual([{ code: 'buildFailed', message: 'the random source broke' }]);
     }
+  });
+});
+
+describe('any horse fitted to marks rolled without its pattern gene passes on what its twin passes on', () => {
+  describe.each(Object.keys(builders))('%s', builder => {
+    it.each(geneNames)('%s: the same inherited part, seed and masks', gene => {
+      for (const [beside, others] of [
+        ['alone', {}],
+        ['withW20', w20],
+      ]) {
+        for (const marks of [plainMarks, whiteMarks]) {
+          for (const seed of listedSeeds(30)) {
+            const twin = usable(builders[builder]({ seed, colorGenotype: others, marks }));
+            const horse = usable(builders[builder]({ seed, colorGenotype: patternGenes[gene][beside], marks }));
+            expect(horse.ordinaryWhite.breedingValues).toEqual(twin.ordinaryWhite.breedingValues);
+            expect(horse.development).toEqual(twin.development);
+            expect(wordsOf(horse.development)).toEqual(marks);
+            // Its own part did change: the white of the gene is saved as gene white.
+            expect(horse.ordinaryWhite.patternShifts).not.toEqual(twin.ordinaryWhite.patternShifts);
+          }
+        }
+      }
+    });
+  });
+
+  const parentShowing = (seed, marks) => ({
+    phenotype: { colorName: 'Bay', ...marks, advancedMarkings: {}, modifiers: {} },
+    colorGenotype: {},
+    ordinaryWhite: usable(builders.storeHorse({ seed, colorGenotype: {}, marks })).ordinaryWhite,
+  });
+
+  it.each(geneNames)('a foal with %s whose limited fit fails shows the live marks, that white taken off', gene => {
+    const colorGenotype = patternGenes[gene].alone;
+    const [sire, dam] = [parentShowing(9001, plainMarks), parentShowing(9002, whiteMarks)];
+    const newborn = (seed, { brokenDraw, sireWhite = sire.ordinaryWhite } = {}) => {
+      const hidden = hiddenSource(seed, brokenDraw);
+      const birth = foalBirthMarkings({
+        sire: { ...sire, ordinaryWhite: sireWhite },
+        dam,
+        breedGeneticProfile: strictBreed,
+        colorName: 'Bay',
+        colorGenotype,
+        sex: sexOf(seed),
+        rng: seededRng(seed),
+        hiddenRng: hidden.rng,
+      });
+      return { birth, draws: hidden.draws };
+    };
+    let fellBack = 0;
+    for (const seed of listedSeeds(60)) {
+      const whole = newborn(seed);
+      if (usable(whole.birth).ordinaryWhite.provenance.conditionedOn !== 'liveMarkings') {
+        continue;
+      }
+      const { birth } = newborn(seed, { brokenDraw: whole.draws });
+      const { markings, ...white } = birth;
+      expect(marksOf(markings)).toEqual(marksOf(newborn(seed, { sireWhite: null }).birth.markings));
+      expect(wordsOf(usable(birth).development)).toEqual(marksOf(markings));
+
+      const { rng } = hiddenSource(seed, whole.draws);
+      const build = options =>
+        buildInheritedOrdinaryWhite({
+          sireBlock: sire.ordinaryWhite,
+          damBlock: dam.ordinaryWhite,
+          colorGenotype,
+          rng,
+          ...options,
+        });
+      const { breedingValues: keptBreedingValues } = usable(build()).ordinaryWhite;
+      expect(birth.ordinaryWhite.breedingValues).toEqual(keptBreedingValues);
+      const limited = build({ liveMarkings: whole.birth.markings, keptBreedingValues, leftOutOfFit: [] });
+      expect(limited.ordinaryWhite.status).toBe('quarantined');
+      expect(white).toEqual(build({ liveMarkings: markings, keptBreedingValues, leftOutOfFit }));
+      fellBack += 1;
+    }
+    expect(fellBack).toBeGreaterThanOrEqual(20);
   });
 });

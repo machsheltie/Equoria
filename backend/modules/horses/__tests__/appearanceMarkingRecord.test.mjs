@@ -292,7 +292,9 @@ describe('a legacy horse (the markings backfill)', () => {
     const genotype = { E_Extension: 'E/e', A_Agouti: 'A/a', TO_Tobiano: 'TO/to' };
 
     // Fixed ids whose draws round a small negative to zero:
-    // 113 -> hindRight.medialLateralSkew, 1483 -> face.sideBias, 1088 -> breedingValues.hindLeft.
+    // 113 -> hindRight.medialLateralSkew, 1483 -> face.sideBias, 18780 -> breedingValues.hindLeft.
+    // Equoria-iz9sf: tobiano is left out of the fit now (Q-DESK-1328), so the inherited value that
+    // rounds to zero is another horse's (it was 1088) and both mask ids changed. Same three checks.
     const skewBuilt = buildLegacySeedOrdinaryWhite({
       horseId: 113,
       markingBias: morganLike,
@@ -304,7 +306,7 @@ describe('a legacy horse (the markings backfill)', () => {
       true,
     );
     expect(skewBuilt.development.ordinaryWhiteMasks.legMarkingMasks.hindRight.maskId).toBe(
-      'hindRightMask29ce6fe1a4094930ef03',
+      'hindRightMask7012c5bea66e8681f7b5',
     );
 
     const sideBiasBuilt = buildLegacySeedOrdinaryWhite({
@@ -315,10 +317,10 @@ describe('a legacy horse (the markings backfill)', () => {
     });
     expect(JSON.parse(JSON.stringify(sideBiasBuilt))).toEqual(sideBiasBuilt);
     expect(Object.is(sideBiasBuilt.development.ordinaryWhiteMasks.faceMarkingMask.sideBias, 0)).toBe(true);
-    expect(sideBiasBuilt.development.ordinaryWhiteMasks.faceMarkingMask.maskId).toBe('faceMask446e63e567d8eb5d7feb');
+    expect(sideBiasBuilt.development.ordinaryWhiteMasks.faceMarkingMask.maskId).toBe('faceMaskc99d5af440e244599a62');
 
     const latentBuilt = buildLegacySeedOrdinaryWhite({
-      horseId: 1088,
+      horseId: 18780,
       markingBias: morganLike,
       colorGenotype: genotype,
       phenotype: blazeAndLegs,

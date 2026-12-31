@@ -38,7 +38,6 @@ import {
   buildFoundationOrdinaryWhite,
   buildInheritedOrdinaryWhite,
   ordinaryWhiteLabelsOf,
-  whitePatternGenes,
 } from './appearanceMarkingRecord.mjs';
 import { whiteEnhancerAllele } from './coatColorNaming.mjs';
 import {
@@ -140,7 +139,6 @@ export function founderBirthMarkings({
       colorGenotype,
       liveMarkings,
       rng: hiddenRng,
-      leftOutOfFit: whitePatternGenes,
       ...options,
     });
 

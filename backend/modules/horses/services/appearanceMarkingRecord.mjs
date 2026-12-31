@@ -34,11 +34,11 @@
  * parents' breeding values; its own words condition its own draw, never a
  * parent's. With no words given (after the cutover) the draw is free.
  *
- * Words are rolled without the horse's splash genes, so splash is left out of
- * the fit and its white comes off the horse's own part: it passes on what a
- * twin without splash passes on (Equoria-nh9na). A new horse's marks are rolled without any
- * white-pattern gene and fitted the same way, and only then do its genes show
- * (`showLeftOutWhite`, Equoria-iz9sf).
+ * Words are rolled without the horse's white-pattern genes (tobiano, frame,
+ * splash, sabino, strong white), so those are left out of the fit and their
+ * white comes off the horse's own part: it passes on what a twin without them
+ * passes on (Equoria-nh9na, Equoria-iz9sf). For a new horse without parents
+ * they show on top of the fit instead (`showLeftOutWhite`).
  *
  * The masks are generated once and never redrawn: nothing here rewrites a
  * stored development block, and words are always read from it.
@@ -107,13 +107,8 @@ export {
 
 const maxSeedAttempts = 64;
 const maxConditionedAttempts = 8;
-/** White genes (covariate ids) today's marking roll does not count; it does count W20. */
-const genesMarksWereRolledWithout = Object.freeze(['splashWhite']);
-/**
- * Every white-pattern gene (covariate ids): a new horse's marks are rolled without them
- * (Equoria-iz9sf). Never W20, which every roll counts.
- */
-export const whitePatternGenes = Object.freeze([
+/** White genes (covariate ids) marks are rolled without. Never W20, which every roll counts. */
+const genesMarksWereRolledWithout = Object.freeze([
   'tobiano',
   'frameOvero',
   'splashWhite',
