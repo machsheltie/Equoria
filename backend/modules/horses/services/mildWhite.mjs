@@ -293,7 +293,8 @@ function quietMarks(markings, copies, hasOther, draws, limits) {
     return hasOther ? markings : withoutMarks(markings);
   }
   const floor = hasOther ? markings : withoutClearMarks(markings);
-  const quiet = heldBelowClearWhite(raised(markings, copies, draws, limits), floor, limits);
+  const more = raised(markings, copies, draws, limits);
+  const quiet = hasOther ? more : heldBelowClearWhite(more, floor, limits);
   return hasMarkedRegion(quiet) ? quiet : withOrdinaryMark(quiet, draws, limits);
 }
 
@@ -324,7 +325,7 @@ export function withMildWhite(
     return withAnswer(withClearSign(white, markings, drawn, breedLimits), markings);
   }
   const hasOther = hasOtherWhiteGene(colorGenotype);
-  return withAnswer(quietMarks(markings, copies, hasOther, drawn, breedLimits), markings);
+  return { ...quietMarks(markings, copies, hasOther, drawn, breedLimits), mildWhiteShows: false };
 }
 
 /**
