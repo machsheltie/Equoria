@@ -262,3 +262,4 @@ describe('q324 Falabella founder carrier rate in the dark provenance policy (Q-D
     expect(Object.hasOwn(barrel, 'getApprovedFounderCarrierRate')).toBe(false);
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.3).

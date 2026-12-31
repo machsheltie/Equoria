@@ -390,3 +390,4 @@ describe('Orlov-Rostopchin coat colors (Equoria-tum3c)', () => {
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.3).

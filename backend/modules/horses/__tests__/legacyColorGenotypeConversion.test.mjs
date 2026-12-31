@@ -793,3 +793,4 @@ test('back conversion writes no observation token that would break the legacy pa
   expect(genotype.A_Agouti).toBe('A/a');
   expect(loss).toContainEqual({ code: 'invalidObservationToken', legacyLocus: 'A_Agouti', token: '/' });
 });
+// Named for one wide run, never to land (Equoria-dklvd.3).

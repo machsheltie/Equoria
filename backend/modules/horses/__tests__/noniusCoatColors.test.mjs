@@ -393,3 +393,4 @@ describe('Nonius coat colors (Equoria-widr9, Q-DESK-760 and Q-DESK-682 B)', () =
     expect(59.7 + 32.636 + 7.164 + newChestnutPercent).toBeCloseTo(100, 6);
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.3).

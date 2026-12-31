@@ -178,3 +178,4 @@ describe('breed profiles keep their own Mushroom odds (fix is fallback-only)', (
     expect(generateGenotype(null, () => 0).Cr_Cream).toBe('n/n');
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.3).

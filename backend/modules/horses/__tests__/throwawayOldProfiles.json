@@ -1,0 +1,3292 @@
+{
+  "Aegidienberger": {
+    "allowedAlleles": {
+      "E_Extension": ["e/e", "E/e", "E/E"],
+      "A_Agouti": [
+        "a/a",
+        "A/a",
+        "A/A",
+        "A/At",
+        "At/At",
+        "At/a",
+        "A+/A+",
+        "A+/a",
+        "A+/A",
+        "A+/At"
+      ],
+      "Cr_Cream": ["n/n", "n/Cr", "Cr/Cr"],
+      "D_Dun": ["D/nd1", "D/nd2", "nd1/nd1", "nd1/nd2", "nd2/nd2"],
+      "Z_Silver": ["n/n", "Z/n", "Z/Z"],
+      "Ch_Champagne": ["n/n"],
+      "G_Gray": ["g/g", "G/g", "G/G"],
+      "Rn_Roan": ["rn/rn", "Rn/rn"],
+      "W_DominantWhite": ["w/w"],
+      "TO_Tobiano": ["to/to", "TO/to", "TO/TO"],
+      "O_FrameOvero": ["n/n"],
+      "SB1_Sabino1": ["n/n", "SB1/n"],
+      "SW_SplashWhite": ["n/n", "SW1/n", "SW1/SW1"],
+      "LP_LeopardComplex": ["lp/lp"],
+      "PATN1_Pattern1": ["patn1/patn1"],
+      "EDXW": ["n/n"],
+      "MFSD12_Mushroom": ["N/N"],
+      "Prl_Pearl": ["n/n"],
+      "BR1_Brindle1": ["n/n"]
+    },
+    "disallowedCombinations": {},
+    "alleleWeights": {
+      "E_Extension": {
+        "e/e": 0.3,
+        "E/e": 0.44,
+        "E/E": 0.26
+      },
+      "A_Agouti": {
+        "a/a": 0.3,
+        "A/a": 0.3485,
+        "A/A": 0.1647,
+        "A/At": 0.0832,
+        "At/At": 0.0104,
+        "At/a": 0.088,
+        "A+/A": 0.0017,
+        "A+/a": 0.0035
+      },
+      "Cr_Cream": {
+        "n/n": 0.88,
+        "n/Cr": 0.105,
+        "Cr/Cr": 0.015
+      },
+      "D_Dun": {
+        "D/nd1": 0.03,
+        "D/nd2": 0.03,
+        "nd1/nd1": 0.08,
+        "nd1/nd2": 0.13,
+        "nd2/nd2": 0.73
+      },
+      "Z_Silver": {
+        "n/n": 0.91,
+        "Z/n": 0.075,
+        "Z/Z": 0.015
+      },
+      "Ch_Champagne": {
+        "n/n": 1
+      },
+      "G_Gray": {
+        "g/g": 0.87,
+        "G/g": 0.11,
+        "G/G": 0.02
+      },
+      "Rn_Roan": {
+        "rn/rn": 0.95,
+        "Rn/rn": 0.05
+      },
+      "W_DominantWhite": {
+        "w/w": 1
+      },
+      "TO_Tobiano": {
+        "to/to": 0.86,
+        "TO/to": 0.125,
+        "TO/TO": 0.015
+      },
+      "O_FrameOvero": {
+        "n/n": 1
+      },
+      "SB1_Sabino1": {
+        "n/n": 0.88,
+        "SB1/n": 0.12
+      },
+      "SW_SplashWhite": {
+        "n/n": 0.97,
+        "SW1/n": 0.03
+      },
+      "LP_LeopardComplex": {
+        "lp/lp": 1
+      },
+      "PATN1_Pattern1": {
+        "patn1/patn1": 1
+      },
+      "EDXW": {
+        "n/n": 1
+      },
+      "MFSD12_Mushroom": {
+        "N/N": 1
+      },
+      "Prl_Pearl": {
+        "n/n": 1
+      },
+      "BR1_Brindle1": {
+        "n/n": 1
+      }
+    },
+    "markingBias": {
+      "face": {
+        "none": 0.2,
+        "star": 0.24,
+        "strip": 0.18,
+        "blaze": 0.2,
+        "snip": 0.18
+      },
+      "legsGeneralProbability": 0.55,
+      "legSpecificProbabilities": {
+        "coronet": 0.22,
+        "pastern": 0.26,
+        "sock": 0.28,
+        "stocking": 0.24
+      },
+      "maxLegsMarked": 4
+    },
+    "booleanModifiersPrevalence": {
+      "sooty": 0.25,
+      "flaxen": 0.15,
+      "pangare": 0.1,
+      "rabicano": 0.05
+    },
+    "appearanceTendencyMeans": {
+      "modelVersion": 1,
+      "bayBlackDistribution": {
+        "value": 543,
+        "status": "derived"
+      },
+      "sooty": {
+        "value": 433,
+        "status": "derived"
+      },
+      "pangare": {
+        "value": 372,
+        "status": "derived"
+      },
+      "flaxen": {
+        "value": 396,
+        "status": "derived"
+      }
+    },
+    "shadeBias": {
+      "Chestnut": {
+        "standard": 0.29,
+        "medium": 0.32,
+        "light": 0.11,
+        "golden": 0.07,
+        "dark": 0.21
+      },
+      "Bay": {
+        "standard": 0.49,
+        "light": 0.09,
+        "blood": 0.12,
+        "copper": 0.09,
+        "dark": 0.16,
+        "honey": 0.05
+      },
+      "Seal Brown": {
+        "standard": 0.167,
+        "dark": 0.167,
+        "light": 0.167,
+        "black": 0.167,
+        "mahogany": 0.167,
+        "chocolate": 0.167
+      },
+      "Black": {
+        "standard": 0.5,
+        "faded": 0.5
+      },
+      "Palomino": {
+        "standard": 0.35,
+        "golden": 0.25,
+        "light": 0.15,
+        "dark": 0.12,
+        "chocolate": 0.08,
+        "isabella": 0.05
+      },
+      "Buckskin": {
+        "standard": 0.45,
+        "golden": 0.28,
+        "cream": 0.17,
+        "copper": 0.1
+      },
+      "Smoky Black": {
+        "standard": 1
+      },
+      "Grulla": {
+        "light": 0.2,
+        "standard": 0.2,
+        "mouse": 0.2,
+        "slate": 0.2,
+        "dark": 0.2
+      },
+      "Red Dun": {
+        "light": 0.4,
+        "standard": 0.3,
+        "dark": 0.3
+      },
+      "Bay Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Cremello": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Perlino": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Smoky Cream": {
+        "standard": 0.5,
+        "dark": 0.5
+      },
+      "Silver Buckskin": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Bay": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Black": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Grulla": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Red Roan": {
+        "light": 0.45,
+        "standard": 0.35,
+        "dark": 0.2
+      },
+      "Blue Roan": {
+        "light": 0.4,
+        "standard": 0.4,
+        "dark": 0.2
+      },
+      "Seal Buckskin": {
+        "light": 0.333,
+        "standard": 0.333,
+        "dark": 0.333
+      },
+      "Red Dun Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Dunalino": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Palomino Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Cremello Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Grulla Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Blue Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Smoky Grulla": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Dapple Grulla": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Smoky Black": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Smoky Cream Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Smoky Cream": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Bay Dun Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Bay Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Bay Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Bay Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Dunskin": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Dunskin": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Buckskin Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Perlino Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Perlino": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Perlino Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Seal Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Seal Brown Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Seal Brown Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Seal": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Seal Brown Dunskin": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Seal Perlino": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Wild Buckskin": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Wild Perlino": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      }
+    },
+    "advancedMarkingsBias": {
+      "bloodyShoulderProbabilityMultiplier": 1,
+      "snowflakeProbabilityMultiplier": 0,
+      "frostProbabilityMultiplier": 0
+    },
+    "hairPriorScores": {
+      "maneDensity": {
+        "value": 775,
+        "status": "gameplayEstimate",
+        "source": "Rheinisches Pferdestammbuch: https://www.pferdezucht-rheinland.de/images/pdf/Zuchtprogramme%2024/Zuchtprogramm%20Aegidienberger.pdf"
+      },
+      "tailDensity": {
+        "value": 775,
+        "status": "gameplayEstimate",
+        "source": "Rheinisches Pferdestammbuch: https://www.pferdezucht-rheinland.de/images/pdf/Zuchtprogramme%2024/Zuchtprogramm%20Aegidienberger.pdf"
+      }
+    },
+    "ratingProfiles": {
+      "conformation": {
+        "head": {
+          "mean": 74,
+          "stdDev": 7
+        },
+        "neck": {
+          "mean": 76,
+          "stdDev": 7
+        },
+        "shoulders": {
+          "mean": 76,
+          "stdDev": 7
+        },
+        "back": {
+          "mean": 74,
+          "stdDev": 8
+        },
+        "hindquarters": {
+          "mean": 78,
+          "stdDev": 7
+        },
+        "legs": {
+          "mean": 76,
+          "stdDev": 7
+        },
+        "hooves": {
+          "mean": 78,
+          "stdDev": 7
+        },
+        "topline": {
+          "mean": 76,
+          "stdDev": 8
+        }
+      },
+      "gaits": {
+        "walk": {
+          "mean": 78,
+          "stdDev": 8
+        },
+        "trot": {
+          "mean": 66,
+          "stdDev": 9
+        },
+        "canter": {
+          "mean": 76,
+          "stdDev": 8
+        },
+        "gallop": {
+          "mean": 70,
+          "stdDev": 9
+        },
+        "gaiting": {
+          "mean": 88,
+          "stdDev": 7
+        }
+      },
+      "isGaitedBreed": true,
+      "gaitedGaitRegistry": ["Tölt"]
+    },
+    "temperamentWeights": {
+      "Spirited": 16,
+      "Nervous": 5,
+      "Calm": 12,
+      "Bold": 12,
+      "Steady": 14,
+      "Willing": 12,
+      "Independent": 6,
+      "Reactive": 5,
+      "Stubborn": 4,
+      "Driven": 12,
+      "Lazy": 1,
+      "Aggressive": 1
+    }
+  },
+  "Angevin horse": {
+    "allowedAlleles": {
+      "E_Extension": ["E/E"],
+      "A_Agouti": [
+        "A/a",
+        "A/A",
+        "A/At",
+        "At/At",
+        "At/a",
+        "A+/A+",
+        "A+/A",
+        "A+/a",
+        "A+/At"
+      ],
+      "Cr_Cream": ["n/n"],
+      "D_Dun": ["nd2/nd2"],
+      "Z_Silver": ["n/n"],
+      "Ch_Champagne": ["n/n"],
+      "G_Gray": ["g/g"],
+      "Rn_Roan": ["rn/rn"],
+      "W_DominantWhite": ["w/w"],
+      "TO_Tobiano": ["to/to"],
+      "O_FrameOvero": ["n/n"],
+      "SB1_Sabino1": ["n/n"],
+      "SW_SplashWhite": ["n/n"],
+      "LP_LeopardComplex": ["lp/lp"],
+      "PATN1_Pattern1": ["patn1/patn1"],
+      "EDXW": ["n/n"],
+      "MFSD12_Mushroom": ["N/N"],
+      "Prl_Pearl": ["n/n"],
+      "BR1_Brindle1": ["n/n"]
+    },
+    "disallowedCombinations": {},
+    "alleleWeights": {
+      "E_Extension": {
+        "E/E": 1
+      },
+      "A_Agouti": {
+        "A/a": 0.396,
+        "A/A": 0.3168,
+        "A/At": 0.16,
+        "At/At": 0.02,
+        "At/a": 0.1,
+        "A+/A": 0.0032,
+        "A+/a": 0.004
+      },
+      "Cr_Cream": {
+        "n/n": 1
+      },
+      "D_Dun": {
+        "nd2/nd2": 1
+      },
+      "Z_Silver": {
+        "n/n": 1
+      },
+      "Ch_Champagne": {
+        "n/n": 1
+      },
+      "G_Gray": {
+        "g/g": 1
+      },
+      "Rn_Roan": {
+        "rn/rn": 1
+      },
+      "W_DominantWhite": {
+        "w/w": 1
+      },
+      "TO_Tobiano": {
+        "to/to": 1
+      },
+      "O_FrameOvero": {
+        "n/n": 1
+      },
+      "SB1_Sabino1": {
+        "n/n": 1
+      },
+      "SW_SplashWhite": {
+        "n/n": 1
+      },
+      "LP_LeopardComplex": {
+        "lp/lp": 1
+      },
+      "PATN1_Pattern1": {
+        "patn1/patn1": 1
+      },
+      "EDXW": {
+        "n/n": 1
+      },
+      "MFSD12_Mushroom": {
+        "N/N": 1
+      },
+      "Prl_Pearl": {
+        "n/n": 1
+      },
+      "BR1_Brindle1": {
+        "n/n": 1
+      }
+    },
+    "markingBias": {
+      "face": {
+        "none": 0.55,
+        "star": 0.2,
+        "strip": 0.12,
+        "blaze": 0.05,
+        "snip": 0.08
+      },
+      "legsGeneralProbability": 0.25,
+      "legSpecificProbabilities": {
+        "coronet": 0.4,
+        "pastern": 0.3,
+        "sock": 0.18,
+        "stocking": 0.12
+      },
+      "maxLegsMarked": 4
+    },
+    "booleanModifiersPrevalence": {
+      "sooty": 0.25,
+      "flaxen": 0.08,
+      "pangare": 0.15,
+      "rabicano": 0.05
+    },
+    "appearanceTendencyMeans": {
+      "modelVersion": 1,
+      "bayBlackDistribution": {
+        "value": 529,
+        "status": "derived"
+      },
+      "sooty": {
+        "value": 433,
+        "status": "derived"
+      },
+      "pangare": {
+        "value": 396,
+        "status": "derived"
+      },
+      "flaxen": {
+        "value": 359,
+        "status": "derived"
+      }
+    },
+    "shadeBias": {
+      "Bay": {
+        "standard": 0.49,
+        "light": 0.09,
+        "blood": 0.12,
+        "copper": 0.09,
+        "dark": 0.16,
+        "honey": 0.05
+      },
+      "Seal Brown": {
+        "standard": 0.167,
+        "dark": 0.167,
+        "light": 0.167,
+        "black": 0.167,
+        "mahogany": 0.167,
+        "chocolate": 0.167
+      },
+      "Black": {
+        "standard": 0.5,
+        "faded": 0.5
+      }
+    },
+    "advancedMarkingsBias": {
+      "bloodyShoulderProbabilityMultiplier": 1,
+      "snowflakeProbabilityMultiplier": 0,
+      "frostProbabilityMultiplier": 0
+    },
+    "ratingProfiles": {
+      "conformation": {
+        "head": {
+          "mean": 73,
+          "stdDev": 7
+        },
+        "neck": {
+          "mean": 73,
+          "stdDev": 7
+        },
+        "shoulders": {
+          "mean": 75,
+          "stdDev": 7
+        },
+        "back": {
+          "mean": 70,
+          "stdDev": 6
+        },
+        "hindquarters": {
+          "mean": 76,
+          "stdDev": 6
+        },
+        "legs": {
+          "mean": 74,
+          "stdDev": 6
+        },
+        "hooves": {
+          "mean": 72,
+          "stdDev": 5
+        },
+        "topline": {
+          "mean": 74,
+          "stdDev": 7
+        }
+      },
+      "gaits": {
+        "walk": {
+          "mean": 72,
+          "stdDev": 7
+        },
+        "trot": {
+          "mean": 77,
+          "stdDev": 8
+        },
+        "canter": {
+          "mean": 80,
+          "stdDev": 8
+        },
+        "gallop": {
+          "mean": 78,
+          "stdDev": 8
+        },
+        "gaiting": null
+      },
+      "isGaitedBreed": false
+    },
+    "temperamentWeights": {
+      "Spirited": 13,
+      "Nervous": 5,
+      "Calm": 7,
+      "Bold": 16,
+      "Steady": 11,
+      "Willing": 17,
+      "Independent": 6,
+      "Reactive": 7,
+      "Stubborn": 5,
+      "Driven": 11,
+      "Lazy": 1,
+      "Aggressive": 1
+    }
+  },
+  "Camarillo White Horse": {
+    "allowedAlleles": {
+      "E_Extension": ["e/e", "E/e", "E/E"],
+      "A_Agouti": [
+        "a/a",
+        "A/a",
+        "A/A",
+        "A/At",
+        "At/At",
+        "At/a",
+        "A+/A+",
+        "A+/a",
+        "A+/A",
+        "A+/At"
+      ],
+      "Cr_Cream": ["n/n"],
+      "D_Dun": ["nd2/nd2"],
+      "Z_Silver": ["n/n"],
+      "Ch_Champagne": ["n/n"],
+      "G_Gray": ["g/g"],
+      "Rn_Roan": ["rn/rn"],
+      "W_DominantWhite": ["W4/w"],
+      "TO_Tobiano": ["to/to"],
+      "O_FrameOvero": ["n/n"],
+      "SB1_Sabino1": ["n/n"],
+      "SW_SplashWhite": ["n/n"],
+      "LP_LeopardComplex": ["lp/lp"],
+      "PATN1_Pattern1": ["patn1/patn1"],
+      "EDXW": ["n/n"],
+      "MFSD12_Mushroom": ["N/N"],
+      "Prl_Pearl": ["n/n"],
+      "BR1_Brindle1": ["n/n"]
+    },
+    "disallowedCombinations": {
+      "W_DominantWhite": ["W4/W4"]
+    },
+    "alleleWeights": {
+      "E_Extension": {
+        "e/e": 0.2778,
+        "E/e": 0.3611,
+        "E/E": 0.3611
+      },
+      "A_Agouti": {
+        "A/A": 0.2436,
+        "A/At": 0.1231,
+        "At/At": 0.0154,
+        "A/a": 0.3046,
+        "At/a": 0.0769,
+        "a/a": 0.2308,
+        "A+/A": 0.0025,
+        "A+/a": 0.0031
+      },
+      "Cr_Cream": {
+        "n/n": 1
+      },
+      "D_Dun": {
+        "nd2/nd2": 1
+      },
+      "Z_Silver": {
+        "n/n": 1
+      },
+      "Ch_Champagne": {
+        "n/n": 1
+      },
+      "G_Gray": {
+        "g/g": 1
+      },
+      "Rn_Roan": {
+        "rn/rn": 1
+      },
+      "W_DominantWhite": {
+        "W4/w": 1
+      },
+      "TO_Tobiano": {
+        "to/to": 1
+      },
+      "O_FrameOvero": {
+        "n/n": 1
+      },
+      "SB1_Sabino1": {
+        "n/n": 1
+      },
+      "SW_SplashWhite": {
+        "n/n": 1
+      },
+      "LP_LeopardComplex": {
+        "lp/lp": 1
+      },
+      "PATN1_Pattern1": {
+        "patn1/patn1": 1
+      },
+      "EDXW": {
+        "n/n": 1
+      },
+      "MFSD12_Mushroom": {
+        "N/N": 1
+      },
+      "Prl_Pearl": {
+        "n/n": 1
+      },
+      "BR1_Brindle1": {
+        "n/n": 1
+      }
+    },
+    "markingBias": {
+      "face": {
+        "none": 0.3,
+        "star": 0.22,
+        "strip": 0.16,
+        "blaze": 0.18,
+        "snip": 0.14
+      },
+      "legsGeneralProbability": 0.4,
+      "legSpecificProbabilities": {
+        "coronet": 0.3,
+        "pastern": 0.3,
+        "sock": 0.24,
+        "stocking": 0.16
+      },
+      "maxLegsMarked": 4
+    },
+    "booleanModifiersPrevalence": {
+      "sooty": 0.25,
+      "flaxen": 0.08,
+      "pangare": 0.15,
+      "rabicano": 0.05
+    },
+    "appearanceTendencyMeans": {
+      "modelVersion": 1,
+      "bayBlackDistribution": {
+        "value": 539,
+        "status": "derived"
+      },
+      "sooty": {
+        "value": 433,
+        "status": "derived"
+      },
+      "pangare": {
+        "value": 396,
+        "status": "derived"
+      },
+      "flaxen": {
+        "value": 359,
+        "status": "derived"
+      }
+    },
+    "shadeBias": {
+      "Bay": {
+        "standard": 0.49,
+        "light": 0.09,
+        "blood": 0.12,
+        "copper": 0.09,
+        "dark": 0.16,
+        "honey": 0.05
+      },
+      "Black": {
+        "standard": 0.77,
+        "faded": 0.23
+      },
+      "Seal Brown": {
+        "standard": 0.167,
+        "dark": 0.167,
+        "light": 0.167,
+        "black": 0.167,
+        "mahogany": 0.167,
+        "chocolate": 0.167
+      },
+      "Chestnut": {
+        "standard": 0.29,
+        "medium": 0.32,
+        "light": 0.11,
+        "golden": 0.07,
+        "dark": 0.21
+      }
+    },
+    "advancedMarkingsBias": {
+      "bloodyShoulderProbabilityMultiplier": 1,
+      "snowflakeProbabilityMultiplier": 0,
+      "frostProbabilityMultiplier": 0
+    },
+    "ratingProfiles": {
+      "conformation": {
+        "head": {
+          "mean": 79,
+          "stdDev": 7
+        },
+        "neck": {
+          "mean": 78,
+          "stdDev": 7
+        },
+        "shoulders": {
+          "mean": 75,
+          "stdDev": 7
+        },
+        "back": {
+          "mean": 77,
+          "stdDev": 6
+        },
+        "hindquarters": {
+          "mean": 77,
+          "stdDev": 6
+        },
+        "legs": {
+          "mean": 76,
+          "stdDev": 6
+        },
+        "hooves": {
+          "mean": 76,
+          "stdDev": 5
+        },
+        "topline": {
+          "mean": 79,
+          "stdDev": 7
+        }
+      },
+      "gaits": {
+        "walk": {
+          "mean": 78,
+          "stdDev": 7
+        },
+        "trot": {
+          "mean": 80,
+          "stdDev": 8
+        },
+        "canter": {
+          "mean": 79,
+          "stdDev": 8
+        },
+        "gallop": {
+          "mean": 71,
+          "stdDev": 8
+        },
+        "gaiting": null
+      },
+      "isGaitedBreed": false
+    },
+    "temperamentWeights": {
+      "Spirited": 8,
+      "Nervous": 3,
+      "Calm": 17,
+      "Bold": 10,
+      "Steady": 16,
+      "Willing": 22,
+      "Independent": 6,
+      "Reactive": 5,
+      "Stubborn": 5,
+      "Driven": 6,
+      "Lazy": 1,
+      "Aggressive": 1
+    }
+  },
+  "Falabella": {
+    "allowedAlleles": {
+      "E_Extension": ["e/e", "E/e", "E/E"],
+      "A_Agouti": [
+        "a/a",
+        "A/a",
+        "A/A",
+        "A/At",
+        "At/At",
+        "At/a",
+        "A+/A+",
+        "A+/a",
+        "A+/A",
+        "A+/At"
+      ],
+      "Cr_Cream": ["n/n", "n/Cr", "Cr/Cr"],
+      "D_Dun": ["D/nd1", "nd1/nd1", "nd1/nd2", "nd2/nd2"],
+      "Z_Silver": ["n/n", "Z/n"],
+      "Ch_Champagne": ["n/n", "Ch/n"],
+      "G_Gray": ["g/g", "G/g"],
+      "Rn_Roan": ["rn/rn", "Rn/rn"],
+      "W_DominantWhite": ["w/w"],
+      "TO_Tobiano": ["to/to", "TO/to", "TO/TO"],
+      "O_FrameOvero": ["n/n", "O/n"],
+      "SB1_Sabino1": ["n/n", "SB1/n"],
+      "SW_SplashWhite": ["n/n", "SW1/n", "SW1/SW1"],
+      "LP_LeopardComplex": ["lp/lp", "LP/lp", "LP/LP"],
+      "PATN1_Pattern1": ["patn1/patn1", "PATN1/patn1"],
+      "EDXW": ["n/n"],
+      "MFSD12_Mushroom": ["N/N"],
+      "Prl_Pearl": ["n/n"],
+      "BR1_Brindle1": ["n/n"]
+    },
+    "disallowedCombinations": {},
+    "alleleWeights": {
+      "E_Extension": {
+        "e/e": 0.3,
+        "E/e": 0.42,
+        "E/E": 0.28
+      },
+      "A_Agouti": {
+        "a/a": 0.32,
+        "A/a": 0.3168,
+        "A/A": 0.1774,
+        "A/At": 0.0896,
+        "At/At": 0.0112,
+        "At/a": 0.08,
+        "A+/A": 0.0018,
+        "A+/a": 0.0032
+      },
+      "Cr_Cream": {
+        "n/n": 0.88,
+        "n/Cr": 0.1,
+        "Cr/Cr": 0.02
+      },
+      "D_Dun": {
+        "D/nd1": 0.03,
+        "nd1/nd1": 0.1,
+        "nd1/nd2": 0.15,
+        "nd2/nd2": 0.72
+      },
+      "Z_Silver": {
+        "n/n": 0.97,
+        "Z/n": 0.03
+      },
+      "Ch_Champagne": {
+        "n/n": 0.98,
+        "Ch/n": 0.02
+      },
+      "G_Gray": {
+        "g/g": 0.88,
+        "G/g": 0.12
+      },
+      "Rn_Roan": {
+        "rn/rn": 0.92,
+        "Rn/rn": 0.08
+      },
+      "W_DominantWhite": {
+        "w/w": 1
+      },
+      "TO_Tobiano": {
+        "to/to": 0.85,
+        "TO/to": 0.13,
+        "TO/TO": 0.02
+      },
+      "O_FrameOvero": {
+        "n/n": 0.97,
+        "O/n": 0.03
+      },
+      "SB1_Sabino1": {
+        "n/n": 0.92,
+        "SB1/n": 0.08
+      },
+      "SW_SplashWhite": {
+        "n/n": 0.98,
+        "SW1/n": 0.02
+      },
+      "LP_LeopardComplex": {
+        "lp/lp": 0.85,
+        "LP/lp": 0.13,
+        "LP/LP": 0.02
+      },
+      "PATN1_Pattern1": {
+        "patn1/patn1": 0.92,
+        "PATN1/patn1": 0.08
+      },
+      "EDXW": {
+        "n/n": 1
+      },
+      "MFSD12_Mushroom": {
+        "N/N": 1
+      },
+      "Prl_Pearl": {
+        "n/n": 1
+      },
+      "BR1_Brindle1": {
+        "n/n": 1
+      }
+    },
+    "markingBias": {
+      "face": {
+        "none": 0.28,
+        "star": 0.22,
+        "strip": 0.16,
+        "blaze": 0.2,
+        "snip": 0.14
+      },
+      "legsGeneralProbability": 0.5,
+      "legSpecificProbabilities": {
+        "coronet": 0.26,
+        "pastern": 0.26,
+        "sock": 0.26,
+        "stocking": 0.22
+      },
+      "maxLegsMarked": 4
+    },
+    "booleanModifiersPrevalence": {
+      "sooty": 0.2,
+      "flaxen": 0.12,
+      "pangare": 0.1,
+      "rabicano": 0.06
+    },
+    "appearanceTendencyMeans": {
+      "modelVersion": 1,
+      "bayBlackDistribution": {
+        "value": 543,
+        "status": "derived"
+      },
+      "sooty": {
+        "value": 416,
+        "status": "derived"
+      },
+      "pangare": {
+        "value": 372,
+        "status": "derived"
+      },
+      "flaxen": {
+        "value": 383,
+        "status": "derived"
+      }
+    },
+    "shadeBias": {
+      "Chestnut": {
+        "standard": 0.29,
+        "medium": 0.32,
+        "light": 0.11,
+        "golden": 0.07,
+        "dark": 0.21
+      },
+      "Bay": {
+        "standard": 0.49,
+        "light": 0.09,
+        "blood": 0.12,
+        "copper": 0.09,
+        "dark": 0.16,
+        "honey": 0.05
+      },
+      "Seal Brown": {
+        "standard": 0.167,
+        "dark": 0.167,
+        "light": 0.167,
+        "black": 0.167,
+        "mahogany": 0.167,
+        "chocolate": 0.167
+      },
+      "Black": {
+        "standard": 0.5,
+        "faded": 0.5
+      },
+      "Palomino": {
+        "standard": 0.35,
+        "golden": 0.25,
+        "light": 0.15,
+        "dark": 0.12,
+        "chocolate": 0.08,
+        "isabella": 0.05
+      },
+      "Buckskin": {
+        "standard": 0.45,
+        "golden": 0.28,
+        "cream": 0.17,
+        "copper": 0.1
+      },
+      "Smoky Black": {
+        "standard": 1
+      },
+      "Cremello": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Perlino": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Smoky Cream": {
+        "standard": 0.5,
+        "dark": 0.5
+      },
+      "Grulla": {
+        "light": 0.2,
+        "standard": 0.2,
+        "mouse": 0.2,
+        "slate": 0.2,
+        "dark": 0.2
+      },
+      "Red Dun": {
+        "light": 0.4,
+        "standard": 0.3,
+        "dark": 0.3
+      },
+      "Bay Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Bay": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Black": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Gold Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Amber Champagne": {
+        "light": 0.3,
+        "standard": 0.7
+      },
+      "Classic Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Red Roan": {
+        "light": 0.45,
+        "standard": 0.35,
+        "dark": 0.2
+      },
+      "Blue Roan": {
+        "light": 0.4,
+        "standard": 0.4,
+        "dark": 0.2
+      },
+      "Fewspot Leopard": {
+        "porcelain": 0.6,
+        "frosted": 0.4
+      },
+      "Snowcap": {
+        "cream": 0.4,
+        "porcelain": 0.4,
+        "ivory": 0.2
+      },
+      "Leopard": {
+        "light spotted": 0.4,
+        "freckled": 0.4,
+        "bold spotted": 0.2
+      },
+      "Blanket": {
+        "light blanket": 0.4,
+        "mottled blanket": 0.4,
+        "spotted blanket": 0.2
+      },
+      "Varnish Roan": {
+        "standard": 0.4,
+        "dark": 0.4,
+        "light": 0.2
+      },
+      "Light Snowflake Leopard": {
+        "light snowflake": 1
+      },
+      "Moderate Snowflake Leopard": {
+        "moderate snowflake": 1
+      },
+      "Heavy Snowflake Leopard": {
+        "heavy snowflake": 1
+      },
+      "Light Frost Roan Varnish": {
+        "light frost": 1
+      },
+      "Moderate Frost Roan Varnish": {
+        "moderate frost": 1
+      },
+      "Heavy Frost Roan Varnish": {
+        "heavy frost": 1
+      },
+      "Seal Buckskin": {
+        "light": 0.333,
+        "standard": 0.333,
+        "dark": 0.333
+      },
+      "Red Dun Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Gold Champagne Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Dunalino": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Gold Cream Dun Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Palomino Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Gold Cream Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Cremello Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Ivory Dun Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Ivory Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Grulla Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Classic Champagne Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Grulla": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Classic Dun Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Classic Champagne Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Blue Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Classic Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Smoky Grulla": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Classic Cream Dun Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Dapple Grulla": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Classic Cream Dun Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Classic Cream Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Smoky Black": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Classic Cream Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Smoky Cream Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Smoky Cream": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Ivory Dun Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Ivory Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Bay Dun Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Amber Champagne Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Bay Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Amber Dun Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Bay Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Bay Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Amber Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Dunskin": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Amber Cream Dun Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Dunskin": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Amber Cream Dun Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Buckskin Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Amber Cream Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Buckskin": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Amber Cream Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Perlino Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Perlino": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Perlino Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Seal Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Seal Brown Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Sable Champagne Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Seal Brown Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Sable Dun Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Sable Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Seal": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Sable Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Seal Brown Dunskin": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Sable Cream Dun Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Sable Cream Dun Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Sable Cream Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Sable Cream Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Seal Perlino": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Wild Amber Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Wild Buckskin": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Wild Amber Cream Champagne": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Wild Perlino": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      }
+    },
+    "advancedMarkingsBias": {
+      "bloodyShoulderProbabilityMultiplier": 1,
+      "snowflakeProbabilityMultiplier": 1,
+      "frostProbabilityMultiplier": 1
+    },
+    "ratingProfiles": {
+      "conformation": {
+        "head": {
+          "mean": 66,
+          "stdDev": 9
+        },
+        "neck": {
+          "mean": 68,
+          "stdDev": 9
+        },
+        "shoulders": {
+          "mean": 68,
+          "stdDev": 9
+        },
+        "back": {
+          "mean": 66,
+          "stdDev": 9
+        },
+        "hindquarters": {
+          "mean": 68,
+          "stdDev": 9
+        },
+        "legs": {
+          "mean": 64,
+          "stdDev": 9
+        },
+        "hooves": {
+          "mean": 70,
+          "stdDev": 8
+        },
+        "topline": {
+          "mean": 70,
+          "stdDev": 8
+        }
+      },
+      "gaits": {
+        "walk": {
+          "mean": 70,
+          "stdDev": 9
+        },
+        "trot": {
+          "mean": 68,
+          "stdDev": 9
+        },
+        "canter": {
+          "mean": 64,
+          "stdDev": 9
+        },
+        "gallop": {
+          "mean": 58,
+          "stdDev": 9
+        },
+        "gaiting": null
+      },
+      "isGaitedBreed": false
+    },
+    "temperamentWeights": {
+      "Spirited": 9,
+      "Nervous": 3,
+      "Calm": 18,
+      "Bold": 12,
+      "Steady": 16,
+      "Willing": 14,
+      "Independent": 8,
+      "Reactive": 3,
+      "Stubborn": 6,
+      "Driven": 7,
+      "Lazy": 3,
+      "Aggressive": 1
+    }
+  },
+  "Icelandic horse": {
+    "allowedAlleles": {
+      "E_Extension": ["e/e", "E/e", "E/E"],
+      "A_Agouti": [
+        "a/a",
+        "A/a",
+        "A/A",
+        "A/At",
+        "At/At",
+        "At/a",
+        "A+/A+",
+        "A+/a",
+        "A+/A",
+        "A+/At"
+      ],
+      "Cr_Cream": ["n/n", "n/Cr", "Cr/Cr"],
+      "D_Dun": ["D/nd1", "D/nd2", "nd1/nd1", "nd1/nd2", "nd2/nd2"],
+      "Z_Silver": ["n/n", "Z/n"],
+      "Ch_Champagne": ["n/n"],
+      "G_Gray": ["g/g", "G/g", "G/G"],
+      "Rn_Roan": ["rn/rn", "Rn/rn"],
+      "W_DominantWhite": ["w/w", "W8/w", "W21/w"],
+      "TO_Tobiano": ["to/to", "TO/to", "TO/TO"],
+      "O_FrameOvero": ["n/n"],
+      "SB1_Sabino1": ["n/n", "SB1/n"],
+      "SW_SplashWhite": ["n/n", "SW1/n", "SW1/SW1"],
+      "LP_LeopardComplex": ["lp/lp"],
+      "PATN1_Pattern1": ["patn1/patn1"],
+      "EDXW": ["n/n"],
+      "MFSD12_Mushroom": ["N/N"],
+      "Prl_Pearl": ["n/n"],
+      "BR1_Brindle1": ["n/n"]
+    },
+    "disallowedCombinations": {},
+    "alleleWeights": {
+      "E_Extension": {
+        "e/e": 0.35,
+        "E/e": 0.4,
+        "E/E": 0.25
+      },
+      "A_Agouti": {
+        "a/a": 0.35,
+        "A/a": 0.3168,
+        "A/A": 0.1584,
+        "A/At": 0.08,
+        "At/At": 0.01,
+        "At/a": 0.08,
+        "A+/A": 0.0016,
+        "A+/a": 0.0032
+      },
+      "Cr_Cream": {
+        "n/n": 0.85,
+        "n/Cr": 0.13,
+        "Cr/Cr": 0.02
+      },
+      "D_Dun": {
+        "D/nd1": 0.05,
+        "D/nd2": 0.05,
+        "nd1/nd1": 0.1,
+        "nd1/nd2": 0.13,
+        "nd2/nd2": 0.67
+      },
+      "Z_Silver": {
+        "n/n": 0.92,
+        "Z/n": 0.08
+      },
+      "Ch_Champagne": {
+        "n/n": 1
+      },
+      "G_Gray": {
+        "g/g": 0.8,
+        "G/g": 0.17,
+        "G/G": 0.03
+      },
+      "Rn_Roan": {
+        "rn/rn": 0.95,
+        "Rn/rn": 0.05
+      },
+      "W_DominantWhite": {
+        "w/w": 0.99,
+        "W8/w": 0.005,
+        "W21/w": 0.005
+      },
+      "TO_Tobiano": {
+        "to/to": 0.85,
+        "TO/to": 0.13,
+        "TO/TO": 0.02
+      },
+      "O_FrameOvero": {
+        "n/n": 1
+      },
+      "SB1_Sabino1": {
+        "n/n": 0.995,
+        "SB1/n": 0.005
+      },
+      "SW_SplashWhite": {
+        "n/n": 0.95,
+        "SW1/n": 0.05
+      },
+      "LP_LeopardComplex": {
+        "lp/lp": 1
+      },
+      "PATN1_Pattern1": {
+        "patn1/patn1": 1
+      },
+      "EDXW": {
+        "n/n": 1
+      },
+      "MFSD12_Mushroom": {
+        "N/N": 1
+      },
+      "Prl_Pearl": {
+        "n/n": 1
+      },
+      "BR1_Brindle1": {
+        "n/n": 1
+      }
+    },
+    "markingBias": {
+      "face": {
+        "none": 0.3,
+        "star": 0.22,
+        "strip": 0.16,
+        "blaze": 0.18,
+        "snip": 0.14
+      },
+      "legsGeneralProbability": 0.45,
+      "legSpecificProbabilities": {
+        "coronet": 0.26,
+        "pastern": 0.27,
+        "sock": 0.25,
+        "stocking": 0.22
+      },
+      "maxLegsMarked": 4
+    },
+    "booleanModifiersPrevalence": {
+      "sooty": 0.25,
+      "flaxen": 0.15,
+      "pangare": 0.1,
+      "rabicano": 0.08
+    },
+    "appearanceTendencyMeans": {
+      "modelVersion": 1,
+      "bayBlackDistribution": {
+        "value": 544,
+        "status": "derived"
+      },
+      "sooty": {
+        "value": 433,
+        "status": "derived"
+      },
+      "pangare": {
+        "value": 372,
+        "status": "derived"
+      },
+      "flaxen": {
+        "value": 396,
+        "status": "derived"
+      }
+    },
+    "shadeBias": {
+      "Chestnut": {
+        "standard": 0.29,
+        "medium": 0.32,
+        "light": 0.11,
+        "golden": 0.07,
+        "dark": 0.21
+      },
+      "Bay": {
+        "standard": 0.49,
+        "light": 0.09,
+        "blood": 0.12,
+        "copper": 0.09,
+        "dark": 0.16,
+        "honey": 0.05
+      },
+      "Seal Brown": {
+        "standard": 0.167,
+        "dark": 0.167,
+        "light": 0.167,
+        "black": 0.167,
+        "mahogany": 0.167,
+        "chocolate": 0.167
+      },
+      "Black": {
+        "standard": 0.5,
+        "faded": 0.5
+      },
+      "Palomino": {
+        "standard": 0.35,
+        "golden": 0.25,
+        "light": 0.15,
+        "dark": 0.12,
+        "chocolate": 0.08,
+        "isabella": 0.05
+      },
+      "Buckskin": {
+        "standard": 0.45,
+        "golden": 0.28,
+        "cream": 0.17,
+        "copper": 0.1
+      },
+      "Smoky Black": {
+        "standard": 1
+      },
+      "Cremello": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Perlino": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Smoky Cream": {
+        "standard": 0.5,
+        "dark": 0.5
+      },
+      "Grulla": {
+        "light": 0.2,
+        "standard": 0.2,
+        "mouse": 0.2,
+        "slate": 0.2,
+        "dark": 0.2
+      },
+      "Red Dun": {
+        "light": 0.4,
+        "standard": 0.3,
+        "dark": 0.3
+      },
+      "Bay Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Bay": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Black": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Grulla": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Red Roan": {
+        "light": 0.45,
+        "standard": 0.35,
+        "dark": 0.2
+      },
+      "Blue Roan": {
+        "light": 0.4,
+        "standard": 0.4,
+        "dark": 0.2
+      },
+      "Seal Buckskin": {
+        "light": 0.333,
+        "standard": 0.333,
+        "dark": 0.333
+      },
+      "Red Dun Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Dunalino": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Palomino Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Cremello Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Grulla Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Blue Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Smoky Grulla": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Dapple Grulla": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Smoky Black": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Smoky Cream Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Smoky Cream": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Bay Dun Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Bay Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Bay Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Bay Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Dunskin": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Dunskin": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Buckskin Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Buckskin": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Perlino Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Perlino": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Perlino Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Seal Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Seal Brown Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Seal Brown Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Silver Seal": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Seal Brown Dunskin": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Seal Perlino": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Wild Buckskin": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Wild Perlino": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      }
+    },
+    "advancedMarkingsBias": {
+      "bloodyShoulderProbabilityMultiplier": 1,
+      "snowflakeProbabilityMultiplier": 0,
+      "frostProbabilityMultiplier": 0
+    },
+    "hairPriorScores": {
+      "maneLength": {
+        "value": 700,
+        "status": "gameplayEstimate",
+        "source": "FEIF Breeding Rules 2021: https://bin.yhdistysavain.fi/1589473/WjyVs71PEbcVcARQXzDs0W2td_/FEIF_Breeding_Rules_Regulations_2021.pdf"
+      },
+      "maneDensity": {
+        "value": 775,
+        "status": "gameplayEstimate",
+        "source": "FEIF Breeding Rules 2021: https://bin.yhdistysavain.fi/1589473/WjyVs71PEbcVcARQXzDs0W2td_/FEIF_Breeding_Rules_Regulations_2021.pdf"
+      },
+      "tailLength": {
+        "value": 700,
+        "status": "gameplayEstimate",
+        "source": "FEIF Breeding Rules 2021: https://bin.yhdistysavain.fi/1589473/WjyVs71PEbcVcARQXzDs0W2td_/FEIF_Breeding_Rules_Regulations_2021.pdf"
+      },
+      "tailDensity": {
+        "value": 775,
+        "status": "gameplayEstimate",
+        "source": "FEIF Breeding Rules 2021: https://bin.yhdistysavain.fi/1589473/WjyVs71PEbcVcARQXzDs0W2td_/FEIF_Breeding_Rules_Regulations_2021.pdf"
+      }
+    },
+    "ratingProfiles": {
+      "conformation": {
+        "head": {
+          "mean": 78,
+          "stdDev": 7
+        },
+        "neck": {
+          "mean": 78,
+          "stdDev": 7
+        },
+        "shoulders": {
+          "mean": 76,
+          "stdDev": 7
+        },
+        "back": {
+          "mean": 78,
+          "stdDev": 7
+        },
+        "hindquarters": {
+          "mean": 80,
+          "stdDev": 7
+        },
+        "legs": {
+          "mean": 82,
+          "stdDev": 6
+        },
+        "hooves": {
+          "mean": 86,
+          "stdDev": 6
+        },
+        "topline": {
+          "mean": 76,
+          "stdDev": 8
+        }
+      },
+      "gaits": {
+        "walk": {
+          "mean": 78,
+          "stdDev": 7
+        },
+        "trot": {
+          "mean": 74,
+          "stdDev": 8
+        },
+        "canter": {
+          "mean": 74,
+          "stdDev": 8
+        },
+        "gallop": {
+          "mean": 64,
+          "stdDev": 9
+        },
+        "gaiting": {
+          "mean": 86,
+          "stdDev": 7
+        }
+      },
+      "isGaitedBreed": true,
+      "gaitedGaitRegistry": ["Tölt", "Pace"]
+    },
+    "temperamentWeights": {
+      "Spirited": 14,
+      "Nervous": 5,
+      "Calm": 14,
+      "Bold": 12,
+      "Steady": 14,
+      "Willing": 12,
+      "Independent": 6,
+      "Reactive": 5,
+      "Stubborn": 4,
+      "Driven": 12,
+      "Lazy": 1,
+      "Aggressive": 1
+    }
+  },
+  "Nonius": {
+    "allowedAlleles": {
+      "E_Extension": ["e/e", "E/e", "E/E"],
+      "A_Agouti": [
+        "a/a",
+        "A/a",
+        "A/A",
+        "A/At",
+        "At/At",
+        "At/a",
+        "A+/A+",
+        "A+/a",
+        "A+/A",
+        "A+/At"
+      ],
+      "Cr_Cream": ["n/n"],
+      "D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"],
+      "Z_Silver": ["n/n"],
+      "Ch_Champagne": ["n/n"],
+      "G_Gray": ["g/g"],
+      "Rn_Roan": ["rn/rn"],
+      "W_DominantWhite": ["w/w"],
+      "TO_Tobiano": ["to/to"],
+      "O_FrameOvero": ["n/n"],
+      "SB1_Sabino1": ["n/n"],
+      "SW_SplashWhite": ["n/n"],
+      "LP_LeopardComplex": ["lp/lp"],
+      "PATN1_Pattern1": ["patn1/patn1"],
+      "EDXW": ["n/n"],
+      "MFSD12_Mushroom": ["N/N"],
+      "Prl_Pearl": ["n/n"],
+      "BR1_Brindle1": ["n/n"]
+    },
+    "disallowedCombinations": {},
+    "alleleWeights": {
+      "E_Extension": {
+        "e/e": 0,
+        "E/e": 0.25,
+        "E/E": 0.75
+      },
+      "A_Agouti": {
+        "a/a": 0.6,
+        "A/a": 0.2772,
+        "A/A": 0.0317,
+        "A/At": 0.016,
+        "At/At": 0.002,
+        "At/a": 0.07,
+        "A+/A": 0.0003,
+        "A+/a": 0.0028
+      },
+      "Cr_Cream": {
+        "n/n": 1
+      },
+      "D_Dun": {
+        "nd1/nd1": 0.1,
+        "nd1/nd2": 0.15,
+        "nd2/nd2": 0.75
+      },
+      "Z_Silver": {
+        "n/n": 1
+      },
+      "Ch_Champagne": {
+        "n/n": 1
+      },
+      "G_Gray": {
+        "g/g": 1
+      },
+      "Rn_Roan": {
+        "rn/rn": 1
+      },
+      "W_DominantWhite": {
+        "w/w": 1
+      },
+      "TO_Tobiano": {
+        "to/to": 1
+      },
+      "O_FrameOvero": {
+        "n/n": 1
+      },
+      "SB1_Sabino1": {
+        "n/n": 1
+      },
+      "SW_SplashWhite": {
+        "n/n": 1
+      },
+      "LP_LeopardComplex": {
+        "lp/lp": 1
+      },
+      "PATN1_Pattern1": {
+        "patn1/patn1": 1
+      },
+      "EDXW": {
+        "n/n": 1
+      },
+      "MFSD12_Mushroom": {
+        "N/N": 1
+      },
+      "Prl_Pearl": {
+        "n/n": 1
+      },
+      "BR1_Brindle1": {
+        "n/n": 1
+      }
+    },
+    "markingBias": {
+      "face": {
+        "none": 0.55,
+        "star": 0.22,
+        "strip": 0.12,
+        "blaze": 0.04,
+        "snip": 0.07
+      },
+      "legsGeneralProbability": 0.2,
+      "legSpecificProbabilities": {
+        "coronet": 0.4,
+        "pastern": 0.3,
+        "sock": 0.18,
+        "stocking": 0.12
+      },
+      "maxLegsMarked": 4
+    },
+    "booleanModifiersPrevalence": {
+      "sooty": 0.18,
+      "flaxen": 0.04,
+      "pangare": 0.05,
+      "rabicano": 0
+    },
+    "appearanceTendencyMeans": {
+      "modelVersion": 1,
+      "bayBlackDistribution": {
+        "value": 552,
+        "status": "derived"
+      },
+      "sooty": {
+        "value": 408,
+        "status": "derived"
+      },
+      "pangare": {
+        "value": 336,
+        "status": "derived"
+      },
+      "flaxen": {
+        "value": 325,
+        "status": "derived"
+      }
+    },
+    "pigmentPriorScores": {
+      "pheomelaninDepth": {
+        "value": 700,
+        "status": "gameplayEstimate",
+        "source": "Toth et al. 2006, Journal of Animal Science 84(10) 2623-2628, doi 10.2527/jas.2005-704; Grilz-Seger et al. 2021, Slovenian Veterinary Research 58(2) 77-84, doi 10.26873/SVR-1091-2020. Gameplay estimate: dark bay and black only are selected; pooled second-hand mean, kept at or below Noriker."
+      },
+      "eumelaninDepth": {
+        "value": 700,
+        "status": "gameplayEstimate",
+        "source": "Toth et al. 2006, Journal of Animal Science 84(10) 2623-2628, doi 10.2527/jas.2005-704; Grilz-Seger et al. 2021, Slovenian Veterinary Research 58(2) 77-84, doi 10.26873/SVR-1091-2020. Gameplay estimate: same dark black/bay direction; kept at or below Noriker."
+      }
+    },
+    "shadeBias": {
+      "Black": {
+        "standard": 0.5,
+        "faded": 0.5
+      },
+      "Bay": {
+        "standard": 0.49,
+        "light": 0.09,
+        "blood": 0.12,
+        "copper": 0.09,
+        "dark": 0.16,
+        "honey": 0.05
+      },
+      "Seal Brown": {
+        "standard": 0.167,
+        "dark": 0.167,
+        "light": 0.167,
+        "black": 0.167,
+        "mahogany": 0.167,
+        "chocolate": 0.167
+      },
+      "Chestnut": {
+        "standard": 0.29,
+        "medium": 0.32,
+        "light": 0.11,
+        "golden": 0.07,
+        "dark": 0.21
+      }
+    },
+    "advancedMarkingsBias": {
+      "bloodyShoulderProbabilityMultiplier": 1,
+      "snowflakeProbabilityMultiplier": 0,
+      "frostProbabilityMultiplier": 0
+    },
+    "ratingProfiles": {
+      "conformation": {
+        "head": {
+          "mean": 74,
+          "stdDev": 7
+        },
+        "neck": {
+          "mean": 82,
+          "stdDev": 7
+        },
+        "shoulders": {
+          "mean": 80,
+          "stdDev": 7
+        },
+        "back": {
+          "mean": 80,
+          "stdDev": 7
+        },
+        "hindquarters": {
+          "mean": 82,
+          "stdDev": 6
+        },
+        "legs": {
+          "mean": 82,
+          "stdDev": 7
+        },
+        "hooves": {
+          "mean": 82,
+          "stdDev": 6
+        },
+        "topline": {
+          "mean": 70,
+          "stdDev": 8
+        }
+      },
+      "gaits": {
+        "walk": {
+          "mean": 78,
+          "stdDev": 7
+        },
+        "trot": {
+          "mean": 84,
+          "stdDev": 8
+        },
+        "canter": {
+          "mean": 72,
+          "stdDev": 8
+        },
+        "gallop": {
+          "mean": 66,
+          "stdDev": 8
+        },
+        "gaiting": null
+      },
+      "isGaitedBreed": false
+    },
+    "temperamentWeights": {
+      "Spirited": 6,
+      "Nervous": 3,
+      "Calm": 20,
+      "Bold": 10,
+      "Steady": 20,
+      "Willing": 13,
+      "Independent": 5,
+      "Reactive": 3,
+      "Stubborn": 5,
+      "Driven": 11,
+      "Lazy": 3,
+      "Aggressive": 1
+    }
+  },
+  "Orlov-Rostopchin": {
+    "allowedAlleles": {
+      "E_Extension": ["E/E", "E/e"],
+      "A_Agouti": ["a/a", "A/a", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
+      "Cr_Cream": ["n/n"],
+      "D_Dun": ["D/nd2", "nd2/nd2"],
+      "Z_Silver": ["n/n"],
+      "Ch_Champagne": ["n/n"],
+      "G_Gray": ["g/g"],
+      "Rn_Roan": ["Rn/rn", "rn/rn"],
+      "W_DominantWhite": ["w/w"],
+      "TO_Tobiano": ["to/to"],
+      "O_FrameOvero": ["n/n"],
+      "SB1_Sabino1": ["n/n"],
+      "SW_SplashWhite": ["n/n"],
+      "LP_LeopardComplex": ["lp/lp"],
+      "PATN1_Pattern1": ["patn1/patn1"],
+      "EDXW": ["n/n"],
+      "MFSD12_Mushroom": ["N/N"],
+      "Prl_Pearl": ["n/n"],
+      "BR1_Brindle1": ["n/n"]
+    },
+    "disallowedCombinations": {},
+    "alleleWeights": {
+      "E_Extension": {
+        "E/E": 0.95,
+        "E/e": 0.05
+      },
+      "A_Agouti": {
+        "a/a": 0.75,
+        "A/a": 0.198,
+        "At/a": 0.05,
+        "A+/a": 0.002
+      },
+      "Cr_Cream": {
+        "n/n": 1
+      },
+      "D_Dun": {
+        "D/nd2": 0.0135,
+        "nd2/nd2": 0.9865
+      },
+      "Z_Silver": {
+        "n/n": 1
+      },
+      "Ch_Champagne": {
+        "n/n": 1
+      },
+      "G_Gray": {
+        "g/g": 1
+      },
+      "Rn_Roan": {
+        "Rn/rn": 0.0135,
+        "rn/rn": 0.9865
+      },
+      "W_DominantWhite": {
+        "w/w": 1
+      },
+      "TO_Tobiano": {
+        "to/to": 1
+      },
+      "O_FrameOvero": {
+        "n/n": 1
+      },
+      "SB1_Sabino1": {
+        "n/n": 1
+      },
+      "SW_SplashWhite": {
+        "n/n": 1
+      },
+      "LP_LeopardComplex": {
+        "lp/lp": 1
+      },
+      "PATN1_Pattern1": {
+        "patn1/patn1": 1
+      },
+      "EDXW": {
+        "n/n": 1
+      },
+      "MFSD12_Mushroom": {
+        "N/N": 1
+      },
+      "Prl_Pearl": {
+        "n/n": 1
+      },
+      "BR1_Brindle1": {
+        "n/n": 1
+      }
+    },
+    "markingBias": {
+      "face": {
+        "none": 0.55,
+        "star": 0.2,
+        "strip": 0.12,
+        "blaze": 0.05,
+        "snip": 0.08
+      },
+      "legsGeneralProbability": 0.25,
+      "legSpecificProbabilities": {
+        "coronet": 0.4,
+        "pastern": 0.3,
+        "sock": 0.18,
+        "stocking": 0.12
+      },
+      "maxLegsMarked": 4
+    },
+    "booleanModifiersPrevalence": {
+      "sooty": 0.25,
+      "flaxen": 0.08,
+      "pangare": 0.15,
+      "rabicano": 0.05
+    },
+    "appearanceTendencyMeans": {
+      "modelVersion": 1,
+      "bayBlackDistribution": {
+        "value": 554,
+        "status": "derived"
+      },
+      "sooty": {
+        "value": 433,
+        "status": "derived"
+      },
+      "pangare": {
+        "value": 396,
+        "status": "derived"
+      },
+      "flaxen": {
+        "value": 359,
+        "status": "derived"
+      }
+    },
+    "shadeBias": {
+      "Bay": {
+        "standard": 0.49,
+        "light": 0.09,
+        "blood": 0.12,
+        "copper": 0.09,
+        "dark": 0.16,
+        "honey": 0.05
+      },
+      "Seal Brown": {
+        "standard": 0.167,
+        "dark": 0.167,
+        "light": 0.167,
+        "black": 0.167,
+        "mahogany": 0.167,
+        "chocolate": 0.167
+      },
+      "Black": {
+        "standard": 0.77,
+        "faded": 0.23
+      },
+      "Bay Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Seal Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Grulla": {
+        "light": 0.2,
+        "standard": 0.2,
+        "mouse": 0.2,
+        "slate": 0.2,
+        "dark": 0.2
+      },
+      "Grulla Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Blue Roan": {
+        "light": 0.4,
+        "standard": 0.4,
+        "dark": 0.2
+      },
+      "Bay Dun Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Bay Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Seal Brown Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Red Dun": {
+        "light": 0.4,
+        "standard": 0.3,
+        "dark": 0.3
+      },
+      "Red Dun Roan": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Chestnut": {
+        "standard": 0.29,
+        "medium": 0.32,
+        "light": 0.11,
+        "golden": 0.07,
+        "dark": 0.21
+      },
+      "Red Roan": {
+        "light": 0.45,
+        "standard": 0.35,
+        "dark": 0.2
+      }
+    },
+    "advancedMarkingsBias": {
+      "bloodyShoulderProbabilityMultiplier": 1,
+      "snowflakeProbabilityMultiplier": 0,
+      "frostProbabilityMultiplier": 0
+    },
+    "ratingProfiles": {
+      "conformation": {
+        "head": {
+          "mean": 84,
+          "stdDev": 7
+        },
+        "neck": {
+          "mean": 86,
+          "stdDev": 7
+        },
+        "shoulders": {
+          "mean": 84,
+          "stdDev": 7
+        },
+        "back": {
+          "mean": 79,
+          "stdDev": 7
+        },
+        "hindquarters": {
+          "mean": 83,
+          "stdDev": 6
+        },
+        "legs": {
+          "mean": 79,
+          "stdDev": 7
+        },
+        "hooves": {
+          "mean": 77,
+          "stdDev": 6
+        },
+        "topline": {
+          "mean": 83,
+          "stdDev": 7
+        }
+      },
+      "gaits": {
+        "walk": {
+          "mean": 80,
+          "stdDev": 7
+        },
+        "trot": {
+          "mean": 89,
+          "stdDev": 7
+        },
+        "canter": {
+          "mean": 86,
+          "stdDev": 7
+        },
+        "gallop": {
+          "mean": 77,
+          "stdDev": 8
+        },
+        "gaiting": null
+      },
+      "isGaitedBreed": false
+    },
+    "temperamentWeights": {
+      "Spirited": 15,
+      "Nervous": 5,
+      "Calm": 12,
+      "Bold": 12,
+      "Steady": 16,
+      "Willing": 18,
+      "Independent": 5,
+      "Reactive": 5,
+      "Stubborn": 3,
+      "Driven": 7,
+      "Lazy": 1,
+      "Aggressive": 1
+    }
+  },
+  "Skyros Pony": {
+    "allowedAlleles": {
+      "E_Extension": ["E/E", "e/e"],
+      "A_Agouti": ["A/a", "At/a", "A+/A+", "A+/A", "A+/a", "A+/At"],
+      "Cr_Cream": ["n/n"],
+      "D_Dun": ["D/nd2", "nd2/nd2"],
+      "Z_Silver": ["n/n"],
+      "Ch_Champagne": ["n/n"],
+      "G_Gray": ["g/g", "G/g"],
+      "Rn_Roan": ["rn/rn"],
+      "W_DominantWhite": ["w/w"],
+      "TO_Tobiano": ["to/to"],
+      "O_FrameOvero": ["n/n"],
+      "SB1_Sabino1": ["n/n"],
+      "SW_SplashWhite": ["n/n"],
+      "LP_LeopardComplex": ["lp/lp"],
+      "PATN1_Pattern1": ["patn1/patn1"],
+      "EDXW": ["n/n"],
+      "MFSD12_Mushroom": ["N/N"],
+      "Prl_Pearl": ["n/n"],
+      "BR1_Brindle1": ["n/n"]
+    },
+    "disallowedCombinations": {},
+    "alleleWeights": {
+      "E_Extension": {
+        "E/E": 0.8824,
+        "e/e": 0.1176
+      },
+      "A_Agouti": {
+        "A/a": 0.792,
+        "At/a": 0.2,
+        "A+/a": 0.008
+      },
+      "Cr_Cream": {
+        "n/n": 1
+      },
+      "D_Dun": {
+        "D/nd2": 0.0341,
+        "nd2/nd2": 0.9659
+      },
+      "Z_Silver": {
+        "n/n": 1
+      },
+      "Ch_Champagne": {
+        "n/n": 1
+      },
+      "G_Gray": {
+        "G/g": 0.12,
+        "g/g": 0.88
+      },
+      "Rn_Roan": {
+        "rn/rn": 1
+      },
+      "W_DominantWhite": {
+        "w/w": 1
+      },
+      "TO_Tobiano": {
+        "to/to": 1
+      },
+      "O_FrameOvero": {
+        "n/n": 1
+      },
+      "SB1_Sabino1": {
+        "n/n": 1
+      },
+      "SW_SplashWhite": {
+        "n/n": 1
+      },
+      "LP_LeopardComplex": {
+        "lp/lp": 1
+      },
+      "PATN1_Pattern1": {
+        "patn1/patn1": 1
+      },
+      "EDXW": {
+        "n/n": 1
+      },
+      "MFSD12_Mushroom": {
+        "N/N": 1
+      },
+      "Prl_Pearl": {
+        "n/n": 1
+      },
+      "BR1_Brindle1": {
+        "n/n": 1
+      }
+    },
+    "markingBias": {
+      "face": {
+        "none": 0.6,
+        "star": 0.2,
+        "strip": 0.07,
+        "blaze": 0.05,
+        "snip": 0.08
+      },
+      "legsGeneralProbability": 0.2,
+      "legSpecificProbabilities": {
+        "coronet": 0.4,
+        "pastern": 0.3,
+        "sock": 0.18,
+        "stocking": 0.12
+      },
+      "maxLegsMarked": 4
+    },
+    "booleanModifiersPrevalence": {
+      "sooty": 0.25,
+      "flaxen": 0.08,
+      "pangare": 0.2,
+      "rabicano": 0
+    },
+    "appearanceTendencyMeans": {
+      "modelVersion": 1,
+      "bayBlackDistribution": {
+        "value": 541,
+        "status": "derived"
+      },
+      "sooty": {
+        "value": 433,
+        "status": "derived"
+      },
+      "pangare": {
+        "value": 416,
+        "status": "derived"
+      },
+      "flaxen": {
+        "value": 359,
+        "status": "derived"
+      }
+    },
+    "shadeBias": {
+      "Bay": {
+        "standard": 0.49,
+        "light": 0.09,
+        "blood": 0.12,
+        "copper": 0.09,
+        "dark": 0.16,
+        "honey": 0.05
+      },
+      "Seal Brown": {
+        "standard": 0.167,
+        "dark": 0.167,
+        "light": 0.167,
+        "black": 0.167,
+        "mahogany": 0.167,
+        "chocolate": 0.167
+      },
+      "Chestnut": {
+        "standard": 0.29,
+        "medium": 0.32,
+        "light": 0.11,
+        "golden": 0.07,
+        "dark": 0.21
+      },
+      "Bay Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Red Dun": {
+        "light": 0.4,
+        "standard": 0.3,
+        "dark": 0.3
+      },
+      "Seal Dun": {
+        "light": 0.3,
+        "standard": 0.4,
+        "dark": 0.3
+      },
+      "Grulla": {
+        "light": 0.2,
+        "standard": 0.2,
+        "mouse": 0.2,
+        "slate": 0.2,
+        "dark": 0.2
+      },
+      "Black": {
+        "standard": 0.5,
+        "faded": 0.5
+      }
+    },
+    "advancedMarkingsBias": {
+      "bloodyShoulderProbabilityMultiplier": 1,
+      "snowflakeProbabilityMultiplier": 0,
+      "frostProbabilityMultiplier": 0
+    },
+    "ratingProfiles": {
+      "conformation": {
+        "head": {
+          "mean": 75,
+          "stdDev": 7
+        },
+        "neck": {
+          "mean": 72,
+          "stdDev": 7
+        },
+        "shoulders": {
+          "mean": 71,
+          "stdDev": 7
+        },
+        "back": {
+          "mean": 75,
+          "stdDev": 6
+        },
+        "hindquarters": {
+          "mean": 74,
+          "stdDev": 6
+        },
+        "legs": {
+          "mean": 79,
+          "stdDev": 6
+        },
+        "hooves": {
+          "mean": 83,
+          "stdDev": 5
+        },
+        "topline": {
+          "mean": 75,
+          "stdDev": 7
+        }
+      },
+      "gaits": {
+        "walk": {
+          "mean": 80,
+          "stdDev": 7
+        },
+        "trot": {
+          "mean": 73,
+          "stdDev": 8
+        },
+        "canter": {
+          "mean": 69,
+          "stdDev": 8
+        },
+        "gallop": {
+          "mean": 68,
+          "stdDev": 8
+        },
+        "gaiting": null
+      },
+      "isGaitedBreed": false
+    },
+    "temperamentWeights": {
+      "Spirited": 9,
+      "Nervous": 4,
+      "Calm": 14,
+      "Bold": 12,
+      "Steady": 22,
+      "Willing": 17,
+      "Independent": 13,
+      "Reactive": 3,
+      "Stubborn": 3,
+      "Driven": 1,
+      "Lazy": 1,
+      "Aggressive": 1
+    }
+  },
+  "Trakehner": {
+    "allowedAlleles": {
+      "E_Extension": ["e/e", "E/e", "E/E"],
+      "A_Agouti": [
+        "a/a",
+        "A/a",
+        "A/A",
+        "A/At",
+        "At/At",
+        "At/a",
+        "A+/A+",
+        "A+/a",
+        "A+/A",
+        "A+/At"
+      ],
+      "Cr_Cream": ["n/n"],
+      "D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"],
+      "Z_Silver": ["n/n"],
+      "Ch_Champagne": ["n/n"],
+      "G_Gray": ["g/g", "G/g"],
+      "Rn_Roan": ["rn/rn"],
+      "W_DominantWhite": ["w/w"],
+      "TO_Tobiano": ["to/to"],
+      "O_FrameOvero": ["n/n"],
+      "SB1_Sabino1": ["n/n"],
+      "SW_SplashWhite": ["n/n", "SW1/n"],
+      "LP_LeopardComplex": ["lp/lp"],
+      "PATN1_Pattern1": ["patn1/patn1"],
+      "EDXW": ["n/n"],
+      "MFSD12_Mushroom": ["N/N"],
+      "Prl_Pearl": ["n/n"],
+      "BR1_Brindle1": ["n/n"]
+    },
+    "disallowedCombinations": {},
+    "alleleWeights": {
+      "E_Extension": {
+        "e/e": 0.28,
+        "E/e": 0.45,
+        "E/E": 0.27
+      },
+      "A_Agouti": {
+        "a/a": 0.2,
+        "A/a": 0.3802,
+        "A/A": 0.2028,
+        "A/At": 0.1024,
+        "At/At": 0.0128,
+        "At/a": 0.096,
+        "A+/A": 0.002,
+        "A+/a": 0.0038
+      },
+      "Cr_Cream": {
+        "n/n": 1
+      },
+      "D_Dun": {
+        "nd1/nd1": 0.1,
+        "nd1/nd2": 0.15,
+        "nd2/nd2": 0.75
+      },
+      "Z_Silver": {
+        "n/n": 1
+      },
+      "Ch_Champagne": {
+        "n/n": 1
+      },
+      "G_Gray": {
+        "g/g": 0.9,
+        "G/g": 0.1
+      },
+      "Rn_Roan": {
+        "rn/rn": 1
+      },
+      "W_DominantWhite": {
+        "w/w": 1
+      },
+      "TO_Tobiano": {
+        "to/to": 1
+      },
+      "O_FrameOvero": {
+        "n/n": 1
+      },
+      "SB1_Sabino1": {
+        "n/n": 1
+      },
+      "SW_SplashWhite": {
+        "n/n": 0.995,
+        "SW1/n": 0.005
+      },
+      "LP_LeopardComplex": {
+        "lp/lp": 1
+      },
+      "PATN1_Pattern1": {
+        "patn1/patn1": 1
+      },
+      "EDXW": {
+        "n/n": 1
+      },
+      "MFSD12_Mushroom": {
+        "N/N": 1
+      },
+      "Prl_Pearl": {
+        "n/n": 1
+      },
+      "BR1_Brindle1": {
+        "n/n": 1
+      }
+    },
+    "markingBias": {
+      "face": {
+        "none": 0.35,
+        "star": 0.24,
+        "strip": 0.16,
+        "blaze": 0.13,
+        "snip": 0.12
+      },
+      "legsGeneralProbability": 0.35,
+      "legSpecificProbabilities": {
+        "coronet": 0.28,
+        "pastern": 0.27,
+        "sock": 0.25,
+        "stocking": 0.2
+      },
+      "maxLegsMarked": 4
+    },
+    "booleanModifiersPrevalence": {
+      "sooty": 0.12,
+      "flaxen": 0.06,
+      "pangare": 0.05,
+      "rabicano": 0.04
+    },
+    "appearanceTendencyMeans": {
+      "modelVersion": 1,
+      "bayBlackDistribution": {
+        "value": 539,
+        "status": "derived"
+      },
+      "sooty": {
+        "value": 383,
+        "status": "derived"
+      },
+      "pangare": {
+        "value": 336,
+        "status": "derived"
+      },
+      "flaxen": {
+        "value": 345,
+        "status": "derived"
+      }
+    },
+    "shadeBias": {
+      "Chestnut": {
+        "standard": 0.29,
+        "medium": 0.32,
+        "light": 0.11,
+        "golden": 0.07,
+        "dark": 0.21
+      },
+      "Bay": {
+        "standard": 0.49,
+        "light": 0.09,
+        "blood": 0.12,
+        "copper": 0.09,
+        "dark": 0.16,
+        "honey": 0.05
+      },
+      "Seal Brown": {
+        "standard": 0.167,
+        "dark": 0.167,
+        "light": 0.167,
+        "black": 0.167,
+        "mahogany": 0.167,
+        "chocolate": 0.167
+      },
+      "Black": {
+        "standard": 0.5,
+        "faded": 0.5
+      }
+    },
+    "advancedMarkingsBias": {
+      "bloodyShoulderProbabilityMultiplier": 1,
+      "snowflakeProbabilityMultiplier": 0,
+      "frostProbabilityMultiplier": 0
+    },
+    "ratingProfiles": {
+      "conformation": {
+        "head": {
+          "mean": 82,
+          "stdDev": 7
+        },
+        "neck": {
+          "mean": 86,
+          "stdDev": 7
+        },
+        "shoulders": {
+          "mean": 84,
+          "stdDev": 7
+        },
+        "back": {
+          "mean": 80,
+          "stdDev": 7
+        },
+        "hindquarters": {
+          "mean": 84,
+          "stdDev": 6
+        },
+        "legs": {
+          "mean": 84,
+          "stdDev": 7
+        },
+        "hooves": {
+          "mean": 82,
+          "stdDev": 6
+        },
+        "topline": {
+          "mean": 80,
+          "stdDev": 8
+        }
+      },
+      "gaits": {
+        "walk": {
+          "mean": 82,
+          "stdDev": 7
+        },
+        "trot": {
+          "mean": 86,
+          "stdDev": 8
+        },
+        "canter": {
+          "mean": 84,
+          "stdDev": 8
+        },
+        "gallop": {
+          "mean": 82,
+          "stdDev": 8
+        },
+        "gaiting": null
+      },
+      "isGaitedBreed": false
+    },
+    "temperamentWeights": {
+      "Spirited": 16,
+      "Nervous": 6,
+      "Calm": 10,
+      "Bold": 15,
+      "Steady": 12,
+      "Willing": 11,
+      "Independent": 5,
+      "Reactive": 6,
+      "Stubborn": 4,
+      "Driven": 13,
+      "Lazy": 1,
+      "Aggressive": 1
+    }
+  }
+}

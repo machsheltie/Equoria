@@ -450,3 +450,4 @@ describe('American Indian Horse coat colors (Equoria-eawdh)', () => {
     expect(stream.names.get(name)).toBeGreaterThan(0);
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.3).

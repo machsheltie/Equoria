@@ -55,3 +55,4 @@ describe('the white pattern genes of 20 breeds (Equoria-0nmvf)', () => {
     expect(most).toBe(2);
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.3).

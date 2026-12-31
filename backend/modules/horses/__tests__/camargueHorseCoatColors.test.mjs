@@ -465,3 +465,4 @@ describe('Camargue horse white markings default (Equoria-vrfd1)', () => {
     expect(profile.markingBias.maxLegsMarked).toBe(2);
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.3).

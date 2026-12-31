@@ -195,3 +195,4 @@ describe('Camarillo White Horse coat colors (Equoria-chrj3)', () => {
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.3).

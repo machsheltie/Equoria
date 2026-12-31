@@ -2,3 +2,4 @@
 import { describeWhitePatternBreeds } from './breedWhitePatternsSuite.mjs';
 
 describeWhitePatternBreeds('A');
+// Named for one wide run, never to land (Equoria-dklvd.3).

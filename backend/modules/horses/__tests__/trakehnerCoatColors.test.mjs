@@ -199,3 +199,4 @@ describe('Trakehner coat colors (Equoria-t2dff)', () => {
     within(streamPercent(blackNames), targets.black, 1.0);
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.3).

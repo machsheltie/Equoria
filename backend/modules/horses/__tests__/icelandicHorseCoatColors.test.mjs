@@ -731,3 +731,4 @@ describe('Icelandic horse coat colors (Equoria-p6wbk, Q-DESK-682 B)', () => {
     expect(absentSealModifierNames.length + rollingSealModifierNames.length).toBe(33);
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.3).

@@ -316,3 +316,4 @@ describe('every bay breed can be seal brown (owner ruling 2026-12-11, Q-DESK-672
     expect(alwaysChampagne.sort()).toEqual(['American Cream Draft']);
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.3).

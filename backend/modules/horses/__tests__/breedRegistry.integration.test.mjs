@@ -268,3 +268,4 @@ describe('the registry rule', () => {
     expect(() => isInBreedRegistry(withoutCoat)).toThrow('needs breedId, breed and colorGenotype');
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.3).
