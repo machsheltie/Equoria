@@ -2,7 +2,8 @@
  * Rider Hall of Fame job descriptor (Equoria-75ypl.1, owner rulings Q-DESK-1275 A, Q-DESK-1287 A).
  *
  * On the 1st of each month the rider of the month that ended joins the Hall. The job runs every
- * night so a missed 1st (a deploy, an outage) is made up the next; chooseRidersOfTheMonth decides
+ * night so a missed 1st (a deploy, an outage) is made up the next, and so a month that waits for
+ * a show still to be settled, or that failed, is taken up again. chooseRidersOfTheMonth decides
  * each month once, so the other nights write nothing.
  *
  * Schedule: 00:45 Eastern, a free minute early in the new game day. Advisory-locked so one replica

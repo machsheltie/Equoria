@@ -7,8 +7,10 @@
  * rider worked for on retiring is recorded as the one who gets the keepsake (Q-DESK-1276 A).
  *
  * A month is decided once, after it has ended, and its row closes it for good, also when it is
- * empty. Every ended month without a row is decided, so a missed night is made up by the next run.
- * The unique month decides between two runs at once.
+ * empty. It is decided only when no show that a rider retired in it rode is still to be settled,
+ * because a place paid later adds a show, maybe a win, maybe the fifth star. A month that waits,
+ * and one that fails, keeps no row, so a later run takes it up again; so is a missed night made
+ * up. Each month is decided on its own. The unique month decides between two runs at once.
  *
  * A rider's age and career weeks are never read here: they would give away the hidden retirement
  * age.
@@ -18,6 +20,7 @@ import { randomInt } from 'node:crypto';
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { gameMonthKey, gameMonthsLater } from '../../../utils/gameTime.mjs';
+import logger from '../../../utils/logger.mjs';
 
 /**
  * January 2027, the first month whose retirements are all recorded: `Rider.retiredAt` is written
@@ -41,6 +44,34 @@ async function undecidedMonths(firstMonth, now) {
   });
   const decidedKeys = new Set(decided.map(({ monthKey }) => monthKey));
   return months.filter(({ monthKey }) => !decidedKeys.has(monthKey));
+}
+
+/**
+ * Whether a show ridden by a rider who retired from `start` up to `end`, of any stars, is still
+ * to be settled. A show's saved ranking names the rider of each place (a held Parade's, of each
+ * entry) and is cleared once every place is paid.
+ *
+ * A quarantined show is not waited for: after three failed tries the game no longer settles it by
+ * itself (owner ruling 2026-10-23), and it may never be run. A cancelled show is never settled.
+ */
+async function awaitsSettlement({ start, end }) {
+  const riders = await prisma.rider.findMany({
+    where: { retired: true, retiredAt: { gte: start, lt: end } },
+    select: { id: true },
+  });
+  const ids = JSON.stringify({ ids: riders.map(({ id }) => id) });
+  const [{ waiting }] = await prisma.$queryRaw`
+    SELECT EXISTS (
+      SELECT 1 FROM "shows"
+      WHERE "stagedOrdering" IS NOT NULL
+        AND "status" NOT IN ('quarantined', 'cancelled')
+        AND (
+          jsonb_path_exists("stagedOrdering", '$[*].riderId ? (@ == $ids[*])', ${ids}::jsonb)
+          OR jsonb_path_exists(
+            "stagedOrdering", '$.entries[*].assignment.riderId ? (@ == $ids[*])', ${ids}::jsonb)
+        )
+    ) AS "waiting"`;
+  return waiting;
 }
 
 /** The rider who joins the Hall for the month from `start` up to `end`, or undefined for nobody. */
@@ -70,6 +101,7 @@ async function pickRider({ start, end }) {
  * game's lock order, and a player who no longer exists gets no keepsake.
  *
  * @returns {Promise<boolean>} false when another run had already decided the month
+ * @throws when the rider is in the Hall already, so the month cannot be written
  */
 function closeMonth(monthKey, rider) {
   return prisma.$transaction(async tx => {
@@ -84,28 +116,51 @@ function closeMonth(monthKey, rider) {
       data: [row],
       skipDuplicates: true,
     });
+    // A skipped row means another run's month, unless it was the rider that clashed.
+    if (count === 0 && (await tx.riderHallOfFameEntry.count({ where: { monthKey } })) === 0) {
+      throw new Error(`rider ${row.riderId} is already in the Hall of Fame`);
+    }
     return count === 1;
   });
 }
 
 /**
- * Decide every ended month that has no row yet.
+ * Decide every ended month that has no row yet and waits for no show.
  *
  * @param {{ now?: Date, firstMonth?: Date }} [options] - `firstMonth` is 00:00 Eastern on the 1st
  *   of the earliest month to decide (tests own their months that way)
  * @returns {Promise<{ chosen: number, empty: number }>} the months this run closed, with a rider
  *   and with nobody
+ * @throws {AggregateError} after every month has had its turn, when any of them failed
  */
 export async function chooseRidersOfTheMonth({
   now = new Date(),
   firstMonth = firstRecordedMonth,
 } = {}) {
   const closed = { chosen: 0, empty: 0 };
+  const failures = [];
   for (const month of await undecidedMonths(firstMonth, now)) {
-    const rider = await pickRider(month);
-    if (await closeMonth(month.monthKey, rider)) {
-      closed[rider ? 'chosen' : 'empty'] += 1;
+    try {
+      // Asked before the riders are read, so a show settled in between is counted.
+      if (await awaitsSettlement(month)) {
+        logger.info(`[riderHallOfFame] ${month.monthKey} waits for a show still to be settled`);
+        continue;
+      }
+      const rider = await pickRider(month);
+      if (await closeMonth(month.monthKey, rider)) {
+        closed[rider ? 'chosen' : 'empty'] += 1;
+      }
+    } catch (error) {
+      failures.push(new Error(`${month.monthKey}: ${error.message}`, { cause: error }));
     }
+  }
+  if (failures.length > 0) {
+    throw new AggregateError(
+      failures,
+      `${failures.length} months of the rider Hall of Fame could not be decided: ${failures
+        .map(failure => failure.message)
+        .join('; ')}`,
+    );
   }
   return closed;
 }
