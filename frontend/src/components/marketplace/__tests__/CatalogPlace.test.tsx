@@ -68,6 +68,17 @@ function goAway(opened: Opened) {
   opened.forgetScroll();
 }
 
+/** Back at the catalog, whose horses are still being read. */
+async function waitForHorses() {
+  const opened = await openWithPlace();
+  goAway(opened);
+  opened.client.removeQueries({ queryKey: ['marketplace'] });
+  const answer = holdPages();
+  press('Back');
+  await twoFrames();
+  return { opened, answer };
+}
+
 async function expectPlace() {
   await waitFor(() => expect(window.scrollY).toBe(120));
   expect(list().scrollTop).toBe(400);
@@ -125,6 +136,57 @@ describe('Back to the catalog', () => {
     await twoFrames();
     expect(opened.scrolledTo).not.toHaveBeenCalled();
     expect(window.scrollY).toBe(50);
+  });
+
+  it.each<[string, () => void]>([
+    ...['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].map(
+      (key): [string, () => void] => [
+        `the key "${key}"`,
+        () => fireEvent.keyDown(document.body, { key }),
+      ]
+    ),
+    [
+      'a wheel that goes down and a little sideways',
+      () => fireEvent.wheel(window, { deltaX: 5, deltaY: 60 }),
+    ],
+  ])('takes %s on the page for the player’s own scrolling', async (_, move) => {
+    const { opened, answer } = await waitForHorses();
+    move();
+    window.scrollTo(0, 50);
+    opened.scrolledTo.mockClear();
+    answer();
+    await screen.findByText('Page 2 Horse 3');
+    await twoFrames();
+    expect(opened.scrolledTo).not.toHaveBeenCalled();
+    expect(window.scrollY).toBe(50);
+  });
+
+  it.each<[string, () => void]>([
+    ['a sideways wheel', () => fireEvent.wheel(window, { deltaX: -60 })],
+    ['a sideways wheel that trembles', () => fireEvent.wheel(window, { deltaX: -60, deltaY: 1 })],
+    ['the key "a"', () => fireEvent.keyDown(document.body, { key: 'a' })],
+    ['the Tab key', () => fireEvent.keyDown(document.body, { key: 'Tab' })],
+    [
+      'the End key in a box',
+      () =>
+        fireEvent.keyDown(screen.getByRole('textbox', { name: 'Horse name or number' }), {
+          key: 'End',
+        }),
+    ],
+    [
+      'the Down key in a list',
+      () => fireEvent.keyDown(screen.getByRole('combobox', { name: 'Sex' }), { key: 'ArrowDown' }),
+    ],
+    [
+      'the space bar on a button',
+      () => fireEvent.keyDown(screen.getByRole('button', { name: 'More filters' }), { key: ' ' }),
+    ],
+  ])('puts them back after %s, which does not scroll the page', async (_, happens) => {
+    const { answer } = await waitForHorses();
+    happens();
+    answer();
+    await screen.findByText('Page 2 Horse 3');
+    await expectPlace();
   });
 
   it('puts them back once the horses are there, when they must be read again', async () => {

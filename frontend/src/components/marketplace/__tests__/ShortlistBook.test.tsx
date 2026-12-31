@@ -1,5 +1,5 @@
 /** The opened shortlist: its button, its address and its pages (Equoria-aqxv4.7). */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -61,6 +61,38 @@ describe('the shortlist', () => {
     await user.keyboard('{Enter}');
     expect(await screen.findByText('Elegant Beauty')).toBeInTheDocument();
     expect(shortlistButton()).toHaveFocus();
+  });
+
+  /** Enter held down as a browser gives it: each repeat goes to what has the keyboard then. */
+  function holdEnter(repeats: number) {
+    for (let at = 0; at <= repeats; at += 1) {
+      const button = document.activeElement!;
+      if (fireEvent.keyDown(button, { key: 'Enter', repeat: at > 0 })) fireEvent.click(button);
+    }
+  }
+
+  it.each([1, 2, 3])('stays closed when Enter is held on Close for %i repeats', async (repeats) => {
+    openCatalogPage('?shortlist=1');
+    await screen.findByText('Starred 1');
+    screen.getByRole('button', { name: 'Close shortlist' }).focus();
+    holdEnter(repeats);
+    expect(await screen.findByText('Elegant Beauty')).toBeInTheDocument();
+    expect(address()).toBe('');
+    expect(shortlistButton()).toHaveFocus();
+    // A new press opens it.
+    holdEnter(0);
+    expect(await screen.findByText('Starred 1')).toBeInTheDocument();
+  });
+
+  it('does not move the page to the shortlist button when it is closed', async () => {
+    const user = userEvent.setup();
+    openCatalogPage('?shortlist=1');
+    await screen.findByText('Starred 1');
+    const focus = vi.spyOn(shortlistButton(), 'focus');
+    await user.click(screen.getByRole('button', { name: 'Close shortlist' }));
+    expect(await screen.findByText('Elegant Beauty')).toBeInTheDocument();
+    expect(shortlistButton()).toHaveFocus();
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
   });
 
   it('leaves the keyboard at the results’ count where there is no shortlist button', async () => {

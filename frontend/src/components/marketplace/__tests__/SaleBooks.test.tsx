@@ -238,6 +238,44 @@ describe('Edit listing', () => {
     expect(screen.queryByText(/Not every change/)).not.toBeInTheDocument();
   });
 
+  it('looks busy when Edit listing is opened again before the answer, for that horse only', async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const sent = answerListings(
+      [listing(), listing({ id: 100007, name: 'Wild Haze' })],
+      async () => {
+        await held;
+        return { status: 500 };
+      }
+    );
+    const { user, edit, write, save } = await openEdit();
+    await write('Sale price EQ', '2000');
+    await user.click(save);
+    await user.click(edit.getByRole('button', { name: 'Close' }));
+    await editGone();
+
+    const button = (name: string) => screen.getByRole('button', { name });
+    await user.click(button('Edit Wild Haze'));
+    expect(button('Save changes')).not.toHaveAttribute('aria-busy');
+    expect(button('Take off sale')).not.toHaveAttribute('aria-disabled');
+    await user.click(button('Close'));
+    await editGone();
+
+    await user.click(button('Edit Champagne Waltz'));
+    expect(button('Save changes')).toHaveAttribute('aria-busy', 'true');
+    for (const name of ['Save changes', 'Take off sale', 'End stud listing']) {
+      expect(button(name)).toHaveAttribute('aria-disabled', 'true');
+    }
+    await user.click(button('Take off sale'));
+    expect(sent).toHaveLength(1);
+
+    release();
+    await waitFor(() => expect(button('Save changes')).not.toHaveAttribute('aria-busy'));
+    expect(button('Take off sale')).not.toHaveAttribute('aria-disabled');
+  });
+
   it('says nothing in My listings when the changes were made after Edit listing was shut', async () => {
     let release = () => {};
     const held = new Promise<void>((resolve) => {
