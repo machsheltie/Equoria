@@ -198,12 +198,12 @@ describe('New Forest pony coat colors (Equoria-1oclg)', () => {
   });
 
   it('rolls each palomino shade at the Connemara weights over the 0.8144 family', () => {
-    nearTarget(['Classic Palomino'], 0.8144 * 0.35, 0.04);
-    nearTarget(['Golden Palomino'], 0.8144 * 0.25, 0.04);
-    nearTarget(['Light Palomino'], 0.8144 * 0.15, 0.04);
-    nearTarget(['Dark Palomino'], 0.8144 * 0.12, 0.04);
-    nearTarget(['Chocolate Palomino'], 0.8144 * 0.08, 0.04);
-    nearTarget(['Isabella Palomino'], 0.8144 * 0.05, 0.04);
+    nearTarget(['Classic Palomino'], 0.8144 * 0.35, 0.035);
+    nearTarget(['Golden Palomino'], 0.8144 * 0.25, 0.035);
+    nearTarget(['Light Palomino'], 0.8144 * 0.15, 0.035);
+    nearTarget(['Dark Palomino'], 0.8144 * 0.12, 0.035);
+    nearTarget(['Chocolate Palomino'], 0.8144 * 0.08, 0.035);
+    nearTarget(['Isabella Palomino'], 0.8144 * 0.05, 0.035);
   });
 
   it('rolls the black shades: Nonfading matches the bead, Fading takes the Smoky Black cost', () => {
@@ -217,7 +217,8 @@ describe('New Forest pony coat colors (Equoria-1oclg)', () => {
     const shift = names => share(names) * 0.05;
     expect(0.25).toBeLessThan(shift([...blackNames]) * 1); // black: about 0.33
     expect(0.04).toBeLessThan(shift(buckskinNames));
-    expect(0.04).toBeLessThan(shift(palominoNames));
+    // 0.04 before two Creams took a part of the palominos; the six checks above are tighter by as much.
+    expect(0.035).toBeLessThan(shift(palominoNames));
     expect(0.1).toBeLessThan(shift(bayNames));
     expect(0.2).toBeLessThan(shift(chestnutNames));
   });

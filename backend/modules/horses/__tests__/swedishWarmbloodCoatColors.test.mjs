@@ -239,8 +239,8 @@ const silverPopulation = {
   hiddenPalomino: 0.00812,
 };
 // Inside the forced seal brown base: one cream (0.029) makes Seal Buckskin, two (0.001) Seal Perlino, the other 0.97 share the six shades.
-const sealBuckskinInSeal = 0.029;
-const sealPerlinoInSeal = 0.001;
+const creamInSeal = { 'Seal Buckskin': 0.029, 'Seal Perlino': 0.001 };
+const plainInSeal = 0.97;
 const sealBuckskinSplit = { 'Seal Buckskin': 1 };
 // Inside the forced buckskin population: seal brown share of the non-black agouti weights (At/At 0.0128, At/a 0.096 of 0.796).
 const sealInBuckskin = 0.1088 / 0.796;
@@ -409,38 +409,14 @@ function runStreams(source, seed) {
     tally(seal, phenotype.colorName);
   }
   const sealScale = (familyPercent.SealBrown + familyPercent.SealBuckskin + familyPercent.SealPerlino) / 100;
-  checks.push(
-    check(
-      'seal stream Seal Perlino (two creams)',
-      seal.get('Seal Perlino') ?? 0,
-      sealRolls,
-      sealPerlinoInSeal,
-      sealScale,
-      shadeCap,
-    ),
-  );
-  for (const [name, split] of Object.entries(sealBuckskinSplit)) {
+  for (const [name, share] of Object.entries(creamInSeal)) {
     checks.push(
-      check(
-        `seal stream ${name} (named modifier)`,
-        seal.get(name) ?? 0,
-        sealRolls,
-        sealBuckskinInSeal * split,
-        sealScale,
-        shadeCap,
-      ),
+      check(`seal stream ${name} (named modifier)`, seal.get(name) ?? 0, sealRolls, share, sealScale, shadeCap),
     );
   }
   for (const name of sealBrownNames) {
     checks.push(
-      check(
-        `seal stream ${name}`,
-        seal.get(name) ?? 0,
-        sealRolls,
-        (1 - sealBuckskinInSeal - sealPerlinoInSeal) * sealShadeShare,
-        sealScale,
-        shadeCap,
-      ),
+      check(`seal stream ${name}`, seal.get(name) ?? 0, sealRolls, plainInSeal * sealShadeShare, sealScale, shadeCap),
     );
   }
 
