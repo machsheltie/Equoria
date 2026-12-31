@@ -227,3 +227,4 @@ describe('breed color batch 6: new horses and foals', () => {
     expect(counts.get('isRabicano') ?? 0).toBe(0);
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.2).

@@ -122,3 +122,4 @@ describe.each(rules)('%s foals', (breedName, rule) => {
     expect(wrong).toEqual([]);
   }, 120000);
 });
+// Named for one wide run, never to land (Equoria-dklvd.2).

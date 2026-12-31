@@ -255,3 +255,4 @@ describe('a new starting horse', () => {
     expect(seen).toEqual(new Set(['n/n', 'SW1/SW3']));
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.2).

@@ -591,3 +591,4 @@ describe('§18.4 data-only registry extension invariant', () => {
     expect(validateAppearanceGenome(newCallGenome).valid).toBe(false);
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.2).

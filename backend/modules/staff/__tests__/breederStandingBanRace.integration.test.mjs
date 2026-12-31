@@ -118,3 +118,4 @@ describe('a ban that has not committed when the run reaches the breeder (Q-DESK-
     expect(await run()).toEqual({ named: 1 });
   }, 60_000);
 });
+// Named for one wide run, never to land (Equoria-dklvd.2).

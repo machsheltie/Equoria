@@ -102,3 +102,4 @@ describe('the one rule for a breed name in another spelling', () => {
     expect(new Set(files.map(foldBreedName)).size).toBe(files.length);
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.2).

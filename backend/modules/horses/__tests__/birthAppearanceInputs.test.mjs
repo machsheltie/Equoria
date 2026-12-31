@@ -162,3 +162,4 @@ describe('a founder without a usable pigment block', () => {
     expect(seen).toEqual(new Set([null, 'tendencyRecordUnusable', 'pigmentUnknown']));
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.2).

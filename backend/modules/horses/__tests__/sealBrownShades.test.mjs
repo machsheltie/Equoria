@@ -374,3 +374,4 @@ describe('players see the new shades by name, with a portrait', () => {
     expect(coatImageUrl('American Saddlebred', phenotype)).toBe(`${folder}/standardsealbrown.webp`);
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.2).

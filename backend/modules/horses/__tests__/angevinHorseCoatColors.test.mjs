@@ -144,3 +144,4 @@ describe('Angevin horse coat colors (Equoria-bbobt)', () => {
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Seal Brown']);
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.2).

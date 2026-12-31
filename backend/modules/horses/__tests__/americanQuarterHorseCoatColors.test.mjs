@@ -460,3 +460,4 @@ describe('American Quarter Horse coat colors (Equoria-0r2eu)', () => {
     expect(stream.names.get(name)).toBeGreaterThan(0);
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.2).

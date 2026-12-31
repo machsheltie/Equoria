@@ -103,3 +103,4 @@ describe('Sealskin is gone (Equoria-jrqpy)', () => {
     expect(namesWith('Cr/n')).toEqual(['Seal Buckskin']);
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.2).

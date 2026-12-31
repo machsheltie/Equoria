@@ -337,3 +337,4 @@ it('a Camarillo with W4 can be registered, one without cannot', () => {
   }
   expect([...statuses].sort()).toEqual(['eligible', 'ineligible']);
 });
+// Named for one wide run, never to land (Equoria-dklvd.2).
