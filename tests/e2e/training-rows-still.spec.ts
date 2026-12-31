@@ -469,7 +469,7 @@ for (const screen of tourScreens) {
         // A row as wide as the glass is ringed inside itself, at the pulse's widest (6 px) too:
         // the ring touches neither the search box above nor the horse below, and has its sides.
         const ring = (await ringed(page).boundingBox())!;
-        const row = (await page.locator('[data-onboarding-target]').first().boundingBox())!;
+        const row = (await page.locator('.tg-line[data-onboarding-target]').boundingBox())!;
         expect(ring.x - 6).toBeGreaterThanOrEqual(row.x);
         expect(ring.y - 6).toBeGreaterThanOrEqual(row.y);
         expect(ring.x + ring.width + 6).toBeLessThanOrEqual(row.x + row.width);
