@@ -41,6 +41,9 @@ const membership = (id: number, name: string) => ({
 });
 const memberships = [membership(10, 'Dressage Enthusiasts'), membership(11, 'Night Riders')];
 
+const openNow = (_: string, node: Element | null) =>
+  node?.tagName === 'P' && node.textContent === 'Spring Pageant is open.';
+
 const opened = () =>
   HttpResponse.json({ success: true, data: { show: { id: 7 } } }, { status: 201 });
 const refused = () =>
@@ -177,6 +180,70 @@ describe('a club opens one Parade at a time (Equoria-4ixyu.6)', () => {
     await waitFor(() => expect(submit()).toBeEnabled());
     await pressAtOnce(submit());
     await waitFor(() => expect(posts()).toBe(3));
+  });
+
+  it.each([
+    ['while the reopened form waits', false],
+    ['while no form is open', true],
+  ])('a Parade paid for %s is named, and only another is offered', async (_when, closed) => {
+    const { posts, bodies, answer } = hold(opened, opened);
+    const qc = newClient();
+    await sendHeld(qc, posts);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    });
+    if (!closed) {
+      await toggle(10);
+      fillForm();
+    }
+    answer();
+    await idle(qc);
+
+    // The other club's form knows nothing of it.
+    if (closed) {
+      await toggle(11);
+      fillForm();
+      expect(submit()).toBeEnabled();
+      expect(screen.queryByText(openNow)).not.toBeInTheDocument();
+      await toggle(10);
+      fillForm();
+    }
+    expect(await screen.findByText(openNow)).toBeInTheDocument();
+    expect(submit()).toBeDisabled();
+    await pressAtOnce(submit());
+    await settle();
+    expect(posts()).toBe(1);
+
+    fillForm('Autumn Pageant');
+    expect(submit()).toBeEnabled();
+    await pressAtOnce(submit());
+    await waitFor(() => expect(posts()).toBe(2));
+    expect(bodies[1]).toMatchObject({ clubId: 10, name: 'Autumn Pageant' });
+    await formGone();
+
+    // Both have been seen: the next form starts afresh.
+    await toggle(10);
+    expect(screen.queryByText(/is open\.$/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['refused', refused],
+    ['lost', () => HttpResponse.error()],
+  ])('a Parade %s while no form was open is offered again as unpaid', async (_how, first) => {
+    const { posts, answer } = hold(first, opened);
+    const qc = newClient();
+    await sendHeld(qc, posts);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    });
+    answer();
+    await idle(qc);
+
+    await toggle(10);
+    fillForm();
+    expect(screen.queryByText(openNow)).not.toBeInTheDocument();
+    await pressAtOnce(submit());
+    await waitFor(() => expect(posts()).toBe(2));
   });
 
   it('an answer before the returned form listens leaves nothing opening', async () => {

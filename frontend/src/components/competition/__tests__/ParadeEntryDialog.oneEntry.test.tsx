@@ -46,6 +46,15 @@ const starlight = {
   glitterSprayOnRunNight: false,
 };
 
+/** The same horse once the server counts it in. */
+const onTheList = {
+  ...starlight,
+  alreadyEntered: true,
+  eligible: false,
+  code: 'alreadyEntered',
+  reason: 'Horse is already entered in this show',
+};
+
 const entered = () =>
   HttpResponse.json({
     success: true,
@@ -60,6 +69,8 @@ const refused = () =>
 function hold(first: () => Response, later: () => Response) {
   const held = holdFirstPost('*/api/v1/competition/enter', first, later);
   let reads = Promise.resolve();
+  let horse: typeof starlight | typeof onTheList = starlight;
+  let readsFail = false;
   /** Holds every read of the window's horses made from now on, until the returned call. */
   const holdReads = () => {
     let release: () => void = () => {};
@@ -70,10 +81,13 @@ function hold(first: () => Response, later: () => Response) {
   };
   server.use(
     http.get('*/api/v1/competition/show/:showId/entry-options', async ({ params }) => {
+      // Judged when the read is asked for, however late its answer comes.
+      const horses = [Number(params.showId) === 31 ? horse : starlight];
       await reads;
+      if (readsFail) return HttpResponse.json({}, { status: 500 });
       return HttpResponse.json({
         success: true,
-        data: { show: parade(Number(params.showId)), horses: [starlight] },
+        data: { show: parade(Number(params.showId)), horses },
       });
     }),
     http.get('*/api/v1/inventory', () =>
@@ -81,7 +95,12 @@ function hold(first: () => Response, later: () => Response) {
     ),
     held.handler
   );
-  return { ...held, holdReads };
+  /** From now on the server counts the horse in; its reads may fail. */
+  const countIn = ({ fail = false } = {}) => {
+    horse = onTheList;
+    readsFail = fail;
+  };
+  return { ...held, holdReads, countIn };
 }
 
 const newClient = () =>
@@ -205,8 +224,75 @@ describe('ParadeEntryDialog sends one entry at a time per Parade (Equoria-4ixyu.
       await idle(qc);
     });
     // Asked at once: any later redraw counts again and would hide the fault.
-    expect(screen.getByTestId('parade-enter')).toBeEnabled();
+    expect(screen.getByTestId('parade-enter')).not.toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('button', { name: 'Not now' })).toBeEnabled();
+    // The horse just entered is not offered again before the server has judged it anew.
+    expect(screen.getByTestId('parade-enter')).toBeDisabled();
+    expect(screen.getByTestId('parade-horse-7')).toHaveTextContent('Already entered');
     release();
     await waitFor(() => expect(qc.isFetching()).toBe(0));
+    await waitFor(() => expect(screen.getByTestId('parade-enter')).toBeEnabled());
+  });
+
+  it.each([
+    ['answers', false],
+    ['fails', true],
+  ])('a reopened window keeps Enter off until its new read %s', async (_how, fail) => {
+    const { posts, answer, holdReads, countIn } = hold(entered, refused);
+    const qc = newClient();
+    const view = await sendHeld(qc, posts);
+    view.unmount();
+
+    // The reopened window's own read was judged before the entry, and is slow to answer.
+    const releaseOld = holdReads();
+    const again = render(tree(qc));
+    await enterButton();
+    await waitFor(() => expect(qc.isFetching()).toBeGreaterThan(0));
+    await settle();
+    countIn({ fail });
+    const releaseNew = holdReads();
+    answer();
+    await idle(qc);
+
+    const notOffered = async () => {
+      await waitFor(() =>
+        expect(screen.getByTestId('parade-horse-7')).toHaveTextContent('Already entered')
+      );
+      expect(screen.getByTestId('parade-enter')).toBeDisabled();
+    };
+    await notOffered();
+    releaseOld();
+    await settle();
+    await notOffered();
+    await pressAtOnce(screen.getByTestId('parade-enter'));
+    releaseNew();
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    await notOffered();
+    expect(posts()).toBe(1);
+    again.unmount();
+
+    // Another Parade still takes the same horse.
+    if (fail) return;
+    render(tree(qc, 32));
+    const other = await enterButton();
+    await waitFor(() => expect(other).toBeEnabled());
+  });
+
+  it('an entry made while no window was open is not offered again before a new read', async () => {
+    const { posts, answer, holdReads, countIn } = hold(entered, refused);
+    const qc = newClient();
+    const view = await sendHeld(qc, posts);
+    view.unmount();
+    countIn();
+    answer();
+    await idle(qc);
+
+    const release = holdReads();
+    render(tree(qc));
+    expect(await enterButton()).toBeDisabled();
+    expect(screen.getByTestId('parade-horse-7')).toHaveTextContent('Already entered');
+    release();
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    expect(await enterButton()).toBeDisabled();
   });
 });
