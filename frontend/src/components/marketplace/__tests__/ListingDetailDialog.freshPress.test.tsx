@@ -3,162 +3,36 @@
  * color (Equoria-s942n), and a horse refused at a higher price can be bought again once a lower
  * one is read (Equoria-gt5pt). One press pays, with no confirm page.
  *
- * The real search with its window, real hooks and api client; MSW answers at the HTTP boundary
- * as buyHorseController.mjs does.
+ * The real search with its window, real hooks and api client (listingWindowHarness).
  */
 
-import {
-  act,
-  createEvent,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { delay, http, HttpResponse } from 'msw';
-import { MemoryRouter } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { http } from 'msw';
+import { describe, expect, it, vi } from 'vitest';
 import { server } from '@/test/msw/server';
-import { drawFrames, holdFrames, painted } from '@/test/paint';
-import { HorseSearch } from '../HorseSearch';
+import { holdFrames, painted } from '@/test/paint';
 import { ListingDetailDialog } from '../ListingDetailDialog';
-
-const nimbus = {
-  id: 21,
-  name: 'Nimbus',
-  breed: 'Arabian',
-  age: 5,
-  sex: 'Mare',
-  color: 'Golden Bay',
-  owner: { username: 'Someone' },
-  imageUrl: '/golden.webp',
-  stats: {},
-  revealedTraits: { positive: [], negative: [] },
-  sale: { price: 1_000 },
-  stud: null,
-};
-
-/** The horse as the server has it, and what the page has sent. */
-let stable: typeof nimbus;
-let isSold: boolean;
-let sent: { price: number; color: string }[];
-/** Set to keep an answer back until it is let go. */
-let holds: Partial<Record<'buy' | 'search', Promise<void>>>;
-let client: QueryClient;
-let stopFrames: () => void;
-
-const sell = (price: number) => {
-  stable = { ...stable, sale: { price } };
-};
-
-function hold(what: 'buy' | 'search') {
-  let letGo!: () => void;
-  holds[what] = new Promise<void>((resolve) => {
-    letGo = resolve;
-  });
-  return () => {
-    delete holds[what];
-    letGo();
-  };
-}
-
-const refuse = (code: string, more: object = {}) =>
-  HttpResponse.json({ success: false, message: 'server words', code, ...more }, { status: 409 });
-
-const found = (horses: (Omit<typeof nimbus, 'sale'> & { sale: { price: number } | null })[]) =>
-  HttpResponse.json({
-    success: true,
-    data: { horses, pagination: { page: 1, limit: 20, totalPages: 1, total: horses.length } },
-  });
-
-beforeEach(() => {
-  stopFrames = drawFrames();
-  stable = { ...nimbus };
-  isSold = false;
-  sent = [];
-  holds = {};
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  server.use(
-    http.get('*/api/v1/marketplace/search', async ({ request }) => {
-      await holds.search;
-      const wanted = new URL(request.url).searchParams.get('color');
-      return found(!isSold && (!wanted || wanted === stable.color) ? [stable] : []);
-    }),
-    http.post('*/api/v1/marketplace/buy/:id', async ({ request }) => {
-      const shown = (await request.json()) as { price: number; color: string };
-      sent.push(shown);
-      await holds.buy;
-      if (isSold) return refuse('notForSale');
-      const { price } = stable.sale;
-      if (shown.price !== price) return refuse('priceChanged', { data: { currentPrice: price } });
-      if (shown.color !== stable.color) return refuse('colorChanged');
-      const data = { horseName: stable.name, salePrice: price, newBalance: 0 };
-      return HttpResponse.json({ success: true, data });
-    })
-  );
-});
-
-afterEach(() => {
-  client.clear();
-  vi.useRealTimers();
-  stopFrames();
-});
-
-const purchased = vi.fn();
-const buyNow = () => screen.getByRole('button', { name: /buy now/i });
-/** Long enough for a press that is going to send to have sent, and for reads to be answered. */
-const settle = () => act(() => delay(60));
-
-async function openNimbus(link = '/marketplace') {
-  purchased.mockReset();
-  render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[link]}>
-        <HorseSearch userBalance={5_000} onPurchased={purchased} />
-      </MemoryRouter>
-    </QueryClientProvider>
-  );
-  await userEvent.click(await screen.findByRole('button', { name: 'Buy Nimbus' }));
-  await waitFor(() => expect(buyNow()).toHaveTextContent('1,000'));
-  await painted();
-}
-
-/** The horse is another color now, and has the picture of it. */
-const recolor = () => {
-  stable = { ...stable, color: 'Copper Bay', imageUrl: '/copper.webp' };
-};
-const showsCopper = async () => {
-  await waitFor(() => {
-    const picture = within(screen.getByRole('dialog')).getByRole('img', { name: 'Nimbus' });
-    expect(picture).toHaveAttribute('src', expect.stringContaining('copper'));
-  });
-  await painted();
-};
-
-const hasPrice = (price: string) =>
-  waitFor(() => {
-    expect(buyNow()).toHaveTextContent(price);
-    expect(buyNow()).toBeEnabled();
-  });
-const showsPrice = async (price: string) => {
-  await hasPrice(price);
-  await painted();
-};
-
-/** A press of its own: down, up and one click. */
-async function press() {
-  await userEvent.click(buyNow());
-  await settle();
-}
-
-async function readAgain(price: number) {
-  sell(price);
-  await act(() => client.invalidateQueries({ queryKey: ['marketplace', 'search'] }));
-  await settle();
-}
+import {
+  buyNow,
+  client,
+  found,
+  hasPrice,
+  hold,
+  nimbus,
+  openNimbus,
+  press,
+  purchased,
+  readAgain,
+  recolor,
+  refuse,
+  sell,
+  sent,
+  settle,
+  showsCopper,
+  showsPrice,
+  stable,
+} from './listingWindowHarness';
 
 /** Each way to press: how it begins, and how it ends in a click. */
 const ways = [
@@ -360,101 +234,6 @@ describe('Buy in the Marketplace window, when a read changes it under a press', 
   });
 });
 
-describe('Buy in the Marketplace window, for a horse that was sold to another player', () => {
-  it('stays off once that is known, and keeps the words that say why', async () => {
-    await openNimbus();
-    isSold = true;
-    await press();
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Buy Nimbus' })).toBeNull());
-    expect(screen.getByRole('alert')).toHaveTextContent(/no longer for sale/i);
-    expect(buyNow()).toBeDisabled();
-
-    await press();
-    expect(sent).toHaveLength(1);
-  });
-
-  it('comes back when a later read has the horse for sale again', async () => {
-    await openNimbus();
-    isSold = true;
-    await press();
-    expect(buyNow()).toBeDisabled();
-    isSold = false;
-    await readAgain(1_000);
-    await showsPrice('1,000');
-    await press();
-    expect(sent).toHaveLength(2);
-    expect(purchased).toHaveBeenCalledWith('Nimbus');
-  });
-
-  /**
-   * All horses, where a horse off sale keeps its row. Refused at 1,500, and again at 3,000 for a
-   * press made before the read after the first refusal was answered: that one has it off sale.
-   */
-  async function refusedAfterAnOffSaleRead() {
-    await openNimbus('/marketplace?forSale=0&atStud=0');
-    sell(1_500);
-    const answers: (() => void)[] = [];
-    server.use(
-      http.get(
-        '*/api/v1/marketplace/search',
-        async () => {
-          await new Promise<void>((resolve) => answers.push(resolve));
-          return found([{ ...stable, sale: null }]);
-        },
-        { once: true }
-      ),
-      // At its new price the horse is on another page of the search.
-      http.get('*/api/v1/marketplace/search', () => found([]))
-    );
-    await press();
-    await showsPrice('1,500');
-    await waitFor(() => expect(answers).toHaveLength(1));
-
-    sell(3_000);
-    const answer = hold('buy');
-    await press();
-    expect(sent).toHaveLength(2);
-    const inTheList = () => screen.queryByRole('button', { name: 'Buy Nimbus', hidden: true });
-    expect(inTheList()).not.toBeNull();
-    answers[0]();
-    await waitFor(() => expect(inTheList()).toBeNull());
-    answer();
-    await settle();
-    await showsPrice('3,000');
-  }
-
-  it('comes back when a refusal newer than that read gives its price', async () => {
-    await refusedAfterAnOffSaleRead();
-    await press();
-    expect(sent.map(({ price }) => price)).toEqual([1_000, 1_500, 3_000]);
-    expect(purchased).toHaveBeenCalledWith('Nimbus');
-  });
-
-  it('stays off when a second refusal, not a read, says so after one that gave a price', async () => {
-    await openNimbus();
-    sell(2_000);
-    const answer = hold('search');
-    await press();
-    await showsPrice('2,000');
-    isSold = true;
-    await press();
-    expect(sent).toHaveLength(2);
-    expect(buyNow()).toBeDisabled();
-    answer();
-    await settle();
-    expect(buyNow()).toBeDisabled();
-  });
-
-  it('goes again when a read newer than that refusal has the horse off sale', async () => {
-    await refusedAfterAnOffSaleRead();
-    server.use(http.get('*/api/v1/marketplace/search', () => found([{ ...stable, sale: null }])));
-    await act(() => client.invalidateQueries({ queryKey: ['marketplace', 'search'] }));
-    await waitFor(() => expect(buyNow()).toBeDisabled());
-    await press();
-    expect(sent).toHaveLength(2);
-  });
-});
-
 describe('The price in the Marketplace window after a refusal at a higher one', () => {
   it('is a lower one read since, so the horse can be bought again', async () => {
     await openNimbus();
@@ -481,7 +260,7 @@ describe('The price in the Marketplace window after a refusal at a higher one', 
         return found([asked]);
       })
     );
-    stable = { ...stable, color: 'Copper Bay' };
+    recolor();
     await press();
     // The page of the search, and the horse alone for its color.
     await waitFor(() => expect(answers).toHaveLength(2));
@@ -559,20 +338,22 @@ describe('The price in the Marketplace window after a refusal at a higher one', 
     await showsPrice('2,000');
   });
 
+  /** The window alone, given the horse at this price. */
+  const stats = { speed: 1, stamina: 1, agility: 1, precision: 1, strength: 1, intelligence: 1 };
+  const windowAt = (salePrice: number) => (
+    <QueryClientProvider client={client}>
+      <ListingDetailDialog
+        listing={{ ...nimbus, salePrice, seller: 'Someone', stats }}
+        userBalance={5_000}
+        onClose={() => {}}
+        onPurchased={purchased}
+      />
+    </QueryClientProvider>
+  );
+
   // The read is answered before the refusal, and the window is given it only afterwards.
   it('is that of a refusal, also when the read before it is drawn after it', async () => {
     sell(2_000);
-    const stats = { speed: 1, stamina: 1, agility: 1, precision: 1, strength: 1, intelligence: 1 };
-    const windowAt = (salePrice: number) => (
-      <QueryClientProvider client={client}>
-        <ListingDetailDialog
-          listing={{ ...nimbus, salePrice, seller: 'Someone', stats }}
-          userBalance={5_000}
-          onClose={() => {}}
-          onPurchased={purchased}
-        />
-      </QueryClientProvider>
-    );
     const { rerender } = render(windowAt(1_000));
     await showsPrice('1,000');
     await press();
@@ -581,6 +362,50 @@ describe('The price in the Marketplace window after a refusal at a higher one', 
     await showsPrice('2,000');
     await press();
     expect(sent.map(({ price }) => price)).toEqual([1_000, 2_000]);
+  });
+
+  it('is still that of a refusal after another one that gives no price', async () => {
+    sell(2_000);
+    const { rerender } = render(windowAt(1_000));
+    await showsPrice('1,000');
+    await press();
+    await showsPrice('2,000');
+    recolor();
+    await press();
+    expect(sent).toHaveLength(2);
+    rerender(windowAt(9_000));
+    await showsPrice('2,000');
+  });
+
+  it('is not that of a refusal again once a newer read gave a lower one', async () => {
+    await openNimbus();
+    sell(3_000);
+    await press();
+    await showsPrice('3,000');
+    await readAgain(2_000);
+    await showsPrice('2,000');
+    recolor();
+    // The read after this refusal is slow, so the button is seen before it.
+    const answer = hold('search');
+    await press();
+    expect(sent).toHaveLength(2);
+    await showsPrice('2,000');
+    answer();
+    await settle();
+  });
+
+  it('is nothing to buy at once the horse is bought', async () => {
+    purchased.mockReset();
+    sell(2_000);
+    render(windowAt(1_000));
+    await showsPrice('1,000');
+    await press();
+    await showsPrice('2,000');
+    await press();
+    expect(purchased).toHaveBeenCalledWith('Nimbus');
+    expect(buyNow()).toBeDisabled();
+    await press();
+    expect(sent).toHaveLength(2);
   });
 
   it('is that of a newer read of the search, not of an older color read', async () => {
@@ -648,7 +473,7 @@ describe('The price in the Marketplace window after a refusal at a higher one', 
     sell(2_000);
     await press();
     await showsPrice('2,000');
-    stable = { ...stable, color: 'Copper Bay' };
+    recolor();
     const answer = hold('search');
     await press();
     expect(sent).toHaveLength(2);
