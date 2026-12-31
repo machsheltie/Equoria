@@ -15,7 +15,7 @@ import { createSeededPlayerSession } from './fixtures/seededPlayer';
 import { markHorseFedTwoDaysAgo } from './fixtures/feedHistory';
 import { makeHorseReadyToTrain, removeFixtureTrainer } from './fixtures/trainingReadiness';
 import { readTestCredentials } from './helpers/credentials';
-import { trainAndAssertInPlace } from './helpers/training';
+import { openHorseToTrain, trainAndAssertInPlace, trainButton } from './helpers/training';
 
 /** Read saved credentials persisted by global-setup into process.env. */
 function readCredentials() {
@@ -110,7 +110,7 @@ test.describe('AC3: Stable Page', () => {
 test.describe('AC4: Training Session', () => {
   // Always create a fresh horse so it has no training cooldown.
   // Reusing the global-setup horse risks cooldown from previous test runs.
-  let trainingHorseId: number | null = null;
+  const trainingHorseName = `Training Horse ${Date.now()}`;
   let fixtureTrainerId: number | null = null;
   let session: AuthedSession;
 
@@ -139,17 +139,16 @@ test.describe('AC4: Training Session', () => {
       session,
       {
         breedId,
-        name: `Training Horse ${Date.now()}`,
+        name: trainingHorseName,
         sex: 'stallion',
         age: 5,
       },
-      // The Training Grounds dashboard reads GET /training/trainable/:userId,
+      // The Training Grounds read GET /training-grounds,
       // which is NOT cached, so this horse never needs to be in the cached
       // horse list, and the shared global-setup account is enough here.
       { requireHorseListVisibility: false }
     );
-    trainingHorseId = horse.id;
-    console.log('Created training horse id:', trainingHorseId);
+    console.log('Created training horse id:', horse.id);
 
     // Behaviour change 2026-10-23: a never-fed horse counts as critical health
     // and cannot train ("Feed and vet to restore health"). Old contract: a
@@ -172,7 +171,6 @@ test.describe('AC4: Training Session', () => {
 
   test('training dashboard loads with Training Dashboard heading', async ({ page }) => {
     await page.goto('/training', { waitUntil: 'domcontentloaded' });
-    // TrainingDashboardPage uses data-testid="training-page"
     await expect(page.locator('[data-testid="training-page"]')).toBeVisible({
       timeout: 20000,
     });
@@ -180,40 +178,19 @@ test.describe('AC4: Training Session', () => {
     await expect(page.getByText('Training Grounds').first()).toBeVisible({ timeout: 10000 });
   });
 
-  test('clicking train button opens TrainingSessionModal', async ({ page }) => {
-    // trainingHorseId is guaranteed by beforeAll (throws if horse not created)
-    expect(trainingHorseId).not.toBeNull();
-
-    await page.goto('/training', { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('[data-testid="training-page"]', { timeout: 20000 });
-
-    // Wait for the fresh horse's train button — fresh horse has no cooldown
-    const trainBtn = page.locator(`[data-testid="train-button-${trainingHorseId}"]`);
-    await expect(trainBtn).toBeVisible({ timeout: 15000 });
-    await trainBtn.click();
-
-    // Training modal must open — if it doesn't, the training flow is broken
-    // The button names the trainer's fee (Equoria-yucph). Old contract: 'Start Training',
-    // because the fixture trainer was invisible to the page (Equoria-6ylxn.3).
-    await expect(page.getByRole('button', { name: /train horse\s*\d/i })).toBeVisible({
+  // Old contract: a Train button on the horse's card opened a session popup (Q-DESK-1215 A,
+  // Equoria-dcpyc.12: each discipline of the open horse has its own Train button).
+  test('opening a horse shows its Train buttons with the fee', async ({ page }) => {
+    const sheet = await openHorseToTrain(page, trainingHorseName);
+    await expect(trainButton(sheet, trainingHorseName, 'Dressage')).toBeEnabled({
       timeout: 10000,
     });
   });
 
-  // Owner ruling q173 (2026-10-28): no popup after training. Old contract: a
-  // "Training Results" view with the next date and score; now the popup
-  // closes and the horse's row moves to On Cooldown.
-  test('training closes the popup and the horse moves to On Cooldown', async ({ page }) => {
-    expect(trainingHorseId).not.toBeNull();
-
-    await page.goto('/training', { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('[data-testid="training-page"]', { timeout: 20000 });
-
-    const trainBtn = page.locator(`[data-testid="train-button-${trainingHorseId}"]`);
-    await expect(trainBtn).toBeVisible({ timeout: 15000 });
-    await trainBtn.click();
-
-    await trainAndAssertInPlace(page, trainingHorseId as number);
+  // Owner ruling q173 (2026-10-28): no popup after training; the page itself changes.
+  test('training shows its result on the page and the horse moves to Trained', async ({ page }) => {
+    const sheet = await openHorseToTrain(page, trainingHorseName);
+    await trainAndAssertInPlace(page, sheet, trainingHorseName);
   });
 });
 
