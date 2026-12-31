@@ -160,7 +160,7 @@ describe('the ridden entry window sends one entry at a time per show (Equoria-4i
     await ready();
     await pressAtOnce(enterButton());
     await waitFor(() => expect(posts()).toBe(2));
-    expect(bodies[1]).toMatchObject({ competitionId: 2 });
+    expect(bodies[1]).toMatchObject({ showId: 2 });
     other.unmount();
 
     render(tree(qc));
