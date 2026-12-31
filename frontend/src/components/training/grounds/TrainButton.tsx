@@ -10,6 +10,8 @@ export interface TrainPress {
   waiting: boolean;
   busy: boolean;
   onPress: (_discipline: string, _click: MouseEvent) => void;
+  /** The discipline whose button the first-visit tour rings. */
+  tourDiscipline?: string;
 }
 
 interface TrainButtonProps extends TrainPress {
@@ -25,6 +27,7 @@ export function TrainButton({
   waiting,
   busy,
   onPress,
+  tourDiscipline,
 }: TrainButtonProps) {
   const price = fee > 0 ? ` for ${fee.toLocaleString('en-US')} EQ` : '';
   return (
@@ -35,6 +38,7 @@ export function TrainButton({
       disabled={disabled}
       aria-disabled={waiting || undefined}
       aria-busy={busy || undefined}
+      data-onboarding-target={discipline === tourDiscipline ? 'training-start-button' : undefined}
       onClick={(event) => onPress(discipline, event)}
     >
       <span>Train</span>
