@@ -390,6 +390,8 @@ function BuyButton({
   const handleBuy = (event: MouseEvent) => {
     // Asked of the cache, not the last render: a second press can come before the redraw.
     if (!press.isFresh(event) || cannotAfford || isReading || isBuying(client, horse.id)) return;
+    // Bought or off sale since, and not drawn yet: another press would lose that answer.
+    if (isKnownGone(client, horse.id)) return;
     const sent = { horseId: horse.id, color: horse.color };
     onAsked({ press: buy.mutate(sent), price: listedPrice });
   };

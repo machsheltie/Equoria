@@ -221,6 +221,26 @@ export function useLastBooking(sireId: number) {
 const taken = new Map<number, 'toDraw' | 'drawn'>();
 
 /**
+ * The answers that no Breed part has told and none is there to tell: every stallion's but the
+ * one in the ring. Taken by the page (useLeftBooking), which draws them at once.
+ */
+export function takeLeftBookings(client: QueryClient, inRing: number | undefined) {
+  const bookings = client
+    .getMutationCache()
+    .findAll({ mutationKey: studKeys.breed() }) as unknown as Booking[];
+  return bookings.flatMap(({ state: { status, variables, error } }) => {
+    if (!variables || status === 'pending' || variables.sireId === inRing) return [];
+    if (taken.has(variables.press)) return [];
+    taken.set(variables.press, 'drawn');
+    return [{ sent: variables, error }];
+  });
+}
+
+/** Whether a change in the mutation cache is a booking. */
+export const isBooking = ({ options }: { options: { mutationKey?: readonly unknown[] } }) =>
+  options.mutationKey?.join() === studKeys.breed().join();
+
+/**
  * The booking that this part of a page has to tell. While it runs every part shows it. Its
  * answer is told by one part only, the first to take it, and by nobody after that part has
  * turned to another stallion, gone, or been told to `forget`.

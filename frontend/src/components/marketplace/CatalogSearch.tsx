@@ -3,7 +3,7 @@
  * Q-DESK-1251 A): one box for a name or a number, breed, sex, the most the player
  * will pay, and More filters. Every change goes back to page 1.
  */
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useBreeds } from '@/hooks/api/useBreeds';
 import type { CatalogBoxes } from '@/hooks/useCatalogSearch';
 import { catalogModeOf, textOf, wholeOf, type CatalogMode } from '@/lib/utils/saleCatalogFilters';
@@ -55,11 +55,18 @@ export function CatalogSearch({ filters, onChange, boxes }: CatalogSearchProps) 
   const focusBreed = () => strip.current?.querySelector('select')?.focus();
   const readBreedsAgain = async () => {
     setReadingAgain(true);
-    const { isSuccess } = await breeds.refetch();
-    // The notice goes now. A player who has moved on is left where they are.
-    if (isSuccess && notice.current?.contains(document.activeElement)) focusBreed();
+    await breeds.refetch();
     setReadingAgain(false);
   };
+  const hasNotice = isReadingAgain || (breeds.isError && closedNotice !== breeds.errorUpdatedAt);
+  // The breeds can also be read by themselves, when the player comes back to the window. The
+  // notice goes with the keyboard in it then. A player who has moved on is left where they are.
+  useLayoutEffect(() => {
+    const shown = notice.current;
+    return () => {
+      if (shown?.contains(document.activeElement)) focusBreed();
+    };
+  }, [hasNotice]);
 
   return (
     <div className="catalog-search">
@@ -126,14 +133,17 @@ export function CatalogSearch({ filters, onChange, boxes }: CatalogSearchProps) 
       </div>
       {/* Over what follows, not above it: it can come late, and Buy must not move under a
           finger. So it can be put away. */}
-      {(isReadingAgain || (breeds.isError && closedNotice !== breeds.errorUpdatedAt)) && (
+      {hasNotice && (
         <div ref={notice} className="catalog-search__under">
           <p className="catalog-trouble" role="alert">
             <span key={breeds.errorUpdatedAt}>The breeds could not be read.</span>{' '}
             <button
               type="button"
               className="catalog-trouble__again"
-              onClick={() => void readBreedsAgain()}
+              // Not disabled: the keyboard stays on it.
+              aria-disabled={isReadingAgain || undefined}
+              aria-busy={isReadingAgain || undefined}
+              onClick={() => !isReadingAgain && void readBreedsAgain()}
             >
               Read the breeds again
             </button>{' '}
