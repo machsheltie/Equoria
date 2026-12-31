@@ -19,6 +19,8 @@ import { competitionKeys } from './useCompetitions';
 
 export const showHostingKeys = {
   all: ['shows', 'hosting'] as const,
+  /** The mutation that hosts a show (Equoria-4ixyu.6). */
+  create: () => ['shows', 'host'] as const,
 };
 
 export function useShowHosting(enabled = true) {
@@ -34,6 +36,7 @@ export function useCreateShow() {
   const queryClient = useQueryClient();
   const { refetchProfile } = useAuth();
   return useMutation<{ show: HostedShow }, ApiError, CreateShowInput>({
+    mutationKey: showHostingKeys.create(),
     mutationFn: showsApi.create,
     onSuccess: async () => {
       await Promise.all([

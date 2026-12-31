@@ -13,6 +13,7 @@
  */
 
 import { type JSX, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Trophy } from 'lucide-react';
 import {
   GameDialog,
@@ -29,7 +30,8 @@ import { InlineError } from '@/components/ui/state';
 import { showNameMaxLength } from '@/constants/showTextLimits';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDisciplines } from '@/hooks/api/useCompetitions';
-import { useCreateShow, useShowHosting } from '@/hooks/api/useShowHosting';
+import { useIsMutatingNow } from '@/hooks/api/useMutatingNow';
+import { showHostingKeys, useCreateShow, useShowHosting } from '@/hooks/api/useShowHosting';
 import { formatDate } from '@/lib/formatDate';
 import {
   actionMessageFor,
@@ -60,6 +62,9 @@ const CreateShowDialog = ({ open, onOpenChange }: CreateShowDialogProps): JSX.El
   const hosting = useShowHosting(open);
   const disciplines = useDisciplines();
   const createShow = useCreateShow();
+  const queryClient = useQueryClient();
+  // Equoria-4ixyu.6: read from the cache, so a window opened again shows it running.
+  const sending = useIsMutatingNow(showHostingKeys.create());
 
   const [name, setName] = useState('');
   const [discipline, setDiscipline] = useState('');
@@ -81,6 +86,8 @@ const CreateShowDialog = ({ open, onOpenChange }: CreateShowDialogProps): JSX.El
     : undefined;
 
   const host = () => {
+    // Asked of the cache, not the last render: a second press can come before the redraw.
+    if (queryClient.isMutating({ mutationKey: showHostingKeys.create() }) > 0) return;
     const next: FieldErrors = {};
     if (name.trim().length < 2) next.name = 'Give your show a name of at least two characters.';
     if (discipline === '') next.discipline = 'Choose a discipline.';
@@ -95,7 +102,7 @@ const CreateShowDialog = ({ open, onOpenChange }: CreateShowDialogProps): JSX.El
   };
 
   const close = () => {
-    if (!createShow.isPending) onOpenChange(false);
+    if (!sending) onOpenChange(false);
   };
 
   const weeklyCount = hosting.data
@@ -221,20 +228,10 @@ const CreateShowDialog = ({ open, onOpenChange }: CreateShowDialogProps): JSX.El
 
         <GameDialogFooter>
           <div className="flex items-center gap-3">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={close}
-              disabled={createShow.isPending}
-            >
+            <Button type="button" variant="secondary" onClick={close} disabled={sending}>
               Cancel
             </Button>
-            <Button
-              type="button"
-              onClick={host}
-              pending={createShow.isPending}
-              disabled={weekIsFull}
-            >
+            <Button type="button" onClick={host} pending={sending} disabled={weekIsFull}>
               {prize === null
                 ? 'Host Show'
                 : prize === 0

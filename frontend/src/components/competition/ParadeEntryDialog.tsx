@@ -36,6 +36,8 @@ import { formatDate } from '@/lib/formatDate';
 import { competitionKeys, useShowEntryOptions } from '@/hooks/api/useCompetitions';
 import { activeDisciplineTypesQueryKeys } from '@/hooks/api/useActiveDisciplineTypes';
 import { useCustomBarns } from '@/hooks/api/useCustomBarns';
+import { enterShowKey, isEnteringShow } from '@/hooks/api/useEnterCompetition';
+import { useMutationCacheNow } from '@/hooks/api/useMutatingNow';
 import { stableHomeQueryKey } from '@/hooks/api/useStableHome';
 import { useInventory } from '@/hooks/api/useInventory';
 import { useAuth } from '@/contexts/AuthContext';
@@ -143,11 +145,16 @@ export default function ParadeEntryDialog({
     },
   });
 
-  const enter = useMutation<unknown, unknown, ShowEntryOptionHorse>({
-    mutationFn: (horse) => competitionsApi.enter({ competitionId: showId, horseId: horse.horseId }),
-    onSuccess: (_data, horse) => {
+  const enter = useMutation<
+    unknown,
+    unknown,
+    { competitionId: number; horseId: number; horseName: string }
+  >({
+    mutationKey: enterShowKey,
+    mutationFn: ({ competitionId, horseId }) => competitionsApi.enter({ competitionId, horseId }),
+    onSuccess: (_data, { horseName }) => {
       setError(null);
-      setEntered(horse.name);
+      setEntered(horseName);
       // The entry is made: a re-read that fails must not read as a refused entry.
       void Promise.allSettled([
         queryClient.invalidateQueries({ queryKey: competitionKeys.all }),
@@ -165,7 +172,9 @@ export default function ParadeEntryDialog({
 
   // A failed or unfinished inventory read is not an empty inventory: no entry until it is in.
   const inventoryReady = !inventory.isLoading && !inventory.error;
-  const busy = dress.isPending || enter.isPending;
+  // Equoria-4ixyu.6: this Parade's entry, read from the cache, so a reopened window shows it.
+  const entering = useMutationCacheNow((client) => isEnteringShow(client, showId));
+  const busy = dress.isPending || entering;
   const title = show ? show.name : 'Parade';
 
   return (
@@ -341,12 +350,17 @@ export default function ParadeEntryDialog({
             <Button
               type="button"
               onClick={() => {
-                if (!chosen) return;
+                // Asked of the cache, not the last render: a second press can come before the redraw.
+                if (!chosen || isEnteringShow(queryClient, showId)) return;
                 setChosenId(chosen.horseId);
-                enter.mutate(chosen);
+                enter.mutate({
+                  competitionId: showId,
+                  horseId: chosen.horseId,
+                  horseName: chosen.name,
+                });
               }}
               disabled={!chosen || !chosen.eligible || !show.entryOpen || !inventoryReady || busy}
-              pending={enter.isPending}
+              pending={entering}
               data-testid="parade-enter"
             >
               {entryFeeLabel(show.entryFee)}
