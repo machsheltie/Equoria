@@ -241,6 +241,27 @@ describe('GET /major-events', () => {
       await prisma.show.deleteMany({ where: mine });
     }
   }, 60_000);
+
+  it('shows a week the opener finished in a second run of the same night as one week', async () => {
+    const monday = new Date('2036-03-03T05:00:00.000Z');
+    const firstMondays = { weekly: monday, invitational: null };
+    const at = minutes => new Date(monday.getTime() + minutes * 60_000);
+    const mine = { prestigeOccurrenceKey: { contains: '/2036-03-03/' } };
+    await prisma.show.deleteMany({ where: mine });
+    try {
+      const { opened } = await openMajorEvents({ now: at(47), firstMondays });
+      const lost = opened.slice(30).map(({ id }) => id);
+      await prisma.show.deleteMany({ where: { id: { in: lost } } });
+      expect((await openMajorEvents({ now: at(48), firstMondays })).opened).toHaveLength(20);
+
+      const { weeks } = await getMajorEvents({ userId: player.id, now: at(60), firstMondays });
+      const ofThatNight = weeks.filter(({ runsOn }) => runsOn.getTime() === Date.parse('2036-03-10T04:00:00.000Z'));
+      expect(ofThatNight).toHaveLength(1);
+      expect(ofThatNight[0].lines.map(({ events }) => events.length)).toEqual(Array(25).fill(2));
+    } finally {
+      await prisma.show.deleteMany({ where: mine });
+    }
+  }, 60_000);
 });
 
 describe('a player with an Active barn (BF-03)', () => {

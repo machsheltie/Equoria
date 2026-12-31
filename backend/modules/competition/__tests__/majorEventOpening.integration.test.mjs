@@ -340,6 +340,20 @@ describe("a player's show that holds the name", () => {
     await run();
     expect((await eventOf(dressageKey)).name).toBe(`${dressageName} (3)`);
   });
+
+  it('that a player takes between the look and the write makes the event "(2)"', async () => {
+    const { prestigeEventClass: _class, prestigeOccurrenceKey: _key, ...ordinary } = dressageRow();
+    const barrier = await holdLock(barrierClient, tx => tx.show.create({ data: { ...ordinary, name: dressageName } }));
+    const running = run();
+    try {
+      await barrier.waitForQueued(1);
+    } finally {
+      await barrier.release();
+    }
+
+    expect((await running).opened).toHaveLength(50);
+    expect((await eventOf(dressageKey)).name).toBe(`${dressageName} (2)`);
+  });
 });
 
 describe('one event that cannot open', () => {
