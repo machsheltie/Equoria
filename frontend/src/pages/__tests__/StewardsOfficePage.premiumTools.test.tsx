@@ -51,9 +51,26 @@ describe("The Steward's Office Premium Tokens", () => {
     expect(headings).toContain('Clubs');
   });
 
+  it('gives the Owner the Premium area directly above it (Equoria-hoawb.3)', async () => {
+    server.use(
+      http.get(`${base}/api/v1/admin/premium-memberships`, () =>
+        HttpResponse.json({ success: true, data: { levels: [], members: [] } })
+      )
+    );
+    renderOffice('owner', ['clubs.create', 'premium.tokens', 'premium.membership']);
+    expect(await screen.findByRole('heading', { name: 'Premium' })).toBeInTheDocument();
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((one) => one.textContent);
+    expect(headings.slice(headings.indexOf('Clubs'))).toEqual([
+      'Clubs',
+      'Premium',
+      'Premium Tokens',
+    ]);
+  });
+
   it('gives an admin no such area', async () => {
     renderOffice('admin', ['words.manage']);
     expect(await screen.findByRole('heading', { name: 'Forum words' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Premium Tokens' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Premium' })).toBeNull();
   });
 });

@@ -102,6 +102,38 @@ describe('BankPage — the week’s pay pickup (Equoria-lvq5w)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('says what was paid only when it is not what the button said (Equoria-hoawb.3)', async () => {
+    stubBank();
+    const { unmount } = renderVault();
+    await userEvent.click(await screen.findByRole('button', { name: 'Collect 7,250 EQ' }));
+    expect(await screen.findByText(/^Come back next week/)).toBeInTheDocument();
+    expect(screen.queryByText(/You collected/)).not.toBeInTheDocument();
+    unmount();
+
+    // Premium ended while the page was open.
+    server.use(
+      http.get(`${base}/api/v1/bank/claim-status`, () =>
+        HttpResponse.json({
+          success: true,
+          data: { canClaim: true, nextClaimDate: null, rewardAmount: 10000, claimAmount: 10000 },
+        })
+      ),
+      http.post(`${base}/api/v1/bank/claim`, () =>
+        HttpResponse.json({
+          success: true,
+          data: { amount: 5000, newBalance: 20000, nextClaimDate: '2026-12-27T05:00:00Z' },
+        })
+      )
+    );
+    renderVault();
+    await userEvent.click(await screen.findByRole('button', { name: 'Collect 10,000 EQ' }));
+    expect(
+      await screen.findByText(
+        'You collected 5,000 EQ. Come back next week — a new pay week starts Sunday, Eastern time.'
+      )
+    ).toBeInTheDocument();
+  });
+
   it('a double click sends one claim', async () => {
     stubBank();
     let claims = 0;
