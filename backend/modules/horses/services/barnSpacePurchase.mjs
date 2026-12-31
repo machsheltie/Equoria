@@ -11,7 +11,11 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
 import AppError from '../../../errors/AppError.mjs';
 import { runRetryableTransaction } from '../../../utils/retryableTransaction.mjs';
-import { assertShownPrice, spendPremiumTokensTx } from '../../economy/index.mjs';
+import {
+  assertShownPrice,
+  PremiumTokenRefusedError,
+  spendPremiumTokensTx,
+} from '../../economy/index.mjs';
 
 /** What one more barn space costs in Premium Tokens (Q-DESK-1055 A). */
 export const barnSpacePriceInTokens = 3;
@@ -30,12 +34,17 @@ export class BarnSpaceRefusedError extends AppError {
  *
  * @param {string} userId
  * @returns {Promise<{ price: number, spaces: number, used: number }>}
+ * @throws {PremiumTokenRefusedError} playerNotFound, as a purchase answers
  */
 export async function getBarnSpaceOffer(userId) {
-  const { customBarnSlots, _count } = await prisma.user.findUniqueOrThrow({
+  const player = await prisma.user.findUnique({
     where: { id: userId },
     select: { customBarnSlots: true, _count: { select: { customBarns: true } } },
   });
+  if (!player) {
+    throw new PremiumTokenRefusedError('playerNotFound');
+  }
+  const { customBarnSlots, _count } = player;
   return { price: barnSpacePriceInTokens, spaces: customBarnSlots, used: _count.customBarns };
 }
 

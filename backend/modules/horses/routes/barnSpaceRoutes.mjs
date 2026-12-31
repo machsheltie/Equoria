@@ -31,24 +31,8 @@ import { rejectPollutedRequest } from './_validators.mjs';
 
 const router = express.Router();
 
-router.get(
-  '/barn-space',
-  queryRateLimiter,
-  authenticateToken,
-  rejectPollutedRequest,
-  async (req, res) => {
-    try {
-      const data = await getBarnSpaceOffer(req.user.id);
-      return res.status(200).json({ success: true, data });
-    } catch (error) {
-      logger.error(`[barnSpaceRoutes GET /barn-space] Error: ${error.message}`);
-      return res.status(500).json({ success: false, message: 'Internal server error' });
-    }
-  },
-);
-
-/** Answers a refused or failed purchase; nothing was charged in any of them. */
-function sendPurchaseError(res, error) {
+/** Answers a refused or failed request; nothing was charged in any of them. */
+function sendBarnSpaceError(res, error, route) {
   if (error instanceof PriceChangedError) {
     return sendPriceChanged(res, error);
   }
@@ -60,9 +44,24 @@ function sendPurchaseError(res, error) {
   if (error instanceof RetryableTransactionError) {
     return res.status(error.statusCode).json({ success: false, message: error.message });
   }
-  logger.error(`[barnSpaceRoutes POST /barn-space] Error: ${error.message}`);
+  logger.error(`[barnSpaceRoutes ${route} /barn-space] Error: ${error.message}`);
   return res.status(500).json({ success: false, message: 'Internal server error' });
 }
+
+router.get(
+  '/barn-space',
+  queryRateLimiter,
+  authenticateToken,
+  rejectPollutedRequest,
+  async (req, res) => {
+    try {
+      const data = await getBarnSpaceOffer(req.user.id);
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return sendBarnSpaceError(res, error, 'GET');
+    }
+  },
+);
 
 router.post(
   '/barn-space',
@@ -86,7 +85,7 @@ router.post(
         .status(200)
         .json({ success: true, message: 'You bought one more barn space.', data });
     } catch (error) {
-      return sendPurchaseError(res, error);
+      return sendBarnSpaceError(res, error, 'POST');
     }
   },
 );
