@@ -148,7 +148,6 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
   padding-bottom: 1rem;
 }
 
@@ -421,7 +420,6 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
   /* Room under the last row for the foot, so that it covers no button there. It holds the
      longest refusal before anything is said, and what it grows by is never taken back. */
   padding: 0 0.5rem max(var(--tg-foot-least, 6rem), var(--tg-foot-room, 0px)) 0;

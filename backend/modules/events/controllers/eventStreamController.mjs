@@ -13,12 +13,17 @@
 // ever receive their own events. No token-in-query, no bypass header.
 //
 // The stream lasts as long as its sign-in (Equoria-hbgar): it is told when the
-// session ends (watchSession) and closes then. Nothing in here may reject: an
-// unhandled rejection stops the whole server (server.mjs).
+// session ends (watchSession) and closes then, or when the server stops
+// (Equoria-71iqo). Nothing in here may reject: an unhandled rejection stops the
+// whole server (server.mjs).
 
 import logger from '../../../utils/logger.mjs';
 import { subscribeUserEvents, userListenerCount } from '../../../services/eventBus.mjs';
-import { isSessionOpen, watchSession } from '../../../utils/sessionFamilies.mjs';
+import {
+  areConnectionsClosing,
+  isSessionOpen,
+  watchSession,
+} from '../../../utils/sessionFamilies.mjs';
 
 // Heartbeat cadence. A comment-line keepalive every 25s keeps the
 // connection alive through reverse proxies (Railway) that reap idle
@@ -114,6 +119,11 @@ async function openStream(req, res) {
         message: 'The server could not check your sign-in just now, please retry in a moment.',
       };
     }
+  }
+  // Asked last, so that a stream the stop closed while it was opening is not told
+  // its sign-in ended. The browser tries again.
+  if (areConnectionsClosing()) {
+    refusal = { status: 503, message: 'The server is restarting, please retry in a moment.' };
   }
   // The browser left, or the request was timed out, before the stream opened.
   // It may have left before anything here listened for it.

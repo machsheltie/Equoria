@@ -15,9 +15,10 @@
  * 3. Initialize Express app
  * 4. Start HTTP server
  * 5. Initialize cron jobs
- * 6. Handle graceful shutdown
+ * 6. Handle graceful shutdown: exit 0 after a stop signal, 1 after a crash
  */
 
+import net from 'node:net';
 import dotenv from 'dotenv';
 import { validateEnvironment } from './utils/validateEnvironment.mjs';
 import app from './app.mjs';
@@ -32,6 +33,7 @@ import { shutdownMemoryManagement } from './services/memoryResourceManagementSer
 import { checkAndAlertMultiInstance } from './utils/sseMultiInstanceGuard.mjs';
 import { preloadBreedProfiles, assertBreedProfilesLoaded } from './modules/horses/index.mjs';
 import { fillRiderPool } from './modules/riders/index.mjs';
+import { endAllWatched } from './utils/sessionFamilies.mjs';
 
 // Load environment variables FIRST
 dotenv.config();
@@ -101,20 +103,77 @@ const server = app.listen(PORT, () => {
   checkAndAlertMultiInstance();
 });
 
-// Graceful shutdown handler
-const shutdown = async signal => {
+// Each open connection with the answers still owed on it, in the order they are given. A browser
+// or a proxy keeps its connection for the next request, so a stopping server has to close each
+// one itself, as soon as nothing is owed there; else it goes on taking requests until the forced
+// exit (Equoria-71iqo). Node's closeIdleConnections is not enough: it passes over a connection
+// that was never used, and cuts an answer that is written but not yet sent.
+const owedAnswers = new Map();
+server.on('connection', connection => {
+  owedAnswers.set(connection, new Set());
+  // With all that is owed there: an answer that waits behind another gets no close event of its
+  // own from Node 22.
+  connection.once('close', () => owedAnswers.delete(connection));
+});
+// Before the app's own listener, so that an answer is counted before it can be given.
+server.prependListener('request', (request, response) => {
+  const connection = request.socket;
+  const owed = owedAnswers.get(connection);
+  owed.add(response);
+  response.once('close', () => {
+    owed.delete(response);
+    if (isStopping && owed.size === 0) {
+      connection.destroySoon();
+    }
+  });
+});
+
+function closeConnectionsOnceAnswered() {
+  // A request that still arrives behind an owed answer is not begun, for its own answer could
+  // not be given. So what is owed now is all there will be, and the last of it is the last.
+  server.removeAllListeners('request');
+  for (const [connection, owed] of owedAnswers) {
+    const last = [...owed].at(-1);
+    if (!last) {
+      connection.destroy();
+    } else if (!last.headersSent) {
+      last.setHeader('Connection', 'close');
+    }
+  }
+}
+
+// Graceful shutdown handler. It runs once; a crash at any point of it makes the exit an
+// error, because the host restarts a server only after one (Equoria-71iqo).
+let isStopping = false;
+let exitCode = 0;
+const shutdown = async (signal, { isCrash = false } = {}) => {
+  if (isCrash) {
+    exitCode = 1;
+  }
+  if (isStopping) {
+    return;
+  }
+  isStopping = true;
+  // Force shutdown after 10 seconds. Set first, so that a failure below cannot leave the server
+  // running.
+  setTimeout(() => {
+    logger.error('❌ Forced shutdown after timeout');
+    process.exit(1);
+  }, 10000);
+
   logger.info(`\n${signal} received. Starting graceful shutdown...`);
 
-  server.close(async () => {
+  // Stop cron jobs (production only) first, so none starts while open requests finish.
+  if (nodeEnv === 'production') {
+    logger.info('Stopping cron jobs...');
+    stopCronJobs();
+  }
+
+  // The plain close: the HTTP server's own also cuts an answer that is written but not yet sent.
+  net.Server.prototype.close.call(server, async () => {
     logger.info('HTTP server closed');
 
     try {
-      // Stop cron jobs (production only)
-      if (nodeEnv === 'production') {
-        logger.info('Stopping cron jobs...');
-        stopCronJobs();
-      }
-
       // Shutdown memory management
       logger.info('Shutting down memory management...');
       shutdownMemoryManagement();
@@ -124,18 +183,17 @@ const shutdown = async signal => {
       await prisma.$disconnect();
 
       logger.info('✅ Graceful shutdown complete');
-      process.exit(0);
+      process.exit(exitCode);
     } catch (error) {
       logger.error('Error during shutdown:', error);
       process.exit(1);
     }
   });
 
-  // Force shutdown after 10 seconds
-  setTimeout(() => {
-    logger.error('❌ Forced shutdown after timeout');
-    process.exit(1);
-  }, 10000);
+  // Live-updates connections never finish by themselves, so the close would wait for them
+  // until the forced exit. Their browsers reconnect.
+  endAllWatched();
+  closeConnectionsOnceAnswered();
 };
 
 // Handle termination signals
@@ -145,13 +203,13 @@ process.on('SIGINT', () => shutdown('SIGINT'));
 // Handle uncaught exceptions
 process.on('uncaughtException', error => {
   logger.error('Uncaught Exception:', error);
-  shutdown('uncaughtException');
+  shutdown('uncaughtException', { isCrash: true });
 });
 
 // Handle unhandled promise rejections
 process.on('unhandledRejection', (reason, promise) => {
   logger.error('Unhandled Rejection at:', promise, 'reason:', reason);
-  shutdown('unhandledRejection');
+  shutdown('unhandledRejection', { isCrash: true });
 });
 
 export default server;
