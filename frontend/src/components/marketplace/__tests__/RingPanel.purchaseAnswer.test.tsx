@@ -227,8 +227,8 @@ describe('the answer to a purchase is told once', () => {
     const answer = await buy();
     const redraw = holdRedraw();
     await read(says);
-    await answer();
     expect(buyButton()).toBeInTheDocument();
+    await answer();
     await redraw();
     expect(buyButton()).not.toBeInTheDocument();
     expect(told()).toEqual([expect.stringMatching(words)]);
