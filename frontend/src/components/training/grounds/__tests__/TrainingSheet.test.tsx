@@ -264,6 +264,27 @@ describe('the training sheet', () => {
     await waitFor(() => expect(trainButtons()).toHaveLength(23), { timeout: 4000 });
   });
 
+  it('asks again when the server’s week has a little longer to go than the player’s', async () => {
+    const due = Date.now() + 100;
+    let readsAfter = 0;
+    serveSheet(() => {
+      if (Date.now() >= due) readsAfter += 1;
+      return readsAfter > 1
+        ? sheet()
+        : sheet({
+            group: 'trained',
+            reasonKind: 'trained',
+            gain: null,
+            nextEligibleAt: new Date(due).toISOString(),
+          });
+    });
+    renderWithClient(<TrainingSheet horseId={1} />);
+    await waitFor(() => expect(readsAfter).toBe(1), { timeout: 4000 });
+    expect(trainButtons()).toHaveLength(0);
+    await waitFor(() => expect(trainButtons()).toHaveLength(23), { timeout: 4000 });
+    expect(readsAfter).toBe(2);
+  }, 10_000);
+
   it('counts the days down after a session, and offers Train again on the horse left open', async () => {
     clockAt('2031-02-25T20:00:00Z');
     const due = '2031-03-04T20:00:00.000Z';

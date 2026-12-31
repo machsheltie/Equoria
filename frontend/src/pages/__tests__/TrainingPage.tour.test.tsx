@@ -13,7 +13,7 @@ import '@testing-library/jest-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { delay, http, HttpResponse } from 'msw';
 import { BrowserRouter, Route, Routes } from 'react-router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { server } from '../../test/msw/server';
 import OnboardingSpotlight from '@/components/onboarding/OnboardingSpotlight';
 import { base } from '@/components/training/grounds/__tests__/fixtures';
@@ -80,6 +80,19 @@ const ringed = () => document.querySelector('[style*="onboarding-ring-pulse"]');
 /** Lets a Back land, and an ending that should not happen reach the server. */
 const settle = () => act(() => delay(300));
 const pressBack = () => act(async () => window.history.back());
+/** The tour's card, ringed or not: in the page's own flow it can lie over nothing. */
+const standsInThePage = () => {
+  const card = screen.getByRole(ringed() ? 'dialog' : 'region', {
+    name: 'Onboarding step 8 of 10',
+  });
+  expect(within(card).getByRole('button', { name: 'Next →' })).toBeInTheDocument();
+  expect(screen.getAllByText('Step 8 of 10')).toHaveLength(1);
+  expect(screen.getByTestId('training-page')).toContainElement(card);
+  for (let box: Element | null = card; box; box = box.parentElement) {
+    expect(['fixed', 'absolute', 'sticky']).not.toContain(getComputedStyle(box).position);
+    expect(box.classList).not.toContain('fixed');
+  }
+};
 
 beforeEach(() => {
   window.history.pushState(null, '', '/training');
@@ -158,6 +171,64 @@ describe('the welcome tour on a phone', () => {
     await waitFor(() => expect(sheets()).toHaveLength(0));
     await settle();
     expect(tour.skips).toBe(0);
+  });
+});
+
+describe('the tour’s card on this page', () => {
+  it.each(['phone', 'computer'])('stands in the page, never over it, on a %s', async (size) => {
+    if (size === 'phone') onAPhone();
+    serveStable();
+    openOnTour();
+    // Before there is anything to ring, with a ring, and over an open horse.
+    await screen.findByText('Step 8 of 10');
+    expect(ringed()).toBeNull();
+    standsInThePage();
+    if (size === 'phone') await row('Elegant Beauty');
+    else await waitFor(async () => expect(await trainIn('Elegant Beauty')).toBeEnabled());
+    fireEvent(window, new Event('resize'));
+    await popUpHoldsBack();
+    standsInThePage();
+    await userEvent.click(await row('Bold Heritage'));
+    await sheetName('Bold Heritage');
+    await settle();
+    standsInThePage();
+  });
+
+  describe('when the ringed button is scrolled out of its own side of the page', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('rings nothing, and Back is the page’s own again', async () => {
+      // jsdom lays nothing out: the side stands at 300 to 700, the buttons at `top`.
+      let top = 400;
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element
+      ) {
+        let at = [0, 768];
+        if (this.matches('.tg-sheet__lessons')) at = [300, 700];
+        if (this.matches('[data-onboarding-target]')) at = [top, top + 44];
+        return { top: at[0], bottom: at[1], left: 0, width: 100, height: at[1] - at[0] } as DOMRect;
+      });
+      serveStable();
+      const tour = openOnTour();
+      await waitFor(async () => expect(await trainIn('Elegant Beauty')).toBeEnabled());
+      const lessons = document.querySelector<HTMLElement>('.tg-sheet__lessons')!;
+      lessons.style.overflowY = 'auto';
+      fireEvent.scroll(lessons);
+      await popUpHoldsBack();
+
+      top = 280;
+      fireEvent.scroll(lessons);
+      await waitFor(() => expect(ringed()).toBeNull());
+      expect(screen.queryByRole('dialog')).toBeNull();
+      standsInThePage();
+      await settle();
+      expect(window.history.state ?? {}).not.toHaveProperty('equoriaDialogEntry');
+      await pressBack();
+      await settle();
+      expect(tour.skips).toBe(0);
+    });
   });
 });
 

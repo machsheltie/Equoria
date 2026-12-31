@@ -67,6 +67,28 @@ describe('which horse is open', () => {
     expect(stable.sent).toEqual([{ horseId: 1, discipline: 'Barrel Racing', price: 400 }]);
   });
 
+  it.each(['computer', 'phone'])(
+    'a stable with no horses is told the next step, on a %s',
+    async (size) => {
+      if (size === 'phone') onAPhone();
+      serveStable({});
+      open();
+      expect(await screen.findByText('You have no horses to train yet.')).toBeInTheDocument();
+      // The stable page's own words and ways (StablePage.tsx).
+      expect(await screen.findByText('Buy your first horse to get started.')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Horse Trader' })).toHaveAttribute(
+        'href',
+        '/marketplace/horse-trader'
+      );
+      expect(screen.getByRole('link', { name: 'Horse Marketplace' })).toHaveAttribute(
+        'href',
+        '/marketplace/horses'
+      );
+      // There is no name to select.
+      expect(screen.queryByText(none)).toBeNull();
+    }
+  );
+
   it('a change of group, or a search, leaves no horse open', async () => {
     serveStable({ 1: 'ready', 2: 'trained' });
     open();
