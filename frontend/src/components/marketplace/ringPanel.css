@@ -111,6 +111,8 @@
   /* Very large text on a small screen: a word of the name stays whole. */
   font-size: min(1.75rem, 15cqi);
   font-weight: 400;
+  /* The browser cannot break a long name inside this font's joined letters. */
+  font-variant-ligatures: none;
   line-height: 1.15;
 }
 
