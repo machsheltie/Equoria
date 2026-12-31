@@ -584,6 +584,13 @@ it('buys by a click that counts as a pointer’s and comes with no pointer event
   expect(bought).toEqual(['3600']);
 });
 
+// A choice from a list in the same form: its lift has no press before it, and no device either.
+it('buys by a mouse click right after a lift that says nothing of its device', () => {
+  fireEvent.pointerUp(button());
+  mouseClick();
+  expect(bought).toEqual(['3250']);
+});
+
 it('buys by such a click after a tap at the old price', () => {
   tap(2);
   newPrice();
@@ -599,6 +606,20 @@ it('buys by a tap right after a mouse press that ended in no click', () => {
   fingerDown(2);
   otherFingerUp(2);
   clickOf('mouse');
+  expect(bought).toEqual(['3600']);
+});
+
+it('buys nothing by a late tap at the old price, after the mouse has clicked meanwhile', () => {
+  fingerDown(2);
+  newPrice();
+  otherFingerUp(2);
+  mouseClick();
+  mouseDown();
+  // The tap's own click, named as WebKit names it.
+  clickOf('mouse');
+  expect(bought).toEqual([]);
+
+  mouseUp();
   expect(bought).toEqual(['3600']);
 });
 

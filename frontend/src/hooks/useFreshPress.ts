@@ -25,7 +25,7 @@ const newTermsPauseMs = 500;
  */
 const clickIsDueMs = 500;
 
-/** There is one mouse; each finger or pen has its number. */
+/** There is one mouse, or a device that is not said; each finger or pen has its number. */
 type Pointer = number | 'mouse';
 /** When something was done, and when the page heard of it. */
 type Moment = { done: number; heard: number };
@@ -58,8 +58,9 @@ function pressRecord(shownNow: () => string) {
   // With another button down already, the main one comes and goes as a move.
   const heard = (event: PointerEvent) => {
     if (event.button !== 0) return;
-    const pointer = event.pointerType === 'mouse' ? 'mouse' : event.pointerId;
-    if (pointer !== 'mouse') hasFingers = true;
+    const isFinger = event.pointerType === 'touch' || event.pointerType === 'pen';
+    const pointer = isFinger ? event.pointerId : 'mouse';
+    if (isFinger) hasFingers = true;
     const now = { done: event.timeStamp, heard: performance.now() };
     presses = presses.filter((press) => canStillClick(press, now));
     if (event.type === 'pointerdown' || event.buttons & 1) begin(pointer);
