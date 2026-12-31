@@ -256,14 +256,17 @@ describe('Edit listing', () => {
     await user.click(edit.getByRole('button', { name: 'Close' }));
     await editGone();
 
-    const button = (name: string) => screen.getByRole('button', { name });
-    await user.click(button('Edit Wild Haze'));
+    const openAgain = (name: string) =>
+      user.click(screen.getByRole('button', { name: `Edit ${name}` }));
+    const button = (name: string) =>
+      within(screen.getByRole('dialog', { name: 'Edit listing' })).getByRole('button', { name });
+    await openAgain('Wild Haze');
     expect(button('Save changes')).not.toHaveAttribute('aria-busy');
     expect(button('Take off sale')).not.toHaveAttribute('aria-disabled');
     await user.click(button('Close'));
     await editGone();
 
-    await user.click(button('Edit Champagne Waltz'));
+    await openAgain('Champagne Waltz');
     expect(button('Save changes')).toHaveAttribute('aria-busy', 'true');
     for (const name of ['Save changes', 'Take off sale', 'End stud listing']) {
       expect(button(name)).toHaveAttribute('aria-disabled', 'true');
