@@ -42,6 +42,8 @@ describe('the ordinary-white model is never on a live path', () => {
       'modules/horses/services/appearanceMarkingGeometry.mjs',
       'modules/horses/services/appearanceMarkingModel.mjs',
       'modules/horses/services/appearanceMarkingRecord.mjs',
+      // Equoria-iz9sf: the block's reading half, split out of it.
+      'modules/horses/services/appearanceMarkingRecordReader.mjs',
       // Equoria-8xxnf.14: the dark white-pattern expression and mask modules
       // reuse the developmental seed (appearancePatternExpressionNotLive).
       'modules/horses/services/appearancePatternExpressionModel.mjs',
