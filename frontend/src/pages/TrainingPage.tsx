@@ -31,6 +31,9 @@ function namedIn(search: string) {
   };
 }
 
+const openGroupIn = (page: HTMLElement | null) =>
+  page?.querySelector<HTMLElement>('.tg-finder__group[aria-pressed="true"]');
+
 function TrainingGrounds() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -42,6 +45,23 @@ function TrainingGrounds() {
   const [focusFor, setFocusFor] = useState<number | null>(null);
   /** What the page was opened on, until its choice is made or the player makes one. */
   const arrival = useRef({ bare: horseId === null, settled: false });
+  const page = useRef<HTMLDivElement>(null);
+  /** Where in the list the open horse was picked, for the way back to it. */
+  const pickedPlace = useRef(0);
+
+  // Choosing Training in the menu with a horse or a group open comes to the bare address
+  // again: a computer then arrives afresh. (A phone shows its list there.)
+  const [visit, setVisit] = useState(0);
+  const wasNamed = useRef(horseId !== null || namedGroup !== null);
+  useLayoutEffect(() => {
+    const named = horseId !== null || namedGroup !== null;
+    const isBareAgain = wasNamed.current && !named;
+    wasNamed.current = named;
+    if (!isBareAgain || isPhone) return;
+    arrival.current = { bare: true, settled: false };
+    setNote(undefined);
+    setVisit((count) => count + 1);
+  }, [horseId, namedGroup, isPhone]);
 
   // A session's answer, and a read's, arrive in functions made before the page changed.
   const now = useRef({ location, navigate, isPhone, horseId, namedGroup });
@@ -79,6 +99,9 @@ function TrainingGrounds() {
   }, [write]);
 
   const pick = (horse: TrainingListHorse) => {
+    const rows = [...(page.current?.querySelectorAll<HTMLElement>('[data-horse]') ?? [])];
+    const place = rows.findIndex((row) => row.dataset.horse === String(horse.id));
+    pickedPlace.current = Math.max(0, place);
     arrival.current.settled = true;
     setNote('');
     setFocusFor(horse.id);
@@ -129,9 +152,19 @@ function TrainingGrounds() {
   );
   const onNameFocused = useCallback(() => setFocusFor(null), []);
 
+  // A computer's way from the sheet to the list without passing every row: to the open horse's
+  // row, or, once a session has taken it from the group, to the horse now in its place.
+  const toList = () => {
+    const rows = page.current?.querySelectorAll<HTMLElement>('.tg-line');
+    const target =
+      page.current?.querySelector<HTMLElement>('.tg-line[aria-pressed="true"]') ??
+      rows?.[Math.min(pickedPlace.current, rows.length - 1)] ??
+      openGroupIn(page.current);
+    target?.focus();
+  };
+
   // Back on a phone's list, keyboard focus goes to the group, not to search, which would
   // bring the keyboard up.
-  const page = useRef<HTMLDivElement>(null);
   const openBefore = useRef(horseId);
   useLayoutEffect(() => {
     const was = openBefore.current;
@@ -139,7 +172,7 @@ function TrainingGrounds() {
     if (!isPhone || was === null || horseId !== null) return;
     const at = document.activeElement;
     if (at && at !== document.body && !page.current?.contains(at)) return;
-    page.current?.querySelector<HTMLElement>('.tg-finder__group[aria-pressed="true"]')?.focus();
+    openGroupIn(page.current)?.focus();
   }, [horseId, isPhone]);
 
   // On a phone the list stays, unseen, behind the horse: its search and its place in the
@@ -153,6 +186,7 @@ function TrainingGrounds() {
         style={listAway ? { visibility: 'hidden' } : undefined}
       >
         <HorseFinder
+          key={visit}
           group={group}
           onGroupChange={changeGroup}
           selectedId={horseId}
@@ -169,6 +203,7 @@ function TrainingGrounds() {
           horseId={horseId}
           onTrained={onTrained}
           onBack={isPhone ? showList : undefined}
+          onToList={isPhone ? undefined : toList}
           focusName={focusFor === horseId}
           onNameFocused={onNameFocused}
           onGroupRead={onGroupRead}
