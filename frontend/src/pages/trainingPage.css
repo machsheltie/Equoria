@@ -25,6 +25,15 @@
   flex: 1;
 }
 
+/* The page's title where a phone shows the horse and not the list. */
+.tg-page__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .tg-page__none {
   margin: 0;
   padding: 3rem 2rem;
