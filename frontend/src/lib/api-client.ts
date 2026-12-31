@@ -118,7 +118,6 @@ export type {
   MarketplaceSearchHorse,
   MarketplaceSearchResult,
   MarketplaceSearchFilters,
-  MyListing,
   SaleHistoryEntry,
   SaleListing,
   BuyHorseResult,

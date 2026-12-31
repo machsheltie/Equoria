@@ -102,16 +102,6 @@ export interface MarketplaceSearchFilters {
   page?: number;
 }
 
-export interface MyListing {
-  id: number;
-  name: string;
-  breed: string;
-  age: number | null;
-  sex: string;
-  salePrice: number;
-  imageUrl: string | null;
-}
-
 /** One of the player's horses for sale, at stud, or both (Equoria-aqxv4.1). */
 export type SaleListing = Pick<
   MarketplaceSearchHorse,
@@ -205,7 +195,6 @@ export const horseMarketplaceApi = {
   /** The request carries the price and color the buyer saw; the server refuses if the listing no longer says them (Equoria-b6zb2, Equoria-li9s4.5). */
   buyHorse: (horseId: number, price: number, color: string | null) =>
     apiClient.post<BuyHorseResult>(`/api/v1/marketplace/buy/${horseId}`, { price, color }),
-  myListings: () => apiClient.get<MyListing[]>('/api/v1/marketplace/my-listings'),
   /** Sale and stud listings together, 30 a page, newest horse first. */
   myListingsPage: (page: number) =>
     apiClient.getEnvelope<SaleListingsPage>(`/api/v1/marketplace/my-listings?page=${page}`),
