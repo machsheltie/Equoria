@@ -42,13 +42,13 @@
  *   Red Roan 1.157   (under 5 per cent)     selectShade     45.455 / 36.364 / 18.182                     1.8M   0.15  4.52
  *   Blue Roan 0.588  (under 5 per cent)     selectShade     light 40, standard 40, dark 20               1.8M   0.15  4.11
  *   Seal Brown modifiers, on the Seal Brown base with one allele forced on and the others at their own weights
- *     (Cream n/Cr 80k rolls, Dun D/nd1 40k, Roan Rn/rn 40k; the founder share is the share inside the stratum times the
- *     forced allele's seed weight 0.09, 0.04, 0.04): Seal Brown Roan 3.6667 (tol 0.15, 27.1 sd), Seal Dun 3.2148 (0.15,
- *     18.9), Seal Buckskin 7.6308 (0.15, 13.1), Seal Brown Dunskin 0.3312 (tol 0.05, 8.3), all as per cent of Seal Brown
- *     founders. The constants are the analytic values (Dunskin takes every Cream plus Dun horse, so 0.09 x 0.04 x 0.92, and
- *     it takes 0.0036 of the Roan horses). Grey 8 per cent on the Seal Brown base is pooled over the three strata (160k
+ *     (one Cream 80k rolls, Dun D/nd1 40k, Roan Rn/rn 40k, two Creams 4k; the founder share is the share inside the stratum times the
+ *     forced allele's seed weight 0.0879, 0.04, 0.04, 0.0021): Seal Brown Roan 3.6723 (tol 0.15, 27.4 sd), Seal Dun 3.2148 (0.15,
+ *     18.9), Seal Buckskin 7.4528 (0.15, 13.4), Seal Brown Dunskin 0.3105 (tol 0.05, 8.9), Seal Perlino 0.1932 (tol 0.004, 4.4), all as per cent of Seal Brown
+ *     founders. The constants are the analytic values (Dunskin is one Cream plus Dun without
+ *     Roan, 0.0879 x 0.04 x 0.92 x 0.96; Seal Perlino is every horse with two Creams that is not Grey, 0.0021 x 0.92). Grey 8 per cent on the Seal Brown base is pooled over the three strata (160k
  *     rolls, tol 0.3, 4.42 sd).
- *   Grey 8, Cream 9, Roan 4, Dun 4 per cent of founders (tol 0.3, at least 7.4 sd) and the Seal Brown 6.63 (tol 0.15, 4.25 sd)
+ *   Grey 8, one Cream 8.79, Roan 4, Dun 4 per cent of founders (tol 0.3, at least 7.4 sd) and the Seal Brown 6.63 (tol 0.15, 4.25 sd)
  *     and Bay 42.12 (tol 0.3, 4.30 sd) family shares come from the genotypes of the 500,000-roll stream of the first block,
  *     which is now one stream shared by both blocks; its assertions and tolerances are untouched.
  *
@@ -62,9 +62,9 @@
  * roll counts), so a target, tolerance or roll count cannot change without the meta-test seeing it, and fails under 4.
  * The Bay family share 48.75 is in shareChecks too. Chestnut 35 and Black 16.25 are
  * asserted again in the second block from the shared stream (4.4 and 5.7 sd at 0.3).
- * Seal Brown never-rolls: the namer produces 33 seal-brown modifier names; Seal Brown Roan, Seal Dun, Seal Buckskin and
- * Seal Brown Dunskin can roll, and each of the other 29 has its own never-rolls check on a 20,000-roll Seal Brown stream
- * of the whole real profile (plus the three modifier streams). A lockstep test enumerates the real namer and fails on a
+ * Seal Brown never-rolls: the namer produces 33 seal-brown modifier names; Seal Brown Roan, Seal Dun, Seal Buckskin,
+ * Seal Brown Dunskin and Seal Perlino can roll, and each of the other 28 has its own never-rolls check on a 20,000-roll Seal Brown stream
+ * of the whole real profile (plus the four modifier streams). A lockstep test enumerates the real namer and fails on a
  * name that is unlisted or stale; the seed's Silver, Champagne, Pearl, Mushroom and Cream alleles are also asserted literally.
  * Reduced-sensitivity trade made for runtime (Codex fix 2): the linked name/shade rolls per family are 5,000 (were 20,000),
  * so a very rare stray name is less likely to show there; the never-rolls streams above cover the Seal Brown names.
@@ -79,6 +79,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -89,7 +93,7 @@ import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { selectShade } from '../services/coatShade.mjs';
 import { getBaseColor } from '../services/coatColorNaming.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namedBreedPhenotype, namedDilutedColor } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namedDilutedColor, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Peruvian Paso.txt');
@@ -104,6 +108,7 @@ const bayRolls = 195000;
 const blackRolls = 35000;
 const sealRolls = 4000;
 const creamRolls = 80000;
+const twoCreamRolls = 4000;
 const dunRolls = 40000;
 const roanRolls = 40000;
 const linkRolls = 5000;
@@ -137,10 +142,11 @@ const plainChecks = [
 ];
 // Seal Brown modifiers: [name, stream, expected per cent of Seal Brown founders, forced allele's seed weight, rolls, tolerance].
 const modifierChecks = [
-  ['Seal Brown Roan', 'roan', 3.6667, 0.04, roanRolls, 0.15],
+  ['Seal Brown Roan', 'roan', 3.6723, 0.04, roanRolls, 0.15],
   ['Seal Dun', 'dun', 3.2148, 0.04, dunRolls, 0.15],
-  ['Seal Buckskin', 'cream', 7.6308, 0.09, creamRolls, 0.15],
-  ['Seal Brown Dunskin', 'cream', 0.3312, 0.09, creamRolls, 0.05],
+  ['Seal Buckskin', 'cream', 7.4528, 0.0879, creamRolls, 0.15],
+  ['Seal Brown Dunskin', 'cream', 0.3105, 0.0879, creamRolls, 0.05],
+  ['Seal Perlino', 'twoCreams', 0.1932, 0.0021, twoCreamRolls, 0.004],
 ];
 // Share checks on the genotype counts of the 500,000-roll stream of the first block, and the pooled Grey check on the
 // Seal Brown streams: key -> { percent, tol (points), count (rolls) }.
@@ -151,7 +157,8 @@ const shareChecks = {
   bayOnly: { percent: 42.12, tol: familyCap, count: rolls },
   seal: { percent: 6.63, tol: shadeCap, count: rolls },
   grey: { percent: 8, tol: familyCap, count: rolls },
-  cream: { percent: 9, tol: familyCap, count: rolls },
+  cream: { percent: 8.79, tol: familyCap, count: rolls },
+  twoCreams: { percent: 0.21, tol: 0.03, count: rolls },
   roan: { percent: 4, tol: familyCap, count: rolls },
   dun: { percent: 4, tol: familyCap, count: rolls },
   greyPooled: { percent: 8, tol: familyCap, count: creamRolls + dunRolls + roanRolls },
@@ -166,6 +173,18 @@ const stratumTolerance = family => (shadeCap / stratumShare[family]) * 100;
 
 // Genotype counts of the 500,000-roll full-profile stream below, shared with the second block (one stream, not two).
 const founders = { seal: 0, bayOnly: 0, chestnut: 0, black: 0 };
+// Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
+const twoCreamNames = [
+  'Cremello',
+  'Cremello Dun',
+  'Perlino',
+  'Perlino Dun',
+  'Perlino Roan',
+  'Seal Perlino',
+  'Smoky Cream',
+  'Smoky Cream Dun',
+  'Wild Perlino',
+];
 
 describe('Peruvian Paso coat colors (Equoria-ybnd1)', () => {
   let profile;
@@ -226,7 +245,7 @@ describe('Peruvian Paso coat colors (Equoria-ybnd1)', () => {
     withinShare(pct(black, rolls), 'black');
   });
 
-  it('leaves Agouti, the derived mean, Cream, Dun, Grey, Roan and markings unchanged', () => {
+  it('leaves Agouti, the derived mean, the total of Cream carriers, Dun, Grey, Roan and markings unchanged', () => {
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.25,
       'A/a': 0.3564,
@@ -238,7 +257,7 @@ describe('Peruvian Paso coat colors (Equoria-ybnd1)', () => {
       'A+/a': 0.0036,
     });
     expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 541, status: 'derived' });
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.91, 'n/Cr': 0.09 });
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.91, 'n/Cr': 0.0879, 'Cr/Cr': 0.0021 });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'D/nd1': 0.04, 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.71 });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.92, 'G/g': 0.08 });
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.96, 'Rn/rn': 0.04 });
@@ -250,10 +269,10 @@ describe('Peruvian Paso coat colors (Equoria-ybnd1)', () => {
 // Stored-shade and masked-coat checks (Equoria-ybnd1, Codex round-1214d). Every expected value in this file is a
 // hard-coded constant worked out from the seed weights by hand, never read from the seed under test. Percentages are per
 // cent. All statistical constants (targets, tolerances, roll counts) live in the block after the imports.
-// Every seal brown name the real namer can produce besides the plain family (Seal Brown, named by shade): the four
+// Every seal brown name the real namer can produce besides the plain family (Seal Brown, named by shade): the five
 // the breed's Cream, Dun and Roan genes roll, and all the rest, which it has no gene for. The lockstep test keeps this
 // complete, so a name added to the namer fails here until it is listed.
-const rollingSealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
+const rollingSealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin', 'Seal Perlino'];
 const absentSealModifierNames = [
   'Ivory Champagne',
   'Ivory Dun Champagne',
@@ -267,7 +286,6 @@ const absentSealModifierNames = [
   'Seal Brown Pearl Cream',
   'Seal Pearl',
   'Seal Pearl Dun',
-  'Seal Perlino',
   'Seal Perlino Pearl',
   'Silver Ivory Champagne',
   'Silver Ivory Dun Champagne',
@@ -300,7 +318,7 @@ const sealShades = [
   'Chocolate Seal Brown',
 ];
 // A plain coat rolls only on a non-Grey, non-Cream, non-Roan, non-Dun horse: 0.92 x 0.91 x 0.96 x 0.96 = 0.771566 of
-// the family. Seal Brown Roan, Seal Dun, Seal Buckskin and Seal Brown Dunskin are the seal-base modifiers.
+// the family. Seal Brown Roan, Seal Dun, Seal Buckskin, Seal Brown Dunskin and Seal Perlino are the seal-base modifiers.
 const baseGenotype = {
   E_Extension: 'E/e',
   A_Agouti: 'A/a',
@@ -392,7 +410,7 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
   // Plain coats: one forced stratum per base family (masks forced to the reference alleles, so every roll is a plain
   // coat of that family). Counts are of the stored colorName.
   const plain = { chestnut: new Map(), bay: new Map(), black: new Map(), seal: new Map() };
-  const strata = { cream: new Map(), dun: new Map(), roan: new Map() };
+  const strata = { cream: new Map(), dun: new Map(), roan: new Map(), twoCreams: new Map() };
   const grey = { count: 0, rolls: 0 };
   let fullSealNames = new Map();
   const familyShares = new Map();
@@ -485,6 +503,8 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
     strata.cream = rollNames(forcedProfile({ ...sealBase, Cr_Cream: { 'n/Cr': 1 } }), 20261935, creamRolls, countGrey);
     strata.dun = rollNames(forcedProfile({ ...sealBase, D_Dun: { 'D/nd1': 1 } }), 20261936, dunRolls, countGrey);
     strata.roan = rollNames(forcedProfile({ ...sealBase, Rn_Roan: { 'Rn/rn': 1 } }), 20261937, roanRolls, countGrey);
+    // Two Creams forced on; its Grey stays out of the pooled Grey check.
+    strata.twoCreams = rollNames(forcedProfile({ ...sealBase, Cr_Cream: { 'Cr/Cr': 1 } }), 20261939, twoCreamRolls);
 
     // Never-rolls stream: the Seal Brown base on the whole real profile, every other locus at its own weights.
     fullSealNames = rollNames(fullProfile(sealBase), 20261938, fullSealRolls);
@@ -517,10 +537,11 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
     within(pct(count, total), expected, stratumTolerance(family));
   };
 
-  it('rolls Grey, Cream, Roan and Dun at their own weights: 8, 9, 4 and 4 per cent', () => {
+  it('rolls Grey, one Cream, two Creams, Roan and Dun at their own weights: 8, 8.79, 0.21, 4 and 4 per cent', () => {
     withinShare(foundersPct('G G/g'), 'grey');
     withinShare(pct(grey.count, grey.rolls), 'greyPooled');
     withinShare(foundersPct('Cr n/Cr'), 'cream');
+    withinShare(foundersPct('Cr Cr/Cr'), 'twoCreams');
     withinShare(foundersPct('Rn Rn/rn'), 'roan');
     withinShare(foundersPct('D D/nd1'), 'dun');
     expect(founders['G G/G']).toBeUndefined();
@@ -563,7 +584,7 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
     }
   });
 
-  it('names each seal-brown modifier: Seal Brown Roan 3.6667, Seal Dun 3.2148, Seal Buckskin 7.6308, Dunskin 0.3312 of founders', () => {
+  it('names each seal-brown modifier: Seal Brown Roan 3.6723, Seal Dun 3.2148, Seal Buckskin 7.4528, Dunskin 0.3105, Seal Perlino 0.1932 of founders', () => {
     // Per cent of Seal Brown founders, measured inside the stratum whose forced allele has the stated weight.
     const share = (names, name, weight) => {
       const total = [...names.values()].reduce((sum, count) => sum + count, 0);
@@ -574,7 +595,7 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
     }
   });
 
-  it('sizes every check at 4 sampling deviations or more, at the 0.15 (shade), 0.3 (family) or 0.05 (Dunskin) point tolerance', () => {
+  it('sizes every check at 4 sampling deviations or more, at the 0.15 (shade), 0.3 (family), 0.05 (Dunskin), 0.03 (two Creams) or 0.004 (Seal Perlino) point tolerance', () => {
     const multiples = [
       ...Object.entries(shareChecks).map(([key, { percent, tol, count }]) => [
         key,
@@ -603,25 +624,25 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
     expect(multiples.filter(([, multiple]) => multiple < sigmas)).toEqual([]);
   });
 
-  it('allows only the loci and alleles the seed owner approved: no Silver, Champagne, Pearl, Mushroom or double Cream', () => {
+  it('allows only the loci and alleles the seed owner approved: no Silver, Champagne, Pearl or Mushroom', () => {
     expect(profile.allowedAlleles.Z_Silver).toEqual(['n/n']);
     expect(profile.allowedAlleles.Ch_Champagne).toEqual(['n/n']);
     expect(profile.allowedAlleles.Prl_Pearl).toEqual(['n/n']);
     expect(profile.allowedAlleles.MFSD12_Mushroom).toEqual(['N/N']);
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['D/nd1', 'nd1/nd1', 'nd1/nd2', 'nd2/nd2']);
     expect(profile.allowedAlleles.Sdp_Snowdrop).toBeUndefined();
     expect(profile.allowedAlleles.Sun_Sunshine).toBeUndefined();
   });
 
   it.each(absentSealModifierNames)('never rolls the seal brown modifier %s (the breed has no gene for it)', name => {
-    const rolled = [fullSealNames, strata.cream, strata.dun, strata.roan].some(names => names.has(name));
+    const rolled = [fullSealNames, ...Object.values(strata)].some(names => names.has(name));
     expect([name, rolled]).toEqual([name, false]);
   });
 
   it('rolls the seal brown modifiers it does have by their own names on the whole real profile', () => {
     expect(rollingSealModifierNames).toEqual(modifierChecks.map(([name]) => name));
-    for (const name of ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin']) {
+    for (const name of ['Seal Brown Roan', 'Seal Dun', 'Seal Buckskin', 'Seal Perlino']) {
       expect([name, fullSealNames.has(name)]).toEqual([name, true]);
     }
   });
@@ -692,5 +713,9 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
     expect(profile.shadeBias.Chestnut).toEqual({ standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 });
     expect(profile.shadeBias['Blue Roan']).toEqual({ light: 0.4, standard: 0.4, dark: 0.2 });
     expect(profile.shadeBias['Smoky Black']).toEqual({ standard: 1 });
+  });
+
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
   });
 });
