@@ -777,6 +777,7 @@
   --alpha-gold-primary-60: rgba(200, 168, 78, 0.6); /* --gold-primary @ 60% */
   --alpha-gold-primary-70: rgba(200, 168, 78, 0.7); /* --gold-primary @ 70% */
   --alpha-gold-primary-80: rgba(200, 168, 78, 0.8); /* --gold-primary @ 80% */
+  --alpha-gold-primary-90: rgba(200, 168, 78, 0.9); /* --gold-primary @ 90% */
   --alpha-gold-light-5: rgba(232, 212, 139, 0.05); /* --gold-light/--gold-400 @ 5% */
   --alpha-gold-light-20: rgba(232, 212, 139, 0.2); /* --gold-light/--gold-400 @ 20% */
   --alpha-cream-80: rgba(220, 235, 255, 0.8); /* --cream (--text-primary) @ 80% */
