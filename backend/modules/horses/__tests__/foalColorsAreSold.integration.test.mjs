@@ -95,10 +95,10 @@ describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
 
   it('the creation service sells every double cream color of every breed', async () => {
     const way = ways['the creation service'];
-    // The genes of every breed are drawn at the same place: a horse with other genes than the ones drawn is reported.
-    const before = await drawsBeforeGenes(way, breeds.get('Banker horse'));
     const missing = [];
     for (const [breed, colors] of doubleCreams) {
+      // Found for each breed: every special gait of a gaited breed takes two more draws before the genes.
+      const before = await drawsBeforeGenes(way, breeds.get(breed));
       const notSold = await colorsNotSold(way, breeds.get(breed), before, colors);
       missing.push(...notSold.map(row => [breed, ...row]));
     }
