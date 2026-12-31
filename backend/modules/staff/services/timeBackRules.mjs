@@ -30,6 +30,15 @@ import { careerTickTables } from '../../../utils/staffCareerTicks.mjs';
 import { pastEventFields, pendingDeadlineFields } from './timeBackClassification.mjs';
 import { birthDateDays } from './timeBackHorseDays.mjs';
 import { trainerCareRules } from './timeBackTrainerRules.mjs';
+import {
+  clubVoteRules,
+  hallOfFameVoteRules,
+  pennantsBegan,
+  showBegan,
+  trainingBegan,
+  unpaidMarkRules,
+  waitLost,
+} from './timeBackWaits.mjs';
 
 export { wholeGameWeeks, windowParams } from './timeBackWindow.mjs';
 
@@ -127,49 +136,31 @@ const fieldRules = Object.freeze([
     column: 'noticeSentAt',
     id: 'riderId',
   },
-  // Rule 2: pending deadlines.
-  { key: 'Horse.trainingCooldown', table: 'horses', column: 'trainingCooldown' },
+  // Rule 2: pending deadlines. `began`: when the wait began (timeBackWaits.mjs).
+  {
+    key: 'Horse.trainingCooldown',
+    table: 'horses',
+    column: 'trainingCooldown',
+    began: trainingBegan,
+  },
   {
     key: 'Show.closeDate',
     table: 'shows',
     column: 'closeDate',
+    began: showBegan,
     extra: () => Prisma.sql`t."status" = 'open'`,
   },
   {
     key: 'Show.runDate',
     table: 'shows',
     column: 'runDate',
+    began: showBegan,
     extra: () => Prisma.sql`t."status" = 'open'`,
   },
-  {
-    key: 'ClubElection.startsAt',
-    table: 'ClubElection',
-    column: 'startsAt',
-    extra: () => Prisma.sql`t."status" <> 'closed'`,
-  },
-  {
-    key: 'ClubElection.endsAt',
-    table: 'ClubElection',
-    column: 'endsAt',
-    extra: () => Prisma.sql`t."status" <> 'closed'`,
-  },
-  // Bucketed by pay week: the pause moves it in whole weeks only.
-  { key: 'Groom.feeUnpaidSince', table: 'grooms', column: 'feeUnpaidSince', weekly: true },
-  // q383: mirrors Groom.feeUnpaidSince (a rider's unpaid pay week).
-  { key: 'Rider.feeUnpaidSince', table: 'riders', column: 'feeUnpaidSince', weekly: true },
+  ...clubVoteRules,
+  ...unpaidMarkRules,
   // q383: a Hall of Fame round (weekly or run-off) still being voted on.
-  {
-    key: 'HallOfFameRound.startsAt',
-    table: 'HallOfFameRound',
-    column: 'startsAt',
-    extra: () => Prisma.sql`t."closedAt" IS NULL`,
-  },
-  {
-    key: 'HallOfFameRound.endsAt',
-    table: 'HallOfFameRound',
-    column: 'endsAt',
-    extra: () => Prisma.sql`t."closedAt" IS NULL`,
-  },
+  ...hallOfFameVoteRules,
   // Equoria-m1wpx (Q-DESK-581 A): a waiting reward gets the lost time added to its deadline. Only
   // a set whose week had started when the outage began has a reward waiting; a future week's
   // deadline stays tied to its own week ('YYYY-MM-DD' keys compare in date order).
@@ -184,6 +175,7 @@ const fieldRules = Object.freeze([
     key: 'ClubPrestigeQuarter.closesAt',
     table: 'club_prestige_quarters',
     column: 'closesAt',
+    began: pennantsBegan,
   },
 ]);
 
@@ -322,7 +314,8 @@ function fieldExpressions(rule, w) {
     newValue = Prisma.sql`CASE WHEN ${col} <= ${w.s} THEN ${col} + ${w.pause} ELSE ${inWindow} END`;
     condition = Prisma.sql`${col} IS NOT NULL AND ${col} < ${w.e}`;
   } else {
-    newValue = rule.weekly ? inGameWeeks(col, w.weeks) : Prisma.sql`${col} + ${w.pause}`;
+    const lost = rule.began ? waitLost(w, rule.began(w)) : w.pause;
+    newValue = rule.weekly ? inGameWeeks(col, w.weeks) : Prisma.sql`${col} + ${lost}`;
     condition = Prisma.sql`${col} IS NOT NULL AND ${col} > ${w.s}`;
   }
   if (rule.extra) {

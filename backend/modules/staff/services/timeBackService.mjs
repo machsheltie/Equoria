@@ -229,6 +229,7 @@ export function parseWindow({ start, end, startOccurrence, endOccurrence }, now 
     startDate: gameDateKey(s),
     endDate: gameDateKey(e),
     todayDate: gameDateKey(now),
+    now,
   };
 }
 

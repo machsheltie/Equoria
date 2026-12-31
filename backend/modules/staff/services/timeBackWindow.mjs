@@ -38,13 +38,22 @@ export function wholeGameWeeks(start, end) {
  * 25-hour daylight-saving day is still one game day: `days` is the window's
  * Eastern wall-clock length rounded to whole days, `weeks` its whole game weeks.
  */
-export function windowParams({ start, end, startDate, endDate, pauseMs, todayDate }) {
+export function windowParams({
+  start,
+  end,
+  startDate,
+  endDate,
+  pauseMs,
+  todayDate,
+  now = new Date(),
+}) {
   const days = Math.round((easternWallMs(end) - easternWallMs(start)) / msPerDay);
   const weeks = wholeGameWeeks(start, end);
   const at = date => Prisma.sql`(${date.toISOString()}::timestamptz AT TIME ZONE 'UTC')`;
   return {
     s: at(start),
     e: at(end),
+    now: at(now),
     careWindowStart: at(sameGameClockDaysLater(start, -careWindowDays)),
     pause: Prisma.sql`make_interval(secs => ${pauseMs / 1000}::double precision)`,
     weeks,
