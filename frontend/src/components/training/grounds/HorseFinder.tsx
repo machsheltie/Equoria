@@ -21,6 +21,7 @@ import { ignoreHeldEnter } from './heldEnter';
 import { HorseLine } from './HorseLine';
 import { ReadAgain } from './ReadAgain';
 import { useFocusAfterTryAgain } from './useFocusAfterTryAgain';
+import { useReadWhenReady } from './useReadWhenReady';
 import './trainingGrounds.css';
 
 const groups: [TrainingGroup, string][] = [
@@ -101,6 +102,12 @@ export function HorseFinder({
   }, [isJustRead, first, onRead]);
 
   const horses = list.data?.pages.flatMap((page) => page.horses) ?? [];
+  useReadWhenReady(horses.map((horse) => horse.nextEligibleAt));
+
+  // A pick takes the last line's words away but not its room, or the list would jump under a
+  // double click. trainingGrounds.css keeps the room with the words drawn unseen.
+  const [lastNote, setLastNote] = useState(note);
+  if (note && note !== lastNote) setLastNote(note);
   // With the last page "Show more horses" goes. If keyboard focus was on it, the first new
   // horse takes it, or the last horse when there is no new one.
   const rows = useRef<HTMLUListElement>(null);
@@ -177,7 +184,7 @@ export function HorseFinder({
         </label>
       </div>
       {/* Always here, so a screen reader hears the line when it is written. */}
-      <p className="tg-finder__note" role="status">
+      <p className="tg-finder__note" role="status" data-last={lastNote || undefined}>
         {note}
       </p>
       {list.isRefetchError && horses.length > 0 && (

@@ -8,6 +8,8 @@ import { gameDayIndex, gameTimeZone } from '@/lib/gameTime';
 const readyFormatter = new Intl.DateTimeFormat('en-US', {
   timeZone: gameTimeZone,
   weekday: 'short',
+  month: 'short',
+  day: 'numeric',
   hour: 'numeric',
   minute: '2-digit',
 });
@@ -16,20 +18,29 @@ const readyFormatter = new Intl.DateTimeFormat('en-US', {
 export const ageWords = (years: number, unit: 'year' | 'yr') =>
   `${years} ${unit}${years === 1 ? '' : 's'}`;
 
-/** "Ready Tue · 3 pm", on the game's Eastern clock; minutes only when there are any. */
-export function readyWords(instant: string): string {
+/** Within the next six days a weekday alone says which day; further off it could not. */
+const isThisWeek = (dayIndex: number, now: Date) => dayIndex - gameDayIndex(now) < 7;
+
+/**
+ * "Ready Tue · 3 pm ET", on the game's Eastern clock; minutes only when there are any. A day
+ * further off carries its date, "Ready Tue, Mar 4 · 3 pm ET": a horse trained today is ready
+ * a week from today, and its weekday alone would read as today.
+ */
+export function readyWords(instant: string, now: Date = new Date()): string {
   if (Number.isNaN(Date.parse(instant))) return 'Date unavailable';
   const parts = Object.fromEntries(
     readyFormatter.formatToParts(new Date(instant)).map(({ type, value }) => [type, value])
   );
   const minutes = parts.minute === '00' ? '' : `:${parts.minute}`;
-  return `Ready ${parts.weekday} · ${parts.hour}${minutes}\u00a0${parts.dayPeriod.toLowerCase()}`;
+  const date = isThisWeek(gameDayIndex(instant), now) ? '' : `, ${parts.month} ${parts.day}`;
+  const hour = `${parts.hour}${minutes}\u00a0${parts.dayPeriod.toLowerCase()}\u00a0ET`;
+  return `Ready ${parts.weekday}${date} · ${hour}`;
 }
 
 /** A run day is a calendar day, so it is read as written, never in the browser's zone. */
 export function runDayWords(day: string, now: Date = new Date()): string {
   const date = new Date(`${day}T00:00:00Z`);
-  const near = date.getTime() / 86_400_000 - gameDayIndex(now) < 7;
+  const near = isThisWeek(date.getTime() / 86_400_000, now);
   const words = date.toLocaleDateString('en-US', {
     timeZone: 'UTC',
     weekday: 'short',
