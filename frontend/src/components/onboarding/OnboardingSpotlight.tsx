@@ -10,7 +10,8 @@
  * Rules:
  *   - Only active when completedOnboarding === false AND onboardingStep >= 1
  *   - When on the correct route and target element found: renders spotlight ring + tooltip
- *   - When on wrong route or target not found: renders a floating guide card with navigation
+ *   - When on wrong route or target not found or out of sight: renders a floating guide card
+ *     with navigation
  *   - "Next →" advances step; "Skip tutorial" calls complete-onboarding immediately
  *   - The server completes onboarding when the tour reaches step 10. So "Next →"
  *     on card 9 only reveals card 10 here, and card 10's "Finish!" makes that
@@ -117,14 +118,96 @@ const routeLabels: Record<string, string> = {
 /** The last card (Equoria-hlo5x): shown after card 9, its Finish! completes the tour. */
 const finalStep = onboardingSteps.length;
 
+/** How long the page gets to draw its content before the tour looks for the target. */
+const mountMs = 150;
+/** A page reading its next item takes its button away for a moment: the ring waits this long. */
+const goneMs = 1000;
+
+/** On the page, and not in a part of it that is out of sight. */
+const isInSight = (element: Element) =>
+  getComputedStyle(element).visibility === 'visible' && (element.checkVisibility?.() ?? true);
+
+const isSamePlace = (a: DOMRect | null, b: DOMRect) =>
+  a !== null &&
+  a.top === b.top &&
+  a.left === b.left &&
+  a.width === b.width &&
+  a.height === b.height;
+
+/**
+ * Where the ring goes; null while there is nothing to ring. Once a target has been ringed, the
+ * ring follows it as the page changes and lets go of one that is hidden or gone: a pop-up left
+ * over it would take the page's own Back for the player's "skip the tour" (Equoria-dcpyc.12).
+ */
+function useTargetRect(target: string | null, pathname: string) {
+  const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
+  // The card is held inside the window: a new size draws it again, ring moved or not.
+  const [, setSizes] = useState(0);
+
+  useEffect(() => {
+    if (target === null) {
+      setTargetRect(null);
+      return undefined;
+    }
+    let isFollowing = false;
+    let goneTimer: number | undefined;
+
+    const look = () => {
+      const marked = [...document.querySelectorAll(`[data-onboarding-target="${target}"]`)];
+      const shown = marked.find(isInSight);
+      if (!shown && marked.length === 0 && isFollowing) {
+        goneTimer ??= window.setTimeout(() => setTargetRect(null), goneMs);
+        return;
+      }
+      window.clearTimeout(goneTimer);
+      goneTimer = undefined;
+      if (!shown) {
+        setTargetRect(null);
+        return;
+      }
+      isFollowing = true;
+      const rect = shown.getBoundingClientRect();
+      setTargetRect((before) => (isSamePlace(before, rect) ? before : rect));
+    };
+
+    const resized = () => {
+      look();
+      setSizes((count) => count + 1);
+    };
+
+    const timer = window.setTimeout(look, mountMs);
+
+    // The scroll of a box inside the page does not rise to the window: hear it on the way down.
+    const scrolls = { passive: true, capture: true };
+    window.addEventListener('scroll', look, scrolls);
+    window.addEventListener('resize', resized, { passive: true });
+    const changes = new MutationObserver(() => {
+      if (isFollowing) look();
+    });
+    changes.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['class', 'style', 'hidden', 'data-onboarding-target'],
+    });
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(goneTimer);
+      window.removeEventListener('scroll', look, scrolls);
+      window.removeEventListener('resize', resized);
+      changes.disconnect();
+    };
+  }, [target, pathname]);
+
+  return targetRect;
+}
+
 const OnboardingSpotlight: React.FC = () => {
   const { user, isLoading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const { mutate: advanceStep, isPending: isAdvancing } = useAdvanceOnboarding();
   const { mutate: skipTutorial, isPending: isSkipping } = useCompleteOnboarding();
-  const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
-  const [windowSize, setWindowSize] = useState({ w: window.innerWidth, h: window.innerHeight });
   const [finalCardOpen, setFinalCardOpen] = useState(false);
 
   // Only active during the guided tour (step 1–10, completedOnboarding still false).
@@ -141,6 +224,10 @@ const OnboardingSpotlight: React.FC = () => {
   const serverStep = isActive ? user!.onboardingStep! : 0;
   const stepIndex = finalCardOpen && serverStep === finalStep - 1 ? finalStep - 1 : serverStep - 1;
   const activeStep = onboardingSteps[stepIndex] ?? null;
+  const targetRect = useTargetRect(
+    (isActive && activeStep?.highlightTarget) || null,
+    location.pathname
+  );
 
   // Keyboard: Escape skips tutorial
   const handleKeyDown = useCallback(
@@ -170,48 +257,7 @@ const OnboardingSpotlight: React.FC = () => {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isActive, handleKeyDown]);
 
-  // Re-query target element whenever route or active step changes
-  useEffect(() => {
-    if (!isActive || !activeStep) {
-      setTargetRect(null);
-      return;
-    }
-
-    // Small delay to allow page content to mount after navigation
-    const timer = setTimeout(() => {
-      const el = document.querySelector(`[data-onboarding-target="${activeStep.highlightTarget}"]`);
-      setTargetRect(el ? el.getBoundingClientRect() : null);
-    }, 150);
-
-    return () => clearTimeout(timer);
-  }, [location.pathname, activeStep, isActive]);
-
-  // Keep ring position up-to-date on scroll/resize
-  useEffect(() => {
-    if (!isActive || !activeStep) return;
-
-    const refresh = () => {
-      const el = document.querySelector(`[data-onboarding-target="${activeStep.highlightTarget}"]`);
-      if (el) {
-        setTargetRect(el.getBoundingClientRect());
-      }
-      setWindowSize({ w: window.innerWidth, h: window.innerHeight });
-    };
-
-    // The scroll of a box inside the page does not rise to the window: hear it on the way down.
-    const scrolls = { passive: true, capture: true };
-    window.addEventListener('scroll', refresh, scrolls);
-    window.addEventListener('resize', refresh, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', refresh, scrolls);
-      window.removeEventListener('resize', refresh);
-    };
-  }, [isActive, activeStep]);
-
   if (!isActive || !activeStep) return null;
-
-  // Suppress unused variable warning — windowSize triggers re-render on resize
-  void windowSize;
 
   const isOnCorrectRoute = location.pathname === activeStep.route;
   const isPending = isAdvancing || isSkipping;

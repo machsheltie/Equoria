@@ -18,6 +18,18 @@ const readyFormatter = new Intl.DateTimeFormat('en-US', {
 export const ageWords = (years: number, unit: 'year' | 'yr') =>
   `${years} ${unit}${years === 1 ? '' : 's'}`;
 
+export const dayMs = 24 * 60 * 60 * 1000;
+
+/**
+ * "Ready in 7 days" on the horse just trained, counting down; on its last day, the hour. The
+ * server's clock can stand a little ahead of the player's, and a week is never eight days.
+ */
+export function readyInWords(instant: string | null, now: Date = new Date()): string {
+  const left = Date.parse(instant ?? '') - now.getTime();
+  const days = Number.isNaN(left) ? 7 : Math.min(7, Math.ceil(left / dayMs));
+  return instant && days < 2 ? readyWords(instant, now) : `Ready in ${days} days`;
+}
+
 /** Within the next six days a weekday alone says which day; further off it could not. */
 const isThisWeek = (dayIndex: number, now: Date) => dayIndex - gameDayIndex(now) < 7;
 

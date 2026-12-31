@@ -195,6 +195,7 @@ function TrainingGrounds() {
           onRead={onRead}
           onSearch={search}
           tourRow={isPhone}
+          away={listAway}
         />
       </div>
       {listAway && <h1 className="tg-page__title">Training Grounds</h1>}
