@@ -121,26 +121,29 @@ describe('ParadeEntryDialog sends one entry at a time per Parade (Equoria-4ixyu.
     ['success', entered],
     ['a refusal', refused],
     ['a network failure', () => HttpResponse.error()],
-  ])('another can be sent after %s', async (_ending, first) => {
+  ])('another can be sent after %s', async (ending, first) => {
     const { posts, answer } = hold(first, entered);
     const qc = newClient();
     const view = await sendHeld(qc, posts);
     answer();
     await idle(qc);
 
-    // The window still open sends again, so nothing in it is left holding the guard.
-    const same = await enterButton();
-    await waitFor(() => expect(same).toBeEnabled());
-    await pressAtOnce(same);
-    await waitFor(() => expect(posts()).toBe(2));
-    await idle(qc);
+    // A refused or lost entry leaves Enter in the open window, and it sends again, so nothing
+    // in that window is left holding the guard. An entry made leaves no button to press.
+    if (ending !== 'success') {
+      const same = await enterButton();
+      await waitFor(() => expect(same).toBeEnabled());
+      await pressAtOnce(same);
+      await waitFor(() => expect(posts()).toBe(2));
+      await idle(qc);
+    }
     view.unmount();
 
     render(tree(qc));
     const button = await enterButton();
     await waitFor(() => expect(button).toBeEnabled());
     await pressAtOnce(button);
-    await waitFor(() => expect(posts()).toBe(3));
+    await waitFor(() => expect(posts()).toBe(ending === 'success' ? 2 : 3));
   });
 
   it('a window opened again shows it running; another Parade still sends', async () => {
