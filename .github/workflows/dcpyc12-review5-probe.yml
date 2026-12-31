@@ -4,6 +4,8 @@ on:
     branches: ['probe/dcpyc12-review5']
 permissions:
   contents: read
+env:
+  DATABASE_URL: 'postgresql://test:test@localhost:5432/equoria_test'
 jobs:
   tap:
     name: tap (${{ matrix.browser }})
@@ -13,6 +15,16 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit, firefox]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: equoria_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -21,6 +33,8 @@ jobs:
           cache: npm
           cache-dependency-path: '**/package-lock.json'
       - run: npm ci && (cd frontend && npm ci)
+      - name: db migrate
+        run: cd packages/database && npm ci && npx prisma migrate deploy --schema=prisma
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - env:
           NODE_ENV: development
