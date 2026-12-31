@@ -87,7 +87,12 @@ export interface ShowResultsEnvelope {
   showId: number;
   count: number;
   show: ShowResultsShow | null;
+  /** At most the top 100 of the field; `count` is this list's length. */
   results: ShowResultRow[];
+  /** How many horses were placed in the show; absent until every placing is paid. */
+  totalEntries?: number;
+  /** The signed-in player's own results outside `results`: at most 100, and how many there are. */
+  yourOtherResults?: { results: ShowResultRow[]; total: number };
 }
 
 /**
@@ -138,6 +143,11 @@ export interface CompetitionResults {
   } | null;
   results: ParticipantResult[];
   /**
+   * The player's own horses that a big show's list leaves out (Equoria-hzq6b): the first of
+   * them, and how many there are. Absent when there are none.
+   */
+  yourOtherResults?: { results: ParticipantResult[]; total: number };
+  /**
    * True while the show's results are not in yet: the server sends none until every
    * placing is paid, then all of them together (owner ruling Q-DESK-1053 A). Absent
    * once they are in, and for a missing show.
@@ -156,13 +166,31 @@ export function resultIdOf(row: ParticipantResult): number | undefined {
   return resultIds.get(row);
 }
 
+function toParticipantResult(r: ShowResultRow): ParticipantResult {
+  const row: ParticipantResult = {
+    rank: r.placement,
+    horseId: r.horseId,
+    horseName: r.horseName,
+    ownerName: r.ownerName,
+    finalScore: r.score,
+    prizeWon: r.prizeWon,
+    isCurrentUser: r.isViewerEntry,
+    horsePointsAwarded: r.horsePointsAwarded,
+    statGain: r.statGain,
+    conformationAward: r.conformationAward,
+    paradeAward: r.paradeAward ?? null,
+  };
+  resultIds.set(row, r.resultId);
+  return row;
+}
+
 /**
  * Map the show-results DTO to the modal's CompetitionResults. The prize
  * distribution is read from the recorded payouts of placements 1–3, never
  * recomputed from the 50/30/20 rule, so a two-horse show shows no third prize.
  */
 export function toCompetitionResults(envelope: ShowResultsEnvelope): CompetitionResults {
-  const { show, results } = envelope;
+  const { show, results, yourOtherResults } = envelope;
   // A conformation show pays its entry fees out as prizes, so a free one paid none.
   const paysPrizes =
     show !== null &&
@@ -179,29 +207,21 @@ export function toCompetitionResults(envelope: ShowResultsEnvelope): Competition
     discipline: show?.discipline ?? null,
     showType: show?.showType ?? null,
     date: results[0]?.runDate ?? show?.executedAt ?? null,
-    totalParticipants: envelope.count,
+    totalParticipants: envelope.totalEntries ?? envelope.count,
     prizePool: paysPrizes ? show.prize : null,
     prizeDistribution:
       paysPrizes && !isJudgedInClasses
         ? { first: paidFor(1), second: paidFor(2), third: paidFor(3) }
         : null,
-    results: results.map((r) => {
-      const row: ParticipantResult = {
-        rank: r.placement,
-        horseId: r.horseId,
-        horseName: r.horseName,
-        ownerName: r.ownerName,
-        finalScore: r.score,
-        prizeWon: r.prizeWon,
-        isCurrentUser: r.isViewerEntry,
-        horsePointsAwarded: r.horsePointsAwarded,
-        statGain: r.statGain,
-        conformationAward: r.conformationAward,
-        paradeAward: r.paradeAward ?? null,
-      };
-      resultIds.set(row, r.resultId);
-      return row;
-    }),
+    results: results.map(toParticipantResult),
+    ...(yourOtherResults?.results.length
+      ? {
+          yourOtherResults: {
+            results: yourOtherResults.results.map(toParticipantResult),
+            total: yourOtherResults.total,
+          },
+        }
+      : {}),
     ...(isPending ? { resultsPending: true as const } : {}),
   };
 }

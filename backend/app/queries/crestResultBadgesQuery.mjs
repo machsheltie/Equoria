@@ -9,8 +9,9 @@
  *   - Show scope: the settled check first (`getSettledShowIds`: `completed` and no staged
  *     placements; stored `completed` alone is not enough, a ridden show is written
  *     `completed` before it pays), then `getShowResultsView` (same rows, order and
- *     100-row cut as GET /competition/show/:showId/results), then the entrant of exactly
- *     those result ids. A show that is not settled answers `{}`.
+ *     100-row cut as GET /competition/show/:showId/results, and the caller's own results
+ *     outside the cut), then the entrant of exactly those result ids. A show that is not
+ *     settled answers `{}`.
  *   - Owned-horse scope: one page of the horse's show history (`getHorseShowResults`),
  *     the settled check once for that page's shows, then that horse's result per settled
  *     show. The caller proved ownership before this runs. A page with no rows answers `{}`
@@ -57,7 +58,9 @@ export async function getShowResultCrests(showId, viewerId, { client = prisma } 
     return {};
   }
   const view = await getShowResultsView(showId, viewerId);
-  const resultIds = view.results.map(row => row.resultId);
+  const resultIds = [...view.results, ...(view.yourOtherResults?.results ?? [])].map(
+    row => row.resultId,
+  );
   if (resultIds.length === 0) {
     return {};
   }

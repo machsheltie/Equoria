@@ -203,8 +203,7 @@ function ownerCrest(
  * horses. A show without classes is one group with no heading. The rows arrive in class
  * order (useCompetitionResultsModal).
  */
-function groupByClass(rows: ParticipantResult[]) {
-  const isJudgedInClasses = rows.some((row) => row.conformationAward?.ageClass);
+function groupByClass(rows: ParticipantResult[], isJudgedInClasses: boolean) {
   const groups: { heading: string | null; rows: ParticipantResult[] }[] = [];
   for (const row of rows) {
     const heading = isJudgedInClasses ? (row.conformationAward?.ageClass ?? 'Withdrawn') : null;
@@ -216,6 +215,17 @@ function groupByClass(rows: ParticipantResult[]) {
     }
   }
   return groups;
+}
+
+/** A heading across the table, over the rows below it. */
+function GroupHeading({ children }: { children: string }) {
+  return (
+    <tr>
+      <th scope="rowgroup" colSpan={5} className="results-class">
+        <span>{children}</span>
+      </th>
+    </tr>
+  );
 }
 
 /** What a place was paid. Nothing won is said as no prize, never as "0 EQ" (Equoria-aw2wp). */
@@ -236,6 +246,10 @@ interface ResultsRankingsProps {
   /** Callback for retrying data fetch on error */
   onRetry?: () => void;
   rows: ParticipantResult[];
+  /** The player's own horses a big show's `rows` leave out, listed after them (Equoria-hzq6b). */
+  yourOtherRows?: ParticipantResult[];
+  /** How many of those there are; more than `yourOtherRows` when even they are cut. */
+  yourOtherTotal?: number;
   /** The show's results are not in yet, which is not the same as having none. */
   resultsPending?: boolean;
   sortField: SortField;
@@ -253,6 +267,8 @@ const ResultsRankings = memo(function ResultsRankings({
   error,
   onRetry,
   rows,
+  yourOtherRows = [],
+  yourOtherTotal = 0,
   resultsPending = false,
   sortField,
   sortDirection,
@@ -315,6 +331,19 @@ const ResultsRankings = memo(function ResultsRankings({
     return resultsPending ? <ResultsPendingState /> : <EmptyState />;
   }
 
+  const isJudgedInClasses = rows.some((row) => row.conformationAward?.ageClass);
+  const yourOtherHeading =
+    yourOtherTotal > yourOtherRows.length
+      ? `Your other horses: the first ${yourOtherRows.length} of ${yourOtherTotal}`
+      : 'Your other horses';
+  const groups = [
+    ...groupByClass(rows, isJudgedInClasses).map((group) => ({ ...group, above: null })),
+    ...groupByClass(yourOtherRows, isJudgedInClasses).map((group, index) => ({
+      ...group,
+      above: index === 0 ? yourOtherHeading : null,
+    })),
+  ];
+
   // Results table
   return (
     <div className="overflow-x-auto" data-testid="results-table">
@@ -365,15 +394,10 @@ const ResultsRankings = memo(function ResultsRankings({
             </th>
           </tr>
         </thead>
-        {groupByClass(rows).map((group) => (
-          <tbody key={group.heading ?? 'show'} className="divide-y divide-[rgba(37,99,235,0.2)]">
-            {group.heading && (
-              <tr>
-                <th scope="rowgroup" colSpan={5} className="results-class">
-                  <span>{group.heading}</span>
-                </th>
-              </tr>
-            )}
+        {groups.map((group, groupIndex) => (
+          <tbody key={groupIndex} className="divide-y divide-[rgba(37,99,235,0.2)]">
+            {group.above && <GroupHeading>{group.above}</GroupHeading>}
+            {group.heading && <GroupHeading>{group.heading}</GroupHeading>}
             {group.rows.map((result, index) => {
               // The player's own entry, not the horse's current owner (q256, Equoria-j52zs).
               const isViewerEntry = result.isCurrentUser;
