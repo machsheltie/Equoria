@@ -122,6 +122,20 @@ const ResultsEmptyState = memo(() => (
 
 ResultsEmptyState.displayName = 'ResultsEmptyState';
 
+/** There are results, but none under the chosen filters (Equoria-w3dol). */
+const ResultsFilteredState = memo(() => (
+  <div data-testid="filtered-empty-state">
+    <EmptyState
+      variant="filtered"
+      icon={<Filter className="h-8 w-8" aria-hidden="true" />}
+      title="No results match your filters"
+      description="Try adjusting your filters to see more results."
+    />
+  </div>
+));
+
+ResultsFilteredState.displayName = 'ResultsFilteredState';
+
 /**
  * Error state — canonical ErrorState (D-16 / §15); wrapper preserves the
  * test-pinned `error-state` testid and the retry behavior.
@@ -521,7 +535,7 @@ const CompetitionResultsList = ({
           onClearFilters={handleClearFilters}
           hasActiveFilters={hasActiveFilters}
         />
-        <ResultsEmptyState />
+        {results.length > 0 ? <ResultsFilteredState /> : <ResultsEmptyState />}
       </div>
     );
   }
