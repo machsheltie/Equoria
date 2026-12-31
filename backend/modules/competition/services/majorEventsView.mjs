@@ -10,7 +10,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { retirementAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import { prestigeScopeOf } from '../../../constants/prestigeRanks.mjs';
 import { loadPrestigeRanks, prestigeRankRefusal } from '../../../utils/competitionEntryRules.mjs';
-import { startOfGameDayIndex } from '../../../utils/gameTime.mjs';
+import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { liveAgeBelowClauses } from '../../../utils/horseAge.mjs';
 import logger from '../../../utils/logger.mjs';
 import { readEntryBarn } from '../../horses/index.mjs';
@@ -66,8 +66,22 @@ function readEvent(show, { enteredHorses, rankedHorses }) {
   }
 }
 
-/** The shows that close at one moment: a line for each kind of competition they hold. */
-function buildWeek(closesAt, readShows, now) {
+/**
+ * The shows that share one closing, as players read it. Shows that close in the night they run
+ * share it whatever the minute ("before midnight Eastern"), because an opener that ran twice in
+ * one night gives its events two times (Equoria-3siaj.7). Any other closing is its own moment.
+ */
+function closingOf({ closeDate }) {
+  const runDay = scheduledRunDayIndex(closeDate);
+  return gameDayIndex(closeDate) === runDay ? `night ${runDay}` : closeDate.getTime();
+}
+
+/**
+ * The shows of one closing: a line for each kind of competition they hold. The first of them to
+ * close closes the week, so entries never look open on a show that takes none.
+ */
+function buildWeek(readShows, now) {
+  const closesAt = new Date(Math.min(...readShows.map(({ closeDate }) => closeDate.getTime())));
   const lines = majorEventScopeKeys.flatMap(scopeKey => {
     const onLine = readShows.filter(({ scope }) => scope.scopeKey === scopeKey);
     if (onLine.length === 0) {
@@ -128,13 +142,14 @@ export function buildMajorEventsView({
   for (const show of shows) {
     const read = readEvent(show, { enteredHorses, rankedHorses });
     if (read) {
-      const closing = show.closeDate.getTime();
-      byClosing.set(closing, [...(byClosing.get(closing) ?? []), read]);
+      const closing = closingOf(show);
+      const shown = { ...read, closeDate: show.closeDate };
+      byClosing.set(closing, [...(byClosing.get(closing) ?? []), shown]);
     }
   }
-  const weeks = [...byClosing]
-    .sort(([a], [b]) => a - b)
-    .map(([closing, readShows]) => buildWeek(new Date(closing), readShows, now));
+  const weeks = [...byClosing.values()]
+    .map(readShows => buildWeek(readShows, now))
+    .sort((a, b) => a.closesAt - b.closesAt);
   return { weeks, next: buildNext({ openedKeys, now, firstMondays }) };
 }
 

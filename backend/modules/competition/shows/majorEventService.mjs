@@ -12,7 +12,8 @@
  * Like the weekly Conformation Shows, an event has no host, no creator and no club, so no
  * hosting limit counts it, and nothing is held in escrow when it opens.
  *
- * Nothing calls this yet: Equoria-3siaj.7 adds the nightly job and the first Mondays.
+ * The nightly job (services/jobs/majorEventsJob.mjs) calls this. Nothing opens while the first
+ * Mondays are null.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';

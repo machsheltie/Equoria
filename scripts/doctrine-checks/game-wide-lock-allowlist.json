@@ -1279,7 +1279,8 @@
         "backend/services/jobs/prestigeRankCatchUpJob.mjs",
         "backend/services/jobs/breederStandingJob.mjs",
         "backend/services/jobs/membershipTokensJob.mjs",
-        "backend/services/jobs/riderHallOfFameJob.mjs"
+        "backend/services/jobs/riderHallOfFameJob.mjs",
+        "backend/services/jobs/majorEventsJob.mjs"
       ],
       "reason": "The run of a cron registry job descriptor (reached through cronJobRegistry). A test that runs one calls job.run(...), which the scanner counts as the cron registry job run entry point; the bare name run is too common to catalogue."
     },
@@ -1377,6 +1378,16 @@
       "reason": "Equoria-f9wan: inserts at most the two game-held Conformation Shows of the week that holds its clock, found by their unique slot. Its only update writes that slot on one such show, by id, that an older server opened without it; it never updates a player's show and deletes nothing."
     },
     {
+      "name": "runMajorEvents",
+      "files": ["backend/services/jobs/majorEventsJob.mjs", "backend/services/cronJobs.mjs"],
+      "reason": "Equoria-3siaj.7: the nightly major-events job's run; it only calls openMajorEvents, listed below."
+    },
+    {
+      "name": "openMajorEvents",
+      "files": ["backend/modules/competition/shows/majorEventService.mjs"],
+      "reason": "Equoria-3siaj.5: inserts at most the game-held Qualifiers, Championships and Invitationals of the week that holds its clock, each found by its own event class, key and level, and only from the first Mondays it is handed (none are set in the game yet). It updates and deletes no row, a player's or the game's."
+    },
+    {
       "name": "getSettledShowIds",
       "files": ["backend/modules/competition/shows/showSettlementRecovery.mjs"],
       "reason": "Equoria-4m2ca.7: reads which of the shows handed to it are settled; no writes."
@@ -1444,6 +1455,7 @@
       "backend/modules/competition/rules/fragilePenalty.mjs",
       "backend/modules/competition/rules/healthScoring.mjs",
       "backend/modules/competition/rules/insecureRiderPenalty.mjs",
+      "backend/modules/competition/rules/majorEventRules.mjs",
       "backend/modules/competition/rules/paradeShowRules.mjs",
       "backend/modules/competition/rules/resilientCancellation.mjs",
       "backend/modules/competition/rules/runOwner.mjs",
