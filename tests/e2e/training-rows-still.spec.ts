@@ -201,3 +201,40 @@ for (const screen of screens) {
     });
   });
 }
+
+for (const screen of [screens[0], { width: 768, height: 1024 }]) {
+  test(`dcpyc.12: the keyboard's way back is one line, clear of the horse, at ${screenName(screen)}`, async ({
+    page,
+  }) => {
+    await openGrounds(page, screen);
+    const start = await places(page);
+    const name = page.getByRole('heading', { level: 2, name: horse.name });
+    await name.focus();
+    await page.keyboard.press('Shift+Tab');
+    const wayBack = page.getByRole('button', { name: /Back to horses/ });
+    await expect(wayBack).toBeFocused();
+    expect(await wayBack.evaluate(isOnTop), 'it can be read').toBe(true);
+
+    const lines = await wayBack.evaluate((button) => {
+      const words = document.createRange();
+      words.selectNodeContents(button);
+      return new Set([...words.getClientRects()].map(({ top }) => Math.round(top))).size;
+    });
+    expect(lines).toBe(1);
+
+    const box = (await wayBack.boundingBox())!;
+    for (const [what, part] of [
+      ['the portrait', page.locator('.tg-sheet__arch')],
+      ['the name', name],
+    ] as const) {
+      const other = (await part.boundingBox())!;
+      const isApart =
+        box.x >= other.x + other.width ||
+        other.x >= box.x + box.width ||
+        box.y >= other.y + other.height ||
+        other.y >= box.y + box.height;
+      expect(isApart, `it does not cover ${what}`).toBe(true);
+    }
+    expect(await places(page), 'no Train button moves for it').toEqual(start);
+  });
+}
