@@ -206,11 +206,11 @@ describe('no mark, number of white legs or face white its breed or sex may not h
       legWords: ['none', 'coronet'],
       maxLegs: { Stallion: 2, Mare: 2 },
     },
-    // The same breed for a horse that also has W20, whose own white is one step on every mark.
+    // The same breed for a horse with W20 beside the gene: W20 is then two steps (whiteEnhancementLevel).
     'star and coronet only, and W20': {
       profile: strictBreed,
-      face: { Stallion: ['none', 'star', 'strip'], Mare: ['none', 'star', 'strip'] },
-      legWords: ['none', 'coronet', 'pastern'],
+      face: { Stallion: ['none', 'star', 'strip', 'blaze'], Mare: ['none', 'star', 'strip', 'blaze'] },
+      legWords: ['none', 'coronet', 'pastern', 'sock'],
       maxLegs: { Stallion: 2, Mare: 2 },
     },
     'white legs by sex': {
