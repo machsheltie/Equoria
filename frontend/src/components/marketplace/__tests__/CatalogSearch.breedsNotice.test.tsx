@@ -1,6 +1,6 @@
 /** The breeds notice lies over the page, so it can be put away (Equoria-aqxv4.7). */
 import { expect, it } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/msw/server';
@@ -78,12 +78,14 @@ async function readAgainHeld() {
   );
   openCatalog();
   const again = await screen.findByRole('button', { name: 'Read the breeds again' });
+  let reads = 0;
   let release: () => void = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
   server.use(
     http.get('*/api/v1/breeds', async () => {
+      reads += 1;
       await held;
       return HttpResponse.json({ success: true, data: [{ id: 5, name: 'American Saddlebred' }] });
     })
@@ -91,7 +93,7 @@ async function readAgainHeld() {
   await user.click(again);
   await new Promise((done) => setTimeout(done, 50));
   expect(screen.getByRole('alert')).toBeInTheDocument();
-  return { user, release };
+  return { user, release, again, reads: () => reads };
 }
 
 it('leaves the keyboard with a player who types a name while the breeds are read again', async () => {
@@ -112,4 +114,35 @@ it('is put away at once while the breeds are still being read again', async () =
   release();
   expect(await screen.findByRole('option', { name: 'American Saddlebred' })).toBeInTheDocument();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it('shows that the breeds are being read again, and a second press asks nothing more', async () => {
+  const { user, release, again, reads } = await readAgainHeld();
+  expect(again).toHaveAttribute('aria-disabled', 'true');
+  expect(again).toHaveAttribute('aria-busy', 'true');
+  await user.click(again);
+  release();
+  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  expect(reads()).toBe(1);
+});
+
+it('hands the keyboard to the breed box when the breeds are read by themselves', async () => {
+  answerSearch({ total: 200 });
+  let isDown = true;
+  server.use(
+    http.get('*/api/v1/breeds', () =>
+      isDown
+        ? HttpResponse.json({ success: false, message: 'down' }, { status: 500 })
+        : HttpResponse.json({ success: true, data: [{ id: 5, name: 'American Saddlebred' }] })
+    )
+  );
+  openCatalog();
+  (await screen.findByRole('button', { name: 'Read the breeds again' })).focus();
+  isDown = false;
+  // The player comes back to the browser's window.
+  act(() => {
+    window.dispatchEvent(new Event('visibilitychange'));
+  });
+  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  expect(screen.getByRole('combobox', { name: 'Breed' })).toHaveFocus();
 });
