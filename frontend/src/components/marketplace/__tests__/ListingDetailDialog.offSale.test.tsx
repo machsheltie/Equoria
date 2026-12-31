@@ -9,7 +9,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { noteRefusal } from '@/hooks/api/saleNews';
-import type { ApiError } from '@/lib/api-client';
+import type { ApiError, MarketplaceSearchHorse } from '@/lib/api-client';
 import { server } from '@/test/msw/server';
 import {
   buyNow,
@@ -233,7 +233,13 @@ describe('Buy in the Marketplace window, for a horse that was sold to another pl
     /** As the sale ring notes it. */
     const refuseBooking = async () => {
       act(() => {
-        noteRefusal(client, stable.id, 'stud', { statusCode: 409 } as ApiError, stable);
+        noteRefusal(
+          client,
+          stable.id,
+          'stud',
+          { statusCode: 409 } as ApiError,
+          stable as unknown as MarketplaceSearchHorse
+        );
       });
       await settle();
     };
