@@ -1,7 +1,7 @@
 /**
  * Camargue horse coat colors (Equoria-vrfd1, corrected by Equoria-25cri). Targets, as a share of the
  * whole generated breed (game estimates, never observations, never shown to players):
- *   Grey 100%   every horse carries the gray allele G (the studbook requires a grey adult)
+ *   Grey 100%   every horse, foals too, carries the gray allele G (the studbook requires a grey adult)
  * Representation: G_Gray allows only G/g and G/G, so no starting horse is any other coat. The base
  * colour under the grey is its own locus pair (E_Extension, A_Agouti) and stays hidden.
  *
@@ -18,8 +18,9 @@
  * Buckskin, Seal Brown Roan, ...) are all absent and each has its own never-rolls check. The Grey 30/70
  * split is a game default (the audit leaves it uncalibrated).
  *
- * The base shows only on a non-grey (g/g) horse, which breeding keeps possible, so the base streams
- * force G_Gray to g/g after the real generator rolls the rest. Drives the real generator and color
+ * The base shows only on a non-grey (g/g) horse. Old contract: a purebred foal could be one. New contract
+ * (Equoria-dklvd.2, owner ruling 2026-12-30, Q-DESK-1286; authorises this wording): only an older owned horse or a
+ * crossbred one can. So the base streams force G_Gray to g/g after the real generator rolls the rest. Drives the real generator and color
  * engine with the breed's real seed file profile and seeded RNGs. Constants are hard-coded here, never
  * read from the seed. One table (checks) drives both the asserts and the sampling-deviation meta-test.
  *
@@ -322,7 +323,7 @@ describe('Camargue horse coat colors (Equoria-vrfd1, Equoria-25cri)', () => {
     expect(pairsOf('A_Agouti')).toEqual(['A+/a', 'A/a', 'At/a', 'a/a']);
   });
 
-  it('shows the hidden base on a non-grey horse: only the named coats, each family at its share (cap 0.3 points)', () => {
+  it('keeps the hidden base under the grey, seen when g/g is forced: only the named coats, each family at its share (cap 0.3 points)', () => {
     expect([...whole.names.keys()].filter(name => !knownNames.has(name))).toEqual([]);
     for (const name of knownNames) {
       expect([name, whole.names.has(name)]).toEqual([name, true]);
