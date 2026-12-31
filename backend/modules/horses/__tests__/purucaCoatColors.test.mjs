@@ -38,6 +38,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -46,7 +50,7 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Puruca.txt');
@@ -84,13 +88,15 @@ const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Bucksk
 // Seal brown takes 0.0875 of the non-black E_ genotypes (At/At 0.019 + At/a 0.04 of 0.6741): the bay
 // and buckskin shades keep 0.9125 of their targets (hard-coded from the ruled split, Equoria-2raf5).
 const bayKept = 0.9125;
-// The cream fit n/Cr 6 / 67 (hard-coded): palomino and buckskin family totals, and Smoky Black.
-const palominoFit = 2.8525;
-const buckskinFit = 3.1475;
-const smokyBlack = 1.5224;
-const plainBlack = 17 - smokyBlack;
+// The cream fit, one Cream 0.0875 (hard-coded): palomino and buckskin family totals, and Smoky Black.
+const palominoFit = 2.7871;
+const buckskinFit = 3.0758;
+const smokyBlack = 1.487;
+const plainBlack = 15.4717;
 // Seal brown roans: 5 percent roan times 0.0366 of the non-gray non-roan pool that is seal brown
 const sealRoan = 0.183;
+// Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
+const twoCreamNames = ['Cremello', 'Perlino', 'Perlino Roan', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'];
 
 describe('Puruca coat colors (Equoria-kmmu5)', () => {
   let profile;
@@ -234,10 +240,11 @@ describe('Puruca coat colors (Equoria-kmmu5)', () => {
     nearTarget([...bayNames, ...sealBrownNames], 32, 0.2);
     nearTarget(sealBrownNames, 32 * (1 - bayKept), 0.15);
     nearTarget(chestnutNames, 29, 0.2);
-    nearTarget([...blackNames, 'Smoky Black'], 17, 0.2);
+    nearTarget([...blackNames, 'Smoky Black'], plainBlack + smokyBlack, 0.2);
     nearTarget(['Smoky Black'], smokyBlack, 0.15);
-    // the documented cream cost: the bead asks 3 and 3, the fit gives 2.85 and 3.15
-    nearTarget(palominoNames, 3, 0.2);
+    // the documented cream cost: the bead asks 3 and 3. Chestnuts with Cream, one copy or two, are 2.85 (palomino alone
+    // 2.79, held on the next line); buckskin is 3.08
+    nearTarget([...palominoNames, 'Cremello'], 3, 0.2);
     nearTarget(palominoNames, palominoFit, 0.1);
     nearTarget([...buckskinNames, 'Seal Buckskin'], 3, 0.2);
     nearTarget([...buckskinNames, 'Seal Buckskin'], buckskinFit, 0.1);
@@ -261,13 +268,13 @@ describe('Puruca coat colors (Equoria-kmmu5)', () => {
     }
   });
 
-  it('rolls each palomino shade at its share of the cream-fit family (0.951 of the bead share)', () => {
+  it('rolls each palomino shade at its share of the cream-fit family (0.929 of the bead share)', () => {
     for (const { names, percent, tolerance } of palominoShades) {
       nearTarget(names, percent, tolerance);
     }
   });
 
-  it('rolls each buckskin shade at its share of the cream-fit family (1.049 of the bead share, seal brown kept apart)', () => {
+  it('rolls each buckskin shade at its share of the cream-fit family (1.025 of the bead share, seal brown kept apart)', () => {
     for (const { names, percent, tolerance } of buckskinShades) {
       nearTarget(names, percent, tolerance);
     }
@@ -285,7 +292,7 @@ describe('Puruca coat colors (Equoria-kmmu5)', () => {
     // 0.01 is smaller than the shift a 0.05 change of either black weight causes (checked below)
     expect(Math.abs(nonfading / (nonfading + fading) - 0.77)).toBeLessThan(0.01);
     expect(Math.abs((nonfading + fading) * 100 - plainBlack)).toBeLessThan(0.15);
-    // the bead's Nonfading 13.09 / Fading 3.91 cannot both be met: Smoky Black takes 1.52 of the family
+    // the bead's Nonfading 13.09 / Fading 3.91 cannot both be met: Smoky Black takes 1.49 of the family
     expect(nonfading * 100).toBeLessThan(13.09);
     expect(fading * 100).toBeLessThan(3.91);
   });
@@ -317,7 +324,7 @@ describe('Puruca coat colors (Equoria-kmmu5)', () => {
   it('rolls only the named coats, never white, brindle, pinto, dun or leopard, and no genotype outside the starting list', () => {
     const known = new Set([
       'Wild Buckskin',
-      'Wild Perlino',
+      ...twoCreamNames,
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
@@ -336,7 +343,8 @@ describe('Puruca coat colors (Equoria-kmmu5)', () => {
     expect(profile.disallowedCombinations).toEqual({});
     expect(profile.allowedAlleles.G_Gray.sort()).toEqual(['G/g', 'g/g']);
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
-    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['n/Cr', 'n/n']);
+    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['Cr/Cr', 'n/Cr', 'n/n']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.9104, 'n/Cr': 0.0875, 'Cr/Cr': 0.0021 });
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(profile.allowedAlleles.O_FrameOvero).toEqual(['n/n']);
@@ -345,5 +353,10 @@ describe('Puruca coat colors (Equoria-kmmu5)', () => {
     expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp']);
     expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w']);
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
+  });
+
+  it('sells these colors with two Creams, together at their share', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
+    nearTarget(twoCreamNames, 0.1764, 0.03);
   });
 });

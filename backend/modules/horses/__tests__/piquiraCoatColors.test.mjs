@@ -41,6 +41,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -49,7 +53,7 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Piquira.txt');
@@ -90,15 +94,23 @@ const palominoNames = [
   'Isabella Palomino',
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
-const roanNames = ['Bay Roan', 'Red Roan', 'Blue Roan', 'Palomino Roan', 'Buckskin Roan', 'Seal Brown Roan'];
+const roanNames = [
+  'Bay Roan',
+  'Red Roan',
+  'Blue Roan',
+  'Palomino Roan',
+  'Buckskin Roan',
+  'Seal Brown Roan',
+  'Perlino Roan',
+];
 
 // Fit shares of the whole breed (percent), derived from the loci weights in the seed.
 const bayAll = 27.56;
 const bayPlain = bayAll * bayKept;
 const chestnutAll = 22.55;
 const blackPlain = 10.85;
-const palominoAll = 4.455;
-const buckskinAll = 5.445;
+const palominoAll = 4.256;
+const buckskinAll = 5.201;
 const buckskinPlain = buckskinAll * bayKept;
 
 // Every shade check: the names, the fitted share, the tolerance, and where its weight lives.
@@ -171,12 +183,14 @@ const shadeChecks = [
   ].map(([name, key, weight]) => ({
     names: [name],
     percent: buckskinPlain * weight,
-    tolerance: 0.12,
+    tolerance: 0.11,
     family: 'Buckskin',
     key,
     familyPercent: buckskinPlain,
   })),
 ];
+// Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
+const twoCreamNames = ['Cremello', 'Perlino', 'Perlino Roan', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'];
 
 describe('Piquira coat colors (Equoria-40pc8)', () => {
   let profile;
@@ -214,7 +228,7 @@ describe('Piquira coat colors (Equoria-40pc8)', () => {
   it('rolls only the named coats, the grays, the roans and tobiano, with no other pattern or overlay flags', () => {
     const known = new Set([
       'Wild Buckskin',
-      'Wild Perlino',
+      ...twoCreamNames,
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
@@ -240,18 +254,18 @@ describe('Piquira coat colors (Equoria-40pc8)', () => {
     }
   });
 
-  it('rolls bay 27.56 and black 13 at the fit, chestnut and the cream coats at the fit', () => {
+  it('rolls bay 27.56 and black 12.90 at the fit, chestnut and the cream coats at the fit', () => {
     near([...bayNames, ...sealBrownNames], bayAll, 0.3);
     near(sealBrownNames, bayAll * sealShare, 0.3);
-    near(blackNames, 13, 0.3);
+    near(blackNames, 12.904, 0.3);
     near(chestnutNames, chestnutAll, 0.3);
     near(palominoNames, palominoAll, 0.2);
     near([...buckskinNames, 'Seal Buckskin'], buckskinAll, 0.25);
     near(['Seal Buckskin'], buckskinAll * sealShare, 0.2);
   });
 
-  it('rolls Smoky Black from cream on black: about 2.15 of the whole breed', () => {
-    near(['Smoky Black'], 2.145, 0.2);
+  it('rolls Smoky Black from cream on black: about 2.05 of the whole breed', () => {
+    near(['Smoky Black'], 2.049, 0.2);
   });
 
   it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
@@ -285,7 +299,8 @@ describe('Piquira coat colors (Equoria-40pc8)', () => {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.835, 'n/Cr': 0.1576, 'Cr/Cr': 0.0074 });
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to', 'TO/to']);
@@ -312,5 +327,11 @@ describe('Piquira coat colors (Equoria-40pc8)', () => {
       'Wild Buckskin',
       'Wild Perlino',
     ]);
+  });
+
+  it('sells these colors with two Creams, together at their share', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
+    // roans included: only a bay base shows its roan in the name
+    near(twoCreamNames, 0.5698, 0.1);
   });
 });
