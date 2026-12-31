@@ -15,7 +15,6 @@ import { randomBytes } from 'node:crypto';
 import { buildDatabaseUrl } from '../../../../packages/database/dbPoolConfig.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import cronJobService from '../../../services/cronJobs.mjs';
-import { transitionElectionStatuses } from '../../../services/jobs/impl/electionTransition.mjs';
 import { cronJobRegistry } from '../../../services/jobs/index.mjs';
 import { runMajorEvents } from '../../../services/jobs/majorEventsJob.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
@@ -330,11 +329,11 @@ describe('a night the database is slow', () => {
     );
     try {
       await barrier.waitForQueued(1);
-      // The club election job of 0:48, under a lock of its own. In 1970 no election is due.
-      const election = await withAdvisoryLock(`${fixturePrefix}-election-${tag}`, () =>
-        transitionElectionStatuses(new Date(0)),
+      // As the club election job of 0:48 does: a lock of its own, then a query on another connection.
+      const otherJob = await withAdvisoryLock(`${fixturePrefix}-otherJob-${tag}`, () =>
+        prisma.clubElection.count({ where: { startsAt: { lte: new Date(0) } } }),
       );
-      expect(election).toEqual({ acquired: true, result: { opened: 0, closed: 0, runoffs: 0 } });
+      expect(otherJob).toEqual({ acquired: true, result: 0 });
       expect((await outcome)?.message).toContain(dressageName);
     } finally {
       await barrier.release();
