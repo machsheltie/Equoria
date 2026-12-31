@@ -55,6 +55,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -64,7 +68,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { getBaseColor } from '../services/coatColorNaming.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namedBreedPhenotype, namedDilutedColor } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namedDilutedColor, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Blazer horse.txt');
@@ -101,31 +105,31 @@ const shareTargets = [
   { key: 'Red Dun|light', percent: 0.9327 },
   { key: 'Red Dun|standard', percent: 0.6995 },
   { key: 'Liver Chestnut', percent: 2.8155 },
-  { key: 'Smoky Black', percent: 1.5617 },
-  { key: 'Smoky Black|standard', percent: 1.5617 },
+  { key: 'Smoky Black', percent: 1.5286 },
+  { key: 'Smoky Black|standard', percent: 1.5286 },
   { key: 'Grulla', percent: 1.5617 },
   { key: 'Grulla|dark', percent: 0.3123 },
   { key: 'Grulla|light', percent: 0.3123 },
   { key: 'Grulla|mouse', percent: 0.3123 },
   { key: 'Grulla|slate', percent: 0.3123 },
   { key: 'Grulla|standard', percent: 0.3123 },
-  { key: 'Golden Buckskin', percent: 0.7933 },
-  { key: 'Golden Palomino', percent: 0.5829 },
-  { key: 'Buttermilk Buckskin', percent: 0.4816 },
-  { key: 'Classic Buckskin', percent: 1.2749 },
+  { key: 'Golden Buckskin', percent: 0.7764 },
+  { key: 'Golden Palomino', percent: 0.5705 },
+  { key: 'Buttermilk Buckskin', percent: 0.4714 },
+  { key: 'Classic Buckskin', percent: 1.2478 },
   { key: 'Standard Seal Brown', percent: 0.883 },
   { key: 'Dark Seal Brown', percent: 0.883 },
   { key: 'Light Seal Brown', percent: 0.883 },
   { key: 'Black Seal Brown', percent: 0.883 },
   { key: 'Mahogany Seal Brown', percent: 0.883 },
   { key: 'Chocolate Seal Brown', percent: 0.883 },
-  { key: 'Light Palomino', percent: 0.3497 },
-  { key: 'Dark Palomino', percent: 0.2798 },
+  { key: 'Light Palomino', percent: 0.3423 },
+  { key: 'Dark Palomino', percent: 0.2739 },
   { key: 'Silver Bay', percent: 0.5005 },
   { key: 'Silver Bay|dark', percent: 0.1502 },
   { key: 'Silver Bay|light', percent: 0.1502 },
   { key: 'Silver Bay|standard', percent: 0.2002 },
-  { key: 'Seal Buckskin', percent: 0.4677 },
+  { key: 'Seal Buckskin', percent: 0.4578 },
   { key: 'Seal Dun', percent: 0.4607 },
   { key: 'Bay Roan', percent: 0.335 },
   { key: 'Silver Black', percent: 0.2735 },
@@ -136,47 +140,52 @@ const shareTargets = [
   { key: 'Red Roan|dark', percent: 0.0496 },
   { key: 'Red Roan|light', percent: 0.124 },
   { key: 'Red Roan|standard', percent: 0.0992 },
-  { key: 'Dunskin', percent: 0.2485 },
-  { key: 'Dunalino', percent: 0.2028 },
+  { key: 'Dunskin', percent: 0.2432 },
+  { key: 'Dunalino', percent: 0.1984 },
   { key: 'Blue Roan', percent: 0.1986 },
   { key: 'Blue Roan|dark', percent: 0.0397 },
   { key: 'Blue Roan|light', percent: 0.0794 },
   { key: 'Blue Roan|standard', percent: 0.0794 },
-  { key: 'Smoky Grulla', percent: 0.1358 },
+  { key: 'Smoky Grulla', percent: 0.1329 },
   { key: 'Silver Seal', percent: 0.0815 },
   { key: 'Seal Brown Roan', percent: 0.0629 },
   { key: 'Silver Bay Dun', percent: 0.044 },
-  { key: 'Silver Buckskin', percent: 0.0435 },
-  { key: 'Silver Buckskin|dark', percent: 0.0131 },
-  { key: 'Silver Buckskin|light', percent: 0.0131 },
-  { key: 'Silver Buckskin|standard', percent: 0.0174 },
-  { key: 'Seal Brown Dunskin', percent: 0.0411 },
+  { key: 'Silver Buckskin', percent: 0.0426 },
+  { key: 'Silver Buckskin|dark', percent: 0.0128 },
+  { key: 'Silver Buckskin|light', percent: 0.0128 },
+  { key: 'Silver Buckskin|standard', percent: 0.017 },
+  { key: 'Seal Brown Dunskin', percent: 0.0398 },
   { key: 'Bay Dun Roan', percent: 0.0289 },
-  { key: 'Buckskin Roan', percent: 0.0289 },
+  { key: 'Buckskin Roan', percent: 0.0283 },
   { key: 'Silver Grulla', percent: 0.024 },
   { key: 'Silver Grulla|dark', percent: 0.0072 },
   { key: 'Silver Grulla|light', percent: 0.0072 },
   { key: 'Silver Grulla|standard', percent: 0.0096 },
-  { key: 'Silver Smoky Black', percent: 0.0238 },
+  { key: 'Silver Smoky Black', percent: 0.0233 },
   { key: 'Red Dun Roan', percent: 0.0236 },
-  { key: 'Palomino Roan', percent: 0.0236 },
+  { key: 'Palomino Roan', percent: 0.0231 },
   { key: 'Grulla Roan', percent: 0.0158 },
   { key: 'Silver Seal Brown Dun', percent: 0.0071 },
   { key: 'Silver Bay Roan', percent: 0.0051 },
-  { key: 'Silver Dunskin', percent: 0.0038 },
+  { key: 'Silver Dunskin', percent: 0.0037 },
   { key: 'Silver Blue Roan', percent: 0.003 },
   { key: 'Silver Dapple Grulla', percent: 0.0021 },
   { key: 'Standard Chestnut', percent: 7.776 },
   { key: 'Golden Chestnut', percent: 1.877 },
-  { key: 'Classic Palomino', percent: 0.8161 },
-  { key: 'Chocolate Palomino', percent: 0.1865 },
-  { key: 'Isabella Palomino', percent: 0.1166 },
+  { key: 'Classic Palomino', percent: 0.7987 },
+  { key: 'Chocolate Palomino', percent: 0.1826 },
+  { key: 'Isabella Palomino', percent: 0.1141 },
   { key: 'Blood Bay', percent: 3.9097 },
   { key: 'Copper Bay', percent: 2.9322 },
   { key: 'Honey Bay', percent: 1.629 },
-  { key: 'Copper Buckskin', percent: 0.2833 },
+  { key: 'Copper Buckskin', percent: 0.2773 },
   { key: 'Wild Bay', percent: 0.2862 },
-  { key: 'Wild Buckskin', percent: 0.0249 },
+  { key: 'Wild Buckskin', percent: 0.0244 },
+  // Two Creams: the four names common enough to be asked for in the stream.
+  { key: 'Perlino', percent: 0.0602 },
+  { key: 'Cremello', percent: 0.05 },
+  { key: 'Smoky Cream', percent: 0.0335 },
+  { key: 'Seal Perlino', percent: 0.0109 },
 ];
 const sealNames = [
   'Standard Seal Brown',
@@ -222,6 +231,8 @@ const familyShareTargets = [
       'Silver Dunskin',
       'Silver Blue Roan',
       'Silver Dapple Grulla',
+      'Silver Perlino',
+      'Silver Smoky Cream',
     ],
     percent: 1.0118,
   },
@@ -237,8 +248,9 @@ const familyShareTargets = [
       'Palomino Roan',
       'Red Dun Roan',
       'Grulla Roan',
+      'Perlino Roan',
     ],
-    percent: 0.9899,
+    percent: 0.9888,
   },
 ];
 const genotypeShareTargets = [
@@ -249,7 +261,7 @@ const genotypeShareTargets = [
   { label: 'Chestnut carrier E/e', percent: 42 },
   { label: 'No Chestnut gene E/E', percent: 26 },
 ];
-// Every seal brown name the real namer can produce besides the plain family (Seal Brown, named by shade): the six the
+// Every seal brown name the real namer can produce besides the plain family (Seal Brown, named by shade): the seven the
 // breed's Cream, Dun, Roan and Silver genes roll, and all the rest, which it has no gene for. The namer lockstep test
 // keeps this complete.
 const rollingSealModifierNames = [
@@ -259,6 +271,7 @@ const rollingSealModifierNames = [
   'Seal Brown Dunskin',
   'Silver Seal',
   'Silver Seal Brown Dun',
+  'Seal Perlino',
 ];
 const absentSealModifierNames = [
   'Ivory Champagne',
@@ -273,7 +286,6 @@ const absentSealModifierNames = [
   'Seal Brown Pearl Cream',
   'Seal Pearl',
   'Seal Pearl Dun',
-  'Seal Perlino',
   'Seal Perlino Pearl',
   'Silver Ivory Champagne',
   'Silver Ivory Dun Champagne',
@@ -290,6 +302,20 @@ const absentSealModifierNames = [
   'Sunshine Seal Pearl',
 ];
 const knownNames = new Set(shareTargets.map(({ key }) => key.split('|')[0]));
+// Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
+const twoCreamNames = [
+  'Cremello',
+  'Cremello Dun',
+  'Perlino',
+  'Perlino Dun',
+  'Perlino Roan',
+  'Seal Perlino',
+  'Silver Perlino',
+  'Silver Smoky Cream',
+  'Smoky Cream',
+  'Smoky Cream Dun',
+  'Wild Perlino',
+];
 
 describe('Blazer horse coat colors (Equoria-3hsla, Q-DESK-687)', () => {
   let profile;
@@ -396,7 +422,7 @@ describe('Blazer horse coat colors (Equoria-3hsla, Q-DESK-687)', () => {
     ]);
 
   it('rolls only the named coats and every named coat appears', () => {
-    expect([...nameCounts.keys()].filter(name => !knownNames.has(name))).toEqual([]);
+    expect([...nameCounts.keys()].filter(name => !knownNames.has(name) && !twoCreamNames.includes(name))).toEqual([]);
     for (const name of knownNames) {
       expect([name, nameCounts.has(name)]).toEqual([name, true]);
     }
@@ -498,7 +524,7 @@ describe('Blazer horse coat colors (Equoria-3hsla, Q-DESK-687)', () => {
 
   it('leaves Extension, Agouti, Cream, Dun, modifiers, markings and the derived mean unchanged', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.32, 'E/e': 0.42, 'E/E': 0.26 });
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.92, 'n/Cr': 0.08 });
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.92, 'n/Cr': 0.0783, 'Cr/Cr': 0.0017 });
     expect(profile.alleleWeights.D_Dun).toEqual({
       'D/nd1': 0.04,
       'D/nd2': 0.04,
@@ -521,5 +547,10 @@ describe('Blazer horse coat colors (Equoria-3hsla, Q-DESK-687)', () => {
     expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 543, status: 'derived' });
     expect(profile.markingBias.face).toEqual({ none: 0.3, star: 0.26, strip: 0.16, blaze: 0.14, snip: 0.14 });
     expect(profile.markingBias.legsGeneralProbability).toBe(0.35);
+  });
+
+  it('sells these colors with two Creams, together at their share', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
+    near(twoCreamNames, 0.17, shadeCap);
   });
 });
