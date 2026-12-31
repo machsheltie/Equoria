@@ -41,6 +41,11 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two splash genes are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes
+ * changing this test). Old contract: no horse of any stream has two copies of Splash White 1. New contract: 0.1 in 100
+ * have, checked on the two large streams (the two pools of 5,000 genotypes are too small for a share). Two Creams are
+ * sold too; the forced Cream streams still force one copy, so their names stay.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
@@ -125,6 +130,12 @@ const buckskinShadeChecks = [
   ['Buttermilk Buckskin', 17, 0.15],
   ['Copper Buckskin', 10, 0.15],
 ];
+// Horses with two splash genes, on the streams large enough for a share.
+const largeRolls = { cream: creamRolls, seal: sealRolls };
+const twoSplashChecks = [
+  ['cream', 0.1, 0.013],
+  ['seal', 0.1, 0.013],
+];
 const namesOf = family => Object.values(family).flat();
 const creamNames = [...namesOf(palomino), ...namesOf(buckskin), 'Wild Buckskin', 'Seal Buckskin', 'Smoky Black'];
 const creamNamesByLabel = {
@@ -193,10 +204,11 @@ describe('Tori horse coat colors on forced streams (Equoria-3i8kk)', () => {
     expect([...counts.seal.keys()].filter(name => !sealBrownNames.includes(name))).toEqual([]);
   });
 
-  it('shows Splash White on exactly the SW1 carriers, none with two copies, on every stream', () => {
+  it('shows Splash White on exactly the SW1 carriers, with one copy or two, on every stream', () => {
     for (const [stream, { carriers, homozygous, splashMismatches }] of Object.entries(patterns)) {
-      expect([stream, carriers > 0, homozygous, splashMismatches]).toEqual([stream, true, 0, 0]);
+      expect([stream, carriers > homozygous, splashMismatches]).toEqual([stream, true, 0]);
     }
+    expect(misses(twoSplashChecks, stream => (patterns[stream].homozygous / largeRolls[stream]) * 100)).toEqual([]);
   });
 
   it('rolls every Cream coat at its share inside the forced Cream stream, Seal Buckskin included', () => {
@@ -221,10 +233,11 @@ describe('Tori horse coat colors on forced streams (Equoria-3i8kk)', () => {
     const rows = [
       ...creamChecks.map(check => [...check, creamRolls]),
       ...sealChecks.map(check => [...check, sealRolls]),
+      ...twoSplashChecks.map(check => [...check, largeRolls[check[0]]]),
       ...palominoShadeChecks.map(check => [...check, familyShadeRolls]),
       ...buckskinShadeChecks.map(check => [...check, familyShadeRolls]),
     ];
-    expect(rows).toHaveLength(29);
+    expect(rows).toHaveLength(31);
     expect(rows.filter(([, share, tolerance, rolls]) => tolerance / sdOfShare(share, rolls) < 4)).toEqual([]);
     expect(rows.filter(([, share, tolerance]) => tolerance >= share / 2)).toEqual([]);
   });

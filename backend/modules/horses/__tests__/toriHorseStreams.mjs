@@ -10,8 +10,8 @@
 import { readFileSync } from 'node:fs';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { coreLoci, generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
 
 const file = new URL('../../../data/breeds/Tori horse.txt', import.meta.url);
 export const loadToriSeed = () =>
@@ -86,7 +86,7 @@ export const rollStream = ({ profile, weights, rolls, seed, counts, tally, onHor
   const phenotypeRng = seededRng(seed + 1);
   for (let i = 0; i < rolls; i++) {
     const genotype = generateGenotype(drawn, rng);
-    const phenotype = calculateBreedPhenotype(genotype, profile, phenotypeRng);
+    const phenotype = namedBreedPhenotype(genotype, profile, phenotypeRng);
     countName(counts, phenotype.colorName);
     notePatterns(tally, genotype, phenotype);
     onHorse?.(genotype);

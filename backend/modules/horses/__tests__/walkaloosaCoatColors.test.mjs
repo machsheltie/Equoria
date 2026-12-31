@@ -39,6 +39,10 @@
  * with one copy is never a Snowcap or a Fewspot Leopard. The shares are worked out from the breed's gene shares and the
  * approved pattern shares, not from a run; the share of all leopard horses together is unchanged. This replaces any
  * line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -50,7 +54,7 @@ import { generateBooleanModifiers } from '../services/markingBooleanModifiers.mj
 import { ruleComputedMeans } from '../../../scripts/generate-appearance-tendency-means.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { leopardGroup } from './leopardSpellings.mjs';
-import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Walkaloosa.txt');
@@ -71,7 +75,7 @@ const variedWeights = {
     'A+/A': 0.0016,
     'A+/a': 0.0036,
   },
-  Cr_Cream: { 'n/n': 0.9, 'n/Cr': 0.1 },
+  Cr_Cream: { 'n/n': 0.9, 'n/Cr': 0.0974, 'Cr/Cr': 0.0026 },
   D_Dun: { 'D/nd1': 0.05, 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.7 },
   Rn_Roan: { 'rn/rn': 0.9, 'Rn/rn': 0.1 },
   LP_LeopardComplex: { 'lp/lp': 0.05, 'LP/lp': 0.6, 'LP/LP': 0.35 },
@@ -133,38 +137,38 @@ const nonLeopardShares = {
   'Bay Dun|dark': 0.5103,
   'Bay Dun|light': 0.5103,
   'Bay Dun|standard': 0.6804,
-  'Bay Roan|dark': 1.0836,
-  'Bay Roan|light': 1.0836,
-  'Bay Roan|standard': 1.4448,
+  'Bay Roan|dark': 1.0834,
+  'Bay Roan|light': 1.0834,
+  'Bay Roan|standard': 1.4446,
   'Black Seal Brown|standard': 0.8978,
   'Blood Bay|standard': 3.8447,
-  'Blue Roan|dark': 0.4011,
-  'Blue Roan|light': 0.8022,
-  'Blue Roan|standard': 0.8022,
-  'Buckskin Roan|dark': 0.1197,
-  'Buckskin Roan|light': 0.1197,
-  'Buckskin Roan|standard': 0.1596,
-  'Buttermilk Buckskin|standard': 0.6052,
-  'Chocolate Palomino|standard': 0.2052,
+  'Blue Roan|dark': 0.4,
+  'Blue Roan|light': 0.8,
+  'Blue Roan|standard': 0.8,
+  'Buckskin Roan|dark': 0.1166,
+  'Buckskin Roan|light': 0.1166,
+  'Buckskin Roan|standard': 0.1555,
+  'Buttermilk Buckskin|standard': 0.5895,
+  'Chocolate Palomino|standard': 0.1999,
   'Chocolate Seal Brown|standard': 0.8978,
-  'Classic Buckskin|standard': 1.6019,
-  'Classic Palomino|standard': 0.8977,
+  'Classic Buckskin|standard': 1.5603,
+  'Classic Palomino|standard': 0.8744,
   'Copper Bay|standard': 2.8835,
-  'Copper Buckskin|standard': 0.356,
+  'Copper Buckskin|standard': 0.3467,
   'Dark Chestnut|standard': 2.4239,
-  'Dark Palomino|standard': 0.3078,
+  'Dark Palomino|standard': 0.2998,
   'Dark Seal Brown|standard': 0.8978,
-  'Dunalino|dark': 0.0405,
-  'Dunalino|light': 0.0405,
-  'Dunalino|standard': 0.054,
-  'Dunskin|dark': 0.0567,
-  'Dunskin|light': 0.0567,
-  'Dunskin|standard': 0.0756,
+  'Dunalino|dark': 0.0394,
+  'Dunalino|light': 0.0394,
+  'Dunalino|standard': 0.0526,
+  'Dunskin|dark': 0.0552,
+  'Dunskin|light': 0.0552,
+  'Dunskin|standard': 0.0736,
   'Fading Black|standard': 8.0797,
   'Golden Bay|standard': 2.8835,
-  'Golden Buckskin|standard': 0.9968,
+  'Golden Buckskin|standard': 0.9709,
   'Golden Chestnut|standard': 1.616,
-  'Golden Palomino|standard': 0.6412,
+  'Golden Palomino|standard': 0.6245,
   'Grulla Roan|dark': 0.0284,
   'Grulla Roan|light': 0.0284,
   'Grulla Roan|standard': 0.0378,
@@ -174,17 +178,17 @@ const nonLeopardShares = {
   'Grulla|slate': 0.1701,
   'Grulla|standard': 0.1701,
   'Honey Bay|standard': 1.6019,
-  'Isabella Palomino|standard': 0.1283,
+  'Isabella Palomino|standard': 0.125,
   'Light Chestnut|standard': 2.5393,
-  'Light Palomino|standard': 0.3847,
+  'Light Palomino|standard': 0.3747,
   'Light Seal Brown|standard': 0.8978,
   'Liver Chestnut|standard': 2.4239,
   'Mahogany Bay|standard': 5.1262,
   'Mahogany Seal Brown|standard': 0.8978,
   'Nonfading Black|standard': 8.0797,
-  'Palomino Roan|dark': 0.0855,
-  'Palomino Roan|light': 0.0855,
-  'Palomino Roan|standard': 0.114,
+  'Palomino Roan|dark': 0.0833,
+  'Palomino Roan|light': 0.0833,
+  'Palomino Roan|standard': 0.111,
   'Red Chestnut|standard': 7.3872,
   'Red Dun Roan|dark': 0.0405,
   'Red Dun Roan|light': 0.0405,
@@ -192,32 +196,59 @@ const nonLeopardShares = {
   'Red Dun|dark': 0.3645,
   'Red Dun|light': 0.486,
   'Red Dun|standard': 0.3645,
-  'Red Roan|dark': 0.4691,
-  'Red Roan|light': 1.1727,
-  'Red Roan|standard': 0.9382,
-  'Seal Brown Dunskin|dark': 0.0095,
-  'Seal Brown Dunskin|light': 0.0095,
-  'Seal Brown Dunskin|standard': 0.0126,
-  'Seal Brown Roan|dark': 0.21,
-  'Seal Brown Roan|light': 0.21,
-  'Seal Brown Roan|standard': 0.28,
-  'Seal Buckskin|dark': 0.1995,
-  'Seal Buckskin|light': 0.1995,
-  'Seal Buckskin|standard': 0.1995,
+  'Red Roan|dark': 0.469,
+  'Red Roan|light': 1.1725,
+  'Red Roan|standard': 0.9381,
+  'Seal Brown Dunskin|dark': 0.0093,
+  'Seal Brown Dunskin|light': 0.0093,
+  'Seal Brown Dunskin|standard': 0.0123,
+  'Seal Brown Roan|dark': 0.2095,
+  'Seal Brown Roan|light': 0.2095,
+  'Seal Brown Roan|standard': 0.2793,
+  'Seal Buckskin|dark': 0.1943,
+  'Seal Buckskin|light': 0.1943,
+  'Seal Buckskin|standard': 0.1943,
   'Seal Dun|dark': 0.0851,
   'Seal Dun|light': 0.0851,
   'Seal Dun|standard': 0.1134,
-  'Smoky Black|standard': 1.7955,
-  'Smoky Grulla|dark': 0.0284,
-  'Smoky Grulla|light': 0.0284,
-  'Smoky Grulla|standard': 0.0378,
+  'Smoky Black|standard': 1.7488,
+  'Smoky Grulla|dark': 0.0277,
+  'Smoky Grulla|light': 0.0277,
+  'Smoky Grulla|standard': 0.0368,
   'Standard Bay|standard': 15.6991,
   'Standard Chestnut|standard': 6.6947,
   'Standard Seal Brown|standard': 0.8978,
   'Wild Bay|standard': 0.2801,
-  'Wild Buckskin|dark': 0.0093,
-  'Wild Buckskin|light': 0.0093,
-  'Wild Buckskin|standard': 0.0124,
+  'Wild Buckskin|dark': 0.0091,
+  'Wild Buckskin|light': 0.0091,
+  'Wild Buckskin|standard': 0.0121,
+  // Two Creams (Equoria-dklvd.1).
+  'Perlino|light': 0.027767,
+  'Perlino|standard': 0.037023,
+  'Perlino|dark': 0.027767,
+  'Cremello|light': 0.02223,
+  'Cremello|standard': 0.02964,
+  'Cremello|dark': 0.02223,
+  'Smoky Cream|standard': 0.025935,
+  'Smoky Cream|dark': 0.025935,
+  'Seal Perlino|light': 0.00546,
+  'Seal Perlino|standard': 0.00728,
+  'Seal Perlino|dark': 0.00546,
+  'Perlino Roan|light': 0.003112,
+  'Perlino Roan|standard': 0.00415,
+  'Perlino Roan|dark': 0.003112,
+  'Perlino Dun|light': 0.001638,
+  'Perlino Dun|standard': 0.002184,
+  'Perlino Dun|dark': 0.001638,
+  'Cremello Dun|light': 0.00117,
+  'Cremello Dun|standard': 0.00156,
+  'Cremello Dun|dark': 0.00117,
+  'Smoky Cream Dun|light': 0.000819,
+  'Smoky Cream Dun|standard': 0.001092,
+  'Smoky Cream Dun|dark': 0.000819,
+  'Wild Perlino|light': 0.000243,
+  'Wild Perlino|standard': 0.000324,
+  'Wild Perlino|dark': 0.000243,
 };
 /** Share of the non-leopard seal browns, per cent, of each name and shade. */
 const sealBrownShares = {
@@ -226,20 +257,34 @@ const sealBrownShares = {
   'Dark Seal Brown|standard': 12.825,
   'Light Seal Brown|standard': 12.825,
   'Mahogany Seal Brown|standard': 12.825,
-  'Seal Brown Dunskin|dark': 0.135,
-  'Seal Brown Dunskin|light': 0.135,
-  'Seal Brown Dunskin|standard': 0.18,
-  'Seal Brown Roan|dark': 3,
-  'Seal Brown Roan|light': 3,
-  'Seal Brown Roan|standard': 4,
-  'Seal Buckskin|dark': 2.85,
-  'Seal Buckskin|light': 2.85,
-  'Seal Buckskin|standard': 2.85,
+  'Seal Brown Dunskin|dark': 0.1315,
+  'Seal Brown Dunskin|light': 0.1315,
+  'Seal Brown Dunskin|standard': 0.1753,
+  'Seal Brown Roan|dark': 2.9922,
+  'Seal Brown Roan|light': 2.9922,
+  'Seal Brown Roan|standard': 3.9896,
+  'Seal Buckskin|dark': 2.7759,
+  'Seal Buckskin|light': 2.7759,
+  'Seal Buckskin|standard': 2.7759,
   'Seal Dun|dark': 1.215,
   'Seal Dun|light': 1.215,
   'Seal Dun|standard': 1.62,
   'Standard Seal Brown|standard': 12.825,
+  // Two Creams (Equoria-dklvd.1).
+  'Seal Perlino|light': 0.078,
+  'Seal Perlino|standard': 0.104,
+  'Seal Perlino|dark': 0.078,
 };
+/** All shades together of each name with two Creams, as [stream, names, per cent of the stream, tolerance of 4 sd or more]. */
+const twoCreamChecks = [
+  ['nonLeopard', ['Cremello'], 0.0741, 0.009],
+  ['nonLeopard', ['Perlino'], 0.0926, 0.01],
+  ['nonLeopard', ['Smoky Cream'], 0.0519, 0.0075],
+  ['nonLeopard', ['Seal Perlino'], 0.0182, 0.0045],
+  ['nonLeopard', ['Perlino Roan'], 0.0104, 0.0033],
+  ['nonLeopard', ['Perlino Dun'], 0.0055, 0.0025],
+  ['sealBrown', ['Seal Perlino'], 0.26, 0.023],
+];
 const modifierShares = { sooty: 15, pangare: 6, flaxen: 10, rabicano: 1 };
 
 const sdPoints = (percent, n) => Math.sqrt(((percent / 100) * (1 - percent / 100)) / n) * 100;
@@ -264,6 +309,18 @@ const streamForces = {
   nonLeopard: { LP_LeopardComplex: 'lp/lp' },
   sealBrown: { LP_LeopardComplex: 'lp/lp', E_Extension: 'E/E', A_Agouti: 'At/At' },
 };
+// Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
+const twoCreamNames = [
+  'Cremello',
+  'Cremello Dun',
+  'Perlino',
+  'Perlino Dun',
+  'Perlino Roan',
+  'Seal Perlino',
+  'Smoky Cream',
+  'Smoky Cream Dun',
+  'Wild Perlino',
+];
 
 describe('Walkaloosa coat colours (Equoria-437zc)', () => {
   let breedName;
@@ -372,7 +429,11 @@ describe('Walkaloosa coat colours (Equoria-437zc)', () => {
   });
 
   it('rolls every non-leopard name and shade at its share, and no name outside the list', () => {
-    expect(Object.keys(counts.nonLeopard).sort()).toEqual(Object.keys(nonLeopardShares).sort());
+    // Wild Perlino is too rare: a shade of it may be missing, and the list of two-Cream names below still holds the name.
+    const isRarest = key => key.startsWith('Wild Perlino|');
+    const rolled = Object.keys(counts.nonLeopard);
+    expect(rolled.filter(key => !Object.hasOwn(nonLeopardShares, key))).toEqual([]);
+    expect(Object.keys(nonLeopardShares).filter(key => !isRarest(key) && !rolled.includes(key))).toEqual([]);
     expect(outside('nonLeopard', nonLeopardShares)).toEqual([]);
   });
 
@@ -385,6 +446,24 @@ describe('Walkaloosa coat colours (Equoria-437zc)', () => {
     const key = `${name}|standard`;
     expect(counts.sealBrown[key]).toBeGreaterThan(0);
     expect(deviation('sealBrown', key, sealBrownShares[key])).toBeLessThanOrEqual(tolerance);
+  });
+
+  it('rolls the names with two Creams at their own share, on a tolerance made for a rare name', () => {
+    const percentOf = (stream, names) =>
+      (Object.entries(counts[stream]).reduce(
+        (sum, [key, count]) => sum + (names.includes(key.split('|')[0]) ? count : 0),
+        0,
+      ) /
+        rolls[stream]) *
+      100;
+    for (const [stream, names, percent, allowed] of [...twoCreamChecks, ['nonLeopard', twoCreamNames, 0.26, 0.0165]]) {
+      expect([stream, names, Math.abs(percentOf(stream, names) - percent) <= allowed]).toEqual([stream, names, true]);
+      expect([names, allowed >= 4 * sdPoints(percent, rolls[stream]), allowed < percent / 2]).toEqual([
+        names,
+        true,
+        true,
+      ]);
+    }
   });
 
   it.each(Object.entries(modifierShares))('rolls %s at %s per cent within 0.15 points', (name, expected) => {
@@ -401,10 +480,10 @@ describe('Walkaloosa coat colours (Equoria-437zc)', () => {
     ];
     expect(Object.keys(variedWeights)).toHaveLength(7);
     expect(Object.keys(leopardShares)).toHaveLength(26);
-    expect(Object.keys(nonLeopardShares)).toHaveLength(91);
-    expect(Object.keys(sealBrownShares)).toHaveLength(18);
+    expect(Object.keys(nonLeopardShares)).toHaveLength(117);
+    expect(Object.keys(sealBrownShares)).toHaveLength(21);
     expect(Object.keys(modifierShares)).toHaveLength(4);
-    expect(checks).toHaveLength(25 + 26 + 91 + 18 + 4);
+    expect(checks).toHaveLength(26 + 26 + 117 + 21 + 4);
     expect(checks.filter(([p, n]) => tolerance < 4 * sdPoints(p, n))).toEqual([]);
   });
 
@@ -418,5 +497,9 @@ describe('Walkaloosa coat colours (Equoria-437zc)', () => {
       flaxen: means.flaxen.value,
     }).toEqual(expected);
     expect(ruleComputedMeans(profile)).toEqual(expected);
+  });
+
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
   });
 });
