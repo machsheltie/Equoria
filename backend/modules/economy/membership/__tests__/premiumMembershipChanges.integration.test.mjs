@@ -231,13 +231,13 @@ describe('what the page showed must still be true', () => {
     ['end', {}, {}],
     ['give', { level: 3, months: 1 }, { endsAt: daysFromNow(-1) }],
   ];
-  it.each(actions)('refuses %s when the level or either date differs', async (action, body, run) => {
+  it.each(actions)('refuses %s when the level, either date or the last change differs', async (action, body, run) => {
     const userId = await member(run);
     const row = await rowOf(userId);
     const seen = await seenOf(userId);
     const otherMoment = new Date(row.endsAt.getTime() + 1).toISOString();
     const otherStart = new Date(row.startsAt.getTime() + 1).toISOString();
-    const differing = [{ level: 2 }, { startsAt: otherStart }, { endsAt: otherMoment }];
+    const differing = [{ level: 2 }, { startsAt: otherStart }, { endsAt: otherMoment }, { lastChangeId: 1 }];
     for (const shown of [...differing.map(part => ({ ...seen, ...part })), null]) {
       refusedAs(await post(userId, action, { ...body, seen: shown }), 409, 'changedMeanwhile');
     }
@@ -266,6 +266,108 @@ describe('what the page showed must still be true', () => {
     refusedAs(await answer, 409, 'changedMeanwhile');
     expect(freeUserRows).toEqual([]);
     expect(await rowOf(userId)).toMatchObject({ endsAt: moved, monthsGiven: 1 });
+  });
+});
+
+describe('a press that arrives after later changes', () => {
+  /** From level 1 to 2 and back: the level and both dates are again what `seen` holds. */
+  async function changedAndChangedBack() {
+    const userId = await member();
+    const seen = await seenOf(userId);
+    for (const level of [2, 1]) {
+      expect((await changeLevel(userId, level)).status).toBe(200);
+    }
+    const now = await left(userId);
+    expect(now.row).toMatchObject({ level: seen.level, endsAt: new Date(seen.endsAt) });
+    return { userId, seen, now };
+  }
+
+  it.each([
+    ['level', { level: 2 }],
+    ['add-months', { months: 1 }],
+    ['end', {}],
+  ])('refuses a late %s once the level was changed and changed back', async (action, body) => {
+    const { userId, seen, now } = await changedAndChangedBack();
+    refusedAs(await post(userId, action, { ...body, seen }), 409, 'changedMeanwhile');
+    expect(await left(userId)).toEqual(now);
+  });
+
+  it('refuses late copies of a give, an add and an end', async () => {
+    const { id: userId } = await office.rows.player();
+    const presses = [
+      ['give', { level: 1, months: 1 }],
+      ['add-months', { months: 1 }],
+      ['end', {}],
+      ['give', { level: 1, months: 1 }],
+      ['end', {}],
+    ].map(([action, body]) => ({ action, body }));
+    for (const press of presses) {
+      press.body = { ...press.body, seen: await seenOf(userId) };
+      expect((await post(userId, press.action, press.body)).status).toBe(200);
+    }
+    const now = await left(userId);
+    for (const { action, body } of presses) {
+      refusedAs(await post(userId, action, body), 409, 'changedMeanwhile');
+    }
+    expect(await left(userId)).toEqual(now);
+  });
+
+  const record = (client, targetId, entry = {}) =>
+    client.staffActionLog.create({
+      data: {
+        actorId: accounts.owner.id,
+        actorRole: 'owner',
+        capability: 'premium.membership',
+        targetType: 'player',
+        targetId,
+        outcome: 'succeeded',
+        ...entry,
+      },
+    });
+
+  it('counts only the changes made to this membership', async () => {
+    const userId = await member();
+    const other = await member();
+    expect((await seenOf(userId)).lastChangeId).toBeNull();
+    expect((await changeLevel(userId, 2)).status).toBe(200);
+    const seen = await seenOf(userId);
+    expect(seen.lastChangeId).toBe((await left(userId)).logs[0].id);
+
+    await record(prisma, other);
+    await record(prisma, userId, { capability: 'premium.tokens' });
+    await record(prisma, userId, { targetType: 'horse' });
+    await record(prisma, userId, { outcome: 'failed', error: 'not done' });
+    expect(await seenOf(userId)).toEqual(seen);
+    expect((await post(userId, 'level', { level: 3, seen })).status).toBe(200);
+  });
+
+  it('refuses when the later changes were still being saved as it arrived', async () => {
+    const userId = await member();
+    const seen = await seenOf(userId);
+    const barrier = await holdLock(office.barrierClient, async tx => {
+      await playerLock(userId)(tx);
+      await record(tx, userId);
+    });
+    let answer;
+    try {
+      answer = Promise.resolve(post(userId, 'level', { level: 2, seen }));
+      await barrier.waitForQueued(1);
+    } finally {
+      await barrier.release();
+    }
+    refusedAs(await answer, 409, 'changedMeanwhile');
+    expect((await rowOf(userId)).level).toBe(1);
+  });
+
+  it('changes the level once when pressed twice', async () => {
+    const userId = await member();
+    const seen = await seenOf(userId);
+    const press = () => post(userId, 'level', { level: 2, seen });
+    const answers = await raceBehindLock(office.barrierClient, playerLock(userId), [press, press]);
+    const refused = answers.filter(res => res.status !== 200);
+    expect(refused).toHaveLength(1);
+    refusedAs(refused[0], 409, 'changedMeanwhile');
+    expect((await left(userId)).logged).toEqual([['premium.membership', 'changedLevel']]);
   });
 });
 
