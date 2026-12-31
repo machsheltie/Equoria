@@ -65,6 +65,8 @@ let bookings: number;
 let readsFail: boolean;
 /** Lets the booking be answered. */
 let answerBooking: () => void;
+/** Set to keep the owner's own read of the horse waiting, as a slow line does. */
+let ownRead: Promise<void> | undefined;
 
 const refuse = (status: number, code?: string, data?: object) =>
   HttpResponse.json({ success: false, message: 'server words', code, data }, { status });
@@ -74,12 +76,16 @@ beforeEach(() => {
   sent = [];
   bookings = 0;
   readsFail = false;
+  ownRead = undefined;
   const isBookingAnswered = new Promise<void>((resolve) => {
     answerBooking = resolve;
   });
   server.use(
     http.get('*/api/v1/horses', () => HttpResponse.json({ success: true, data: [wren] })),
-    http.get('*/api/v1/horses/99', () => refuse(404)),
+    http.get('*/api/v1/horses/99', async () => {
+      await ownRead;
+      return refuse(404);
+    }),
     http.get('*/api/v1/horses/99/visit', () =>
       readsFail ? refuse(400) : HttpResponse.json({ success: true, data: stable })
     ),
@@ -181,6 +187,30 @@ describe('A booking refused late on another player’s horse page', () => {
     await settle();
     expect(screen.getByText(words.studFeeChanged)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Breed to .*800 EQ/ })).toBeEnabled();
+  });
+
+  it('says why, and the page stays, while the reads after it are slow', async () => {
+    open();
+    const button = await buyButton();
+    await book();
+    stable = { ...stable, salePrice: 3600 };
+    fireEvent.click(button);
+    await screen.findByText(words.priceChanged);
+    await settle();
+
+    let answerOwnRead!: () => void;
+    ownRead = new Promise<void>((resolve) => {
+      answerOwnRead = resolve;
+    });
+    answerBooking();
+    await settle();
+    await settle();
+    expect(screen.queryByLabelText('Loading horse details')).not.toBeInTheDocument();
+    answerOwnRead();
+    await settle();
+    expect(screen.getByText(/stud fee changed/i)).toBeInTheDocument();
+    expect(screen.getByText(words.priceChanged)).toBeInTheDocument();
+    expect(await buyButton('3,600')).toBeEnabled();
   });
 
   it.each([
