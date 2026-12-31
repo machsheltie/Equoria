@@ -10,6 +10,7 @@ import { gameDateKey } from '../../../utils/gameTime.mjs';
 import { maxActiveAgeYears, minActiveAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import { listedStudStatuses, studStatuses } from '../../../constants/schema.mjs';
 import { declineStudRequestsTx } from './studRequestPort.mjs';
+import { ownerAgeChangeField } from './timeBackHorseDays.mjs';
 import { birthDateExpressions, updateAndRecordTx } from './timeBackRules.mjs';
 
 /**
@@ -148,26 +149,42 @@ export async function applyDerivedRulesTx(tx, timeBackId, w, lockedAccounts) {
 }
 
 /**
- * His owner has just listed this stallion or taken him off stud: mark every time-back
- * that ended his listing and still stands, once each, so undoing it leaves his listing as
- * the owner has it (Equoria-bo6o4). The values alone cannot show it: listed and taken off
- * again, he looks exactly as the apply left him.
- *
- * Call it in the owner's transaction once that holds the horse. Apply and undo hold him
- * too, so each is either seen here or sees this mark. The mark's foreign key takes a
+ * Mark every standing time-back that changed `changedField` of this horse, once each. Call it in
+ * the transaction of the change it stands for, once that holds the horse. Apply and undo hold
+ * the horse too, so each is either seen here or sees this mark. The mark's foreign key takes a
  * key-share lock on the time-back, which undoTimeBack's own lock on that row allows.
  */
-export async function recordOwnerStudChangeTx(tx, horseId) {
+async function markStandingTimeBacksTx(tx, horseId, changedField, markField) {
   await tx.$executeRaw`
     INSERT INTO "time_back_changes" ("timeBackId", "tableName", "rowId", "field", "oldValue", "newValue")
-    SELECT c."timeBackId", c."tableName", c."rowId", ${ownerStudChangeField}, NULL, 'true'::jsonb
+    SELECT c."timeBackId", c."tableName", c."rowId", ${markField}, NULL, 'true'::jsonb
     FROM "time_back_changes" c JOIN "time_backs" b ON b."id" = c."timeBackId"
-    WHERE c."tableName" = 'horses' AND c."field" = 'studStatus' AND c."rowId" = ${String(horseId)}
+    WHERE c."tableName" = 'horses' AND c."field" = ${changedField} AND c."rowId" = ${String(horseId)}
       AND b."reversedAt" IS NULL
       AND NOT EXISTS (
         SELECT 1 FROM "time_back_changes" m
         WHERE m."timeBackId" = c."timeBackId" AND m."tableName" = c."tableName"
-          AND m."rowId" = c."rowId" AND m."field" = ${ownerStudChangeField})`;
+          AND m."rowId" = c."rowId" AND m."field" = ${markField})`;
+}
+
+/**
+ * The game's Owner has just set this horse's age by hand: mark every standing time-back that had
+ * moved its birth date (Equoria-vzc92). Their days are no longer in the date, so an older outage
+ * does not count them (daysFromLaterOutages), and undoing one leaves the date as the Owner set
+ * it. The dates alone cannot show it: a set age can fall on a date a time-back wrote.
+ */
+export async function recordOwnerAgeChangeTx(tx, horseId) {
+  await markStandingTimeBacksTx(tx, horseId, 'dateOfBirth', ownerAgeChangeField);
+}
+
+/**
+ * His owner has just listed this stallion or taken him off stud: mark every time-back
+ * that ended his listing and still stands, once each, so undoing it leaves his listing as
+ * the owner has it (Equoria-bo6o4). The values alone cannot show it: listed and taken off
+ * again, he looks exactly as the apply left him.
+ */
+export async function recordOwnerStudChangeTx(tx, horseId) {
+  await markStandingTimeBacksTx(tx, horseId, 'studStatus', ownerStudChangeField);
 }
 
 /**
@@ -182,7 +199,8 @@ export async function recordOwnerStudChangeTx(tx, horseId) {
  *    and since the apply his owner has neither listed him nor taken him off
  *    (recordOwnerStudChangeTx) nor sold him (a listing is its owner's decision, so a
  *    buyer never gets the seller's). Requests declined by the apply stay declined.
- * A horse whose birth date changed since keeps all four as they are now.
+ * A horse whose birth date changed since, or whose age the Owner set since, even to that same
+ * date (recordOwnerAgeChangeTx), keeps all four as they are now.
  *
  * Two statements: the first takes the rows, the second reads them once held, so a
  * sale or a staff change that committed while this waited is seen.
@@ -201,6 +219,9 @@ export async function restoreBirthDatesTx(tx, timeBackId, now = new Date()) {
   const held = await tx.$queryRaw`
     SELECT h."id" FROM "horses" h JOIN (${recorded('dateOfBirth')}) b ON b."horseId" = h."id"
     WHERE h."dateOfBirth" = b."new"::date
+      AND NOT EXISTS (
+        SELECT 1 FROM (${recorded(ownerAgeChangeField)}) m WHERE m."horseId" = h."id"
+      )
     ORDER BY h."id"
     FOR NO KEY UPDATE OF h`;
   const heldIds = held.map(row => row.id);

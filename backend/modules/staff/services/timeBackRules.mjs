@@ -28,7 +28,7 @@ import { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { gameTimeZone } from '../../../utils/gameTime.mjs';
 import { careerTickTables } from '../../../utils/staffCareerTicks.mjs';
 import { pastEventFields, pendingDeadlineFields } from './timeBackClassification.mjs';
-import { birthDateDays, daysFromLaterOutages, daysHere } from './timeBackHorseDays.mjs';
+import { birthDateDays } from './timeBackHorseDays.mjs';
 import { trainerCareRules } from './timeBackTrainerRules.mjs';
 
 export { wholeGameWeeks, windowParams } from './timeBackWindow.mjs';
@@ -477,17 +477,17 @@ export async function countCounterRule(client, rule, w) {
   return n;
 }
 
-/** Horses that are 21 or older now but go back under 21 when their birth date moves. */
+/** Horses that are 21 or older now but under 21 once the birth-date rule has moved them. */
 export async function countHorsesUnretired(client, w) {
   if (w.days === 0) {
     return 0;
   }
+  const { newValue, condition } = birthDateExpressions(w);
   const [{ n }] = await client.$queryRaw`
     SELECT count(*)::int AS n FROM "horses" t
-    WHERE t."dateOfBirth" <= ${w.startDate}::date + ${daysFromLaterOutages(w)}
-      AND t."dateOfBirth" > (${w.startDate}::date - ${daysUntilRetirement}::int)
+    WHERE ${condition}
       AND (${w.todayDate}::date - t."dateOfBirth") >= ${daysUntilRetirement}::int
-      AND (${w.todayDate}::date - (t."dateOfBirth" + ${daysHere(w)})) < ${daysUntilRetirement}::int`;
+      AND (${w.todayDate}::date - (${newValue})) < ${daysUntilRetirement}::int`;
   return n;
 }
 

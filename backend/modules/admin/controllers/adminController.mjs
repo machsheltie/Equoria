@@ -30,7 +30,7 @@ import {
   traitRosterIds,
   getTraitMetadata,
 } from '../../traits/index.mjs';
-import { can } from '../../staff/index.mjs';
+import { can, recordOwnerAgeChangeTx } from '../../staff/index.mjs';
 import { cancelShowByOwner, ShowCancelRefusal } from '../../competition/index.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
@@ -249,6 +249,7 @@ export async function setHorseAge(req, res) {
               studStatus: true,
             },
           });
+          await recordOwnerAgeChangeTx(tx, horseId);
           const plan = planHorseAge(horse);
           await writeHorseAgeTx(tx, horseId, plan);
           // Equoria-wa1ze: a horse set below 3 is a filly or colt again, from 3 a mare or stallion.

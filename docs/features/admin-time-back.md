@@ -118,8 +118,11 @@ to the game afterwards (from a shop, as a gift, or a new foal) keeps its age,
 sex, stud listing and waiting stud requests. A horse bought from another player
 was already in the game, so it does get its days.
 The rule reads the birth date as it was at that outage, without the days already
-given back for later ones (`daysFromLaterOutages`; days given back before the
-Owner last set the horse's age are no longer in the date and do not count). So
+given back for later ones (`daysFromLaterOutages`). Days given back before the
+Owner last set the horse's age are no longer in the date and do not count: the
+set-age tool leaves a `birthDateByOwner` mark on every standing time-back that had
+moved that horse's birth date (`recordOwnerAgeChangeTx`), so this never rests on
+comparing dates. An age set before the mark existed has none. So
 two outages give a horse the same days whichever is given back first, with two
 exceptions. Days are counted whole, so a horse born during the older outage (its
 first day included) can end one day apart between the two orders, mostly when the
@@ -411,7 +414,9 @@ listed — every one the undo did not restore, including a value play set back t
 exactly its pre-time-back value (Codex r2 #8). A horse's birth date, age, sex and
 stud listing go back together or not at all (`restoreBirthDatesTx`,
 Equoria-wa1ze): if the birth date changed since, all four stay as they are; if it
-goes back, the sex is the word for the age that results. The listing comes back
+goes back, the sex is the word for the age that results. An age the Owner set since
+counts as a change even when it falls on the very date the time-back wrote (the
+`birthDateByOwner` mark). The listing comes back
 only if he is 3 or older again, still off stud and not sold since, and only if
 his owner has neither listed him nor taken him off since: that is the owner's
 decision, so listing and unlisting leave a `studListingByOwner` mark on the
