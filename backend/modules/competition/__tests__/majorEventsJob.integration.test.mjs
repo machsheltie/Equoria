@@ -4,20 +4,25 @@
  * recorded. What a week holds is in majorEventOpening.
  *
  * Real code and the real database, no mocks. Every week here lies in 2040, which belongs to this
- * file. A run that was killed leaves its shows behind, so they are cleared before each case too.
+ * file, but for one case on the real clock: it opens the week the test runs in, whose events no
+ * other file opens. A run that was killed leaves its shows behind, so they are cleared before each
+ * case too.
  */
 
 import { describe, it, expect, beforeEach, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 
+import { buildDatabaseUrl } from '../../../../packages/database/dbPoolConfig.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import cronJobService from '../../../services/cronJobs.mjs';
+import { transitionElectionStatuses } from '../../../services/jobs/impl/electionTransition.mjs';
 import { cronJobRegistry } from '../../../services/jobs/index.mjs';
 import { runMajorEvents } from '../../../services/jobs/majorEventsJob.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { checkMemory } from '../../../__tests__/helpers/prestigeRankStore.mjs';
 import { blockedSessionPids, createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
-import { gameDateKey, gameDayIndex } from '../../../utils/gameTime.mjs';
+import { withAdvisoryLock } from '../../../utils/cronLock.mjs';
+import { gameDateKey, gameDayIndex, sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
 import { scheduledRunDayIndex } from '../rules/conformationShowRules.mjs';
 import { majorEventFirstMondays } from '../rules/majorEventRules.mjs';
 import { startOfShowWeek } from '../rules/showHostingLimits.mjs';
@@ -94,7 +99,11 @@ const otherServersDressage = {
 const clearShows = () =>
   prisma.show.deleteMany({
     where: {
-      OR: [{ prestigeOccurrenceKey: { contains: '/2040-' } }, { name: { startsWith: `${fixturePrefix}-other-` } }],
+      OR: [
+        { prestigeOccurrenceKey: { contains: '/2040-' } },
+        { prestigeOccurrenceKey: { contains: `/${gameDateKey(startOfShowWeek(new Date()))}/` } },
+        { name: { startsWith: `${fixturePrefix}-other-` } },
+      ],
     },
   });
 const clearRecords = () => prisma.cronRunLog.deleteMany({ where: { jobName, startedAt: { gte: suiteStartedAt } } });
@@ -276,4 +285,64 @@ describe('a night that fails in the middle', () => {
     expect(whole.slice(0, 49)).toEqual(opened);
     expect(whole[49]).toMatchObject({ prestigeOccurrenceKey: dressageKey, closeDate: nextTuesdayNight });
   });
+});
+
+describe('a night the database is slow', () => {
+  it('gives every event seven days from its own opening, in the week the run began', async () => {
+    // On the real clock, as the scheduler runs it: an event held in the middle delays those after it.
+    const weekStart = startOfShowWeek(new Date());
+    const monday = gameDateKey(weekStart);
+    const heldKey = `qualifier/${monday}/ridden/Dressage`;
+    const barrier = await holdLock(barrierClient, tx =>
+      tx.show.create({ data: { ...otherServersDressage, prestigeOccurrenceKey: heldKey } }),
+    );
+    const running = runMajorEvents({ firstMondays: { weekly: weekStart, invitational: null } });
+    let releasedAt;
+    try {
+      await barrier.waitForQueued(1);
+    } finally {
+      releasedAt = Date.now();
+      await barrier.release();
+    }
+    const { opened } = await running;
+
+    const stored = new Map((await eventsOfMonday(monday)).map(show => [show.id, show]));
+    expect(stored.size).toBe(50);
+    const shows = opened.map(({ id }) => stored.get(id));
+    expect(shows).toHaveLength(49);
+    // Dressage is the 12th discipline of the week: 11 events opened before the wait.
+    expect(shows.slice(0, 11).every(({ openDate }) => openDate.getTime() <= releasedAt)).toBe(true);
+    expect(shows.slice(11).filter(({ openDate }) => openDate.getTime() < releasedAt)).toEqual([]);
+    for (const { openDate, closeDate, runDate } of shows) {
+      expect(closeDate).toEqual(sameGameClockDaysLater(openDate, 7));
+      expect(runDate).toEqual(closeDate);
+    }
+  });
+
+  it('a write that stays blocked is given up, so another locked job gets its connection', async () => {
+    const pool = new URL(buildDatabaseUrl(process.env.DATABASE_URL, process.env)).searchParams;
+    expect(pool.get('connection_limit')).toBe('3');
+    // Held until the other job has finished: only the opener itself can end its wait.
+    const barrier = await holdLock(barrierClient, tx => tx.show.create({ data: otherServersDressage }));
+    const outcome = night(mondayNight).then(
+      () => null,
+      error => error,
+    );
+    try {
+      await barrier.waitForQueued(1);
+      // The club election job of 0:48, under a lock of its own. In 1970 no election is due.
+      const election = await withAdvisoryLock(`${fixturePrefix}-election-${tag}`, () =>
+        transitionElectionStatuses(new Date(0)),
+      );
+      expect(election).toEqual({ acquired: true, result: { opened: 0, closed: 0, runoffs: 0 } });
+      expect((await outcome)?.message).toContain(dressageName);
+    } finally {
+      await barrier.release();
+      await prisma.show.deleteMany({ where: { name: otherServersDressage.name } });
+    }
+
+    expect(await lastRecord()).toMatchObject({ status: 'error', summary: null });
+    expect(await eventsOfMonday('2040-06-04')).toHaveLength(49);
+    expect((await night(tuesdayNight)).opened.map(({ name }) => name)).toEqual([dressageName]);
+  }, 90_000);
 });

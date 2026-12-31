@@ -144,7 +144,7 @@ describe('the weeks of the program', () => {
     expect(next[0].opensOn).toEqual(nextMonday);
   });
 
-  it('a week opened in two runs of one night is one week, closed from its first closing on', () => {
+  it('a week opened in two runs of one night is one week, and each event closes at its own time', () => {
     const shows = weekOfShows(february1, minutes(february8, 47));
     for (const show of shows.slice(20)) {
       show.closeDate = minutes(february8, 52);
@@ -158,7 +158,29 @@ describe('the weeks of the program', () => {
     for (const line of week.lines) {
       expect(line.events.map(event => event.kind)).toEqual(['Qualifier', 'Championship']);
     }
-    expect(weeksAt(minutes(february8, 50)).map(({ entriesOpen }) => entriesOpen)).toEqual([false]);
+
+    const [between] = weeksAt(minutes(february8, 50));
+    expect(between).toMatchObject({ closesAt: minutes(february8, 52), entriesOpen: true });
+    const events = between.lines.flatMap(line => line.events);
+    const closed = events.filter(({ entriesClosed }) => entriesClosed).map(({ showId }) => showId);
+    expect(closed.sort((a, b) => a - b)).toEqual(shows.slice(0, 20).map(({ id }) => id));
+
+    expect(weeksAt(minutes(february8, 52)).map(({ entriesOpen }) => entriesOpen)).toEqual([false]);
+  });
+
+  it.each([
+    ['at night', minutes(february8, 47), february8],
+    // Moved by a Time Back: every closing moved by the same time.
+    ['in the afternoon', new Date('2027-02-08T19:00:00.000Z'), winter('2027-02-09')],
+  ])('fifty events that close moments apart %s are one week', (_, firstClosing, runsOn) => {
+    const shows = weekOfShows(february1, firstClosing);
+    shows.forEach((show, index) => {
+      show.closeDate = new Date(firstClosing.getTime() + index * 1500);
+    });
+    const { weeks } = view({ shows, now: february1 });
+    expect(weeks).toHaveLength(1);
+    expect(weeks[0]).toMatchObject({ closesAt: firstClosing, runsOn, entriesOpen: true });
+    expect(weeks[0].lines.flatMap(line => line.events)).toHaveLength(50);
   });
 
   it('a week finished a night later keeps two closings, because they are two nights', () => {
