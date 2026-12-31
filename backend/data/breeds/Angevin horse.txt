@@ -3,11 +3,10 @@
 -- later cavalry saddle type, described as usually bay. This historical population is an Equoria
 -- reconstruction: no period frequency table or genotype evidence exists, so these odds are game
 -- estimates, not observations. The bead gives Bay 95% and Unknown 5%; the unknown 5% is spread over the
--- only named base colour (bay), so every starting horse is bay (a documented game default: the same proportional-spread rule the open Anglo-Norman question Q-DESK-663 asks about, which does not authorize it here).
--- Starting horses are E/E with A/a or A/A, so they roll no black, chestnut, cream, dun, gray, roan or
--- pinto. Breeding keeps any non-lethal genotype whose alleles both belong to the breed, so two
--- A/a parents can still produce an a/a (black) foal; only starting horses are bay-only.
--- appearanceTendencyMeans.bayBlackDistribution is "derived" at 500 because no black is rolled at start.
+-- only named base colour (bay), so almost every starting horse is bay (a documented game default: the same proportional-spread rule the open Anglo-Norman question Q-DESK-663 asks about, which does not authorize it here).
+-- Starting horses are E/E, so they roll no chestnut, and no cream, dun, gray, roan or pinto. Two A/a parents
+-- can foal an a/a (black), so black is sold too, as a rare color (Equoria-dklvd.3, owner ruling 2026-12-30, chat-1230-no-foal-only-colors,
+-- Q-DESK-1309 B): a/a 0.005, taken from the other pairs in proportion.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
@@ -16,7 +15,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Angevin horse', 'Eventing', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E"],
-    "A_Agouti": ["A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/A", "A+/a", "A+/At"],
+    "A_Agouti": ["A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/A", "A+/a", "A+/At", "a/a"],
     "Cr_Cream": ["n/n"],
     "D_Dun": ["nd2/nd2"],
     "Z_Silver": ["n/n"],
@@ -38,7 +37,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"E/E": 1.0},
-    "A_Agouti": {"A/a": 0.396, "A/A": 0.3168, "A/At": 0.16, "At/At": 0.02, "At/a": 0.1, "A+/A": 0.0032, "A+/a": 0.004},
+    "A_Agouti": {"A/a": 0.394, "A/A": 0.3152, "A/At": 0.1592, "At/At": 0.0199, "At/a": 0.0995, "A+/A": 0.0032, "A+/a": 0.004, "a/a": 0.005},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd2/nd2": 1.0},
     "Z_Silver": {"n/n": 1.0},
