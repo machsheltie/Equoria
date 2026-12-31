@@ -53,6 +53,11 @@ import {
   feeOf,
   feePredicate,
   feeChanged,
+  colorOf,
+  colorPredicate,
+  looksAsShown,
+  colorChanged,
+  assertNeverRepaintedTx,
   resolveLostClaim,
   requestNotFound,
   requestNotPending,
@@ -91,14 +96,17 @@ function isPendingIndexViolation(error) {
 
 /**
  * POST /api/v1/studs/:sireId/requests
- * Body: { damId: int >= 1, expectedStudFee: int >= 0 }
+ * Body: { damId: int >= 1, expectedStudFee: int >= 0, color?: string | null }
+ * `color` is the one the page showed (Q-DESK-1281): another by now is refused, free.
  */
 export async function requestPrivateStud(req, res) {
   const requesterId = req.user.id;
   const sireId = Number(req.params.sireId);
   const damId = Number(req.body.damId);
   const expectedStudFee = Number(req.body.expectedStudFee);
+  const shownColor = req.body.color;
   let stallionOwnerId = null;
+  let color = null;
 
   try {
     const result = await withRetryableTxMapping(
@@ -108,7 +116,10 @@ export async function requestPrivateStud(req, res) {
           if (!dam || dam.userId !== requesterId) {
             throw new BookingRefusal(404, mareNotFound);
           }
-          const sire = await tx.horse.findUnique({ where: { id: sireId } });
+          const sire = await tx.horse.findUnique({
+            where: { id: sireId },
+            include: { birthShade: { select: { horseId: true } } },
+          });
           if (!sire || sire.studStatus !== privateStud || !sire.userId) {
             throw new BookingRefusal(404, stallionUnavailable);
           }
@@ -122,6 +133,10 @@ export async function requestPrivateStud(req, res) {
           if (feeOf(sire) !== expectedStudFee) {
             throw feeChanged(feeOf(sire));
           }
+          if (!looksAsShown(shownColor, sire)) {
+            throw colorChanged();
+          }
+          color = colorOf(sire);
           stallionOwnerId = sire.userId;
 
           // Canon: validate before creating any state (a doomed request is refused now).
@@ -145,6 +160,8 @@ export async function requestPrivateStud(req, res) {
           }
 
           // ── Pins (design review I-2): both horses, ascending id ──
+          // The color is pinned too: a request that waited behind the purchase of a new shade
+          // must not slip in after that purchase ended the others (Equoria-wela9, Q-DESK-1282).
           const pinSire = async () => {
             const pinned = await tx.horse.updateMany({
               where: {
@@ -152,6 +169,7 @@ export async function requestPrivateStud(req, res) {
                 userId: stallionOwnerId,
                 studStatus: privateStud,
                 ...feePredicate(expectedStudFee),
+                ...colorPredicate(color),
               },
               data: { studFee: expectedStudFee },
             });
@@ -175,6 +193,9 @@ export async function requestPrivateStud(req, res) {
           } else {
             await pinDam();
             await pinSire();
+          }
+          if (shownColor === undefined) {
+            await assertNeverRepaintedTx(tx, sireId);
           }
 
           // With both rows held, re-read them (a new statement sees anything
@@ -249,6 +270,7 @@ export async function requestPrivateStud(req, res) {
           stallionOwnerId,
           expectedStudFee,
           studStatus: privateStud,
+          color,
         });
         return res.status(status).json(body);
       } catch (readError) {

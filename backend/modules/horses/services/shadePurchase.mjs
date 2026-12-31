@@ -4,8 +4,9 @@
  * (Q-DESK-1212), and foals take after the bought shade (Q-DESK-1213).
  *
  * Everything is one transaction: the tokens, the name, the picture, the birth shade that is kept
- * the first time, and the horse's hidden pigment part. Lock order: the player's User row (the
- * wallet takes it), then the horse, as a sale takes them. A refusal throws, so the tokens go back.
+ * the first time, the horse's hidden pigment part, and the end of the stud requests that wait on
+ * him (Q-DESK-1282). Lock order: the accounts of the player and of everyone whose request waits,
+ * in ascending id, then the horse, then the requests. A refusal throws, so the tokens go back.
  *
  * Foals inherit from the hidden record, not from the name a horse shows, so the pigment part is
  * drawn again when it does not fit the bought shade. Nothing else in the record, no gene and no
@@ -15,6 +16,7 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import AppError from '../../../errors/AppError.mjs';
 import logger from '../../../utils/logger.mjs';
+import { finalizeNotificationAfterCommit } from '../../../utils/notificationService.mjs';
 import { runRetryableTransaction } from '../../../utils/retryableTransaction.mjs';
 import { assertShownPrice, spendPremiumTokensTx } from '../../economy/index.mjs';
 import {
@@ -25,6 +27,7 @@ import {
 import { cryptoRandom } from './appearanceTendencyModel.mjs';
 import { readAppearanceTendencyRecord } from './appearanceTendencyRecord.mjs';
 import { isShadeName, shadesOnOffer } from './shadeOffer.mjs';
+import { declinePendingRequestsForSire } from './studRequestCleanup.mjs';
 
 /** What a new shade costs in Premium Tokens (Q-DESK-1216 B). */
 export const shadePriceInTokens = 4;
@@ -106,6 +109,24 @@ function correctedRecord({ id, appearanceTendencies: record, breed }, phenotype,
 }
 
 /**
+ * Holds the accounts of the buyer and of the players whose stud requests wait on the horse, who
+ * will be told, all in ascending id. Never the buyer first: two stallion owners with requests at
+ * each other would each hold their own account and wait for the other's.
+ * @returns {Promise<Set<string>>} the ids held
+ */
+async function lockAccountsTx(tx, { userId, horseId }) {
+  const asking = await tx.breedingRecord.findMany({
+    where: { sireId: horseId, status: 'PENDING', mareOwnerId: { not: null } },
+    select: { mareOwnerId: true },
+  });
+  const accounts = new Set([userId, ...asking.map(({ mareOwnerId }) => mareOwnerId)].sort());
+  for (const id of accounts) {
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${id} FOR NO KEY UPDATE`;
+  }
+  return accounts;
+}
+
+/**
  * Buy `colorName` for the player's horse. The same `requestKey` again is the same press: it is
  * charged once, and answered with the horse as it is now.
  *
@@ -116,6 +137,7 @@ function correctedRecord({ id, appearanceTendencies: record, breed }, phenotype,
  *   balance: number }>}
  * @throws {ShadePurchaseRefusedError} shadeNotAvailable, horseGone, horseForSale
  * @throws the wallet's PremiumTokenRefusedError and the shown price's PriceChangedError
+ * @throws {StudRequestOwnersChangedError} a new player asked for him meanwhile; the same press works
  */
 export async function buyShade(
   { userId, horseId, colorName, price, requestKey },
@@ -125,7 +147,10 @@ export async function buyShade(
   if (!isShadeName(colorName)) {
     throw notAvailable();
   }
-  return runRetryableTransaction(prisma, async tx => {
+  // Told once the purchase is committed; never part of the answer, as they name other players' mares.
+  let notifications = [];
+  const purchase = async tx => {
+    const lockedOwnerIds = await lockAccountsTx(tx, { userId, horseId });
     // `details` is compared when the press is repeated: only what the request itself says.
     const { balance, replayed } = await spendPremiumTokensTx(tx, {
       userId,
@@ -187,6 +212,17 @@ export async function buyShade(
       },
       select: { id: true, name: true, phenotype: true, imageUrl: true },
     });
+    notifications = await declinePendingRequestsForSire(tx, {
+      sireId: horseId,
+      reason: 'colorChanged',
+      lockedOwnerIds,
+    });
     return { horse: shownHorse(updated), balance };
-  });
+  };
+  // Longer than the usual 5 s: one account, request and notification for every waiting mare.
+  const answer = await runRetryableTransaction(prisma, purchase, { txOptions: { timeout: 30000 } });
+  for (const { userId: told, type, payload } of notifications) {
+    finalizeNotificationAfterCommit(told, type, payload);
+  }
+  return answer;
 }
