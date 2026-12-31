@@ -430,6 +430,21 @@ describe('Buy in the Marketplace window, for a horse that was sold to another pl
     expect(purchased).toHaveBeenCalledWith('Nimbus');
   });
 
+  it('stays off when a second refusal, not a read, says so after one that gave a price', async () => {
+    await openNimbus();
+    sell(2_000);
+    const answer = hold('search');
+    await press();
+    await showsPrice('2,000');
+    isSold = true;
+    await press();
+    expect(sent).toHaveLength(2);
+    expect(buyNow()).toBeDisabled();
+    answer();
+    await settle();
+    expect(buyNow()).toBeDisabled();
+  });
+
   it('goes again when a read newer than that refusal has the horse off sale', async () => {
     await refusedAfterAnOffSaleRead();
     server.use(http.get('*/api/v1/marketplace/search', () => found([{ ...stable, sale: null }])));

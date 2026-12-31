@@ -288,9 +288,10 @@ export function useBuyAtShownPrice(listedPrice: number, horseId?: number) {
     listedNow.current = listedPrice;
   }, [listedPrice]);
   const news = useNewsForBuy(horseId);
-  const isGone = news?.said.sale === null;
   // Without a read since the refusal, any listing is older than the price it gave.
   const refused = news?.priceRead ? undefined : news?.refusedPrice;
+  // Only a horse that is for sale has a price to give, whatever an older read said.
+  const isGone = news?.said.sale === null && refused === undefined;
   const known = news?.priceRead ? news.said.sale?.price : refused;
   const kept = refused ?? (seen && seen.listed === listedPrice ? seen.price : listedPrice);
   const price = known === undefined ? kept : Math.min(kept, known);

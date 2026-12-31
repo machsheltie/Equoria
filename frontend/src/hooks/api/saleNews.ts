@@ -29,7 +29,10 @@ export interface SaleNews {
    * newer than the one the refusal gave (Equoria-s942n).
    */
   priceRead?: true;
-  /** The price that a refusal gave. It stands until a read newer than the refusal. */
+  /**
+   * The price that a refusal gave. It stands until a read newer than the refusal, or a refusal
+   * that has the horse off sale.
+   */
   refusedPrice?: number;
 }
 
@@ -105,14 +108,19 @@ export const noteRefusal = (
   /** The horse as the page shows it: a read asked before the refusal can still change that. */
   shown?: Said
 ) =>
-  change(client, horseId, (was) => ({
-    asked: nextNumber(),
+  change(client, horseId, (was) => {
     // A booking's 404 can be about the mare.
-    said: { ...was?.said, ...shown, ...(of === 'sale' && saidBy(error)) },
-    refusedPrice: currentPriceOf(error) ?? (was?.priceRead ? undefined : was?.refusedPrice),
-    // The button that was pressed says the new price itself.
-    refusal: error.code === 'priceChanged' || !isShown(client, horseId) ? undefined : { of, error },
-  }));
+    const now = of === 'sale' ? saidBy(error) : {};
+    const isPriceOver = was?.priceRead || now.sale === null;
+    return {
+      asked: nextNumber(),
+      said: { ...was?.said, ...shown, ...now },
+      refusedPrice: currentPriceOf(error) ?? (isPriceOver ? undefined : was?.refusedPrice),
+      // The button that was pressed says the new price itself.
+      refusal:
+        error.code === 'priceChanged' || !isShown(client, horseId) ? undefined : { of, error },
+    };
+  });
 
 export const noteBought = (client: QueryClient, horseId: number) =>
   change(client, horseId, (was) => ({
