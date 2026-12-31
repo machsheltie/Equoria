@@ -1,0 +1,155 @@
+name: 'dcpyc.12 fix 3: types, lint, browsers, journeys and pictures (throwaway, never merge)'
+on:
+  push:
+    branches: ['probe/dcpyc12-fix3']
+permissions:
+  contents: read
+env:
+  DATABASE_URL: 'postgresql://test:test@localhost:5432/equoria_test'
+  JWT_SECRET: 'Test-JWT-Secret-For-CI-Minimum-32-Chars-Long-A1'
+  JWT_REFRESH_SECRET: 'Test-Refresh-Secret-For-CI-Minimum-32-Chars-B2'
+  NODE_ENV: 'test'
+  PORT: '3000'
+  FIELD_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+jobs:
+  red:
+    name: the new checks fail on the old source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+      - run: npm ci && (cd frontend && npm ci)
+      - run: >-
+          git checkout ced3db7f6242b0c2c70512d3d03bb665a10ffe19 --
+          frontend/src/components/onboarding/OnboardingSpotlight.tsx
+          frontend/src/components/training/grounds/HorseFinder.tsx
+          frontend/src/components/training/grounds/HorseLine.tsx
+          frontend/src/components/training/grounds/TrainingSheet.tsx
+          frontend/src/components/training/grounds/trainingGrounds.css
+          frontend/src/components/training/grounds/words.ts
+          frontend/src/components/training/grounds/useReadWhenReady.ts
+          frontend/src/pages/TrainingPage.tsx
+          frontend/src/pages/trainingPage.css
+      - working-directory: frontend
+        run: |
+          if npx vitest run --maxWorkers=2 --reporter=verbose grounds/__tests__/TrainingSheet.test TrainingPage.test TrainingPage.tour > red.log 2>&1; then echo 'the old source passed: these checks prove nothing'; exit 1; fi
+          grep -E "×|Tests |Test Files|AssertionError" red.log
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+      - run: rm -rf probe.playwright.config.ts tests/e2e/dcpyc12-pictures.spec.ts && npm ci && (cd backend && npm ci) && (cd frontend && npm ci) && (cd packages/database && npm ci && npx prisma generate --schema=prisma)
+      - run: npm run typecheck
+      - run: npm run typecheck:frontend-tests
+      - run: npm run lint
+  rows-still:
+    name: rows still (${{ matrix.browser }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: equoria_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+      - run: npm ci && (cd frontend && npm ci)
+      - name: db migrate
+        run: cd packages/database && npm ci && npx prisma migrate deploy --schema=prisma
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - env:
+          NODE_ENV: development
+        run: npx playwright test --config probe.playwright.config.ts --project=${{ matrix.browser }}
+      - name: the tour's checks fail on the old look
+        if: matrix.browser == 'chromium'
+        env:
+          NODE_ENV: development
+        run: |
+          git fetch --depth=1 origin ced3db7f6242b0c2c70512d3d03bb665a10ffe19
+          git checkout ced3db7f6242b0c2c70512d3d03bb665a10ffe19 -- frontend/src/components/onboarding frontend/src/components/training/grounds frontend/src/pages/TrainingPage.tsx frontend/src/pages/trainingPage.css
+          if npx playwright test --config probe.playwright.config.ts --project=chromium --max-failures=0 -g 'its card|finger' > red.log 2>&1; then echo 'the old look passed: these checks prove nothing'; exit 1; fi
+          grep -E "✘|✓|passed|failed" red.log | head -60
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rows-still-${{ matrix.browser }}
+          path: test-results
+  game:
+    name: game
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      E2E_RATE_LIMIT_MAX: '100000'
+      LOOK: new
+      BASE_URL: 'http://localhost:3000'
+      PLAYWRIGHT_HTML_OPEN: never
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: equoria_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+      - run: npm ci && (cd backend && npm ci) && (cd frontend && npm ci) && (cd packages/database && npm ci)
+      - working-directory: packages/database
+        run: npx prisma generate --schema=prisma && npx prisma migrate deploy --schema=prisma
+      - working-directory: backend
+        run: npm run seed && npm run seed:breeds
+      - run: npx playwright install --with-deps chromium
+      - working-directory: frontend
+        run: npm run build
+      - run: >-
+          npx playwright test --project=chromium --reporter=list
+          training-flow core-game-flows horse-detail-progression celestial-night-features
+          celestial-night-navigation page-never-blank
+      - if: ${{ !cancelled() }}
+        run: npx playwright test --project=a11y --reporter=list
+      - if: ${{ !cancelled() }}
+        run: npx playwright test --project=chromium --reporter=list --retries=0 dcpyc12-pictures
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: game-shots-new
+          path: shots
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: game-results-new
+          path: test-results
