@@ -23,7 +23,7 @@ import {
   pressRefused,
   useSaleNews,
 } from '@/hooks/api/saleNews';
-import { isBuying, leavePurchases, wordsFor } from '@/hooks/api/useLeftPurchase';
+import { isBuying, markTold, useNotePress, useTold, wordsFor } from '@/hooks/api/useLeftPurchase';
 import { useBuyAtShownPrice, useReadHorseNow } from '@/hooks/api/useMarketplace';
 import { useMutationCacheNow } from '@/hooks/api/useMutatingNow';
 import { useLastBooking } from '@/hooks/api/useStuds';
@@ -72,9 +72,9 @@ function HorseInRing({
   const [isBought, setIsBought] = useState(false);
   // The last press of Buy in this ring: only its answer is told here, and one press at a time
   // runs. A read can take Buy away before the answer comes, also because the horse is the
-  // player's by then. Whatever still runs when the ring goes is left to the page.
+  // player's by then. Whatever is not told when the ring goes is left to the page.
   const [asked, setAsked] = useState<Asked>();
-  useEffect(() => () => leavePurchases(client, listed.id), [client, listed.id]);
+  const notePress = useNotePress(listed);
   const handleTold = useCallback(
     (press: number) => setAsked((was) => (was?.press === press ? { ...was, isTold: true } : was)),
     []
@@ -89,6 +89,8 @@ function HorseInRing({
   const { color, sale, stud } = horse;
   // His Breed part stays for a booking, running or answered, also once he has left stud.
   const booked = useLastBooking(listed.id)?.state.variables;
+  // The last booking whose answer his Breed part here tells: another ring can show him too.
+  const [toldBooking, setToldBooking] = useState<number>();
   const studTerms =
     stud ??
     (booked && {
@@ -139,14 +141,18 @@ function HorseInRing({
 
   // Where a button stood: one line for each that was refused and is gone. Only for the last
   // press: the refusal of an earlier one says nothing of one that still runs or was answered.
-  const wordsInstead: string[] = [];
+  const wordsInstead: { words: string; purchase?: number }[] = [];
   if (salePress !== undefined && salePress === asked?.press) {
-    if (horse.isOwnHorse) wordsInstead.push(buyHorseRefusalCodes.alreadyYours);
-    else if (!sale) wordsInstead.push(buyHorseRefusalCodes.notForSale);
+    const { alreadyYours, notForSale } = buyHorseRefusalCodes;
+    if (horse.isOwnHorse) wordsInstead.push({ words: alreadyYours, purchase: salePress });
+    else if (!sale) wordsInstead.push({ words: notForSale, purchase: salePress });
   }
   const isLastBooking = !booked || booked.press === studPress;
-  const hasLeftStud = studPress !== undefined && isLastBooking && !stud;
-  if (hasLeftStud) wordsInstead.push(`${horse.name} is no longer standing at stud.`);
+  const isToldHere = studPress !== undefined && studPress === toldBooking;
+  const hasLeftStud = isToldHere && isLastBooking && !stud;
+  if (hasLeftStud) {
+    wordsInstead.push({ words: `${horse.name} is no longer standing at stud.` });
+  }
 
   return (
     <section ref={still.panel} className="ring-panel" aria-label="In the ring">
@@ -189,7 +195,10 @@ function HorseInRing({
             horse={horse}
             listedPrice={buyPrice}
             isAnswerOnly={!canBuy}
-            onAsked={setAsked}
+            onAsked={(now) => {
+              notePress(now.press);
+              setAsked(now);
+            }}
             onTold={handleTold}
             isReading={isReading}
             onBought={() => {
@@ -208,15 +217,16 @@ function HorseInRing({
             terms={studTerms}
             isAnswerOnly={!stud || isBought}
             isLeftStudSaid={hasLeftStud && !isBought}
+            onTold={setToldBooking}
             onRefused={handleStudRefused}
           />
         )}
       </div>
       {!isBought &&
-        wordsInstead.map((words) => (
-          <p key={words} className="ring-panel__trouble" role="alert">
+        wordsInstead.map(({ words, purchase }) => (
+          <Trouble key={words} purchase={purchase}>
             {words}
-          </p>
+          </Trouble>
         ))}
       <div className="ring-panel__links">
         <Link className="ring-panel__link" to={`/horses/${horse.id}`}>
@@ -313,6 +323,16 @@ function Traits({ horse: { revealedTraits, traitLabels } }: OneHorse) {
   );
 }
 
+/** Words that something did not go through. Drawing them tells the purchase they are about. */
+function Trouble({ purchase, children }: { purchase?: number; children: string }) {
+  useTold(purchase);
+  return (
+    <p className="ring-panel__trouble" role="alert">
+      {children}
+    </p>
+  );
+}
+
 interface BuyButtonProps extends OneHorse {
   listedPrice: number;
   /** After a refusal the horse is read again; nothing is bought until it is known what it is. */
@@ -355,13 +375,15 @@ function BuyButton({
     if (told !== undefined) onTold(told);
   }, [told, onTold]);
 
+  // Not as the answer comes: the player may turn away before anything of it is drawn, and then
+  // the page tells it.
+  useLayoutEffect(() => {
+    if (buy.isSuccess && markTold(buy.press)) onBought();
+  }, [buy.isSuccess, buy.press, onBought]);
+
   if (isAnswerOnly) {
     if (!error || isTold) return null;
-    return (
-      <p className="ring-panel__trouble" role="alert">
-        {wordsFor(horse.name, error)}
-      </p>
-    );
+    return <Trouble purchase={buy.press}>{wordsFor(horse.name, error)}</Trouble>;
   }
 
   const label = `Buy for ${inEq(buy.price)}`;
@@ -369,7 +391,7 @@ function BuyButton({
     // Asked of the cache, not the last render: a second press can come before the redraw.
     if (!press.isFresh(event) || cannotAfford || isReading || isBuying(client, horse.id)) return;
     const sent = { horseId: horse.id, color: horse.color };
-    onAsked({ press: buy.mutate(sent, { onSuccess: onBought }), price: listedPrice });
+    onAsked({ press: buy.mutate(sent), price: listedPrice });
   };
 
   return (
@@ -389,9 +411,9 @@ function BuyButton({
       </button>
       <div id={wordsId}>
         {buy.isError && !isKnownGone(client, horse.id) && (
-          <p className="ring-panel__trouble" role="alert">
+          <Trouble purchase={buy.press}>
             {actionMessageFor(buy.error, buyHorseRefused, buyHorseRefusalCodes)}
-          </p>
+          </Trouble>
         )}
         {cannotAfford && !isBusy && error?.code !== 'insufficientFunds' && (
           <p className="ring-panel__small">You do not have enough EQ to buy this horse.</p>

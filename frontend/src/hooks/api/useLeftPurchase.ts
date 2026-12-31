@@ -2,7 +2,7 @@
  * Purchases of horses, found by what they say they saw: the buy hook, shared by the Sale
  * Catalog and the horse page, has no key of its own (Equoria-aqxv4.6).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { ApiError, MarketplaceSearchHorse, MarketplaceSearchResult } from '@/lib/api-client';
 import { actionMessageFor, buyHorseRefused, buyHorseRefusalCodes } from '@/lib/http/actionMessage';
@@ -53,30 +53,106 @@ export function wordsFor(name: string, error: ApiError): string {
   return `${name} was not bought. ${why}`;
 }
 
-/**
- * The horse's name for each press whose panel is gone and whose answer nobody was told. A panel
- * tells the answers to its own presses, and the page tells these.
- */
-const untold = new Map<number, string>();
+/** A press of Buy whose answer nobody has told yet, running or answered. */
+interface Untold {
+  horseId: number;
+  name: string;
+  /** The ring it was pressed in is there, and tells it. Without that ring the page does. */
+  isInRing: boolean;
+}
 
 /**
- * Leaves what still runs to the page: every purchase, or those of one horse whose panel goes,
- * also when a new panel of the same horse comes in its place.
+ * The presses of Buy that somebody still has to tell the player about, by their number. An
+ * answer is told once its words are drawn, and not before: it can come just before the player
+ * turns to another horse or page, and the ring is then gone without a word.
  */
-export function leavePurchases(client: QueryClient, ofHorse?: number) {
+const untold = new Map<number, Untold>();
+
+/** What makes the pages that are open look again for answers that are theirs to tell. */
+const pages = new Set<() => void>();
+
+/**
+ * The words of this press are drawn, or its success is passed on: nobody else tells it. Called
+ * in a layout effect, because React may draw a part and throw it away. False if it was told.
+ */
+export const markTold = (press: number | undefined) => press !== undefined && untold.delete(press);
+
+/** The words that are drawn with this tell what became of the press, if there is one. */
+export function useTold(press: number | undefined) {
+  useLayoutEffect(() => {
+    markTold(press);
+  }, [press]);
+}
+
+/**
+ * For a ring, which tells what comes of its own presses of Buy as long as it is there. Gives
+ * what notes a press. What is not told when the ring goes is left to the page, also when a new
+ * ring of the same horse comes in its place, and another ring of him leaves it alone.
+ */
+export function useNotePress({ id, name }: Pick<MarketplaceSearchHorse, 'id' | 'name'>) {
+  const last = useRef<number>(undefined);
+  useLayoutEffect(
+    () => () => {
+      const left = last.current === undefined ? undefined : untold.get(last.current);
+      if (!left) return;
+      left.isInRing = false;
+      pages.forEach((look) => look());
+    },
+    []
+  );
+  return (press: number) => {
+    last.current = press;
+    // Words about a purchase stand until the next press, so those not drawn yet are over too.
+    for (const [earlier, { horseId }] of untold) if (horseId === id) untold.delete(earlier);
+    untold.set(press, { horseId: id, name, isInRing: true });
+  };
+}
+
+/** Leaves to the page every purchase that still runs and was pressed in no ring that is there. */
+function leaveRunning(client: QueryClient) {
   for (const each of client.getMutationCache().findAll({ status: 'pending' })) {
     const purchase = purchaseIn(each);
-    if (!purchase || (ofHorse ?? purchase.horseId) !== purchase.horseId) continue;
-    if (!untold.has(purchase.press)) untold.set(purchase.press, nameOf(client, purchase.horseId));
+    if (!purchase || untold.has(purchase.press)) continue;
+    const { horseId, press } = purchase;
+    untold.set(press, { horseId, name: nameOf(client, horseId), isInRing: false });
   }
 }
 
 /**
- * What became of a purchase whose horse left the ring before the answer came. The panel that
- * was pressed is gone by then, so the page asks here: a success goes to `onPurchased`, and
- * the words for anything else come back, those of every such purchase, to be shown until the
- * next press of Buy. An answer that came while the player was on another page is told once, on
- * the way back.
+ * Takes the answers that are the page's to tell. A success goes to `report`; the words for the
+ * others come back. A purchase from before a sign-out is no longer in the cache: its answer is
+ * not for whoever plays now.
+ */
+function takeLeft(client: QueryClient, report: (_horseName: string) => void): string[] {
+  const words = client
+    .getMutationCache()
+    .getAll()
+    .flatMap((sent) => {
+      const { status, data, error } = sent.state;
+      const press = purchaseIn(sent)?.press;
+      const left = press === undefined ? undefined : untold.get(press);
+      if (!left || left.isInRing || status === 'pending') return [];
+      markTold(press);
+      if (status === 'success') {
+        report((data as { horseName: string }).horseName);
+        return [];
+      }
+      // The cache does not say what a change fails with; a purchase, by the API client, with this.
+      return [wordsFor(left.name, error as unknown as ApiError)];
+    });
+  if (words.length > 0) {
+    for (const queryKey of [['marketplace'], ['horses'], ['profile']]) {
+      void client.invalidateQueries({ queryKey });
+    }
+  }
+  return words;
+}
+
+/**
+ * What became of a purchase whose ring went before it told the answer. The page asks here: a
+ * success goes to `onPurchased`, and the words for anything else come back, those of every such
+ * purchase, to be shown until the next press of Buy. An answer that came while the player was
+ * on another page, or was not drawn before they left this one, is told once, on the way back.
  */
 export function useLeftPurchase(
   inRing: number | undefined,
@@ -85,76 +161,62 @@ export function useLeftPurchase(
   const client = useQueryClient();
   /** One line for each purchase: more than one can be left behind. */
   const [troubles, setTroubles] = useState<string[]>([]);
+  const [looks, lookAgain] = useReducer((times: number) => times + 1, 0);
   const report = useRef(onPurchased);
-  useEffect(() => {
+  useLayoutEffect(() => {
     report.current = onPurchased;
   }, [onPurchased]);
 
-  // Another horse in the ring, or the page opened or left just now: whatever is still running
-  // was pressed in a panel that is gone, also when its horse is the one in the ring again.
-  useEffect(() => {
-    leavePurchases(client);
-    return () => leavePurchases(client);
+  // Another horse in the ring, or the page opened or left just now.
+  useLayoutEffect(() => {
+    leaveRunning(client);
+    return () => leaveRunning(client);
   }, [client, inRing]);
 
-  useEffect(() => {
-    const purchases = client.getMutationCache();
-    const all = purchases.getAll();
-    /** The words for a purchase that did not go through; a success is reported. */
-    const tell = (sent: (typeof all)[number]): string | undefined => {
-      const { status, data, error } = sent.state;
-      const press = purchaseIn(sent)?.press;
-      const name = press === undefined ? undefined : untold.get(press);
-      if (status === 'pending' || press === undefined || name === undefined) return undefined;
-      untold.delete(press);
-      if (status === 'success') {
-        report.current((data as { horseName: string }).horseName);
-        return undefined;
-      }
-      for (const queryKey of [['marketplace'], ['horses'], ['profile']]) {
-        void client.invalidateQueries({ queryKey });
-      }
-      // The cache does not say what a change fails with; a purchase, by the API client, with this.
-      return wordsFor(name, error as unknown as ApiError);
-    };
-
-    const cameWhileAway = all.flatMap((each) => tell(each) ?? []);
-    if (cameWhileAway.length > 0) setTroubles((before) => [...before, ...cameWhileAway]);
-
-    return purchases.subscribe((event) => {
-      if (event.type !== 'updated') return;
-      const { mutation, action } = event;
-      const press = purchaseIn(mutation)?.press;
-      if (press === undefined) return;
-      // Sent before a sign-out: its answer is not for whoever plays now.
-      if (!purchases.getAll().some((each) => purchaseIn(each)?.press === press)) return;
+  useLayoutEffect(() => {
+    pages.add(lookAgain);
+    const stop = client.getMutationCache().subscribe((event) => {
+      if (event.type !== 'updated' || !purchaseIn(event.mutation)) return;
       // The press itself, not a purchase that goes on when the connection is back.
-      if (action.type === 'pending') setTroubles([]);
-      const words = tell(mutation);
-      if (words) setTroubles((before) => [...before, words]);
+      if (event.action.type === 'pending') setTroubles([]);
+      else if (event.mutation.state.status !== 'pending') lookAgain();
     });
+    return () => {
+      pages.delete(lookAgain);
+      stop();
+    };
   }, [client]);
+
+  // Taken only here, where the page is there to draw them, and drawn before anything else
+  // happens: an answer taken as it comes would be lost with a page that is left just then.
+  useLayoutEffect(() => {
+    const words = takeLeft(client, (name) => report.current(name));
+    if (words.length > 0) setTroubles((before) => [...before, ...words]);
+  }, [client, looks]);
   return troubles.join(' ') || undefined;
 }
 
 /**
  * Another player's horse page (Equoria-gt5pt): the sale as it is known now, undefined while
  * the visit is all that is known, and the words that stand where Buy was. The page asks here,
- * and not its tab, so the words stay through its loading skeleton.
+ * and not its tab, so the words stay through its loading skeleton. `gonePress` is the press they
+ * answer: the tab that draws them has told it (useTold).
  */
 export function useSaleNow(horseId: number): {
   sale?: MarketplaceSearchHorse['sale'];
   gone?: string;
+  gonePress?: number;
 } {
   const news = useSaleNews(horseId);
   if (!news) return {};
   const { said, refusals } = news;
-  const refusal = refusals?.sale?.error;
-  if (!refusal) return { sale: said.sale };
-  if (said.isOwnHorse) return { sale: null, gone: buyHorseRefusalCodes.alreadyYours };
+  if (!refusals?.sale) return { sale: said.sale };
+  const { error: refusal, press: gonePress } = refusals.sale;
+  if (said.isOwnHorse) return { sale: null, gone: buyHorseRefusalCodes.alreadyYours, gonePress };
   if (said.sale !== null) return { sale: said.sale };
   return {
     sale: null,
+    gonePress,
     gone:
       refusal.statusCode === 404
         ? actionMessageFor(refusal, buyHorseRefused, buyHorseRefusalCodes)

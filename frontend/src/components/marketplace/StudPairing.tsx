@@ -16,7 +16,8 @@ interface StudPairingProps {
   stallion: MarketplaceSearchHorse;
   terms: NonNullable<MarketplaceSearchHorse['stud']>;
   onRefused: (error: ApiError, press: number) => void;
-  /** Both are BreedToStallion's own. */
+  /** These are BreedToStallion's own. */
+  onTold: (press: number) => void;
   isAnswerOnly: boolean;
   isLeftStudSaid: boolean;
 }

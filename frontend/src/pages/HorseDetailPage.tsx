@@ -156,7 +156,7 @@ const HorseDetailPage: React.FC = () => {
   if (heldId !== drawnVisitId) setDrawnVisitId(heldId);
   const visitIsHeld = heldId !== undefined && !horseRaw && visit.data?.isOwn === false;
   // Kept here: a purchase can turn the horse into her own, which redraws the whole page.
-  const { sale, gone: saleGone } = useSaleNow(Number(id));
+  const { sale, gone: saleGone, gonePress } = useSaleNow(Number(id));
 
   // Sire lookup for the in-foal panel (B6, Equoria-ta4s). useHorse() is
   // disabled when its argument is falsy (`enabled: Boolean(horseId)`), so
@@ -414,6 +414,7 @@ const HorseDetailPage: React.FC = () => {
                 <StudSaleTab
                   horse={horse}
                   saleGone={saleGone}
+                  saleGonePress={gonePress}
                   onListForSale={() => setShowListModal(true)}
                   onDelist={() =>
                     delistHorseMutation.mutate(horse.id, { onSuccess: () => refetch() })

@@ -12,7 +12,7 @@
  * (insufficientFunds). Her own pair is free.
  */
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { InlineError } from '@/components/ui/state';
@@ -54,6 +54,11 @@ export interface BreedToStallionProps {
   buttonClass?: string;
   /** He cannot be booked here any more: only what became of a booking is said. */
   isAnswerOnly?: boolean;
+  /**
+   * Runs with the press whose answer this part tells. What the page itself says of that
+   * answer, it says only then: another part may be the one that tells it.
+   */
+  onTold?: (press: number) => void;
   /** The page says itself that he left stud, so a 404 is not told a second time. */
   isLeftStudSaid?: boolean;
 }
@@ -215,6 +220,7 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
   onRefused,
   buttonClass = 'horse-page-button horse-page-button--primary',
   isAnswerOnly = false,
+  onTold,
   isLeftStudSaid = false,
 }) => {
   const selectId = useId();
@@ -223,7 +229,10 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
   const queryClient = useQueryClient();
   const book = useBreedToStallion();
   // From the cache: the answer can come after this part was taken away and put back.
-  const { booking, isTakingYes, forget } = useBookingToTell(stallion.id);
+  const { booking, told, isTakingYes, forget } = useBookingToTell(stallion.id);
+  useLayoutEffect(() => {
+    if (told !== undefined) onTold?.(told);
+  }, [told, onTold]);
   const button = useRef<HTMLButtonElement>(null);
   const select = useRef<HTMLSelectElement>(null);
   const result = useRef<HTMLAnchorElement>(null);
