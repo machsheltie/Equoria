@@ -45,6 +45,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -53,7 +57,7 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'German Riding Pony.txt');
@@ -94,11 +98,11 @@ const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Bucksk
 // Fit family totals (percent of the whole breed), bead Equoria-lcy0w.
 const bayFamily = 29.26;
 const chestnutFamily = 25.94;
-const blackFamily = 15;
+const blackFamily = 14.83;
 const plainBlack = 12;
-const smokyBlack = 3;
-const palominoFamily = 6.48;
-const buckskinFamily = 7.32;
+const smokyBlack = 2.83;
+const palominoFamily = 6.12;
+const buckskinFamily = 6.91;
 
 // Shade share of the whole breed = family percent x bead shade weight / family total of weights;
 // weights are each bead target / its family target, written out here from the bead.
@@ -156,6 +160,8 @@ function roll(profile, seed, rolls, countTobiano) {
   }
   return { counts, flags, tobiano, rolls, countTobiano };
 }
+// Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
+const twoCreamNames = ['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'];
 
 describe('German Riding Pony coat colors (Equoria-lcy0w)', () => {
   let profile;
@@ -177,7 +183,7 @@ describe('German Riding Pony coat colors (Equoria-lcy0w)', () => {
   it('rolls only the named coats, the grays and tobiano, with no other pattern or overlay flags', () => {
     const known = new Set([
       'Wild Buckskin',
-      'Wild Perlino',
+      ...twoCreamNames,
       ...bayNames,
       ...sealBrownNames,
       ...chestnutNames,
@@ -197,7 +203,7 @@ describe('German Riding Pony coat colors (Equoria-lcy0w)', () => {
     near(grayNames(), 14, 0.25);
   });
 
-  it('rolls bay 29.26 (target 30), black 15, chestnut 25.94 (target 25) and the cream coats at the fit', () => {
+  it('rolls bay 29.26 (target 30), black 14.83, chestnut 25.94 (target 25) and the cream coats at the fit', () => {
     near([...bayNames, ...sealBrownNames], bayFamily, 0.3);
     near(sealBrownNames, bayFamily * (1 - bayKept), 0.3);
     near(blackNames, blackFamily, 0.25);
@@ -207,7 +213,7 @@ describe('German Riding Pony coat colors (Equoria-lcy0w)', () => {
     near(['Seal Buckskin'], buckskinFamily * (1 - bayKept), 0.25);
   });
 
-  it('rolls Smoky Black from cream on black: 3 of the whole breed', () => {
+  it('rolls Smoky Black from one cream on black: 2.83 of the whole breed', () => {
     near(['Smoky Black'], smokyBlack, 0.2);
   });
 
@@ -257,7 +263,8 @@ describe('German Riding Pony coat colors (Equoria-lcy0w)', () => {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.8, 'n/Cr': 0.1889, 'Cr/Cr': 0.0111 });
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to', 'TO/to']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
@@ -277,5 +284,10 @@ describe('German Riding Pony coat colors (Equoria-lcy0w)', () => {
       'Wild Buckskin',
       'Wild Perlino',
     ]);
+  });
+
+  it('sells these colors with two Creams, together at their share', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
+    near(twoCreamNames, 0.932, 0.15);
   });
 });
