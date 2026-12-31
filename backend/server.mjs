@@ -18,6 +18,7 @@
  * 6. Handle graceful shutdown: exit 0 after a stop signal, 1 after a crash
  */
 
+import net from 'node:net';
 import dotenv from 'dotenv';
 import { validateEnvironment } from './utils/validateEnvironment.mjs';
 import app from './app.mjs';
@@ -102,6 +103,42 @@ const server = app.listen(PORT, () => {
   checkAndAlertMultiInstance();
 });
 
+// The connections that are open, and the answers still owed on them. A browser or a proxy keeps
+// its connection for the next request, so a stopping server has to close each one itself, as
+// soon as nothing is owed there; else it goes on taking requests until the forced exit
+// (Equoria-71iqo).
+const connections = new Set();
+const owedAnswers = new Set();
+server.on('connection', connection => {
+  connections.add(connection);
+  connection.once('close', () => connections.delete(connection));
+});
+// Before the app's own listener, so that an answer is counted before it can be given.
+server.prependListener('request', (request, response) => {
+  owedAnswers.add(response);
+  response.once('close', () => {
+    owedAnswers.delete(response);
+    if (isStopping) {
+      request.socket.destroySoon();
+    }
+  });
+});
+
+function closeConnectionsOnceAnswered() {
+  const owing = new Set();
+  for (const response of owedAnswers) {
+    owing.add(response.req.socket);
+    if (!response.headersSent) {
+      response.setHeader('Connection', 'close');
+    }
+  }
+  for (const connection of connections) {
+    if (!owing.has(connection)) {
+      connection.destroy();
+    }
+  }
+}
+
 // Graceful shutdown handler. It runs once; a crash at any point of it makes the exit an
 // error, because the host restarts a server only after one (Equoria-71iqo).
 let isStopping = false;
@@ -122,7 +159,8 @@ const shutdown = async (signal, { isCrash = false } = {}) => {
     stopCronJobs();
   }
 
-  server.close(async () => {
+  // The plain close: the HTTP server's own also cuts an answer that is written but not yet sent.
+  net.Server.prototype.close.call(server, async () => {
     logger.info('HTTP server closed');
 
     try {
@@ -142,9 +180,10 @@ const shutdown = async (signal, { isCrash = false } = {}) => {
     }
   });
 
-  // Live-updates connections never finish by themselves, so server.close would wait for
-  // them until the forced exit. Their browsers reconnect.
+  // Live-updates connections never finish by themselves, so the close would wait for them
+  // until the forced exit. Their browsers reconnect.
   endAllWatched();
+  closeConnectionsOnceAnswered();
 
   // Force shutdown after 10 seconds
   setTimeout(() => {
