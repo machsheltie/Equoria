@@ -1,0 +1,159 @@
+name: 'aqxv4.7 A1 fix 5 checks (throwaway, never merge)'
+on:
+  push:
+    branches: ['probe/aqxv47-fix5']
+permissions:
+  contents: read
+env:
+  DATABASE_URL: 'postgresql://test:test@localhost:5432/equoria_test'
+  JWT_SECRET: 'Test-JWT-Secret-For-CI-Minimum-32-Chars-Long-A1'
+  JWT_REFRESH_SECRET: 'Test-Refresh-Secret-For-CI-Minimum-32-Chars-B2'
+  NODE_ENV: 'test'
+  PORT: '3000'
+  NO_COLOR: '1'
+  FIELD_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+jobs:
+  types:
+    name: 'types'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm, cache-dependency-path: '**/package-lock.json' }
+      - run: npm ci && (cd frontend && npm ci)
+      - name: app types
+        run: npm run typecheck
+      - if: always()
+        name: test types
+        run: npm run typecheck:frontend-tests
+  lint:
+    name: 'lint'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm, cache-dependency-path: '**/package-lock.json' }
+      - run: npm ci && (cd frontend && npm ci)
+      - run: npm run lint
+  prettier:
+    name: 'prettier'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm, cache-dependency-path: '**/package-lock.json' }
+      - run: npm ci && (cd frontend && npm ci)
+      - run: npx prettier --check frontend/src/hooks/api/useStuds.ts frontend/src/hooks/api/saleNews.ts frontend/src/pages/horse-detail/stud/BreedToStallion.tsx frontend/src/components/marketplace/StudPairing.tsx frontend/src/components/marketplace/RingPanel.tsx frontend/src/hooks/api/useLeftPurchase.ts frontend/src/hooks/api/useMarketplace.ts frontend/src/components/marketplace/__tests__/RingPanel.lateBooking.test.tsx frontend/src/components/marketplace/__tests__/RingPanel.purchaseAnswer.test.tsx frontend/src/pages/horse-detail/stud/__tests__/BreedToStallion.tellOnce.test.tsx frontend/src/pages/horse-detail/stud/__tests__/VisitorStudSale.bookingAnswer.test.tsx frontend/src/components/marketplace/__tests__/LeftPurchase.test.tsx
+  faults:
+    name: 'planted faults (${{ matrix.part }} of 4)'
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm, cache-dependency-path: '**/package-lock.json' }
+      - run: npm ci && (cd frontend && npm ci)
+      - working-directory: frontend
+        env: { PART: '${{ matrix.part }}' }
+        run: |
+          cat > planted.mjs <<'EOFAULTS'
+          // Throwaway: plants one fault at a time and expects the new tests to catch it.
+          import { execSync } from 'node:child_process';
+          import { readFileSync, writeFileSync } from 'node:fs';
+
+          const ring = 'src/components/marketplace/RingPanel.tsx';
+          const left = 'src/hooks/api/useLeftPurchase.ts';
+          const studs = 'src/hooks/api/useStuds.ts';
+          const breed = 'src/pages/horse-detail/stud/BreedToStallion.tsx';
+          const purchase = 'src/components/marketplace/__tests__/RingPanel.purchaseAnswer.test.tsx';
+          const once = 'src/pages/horse-detail/stud/__tests__/BreedToStallion.tellOnce.test.tsx';
+          const ringTest = 'src/components/marketplace/__tests__/RingPanel.test.tsx';
+          const late = 'src/components/marketplace/__tests__/RingPanel.lateBooking.test.tsx';
+          const news = 'src/hooks/api/saleNews.ts';
+          const market = 'src/hooks/api/useMarketplace.ts';
+          const leftTest = 'src/components/marketplace/__tests__/LeftPurchase.test.tsx';
+          const faults = [
+            ['press not kept', ring, 'asked && !asked.isTold ? asked.price : undefined', 'undefined', purchase],
+            ['told words kept', ring, '    if (told !== undefined) onTold(told);\n', '', purchase],
+            ['ring words not known', ring, 'pressRefused(client, horse.id) === buy.press', 'false', purchase],
+            ['any refusal counts as this one', ring, 'pressRefused(client, horse.id) === buy.press', 'pressRefused(client, horse.id) !== undefined', purchase],
+            ['ring tells any refusal', ring, 'salePress !== undefined && salePress === asked?.press', 'salePress !== undefined', purchase],
+            ['ring gone, answer not left', ring, '  useEffect(() => () => leavePurchases(client, listed.id), [client, listed.id]);\n', '', purchase],
+            ['old booking counts', ring, 'isLastBooking && !stud', '!stud', late],
+            ['same number for every press', news, 'export const nextPress = nextNumber;', 'export const nextPress = () => 1;', purchase],
+            ['same number, bookings', news, 'export const nextPress = nextNumber;', 'export const nextPress = () => 1;', once],
+            ['number not carried', market, 'error, undefined, press);', 'error);', purchase],
+            ['next player is told', left, '      if (!purchases.getAll().some((each) => purchaseIn(each)?.press === press)) return;\n', '', purchase],
+            ['everybody takes it', studs, 'const isToldHere = !taken.has(answered);', 'const isToldHere = true;', once],
+            ['never given back', studs, "taken.get(answered) === 'toDraw'", 'false', once],
+            ['always given back', studs, "isToldHere && taken.get(answered) === 'toDraw'", 'isToldHere', once],
+            ['kept for ever', studs, 'gcTime: dayMs', 'gcTime: Infinity', once],
+            ['refusal after sign-out', breed, 'if (lastBookingPress(queryClient, stallion.id) === press) ', '', once],
+            ['focus too early', breed, 'isPending || isTakingYes || ', 'isPending || ', ringTest],
+            ['focus too late', studs, "isTaking && status === 'success'", 'isTaking', ringTest],
+            ['one line for all', left, 'setTroubles((before) => [...before, words])', 'setTroubles([words])', leftTest],
+            ['cleared when it goes on', left, "action.type === 'pending'", "mutation.state.status === 'pending'", leftTest],
+            ['lost answer over', ring, 'isTold && isRefusal(error)', 'isTold', leftTest],
+            ['told but not drawn', ring, 'isAnswerOnly || isKnownGone(client, horse.id);', 'isAnswerOnly;', leftTest],
+          ];
+          let missed = 0;
+          for (const [name, file, from, to, test] of faults.filter((_, at) => (at % 4) + 1 === Number(process.env.PART))) {
+            const code = readFileSync(file, 'utf8');
+            if (code.split(from).length !== 2) throw new Error(`${name}: not found once`);
+            writeFileSync(file, code.replace(from, () => to));
+            let out = '';
+            try {
+              out = execSync(`npx vitest run --maxWorkers=2 ${test}`, { encoding: 'utf8', stdio: 'pipe' });
+              missed += 1;
+              console.log(`MISSED ${name}`);
+            } catch (error) {
+              out = `${error.stdout}`;
+              console.log(`CAUGHT ${name}: ${/Tests .*/.exec(out)?.[0]}`);
+            }
+            writeFileSync(file, code);
+          }
+          process.exit(missed ? 1 : 0);
+          EOFAULTS
+          node planted.mjs
+  browser:
+    name: 'browser (ring, buy and stud specs)'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      E2E_RATE_LIMIT_MAX: '100000'
+      PLAYWRIGHT_HTML_OPEN: never
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: equoria_test
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+        ports:
+          - 5432:5432
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm, cache-dependency-path: '**/package-lock.json' }
+      - run: npm ci && (cd backend && npm ci) && (cd frontend && npm ci) && (cd packages/database && npm ci)
+      - working-directory: packages/database
+        run: npx prisma generate --schema=prisma && npx prisma migrate deploy --schema=prisma
+      - working-directory: backend
+        run: npm run seed && npm run seed:breeds
+      - run: npx playwright install --with-deps chromium
+      - working-directory: frontend
+        run: npm run build
+      - env:
+          BASE_URL: 'http://localhost:3000'
+        run: npx playwright test tests/e2e/ring-panel-still.spec.ts tests/e2e/visitor-buy-still.spec.ts tests/e2e/stud-service.spec.ts tests/e2e/horse-profile-visitor.spec.ts --project=chromium --retries=0 --reporter=list
