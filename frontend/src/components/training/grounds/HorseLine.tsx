@@ -33,6 +33,7 @@ export function HorseLine({ horse, selected, onPick, tourTarget }: HorseLineProp
       type="button"
       className="tg-line"
       aria-pressed={selected}
+      data-horse={horse.id}
       data-onboarding-target={tourTarget ? 'training-start-button' : undefined}
       onKeyDown={ignoreHeldEnter}
       onClick={() => onPick(horse)}
