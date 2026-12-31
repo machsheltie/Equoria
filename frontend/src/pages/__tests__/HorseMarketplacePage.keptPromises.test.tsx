@@ -13,6 +13,7 @@ import {
   answerSearch,
   asked,
   lastAsked,
+  lineOf,
   saleHorse,
 } from '@/components/marketplace/__tests__/saleCatalogHarness';
 import type { MarketplaceSearchHorse } from '@/lib/api-client';
@@ -235,7 +236,7 @@ describe('Buy', () => {
       now = { ...mare, color: 'Copper Bay' };
       await user.click(buyButton());
       const ring = await inRing();
-      expect(await ring.findByText('Copper Bay · #77')).toBeInTheDocument();
+      expect(await ring.findByText(lineOf('Copper Bay · #77'))).toBeInTheDocument();
       expect(ring.getByRole('alert')).toHaveTextContent(sentence);
       await lookFirst();
       await user.click(buyButton());
@@ -251,12 +252,12 @@ describe('Buy', () => {
     isDown = true;
     await user.click(buyButton());
     expect(await ring.findByRole('alert')).toHaveTextContent(sentence);
-    expect(ring.getByText('Golden Bay · #77')).toBeInTheDocument();
+    expect(ring.getByText(lineOf('Golden Bay · #77'))).toBeInTheDocument();
     isDown = false;
     await waitFor(() => expect(buyButton()).not.toHaveAttribute('aria-disabled'));
     await lookFirst();
     await user.click(buyButton());
-    expect(await ring.findByText('Copper Bay · #77')).toBeInTheDocument();
+    expect(await ring.findByText(lineOf('Copper Bay · #77'))).toBeInTheDocument();
     expect(sent).toEqual([
       { price: 400, color: 'Golden Bay' },
       { price: 400, color: 'Golden Bay' },
@@ -283,7 +284,7 @@ describe('Buy', () => {
     fireEvent.pointerDown(buyButton(), { pointerType: 'mouse', button: 0, buttons: 1 });
     now = { ...mare, ...change };
     await act(() => client.invalidateQueries({ queryKey: ['marketplace', 'search'] }));
-    const shown = 'sale' in change ? 'Buy for 300 EQ' : 'Copper Bay · #77';
+    const shown = 'sale' in change ? 'Buy for 300 EQ' : lineOf('Copper Bay · #77');
     expect(await (await inRing()).findByText(shown)).toBeInTheDocument();
     await lookFirst();
     fireEvent.click(buyButton(), { detail: 1 });
