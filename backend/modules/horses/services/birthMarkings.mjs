@@ -286,10 +286,7 @@ const sameWords = (a, b) =>
  */
 export function foalBirthMarkings(input) {
   const { sire, dam, colorGenotype, sex, rng } = input;
-  const without = foalWithoutMildWhite({
-    ...input,
-    colorGenotype: withoutMildWhite(colorGenotype),
-  });
+  const without = foalWithoutMildWhite(input);
   if (mildWhiteCopies(colorGenotype?.W_DominantWhite) === 0) {
     return without;
   }
