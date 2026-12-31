@@ -425,6 +425,7 @@ paths:
             data has lastDayIfUsedToday (an Eastern date), products (always four: itemId, name,
             line, count, inventoryItemId, lastDay, refusal; the last three may be null) and
             showsJudgedOn (the Eastern days this horse's open Conformation Shows are judged)
+        '400': { description: 'Invalid horse ID' }
         '401': { description: 'Not signed in' }
         '404': { description: "Not the player's horse" }
         '429': { description: 'Too many requests' }

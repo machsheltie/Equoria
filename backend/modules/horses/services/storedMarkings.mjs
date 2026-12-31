@@ -98,13 +98,36 @@ export function visibleWhitePattern(horse) {
 }
 
 /**
+ * The color names that are themselves a white pattern, so the horse page already says it. The
+ * varnish and frost roans, the wholly white horses and White Grey are not here.
+ */
+const whitePatternColorNames = new Set([
+  'Blanket',
+  'Snowcap',
+  'Leopard',
+  'Near Leopard',
+  'Peacock Leopard',
+  'Fewspot Leopard',
+  'Light Snowflake Leopard',
+  'Moderate Snowflake Leopard',
+  'Heavy Snowflake Leopard',
+  'Dominant White Sabino',
+]);
+
+/**
  * Whether there is white to SEE on the horse, which is what Whitener brightens (owner ruling
- * Q-DESK-1135 A): a face or leg marking, Body White, or a white pattern that shows on the coat.
- * A pattern the horse only carries does not count, so a refusal never hints at it.
+ * Q-DESK-1135 A): a face or leg marking, Body White, a color that is itself a white pattern, or
+ * a white pattern that shows on the coat. The color is read by its name, never by its genes: a
+ * grey can hide a leopard. A pattern the horse only carries does not count, so a refusal never
+ * hints at it.
  *
  * @param {{ phenotype?: object|null, colorGenotype?: object|null }|null|undefined} horse
  * @returns {boolean}
  */
 export function showsWhite(horse) {
-  return hasWhiteMarkings(horse?.phenotype) || visibleWhitePattern(horse) !== null;
+  return (
+    hasWhiteMarkings(horse?.phenotype) ||
+    whitePatternColorNames.has(horse?.phenotype?.colorName) ||
+    visibleWhitePattern(horse) !== null
+  );
 }
