@@ -142,6 +142,24 @@ function closeConnectionsOnceAnswered() {
   }
 }
 
+// A log line of the stop or of a crash. It never throws, for the stop has to finish even when the
+// logger cannot write.
+function log(level, text) {
+  try {
+    if (level === 'error') {
+      logger.error(text);
+    } else {
+      logger.info(text);
+    }
+  } catch {
+    try {
+      process.stderr.write(`${text}\n`);
+    } catch {
+      // Nowhere is left to write it.
+    }
+  }
+}
+
 // Graceful shutdown handler. It runs once; a crash at any point of it makes the exit an
 // error, because the host restarts a server only after one (Equoria-71iqo).
 let isStopping = false;
@@ -157,35 +175,41 @@ const shutdown = async (signal, { isCrash = false } = {}) => {
   // Force shutdown after 10 seconds. Set first, so that a failure below cannot leave the server
   // running.
   setTimeout(() => {
-    logger.error('❌ Forced shutdown after timeout');
+    log('error', '❌ Forced shutdown after timeout');
     process.exit(1);
   }, 10000);
 
-  logger.info(`\n${signal} received. Starting graceful shutdown...`);
+  log('info', `\n${signal} received. Starting graceful shutdown...`);
 
   // Stop cron jobs (production only) first, so none starts while open requests finish.
   if (nodeEnv === 'production') {
-    logger.info('Stopping cron jobs...');
-    stopCronJobs();
+    log('info', 'Stopping cron jobs...');
+    try {
+      stopCronJobs();
+    } catch (error) {
+      logCrash('Error stopping cron jobs:', error);
+    }
   }
 
   // The plain close: the HTTP server's own also cuts an answer that is written but not yet sent.
   net.Server.prototype.close.call(server, async () => {
-    logger.info('HTTP server closed');
+    log('info', 'HTTP server closed');
 
     try {
-      // Shutdown memory management
-      logger.info('Shutting down memory management...');
-      shutdownMemoryManagement();
+      try {
+        // Shutdown memory management
+        log('info', 'Shutting down memory management...');
+        shutdownMemoryManagement();
+      } finally {
+        // Disconnect Prisma
+        log('info', 'Disconnecting database...');
+        await prisma.$disconnect();
+      }
 
-      // Disconnect Prisma
-      logger.info('Disconnecting database...');
-      await prisma.$disconnect();
-
-      logger.info('✅ Graceful shutdown complete');
+      log('info', '✅ Graceful shutdown complete');
       process.exit(exitCode);
     } catch (error) {
-      logger.error('Error during shutdown:', error);
+      logCrash('Error during shutdown:', error);
       process.exit(1);
     }
   });
@@ -200,34 +224,60 @@ const shutdown = async (signal, { isCrash = false } = {}) => {
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
 
-// What was thrown or rejected, as one short text: an Error's message and stack, a primitive's
-// value, and of anything else only its type and message. None of its own properties go to the
-// logger, which takes some as its own settings and drops the line (`exception: true`).
-function describeCrash(reason) {
-  if (reason instanceof Error) {
-    return String(reason.stack || reason.message).slice(0, 4000);
+const unreadable = '(it could not be put into words)';
+
+const read = (value, key) => {
+  try {
+    return value[key];
+  } catch {
+    return undefined;
   }
+};
+
+// What was thrown or rejected, as bounded text: an Error's message, code, stack and causes (three
+// at most), a primitive's value, and of anything else only its type and message. No other property
+// is named, and none goes to the logger as its own, which takes some as settings and drops the
+// line (`exception: true`).
+function describeCrash(reason, outer = []) {
   if (Object(reason) !== reason) {
     return `${typeof reason}: ${String(reason).slice(0, 500)}`;
   }
-  const { message } = reason;
-  return `${typeof reason}: ${typeof message === 'string' ? message.slice(0, 500) : '(no message)'}`;
+  const message = read(reason, 'message');
+  const words = typeof message === 'string' ? message : '(no message)';
+  if (!(reason instanceof Error)) {
+    return `${typeof reason}: ${words.slice(0, 500)}`;
+  }
+
+  const stack = read(reason, 'stack');
+  const text = stack && typeof stack === 'string' ? stack : `${unreadable} ${words}`;
+  // Cut apart, so that a long message leaves room for the frames.
+  const [head] = text.split('\n    at ', 1);
+  const frames = text.slice(head.length, head.length + 3000);
+  const code = read(reason, 'code');
+  const isShortCode = ['string', 'number'].includes(typeof code) && String(code).length <= 50;
+
+  const chain = [...outer, reason];
+  let causedBy = '';
+  try {
+    const { cause } = reason;
+    if (cause !== undefined && !chain.includes(cause) && chain.length <= 3) {
+      causedBy = `\nCaused by: ${describeCrash(cause, chain)}`;
+    }
+  } catch {
+    causedBy = `\nCaused by: ${unreadable}`;
+  }
+  return `${head.slice(0, 1000)}${isShortCode ? ` (code ${code})` : ''}${frames}${causedBy}`;
 }
 
-// Never throws, for the orderly stop has to start whatever was thrown: putting a value into
-// words can itself fail, and so can the logger.
+// Never throws, for the orderly stop has to start whatever was thrown.
 function logCrash(label, reason) {
   let text;
   try {
     text = describeCrash(reason);
   } catch {
-    text = '(it could not be put into words)';
+    text = unreadable;
   }
-  try {
-    logger.error(`${label} ${text}`);
-  } catch {
-    process.stderr.write(`${label} ${text}\n`);
-  }
+  log('error', `${label} ${text}`);
 }
 
 // The only crash handlers (Equoria-tl359). A crash before this point is Node's to report, and
