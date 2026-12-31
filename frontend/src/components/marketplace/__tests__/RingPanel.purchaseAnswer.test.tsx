@@ -41,6 +41,8 @@ function Catalog() {
   const { data } = useSaleCatalog({ forSale: true, atStud: true });
   const [chosenId, setChosenId] = useState(beauty.id);
   const [bought, setBought] = useState<string[]>([]);
+  /** As when the column of a wide page becomes the window of a phone. */
+  const [drawing, setDrawing] = useState(0);
   const onPurchased = (name: string) => setBought((before) => [...before, name]);
   const trouble = useLeftPurchase(chosenId, onPurchased);
   const horse = data?.horses.find(({ id }) => id === chosenId);
@@ -54,8 +56,17 @@ function Catalog() {
           Choose {name}
         </button>
       ))}
+      <button type="button" onClick={() => setDrawing(drawing + 1)}>
+        Draw the ring anew
+      </button>
       {shown && (
-        <RingPanel horse={shown} isStarred={false} onStar={() => {}} onPurchased={onPurchased} />
+        <RingPanel
+          key={drawing}
+          horse={shown}
+          isStarred={false}
+          onStar={() => {}}
+          onPurchased={onPurchased}
+        />
       )}
       {trouble && <p data-testid="told">{trouble}</p>}
       {bought.map((name, at) => (
@@ -86,10 +97,11 @@ const told = () =>
 
 async function openCatalog(isStrict = false) {
   answerSearch({ horses: [beauty, lullaby] });
-  const state = { says: beauty, answer: yes as () => Response, sent: 0 };
+  const state = { says: beauty, answer: yes as () => Response, sent: 0, lookups: 0 };
   server.use(
     http.get('*/api/v1/marketplace/search', ({ request }) => {
       const isLookup = new URL(request.url).searchParams.has('horseId');
+      if (isLookup) state.lookups += 1;
       const horses = isLookup ? [state.says] : [state.says, lullaby];
       const pagination = { page: 1, limit: 30, total: horses.length, totalPages: 1 };
       return HttpResponse.json({ success: true, data: { horses, pagination } });
@@ -293,6 +305,152 @@ describe('words of a purchase that were told', () => {
     await answer();
     await read({});
     expect(buyButton()).toHaveTextContent('Buy for 3,250 EQ');
+    expect(told()).toEqual([]);
+  });
+});
+
+/** She is for sale in the ring again, and her Buy button may be pressed. */
+async function relist(
+  { choose, read }: Pick<Awaited<ReturnType<typeof openCatalog>>, 'choose' | 'read'>,
+  isPriceNew: boolean
+) {
+  await choose(beauty.name);
+  await read({ isOwnHorse: false });
+  // A new price must have stood a moment before a press agrees to it.
+  if (isPriceNew) await act(() => delay(520));
+  expect(buyButton()).toBeInTheDocument();
+}
+
+describe('every press in the same ring has its own answer, told once', () => {
+  it.each(everyOrder.filter(([, { reply }]) => reply !== yes))(
+    'three times: %s',
+    async (_, { path, says, reply, words, after }) => {
+      const page = await openCatalog();
+      const { state, choose, read, buy } = page;
+      state.answer = reply;
+      for (const sent of [1, 2, 3]) {
+        if (sent > 1) await relist(page, after === at3600);
+        const answer = await buy();
+        expect(state.sent).toBe(sent);
+        for (const name of path) await choose(name);
+        for (const now of says) await read(now);
+        expect(told()).toEqual([]);
+
+        if (after) state.says = { ...beauty, ...after };
+        await answer();
+        expect(told()).toEqual([expect.stringMatching(words)]);
+      }
+    }
+  );
+
+  const refusals = answers.filter(([, reply]) => reply !== yes);
+  const pairs = refusals.flatMap((first) =>
+    answers
+      .filter((second) => second !== first)
+      .flatMap((second) =>
+        (
+          [
+            ['told in the ring', 'Buy still there', [], []],
+            ['told in the ring', 'Buy gone', [], [offSale]],
+            ['told by the page', 'Buy gone', [lullaby.name, beauty.name], [offSale]],
+          ] as [string, string, string[], Says[]][]
+        ).map(
+          ([teller, buyIs, path, says]) =>
+            [
+              `${first[0]}, ${teller}, then ${second[0]}, ${buyIs}`,
+              { first, second, path, says },
+            ] as const
+        )
+      )
+  );
+  it.each(pairs)('%s', async (_, { first, second, path, says }) => {
+    const page = await openCatalog();
+    const { state, choose, read, buy } = page;
+    const [, firstReply, firstWords, afterFirst] = first;
+    state.answer = firstReply;
+    const answerFirst = await buy();
+    for (const name of path) await choose(name);
+    if (afterFirst) state.says = { ...beauty, ...afterFirst };
+    await answerFirst();
+    expect(told()).toEqual([expect.stringMatching(firstWords)]);
+
+    await relist(page, afterFirst === at3600);
+    const [, reply, words, after] = second;
+    state.answer = reply;
+    const answer = await buy();
+    expect(state.sent).toBe(2);
+    for (const now of says) await read(now);
+    expect(told()).toEqual([]);
+    if (after) state.says = { ...beauty, ...after };
+    await answer();
+    expect(told()).toEqual([expect.stringMatching(words)]);
+  });
+
+  it.each([
+    ['the news of her first', false],
+    ['the answer first', true],
+  ])('whichever is drawn first: %s', async (_, isAnswerFirst) => {
+    const page = await openCatalog();
+    const { state, read, buy } = page;
+    state.answer = refuse(400, 'notForSale');
+    const first = await buy();
+    state.says = { ...beauty, ...offSale };
+    await first();
+    await relist(page, false);
+    const second = await buy();
+    await read(offSale);
+    expect(told()).toEqual([]);
+
+    const waiting: (() => void)[] = [];
+    notifyManager.setScheduler((callback) => waiting.push(callback));
+    held.push(() => notifyManager.setScheduler(defaultScheduler));
+    await second();
+    expect(waiting.length).toBeGreaterThan(1);
+    if (isAnswerFirst) waiting.reverse();
+    notifyManager.setScheduler(defaultScheduler);
+    for (const callback of waiting) {
+      act(callback);
+      expect(told().length).toBeLessThanOrEqual(1);
+      expect(told().join()).not.toContain('was not bought');
+    }
+    await settle();
+    expect(told()).toEqual([expect.stringMatching(/no longer for sale/)]);
+  });
+
+  it('reads her again after each refusal, also when it says the same as the last', async () => {
+    const { state, buy } = await openCatalog();
+    state.answer = refuse(409, 'colorChanged');
+    for (const times of [1, 2, 3]) {
+      const answer = await buy();
+      await answer();
+      expect(state.lookups).toBe(times);
+    }
+  });
+
+  it.each<[string, () => Response, RegExp]>([
+    ['yes', yes, /^Bought Elegant Beauty$/],
+    ['sold', refuse(400, 'notForSale'), /no longer for sale/],
+    ['lost', lost, /^No answer came about Elegant Beauty/],
+  ])('also when her ring is drawn anew while it runs: %s', async (_, reply, words) => {
+    const { state, buy } = await openCatalog();
+    state.answer = reply;
+    const answer = await buy();
+    fireEvent.click(screen.getByRole('button', { name: 'Draw the ring anew' }));
+    await settle();
+    await answer();
+    expect(told()).toEqual([expect.stringMatching(words)]);
+  });
+
+  it('and nothing in the ring tells the next player of a late refusal', async () => {
+    const { state, client, unmount, open, buy } = await openCatalog();
+    state.answer = refuse(400, 'notForSale');
+    const answer = await buy();
+    unmount();
+    client.clear();
+    open();
+    await screen.findByRole('heading', { name: beauty.name });
+    state.says = { ...beauty, ...offSale };
+    await answer();
     expect(told()).toEqual([]);
   });
 });
