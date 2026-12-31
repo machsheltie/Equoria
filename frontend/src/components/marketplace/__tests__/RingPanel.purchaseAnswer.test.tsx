@@ -345,23 +345,22 @@ describe('every press in the same ring has its own answer, told once', () => {
 
   const refusals = answers.filter(([, reply]) => reply !== yes);
   const pairs = refusals.flatMap((first) =>
-    answers
-      .filter((second) => second !== first)
-      .flatMap((second) =>
-        (
+    answers.flatMap((second) =>
+      (
+        [
+          ['told in the ring', 'Buy still there', [], []],
+          ['told in the ring', 'Buy gone', [], [offSale]],
+          ['told by the page', 'Buy still there', [lullaby.name, beauty.name], []],
+          ['told by the page', 'Buy gone', [lullaby.name, beauty.name], [offSale]],
+        ] as [string, string, string[], Says[]][]
+      ).map(
+        ([teller, buyIs, path, says]) =>
           [
-            ['told in the ring', 'Buy still there', [], []],
-            ['told in the ring', 'Buy gone', [], [offSale]],
-            ['told by the page', 'Buy gone', [lullaby.name, beauty.name], [offSale]],
-          ] as [string, string, string[], Says[]][]
-        ).map(
-          ([teller, buyIs, path, says]) =>
-            [
-              `${first[0]}, ${teller}, then ${second[0]}, ${buyIs}`,
-              { first, second, path, says },
-            ] as const
-        )
+            `${first[0]}, ${teller}, then ${second[0]}, ${buyIs}`,
+            { first, second, path, says },
+          ] as const
       )
+    )
   );
   it.each(pairs)('%s', async (_, { first, second, path, says }) => {
     const page = await openCatalog();
