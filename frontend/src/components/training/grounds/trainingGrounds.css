@@ -254,6 +254,11 @@
 
 /* A narrow list: the shows go on a line of their own, under the breed. */
 @media (max-width: 1150px) {
+  /* The longest refusal takes four lines on a phone. */
+  .tg-sheet__lessons {
+    --tg-foot-least: 8.5rem;
+  }
+
   .tg-line {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -271,8 +276,8 @@
     margin: 0;
   }
 
-  .tg-line__end > span + span::before {
-    content: '· ';
+  .tg-line__end > span:not(:last-child)::after {
+    content: ' ·';
   }
 }
 
@@ -375,9 +380,9 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  /* Room under the last row for the foot, so that no button is covered for good. It is
-     there before anything is said, and never taken back. */
-  padding: 0 0.5rem max(6rem, var(--tg-foot-room, 0px)) 0;
+  /* Room under the last row for the foot, so that it covers no button there. It holds the
+     longest refusal before anything is said, and what it grows by is never taken back. */
+  padding: 0 0.5rem max(var(--tg-foot-least, 6rem), var(--tg-foot-room, 0px)) 0;
   scroll-padding-bottom: var(--tg-foot-room, 0px);
 }
 

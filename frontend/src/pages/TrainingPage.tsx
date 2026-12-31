@@ -163,6 +163,7 @@ function TrainingGrounds() {
           tourRow={isPhone}
         />
       </div>
+      {listAway && <h1 className="tg-page__title">Training Grounds</h1>}
       {horseId !== null ? (
         <TrainingSheet
           horseId={horseId}
