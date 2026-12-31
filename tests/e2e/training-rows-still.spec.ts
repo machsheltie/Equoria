@@ -5,10 +5,13 @@
  * above the bottom menu; its coming and going is checked where it can do harm: with the list
  * scrolled to its end, where a shorter list would slide down.
  *
+ * The welcome tour's card and its ring lie over none of it either: not over a button, a
+ * refusal, a result or a Try Again, with or without a ring.
+ *
  * Only a real browser lays the page out. The server's answers are given here.
  */
 import { test, expect, type Page, type Route } from '@playwright/test';
-import { horsePageApp, usualAnswers } from './helpers/horsePageApp';
+import { horsePageApp, refuse, usualAnswers, type HorseAnswers } from './helpers/horsePageApp';
 import { screenName, type Screen } from './helpers/rosterPage';
 
 test.use({
@@ -72,8 +75,8 @@ const show = (discipline: string) => ({
   staysInLevel: true,
 });
 
-/** The Training Grounds at one screen's size; `answer` refuses the session being held. */
-async function openGrounds(page: Page, screen: Screen) {
+/** The Training Grounds' own answers; `answer` refuses the session being held. */
+async function serveGrounds(page: Page, screen: Screen, own: HorseAnswers = {}) {
   const server = { answer: undefined as (() => void) | undefined };
   await page.setViewportSize({ width: screen.width, height: screen.height });
   await horsePageApp(
@@ -104,9 +107,16 @@ async function openGrounds(page: Page, screen: Screen) {
         });
         await route.fulfill({ status: 400, json: { success: false, message: 'server words' } });
       },
+      ...own,
     },
     'today'
   );
+  return server;
+}
+
+/** The page on its horse, at one screen's size. */
+async function openGrounds(page: Page, screen: Screen, own?: HorseAnswers) {
+  const server = await serveGrounds(page, screen, own);
   await page.goto('/training?horseId=1');
   await expect(buttons(page).first()).toBeEnabled();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -238,3 +248,228 @@ for (const screen of [screens[0], { width: 768, height: 1024 }]) {
     expect(await places(page), 'no Train button moves for it').toEqual(start);
   });
 }
+
+// ── The welcome tour ────────────────────────────────────────────────────────
+
+const tourScreens: Screen[] = [
+  ...screens,
+  { width: 1366, height: 650 },
+  { width: 390, height: 667 },
+];
+
+/** A new player, at the tour's Training step. */
+const onTour = (): HorseAnswers => {
+  const { user } = usualAnswers()['/auth/profile'] as { user: object };
+  return {
+    '/auth/profile': { user: { ...user, completedOnboarding: false, onboardingStep: 8 } },
+  };
+};
+
+/** The tour's words, wherever and in whichever form they are drawn. */
+const tourCard = (page: Page) => page.getByText(/^Step 8 (of|\/) 10$/i).locator('..');
+const ringed = (page: Page) => page.locator('[style*="onboarding-ring-pulse"]');
+/** The tour looks for its target once on arrival; a new size makes it look again. */
+const lookAgain = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('resize')));
+
+/** What lies beneath the tour's card on the glass, by the browser's own account. */
+const beneathTheCard = (page: Page) =>
+  tourCard(page).evaluate((card) => {
+    const { left, top, right, bottom } = card.getBoundingClientRect();
+    const said = 'button, a, input, label, [role="alert"], [role="status"], .tg-sheet__refusal';
+    const found = new Set<string>();
+    for (let x = left + 1; x < right; x += 6) {
+      for (let y = top + 1; y < bottom; y += 6) {
+        for (const element of document.elementsFromPoint(x, y)) {
+          const part = card.contains(element) ? null : element.closest(said);
+          if (part) found.add((part.getAttribute('aria-label') ?? part.textContent ?? '').trim());
+        }
+      }
+    }
+    return [...found];
+  });
+
+/** Every control of the page that the player cannot bring out into the open by scrolling. */
+const outOfReach = (page: Page) =>
+  page.getByTestId('training-page').evaluate((grounds) => {
+    const lost: string[] = [];
+    for (const control of grounds.querySelectorAll<HTMLElement>('button, a, input')) {
+      // The keyboard's way back is drawn only while it has focus; the list behind a phone's
+      // open horse is away.
+      const isSeen = control.checkVisibility({ visibilityProperty: true });
+      if (!isSeen || control.matches('.tg-sheet__tolist')) continue;
+      const canPress = (['center', 'start', 'end'] as const).some((block) => {
+        control.scrollIntoView({ block, behavior: 'instant' });
+        const { x, y, width, height } = control.getBoundingClientRect();
+        return [2, height / 2, height - 2].every((down) => {
+          const top = document.elementFromPoint(x + width / 2, y + down);
+          return top !== null && (control.contains(top) || top.closest('label')?.contains(control));
+        });
+      });
+      if (!canPress) lost.push(control.getAttribute('aria-label') ?? control.textContent ?? '');
+    }
+    window.scrollTo(0, 0);
+    grounds.querySelectorAll('.tg-finder__herd, .tg-sheet__lessons').forEach((box) => {
+      box.scrollTop = 0;
+    });
+    return lost;
+  });
+
+async function isClear(page: Page, when: string) {
+  await places(page); // two frames
+  expect(await beneathTheCard(page), `the card covers nothing: ${when}`).toEqual([]);
+}
+/** As `isClear`, with the page scrolled either way too, and every control within reach. */
+async function isClearThroughout(page: Page, when: string) {
+  await isClear(page, when);
+  for (const end of [true, false]) {
+    await page.locator('.tg-finder__herd, .tg-sheet__lessons').evaluateAll((boxes, toEnd) => {
+      for (const box of boxes) box.scrollTop = toEnd ? box.scrollHeight : 0;
+      const whole = document.documentElement;
+      window.scrollTo(0, toEnd ? whole.scrollHeight : 0);
+    }, end);
+    await isClear(page, `${when}, scrolled to its ${end ? 'end' : 'start'}`);
+  }
+  expect(await outOfReach(page), `every control can be reached: ${when}`).toEqual([]);
+}
+
+for (const screen of tourScreens) {
+  const isPhone = screen.width < 731;
+  test.describe(`the welcome tour at ${screen.width} x ${screen.height}`, () => {
+    test('dcpyc.12: its card covers nothing on arrival, ringed or not', async ({ page }) => {
+      let skips = 0;
+      page.on('request', (sent) => {
+        if (sent.url().includes('complete-onboarding')) skips += 1;
+      });
+      await serveGrounds(page, screen, onTour());
+      await page.goto('/training');
+      await expect(
+        isPhone ? page.getByRole('button', { name: /^Elegant Beauty/ }) : buttons(page).first()
+      ).toBeVisible();
+      await expect(tourCard(page)).toBeInViewport({ ratio: 1 });
+      await isClearThroughout(page, 'as it arrives');
+      await lookAgain(page);
+      await expect(ringed(page)).toBeVisible();
+      await expect(tourCard(page)).toBeInViewport({ ratio: 1 });
+      await isClearThroughout(page, 'with a ring');
+
+      if (isPhone) return;
+      // Its button scrolled away under the horse's name: no ring is left over the name.
+      await lookAgain(page);
+      await expect(ringed(page)).toBeVisible();
+      await lessons(page).evaluate((box) => {
+        box.scrollTop = box.scrollHeight;
+      });
+      await expect(ringed(page)).toHaveCount(0);
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      expect(skips).toBe(0);
+    });
+
+    test('dcpyc.12: its card covers no refusal and no Train button', async ({ page }) => {
+      const server = await openGrounds(page, screen, onTour());
+      await expect(tourCard(page)).toBeInViewport({ ratio: 1 });
+      await isClearThroughout(page, 'over an open horse');
+      await buttons(page).first().click();
+      await expect.poll(() => server.answer).toBeDefined();
+      server.answer!();
+      const refusal = page.getByRole('alert');
+      await expect(refusal).toBeVisible();
+      expect(await refusal.evaluate(isOnTop), 'the refusal can be read').toBe(true);
+      await isClearThroughout(page, 'refused');
+      await lookAgain(page);
+      await isClearThroughout(page, 'refused, and looked for its target again');
+      expect(await refusal.evaluate(isOnTop), 'the refusal can still be read').toBe(true);
+    });
+
+    for (const [what, own] of [
+      ['the horse', { '/training-grounds/1': refuse(500) }],
+      ['the fee', { '/trainers/assignments': refuse(500) }],
+      ['the list', { '/training-grounds': refuse(500) }],
+    ] as [string, HorseAnswers][]) {
+      test(`dcpyc.12: its card covers no Try Again when ${what} cannot be read`, async ({
+        page,
+      }) => {
+        await serveGrounds(page, screen, { ...onTour(), ...own });
+        await page.goto(what === 'the list' ? '/training' : '/training?horseId=1');
+        const again = page.getByRole('button', { name: 'Try Again' });
+        // The game asks several times before it says so.
+        await expect(again).toBeVisible({ timeout: 20_000 });
+        await expect(tourCard(page)).toBeVisible();
+        if (what === 'the fee') {
+          expect(await again.evaluate(isOnTop), 'Try Again is there to press').toBe(true);
+        }
+        await isClearThroughout(page, `${what} cannot be read`);
+      });
+    }
+
+    test('dcpyc.12: its card and ring cover no result', async ({ page }) => {
+      let done = false;
+      const trained = {
+        reason: null,
+        reasonKind: 'trained',
+        nextEligibleAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+      };
+      const others = [2, 3, 4, 5, 6, 7, 8].map((id) => ({
+        ...horse,
+        id,
+        name: `Bold Heritage ${id}`,
+        ...status,
+        entered: [],
+      }));
+      const list = (route: Route) => {
+        const horses = done ? others : [{ ...horse, ...status, entered: [] }, ...others];
+        const counts = { ready: horses.length, trained: done ? 1 : 0, noTrainer: 0, ineligible: 0 };
+        return route.fulfill({
+          json: { success: true, data: { counts, total: 8, page: 1, totalPages: 1, horses } },
+        });
+      };
+      const sheet = (route: Route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: {
+              ...(done ? trained : status),
+              horse,
+              group: done ? 'trained' : 'ready',
+              trainer: { name: 'Owen Hale' },
+              gain: done ? null : 5,
+              care: { fedToday: true, shodThisWeek: false, hasTack: false },
+              shows: [],
+              disciplines: disciplines.map((name) => ({
+                name,
+                standing: done && name === disciplines[0] ? 20 : 15,
+                level: 1,
+              })),
+            },
+          },
+        });
+      await openGrounds(page, screen, {
+        ...onTour(),
+        '/training-grounds': list,
+        '/training-grounds/1': sheet,
+        'POST /training/train': (route: Route) => {
+          done = true;
+          return route.fulfill({ json: { success: true, message: 'server words' } });
+        },
+      });
+      await lookAgain(page);
+      await buttons(page).first().click();
+      const result = page.getByText('Elegant Beauty · Barrel Racing · 15 → 20');
+      await expect(result).toBeVisible();
+      if (isPhone) {
+        await expect(page.getByRole('searchbox')).toBeVisible();
+        await lookAgain(page);
+        await expect(ringed(page)).toBeVisible();
+      }
+      expect(await result.evaluate(isOnTop), 'the result can be read').toBe(true);
+      await isClearThroughout(page, 'after a session');
+      expect(await result.evaluate(isOnTop), 'the result can still be read').toBe(true);
+    });
+  });
+}
+
+test('dcpyc.12: search and "Entered in shows" are as tall as a finger needs', async ({ page }) => {
+  await openGrounds(page, screens[0]);
+  for (const part of ['.tg-finder__find', '.tg-finder__entered']) {
+    expect((await page.locator(part).boundingBox())!.height, part).toBeGreaterThanOrEqual(44);
+  }
+});
