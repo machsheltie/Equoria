@@ -32,6 +32,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useDisciplines } from '@/hooks/api/useCompetitions';
 import { useIsMutatingNow } from '@/hooks/api/useMutatingNow';
 import { showHostingKeys, useCreateShow, useShowHosting } from '@/hooks/api/useShowHosting';
+import { useUnseenSuccess } from '@/hooks/api/useUnseenSuccess';
+import type { CreateShowInput } from '@/lib/api/showsApi';
 import { formatDate } from '@/lib/formatDate';
 import {
   actionMessageFor,
@@ -66,6 +68,12 @@ const CreateShowDialog = ({ open, onOpenChange }: CreateShowDialogProps): JSX.El
   // Equoria-4ixyu.6: read from the cache, so a window opened again shows it running.
   const sending = useIsMutatingNow(showHostingKeys.create());
 
+  // A show hosted while no window was open to hear it: said here, and not offered again.
+  const { unseen, isUnseen, markSeen } = useUnseenSuccess<CreateShowInput>(
+    showHostingKeys.create(),
+    (sent) => sent.name
+  );
+
   const [name, setName] = useState('');
   const [discipline, setDiscipline] = useState('');
   const [level, setLevel] = useState('1');
@@ -87,7 +95,8 @@ const CreateShowDialog = ({ open, onOpenChange }: CreateShowDialogProps): JSX.El
 
   const host = () => {
     // Asked of the cache, not the last render: a second press can come before the redraw.
-    if (queryClient.isMutating({ mutationKey: showHostingKeys.create() }) > 0) return;
+    if (queryClient.isMutating({ mutationKey: showHostingKeys.create() }) > 0 || isUnseen(name))
+      return;
     const next: FieldErrors = {};
     if (name.trim().length < 2) next.name = 'Give your show a name of at least two characters.';
     if (discipline === '') next.discipline = 'Choose a discipline.';
@@ -97,12 +106,19 @@ const CreateShowDialog = ({ open, onOpenChange }: CreateShowDialogProps): JSX.El
     if (Object.keys(next).length > 0) return;
     createShow.mutate(
       { name: name.trim(), discipline, level: Number(level), entryFee: fee },
-      { onSuccess: () => onOpenChange(false) }
+      {
+        onSuccess: (_made, sent) => {
+          markSeen(sent);
+          onOpenChange(false);
+        },
+      }
     );
   };
 
   const close = () => {
-    if (!sending) onOpenChange(false);
+    if (sending) return;
+    markSeen();
+    onOpenChange(false);
   };
 
   const weeklyCount = hosting.data
@@ -218,6 +234,11 @@ const CreateShowDialog = ({ open, onOpenChange }: CreateShowDialogProps): JSX.El
                 Your show is judged one week after you host it, on {judgedOn}.
               </p>
 
+              {unseen.map((show) => (
+                <p key={show.id} role="status" className="text-sm text-[var(--text-secondary)]">
+                  <strong>{show.name}</strong> is open to the Arena.
+                </p>
+              ))}
               {weekIsFull && (
                 <InlineError message={`${createShowRefusalCodes.weeklyShowLimitReached}`} />
               )}
@@ -231,7 +252,12 @@ const CreateShowDialog = ({ open, onOpenChange }: CreateShowDialogProps): JSX.El
             <Button type="button" variant="secondary" onClick={close} disabled={sending}>
               Cancel
             </Button>
-            <Button type="button" onClick={host} pending={sending} disabled={weekIsFull}>
+            <Button
+              type="button"
+              onClick={host}
+              pending={sending}
+              disabled={weekIsFull || isUnseen(name)}
+            >
               {prize === null
                 ? 'Host Show'
                 : prize === 0
