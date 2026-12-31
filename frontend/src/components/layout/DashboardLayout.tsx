@@ -204,7 +204,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ fullWidthGround = gro
                   fontFamily: 'var(--font-wordmark)',
                   fontWeight: 400,
                   fontSynthesis: 'none',
-                  color: 'var(--alpha-gold-primary-80)',
+                  color: 'var(--alpha-gold-primary-90)',
                   textShadow: 'var(--footer-gold-glow)',
                 }}
               >
