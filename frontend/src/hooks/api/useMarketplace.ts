@@ -33,6 +33,7 @@ import {
   currentPriceOf,
   noteBought,
   noteRefusal,
+  noteUnanswered,
   readSinceRefusal,
   rowsSay,
   takeDown,
@@ -205,7 +206,10 @@ export function useBuyHorse() {
     // never in the server's own words.
     onError: (err: Error, { horseId }) => {
       const error = err as unknown as ApiError;
-      if (!isRefusal(error) || error.statusCode === 401 || error.statusCode === 429) return;
+      if (!isRefusal(error) || error.statusCode === 401 || error.statusCode === 429) {
+        noteUnanswered(qc, horseId);
+        return;
+      }
       // Drawn in one go: the words must not come on a page that is just being replaced.
       notifyManager.batch(() => {
         // Before anything is asked again below, which then counts as newer.
@@ -290,8 +294,8 @@ export function useBuyAtShownPrice(listedPrice: number, horseId?: number) {
   const news = useNewsForBuy(horseId);
   // Without a read since the refusal, any listing is older than the price it gave.
   const refused = news?.priceRead ? undefined : news?.refusedPrice;
-  // Only a horse that is for sale has a price to give, whatever an older read said.
-  const isGone = news?.said.sale === null && refused === undefined;
+  // Off sale only while that is the newest thing heard: any later failure but "off sale" ends it.
+  const isGone = news?.said.sale === null && !news.isOffSaleOutdated;
   const known = news?.priceRead ? news.said.sale?.price : refused;
   const kept = refused ?? (seen && seen.listed === listedPrice ? seen.price : listedPrice);
   const price = known === undefined ? kept : Math.min(kept, known);

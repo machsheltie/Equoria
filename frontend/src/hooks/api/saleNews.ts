@@ -34,6 +34,11 @@ export interface SaleNews {
    * that has the horse off sale.
    */
   refusedPrice?: number;
+  /**
+   * A purchase failed since, without a word that the horse is off sale: what `said` holds of
+   * that is not the newest thing heard. Only the Buy button of a window asks for this.
+   */
+  isOffSaleOutdated?: boolean;
 }
 
 /** Everything asked or refused is numbered as it happens. */
@@ -55,7 +60,9 @@ const change = (
 
 const learn = (client: QueryClient, horseId: number, asked: number, said: Said) =>
   change(client, horseId, (was) =>
-    was && was.asked < asked ? { ...was, asked, said, priceRead: true } : undefined
+    was && was.asked < asked
+      ? { ...was, asked, said, priceRead: true, isOffSaleOutdated: false }
+      : undefined
   );
 
 /** Makes a read and takes down what it says of each horse, as of when it was asked. */
@@ -115,12 +122,23 @@ export const noteRefusal = (
     return {
       asked: nextNumber(),
       said: { ...was?.said, ...shown, ...now },
+      isOffSaleOutdated: of === 'sale' ? now.sale !== null : was?.isOffSaleOutdated,
       refusedPrice: currentPriceOf(error) ?? (isPriceOver ? undefined : was?.refusedPrice),
       // The button that was pressed says the new price itself.
       refusal:
         error.code === 'priceChanged' || !isShown(client, horseId) ? undefined : { of, error },
     };
   });
+
+/**
+ * A purchase that failed before the server looked at the horse, or without a clear answer. It
+ * changes nothing that is known, but the next press may ask again, unless a read has the horse
+ * as the player's own: then the purchase went through.
+ */
+export const noteUnanswered = (client: QueryClient, horseId: number) =>
+  change(client, horseId, (was) =>
+    was && !was.said.isOwnHorse ? { ...was, isOffSaleOutdated: true } : undefined
+  );
 
 export const noteBought = (client: QueryClient, horseId: number) =>
   change(client, horseId, (was) => ({
