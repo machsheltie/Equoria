@@ -284,12 +284,12 @@ describe('the training sheet', () => {
       await act(() => client.refetchQueries({ queryKey: ['training'] }));
     };
     await comeBackAt('2031-02-27T21:00:00Z');
-    expect(screen.getByText('Ready in 5 days')).toBeInTheDocument();
+    expect(await screen.findByText('Ready in 5 days')).toBeInTheDocument();
     await comeBackAt('2031-03-04T14:00:00Z');
-    expect(screen.getByText('Ready Tue · 3 pm ET')).toBeInTheDocument();
+    expect(await screen.findByText('Ready Tue · 3 pm ET')).toBeInTheDocument();
     expect(trainButtons()).toHaveLength(0);
     await comeBackAt('2031-03-04T20:00:05Z');
-    expect(screen.getByText('One session every 7 days')).toBeInTheDocument();
+    expect(await screen.findByText('One session every 7 days')).toBeInTheDocument();
     expect(trainButtons()).toHaveLength(23);
   });
 
