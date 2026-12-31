@@ -298,6 +298,32 @@ describe('a booking that is refused late', () => {
   });
 });
 
+describe('a second booking after a refused one', () => {
+  it.each<[string, () => Response, unknown[]]>([
+    ['he is gone', () => refuse(404), [leftStud]],
+    ['no answer', () => HttpResponse.error(), [expect.any(String)]],
+  ])('is told by itself, though he leaves stud while it runs: %s', async (_, answer, words) => {
+    const { ring, now, readPage, book } = await openRing();
+    ring.booked = () => refuse(400, 'insufficientFunds');
+    const refuseFirst = await book();
+    await refuseFirst();
+    expect(alerts()).toHaveLength(1);
+
+    // Shuts the list, which `book` opens again.
+    await userEvent.click(breedButton()!);
+    ring.booked = answer;
+    const refuseSecond = await book();
+    expect(ring.bookings).toBe(2);
+    now({ ...stallion, stud: null });
+    await readPage();
+    expect(breedButton()).not.toBeInTheDocument();
+    expect(alerts()).toEqual([]);
+
+    await refuseSecond();
+    expect(alerts()).toEqual(words);
+  });
+});
+
 describe('a purchase refused after the booking', () => {
   it.each<[string, () => Response, MarketplaceSearchHorse['sale']]>([
     ['off sale', () => refuse(400, 'notForSale'), null],

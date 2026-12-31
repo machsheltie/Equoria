@@ -29,7 +29,7 @@ import {
   type StudRequestQuery,
 } from '@/lib/api/studs';
 import { isConflictError, isRefusal, refreshOnConflict } from '@/lib/http/conflict';
-import { noteBookingSent, takeDown } from './saleNews';
+import { nextPress, noteBookingSent, takeDown } from './saleNews';
 import { useMutationCacheNow } from './useMutatingNow';
 
 export const studKeys = {
@@ -145,12 +145,15 @@ export interface BreedToStallionVars {
   doneLine: string;
 }
 
+/** A booking as it is sent, with the number of its press, by which its answer is known. */
+type PressedBooking = BreedToStallionVars & { press: number };
+
 const dayMs = 24 * 60 * 60 * 1000;
 
 /** The one click: her own pair, a Public Stud booking, or a Private Stud request. */
 export function useBreedToStallion() {
   const qc = useQueryClient();
-  return useMutation<unknown, ApiError, BreedToStallionVars>({
+  const { mutateAsync } = useMutation<unknown, ApiError, PressedBooking>({
     mutationKey: studKeys.breed(),
     mutationFn: ({ kind, sireId, damId, fee }) => {
       if (kind === 'own') return studsApi.breedOwnPair(sireId, damId);
@@ -173,20 +176,31 @@ export function useBreedToStallion() {
       qc.invalidateQueries({ queryKey: ['marketplace'] });
     },
   });
+  /** The number of the press, and the promise of its answer. */
+  return (vars: BreedToStallionVars) => {
+    const press = nextPress();
+    return { press, answer: mutateAsync({ ...vars, press }) };
+  };
 }
 
-type Booking = Mutation<unknown, ApiError, BreedToStallionVars>;
+type Booking = Mutation<unknown, ApiError, PressedBooking>;
 
 /** The last booking of this stallion. A sign-out forgets it, also while it runs. */
 export function lastBooking(client: QueryClient, sireId: number) {
   const ofHim = client.getMutationCache().findAll({
     mutationKey: studKeys.breed(),
-    predicate: ({ state }) =>
-      (state.variables as BreedToStallionVars | undefined)?.sireId === sireId,
+    predicate: ({ state }) => (state.variables as PressedBooking | undefined)?.sireId === sireId,
   });
   // The cache does not say what kind of change each one is; the key above does.
   return ofHim[ofHim.length - 1] as unknown as Booking | undefined;
 }
+
+/** The number of the press that sent this booking. */
+const pressOf = (booking: Booking | undefined) => booking?.state.variables?.press;
+
+/** The press of the last booking of this stallion; undefined once a sign-out forgot it. */
+export const lastBookingPress = (client: QueryClient, sireId: number) =>
+  pressOf(lastBooking(client, sireId));
 
 /**
  * The last booking of this stallion, running or answered (Equoria-aqxv4.7). It is read from the
@@ -197,13 +211,13 @@ export function useLastBooking(sireId: number) {
   const client = useQueryClient();
   useMutationCacheNow((cache) => {
     const last = lastBooking(cache, sireId);
-    return last ? `${last.mutationId} ${last.state.status}` : '';
+    return last ? `${pressOf(last)} ${last.state.status}` : '';
   });
   return lastBooking(client, sireId);
 }
 
-/** Answers that a part of a page has taken, and whether it has drawn them. */
-const taken = new WeakMap<Booking, 'toDraw' | 'drawn'>();
+/** The presses whose answer a part of a page has taken, and whether it has drawn it. */
+const taken = new Map<number, 'toDraw' | 'drawn'>();
 
 /**
  * The booking that this part of a page has to tell. While it runs every part shows it. Its
@@ -215,10 +229,11 @@ const taken = new WeakMap<Booking, 'toDraw' | 'drawn'>();
  */
 export function useBookingToTell(sireId: number) {
   const last = useLastBooking(sireId);
-  const answered = last && last.state.status !== 'pending' ? last : undefined;
-  const [mine, setMine] = useState<{ answered: Booking; isToldHere: boolean }>();
+  const status = last?.state.status;
+  const answered = status === 'pending' ? undefined : pressOf(last);
+  const [mine, setMine] = useState<{ answered: number; isToldHere: boolean }>();
   useLayoutEffect(() => {
-    if (!answered) return;
+    if (answered === undefined) return;
     const isToldHere = !taken.has(answered);
     if (isToldHere) taken.set(answered, 'toDraw');
     setMine({ answered, isToldHere });
@@ -233,12 +248,12 @@ export function useBookingToTell(sireId: number) {
   const isTaking = answered !== undefined && mine?.answered !== answered;
   const isToldHere = !isTaking && mine?.isToldHere === true;
   useLayoutEffect(() => {
-    if (answered && isToldHere) taken.set(answered, 'drawn');
+    if (answered !== undefined && isToldHere) taken.set(answered, 'drawn');
   }, [answered, isToldHere]);
 
   return {
-    booking: answered && !isToldHere ? undefined : last,
-    isTakingYes: isTaking && answered?.state.status === 'success',
+    booking: answered !== undefined && !isToldHere ? undefined : last,
+    isTakingYes: isTaking && status === 'success',
     forget: () => setMine((was) => was && { ...was, isToldHere: false }),
   };
 }

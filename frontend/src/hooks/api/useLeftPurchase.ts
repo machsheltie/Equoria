@@ -3,27 +3,30 @@
  * Catalog and the horse page, has no key of its own (Equoria-aqxv4.6).
  */
 import { useEffect, useRef, useState } from 'react';
-import { useQueryClient, type Mutation, type QueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { ApiError, MarketplaceSearchHorse, MarketplaceSearchResult } from '@/lib/api-client';
 import { actionMessageFor, buyHorseRefused, buyHorseRefusalCodes } from '@/lib/http/actionMessage';
 import { isRefusal } from '@/lib/http/conflict';
 import { useSaleNews } from './saleNews';
 
-/** The horse a purchase is for; undefined for any other change. */
-function horseBought({ state }: { state: { variables: unknown } }): number | undefined {
+type Sent = { state: { variables: unknown } };
+
+/** The horse a purchase is for and the number of its press; undefined for any other change. */
+function purchaseIn({ state }: Sent): { horseId: number; press: number } | undefined {
   const { variables } = state;
   return typeof variables === 'object' &&
     variables !== null &&
     'color' in variables &&
     'price' in variables &&
+    'press' in variables &&
     'horseId' in variables
-    ? (variables.horseId as number)
+    ? (variables as { horseId: number; press: number })
     : undefined;
 }
 
 /** Whether this horse is being bought now, wherever the press was made. */
 export function isBuying(client: QueryClient, horseId: number): boolean {
-  return client.isMutating({ predicate: (each) => horseBought(each) === horseId }) > 0;
+  return client.isMutating({ predicate: (each) => purchaseIn(each)?.horseId === horseId }) > 0;
 }
 
 function nameOf(client: QueryClient, horseId: number): string {
@@ -50,14 +53,23 @@ export function wordsFor(name: string, error: ApiError): string {
   return `${name} was not bought. ${why}`;
 }
 
-/** Purchases whose panel is gone and whose answer nobody was told, with the horse's name. */
-const untold = new WeakMap<object, string>();
+/**
+ * The horse's name for each press whose panel is gone and whose answer nobody was told. A panel
+ * tells the answers to its own presses, and the page tells these.
+ */
+const untold = new Map<number, string>();
 
-/** Refusals that the page has told, by the horse's name. */
-const toldByPage = new WeakSet<ApiError>();
-
-/** Whether the page tells this refusal, so that the horse's own panel must not tell it too. */
-export const isToldByPage = (refusal: ApiError) => toldByPage.has(refusal);
+/**
+ * Leaves what still runs to the page: every purchase, or those of one horse whose panel goes,
+ * also when a new panel of the same horse comes in its place.
+ */
+export function leavePurchases(client: QueryClient, ofHorse?: number) {
+  for (const each of client.getMutationCache().findAll({ status: 'pending' })) {
+    const purchase = purchaseIn(each);
+    if (!purchase || (ofHorse ?? purchase.horseId) !== purchase.horseId) continue;
+    if (!untold.has(purchase.press)) untold.set(purchase.press, nameOf(client, purchase.horseId));
+  }
+}
 
 /**
  * What became of a purchase whose horse left the ring before the answer came. The panel that
@@ -79,24 +91,20 @@ export function useLeftPurchase(
   // Another horse in the ring, or the page opened or left just now: whatever is still running
   // was pressed in a panel that is gone, also when its horse is the one in the ring again.
   useEffect(() => {
-    const leaveRunning = () => {
-      for (const each of client.getMutationCache().findAll({ status: 'pending' })) {
-        const horseId = horseBought(each);
-        if (horseId !== undefined && !untold.has(each)) untold.set(each, nameOf(client, horseId));
-      }
-    };
-    leaveRunning();
-    return leaveRunning;
+    leavePurchases(client);
+    return () => leavePurchases(client);
   }, [client, inRing]);
 
   useEffect(() => {
     const purchases = client.getMutationCache();
+    const all = purchases.getAll();
     /** The words for a purchase that did not go through; a success is reported. */
-    const tell = (purchase: Mutation<unknown, unknown, unknown>): string | undefined => {
-      const { status, data, error } = purchase.state;
-      const name = untold.get(purchase);
-      if (status === 'pending' || name === undefined) return undefined;
-      untold.delete(purchase);
+    const tell = (sent: (typeof all)[number]): string | undefined => {
+      const { status, data, error } = sent.state;
+      const press = purchaseIn(sent)?.press;
+      const name = press === undefined ? undefined : untold.get(press);
+      if (status === 'pending' || press === undefined || name === undefined) return undefined;
+      untold.delete(press);
       if (status === 'success') {
         report.current((data as { horseName: string }).horseName);
         return undefined;
@@ -104,17 +112,17 @@ export function useLeftPurchase(
       for (const queryKey of [['marketplace'], ['horses'], ['profile']]) {
         void client.invalidateQueries({ queryKey });
       }
-      toldByPage.add(error as ApiError);
       return wordsFor(name, error as ApiError);
     };
 
-    const cameWhileAway = purchases.getAll().flatMap((each) => tell(each) ?? []);
+    const cameWhileAway = all.flatMap((each) => tell(each) ?? []);
     if (cameWhileAway.length > 0) setTrouble(cameWhileAway.join(' '));
 
     return purchases.subscribe(({ mutation, type }) => {
-      if (!mutation || type !== 'updated' || horseBought(mutation) === undefined) return;
+      const press = mutation && purchaseIn(mutation)?.press;
+      if (type !== 'updated' || press === undefined) return;
       // Sent before a sign-out: its answer is not for whoever plays now.
-      if (!purchases.getAll().includes(mutation)) return;
+      if (!purchases.getAll().some((each) => purchaseIn(each)?.press === press)) return;
       if (mutation.state.status === 'pending') setTrouble(undefined);
       const words = tell(mutation);
       if (words) setTrouble(words);
@@ -135,14 +143,15 @@ export function useSaleNow(horseId: number): {
   const news = useSaleNews(horseId);
   if (!news) return {};
   const { said, refusals } = news;
-  if (!refusals?.sale) return { sale: said.sale };
+  const refusal = refusals?.sale?.error;
+  if (!refusal) return { sale: said.sale };
   if (said.isOwnHorse) return { sale: null, gone: buyHorseRefusalCodes.alreadyYours };
   if (said.sale !== null) return { sale: said.sale };
   return {
     sale: null,
     gone:
-      refusals.sale.statusCode === 404
-        ? actionMessageFor(refusals.sale, buyHorseRefused, buyHorseRefusalCodes)
+      refusal.statusCode === 404
+        ? actionMessageFor(refusal, buyHorseRefused, buyHorseRefusalCodes)
         : buyHorseRefusalCodes.notForSale,
   };
 }

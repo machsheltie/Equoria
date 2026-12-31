@@ -15,7 +15,7 @@ import './ringPanel.css';
 interface StudPairingProps {
   stallion: MarketplaceSearchHorse;
   terms: NonNullable<MarketplaceSearchHorse['stud']>;
-  onRefused: (error: ApiError) => void;
+  onRefused: (error: ApiError, press: number) => void;
   /** Both are BreedToStallion's own. */
   isAnswerOnly: boolean;
   isLeftStudSaid: boolean;
