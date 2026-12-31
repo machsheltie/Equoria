@@ -210,8 +210,8 @@ const taken = new WeakMap<Booking, 'toDraw' | 'drawn'>();
  * answer is told by one part only, the first to take it, and by nobody after that part has
  * turned to another stallion, gone, or been told to `forget`.
  *
- * It is taken in an effect: React may draw a part and throw it away. Until then `isTaking`
- * says that there is an answer and it is not yet known whose it is; that is never painted.
+ * It is taken in an effect: React may draw a part and throw it away. Until then `isTakingYes`
+ * says that there is a yes and it is not yet known whose it is; that is never painted.
  */
 export function useBookingToTell(sireId: number) {
   const last = useLastBooking(sireId);
@@ -238,7 +238,7 @@ export function useBookingToTell(sireId: number) {
 
   return {
     booking: answered && !isToldHere ? undefined : last,
-    isTaking,
+    isTakingYes: isTaking && answered?.state.status === 'success',
     forget: () => setMine((was) => was && { ...was, isToldHere: false }),
   };
 }
