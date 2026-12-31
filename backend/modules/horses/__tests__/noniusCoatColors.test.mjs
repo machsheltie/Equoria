@@ -57,6 +57,10 @@
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
  * Figures above for seven seal browns were measured before these rulings; six roll now, at one sixth each.
+ *
+ * Owner rulings 2026-12-30 (chat-1230-no-foal-only-colors, Q-DESK-1309 B; Equoria-dklvd.3; they authorize changing this test).
+ * Old contract: e/e 0 and E/e 0.25, so a new horse was never chestnut. New contract: e/e 0.005 and E/e 0.245, so chestnut is sold
+ * as a rare color. Founder shares: Chestnut 0.5, Black 59.7, Bay 32.636, Seal Brown 7.164 (the older shares above, times 0.995).
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -68,6 +72,7 @@ import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { noteWrongPlainName } from './plainCoatNames.mjs';
 import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -121,34 +126,43 @@ const rollingSealModifierNames = [];
 const absentSealModifierNames = [...absentSealBrownModifierNames(rollingSealModifierNames), 'Sable'];
 // Equoria-widr9: percent of the whole breed, hard-coded (see the header for the arithmetic).
 const shadeTargets = [
-  { names: ['Standard Bay'], percent: 15.9191 },
-  { names: ['Golden Bay'], percent: 2.9239 },
-  { names: ['Mahogany Bay'], percent: 5.1981 },
-  { names: ['Blood Bay'], percent: 3.8986 },
-  { names: ['Copper Bay'], percent: 2.9239 },
-  { names: ['Honey Bay'], percent: 1.6244 },
-  { names: ['Wild Bay'], percent: 0.312 },
-  { names: ['Nonfading Black'], percent: 30 },
-  { names: ['Fading Black'], percent: 30 },
-  ...sealNames.map(name => ({ names: [name], percent: 1.2 })),
+  { names: ['Standard Bay'], percent: 15.8405 },
+  { names: ['Golden Bay'], percent: 2.9095 },
+  { names: ['Mahogany Bay'], percent: 5.1724 },
+  { names: ['Blood Bay'], percent: 3.8793 },
+  { names: ['Copper Bay'], percent: 2.9095 },
+  { names: ['Honey Bay'], percent: 1.6164 },
+  { names: ['Wild Bay'], percent: 0.3085 },
+  { names: ['Nonfading Black'], percent: 29.85 },
+  { names: ['Fading Black'], percent: 29.85 },
+  ...sealNames.map(name => ({ names: [name], percent: 1.194 })),
+  { names: ['Standard Chestnut'], percent: 0.145 },
+  { names: ['Red Chestnut'], percent: 0.16 },
+  { names: ['Light Chestnut'], percent: 0.055 },
+  { names: ['Golden Chestnut'], percent: 0.035 },
+  // One shade weight; the horse's genes say which of the two names it has.
+  { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 0.105 },
 ];
 const familyShareTargets = [
   {
     label: 'Bay (plain)',
     names: ['Standard Bay', 'Golden Bay', 'Mahogany Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
-    percent: 32.8,
+    percent: 32.636,
   },
-  { label: 'Seal Brown (plain)', names: sealNames, percent: 7.2 },
-  { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 60 },
-];
-const chestnutNames = [
-  'Red Chestnut',
-  'Light Chestnut',
-  'Dark Chestnut',
-  'Liver Chestnut',
-  'Standard Chestnut',
-  'Golden Chestnut',
-  'Chestnut',
+  { label: 'Seal Brown (plain)', names: sealNames, percent: 7.164 },
+  { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 59.7 },
+  {
+    label: 'Chestnut (plain)',
+    names: [
+      'Standard Chestnut',
+      'Red Chestnut',
+      'Light Chestnut',
+      'Golden Chestnut',
+      'Dark Chestnut',
+      'Liver Chestnut',
+    ],
+    percent: 0.5,
+  },
 ];
 
 describe('Nonius coat colors (Equoria-widr9, Q-DESK-760 and Q-DESK-682 B)', () => {
@@ -161,6 +175,7 @@ describe('Nonius coat colors (Equoria-widr9, Q-DESK-760 and Q-DESK-682 B)', () =
   let bayFamily = 0;
   const shadeCounts = new Map();
   const forcedCounts = new Map();
+  const wrongNames = new Set();
 
   beforeAll(() => {
     ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Nonius.txt'));
@@ -183,6 +198,7 @@ describe('Nonius coat colors (Equoria-widr9, Q-DESK-760 and Q-DESK-682 B)', () =
         redCarrier++;
       }
       const phenotype = calculateBreedPhenotype(genotype, profile, shadeRng);
+      noteWrongPlainName(wrongNames, genotype, phenotype.colorName);
       shadeCounts.set(phenotype.colorName, (shadeCounts.get(phenotype.colorName) ?? 0) + 1);
     }
     for (const { family, seed, count, loci } of forcedStreams) {
@@ -205,6 +221,7 @@ describe('Nonius coat colors (Equoria-widr9, Q-DESK-760 and Q-DESK-682 B)', () =
         const phenotype = calculateBreedPhenotype(genotype, profile, namerRng);
         const shade = selectShade(family, profile.shadeBias, 0, twinRng);
         colorNames.add(phenotype.colorName);
+        noteWrongPlainName(wrongNames, genotype, phenotype.colorName);
         if (phenotype.shade !== 'standard' || phenotype.colorName !== sealNameOfShade[shade]) {
           mismatches++;
         }
@@ -218,8 +235,12 @@ describe('Nonius coat colors (Equoria-widr9, Q-DESK-760 and Q-DESK-682 B)', () =
     expect(offList).toBe(0);
   });
 
-  it('drops the founder Chestnut (e/e 0.02 -> 0), keeps the red carrier and every other locus as it was (Q-DESK-760, Q-DESK-682 B)', () => {
-    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0, 'E/e': 0.25, 'E/E': 0.75 });
+  it('gives every horse a name that fits its own genes', () => {
+    expect([...wrongNames]).toEqual([]);
+  });
+
+  it('sells the Chestnut as a rare color (e/e 0.005), keeps the red carrier and every other locus as it was (Q-DESK-1309 B)', () => {
+    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.005, 'E/e': 0.245, 'E/E': 0.75 });
     expect(profile.allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.6,
@@ -271,11 +292,12 @@ describe('Nonius coat colors (Equoria-widr9, Q-DESK-760 and Q-DESK-682 B)', () =
     expect(profile.markingBias.legsGeneralProbability).toBe(0.2);
   });
 
-  it('rolls no Chestnut founder (was 2%), red carriers about 25% (unchanged), Black about 60% and the Bay family about 40%', () => {
-    expect(chestnut).toBe(0);
-    expect(Math.abs(redCarrier / shadeRolls - 0.25)).toBeLessThan(tolerance);
-    expect(Math.abs(black / shadeRolls - 0.6)).toBeLessThan(tolerance);
-    expect(Math.abs(bayFamily / shadeRolls - 0.4)).toBeLessThan(tolerance);
+  it('rolls rare Chestnut founders (0.5%), red carriers 24.5%, Black 59.7% and the Bay family 39.8%', () => {
+    // 0.00024 is 4.3 sampling deviations of 0.5% at this count.
+    expect(Math.abs(chestnut / shadeRolls - 0.005)).toBeLessThan(0.00024);
+    expect(Math.abs(redCarrier / shadeRolls - 0.245)).toBeLessThan(tolerance);
+    expect(Math.abs(black / shadeRolls - 0.597)).toBeLessThan(tolerance);
+    expect(Math.abs(bayFamily / shadeRolls - 0.398)).toBeLessThan(tolerance);
   });
 
   const shareOf = names => names.reduce((sum, name) => sum + (shadeCounts.get(name) ?? 0), 0) / shadeRolls;
@@ -285,12 +307,9 @@ describe('Nonius coat colors (Equoria-widr9, Q-DESK-760 and Q-DESK-682 B)', () =
       true,
     ]);
 
-  it('rolls only Black, Bay and Seal Brown: no Chestnut, Grey, Roan, Dun, Cream, Silver, Champagne, pattern or white', () => {
+  it('rolls only Black, Bay, Seal Brown and Chestnut: no Grey, Roan, Dun, Cream, Silver, Champagne, pattern or white', () => {
     const known = new Set(shadeTargets.flatMap(target => target.names));
     expect([...shadeCounts.keys()].filter(name => !known.has(name))).toEqual([]);
-    for (const name of chestnutNames) {
-      expect([name, shadeCounts.has(name)]).toEqual([name, false]);
-    }
   });
 
   it('rolls every coat shade within its own tolerance of the hard-coded share (cap 0.15 points of the breed)', () => {
@@ -299,7 +318,7 @@ describe('Nonius coat colors (Equoria-widr9, Q-DESK-760 and Q-DESK-682 B)', () =
     }
   });
 
-  it('rolls each shade family within its tolerance (Bay, Seal Brown, Black; cap 0.3 points)', () => {
+  it('rolls each shade family within its tolerance (Bay, Seal Brown, Black, Chestnut; cap 0.3 points)', () => {
     for (const { names, percent } of familyShareTargets) {
       near(names, percent, familyCap);
     }
@@ -332,7 +351,7 @@ describe('Nonius coat colors (Equoria-widr9, Q-DESK-760 and Q-DESK-682 B)', () =
         names.join('/'),
         deviationsInTolerance(percent, shadeRolls, shadeCap),
       ]),
-      ...[25, 60, 40].map(percent => [
+      ...[24.5, 59.7, 39.8].map(percent => [
         `genotype share ${percent}`,
         (tolerance * 100) / sampleDeviation(percent, shadeRolls),
       ]),
@@ -364,14 +383,13 @@ describe('Nonius coat colors (Equoria-widr9, Q-DESK-760 and Q-DESK-682 B)', () =
     expect(Math.abs(redFoals / carrierFoals - 0.25)).toBeLessThan(tolerance);
   }, 150000);
 
-  it('documents the step (constants only, Q-DESK-760, Q-DESK-682 B): 2% Chestnut is under one 5-point step, so 0 is one step', () => {
-    const oldChestnutPercent = 2;
+  it('documents the step (constants only, Q-DESK-1309 B, Q-DESK-682 B): Chestnut 0 -> 0.5% is far under one 5-point step', () => {
+    const oldChestnutPercent = 0;
     const step = 5;
-    const newChestnutPercent = 0;
-    expect(oldChestnutPercent).toBeLessThan(step);
-    expect(oldChestnutPercent - newChestnutPercent).toBe(2);
-    // Black 58.8 -> 60, Bay 32.144 -> 32.8, Seal Brown 7.056 -> 7.2 (the 2 points go to each family in proportion).
-    expect(58.8 + 32.144 + 7.056 + oldChestnutPercent).toBeCloseTo(100, 6);
-    expect(60 + 32.8 + 7.2 + newChestnutPercent).toBeCloseTo(100, 6);
+    const newChestnutPercent = 0.5;
+    expect(newChestnutPercent - oldChestnutPercent).toBeLessThan(step);
+    // Black 60 -> 59.7, Bay 32.8 -> 32.636, Seal Brown 7.2 -> 7.164 (each family gives its part of the half point).
+    expect(60 + 32.8 + 7.2 + oldChestnutPercent).toBeCloseTo(100, 6);
+    expect(59.7 + 32.636 + 7.164 + newChestnutPercent).toBeCloseTo(100, 6);
   });
 });

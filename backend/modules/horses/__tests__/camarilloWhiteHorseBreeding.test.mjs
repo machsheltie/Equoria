@@ -1,5 +1,5 @@
 /**
- * Camarillo White Horse: always-white founders, latent coat, Mendelian breeding (Equoria-chrj3).
+ * Camarillo White Horse: white founders, latent coat, Mendelian breeding (Equoria-chrj3).
  *
  * Owner ruling Q-DESK-751 (Stacey, 2026-12-14): the founders stay 100 percent W4/w dominant white. The
  * breed's hidden base coat (including seal brown, Q-DESK-672) is carried under the white and shows in a
@@ -16,6 +16,10 @@
  * Design gap, not tested here because no rule exists: the game gives a foal its dam's breed
  * (foalingService, Equoria-5nwwf: no grade horses, no crossbreeds), so a non-white Camarillo foal is still
  * recorded as a Camarillo White Horse. Recorded in a bead (see the chrj3 report), not invented here.
+ *
+ * Owner rulings 2026-12-30 (chat-1230-no-foal-only-colors, Q-DESK-1310 C; Equoria-dklvd.3; they authorize changing this test).
+ * Old contract (Q-DESK-751): every founder is W4/w. New contract: a founder is W4/w, or rarely w/w and then shows its color; never
+ * W4/W4. The breeding tests give the parents the white genes they name, so they test the same crosses as before.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -26,6 +30,7 @@ import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { inheritColorGenotype, isLethalCombination } from '../services/breedingColorInheritanceService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { noteWrongPlainName } from './plainCoatNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Camarillo White Horse.txt');
@@ -89,20 +94,22 @@ describe('Camarillo White Horse breeding (Equoria-chrj3, Q-DESK-751)', () => {
     }
   }, 60000);
 
-  describe('founders (a): every founder is a viable W4/w and names as the dominant white', () => {
-    it('rolls only W4/w, never a lethal or disallowed pair, and names Dominant White', () => {
+  describe('founders (a): every founder is viable, W4/w or rarely w/w, and its name fits its genes', () => {
+    it('rolls both pairs, never a lethal or disallowed one, and names each founder by its own genes', () => {
       const phenotypeRng = seededRng(20261216211);
+      const wrongNames = new Set();
       expect(founders).toHaveLength(3000);
+      expect([...new Set(founders.map(genotype => genotype.W_DominantWhite))].sort()).toEqual(['W4/w', 'w/w']);
       for (const genotype of founders) {
-        expect(genotype.W_DominantWhite).toBe('W4/w');
         expect(isLethalCombination('W_DominantWhite', genotype.W_DominantWhite)).toBe(false);
         for (const [locus, pair] of Object.entries(genotype)) {
           expect([locus, profile.disallowedCombinations?.[locus]?.includes(pair) ?? false]).toEqual([locus, false]);
         }
         const phenotype = calculateBreedPhenotype(genotype, profile, phenotypeRng);
-        expect(phenotype.colorName).toBe('Dominant White');
-        expect(phenotype.isWhite).toBe(true);
+        noteWrongPlainName(wrongNames, genotype, phenotype.colorName);
+        expect(phenotype.isWhite).toBe(genotype.W_DominantWhite === 'W4/w');
       }
+      expect([...wrongNames]).toEqual([]);
     });
   });
 
@@ -111,10 +118,13 @@ describe('Camarillo White Horse breeding (Equoria-chrj3, Q-DESK-751)', () => {
       expect(Math.abs(sealCapableCount / founderRolls - sealCapableShare)).toBeLessThan(0.003);
     });
 
-    it('names a seal capable founder Dominant White without changing its genotype', () => {
+    it('names a seal capable founder with the white Dominant White without changing its genotype', () => {
       const phenotypeRng = seededRng(20261216212);
       expect(sealCapableFounders).toHaveLength(500);
-      for (const genotype of sealCapableFounders) {
+      const wrongNames = new Set();
+      for (const founder of sealCapableFounders) {
+        noteWrongPlainName(wrongNames, founder, calculateBreedPhenotype(founder, profile, phenotypeRng).colorName);
+        const genotype = carrierWhite(founder);
         const before = JSON.stringify(genotype);
         expect(sealGenotypes).toContain(genotype.A_Agouti);
         expect(calculateBreedPhenotype(genotype, profile, phenotypeRng).colorName).toBe('Dominant White');
@@ -125,6 +135,7 @@ describe('Camarillo White Horse breeding (Equoria-chrj3, Q-DESK-751)', () => {
           baseNamePattern['Seal Brown'],
         );
       }
+      expect([...wrongNames]).toEqual([]);
     });
   });
 
@@ -191,11 +202,13 @@ describe('Camarillo White Horse breeding (Equoria-chrj3, Q-DESK-751)', () => {
       const phenotypeRng = seededRng(20261216231);
       const seen = { Chestnut: 0, Black: 0, 'Seal Brown': 0, Bay: 0 };
       let whiteFoalsCarryingSeal = 0;
+      const wrongNames = new Set();
       for (let i = 0; i < 15000; i++) {
         const sire = carrierWhite(i % 2 === 0 ? sealCapableFounders[i % 500] : founders[i % 3000]);
         const dam = carrierWhite(founders[(i * 17 + 4) % 3000]);
         const foal = inheritColorGenotype(sire, dam, profile, rng);
         const phenotype = calculateBreedPhenotype(foal, profile, phenotypeRng);
+        noteWrongPlainName(wrongNames, foal, phenotype.colorName);
         if (foal.W_DominantWhite === 'w/w') {
           const base = hiddenBase(foal);
           seen[base]++;
@@ -212,6 +225,7 @@ describe('Camarillo White Horse breeding (Equoria-chrj3, Q-DESK-751)', () => {
           }
         }
       }
+      expect([...wrongNames]).toEqual([]);
       // Every hidden base shows in w/w foals; seal brown is among them.
       for (const count of Object.values(seen)) {
         expect(count).toBeGreaterThan(100);

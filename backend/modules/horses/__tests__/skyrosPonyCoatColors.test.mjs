@@ -36,6 +36,10 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Owner rulings 2026-12-30 (chat-1230-no-foal-only-colors, Q-DESK-1309 B; Equoria-dklvd.3; they authorize changing this test).
+ * Old contract: no a/a, so no new horse was black or Grulla. New contract: a/a is .5 percent (from A/a and At/a), so both are sold
+ * as rare colors: Black .375 and Grulla .0132 of new horses, Bay 59.703 with Wild Bay, Seal Brown 14.9257.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -45,6 +49,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { noteWrongPlainName } from './plainCoatNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Skyros Pony.txt');
@@ -71,15 +76,20 @@ const chestnutNames = [
   'Dark Chestnut',
   'Liver Chestnut',
 ];
-const dunNames = ['Bay Dun', 'Red Dun', 'Seal Dun'];
+const blackNames = ['Nonfading Black', 'Fading Black'];
+const dunNames = ['Bay Dun', 'Red Dun', 'Seal Dun', 'Grulla'];
 
 const unflagged = ['isAppaloosa', 'isWhite', 'hasFrameOvero', 'hasSabino', 'hasSplash', 'isBrindle', 'hasTobiano'];
+
+const wrongNames = new Set();
 
 function roll(profile, seed, rolls, flags) {
   const rng = seededRng(seed);
   const counts = new Map();
   for (let i = 0; i < rolls; i++) {
-    const phenotype = calculateBreedPhenotype(generateGenotype(profile, rng), profile, rng);
+    const genotype = generateGenotype(profile, rng);
+    const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+    noteWrongPlainName(wrongNames, genotype, phenotype.colorName);
     if (flags) {
       for (const flag of unflagged) {
         if (phenotype[flag]) {
@@ -122,8 +132,8 @@ describe('Skyros Pony coat colors (Equoria-9t04m)', () => {
       true,
     ]);
 
-  it('rolls only the named coats, the three duns and the grays, with no pattern or overlay flags', () => {
-    const known = new Set([...bayNames, ...sealBrownNames, ...chestnutNames, ...dunNames]);
+  it('rolls only the named coats, the four duns and the grays, with no pattern or overlay flags', () => {
+    const known = new Set([...bayNames, ...sealBrownNames, ...chestnutNames, ...blackNames, ...dunNames]);
     expect([...families.keys()].filter(name => !known.has(name) && !name.endsWith('Grey'))).toEqual([]);
     for (const name of dunNames) {
       expect([name, families.has(name)]).toEqual([name, true]);
@@ -131,21 +141,33 @@ describe('Skyros Pony coat colors (Equoria-9t04m)', () => {
     expect([...flags]).toEqual([]);
   });
 
-  it('rolls the families: bay 60 and seal brown 15 (cost of the 20% At rule), gray 12, chestnut 10, dun 3', () => {
-    nearFamily(bayNames, 60, 0.3);
-    nearFamily(sealBrownNames, 15, 0.3);
+  it('gives every horse a name that fits its own genes', () => {
+    expect([...wrongNames]).toEqual([]);
+  });
+
+  it('rolls rare black and Grulla, in both blacks', () => {
+    // About 4.4 sampling deviations of each share at this count.
+    nearBay(blackNames, 0.375, 0.022);
+    nearBay(['Nonfading Black'], 0.1875, 0.016);
+    nearBay(['Fading Black'], 0.1875, 0.016);
+    nearBay(['Grulla'], 0.0132, 0.0042);
+  });
+
+  it('rolls the families: bay 59.7 and seal brown 14.93 (cost of the 20% At rule), gray 12, chestnut 10, dun 3', () => {
+    nearFamily(bayNames, 59.703, 0.3);
+    nearFamily(sealBrownNames, 14.9257, 0.3);
     nearFamily(grayNames(), 12, 0.3);
     nearFamily(chestnutNames, 10, 0.3);
     nearFamily(dunNames, 3, 0.3);
   });
 
-  it('rolls each bay shade at its share of the whole breed (60 x target / 55, less the small Wild Bay share)', () => {
-    nearBay(['Standard Bay'], 29.1073, 0.15);
-    nearBay(['Golden Bay'], 5.3462, 0.15);
-    nearBay(['Blood Bay'], 7.1283, 0.15);
-    nearBay(['Copper Bay'], 5.3462, 0.15);
-    nearBay(['Mahogany Bay'], 9.5044, 0.15);
-    nearBay(['Honey Bay'], 2.9701, 0.15);
+  it('rolls each bay shade at its share of the whole breed (59.1026 x target / 55)', () => {
+    nearBay(['Standard Bay'], 28.9603, 0.15);
+    nearBay(['Golden Bay'], 5.3192, 0.15);
+    nearBay(['Blood Bay'], 7.0923, 0.15);
+    nearBay(['Copper Bay'], 5.3192, 0.15);
+    nearBay(['Mahogany Bay'], 9.4564, 0.15);
+    nearBay(['Honey Bay'], 2.9551, 0.15);
   });
 
   it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
@@ -162,19 +184,19 @@ describe('Skyros Pony coat colors (Equoria-9t04m)', () => {
     nearOther(['Dark Chestnut', 'Liver Chestnut'], 2.1, 0.15);
   });
 
-  it('rolls the six seal brown shades equally, 15 / 6 each, and the duns at their base shares', () => {
-    const each = 15 / 6;
+  it('rolls the six seal brown shades equally, 14.9257 / 6 each, and the duns at their base shares', () => {
+    const each = 14.9257 / 6;
     for (const name of sealBrownNames) {
       nearOther([name], each, 0.15);
     }
-    // Dun lands on every base in proportion: bay 0.7059, seal brown 0.1765, chestnut 0.1176 of 3.
-    nearOther(['Bay Dun'], 2.12, 0.15);
-    nearOther(['Seal Dun'], 0.53, 0.15);
-    nearOther(['Red Dun'], 0.35, 0.15);
+    // Dun lands on every base in proportion: bay, seal brown and chestnut, and the few blacks above.
+    nearOther(['Bay Dun'], 2.1077, 0.15);
+    nearOther(['Seal Dun'], 0.5269, 0.15);
+    nearOther(['Red Dun'], 0.3529, 0.15);
   });
 
   it('keeps every shade tolerance (0.15) below the shift a 0.05 change of that shade weight would cause', () => {
-    const familyShare = { Bay: 60, Chestnut: 10, 'Seal Brown': 15 };
+    const familyShare = { Bay: 59.703, Chestnut: 10, 'Seal Brown': 14.9257 };
     for (const family of Object.keys(familyShare)) {
       const weights = Object.values(profile.shadeBias[family]);
       const total = weights.reduce((sum, weight) => sum + weight, 0);
@@ -185,7 +207,7 @@ describe('Skyros Pony coat colors (Equoria-9t04m)', () => {
     }
   });
 
-  it('keeps the seed file to base color, gray and dun, with no black: every other locus has one allowed pair', () => {
+  it('keeps the seed file to base color, gray and dun, with rare black: every other locus has one allowed pair', () => {
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
       if (!['E_Extension', 'A_Agouti', 'G_Gray', 'D_Dun'].includes(locus)) {
         expect([locus, pairs.length]).toEqual([locus, 1]);
@@ -193,8 +215,8 @@ describe('Skyros Pony coat colors (Equoria-9t04m)', () => {
     }
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['D/nd2', 'nd2/nd2']);
-    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/a', 'At/a', 'A+/A+', 'A+/A', 'A+/a', 'A+/At']);
-    expect(profile.allowedAlleles.A_Agouti.some(pair => pair === 'a/a')).toBe(false);
+    expect(profile.allowedAlleles.A_Agouti).toEqual(['A/a', 'At/a', 'A+/A+', 'A+/A', 'A+/a', 'A+/At', 'a/a']);
+    expect(profile.alleleWeights.A_Agouti).toEqual({ 'A/a': 0.788, 'At/a': 0.199, 'A+/a': 0.008, 'a/a': 0.005 });
     expect(Object.keys(profile.shadeBias).sort()).toEqual([
       'Bay',
       'Bay Dun',

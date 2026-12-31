@@ -53,6 +53,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Owner rulings 2026-12-30 (chat-1230-no-foal-only-colors, Q-DESK-1309 B; Equoria-dklvd.3; they authorize changing this test).
+ * Old contract: E/E 0.95 and E/e 0.05, so no new horse was chestnut. New contract: E/e 0.045 and e/e 0.005, so chestnut, with its
+ * Dun and Roan forms, is sold as a rare color. Every other share is the older one above, times 0.995. A stream of their own
+ * counts the chestnuts, because a Red Dun Roan is about one new horse in a million.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -63,10 +68,12 @@ import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { noteWrongPlainName } from './plainCoatNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Orlov-Rostopchin.txt');
 const rolls = 1000000;
+const chestnutRolls = 400000;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
 const sealNames = [
@@ -79,31 +86,40 @@ const sealNames = [
 ];
 const sealKeys = ['standard', 'dark', 'light', 'black', 'mahogany', 'chocolate'];
 const blackNames = ['Nonfading Black', 'Fading Black'];
+const chestnutNames = ['Standard', 'Red', 'Light', 'Golden', 'Dark', 'Liver'].map(shade => `${shade} Chestnut`);
 const familyNames = {
   Black: [...blackNames, 'Blue Roan', 'Grulla', 'Grulla Roan'],
   'Seal Brown': [...sealNames, 'Seal Brown Roan', 'Seal Dun'],
   Bay: [...bayNames, 'Bay Roan', 'Bay Dun', 'Bay Dun Roan'],
+  Chestnut: [...chestnutNames, 'Red Dun', 'Red Roan', 'Red Dun Roan'],
 };
 
-// Whole-breed family percents of the fit (see COST 1): black 75 = 73 + roan 1 + dun 1 of the bead.
-const familyPercent = { Black: 75, 'Seal Brown': 5, Bay: 20 };
-const plainBlackPercent = 73;
-const blueRoanPercent = 1;
-const grullaPercent = 1;
+// Whole-breed family percents of the fit (see COST 1: black 75 = 73 + roan 1 + dun 1 of the bead), times 0.995.
+const familyPercent = { Black: 74.625, 'Seal Brown': 4.975, Bay: 19.9, Chestnut: 0.5 };
+const plainBlackPercent = 72.6237;
+const blueRoanPercent = 0.9938;
+const grullaPercent = 0.9938;
 // COST 2 leaks, percent of all horses, from the fitted roan/dun rate 0.0135 (not bead targets).
 const leakPercent = {
-  'Seal Brown Roan': 0.0675,
-  'Seal Dun': 0.0666,
-  'Bay Roan': 0.2663,
-  'Bay Dun': 0.2663,
+  'Seal Brown Roan': 0.0672,
+  'Seal Dun': 0.0663,
+  'Bay Roan': 0.265,
+  'Bay Dun': 0.265,
   'Bay Dun Roan': 0.0036,
-  'Grulla Roan': 0.0137,
+  'Grulla Roan': 0.0136,
 };
+// Percent of the chestnut horses, from the same rate, with the limit (4.2 sampling deviations at chestnutRolls).
+const chestnutForms = [
+  ['Chestnut', chestnutNames, 97.318, 0.107],
+  ['Red Dun', ['Red Dun'], 1.3318, 0.076],
+  ['Red Roan', ['Red Roan'], 1.3318, 0.076],
+  ['Red Dun Roan', ['Red Dun Roan'], 0.0182, 0.009],
+];
 
 // Hard-coded shade targets from bead Equoria-tum3c (percentages of all generated horses). The black
-// shades are the bead's own; the bay shades are the bead's shares of its Bay 6 applied to the fitted
+// shades are the bead's own (0.77 and 0.23) of plain black; the bay shades are the bead's shares of its Bay 6 applied to the fitted
 // bay family 20; the seal brown shades are one sixth of the fitted seal brown family (COST 1).
-const beadBlackShade = { 'Nonfading Black': 56.21, 'Fading Black': 16.79 };
+const beadBlackShade = { 'Nonfading Black': 55.9202, 'Fading Black': 16.7035 };
 const beadBayShade = {
   'Standard Bay': 2.9106,
   'Golden Bay': 0.5346,
@@ -156,8 +172,9 @@ const shadeChecks = [
   })),
 ];
 
-// A/a is bay, At/a seal brown, a/a black (the only A_Agouti genotypes the seed weights).
-const familyOf = genotype => ({ 'a/a': 'Black', 'At/a': 'Seal Brown' })[genotype.A_Agouti] ?? 'Bay';
+// e/e is chestnut; then A/a is bay, At/a seal brown, a/a black (the only A_Agouti genotypes the seed weights).
+const familyOf = genotype =>
+  genotype.E_Extension === 'e/e' ? 'Chestnut' : ({ 'a/a': 'Black', 'At/a': 'Seal Brown' }[genotype.A_Agouti] ?? 'Bay');
 
 describe('Orlov-Rostopchin coat colors (Equoria-tum3c)', () => {
   let profile;
@@ -165,7 +182,9 @@ describe('Orlov-Rostopchin coat colors (Equoria-tum3c)', () => {
   const flags = new Set();
   let familyMismatches = 0;
   let offList = 0;
-  const familyHorses = { Black: 0, 'Seal Brown': 0, Bay: 0 };
+  const familyHorses = { Black: 0, 'Seal Brown': 0, Bay: 0, Chestnut: 0 };
+  const chestnutCounts = new Map();
+  const wrongNames = new Set();
   const extensionCounts = new Map();
 
   beforeAll(() => {
@@ -175,11 +194,13 @@ describe('Orlov-Rostopchin coat colors (Equoria-tum3c)', () => {
       Black: seededRng(20261214882),
       'Seal Brown': seededRng(20261214883),
       Bay: seededRng(20261214884),
+      Chestnut: seededRng(20261214885),
     };
     for (let i = 0; i < rolls; i++) {
       const genotype = generateGenotype(profile, rng);
       const family = familyOf(genotype);
       const phenotype = calculateBreedPhenotype(genotype, profile, shadeRng[family]);
+      noteWrongPlainName(wrongNames, genotype, phenotype.colorName);
       for (const [locus, pair] of Object.entries(genotype)) {
         if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
           offList++;
@@ -208,7 +229,14 @@ describe('Orlov-Rostopchin coat colors (Equoria-tum3c)', () => {
       }
       counts.set(phenotype.colorName, (counts.get(phenotype.colorName) ?? 0) + 1);
     }
-  }, 150000);
+    const chestnutRng = seededRng(20261214886);
+    for (let i = 0; i < chestnutRolls; i++) {
+      const genotype = { ...generateGenotype(profile, chestnutRng), E_Extension: 'e/e' };
+      const { colorName } = calculateBreedPhenotype(genotype, profile, chestnutRng);
+      noteWrongPlainName(wrongNames, genotype, colorName);
+      chestnutCounts.set(colorName, (chestnutCounts.get(colorName) ?? 0) + 1);
+    }
+  }, 200000);
 
   const percentOf = names => (names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls) * 100;
   // Whole-breed share of one shade: its share of the plain horses of the family times the family scale.
@@ -225,13 +253,30 @@ describe('Orlov-Rostopchin coat colors (Equoria-tum3c)', () => {
     expect(offList).toBe(0);
   });
 
-  it('rolls black 75, seal brown 5 and bay 20 of all horses, each family with its own roan and dun forms', () => {
+  it('gives every horse a name that fits its own genes', () => {
+    expect([...wrongNames]).toEqual([]);
+  });
+
+  it('rolls the rare chestnuts: every shade, Red Dun and Red Roan among all horses, and each form at its share of them', () => {
+    for (const name of [...chestnutNames, 'Red Dun', 'Red Roan']) {
+      expect([name, counts.has(name)]).toEqual([name, true]);
+    }
+    expect(Math.abs(percentOf(familyNames.Chestnut) - 0.5)).toBeLessThan(0.03);
+    expect(Math.abs(percentOf(['Red Dun']) - 0.0067)).toBeLessThan(0.0035);
+    expect(Math.abs(percentOf(['Red Roan']) - 0.0067)).toBeLessThan(0.0035);
+    for (const [form, names, percent, limit] of chestnutForms) {
+      const share = (names.reduce((sum, name) => sum + (chestnutCounts.get(name) ?? 0), 0) / chestnutRolls) * 100;
+      expect([form, Math.abs(share - percent) < limit]).toEqual([form, true]);
+    }
+  });
+
+  it('rolls black 74.625, seal brown 4.975, bay 19.9 and chestnut 0.5 of all horses, each family with its own roan and dun forms', () => {
     for (const [family, percent] of Object.entries(familyPercent)) {
       expect([family, Math.abs((familyHorses[family] / rolls) * 100 - percent) < 0.15]).toEqual([family, true]);
     }
   });
 
-  it('rolls plain black 73, Blue Roan 1 and Grulla 1 as the bead asks', () => {
+  it('rolls plain black 72.62, Blue Roan and Grulla 0.99 (the bead asks 73, 1 and 1)', () => {
     expect(Math.abs(percentOf(blackNames) - plainBlackPercent)).toBeLessThan(0.15);
     expect(Math.abs(percentOf(['Blue Roan']) - blueRoanPercent)).toBeLessThan(0.1);
     expect(Math.abs(percentOf(['Grulla']) - grullaPercent)).toBeLessThan(0.1);
@@ -256,20 +301,21 @@ describe('Orlov-Rostopchin coat colors (Equoria-tum3c)', () => {
     }
   });
 
-  it('rolls the black shades at 56.21 nonfading and 16.79 fading of the bead', () => {
+  it('rolls the black shades at 0.77 nonfading and 0.23 fading of the bead', () => {
     for (const check of shadeChecks.filter(c => c.map === 'Black')) {
       expect([check.name, Math.abs(measured(check) - check.percent) < check.tolerance]).toEqual([check.name, true]);
     }
   });
 
-  it('rolls 5 percent of founders as hidden Chestnut carriers (E/e), 95 percent E/E and no e/e (Equoria-9qwmm)', () => {
+  it('rolls 4.5 percent of founders as hidden Chestnut carriers (E/e), 95 percent E/E and 0.5 percent e/e (Q-DESK-1309 B)', () => {
     const share = genotype => ((extensionCounts.get(genotype) ?? 0) / rolls) * 100;
-    expect(Math.abs(share('E/e') - 5)).toBeLessThan(0.15);
+    expect(Math.abs(share('E/e') - 4.5)).toBeLessThan(0.15);
     expect(Math.abs(share('E/E') - 95)).toBeLessThan(0.15);
-    expect([...extensionCounts.keys()].sort()).toEqual(['E/E', 'E/e']);
+    expect(Math.abs(share('e/e') - 0.5)).toBeLessThan(0.03);
+    expect([...extensionCounts.keys()].sort()).toEqual(['E/E', 'E/e', 'e/e']);
   });
 
-  it('lets two carriers foal a Chestnut (about one foal in four), while the founders stay visibly unchanged', () => {
+  it('lets two carriers foal a Chestnut (about one foal in four)', () => {
     const rng = seededRng(20261221271);
     const phenotypeRng = seededRng(20261221272);
     const foals = 8000;
@@ -290,10 +336,10 @@ describe('Orlov-Rostopchin coat colors (Equoria-tum3c)', () => {
     expect(chestnutNamed).toBe(chestnuts);
   });
 
-  it('rolls Wild Bay from the A+ pairs only, and never a chestnut, gray, cream or pinto founder', () => {
+  it('rolls Wild Bay from the A+ pairs only, and never a gray, cream or pinto founder', () => {
     expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
-    expect([...counts.keys()].filter(name => /Chestnut|Grey|Palomino|Buckskin|Cream|Silver/.test(name))).toEqual([]);
+    expect([...counts.keys()].filter(name => /Grey|Palomino|Buckskin|Cream|Silver/.test(name))).toEqual([]);
   });
 
   it('keeps every shade tolerance at 0.15 or less and smaller than the shift a 0.05 change in its own weight causes', () => {
@@ -310,15 +356,15 @@ describe('Orlov-Rostopchin coat colors (Equoria-tum3c)', () => {
     }
   });
 
-  it('keeps the seed file to a black, seal brown and bay base with roan and dun only', () => {
+  it('keeps the seed file to a black, seal brown, bay and rare chestnut base with roan and dun only', () => {
     const open = ['E_Extension', 'A_Agouti', 'D_Dun', 'Rn_Roan'];
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
       if (!open.includes(locus)) {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(profile.allowedAlleles.E_Extension).toEqual(['E/E', 'E/e']);
-    expect(profile.alleleWeights.E_Extension).toEqual({ 'E/E': 0.95, 'E/e': 0.05 });
+    expect(profile.allowedAlleles.E_Extension).toEqual(['E/E', 'E/e', 'e/e']);
+    expect(profile.alleleWeights.E_Extension).toEqual({ 'E/E': 0.95, 'E/e': 0.045, 'e/e': 0.005 });
     expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a', 'A/a', 'At/a', 'A+/A+', 'A+/a', 'A+/A', 'A+/At']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['D/nd2', 'nd2/nd2']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['Rn/rn', 'rn/rn']);
