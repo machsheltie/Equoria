@@ -1,0 +1,184 @@
+/**
+ * ParadeEntryDialog — two presses that arrive before React redraws send one entry per show
+ * (Equoria-4ixyu.6). Before this, the second request was refused and "already on this
+ * Parade list" stood beside the success. The guard is released when the request settles,
+ * and a window opened again still shows that show's entry running.
+ *
+ * Real component, real hooks, real apiClient; the HTTP boundary is stubbed by MSW.
+ */
+
+import { describe, it, expect } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { server } from '@/test/msw/server';
+import { openBeforeListening } from '@/test/openBeforeListening';
+import { holdFirstPost, pressAtOnce, settle } from '@/test/heldPost';
+import { MockAuthProvider } from '@/test/utils';
+import ParadeEntryDialog from '../ParadeEntryDialog';
+
+const alreadyEntered = 'That horse is already on this Parade list.';
+
+const parade = (id: number) => ({
+  id,
+  name: `Parade ${id}`,
+  showType: 'parade',
+  discipline: 'Parade',
+  entryFee: 250,
+  closeDate: '2027-01-27T17:00:00.000Z',
+  status: 'open',
+  entryOpen: true,
+  heldBy: 'game',
+  decorationPlaces: 4,
+});
+
+const starlight = {
+  horseId: 7,
+  name: 'Starlight',
+  alreadyEntered: false,
+  eligible: true,
+  code: null,
+  reason: null,
+  rider: { id: 70, name: 'Mara Quill' },
+  groom: { id: 71, name: 'Tobin Reed' },
+  decorations: [],
+  glitterSprayOnRunNight: false,
+};
+
+const entered = () =>
+  HttpResponse.json({
+    success: true,
+    data: { entryId: 1, horseId: 7, showId: 31, entryFee: 250 },
+  });
+const refused = () =>
+  HttpResponse.json(
+    { success: false, code: 'alreadyEntered', message: 'RAW-SERVER-TEXT' },
+    { status: 409 }
+  );
+
+function hold(first: () => Response, later: () => Response) {
+  const held = holdFirstPost('*/api/v1/competition/enter', first, later);
+  server.use(
+    http.get('*/api/v1/competition/show/:showId/entry-options', ({ params }) =>
+      HttpResponse.json({
+        success: true,
+        data: { show: parade(Number(params.showId)), horses: [starlight] },
+      })
+    ),
+    http.get('*/api/v1/inventory', () =>
+      HttpResponse.json({ success: true, data: { items: [], total: 0 } })
+    ),
+    held.handler
+  );
+  return held;
+}
+
+const newClient = () =>
+  new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+
+const tree = (qc: QueryClient, showId = 31) => (
+  <QueryClientProvider client={qc}>
+    <MockAuthProvider>
+      <ParadeEntryDialog showId={showId} onClose={() => {}} />
+    </MockAuthProvider>
+  </QueryClientProvider>
+);
+
+const enterButton = () => screen.findByTestId('parade-enter');
+const idle = (qc: QueryClient) => waitFor(() => expect(qc.isMutating()).toBe(0));
+
+/** Opens the window and presses Enter once, leaving the request held. */
+async function sendHeld(qc: QueryClient, posts: () => number) {
+  const view = render(tree(qc));
+  const button = await enterButton();
+  await waitFor(() => expect(button).toBeEnabled());
+  await pressAtOnce(button);
+  await waitFor(() => expect(posts()).toBe(1));
+  return view;
+}
+
+describe('ParadeEntryDialog sends one entry at a time per Parade (Equoria-4ixyu.6)', () => {
+  it('two presses in one tick send one request and show no refusal', async () => {
+    const { posts, answer } = hold(entered, refused);
+    const qc = newClient();
+    render(tree(qc));
+    const button = await enterButton();
+    await waitFor(() => expect(button).toBeEnabled());
+
+    await pressAtOnce(button, 2);
+    await settle();
+    answer();
+    await idle(qc);
+
+    expect(await screen.findByTestId('parade-entered')).toHaveTextContent('Starlight');
+    expect.soft(posts()).toBe(1);
+    expect(screen.queryByText(alreadyEntered)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['success', entered],
+    ['a refusal', refused],
+    ['a network failure', () => HttpResponse.error()],
+  ])('another can be sent after %s', async (_ending, first) => {
+    const { posts, answer } = hold(first, entered);
+    const qc = newClient();
+    const view = await sendHeld(qc, posts);
+    answer();
+    await idle(qc);
+    view.unmount();
+
+    render(tree(qc));
+    const button = await enterButton();
+    await waitFor(() => expect(button).toBeEnabled());
+    await pressAtOnce(button);
+    await waitFor(() => expect(posts()).toBe(2));
+  });
+
+  it('a window opened again shows it running; another Parade still sends', async () => {
+    const { posts, bodies, answer } = hold(refused, entered);
+    const qc = newClient();
+    const view = await sendHeld(qc, posts);
+    view.unmount();
+
+    const again = render(tree(qc));
+    const button = await enterButton();
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('button', { name: 'Not now' })).toBeDisabled();
+    await pressAtOnce(button);
+    await settle();
+    expect(posts()).toBe(1);
+    again.unmount();
+
+    const other = render(tree(qc, 32));
+    const otherButton = await enterButton();
+    await waitFor(() => expect(otherButton).toBeEnabled());
+    await pressAtOnce(otherButton);
+    await waitFor(() => expect(posts()).toBe(2));
+    expect(bodies[1]).toMatchObject({ competitionId: 32 });
+    other.unmount();
+
+    render(tree(qc));
+    const last = await enterButton();
+    expect(last).toBeDisabled();
+    answer();
+    await idle(qc);
+    await waitFor(() => expect(last).toBeEnabled());
+  });
+
+  it('an answer before the returned window listens leaves no button waiting', async () => {
+    const { posts, answer } = hold(refused, entered);
+    const qc = newClient();
+    const view = await sendHeld(qc, posts);
+    view.unmount();
+
+    await openBeforeListening(tree(qc), async () => {
+      answer();
+      await idle(qc);
+    });
+    // Asked at once: any later redraw counts again and would hide the fault.
+    expect(screen.getByTestId('parade-enter')).toBeEnabled();
+  });
+});
