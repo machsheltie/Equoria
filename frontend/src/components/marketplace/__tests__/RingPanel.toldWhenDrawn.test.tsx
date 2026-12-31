@@ -50,12 +50,12 @@ const wren = {
 const leaveCatalog = 'Leave the catalog';
 const hisPage = 'His own page';
 const comeBack = 'Come back';
+const openAgain = 'Open the catalog again';
 
 /** The way between the pages, which stands outside them. */
 function Ways() {
   const navigate = useNavigate();
   const ways = {
-    [leaveCatalog]: '/away',
     [comeBack]: '/',
     [hisPage]: '/horses/100003?tab=stud-sale',
   };
@@ -108,6 +108,25 @@ function Catalog({ rings }: { rings: number }) {
           Bought {name}
         </p>
       ))}
+    </>
+  );
+}
+
+/**
+ * The catalog goes in the same draw as the press. The router keeps a page until the next one is
+ * ready, and draws the answer on it meanwhile.
+ */
+function Place({ rings }: { rings: number }) {
+  const [isAway, setIsAway] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setIsAway(true)}>
+        {leaveCatalog}
+      </button>
+      <button type="button" onClick={() => setIsAway(false)}>
+        {openAgain}
+      </button>
+      {!isAway && <Catalog rings={rings} />}
     </>
   );
 }
@@ -180,8 +199,7 @@ async function openCatalog(rings = 1) {
         <MemoryRouter>
           <Ways />
           <Routes>
-            <Route path="/" element={<Catalog rings={rings} />} />
-            <Route path="/away" element={null} />
+            <Route path="/" element={<Place rings={rings} />} />
             <Route path="/horses/:id" element={<HorseDetailPage />} />
           </Routes>
         </MemoryRouter>
@@ -287,10 +305,10 @@ describe('a purchase answered just before the player turns away, and not drawn y
     await answerThen(() => click(leaveCatalog));
     expect(told()).toEqual([]);
 
-    await press(comeBack);
+    await press(openAgain);
     expect(told()).toEqual([expect.stringMatching(words)]);
     await press(leaveCatalog);
-    await press(comeBack);
+    await press(openAgain);
     expect(told()).toEqual([]);
   });
 
@@ -301,7 +319,7 @@ describe('a purchase answered just before the player turns away, and not drawn y
       const { answerThen } = await buy(reply, after);
       await press('Choose Ivory Lullaby');
       await answerThen(() => click(leaveCatalog));
-      await press(comeBack);
+      await press(openAgain);
       expect(told()).toEqual([expect.stringMatching(words)]);
     }
   );
