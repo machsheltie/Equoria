@@ -21,6 +21,7 @@ import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { createBarrierClient, holdLock, raceBehindLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { gameCalendarDate, gameDateKey, gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { createFoalFromPregnancy } from '../services/foalingService.mjs';
+import { calculatePhenotype } from '../services/phenotypeCalculationService.mjs';
 
 const origin = 'http://localhost:3000';
 const fixturePrefix = 'TestFixture-ool9i';
@@ -63,6 +64,35 @@ const plainLegs = {
   hindRight: 'none',
 };
 const unmarked = { colorName: 'Bay', shade: 'Standard', faceMarking: 'none', legMarkings: plainLegs };
+
+const noPattern = {
+  E_Extension: 'e/e',
+  A_Agouti: 'A/a',
+  Cr_Cream: 'n/n',
+  G_Gray: 'g/g',
+  Rn_Roan: 'rn/rn',
+  W_DominantWhite: 'w/w',
+  TO_Tobiano: 'to/to',
+  O_FrameOvero: 'n/n',
+  SB1_Sabino1: 'n/n',
+  SW_SplashWhite: 'n/n',
+  LP_LeopardComplex: 'lp/lp',
+  PATN1_Pattern1: 'patn1/patn1',
+  Prl_Pearl: 'n/n',
+  BR1_Brindle1: 'n/n',
+};
+/** A horse with these genes, the coat the live engine gives them, and no face or leg white. */
+const withGenes = genes => {
+  const colorGenotype = { ...noPattern, ...genes };
+  return {
+    colorGenotype,
+    phenotype: {
+      ...calculatePhenotype(colorGenotype, null),
+      faceMarking: 'none',
+      legMarkings: plainLegs,
+    },
+  };
+};
 
 describe('use a grooming product on a horse (Equoria-ool9i)', () => {
   const cleanup = createCleanupTracker();
@@ -306,6 +336,18 @@ describe('use a grooming product on a horse (Equoria-ool9i)', () => {
       expect(await inventoryOf()).toEqual([]);
     });
 
+    // Q-DESK-1135 A: a white coat pattern that can be seen is white you can see.
+    it.each([
+      ['a Tobiano', { E_Extension: 'E/e', TO_Tobiano: 'TO/to' }],
+      ['a Sabino', { SB1_Sabino1: 'SB1/n' }],
+      ['two splash genes', { SW_SplashWhite: 'SW1/SW1' }],
+    ])('works on %s with no face or leg white', async (_label, genes) => {
+      await setInventory([product('whitener')]);
+      await setHorse(withGenes(genes));
+      expect((await use('inv-whitener')).status).toBe(200);
+      expect(await inventoryOf()).toEqual([]);
+    });
+
     it('is refused in the same words for every horse without it, whatever it carries', async () => {
       await setInventory([product('whitener')]);
       const horses = {
@@ -314,15 +356,8 @@ describe('use a grooming product on a horse (Equoria-ool9i)', () => {
           phenotype: { ...unmarked, hasFrameOvero: true },
           colorGenotype: { O_FrameOvero: 'O/n' },
         },
-        carriesAll: {
-          phenotype: {
-            ...unmarked,
-            hasTobiano: true,
-            hasSabino: true,
-            hasSplash: true,
-            hasFrameOvero: true,
-          },
-        },
+        carriesOneSplash: withGenes({ SW_SplashWhite: 'SW1/n' }),
+        tobianoOnANearlyWhiteCoat: withGenes({ Cr_Cream: 'Cr/Cr', TO_Tobiano: 'TO/to' }),
         otherMarkings: {
           phenotype: {
             ...unmarked,
@@ -360,6 +395,12 @@ describe('use a grooming product on a horse (Equoria-ool9i)', () => {
       await expectRefused(() => use(bad), 400);
     }
     await expectRefused(() => use('inv-coat-oil', { csrf: false }), 403);
+  });
+
+  it('a request with no item is refused in words a player can read', async () => {
+    const res = await use(undefined);
+    expect(res.status).toBe(400);
+    expect(res.body.errors.map(error => error.msg)).toEqual(['Choose a grooming product to use.']);
   });
 
   it('6. a sold horse keeps the treatment, and the seller keeps the unused products', async () => {
