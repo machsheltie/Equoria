@@ -55,7 +55,7 @@
 import { createHash } from 'node:crypto';
 import { birthVariationSd, inverseStandardNormal } from './appearanceTendencyModel.mjs';
 import { modifierDefaults } from './markingGenerationService.mjs';
-import { round4, round4Within } from './appearanceRounding.mjs';
+import { round4Within } from './appearanceRounding.mjs';
 
 export const pigmentModelVersion = 1;
 
@@ -72,7 +72,8 @@ export const gulastraPlumeScore = 639;
 /** The legacy engine's rabicano prevalence when a breed has none. */
 export const defaultRabicanoPrevalence = modifierDefaults.rabicano;
 
-const latentBound = 8;
+/** The largest stored latent value the reader accepts, either way. */
+export const latentBound = 8;
 const maxDrawAttempts = 10000;
 
 const definition = (trait, inheritanceEvidence, strength, heritability) =>
@@ -357,9 +358,12 @@ function correlatedDraw(scale, rng) {
   );
 }
 
-function residualDraw(rng) {
+function residualDraw(rng, limit = latentBound) {
   return Object.fromEntries(
-    pigmentTraits.map((trait, i) => [trait, round4(residualSd[i] * standardNormalDraw(rng))]),
+    pigmentTraits.map((trait, i) => [
+      trait,
+      round4Within(limit, residualSd[i] * standardNormalDraw(rng)),
+    ]),
   );
 }
 
@@ -451,21 +455,18 @@ export function pigmentPriorMeans({ rabicanoPrevalence, pigmentPriorScores } = {
 
 /**
  * A foundation horse: correlated breeding values around the founder means,
- * then an independent stable residual per axis.
+ * then an independent stable residual per axis, each held at `limit`.
  *
  * @param {Object<string, number>} means
  * @param {() => number} rng
  * @returns {{ breedingValues: Object<string, number>, residuals: Object<string, number> }}
  */
-export function drawFoundationPigment(means, rng) {
+export function drawFoundationPigment(means, rng, limit = latentBound) {
   const deviation = correlatedDraw(1, rng);
   const breedingValues = Object.fromEntries(
-    pigmentTraits.map((trait, i) => [
-      trait,
-      round4Within(latentBound, means[trait] + deviation[i]),
-    ]),
+    pigmentTraits.map((trait, i) => [trait, round4Within(limit, means[trait] + deviation[i])]),
   );
-  return { breedingValues, residuals: residualDraw(rng) };
+  return { breedingValues, residuals: residualDraw(rng, limit) };
 }
 
 /** The Mendelian-sampling scale: sqrt(½(1 - mean parental inbreeding)). */

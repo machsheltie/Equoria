@@ -58,7 +58,7 @@
 import { createHash } from 'node:crypto';
 import { birthVariationSd, inverseStandardNormal } from './appearanceTendencyModel.mjs';
 import { choleskyLower, mendelianSamplingScale } from './appearancePigmentModel.mjs';
-import { round4, round4Within } from './appearanceRounding.mjs';
+import { round4Within } from './appearanceRounding.mjs';
 
 export const hairModelVersion = 1;
 
@@ -232,7 +232,10 @@ function correlatedDraw(scale, rng) {
 
 function residualDraw(rng) {
   return Object.fromEntries(
-    hairTraits.map((trait, i) => [trait, round4(residualSd[i] * standardNormalDraw(rng))]),
+    hairTraits.map((trait, i) => [
+      trait,
+      round4Within(latentBound, residualSd[i] * standardNormalDraw(rng)),
+    ]),
   );
 }
 

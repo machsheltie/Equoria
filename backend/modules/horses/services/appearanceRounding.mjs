@@ -18,3 +18,16 @@ export const round4 = value => Math.round(value * 10000) / 10000 + 0;
  * horse and its foals (Equoria-6f3re). A value inside the limit is unchanged.
  */
 export const round4Within = (limit, value) => round4(Math.min(limit, Math.max(-limit, value)));
+
+/**
+ * Two values that are read as one sum, each held at `limit`: what one cannot
+ * hold goes to the other, so the sum stays what it was. Only a sum past twice
+ * the limit is cut, to exactly that. Two values inside the limit are unchanged.
+ *
+ * @returns {[number, number]}
+ */
+export function round4PairWithin(limit, first, second) {
+  const sum = first + second;
+  const held = round4Within(limit, sum - round4Within(limit, first));
+  return [round4Within(limit, sum - held), held];
+}

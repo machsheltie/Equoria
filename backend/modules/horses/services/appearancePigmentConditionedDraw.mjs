@@ -19,12 +19,13 @@ import { inverseStandardNormal } from './appearanceTendencyModel.mjs';
 import {
   choleskyLower,
   drawFoundationPigment,
+  latentBound,
   pigmentAdditiveCovariance,
   pigmentLatentInterval,
   pigmentTraits,
   standardNormalCdf,
 } from './appearancePigmentModel.mjs';
-import { round4 } from './appearanceRounding.mjs';
+import { round4, round4PairWithin } from './appearanceRounding.mjs';
 
 const maxDrawAttempts = 10000;
 
@@ -88,6 +89,10 @@ const gibbsSweeps = 25;
  * residual by its heritability, and the axis correlations hold. Throws when
  * a band cannot be reached.
  *
+ * Only the finished values are held at the stored limit (Equoria-6f3re), never
+ * the free draw they start from. What an axis cannot store as breeding value
+ * goes to its residual, or the other way round, so its score is not changed.
+ *
  * @param {Object<string, number>} means
  * @param {Object<string, [number, number]>} scoreBounds - axis to [low, high] realized score
  * @param {() => number} rng
@@ -132,8 +137,8 @@ export function drawBoundedFoundationPigment(means, scoreBounds, rng) {
       targets[j] = truncatedNormalDraw(conditionalMean, conditionalSd, ...intervals[j], rng);
     }
   }
-  // Condition an unconditional founder draw on the target phenotypes.
-  const free = drawFoundationPigment(means, rng);
+  // Condition an unconditional founder draw, not held yet, on the target phenotypes.
+  const free = drawFoundationPigment(means, rng, Infinity);
   const gap = bounded.map(
     ({ trait }, j) => targets[j] - (free.breedingValues[trait] + free.residuals[trait]),
   );
@@ -151,5 +156,12 @@ export function drawBoundedFoundationPigment(means, scoreBounds, rng) {
   bounded.forEach(({ trait, index }, k) => {
     residuals[trait] = round4(residuals[trait] + (1 - additive[index][index]) * weights[k]);
   });
+  for (const trait of pigmentTraits) {
+    [breedingValues[trait], residuals[trait]] = round4PairWithin(
+      latentBound,
+      breedingValues[trait],
+      residuals[trait],
+    );
+  }
   return { breedingValues, residuals };
 }
