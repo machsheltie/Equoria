@@ -37,7 +37,13 @@ import {
   stopEmailCapture,
   uid,
 } from './helpers/staffFixtures.mjs';
-import { actionCodesFor, freshCode, restoreHold, snapshotHold } from './helpers/timeBackFixtures.mjs';
+import {
+  actionCodesFor,
+  freshCode,
+  inGameBeforeTheOutage,
+  restoreHold,
+  snapshotHold,
+} from './helpers/timeBackFixtures.mjs';
 
 const cleanup = createCleanupTracker();
 const { makeUser, createdUserIds } = createUserFactory('sttblater');
@@ -628,9 +634,9 @@ describe('a time-back and the horses that came after the outage (Q-DESK-1198)', 
     };
     const before = await read();
     expect(before.otherwise).toEqual(expect.any(Number));
-    await horse('Mare', '2025-12-06', { createdAt: longAgo }); // 21 on the start day: left alone
-    await horse('Mare', '2025-12-07', { createdAt: longAgo }); // the day after
-    await horse('Mare', '2025-12-16', { createdAt: longAgo }); // the end day
+    await horse('Mare', '2025-12-06', { createdAt: inGameBeforeTheOutage }); // 21 on the start day: left alone
+    await horse('Mare', '2025-12-07', { createdAt: inGameBeforeTheOutage }); // the day after
+    await horse('Mare', '2025-12-16', { createdAt: inGameBeforeTheOutage }); // the end day
 
     expect(await read()).toEqual({ all: before.all + 2, otherwise: before.otherwise });
   }, 120_000);
