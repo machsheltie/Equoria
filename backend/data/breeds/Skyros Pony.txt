@@ -4,10 +4,12 @@
 -- targets (share of ALL horses): Bay 55, Brown 20, Gray 12, Chestnut 10, Dun 3 (sums to 100).
 -- Dun is a low-confidence reading of a secondary account (primitive markings alone can occur on non-dun);
 -- it is kept at the bead's 3 and is not a researched fact. No dominant white (the research says
--- white-looking horses do not verify it) and no black: the bead lists none.
+-- white-looking horses do not verify it). The bead lists no black, but two A/a parents can foal one, so black
+-- and Grulla are sold too, as rare colors (Equoria-dklvd.3, owner ruling 2026-12-30, chat-1230-no-foal-only-colors,
+-- Q-DESK-1309 B): a/a 0.005, taken from A/a and At/a.
 -- The bead's "Brown (type unresolved)" is mapped to Seal Brown, the Equoria brown (owner ruling Q-DESK-672:
 -- every bay breed carries At, with the 20% split of the A copies). COST: the 20% rule cannot reach it. Seal
--- Brown shows only on At/At and At/a. With no a/a (the bead has no black) the A locus holds A/a q and A/A p,
+-- Brown shows only on At/At and At/a. Apart from the rare a/a the A locus holds A/a q and A/A p,
 -- and the rule fixes At/a at 0.2 q and At/At at 0.04 p, so the seal brown share of the bay-brown pool is
 -- at most 0.2 (all A/a, no A/A, which is what this seed does: A/a 0.8, At/a 0.2). The bead wants 20 of a
 -- 75 pool (26.7 percent). The fit is therefore Bay 60 and Seal Brown 15 (the 5 points move from brown to
@@ -39,7 +41,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Skyros Pony', 'Gymkhana', $json${
   "allowedAlleles": {
     "E_Extension": ["E/E", "e/e"],
-    "A_Agouti": ["A/a", "At/a", "A+/A+", "A+/A", "A+/a", "A+/At"],
+    "A_Agouti": ["A/a", "At/a", "A+/A+", "A+/A", "A+/a", "A+/At", "a/a"],
     "Cr_Cream": ["n/n"],
     "D_Dun": ["D/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
@@ -61,7 +63,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {"E/E": 0.8824, "e/e": 0.1176},
-    "A_Agouti": {"A/a": 0.792, "At/a": 0.2, "A+/a": 0.008},
+    "A_Agouti": {"A/a": 0.788, "At/a": 0.199, "A+/a": 0.008, "a/a": 0.005},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"D/nd2": 0.0341, "nd2/nd2": 0.9659},
     "Z_Silver": {"n/n": 1.0},
