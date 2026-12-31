@@ -7,18 +7,19 @@
  *   Black 12%      Nonfading 9.24, Fading 2.76
  *   Grey 12%       every gray coat
  *   Palomino 2%    Classic 0.7, Golden 0.5, Light 0.3, Dark 0.24, Chocolate 0.16, Isabella 0.1
- *   Dun 1%         every dun coat together (Bay Dun, Grulla, Red Dun and the cream and seal brown duns)
+ *   Dun 1%         every coat named for dun (Bay Dun, Grulla, Red Dun and the cream and seal brown duns; a seal
+ *                  brown dun with two Creams is named Seal Perlino: about 6 in 10 million, so 1% stays)
  *   Roan 2%        every roan coat (a roan with dun, cream or seal brown is counted as roan)
  * Categories are classified in the order gray, roan, dun, then the base coat; the seed file solves
  * its loci in the same order (gray 0.12, roan 0.0227 of the non-gray, dun 0.0116 of the rest).
  * No pinto, leopard, silver, champagne, splash or white among starting horses.
  *
- * KNOWN COST (queued as an owner question): cream (n/Cr 0.02) rolls independently of base colour,
- * and bays outnumber chestnuts about 2 to 1, so a palomino of 2 cannot be had without about 4 of an
- * unlisted Buckskin. The shipped fit keeps cream rare: Palomino 0.50 (bead 2) and an unlisted
- * Buckskin 0.96 (bead 0, plain 0.87 plus Seal Buckskin 0.10); cream on black names it Smoky Black
- * (0.24), counted in the black family, so plain Nonfading and Fading Black together are 11.86 of the
- * bead's 12 (their shade shares keep the bead's 77 : 23 split). Bay (47.14 including seal brown)
+ * KNOWN COST (queued as an owner question): cream (n/Cr 0.019, Cr/Cr 0.001) rolls independently of base
+ * colour, and bays outnumber chestnuts about 2 to 1, so a palomino of 2 cannot be had without about 4 of an
+ * unlisted Buckskin. The shipped fit keeps cream rare: Palomino 0.47 (bead 2) and an unlisted
+ * Buckskin 0.91 (bead 0: the four rolled shades 0.816, Wild Buckskin 0.006 and Seal Buckskin 0.091);
+ * cream on black names it Smoky Black (0.23), counted in the black family, so plain Nonfading and
+ * Fading Black together are 11.86 of the bead's 12 (their shade shares keep the bead's 77 : 23 split). Bay (47.14 including seal brown)
  * and Chestnut (24.30) land within 0.3 of the bead. Dark and Liver Chestnut share one shade weight and split it
  * evenly, so the two are tested together. Wild Bay has no shade weight: it comes from the A+ pairs, rarely. The
  * Buckskin shade shares are documented defaults, not a bead target.
@@ -113,14 +114,16 @@ const dunNames = [
 ];
 
 // Documented fit, as percent of the whole breed: bay-like horses 47.14 (plain bay coats 42.43, seal
-// brown 4.71), plain buckskin 0.82 (Seal Buckskin the other 0.09), plain black 11.86 (Smoky Black
-// the other 0.23), chestnut 24.30, palomino 0.47. One Cream: 0.7082 x 0.7191 x 0.019 x 0.85005 = 0.8225 buckskin.
+// brown 4.71), buckskin 0.91, plain black 11.86 (Smoky Black the other 0.23), chestnut 24.30, palomino 0.47.
+// Buckskin: 100 x 0.7082 (E_) x 0.019 (one Cream) x 0.85005 (no gray, roan or dun) = 1.143807, of which 0.7135 (A/A, A/a,
+// A/At) = 0.8161 are the four rolled shades, 0.0056 (the A+ pairs) = 0.0064 Wild Buckskin and 0.0799 (At/At, At/a) = 0.0914
+// Seal Buckskin; together 0.799 = 0.9139.
 const bayFit = 1.003;
 const plainBayTotal = 47 * bayKept * bayFit;
 const sealTotal = 47 * (1 - bayKept) * bayFit;
 const chestnutFit = 1.0125;
 const plainBlackFit = 0.9882;
-const plainBuckskinTotal = 0.8225;
+const plainBuckskinTotal = 0.8161;
 // Fitted family shares of the whole breed (percent), the numbers the cost check below compares with the bead.
 const fitted = { bay: 47.14, chestnut: 24.3, black: 12.09, palomino: 0.4713, buckskin: 0.9139 };
 
@@ -358,7 +361,7 @@ describe('Canadian Sport Horse coat colors (Equoria-zg36a)', () => {
     near(share(chestnutNames), fitted.chestnut, 0.3);
     near(share([...blackNames, 'Smoky Black']), fitted.black, 0.3);
     near(share(palominoNames), fitted.palomino, 0.08);
-    near(share([...buckskinNames, 'Seal Buckskin']), fitted.buckskin, 0.1);
+    near(share([...buckskinNames, 'Wild Buckskin', 'Seal Buckskin']), fitted.buckskin, 0.1);
   });
 
   // The documented cost (owner question Q-DESK-733, still open): the bead target against the fitted

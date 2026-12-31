@@ -214,7 +214,9 @@ const familyShareTargets = [
   },
   { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 14.7069 },
   {
-    label: 'Dun (every coat that carries D)',
+    // Dun carriers 22.34 less the seal brown ones with two Creams, which are named Seal Perlino:
+    // 22.34 x 0.6849 (E_) x 0.0928 (At/At, At/a) x 0.001 = 0.00142.
+    label: 'Dun (every coat named for it)',
     names: [
       'Bay Dun',
       'Red Dun',
@@ -226,7 +228,7 @@ const familyShareTargets = [
       'Smoky Grulla',
       ...doubleCreamDunNames,
     ],
-    percent: 22.34,
+    percent: 22.33858,
   },
   { label: 'Palomino (all six shades)', names: palominoNames, percent: 0.2814 },
   { label: 'Buckskin (all four shades)', names: buckskinNames, percent: 0.3805 },

@@ -53,6 +53,8 @@ const tolerance = 0.15;
 
 // Hard-coded expectations, percent of all horses (see the header for how each is derived).
 // Two Creams: 0.1 x 0.9082 (no roan) x 0.9213 (no dun) = 0.0837; Palomino and Buckskin keep 29 of their 30 parts.
+// A seal brown dun with two Creams is named Seal Perlino and counts there, not in dun:
+// 7.1475 x 0.0305 (E_) x 0.04 (At/At) x 0.001 = 0.000009, which changes neither number at four decimals.
 const expectedFamilies = {
   roan: 9.18,
   dun: 7.1475,

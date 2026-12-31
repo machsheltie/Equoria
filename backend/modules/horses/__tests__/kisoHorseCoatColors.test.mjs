@@ -312,6 +312,8 @@ const familyShareTargets = [
   { label: 'Seal Brown (plain)', names: sealNames, percent: 7.92115 },
   { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 3.07584 },
   {
+    // Dun carriers 20 less the seal brown ones with two Creams, which are named Seal Perlino:
+    // 20 x 0.9 (E_) x 0.1146 (At/At, At/a) x 0.001 = 0.0020628.
     label: 'Dun (all names)',
     names: [
       'Bay Dun',
@@ -326,7 +328,7 @@ const familyShareTargets = [
       'Perlino Dun',
       'Smoky Cream Dun',
     ],
-    percent: 20,
+    percent: 19.9979372,
   },
   {
     label: 'Cream, one copy (all names)',

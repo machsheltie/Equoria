@@ -8,11 +8,15 @@
  *
  * The creation service makes every color of every breed. The Horse Trader and the starter step use the same generator with
  * the breed's own profile, so one breed for each gene is enough there.
+ *
+ * Two breeds can give the same horse for every color asked here (the Hungarian Warmblood and the Kisber Felver do). So each
+ * breed is also asked for a horse whose genes no other breed of the list gives (breedsToldApart.mjs).
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach, jest } from '@jest/globals';
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { drawsThatTellApart, genesFrom } from './breedsToldApart.mjs';
 import { readBreed } from './coatStreamSuite.mjs';
-import { colorsNotSold, doubleCreamGenes, drawsBeforeGenes, waysIn } from './soldColorsSuite.mjs';
+import { colorsNotSold, doubleCreamGenes, drawsBeforeGenes, genesNotOfThisBreed, waysIn } from './soldColorsSuite.mjs';
 
 const always = ['Cremello', 'Perlino', 'Seal Perlino', 'Wild Perlino'];
 const five = [...always, 'Smoky Cream'];
@@ -69,6 +73,10 @@ const doubleCreams = colorsByBreeds.flatMap(([names, breeds]) =>
 // A coat with two splash genes has the name of its color.
 const twoSplashGenes = ['Standard Bay', { SW_SplashWhite: 'SW1/SW1' }];
 
+// From the seed files, which the first test compares with the database rows.
+const profiles = Object.fromEntries(doubleCreams.map(([breed]) => [breed, readBreed(breed).profile]));
+const tellingDraws = drawsThatTellApart(profiles);
+
 const { ways, setUp, cleanUp } = waysIn('foal');
 const breeds = new Map();
 
@@ -93,14 +101,23 @@ describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
     }
   });
 
-  it('the creation service sells every double cream color of every breed', async () => {
+  it('has draws for each breed that no other of the 28 answers with the same genes', () => {
+    const names = Object.keys(profiles);
+    const answers = (breed, asked) => tellingDraws[asked].map(draws => genesFrom(profiles[breed], draws).join(' '));
+    const pairs = names.flatMap(asked => names.filter(other => other !== asked).map(other => [asked, other]));
+    expect(pairs).toHaveLength(28 * 27);
+    expect(pairs.filter(([asked, other]) => `${answers(asked, asked)}` === `${answers(other, asked)}`)).toEqual([]);
+  });
+
+  it('the creation service sells every double cream color of every breed, with the genes of that breed', async () => {
     const way = ways['the creation service'];
     const missing = [];
     for (const [breed, colors] of doubleCreams) {
       // Found for each breed: every special gait of a gaited breed takes two more draws before the genes.
       const before = await drawsBeforeGenes(way, breeds.get(breed));
       const notSold = await colorsNotSold(way, breeds.get(breed), before, colors);
-      missing.push(...notSold.map(row => [breed, ...row]));
+      const wrongGenes = await genesNotOfThisBreed(way, breeds.get(breed), before, tellingDraws[breed]);
+      missing.push(...[...notSold, ...wrongGenes].map(row => [breed, ...row]));
     }
     expect(missing).toEqual([]);
   }, 400000);
@@ -112,6 +129,7 @@ describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
       const before = await drawsBeforeGenes(ways[wayName], banker);
       const [, creams] = doubleCreams.find(([breed]) => breed === 'Banker horse');
       expect(await colorsNotSold(ways[wayName], banker, before, [...creams, twoSplashGenes])).toEqual([]);
+      expect(await genesNotOfThisBreed(ways[wayName], banker, before, tellingDraws['Banker horse'])).toEqual([]);
     },
     240000,
   );

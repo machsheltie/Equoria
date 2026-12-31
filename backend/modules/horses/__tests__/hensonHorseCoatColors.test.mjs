@@ -182,8 +182,10 @@ const wholeTargets = [
   { names: ['Nonfading Black'], percent: 1.71, cap: 0.15 },
   { names: ['Fading Black'], percent: 1.71, cap: 0.15 },
   { names: ['Nonfading Black', 'Fading Black'], percent: 3.42, cap: 0.3 },
-  { names: dunNames, percent: 70, cap: 0.3 },
-  { names: nonDunNames, percent: 30, cap: 0.3 },
+  // Dun carriers 70, others 30. A seal brown Dun carrier with two Creams is named Seal Perlino, so it counts with the others:
+  // 70 x 0.8 (E_) x 0.106 (At/At, At/a) x 0.001 = 0.005936.
+  { names: dunNames, percent: 69.994064, cap: 0.3 },
+  { names: nonDunNames, percent: 30.005936, cap: 0.3 },
 ];
 const creamTargets = [
   { names: ['Golden Buckskin'], percent: 4.958, cap: 0.15 },

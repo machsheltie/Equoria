@@ -183,6 +183,26 @@ export async function colorsNotSold(way, breed, before, colors) {
   return missing;
 }
 
+/**
+ * Asks this way in for one horse for each of these lists of draws, from drawsThatTellApart, and gives the genes that are
+ * not the ones the breed's own profile gives: a request that used another breed's profile shows here.
+ */
+export async function genesNotOfThisBreed(way, breed, before, lists) {
+  const wrong = [];
+  for (const draws of lists) {
+    const horse = await madeWith(way, breed, listedRng([...before, ...draws], seededRng(0)));
+    expect(horse.breedId).toBe(breed.id);
+    const own = generateGenotype(
+      breed.breedGeneticProfile,
+      listedRng(draws, () => 0),
+    );
+    if (genesOf(horse.colorGenotype) !== genesOf(own)) {
+      wrong.push(['the genes of another breed', genesOf(horse.colorGenotype)]);
+    }
+  }
+  return wrong;
+}
+
 const removeHorse = id => prisma.horse.delete({ where: { id } });
 
 /**
