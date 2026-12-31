@@ -6,7 +6,9 @@
  * scrolled to its end, where a shorter list would slide down.
  *
  * The welcome tour's card and its ring lie over none of it either: not over a button, a
- * refusal, a result or a Try Again, with or without a ring.
+ * refusal, a result or a Try Again, with or without a ring. And the page stays where the player
+ * scrolls it: the ring's coming and going does not send it back, and a list under the pointer
+ * does not hold it.
  *
  * Only a real browser lays the page out. The server's answers are given here.
  */
@@ -151,8 +153,72 @@ const isOnTop = (element: Element) => {
   );
 };
 
+/** Where the page stands, and the furthest it goes. */
+const scrolled = (page: Page) =>
+  page.evaluate(() => {
+    const whole = document.documentElement;
+    return { at: Math.round(window.scrollY), most: whole.scrollHeight - whole.clientHeight };
+  });
+
+/** The page is at its end, or its start, and is still there once all that follows has run. */
+async function staysAt(page: Page, end: boolean, when: string) {
+  const away = async () => {
+    const { at, most } = await scrolled(page);
+    return end ? most - at : at;
+  };
+  await expect.poll(away, `it arrives: ${when}`).toBeLessThanOrEqual(1);
+  await page.waitForTimeout(500);
+  expect(await away(), `it stays: ${when}`).toBeLessThanOrEqual(1);
+}
+
+/** Turns the wheel over one part of the page until the page is at its end, or its start. */
+async function wheelTo(page: Page, part: string, end: boolean) {
+  const when = `the wheel over ${part}, to the page's ${end ? 'end' : 'start'}`;
+  await expect
+    .poll(
+      async () => {
+        // The middle of what the glass shows of it, between the game's two bars.
+        const spot = await page.locator(part).evaluate((box) => {
+          const { left, width, top, bottom } = box.getBoundingClientRect();
+          const bars = getComputedStyle(document.documentElement);
+          const head = Math.max(top, parseFloat(bars.scrollPaddingTop) || 0);
+          const room = window.innerHeight - (parseFloat(bars.scrollPaddingBottom) || 0);
+          const y = (head + Math.min(bottom, room)) / 2;
+          const x = left + width / 2;
+          return { x, y, isOver: box.contains(document.elementFromPoint(x, y)) };
+        });
+        expect(spot.isOver, `the pointer is over ${part}`).toBe(true);
+        await page.mouse.move(spot.x, spot.y);
+        await page.mouse.wheel(0, end ? 5000 : -5000);
+        await page.waitForTimeout(400);
+        const { at, most } = await scrolled(page);
+        return end ? most - at : at;
+      },
+      // A list scrolls to its own end first; the browser gives the page the next turn.
+      { message: when, intervals: [600], timeout: 12_000 }
+    )
+    .toBeLessThanOrEqual(1);
+  await staysAt(page, end, when);
+}
+
 for (const screen of screens) {
   test.describe(`the Training Grounds at ${screenName(screen)}`, () => {
+    for (const [part, path] of [
+      ['.tg-finder__herd', '/training'],
+      ['.tg-sheet__lessons', '/training?horseId=1'],
+    ]) {
+      test(`dcpyc.12: the page scrolls on, down and up, with the pointer over ${part}`, async ({
+        page,
+      }) => {
+        await serveGrounds(page, screen);
+        await page.goto(path);
+        await expect(page.locator(part).getByRole('button').first()).toBeEnabled();
+        expect((await scrolled(page)).most, 'there is a foot to scroll to').toBeGreaterThan(20);
+        await wheelTo(page, part, true);
+        await wheelTo(page, part, false);
+      });
+    }
+
     for (const where of ['end', 'start'] as const) {
       test(`dcpyc.12: no Train button moves for a refusal, list at its ${where}`, async ({
         page,
@@ -339,7 +405,9 @@ async function isClearThroughout(page: Page, when: string) {
       const whole = document.documentElement;
       window.scrollTo(0, toEnd ? whole.scrollHeight : 0);
     }, end);
-    await isClear(page, `${when}, scrolled to its ${end ? 'end' : 'start'}`);
+    const where = `${when}, scrolled to its ${end ? 'end' : 'start'}`;
+    await staysAt(page, end, where);
+    await isClear(page, where);
     // At its start the page has the whole card in the open, to be read and pressed.
     if (!end) {
       expect((await aroundTheCard(page)).over, `nothing lies over the card: ${when}`).toEqual([]);
@@ -351,6 +419,31 @@ async function isClearThroughout(page: Page, when: string) {
 for (const screen of tourScreens) {
   const isPhone = screen.width < 731;
   test.describe(`the welcome tour at ${screen.width} x ${screen.height}`, () => {
+    for (const how of ['script', 'wheel'] as const) {
+      test(`dcpyc.12: with its ring, the page stays where it is scrolled, by ${how}`, async ({
+        page,
+      }) => {
+        await serveGrounds(page, screen, onTour());
+        await page.goto('/training');
+        const part = isPhone ? '.tg-finder__herd' : '.tg-sheet__lessons';
+        await expect(page.locator(part).getByRole('button').first()).toBeEnabled();
+        await lookAgain(page);
+        await expect(ringed(page)).toBeVisible();
+        // Twice: the ring has gone and come again by the second time.
+        for (const end of [true, false, true, false]) {
+          if (how === 'wheel') {
+            await wheelTo(page, part, end);
+            continue;
+          }
+          await page.evaluate((toEnd) => {
+            window.scrollTo(0, toEnd ? document.documentElement.scrollHeight : 0);
+          }, end);
+          await staysAt(page, end, `sent to its ${end ? 'end' : 'start'}`);
+        }
+        await expect(ringed(page), 'the ring is back').toBeVisible();
+      });
+    }
+
     test('dcpyc.12: its card covers nothing on arrival, ringed or not', async ({ page }) => {
       let skips = 0;
       page.on('request', (sent) => {

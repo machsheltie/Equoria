@@ -1,7 +1,8 @@
 /**
- * The welcome tour over the Training Grounds (Equoria-dcpyc.12). On a phone the page goes back
- * to its list with a real Back, and the tour's pop-up takes a Back as "skip the tour": doing
- * what the tour asks must not end it. A player's own Back over the pop-up still does.
+ * The welcome tour on the Training Grounds (Equoria-dcpyc.12). Its card stands in the page, so
+ * it is no pop-up: it takes no step of its own in history, ringed or not, and Back is the page's
+ * alone. On a phone the page goes back to its list with a real Back: doing what the tour asks
+ * must not end it, and neither does the player's own Back.
  *
  * Real page, tour, AuthProvider, BrowserRouter and history; only HTTP and the screen's width
  * are answered.
@@ -61,6 +62,7 @@ function openOnTour() {
         <BrowserRouter>
           <Routes>
             <Route path="/training" element={<TrainingPage />} />
+            <Route path="/world" element={<h1>World</h1>} />
           </Routes>
           <OnboardingSpotlight />
         </BrowserRouter>
@@ -70,21 +72,20 @@ function openOnTour() {
   return tour;
 }
 
-const popUp = () => screen.findByRole('dialog', { name: 'Onboarding step 8 of 10' });
-/** The pop-up is on screen and has its own step in history, which a Back takes. */
-async function popUpHoldsBack() {
-  await popUp();
-  await waitFor(() => expect(window.history.state).toHaveProperty('equoriaDialogEntry'));
-}
 const ringed = () => document.querySelector('[style*="onboarding-ring-pulse"]');
 /** Lets a Back land, and an ending that should not happen reach the server. */
 const settle = () => act(() => delay(300));
+/** The tour rings its target, and has put no step in history that a Back would take. */
+async function ringsWithoutAStep() {
+  await waitFor(() => expect(ringed()).not.toBeNull());
+  await settle();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(window.history.state ?? {}).not.toHaveProperty('equoriaDialogEntry');
+}
 const pressBack = () => act(async () => window.history.back());
 /** The tour's card, ringed or not: in the page's own flow it can lie over nothing. */
 const standsInThePage = () => {
-  const card = screen.getByRole(ringed() ? 'dialog' : 'region', {
-    name: 'Onboarding step 8 of 10',
-  });
+  const card = screen.getByRole('region', { name: 'Onboarding step 8 of 10' });
   expect(within(card).getByRole('button', { name: 'Next →' })).toBeInTheDocument();
   expect(screen.getAllByText('Step 8 of 10')).toHaveLength(1);
   expect(screen.getByTestId('training-page')).toContainElement(card);
@@ -95,6 +96,7 @@ const standsInThePage = () => {
 };
 
 beforeEach(() => {
+  window.history.pushState(null, '', '/world');
   window.history.pushState(null, '', '/training');
 });
 
@@ -104,7 +106,7 @@ describe('the welcome tour on a phone', () => {
   it('goes on after a horse is opened from the ringed row and left again', async () => {
     serveStable();
     const tour = openOnTour();
-    await popUpHoldsBack();
+    await ringsWithoutAStep();
     await userEvent.click(await row('Elegant Beauty'));
     await sheetName('Elegant Beauty');
     await userEvent.click(screen.getByRole('button', { name: /Back to horses/ }));
@@ -112,18 +114,25 @@ describe('the welcome tour on a phone', () => {
     await settle();
     expect(tour.skips).toBe(0);
     expect(window.location.search).toBe('');
-    await popUpHoldsBack();
+    await ringsWithoutAStep();
+  });
 
-    // The player's own Back over the pop-up: the tour is skipped, and the page stays.
+  it('leaves the page on one Back while the ring shows, and does not end', async () => {
+    serveStable();
+    const tour = openOnTour();
+    await ringsWithoutAStep();
     await pressBack();
-    await waitFor(() => expect(tour.skips).toBe(1));
-    expect(window.location.pathname + window.location.search).toBe('/training');
+    expect(await screen.findByRole('heading', { name: 'World' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/world');
+    await settle();
+    expect(tour.skips).toBe(0);
+    expect(screen.getByText('Step 8 of 10')).toBeInTheDocument();
   });
 
   it('goes on after a session', async () => {
     const stable = serveStable();
     const tour = openOnTour();
-    await popUpHoldsBack();
+    await ringsWithoutAStep();
     await userEvent.click(await row('Elegant Beauty'));
     await waitFor(async () => expect(await trainIn('Elegant Beauty')).toBeEnabled());
     await userEvent.click(await trainIn('Elegant Beauty'));
@@ -131,20 +140,20 @@ describe('the welcome tour on a phone', () => {
     expect(stable.sent).toHaveLength(1);
     await settle();
     expect(tour.skips).toBe(0);
-    await popUpHoldsBack();
+    await ringsWithoutAStep();
   });
 
   it('rings nothing over an open horse, whose list is out of sight, but still speaks', async () => {
     serveStable();
     const tour = openOnTour();
-    await popUpHoldsBack();
+    await ringsWithoutAStep();
     await userEvent.click(await row('Elegant Beauty'));
     await sheetName('Elegant Beauty');
     await waitFor(() => expect(ringed()).toBeNull());
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByText('Step 8 of 10')).toBeInTheDocument();
 
-    // The player's own Back, with no pop-up over the page, is the page's.
+    // The player's own Back is the page's: to the list.
     await pressBack();
     await waitFor(() => expect(sheets()).toHaveLength(0));
     await settle();
@@ -153,7 +162,7 @@ describe('the welcome tour on a phone', () => {
 
   it('does not find the hidden row on a scroll, so one press leads back to the list', async () => {
     serveStable();
-    // Slower than the tour's one look for its target: the horse is opened with no pop-up yet.
+    // Slower than the tour's one look for its target: the horse is opened with no ring yet.
     server.use(
       http.get(`${base}/api/v1/training-grounds`, async () => {
         await delay(400);
@@ -186,7 +195,7 @@ describe('the tour’s card on this page', () => {
     if (size === 'phone') await row('Elegant Beauty');
     else await waitFor(async () => expect(await trainIn('Elegant Beauty')).toBeEnabled());
     fireEvent(window, new Event('resize'));
-    await popUpHoldsBack();
+    await ringsWithoutAStep();
     standsInThePage();
     await userEvent.click(await row('Bold Heritage'));
     await sheetName('Bold Heritage');
@@ -216,7 +225,7 @@ describe('the tour’s card on this page', () => {
       const lessons = document.querySelector<HTMLElement>('.tg-sheet__lessons')!;
       lessons.style.overflowY = 'auto';
       fireEvent.scroll(lessons);
-      await popUpHoldsBack();
+      await ringsWithoutAStep();
 
       top = 280;
       fireEvent.scroll(lessons);
@@ -239,7 +248,7 @@ describe('the welcome tour on a computer', () => {
     await waitFor(async () => expect(await trainIn('Elegant Beauty')).toBeEnabled());
     // The tour looks once on arrival; a scroll makes it look again.
     fireEvent.scroll(document.querySelector('.tg-sheet__lessons')!);
-    await popUpHoldsBack();
+    await ringsWithoutAStep();
     await userEvent.click(await trainIn('Elegant Beauty'));
     await waitFor(() => expect(trainButtons()).toHaveLength(0));
     await waitFor(() => expect(ringed()).toBeNull(), { timeout: 3000 });
@@ -247,7 +256,7 @@ describe('the welcome tour on a computer', () => {
 
     const horses = within(screen.getByRole('list', { name: 'Horses' }));
     await userEvent.click(await horses.findByRole('button', { name: /Bold Heritage/ }));
-    await popUpHoldsBack();
+    await ringsWithoutAStep();
     expect(tour.skips).toBe(0);
   });
 });
