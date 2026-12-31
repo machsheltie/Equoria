@@ -105,7 +105,7 @@ import { selectShade } from '../services/coatShade.mjs';
 import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Marwari horse.txt');
@@ -364,6 +364,7 @@ describe('Marwari horse coat colors (Equoria-rewjo, Q-DESK-682 B)', () => {
   const nameCounts = new Map();
   const shadeCounts = new Map();
   const flags = new Set();
+  const wrongCreamNames = new Set();
 
   beforeAll(() => {
     ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Marwari horse.txt'));
@@ -405,6 +406,7 @@ describe('Marwari horse coat colors (Equoria-rewjo, Q-DESK-682 B)', () => {
           flags.add(flag);
         }
       }
+      noteWrongCreamName(wrongCreamNames, genotype, phenotype.colorName);
       nameCounts.set(phenotype.colorName, (nameCounts.get(phenotype.colorName) ?? 0) + 1);
       const shadeKey = `${phenotype.colorName}|${phenotype.shade}`;
       shadeCounts.set(shadeKey, (shadeCounts.get(shadeKey) ?? 0) + 1);
@@ -519,6 +521,10 @@ describe('Marwari horse coat colors (Equoria-rewjo, Q-DESK-682 B)', () => {
       true,
     ]);
   };
+
+  it('gives a name of two Creams only to a horse with two Creams, and the right one for its genes', () => {
+    expect([...wrongCreamNames]).toEqual([]);
+  });
 
   it('sells these colors with two Creams', () => {
     expect(namesWithTwoCreams(profile)).toEqual([

@@ -75,7 +75,7 @@ import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype, greyColorNames } from '../services/phenotypeCalculationService.mjs';
 import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
 import { allowedGenotypeSpace } from '../../../__tests__/helpers/allowedGenotypeSpace.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -389,6 +389,7 @@ describe('Timor Pony coat colors (Equoria-053k3)', () => {
   const grayNames = new Set();
   const flags = new Set();
   const seen = new Set();
+  const wrongCreamNames = new Set();
   const locusCounts = locusChecks.map(() => 0);
   let offList = 0;
   let tobianoLocus = 0; // genotypes whose TO_Tobiano pair is not to/to (TO/to or TO/TO)
@@ -404,6 +405,7 @@ describe('Timor Pony coat colors (Equoria-053k3)', () => {
     for (let i = 0; i < wholeRolls; i++) {
       const genotype = generateGenotype(profile, genotypeRng);
       const phenotype = calculateBreedPhenotype(genotype, profile, phenotypeRng);
+      noteWrongCreamName(wrongCreamNames, genotype, phenotype.colorName);
       seen.add(space.signature(genotype));
       locusChecks.forEach(({ test }, index) => {
         if (test(genotype)) {
@@ -449,6 +451,7 @@ describe('Timor Pony coat colors (Equoria-053k3)', () => {
       }
       for (let i = 0; i < spaceDraws; i++) {
         const phenotype = calculateBreedPhenotype(genotype, profile, spaceRng);
+        noteWrongCreamName(wrongCreamNames, genotype, phenotype.colorName);
         if (phenotype.hasTobiano) {
           named.tobiano++;
         }
@@ -548,6 +551,10 @@ describe('Timor Pony coat colors (Equoria-053k3)', () => {
     for (const name of knownNames) {
       expect([name, counts.has(name)]).toEqual([name, true]);
     }
+  });
+
+  it('gives a name of two Creams only to a horse with two Creams, and the right one for its genes', () => {
+    expect([...wrongCreamNames]).toEqual([]);
   });
 
   it('sells these colors with two Creams', () => {

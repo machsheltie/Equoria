@@ -52,7 +52,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fileName = 'Pónei da Terceira.txt';
@@ -127,6 +127,7 @@ describe('Pónei da Terceira coat colors (Equoria-uzsr7)', () => {
   const categories = new Map(); // gray and roan
   let sealBrownRoan = 0;
   const flags = new Set();
+  const wrongCreamNames = new Set();
   let offList = 0;
 
   beforeAll(() => {
@@ -156,6 +157,7 @@ describe('Pónei da Terceira coat colors (Equoria-uzsr7)', () => {
         }
       }
       const name = phenotype.colorName;
+      noteWrongCreamName(wrongCreamNames, genotype, name);
       if (phenotype.isGrey) {
         bump(categories, 'gray');
       } else if (phenotype.isRoan || name.includes('Roan')) {
@@ -217,6 +219,10 @@ describe('Pónei da Terceira coat colors (Equoria-uzsr7)', () => {
   it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
     expect(counts.has('Wild Bay')).toBe(true);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
+  });
+
+  it('gives a name of two Creams only to a horse with two Creams, and the right one for its genes', () => {
+    expect([...wrongCreamNames]).toEqual([]);
   });
 
   it('sells these colors with two Creams', () => {

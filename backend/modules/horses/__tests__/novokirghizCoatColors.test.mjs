@@ -25,7 +25,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { isDoubleCreamName, namesWithTwoCreams, sampledWithin } from './doubleCreamsSold.mjs';
+import { isDoubleCreamName, namesWithTwoCreams, noteWrongCreamName, sampledWithin } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Novokirghiz.txt');
@@ -37,6 +37,7 @@ describe('Novokirghiz rare Buckskin (Equoria-1joja)', () => {
   let creamNames = 0;
   let notCreamCarrier = 0;
   let offList = 0;
+  const wrongCreamNames = new Set();
 
   beforeAll(() => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Novokirghiz.txt'));
@@ -54,9 +55,10 @@ describe('Novokirghiz rare Buckskin (Equoria-1joja)', () => {
       if (/Buckskin/.test(phenotype.colorName)) {
         bump('buckskin');
       }
-      if (/Palomino|Buckskin|Smoky/.test(phenotype.colorName) && !isDoubleCreamName(phenotype.colorName)) {
+      noteWrongCreamName(wrongCreamNames, genotype, phenotype.colorName);
+      if (/Palomino|Buckskin|Smoky|Cremello|Perlino/.test(phenotype.colorName)) {
         creamNames++;
-        if (genotype.Cr_Cream !== 'n/Cr') {
+        if (genotype.Cr_Cream !== (isDoubleCreamName(phenotype.colorName) ? 'Cr/Cr' : 'n/Cr')) {
           notCreamCarrier++;
         }
       }
@@ -79,6 +81,10 @@ describe('Novokirghiz rare Buckskin (Equoria-1joja)', () => {
     expect(Math.abs(share(counts.get('cream:Cr/Cr') ?? 0) - 0.1)).toBeLessThan(sampledWithin(0.1, rolls));
   });
 
+  it('gives a name of two Creams only to a horse with two Creams, and the right one for its genes', () => {
+    expect([...wrongCreamNames]).toEqual([]);
+  });
+
   it('sells these colors with two Creams', () => {
     expect(namesWithTwoCreams(profile)).toEqual([
       'Cremello',
@@ -99,7 +105,7 @@ describe('Novokirghiz rare Buckskin (Equoria-1joja)', () => {
     expect(Math.abs(share(counts.get('buckskin') ?? 0) - 0.168)).toBeLessThan(0.08);
   });
 
-  it('shows a Cream color (palomino, buckskin, smoky) only on a one-copy carrier', () => {
+  it('shows a Cream color (palomino, buckskin, smoky) only on a one-copy carrier, and a name of two Creams only on two copies', () => {
     expect(creamNames).toBeGreaterThan(0);
     expect(notCreamCarrier).toBe(0);
   });

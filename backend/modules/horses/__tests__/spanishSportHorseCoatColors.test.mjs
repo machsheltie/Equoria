@@ -51,7 +51,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Spanish Sport Horse.txt');
@@ -100,9 +100,12 @@ const rollStream = (profile, seed, n) => {
   const rng = seededRng(seed);
   const counts = new Map();
   const flags = new Set();
+  const wrongCreamNames = new Set();
   let tobiano = 0;
   for (let i = 0; i < n; i++) {
-    const phenotype = calculateBreedPhenotype(generateGenotype(profile, rng), profile, rng);
+    const genotype = generateGenotype(profile, rng);
+    const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+    noteWrongCreamName(wrongCreamNames, genotype, phenotype.colorName);
     for (const flag of flagNames) {
       if (phenotype[flag]) {
         flags.add(flag);
@@ -114,7 +117,7 @@ const rollStream = (profile, seed, n) => {
     }
     counts.set(phenotype.colorName, (counts.get(phenotype.colorName) ?? 0) + 1);
   }
-  return { counts, flags, tobiano, n };
+  return { counts, flags, wrongCreamNames, tobiano, n };
 };
 
 const sharePercent = (stream, names) =>
@@ -158,6 +161,11 @@ describe('Spanish Sport Horse coat colors (Equoria-zcpk4)', () => {
       expect([...stream.counts.keys()].filter(name => !known.has(name) && !name.endsWith('Grey'))).toEqual([]);
       expect([...stream.flags]).toEqual([]);
     }
+  });
+
+  it('gives a name of two Creams only to a horse with two Creams, and the right one for its genes', () => {
+    const streams = [families, bayStream, darkStream, creamStream];
+    expect(streams.flatMap(stream => [...stream.wrongCreamNames])).toEqual([]);
   });
 
   it('sells these colors with two Creams', () => {

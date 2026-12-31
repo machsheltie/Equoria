@@ -50,7 +50,7 @@ import { selectShade } from '../services/coatShade.mjs';
 import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { isDoubleCreamName, namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { isDoubleCreamName, namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Mecklenburger.txt');
@@ -194,6 +194,7 @@ describe('Mecklenburger coat colors (Equoria-fa8nm)', () => {
   const shadeCounts = new Map();
   const sealCounts = new Map();
   const sealColorNames = new Set();
+  const wrongCreamNames = new Set();
 
   beforeAll(() => {
     ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Mecklenburger.txt'));
@@ -213,12 +214,12 @@ describe('Mecklenburger coat colors (Equoria-fa8nm)', () => {
       }
       const phenotype = calculateBreedPhenotype(genotype, profile, wholeRng);
       if (
-        /Palomino|Buckskin|Smoky/.test(phenotype.colorName) &&
-        !isDoubleCreamName(phenotype.colorName) &&
-        genotype.Cr_Cream !== 'n/Cr'
+        /Palomino|Buckskin|Smoky|Cremello|Perlino/.test(phenotype.colorName) &&
+        genotype.Cr_Cream !== (isDoubleCreamName(phenotype.colorName) ? 'Cr/Cr' : 'n/Cr')
       ) {
         creamNamedWithoutCream++;
       }
+      noteWrongCreamName(wrongCreamNames, genotype, phenotype.colorName);
       shadeCounts.set(phenotype.colorName, (shadeCounts.get(phenotype.colorName) ?? 0) + 1);
     }
 
@@ -258,6 +259,10 @@ describe('Mecklenburger coat colors (Equoria-fa8nm)', () => {
     expect([...shadeCounts.keys()].filter(name => !knownNames.has(name))).toEqual([]);
   });
 
+  it('gives a name of two Creams only to a horse with two Creams, and the right one for its genes', () => {
+    expect([...wrongCreamNames]).toEqual([]);
+  });
+
   it('sells these colors with two Creams', () => {
     expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
   });
@@ -269,7 +274,7 @@ describe('Mecklenburger coat colors (Equoria-fa8nm)', () => {
     near((doubleCream / wholeRolls) * 100, 0.1, wholeRolls, rareCap);
   });
 
-  it('shows Palomino, Buckskin or Smoky Black only on a one-copy Cream carrier, and can be born Palomino', () => {
+  it('shows Palomino, Buckskin or Smoky Black only on one Cream copy, a name of two Creams only on two, and can be born Palomino', () => {
     expect(creamNamedWithoutCream).toBe(0);
     const palomino = [...shadeCounts].filter(([name]) => /Palomino/.test(name)).reduce((sum, [, n]) => sum + n, 0);
     expect(palomino).toBeGreaterThan(0);

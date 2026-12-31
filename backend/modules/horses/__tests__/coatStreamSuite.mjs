@@ -30,6 +30,7 @@ import { isLethalCombination } from '../services/allelePairRules.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { shadeRollsFor } from './leopardShadeRolls.mjs';
 import { leopardGroup } from './leopardSpellings.mjs';
+import { noteWrongCreamName } from './doubleCreamsSold.mjs';
 
 const breedDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'data', 'breeds');
 const sigmas = 4.2;
@@ -77,6 +78,7 @@ export function runStream(profile, { rolls, seeds, forced = {} }) {
   const names = new Map();
   const genotypes = new Map();
   const flags = new Map();
+  const wrongCreamNames = new Set();
   let offList = 0;
   const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
   for (let i = 0; i < rolls; i++) {
@@ -94,8 +96,9 @@ export function runStream(profile, { rolls, seeds, forced = {} }) {
       }
     }
     bump(names, phenotype.isGrey ? 'GREY' : phenotype.colorName);
+    noteWrongCreamName(wrongCreamNames, genotype, phenotype.colorName);
   }
-  return { rolls, names, genotypes, flags, offList };
+  return { rolls, names, genotypes, flags, offList, wrongCreamNames };
 }
 
 const percentIn = (map, key, rolls) => ((map.get(key) ?? 0) / rolls) * 100;
@@ -294,6 +297,13 @@ export function describeBreedCoats({ breed, bead, discipline, streams, expected 
       // Every coat too rare for a check on the whole breed is checked here.
       expect(expected.wholeRare.filter(name => !listed.has(name))).toEqual([]);
     });
+
+    // In a breed that sells no two Creams the lists above have no such name, so none can pass there.
+    if (expected.genotypes.some(([key]) => key === 'Cr_Cream Cr/Cr')) {
+      it('gives a name of two Creams only to a horse with two Creams, and the right one for its genes', () => {
+        expect([whole, forced, seal].flatMap(stream => [...stream.wrongCreamNames])).toEqual([]);
+      });
+    }
 
     it('rolls each of the six seal browns at one sixth of the seal browns', () => {
       const sixths = sealNames.map(name => [name, 100 / 6]);

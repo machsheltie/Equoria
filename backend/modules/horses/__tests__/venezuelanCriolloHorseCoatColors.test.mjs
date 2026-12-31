@@ -82,7 +82,7 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { generateBooleanModifiers } from '../services/markingBooleanModifiers.mjs';
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Venezuelan Criollo horse.txt');
@@ -282,6 +282,7 @@ describe('Venezuelan Criollo horse coat colors (Equoria-89nld, Equoria-5exib)', 
   let parsedName;
   let offList = 0;
   const flags = new Set();
+  const wrongCreamNames = new Set();
   const colorCounts = new Map();
   const creamPairs = new Map();
   const sealCounts = new Map();
@@ -308,6 +309,7 @@ describe('Venezuelan Criollo horse coat colors (Equoria-89nld, Equoria-5exib)', 
           flags.add(flag);
         }
       }
+      noteWrongCreamName(wrongCreamNames, genotype, phenotype.colorName);
       bump(colorCounts, phenotype.colorName);
     }
     const sealRng = seededRng(sealSeed);
@@ -318,7 +320,9 @@ describe('Venezuelan Criollo horse coat colors (Equoria-89nld, Equoria-5exib)', 
         A_Agouti: 'At/At',
         G_Gray: 'g/g',
       };
-      bump(sealCounts, calculateBreedPhenotype(genotype, profile, sealRng).colorName);
+      const { colorName } = calculateBreedPhenotype(genotype, profile, sealRng);
+      noteWrongCreamName(wrongCreamNames, genotype, colorName);
+      bump(sealCounts, colorName);
     }
     for (const { family, loci, seed } of shadeStreams) {
       const genotype = forced(loci);
@@ -430,6 +434,10 @@ describe('Venezuelan Criollo horse coat colors (Equoria-89nld, Equoria-5exib)', 
     const required = [...Object.keys(nameTargets), ...darkChestnut.names];
     expect(required.filter(name => !colorCounts.has(name))).toEqual([]);
     expect([...flags]).toEqual([]);
+  });
+
+  it('gives a name of two Creams only to a horse with two Creams, and the right one for its genes', () => {
+    expect([...wrongCreamNames]).toEqual([]);
   });
 
   it('sells these colors with two Creams', () => {

@@ -40,7 +40,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams, sampledWithin } from './doubleCreamsSold.mjs';
+import { namesWithTwoCreams, noteWrongCreamName, sampledWithin } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Zweibrücker.txt');
@@ -116,6 +116,7 @@ describe('Zweibrücker coat colors (Equoria-co79r)', () => {
   let breedName;
   const counts = new Map();
   const flags = new Set();
+  const wrongCreamNames = new Set();
   let creamCarriers = 0;
   let creamHomozygous = 0;
   const creamStream = new Map();
@@ -130,6 +131,7 @@ describe('Zweibrücker coat colors (Equoria-co79r)', () => {
       creamCarriers += copies > 0 ? 1 : 0;
       creamHomozygous += copies > 1 ? 1 : 0;
       const phenotype = calculateBreedPhenotype(genotype, profile, phenotypeRng);
+      noteWrongCreamName(wrongCreamNames, genotype, phenotype.colorName);
       for (const flag of [
         'isWhite',
         'hasFrameOvero',
@@ -153,7 +155,9 @@ describe('Zweibrücker coat colors (Equoria-co79r)', () => {
     const forcedRng = seededRng(20261223);
     const forcedPhenotypeRng = seededRng(20261224);
     for (let i = 0; i < creamRolls; i++) {
-      const phenotype = calculateBreedPhenotype(generateGenotype(forced, forcedRng), forced, forcedPhenotypeRng);
+      const genotype = generateGenotype(forced, forcedRng);
+      const phenotype = calculateBreedPhenotype(genotype, forced, forcedPhenotypeRng);
+      noteWrongCreamName(wrongCreamNames, genotype, phenotype.colorName);
       const key = phenotype.colorName.endsWith('Grey') ? 'gray' : phenotype.colorName;
       creamStream.set(key, (creamStream.get(key) ?? 0) + 1);
     }
@@ -182,6 +186,10 @@ describe('Zweibrücker coat colors (Equoria-co79r)', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.3, 'E/e': 0.45, 'E/E': 0.25 });
     expect(profile.markingBias.face).toEqual({ none: 0.35, star: 0.24, strip: 0.16, blaze: 0.13, snip: 0.12 });
     expect(profile.markingBias.legsGeneralProbability).toBe(0.35);
+  });
+
+  it('gives a name of two Creams only to a horse with two Creams, and the right one for its genes', () => {
+    expect([...wrongCreamNames]).toEqual([]);
   });
 
   it('sells these colors with two Creams', () => {

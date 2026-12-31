@@ -54,7 +54,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'New Forest pony.txt');
@@ -101,6 +101,7 @@ describe('New Forest pony coat colors (Equoria-1oclg)', () => {
   const counts = new Map(); // plain base coats by colour name
   const categories = new Map(); // gray and roan
   const flags = new Set();
+  const wrongCreamNames = new Set();
   let offList = 0;
 
   beforeAll(() => {
@@ -129,6 +130,7 @@ describe('New Forest pony coat colors (Equoria-1oclg)', () => {
         }
       }
       const name = phenotype.colorName;
+      noteWrongCreamName(wrongCreamNames, genotype, name);
       if (phenotype.isGrey) {
         bump(categories, 'gray');
       } else if (phenotype.isRoan || name.includes('Roan')) {
@@ -221,6 +223,10 @@ describe('New Forest pony coat colors (Equoria-1oclg)', () => {
     expect(0.035).toBeLessThan(shift(palominoNames));
     expect(0.1).toBeLessThan(shift(bayNames));
     expect(0.2).toBeLessThan(shift(chestnutNames));
+  });
+
+  it('gives a name of two Creams only to a horse with two Creams, and the right one for its genes', () => {
+    expect([...wrongCreamNames]).toEqual([]);
   });
 
   it('sells these colors with two Creams', () => {

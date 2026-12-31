@@ -35,6 +35,61 @@ export function namesWithTwoCreams(profile) {
 /** True for a name of two Creams on any base: the five plain ones, and the same with Dun, Roan or Silver. */
 export const isDoubleCreamName = name => /Cremello|Perlino|Smoky Cream/.test(name);
 
+const has = (pair, allele) => (pair ?? '').split('/').includes(allele);
+
+/** Gray, leopard, brindle, champagne and every dominant white but W20 name the horse themselves. */
+const isNamedByAnotherGene = genotype =>
+  has(genotype.G_Gray, 'G') ||
+  has(genotype.LP_LeopardComplex, 'LP') ||
+  has(genotype.Ch_Champagne, 'Ch') ||
+  (genotype.BR1_Brindle1 ?? 'n/n') !== 'n/n' ||
+  (genotype.W_DominantWhite ?? 'w/w')
+    .split('/')
+    .some(allele => !['w', 'n', 'W20'].includes(allele));
+
+/** The one double cream name these genes may have, typed here and not taken from the namer; null when they may have none. */
+export function doubleCreamNameFor(genotype) {
+  if (genotype.Cr_Cream !== 'Cr/Cr' || isNamedByAnotherGene(genotype)) {
+    return null;
+  }
+  const dun = has(genotype.D_Dun, 'D');
+  const roan = has(genotype.Rn_Roan, 'Rn');
+  const silver = has(genotype.Z_Silver, 'Z');
+  const pearl = has(genotype.Prl_Pearl, 'prl');
+  const wild = has(genotype.A_Agouti, 'A+');
+  if (genotype.E_Extension === 'e/e') {
+    return pearl ? 'Cremello Pearl' : dun ? 'Cremello Dun' : 'Cremello';
+  }
+  if (!wild && !has(genotype.A_Agouti, 'A') && has(genotype.A_Agouti, 'At')) {
+    return pearl ? 'Seal Perlino Pearl' : 'Seal Perlino';
+  }
+  if (wild && !dun && !roan && !silver) {
+    return pearl ? 'Wild Perlino Pearl' : 'Wild Perlino';
+  }
+  const noun = genotype.A_Agouti === 'a/a' ? 'Smoky Cream' : 'Perlino';
+  if (pearl) {
+    return `${noun} Pearl`;
+  }
+  if (silver) {
+    return `Silver ${noun}`;
+  }
+  if (dun) {
+    return `${noun} Dun`;
+  }
+  return roan && noun === 'Perlino' ? 'Perlino Roan' : noun;
+}
+
+/**
+ * Adds the horse to `wrong` (a Set) when its name and its Creams disagree: a name of two Creams without two Creams, two
+ * Creams without one, or the name of another base. The rare names have no share check, so each horse is checked.
+ */
+export function noteWrongCreamName(wrong, genotype, name) {
+  if ((isDoubleCreamName(name) ? name : null) !== doubleCreamNameFor(genotype)) {
+    const { E_Extension, A_Agouti, Cr_Cream, D_Dun, G_Gray } = genotype;
+    wrong.add(`${[E_Extension, A_Agouti, Cr_Cream, D_Dun, G_Gray].join(' ')}: ${name}`);
+  }
+}
+
 /** How far a share in percent may be off in a stream of this many rolls: 4.2 sampling deviations. */
 export const sampledWithin = (percent, rolls) =>
   4.2 * Math.sqrt((percent * (100 - percent)) / rolls);

@@ -70,7 +70,7 @@ import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { isDoubleCreamName, namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Yushu Horse.txt');
@@ -412,6 +412,7 @@ describe('Yushu Horse coat colors (Equoria-phbfq, Tobiano removed by Equoria-0l4
   const wholeCounts = new Map();
   const sealCounts = new Map();
   const creamCounts = new Map();
+  const wrongCreamNames = new Set();
 
   beforeAll(() => {
     ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Yushu Horse.txt'));
@@ -434,6 +435,7 @@ describe('Yushu Horse coat colors (Equoria-phbfq, Tobiano removed by Equoria-0l4
           flagCounts[flag]++;
         }
       }
+      noteWrongCreamName(wrongCreamNames, genotype, phenotype.colorName);
       wholeCounts.set(phenotype.colorName, (wholeCounts.get(phenotype.colorName) ?? 0) + 1);
     }
     const forcedStream = (mutate, seed, rolls, counts, flagKey) => {
@@ -443,6 +445,7 @@ describe('Yushu Horse coat colors (Equoria-phbfq, Tobiano removed by Equoria-0l4
       for (let i = 0; i < rolls; i++) {
         const genotype = generateGenotype(forced, forcedRng);
         const phenotype = calculateBreedPhenotype(genotype, forced, forcedRng);
+        noteWrongCreamName(wrongCreamNames, genotype, phenotype.colorName);
         counts.set(phenotype.colorName, (counts.get(phenotype.colorName) ?? 0) + 1);
         if (flagNames.some(flag => phenotype[flag])) {
           streamFlags[flagKey]++;
@@ -565,6 +568,14 @@ describe('Yushu Horse coat colors (Equoria-phbfq, Tobiano removed by Equoria-0l4
     expect(
       [...wholeCounts.keys(), ...sealCounts.keys(), ...creamCounts.keys()].filter(name => /Roan|Champagne/.test(name)),
     ).toEqual([]);
+  });
+
+  it('gives no name of two Creams on the stream forced to one Cream', () => {
+    expect([...creamCounts.keys()].filter(name => twoCreamNames.includes(name) || isDoubleCreamName(name))).toEqual([]);
+  });
+
+  it('gives a name of two Creams only to a horse with two Creams, and the right one for its genes', () => {
+    expect([...wrongCreamNames]).toEqual([]);
   });
 
   it('sells these colors with two Creams', () => {

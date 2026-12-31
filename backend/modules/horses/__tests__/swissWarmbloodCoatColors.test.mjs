@@ -72,7 +72,7 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Swiss Warmblood.txt');
@@ -263,6 +263,7 @@ describe('Swiss Warmblood coat colors (Equoria-wupyn)', () => {
   let tobianoMismatch = 0;
   let otherWhite = 0;
   const tobianoCoats = new Set();
+  const wrongCreamNames = new Set();
   const forced = new Map();
 
   const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
@@ -282,6 +283,7 @@ describe('Swiss Warmblood coat colors (Equoria-wupyn)', () => {
       bump(genotypeCounts, genotype.Cr_Cream);
       const phenotype = calculateBreedPhenotype(genotype, profile, rng);
       bump(colorCounts, phenotype.colorName);
+      noteWrongCreamName(wrongCreamNames, genotype, phenotype.colorName);
       if (phenotype.hasTobiano) {
         tobianoHorses++;
         tobianoCoats.add(phenotype.colorName);
@@ -392,6 +394,10 @@ describe('Swiss Warmblood coat colors (Equoria-wupyn)', () => {
     // Two Creams on a wild bay: too rare to ask the stream for it, so it may appear there.
     const rolled = [...colorCounts.keys()].filter(name => name !== 'Wild Perlino');
     expect(rolled.sort()).toEqual(Object.keys(nameTargets).sort());
+  });
+
+  it('gives a name of two Creams only to a horse with two Creams, and the right one for its genes', () => {
+    expect([...wrongCreamNames]).toEqual([]);
   });
 
   it('sells these colors with two Creams', () => {

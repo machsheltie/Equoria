@@ -57,7 +57,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams, sampledWithin } from './doubleCreamsSold.mjs';
+import { namesWithTwoCreams, noteWrongCreamName, sampledWithin } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Mezen horse.txt');
@@ -188,6 +188,7 @@ describe('Mezen horse coat colors (Equoria-er1mq)', () => {
   let profile;
   const counts = new Map();
   const flags = new Set();
+  const wrongCreamNames = new Set();
   const categories = { gray: 0, roan: 0 };
   const families = Object.fromEntries(Object.keys(inFamily).map(family => [family, { counts: new Map(), horses: 0 }]));
 
@@ -196,7 +197,9 @@ describe('Mezen horse coat colors (Equoria-er1mq)', () => {
     const rng = seededRng(20261214520);
     const shadeRng = seededRng(20261214521);
     for (let i = 0; i < rolls; i++) {
-      const phenotype = calculateBreedPhenotype(generateGenotype(profile, rng), profile, shadeRng);
+      const genotype = generateGenotype(profile, rng);
+      const phenotype = calculateBreedPhenotype(genotype, profile, shadeRng);
+      noteWrongCreamName(wrongCreamNames, genotype, phenotype.colorName);
       for (const flag of ['isAppaloosa', 'isWhite', 'hasSplash', 'isBrindle', 'hasTobiano', 'hasSabino']) {
         if (phenotype[flag]) {
           flags.add(flag);
@@ -223,6 +226,7 @@ describe('Mezen horse coat colors (Equoria-er1mq)', () => {
       for (const [family, belongs] of Object.entries(inFamily)) {
         if (belongs(genotype)) {
           const name = calculateBreedPhenotype(genotype, profile, familyShadeRng[family]).colorName;
+          noteWrongCreamName(wrongCreamNames, genotype, name);
           families[family].horses++;
           families[family].counts.set(name, (families[family].counts.get(name) ?? 0) + 1);
         }
@@ -273,6 +277,10 @@ describe('Mezen horse coat colors (Equoria-er1mq)', () => {
   it('rolls two Creams on 1 in 1,000 horses', () => {
     // 0.1 x 0.96 not gray x 0.9792 not roan.
     near(twoCreamNames, 0.094, sampledWithin(0.094, rolls));
+  });
+
+  it('gives a name of two Creams only to a horse with two Creams, and the right one for its genes', () => {
+    expect([...wrongCreamNames]).toEqual([]);
   });
 
   it('sells these colors with two Creams', () => {

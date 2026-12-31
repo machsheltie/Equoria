@@ -83,7 +83,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'North Swedish Horse.txt');
@@ -274,6 +274,8 @@ const creamed = genotype => genotype.Cr_Cream !== 'n/n';
 const oneCream = genotype => genotype.Cr_Cream === 'n/Cr';
 const chestnutBase = genotype => genotype.E_Extension === 'e/e';
 const blackAgouti = genotype => genotype.A_Agouti === 'a/a';
+const isSealWithTwoCreams = genotype =>
+  genotype.Cr_Cream === 'Cr/Cr' && !chestnutBase(genotype) && ['At/At', 'At/a'].includes(genotype.A_Agouti);
 // The non-dun, non-Grey horses that make up each family; the dun horses of any base are the dun coats.
 const inFamily = {
   Bay: genotype => !chestnutBase(genotype) && !blackAgouti(genotype) && !creamed(genotype),
@@ -302,6 +304,7 @@ function runStreams(profile, seed) {
   const data = {
     flags: new Set(),
     allNames: new Set(),
+    wrongCreamNames: new Set(),
     categoryMismatches: 0,
     families: Object.fromEntries(Object.keys(inFamily).map(family => [family, { counts: new Map(), horses: 0 }])),
     dun: new Map(),
@@ -314,7 +317,8 @@ function runStreams(profile, seed) {
     greyNames: [],
     enumerated: new Set(),
   };
-  const note = phenotype => {
+  const note = (phenotype, genotype) => {
+    noteWrongCreamName(data.wrongCreamNames, genotype, phenotype.colorName);
     for (const flag of flagNames) {
       if (phenotype[flag]) {
         data.flags.add(flag);
@@ -336,7 +340,7 @@ function runStreams(profile, seed) {
     if (isGreyGenotype(genotype)) {
       data.greyHorses++;
       const phenotype = calculateBreedPhenotype(genotype, profile, greyRng);
-      note(phenotype);
+      note(phenotype, genotype);
       if (!phenotype.isGrey || !greyNames.includes(phenotype.colorName)) {
         data.categoryMismatches++;
       }
@@ -345,10 +349,13 @@ function runStreams(profile, seed) {
     if (isDun(genotype)) {
       data.dunHorses++;
       const phenotype = calculateBreedPhenotype(genotype, profile, dunRng);
-      note(phenotype);
+      note(phenotype, genotype);
       tally(data.dun, phenotype.colorName);
-      // A seal brown horse with two Creams is Seal Perlino, dun or not.
-      if (!dunNames.includes(phenotype.colorName) && phenotype.colorName !== 'Seal Perlino') {
+      // A seal brown horse with two Creams is Seal Perlino, dun or not; no other dun horse may have a name without Dun.
+      const isDunName = isSealWithTwoCreams(genotype)
+        ? phenotype.colorName === 'Seal Perlino'
+        : dunNames.includes(phenotype.colorName);
+      if (!isDunName) {
         data.categoryMismatches++;
       }
       continue;
@@ -356,7 +363,7 @@ function runStreams(profile, seed) {
     for (const [family, belongs] of Object.entries(inFamily)) {
       if (belongs(genotype)) {
         const phenotype = calculateBreedPhenotype(genotype, profile, familyShadeRng[family]);
-        note(phenotype);
+        note(phenotype, genotype);
         data.families[family].horses++;
         tally(data.families[family].counts, phenotype.colorName);
         if (dunNames.includes(phenotype.colorName) || greyNames.includes(phenotype.colorName)) {
@@ -374,8 +381,9 @@ function runStreams(profile, seed) {
   });
   const sealRng = seededRng(seed.seal);
   for (let i = 0; i < sealRolls; i++) {
-    const phenotype = calculateBreedPhenotype(generateGenotype(sealProfile, sealRng), sealProfile, sealRng);
-    note(phenotype);
+    const genotype = generateGenotype(sealProfile, sealRng);
+    const phenotype = calculateBreedPhenotype(genotype, sealProfile, sealRng);
+    note(phenotype, genotype);
     tally(data.seal, phenotype.colorName);
   }
   // Forced palomino (e/e, n/Cr, no dun, no Grey).
@@ -387,12 +395,9 @@ function runStreams(profile, seed) {
   });
   const palominoRng = seededRng(seed.palomino);
   for (let i = 0; i < palominoRolls; i++) {
-    const phenotype = calculateBreedPhenotype(
-      generateGenotype(palominoProfile, palominoRng),
-      palominoProfile,
-      palominoRng,
-    );
-    note(phenotype);
+    const genotype = generateGenotype(palominoProfile, palominoRng);
+    const phenotype = calculateBreedPhenotype(genotype, palominoProfile, palominoRng);
+    note(phenotype, genotype);
     tally(data.palomino, phenotype.colorName);
   }
   // Forced buckskin (E-positive, not a/a, n/Cr, no dun, no Grey); seal brown stays at its seed weights inside it.
@@ -413,12 +418,9 @@ function runStreams(profile, seed) {
   );
   const buckskinRng = seededRng(seed.buckskin);
   for (let i = 0; i < buckskinRolls; i++) {
-    const phenotype = calculateBreedPhenotype(
-      generateGenotype(buckskinProfile, buckskinRng),
-      buckskinProfile,
-      buckskinRng,
-    );
-    note(phenotype);
+    const genotype = generateGenotype(buckskinProfile, buckskinRng);
+    const phenotype = calculateBreedPhenotype(genotype, buckskinProfile, buckskinRng);
+    note(phenotype, genotype);
     tally(data.buckskin, phenotype.colorName);
   }
   // Every Grey genotype shows a Grey coat on every base (forced Grey, all else at seed weights).
@@ -445,7 +447,10 @@ function runStreams(profile, seed) {
               G_Gray: [g],
             });
             for (let i = 0; i < enumerationRolls; i++) {
-              data.enumerated.add(calculateBreedPhenotype(generateGenotype(fixed, enumRng), fixed, enumRng).colorName);
+              const genotype = generateGenotype(fixed, enumRng);
+              const { colorName } = calculateBreedPhenotype(genotype, fixed, enumRng);
+              noteWrongCreamName(data.wrongCreamNames, genotype, colorName);
+              data.enumerated.add(colorName);
             }
           }
         }
@@ -646,6 +651,10 @@ describe('North Swedish Horse coat colors (Equoria-hxur5, Equoria-eku31)', () =>
     expect(data.categoryMismatches).toBe(0);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
     expect(data.allNames.has('Wild Bay')).toBe(true);
+  });
+
+  it('gives a name of two Creams only to a horse with two Creams, and the right one for its genes', () => {
+    expect([...data.wrongCreamNames]).toEqual([]);
   });
 
   it('sells these colors with two Creams', () => {

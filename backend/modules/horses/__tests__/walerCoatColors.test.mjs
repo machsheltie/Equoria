@@ -114,6 +114,7 @@ import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { noteWrongCreamName } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Waler.txt');
@@ -348,6 +349,7 @@ describe('Waler coat colors (Equoria-8fwqq)', () => {
   const sealCounts = new Map();
   const shadeResults = new Map();
   const tobianoCoats = new Set();
+  const wrongCreamNames = new Set();
   let tobianoHorses = 0;
   let tobianoMismatch = 0;
   let otherWhite = 0;
@@ -368,6 +370,7 @@ describe('Waler coat colors (Equoria-8fwqq)', () => {
         bump(genotypeCounts, `${locus} ${genotype[locus]}`);
       }
       const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+      noteWrongCreamName(wrongCreamNames, genotype, phenotype.colorName);
       bump(colorCounts, phenotype.colorName);
       if (phenotype.hasTobiano) {
         tobianoHorses++;
@@ -388,7 +391,9 @@ describe('Waler coat colors (Equoria-8fwqq)', () => {
         A_Agouti: 'At/At',
         G_Gray: 'g/g',
       };
-      bump(sealCounts, calculateBreedPhenotype(genotype, profile, sealRng).colorName);
+      const { colorName } = calculateBreedPhenotype(genotype, profile, sealRng);
+      noteWrongCreamName(wrongCreamNames, genotype, colorName);
+      bump(sealCounts, colorName);
     }
     // Shade streams: the engine's own selectShade on the family's weights, plus a lockstep proof against the real namer.
     for (const { family, seed, loci, names } of shadeStreams) {
@@ -426,6 +431,10 @@ describe('Waler coat colors (Equoria-8fwqq)', () => {
   it('reads its own seed file: the parsed breed name is exactly Waler, and only listed genotypes roll', () => {
     expect(breedName).toBe('Waler');
     expect(offList).toBe(0);
+  });
+
+  it('gives a name of two Creams only to a horse with two Creams, and the right one for its genes', () => {
+    expect([...wrongCreamNames]).toEqual([]);
   });
 
   it('has the corrected founder weights, two Creams on 1 in 1,000', () => {

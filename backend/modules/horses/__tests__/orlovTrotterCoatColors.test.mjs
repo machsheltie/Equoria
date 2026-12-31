@@ -55,7 +55,7 @@ import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs'
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Orlov Trotter.txt');
@@ -218,6 +218,7 @@ describe('Orlov Trotter coat colors (Equoria-eiarx)', () => {
   const shadeCounts = new Map();
   const sealCounts = new Map();
   const sealColorNames = new Set();
+  const wrongCreamNames = new Set();
 
   beforeAll(() => {
     ({ name: breedName, profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Orlov Trotter.txt'));
@@ -236,6 +237,7 @@ describe('Orlov Trotter coat colors (Equoria-eiarx)', () => {
         doubleCreamFounders++;
       }
       const phenotype = calculateBreedPhenotype(genotype, profile, wholeRng);
+      noteWrongCreamName(wrongCreamNames, genotype, phenotype.colorName);
       shadeCounts.set(phenotype.colorName, (shadeCounts.get(phenotype.colorName) ?? 0) + 1);
     }
 
@@ -283,6 +285,10 @@ describe('Orlov Trotter coat colors (Equoria-eiarx)', () => {
     expect(breedName).toBe('Orlov Trotter');
     expect(offList).toBe(0);
     expect([...shadeCounts.keys()].filter(name => !knownNames.has(name))).toEqual([]);
+  });
+
+  it('gives a name of two Creams only to a horse with two Creams, and the right one for its genes', () => {
+    expect([...wrongCreamNames]).toEqual([]);
   });
 
   it('sells these colors with two Creams', () => {

@@ -93,7 +93,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Swedish Warmblood.txt');
@@ -310,7 +310,9 @@ function check(label, measuredCount, n, expectedShare, scale, cap) {
 function runStreams(source, seed) {
   const flags = new Set();
   const allNames = new Set();
-  const note = phenotype => {
+  const wrongCreamNames = new Set();
+  const note = (phenotype, genotype) => {
+    noteWrongCreamName(wrongCreamNames, genotype, phenotype.colorName);
     for (const flag of flagNames) {
       if (phenotype[flag]) {
         flags.add(flag);
@@ -337,7 +339,7 @@ function runStreams(source, seed) {
       homozygous++;
     }
     const phenotype = calculateBreedPhenotype(genotype, source, shadeRng);
-    note(phenotype);
+    note(phenotype, genotype);
     tally(names, phenotype.colorName);
     if (genotype.G_Gray.includes('G')) {
       greys++;
@@ -404,8 +406,9 @@ function runStreams(source, seed) {
   const sealRng = seededRng(seed.seal);
   const seal = new Map();
   for (let i = 0; i < sealRolls; i++) {
-    const phenotype = calculateBreedPhenotype(generateGenotype(sealProfile, sealRng), sealProfile, sealRng);
-    note(phenotype);
+    const genotype = generateGenotype(sealProfile, sealRng);
+    const phenotype = calculateBreedPhenotype(genotype, sealProfile, sealRng);
+    note(phenotype, genotype);
     tally(seal, phenotype.colorName);
   }
   const sealScale = (familyPercent.SealBrown + familyPercent.SealBuckskin + familyPercent.SealPerlino) / 100;
@@ -444,12 +447,9 @@ function runStreams(source, seed) {
   const buckskinRng = seededRng(seed.buckskin);
   const buckskin = new Map();
   for (let i = 0; i < buckskinRolls; i++) {
-    const phenotype = calculateBreedPhenotype(
-      generateGenotype(buckskinProfile, buckskinRng),
-      buckskinProfile,
-      buckskinRng,
-    );
-    note(phenotype);
+    const genotype = generateGenotype(buckskinProfile, buckskinRng);
+    const phenotype = calculateBreedPhenotype(genotype, buckskinProfile, buckskinRng);
+    note(phenotype, genotype);
     tally(buckskin, phenotype.colorName);
   }
   const buckskinScale = (familyPercent.Buckskin + familyPercent.SealBuckskin) / 100;
@@ -498,12 +498,9 @@ function runStreams(source, seed) {
   const palominoRng = seededRng(seed.palomino);
   const palomino = new Map();
   for (let i = 0; i < palominoRolls; i++) {
-    const phenotype = calculateBreedPhenotype(
-      generateGenotype(palominoProfile, palominoRng),
-      palominoProfile,
-      palominoRng,
-    );
-    note(phenotype);
+    const genotype = generateGenotype(palominoProfile, palominoRng);
+    const phenotype = calculateBreedPhenotype(genotype, palominoProfile, palominoRng);
+    note(phenotype, genotype);
     tally(palomino, phenotype.colorName);
   }
   for (const [name, share] of Object.entries(palominoShadeShare)) {
@@ -530,8 +527,9 @@ function runStreams(source, seed) {
   const smokyRng = seededRng(seed.smoky);
   const smoky = new Map();
   for (let i = 0; i < smokyRolls; i++) {
-    const phenotype = calculateBreedPhenotype(generateGenotype(smokyProfile, smokyRng), smokyProfile, smokyRng);
-    note(phenotype);
+    const genotype = generateGenotype(smokyProfile, smokyRng);
+    const phenotype = calculateBreedPhenotype(genotype, smokyProfile, smokyRng);
+    note(phenotype, genotype);
     tally(smoky, phenotype.colorName);
   }
 
@@ -540,8 +538,9 @@ function runStreams(source, seed) {
   const silverRng = seededRng(seed.silver);
   const silver = new Map();
   for (let i = 0; i < silverRolls; i++) {
-    const phenotype = calculateBreedPhenotype(generateGenotype(silverProfile, silverRng), silverProfile, silverRng);
-    note(phenotype);
+    const genotype = generateGenotype(silverProfile, silverRng);
+    const phenotype = calculateBreedPhenotype(genotype, silverProfile, silverRng);
+    note(phenotype, genotype);
     tally(silver, phenotype.colorName);
   }
   const silverScale = (carrierPercent / 100) * 0.88;
@@ -586,7 +585,7 @@ function runStreams(source, seed) {
     let wrongName = 0;
     for (let i = 0; i < colorRolls; i++) {
       const phenotype = calculateBreedPhenotype(genotype, source, rng);
-      note(phenotype);
+      note(phenotype, genotype);
       if (phenotype.colorName !== colorName) {
         wrongName++;
       }
@@ -605,6 +604,7 @@ function runStreams(source, seed) {
     checks,
     flags,
     allNames,
+    wrongCreamNames,
     carriers,
     homozygous,
     greys,
@@ -675,6 +675,10 @@ describe('Swedish Warmblood Silver and the unchanged colors (Equoria-me7mk)', ()
   it('rolls the Grey names and rolls no spotting, dun, roan or white', () => {
     expect(run.greyMismatch).toBe(0);
     expect([...run.flags]).toEqual([]);
+  });
+
+  it('gives a name of two Creams only to a horse with two Creams, and the right one for its genes', () => {
+    expect([...run.wrongCreamNames]).toEqual([]);
   });
 
   it('sells these colors with two Creams', () => {
