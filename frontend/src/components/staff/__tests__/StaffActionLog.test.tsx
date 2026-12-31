@@ -268,6 +268,50 @@ describe('StaffActionLog: the steward filter lists everyone in the ledger (STAFF
     await waitFor(() => expect(capabilities).toContain('premium.tokens'));
   });
 
+  it('tells of Premium given, lengthened, changed and ended, and filters by them (Equoria-hoawb.3)', async () => {
+    const capabilities: (string | null)[] = [];
+    const premium = (id: number, before: object | null, after: object) => ({
+      ...entry(id, 'admin-1', 'owner', 'moon-1'),
+      capability: 'premium.membership',
+      targetType: 'player',
+      reason: null,
+      before,
+      after: { username: 'Moonrise', ...after },
+    });
+    server.use(
+      http.get(`${STAFF}/log`, ({ request }) => {
+        capabilities.push(new URL(request.url).searchParams.get('capability'));
+        return HttpResponse.json({
+          entries: [
+            premium(44, { level: 3 }, { action: 'ended', level: 3 }),
+            premium(43, { level: 1 }, { action: 'changedLevel', level: 3 }),
+            premium(42, { level: 1 }, { action: 'added', level: 1, months: 3 }),
+            premium(41, null, { action: 'gave', level: 2, months: 1 }),
+          ],
+          nextCursor: null,
+        });
+      }),
+      http.get(`${STAFF}/log/actors`, () => HttpResponse.json({ actors: [] })),
+      http.get(`${STAFF}/roles`, () =>
+        HttpResponse.json({ staff: [{ id: 'admin-1', username: 'Hazel', role: 'owner' }] })
+      )
+    );
+
+    const user = userEvent.setup();
+    renderAdminLedger();
+
+    for (const line of [
+      "You ended Moonrise's Premium.",
+      "You changed Moonrise's Premium from Lantern to Starlight.",
+      "You added 3 months to Moonrise's Premium.",
+      'You gave Moonrise 1 month of Moonlight Premium.',
+    ]) {
+      expect(await screen.findByText(line)).toBeInTheDocument();
+    }
+    await user.selectOptions(screen.getByLabelText('Action'), 'giving, changing or ending Premium');
+    await waitFor(() => expect(capabilities).toContain('premium.membership'));
+  });
+
   it('formats thread.pin entries and filters by Pinning threads (Equoria-g222x)', async () => {
     const capabilities: (string | null)[] = [];
     server.use(
