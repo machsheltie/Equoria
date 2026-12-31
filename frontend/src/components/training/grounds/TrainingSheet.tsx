@@ -50,8 +50,8 @@ import { ReadAgain } from './ReadAgain';
 import { ShowLesson } from './ShowLesson';
 import type { TrainPress } from './TrainButton';
 import { useFocusAfterTryAgain } from './useFocusAfterTryAgain';
-import { useReadWhenReady } from './useReadWhenReady';
-import { ageWords, readyWords } from './words';
+import { useDaysLeft, useReadWhenReady } from './useReadWhenReady';
+import { ageWords, readyInWords, readyWords } from './words';
 import './trainingGrounds.css';
 
 export interface TrainedLine {
@@ -117,13 +117,19 @@ function SheetOfHorse({
   const [refusal, setRefusal] = useState<string | null>(null);
   // A session sent from this sheet: no second one is offered, even if the re-read fails.
   const [trainedAt, setTrainedAt] = useState<number | null>(null);
-  const justTrained = trainedAt !== null;
 
   const nameRef = useRef<HTMLHeadingElement>(null);
   const focusGiven = useRef(false);
   /** Where keyboard focus was when the player picked. */
   const pickedFrom = useRef<Element | null>(null);
   const data = query.data;
+  // Over once a read made since says the horse is ready: the player can come back to the window
+  // after the week, and be read again, before the timer below has fired.
+  const isReadyAgain =
+    trainedAt !== null && data?.group === 'ready' && query.dataUpdatedAt > trainedAt;
+  if (isReadyAgain) setTrainedAt(null);
+  const justTrained = trainedAt !== null && !isReadyAgain;
+  useDaysLeft(justTrained ? (data?.nextEligibleAt ?? null) : null);
   // A week after a session sent from this sheet, it offers one again.
   useReadWhenReady([data?.nextEligibleAt ?? null], () => setTrainedAt(null));
   const readGroup = query.isFetchedAfterMount && !query.isError ? data?.group : undefined;
@@ -236,7 +242,7 @@ function SheetOfHorse({
   ].join(' · ');
 
   const status = () => {
-    if (justTrained) return <span>Ready in 7 days</span>;
+    if (justTrained) return <span>{readyInWords(data.nextEligibleAt)}</span>;
     if (group === 'ready') {
       return <span>{short ? 'Insufficient funds' : 'One session every 7 days'}</span>;
     }
@@ -281,8 +287,8 @@ function SheetOfHorse({
   return (
     <article className="tg-sheet" aria-label="Selected horse">
       {onBack && <BackButton onBack={onBack} />}
-      {onToList && <BackButton onBack={onToList} forKeys />}
       <header className="tg-sheet__identity">
+        {onToList && <BackButton onBack={onToList} forKeys />}
         <HorseArch horse={horse} className="tg-sheet__arch" />
         <div className="tg-sheet__who">
           <h2 ref={nameRef} tabIndex={-1} className="tg-sheet__name">
