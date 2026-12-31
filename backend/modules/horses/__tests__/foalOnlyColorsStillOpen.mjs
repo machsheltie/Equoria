@@ -99,11 +99,7 @@ export const foalOnlyColorsStillOpen = [
       'Red Chestnut',
       'Standard Chestnut',
     ],
-    breeds: ['Bardigiano', 'Nivernais', 'Nonius', 'Sanfratellano', 'Vlaamperd'],
-  },
-  {
-    foalOnly: ['two splash genes'],
-    breeds: ['Aegidienberger', 'Falabella', 'Icelandic horse', 'Trakehner'],
+    breeds: ['Bardigiano', 'Nivernais', 'Sanfratellano', 'Vlaamperd'],
   },
   {
     foalOnly: [
@@ -142,7 +138,7 @@ export const foalOnlyColorsStillOpen = [
       'Standard Seal Brown',
       'Wild Bay',
     ],
-    breeds: ['Camargue horse', 'Camarillo White Horse', 'Heck horse', 'Konik'],
+    breeds: ['Camargue horse', 'Heck horse', 'Konik'],
   },
   {
     foalOnly: ['two leopard copies'],
@@ -162,7 +158,7 @@ export const foalOnlyColorsStillOpen = [
   },
   {
     foalOnly: ['Fading Black', 'Nonfading Black'],
-    breeds: ['Angevin horse', 'Burguete horse', 'Yorkshire Coach Horse'],
+    breeds: ['Burguete horse', 'Yorkshire Coach Horse'],
   },
   {
     foalOnly: [
@@ -482,20 +478,6 @@ export const foalOnlyColorsStillOpen = [
   },
   {
     foalOnly: [
-      'Dark Chestnut',
-      'Golden Chestnut',
-      'Light Chestnut',
-      'Liver Chestnut',
-      'Red Chestnut',
-      'Red Dun',
-      'Red Dun Roan',
-      'Red Roan',
-      'Standard Chestnut',
-    ],
-    breeds: ['Orlov-Rostopchin'],
-  },
-  {
-    foalOnly: [
       'Cremello',
       'Cremello Dun',
       'Perlino',
@@ -602,10 +584,6 @@ export const foalOnlyColorsStillOpen = [
       'Wild Perlino',
     ],
     breeds: ['Racking'],
-  },
-  {
-    foalOnly: ['Fading Black', 'Grulla', 'Nonfading Black'],
-    breeds: ['Skyros Pony'],
   },
   {
     foalOnly: [

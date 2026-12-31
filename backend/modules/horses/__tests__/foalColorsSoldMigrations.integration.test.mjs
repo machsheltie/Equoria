@@ -98,10 +98,75 @@ doubleCreamsPartTwo.Waler.Cr_Cream.before = {
   weights: { 'n/n': 0.98, 'n/Cr': 0.02, 'Cr/Cr': 0 },
 };
 
+/** One gene of one breed: the allowed pairs and the weights before, and now. */
+const gene = (allowedBefore, weightsBefore, allowedNow, weightsNow) => ({
+  before: { allowed: allowedBefore, weights: weightsBefore },
+  after: { allowed: allowedNow, weights: weightsNow },
+});
+const splash = (allowedBefore, none, oneBefore, oneNow) => ({
+  SW_SplashWhite: gene(allowedBefore, { 'n/n': none, 'SW1/n': oneBefore }, splashPairs, {
+    'n/n': none,
+    'SW1/n': oneNow,
+    'SW1/SW1': 0.001,
+  }),
+});
+const angevinAgouti = ['A/a', 'A/A', 'A/At', 'At/At', 'At/a', 'A+/A+', 'A+/A', 'A+/a', 'A+/At'];
+const skyrosAgouti = ['A/a', 'At/a', 'A+/A+', 'A+/A', 'A+/a', 'A+/At'];
+const extensionPairs = ['e/e', 'E/e', 'E/E'];
+const rareBaseColors = {
+  'Angevin horse': {
+    A_Agouti: gene(
+      angevinAgouti,
+      { 'A/a': 0.396, 'A/A': 0.3168, 'A/At': 0.16, 'At/At': 0.02, 'At/a': 0.1, 'A+/A': 0.0032, 'A+/a': 0.004 },
+      [...angevinAgouti, 'a/a'],
+      {
+        'A/a': 0.394,
+        'A/A': 0.3152,
+        'A/At': 0.1592,
+        'At/At': 0.0199,
+        'At/a': 0.0995,
+        'A+/A': 0.0032,
+        'A+/a': 0.004,
+        'a/a': 0.005,
+      },
+    ),
+  },
+  'Camarillo White Horse': {
+    W_DominantWhite: gene(['W4/w'], { 'W4/w': 1 }, ['W4/w', 'w/w'], { 'W4/w': 0.995, 'w/w': 0.005 }),
+  },
+  Nonius: {
+    E_Extension: gene(extensionPairs, { 'e/e': 0, 'E/e': 0.25, 'E/E': 0.75 }, extensionPairs, {
+      'e/e': 0.005,
+      'E/e': 0.245,
+      'E/E': 0.75,
+    }),
+  },
+  'Orlov-Rostopchin': {
+    E_Extension: gene(['E/E', 'E/e'], { 'E/E': 0.95, 'E/e': 0.05 }, ['E/E', 'E/e', 'e/e'], {
+      'E/E': 0.95,
+      'E/e': 0.045,
+      'e/e': 0.005,
+    }),
+  },
+  'Skyros Pony': {
+    A_Agouti: gene(skyrosAgouti, { 'A/a': 0.792, 'At/a': 0.2, 'A+/a': 0.008 }, [...skyrosAgouti, 'a/a'], {
+      'A/a': 0.788,
+      'At/a': 0.199,
+      'A+/a': 0.008,
+      'a/a': 0.005,
+    }),
+  },
+  Aegidienberger: splash(splashPairs, 0.97, 0.03, 0.029),
+  Falabella: splash(splashPairs, 0.98, 0.02, 0.019),
+  'Icelandic horse': splash(splashPairs, 0.95, 0.05, 0.049),
+  Trakehner: splash(['n/n', 'SW1/n'], 0.995, 0.005, 0.004),
+};
+
 /** Migration directory, how many breeds it changes, and what it changes. */
 const landings = [
   ['20261231100000_double_creams_part_one', 28, doubleCreamsPartOne],
   ['20261231110000_double_creams_part_two', 28, doubleCreamsPartTwo],
+  ['20261231170000_rare_base_colors', 9, rareBaseColors],
 ];
 
 const copyOf = value => JSON.parse(JSON.stringify(value));
