@@ -5,6 +5,7 @@
 import { useLayoutEffect, useReducer, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ApiError } from '@/lib/api-client';
+import { isRefusal } from '@/lib/http/conflict';
 import { breedingRefusal } from '@/pages/horse-detail/stud/studBreeding';
 import { nameOf } from './useLeftPurchase';
 import { isBooking, takeLeftBookings, type BreedingKind } from './useStuds';
@@ -14,14 +15,13 @@ export interface LeftBookings {
   trouble?: string;
 }
 
-/** Refusals whose words do not name the stallion. Away from him it must be said whose they are. */
-const namelessCodes = ['insufficientFunds', 'studFeeChanged', 'mareHasPendingRequest'];
-
+/** Said beside another horse's Buy, so the stallion is always named: "try again" is about him. */
 function refusalAwayFromHim(error: ApiError, name: string, kind: BreedingKind): string {
+  if (!isRefusal(error)) {
+    return `No answer came about the breeding to ${name}. Look at your mare to see if it went through.`;
+  }
   const words = breedingRefusal(error, name, kind);
-  return error.code && namelessCodes.includes(error.code)
-    ? `The breeding to ${name} did not go ahead. ${words}`
-    : words;
+  return words.includes(name) ? words : `The breeding to ${name} did not go ahead. ${words}`;
 }
 
 /** Each answer once, and its words until the next booking is sent. */
