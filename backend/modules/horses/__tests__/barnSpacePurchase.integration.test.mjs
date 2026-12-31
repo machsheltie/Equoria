@@ -70,6 +70,8 @@ const press = (player, body, { key = randomUUID(), csrf } = {}) =>
 const buy = (player, options) => press(player, { price: barnSpacePrice }, options);
 const look = player => post(player, path, undefined, { method: 'get' });
 const makeBarn = (player, name) => post(player, '/custom-barns', { name });
+/** The roster the barns screen reads to offer a new barn. */
+const roster = player => post(player, '/custom-barns', undefined, { method: 'get' });
 const staffGrant = (player, amount) =>
   grantCustomBarnSlots({
     actor: { id: player.id, role: 'owner' },
@@ -126,6 +128,14 @@ describe('the barn space offer', () => {
     });
   });
 
+  it('and a press both say so when the signed-in player is gone', async () => {
+    const player = await playerWith();
+    await prisma.user.delete({ where: { id: player.id } });
+    const gone = refused(404, 'playerNotFound', 'That player could not be found.');
+    expect(seen(await look(player))).toEqual(gone);
+    expect(seen(await buy(player))).toEqual(gone);
+  });
+
   it('is not for a visitor who is not signed in', async () => {
     expect((await request(app).get(`/api/v1${path}`)).status).toBe(401);
   });
@@ -158,7 +168,9 @@ describe('buying a barn space', () => {
   it('gives a space a barn can be made in, and again after that barn is deleted', async () => {
     const player = await playerWith({ tokens: 3 });
     expect((await makeBarn(player, 'Too Early')).status).toBe(403);
+    expect((await roster(player)).body.data.slots).toBe(0);
     expect((await buy(player)).status).toBe(200);
+    expect((await roster(player)).body.data).toMatchObject({ slots: 1, barns: [] });
     const made = await makeBarn(player, 'Young Stock');
     expect(made.status).toBe(201);
     expect((await makeBarn(player, 'One Too Many')).status).toBe(403);
