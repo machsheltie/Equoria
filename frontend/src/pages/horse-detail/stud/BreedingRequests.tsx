@@ -66,21 +66,22 @@ const Withdraw: React.FC<{ requestId: number; open: boolean; onWithdraw: () => v
   open,
   onWithdraw,
 }) => {
-  const answer = useAnswerStudRequest();
+  const answer = useAnswerStudRequest(requestId);
   return (
     <div className="stud-answer">
       {open && (
         <button
           type="button"
           className="horse-page-button horse-page-button--quiet"
-          disabled={answer.isPending}
-          aria-busy={answer.isPending || undefined}
+          disabled={!!answer.running}
+          aria-busy={!!answer.running || undefined}
           onClick={() => {
+            if (answer.isRunning()) return;
             onWithdraw();
-            answer.mutate({ requestId, answer: 'cancel' });
+            answer.mutate('cancel');
           }}
         >
-          {answer.isPending ? 'Withdrawing…' : 'Withdraw request'}
+          {answer.running ? 'Withdrawing…' : 'Withdraw request'}
         </button>
       )}
       {answer.isError && (

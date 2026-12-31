@@ -37,6 +37,7 @@ export const studKeys = {
   requests: (query: StudRequestQuery) => ['stud-requests', query] as const,
   allRequests: ['stud-requests'] as const,
   breed: () => ['stud-breeding'] as const,
+  answer: (requestId: number) => ['stud-answer', requestId] as const,
 };
 
 /**
@@ -260,19 +261,30 @@ export function useBookingToTell(sireId: number) {
   };
 }
 
-/** Accept or reject a request (stallion owner), or withdraw one (mare owner). */
-export function useAnswerStudRequest() {
+type StudReply = 'approve' | 'reject' | 'cancel';
+
+/**
+ * Accept or reject a request (stallion owner), or withdraw one (mare owner).
+ *
+ * One press, one answer (Equoria-4ixyu.4): the server refuses a second answer, and that refusal
+ * would cover the first one's success. Both are read from the mutation cache, which a part drawn
+ * again also sees: ask `isRunning()` before sending, and show `running` as busy.
+ */
+export function useAnswerStudRequest(requestId: number) {
   const qc = useQueryClient();
-  return useMutation<
-    unknown,
-    ApiError,
-    { requestId: number; answer: 'approve' | 'reject' | 'cancel' }
-  >({
-    mutationFn: ({ requestId, answer }) => studsApi.answerRequest(requestId, answer),
+  const mutationKey = studKeys.answer(requestId);
+  const running = useMutationCacheNow((client) => {
+    const sent = client.getMutationCache().find({ mutationKey, status: 'pending' });
+    return (sent?.state.variables as StudReply | undefined) ?? '';
+  });
+  const mutation = useMutation<unknown, ApiError, StudReply>({
+    mutationKey,
+    mutationFn: (reply) => studsApi.answerRequest(requestId, reply),
     onSuccess: () => refreshAfterBreeding(qc),
     // A 409 means the request already ended (answered, withdrawn, or declined
     // because it could not go ahead): fetch its true state (Equoria-e7tgc.10).
     onError: (error) =>
       refreshOnConflict(qc, error, [studKeys.allRequests, ['horses'], ['profile']]),
   });
+  return { ...mutation, running, isRunning: () => qc.isMutating({ mutationKey }) > 0 };
 }

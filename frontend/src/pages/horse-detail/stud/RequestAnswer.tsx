@@ -40,22 +40,20 @@ const RequestAnswer: React.FC<RequestAnswerProps> = ({
   open = true,
   onAnswer,
 }) => {
-  const answer = useAnswerStudRequest();
+  const answer = useAnswerStudRequest(requestId);
   const [said, setSaid] = useState<string | null>(null);
 
   const reply = (choice: 'approve' | 'reject') => {
+    if (answer.isRunning()) return;
     onAnswer?.();
-    answer.mutate(
-      { requestId, answer: choice },
-      {
-        onSuccess: () =>
-          setSaid(
-            choice === 'approve'
-              ? `${mareName} is in foal to ${stallionName}. ${mareOwnerName} has been told.`
-              : `You declined ${mareName}. ${mareOwnerName} has been told.`
-          ),
-      }
-    );
+    answer.mutate(choice, {
+      onSuccess: () =>
+        setSaid(
+          choice === 'approve'
+            ? `${mareName} is in foal to ${stallionName}. ${mareOwnerName} has been told.`
+            : `You declined ${mareName}. ${mareOwnerName} has been told.`
+        ),
+    });
   };
 
   if (said) {
@@ -73,8 +71,8 @@ const RequestAnswer: React.FC<RequestAnswerProps> = ({
           <button
             type="button"
             className="horse-page-button horse-page-button--primary"
-            disabled={answer.isPending}
-            aria-busy={(answer.isPending && answer.variables?.answer === 'approve') || undefined}
+            disabled={!!answer.running}
+            aria-busy={answer.running === 'approve' || undefined}
             onClick={() => reply('approve')}
           >
             Accept {mareName} ({fee.toLocaleString()} EQ)
@@ -82,15 +80,15 @@ const RequestAnswer: React.FC<RequestAnswerProps> = ({
           <button
             type="button"
             className="horse-page-button horse-page-button--quiet"
-            disabled={answer.isPending}
-            aria-busy={(answer.isPending && answer.variables?.answer === 'reject') || undefined}
+            disabled={!!answer.running}
+            aria-busy={answer.running === 'reject' || undefined}
             onClick={() => reply('reject')}
           >
             Reject
           </button>
         </div>
       )}
-      {answer.isPending && (
+      {answer.running && (
         <p className="horse-page-quiet tack-room__words" role="status">
           Sending your answer…
         </p>
