@@ -114,7 +114,7 @@ import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { noteWrongCreamName } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, noteWrongCreamName } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Waler.txt');
@@ -407,7 +407,7 @@ describe('Waler coat colors (Equoria-8fwqq)', () => {
       const genotype = { ...generateGenotype(profile, seededRng(seed)), ...loci };
       let mismatches = 0;
       for (let i = 0; i < lockstepRolls; i++) {
-        const phenotype = calculateBreedPhenotype(genotype, profile, namerRng);
+        const phenotype = namedBreedPhenotype(genotype, profile, namerRng);
         const shade = selectShade(family, profile.shadeBias, 0, twinRng);
         const matches = names
           ? phenotype.colorName === names[shade]
@@ -487,7 +487,7 @@ describe('Waler coat colors (Equoria-8fwqq)', () => {
     const walk = (index, genotype, weight) => {
       if (index === loci.length) {
         for (let k = 0; k < slots; k++) {
-          const { colorName } = calculateBreedPhenotype(genotype, profile, () => (k + 0.5) / slots);
+          const { colorName } = namedBreedPhenotype(genotype, profile, () => (k + 0.5) / slots);
           bump(names, colorName, (weight / slots) * 100);
         }
         return;

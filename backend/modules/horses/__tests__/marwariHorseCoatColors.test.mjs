@@ -105,7 +105,7 @@ import { selectShade } from '../services/coatShade.mjs';
 import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Marwari horse.txt');
@@ -425,7 +425,7 @@ describe('Marwari horse coat colors (Equoria-rewjo, Q-DESK-682 B)', () => {
     };
     for (let i = 0; i < lockstepRolls; i++) {
       const genotype = { ...generateGenotype(profile, genotypeRng), ...forced };
-      const phenotype = calculateBreedPhenotype(genotype, profile, namerRng);
+      const phenotype = namedBreedPhenotype(genotype, profile, namerRng);
       const shade = selectShade('Seal Brown', profile.shadeBias, 0, twinRng);
       if (phenotype.colorName !== sealNameOfShade[shade]) {
         sealLockstepMismatches++;

@@ -6,7 +6,10 @@
  * asking for them, and proves here, from the genes themselves, that the breed sells exactly the ones it types.
  */
 import { coreLoci } from '../services/genotypeGenerationService.mjs';
-import { calculatePhenotype } from '../services/phenotypeCalculationService.mjs';
+import {
+  calculateBreedPhenotype,
+  calculatePhenotype,
+} from '../services/phenotypeCalculationService.mjs';
 
 const plainPairs = {
   G_Gray: 'g/g',
@@ -88,6 +91,20 @@ export function noteWrongCreamName(wrong, genotype, name) {
     const { E_Extension, A_Agouti, Cr_Cream, D_Dun, G_Gray } = genotype;
     wrong.add(`${[E_Extension, A_Agouti, Cr_Cream, D_Dun, G_Gray].join(' ')}: ${name}`);
   }
+}
+
+/**
+ * The breed's phenotype for this genotype, refused when its name and its Creams disagree. For loops that only collect
+ * names or count shares: there a wrong name that is right for another horse would pass unseen.
+ */
+export function namedBreedPhenotype(genotype, profile, rng) {
+  const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+  const wrong = new Set();
+  noteWrongCreamName(wrong, genotype, phenotype.colorName);
+  if (wrong.size > 0) {
+    throw new Error(`wrong name for its Creams: ${[...wrong].join('; ')}`);
+  }
+  return phenotype;
 }
 
 /** How far a share in percent may be off in a stream of this many rolls: 4.2 sampling deviations. */

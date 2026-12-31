@@ -50,7 +50,7 @@ import { selectShade } from '../services/coatShade.mjs';
 import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { isDoubleCreamName, namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
+import { isDoubleCreamName, namedBreedPhenotype, namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Mecklenburger.txt');
@@ -239,7 +239,7 @@ describe('Mecklenburger coat colors (Equoria-fa8nm)', () => {
         G_Gray: 'g/g',
         Cr_Cream: 'n/n',
       };
-      const phenotype = calculateBreedPhenotype(genotype, profile, namerRng);
+      const phenotype = namedBreedPhenotype(genotype, profile, namerRng);
       const expectedShade = selectShade('Seal Brown', profile.shadeBias, 0, twinRng);
       sealColorNames.add(phenotype.colorName);
       if (phenotype.shade !== 'standard' || phenotype.colorName !== sealNameOfShade[expectedShade]) {

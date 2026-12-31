@@ -70,7 +70,7 @@ import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { isDoubleCreamName, namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
+import { isDoubleCreamName, namedBreedPhenotype, namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Yushu Horse.txt');
@@ -541,7 +541,7 @@ describe('Yushu Horse coat colors (Equoria-phbfq, Tobiano removed by Equoria-0l4
         expect(inheritColorGenotype(carrier, carrier, profile, rng).TO_Tobiano).toBe('to/to');
       }
     }
-    const existing = calculateBreedPhenotype({ ...base, TO_Tobiano: 'TO/to' }, profile, seededRng(20264406));
+    const existing = namedBreedPhenotype({ ...base, TO_Tobiano: 'TO/to' }, profile, seededRng(20264406));
     expect(existing.hasTobiano).toBe(true);
   });
 

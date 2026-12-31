@@ -30,7 +30,7 @@ import { isLethalCombination } from '../services/allelePairRules.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { shadeRollsFor } from './leopardShadeRolls.mjs';
 import { leopardGroup } from './leopardSpellings.mjs';
-import { noteWrongCreamName } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, noteWrongCreamName } from './doubleCreamsSold.mjs';
 
 const breedDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'data', 'breeds');
 const sigmas = 4.2;
@@ -193,7 +193,7 @@ export function rollMarkings(profile, seed, forced = {}, rolls = 100000) {
   const bump = key => counts.set(key, (counts.get(key) ?? 0) + 1);
   for (let i = 0; i < rolls; i++) {
     const genotype = generateGenotype(use, rng);
-    const { colorName } = calculateBreedPhenotype(genotype, use, rng);
+    const { colorName } = namedBreedPhenotype(genotype, use, rng);
     const { faceMarking, legMarkings, modifiers } = generateMarkings(
       use,
       colorName,
@@ -338,7 +338,7 @@ export function describeBreedCoats({ breed, bead, discipline, streams, expected 
         const counts = new Map();
         const rollsAt = shadeRollsFor(color, genotype, profile);
         for (let i = 0; i < shadeSteps; i++) {
-          const { colorName, shade } = calculateBreedPhenotype(
+          const { colorName, shade } = namedBreedPhenotype(
             genotype,
             profile,
             rollsAt((i + 0.5) / shadeSteps),

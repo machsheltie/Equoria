@@ -83,7 +83,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'North Swedish Horse.txt');
@@ -339,7 +339,7 @@ function runStreams(profile, seed) {
     data.genotypes[genotype.G_Gray] = (data.genotypes[genotype.G_Gray] ?? 0) + 1;
     if (isGreyGenotype(genotype)) {
       data.greyHorses++;
-      const phenotype = calculateBreedPhenotype(genotype, profile, greyRng);
+      const phenotype = namedBreedPhenotype(genotype, profile, greyRng);
       note(phenotype, genotype);
       if (!phenotype.isGrey || !greyNames.includes(phenotype.colorName)) {
         data.categoryMismatches++;
@@ -348,7 +348,7 @@ function runStreams(profile, seed) {
     }
     if (isDun(genotype)) {
       data.dunHorses++;
-      const phenotype = calculateBreedPhenotype(genotype, profile, dunRng);
+      const phenotype = namedBreedPhenotype(genotype, profile, dunRng);
       note(phenotype, genotype);
       tally(data.dun, phenotype.colorName);
       // A seal brown horse with two Creams is Seal Perlino, dun or not; no other dun horse may have a name without Dun.
@@ -362,7 +362,7 @@ function runStreams(profile, seed) {
     }
     for (const [family, belongs] of Object.entries(inFamily)) {
       if (belongs(genotype)) {
-        const phenotype = calculateBreedPhenotype(genotype, profile, familyShadeRng[family]);
+        const phenotype = namedBreedPhenotype(genotype, profile, familyShadeRng[family]);
         note(phenotype, genotype);
         data.families[family].horses++;
         tally(data.families[family].counts, phenotype.colorName);
@@ -382,7 +382,7 @@ function runStreams(profile, seed) {
   const sealRng = seededRng(seed.seal);
   for (let i = 0; i < sealRolls; i++) {
     const genotype = generateGenotype(sealProfile, sealRng);
-    const phenotype = calculateBreedPhenotype(genotype, sealProfile, sealRng);
+    const phenotype = namedBreedPhenotype(genotype, sealProfile, sealRng);
     note(phenotype, genotype);
     tally(data.seal, phenotype.colorName);
   }
@@ -396,7 +396,7 @@ function runStreams(profile, seed) {
   const palominoRng = seededRng(seed.palomino);
   for (let i = 0; i < palominoRolls; i++) {
     const genotype = generateGenotype(palominoProfile, palominoRng);
-    const phenotype = calculateBreedPhenotype(genotype, palominoProfile, palominoRng);
+    const phenotype = namedBreedPhenotype(genotype, palominoProfile, palominoRng);
     note(phenotype, genotype);
     tally(data.palomino, phenotype.colorName);
   }
@@ -419,7 +419,7 @@ function runStreams(profile, seed) {
   const buckskinRng = seededRng(seed.buckskin);
   for (let i = 0; i < buckskinRolls; i++) {
     const genotype = generateGenotype(buckskinProfile, buckskinRng);
-    const phenotype = calculateBreedPhenotype(genotype, buckskinProfile, buckskinRng);
+    const phenotype = namedBreedPhenotype(genotype, buckskinProfile, buckskinRng);
     note(phenotype, genotype);
     tally(data.buckskin, phenotype.colorName);
   }
@@ -428,7 +428,7 @@ function runStreams(profile, seed) {
     const greyProfile = forceLoci(profile, { G_Gray: [grey] });
     const rng = seededRng(seed.grey);
     for (let i = 0; i < greyNameRolls; i++) {
-      const phenotype = calculateBreedPhenotype(generateGenotype(greyProfile, rng), greyProfile, rng);
+      const phenotype = namedBreedPhenotype(generateGenotype(greyProfile, rng), greyProfile, rng);
       data.greyNames.push([phenotype.colorName, phenotype.isGrey]);
     }
   }

@@ -72,7 +72,7 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Swiss Warmblood.txt');
@@ -309,7 +309,7 @@ describe('Swiss Warmblood coat colors (Equoria-wupyn)', () => {
       let mismatches = 0;
       for (let i = 0; i < lockstepRolls; i++) {
         const genotype = { ...generateGenotype(profile, genotypeRng), ...loci };
-        const phenotype = calculateBreedPhenotype(genotype, profile, namerRng);
+        const phenotype = namedBreedPhenotype(genotype, profile, namerRng);
         colorNames.add(phenotype.colorName);
         if (phenotype.colorName !== names[selectShade(family, profile.shadeBias, 0, twinRng)]) {
           mismatches++;

@@ -15,8 +15,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Mecklenburger.txt');
@@ -80,7 +80,7 @@ const rollForced = (profile, { forced, seed, rolls: streamRolls }) => {
   const pool = Array.from({ length: genotypePool }, () => generateGenotype(forcedProfile, rng));
   const forcedNames = new Map();
   for (let i = 0; i < streamRolls; i++) {
-    const phenotype = calculateBreedPhenotype(pool[i % genotypePool], forcedProfile, rng);
+    const phenotype = namedBreedPhenotype(pool[i % genotypePool], forcedProfile, rng);
     const label = `${phenotype.colorName}|${phenotype.shade}`;
     forcedNames.set(label, (forcedNames.get(label) ?? 0) + 1);
   }

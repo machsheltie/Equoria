@@ -25,7 +25,13 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { isDoubleCreamName, namesWithTwoCreams, noteWrongCreamName, sampledWithin } from './doubleCreamsSold.mjs';
+import {
+  isDoubleCreamName,
+  namedBreedPhenotype,
+  namesWithTwoCreams,
+  noteWrongCreamName,
+  sampledWithin,
+} from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Novokirghiz.txt');
@@ -120,7 +126,7 @@ describe('Novokirghiz rare Buckskin (Equoria-1joja)', () => {
       Rn_Roan: 'rn/rn',
       Cr_Cream: 'n/Cr',
     };
-    const phenotype = calculateBreedPhenotype(genotype, profile, seededRng(1));
+    const phenotype = namedBreedPhenotype(genotype, profile, seededRng(1));
     expect(phenotype.colorName).toMatch(/Buckskin/);
   });
 
@@ -134,7 +140,7 @@ describe('Novokirghiz rare Buckskin (Equoria-1joja)', () => {
       Rn_Roan: 'rn/rn',
       Cr_Cream: 'n/n',
     };
-    const nameOf = changes => calculateBreedPhenotype({ ...seal, ...changes }, profile, seededRng(1)).colorName;
+    const nameOf = changes => namedBreedPhenotype({ ...seal, ...changes }, profile, seededRng(1)).colorName;
     expect(nameOf({ Rn_Roan: 'Rn/rn' })).toBe('Seal Brown Roan');
     expect(nameOf({ D_Dun: 'D/nd1' })).toBe('Seal Dun');
     expect(nameOf({ Cr_Cream: 'n/Cr' })).toBe('Seal Buckskin');

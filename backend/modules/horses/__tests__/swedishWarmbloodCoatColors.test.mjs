@@ -91,9 +91,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Swedish Warmblood.txt');
@@ -338,7 +337,7 @@ function runStreams(source, seed) {
     if (genotype.Z_Silver === 'Z/Z') {
       homozygous++;
     }
-    const phenotype = calculateBreedPhenotype(genotype, source, shadeRng);
+    const phenotype = namedBreedPhenotype(genotype, source, shadeRng);
     note(phenotype, genotype);
     tally(names, phenotype.colorName);
     if (genotype.G_Gray.includes('G')) {
@@ -407,7 +406,7 @@ function runStreams(source, seed) {
   const seal = new Map();
   for (let i = 0; i < sealRolls; i++) {
     const genotype = generateGenotype(sealProfile, sealRng);
-    const phenotype = calculateBreedPhenotype(genotype, sealProfile, sealRng);
+    const phenotype = namedBreedPhenotype(genotype, sealProfile, sealRng);
     note(phenotype, genotype);
     tally(seal, phenotype.colorName);
   }
@@ -448,7 +447,7 @@ function runStreams(source, seed) {
   const buckskin = new Map();
   for (let i = 0; i < buckskinRolls; i++) {
     const genotype = generateGenotype(buckskinProfile, buckskinRng);
-    const phenotype = calculateBreedPhenotype(genotype, buckskinProfile, buckskinRng);
+    const phenotype = namedBreedPhenotype(genotype, buckskinProfile, buckskinRng);
     note(phenotype, genotype);
     tally(buckskin, phenotype.colorName);
   }
@@ -499,7 +498,7 @@ function runStreams(source, seed) {
   const palomino = new Map();
   for (let i = 0; i < palominoRolls; i++) {
     const genotype = generateGenotype(palominoProfile, palominoRng);
-    const phenotype = calculateBreedPhenotype(genotype, palominoProfile, palominoRng);
+    const phenotype = namedBreedPhenotype(genotype, palominoProfile, palominoRng);
     note(phenotype, genotype);
     tally(palomino, phenotype.colorName);
   }
@@ -528,7 +527,7 @@ function runStreams(source, seed) {
   const smoky = new Map();
   for (let i = 0; i < smokyRolls; i++) {
     const genotype = generateGenotype(smokyProfile, smokyRng);
-    const phenotype = calculateBreedPhenotype(genotype, smokyProfile, smokyRng);
+    const phenotype = namedBreedPhenotype(genotype, smokyProfile, smokyRng);
     note(phenotype, genotype);
     tally(smoky, phenotype.colorName);
   }
@@ -539,7 +538,7 @@ function runStreams(source, seed) {
   const silver = new Map();
   for (let i = 0; i < silverRolls; i++) {
     const genotype = generateGenotype(silverProfile, silverRng);
-    const phenotype = calculateBreedPhenotype(genotype, silverProfile, silverRng);
+    const phenotype = namedBreedPhenotype(genotype, silverProfile, silverRng);
     note(phenotype, genotype);
     tally(silver, phenotype.colorName);
   }
@@ -584,7 +583,7 @@ function runStreams(source, seed) {
     const shades = new Map();
     let wrongName = 0;
     for (let i = 0; i < colorRolls; i++) {
-      const phenotype = calculateBreedPhenotype(genotype, source, rng);
+      const phenotype = namedBreedPhenotype(genotype, source, rng);
       note(phenotype, genotype);
       if (phenotype.colorName !== colorName) {
         wrongName++;
@@ -705,7 +704,7 @@ describe('Swedish Warmblood Silver and the unchanged colors (Equoria-me7mk)', ()
             for (const Z of allowed.Z_Silver) {
               const genotype = { E_Extension: E, A_Agouti: A, Cr_Cream: Cr, D_Dun: 'nd2/nd2', G_Gray: G, Z_Silver: Z };
               for (let i = 0; i < 150; i++) {
-                found.add(calculateBreedPhenotype(genotype, profile, rng).colorName);
+                found.add(namedBreedPhenotype(genotype, profile, rng).colorName);
               }
             }
           }

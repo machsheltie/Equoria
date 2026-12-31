@@ -82,7 +82,7 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { generateBooleanModifiers } from '../services/markingBooleanModifiers.mjs';
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams, noteWrongCreamName } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Venezuelan Criollo horse.txt');
@@ -329,7 +329,7 @@ describe('Venezuelan Criollo horse coat colors (Equoria-89nld, Equoria-5exib)', 
       const shadeRng = seededRng(seed);
       const tallies = new Map();
       for (let i = 0; i < shadeRolls; i++) {
-        bump(tallies, calculateBreedPhenotype(genotype, profile, shadeRng).colorName);
+        bump(tallies, namedBreedPhenotype(genotype, profile, shadeRng).colorName);
       }
       shadeCounts.set(family, tallies);
     }
@@ -487,7 +487,7 @@ describe('Venezuelan Criollo horse coat colors (Equoria-89nld, Equoria-5exib)', 
     const rng = seededRng(shadeSeed);
     const genotype = forced({ ...fixed, ...loci });
     for (let i = 0; i < 20; i++) {
-      expect(calculateBreedPhenotype(genotype, profile, rng).colorName).toBe(name);
+      expect(namedBreedPhenotype(genotype, profile, rng).colorName).toBe(name);
     }
   });
 
@@ -496,7 +496,7 @@ describe('Venezuelan Criollo horse coat colors (Equoria-89nld, Equoria-5exib)', 
     const genotype = forced({ ...fixed, ...sealBase, Cr_Cream: 'n/Cr' });
     const names = new Set();
     for (let i = 0; i < 200; i++) {
-      names.add(calculateBreedPhenotype(genotype, profile, rng).colorName);
+      names.add(namedBreedPhenotype(genotype, profile, rng).colorName);
     }
     expect([...names].sort()).toEqual(['Seal Buckskin']);
   });
