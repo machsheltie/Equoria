@@ -14,8 +14,8 @@
 -- et al. (2001), p. 452 (PMID 11353392) report a Grey stallion born Bay, a Grey mare born Chestnut,
 -- and Black-born and Chestnut-born offspring that became Grey; the IFCE selection programme (pp. 6-7,
 -- 17) requires an adult Grey. Every starting horse is still Grey, so the adult look is unchanged. A
--- chestnut base stays hidden under the grey and shows only on a non-grey (g/g) foal, which breeding
--- keeps possible (see the last lines of this header).
+-- chestnut base stays hidden under the grey: a purebred foal is always grey too (see the last lines of
+-- this header).
 -- Bay base (owner ruling Q-DESK-792 A, 2026-12-15): Camargue is treated like the Camarillo White
 -- exception. Hidden bay and seal brown may sit under the grey, and no visible seal brown founder is
 -- required (every founder is grey). The documented Bay is Rieder et al. (2001), p. 452: a Grey
@@ -31,10 +31,10 @@
 -- bay and black share is a game estimate with no research; it is marked derived so the seed-data audit keeps its
 -- fixed list of unknown means. White markings: the bead gives none, so the game default is a
 -- plain face (none 70 / star 14 / strip 8 / blaze 3 / snip 5) and a 15% chance of a marked leg
--- (coronet / pastern / sock / stocking 45 / 30 / 15 / 10), at most two legs. Breeding keeps any
--- non-lethal genotype whose alleles both belong to the breed, so two G/g parents can foal a g/g
--- non-grey horse (an ordinary coat; this seed file does not rule it out). Not gaited (the
--- research names no extra gait). Default discipline Team Penning. appearanceTendencyMeans are
+-- (coronet / pastern / sock / stocking 45 / 30 / 15 / 10), at most two legs. Foals are always grey
+-- (Equoria-dklvd.2, owner rulings 2026-12-30, chat-1230-no-foal-only-colors and Q-DESK-1286): the IFCE
+-- breed programme requires an adult Grey, so g/g is in disallowedCombinations and is never born. Not
+-- gaited (the research names no extra gait). Default discipline Team Penning. appearanceTendencyMeans are
 -- ruleComputedMeans on this profile, status derived.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
@@ -63,7 +63,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Prl_Pearl": ["n/n"],
     "BR1_Brindle1": ["n/n"]
   },
-  "disallowedCombinations": {},
+  "disallowedCombinations": {"G_Gray": ["g/g"]},
   "alleleWeights": {
     "E_Extension": {"E/E": 0.95, "e/e": 0.05},
     "A_Agouti": {"a/a": 0.9474, "A/a": 0.0417, "At/a": 0.0105, "A+/a": 0.0004},

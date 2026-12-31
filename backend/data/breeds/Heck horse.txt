@@ -2,6 +2,10 @@
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
+-- Always dun, foals too (Equoria-dklvd.2, owner rulings 2026-12-30, chat-1230-no-foal-only-colors and Q-DESK-1286): the
+-- founder of the breed, Heinz Heck, writes that he bred on only from foals of the mouse-grey wild color (The Breeding-back of
+-- the Tarpan, Oryx 1(7), 1952, DOI 10.1017/S0030605300037662). So no pair without D is ever born: those pairs are in
+-- disallowedCombinations.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Heck horse', 'Hunter', $json${
   "allowedAlleles": {
@@ -25,7 +29,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Prl_Pearl": ["n/n"],
     "BR1_Brindle1": ["n/n"]
   },
-  "disallowedCombinations": {},
+  "disallowedCombinations": {"D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"]},
   "alleleWeights": {
     "E_Extension": {"e/e": 0.10, "E/e": 0.40, "E/E": 0.50},
     "A_Agouti": {"a/a": 0.5556, "A/a": 0.2464, "A/A": 0.0844, "A/At": 0.0427, "At/At": 0.0053, "At/a": 0.0622, "A+/A": 0.0009, "A+/a": 0.0025},
