@@ -11,7 +11,7 @@
  * They are not worn, so they are not in `tackInventory`.
  *
  * Equoria-ool9i: the rules of using one. Pure: the caller hands in the tack document and
- * the time, and Horses says whether the horse has white markings (Economy cannot import it).
+ * the time, and Horses says whether white shows on the horse (Economy cannot import it).
  */
 
 import { isPlainObject } from '../../../../utils/copyOnWriteRewrite.mjs';
@@ -126,6 +126,15 @@ const dayWords = new Intl.DateTimeFormat('en-US', {
 });
 
 /**
+ * The last Eastern date ("2027-01-03") a product used now would count.
+ * @param {Date} now
+ * @returns {string}
+ */
+export function groomingLastDayIfUsedOn(now) {
+  return gameDateKey(lastDayStart(gameDayIndex(now)));
+}
+
+/**
  * The products active on a horse now, as its owner reads them. `lastDay` is an Eastern date
  * ("2027-01-03"), never an instant, which a browser elsewhere would show as another day.
  * @param {unknown} tack - Horse.tack
@@ -156,7 +165,7 @@ export function groomingLines(tack, now) {
 
 /**
  * Why a product cannot be used on a horse now, or null. Whitener's words are the same for
- * every horse without white markings, so they never hint at a pattern the horse carries.
+ * every horse with no white to see, so they never hint at a pattern the horse carries.
  * @param {(typeof groomingProducts)[number]} product
  * @param {{ name: string, tack: unknown, hasWhiteMarkings: boolean }} horse
  * @param {Date} now

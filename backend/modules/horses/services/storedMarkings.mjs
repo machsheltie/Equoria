@@ -96,3 +96,15 @@ export function visibleWhitePattern(horse) {
   }
   return splash ? 'Splash White' : null;
 }
+
+/**
+ * Whether there is white to SEE on the horse, which is what Whitener brightens (owner ruling
+ * Q-DESK-1135 A): a face or leg marking, Body White, or a white pattern that shows on the coat.
+ * A pattern the horse only carries does not count, so a refusal never hints at it.
+ *
+ * @param {{ phenotype?: object|null, colorGenotype?: object|null }|null|undefined} horse
+ * @returns {boolean}
+ */
+export function showsWhite(horse) {
+  return hasWhiteMarkings(horse?.phenotype) || visibleWhitePattern(horse) !== null;
+}

@@ -97,9 +97,11 @@ export {
 // Equoria-ool9i: the rules of using one, and what the horse reads send.
 export {
   activeGroomingProducts,
+  groomingLastDayIfUsedOn,
   groomingLines,
   groomingProductByItemId,
   groomingProductRefusal,
+  groomingProducts,
   groomingProductsOn,
   groomingProductUsedWords,
   withGroomingProduct,

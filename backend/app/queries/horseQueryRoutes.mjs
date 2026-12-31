@@ -16,6 +16,7 @@
  * asserts that.
  *
  *   GET /:id/overview             — Horses + Training + Competition composition
+ *   GET /:id/grooming-products    — Economy + Horses + Competition composition (Equoria-crjaj.1)
  *
  * Equoria-0fzdj.3 (owner ruling 2026-12-03 Phase 3e #2): GET /:id/training-history
  * and trainingAnalyticsService.mjs were retired; internal TrainingLog writes stay intact.
@@ -37,6 +38,8 @@ import { queryRateLimiter } from '../../middleware/rateLimiting/rateLimiterCatal
 // application layer imports the route-local validators file directly.
 import { validateHorseId } from '../../modules/horses/routes/_validators.mjs';
 import { getHorseOverview } from './horseOverviewQuery.mjs';
+import { getHorseGroomingProducts } from './horseGroomingProductsQuery.mjs';
+import logger from '../../utils/logger.mjs';
 
 const router = express.Router();
 
@@ -62,6 +65,31 @@ router.get(
         message: 'Internal server error',
         error: process.env.NODE_ENV === 'development' ? error.message : 'Something went wrong',
       });
+    }
+  },
+);
+
+/**
+ * GET /horses/:id/grooming-products
+ * The four grooming products for this horse: how many the owner holds, what is active, why one
+ * cannot be used now, and the days its open Conformation Shows are judged.
+ *
+ * Security: the owner's alone, by requireOwnership('horse') (404 for missing and not-owned).
+ */
+router.get(
+  '/:id/grooming-products',
+  queryRateLimiter,
+  validateHorseId,
+  authenticateToken,
+  requireOwnership('horse'),
+  async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      const data = await getHorseGroomingProducts({ userId: req.user.id, horse: req.horse });
+      return res.json({ success: true, data });
+    } catch (error) {
+      logger.error(`[horseQueryRoutes GET /:id/grooming-products] ${error.message}`);
+      return res.status(500).json({ success: false, message: 'Internal server error' });
     }
   },
 );

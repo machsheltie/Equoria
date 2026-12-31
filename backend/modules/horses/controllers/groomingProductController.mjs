@@ -7,7 +7,7 @@
  * transaction, or nothing changes. Lock order: the player's User row (the inventory
  * compare-and-swap), then the Horse row, as Glitter Spray, equipping, feeding and a sale take
  * them; a World shop shelf takes the User row and no horse. It lives in Horses because
- * Whitener needs the horse's markings, and Economy cannot import Horses.
+ * Whitener needs the horse's markings and coat, and Economy cannot import Horses.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -23,7 +23,7 @@ import {
   withGroomingProduct,
   withoutOneItem,
 } from '../../economy/index.mjs';
-import { hasWhiteMarkings } from '../services/storedMarkings.mjs';
+import { showsWhite } from '../services/storedMarkings.mjs';
 
 const horseGone = 'That horse is no longer yours. Please reload your stable.';
 
@@ -76,7 +76,7 @@ export async function applyGroomingProduct(req, res) {
         const now = new Date();
         const horse = await tx.horse.findFirst({
           where: { id: horseId, userId },
-          select: { name: true, tack: true, phenotype: true },
+          select: { name: true, tack: true, phenotype: true, colorGenotype: true },
         });
         if (!horse) {
           throw httpError(409, horseGone);
@@ -86,7 +86,7 @@ export async function applyGroomingProduct(req, res) {
           {
             name: horse.name,
             tack: horse.tack,
-            hasWhiteMarkings: hasWhiteMarkings(horse.phenotype),
+            hasWhiteMarkings: showsWhite(horse),
           },
           now,
         );

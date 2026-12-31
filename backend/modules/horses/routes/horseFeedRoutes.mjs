@@ -135,7 +135,7 @@ router.post(
   requireOwnership('horse'),
   body('inventoryItemId')
     .custom(value => typeof value === 'string' && value.trim() !== '')
-    .withMessage('inventoryItemId is required'),
+    .withMessage('Choose a grooming product to use.'),
   handleValidationErrors,
   applyGroomingProduct,
 );
