@@ -32,6 +32,7 @@ import {
 import {
   currentPriceOf,
   noteBought,
+  nextPress,
   noteRefusal,
   noteUnanswered,
   readSinceRefusal,
@@ -171,6 +172,9 @@ interface HorsePurchase {
   color: string | null;
 }
 
+/** A purchase as it is sent, with the number of its press. */
+type PressedPurchase = HorsePurchase & { press: number };
+
 /**
  * Drops the reads of the catalog and of this horse that are under way. An invalidation alone
  * waits for a first read, asked before the refusal, and asks nothing after it.
@@ -185,8 +189,8 @@ function dropReadsUnderWay(qc: QueryClient, horseId: number) {
 
 export function useBuyHorse() {
   const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ horseId, price, color }: HorsePurchase) =>
+  const buy = useMutation({
+    mutationFn: ({ horseId, price, color }: PressedPurchase) =>
       horseMarketplaceApi.buyHorse(horseId, price, color),
     onSuccess: (result, { horseId }) => {
       noteBought(qc, horseId);
@@ -204,7 +208,7 @@ export function useBuyHorse() {
     // (Equoria-6p398.13, Equoria-gt5pt); without an answer nothing is known. The refusal
     // itself is said by the surface that owns the button (owner ruling 2026-10-28, q161),
     // never in the server's own words.
-    onError: (err: Error, { horseId }) => {
+    onError: (err: Error, { horseId, press }) => {
       const error = err as unknown as ApiError;
       if (!isRefusal(error) || error.statusCode === 401 || error.statusCode === 429) {
         noteUnanswered(qc, horseId);
@@ -213,7 +217,7 @@ export function useBuyHorse() {
       // Drawn in one go: the words must not come on a page that is just being replaced.
       notifyManager.batch(() => {
         // Before anything is asked again below, which then counts as newer.
-        noteRefusal(qc, horseId, 'sale', error);
+        noteRefusal(qc, horseId, 'sale', error, undefined, press);
         dropReadsUnderWay(qc, horseId);
         qc.invalidateQueries({ queryKey: ['marketplace'] });
         qc.invalidateQueries({ queryKey: ['horses'], predicate: (query) => !isNotHersRead(query) });
@@ -228,6 +232,17 @@ export function useBuyHorse() {
     // Sale Catalog, however long that takes (useLeftPurchase).
     gcTime: Infinity,
   });
+  return {
+    ...buy,
+    /** Gives back the number of the press. */
+    mutate: (purchase: HorsePurchase, options?: Parameters<typeof buy.mutate>[1]) => {
+      const press = nextPress();
+      buy.mutate({ ...purchase, press }, options);
+      return press;
+    },
+    mutateAsync: (purchase: HorsePurchase, options?: Parameters<typeof buy.mutateAsync>[1]) =>
+      buy.mutateAsync({ ...purchase, press: nextPress() }, options),
+  };
 }
 
 /**
@@ -317,6 +332,6 @@ export function useBuyAtShownPrice(listedPrice: number, horseId?: number) {
         },
       }
     );
-  const { isPending, isError, error } = buy;
-  return { price, isGone, mutate, isPending, isError, error };
+  const { isPending, isError, error, variables } = buy;
+  return { price, isGone, mutate, isPending, isError, error, press: variables?.press };
 }
