@@ -389,6 +389,7 @@ test('pictures', async ({ browser, page }) => {
     });
     const popUp = page.getByRole('dialog', { name: 'Onboarding step 8 of 10' });
     const plainCard = page.getByRole('region', { name: 'Onboarding step 8 of 10' });
+    const card = plainCard.or(popUp);
     const priceChanged = page.getByText('The price changed. The button shows the new price.');
     const ringedAt = async (what: string) => {
       // The tour looks once on arrival; a scroll or a new size makes it look again.
@@ -399,7 +400,7 @@ test('pictures', async ({ browser, page }) => {
     await page.goto('/training', { waitUntil: 'domcontentloaded' });
     const rows = page.getByRole('list', { name: 'Horses' }).getByRole('button');
     await expect(rows.first()).toBeVisible({ timeout: 20000 });
-    await expect(plainCard).toBeVisible();
+    await expect(card).toBeVisible();
     await shot(page, 'phone-tour-first');
     await ringedAt('the first row is ringed');
     await shot(page, 'phone-tour-list');
@@ -427,7 +428,7 @@ test('pictures', async ({ browser, page }) => {
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto('/training', { waitUntil: 'domcontentloaded' });
     await expect(buttons.first()).toBeEnabled({ timeout: 20000 });
-    await expect(plainCard).toBeVisible();
+    await expect(card).toBeVisible();
     await shot(page, 'computer-tour-first');
     await ringedAt('the first Train button is ringed');
     await shot(page, 'computer-tour');

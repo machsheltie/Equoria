@@ -271,21 +271,33 @@ const ringed = (page: Page) => page.locator('[style*="onboarding-ring-pulse"]');
 /** The tour looks for its target once on arrival; a new size makes it look again. */
 const lookAgain = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('resize')));
 
-/** What lies beneath the tour's card on the glass, by the browser's own account. */
-const beneathTheCard = (page: Page) =>
+/**
+ * The tour's card and the glass, by the browser's own account: at each point of the card, what
+ * is drawn over it and what it hides. The browser gives a point's elements from the top down, so
+ * only those after the card are beneath it. (The game's top bar, once the page is scrolled, is
+ * over the card and hidden by nothing of the card's.)
+ */
+const aroundTheCard = (page: Page) =>
   tourCard(page).evaluate((card) => {
     const { left, top, right, bottom } = card.getBoundingClientRect();
     const said = 'button, a, input, label, [role="alert"], [role="status"], .tg-sheet__refusal';
-    const found = new Set<string>();
+    const over = new Set<string>();
+    const beneath = new Set<string>();
+    const name = (element: Element) =>
+      (element.getAttribute('aria-label') ?? element.textContent ?? '').trim();
     for (let x = left + 1; x < right; x += 6) {
       for (let y = top + 1; y < bottom; y += 6) {
-        for (const element of document.elementsFromPoint(x, y)) {
+        const stack = document.elementsFromPoint(x, y);
+        const at = stack.findIndex((element) => card.contains(element));
+        if (at < 0) continue;
+        for (const element of stack.slice(0, at)) over.add(name(element).slice(0, 60));
+        for (const element of stack.slice(at + 1)) {
           const part = card.contains(element) ? null : element.closest(said);
-          if (part) found.add((part.getAttribute('aria-label') ?? part.textContent ?? '').trim());
+          if (part) beneath.add(name(part));
         }
       }
     }
-    return [...found];
+    return { over: [...over], beneath: [...beneath] };
   });
 
 /** Every control of the page that the player cannot bring out into the open by scrolling. */
@@ -316,7 +328,7 @@ const outOfReach = (page: Page) =>
 
 async function isClear(page: Page, when: string) {
   await places(page); // two frames
-  expect(await beneathTheCard(page), `the card covers nothing: ${when}`).toEqual([]);
+  expect((await aroundTheCard(page)).beneath, `the card covers nothing: ${when}`).toEqual([]);
 }
 /** As `isClear`, with the page scrolled either way too, and every control within reach. */
 async function isClearThroughout(page: Page, when: string) {
@@ -328,6 +340,10 @@ async function isClearThroughout(page: Page, when: string) {
       window.scrollTo(0, toEnd ? whole.scrollHeight : 0);
     }, end);
     await isClear(page, `${when}, scrolled to its ${end ? 'end' : 'start'}`);
+    // At its start the page has the whole card in the open, to be read and pressed.
+    if (!end) {
+      expect((await aroundTheCard(page)).over, `nothing lies over the card: ${when}`).toEqual([]);
+    }
   }
   expect(await outOfReach(page), `every control can be reached: ${when}`).toEqual([]);
 }

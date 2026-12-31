@@ -38,9 +38,12 @@ jobs:
           frontend/src/pages/TrainingPage.tsx
           frontend/src/pages/trainingPage.css
       - working-directory: frontend
+        env:
+          NO_COLOR: '1'
         run: |
           if npx vitest run --maxWorkers=2 --reporter=verbose grounds/__tests__/TrainingSheet.test TrainingPage.test TrainingPage.tour > red.log 2>&1; then echo 'the old source passed: these checks prove nothing'; exit 1; fi
-          grep -E "×|Tests |Test Files|AssertionError" red.log
+          grep -E "×|Tests |Test Files" red.log
+          grep -A6 -E "^ FAIL " red.log | cut -c1-220 | head -90
   quality:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -87,8 +90,16 @@ jobs:
       - env:
           NODE_ENV: development
         run: npx playwright test --config probe.playwright.config.ts --project=${{ matrix.browser }}
+      - name: what is on top where the card and the top bar meet
+        if: ${{ !cancelled() && matrix.browser == 'chromium' }}
+        env:
+          NODE_ENV: development
+          DIAG: '1'
+        run: |
+          cat tests/e2e/training-rows-still.spec.ts probe-diag-tail.ts > tests/e2e/training-diag.spec.ts
+          npx playwright test --config probe.playwright.config.ts --project=chromium -g DIAG
       - name: the tour's checks fail on the old look
-        if: matrix.browser == 'chromium'
+        if: ${{ !cancelled() && matrix.browser == 'chromium' }}
         env:
           NODE_ENV: development
         run: |
@@ -96,6 +107,7 @@ jobs:
           git checkout ced3db7f6242b0c2c70512d3d03bb665a10ffe19 -- frontend/src/components/onboarding frontend/src/components/training/grounds frontend/src/pages/TrainingPage.tsx frontend/src/pages/trainingPage.css
           if npx playwright test --config probe.playwright.config.ts --project=chromium --max-failures=0 -g 'its card|finger' > red.log 2>&1; then echo 'the old look passed: these checks prove nothing'; exit 1; fi
           grep -E "✘|✓|passed|failed" red.log | head -60
+          grep -E -A14 "^ +Error:" red.log | cut -c1-160 | head -260
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
