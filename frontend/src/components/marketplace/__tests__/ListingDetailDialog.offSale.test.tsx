@@ -8,6 +8,8 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
+import { noteRefusal } from '@/hooks/api/saleNews';
+import type { ApiError } from '@/lib/api-client';
 import { server } from '@/test/msw/server';
 import {
   buyNow,
@@ -225,6 +227,36 @@ describe('Buy in the Marketplace window, for a horse that was sold to another pl
     answer();
     await settle();
     expect(buyNow()).toBeDisabled();
+  });
+
+  describe('when a booking of the horse is refused, which says nothing of the sale', () => {
+    /** As the sale ring notes it. */
+    const refuseBooking = async () => {
+      act(() => {
+        noteRefusal(client, stable.id, 'stud', { statusCode: 409 } as ApiError, stable);
+      });
+      await settle();
+    };
+
+    it('stays off', async () => {
+      await openNimbus(allHorses);
+      sell(1_500);
+      await press();
+      await showsPrice('1,500');
+      await readsSale(null);
+      expect(buyNow()).toBeDisabled();
+      await refuseBooking();
+      expect(buyNow()).toBeDisabled();
+    });
+
+    it('stays on after a purchase that got no answer', async () => {
+      const answer = await offSaleReadDuringAPurchase({ refusal: says(503) });
+      answer();
+      await settle();
+      await showsPrice('1,500');
+      await refuseBooking();
+      await showsPrice('1,500');
+    });
   });
 
   it('comes back when a refusal newer than that read gives its price', async () => {
