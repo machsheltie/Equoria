@@ -118,6 +118,33 @@ const strongWithMildPairs = [
   ['W21', 'W20'],
   ['W21', 'TO'],
   ['W21', 'SB1'],
+  // Equoria-lvdh1: W34 and W35 are mild (Q-DESK-1231 A)
+  ['W1', 'W34'],
+  ['W1', 'W35'],
+  ['W3', 'W34'],
+  ['W3', 'W35'],
+  ['W4', 'W34'],
+  ['W4', 'W35'],
+  ['W5', 'W34'],
+  ['W5', 'W35'],
+  ['W8', 'W34'],
+  ['W8', 'W35'],
+  ['W10', 'W34'],
+  ['W10', 'W35'],
+  ['W13', 'W34'],
+  ['W13', 'W35'],
+  ['W21', 'W34'],
+  ['W21', 'W35'],
+  ['W22', 'W34'],
+  ['W22', 'W35'],
+];
+const mildPairs = [
+  ['W20', 'W34'],
+  ['W20', 'W35'],
+  ['W34', 'W35'],
+  ['W20', 'W20'],
+  ['W34', 'W34'],
+  ['W35', 'W35'],
 ];
 
 const isW = allele => /^W\d+$/.test(allele);
@@ -200,6 +227,13 @@ describe('the ruling, pair by pair', () => {
       expect(liveReRolls(spelled)).toBe(false);
       expect(hiddenAnswer(spelled)).toMatchObject({ viable: true, rerollRequired: false });
       expect(isInviablePair(...spelled.map(allele => `KIT_${allele}`))).toBe(false);
+    }
+  });
+
+  it.each(mildPairs)('%s with %s, both mild: born in both systems and both spellings', (...pair) => {
+    for (const spelled of bothWays(pair)) {
+      expect(liveReRolls(spelled)).toBe(false);
+      expect(hiddenAnswer(spelled)).toMatchObject({ viable: true, rerollRequired: false });
     }
   });
 

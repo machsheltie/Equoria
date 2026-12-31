@@ -41,6 +41,9 @@ const readByGame = locus => {
   return known.filter(name => isReadEitherWay(name, name) && own.every(other => isReadEitherWay(name, other)));
 };
 
+/** Names the game learned after this migration ran (Equoria-lvdh1); no horse or breed could hold one then. */
+const learnedLater = { W_DominantWhite: ['W34'] };
+
 describe('the gene lists in the migration of white patterns, part three', () => {
   it('"alwaysGiven" is every gene that the game gives to all horses', () => {
     expect([...listInSql('alwaysGiven')].sort()).toEqual([...coreLoci].sort());
@@ -57,7 +60,7 @@ describe('the gene lists in the migration of white patterns, part three', () => 
   });
 
   it.each(legacyLocusKeys)('"readable" has exactly the names that the game reads right at %s', locus => {
-    expect([...readable[locus]].sort()).toEqual(readByGame(locus).sort());
+    expect([...readable[locus], ...(learnedLater[locus] ?? [])].sort()).toEqual(readByGame(locus).sort());
   });
 
   it('"misreadOrder" is every pair of those names that the game reads in one order only', () => {

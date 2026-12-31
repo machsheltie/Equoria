@@ -78,9 +78,11 @@ describe('a color name that is a white pattern', () => {
 describe('two horses whose page looks the same get the same answer', () => {
   const choices = {
     LP_LeopardComplex: ['lp/lp', 'LP/lp', 'LP/LP'],
+    PATN1_Pattern1: ['patn1/patn1', 'PATN1/patn1'],
     G_Gray: ['g/g', 'G/g'],
     W_DominantWhite: ['w/w', 'W20/w', 'W3/w', 'W22/w'],
-    Cr_Cream: ['n/n', 'Cr/Cr'],
+    Cr_Cream: ['n/n', 'Cr/n', 'Cr/Cr'],
+    Prl_Pearl: ['n/n', 'prl/n', 'prl/prl'],
     TO_Tobiano: ['to/to', 'TO/to'],
     O_FrameOvero: ['n/n', 'O/n'],
     SB1_Sabino1: ['n/n', 'SB1/n'],

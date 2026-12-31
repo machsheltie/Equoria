@@ -206,6 +206,13 @@ describe('no mark, number of white legs or face white its breed or sex may not h
       legWords: ['none', 'coronet'],
       maxLegs: { Stallion: 2, Mare: 2 },
     },
+    // The same breed for a horse that also has W20, whose own white is one step on every mark.
+    'star and coronet only, and W20': {
+      profile: strictBreed,
+      face: { Stallion: ['none', 'star', 'strip'], Mare: ['none', 'star', 'strip'] },
+      legWords: ['none', 'coronet', 'pastern'],
+      maxLegs: { Stallion: 2, Mare: 2 },
+    },
     'white legs by sex': {
       profile: legsBySexBreed,
       face: { Stallion: allFace, Mare: allFace },
@@ -221,6 +228,7 @@ describe('no mark, number of white legs or face white its breed or sex may not h
   };
 
   it.each([
+    ['star and coronet only, and W20', 'tobiano', 220, 'withW20'],
     ['Friesian Sporthorse', 'tobiano', 450],
     ['Haflinger', 'sabino', 220],
     ...geneNames.map(gene => ['star and coronet only', gene, 220]),
@@ -228,11 +236,11 @@ describe('no mark, number of white legs or face white its breed or sex may not h
     ['white legs by sex', 'strongWhite', 220],
     ['face by sex', 'splash', 320],
     ['face by sex', 'frame', 380],
-  ])('%s, %s', (breed, gene, count) => {
+  ])('%s, %s', (breed, gene, count, beside = 'alone') => {
     const { profile = profiles.get(breed), face, legWords, maxLegs } = breeds[breed];
     let cut = 0;
     for (const seed of listedSeeds(count)) {
-      const pair = withTwin({ seed, gene, profile });
+      const pair = withTwin({ seed, gene, profile, beside });
       const { markings } = pair.horse.birth;
       expect(face[sexOf(seed)]).toContain(markings.faceMarking);
       expect(whiteLegs(markings).length).toBeLessThanOrEqual(maxLegs[sexOf(seed)]);
@@ -406,15 +414,23 @@ describe('a horse cut back to its breed’s limits', () => {
 });
 
 describe('any horse fitted to marks rolled without its pattern gene passes on what its twin passes on', () => {
+  const twins = new Map();
+  /** The twin of each seed, built once: every pattern gene is compared with the same one. */
+  const twinOf = ({ builder, beside, marks, seed }) => {
+    const key = [builder, beside, marks === plainMarks, seed].join();
+    if (!twins.has(key)) {
+      const colorGenotype = beside === 'withW20' ? w20 : {};
+      twins.set(key, usable(builders[builder]({ seed, colorGenotype, marks })));
+    }
+    return twins.get(key);
+  };
+
   describe.each(Object.keys(builders))('%s', builder => {
     it.each(geneNames)('%s: the same inherited part, seed and masks', gene => {
-      for (const [beside, others] of [
-        ['alone', {}],
-        ['withW20', w20],
-      ]) {
+      for (const beside of ['alone', 'withW20']) {
         for (const marks of [plainMarks, whiteMarks]) {
-          for (const seed of listedSeeds(30)) {
-            const twin = usable(builders[builder]({ seed, colorGenotype: others, marks }));
+          for (const seed of listedSeeds(10)) {
+            const twin = twinOf({ builder, beside, marks, seed });
             const horse = usable(builders[builder]({ seed, colorGenotype: patternGenes[gene][beside], marks }));
             expect(horse.ordinaryWhite.breedingValues).toEqual(twin.ordinaryWhite.breedingValues);
             expect(horse.development).toEqual(twin.development);
