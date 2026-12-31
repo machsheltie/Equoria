@@ -15,7 +15,7 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { checkMemory, rankNamesOf, seedLedger } from '../../../__tests__/helpers/prestigeRankStore.mjs';
 import { releaseShowEscrow } from '../../../__tests__/helpers/releaseShowEscrow.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
-import { executeConformationShow } from '../shows/conformationShowRun.mjs';
+import { executeConformationShow } from '../services/conformationShowService.mjs';
 import { createConformationPayoutFixtures, evenLuck, moneyOf } from './helpers/conformationPayoutFixtures.mjs';
 import {
   coinsOf,
