@@ -187,14 +187,24 @@ export function useCompetitionResultsModal({
     [results?.results, sortField, sortDirection]
   );
 
+  // The player's own horses a big show's list leaves out, in the same order (Equoria-hzq6b).
+  const yourOtherResults = results?.yourOtherResults;
+  const sortedOtherRows = useMemo(
+    () => (yourOtherResults ? sortRows(yourOtherResults.results, sortField, sortDirection) : []),
+    [yourOtherResults, sortField, sortDirection]
+  );
+
   // Without a competition there is nothing to list, whatever the cache holds.
   const rows = competitionId && results ? sortedResults : [];
+  const yourOtherRows = competitionId ? sortedOtherRows : [];
 
   return {
     results,
     isLoading,
     error,
     rows,
+    yourOtherRows,
+    yourOtherTotal: yourOtherResults?.total ?? 0,
     sortField,
     sortDirection,
     handleSort,

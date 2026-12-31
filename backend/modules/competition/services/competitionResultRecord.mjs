@@ -13,7 +13,13 @@
  */
 
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
-import { isResultOfPlayer, readStatGain, statGainsObject } from '../../users/index.mjs';
+import {
+  getResultFieldSizes,
+  isResultOfPlayer,
+  readStatGain,
+  resultsOfPlayer,
+  statGainsObject,
+} from '../../users/index.mjs';
 import { paradeRibbon } from '../rules/competitionRewards.mjs';
 import { conformationClasses } from '../rules/conformationClassRules.mjs';
 import { getSettledShowIds } from '../shows/showSettlementRecovery.mjs';
@@ -176,6 +182,45 @@ const resultSelect = {
  */
 export const showResultsLimit = 100;
 
+/**
+ * The top of the field, or of every class: placement ascending (unplaced last), score
+ * descending, id breaking ties so the cut is stable.
+ */
+const topOfField = [
+  { placement: { sort: 'asc', nulls: 'last' } },
+  { score: 'desc' },
+  { id: 'asc' },
+];
+
+/**
+ * The viewer's own results in a show that its list (`listed`) leaves out, at most
+ * `showResultsLimit` of them, and how many there are (Equoria-hzq6b). Whose a result is
+ * follows `resultsOfPlayer`: the player who entered the horse.
+ */
+async function getOtherResultsOfViewer(showId, viewerId, listed) {
+  if (listed.length < showResultsLimit) {
+    return { results: [], total: 0 };
+  }
+  const where = {
+    ...resultsOfPlayer(viewerId),
+    showId,
+    id: { notIn: listed.map(row => row.id) },
+  };
+  const [rows, total] = await Promise.all([
+    prisma.competitionResult.findMany({
+      where,
+      select: resultSelect,
+      orderBy: topOfField,
+      take: showResultsLimit,
+    }),
+    prisma.competitionResult.count({ where }),
+  ]);
+  return {
+    results: rows.map(row => toResultView(row, viewerId)).sort(byClassThenPlacement),
+    total,
+  };
+}
+
 const showSelect = {
   id: true,
   name: true,
@@ -197,9 +242,14 @@ const showSelect = {
  * or only partly paid answers as a closed show with no results yet. The settled check
  * comes first: a settled show stays settled, so the rows read after it are complete.
  *
+ * A settled show also says how many horses were placed in it (`totalEntries`; `count` is the
+ * length of the list) and gives the viewer's own results outside the list
+ * (`yourOtherResults`, Equoria-hzq6b). Any other answer carries neither.
+ *
  * @param {number} showId
  * @param {string} viewerId - req.user.id; never taken from the client.
- * @returns {Promise<{ success: true, showId: number, count: number, show: object|null, results: object[] }>}
+ * @returns {Promise<{ success: true, showId: number, count: number, show: object|null, results: object[],
+ *   totalEntries?: number, yourOtherResults?: { results: object[], total: number } }>}
  */
 export async function getShowResultsView(showId, viewerId) {
   const settled = (await getSettledShowIds([showId])).includes(showId);
@@ -209,17 +259,17 @@ export async function getShowResultsView(showId, viewerId) {
       ? prisma.competitionResult.findMany({
           where: { showId },
           select: resultSelect,
-          // The rows kept are the top of the field, or of every class: placement ascending (unplaced last), score
-          // descending, id breaking ties so the cut is stable.
-          orderBy: [
-            { placement: { sort: 'asc', nulls: 'last' } },
-            { score: 'desc' },
-            { id: 'asc' },
-          ],
+          orderBy: topOfField,
           take: showResultsLimit,
         })
       : [],
   ]);
+  const [fieldSizes, yourOtherResults] = settled
+    ? await Promise.all([
+        getResultFieldSizes([showId]),
+        getOtherResultsOfViewer(showId, viewerId, rows),
+      ])
+    : [];
   const isSettling = !settled && ['executing', 'completed'].includes(show?.status);
   const results = rows.map(row => toResultView(row, viewerId)).sort(byClassThenPlacement);
   return {
@@ -227,6 +277,7 @@ export async function getShowResultsView(showId, viewerId) {
     showId,
     results,
     count: results.length,
+    ...(settled ? { totalEntries: fieldSizes.ofShow(showId), yourOtherResults } : {}),
     // A cancelled show answers as if it did not exist (Equoria-mm47a, P-25m).
     show:
       show && show.status !== 'cancelled'

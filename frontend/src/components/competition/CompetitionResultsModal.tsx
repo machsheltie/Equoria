@@ -91,6 +91,8 @@ const CompetitionResultsModal = memo(function CompetitionResultsModal({
     isLoading,
     error,
     rows,
+    yourOtherRows,
+    yourOtherTotal,
     sortField,
     sortDirection,
     handleSort,
@@ -158,6 +160,8 @@ const CompetitionResultsModal = memo(function CompetitionResultsModal({
                 error={error}
                 onRetry={onRetry}
                 rows={rows}
+                yourOtherRows={yourOtherRows}
+                yourOtherTotal={yourOtherTotal}
                 resultsPending={results?.resultsPending ?? false}
                 sortField={sortField}
                 sortDirection={sortDirection}

@@ -788,6 +788,10 @@ paths:
         horse, who keeps the result after a sale (q256); `isViewerHorse` follows the
         horse's current owner, and `statGain` is filled for the viewer's own horses only
         (R7); unrecorded values are null, never 0. No horse, show or account rows are exposed.
+        `results` holds the top 100 and `count` is its length. Once every placing is paid the
+        answer also carries `totalEntries`, how many horses were placed in the show, and
+        `yourOtherResults: { results, total }`, the caller's own results outside `results`
+        (at most 100, in the same shape) and how many there are.
       security: [{ bearerAuth: [] }]
       parameters:
         - { name: showId, in: path, required: true, schema: { type: integer } }
