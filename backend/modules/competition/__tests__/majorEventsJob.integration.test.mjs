@@ -11,6 +11,7 @@
 
 import { describe, it, expect, beforeEach, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
+import { setTimeout as pause } from 'node:timers/promises';
 
 import { buildDatabaseUrl } from '../../../../packages/database/dbPoolConfig.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -31,6 +32,21 @@ const fixturePrefix = 'TestFixture-3siaj7';
 const tag = randomBytes(4).toString('hex');
 const suiteStartedAt = new Date(Date.now() - 1000);
 const barrierClient = createBarrierClient();
+
+// The real weeks this run can touch: the one it starts in, and the next if it runs past Sunday night.
+const suiteWeek = startOfShowWeek(suiteStartedAt);
+const realWeeks = [suiteWeek, sameGameClockDaysLater(suiteWeek, 7)];
+
+/** The start of the week it is now. In a week's last ten seconds it waits for the next one. */
+const weekWithRoom = async () => {
+  const weekStart = startOfShowWeek(new Date());
+  const left = sameGameClockDaysLater(weekStart, 7).getTime() - Date.now();
+  if (left > 10_000) {
+    return weekStart;
+  }
+  await pause(Math.max(left, 0) + 1);
+  return startOfShowWeek(new Date());
+};
 
 // Monday June 4, 2040, 0:00 and 0:47 Eastern (EDT, UTC-4), and the nights after it.
 const firstMonday = new Date('2040-06-04T04:00:00.000Z');
@@ -100,7 +116,7 @@ const clearShows = () =>
     where: {
       OR: [
         { prestigeOccurrenceKey: { contains: '/2040-' } },
-        { prestigeOccurrenceKey: { contains: `/${gameDateKey(startOfShowWeek(new Date()))}/` } },
+        ...realWeeks.map(week => ({ prestigeOccurrenceKey: { contains: `/${gameDateKey(week)}/` } })),
         { name: { startsWith: `${fixturePrefix}-other-` } },
       ],
     },
@@ -146,8 +162,9 @@ describe('while no first Monday is set', () => {
   });
 
   it('a clock that is no date is not taken for one', async () => {
+    const thisWeek = await weekWithRoom();
     const { weekStart, opened } = await runMajorEvents({ now: '2040-06-04T04:47:00.000Z', firstMondays: noDates });
-    expect(weekStart).toEqual(startOfShowWeek(new Date()));
+    expect(weekStart).toEqual(thisWeek);
     expect(opened).toEqual([]);
   });
 });
@@ -289,7 +306,8 @@ describe('a night that fails in the middle', () => {
 describe('a night the database is slow', () => {
   it('gives every event seven days from its own opening, in the week the run began', async () => {
     // On the real clock, as the scheduler runs it: an event held in the middle delays those after it.
-    const weekStart = startOfShowWeek(new Date());
+    // The held event and the run must belong to one week, so neither may start on its last seconds.
+    const weekStart = await weekWithRoom();
     const monday = gameDateKey(weekStart);
     const heldKey = `qualifier/${monday}/ridden/Dressage`;
     const barrier = await holdLock(barrierClient, tx =>
