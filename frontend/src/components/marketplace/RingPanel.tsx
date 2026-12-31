@@ -12,6 +12,7 @@ import { isKnownGone, noteRefusal, noteRowGiven, useSaleNews } from '@/hooks/api
 import { isBuying } from '@/hooks/api/useLeftPurchase';
 import { useBuyAtShownPrice, useReadHorseNow } from '@/hooks/api/useMarketplace';
 import { useMutationCacheNow } from '@/hooks/api/useMutatingNow';
+import { useLastBooking } from '@/hooks/api/useStuds';
 import { useFreshPress } from '@/hooks/useFreshPress';
 import { humanizeTraitKey } from '@/hooks/useHorseTraits';
 import { useStillRing } from '@/hooks/useStillRing';
@@ -61,6 +62,14 @@ function HorseInRing({
   const hasRefusal = Boolean(saleRefusal || studRefusal);
   const horse = { ...listed, ...news?.said };
   const { color, sale, stud } = horse;
+  // His Breed part stays for a booking, running or answered, also once he has left stud.
+  const booked = useLastBooking(listed.id)?.state.variables;
+  const studTerms =
+    stud ??
+    (booked && {
+      mode: booked.kind === 'private' ? ('private' as const) : ('public' as const),
+      fee: booked.fee,
+    });
   // A booking can be refused long after the mare was chosen: as he is shown by then.
   const shownNow = useRef<MarketplaceSearchHorse>(horse);
   useLayoutEffect(() => {
@@ -103,7 +112,8 @@ function HorseInRing({
   const wordsInstead: string[] = [];
   if (saleRefusal && horse.isOwnHorse) wordsInstead.push(buyHorseRefusalCodes.alreadyYours);
   else if (saleRefusal && !sale) wordsInstead.push(buyHorseRefusalCodes.notForSale);
-  if (studRefusal && !stud) wordsInstead.push(`${horse.name} is no longer standing at stud.`);
+  const hasLeftStud = Boolean(studRefusal) && !stud;
+  if (hasLeftStud) wordsInstead.push(`${horse.name} is no longer standing at stud.`);
 
   return (
     <section ref={still.panel} className="ring-panel" aria-label="In the ring">
@@ -156,8 +166,14 @@ function HorseInRing({
           <p className="ring-panel__facts">Unlisted</p>
         )}
         {isHeld('stud') && <HeldPlace />}
-        {stud && !isBought && (
-          <StudPairing stallion={horse} terms={stud} onRefused={handleStudRefused} />
+        {studTerms && (
+          <StudPairing
+            stallion={horse}
+            terms={studTerms}
+            isAnswerOnly={!stud || isBought}
+            isLeftStudSaid={hasLeftStud && !isBought}
+            onRefused={handleStudRefused}
+          />
         )}
       </div>
       {!isBought &&

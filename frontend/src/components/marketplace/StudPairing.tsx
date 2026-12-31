@@ -16,9 +16,12 @@ interface StudPairingProps {
   stallion: MarketplaceSearchHorse;
   terms: NonNullable<MarketplaceSearchHorse['stud']>;
   onRefused: (error: ApiError) => void;
+  /** Both are BreedToStallion's own. */
+  isAnswerOnly: boolean;
+  isLeftStudSaid: boolean;
 }
 
-export function StudPairing({ stallion, terms: { mode, fee }, onRefused }: StudPairingProps) {
+export function StudPairing({ stallion, terms: { mode, fee }, ...rest }: StudPairingProps) {
   const { id, name, breed, owner, isOwnHorse } = stallion;
   const label = `${mode === 'private' ? 'Request' : 'Breed'} · ${inEq(fee)}`;
   return (
@@ -28,7 +31,7 @@ export function StudPairing({ stallion, terms: { mode, fee }, onRefused }: StudP
         kind={isOwnHorse ? 'own' : mode}
         fee={fee}
         ownerName={owner.username}
-        onRefused={onRefused}
+        {...rest}
         buttonClass={`ring-panel__button${isOwnHorse ? '' : ' ring-panel__button--priced'}`}
         label={isOwnHorse ? undefined : label}
       />
