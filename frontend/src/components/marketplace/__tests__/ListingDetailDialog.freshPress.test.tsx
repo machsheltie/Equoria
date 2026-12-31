@@ -327,6 +327,19 @@ describe('The price in the Marketplace window after a refusal at a higher one', 
     expect(screen.getByRole('alert')).toHaveTextContent(/price changed/i);
   });
 
+  it('is the one of a second refusal, though a lower one was read before it', async () => {
+    await openNimbus();
+    sell(2_000);
+    await press();
+    await readAgain(2_000);
+    await showsPrice('2,000');
+    sell(3_000);
+    await press();
+    await showsPrice('3,000');
+    await press();
+    expect(sent.map(({ price }) => price)).toEqual([1_000, 2_000, 3_000]);
+  });
+
   it('is a lower one read long after the refusal too', async () => {
     // Longer than a query that nobody watches is kept.
     vi.useFakeTimers({ shouldAdvanceTime: true });
