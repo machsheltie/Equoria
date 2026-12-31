@@ -148,10 +148,12 @@ for (const screen of screens) {
         page,
       }) => {
         const server = await openGrounds(page, screen);
-        await lessons(page).evaluate((box, end) => {
-          box.scrollTop = end ? box.scrollHeight : 0;
-        }, where === 'end');
-        const start = await places(page);
+        const scroll = () =>
+          lessons(page).evaluate((box, end) => {
+            box.scrollTop = end ? box.scrollHeight : 0;
+          }, where === 'end');
+        await scroll();
+        let start = await places(page);
         const pressed = where === 'end' ? buttons(page).last() : buttons(page).first();
         const stand = async (when: string) => {
           expect.soft(await places(page), when).toEqual(start);
@@ -170,8 +172,11 @@ for (const screen of screens) {
           expect(await pressed.evaluate(isOnTop), 'the last button is not covered').toBe(true);
         }
 
-        // The next press takes the line away: the list must not slide. It is a press on the
+        // The next press takes the line away: the list must not slide, also when the player
+        // has scrolled it to its end with the line there. It is a press on the
         // same spot of the glass, as a finger's is: `click()` would first scroll the list.
+        await scroll();
+        start = await places(page);
         server.answer = undefined;
         await page.waitForTimeout(600);
         const [x, y, width, height] = start[where === 'end' ? start.length - 1 : 0]
