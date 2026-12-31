@@ -318,3 +318,80 @@ describe('CompetitionBrowserPage — server filters & multi-page pagination (Equ
     expect(screen.queryByTestId('competitions-pagination')).not.toBeInTheDocument();
   });
 });
+
+// The server filters, so an empty answer does not mean an empty Arena (Equoria-repq7).
+describe('CompetitionBrowserPage — a filter that finds nothing (Equoria-repq7)', () => {
+  let shows: StubShow[] = [];
+  const later = 'Check back later for upcoming competitions to enter.';
+
+  beforeEach(() => {
+    shows = makeShows(3);
+    server.use(
+      http.get(`${base}/api/v1/competition`, ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        let filtered = shows;
+        if (params.get('discipline')) filtered = [];
+        if (params.get('unenteredOnly') === 'true') {
+          filtered = filtered.filter((s) => !s.enteredByMe);
+        }
+        return HttpResponse.json({
+          success: true,
+          data: filtered,
+          pagination: {
+            currentPage: 1,
+            pageSize: 20,
+            totalRecords: filtered.length,
+            totalPages: filtered.length > 0 ? 1 : 0,
+            hasNextPage: false,
+            hasPrevPage: false,
+            nextPage: null,
+            prevPage: null,
+            startRecord: filtered.length > 0 ? 1 : 0,
+            endRecord: filtered.length,
+          },
+        });
+      })
+    );
+  });
+
+  const chooseDiscipline = (user: ReturnType<typeof userEvent.setup>) =>
+    user.selectOptions(screen.getByTestId('filter-discipline'), 'reining');
+  const chooseUnentered = (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(screen.getByTestId('filter-unentered-only'));
+
+  it.each([
+    ['discipline', chooseDiscipline],
+    ['entry status', chooseUnentered],
+  ])(
+    'says no competition matches the %s filter, and Clear Filters brings them back',
+    async (_name, choose) => {
+      const user = userEvent.setup();
+      renderPage();
+      expect(await screen.findAllByTestId('competition-card')).toHaveLength(3);
+
+      await choose(user);
+
+      const empty = await screen.findByTestId('filtered-empty-state');
+      expect(empty).toHaveTextContent('No competitions match your filters');
+      expect(empty).toHaveTextContent('Try adjusting your filters to see more results.');
+      expect(screen.queryByText(later)).toBeNull();
+
+      await user.click(screen.getByTestId('filter-clear'));
+      expect(await screen.findAllByTestId('competition-card')).toHaveLength(3);
+      expect(screen.queryByTestId('filtered-empty-state')).toBeNull();
+    }
+  );
+
+  it('keeps the words for an Arena with no shows at all, whatever is chosen', async () => {
+    shows = [];
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText(later);
+
+    await chooseDiscipline(user);
+
+    expect(screen.getByTestId('filter-clear')).toBeEnabled();
+    expect(screen.getByText(later)).toBeInTheDocument();
+    expect(screen.queryByTestId('filtered-empty-state')).toBeNull();
+  });
+});
