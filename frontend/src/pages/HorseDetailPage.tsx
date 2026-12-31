@@ -147,9 +147,14 @@ const HorseDetailPage: React.FC = () => {
   const notOwn = isError && error?.statusCode === 404;
   const visit = useHorseVisit(Number(id), notOwn);
   // Her own read holds nothing for a horse that is not hers, so it is asked again each
-  // time she comes back to the window. The visit held stays on screen meanwhile, and
-  // when that read fails (Equoria-ntb0f).
-  const visitIsHeld = !horseRaw && visit.data?.isOwn === false;
+  // time she comes back to the window. The visit this page has drawn stays on screen
+  // meanwhile, and when that read fails (Equoria-ntb0f). Only that one: a visit left in the
+  // cache from an earlier opening may be of a horse that is hers by now.
+  const [drawnVisitId, setDrawnVisitId] = useState<string>();
+  const drawsVisit = notOwn && visit.data?.isOwn === false;
+  const heldId = drawsVisit ? id : drawnVisitId === id ? drawnVisitId : undefined;
+  if (heldId !== drawnVisitId) setDrawnVisitId(heldId);
+  const visitIsHeld = heldId !== undefined && !horseRaw && visit.data?.isOwn === false;
   // Kept here: a purchase can turn the horse into her own, which redraws the whole page.
   const { sale, gone: saleGone } = useSaleNow(Number(id));
 
