@@ -42,9 +42,10 @@ import {
   patternBodyCells,
   patternCellById,
   patternMaskId,
+  withoutW20FaceAndLegs,
 } from './appearancePatternBodyMap.mjs';
 
-export const patternFieldVersion = 1;
+export const patternFieldVersion = 2;
 
 const sig = x => 1 / (1 + Math.exp(-x));
 const clamp01 = value => Math.min(1, Math.max(0, value));
@@ -576,7 +577,9 @@ export function developPatternMasks({ seed, expression, ordinaryWhiteMasks = nul
       continue;
     }
     const built = familyFields[family](realized.axes, fieldNoise(seed, family));
-    const cells = cleanCells(built.cells);
+    const { units } = realized;
+    const drawn = ordinaryWhiteMasks ? withoutW20FaceAndLegs(units, built.cells) : built.cells;
+    const cells = cleanCells(drawn);
     components[family] = {
       channel: patternFamilyDefinitions[family].channel,
       maskId: patternMaskId(seed, family, cells),

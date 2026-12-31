@@ -162,7 +162,7 @@ const averageCoverage = (list, ids) =>
   (list.length * ids.length);
 
 describe('the 12 gallery entries with a known gene', () => {
-  // The horse of one fixed seed: whether it is near-white, and how much of the body map is white.
+  // How each gene looks is in the averages and shares below; this is the way a stored horse takes.
   it.each([
     ['Sabino1', 'KIT_SB1'],
     ['White1', 'KIT_W1'],

@@ -63,14 +63,6 @@ export const kitWhiteProfiles = deepFreeze({
     boundaryIrregularity: 0.9,
     nearWhiteLiability: -2,
   },
-  variableWhite: {
-    facialWhite: 1.2,
-    legWhite: 1.2,
-    bellySpotting: 0.8,
-    bodyPatchExtent: 0.6,
-    boundaryIrregularity: 0.6,
-    nearWhiteLiability: -1.5,
-  },
   subtleVariable: {
     facialWhite: 0.5,
     legWhite: 0.5,
@@ -121,8 +113,8 @@ const kitWhiteProfileMembers = {
     'KIT_W27',
   ],
   extensiveToAllWhite: ['KIT_W13', 'KIT_W30', 'KIT_W38'],
-  sabinoToAllWhite: ['KIT_W6', 'KIT_W15'],
-  sabinoToExtensive: ['KIT_W5', 'KIT_W10', 'KIT_W22'],
+  sabinoToAllWhite: ['KIT_W6'],
+  sabinoToExtensive: ['KIT_W5', 'KIT_W10'],
   sabinoLike: [
     'KIT_W8',
     'KIT_W12',
@@ -133,7 +125,6 @@ const kitWhiteProfileMembers = {
     'KIT_W31',
     'KIT_W33',
   ],
-  variableWhite: ['KIT_W19'],
   subtleVariable: ['KIT_W32', 'KIT_W34'],
   increasedMeanWhite: ['KIT_W35'],
   compoundDependent: ['KIT_W37'],
@@ -144,8 +135,8 @@ const kitWhiteProfileMembers = {
  * prior(family, meanShift, options): one variant-specific prior.
  *   sdScale    multiplies the family residual spread for carriers.
  *   secondCopy what a second copy of the same unit does: 'added' (its own
- *              shift), or 'unknown' (half the first copy's shift; the
- *              registry has no homozygous record, spec §19 evidence rule).
+ *              shift), or 'unknown' (half the first copy's shift, spec §19
+ *              evidence rule).
  */
 const prior = (
   family,
@@ -162,6 +153,19 @@ const prior = (
   calibrationStatus: 'gameplayApproximation',
 });
 
+/**
+ * W32, W34 and W35 (Equoria-vt530): horses with two copies are colored, with as much white as
+ * with one or a little more. The second copy adds half of the white the first one adds, and
+ * takes none away where the first one's value is below zero.
+ */
+const mildSecondCopies = Object.fromEntries(
+  ['subtleVariable', 'increasedMeanWhite'].flatMap(profileId => {
+    const added = Object.entries(kitWhiteProfiles[profileId]).filter(([, shift]) => shift > 0);
+    const meanShift = Object.fromEntries(added.map(([axisId, shift]) => [axisId, shift / 2]));
+    return kitWhiteProfileMembers[profileId].map(id => [id, { kind: 'added', meanShift }]);
+  }),
+);
+
 const kitWhitePriors = Object.fromEntries(
   Object.entries(kitWhiteProfileMembers).flatMap(([profileId, ids]) =>
     ids.map(id => [
@@ -169,10 +173,26 @@ const kitWhitePriors = Object.fromEntries(
       prior('kitWhite', kitWhiteProfiles[profileId], {
         profileId,
         basis: `registry phenotype range (${profileId}); documented family prior`,
+        secondCopy: mildSecondCopies[id],
       }),
     ]),
   ),
 );
+
+/**
+ * The look of a W22 chromosome (Equoria-vt530). W22 has only been found with W20 on the same
+ * chromosome, so what was measured is the two together: 15 to 100 percent white. W22 without
+ * W20 has never been seen and takes the same values.
+ */
+const w22ChromosomeShift = {
+  facialWhite: 2.2,
+  legWhite: 2.2,
+  bellySpotting: 2,
+  bodyPatchExtent: 1.5,
+  roaningTicking: 0.5,
+  boundaryIrregularity: 0.8,
+  nearWhiteLiability: -0.3,
+};
 
 const sw = (reach, face, legs, belly, crisp, eye, ear, extra = {}) => ({
   ventralDorsalReach: reach,
@@ -235,22 +255,79 @@ export const patternVariantPriors = deepFreeze({
     {
       facialWhite: 1.3,
       legWhite: 1.5,
-      bellySpotting: 1.2,
-      bodyPatchExtent: 0.4,
-      roaningTicking: 1.2,
+      bellySpotting: 0.8,
+      bodyPatchExtent: -0.3,
+      roaningTicking: 0.8,
       boundaryIrregularity: 1,
       nearWhiteLiability: -2.5,
     },
     {
       basis:
-        'SB1: irregular face, leg and belly white with roaning; two copies commonly extensive or sabino-white',
+        'SB1: one copy variable, often modest: irregular face, leg and belly white with roaning; two copies white',
       secondCopy: {
         kind: 'added',
-        meanShift: { facialWhite: 1, legWhite: 1, bellySpotting: 1, nearWhiteLiability: 4 },
+        meanShift: {
+          facialWhite: 1,
+          legWhite: 1,
+          bellySpotting: 1.4,
+          bodyPatchExtent: 0.7,
+          roaningTicking: 0.4,
+          nearWhiteLiability: 4,
+        },
       },
     },
   ),
   ...kitWhitePriors,
+  KIT_W15: prior(
+    'kitWhite',
+    { ...kitWhiteProfiles.sabinoToAllWhite, nearWhiteLiability: -0.7 },
+    {
+      basis:
+        'W15: one copy sabino-like to all white, the first horse partly white; two copies white',
+      secondCopy: {
+        kind: 'added',
+        meanShift: {
+          facialWhite: 1,
+          legWhite: 1,
+          bellySpotting: 0.9,
+          bodyPatchExtent: 0.75,
+          roaningTicking: 0.2,
+          boundaryIrregularity: 0.4,
+          nearWhiteLiability: 2,
+        },
+      },
+    },
+  ),
+  KIT_W19: prior(
+    'kitWhite',
+    {
+      facialWhite: 2,
+      legWhite: 1.8,
+      bellySpotting: 1.5,
+      bodyPatchExtent: 0.8,
+      boundaryIrregularity: 0.6,
+      nearWhiteLiability: -1,
+    },
+    {
+      basis:
+        'W19: bald face, extended leg white, irregular belly spots; two copies white (few horses)',
+      secondCopy: {
+        kind: 'added',
+        meanShift: {
+          facialWhite: 1,
+          legWhite: 0.9,
+          bellySpotting: 0.75,
+          bodyPatchExtent: 0.4,
+          boundaryIrregularity: 0.3,
+          nearWhiteLiability: 1.6,
+        },
+      },
+    },
+  ),
+  KIT_W22: prior('kitWhite', w22ChromosomeShift, {
+    basis:
+      'W22: only ever found with W20 on its chromosome; the values measured for the two together',
+  }),
   KIT_W20: prior(
     'kitWhite',
     {
@@ -381,19 +458,9 @@ export const patternHaplotypePriors = deepFreeze({
     profileId: 'allOrNearWhite',
     basis: 'W17 is one two-missense haplotype: all or near-white',
   }),
-  KIT_W20_W22: prior(
-    'kitWhite',
-    {
-      facialWhite: 2.2,
-      legWhite: 2.2,
-      bellySpotting: 2,
-      bodyPatchExtent: 1.5,
-      roaningTicking: 0.5,
-      boundaryIrregularity: 0.8,
-      nearWhiteLiability: -0.3,
-    },
-    { basis: 'W22 documented with W20 in cis: W22 extent, W20 enhancing on the same chromosome' },
-  ),
+  KIT_W20_W22: prior('kitWhite', w22ChromosomeShift, {
+    basis: 'W22 documented with W20 in cis: W22 extent, W20 enhancing on the same chromosome',
+  }),
   KIT_W32_W35: prior(
     'kitWhite',
     {
@@ -423,6 +490,14 @@ export const patternInteractionRules = deepFreeze({
   w20Enhancer: {
     family: 'kitWhite',
     meanFactor: 1.2,
+    // Added to nearWhiteLiability after the factor (Equoria-vt530); of several partners the
+    // largest, once. SB1: however the two are arranged. The W partners: only with W20 on the
+    // chromosome across from them, because nothing is reported for the other arrangement.
+    // KIT_W22 stands for the chromosome with W20 and W22 too.
+    nearWhiteShift: {
+      anyArrangement: { KIT_SB1: 1.6 },
+      oppositeChromosome: { KIT_W5: 2.3, KIT_W10: 2, KIT_W22: 1.7 },
+    },
     calibrationStatus: 'gameplayApproximation',
     basis:
       'W20 with SB1 or another W variant (either phase) scales the partner white up; its own subtle shift is not added',

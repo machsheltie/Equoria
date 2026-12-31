@@ -14,7 +14,8 @@
  *     unit with a variant-specific prior. KIT phase is honoured: a known cis
  *     haplotype on one phased copy uses its joint prior; unresolved phase
  *     never asserts cis; W20 scales its partner instead of adding white
- *     points; several units in one family take the strongest shift plus a
+ *     points, and its face and leg white is left to the ordinary marks when
+ *     those are drawn (Equoria-vt530); several units in one family take the strongest shift plus a
  *     share of the next, never a plain sum (spec §8.3, §8.7).
  *   - Realization: breeding value + variant mean + a developmental residual
  *     drawn from the permanent developmental seed. The residual draws never
@@ -42,7 +43,7 @@ import {
 } from './appearancePatternVariantPriors.mjs';
 import { round4 } from './appearanceRounding.mjs';
 
-export const patternExpressionModelVersion = 1;
+export const patternExpressionModelVersion = 2;
 
 const kitChromosome = 'ECA3';
 const finiteOr = (value, fallback) =>
@@ -261,10 +262,36 @@ function kitWhiteUnits(molecular, interactions) {
   return units;
 }
 
+/** The widest spread any of the units gives its family. */
+const largestSdScale = units => Math.max(1, ...units.map(u => priorOf(u).sdScale));
+
 const scalePositive = (shift, factor) =>
   Object.fromEntries(Object.entries(shift).map(([a, v]) => [a, v > 0 ? v * factor : v]));
 
-function kitWhiteMeans(molecular) {
+/** The face and leg axes of the KIT and Eden White families. */
+const faceAndLegAxes = ['facialWhite', 'legWhite'];
+
+/** How far W20 pushes its partners toward near-white (patternInteractionRules.w20Enhancer). */
+function w20NearWhiteShift({ dosages, kitPhase, kitCopies }) {
+  const { anyArrangement, oppositeChromosome } = patternInteractionRules.w20Enhancer.nearWhiteShift;
+  const isOpposite = id =>
+    kitPhase === 'resolved' &&
+    kitCopies.some(
+      (copy, i) =>
+        copy.includes(id) && kitCopies.some((other, j) => j !== i && other.includes('KIT_W20')),
+    );
+  return Math.max(
+    0,
+    ...Object.keys(anyArrangement)
+      .filter(id => (dosages[id] ?? 0) > 0)
+      .map(id => anyArrangement[id]),
+    ...Object.keys(oppositeChromosome)
+      .filter(isOpposite)
+      .map(id => oppositeChromosome[id]),
+  );
+}
+
+function kitWhiteMeans(molecular, ordinaryWhiteDrawn) {
   const interactions = [];
   const units = kitWhiteUnits(molecular, interactions);
   if (units.length === 0) {
@@ -274,15 +301,22 @@ function kitWhiteMeans(molecular) {
   const partners = units.filter(u => u.unitId !== 'KIT_W20');
   const enhancer = units.find(u => u.unitId === 'KIT_W20');
   let meanShift;
+  let axisSdScale = {};
   if (enhancer && partners.length > 0) {
     const rule = patternInteractionRules.w20Enhancer;
-    meanShift = scalePositive(
-      combineUnits(
-        partners.map(u => unitMeanShift(u, axes, interactions)),
-        axes,
-      ),
-      rule.meanFactor,
+    const partnerShift = combineUnits(
+      partners.map(u => unitMeanShift(u, axes, interactions)),
+      axes,
     );
+    meanShift = scalePositive(partnerShift, rule.meanFactor);
+    meanShift.nearWhiteLiability += w20NearWhiteShift(molecular);
+    if (ordinaryWhiteDrawn) {
+      const partnerSdScale = largestSdScale(partners);
+      faceAndLegAxes.forEach(a => {
+        meanShift[a] = partnerShift[a];
+      });
+      axisSdScale = Object.fromEntries(faceAndLegAxes.map(a => [a, partnerSdScale]));
+    }
     enhancer.appliedAs = 'enhancer';
     interactions.push({
       ruleId: 'w20Enhancer',
@@ -295,7 +329,7 @@ function kitWhiteMeans(molecular) {
       axes,
     );
   }
-  return { units, interactions, meanShift };
+  return { units, interactions, meanShift, axisSdScale };
 }
 
 function plainFamilyMeans(family, molecular) {
@@ -328,13 +362,21 @@ function plainFamilyMeans(family, molecular) {
  * The variant-specific mean shift of every carried family, with its units and
  * the interaction rules applied. Families the horse does not carry are absent.
  *
+ * W20's face and leg white has one owner (Equoria-vt530): with `ordinaryWhiteDrawn` the horse's
+ * ordinary marks, which count each W20 copy, are drawn too, so W20 changes no face or leg value
+ * here, neither its partner's nor Eden White's. A W20-only pattern keeps its own values;
+ * developPatternMasks draws no head or leg from them.
+ *
  * @param {{ dosages: object, kitPhase: string, kitCopies: string[][] }} molecular
+ * @param {{ ordinaryWhiteDrawn?: boolean }} [options]
  */
-export function patternVariantMeans(molecular) {
+export function patternVariantMeans(molecular, { ordinaryWhiteDrawn = false } = {}) {
   const byFamily = {};
   for (const family of patternExpressionFamilies) {
     const means =
-      family === 'kitWhite' ? kitWhiteMeans(molecular) : plainFamilyMeans(family, molecular);
+      family === 'kitWhite'
+        ? kitWhiteMeans(molecular, ordinaryWhiteDrawn)
+        : plainFamilyMeans(family, molecular);
     if (means) {
       byFamily[family] = means;
     }
@@ -342,7 +384,11 @@ export function patternVariantMeans(molecular) {
   const w20 = (molecular.dosages.KIT_W20 ?? 0) > 0;
   if (w20 && byFamily.edenWhite) {
     const rule = patternInteractionRules.w20EdenEnhancer;
-    byFamily.edenWhite.meanShift = scalePositive(byFamily.edenWhite.meanShift, rule.meanFactor);
+    const own = byFamily.edenWhite.meanShift;
+    byFamily.edenWhite.meanShift = {
+      ...scalePositive(own, rule.meanFactor),
+      ...(ordinaryWhiteDrawn && Object.fromEntries(faceAndLegAxes.map(a => [a, own[a]]))),
+    };
     byFamily.edenWhite.interactions.push({ ruleId: 'w20EdenEnhancer' });
   }
   const splash = byFamily.splash;
@@ -355,7 +401,7 @@ export function patternVariantMeans(molecular) {
     splash.interactions.push({ ruleId: 'splashSw1Compound', partner });
   }
   for (const means of Object.values(byFamily)) {
-    means.sdScale = Math.max(1, ...means.units.map(u => priorOf(u).sdScale));
+    means.sdScale = largestSdScale(means.units);
     means.meanShift = Object.fromEntries(
       Object.entries(means.meanShift).map(([a, v]) => [a, round4(v)]),
     );
@@ -368,14 +414,21 @@ export function patternVariantMeans(molecular) {
 /**
  * Realize every family's expression vector for one horse. A family the horse
  * does not carry is `{ present: false }`; its breeding values still pass on.
+ * `ordinaryWhiteDrawn`: see patternVariantMeans.
  *
- * @param {{ molecular: object, expressionGenome?: { byFamily: object } | null, seed: string }} input
+ * @param {{ molecular: object, expressionGenome?: { byFamily: object } | null, seed: string,
+ *   ordinaryWhiteDrawn?: boolean }} input
  */
-export function realizePatternExpression({ molecular, expressionGenome = null, seed }) {
+export function realizePatternExpression({
+  molecular,
+  expressionGenome = null,
+  seed,
+  ordinaryWhiteDrawn = false,
+}) {
   if (!isDevelopmentSeed(seed)) {
     throw new Error('developmentSeedInvalid');
   }
-  const means = patternVariantMeans(molecular);
+  const means = patternVariantMeans(molecular, { ordinaryWhiteDrawn });
   const breedingValueSource = expressionGenome?.byFamily ? 'inherited' : 'populationMean';
   const byFamily = {};
   for (const family of patternExpressionFamilies) {
@@ -393,7 +446,7 @@ export function realizePatternExpression({ molecular, expressionGenome = null, s
         round4(
           finiteOr(values[axisId], 0) +
             familyMeans.meanShift[axisId] +
-            residual[axisId] * familyMeans.sdScale,
+            residual[axisId] * (familyMeans.axisSdScale?.[axisId] ?? familyMeans.sdScale),
         ),
       ]),
     );
