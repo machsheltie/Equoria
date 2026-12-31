@@ -6,7 +6,12 @@
  * The real ring over the real catalog query, with the server's answers at the HTTP boundary.
  */
 import { useEffect, useRef, useState } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  defaultScheduler,
+  notifyManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
@@ -83,6 +88,22 @@ function Ring() {
       )}
     </>
   );
+}
+
+/**
+ * Keeps back the query library's word to the page, so what is known can change and the ring is
+ * not drawn again yet. As between two answers that come at the same moment.
+ */
+function holdRedraw() {
+  const waiting: (() => void)[] = [];
+  notifyManager.setScheduler((callback) => waiting.push(callback));
+  const restore = () => notifyManager.setScheduler(defaultScheduler);
+  held.push(restore);
+  return async () => {
+    restore();
+    act(() => waiting.splice(0).forEach((callback) => callback()));
+    await settle();
+  };
 }
 
 /** What a read says of the horse, or that it cannot be had. */
@@ -182,6 +203,25 @@ describe('a booking that is refused late', () => {
 
     now('a fault');
     await refuseBooking();
+    expect(buyButton()).not.toBeInTheDocument();
+    expect(alerts()).toContainEqual(offSale);
+  });
+
+  it('does not bring back a sold horse when refused before the ring is drawn again', async () => {
+    const { ring, now, pressBuy, book } = await openRing();
+    const refuseBooking = await book();
+    const buying = hold();
+    ring.buying = buying.wait;
+    await pressBuy();
+    now('a fault');
+    const redraw = holdRedraw();
+    buying.release();
+    await settle();
+    await refuseBooking();
+    // The ring has not been drawn since the purchase was refused: Buy still stands.
+    expect(buyButton()).toBeInTheDocument();
+
+    await redraw();
     expect(buyButton()).not.toBeInTheDocument();
     expect(alerts()).toContainEqual(offSale);
   });
