@@ -64,8 +64,45 @@ doubleCreamsPartOne['Banker horse'].SW_SplashWhite = {
   after: { allowed: splashPairs, weights: { 'n/n': 0.97, 'SW1/n': 0.029, 'SW1/SW1': 0.001 } },
 };
 
+const doubleCreamsPartTwo = Object.fromEntries([
+  ...cream(0.995, 0.005, 0.004, 0.001, [
+    'Mecklenburger',
+    'Novokirghiz',
+    'Orlov Trotter',
+    'Tuva horse',
+    'Venezuelan Criollo horse',
+    'Wielkopolski',
+    'Zangersheide',
+    'Zweibrücker',
+  ]),
+  ...cream(0.98, 0.02, 0.019, 0.001, ['Qatgani', 'Swiss Warmblood', 'Waler', 'Westphalian horse']),
+  ...cream(0.974, 0.026, 0.025, 0.001, ['Mezen horse', 'Spanish Sport Horse']),
+  ...cream(0.97, 0.03, 0.029, 0.001, ['Swedish Warmblood']),
+  ...cream(0.966, 0.034, 0.033, 0.001, ['New Forest pony']),
+  ...cream(0.96, 0.04, 0.039, 0.001, ['Marwari horse', 'Nokota horse', 'Yushu Horse']),
+  ...cream(0.9546, 0.0454, 0.0444, 0.001, ['North Swedish Horse']),
+  ...cream(0.953, 0.047, 0.046, 0.001, ['Timor Pony']),
+  ...cream(0.95, 0.05, 0.049, 0.001, [
+    'Kurdish horse',
+    'Nooitgedachter',
+    'Pintabian',
+    'Pryor Mountain Mustang',
+    'Sindhi horse',
+  ]),
+  ...cream(0.949, 0.051, 0.05, 0.001, ['Pónei da Terceira']),
+  ...cream(0.94, 0.06, 0.059, 0.001, ['Morab']),
+]);
+// The Waler listed two Creams for its foals already, with weight 0 for new horses.
+doubleCreamsPartTwo.Waler.Cr_Cream.before = {
+  allowed: twoCreams,
+  weights: { 'n/n': 0.98, 'n/Cr': 0.02, 'Cr/Cr': 0 },
+};
+
 /** Migration directory, how many breeds it changes, and what it changes. */
-const landings = [['20261231100000_double_creams_part_one', 28, doubleCreamsPartOne]];
+const landings = [
+  ['20261231100000_double_creams_part_one', 28, doubleCreamsPartOne],
+  ['20261231110000_double_creams_part_two', 28, doubleCreamsPartTwo],
+];
 
 const copyOf = value => JSON.parse(JSON.stringify(value));
 

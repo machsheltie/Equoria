@@ -471,6 +471,17 @@ export const correctingMigrations = {
     'Canadian Sport Horse',
     'Dosanko',
   ],
+  // Its other 20 breeds came with the base seed load.
+  '20261231110000_double_creams_part_two': [
+    'Mezen horse',
+    'New Forest pony',
+    'North Swedish Horse',
+    'Pónei da Terceira',
+    'Spanish Sport Horse',
+    'Timor Pony',
+    'Venezuelan Criollo horse',
+    'Yushu Horse',
+  ],
 };
 
 /**

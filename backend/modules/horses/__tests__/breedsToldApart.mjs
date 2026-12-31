@@ -3,7 +3,8 @@
  *
  * Two breeds can carry the same genes with other chances, so many draws give both the same horse. A test that asks for such
  * a horse can not see that a request used another breed's profile. Here the draws are worked out that no other breed of the
- * list answers with the same genes.
+ * list answers with the same genes. Give every breed of the game, not only the ones a test asks for: a breed left out can
+ * answer like an asked one (the Arabian like the Kurdish horse).
  *
  * A gene is picked in the order in which the profile holds its pairs, so give the very profiles the horses are made from. For
  * horses made from the database those are the database rows: a seed file holds the same pairs in another order.
@@ -33,10 +34,10 @@ function drawsBetweenEdges(profiles, locus) {
 }
 
 /**
- * For each breed of { name: profile } the lists of draws that together tell it from all the others: every other breed gives
- * other genes for at least one list. Throws when two breeds have the same chances for every gene.
+ * For each asked breed the lists of draws that together tell it from all the others in { name: profile }: every other breed
+ * gives other genes for at least one list. Throws when another breed has the same chances for every gene.
  */
-export function drawsThatTellApart(profilesByName) {
+export function drawsThatTellApart(profilesByName, asked = Object.keys(profilesByName)) {
   const names = Object.keys(profilesByName);
   const profiles = Object.values(profilesByName);
   // For each locus every draw worth trying, with the pair each breed answers it with.
@@ -53,7 +54,8 @@ export function drawsThatTellApart(profilesByName) {
     })),
   );
   return Object.fromEntries(
-    names.map((name, own) => {
+    asked.map(name => {
+      const own = names.indexOf(name);
       const lists = [];
       let same = names.map((_, i) => i).filter(i => i !== own);
       while (same.length > 0) {
