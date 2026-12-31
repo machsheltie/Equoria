@@ -10,18 +10,22 @@
  * there. A horse listed for sale carries one-click "Buy <name> (<price>)"
  * (owner ruling 2026-10-26: the price on the button, no confirm page). So a press
  * meant for other terms buys nothing (Equoria-gt5pt).
+ *
+ * A read can take him off stud or off sale while a press is awaited. The plaque and
+ * Buy go then, and what became of the press is still said (Equoria-4iiq0).
  */
 
-import React, { useState } from 'react';
+import React, { useCallback, useLayoutEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useStudRequests } from '@/hooks/api/useStuds';
+import { useLastBooking, useStudRequests } from '@/hooks/api/useStuds';
 import { useBuyAtShownPrice } from '@/hooks/api/useMarketplace';
 import { isKnownGone } from '@/hooks/api/saleNews';
-import { isBuying } from '@/hooks/api/useLeftPurchase';
+import { isBuying, useNotePress, useSaleNow, useTold, wordsFor } from '@/hooks/api/useLeftPurchase';
 import { useMutationCacheNow } from '@/hooks/api/useMutatingNow';
 import { useFreshPress } from '@/hooks/useFreshPress';
 import { InlineError } from '@/components/ui/state';
+import type { ApiError } from '@/lib/api-client';
 import { actionMessageFor, buyHorseRefused, buyHorseRefusalCodes } from '@/lib/http/actionMessage';
 import type { HorseVisit } from '@/lib/api/studs';
 import BreedToStallion from './BreedToStallion';
@@ -32,49 +36,66 @@ import '@/styles/horseTackRoom.css';
 import '@/styles/studBreeding.css';
 
 const StudPlaque: React.FC<{ horse: HorseVisit }> = ({ horse }) => {
-  if (!horse.stud) return null;
-  const isPublic = horse.stud.mode === 'public';
+  // His Breed part stays for a booking, running or answered, also once he has left stud.
+  const booked = useLastBooking(horse.id)?.state.variables;
+  const terms =
+    horse.stud ??
+    (booked && {
+      mode: booked.kind === 'private' ? ('private' as const) : ('public' as const),
+      fee: booked.fee,
+    });
+  if (!terms) return null;
+  const isPublic = terms.mode === 'public';
   return (
-    <section className="stud-plaque" aria-labelledby={`stud-plaque-${horse.id}`}>
-      <h2 id={`stud-plaque-${horse.id}`} className="stud-plaque__title">
-        <StarMark /> Standing at stud
-      </h2>
-      {horse.owner && (
-        <p className="stud-plaque__accent">
-          {horse.name} stands with {horse.owner.username}.
-        </p>
+    // One section in one place: the Breed part that drew an answer is the one that tells it.
+    <section
+      className={horse.stud ? 'stud-plaque' : 'stud-answer'}
+      aria-labelledby={horse.stud ? `stud-plaque-${horse.id}` : undefined}
+    >
+      {horse.stud && (
+        <>
+          <h2 id={`stud-plaque-${horse.id}`} className="stud-plaque__title">
+            <StarMark /> Standing at stud
+          </h2>
+          {horse.owner && (
+            <p className="stud-plaque__accent">
+              {horse.name} stands with {horse.owner.username}.
+            </p>
+          )}
+          <dl className="stud-plaque__terms">
+            <div>
+              <dt>Fee</dt>
+              <dd className="stud-plaque__fee">{terms.fee.toLocaleString()} EQ</dd>
+            </div>
+            <div>
+              <dt>Booking</dt>
+              <dd>
+                <span className={`stud-mode stud-mode--${terms.mode}`}>
+                  {isPublic ? 'Public Stud' : 'Private Stud'}
+                </span>
+              </dd>
+            </div>
+            {horse.owner && (
+              <div>
+                <dt>Owner</dt>
+                <dd>{horse.owner.username}</dd>
+              </div>
+            )}
+          </dl>
+          <p className="horse-page-quiet tack-room__words">
+            {isPublic
+              ? 'Public Stud: the breeding happens at once.'
+              : 'Private Stud: the owner is sent your request and replies.'}
+          </p>
+        </>
       )}
-      <dl className="stud-plaque__terms">
-        <div>
-          <dt>Fee</dt>
-          <dd className="stud-plaque__fee">{horse.stud.fee.toLocaleString()} EQ</dd>
-        </div>
-        <div>
-          <dt>Booking</dt>
-          <dd>
-            <span className={`stud-mode stud-mode--${horse.stud.mode}`}>
-              {isPublic ? 'Public Stud' : 'Private Stud'}
-            </span>
-          </dd>
-        </div>
-        {horse.owner && (
-          <div>
-            <dt>Owner</dt>
-            <dd>{horse.owner.username}</dd>
-          </div>
-        )}
-      </dl>
-      <p className="horse-page-quiet tack-room__words">
-        {isPublic
-          ? 'Public Stud: the breeding happens at once.'
-          : 'Private Stud: the owner is sent your request and replies.'}
-      </p>
       {horse.sex === 'Stallion' && !horse.isOwn && (
         <BreedToStallion
           stallion={{ id: horse.id, name: horse.name, breed: horse.breed }}
-          kind={horse.stud.mode}
-          fee={horse.stud.fee}
+          kind={terms.mode}
+          fee={terms.fee}
           ownerName={horse.owner?.username ?? null}
+          isAnswerOnly={!horse.stud}
         />
       )}
     </section>
@@ -112,10 +133,24 @@ const RequestFromLink: React.FC<{ horse: HorseVisit; requestId: number }> = ({
   );
 };
 
+interface BuyHorseButtonProps {
+  horse: HorseVisit;
+  price: number;
+  /** He is not for sale any more: only what became of the last press is said. */
+  isAnswerOnly: boolean;
+  /** Runs with a press and the price it was made at. */
+  onPress: (_press: number, _price: number) => void;
+  /** The tab says where Buy stood what became of the press. */
+  onSaidByTab: () => void;
+}
+
 /** One click buys a listed horse; a failure is said beside the button. */
-const BuyHorseButton: React.FC<{ horse: HorseVisit; price: number }> = ({
+const BuyHorseButton: React.FC<BuyHorseButtonProps> = ({
   horse,
   price: listedPrice,
+  isAnswerOnly,
+  onPress,
+  onSaidByTab,
 }) => {
   const client = useQueryClient();
   const buy = useBuyAtShownPrice(listedPrice, horse.id);
@@ -125,6 +160,21 @@ const BuyHorseButton: React.FC<{ horse: HorseVisit; price: number }> = ({
   // A press on "Buying…" agrees to no price. A new price must have stood a moment; a new color
   // at the same price need not.
   const press = useFreshPress(isBusy ? '' : `${price} ${horse.colorName}`, `${price}`);
+  const { gone, gonePress } = useSaleNow(horse.id);
+  const isSaidByTab = gone !== undefined && gonePress === buy.press;
+  useLayoutEffect(() => {
+    if (isSaidByTab) onSaidByTab();
+  }, [isSaidByTab, onSaidByTab]);
+  // What became of the press is drawn here or by the tab, so the catalog does not tell it.
+  useTold(buy.isPending ? undefined : buy.press);
+  if (isAnswerOnly) {
+    if (!buy.isError || isSaidByTab) return null;
+    return (
+      <div className="tack-room__refusal">
+        <InlineError message={wordsFor(horse.name, buy.error as unknown as ApiError)} />
+      </div>
+    );
+  }
   return (
     <div>
       <button
@@ -134,7 +184,7 @@ const BuyHorseButton: React.FC<{ horse: HorseVisit; price: number }> = ({
         onClick={(event) => {
           // Asked of the cache, not the last render: a second press can come before the redraw.
           if (!press.isFresh(event) || isBuying(client, horse.id)) return;
-          buy.mutate({ horseId: horse.id, color: horse.colorName });
+          onPress(buy.mutate({ horseId: horse.id, color: horse.colorName }), listedPrice);
         }}
         disabled={isBusy}
         aria-busy={isBusy}
@@ -152,6 +202,33 @@ const BuyHorseButton: React.FC<{ horse: HorseVisit; price: number }> = ({
   );
 };
 
+/**
+ * Buy, and what became of the last press of it. A read can take him off sale before the
+ * answer comes, or after it: the button goes, and its part stays for the words. A press
+ * whose answer is not drawn when the player leaves is left to the Sale Catalog.
+ */
+const Purchase: React.FC<{ horse: HorseVisit }> = ({ horse }) => {
+  const notePress = useNotePress(horse);
+  /** The price of the last press, until the tab has said what became of it. */
+  const [pressedPrice, setPressedPrice] = useState<number>();
+  const forget = useCallback(() => setPressedPrice(undefined), []);
+  const offered = horse.forSale && typeof horse.salePrice === 'number' ? horse.salePrice : null;
+  const price = offered ?? pressedPrice;
+  if (price === undefined) return null;
+  return (
+    <BuyHorseButton
+      horse={horse}
+      price={price}
+      isAnswerOnly={offered === null}
+      onPress={(press, pressed) => {
+        notePress(press);
+        setPressedPrice(pressed);
+      }}
+      onSaidByTab={forget}
+    />
+  );
+};
+
 const VisitorStudSale: React.FC<{ horse: HorseVisit }> = ({ horse }) => {
   const [params] = useSearchParams();
   const requestId = Number(params.get('request'));
@@ -159,9 +236,7 @@ const VisitorStudSale: React.FC<{ horse: HorseVisit }> = ({ horse }) => {
     <>
       {requestId > 0 && <RequestFromLink horse={horse} requestId={requestId} />}
       <StudPlaque horse={horse} />
-      {horse.forSale && typeof horse.salePrice === 'number' && !horse.isOwn && (
-        <BuyHorseButton horse={horse} price={horse.salePrice} />
-      )}
+      {!horse.isOwn && <Purchase key={horse.id} horse={horse} />}
     </>
   );
 };

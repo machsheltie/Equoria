@@ -107,6 +107,15 @@
   margin-top: var(--space-5);
 }
 
+/* He has left stud: only what became of a booking is said, and with nothing to say, no gap. */
+.stud-answer > .stud-breed {
+  margin-top: 0;
+}
+
+.stud-answer:has(> .stud-breed:empty) {
+  display: none;
+}
+
 .stud-breed__picker {
   margin-top: var(--space-3);
   animation: stud-rise var(--duration-normal) ease-out;
