@@ -98,9 +98,13 @@ it('leaves the keyboard with a player who types a name while the breeds are read
   const { user, release } = await readAgainHeld();
   const find = screen.getByRole('textbox', { name: 'Horse name or number' });
   await user.type(find, 'Sto');
+  let left = 0;
+  find.addEventListener('blur', () => (left += 1));
   release();
   await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
   expect(find).toHaveFocus();
+  // Nor for a moment: React would put it back, but a screen reader hears both.
+  expect(left).toBe(0);
   await user.keyboard('rm');
   expect(find).toHaveValue('Storm');
 });
