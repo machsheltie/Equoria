@@ -23,7 +23,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Sparkles, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { authApi } from '@/lib/api-client';
-import { commitProfile } from '@/lib/utils/profileCache';
+import { askWhetherThere, commitProfile } from '@/lib/utils/profileCache';
+import { mustOnboard } from '@/lib/utils/mustOnboard';
+import type { User } from '@/hooks/useAuth';
 import { onboardingHorseKey, onboardingStepKey, onboardingWriteGuard } from '@/lib/rosterPlace';
 import { usePageBackground } from '@/components/layout/PageBackground';
 import {
@@ -323,6 +325,22 @@ const OnboardingPage: React.FC = () => {
     }
   }
 
+  /** The wizard is done: nothing of it is kept, and she goes to her stable. */
+  function enterStable(firstDay: boolean) {
+    queryClient.invalidateQueries({ queryKey: ['horses'] });
+    clearOnboardingStorage();
+    // Signal hub dashboard to show Day-1 guided mode on first visit
+    if (firstDay) {
+      try {
+        sessionStorage.setItem('equoria-day1', '1');
+      } catch {
+        /* noop */
+      }
+    }
+    // q173: arriving at the stable, with the guided tour, is the welcome. No pop-up.
+    navigate('/', { replace: true });
+  }
+
   const completeMutation = useMutation({
     mutationFn: () =>
       authApi.advanceOnboarding({
@@ -343,18 +361,9 @@ const OnboardingPage: React.FC = () => {
         stillOwnsProgress
       );
       if (!written) return;
-      queryClient.invalidateQueries({ queryKey: ['horses'] });
-      clearOnboardingStorage();
-      // Signal hub dashboard to show Day-1 guided mode on first visit
-      try {
-        sessionStorage.setItem('equoria-day1', '1');
-      } catch {
-        /* noop */
-      }
-      // q173: arriving at the stable, with the guided tour, is the welcome. No pop-up.
-      navigate('/', { replace: true });
+      enterStable(true);
     },
-    onError: (error) => {
+    onError: async (error) => {
       // A 400 is attributed to the NAME only when the name we are about to send
       // actually breaks the rule. The endpoint has other 400s (a breed that no
       // longer exists, a missing gender), and telling her about the "<"
@@ -367,11 +376,25 @@ const OnboardingPage: React.FC = () => {
           : undefined;
       const typedName = (horseSelection.horseName ?? '').trim();
       const nameRejection = horseNameRejection(typedName);
-      setSubmitError(
+      const refusal =
         statusCode === 400 && nameRejection !== null
           ? horseNameRejectionCopy(nameRejection, typedName)
-          : userMessageFor(error).message
-      );
+          : userMessageFor(error).message;
+      // Equoria-drx85: a 409 may mean she finished the wizard in another tab. Her profile
+      // decides, not the status; the button stays busy until it has answered.
+      if (statusCode === 409) {
+        await askWhetherThere(queryClient, (user) => !mustOnboard(user)).catch(() =>
+          setSubmitError(refusal)
+        );
+        if (!stillOwnsProgress()) return;
+        const user = queryClient.getQueryData<{ user?: User }>(['profile'])?.user;
+        if (user && !mustOnboard(user)) {
+          // A tour already ended means her first day was in the other tab.
+          enterStable(!user.completedOnboarding);
+          return;
+        }
+      }
+      setSubmitError(refusal);
     },
   });
 
