@@ -132,6 +132,17 @@ describe('activeMembershipWhere', () => {
 });
 
 describe('premiumStatusOf', () => {
+  // Equoria-hoawb.3: a row read without one of these would otherwise answer, and answer wrongly.
+  it.each([
+    ['no startsAt', { level: 2, endsAt }],
+    ['no endsAt', { level: 2, startsAt }],
+    ['no level', { startsAt, endsAt }],
+    ['nothing at all', {}],
+    ['no row, not even null', undefined],
+  ])('refuses a row fetched with %s', (_what, row) => {
+    expect(() => premiumStatusOf(row, startsAt)).toThrow(TypeError);
+  });
+
   it('reads a row already in hand, or none', () => {
     expect(premiumStatusOf({ level: 2, startsAt, endsAt }, startsAt)).toEqual({ active: true, level: 2 });
     expect(premiumStatusOf(null, startsAt)).toEqual(notPremium);

@@ -178,6 +178,10 @@ describe('staff capabilities (Equoria-puj1e.2)', () => {
       expect(rolesWithCapability('premium.tokens')).toEqual(['owner']);
     });
 
+    it('lets only the owner give, change or end Premium (Q-DESK-1044, Equoria-hoawb.3)', () => {
+      expect(rolesWithCapability('premium.membership')).toEqual(['owner']);
+    });
+
     it('lets only the owner see hidden traits', () => {
       expect(hasCapability('owner', 'traits.hidden.view')).toBe(true);
       expect(hasCapability('admin', 'traits.hidden.view')).toBe(false);
