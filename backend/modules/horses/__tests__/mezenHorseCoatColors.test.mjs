@@ -44,6 +44,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -53,6 +57,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams, sampledWithin } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Mezen horse.txt');
@@ -95,9 +100,9 @@ const bayDunNames = ['Bay Dun', 'Seal Dun', 'Dunskin', 'Seal Brown Dunskin'];
 const redDunNames = ['Red Dun', 'Dunalino'];
 const dunNames = [...grullaNames, ...bayDunNames, ...redDunNames];
 
-// Family shares of the whole breed at the shipped fit (e/e 0.245, a/a 0.476, n/Cr 0.026 on the 75 percent
+// Family shares of the whole breed at the shipped fit (e/e 0.245, a/a 0.476, n/Cr 0.025 on the 75 percent
 // plain pool): plain (uncreamed) horses of each family. The bay and buckskin groups include seal brown.
-const fitPercent = { Bay: 28.9, Chestnut: 17.9, Black: 26.25, Palomino: 0.48, Buckskin: 0.77 };
+const fitPercent = { Bay: 28.9, Chestnut: 17.9, Black: 26.25, Palomino: 0.4615, Buckskin: 0.7404 };
 // The share of the group that keeps the named (non-seal) shades.
 const keptOfGroup = { Bay: bayKept, Chestnut: 1, Black: 1, Palomino: 1, Buckskin: bayKept };
 
@@ -155,15 +160,29 @@ const shadeChecks = [
 
 const isPlain = genotype => genotype.G_Gray === 'g/g' && genotype.Rn_Roan === 'rn/rn' && genotype.D_Dun === 'nd2/nd2';
 const hasBay = genotype => genotype.E_Extension.includes('E') && genotype.A_Agouti !== 'a/a';
-const creamed = genotype => genotype.Cr_Cream === 'n/Cr';
+const creamed = genotype => genotype.Cr_Cream !== 'n/n';
+const oneCream = genotype => genotype.Cr_Cream === 'n/Cr';
 // The plain horses that make up each family (the bay and buckskin groups include seal brown).
+// Horses with two Creams belong to none of them.
 const inFamily = {
   Bay: genotype => hasBay(genotype) && !creamed(genotype),
   Chestnut: genotype => genotype.E_Extension === 'e/e' && !creamed(genotype),
   Black: genotype => genotype.E_Extension.includes('E') && genotype.A_Agouti === 'a/a' && !creamed(genotype),
-  Palomino: genotype => genotype.E_Extension === 'e/e' && creamed(genotype),
-  Buckskin: genotype => hasBay(genotype) && creamed(genotype),
+  Palomino: genotype => genotype.E_Extension === 'e/e' && oneCream(genotype),
+  Buckskin: genotype => hasBay(genotype) && oneCream(genotype),
 };
+
+// Two Creams without Roan (the roan coats are counted together): too rare to ask the stream for each name.
+const twoCreamNames = [
+  'Cremello',
+  'Cremello Dun',
+  'Perlino',
+  'Perlino Dun',
+  'Seal Perlino',
+  'Smoky Cream',
+  'Smoky Cream Dun',
+  'Wild Perlino',
+];
 
 describe('Mezen horse coat colors (Equoria-er1mq)', () => {
   let profile;
@@ -232,7 +251,7 @@ describe('Mezen horse coat colors (Equoria-er1mq)', () => {
   it('rolls only the named coats, the duns, the grays and the roans, with no other flags', () => {
     const known = new Set([
       'Wild Buckskin',
-      'Wild Perlino',
+      ...twoCreamNames,
       ...bayNames,
       ...sealBrownNames,
       ...chestnutNames,
@@ -251,14 +270,33 @@ describe('Mezen horse coat colors (Equoria-er1mq)', () => {
     expect(Math.abs(category('roan') - 2)).toBeLessThan(0.1);
   });
 
+  it('rolls two Creams on 1 in 1,000 horses', () => {
+    // 0.1 x 0.96 not gray x 0.9792 not roan.
+    near(twoCreamNames, 0.094, sampledWithin(0.094, rolls));
+  });
+
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual([
+      'Cremello',
+      'Cremello Dun',
+      'Perlino',
+      'Perlino Dun',
+      'Perlino Roan',
+      'Seal Perlino',
+      'Smoky Cream',
+      'Smoky Cream Dun',
+      'Wild Perlino',
+    ]);
+  });
+
   it('rolls the dun coats (Grulla, Bay Dun, Red Dun and their variants) at 19 of the whole breed', () => {
-    near(dunNames, 19, 0.3);
+    near(dunNames, 18.98, 0.3);
   });
 
   it('splits the dun by base: Grulla based 6.83, bay based 7.52, Red Dun based 4.66 (documented default)', () => {
-    near(grullaNames, 6.83, 0.3);
-    near(bayDunNames, 7.52, 0.3);
-    near(redDunNames, 4.66, 0.3);
+    near(grullaNames, 6.823, 0.3);
+    near(bayDunNames, 7.513, 0.3);
+    near(redDunNames, 4.655, 0.3);
     // the bead favors grulla and bay dun over red dun
     expect(share(grullaNames)).toBeGreaterThan(share(redDunNames));
     expect(share(bayDunNames)).toBeGreaterThan(share(redDunNames));
@@ -269,14 +307,14 @@ describe('Mezen horse coat colors (Equoria-er1mq)', () => {
     near(sealBrownNames, 28.9 * (1 - bayKept), 0.2);
     near(chestnutNames, 18, 0.3);
     near(blackNames, 27, 0.25);
-    near([...buckskinNames, 'Seal Buckskin'], 0.77, 0.15);
-    near(palominoNames, 0.48, 0.1);
+    near([...buckskinNames, 'Seal Buckskin'], 0.7404, 0.15);
+    near(palominoNames, 0.4615, 0.1);
     // the documented cream cost keeps buckskin within a quarter point of the bead target
     near([...buckskinNames, 'Seal Buckskin'], 1, 0.3);
   });
 
-  it('rolls Smoky Black from cream on black: about 0.70 of the whole breed', () => {
-    near(['Smoky Black'], 0.7, 0.12);
+  it('rolls Smoky Black from cream on black: about 0.67 of the whole breed', () => {
+    near(['Smoky Black'], 0.673, 0.12);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
@@ -327,7 +365,7 @@ describe('Mezen horse coat colors (Equoria-er1mq)', () => {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
     // only D is dun (owner ruling): nd1 never appears, and nd2 only as the non-dun partner
     expect(profile.allowedAlleles.D_Dun).toEqual(['D/nd2', 'nd2/nd2']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);

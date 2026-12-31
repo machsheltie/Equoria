@@ -67,6 +67,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -78,6 +82,7 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { generateBooleanModifiers } from '../services/markingBooleanModifiers.mjs';
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Venezuelan Criollo horse.txt');
@@ -141,24 +146,35 @@ const nameTargets = {
   'Mahogany Seal Brown': 0.417895,
   'Standard Seal Brown': 0.417895,
   'Wild Bay': 0.114623,
-  Dunskin: 0.033598,
-  Dunalino: 0.021539,
-  'Buttermilk Buckskin': 0.015455,
-  'Classic Buckskin': 0.015455,
-  'Copper Buckskin': 0.015455,
-  'Golden Buckskin': 0.015455,
-  'Smoky Black': 0.015003,
-  'Seal Buckskin': 0.0126,
-  'Smoky Grulla': 0.008078,
-  'Seal Brown Dunskin': 0.006785,
-  'Chocolate Palomino': 0.006667,
-  'Classic Palomino': 0.006667,
-  'Dark Palomino': 0.006667,
-  'Golden Palomino': 0.006667,
-  'Isabella Palomino': 0.006667,
-  'Light Palomino': 0.006667,
-  'Wild Buckskin': 0.000576,
+  Dunskin: 0.026878,
+  Dunalino: 0.017231,
+  'Buttermilk Buckskin': 0.012364,
+  'Classic Buckskin': 0.012364,
+  'Copper Buckskin': 0.012364,
+  'Golden Buckskin': 0.012364,
+  'Smoky Black': 0.012002,
+  'Seal Buckskin': 0.01008,
+  'Smoky Grulla': 0.006462,
+  'Seal Brown Dunskin': 0.005428,
+  'Chocolate Palomino': 0.005334,
+  'Classic Palomino': 0.005334,
+  'Dark Palomino': 0.005334,
+  'Golden Palomino': 0.005334,
+  'Isabella Palomino': 0.005334,
+  'Light Palomino': 0.005334,
+  'Wild Buckskin': 0.000461,
 };
+// Two Creams: too rare to ask the stream for each name, so they may appear there and are checked together below.
+const twoCreamNames = [
+  'Cremello',
+  'Cremello Dun',
+  'Perlino',
+  'Perlino Dun',
+  'Seal Perlino',
+  'Smoky Cream',
+  'Smoky Cream Dun',
+  'Wild Perlino',
+];
 // Dark Chestnut and Liver Chestnut split one shade weight, so they are checked together.
 const darkChestnut = { names: ['Dark Chestnut', 'Liver Chestnut'], percent: 1.671642 };
 const familyTargets = [
@@ -188,15 +204,18 @@ const familyTargets = [
   {
     label: 'Cream',
     names: [...palominoNames, ...buckskinNames, 'Wild Buckskin', 'Smoky Black', 'Seal Buckskin'],
-    percent: 0.13,
+    percent: 0.104,
   },
-  { label: 'Dun with Cream', names: ['Dunalino', 'Dunskin', 'Smoky Grulla', 'Seal Brown Dunskin'], percent: 0.07 },
+  { label: 'Dun with Cream', names: ['Dunalino', 'Dunskin', 'Smoky Grulla', 'Seal Brown Dunskin'], percent: 0.056 },
+  { label: 'two Creams', names: twoCreamNames, percent: 0.04 },
 ];
 // Names on the seal brown base, as percent of not-gray At/At horses (every modifier the profile can give it).
 const sealModifierTargets = {
   'Seal Dun': 34.825,
-  'Seal Buckskin': 0.325,
-  'Seal Brown Dunskin': 0.175,
+  'Seal Buckskin': 0.26,
+  'Seal Brown Dunskin': 0.14,
+  // With or without Dun.
+  'Seal Perlino': 0.1,
 };
 const plainSealPercent = 64.675;
 
@@ -230,6 +249,10 @@ const singleShadeCoats = [
   ['Dunskin', { ...bayBase, Cr_Cream: 'n/Cr', D_Dun: 'D/nd2' }],
   ['Smoky Grulla', { ...blackBase, Cr_Cream: 'n/Cr', D_Dun: 'D/nd2' }],
   ['Seal Brown Dunskin', { ...sealBase, Cr_Cream: 'n/Cr', D_Dun: 'D/nd2' }],
+  ['Cremello', { ...chestnutBase, Cr_Cream: 'Cr/Cr' }],
+  ['Perlino', { ...bayBase, Cr_Cream: 'Cr/Cr' }],
+  ['Seal Perlino', { ...sealBase, Cr_Cream: 'Cr/Cr' }],
+  ['Smoky Cream', { ...blackBase, Cr_Cream: 'Cr/Cr' }],
 ];
 
 // The check that guards each shade table: shade count, the family's percent of that check's stream, and the stream's
@@ -322,9 +345,9 @@ describe('Venezuelan Criollo horse coat colors (Equoria-89nld, Equoria-5exib)', 
     expect(offList).toBe(0);
   });
 
-  it('has the corrected Cream weights, no double-Cream founder and no rabicano', () => {
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
+  it('has the corrected Cream weights and no rabicano', () => {
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.004, 'Cr/Cr': 0.001 });
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.25, flaxen: 0.08, pangare: 0.15, rabicano: 0 });
     // An rng of 0 is the lowest possible roll: any rabicano chance above zero would show.
     expect(generateBooleanModifiers(profile.booleanModifiersPrevalence, 'Standard Bay', () => 0)).toEqual({
@@ -402,11 +425,15 @@ describe('Venezuelan Criollo horse coat colors (Equoria-89nld, Equoria-5exib)', 
   });
 
   it('rolls every listed name and no other, with no white, roan or pinto', () => {
-    const listed = [...Object.keys(nameTargets), ...darkChestnut.names, ...greyNames];
+    const listed = [...Object.keys(nameTargets), ...darkChestnut.names, ...greyNames, ...twoCreamNames];
     expect([...colorCounts.keys()].filter(name => !listed.includes(name))).toEqual([]);
     const required = [...Object.keys(nameTargets), ...darkChestnut.names];
     expect(required.filter(name => !colorCounts.has(name))).toEqual([]);
     expect([...flags]).toEqual([]);
+  });
+
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
   });
 
   it.each(familyTargets)('rolls the $label family at its share of founders', ({ label, names, percent }) => {
@@ -421,9 +448,10 @@ describe('Venezuelan Criollo horse coat colors (Equoria-89nld, Equoria-5exib)', 
     near('Dark + Liver Chestnut', total(colorCounts, darkChestnut.names), wholeRolls, darkChestnut.percent, shadeCap);
   });
 
-  it('rolls one Cream copy on 1 in 200 founders and never two', () => {
-    near('n/Cr', creamPairs.get('n/Cr') ?? 0, wholeRolls, 0.5, shadeCap);
-    expect([...creamPairs.keys()].sort()).toEqual(['n/Cr', 'n/n']);
+  it('rolls one Cream copy on 4 in 1,000 founders and two on 1 in 1,000', () => {
+    near('n/Cr', creamPairs.get('n/Cr') ?? 0, wholeRolls, 0.4, shadeCap);
+    near('Cr/Cr', creamPairs.get('Cr/Cr') ?? 0, wholeRolls, 0.1, shadeCap);
+    expect([...creamPairs.keys()].sort()).toEqual(['Cr/Cr', 'n/Cr', 'n/n']);
   });
 
   it.each(Object.entries(sealModifierTargets))('gives the seal brown base %s at its share of it', (name, percent) => {

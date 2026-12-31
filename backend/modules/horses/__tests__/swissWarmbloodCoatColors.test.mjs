@@ -58,6 +58,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -68,6 +72,7 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Swiss Warmblood.txt');
@@ -121,20 +126,25 @@ const nameTargets = {
   'Light Seal Brown': 1.18273,
   'Mahogany Seal Brown': 1.18273,
   'Standard Seal Brown': 1.18273,
-  'Classic Buckskin': 0.41047,
+  'Classic Buckskin': 0.38995,
   'Wild Bay': 0.38674,
-  'Golden Buckskin': 0.25541,
-  'Smoky Black': 0.18792,
-  'Classic Palomino': 0.17052,
-  'Buttermilk Buckskin': 0.15507,
-  'Golden Palomino': 0.1218,
-  'Seal Buckskin': 0.14483,
-  'Copper Buckskin': 0.09122,
-  'Light Palomino': 0.07308,
-  'Dark Palomino': 0.05846,
-  'Chocolate Palomino': 0.03898,
-  'Isabella Palomino': 0.02436,
-  'Wild Buckskin': 0.00789,
+  'Golden Buckskin': 0.24264,
+  'Smoky Black': 0.17852,
+  'Classic Palomino': 0.16199,
+  'Buttermilk Buckskin': 0.14732,
+  'Golden Palomino': 0.11571,
+  'Seal Buckskin': 0.13759,
+  'Copper Buckskin': 0.08666,
+  'Light Palomino': 0.06943,
+  'Dark Palomino': 0.05554,
+  'Chocolate Palomino': 0.03703,
+  'Isabella Palomino': 0.02314,
+  'Wild Buckskin': 0.0075,
+  // Two Creams.
+  Cremello: 0.02436,
+  Perlino: 0.04561,
+  'Seal Perlino': 0.00724,
+  'Smoky Cream': 0.0094,
 };
 const familyTargets = [
   {
@@ -166,15 +176,20 @@ const familyTargets = [
       'Chocolate Palomino',
       'Isabella Palomino',
     ],
-    percent: 0.4872,
+    percent: 0.46284,
   },
   {
     label: 'Buckskin',
     names: ['Buttermilk Buckskin', 'Golden Buckskin', 'Classic Buckskin', 'Copper Buckskin', 'Wild Buckskin'],
-    percent: 0.92006,
+    percent: 0.87406,
   },
-  { label: 'Smoky Black', names: ['Smoky Black'], percent: 0.18792 },
-  { label: 'Seal Buckskin', names: ['Seal Buckskin'], percent: 0.14482 },
+  { label: 'Smoky Black', names: ['Smoky Black'], percent: 0.17852 },
+  { label: 'Seal Buckskin', names: ['Seal Buckskin'], percent: 0.13758 },
+  {
+    label: 'two Creams',
+    names: ['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'],
+    percent: 0.087,
+  },
   { label: 'Grey', names: greyNames, percent: 13 },
 ];
 // Every family under 5% of founders that has a shade map: its own forced-loci stream, shares in percent of the family.
@@ -220,7 +235,7 @@ const forcedStreams = [
     shares: { 'Smoky Black': 100 },
   },
 ];
-// Names the namer gives that this profile cannot roll: no Roan, Dun, Silver, Champagne, Mushroom, Pearl or double Cream.
+// Names the namer gives that this profile cannot roll: no Roan, Dun, Silver, Champagne, Mushroom or Pearl.
 const neverRollNames = [
   'Bay Roan',
   'Red Roan',
@@ -228,16 +243,12 @@ const neverRollNames = [
   'Seal Brown Roan',
   'Seal Dun',
   'Seal Brown Dunskin',
-  'Seal Perlino',
   'Seal Pearl',
   'Mushroom Seal Brown',
   'Sable',
   'Seal Brown Pearl Cream',
   'Silver Seal',
   'Silver Seal Brown Dun',
-  'Perlino',
-  'Cremello',
-  'Smoky Cream',
   'Bay Dun',
   'Grulla',
 ];
@@ -348,7 +359,7 @@ describe('Swiss Warmblood coat colors (Equoria-wupyn)', () => {
 
   it('leaves Extension, Cream, Grey, Dun, Roan, the shades, markings and modifiers as before', () => {
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.28, 'E/e': 0.45, 'E/E': 0.27 });
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.98, 'n/Cr': 0.02 });
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.98, 'n/Cr': 0.019, 'Cr/Cr': 0.001 });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.87, 'G/g': 0.13 });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 1 });
@@ -378,7 +389,13 @@ describe('Swiss Warmblood coat colors (Equoria-wupyn)', () => {
   });
 
   it('rolls exactly the named coats', () => {
-    expect([...colorCounts.keys()].sort()).toEqual(Object.keys(nameTargets).sort());
+    // Two Creams on a wild bay: too rare to ask the stream for it, so it may appear there.
+    const rolled = [...colorCounts.keys()].filter(name => name !== 'Wild Perlino');
+    expect(rolled.sort()).toEqual(Object.keys(nameTargets).sort());
+  });
+
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino']);
   });
 
   it.each(Object.entries(nameTargets))('rolls %s at its share (within 0.15 points)', (name, percent) => {
@@ -389,7 +406,7 @@ describe('Swiss Warmblood coat colors (Equoria-wupyn)', () => {
     near(label, shareOf(names), percent, wholeRolls, familyCap);
   });
 
-  it('rolls the new Agouti genotype shares and single Cream on the generator', () => {
+  it('rolls the new Agouti genotype shares, one Cream and two on the generator', () => {
     const agouti = {
       'a/a': 15,
       'A/a': 40.39,
@@ -403,7 +420,8 @@ describe('Swiss Warmblood coat colors (Equoria-wupyn)', () => {
     for (const [pair, percent] of Object.entries(agouti)) {
       near(pair, genotypeShare(pair), percent, wholeRolls, familyCap);
     }
-    near('n/Cr', genotypeShare('n/Cr'), 2, wholeRolls, shadeCap);
+    near('n/Cr', genotypeShare('n/Cr'), 1.9, wholeRolls, shadeCap);
+    near('Cr/Cr', genotypeShare('Cr/Cr'), 0.1, wholeRolls, shadeCap);
   });
 
   it('rolls Tobiano on 1 in 200 horses, shown exactly on the TO/to carriers, on many coats', () => {
@@ -450,7 +468,7 @@ describe('Swiss Warmblood coat colors (Equoria-wupyn)', () => {
         `Agouti ${percent}`,
         multiple(percent, wholeRolls, familyCap),
       ]),
-      ...[0.5, 2].map(percent => [`genotype ${percent}`, multiple(percent, wholeRolls, shadeCap)]),
+      ...[0.1, 0.5, 1.9].map(percent => [`genotype ${percent}`, multiple(percent, wholeRolls, shadeCap)]),
       ...[5, 8, 10, 12, 15, 17, 25, 28, 35, 45].map(percent => [
         `forced ${percent}`,
         multiple(percent, forcedRolls, shadeCap),

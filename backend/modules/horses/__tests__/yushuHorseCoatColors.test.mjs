@@ -56,6 +56,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -66,6 +70,7 @@ import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Yushu Horse.txt');
@@ -85,6 +90,17 @@ const sampleDeviation = (percent, count) => {
 const tolerance = (percent, count, cap) => Math.min(cap, sigmas * sampleDeviation(percent, count));
 const multiple = (percent, count, cap) => tolerance(percent, count, cap) / sampleDeviation(percent, count);
 
+// Every name of a horse with two Creams.
+const twoCreamNames = [
+  'Cremello',
+  'Cremello Dun',
+  'Perlino',
+  'Perlino Dun',
+  'Seal Perlino',
+  'Smoky Cream',
+  'Smoky Cream Dun',
+  'Wild Perlino',
+];
 // Percent of the whole-breed stream for each coat name the namer rolls.
 const wholeTargets = [
   { names: ['Standard Bay'], percent: 26.057 },
@@ -110,31 +126,36 @@ const wholeTargets = [
   { names: ['Black Seal Brown'], percent: 1.1717 },
   { names: ['Mahogany Seal Brown'], percent: 1.1717 },
   { names: ['Chocolate Seal Brown'], percent: 1.1717 },
-  { names: ['Classic Buckskin'], percent: 0.9396 },
+  { names: ['Classic Buckskin'], percent: 0.91611 },
   { names: ['Light Chestnut'], percent: 0.803 },
   { names: ['Dark Chestnut'], percent: 0.803 },
   { names: ['Liver Chestnut'], percent: 0.803 },
-  { names: ['Golden Buckskin'], percent: 0.5637 },
+  { names: ['Golden Buckskin'], percent: 0.54961 },
   { names: ['Grulla'], percent: 0.558 },
   { names: ['Golden Chestnut'], percent: 0.511 },
   { names: ['Red Dun'], percent: 0.5 },
   { names: ['Seal Dun'], percent: 0.4815 },
   { names: ['Wild Bay'], percent: 0.4139 },
-  { names: ['Buttermilk Buckskin'], percent: 0.3549 },
-  { names: ['Smoky Black'], percent: 0.3395 },
-  { names: ['Copper Buckskin'], percent: 0.2297 },
-  { names: ['Seal Buckskin'], percent: 0.2929 },
-  { names: ['Dunskin'], percent: 0.1442 },
-  { names: ['Classic Palomino'], percent: 0.1065 },
-  { names: ['Golden Palomino'], percent: 0.073 },
-  { names: ['Light Palomino'], percent: 0.0456 },
-  { names: ['Dark Palomino'], percent: 0.0365 },
-  { names: ['Chocolate Palomino'], percent: 0.0243 },
-  { names: ['Smoky Grulla'], percent: 0.0232 },
-  { names: ['Dunalino'], percent: 0.0208 },
-  { names: ['Seal Brown Dunskin'], percent: 0.0201 },
-  { names: ['Isabella Palomino'], percent: 0.0183 },
-  { names: ['Wild Buckskin'], percent: 0.0172 },
+  { names: ['Buttermilk Buckskin'], percent: 0.34603 },
+  { names: ['Smoky Black'], percent: 0.33101 },
+  { names: ['Copper Buckskin'], percent: 0.22396 },
+  { names: ['Seal Buckskin'], percent: 0.28558 },
+  { names: ['Dunskin'], percent: 0.14059 },
+  { names: ['Classic Palomino'], percent: 0.10384 },
+  { names: ['Golden Palomino'], percent: 0.07117 },
+  { names: ['Light Palomino'], percent: 0.04446 },
+  { names: ['Dark Palomino'], percent: 0.03559 },
+  { names: ['Chocolate Palomino'], percent: 0.02369 },
+  { names: ['Smoky Grulla'], percent: 0.02262 },
+  { names: ['Dunalino'], percent: 0.02028 },
+  { names: ['Seal Brown Dunskin'], percent: 0.0196 },
+  { names: ['Isabella Palomino'], percent: 0.01784 },
+  { names: ['Wild Buckskin'], percent: 0.01677 },
+  // Two Creams (with Dun or on a wild bay they are too rare for a check of their own; the family below counts them).
+  { names: ['Perlino'], percent: 0.0522 },
+  { names: ['Smoky Cream'], percent: 0.00849 },
+  { names: ['Seal Perlino'], percent: 0.00782 },
+  { names: ['Cremello'], percent: 0.0076 },
 ];
 const wholeFamilies = [
   {
@@ -179,7 +200,7 @@ const wholeFamilies = [
   {
     label: 'Dun',
     names: ['Bay Dun', 'Grulla', 'Red Dun', 'Seal Dun', 'Dunskin', 'Dunalino', 'Smoky Grulla', 'Seal Brown Dunskin'],
-    percent: 5.2081,
+    percent: 5.2029,
   },
   {
     label: 'Cream (not Dun): Buckskin, Palomino, Smoky Black',
@@ -198,8 +219,10 @@ const wholeFamilies = [
       'Smoky Black',
       'Wild Buckskin',
     ],
-    percent: 3.0417,
+    percent: 2.9657,
   },
+  // 0.1 x 0.8125 not Grey.
+  { label: 'two Creams', names: twoCreamNames, percent: 0.08125 },
 ];
 // Percent of the seal-forced stream (horses with a seal brown base, before modifiers).
 const sealTargets = [
@@ -210,8 +233,9 @@ const sealTargets = [
   { names: ['Mahogany Seal Brown'], percent: 14.9744 },
   { names: ['Chocolate Seal Brown'], percent: 14.9744 },
   { names: ['Seal Dun'], percent: 6.1536 },
-  { names: ['Seal Buckskin'], percent: 3.7436 },
-  { names: ['Seal Brown Dunskin'], percent: 0.2564 },
+  { names: ['Seal Buckskin'], percent: 3.6501 },
+  { names: ['Seal Perlino'], percent: 0.1 },
+  { names: ['Seal Brown Dunskin'], percent: 0.25 },
 ];
 const sealFamilies = [
   {
@@ -229,12 +253,12 @@ const sealFamilies = [
   {
     label: 'Dun',
     names: ['Seal Dun', 'Seal Brown Dunskin'],
-    percent: 6.41,
+    percent: 6.4036,
   },
   {
     label: 'Cream',
     names: ['Seal Buckskin'],
-    percent: 3.7436,
+    percent: 3.6501,
   },
 ];
 // Percent of the cream-forced stream (every horse carries n/Cr; Grey is off).
@@ -343,6 +367,7 @@ const knownNames = new Set([
   'Steel Grey',
   'White Grey',
   'Wild Buckskin',
+  ...twoCreamNames,
 ]);
 // Genotype shares of the whole-breed stream, hard-coded from the seed's documented weights (percent).
 const genotypeTargets = {
@@ -358,7 +383,7 @@ const genotypeTargets = {
     'A+/A': 0.27,
     'A+/a': 0.36,
   },
-  Cr_Cream: { 'n/n': 96, 'n/Cr': 4 },
+  Cr_Cream: { 'n/n': 96, 'n/Cr': 3.9, 'Cr/Cr': 0.1 },
   D_Dun: { 'D/nd2': 6.41, 'nd2/nd2': 93.59 },
   Z_Silver: { 'n/n': 100 },
   Ch_Champagne: { 'n/n': 100 },
@@ -373,7 +398,7 @@ const genotypeTargets = {
   PATN1_Pattern1: { 'patn1/patn1': 100 },
 };
 // Every seal-brown modifier name the profile can produce, each checked by its own name on the seal-forced stream.
-const sealModifierNames = ['Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin'];
+const sealModifierNames = ['Seal Dun', 'Seal Buckskin', 'Seal Brown Dunskin', 'Seal Perlino'];
 const flagNames = ['hasTobiano', 'hasFrameOvero', 'hasSabino', 'hasSplash', 'isAppaloosa', 'isWhite', 'isBrindle'];
 
 describe('Yushu Horse coat colors (Equoria-phbfq, Tobiano removed by Equoria-0l4mw)', () => {
@@ -486,13 +511,13 @@ describe('Yushu Horse coat colors (Equoria-phbfq, Tobiano removed by Equoria-0l4
     }
   });
 
-  it('keeps Grey, Dun (D/nd2) and Cream exactly as they were, with no Roan, Champagne, Silver or White', () => {
+  it('keeps Grey and Dun (D/nd2) exactly as they were and the total of Cream carriers at 4, with no Roan, Champagne, Silver or White', () => {
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g', 'G/G']);
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.8125, 'G/g': 0.1775, 'G/G': 0.01 });
     expect(profile.allowedAlleles.D_Dun).toEqual(['D/nd2', 'nd2/nd2']);
     expect(profile.alleleWeights.D_Dun).toEqual({ 'D/nd2': 0.0641, 'nd2/nd2': 0.9359 });
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.96, 'n/Cr': 0.04 });
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.96, 'n/Cr': 0.039, 'Cr/Cr': 0.001 });
     for (const locus of ['Rn_Roan', 'Ch_Champagne', 'Z_Silver', 'W_DominantWhite']) {
       expect([locus, Object.values(profile.alleleWeights[locus])]).toEqual([locus, [1]]);
     }
@@ -538,10 +563,12 @@ describe('Yushu Horse coat colors (Equoria-phbfq, Tobiano removed by Equoria-0l4
     }
     expect(wholeCounts.has('Wild Bay')).toBe(true);
     expect(
-      [...wholeCounts.keys(), ...sealCounts.keys(), ...creamCounts.keys()].filter(name =>
-        /Roan|Champagne|Perlino|Cremello/.test(name),
-      ),
+      [...wholeCounts.keys(), ...sealCounts.keys(), ...creamCounts.keys()].filter(name => /Roan|Champagne/.test(name)),
     ).toEqual([]);
+  });
+
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
   });
 
   it('rolls every coat name of the whole-breed stream within its tolerance of the hard-coded share (cap 0.15 points)', () => {

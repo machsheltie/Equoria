@@ -80,6 +80,10 @@
  * Old contract: Silver Seal was light, brushed bronze and burnished, and Silver Smoky Black steel and rich black, half
  * each. New contract: three words each; Silver Seal keeps its even thirds and Silver Smoky Black is 30/40/30. The colors are
  * as common as they were; the measured table above was made with the two older sets.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -89,6 +93,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Swedish Warmblood.txt');
@@ -154,8 +159,18 @@ const palominoNames = [
   'Isabella Palomino',
 ];
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
-const silverNames = ['Silver Bay', 'Silver Black', 'Silver Buckskin', 'Silver Seal', 'Silver Smoky Black'];
-// The only seal brown modifier the profile can produce: cream on the seal brown base. (No dun: nd1/nd2 are not dun.)
+const silverNames = [
+  'Silver Bay',
+  'Silver Black',
+  'Silver Buckskin',
+  'Silver Seal',
+  'Silver Smoky Black',
+  // Two Creams.
+  'Silver Perlino',
+  'Silver Smoky Cream',
+];
+const twoCreamNames = ['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'];
+// The seal brown modifier of one cream; two creams make Seal Perlino (checked apart). (No dun: nd1/nd2 are not dun.)
 const sealModifierNames = ['Seal Buckskin'];
 // Every name any founder of this breed can be given on any seed (checked exhaustively over every allowed genotype).
 const everyName = [
@@ -168,6 +183,7 @@ const everyName = [
   ...greyNames,
   ...silverNames,
   ...sealModifierNames,
+  ...twoCreamNames,
   'Smoky Black',
 ].sort();
 
@@ -178,10 +194,14 @@ const familyPercent = {
   Black: 12.230381,
   Grey: 12,
   SealBrown: 6.653327,
-  Buckskin: 1.307264,
-  Palomino: 0.7392,
-  SmokyBlack: 0.378259,
-  SealBuckskin: 0.206807,
+  Buckskin: 1.263689,
+  Palomino: 0.71456,
+  SmokyBlack: 0.36565,
+  SealBuckskin: 0.199913,
+  // 0.88 not Grey x 0.72 x 0.1088 seal brown x 0.001.
+  SealPerlino: 0.006894,
+  // 0.1 x 0.88 not Grey, less the 0.000282 that show Silver.
+  TwoCreams: 0.087718,
   SilverTogether: 0.315766,
 };
 // Shade shares inside a family (the seed's shade weights; names carry the shade for the older colors).
@@ -210,14 +230,17 @@ const silverPopulation = {
   'Silver Bay': 0.482734,
   'Silver Black': 0.13968,
   'Silver Seal': 0.075986,
-  'Silver Buckskin': 0.01493,
-  'Silver Smoky Black': 0.00432,
-  'Seal Buckskin': 0.00235,
+  'Silver Buckskin': 0.014432,
+  'Silver Smoky Black': 0.004176,
+  'Silver Perlino': 0.000498,
+  'Silver Smoky Cream': 0.000144,
+  'Seal Buckskin': 0.002272,
   hiddenChestnut: 0.2716,
-  hiddenPalomino: 0.0084,
+  hiddenPalomino: 0.00812,
 };
-// Inside the forced seal brown base: cream (n/Cr 0.03) makes Seal Buckskin, the other 0.97 share the six shades.
-const sealBuckskinInSeal = 0.03;
+// Inside the forced seal brown base: one cream (0.029) makes Seal Buckskin, two (0.001) Seal Perlino, the other 0.97 share the six shades.
+const sealBuckskinInSeal = 0.029;
+const sealPerlinoInSeal = 0.001;
 const sealBuckskinSplit = { 'Seal Buckskin': 1 };
 // Inside the forced buckskin population: seal brown share of the non-black agouti weights (At/At 0.0128, At/a 0.096 of 0.796).
 const sealInBuckskin = 0.1088 / 0.796;
@@ -334,6 +357,7 @@ function runStreams(source, seed) {
   family('Palomino', palominoNames, familyPercent.Palomino);
   family('Smoky Black', ['Smoky Black'], familyPercent.SmokyBlack);
   family('Seal Buckskin (named modifier)', sealModifierNames, familyPercent.SealBuckskin);
+  family('two Creams (five names)', twoCreamNames, familyPercent.TwoCreams);
   family('Silver colors together', silverNames, familyPercent.SilverTogether);
   checks.push(check('Silver carriers (Z/n genotype)', carriers, familyRolls, carrierPercent / 100, 1, familyCap));
   const shade = (name, list, percent) =>
@@ -384,7 +408,17 @@ function runStreams(source, seed) {
     note(phenotype);
     tally(seal, phenotype.colorName);
   }
-  const sealScale = familyPercent.SealBrown / 100 + familyPercent.SealBuckskin / 100;
+  const sealScale = (familyPercent.SealBrown + familyPercent.SealBuckskin + familyPercent.SealPerlino) / 100;
+  checks.push(
+    check(
+      'seal stream Seal Perlino (two creams)',
+      seal.get('Seal Perlino') ?? 0,
+      sealRolls,
+      sealPerlinoInSeal,
+      sealScale,
+      shadeCap,
+    ),
+  );
   for (const [name, split] of Object.entries(sealBuckskinSplit)) {
     checks.push(
       check(
@@ -403,7 +437,7 @@ function runStreams(source, seed) {
         `seal stream ${name}`,
         seal.get(name) ?? 0,
         sealRolls,
-        (1 - sealBuckskinInSeal) * sealShadeShare,
+        (1 - sealBuckskinInSeal - sealPerlinoInSeal) * sealShadeShare,
         sealScale,
         shadeCap,
       ),
@@ -632,7 +666,7 @@ describe('Swedish Warmblood Silver and the unchanged colors (Equoria-me7mk)', ()
     expect(run.carriers).toBeGreaterThan(0);
   });
 
-  it('shows Silver on about 0.3158 percent of founders, split over the five Silver colors by the seed', () => {
+  it('shows Silver on about 0.3158 percent of founders, split over the seven Silver colors by the seed', () => {
     expect(problems(only(run.checks, 'family Silver'))).toEqual([]);
     expect(problems(only(run.checks, 'silver stream'))).toEqual([]);
   });
@@ -667,6 +701,18 @@ describe('Swedish Warmblood Silver and the unchanged colors (Equoria-me7mk)', ()
     expect([...run.flags]).toEqual([]);
   });
 
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual([
+      'Cremello',
+      'Perlino',
+      'Seal Perlino',
+      'Silver Perlino',
+      'Silver Smoky Cream',
+      'Smoky Cream',
+      'Wild Perlino',
+    ]);
+  });
+
   it('gives only the names listed above, on every allowed genotype', () => {
     expect([...run.allNames].every(name => everyName.includes(name))).toBe(true);
     const found = new Set();
@@ -695,7 +741,7 @@ describe('Swedish Warmblood Silver and the unchanged colors (Equoria-me7mk)', ()
     expect(otherAllowed).toEqual({
       E_Extension: ['e/e', 'E/e', 'E/E'],
       A_Agouti: ['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a', 'A+/A+', 'A+/a', 'A+/A', 'A+/At'],
-      Cr_Cream: ['n/n', 'n/Cr'],
+      Cr_Cream: ['n/n', 'n/Cr', 'Cr/Cr'],
       D_Dun: ['nd1/nd1', 'nd1/nd2', 'nd2/nd2'],
       Ch_Champagne: ['n/n'],
       G_Gray: ['g/g', 'G/g'],
@@ -725,7 +771,7 @@ describe('Swedish Warmblood Silver and the unchanged colors (Equoria-me7mk)', ()
       'A+/A': 0.002,
       'A+/a': 0.0038,
     });
-    expect(otherWeights.Cr_Cream).toEqual({ 'n/n': 0.97, 'n/Cr': 0.03 });
+    expect(otherWeights.Cr_Cream).toEqual({ 'n/n': 0.97, 'n/Cr': 0.029, 'Cr/Cr': 0.001 });
     expect(otherWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     expect(otherWeights.G_Gray).toEqual({ 'g/g': 0.88, 'G/g': 0.12 });
     expect(profile.markingBias.face).toEqual({ none: 0.35, star: 0.24, strip: 0.16, blaze: 0.13, snip: 0.12 });

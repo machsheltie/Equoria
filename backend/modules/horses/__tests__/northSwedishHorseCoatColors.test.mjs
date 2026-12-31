@@ -70,6 +70,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.3; owner ruling 2026-12-30, chat-1230-no-foal-only-colors and Q-DESK-1308; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -79,6 +83,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'North Swedish Horse.txt');
@@ -128,7 +133,8 @@ const palominoNames = [
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
 // Seal brown modifiers and the dun coats of every base (Dunalino is cream dun on chestnut, Dunskin on bay, Smoky Grulla on black).
-const sealModifierNames = ['Seal Buckskin', 'Seal Dun', 'Seal Brown Dunskin'];
+const sealModifierNames = ['Seal Buckskin', 'Seal Dun', 'Seal Brown Dunskin', 'Seal Perlino'];
+const twoCreamNames = ['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'];
 const dunNames = [
   'Bay Dun',
   'Red Dun',
@@ -138,6 +144,10 @@ const dunNames = [
   'Smoky Grulla',
   'Seal Dun',
   'Seal Brown Dunskin',
+  // Two Creams.
+  'Cremello Dun',
+  'Perlino Dun',
+  'Smoky Cream Dun',
 ];
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
 // Every name any founder of this breed can be given on any seed (checked exhaustively over every allowed genotype).
@@ -151,6 +161,7 @@ const everyName = [
   'Smoky Black',
   'Seal Buckskin',
   'Wild Buckskin',
+  ...twoCreamNames,
   ...dunNames,
   ...greyNames,
 ].sort();
@@ -164,9 +175,11 @@ const fitPercent = {
   Bay: 42.74363,
   Chestnut: 18.9935,
   Black: 29.44626,
-  SmokyBlack: 1.40044,
-  Palomino: 0.90332,
-  Buckskin: 2.03285,
+  SmokyBlack: 1.36959,
+  Palomino: 0.88342,
+  Buckskin: 1.98807,
+  // Two Creams, neither dun nor Grey: 0.1 x 0.96 x 0.995.
+  TwoCreams: 0.09552,
 };
 const dunPercent = 3.98;
 const greyPercent = 0.5;
@@ -180,17 +193,19 @@ const dunExpected = {
   'Bay Dun': 1.62427,
   'Red Dun': 0.7914,
   Grulla: 1.22693,
-  Dunalino: 0.03764,
-  Dunskin: 0.07725,
-  'Smoky Grulla': 0.05835,
+  Dunalino: 0.03681,
+  Dunskin: 0.07555,
+  'Smoky Grulla': 0.05706,
   'Seal Dun': 0.15671,
 };
-// Inside the forced seal brown population: no cream or dun 0.916416, cream 0.043584, dun 0.038184, both 0.001816.
+// Inside the forced seal brown population: no cream or dun 0.916416, one cream 0.0444 x 0.96, dun
+// 0.038184, both 0.0444 x 0.04, two creams 0.001, dun or not.
 const sealExpectedShare = {
   plain: 0.916416 / 6,
-  'Seal Buckskin': 0.043584,
+  'Seal Buckskin': 0.042624,
   'Seal Dun': 0.038184,
-  'Seal Brown Dunskin': 0.001816,
+  'Seal Brown Dunskin': 0.001776,
+  'Seal Perlino': 0.001,
 };
 
 // Hard-coded targets from bead Equoria-hxur5 (named shade targets are percentages of all generated horses).
@@ -255,17 +270,19 @@ const shadeChecks = [
 
 const isDun = genotype => genotype.D_Dun.includes('D');
 const isGreyGenotype = genotype => genotype.G_Gray.includes('G');
-const creamed = genotype => genotype.Cr_Cream === 'n/Cr';
+const creamed = genotype => genotype.Cr_Cream !== 'n/n';
+const oneCream = genotype => genotype.Cr_Cream === 'n/Cr';
 const chestnutBase = genotype => genotype.E_Extension === 'e/e';
 const blackAgouti = genotype => genotype.A_Agouti === 'a/a';
 // The non-dun, non-Grey horses that make up each family; the dun horses of any base are the dun coats.
 const inFamily = {
   Bay: genotype => !chestnutBase(genotype) && !blackAgouti(genotype) && !creamed(genotype),
-  Buckskin: genotype => !chestnutBase(genotype) && !blackAgouti(genotype) && creamed(genotype),
+  Buckskin: genotype => !chestnutBase(genotype) && !blackAgouti(genotype) && oneCream(genotype),
   Chestnut: genotype => chestnutBase(genotype) && !creamed(genotype),
-  Palomino: genotype => chestnutBase(genotype) && creamed(genotype),
+  Palomino: genotype => chestnutBase(genotype) && oneCream(genotype),
   Black: genotype => !chestnutBase(genotype) && blackAgouti(genotype) && !creamed(genotype),
-  SmokyBlack: genotype => !chestnutBase(genotype) && blackAgouti(genotype) && creamed(genotype),
+  SmokyBlack: genotype => !chestnutBase(genotype) && blackAgouti(genotype) && oneCream(genotype),
+  TwoCreams: genotype => genotype.Cr_Cream === 'Cr/Cr',
 };
 
 const forceLoci = (profile, fixed) => {
@@ -330,7 +347,8 @@ function runStreams(profile, seed) {
       const phenotype = calculateBreedPhenotype(genotype, profile, dunRng);
       note(phenotype);
       tally(data.dun, phenotype.colorName);
-      if (!dunNames.includes(phenotype.colorName)) {
+      // A seal brown horse with two Creams is Seal Perlino, dun or not.
+      if (!dunNames.includes(phenotype.colorName) && phenotype.colorName !== 'Seal Perlino') {
         data.categoryMismatches++;
       }
       continue;
@@ -567,7 +585,7 @@ describe('North Swedish Horse coat colors (Equoria-hxur5, Equoria-eku31)', () =>
       'A+/A': 0.0027,
       'A+/a': 0.0014,
     });
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.9546, 'n/Cr': 0.0454 });
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.9546, 'n/Cr': 0.0444, 'Cr/Cr': 0.001 });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd2/nd2': 0.96, 'D/nd2': 0.04 });
   });
 
@@ -590,7 +608,7 @@ describe('North Swedish Horse coat colors (Equoria-hxur5, Equoria-eku31)', () =>
       'A+/A',
       'A+/At',
     ]);
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2', 'D/nd2']);
     expect(Object.keys(profile.shadeBias).sort()).toEqual([
       'Bay',
@@ -628,6 +646,24 @@ describe('North Swedish Horse coat colors (Equoria-hxur5, Equoria-eku31)', () =>
     expect(data.categoryMismatches).toBe(0);
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
     expect(data.allNames.has('Wild Bay')).toBe(true);
+  });
+
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual([
+      'Cremello',
+      'Cremello Dun',
+      'Perlino',
+      'Perlino Dun',
+      'Seal Perlino',
+      'Smoky Cream',
+      'Smoky Cream Dun',
+      'Wild Perlino',
+    ]);
+  });
+
+  it('names a horse with two Creams by a name of two Creams, and no other', () => {
+    expect(data.families.TwoCreams.horses).toBeGreaterThan(0);
+    expect([...data.families.TwoCreams.counts.keys()].filter(name => !twoCreamNames.includes(name))).toEqual([]);
   });
 
   it('rolls Grey on 0.5 percent of founders (halving or doubling the weight fails) and every Grey genotype shows a Grey coat', () => {
