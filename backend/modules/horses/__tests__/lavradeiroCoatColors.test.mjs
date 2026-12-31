@@ -36,6 +36,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -44,7 +48,7 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Lavradeiro.txt');
@@ -82,9 +86,9 @@ const palominoNames = [
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
 
-// Family shares of the whole breed at the shipped fit (gray 0.34; e/e 0.2969, n/Cr 0.2606 on 66 percent).
+// Family shares of the whole breed at the shipped fit (gray 0.34; e/e 0.2969, one Cream 0.241 on 66 percent).
 // The bay and buckskin groups include their seal brown horses.
-const fitPercent = { Bay: 34.31, Chestnut: 14.49, Palomino: 5.11, Buckskin: 12.09 };
+const fitPercent = { Bay: 34.31, Chestnut: 14.49, Palomino: 4.72, Buckskin: 11.18 };
 // The share of the group that keeps the named (non-seal) shades.
 const keptOfGroup = { Bay: bayKept, Chestnut: 1, Palomino: 1, Buckskin: bayKept };
 
@@ -150,14 +154,18 @@ const shadeChecks = [
 ];
 
 const isPlain = genotype => genotype.G_Gray === 'g/g';
+const noCream = genotype => genotype.Cr_Cream === 'n/n';
 const creamed = genotype => genotype.Cr_Cream === 'n/Cr';
 // The plain (non-gray) horses that make up each family (the bay and buckskin groups include seal brown).
 const inFamily = {
-  Bay: genotype => genotype.E_Extension.includes('E') && !creamed(genotype),
-  Chestnut: genotype => genotype.E_Extension === 'e/e' && !creamed(genotype),
+  Bay: genotype => genotype.E_Extension.includes('E') && noCream(genotype),
+  Chestnut: genotype => genotype.E_Extension === 'e/e' && noCream(genotype),
   Palomino: genotype => genotype.E_Extension === 'e/e' && creamed(genotype),
   Buckskin: genotype => genotype.E_Extension.includes('E') && creamed(genotype),
+  TwoCreams: genotype => genotype.Cr_Cream === 'Cr/Cr',
 };
+// Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
+const twoCreamNames = ['Cremello', 'Perlino', 'Seal Perlino', 'Wild Perlino'];
 
 describe('Lavradeiro coat colors (Equoria-eggr7)', () => {
   let profile;
@@ -224,7 +232,7 @@ describe('Lavradeiro coat colors (Equoria-eggr7)', () => {
   it('rolls only the named coats and the grays, with no pattern flags', () => {
     const known = new Set([
       'Wild Buckskin',
-      'Wild Perlino',
+      ...twoCreamNames,
       ...bayNames,
       ...sealBrownNames,
       ...chestnutNames,
@@ -244,11 +252,13 @@ describe('Lavradeiro coat colors (Equoria-eggr7)', () => {
   it('rolls bay 34 at the target, buckskin and chestnut and palomino at the documented fit', () => {
     expect(Math.abs(wholePercent('Bay') - 34.31)).toBeLessThan(0.15);
     expect(Math.abs(wholePercent('Bay') - 34)).toBeLessThan(0.5);
-    expect(Math.abs(wholePercent('Buckskin') - 12.09)).toBeLessThan(0.15);
+    expect(Math.abs(wholePercent('Buckskin') - 11.18)).toBeLessThan(0.15);
     expect(Math.abs(wholePercent('Chestnut') - 14.49)).toBeLessThan(0.15);
-    expect(Math.abs(wholePercent('Palomino') - 5.11)).toBeLessThan(0.15);
-    // the documented cream cost keeps each family within three points of the bead target
-    expect(Math.abs(wholePercent('Buckskin') - 15)).toBeLessThan(3);
+    expect(Math.abs(wholePercent('Palomino') - 4.72)).toBeLessThan(0.15);
+    // the documented cream cost keeps each family within three points of the bead target: bays with Cream, one or two
+    const perlinoNames = ['Perlino', 'Seal Perlino', 'Wild Perlino'];
+    const perlinos = perlinoNames.reduce((sum, name) => sum + families.TwoCreams.counts.get(name), 0);
+    expect(Math.abs(wholePercent('Buckskin') + (perlinos / familyRolls) * 100 - 15)).toBeLessThan(3);
     expect(Math.abs(wholePercent('Chestnut') - 17)).toBeLessThan(3);
     // no black coat is ever rolled
     expect([...counts.keys()].filter(name => /Black|Smoky/.test(name) && !/Seal Brown/.test(name))).toEqual([]);
@@ -259,7 +269,7 @@ describe('Lavradeiro coat colors (Equoria-eggr7)', () => {
       (names.reduce((sum, name) => sum + (families[family].counts.get(name) ?? 0), 0) / families[family].horses) *
       fitPercent[family];
     expect(Math.abs(sealShare('Bay', sealBrownNames) - 34.31 * 0.04)).toBeLessThan(0.1);
-    expect(Math.abs(sealShare('Buckskin', ['Seal Buckskin']) - 12.09 * 0.04)).toBeLessThan(0.1);
+    expect(Math.abs(sealShare('Buckskin', ['Seal Buckskin']) - 11.18 * 0.04)).toBeLessThan(0.1);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
@@ -311,7 +321,8 @@ describe('Lavradeiro coat colors (Equoria-eggr7)', () => {
       }
     }
     expect(profile.allowedAlleles.A_Agouti).toEqual(['A/A', 'A/At', 'At/At', 'A+/A+', 'A+/A', 'A+/At']);
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.7394, 'n/Cr': 0.241, 'Cr/Cr': 0.0196 });
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(Object.keys(profile.shadeBias).sort()).toEqual([
@@ -327,5 +338,12 @@ describe('Lavradeiro coat colors (Equoria-eggr7)', () => {
       'Wild Buckskin',
       'Wild Perlino',
     ]);
+  });
+
+  it('sells these colors with two Creams, together at their share', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
+    // the horses with two Creams that no gray covers, a group of their own
+    expect(Math.abs(wholePercent('TwoCreams') - 1.294)).toBeLessThan(0.06);
+    expect([...families.TwoCreams.counts.keys()].sort()).toEqual(twoCreamNames);
   });
 });

@@ -42,6 +42,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -50,7 +54,7 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Mongolian Horse.txt');
@@ -79,8 +83,17 @@ const chestnutNames = [
   'Liver Chestnut',
 ];
 const blackNames = ['Nonfading Black', 'Fading Black'];
-const dunBayBlackNames = ['Bay Dun', 'Grulla', 'Dunskin', 'Smoky Grulla', 'Seal Dun', 'Seal Brown Dunskin'];
-const dunRedNames = ['Red Dun', 'Dunalino'];
+const dunBayBlackNames = [
+  'Bay Dun',
+  'Grulla',
+  'Dunskin',
+  'Smoky Grulla',
+  'Seal Dun',
+  'Seal Brown Dunskin',
+  'Perlino Dun',
+  'Smoky Cream Dun',
+];
+const dunRedNames = ['Red Dun', 'Dunalino', 'Cremello Dun'];
 const palominoNames = [
   'Classic Palomino',
   'Golden Palomino',
@@ -90,6 +103,18 @@ const palominoNames = [
   'Isabella Palomino',
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
+// Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
+const twoCreamNames = [
+  'Cremello',
+  'Cremello Dun',
+  'Perlino',
+  'Perlino Dun',
+  'Perlino Roan',
+  'Seal Perlino',
+  'Smoky Cream',
+  'Smoky Cream Dun',
+  'Wild Perlino',
+];
 
 describe('Mongolian Horse coat colors (Equoria-7jp1f)', () => {
   let profile;
@@ -129,7 +154,7 @@ describe('Mongolian Horse coat colors (Equoria-7jp1f)', () => {
   it('rolls only the named coats, the grays and the pinto pattern', () => {
     const known = new Set([
       'Wild Buckskin',
-      'Wild Perlino',
+      ...twoCreamNames,
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
@@ -173,11 +198,11 @@ describe('Mongolian Horse coat colors (Equoria-7jp1f)', () => {
     near([...dunBayBlackNames, ...dunRedNames], 21.8, 0.9);
   });
 
-  it('rolls palomino and buckskin at 8.8 together (palomino measures 3.6, buckskin 5.5)', () => {
-    near([...palominoNames, ...buckskinNames, 'Seal Buckskin'], 8.8, 0.5);
-    near(palominoNames, 3.6, 0.4);
-    near([...buckskinNames, 'Seal Buckskin'], 5.5, 0.4);
-    near(['Seal Buckskin'], 5.5 * (1 - bayKept), 0.4);
+  it('rolls palomino and buckskin at 8.47 together (research 8.8): palomino 3.26, buckskin 5.21', () => {
+    near([...palominoNames, ...buckskinNames, 'Seal Buckskin'], 8.47, 0.5);
+    near(palominoNames, 3.26, 0.4);
+    near([...buckskinNames, 'Seal Buckskin'], 5.21, 0.4);
+    near(['Seal Buckskin'], 5.21 * (1 - bayKept), 0.4);
   });
 
   it('rolls the bay shades at the research shares of the bay family', () => {
@@ -221,7 +246,8 @@ describe('Mongolian Horse coat colors (Equoria-7jp1f)', () => {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['n/Cr', 'n/n']);
+    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['Cr/Cr', 'n/Cr', 'n/n']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.815, 'n/Cr': 0.1755, 'Cr/Cr': 0.0095 });
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
     expect(profile.allowedAlleles.TO_Tobiano.sort()).toEqual(['TO/to', 'to/to']);
     expect(Object.keys(profile.shadeBias).sort()).toEqual(
@@ -263,5 +289,11 @@ describe('Mongolian Horse coat colors (Equoria-7jp1f)', () => {
       ].sort(),
     );
     expect(counts.has('Standard Seal Brown')).toBe(true);
+  });
+
+  it('sells these colors with two Creams, together at their share', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
+    // 0.8526 percent without gray, of the 0.937 that show no tobiano
+    near(twoCreamNames, 0.799, 0.12);
   });
 });
