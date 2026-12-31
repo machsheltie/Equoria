@@ -26,6 +26,10 @@ export { scheduledRunDayIndex } from './rules/conformationShowRules.mjs';
 export { wearsRiddenTack } from './rules/tackScoring.mjs';
 // Equoria-3siaj.3: the Prestige rank a show asks for, handed to the same suggestions.
 export { rankRuleOf, showEventSelect } from './rules/majorEventRules.mjs';
+// Equoria-3siaj.7: the week's Qualifiers and Championships, for the nightly job, and the first
+// Mondays it opens them from; no player route reaches the opener.
+export { majorEventFirstMondays } from './rules/majorEventRules.mjs';
+export { openMajorEvents } from './shows/majorEventService.mjs';
 // The competition discipline stat map (Equoria-576c0 B3): the bible's 24-discipline table.
 export {
   disciplineStats,

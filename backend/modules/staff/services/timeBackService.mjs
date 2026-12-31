@@ -102,6 +102,7 @@ const jobEffects = Object.freeze({
   seasonalThemeParades:
     "The month's themed Parades may have opened, and their news may have been posted.",
   weeklyConformationShows: "The week's Conformation Shows may have opened.",
+  majorEvents: "This week's Qualifiers and Championships may have opened.",
   electionStatusTransition: 'Club elections opened or closed.',
   monthlyPresidentVotes: 'The monthly club president votes may have opened.',
   clubTreasuryWeeklyPay: 'Clubs may have received their weekly pay.',
