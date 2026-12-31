@@ -23,6 +23,7 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
+import { getHorseAgeYears } from '../../../utils/horseAge.mjs';
 import { checkFreshCode, requestFreshCode } from '../services/staffFreshCodeService.mjs';
 import { parseWindow, undoTimeBack } from '../services/timeBackService.mjs';
 import {
@@ -303,6 +304,93 @@ describe('a time-back and the horses that came after the outage (Q-DESK-1198)', 
     await undo(earlier.id);
     await undo(later.id);
     expect(await reloadAll(named)).toEqual(stored);
+  }, 120_000);
+
+  it.each([
+    ['older', 'newer'],
+    ['newer', 'older'],
+  ])(
+    'two outages give the same days back in either order: the %s first',
+    async (...order) => {
+      const outages = { older: secondWindow, newer: firstWindow };
+      const born = dayKey(70);
+      const named = {
+        longOwned: await horse('Mare', born, { createdAt: longAgo }),
+        noArrivalDate: await horse('Mare', born, { createdAt: null }),
+        // The newer outage's 7 days would take this birth date from before the older one to inside it.
+        bornBefore: await horse('Mare', dayKey(24), { createdAt: at(`${dayKey(24)}T12:00`) }),
+        bornBeforeNoArrivalDate: await horse('Mare', dayKey(24), { createdAt: null }),
+        // And these from inside the older one to after it.
+        foaledInside: await horse('Filly', dayKey(18), { createdAt: at(`${dayKey(18)}T12:00`) }),
+        foaledInsideNoArrivalDate: await horse('Filly', dayKey(18), { createdAt: null }),
+        boughtInside: await horse('Filly', dayKey(19), { createdAt: at(`${dayKey(17)}T12:00`) }),
+        foaledBetween: await horse('Filly', dayKey(13), { createdAt: at(`${dayKey(13)}T12:00`) }),
+        boughtBetween: await horse('Filly', dayKey(19), { createdAt: at(`${dayKey(13)}T12:00`) }),
+        boughtAfter: await horse('Mare', born),
+      };
+      const stored = await reloadAll(named);
+
+      const applied = [];
+      for (const outage of order) {
+        const previewed = await preview(outages[outage]);
+        const timeBack = await applyWindow(outages[outage]);
+        expect(counts(timeBack.summary)).toEqual(previewed);
+        applied.push({ timeBack, after: await reloadAll(named) });
+      }
+
+      const moved = applied.at(-1).after;
+      expect(bornOn(moved)).toEqual({
+        longOwned: dayKey(70 - 6 - 7),
+        noArrivalDate: dayKey(70 - 6 - 7),
+        bornBefore: dayKey(24 - 6 - 7),
+        bornBeforeNoArrivalDate: dayKey(24 - 6 - 7),
+        // Three of the older outage's days came after it was born.
+        foaledInside: dayKey(18 - 3 - 7),
+        foaledInsideNoArrivalDate: dayKey(18 - 3 - 7),
+        boughtInside: dayKey(19 - 2 - 7),
+        foaledBetween: dayKey(13 - 7),
+        boughtBetween: dayKey(19 - 7),
+        boughtAfter: born,
+      });
+      // Grown up (3) thirteen days from now, whichever outage was given back first.
+      const grownOn = days => getHorseAgeYears(moved.foaledInside.dateOfBirth, new Date(now + days * day));
+      expect([grownOn(12), grownOn(13)]).toEqual([2, 3]);
+      expect(moved.bornBefore).toMatchObject({ age: 1, sex: 'Filly' });
+
+      await undo(applied[1].timeBack.id);
+      expect(await reloadAll(named)).toEqual(applied[0].after);
+      await undo(applied[0].timeBack.id);
+      expect(await reloadAll(named)).toEqual(stored);
+    },
+    120_000,
+  );
+
+  it('counts what every later outage gave back, and nothing once the Owner has set the age', async () => {
+    const middleWindow = { start: `${dayKey(14)}T03:00`, end: `${dayKey(12)}T03:00` };
+    const named = {
+      foal: await horse('Filly', dayKey(18), { createdAt: at(`${dayKey(18)}T12:00`) }),
+      ageSet: await horse('Filly', dayKey(18), { createdAt: at(`${dayKey(18)}T12:00`) }),
+    };
+    const newest = await applyWindow(firstWindow);
+    expect(bornOn(await reloadAll(named))).toEqual({ foal: dayKey(11), ageSet: dayKey(11) });
+    // As the Owner's set-age tool does: from here its birth date owes nothing to the newest outage.
+    await prisma.horse.update({
+      where: { id: named.ageSet.id },
+      data: { dateOfBirth: new Date(dayKey(7)), age: 1 },
+    });
+
+    // The oldest before the middle one: only the newest outage came after either.
+    const oldest = await applyWindow(secondWindow);
+    const middle = await applyWindow(middleWindow);
+
+    expect(bornOn(await reloadAll(named))).toEqual({
+      foal: dayKey(18 - 3 - 2 - 7),
+      ageSet: dayKey(7),
+    });
+    await undo(middle.id);
+    await undo(oldest.id);
+    await undo(newest.id);
+    expect(bornOn(await reloadAll(named))).toEqual({ foal: dayKey(18), ageSet: dayKey(7) });
   }, 120_000);
 
   it('reads the arrival day on the Eastern calendar across both clock changes', async () => {
