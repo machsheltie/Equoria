@@ -46,23 +46,39 @@ export function namesWithTwoCreams(profile) {
   return [...names].sort();
 }
 
-/** True for a name of two Creams on any base: the five plain ones, and the same with Dun, Roan or Silver. */
-export const isDoubleCreamName = name => /Cremello|Perlino|Smoky Cream/.test(name);
+/** True for a name of two Creams on any base: the five plain ones, the same with Dun, Roan or Silver, and Ivory on Champagne. */
+export const isDoubleCreamName = name => /Cremello|Perlino|Smoky Cream|Ivory/.test(name);
 
 const has = (pair, allele) => (pair ?? '').split('/').includes(allele);
 
-/** Gray, leopard, brindle, champagne and every dominant white but W20 name the horse themselves. */
+/** Gray, leopard, brindle and every dominant white but W20 name the horse themselves. */
 const isNamedByAnotherGene = genotype =>
   has(genotype.G_Gray, 'G') ||
   has(genotype.LP_LeopardComplex, 'LP') ||
-  has(genotype.Ch_Champagne, 'Ch') ||
   (genotype.BR1_Brindle1 ?? 'n/n') !== 'n/n' ||
   (genotype.W_DominantWhite ?? 'w/w')
     .split('/')
     .some(allele => !['w', 'n', 'W20'].includes(allele));
 
+/**
+ * The Ivory name of a Champagne horse with two Creams, or null. By the owner's rulings (q309, q312) one Cream and one Pearl
+ * together count as two Creams once Dun or Silver shows too; without those the horse is a Cream Pearl Champagne.
+ */
+function ivoryNameFor(genotype) {
+  const dun = has(genotype.D_Dun, 'D');
+  const silver = has(genotype.Z_Silver, 'Z') && genotype.E_Extension !== 'e/e';
+  const isOneCreamOnePearl = has(genotype.Cr_Cream, 'Cr') && has(genotype.Prl_Pearl, 'prl');
+  if (genotype.Cr_Cream !== 'Cr/Cr' && !(isOneCreamOnePearl && (dun || silver))) {
+    return null;
+  }
+  return `${silver ? 'Silver ' : ''}Ivory${dun ? ' Dun' : ''} Champagne`;
+}
+
 /** The one double cream name these genes may have, typed here and not taken from the namer; null when they may have none. */
 export function doubleCreamNameFor(genotype) {
+  if (has(genotype.Ch_Champagne, 'Ch')) {
+    return isNamedByAnotherGene(genotype) ? null : ivoryNameFor(genotype);
+  }
   if (genotype.Cr_Cream !== 'Cr/Cr' || isNamedByAnotherGene(genotype)) {
     return null;
   }

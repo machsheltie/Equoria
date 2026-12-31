@@ -28,23 +28,6 @@ export const foalOnlyColorsStillOpen = [
     ],
   },
   {
-    foalOnly: ['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'],
-    breeds: [
-      'Belgian Riding Pony',
-      'Costa Rican Saddle Horse',
-      'Cuban Paso',
-      'Danish Sport Pony',
-      'Dolehest',
-      'Frederiksborger',
-      'German Riding Pony',
-      'Gotland Russ',
-      'Marajoara',
-      'North American Sportpony',
-      'Pampa horse',
-      'Turkoman horse',
-    ],
-  },
-  {
     foalOnly: ['two W20 copies', 'two splash genes'],
     breeds: [
       'American Indian Horse',
@@ -60,35 +43,13 @@ export const foalOnlyColorsStillOpen = [
   {
     foalOnly: [
       'Cremello',
-      'Cremello Dun',
-      'Perlino',
-      'Perlino Dun',
-      'Perlino Roan',
-      'Seal Perlino',
-      'Smoky Cream',
-      'Smoky Cream Dun',
-      'Wild Perlino',
-    ],
-    breeds: [
-      'Canadian Rustic Pony',
-      'Choctaw horse',
-      'Mongolian Horse',
-      'Peruvian Paso',
-      'Quarter Pony',
-      'Walkaloosa',
-      'Žemaitukas',
-    ],
-  },
-  {
-    foalOnly: [
-      'Cremello',
       'Perlino',
       'Perlino Roan',
       'Seal Perlino',
       'Smoky Cream',
       'Wild Perlino',
     ],
-    breeds: ['Baixadeiro', 'French Saddle Pony', 'Petiso Argentino', 'Piquira', 'Puruca', 'Welara'],
+    breeds: ['Welara'],
   },
   {
     foalOnly: [
@@ -104,19 +65,6 @@ export const foalOnlyColorsStillOpen = [
   {
     foalOnly: ['two splash genes'],
     breeds: ['Aegidienberger', 'Falabella', 'Icelandic horse', 'Trakehner'],
-  },
-  {
-    foalOnly: [
-      'Cremello',
-      'Cremello Dun',
-      'Perlino',
-      'Perlino Dun',
-      'Seal Perlino',
-      'Smoky Cream',
-      'Smoky Cream Dun',
-      'Wild Perlino',
-    ],
-    breeds: ['Boerperd', 'Chilean horse', 'Spanish Jennet', 'Tiger Horse'],
   },
   {
     foalOnly: [
@@ -208,33 +156,6 @@ export const foalOnlyColorsStillOpen = [
     breeds: ['Criollo', 'Cuban Criollo', 'Mangalarga'],
   },
   {
-    foalOnly: [
-      'Cremello',
-      'Cremello Dun',
-      'Perlino',
-      'Perlino Dun',
-      'Perlino Roan',
-      'Seal Perlino',
-      'Silver Perlino',
-      'Silver Smoky Cream',
-      'Smoky Cream',
-      'Smoky Cream Dun',
-      'Wild Perlino',
-    ],
-    breeds: ['American Shetland Pony', 'Blazer horse'],
-  },
-  {
-    foalOnly: [
-      'Cremello',
-      'Perlino',
-      'Seal Perlino',
-      'Smoky Cream',
-      'Wild Perlino',
-      'two splash genes',
-    ],
-    breeds: ['National Show Horse', 'Tori horse'],
-  },
-  {
     foalOnly: ['two W20 copies', 'two leopard copies', 'two splash genes'],
     breeds: ['American Warmblood'],
   },
@@ -258,10 +179,6 @@ export const foalOnlyColorsStillOpen = [
       'Wild Bay Pearl',
     ],
     breeds: ['Azteca'],
-  },
-  {
-    foalOnly: ['Perlino', 'Perlino Roan', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'],
-    breeds: ['Campeiro'],
   },
   {
     foalOnly: ['Bay Pearl', 'Black Pearl', 'Chestnut Pearl', 'Seal Pearl', 'Wild Bay Pearl'],
@@ -372,21 +289,6 @@ export const foalOnlyColorsStillOpen = [
   {
     foalOnly: [
       'Cremello',
-      'Ivory Champagne',
-      'Perlino',
-      'Perlino Roan',
-      'Seal Perlino',
-      'Silver Ivory Champagne',
-      'Silver Perlino',
-      'Silver Smoky Cream',
-      'Smoky Cream',
-      'Wild Perlino',
-    ],
-    breeds: ['Kentucky Mountain Saddle'],
-  },
-  {
-    foalOnly: [
-      'Cremello',
       'Perlino',
       'Seal Perlino',
       'Smoky Cream',
@@ -394,10 +296,6 @@ export const foalOnlyColorsStillOpen = [
       'two W20 copies',
     ],
     breeds: ['Knabstrupper'],
-  },
-  {
-    foalOnly: ['Cremello', 'Perlino', 'Seal Perlino', 'Wild Perlino'],
-    breeds: ['Lavradeiro'],
   },
   {
     foalOnly: [
@@ -496,18 +394,6 @@ export const foalOnlyColorsStillOpen = [
   },
   {
     foalOnly: [
-      'Cremello',
-      'Cremello Dun',
-      'Perlino',
-      'Perlino Dun',
-      'Perlino Roan',
-      'Seal Perlino',
-      'Wild Perlino',
-    ],
-    breeds: ['Pantaneiro'],
-  },
-  {
-    foalOnly: [
       'Dark Chestnut',
       'Golden Chestnut',
       'Light Chestnut',
@@ -588,22 +474,6 @@ export const foalOnlyColorsStillOpen = [
     breeds: ['Quarab'],
   },
   {
-    foalOnly: [
-      'Cremello',
-      'Cremello Dun',
-      'Ivory Champagne',
-      'Ivory Dun Champagne',
-      'Perlino',
-      'Perlino Dun',
-      'Perlino Roan',
-      'Seal Perlino',
-      'Smoky Cream',
-      'Smoky Cream Dun',
-      'Wild Perlino',
-    ],
-    breeds: ['Racking'],
-  },
-  {
     foalOnly: ['Fading Black', 'Grulla', 'Nonfading Black'],
     breeds: ['Skyros Pony'],
   },
@@ -637,18 +507,6 @@ export const foalOnlyColorsStillOpen = [
   {
     foalOnly: ['two leopard copies', 'two splash genes'],
     breeds: ['Spanish Mustang'],
-  },
-  {
-    foalOnly: [
-      'Cremello',
-      'Ivory Champagne',
-      'Perlino',
-      'Seal Perlino',
-      'Smoky Cream',
-      'Wild Perlino',
-      'two splash genes',
-    ],
-    breeds: ['Spotted Saddle horse'],
   },
   {
     foalOnly: [

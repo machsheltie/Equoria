@@ -98,10 +98,58 @@ doubleCreamsPartTwo.Waler.Cr_Cream.before = {
   weights: { 'n/n': 0.98, 'n/Cr': 0.02, 'Cr/Cr': 0 },
 };
 
+const doubleCreamsPartThree = Object.fromEntries([
+  ...cream(0.938, 0.062, 0.061, 0.001, ['Cuban Paso']),
+  ...cream(0.93, 0.07, 0.0687, 0.0013, ['Boerperd', 'Chilean horse', 'Costa Rican Saddle Horse', 'Tori horse']),
+  ...cream(0.92, 0.08, 0.0783, 0.0017, [
+    'Blazer horse',
+    'Choctaw horse',
+    'Dolehest',
+    'Kentucky Mountain Saddle',
+    'Pampa horse',
+    'Žemaitukas',
+  ]),
+  ...cream(0.914, 0.086, 0.0841, 0.0019, ['Belgian Riding Pony']),
+  ...cream(0.9104, 0.0896, 0.0875, 0.0021, ['Puruca']),
+  ...cream(0.91, 0.09, 0.0879, 0.0021, ['National Show Horse', 'Peruvian Paso']),
+  ...cream(0.9, 0.1, 0.0974, 0.0026, ['Frederiksborger', 'Racking', 'Tiger Horse', 'Walkaloosa']),
+  ...cream(0.8877, 0.1123, 0.109, 0.0033, ['North American Sportpony']),
+  ...cream(0.88, 0.12, 0.1162, 0.0038, ['Spanish Jennet', 'Spotted Saddle horse']),
+  ...cream(0.863, 0.137, 0.132, 0.005, ['Petiso Argentino']),
+  ...cream(0.859, 0.141, 0.1356, 0.0054, ['Gotland Russ']),
+  ...cream(0.852, 0.148, 0.1421, 0.0059, ['American Shetland Pony']),
+  ...cream(0.846, 0.154, 0.1476, 0.0064, ['Danish Sport Pony']),
+  ...cream(0.842, 0.158, 0.1512, 0.0068, ['French Saddle Pony']),
+  ...cream(0.84, 0.16, 0.153, 0.007, ['Turkoman horse']),
+  ...cream(0.835, 0.165, 0.1576, 0.0074, ['Piquira']),
+  ...cream(0.8274, 0.1726, 0.1644, 0.0082, ['Baixadeiro']),
+  ...cream(0.815, 0.185, 0.1755, 0.0095, ['Mongolian Horse']),
+  ...cream(0.8, 0.2, 0.1889, 0.0111, ['German Riding Pony']),
+  ...cream(0.795, 0.205, 0.1933, 0.0117, ['Marajoara']),
+  ...cream(0.75, 0.25, 0.2321, 0.0179, ['Quarter Pony']),
+  ...cream(0.7394, 0.2606, 0.241, 0.0196, ['Lavradeiro']),
+  ...cream(0.67, 0.33, 0.2971, 0.0329, ['Canadian Rustic Pony']),
+  ...cream(0.588, 0.412, 0.3576, 0.0544, ['Pantaneiro']),
+  ...cream(0.5797, 0.4203, 0.3634, 0.0569, ['Campeiro']),
+]);
+doubleCreamsPartThree['National Show Horse'].SW_SplashWhite = {
+  before: { allowed: splashPairs, weights: { 'n/n': 0.97, 'SW1/n': 0.03 } },
+  after: { allowed: splashPairs, weights: { 'n/n': 0.97, 'SW1/n': 0.029, 'SW1/SW1': 0.001 } },
+};
+doubleCreamsPartThree['Spotted Saddle horse'].SW_SplashWhite = {
+  before: { allowed: splashPairs, weights: { 'n/n': 0.9, 'SW1/n': 0.1 } },
+  after: { allowed: splashPairs, weights: { 'n/n': 0.9, 'SW1/n': 0.0974, 'SW1/SW1': 0.0026 } },
+};
+doubleCreamsPartThree['Tori horse'].SW_SplashWhite = {
+  before: { allowed: ['n/n', 'SW1/n'], weights: { 'n/n': 0.995, 'SW1/n': 0.005 } },
+  after: { allowed: splashPairs, weights: { 'n/n': 0.995, 'SW1/n': 0.004, 'SW1/SW1': 0.001 } },
+};
+
 /** Migration directory, how many breeds it changes, and what it changes. */
 const landings = [
   ['20261231100000_double_creams_part_one', 28, doubleCreamsPartOne],
   ['20261231110000_double_creams_part_two', 28, doubleCreamsPartTwo],
+  ['20261231180000_double_creams_part_three', 38, doubleCreamsPartThree],
 ];
 
 const copyOf = value => JSON.parse(JSON.stringify(value));

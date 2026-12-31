@@ -40,6 +40,7 @@ import {
   whiteEnhancerCopies,
 } from '../services/coatColorNaming.mjs';
 import { coreLoci, genericDefaults } from '../services/genotypeGenerationService.mjs';
+import { noteWrongCreamName } from './doubleCreamsSold.mjs';
 import { foalOnlyColorsStillOpen } from './foalOnlyColorsStillOpen.mjs';
 
 const breedDir = new URL('../../../data/breeds/', import.meta.url);
@@ -127,8 +128,11 @@ function pairsReadApart(pairs, locus, base) {
 const combine = (genotypes, locus, pairs) =>
   genotypes.flatMap(genotype => pairs.map(pair => ({ ...genotype, [locus]: pair })));
 
-/** The names of the horses that no gray, leopard, white or brindle covers. */
-function dilutedNames(pairs) {
+/**
+ * The names of the horses that no gray, leopard, white or brindle covers. A horse whose name does not fit its own Creams goes
+ * into `wrong`: two sets of names stay equal when a horse has the name of another one.
+ */
+function dilutedNames(pairs, wrong) {
   const bases = new Map(
     baseLoci
       .reduce((list, locus) => combine(list, locus, pairsAt(pairs, locus)), [{}])
@@ -138,11 +142,17 @@ function dilutedNames(pairs) {
     dilutionLoci.reduce((list, locus) => combine(list, locus, pairsReadApart(pairs, locus, base)), [base]),
   );
   const roans = new Set(pairsAt(pairs, 'Rn_Roan').map(pair => pair !== 'rn/rn'));
-  return genotypes.flatMap(genotype => [...roans].map(roan => dilutedColorName(genotype, roan)));
+  return genotypes.flatMap(genotype =>
+    [...roans].map(roan => {
+      const name = dilutedColorName(genotype, roan);
+      noteWrongCreamName(wrong, { ...genotype, Rn_Roan: roan ? 'Rn/rn' : 'rn/rn' }, name);
+      return name;
+    }),
+  );
 }
 
 /** Every color name these pairs can give, in the order in which one covers the other. */
-function colorNames(pairs) {
+function colorNames(pairs, wrong) {
   const names = [];
   const whites = pairsAt(pairs, 'W_DominantWhite').map(dominantWhiteName);
   names.push(...whites.filter(name => name !== null));
@@ -159,7 +169,7 @@ function colorNames(pairs) {
       isCovered = !here.includes(plain);
     }
   }
-  return isCovered ? names : [...names, ...dilutedNames(pairs)];
+  return isCovered ? names : [...names, ...dilutedNames(pairs, wrong)];
 }
 
 /** The looks without a name of their own. */
@@ -174,19 +184,22 @@ function unnamedLooks(pairs) {
     .map(([look]) => look);
 }
 
-const looksOf = pairs => new Set([...colorNames(pairs), ...unnamedLooks(pairs)]);
+const looksOf = (pairs, wrong) => new Set([...colorNames(pairs, wrong), ...unnamedLooks(pairs)]);
 const shadesOf = name => (familyShadeNames[name] ? Object.values(familyShadeNames[name]).flat() : [name]);
 
-/** The colors and looks a foal of the breed can have and a new horse can not, sorted. */
-function foalOnlyLooks(profile) {
+/**
+ * The colors and looks a foal of the breed can have and a new horse can not, sorted. `wrong` gets every horse, sold or born,
+ * whose name does not fit its own Creams.
+ */
+function foalOnlyLooks(profile, wrong = new Set()) {
   const forbidden = buildDisallowedMap(profile);
   const loci = [...new Set([...coreLoci, ...Object.keys(profile.allowedAlleles ?? {})])];
   const newHorses = Object.fromEntries(loci.map(locus => [locus, pairsOfNewHorses(profile, forbidden, locus)]));
   const descendants = Object.fromEntries(
     loci.map(locus => [locus, pairsOfDescendants(profile, forbidden, locus, newHorses[locus])]),
   );
-  const sold = looksOf(newHorses);
-  const missing = [...looksOf(descendants)].filter(look => !sold.has(look));
+  const sold = looksOf(newHorses, wrong);
+  const missing = [...looksOf(descendants, wrong)].filter(look => !sold.has(look));
   return [...new Set(missing.flatMap(shadesOf))].sort();
 }
 
@@ -212,10 +225,18 @@ const withWeights = (profile, locus, weights) => ({
 describe('every color of a breed is sold (Equoria-dklvd)', () => {
   let profiles;
   let found;
+  const wrongNames = new Map();
 
   beforeAll(() => {
     profiles = readProfiles();
-    found = new Map([...profiles].map(([breed, profile]) => [breed, foalOnlyLooks(profile)]));
+    found = new Map(
+      [...profiles].map(([breed, profile]) => {
+        const wrong = new Set();
+        const looks = foalOnlyLooks(profile, wrong);
+        wrongNames.set(breed, [...wrong]);
+        return [breed, looks];
+      }),
+    );
   }, 120000);
 
   it('reads every breed, and the open list names real breeds, each once', () => {
@@ -228,6 +249,11 @@ describe('every color of a breed is sold (Equoria-dklvd)', () => {
 
   it('has foal-only colors in exactly the breeds that are still open, and exactly those colors', () => {
     expect(differences(found, foalOnlyColorsStillOpen)).toEqual([]);
+  });
+
+  it('names every horse with two Creams, sold or born, for its own genes, and no other horse for two Creams', () => {
+    expect(wrongNames.size).toBe(breedRosterCount);
+    expect([...wrongNames].filter(([, wrong]) => wrong.length > 0)).toEqual([]);
   });
 
   it('reports the nine double cream colors of a Banker horse that is never sold with two Creams', () => {

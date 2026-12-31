@@ -482,6 +482,29 @@ export const correctingMigrations = {
     'Venezuelan Criollo horse',
     'Yushu Horse',
   ],
+  // Its other 18 breeds came with the base seed load.
+  '20261231180000_double_creams_part_three': [
+    'American Shetland Pony',
+    'Baixadeiro',
+    'Belgian Riding Pony',
+    'Campeiro',
+    'Canadian Rustic Pony',
+    'Cuban Paso',
+    'Danish Sport Pony',
+    'French Saddle Pony',
+    'German Riding Pony',
+    'Gotland Russ',
+    'Lavradeiro',
+    'Marajoara',
+    'Mongolian Horse',
+    'North American Sportpony',
+    'Pantaneiro',
+    'Petiso Argentino',
+    'Piquira',
+    'Puruca',
+    'Quarter Pony',
+    'Turkoman horse',
+  ],
 };
 
 /**
