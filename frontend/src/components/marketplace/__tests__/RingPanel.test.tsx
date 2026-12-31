@@ -464,16 +464,15 @@ describe('buying', () => {
     expect(sent.map(({ body }) => body)).toEqual([{ price: 3250, color: 'Red Chestnut' }]);
   });
 
-  // The server looks at the sale before it looks at any of these (buyHorseController.mjs), so
-  // each of them says that she is for sale. From ListingDetailDialog.offSale, "comes back ...".
-  const forSaleStill: [string, Refusal, string, RegExp][] = [
-    ['color', refusal(409, 'colorChanged'), '3,250', /changed color/],
-    ['price', serverSays.priceIs3600, '3,600', /price changed/i],
-    ['player\u2019s EQ', serverSays.tooPoor, '3,250', /not have enough EQ/],
+  // The server looks at the sale and the price before it looks at either of these
+  // (buyHorseController.mjs), so both say that she is for sale. From ListingDetailDialog.offSale, "comes back ...".
+  const forSaleStill: [string, Refusal, RegExp][] = [
+    ['color', refusal(409, 'colorChanged'), /changed color/],
+    ['player\u2019s EQ', serverSays.tooPoor, /not have enough EQ/],
   ];
   it.each(forSaleStill)(
     'can be bought after a refusal for the %s, though a read asked before had her off sale',
-    async (_, { status, body }, price, words) => {
+    async (_, { status, body }, words) => {
       await openRing([beauty]);
       const client = clients[clients.length - 1];
       let refuse = () => {};
@@ -495,18 +494,18 @@ describe('buying', () => {
       // For sale again, but no read says so: none of them gets an answer.
       server.use(http.get('*/api/v1/marketplace/search', () => HttpResponse.error()));
       refuse();
-      await waitFor(() => expect(buyButton()).toHaveTextContent(`Buy for ${price} EQ`));
+      await waitFor(() => expect(buyButton()).toHaveTextContent('Buy for 3,250 EQ'));
       await waitFor(() => expect(client.isFetching() + client.isMutating()).toBe(0));
       expect(screen.getAllByRole('alert')).toHaveLength(1);
       expect(screen.getByRole('alert')).toHaveTextContent(words);
-      expect(buyButton()).toHaveTextContent(`Buy for ${price} EQ`);
+      expect(buyButton()).toHaveTextContent('Buy for 3,250 EQ');
 
       // The next press sends what the button and the line above it say, nothing else.
       expect(screen.getByText(lineOf('Red Chestnut · #100003'))).toBeInTheDocument();
       await lookFirst();
       fireEvent.click(buyButton());
       await waitFor(() => expect(sent).toHaveLength(2));
-      expect(sent[1]).toEqual({ price: Number(price.replace(',', '')), color: 'Red Chestnut' });
+      expect(sent[1]).toEqual({ price: 3250, color: 'Red Chestnut' });
     }
   );
 
