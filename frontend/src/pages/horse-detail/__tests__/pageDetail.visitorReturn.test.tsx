@@ -90,12 +90,12 @@ const stillOpen = () => {
   expect(screen.getByTestId('horse-owner-line')).toHaveTextContent('Alder Hollow');
 };
 
-/** Holds the player's own read until the returned function answers it. */
+/** Holds the player's own read until the returned function answers it, each request afresh. */
 function holdOwnRead(says: { own: () => Response | Promise<Response> }) {
-  let answer: (_response: Response) => void = () => {};
-  const held = new Promise<Response>((done) => (answer = done));
-  says.own = () => held;
-  return (response: Response) => act(async () => answer(response));
+  let answer: (_make: () => Response) => void = () => {};
+  const held = new Promise<() => Response>((done) => (answer = done));
+  says.own = () => held.then((make) => make());
+  return (make: () => Response) => act(async () => answer(make));
 }
 
 afterEach(() => {
@@ -111,7 +111,7 @@ describe('back to the browser window on another player’s horse page', () => {
     await comesBack();
     expect(says.ownReads).toBe(before + 1);
     stillOpen();
-    await answerOwn(notHers());
+    await answerOwn(notHers);
     await settled();
     stillOpen();
   });
@@ -125,7 +125,7 @@ describe('back to the browser window on another player’s horse page', () => {
     const answerOwn = holdOwnRead(says);
     await comesBack();
     stillOpen();
-    await answerOwn(notHers());
+    await answerOwn(notHers);
     await settled();
     stillOpen();
   });

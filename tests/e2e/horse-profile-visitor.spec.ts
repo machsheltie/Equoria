@@ -168,7 +168,9 @@ test('a visitor keeps an opened control after leaving the window and returning',
     let release: () => void = () => {};
     const held = new Promise<void>((done) => (release = done));
     let ownReads = 0;
-    await page.route(`**/api/v1/horses/${stallion.id}`, async (route) => {
+    // The read carries a cache-busting query; the visit read is a longer path.
+    const ownRead = new RegExp(`/api/v1/horses/${stallion.id}(\\?|$)`);
+    await page.route(ownRead, async (route) => {
       ownReads += 1;
       await held;
       await route.continue();
