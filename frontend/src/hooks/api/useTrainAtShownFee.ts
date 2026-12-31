@@ -1,6 +1,6 @@
 /**
  * Train a horse at the fee its button shows (Equoria-6ylxn.3), for the horse page's Training
- * tab and the Training Center's popup.
+ * tab and the Training Grounds.
  *
  * A press sends the fee drawn on the button. When the horse's trainer charges another one now,
  * nothing is charged and the refusal's fee goes on the button at once, and everywhere else

@@ -408,6 +408,16 @@
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
+  position: relative;
+}
+
+/* As tall as a finger needs, with nothing drawn and nothing moved. */
+.tg-link::after {
+  content: '';
+  position: absolute;
+  inset: 50% 0 auto;
+  height: var(--touch-target-min);
+  transform: translateY(-50%);
 }
 
 .tg-sheet__refusal {

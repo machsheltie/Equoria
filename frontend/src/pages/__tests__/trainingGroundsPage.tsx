@@ -12,7 +12,7 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../../test/msw/server';
 import { MemoryRouter, MockAuthProvider } from '../../test/utils';
 import type { TrainingGroup, TrainingListHorse } from '@/lib/api/trainingGrounds';
-import { base, ok, sheet } from '@/components/training/grounds/__tests__/fixtures';
+import { base, ok, pressOnceSeen, sheet } from '@/components/training/grounds/__tests__/fixtures';
 import TrainingPage from '../TrainingPage';
 
 const names: Record<number, string> = { 1: 'Elegant Beauty', 2: 'Bold Heritage' };
@@ -182,4 +182,5 @@ export const row = async (name: string) =>
 export const trainButtons = () => screen.queryAllByRole('button', { name: /^Train / });
 export const trainIn = (name: string) =>
   screen.findByRole('button', { name: `Train ${name} in Barrel Racing for 400 EQ` });
+export const pressTrain = (name: string) => pressOnceSeen(() => trainIn(name));
 export const address = () => Object.fromEntries(new URLSearchParams(route.search));

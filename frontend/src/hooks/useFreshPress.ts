@@ -6,6 +6,7 @@
  *
  * Spread `watch` on the button, or on the form around it, and ask `isFresh` in its onClick.
  * Where a key chooses by itself, ask `isFresh` in its onKeyDown; `watch` is then not needed.
+ * Say `isFirst` when the click before was not taken: this one is then no second of a double click.
  */
 import {
   useLayoutEffect,
@@ -31,7 +32,7 @@ const clickIsDueMs = 500;
  * says how long it waited; not every browser stamps by the clock of performance.now.
  * A stamp that makes no sense, such as 0 or one still to come, counts as long ago.
  */
-const doneAgo = ({ timeStamp }: Event) => Math.abs(new Event('now').timeStamp - timeStamp);
+export const doneAgo = ({ timeStamp }: Event) => Math.abs(new Event('now').timeStamp - timeStamp);
 
 /** Every browser has this clock of its frames. Where it is missing, as in jsdom, none is drawn. */
 const drawsFrames = () => 'timeline' in document;
@@ -198,11 +199,11 @@ export function useFreshPress(terms: string, readFirst = terms) {
     const { watch, isMeant } = pressRecord(() => shown.current, isMadeSince);
     return {
       watch,
-      isFresh: (event: UIEvent) =>
+      isFresh: (event: UIEvent, isFirst = false) =>
         // Asked first, whatever the rest says: this press has ended.
         isMeant(event) &&
         isMadeSince(event.nativeEvent) &&
-        event.detail <= 1 &&
+        (isFirst || event.detail <= 1) &&
         performance.now() >= changedAt.current + newTermsPauseMs,
     };
   }, []);

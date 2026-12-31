@@ -9,7 +9,8 @@
  *
  * There is no confirm step, so a press must be meant for the discipline and the fee it is
  * charged for (Equoria-dcpyc.12): one begun before either changed trains nothing, and nothing
- * is said above the buttons, where it would push another discipline under the pointer.
+ * is said above the buttons, where it would push another discipline under the pointer. Nor does
+ * a tap that follows too soon on what brought the buttons there (useSettledPress).
  *
  * What the sheet says went wrong stands at its foot, over the list, so it moves no button;
  * the room kept under the last row for it only grows, so a list scrolled to its end does
@@ -51,6 +52,7 @@ import { ShowLesson } from './ShowLesson';
 import type { TrainPress } from './TrainButton';
 import { useFocusAfterTryAgain } from './useFocusAfterTryAgain';
 import { useDaysLeft, useReadWhenReady } from './useReadWhenReady';
+import { useSettledPress } from './useSettledPress';
 import { ageWords, readyInWords, readyWords } from './words';
 import './trainingGrounds.css';
 
@@ -88,16 +90,27 @@ const showKey = (show: TrainingShow) => `${show.discipline}-${show.levelMin}-${s
 /**
  * One press guard for all the Train buttons, on the box around them: when a row moves, the
  * button now under a finger can be one that has only just been drawn, and has heard nothing.
- * `terms` is the fee and the place of the rows, null while there is no fee. The first ones
- * need no pause: nothing else stood there before.
+ * `terms` is the fee and the place of the rows, null while there is no fee. For the first ones
+ * a key need not wait: it presses the button it is on. A pointer must (`isLive`, useSettledPress).
  */
-function useLessonPress(terms: string | null, takesPress: boolean) {
+function useLessonPress(terms: string | null, takesPress: boolean, isLive: boolean) {
   const [firstTerms, setFirstTerms] = useState(terms);
   if (firstTerms === null && terms !== null) setFirstTerms(terms);
-  return useFreshPress(
+  const { watch, isFresh } = useFreshPress(
     takesPress && terms !== null ? terms : '',
     terms === null || terms === firstTerms ? '' : terms
   );
+  const isSettled = useSettledPress(isLive);
+  const wasTooSoon = useRef(false);
+  return {
+    watch,
+    isMeant: (click: MouseEvent) => {
+      // Both are asked, whatever the other says: each must know that this press has ended.
+      const isMeant = isFresh(click, wasTooSoon.current);
+      wasTooSoon.current = !isSettled(click);
+      return isMeant && !wasTooSoon.current;
+    },
+  };
 }
 
 function SheetOfHorse({
@@ -165,11 +178,15 @@ function SheetOfHorse({
   // has, a later read only makes the buttons wait: a disabled one would drop keyboard focus.
   const waiting = query.isFetching && query.isFetchedAfterMount && !query.isError;
   const outOfDate = query.isError || (query.isFetching && !waiting);
+  const ready = data?.group === 'ready' && !justTrained;
+  const short = ready && typeof money === 'number' && fee > money;
+  const unpressable = outOfDate || short || fee <= 0;
   // All that is drawn above or between the buttons: a line more or less moves them.
   const layout = data && JSON.stringify([data.horse, data.trainer, data.care, data.shows]);
   const lessonPress = useLessonPress(
     data && fee > 0 ? `${fee} ${layout}` : null,
-    !isTraining && !waiting && !outOfDate
+    !isTraining && !waiting && !outOfDate,
+    ready && !unpressable
   );
 
   if (!data) {
@@ -190,8 +207,6 @@ function SheetOfHorse({
   }
 
   const { horse, care, shows, group } = data;
-  const ready = group === 'ready' && !justTrained;
-  const short = ready && typeof money === 'number' && fee > money;
   const feeUnread = ready && fee <= 0 && !feeOnly && !trainer.isLoading;
   // Read before the session, and the read after it failed: not where the horse stands now.
   const isBeforeSession = justTrained && query.isError && query.dataUpdatedAt <= trainedAt;
@@ -222,11 +237,11 @@ function SheetOfHorse({
   const press: TrainPress | null = ready
     ? {
         fee,
-        disabled: isTraining || outOfDate || short || fee <= 0,
+        disabled: isTraining || unpressable,
         waiting,
         busy: isTraining,
         onPress: (discipline: string, click: MouseEvent) => {
-          if (lessonPress.isFresh(click)) void handlePress(discipline);
+          if (lessonPress.isMeant(click)) void handlePress(discipline);
         },
       }
     : null;

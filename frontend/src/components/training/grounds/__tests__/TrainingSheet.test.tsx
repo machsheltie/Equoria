@@ -11,7 +11,16 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { delay, http, HttpResponse } from 'msw';
 import { server } from '../../../../test/msw/server';
 import { TrainingSheet } from '../TrainingSheet';
-import { base, clockAt, ok, renderWithClient, serveSheet, sheet, show } from './fixtures';
+import {
+  base,
+  clockAt,
+  ok,
+  pressOnceSeen,
+  renderWithClient,
+  serveSheet,
+  sheet,
+  show,
+} from './fixtures';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -198,7 +207,7 @@ describe('the training sheet', () => {
     });
     const onTrained = vi.fn();
     renderWithClient(<TrainingSheet horseId={1} onTrained={onTrained} />);
-    await userEvent.click(await saddleseat());
+    await pressOnceSeen(saddleseat);
     await waitFor(() =>
       expect(onTrained).toHaveBeenCalledWith({ horseId: 1, line: 'Elegant Beauty · Saddleseat' })
     );
@@ -219,7 +228,7 @@ describe('the training sheet', () => {
       )
     );
     renderWithClient(<TrainingSheet horseId={1} />);
-    await userEvent.click(await saddleseat());
+    await pressOnceSeen(saddleseat);
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'The price changed. The button shows the new price.'
     );
@@ -296,7 +305,7 @@ describe('the training sheet', () => {
       done = true;
     });
     const { client } = renderWithClient(<TrainingSheet horseId={1} />);
-    await userEvent.click(await saddleseat());
+    await pressOnceSeen(saddleseat);
     expect(await screen.findByText('Ready in 7 days')).toBeInTheDocument();
 
     /** The player comes back to the window: the horse is read again. */
@@ -321,7 +330,7 @@ describe('the training sheet', () => {
       due = new Date(Date.now() + 6 * 86_400_000 + 500).toISOString();
     });
     renderWithClient(<TrainingSheet horseId={1} />);
-    await userEvent.click(await saddleseat());
+    await pressOnceSeen(saddleseat);
     expect(await screen.findByText('Ready in 6 days', {}, { timeout: 4000 })).toBeInTheDocument();
   });
 
@@ -517,7 +526,7 @@ describe('no live buttons on figures that may be out of date', () => {
       done = true;
     }, 50);
     const { client } = renderWithClient(<TwoHorses />);
-    await userEvent.click(await saddleseat());
+    await pressOnceSeen(saddleseat);
     await open(2);
     await waitFor(() => expect(client.isMutating()).toBe(0));
     await open(1);
@@ -542,7 +551,7 @@ describe('no live buttons on figures that may be out of date', () => {
       })
     );
     renderWithClient(<TrainingSheet horseId={1} />);
-    await userEvent.click(await saddleseat());
+    await pressOnceSeen(saddleseat);
     expect(await screen.findByText('Ready Sun · 4 pm ET')).toBeInTheDocument();
     expect(trainButtons()).toHaveLength(0);
   });
@@ -560,7 +569,7 @@ describe('no live buttons on figures that may be out of date', () => {
       })
     );
     renderWithClient(<TrainingSheet horseId={1} />);
-    await userEvent.click(await saddleseat());
+    await pressOnceSeen(saddleseat);
     expect(await screen.findByText(/We couldn’t read this horse again\./)).toBeInTheDocument();
     expect(trainButtons()).toHaveLength(23);
     for (const button of trainButtons()) expect(button).toBeDisabled();
@@ -607,7 +616,7 @@ describe('more of the training sheet', () => {
       })
     );
     const { client } = renderWithClient(<TwoHorses />);
-    await userEvent.click(await saddleseat());
+    await pressOnceSeen(saddleseat);
     await open(2);
     await screen.findByRole('button', {
       name: 'Train Bold Heritage in Saddleseat for 400 EQ',
@@ -629,7 +638,7 @@ describe('more of the training sheet', () => {
       )
     );
     renderWithClient(<TwoHorses />);
-    await userEvent.click(await saddleseat());
+    await pressOnceSeen(saddleseat);
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     await open(2);
     await screen.findByRole('heading', { level: 2, name: 'Bold Heritage' });
@@ -639,7 +648,7 @@ describe('more of the training sheet', () => {
   it('puts the new price on the buttons after a price change', async () => {
     servePriceChange();
     renderWithClient(<TrainingSheet horseId={1} />);
-    await userEvent.click(await saddleseat());
+    await pressOnceSeen(saddleseat);
     const dearer = await screen.findByRole('button', {
       name: 'Train Elegant Beauty in Saddleseat for 500 EQ',
     });

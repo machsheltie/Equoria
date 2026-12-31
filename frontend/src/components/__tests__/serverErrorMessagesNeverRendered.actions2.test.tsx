@@ -21,6 +21,7 @@ import { server } from '@/test/msw/server';
 import { MockAuthProvider } from '@/test/utils';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { TrainingSheet } from '@/components/training/grounds/TrainingSheet';
+import { pressOnceSeen } from '@/components/training/grounds/__tests__/fixtures';
 import { serveSheet, sheet } from '@/components/training/grounds/__tests__/fixtures';
 import TrainingTab from '@/pages/horse-detail/TrainingTab';
 import CompetitionBrowserPage from '@/pages/CompetitionBrowserPage';
@@ -53,10 +54,12 @@ function renderWith(ui: React.ReactElement) {
 // The sheet of the Training Grounds took the place of the training popup (Equoria-dcpyc.12).
 describe('TrainingSheet — failed training (Equoria-mr1kq)', () => {
   const train = async () => {
-    const user = userEvent.setup();
     serveSheet(() => sheet());
     renderWith(<TrainingSheet horseId={1} />);
-    await user.click(await screen.findByRole('button', { name: /in Barrel Racing for 400 EQ$/ }));
+    // The first press here is taken once the button has stood long enough to be read.
+    await pressOnceSeen(() =>
+      screen.findByRole('button', { name: /in Barrel Racing for 400 EQ$/ })
+    );
   };
 
   it('shows mapped copy for a server fault', async () => {

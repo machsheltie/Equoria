@@ -107,11 +107,19 @@ function TrainingGrounds() {
     []
   );
 
+  const isGoingBack = useRef(false);
+  useLayoutEffect(() => {
+    isGoingBack.current = false;
+  }, [location]);
   /** A phone's way back: the step a pick added is taken back, a link's is rewritten. */
   const showList = useCallback(() => {
     const { location: at, navigate: go, namedGroup: kept } = now.current;
-    if ((at.state as { fromList?: boolean } | null)?.fromList) go(-1);
-    else write({ horseId: null, group: kept });
+    if ((at.state as { fromList?: boolean } | null)?.fromList) {
+      // The browser takes a moment: a second step back before then would leave the page.
+      if (isGoingBack.current) return;
+      isGoingBack.current = true;
+      go(-1);
+    } else write({ horseId: null, group: kept });
   }, [write]);
 
   const pick = (horse: TrainingListHorse) => {
