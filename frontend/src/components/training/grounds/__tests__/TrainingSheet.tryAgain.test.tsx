@@ -109,6 +109,18 @@ describe('words of the sheet and the list', () => {
     expect(screen.queryByText(/invalid date/i)).toBeNull();
   });
 
+  it('a high standing is printed in full, with no ceiling beside it', async () => {
+    serveSheet(() =>
+      sheet({ shows: [], disciplines: [{ name: 'Dressage', standing: 12345, level: 100 }] })
+    );
+    renderWithClient(<TrainingSheet horseId={1} />);
+    await nameHeading();
+    const row = screen.getByText('Dressage').closest('li')!;
+    expect(row.textContent).toMatch(/12,?345/);
+    expect(row.textContent).not.toMatch(/\/ ?\d/);
+    expect(within(row).queryByRole('progressbar')).toBeNull();
+  });
+
   it('a horse of one is "1 year", also in the list', async () => {
     const { horse } = sheet();
     serveSheet(() => sheet({ horse: { ...horse, ageYears: 1 }, group: 'ineligible' }));
@@ -124,7 +136,7 @@ describe('words of the sheet and the list', () => {
               ...horse,
               ageYears: 1,
               reason: 'Under 3',
-              reasonKind: 'age',
+              reasonKind: 'underAge',
               nextEligibleAt: null,
               entered: [],
             },
