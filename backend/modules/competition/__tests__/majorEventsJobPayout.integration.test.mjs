@@ -133,7 +133,10 @@ describe('a horse climbs through the events the job opened', () => {
         },
       ]);
     }
-    expect((await ridden.funded.enter(championship.id, field[0])).statusCode).not.toBe(201);
+    // The rank refuses it, not the fee: this player holds 100 EQ and the Championship asks 250.
+    const refused = await ridden.funded.enter(championship.id, field[0]);
+    expect(refused.statusCode).toBe(400);
+    expect(refused.body).toMatchObject({ code: 'prestigeRankRequired' });
     expect((await readShow(championship.id)).feeEscrow).toBe(0);
 
     const [winner, ...others] = await runWithField(qualifier.id, field);

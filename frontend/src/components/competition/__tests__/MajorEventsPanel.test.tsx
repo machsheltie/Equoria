@@ -364,6 +364,35 @@ describe('a week whose entries have closed', () => {
   });
 });
 
+describe('a week in which some entries have closed', () => {
+  it('keeps the button of an event that still takes entries, and only that one', async () => {
+    const lines = [
+      {
+        competition: 'Dressage',
+        showType: 'ridden' as const,
+        events: [
+          qualifier(10, { entriesClosed: true, enteredHorses: ['Juniper'] }),
+          event(11, { horsesWithRank: 1 }),
+        ],
+      },
+    ];
+    const { onOpenShow, user } = show({
+      weeks: [week({ closesAt: '2027-02-08T05:52:00.000Z', lines })],
+    });
+    const closed = await line(10);
+    expect(closed.getByText('Entered: Juniper.')).toBeInTheDocument();
+    expect(closed.queryByRole('button')).not.toBeInTheDocument();
+    // The ranks are asked for only where a horse can still be entered.
+    expect(screen.queryByText(/has its rank yet|a rank these shows ask for/)).toBeNull();
+    expect(
+      screen.getByRole('heading', { name: /^Enter by Sunday night, February\s7, before midnight/ })
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Entries have closed/)).not.toBeInTheDocument();
+    await user.click((await line(11)).getByRole('button'));
+    expect(onOpenShow).toHaveBeenCalledWith(expect.objectContaining({ id: 11 }));
+  });
+});
+
 describe('the Conformation window', () => {
   const grooms = http.get(`${base}/api/v1/grooms/user/:userId`, () =>
     HttpResponse.json({
