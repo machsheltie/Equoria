@@ -4,7 +4,7 @@
  * nothing overflows or clips at 320px with 200% text (10em viewport).
  */
 
-/* Tab strip wraps on GroomsPage only (follows horseMarket.css; CanonicalTabs stays untouched). */
+/* Tab strip wraps on GroomsPage only (CanonicalTabs stays untouched). */
 @media (max-width: 24.5em) {
   .grooms-page .grooms-tabs {
     flex-wrap: wrap;

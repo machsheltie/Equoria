@@ -6,7 +6,6 @@
  *   - useSaleCatalog(filters)          → the same search, a Sale Catalog page at a time
  *   - useReadCatalogAgain(filters)     → reads that page again now, for Try again
  *   - useCoatColors()                  → every coat color in the game (color dropdown)
- *   - useMyListings()                  → seller's active listings
  *   - useSaleHistory()                 → user's buy + sell history, a page at a time
  *   - useListHorse()                   → mutation: list a horse for sale
  *   - useDelistHorse()                 → mutation: remove a listing
@@ -108,14 +107,6 @@ export function useCoatColors() {
     // Offline: as in useSaleCatalog.
     networkMode: 'always',
     refetchOnReconnect: true,
-  });
-}
-
-export function useMyListings() {
-  return useQuery({
-    queryKey: ['marketplace', 'my-listings'],
-    queryFn: () => horseMarketplaceApi.myListings(),
-    staleTime: 30_000,
   });
 }
 
