@@ -436,6 +436,7 @@ describe('no live buttons on figures that may be out of date', () => {
     ['until the re-read lands', false],
     ['for as long as the re-read fails', true],
   ])('after leaving during a press, they wait %s', async (_words, fails) => {
+    clockAt('2031-03-05T17:00:00Z');
     let done = false;
     let release = () => {};
     const held = new Promise<void>((resolve) => {
@@ -470,6 +471,7 @@ describe('no live buttons on figures that may be out of date', () => {
   });
 
   it('reads the sheet again after a press with no clear answer', async () => {
+    clockAt('2031-03-05T17:00:00Z');
     let done = false;
     serveSheet(() => (done ? trained() : sheet()));
     server.use(
