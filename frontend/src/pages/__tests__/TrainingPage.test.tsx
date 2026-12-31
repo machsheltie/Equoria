@@ -8,6 +8,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
+import { delay } from 'msw';
 import { describe, expect, it } from 'vitest';
 import {
   address,
@@ -239,6 +240,37 @@ describe('on a phone, one side at a time', () => {
     expect(sheets()).toHaveLength(0);
     expect(address()).toEqual({});
     expect(await groupButton(/^Ready/)).toHaveFocus();
+  });
+
+  it('two quick presses on Back to horses lead to the list, not off the page', async () => {
+    onAPhone();
+    serveStable();
+    open('/elsewhere-first');
+    await act(async () => route.go!('/training'));
+    for (const name of ['Elegant Beauty', 'Bold Heritage']) {
+      await userEvent.click(await row(name));
+      const back = await screen.findByRole('button', { name: /Back to horses/ });
+      await act(async () => {
+        back.click();
+        back.click();
+      });
+      expect(route.path).toBe('/training');
+      expect(sheets()).toHaveLength(0);
+    }
+  });
+
+  it('the second tap on a row trains nothing, when the horse was read before too', async () => {
+    onAPhone();
+    const stable = serveStable();
+    open();
+    for (const _time of ['first', 'again']) {
+      await userEvent.click(await row('Elegant Beauty'));
+      await waitFor(async () => expect(await trainIn('Elegant Beauty')).toBeEnabled());
+      await userEvent.click(await trainIn('Elegant Beauty'));
+      await act(() => delay(50));
+      expect(stable.sent).toEqual([]);
+      await userEvent.click(screen.getByRole('button', { name: /Back to horses/ }));
+    }
   });
 
   it('after a session it returns to the list with the line', async () => {

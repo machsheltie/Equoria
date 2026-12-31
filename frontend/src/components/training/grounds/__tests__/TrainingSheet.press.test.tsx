@@ -233,6 +233,141 @@ describe('which presses train the horse', () => {
   });
 });
 
+/**
+ * A Train button can come under a finger that was tapping something else: the row that opened
+ * the horse, Try Again, the tour's card. Review 5 of Equoria-dcpyc.12 saw the second tap of a
+ * double tap train the horse at once; WebKit and Firefox count each tap as a first one.
+ */
+describe('a button that has only just come under the finger', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['performance', 'Date'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const pass = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+  const finger = { pointerId: 4, pointerType: 'touch', bubbles: true };
+  const down = (on: Element) => fireEvent.pointerDown(on, finger);
+  const lift = (on: Element, detail = 1) => {
+    fireEvent.pointerUp(on, finger);
+    fireEvent(on, new PointerEvent('click', { ...finger, cancelable: true, detail }));
+  };
+  const tap = (on: Element, detail = 1) => {
+    down(on);
+    lift(on, detail);
+  };
+  const live = async (discipline = 'Hunter') => {
+    const button = await trainIn(discipline);
+    await waitFor(() => expect(button).toBeEnabled());
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'));
+    return button;
+  };
+
+  it('takes no tap sooner than it can be read; the next one counts, however soon', async () => {
+    serveSheet(() => sheet());
+    const sent = serveSessions();
+    const { client } = renderWithClient(<TrainingSheet horseId={1} />);
+    const button = await live();
+    pass(280);
+    tap(button);
+    expect(client.isMutating()).toBe(0);
+    pass(230);
+    // So soon after the last one that the browser calls it a double click.
+    tap(button, 2);
+    await waitFor(() => expect(sent).toEqual([session('Hunter')]));
+  });
+
+  it('takes no tap begun too soon, however late the finger is lifted', async () => {
+    serveSheet(() => sheet());
+    const sent = serveSessions();
+    const { client } = renderWithClient(<TrainingSheet horseId={1} />);
+    const button = await live();
+    pass(280);
+    down(button);
+    pass(400);
+    lift(button);
+    expect(client.isMutating()).toBe(0);
+    tap(button);
+    await waitFor(() => expect(sent).toEqual([session('Hunter')]));
+  });
+
+  it('counts from when it could be pressed, not from when it was drawn', async () => {
+    serveSheet(() => sheet());
+    const sent = serveSessions();
+    const fee = gate();
+    server.use(
+      http.get(assignmentsUrl, async () => {
+        await fee.opened;
+        return ok([{ id: 7, horseId: 1, isActive: true, trainerSessionRate: 400 }]);
+      })
+    );
+    const { client } = renderWithClient(<TrainingSheet horseId={1} />);
+    await screen.findByRole('button', { name: 'Train Elegant Beauty in Hunter' });
+    pass(3000);
+    fee.open();
+    const button = await live();
+    pass(280);
+    tap(button);
+    expect(client.isMutating()).toBe(0);
+    pass(230);
+    tap(button);
+    await waitFor(() => expect(sent).toEqual([session('Hunter')]));
+  });
+
+  it('takes no second tap of a Try Again that lay over it', async () => {
+    serveSheet(() => sheet());
+    const sent = serveSessions();
+    const { client } = renderWithClient(<TrainingSheet horseId={1} />);
+    await live();
+    pass(3000);
+    server.use(http.get(sheetUrl, failed));
+    await act(() => client.invalidateQueries({ queryKey: ['training', 'grounds'] }));
+    const again = await screen.findByRole('button', { name: 'Try Again' });
+    pass(3000);
+    serveSheet(() => sheet());
+    serveSessions();
+    tap(again);
+    await waitFor(() => expect(again).not.toBeInTheDocument());
+    const button = await live();
+    pass(280);
+    tap(button);
+    expect(client.isMutating()).toBe(0);
+    expect(sent).toEqual([]);
+  });
+
+  it('takes no second tap of a control elsewhere, whose going moved the rows', async () => {
+    serveSheet(() => sheet());
+    const sent = serveSessions();
+    const { client } = renderWithClient(
+      <>
+        <button type="button">Skip tutorial</button>
+        <TrainingSheet horseId={1} />
+      </>
+    );
+    const button = await live();
+    pass(3000);
+    tap(screen.getByRole('button', { name: 'Skip tutorial' }));
+    pass(280);
+    tap(button);
+    expect(client.isMutating()).toBe(0);
+    pass(230);
+    tap(button, 2);
+    await waitFor(() => expect(sent).toEqual([session('Hunter')]));
+  });
+
+  it.each([
+    ['Enter', '{Enter}'],
+    ['the space bar', ' '],
+  ])('counts at once for %s, which chose it by name', async (_key, typed) => {
+    serveSheet(() => sheet());
+    const sent = serveSessions();
+    renderWithClient(<TrainingSheet horseId={1} />);
+    (await live()).focus();
+    await userEvent.keyboard(typed);
+    await waitFor(() => expect(sent).toEqual([session('Hunter')]));
+  });
+});
+
 describe('what is said takes no room above the Train buttons', () => {
   const expectAfterTheButtons = (alert: HTMLElement) => {
     const last = trainButtons().at(-1)!;
