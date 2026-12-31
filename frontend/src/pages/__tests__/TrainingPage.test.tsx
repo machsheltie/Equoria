@@ -139,6 +139,18 @@ describe('which horse is open', () => {
     expect(line).toHaveAttribute('data-last', 'Elegant Beauty · Barrel Racing · 15 → 15');
   });
 
+  it('that room goes with a change of group, where the whole list changes', async () => {
+    serveStable();
+    open();
+    await userEvent.click(await trainIn('Elegant Beauty'));
+    const line = await screen.findByText('Elegant Beauty · Barrel Racing · 15 → 15');
+    await userEvent.click(await row('Bold Heritage'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Trained 1' }));
+    await row('Elegant Beauty');
+    expect(line).toBeEmptyDOMElement();
+    expect(line).not.toHaveAttribute('data-last');
+  });
+
   it('after a session, one step back from the name leads to the next horse', async () => {
     serveStable();
     open();
@@ -217,6 +229,32 @@ describe('on a phone, one side at a time', () => {
     await waitFor(() => expect(sheets()).toHaveLength(0));
     expect(address()).not.toHaveProperty('horseId');
     expect(await groupButton(/^Ready/)).toHaveFocus();
+  });
+
+  it('that line is written on a list already in sight, so a screen reader hears it', async () => {
+    onAPhone();
+    serveStable();
+    open();
+    await userEvent.click(await row('Elegant Beauty'));
+    const line = document.querySelector<HTMLElement>('.tg-finder__note')!;
+    expect(line).toHaveAttribute('role', 'status');
+    // What the line held at each change of the page made while it could be seen.
+    const seen: string[] = [];
+    const watch = new MutationObserver(() => {
+      if (getComputedStyle(line).visibility === 'visible') seen.push(line.textContent ?? '');
+    });
+    watch.observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+    });
+    await userEvent.click(await trainIn('Elegant Beauty'));
+    await waitFor(() => expect(seen.at(-1)).toBe('Elegant Beauty · Barrel Racing · 15 → 15'));
+    watch.disconnect();
+    expect(seen[0]).toBe('');
+    // Its room is there from the first, so no row moves when the words come.
+    expect(line).toHaveAttribute('data-last', 'Elegant Beauty · Barrel Racing · 15 → 15');
   });
 
   it('a session that ends after another horse is opened leaves that horse open', async () => {
