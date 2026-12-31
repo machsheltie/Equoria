@@ -348,6 +348,23 @@ describe('use a grooming product on a horse (Equoria-ool9i)', () => {
       expect(await inventoryOf()).toEqual([]);
     });
 
+    // The page names these coats as white patterns, whatever genes are under the name.
+    it.each([
+      'Blanket',
+      'Snowcap',
+      'Leopard',
+      'Near Leopard',
+      'Peacock Leopard',
+      'Fewspot Leopard',
+      'Moderate Snowflake Leopard',
+      'Dominant White Sabino',
+    ])('works on a horse called %s with no face or leg white', async colorName => {
+      await setInventory([product('whitener')]);
+      await setHorse({ phenotype: { ...unmarked, colorName }, colorGenotype: noPattern });
+      expect((await use('inv-whitener')).status).toBe(200);
+      expect(await inventoryOf()).toEqual([]);
+    });
+
     it('is refused in the same words for every horse without it, whatever it carries', async () => {
       await setInventory([product('whitener')]);
       const horses = {
@@ -368,6 +385,10 @@ describe('use a grooming product on a horse (Equoria-ool9i)', () => {
               frostPresent: true,
             },
           },
+        },
+        greyHidingALeopard: {
+          phenotype: { ...unmarked, colorName: 'Dapple Grey', isGrey: true, isAppaloosa: true },
+          colorGenotype: { ...noPattern, G_Gray: 'G/g', LP_LeopardComplex: 'LP/LP' },
         },
         noLegsRecorded: { phenotype: { colorName: 'Bay' } },
         unreadable: { phenotype: { faceMarking: 3, legMarkings: 'white', advancedMarkings: [] } },

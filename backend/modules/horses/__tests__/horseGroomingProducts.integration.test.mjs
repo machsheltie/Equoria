@@ -157,6 +157,12 @@ describe('the grooming products a horse owner can use (Equoria-crjaj.1)', () => 
     expect(coatOil).toMatchObject({ count: 2, inventoryItemId: 'inv-a', refusal: null });
   });
 
+  it('counts every unit of a pile, not the records', async () => {
+    await setInventory([record('coat-oil', 'inv-pile', 3), record('coat-oil', 'inv-one')]);
+    const [coatOil] = (await read()).body.data.products;
+    expect(coatOil).toMatchObject({ count: 4, inventoryItemId: 'inv-pile', refusal: null });
+  });
+
   it('gives an active product its last day and its refusal', async () => {
     await prisma.horse.update({
       where: { id: horse.id },
@@ -188,6 +194,14 @@ describe('the grooming products a horse owner can use (Equoria-crjaj.1)', () => 
         phenotype: { ...plainBay, hasTobiano: true },
         colorGenotype: { TO_Tobiano: 'TO/to' },
       },
+    });
+    expect(await whitenerRefusal()).toBeNull();
+  });
+
+  it('lets Whitener be used on a horse whose color is a white pattern', async () => {
+    await prisma.horse.update({
+      where: { id: horse.id },
+      data: { phenotype: { ...plainBay, colorName: 'Blanket' } },
     });
     expect(await whitenerRefusal()).toBeNull();
   });
