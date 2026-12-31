@@ -69,7 +69,8 @@ const hasTwoSplashGenes = pair =>
  * has the gene. Tobiano and sabino show with one gene, splash with two. Frame, and a
  * single splash gene, can leave a horse looking plain, and the record does not say whether
  * they show: they are never named. Face markings are rolled apart from these genes, so no
- * marking may decide it. A carried pattern that does not show is a secret for the vet's
+ * marking may decide it. A mild white gene (W34, W35) reads as sabino when the horse was saved
+ * at birth as showing it (Q-DESK-1231 A, mildWhite.mjs). A carried pattern that does not show is a secret for the vet's
  * test, so null never says which kind of silence it is.
  *
  * @param {{ phenotype?: object|null, colorGenotype?: object|null }|null|undefined} horse
@@ -86,7 +87,7 @@ export function visibleWhitePattern(horse) {
   ) {
     return null;
   }
-  const sabino = phenotype.hasSabino === true;
+  const sabino = phenotype.hasSabino === true || phenotype.mildWhiteShows === true;
   const splash = phenotype.hasSplash === true && hasTwoSplashGenes(colorGenotype.SW_SplashWhite);
   if (phenotype.hasTobiano === true) {
     return sabino || splash ? 'Tovero' : 'Tobiano';

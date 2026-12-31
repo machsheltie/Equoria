@@ -52,7 +52,9 @@ import {
   dilutedColorName,
   familyShadeName,
   familyShadeNames,
+  mildWhiteAlleles,
   spottedDominantWhiteAlleles,
+  whiteEnhancerAllele,
 } from './coatColorNaming.mjs';
 import { selectShade } from './coatShade.mjs';
 import { drawLeopardName, leopardGenes } from './leopardPattern.mjs';
@@ -86,6 +88,10 @@ export const molecularPhenotypeNamingVersion = 1;
 const neutralTendencyValue = 500;
 const storedDistributionSource = 'appearanceTendencies';
 const spottedWhiteSet = new Set(spottedDominantWhiteAlleles);
+/** W20, W34 and W35: they add white and never name the color, as in the live dominantWhiteName. */
+const namelessWhites = new Set(
+  [whiteEnhancerAllele, ...mildWhiteAlleles].map(allele => `KIT_${allele}`),
+);
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -113,8 +119,7 @@ function stableHashUint32(seed) {
 /**
  * Resolve dominant-white coat name from molecular KIT dominant-white variants.
  * Collapses the cis-only KIT_W17_E667D + KIT_W17_L674P haplotype into 1 allele.
- * KIT_W20 adds white and never names the color (owner 2026-12-07,
- * Equoria-a5x2w), exactly as the live dominantWhiteName.
+ * KIT_W20 (owner 2026-12-07, Equoria-a5x2w), KIT_W34 and KIT_W35 (Q-DESK-1231 A) name nothing.
  */
 function resolveMolecularDominantWhiteName(dominantWhitePattern) {
   if (!dominantWhitePattern?.present || !Array.isArray(dominantWhitePattern.variants)) {
@@ -131,7 +136,7 @@ function resolveMolecularDominantWhiteName(dominantWhitePattern) {
       w17Copies = Math.max(w17Copies, copies);
       continue;
     }
-    if (variantId === 'KIT_W20') {
+    if (namelessWhites.has(variantId)) {
       continue;
     }
     const match = /^KIT_(W\d+)$/.exec(variantId);

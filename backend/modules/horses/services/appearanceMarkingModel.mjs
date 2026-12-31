@@ -44,11 +44,7 @@ import {
   standardNormalCdf,
 } from './appearancePigmentModel.mjs';
 import { faceMarkingDefaults, legMarkingDefaults } from './markingGenerationService.mjs';
-import {
-  dominantWhiteAlleles,
-  whiteEnhancerAllele,
-  whiteEnhancerCopies,
-} from './coatColorNaming.mjs';
+import { dominantWhiteName, mildWhiteCopies, whiteEnhancerCopies } from './coatColorNaming.mjs';
 import {
   legRegions,
   ordinaryWhiteRegions,
@@ -141,6 +137,15 @@ export const ordinaryWhitePatternCovariates = Object.freeze([
     fact: 'dominantWhite',
     face: Object.freeze({ meanShift: 1.5, sd: 0.5 }),
     legs: Object.freeze({ meanShift: 1.5, sd: 0.5 }),
+    enabledByDefault: true,
+  }),
+  // W34 and W35 (Equoria-lvdh1): as W20, one step of white for each copy (Q-DESK-1273 A). Last, so
+  // that every other gene keeps its draw.
+  Object.freeze({
+    id: 'mildWhite',
+    fact: 'mildWhiteCopies',
+    face: Object.freeze({ meanShift: 0.5, sd: 0.2 }),
+    legs: Object.freeze({ meanShift: 0.5, sd: 0.2 }),
     enabledByDefault: true,
   }),
 ]);
@@ -439,7 +444,8 @@ export function ordinaryWhitePatternFacts(colorGenotype) {
   const splash = genotype.SW_SplashWhite;
   return {
     w20Copies: whiteEnhancerCopies(wPair),
-    dominantWhite: dominantWhiteAlleles(wPair).some(allele => allele !== whiteEnhancerAllele),
+    mildWhiteCopies: mildWhiteCopies(wPair),
+    dominantWhite: dominantWhiteName(wPair) !== null,
     tobiano: carries(genotype.TO_Tobiano, 'TO'),
     frameOvero: carries(genotype.O_FrameOvero, 'O'),
     sabino1: carries(genotype.SB1_Sabino1, 'SB1'),

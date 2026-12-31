@@ -107,7 +107,7 @@ export {
 
 const maxSeedAttempts = 64;
 const maxConditionedAttempts = 8;
-/** White genes (covariate ids) marks are rolled without. Never W20, which every roll counts. */
+/** White genes (covariate ids) marks are rolled without. Never W20, W34 or W35, which every roll counts. */
 const genesMarksWereRolledWithout = Object.freeze([
   'tobiano',
   'frameOvero',
