@@ -12,9 +12,6 @@
 DO $$
 DECLARE
   "targets" CONSTANT jsonb := jsonb_build_object(
-    'Camargue horse', '{
-      "disallowedCombinations": {"G_Gray": ["g/g"]}
-    }'::jsonb,
     'Fjord horse', '{
       "allowedAlleles": {"Cr_Cream": ["n/n", "n/Cr", "Cr/Cr"]},
       "alleleWeights": {"Cr_Cream": {"n/n": 0.92, "n/Cr": 0.0783, "Cr/Cr": 0.0017}},
