@@ -211,6 +211,7 @@ describe('no mark, number of white legs or face white its breed or sex may not h
       profile: strictBreed,
       face: { Stallion: ['none', 'star', 'strip', 'blaze'], Mare: ['none', 'star', 'strip', 'blaze'] },
       legWords: ['none', 'coronet', 'pastern', 'sock'],
+      mustShow: 'sock', // the second step, which only W20 beside a pattern gene gives
       maxLegs: { Stallion: 2, Mare: 2 },
     },
     'white legs by sex': {
@@ -237,7 +238,8 @@ describe('no mark, number of white legs or face white its breed or sex may not h
     ['face by sex', 'splash', 320],
     ['face by sex', 'frame', 380],
   ])('%s, %s', (breed, gene, count, beside = 'alone') => {
-    const { profile = profiles.get(breed), face, legWords, maxLegs } = breeds[breed];
+    const { profile = profiles.get(breed), face, legWords, maxLegs, mustShow = 'none' } = breeds[breed];
+    const shownLegWords = new Set();
     let cut = 0;
     for (const seed of listedSeeds(count)) {
       const pair = withTwin({ seed, gene, profile, beside });
@@ -245,10 +247,14 @@ describe('no mark, number of white legs or face white its breed or sex may not h
       expect(face[sexOf(seed)]).toContain(markings.faceMarking);
       expect(whiteLegs(markings).length).toBeLessThanOrEqual(maxLegs[sexOf(seed)]);
       const rolled = whiteOf(pair.twin.birth.markings);
-      legNames.forEach(leg => expect(legWords).toContain(markings.legMarkings[leg]));
+      legNames.forEach(leg => {
+        expect(legWords).toContain(markings.legMarkings[leg]);
+        shownLegWords.add(markings.legMarkings[leg]);
+      });
       whiteOf(markings).forEach((steps, i) => expect(steps).toBeGreaterThanOrEqual(rolled[i]));
       cut += pair.wasCut ? 1 : 0;
     }
+    expect([...shownLegWords]).toContain(mustShow);
     expect(cut).toBeGreaterThanOrEqual(100);
   });
 
