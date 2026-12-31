@@ -171,7 +171,8 @@ function applyPatterns(genotype, hashes, rng = null, familyWhite = 0, options = 
 
   // --- Splash White ---
   const sw = genotype.SW_SplashWhite ?? 'n/n';
-  if (sw !== 'n/n') {
+  if (sw !== 'n/n' && sw !== 'SW1/SW1') {
+    // PLANT
     result.hasSplash = true;
   }
 
