@@ -126,14 +126,17 @@ async function openRing() {
     lookup: stallion as Says,
     buy: () => refuse(400, 'notForSale') as Response,
     booking: undefined as Promise<void> | undefined,
+    booked: () => refuse(404) as Response,
+    bookings: 0,
     buying: undefined as Promise<void> | undefined,
     sent: [] as number[],
   };
   server.use(
     http.get('*/api/v1/horses', () => HttpResponse.json({ success: true, data: [mare] })),
     http.post('*/api/v1/studs/:sireId/bookings', async () => {
+      ring.bookings += 1;
       await ring.booking;
-      return refuse(404);
+      return ring.booked();
     }),
     http.post('*/api/v1/marketplace/buy/:horseId', async ({ request }) => {
       ring.sent.push(((await request.json()) as { price: number }).price);
@@ -348,5 +351,211 @@ describe('the ring opened again while the horse is being bought', () => {
     expect(screen.getByRole('heading', { name: other.name })).toBeInTheDocument();
     expect(buyButton()).not.toHaveAttribute('aria-busy');
     expect(buyButton()).not.toHaveAttribute('aria-disabled');
+  });
+});
+
+/** Every way the server can answer a booking, and the words the player must get. */
+const short = () => refuse(400, 'insufficientFunds');
+const booked = () => HttpResponse.json({ success: true, data: { pregnancyStarted: true } });
+const shortWords = "You don't have enough EQ for this stud fee.";
+const goneOrMare =
+  'Midnight Sovereign is no longer standing at stud, or that mare is no longer yours.';
+const inFoal = 'Wren is in foal to Midnight Sovereign. The foal is due in 7 days.';
+const offStud = { ...stallion, stud: null };
+/** Everything the ring says about a booking, wherever it stands. */
+const told = (words: string) => screen.queryAllByText(words).length;
+
+const answers: [string, () => Response, string, string[]][] = [
+  ['refused for EQ', short, shortWords, [shortWords]],
+  ['accepted', booked, inFoal, []],
+];
+
+const shutRing = async () => {
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+};
+const reopen = async (name: string) => {
+  await userEvent.click(screen.getByRole('button', { name }));
+  await settle();
+};
+/** To the other horse and back again. */
+const lookAway = async () => {
+  await shutRing();
+  await reopen('Open the other');
+};
+const comeBack = async () => {
+  await shutRing();
+  await reopen('Open him');
+};
+
+describe('the answer to a booking is told, though he has left stud', () => {
+  it.each(answers)('read before the answer: %s', async (_, answer, words) => {
+    const { ring, now, readPage, book } = await openRing();
+    ring.booked = answer;
+    const answerBooking = await book();
+    now(offStud);
+    await readPage();
+    expect(breedButton()).not.toBeInTheDocument();
+    expect(screen.getByText('Breeding…')).toHaveAttribute('role', 'status');
+    expect(screen.queryByLabelText('Choose one of your mares')).not.toBeInTheDocument();
+
+    await answerBooking();
+    expect(told(words)).toBe(1);
+    expect(screen.queryByText('Breeding…')).not.toBeInTheDocument();
+    expect(breedButton()).not.toBeInTheDocument();
+  });
+
+  it('read before the answer: refused as gone', async () => {
+    const { now, readPage, book } = await openRing();
+    const answerBooking = await book();
+    now(offStud);
+    await readPage();
+    await answerBooking();
+    expect(alerts()).toEqual([leftStud]);
+    expect(breedButton()).not.toBeInTheDocument();
+  });
+
+  it('read before the answer, after Buy was refused for his color', async () => {
+    const { ring, now, pressBuy, book } = await openRing();
+    const answerBooking = await book();
+    ring.buy = () => refuse(409, 'colorChanged');
+    now(offStud);
+    await pressBuy();
+    expect(breedButton()).not.toBeInTheDocument();
+    await answerBooking();
+    expect(alerts()).toContain(leftStud);
+    expect(alerts()).toContainEqual(expect.stringMatching(/changed color/));
+  });
+
+  it.each(answers)('read after the answer: %s', async (_, answer, words) => {
+    const { ring, now, readPage, book } = await openRing();
+    ring.booked = answer;
+    const answerBooking = await book();
+    await answerBooking();
+    expect(told(words)).toBe(1);
+
+    now(offStud);
+    await readPage();
+    expect(told(words)).toBe(1);
+    expect(breedButton()).not.toBeInTheDocument();
+  });
+
+  it('though the horse was bought meanwhile', async () => {
+    const { ring, pressBuy, book } = await openRing();
+    ring.booked = short;
+    const answerBooking = await book();
+    ring.buy = () =>
+      HttpResponse.json({
+        success: true,
+        data: { horseName: stallion.name, newBalance: 6750, salePrice: 3250 },
+      });
+    await pressBuy();
+    expect(screen.getByText('Your horse')).toBeInTheDocument();
+    expect(breedButton()).not.toBeInTheDocument();
+    await answerBooking();
+    expect(alerts()).toEqual([shortWords]);
+  });
+});
+
+describe('another horse opened while a booking is awaited, and back', () => {
+  it.each(answers)(
+    'answered while away, it is told once on the way back: %s',
+    async (_, answer, words, alertsThen) => {
+      const { ring, book } = await openRing();
+      ring.booked = answer;
+      const answerBooking = await book();
+      await lookAway();
+      await answerBooking();
+      expect(told(words)).toBe(0);
+
+      await comeBack();
+      expect(told(words)).toBe(1);
+      expect(alerts()).toEqual(alertsThen);
+      expect(breedButton()).not.toHaveAttribute('aria-busy');
+
+      await lookAway();
+      await comeBack();
+      expect(told(words)).toBe(0);
+    }
+  );
+
+  it.each(answers)(
+    'still awaited, he looks busy, nothing more is sent, and it is told: %s',
+    async (_, answer, words) => {
+      const { ring, book } = await openRing();
+      ring.booked = answer;
+      const answerBooking = await book();
+      await lookAway();
+      expect(screen.queryByText('Breeding…')).not.toBeInTheDocument();
+      expect(breedButton()).toBeNull();
+
+      await comeBack();
+      expect(screen.getByText('Breeding…')).toHaveAttribute('role', 'status');
+      expect(breedButton()).toBeDisabled();
+      expect(breedButton()).toHaveAttribute('aria-busy', 'true');
+      await userEvent.click(breedButton()!);
+      expect(screen.queryByLabelText('Choose one of your mares')).not.toBeInTheDocument();
+
+      await answerBooking();
+      expect(told(words)).toBe(1);
+      expect(breedButton()).toBeEnabled();
+      expect(ring.bookings).toBe(1);
+    }
+  );
+
+  it.each(answers)(
+    'off stud meanwhile, no Breed button comes back and it is told: %s',
+    async (_, answer, words) => {
+      const { ring, now, readPage, book } = await openRing();
+      ring.booked = answer;
+      const answerBooking = await book();
+      await lookAway();
+      now(offStud);
+      await readPage();
+      await comeBack();
+      expect(breedButton()).not.toBeInTheDocument();
+      expect(screen.getByText('Breeding…')).toBeInTheDocument();
+
+      await answerBooking();
+      expect(told(words)).toBe(1);
+      expect(breedButton()).not.toBeInTheDocument();
+    }
+  );
+
+  it('refused as gone while away, he is read again and has no Breed button', async () => {
+    const { now, book } = await openRing();
+    const answerBooking = await book();
+    await lookAway();
+    now(offStud);
+    await answerBooking();
+    await comeBack();
+    expect(breedButton()).not.toBeInTheDocument();
+    expect(told(goneOrMare)).toBe(1);
+  });
+
+  it('words that were seen are not said again, and the button clears them', async () => {
+    const { ring, book } = await openRing();
+    ring.booked = short;
+    const answerBooking = await book();
+    await answerBooking();
+    await userEvent.click(breedButton()!);
+    expect(told(shortWords)).toBe(0);
+    await lookAway();
+    await comeBack();
+    expect(told(shortWords)).toBe(0);
+  });
+});
+
+describe('a booking refused before the ring is drawn again', () => {
+  it('does not bring back a horse that a read had just said was sold', async () => {
+    const { now, readPage, book } = await openRing();
+    const answerBooking = await book();
+    now({ ...stallion, sale: null });
+    const redraw = holdRedraw();
+    await readPage();
+    now('a fault');
+    await answerBooking();
+    await redraw();
+    expect(buyButton()).not.toBeInTheDocument();
   });
 });
