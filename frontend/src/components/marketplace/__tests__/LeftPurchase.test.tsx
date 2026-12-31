@@ -3,8 +3,14 @@
  * phone's window was shut (Equoria-aqxv4.6).
  */
 import { useState } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  defaultScheduler,
+  notifyManager,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -73,6 +79,13 @@ async function buyBeauty(answer: () => Response, gcTime?: number) {
       return answer();
     })
   );
+  const client = drawGame(gcTime);
+  fireEvent.click(await screen.findByRole('button', { name: 'Buy for 3,250 EQ' }));
+  await waitFor(() => expect(client.isMutating()).toBe(1));
+  return release;
+}
+
+function drawGame(gcTime?: number) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { gcTime } },
   });
@@ -86,9 +99,7 @@ async function buyBeauty(answer: () => Response, gcTime?: number) {
       </MockAuthProvider>
     </QueryClientProvider>
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Buy for 3,250 EQ' }));
-  await waitFor(() => expect(client.isMutating()).toBe(1));
-  return release;
+  return client;
 }
 
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -205,5 +216,148 @@ describe('a purchase left behind', () => {
     await screen.findByRole('alert');
     await goAndComeBack();
     expect(trouble()).toBeEmptyDOMElement();
+  });
+});
+
+/** Buys both horses and leaves the ring empty. Each answer comes when its function is called. */
+async function buyBoth(
+  ofBeauty: () => Response,
+  ofLullaby: () => Response,
+  beforeSecond?: () => void
+) {
+  answerSearch({ horses: [beauty, lullaby] });
+  const answers = [ofBeauty, ofLullaby];
+  const releases: (() => void)[] = [];
+  const held = answers.map((_, at) => new Promise<void>((resolve) => (releases[at] = resolve)));
+  server.use(
+    http.post('*/api/v1/marketplace/buy/:horseId', async ({ params }) => {
+      const at = Number(params.horseId) === beauty.id ? 0 : 1;
+      await held[at];
+      return answers[at]();
+    })
+  );
+  const client = drawGame();
+  fireEvent.click(await screen.findByRole('button', { name: 'Buy for 3,250 EQ' }));
+  await waitFor(() => expect(client.isMutating()).toBe(1));
+  press('Choose Ivory Lullaby');
+  beforeSecond?.();
+  press('Buy for 3,250 EQ');
+  await waitFor(() => expect(client.isMutating()).toBe(2));
+  press('Shut');
+  return releases;
+}
+
+describe('two purchases left behind', () => {
+  const lost = () => HttpResponse.error();
+  const lostWords = (name: string) =>
+    `No answer came about ${name}. If the purchase went through, the horse is in your stable.`;
+  const soldWords = (name: string) =>
+    `${name} was not bought. This horse is no longer for sale. It was sold or taken off sale.`;
+  type Kind = [string, () => Response, (_name: string) => string];
+  const kinds: Kind[] = [
+    ['lost', lost, lostWords],
+    ['refused', sold, soldWords],
+  ];
+  const pairs = kinds.flatMap((first) =>
+    kinds.flatMap((second) =>
+      [false, true].map(
+        (isSecondFirst) =>
+          [
+            `${first[0]} and ${second[0]}, ${isSecondFirst ? 'the second' : 'the first'} answered first`,
+            { first, second, isSecondFirst },
+          ] as const
+      )
+    )
+  );
+
+  it.each(pairs)('are both told: %s', async (_, { first, second, isSecondFirst }) => {
+    const releases = await buyBoth(first[1], second[1]);
+    const words = [first[2](beauty.name), second[2](lullaby.name)];
+    if (isSecondFirst) {
+      releases.reverse();
+      words.reverse();
+    }
+    releases[0]();
+    await waitFor(() => expect(trouble().textContent).toBe(words[0]));
+    releases[1]();
+    await waitFor(() => expect(trouble().textContent).toBe(words.join(' ')));
+  });
+
+  it.each(kinds)('are both told when answered at the same moment: %s', async (_, answer, words) => {
+    const releases = await buyBoth(answer, answer);
+    releases.forEach((release) => release());
+    await waitFor(() => expect(trouble()).toHaveTextContent(words(beauty.name)));
+    await waitFor(() => expect(trouble()).toHaveTextContent(words(lullaby.name)));
+  });
+
+  it('are told until the next press of Buy', async () => {
+    const releases = await buyBoth(lost, lost);
+    releases.forEach((release) => release());
+    await waitFor(() => expect(trouble()).toHaveTextContent(lostWords(lullaby.name)));
+    press('Choose Elegant Beauty');
+    expect(trouble()).toHaveTextContent(lostWords(beauty.name));
+    fireEvent.click(await screen.findByRole('button', { name: 'Buy for 3,250 EQ' }));
+    await waitFor(() => expect(trouble()).toBeEmptyDOMElement());
+  });
+
+  it('are both told when the second was sent only once the connection was back', async () => {
+    try {
+      const releases = await buyBoth(lost, lost, () => onlineManager.setOnline(false));
+      releases[0]();
+      await waitFor(() => expect(trouble().textContent).toBe(lostWords(beauty.name)));
+      act(() => onlineManager.setOnline(true));
+      releases[1]();
+      await waitFor(() => expect(trouble()).toHaveTextContent(lostWords(lullaby.name)));
+      expect(trouble()).toHaveTextContent(lostWords(beauty.name));
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+});
+
+describe('an answer in the ring, and then a read that takes Buy away', () => {
+  const offSale = { ...beauty, sale: null };
+
+  it.each([
+    ['off sale', offSale],
+    ['her own', { ...offSale, isOwnHorse: true }],
+  ])('a lost answer stays: %s', async (_, now) => {
+    const release = await buyBeauty(() => HttpResponse.error());
+    release();
+    await screen.findByRole('alert');
+    answerSearch({ horses: [now, lullaby] });
+    await act(() => clients[0].invalidateQueries({ queryKey: ['marketplace'] }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^Buy for/ })).not.toBeInTheDocument()
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'No answer came about Elegant Beauty. If the purchase went through, the horse is in your stable.'
+    );
+  });
+
+  it('a new price is told, also when neither was drawn before the other', async () => {
+    const release = await buyBeauty(() =>
+      HttpResponse.json(
+        { success: false, message: 'x', code: 'priceChanged', data: { currentPrice: 3600 } },
+        { status: 409 }
+      )
+    );
+    const waiting: (() => void)[] = [];
+    notifyManager.setScheduler((callback) => waiting.push(callback));
+    try {
+      answerSearch({ horses: [offSale, lullaby] });
+      release();
+      await waitFor(() => expect(asked.length).toBeGreaterThan(0));
+      await waitFor(() => expect(clients[0].isFetching() + clients[0].isMutating()).toBe(0));
+    } finally {
+      notifyManager.setScheduler(defaultScheduler);
+    }
+    waiting.forEach((callback) => act(callback));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^Buy for/ })).not.toBeInTheDocument()
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Elegant Beauty was not bought. The price changed.'
+    );
   });
 });
