@@ -163,6 +163,7 @@ import { clubHandlers } from './handlers/clubs';
 import { v1TrailingMirrorHandlers } from './handlers/v1-trailing-mirrors';
 import { avatarHandlers } from './handlers/avatar';
 import { crestHandlers } from './handlers/crest';
+import { premiumHandlers } from './handlers/premium';
 import { clothiersHandlers } from './handlers/clothiers';
 import { shopShelvesHandlers } from './handlers/shopShelves';
 import { seasonalComingUpHandlers } from './handlers/seasonalComingUp';
@@ -196,6 +197,7 @@ export const handlers = [
   ...v1TrailingMirrorHandlers,
   ...avatarHandlers,
   ...crestHandlers,
+  ...premiumHandlers,
   ...clothiersHandlers,
   ...shopShelvesHandlers,
   ...seasonalComingUpHandlers,
