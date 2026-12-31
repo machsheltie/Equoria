@@ -278,6 +278,31 @@ describe('ParadeEntryDialog sends one entry at a time per Parade (Equoria-4ixyu.
     await waitFor(() => expect(other).toBeEnabled());
   });
 
+  it('a read asked for before the entry, answering after it, does not offer the horse', async () => {
+    const { posts, answer, holdReads, countIn } = hold(entered, refused);
+    const qc = newClient();
+    const view = await sendHeld(qc, posts);
+    // The window is left while its horses are being read again.
+    const releaseOld = holdReads();
+    void qc.refetchQueries({ queryKey: competitionKeys.entryOptions(31) });
+    await settle();
+    view.unmount();
+    countIn();
+    const releaseNew = holdReads();
+    answer();
+    await idle(qc);
+
+    render(tree(qc));
+    await enterButton();
+    releaseOld();
+    await settle();
+    expect(screen.getByTestId('parade-enter')).toBeDisabled();
+    expect(screen.getByTestId('parade-horse-7')).toHaveTextContent('Already entered');
+    releaseNew();
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    expect(screen.getByTestId('parade-enter')).toBeDisabled();
+  });
+
   it('an entry made while no window was open is not offered again before a new read', async () => {
     const { posts, answer, holdReads, countIn } = hold(entered, refused);
     const qc = newClient();
