@@ -71,7 +71,7 @@ function hold(first: () => Response, later: () => Response) {
   let reads = Promise.resolve();
   let horse: typeof starlight | typeof onTheList = starlight;
   let readsFail = false;
-  /** Holds every read of the window's horses made from now on, until the returned call. */
+  /** Holds every read of the window's horses and decorations made from now on, until the returned call. */
   const holdReads = () => {
     let release: () => void = () => {};
     reads = new Promise<void>((resolve) => {
@@ -90,9 +90,10 @@ function hold(first: () => Response, later: () => Response) {
         data: { show: parade(Number(params.showId)), horses },
       });
     }),
-    http.get('*/api/v1/inventory', () =>
-      HttpResponse.json({ success: true, data: { items: [], total: 0 } })
-    ),
+    http.get('*/api/v1/inventory', async () => {
+      await reads;
+      return HttpResponse.json({ success: true, data: { items: [], total: 0 } });
+    }),
     held.handler
   );
   /** From now on the server counts the horse in; its reads may fail. */
@@ -232,6 +233,25 @@ describe('ParadeEntryDialog sends one entry at a time per Parade (Equoria-4ixyu.
     release();
     await waitFor(() => expect(qc.isFetching()).toBe(0));
     await waitFor(() => expect(screen.getByTestId('parade-enter')).toBeEnabled());
+  });
+
+  it('a refusal before the returned window listens leaves no button waiting', async () => {
+    const { posts, answer, holdReads } = hold(refused, entered);
+    const qc = newClient();
+    const view = await sendHeld(qc, posts);
+    view.unmount();
+
+    // Everything the window shows is already being read again, so showing it redraws nothing.
+    const release = holdReads();
+    void qc.refetchQueries({ type: 'all' });
+    await openBeforeListening(tree(qc), async () => {
+      answer();
+      await idle(qc);
+    });
+    // Asked at once: any later redraw counts again and would hide the fault.
+    expect(screen.getByTestId('parade-enter')).toBeEnabled();
+    release();
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
   });
 
   it.each([
