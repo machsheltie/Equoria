@@ -77,31 +77,76 @@ export function feeChanged(studFee) {
   });
 }
 
+/** The color he is shown in, as the visit and the Marketplace search send it; null: none. */
+export function colorOf(horse) {
+  return horse.phenotype?.colorName ?? null;
+}
+
+/** The sire-pin predicate for a color. A horse without one can be bought no shade. */
+export function colorPredicate(color) {
+  return color === null ? {} : { phenotype: { path: ['colorName'], equals: color } };
+}
+
+/**
+ * True when the stallion looks as he did to the player (Equoria-wela9). No color at all is a page
+ * opened before this change: it is refused once he has ever got another shade (his birth shade is
+ * kept from the first time on); any other stallion looks as he always did.
+ *
+ * @param {string | null | undefined} shownColor - the request's `color`
+ * @param {object} sire - read with his `birthShade`
+ */
+export function looksAsShown(shownColor, sire) {
+  return shownColor === undefined ? !sire.birthShade : shownColor === colorOf(sire);
+}
+
+/** Owner ruling Q-DESK-1281 (2026-12-29): her sentence. The page reads the stallion again. */
+export function colorChanged() {
+  return new BookingRefusal(409, {
+    success: false,
+    code: 'colorChanged',
+    message:
+      'This stallion has changed color since you opened his page, so take another look before you book.',
+  });
+}
+
+/**
+ * For a request that sent no color, once both horses are pinned: he must still have no birth
+ * shade. A statement of its own, because a pin that waited for him would have looked for the
+ * birth shade as it was before the wait; now he is held, and no shade can be bought.
+ */
+export async function assertNeverRepaintedTx(tx, sireId) {
+  const birthShade = await tx.horseBirthShade.findUnique({ where: { horseId: sireId } });
+  if (birthShade) {
+    throw colorChanged();
+  }
+}
+
 /**
  * After a rolled-back booking or request whose guarded pin or claim matched no
  * row, read the committed state once and say why (design §3.1 step 7).
  *
  * @param {'SIRE' | 'DAM'} which
  * @param {{ sireId: number, damId: number, requesterId: string,
- *   stallionOwnerId: string | null, expectedStudFee: number, studStatus: string }} context
+ *   stallionOwnerId: string | null, expectedStudFee: number, studStatus: string,
+ *   color: string | null }} context - `color`: his color when the request first read him
  * @returns {Promise<[number, object]>} the status and the exact response body
  */
 export async function resolveLostClaim(
   which,
-  { sireId, damId, requesterId, stallionOwnerId, expectedStudFee, studStatus },
+  { sireId, damId, requesterId, stallionOwnerId, expectedStudFee, studStatus, color },
 ) {
   if (which === 'SIRE') {
     const sire = await prisma.horse.findUnique({
       where: { id: sireId },
-      select: { userId: true, studStatus: true, studFee: true },
+      select: { userId: true, studStatus: true, studFee: true, phenotype: true },
     });
-    if (
-      sire &&
-      sire.userId === stallionOwnerId &&
-      sire.studStatus === studStatus &&
-      feeOf(sire) !== expectedStudFee
-    ) {
-      return [409, feeChanged(feeOf(sire)).body];
+    if (sire && sire.userId === stallionOwnerId && sire.studStatus === studStatus) {
+      if (feeOf(sire) !== expectedStudFee) {
+        return [409, feeChanged(feeOf(sire)).body];
+      }
+      if (colorOf(sire) !== color) {
+        return [409, colorChanged().body];
+      }
     }
     return [404, stallionUnavailable];
   }
