@@ -147,7 +147,6 @@ export const ordinaryWhitePatternCovariates = Object.freeze([
     face: Object.freeze({ meanShift: 0.5, sd: 0.2 }),
     legs: Object.freeze({ meanShift: 0.5, sd: 0.2 }),
     enabledByDefault: true,
-    drawnOnlyWhenCarried: true,
   }),
 ]);
 

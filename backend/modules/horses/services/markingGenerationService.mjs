@@ -238,7 +238,7 @@ export function generateMarkings(
   const advancedBias = breedGeneticProfile?.advancedMarkingsBias ?? null;
   const modifierPrevalence = breedGeneticProfile?.booleanModifiersPrevalence ?? null;
   // Equoria-lvdh1: every roll is that of the horse without W34 and W35; their white is added last.
-  const whiteLevel = whiteEnhancementLevel(withoutMildWhite(colorGenotype));
+  const whiteLevel = whiteEnhancementLevel(colorGenotype);
 
   const markings = {
     faceMarking: generateFaceMarking(markingBias, rng, whiteLevel, founderSex),
