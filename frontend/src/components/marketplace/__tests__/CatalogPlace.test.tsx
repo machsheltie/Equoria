@@ -121,6 +121,18 @@ describe('Back to the catalog', () => {
     await expectPlace();
   });
 
+  it('keeps the place when the player goes away again in the moment it is put back', async () => {
+    const opened = await openWithPlace();
+    goAway(opened);
+    press('Back');
+    // The list is back already and says so; the page follows a frame later.
+    fireEvent.scroll(list());
+    goAway(opened);
+    press('Back');
+    await screen.findByText('Page 2 Horse 3');
+    await expectPlace();
+  });
+
   it('comes back to a page of the shortlist, and from there to the catalog’s own place', async () => {
     const opened = await openWithPlace();
     fireEvent.click(await screen.findByRole('button', { name: 'Shortlist · 31' }));

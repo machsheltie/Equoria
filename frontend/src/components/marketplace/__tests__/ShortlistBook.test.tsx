@@ -93,8 +93,8 @@ describe('the shortlist', () => {
     const user = userEvent.setup();
     openCatalogPage('?find=Storm&shortlist=2');
     await screen.findByText('Starred 31');
-    await user.click(findBox());
-    await user.keyboard('{Enter}');
+    // A space is no other search.
+    await user.type(findBox(), ' {Enter}');
     await user.tab();
     expect(address()).toBe('?find=Storm&shortlist=2');
   });
@@ -148,6 +148,20 @@ describe('the shortlist', () => {
     await waitFor(() => expect(screen.getByText('Starred 1')).toBeInTheDocument(), {
       timeout: 900,
     });
+  });
+
+  it('does not show the horses of one page under the failure of another', async () => {
+    const user = userEvent.setup();
+    openCatalogPage('?shortlist=1');
+    await screen.findByText('Starred 1');
+    server.use(
+      http.get('*/api/v1/marketplace/shortlist', () =>
+        HttpResponse.json({ success: false, message: 'down' }, { status: 500 })
+      )
+    );
+    await user.click(within(book()).getByRole('button', { name: 'Next' }));
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.queryByText('Starred 1')).not.toBeInTheDocument();
   });
 
   it.each(['0', 'x', '-1', '1.5'])(
