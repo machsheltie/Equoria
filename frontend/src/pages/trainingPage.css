@@ -8,9 +8,15 @@
   display: grid;
   flex: 1;
   grid-template-columns: minmax(16rem, 37%) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   min-width: 0;
   height: calc(100dvh - var(--roster-pin-top) - var(--bottom-nav-height) - var(--safe-area-bottom));
+}
+
+/* The welcome tour's card, in a row of its own above both sides; no room without it. */
+.tg-page__tour {
+  grid-area: 1 / 1 / 2 / -1;
+  min-width: 0;
 }
 
 .tg-page__list {
@@ -42,6 +48,24 @@
   text-align: center;
 }
 
+.tg-page__none p {
+  margin: 0;
+}
+
+.tg-page__ways {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 1.5rem;
+}
+
+.tg-page__ways a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-target-min);
+  color: var(--gold-light);
+}
+
 .tg-page--shut {
   display: block;
   padding: 2rem 1rem;
@@ -56,8 +80,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .tg-page > * {
-    grid-area: 1 / 1;
+  .tg-page > :not(.tg-page__tour) {
+    grid-area: 2 / 1;
   }
 
   .tg-page__list {
@@ -87,6 +111,28 @@
 
 @media (max-height: 36em) and (max-width: 730px) {
   .tg-page__list--away {
+    display: none;
+  }
+}
+
+/* The tour's card takes its room from both sides: with it, a phone is short sooner. The rules
+   are those of a short screen, above. */
+@media (max-height: 44em) and (max-width: 730px) {
+  .tg-page:has(.tour-card) {
+    height: auto;
+  }
+
+  .tg-page:has(.tour-card) :is(.tg-finder__herd, .tg-sheet__lessons) {
+    overflow: visible;
+  }
+
+  .tg-page:has(.tour-card) .tg-sheet__foot {
+    position: sticky;
+    bottom: calc(var(--bottom-nav-height) + var(--safe-area-bottom));
+    max-height: 30vh;
+  }
+
+  .tg-page:has(.tour-card) .tg-page__list--away {
     display: none;
   }
 }

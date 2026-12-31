@@ -12,6 +12,8 @@
  *   - When on the correct route and target element found: renders spotlight ring + tooltip
  *   - When on wrong route or target not found or out of sight: renders a floating guide card
  *     with navigation
+ *   - On a page that gives the card a place of its own (tourPlace.ts) the card stands there,
+ *     ringed or not, and lies over nothing; only the ring is drawn over the page
  *   - "Next →" advances step; "Skip tutorial" calls complete-onboarding immediately
  *   - The server completes onboarding when the tour reaches step 10. So "Next →"
  *     on card 9 only reveals card 10 here, and card 10's "Finish!" makes that
@@ -20,12 +22,15 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useLocation } from 'react-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAdvanceOnboarding, useCompleteOnboarding } from '@/hooks/api/useOnboarding';
 import { Button } from '@/components/ui/button';
 import { useBackClosesDialog } from '@/hooks/useBackClosesDialog';
+import { useTourPlace } from './tourPlace';
 import { isWelcomePending } from './welcomePending';
+import './tourCard.css';
 
 /** Step definition for the guided onboarding tour */
 interface OnboardingStep {
@@ -127,6 +132,27 @@ const goneMs = 1000;
 const isInSight = (element: Element) =>
   getComputedStyle(element).visibility === 'visible' && (element.checkVisibility?.() ?? true);
 
+/**
+ * For a page with a place for the card: the whole target is in the open, between the game's two
+ * bars and inside every box of the page that scrolls, and the card is not scrolled away. A ring
+ * goes over none of the page's other parts, and is never the only thing left of the tour.
+ */
+function isInTheOpen(element: Element, place: HTMLElement) {
+  const { top, bottom } = element.getBoundingClientRect();
+  // The room the page keeps for the bars (navigation.css).
+  const bars = getComputedStyle(document.documentElement);
+  const head = parseFloat(bars.scrollPaddingTop) || 0;
+  const foot = window.innerHeight - (parseFloat(bars.scrollPaddingBottom) || 0);
+  if (top < head || bottom > foot || place.getBoundingClientRect().bottom < head) return false;
+  const page = place.parentElement;
+  for (let box = element.parentElement; box && box !== page; box = box.parentElement) {
+    if (['visible', ''].includes(getComputedStyle(box).overflowY)) continue;
+    const edge = box.getBoundingClientRect();
+    if (top < edge.top || bottom > edge.bottom) return false;
+  }
+  return true;
+}
+
 const isSamePlace = (a: DOMRect | null, b: DOMRect) =>
   a !== null &&
   a.top === b.top &&
@@ -139,7 +165,7 @@ const isSamePlace = (a: DOMRect | null, b: DOMRect) =>
  * ring follows it as the page changes and lets go of one that is hidden or gone: a pop-up left
  * over it would take the page's own Back for the player's "skip the tour" (Equoria-dcpyc.12).
  */
-function useTargetRect(target: string | null, pathname: string) {
+function useTargetRect(target: string | null, pathname: string, place: HTMLElement | null) {
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
   // The card is held inside the window: a new size draws it again, ring moved or not.
   const [, setSizes] = useState(0);
@@ -154,7 +180,9 @@ function useTargetRect(target: string | null, pathname: string) {
 
     const look = () => {
       const marked = [...document.querySelectorAll(`[data-onboarding-target="${target}"]`)];
-      const shown = marked.find(isInSight);
+      const shown = marked.find(
+        (element) => isInSight(element) && (!place || isInTheOpen(element, place))
+      );
       if (!shown && marked.length === 0 && isFollowing) {
         goneTimer ??= window.setTimeout(() => setTargetRect(null), goneMs);
         return;
@@ -197,10 +225,23 @@ function useTargetRect(target: string | null, pathname: string) {
       window.removeEventListener('resize', resized);
       changes.disconnect();
     };
-  }, [target, pathname]);
+  }, [target, pathname, place]);
 
   return targetRect;
 }
+
+const ringPad = 6;
+const ringAround = (target: DOMRect): React.CSSProperties => ({
+  position: 'fixed',
+  top: target.top - ringPad,
+  left: target.left - ringPad,
+  width: target.width + ringPad * 2,
+  height: target.height + ringPad * 2,
+  borderRadius: 'var(--radius-md)',
+  pointerEvents: 'none',
+  animation: 'onboarding-ring-pulse 1.8s ease-in-out infinite',
+  zIndex: 'var(--z-dropdown)' as unknown as number, // just below the tooltip card
+});
 
 const OnboardingSpotlight: React.FC = () => {
   const { user, isLoading } = useAuth();
@@ -224,9 +265,11 @@ const OnboardingSpotlight: React.FC = () => {
   const serverStep = isActive ? user!.onboardingStep! : 0;
   const stepIndex = finalCardOpen && serverStep === finalStep - 1 ? finalStep - 1 : serverStep - 1;
   const activeStep = onboardingSteps[stepIndex] ?? null;
+  const place = useTourPlace();
   const targetRect = useTargetRect(
     (isActive && activeStep?.highlightTarget) || null,
-    location.pathname
+    location.pathname,
+    place
   );
 
   // Keyboard: Escape skips tutorial
@@ -272,6 +315,43 @@ const OnboardingSpotlight: React.FC = () => {
   };
   const nextLabel = isPending ? 'Saving…' : isFinalCard ? 'Finish!' : 'Next →';
 
+  // ── A CARD IN THE PAGE'S OWN PLACE ─────────────────────────────────────────
+  // One card, ringed or not, so that nothing under it moves when the ring comes and goes.
+  if (place) {
+    return (
+      <>
+        {spotlightShown && <div style={ringAround(targetRect)} aria-hidden="true" />}
+        {createPortal(
+          <section
+            className="tour-card"
+            role={spotlightShown ? 'dialog' : undefined}
+            aria-label={`Onboarding step ${activeStep.step} of ${onboardingSteps.length}`}
+          >
+            <p className="tour-card__step">
+              Step {activeStep.step} of {onboardingSteps.length}
+            </p>
+            <p className="tour-card__words">{activeStep.message}</p>
+            <div className="tour-card__ways">
+              {isOnCorrectRoute ? (
+                <Button onClick={onNext} disabled={isPending}>
+                  {nextLabel}
+                </Button>
+              ) : (
+                <Button onClick={() => navigate(activeStep.route)} disabled={isPending}>
+                  Go to {locationLabel} →
+                </Button>
+              )}
+              <Button variant="ghost" size="sm" onClick={() => skipTutorial()} disabled={isPending}>
+                Skip tutorial
+              </Button>
+            </div>
+          </section>,
+          place
+        )}
+      </>
+    );
+  }
+
   // ── FLOATING GUIDE CARD (wrong route or target not found) ──────────────────
   if (!isOnCorrectRoute || targetRect === null) {
     return (
@@ -307,19 +387,6 @@ const OnboardingSpotlight: React.FC = () => {
   }
 
   // ── SPOTLIGHT RING + TOOLTIP CARD (correct route, element found) ───────────
-  const ringPad = 6;
-  const ringStyle: React.CSSProperties = {
-    position: 'fixed',
-    top: targetRect.top - ringPad,
-    left: targetRect.left - ringPad,
-    width: targetRect.width + ringPad * 2,
-    height: targetRect.height + ringPad * 2,
-    borderRadius: 'var(--radius-md)',
-    pointerEvents: 'none',
-    animation: 'onboarding-ring-pulse 1.8s ease-in-out infinite',
-    zIndex: 'var(--z-dropdown)' as unknown as number, // just below the tooltip card
-  };
-
   // Position tooltip above or below the target element
   const tooltipBelow = targetRect.top < 160;
   const tooltipStyle: React.CSSProperties = {
@@ -335,7 +402,7 @@ const OnboardingSpotlight: React.FC = () => {
   return (
     <>
       {/* Pulsing ring around target element */}
-      <div style={ringStyle} aria-hidden="true" />
+      <div style={ringAround(targetRect)} aria-hidden="true" />
 
       {/* Tooltip card */}
       <div
