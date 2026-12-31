@@ -84,6 +84,14 @@
   color: var(--sale-gilt-ink);
 }
 
+.catalog-modes__shortlist > svg {
+  width: 0.9em;
+  height: 0.9em;
+  margin-inline-end: 0.3em;
+  fill: currentcolor;
+  vertical-align: -0.05em;
+}
+
 /* ── The strip ─────────────────────────────────────────────────────── */
 
 .catalog-search__room {
@@ -225,6 +233,24 @@
     background: Canvas;
     color: CanvasText;
   }
+}
+
+/* Takes no room: what comes late in it lies over the chips and the ring's head. */
+.catalog-search__under {
+  position: relative;
+  z-index: var(--z-raised);
+  height: 0;
+}
+
+.catalog-search__under > .catalog-trouble {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--sale-night-line);
+  background: var(--sale-night);
 }
 
 /* ── The chips ─────────────────────────────────────────────────────── */

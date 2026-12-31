@@ -7,6 +7,9 @@
  * it takes the waiting words into the search first, then makes its change, and nothing
  * is left waiting. So no press can be undone by words typed before it, and a box never
  * shows a search that is not running.
+ *
+ * The open shortlist is in the address too (Equoria-aqxv4.7), and is written from here for
+ * the same reason. A new search closes it.
  */
 import {
   startTransition,
@@ -38,6 +41,9 @@ export type ChangeSearch = (
   change: (before: MarketplaceSearchFilters) => MarketplaceSearchFilters,
   options?: { keepsTyping?: boolean }
 ) => void;
+
+/** Opens the shortlist at a page, or shuts it. `keepsTyping` as in `ChangeSearch`. */
+export type OpenShortlist = (page: number | undefined, options?: { keepsTyping?: boolean }) => void;
 
 type BoxName = 'find' | 'cap';
 
@@ -72,26 +78,33 @@ export function useCatalogSearch(): {
   filters: MarketplaceSearchFilters;
   onChange: ChangeSearch;
   boxes: CatalogBoxes;
+  /** The page of the shortlist that is open over the search; undefined when it is shut. */
+  shortlistPage: number | undefined;
+  onShortlist: OpenShortlist;
 } {
-  const [filters, setFilters] = useMarketplaceSearchParams();
+  const [filters, setFilters, shortlistPage] = useMarketplaceSearchParams();
   const [typing, setTyping] = useState<Typing | null>(null);
 
   // The search after every press so far. The router draws a change a moment later, and
   // until then hands out the address from before it.
-  const now = useRef<{ filters: MarketplaceSearchFilters; typing: Typing | null }>({
-    filters,
-    typing: null,
-  });
+  const now = useRef<{
+    filters: MarketplaceSearchFilters;
+    typing: Typing | null;
+    shortlistPage: number | undefined;
+  }>({ filters, typing: null, shortlistPage });
   useLayoutEffect(() => {
     now.current.filters = filters;
-  }, [filters]);
+    now.current.shortlistPage = shortlistPage;
+  }, [filters, shortlistPage]);
 
   const change = useCallback(
     (next: Parameters<ChangeSearch>[0], keepsText: boolean) => {
       const { filters: before, typing: typed } = now.current;
       const after = next(withTyping(before, typed));
       const left = keepsText && typed ? { ...typed, isWaiting: false } : null;
-      now.current = { filters: after, typing: left };
+      if (after !== before) now.current.shortlistPage = undefined;
+      now.current.filters = after;
+      now.current.typing = left;
       // Drawn together with the new address, which the router draws the same way.
       startTransition(() => {
         setTyping(left);
@@ -110,9 +123,22 @@ export function useCatalogSearch(): {
       const after = next(before);
       if (after === before) return;
       now.current.filters = after;
-      startTransition(() => setFilters(after));
+      // Not the player's change, so the shortlist stays as it is.
+      startTransition(() => setFilters(after, now.current.shortlistPage));
     },
     [change, setFilters]
+  );
+  const onShortlist = useCallback<OpenShortlist>(
+    (page, { keepsTyping = false } = {}) => {
+      const { filters: before, typing: typed } = now.current;
+      const after = keepsTyping ? before : withTyping(before, typed);
+      now.current = { filters: after, typing: keepsTyping ? typed : null, shortlistPage: page };
+      startTransition(() => {
+        if (!keepsTyping) setTyping(null);
+        setFilters(after, page);
+      });
+    },
+    [setFilters]
   );
   const settle = useCallback(
     (keepsText: boolean) => {
@@ -145,5 +171,11 @@ export function useCatalogSearch(): {
     };
   };
 
-  return { filters, onChange, boxes: { find: boxOf('find'), cap: boxOf('cap') } };
+  return {
+    filters,
+    onChange,
+    boxes: { find: boxOf('find'), cap: boxOf('cap') },
+    shortlistPage,
+    onShortlist,
+  };
 }

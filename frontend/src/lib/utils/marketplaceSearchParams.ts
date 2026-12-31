@@ -35,6 +35,8 @@ const ownedKeys = [
   'studMode',
   ...numberKeys,
   ...textKeys,
+  // Read here and never written by a search, so every new search closes the shortlist.
+  'shortlist',
 ] as const;
 
 function wholeNumber(raw: string | null): number | undefined {
@@ -68,6 +70,11 @@ export function filtersFromParams(params: URLSearchParams): MarketplaceSearchFil
     if (value) filters[key] = value;
   }
   return filters;
+}
+
+/** The page of the shortlist that is open over the search; undefined when it is shut. */
+export function shortlistPageFrom(params: URLSearchParams): number | undefined {
+  return wholeNumber(params.get('shortlist')) || undefined;
 }
 
 /** Returns a copy of `base` with the search filters replaced; other params are kept. */

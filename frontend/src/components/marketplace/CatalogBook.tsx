@@ -4,15 +4,16 @@
  *
  * On a computer the list scrolls inside the book; on a phone the page scrolls. The
  * horses before stay in the book, dimmed, until the next ones are read. A new search
- * opens at the top of the list; only a page turn moves the page itself.
+ * opens at the top of the list; only a page turn moves the page itself, and Back, which
+ * returns to the place the player left (`startAt`).
  */
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useReadCatalogAgain, type useSaleCatalog } from '@/hooks/api/useMarketplace';
+import { useBookKeyboard, useBookPlace, type BookPlaceProps } from '@/hooks/useCatalogBook';
 import type { MarketplaceSearchFilters, MarketplaceSearchHorse } from '@/lib/api-client';
-import { actionMessageFor } from '@/lib/http/actionMessage';
-import { userMessageFor } from '@/lib/http/userMessage';
 import { defaultMarketplaceFilters } from '@/lib/utils/marketplaceSearchParams';
 import { catalogModeOf, searchOf, withPage } from '@/lib/utils/saleCatalogFilters';
+import { BookBlank, BookRecords, BookTrouble } from './BookParts';
 import type { CatalogPartProps } from './CatalogModes';
 import { CatalogPages } from './CatalogPages';
 import { CatalogRow } from './CatalogRow';
@@ -26,11 +27,14 @@ const orderOptions = [
   { value: 'youngest', label: 'Youngest first' },
 ];
 
-const blankRows = Array.from({ length: 8 }, (_, index) => index);
+/** An address can hold a filter the server does not take, such as an age of 99,999. */
+const refusedSearch = {
+  title: 'This search does not work',
+  message: 'The catalog cannot look for that. Change a filter or clear the search.',
+};
 
-export interface CatalogBookProps extends CatalogPartProps {
-  /** What `useSaleCatalog(filters)` answered. */
-  catalog: ReturnType<typeof useSaleCatalog>;
+/** What the catalog's book and the shortlist's take alike. */
+export interface BookProps extends BookPlaceProps {
   /** The horse in the ring. */
   chosenId: number | undefined;
   onChoose: (horse: MarketplaceSearchHorse) => void;
@@ -38,6 +42,11 @@ export interface CatalogBookProps extends CatalogPartProps {
   onStar: (horse: MarketplaceSearchHorse, isStarred: boolean) => void;
   onOpenListings: () => void;
   onOpenSalesBook: () => void;
+}
+
+export interface CatalogBookProps extends CatalogPartProps, BookProps {
+  /** What `useSaleCatalog(filters)` answered. */
+  catalog: ReturnType<typeof useSaleCatalog>;
 }
 
 export function CatalogBook({
@@ -50,6 +59,8 @@ export function CatalogBook({
   onStar,
   onOpenListings,
   onOpenSalesBook,
+  startAt,
+  onPlace,
 }: CatalogBookProps) {
   const { data, isError, error, failureReason, isPlaceholderData } = catalog;
   const readAgain = useReadCatalogAgain(filters);
@@ -58,7 +69,6 @@ export function CatalogBook({
   const again = useRef<HTMLButtonElement>(null);
   /** The search a page was turned in, until that page is read. */
   const turnedIn = useRef<string>(undefined);
-  const holdsKeyboard = useRef(false);
   const page = filters.page ?? 1;
   const total = data?.pagination.total ?? 0;
   const lastPage = Math.max(1, data?.pagination.totalPages ?? 1);
@@ -94,15 +104,7 @@ export function CatalogBook({
     if (heading && heading.getBoundingClientRect().top < 0) heading.scrollIntoView();
   }, [search, data, isPlaceholderData]);
 
-  // What was under the keyboard can go: Next when its page fails, Try again when it is
-  // pressed. The keyboard then waits at the count, and at Try again when there is one.
-  useLayoutEffect(() => {
-    const active = document.activeElement;
-    const isLost = holdsKeyboard.current && (active === null || active === document.body);
-    if (isLost || (active !== null && active === count.current)) {
-      (again.current ?? count.current)?.focus();
-    }
-  });
+  const keyboard = useBookKeyboard(count, again);
 
   // A search with no page of its own says what is wrong at the first failure. It is tried
   // again a few times, and the horses of another page must not stand under it meanwhile.
@@ -115,6 +117,8 @@ export function CatalogBook({
     !isPastEnd &&
     !isStale &&
     !(trouble && (isPlaceholderData || total === 0));
+  // After the effect above, which starts every search at the top.
+  useBookPlace(list, isRead && hasOwnPage && total > 0, { startAt, onPlace });
   const countWords = `${total.toLocaleString('en-US')} ${total === 1 ? 'horse' : 'horses'}`;
   const spoken = trouble
     ? ''
@@ -125,16 +129,7 @@ export function CatalogBook({
         : `${countWords}, page ${data.pagination.page.toLocaleString('en-US')} of ${lastPage.toLocaleString('en-US')}`;
 
   return (
-    <section
-      className="catalog-book"
-      aria-label="Sale catalog"
-      onFocus={() => {
-        holdsKeyboard.current = true;
-      }}
-      onBlur={() => {
-        holdsKeyboard.current = false;
-      }}
-    >
+    <section className="catalog-book" aria-label="Sale catalog" {...keyboard}>
       <div className="catalog-book__paper">
         <div className="catalog-book__top">
           <h2
@@ -148,14 +143,7 @@ export function CatalogBook({
           <p className="catalog-spoken" role="status">
             {spoken}
           </p>
-          <div className="catalog-book__records">
-            <button type="button" className="catalog-book__record" onClick={onOpenListings}>
-              My listings
-            </button>
-            <button type="button" className="catalog-book__record" onClick={onOpenSalesBook}>
-              Sales book
-            </button>
-          </div>
+          <BookRecords onOpenListings={onOpenListings} onOpenSalesBook={onOpenSalesBook} />
           <div className="catalog-book__order">
             <CatalogSelect
               aria-label="Order"
@@ -179,15 +167,16 @@ export function CatalogBook({
           </div>
         </div>
 
-        {trouble && <BookTrouble error={trouble} again={again} onRetry={() => void readAgain()} />}
+        {trouble && (
+          <BookTrouble
+            error={trouble}
+            refused={refusedSearch}
+            again={again}
+            onRetry={() => void readAgain()}
+          />
+        )}
         {!isRead ? (
-          !trouble && (
-            <div className="catalog-book__blank" aria-hidden="true">
-              {blankRows.map((each) => (
-                <span key={each} className="catalog-book__blank-row" />
-              ))}
-            </div>
-          )
+          !trouble && <BookBlank />
         ) : total === 0 ? (
           <p className="catalog-book__none">
             No horses match. Change a filter or clear the search.
@@ -226,34 +215,5 @@ export function CatalogBook({
         )}
       </div>
     </section>
-  );
-}
-
-/** An address can hold a filter the server does not take, such as an age of 99,999. */
-const refusedSearch = 'The catalog cannot look for that. Change a filter or clear the search.';
-
-/** A search that failed is never shown as an empty book. */
-function BookTrouble({
-  error,
-  again,
-  onRetry,
-}: {
-  error: unknown;
-  again: RefObject<HTMLButtonElement | null>;
-  onRetry: () => void;
-}) {
-  const { title: usualTitle, retryable } = userMessageFor(error);
-  const message = actionMessageFor(error, { 400: refusedSearch });
-  const title = message === refusedSearch ? 'This search does not work' : usualTitle;
-  return (
-    <div className="catalog-book__trouble" role="alert">
-      {title && <h3 className="catalog-book__trouble-title">{title}</h3>}
-      <p>{message}</p>
-      {retryable && (
-        <button ref={again} type="button" className="catalog-pages__button" onClick={onRetry}>
-          Try again
-        </button>
-      )}
-    </div>
   );
 }

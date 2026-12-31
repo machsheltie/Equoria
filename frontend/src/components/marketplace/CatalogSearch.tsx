@@ -37,6 +37,9 @@ interface CatalogSearchProps extends CatalogPartProps {
 export function CatalogSearch({ filters, onChange, boxes }: CatalogSearchProps) {
   const { find, cap } = boxes;
   const [isRefining, setRefining] = useState(false);
+  /** Which failure of the breeds the player has put away: when it was. */
+  const [closedNotice, setClosedNotice] = useState<number>();
+  const strip = useRef<HTMLDivElement>(null);
   const moreFilters = useRef<HTMLButtonElement>(null);
   const breeds = useBreeds();
   const breedId = textOf(filters.breedId);
@@ -51,6 +54,7 @@ export function CatalogSearch({ filters, onChange, boxes }: CatalogSearchProps) 
     <div className="catalog-search">
       <div className="catalog-search__room">
         <div
+          ref={strip}
           className="catalog-strip"
           role="search"
           aria-label="Horses"
@@ -109,17 +113,32 @@ export function CatalogSearch({ filters, onChange, boxes }: CatalogSearchProps) 
           </button>
         </div>
       </div>
-      {breeds.isError && (
-        <p className="catalog-trouble" role="alert">
-          The breeds could not be read.{' '}
-          <button
-            type="button"
-            className="catalog-trouble__again"
-            onClick={() => void breeds.refetch()}
-          >
-            Read the breeds again
-          </button>
-        </p>
+      {/* Over what follows, not above it: it can come late, and Buy must not move under a
+          finger. So it can be put away. */}
+      {breeds.isError && closedNotice !== breeds.errorUpdatedAt && (
+        <div className="catalog-search__under">
+          <p className="catalog-trouble" role="alert">
+            The breeds could not be read.{' '}
+            <button
+              type="button"
+              className="catalog-trouble__again"
+              onClick={() => void breeds.refetch()}
+            >
+              Read the breeds again
+            </button>{' '}
+            <button
+              type="button"
+              className="catalog-trouble__again"
+              aria-label="Close this notice"
+              onClick={() => {
+                setClosedNotice(breeds.errorUpdatedAt);
+                strip.current?.querySelector('select')?.focus();
+              }}
+            >
+              Close
+            </button>
+          </p>
+        </div>
       )}
       <FilterChips
         filters={filters}

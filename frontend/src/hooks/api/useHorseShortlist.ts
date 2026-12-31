@@ -41,6 +41,16 @@ export function useHorseShortlist(page: number, enabled = true) {
   });
 }
 
+/** Reads a page of the shortlist again now, as useReadCatalogAgain does for the catalog. */
+export function useReadShortlistAgain(page: number) {
+  const client = useQueryClient();
+  return useCallback(async () => {
+    const read = { queryKey: [...shortlistKeys.lists, page], exact: true };
+    await client.cancelQueries(read);
+    await client.refetchQueries(read);
+  }, [client, page]);
+}
+
 type StarHorse = Pick<MarketplaceSearchHorse, 'id' | 'name'>;
 interface StarPress {
   horse: StarHorse;
