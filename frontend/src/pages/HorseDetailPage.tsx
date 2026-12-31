@@ -146,6 +146,10 @@ const HorseDetailPage: React.FC = () => {
   // visitor view instead. A missing horse is 404 there too.
   const notOwn = isError && error?.statusCode === 404;
   const visit = useHorseVisit(Number(id), notOwn);
+  // Her own read holds nothing for a horse that is not hers, so it is asked again each
+  // time she comes back to the window. The visit held stays on screen meanwhile, and
+  // when that read fails (Equoria-ntb0f).
+  const visitIsHeld = !horseRaw && visit.data?.isOwn === false;
   // Kept here: a purchase can turn the horse into her own, which redraws the whole page.
   const { sale, gone: saleGone } = useSaleNow(Number(id));
 
@@ -157,7 +161,7 @@ const HorseDetailPage: React.FC = () => {
 
   // Visitor mode only for a horse that is not hers: a visit that says the
   // horse is her own never opens the read-only page (it is an error below).
-  const visited = notOwn && visit.data && !visit.data.isOwn ? visit.data : null;
+  const visited = (notOwn || visitIsHeld) && visit.data && !visit.data.isOwn ? visit.data : null;
   // Something asked after the visit may know better whether the horse is for sale.
   const visitData = useMemo(
     () =>
@@ -168,7 +172,7 @@ const HorseDetailPage: React.FC = () => {
   );
 
   // Loading state — detail page skeleton (name, stall, stats)
-  if (isLoading || (notOwn && visit.isPending)) {
+  if ((!visitIsHeld && isLoading) || (notOwn && visit.isPending)) {
     return (
       <div className="min-h-screen" aria-label="Loading horse details">
         <PageContainer variant="wide">
