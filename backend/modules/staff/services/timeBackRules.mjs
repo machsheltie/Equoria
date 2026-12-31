@@ -36,7 +36,6 @@ import {
   pennantsBegan,
   showBegan,
   trainingBegan,
-  unpaidMarkRules,
   waitLost,
 } from './timeBackWaits.mjs';
 
@@ -158,7 +157,10 @@ const fieldRules = Object.freeze([
     extra: () => Prisma.sql`t."status" = 'open'`,
   },
   ...clubVoteRules,
-  ...unpaidMarkRules,
+  // Bucketed by pay week: the pause moves it in whole weeks only.
+  { key: 'Groom.feeUnpaidSince', table: 'grooms', column: 'feeUnpaidSince', weekly: true },
+  // q383: mirrors Groom.feeUnpaidSince (a rider's unpaid pay week).
+  { key: 'Rider.feeUnpaidSince', table: 'riders', column: 'feeUnpaidSince', weekly: true },
   // q383: a Hall of Fame round (weekly or run-off) still being voted on.
   ...hallOfFameVoteRules,
   // Equoria-m1wpx (Q-DESK-581 A): a waiting reward gets the lost time added to its deadline. Only

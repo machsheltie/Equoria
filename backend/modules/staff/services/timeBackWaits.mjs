@@ -67,20 +67,3 @@ export const pennantsBegan = () => Prisma.sql`((
     make_date(left(t."quarter", 4)::int, 1, 1)
       + make_interval(months => 3 * right(t."quarter", 1)::int)
   ) AT TIME ZONE ${gameTimeZone}::text AT TIME ZONE 'UTC')`;
-
-/**
- * A groom's or rider's unpaid mark (q383): bucketed by pay week, so the pause moves it in whole
- * weeks only. One made at the outage's end or later lost nothing and stays.
- */
-export const unpaidMarkRules = Object.freeze(
-  [
-    ['Groom', 'grooms'],
-    ['Rider', 'riders'],
-  ].map(([model, table]) => ({
-    key: `${model}.feeUnpaidSince`,
-    table,
-    column: 'feeUnpaidSince',
-    weekly: true,
-    extra: w => Prisma.sql`t."feeUnpaidSince" < ${w.e}`,
-  })),
-);

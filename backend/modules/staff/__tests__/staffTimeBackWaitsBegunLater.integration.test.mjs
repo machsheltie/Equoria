@@ -21,7 +21,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import { schemaRows } from '../../../__tests__/helpers/schemaRows.mjs';
-import { gameCalendarDate, gameDayIndex, startOfGameDayIndex, startOfGameWeek } from '../../../utils/gameTime.mjs';
+import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { checkFreshCode, requestFreshCode } from '../services/staffFreshCodeService.mjs';
 import { parseWindow, undoTimeBack } from '../services/timeBackService.mjs';
 import {
@@ -66,8 +66,6 @@ const from = (began, { E }) => E.getTime() - began.getTime();
 const iso = date => new Date(date).toISOString();
 
 const roundIds = [];
-const groomIds = [];
-const riderIds = [];
 let holdBefore;
 let owner;
 let device;
@@ -142,8 +140,6 @@ beforeAll(async () => {
     await prisma.timeBack.deleteMany({ where: { id: { in: ids } } });
   }, 'time-backs');
   cleanup.add(() => prisma.hallOfFameRound.deleteMany({ where: { id: { in: roundIds } } }), 'rounds');
-  cleanup.add(() => prisma.groom.deleteMany({ where: { id: { in: groomIds } } }), 'grooms');
-  cleanup.add(() => prisma.rider.deleteMany({ where: { id: { in: riderIds } } }), 'riders');
   cleanup.add(() => rows.cleanUp(), 'rows');
   cleanup.add(() => prisma.staffActionLog.deleteMany({ where: { actorId: scope() } }), 'action log');
   cleanup.add(() => prisma.staffCheckinCode.deleteMany({ where: { userId: scope() } }), 'checkin codes');
@@ -299,7 +295,7 @@ async function datesNow(model, named, fields) {
   return found;
 }
 
-describe('a time-back and the shows, votes, pennants and unpaid marks begun later', () => {
+describe('a time-back and the shows, votes and pennants begun later', () => {
   const { S, E, pause } = newest;
   const starts = {
     before: plus(S, -day),
@@ -404,41 +400,4 @@ describe('a time-back and the shows, votes, pennants and unpaid marks begun late
     },
     120_000,
   );
-
-  it('leaves an unpaid mark made after the outage where it is', async () => {
-    const sunday = gameDayIndex(startOfGameWeek(new Date(now), 0));
-    const midnight = days => startOfGameDayIndex(sunday - days);
-    const date = days => new Date((sunday - days) * day).toISOString().slice(0, 10);
-    // Thursday to the Friday of the next week: one whole week.
-    const eightDays = outage(`${date(17)}T12:00`, `${date(9)}T12:00`);
-    const marks = { before: 21, during: 14, after: 7 };
-    const [grooms, riders, expected] = [{}, {}, {}];
-    for (const [name, days] of Object.entries(marks)) {
-      const feeUnpaidSince = midnight(days);
-      grooms[name] = await prisma.groom.create({
-        data: { name: rows.name(), personality: 'gentle', feeUnpaidSince },
-      });
-      groomIds.push(grooms[name].id);
-      riders[name] = await prisma.rider.create({
-        data: {
-          firstName: 'TestFixture',
-          lastName: rows.name(),
-          personality: 'methodical',
-          startAge: 20,
-          feeUnpaidSince,
-        },
-      });
-      riderIds.push(riders[name].id);
-      expected[name] = [iso(midnight(name === 'during' ? 7 : days))];
-    }
-    const read = async () => [
-      await datesNow('groom', grooms, ['feeUnpaidSince']),
-      await datesNow('rider', riders, ['feeUnpaidSince']),
-    ];
-    const stored = await read();
-    const applied = await applyAsPreviewed(eightDays, ['Groom.feeUnpaidSince', 'Rider.feeUnpaidSince']);
-    expect(await read()).toEqual([expected, expected]);
-    await undo(applied);
-    expect(await read()).toEqual(stored);
-  }, 120_000);
 });

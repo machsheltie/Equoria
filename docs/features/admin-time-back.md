@@ -145,8 +145,8 @@ A wait gets back only the time it lost to the outage (the same ruling, Equoria-p
   `E`; one still to open now moves whole. `endsAt` moves before `startsAt`, which it reads.
 - `ClubPrestigeQuarter.closesAt`: 00:00 Eastern on the day after its `quarter`, for every club of
   the quarter, also one named later.
-- `Groom.feeUnpaidSince` and `Rider.feeUnpaidSince`: a mark at or after `E` stays; an earlier one
-  moves by whole game weeks, as below.
+- `Groom.feeUnpaidSince` and `Rider.feeUnpaidSince` are the exception: a mark made during or after
+  the outage still moves by its whole game weeks, as below. The last day to pay rests on it.
 
 `PremiumMembership.endsAt` and `WeeklyTaskSet.claimClosesAt` keep their own conditions: the whole
 pause when begun before `S`, otherwise nothing. A wait that was over before a newer outage but not
