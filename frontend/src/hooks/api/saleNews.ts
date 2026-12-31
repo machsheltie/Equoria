@@ -29,6 +29,8 @@ export interface SaleNews {
    * newer than the one the refusal gave (Equoria-s942n).
    */
   priceRead?: true;
+  /** The price that a refusal gave. It stands until a read newer than the refusal. */
+  refusedPrice?: number;
 }
 
 /** Everything asked or refused is numbered as it happens. */
@@ -68,6 +70,13 @@ export async function takeDown<T>(
 export const rowsSay = ({ horses }: MarketplaceSearchResult): [number, Said][] =>
   horses.map((row) => [row.id, row]);
 
+/** The price the listing says now, when a purchase was refused as `priceChanged`. */
+export function currentPriceOf(error: unknown): number | undefined {
+  if (typeof error !== 'object' || error === null) return undefined;
+  const { code, currentPrice } = error as { code?: unknown; currentPrice?: unknown };
+  return code === 'priceChanged' && typeof currentPrice === 'number' ? currentPrice : undefined;
+}
+
 /** What a refusal says by itself, before anything is read again. */
 function saidBy({ code, statusCode }: ApiError): Said {
   if (code === 'alreadyYours') return { sale: null, isOwnHorse: true };
@@ -100,6 +109,7 @@ export const noteRefusal = (
     asked: nextNumber(),
     // A booking's 404 can be about the mare.
     said: { ...was?.said, ...shown, ...(of === 'sale' && saidBy(error)) },
+    refusedPrice: currentPriceOf(error) ?? (was?.priceRead ? undefined : was?.refusedPrice),
     // The button that was pressed says the new price itself.
     refusal: error.code === 'priceChanged' || !isShown(client, horseId) ? undefined : { of, error },
   }));
@@ -138,22 +148,19 @@ export function readSinceRefusal(client: QueryClient, horseId: number): Said | u
 }
 
 /**
- * The price a read has given the horse since its last refusal, for a button whose own listing
- * is a copy that no read renews (Equoria-s942n); null when it is known to be off sale. Unlike
- * useSaleNews, it does not mark the horse as shown, so it keeps no refusal's words for a page
- * that shows it.
+ * The news of a horse for its Buy button, whose own listing can be older (Equoria-s942n).
+ * Unlike useSaleNews, it does not mark the horse as shown, so it keeps no refusal's words for
+ * a page that shows it.
  */
-export function useKnownPrice(horseId: number | undefined): number | null | undefined {
+export function useNewsForBuy(horseId: number | undefined): SaleNews | undefined {
   const client = useQueryClient();
   const subscribe = useCallback(
     (changed: () => void) => client.getQueryCache().subscribe(notifyManager.batchCalls(changed)),
     [client]
   );
-  return useSyncExternalStore(subscribe, () => {
-    if (horseId === undefined) return undefined;
-    if (isKnownGone(client, horseId)) return null;
-    return readSinceRefusal(client, horseId)?.sale?.price;
-  });
+  return useSyncExternalStore(subscribe, () =>
+    horseId === undefined ? undefined : client.getQueryData<SaleNews>(newsKey(horseId))
+  );
 }
 
 /** The news of the horse this page shows. */

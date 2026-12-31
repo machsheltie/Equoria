@@ -27,12 +27,26 @@ const newTermsPauseMs = 500;
 const clickIsDueMs = 500;
 
 /**
- * When something was done, by the clock of performance.now. The page can hear of it much later,
- * and the browser's stamp says how long it waited; not every browser stamps by that same clock.
+ * How long ago something was done. The page can hear of it much later, and the browser's stamp
+ * says how long it waited; not every browser stamps by the clock of performance.now.
  * A stamp that makes no sense, such as 0 or one still to come, counts as long ago.
  */
-const doneAt = ({ timeStamp }: Event) =>
-  performance.now() - Math.abs(new Event('now').timeStamp - timeStamp);
+const doneAgo = ({ timeStamp }: Event) => Math.abs(new Event('now').timeStamp - timeStamp);
+
+/** Every browser has this clock of its frames. Where it is missing, as in jsdom, none is drawn. */
+const drawsFrames = () => 'timeline' in document;
+
+/**
+ * Runs `then` once what the page holds now has been painted: the callback of a frame comes
+ * before that frame is painted, the one of the next frame after. A hidden tab draws no frame
+ * until it is back. Returns what calls it off.
+ */
+function afterPaint(then: () => void) {
+  let frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame(then);
+  });
+  return () => cancelAnimationFrame(frame);
+}
 
 /** There is one mouse, or a device that is not said; each finger or pen has its number. */
 type Pointer = number | 'mouse';
@@ -155,19 +169,32 @@ function pressRecord(shownNow: () => string, isMadeSince: (_event: Event) => boo
 export function useFreshPress(terms: string, readFirst = terms) {
   const shown = useRef(terms);
   const read = useRef(readFirst);
-  const shownSince = useRef(0);
+  /** Infinity while the terms are on the page and not yet on the screen (Equoria-s942n). */
+  const shownSince = useRef(Infinity);
   const changedAt = useRef(-Infinity);
 
   useLayoutEffect(() => {
     shown.current = terms;
-    shownSince.current = performance.now();
-    if (read.current === readFirst) return;
-    read.current = readFirst;
-    changedAt.current = performance.now();
+    if (read.current !== readFirst) {
+      read.current = readFirst;
+      changedAt.current = performance.now();
+    }
+    if (!drawsFrames()) {
+      shownSince.current = performance.now();
+      return undefined;
+    }
+    shownSince.current = Infinity;
+    return afterPaint(() => {
+      shownSince.current = performance.now();
+    });
   }, [terms, readFirst]);
 
   return useMemo(() => {
-    const isMadeSince = (event: Event) => doneAt(event) >= shownSince.current;
+    const isMadeSince = (event: Event) => {
+      const shownFor = performance.now() - shownSince.current;
+      // Stamps are rounded, so one equal to that of the paint can be from before it.
+      return drawsFrames() ? doneAgo(event) < shownFor : doneAgo(event) <= shownFor;
+    };
     const { watch, isMeant } = pressRecord(() => shown.current, isMadeSince);
     return {
       watch,

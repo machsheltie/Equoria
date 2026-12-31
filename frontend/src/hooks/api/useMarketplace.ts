@@ -30,12 +30,13 @@ import {
   MarketplaceSearchHorse,
 } from '@/lib/api-client';
 import {
+  currentPriceOf,
   noteBought,
   noteRefusal,
   readSinceRefusal,
   rowsSay,
   takeDown,
-  useKnownPrice,
+  useNewsForBuy,
 } from './saleNews';
 import { isNotHersRead } from './useStuds';
 import { refreshWhoCanTrain } from './useTraining';
@@ -154,12 +155,7 @@ export function useDelistHorse() {
   });
 }
 
-/** The price the listing says now, when a purchase was refused as `priceChanged`. */
-export function currentPriceOf(error: unknown): number | undefined {
-  if (typeof error !== 'object' || error === null) return undefined;
-  const { code, currentPrice } = error as { code?: unknown; currentPrice?: unknown };
-  return code === 'priceChanged' && typeof currentPrice === 'number' ? currentPrice : undefined;
-}
+export { currentPriceOf };
 
 /** True when a purchase was refused because the horse no longer has the color it was shown in. */
 const isColorChanged = (error: unknown) =>
@@ -291,9 +287,12 @@ export function useBuyAtShownPrice(listedPrice: number, horseId?: number) {
   useLayoutEffect(() => {
     listedNow.current = listedPrice;
   }, [listedPrice]);
-  const latest = useKnownPrice(horseId);
-  const known = latest ?? undefined;
-  const kept = seen && seen.listed === listedPrice ? seen.price : listedPrice;
+  const news = useNewsForBuy(horseId);
+  const isGone = news?.said.sale === null;
+  // Without a read since the refusal, any listing is older than the price it gave.
+  const refused = news?.priceRead ? undefined : news?.refusedPrice;
+  const known = news?.priceRead ? news.said.sale?.price : refused;
+  const kept = refused ?? (seen && seen.listed === listedPrice ? seen.price : listedPrice);
   const price = known === undefined ? kept : Math.min(kept, known);
   if (known !== undefined && (seen?.listed !== listedPrice || seen?.price !== price)) {
     setSeen({ listed: listedPrice, price });
@@ -314,5 +313,5 @@ export function useBuyAtShownPrice(listedPrice: number, horseId?: number) {
       }
     );
   const { isPending, isError, error } = buy;
-  return { price, isGone: latest === null, mutate, isPending, isError, error };
+  return { price, isGone, mutate, isPending, isError, error };
 }
