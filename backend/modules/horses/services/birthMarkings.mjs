@@ -4,18 +4,22 @@
  * A newborn's marking words and its hidden white, made together (Equoria-8xxnf.38), so
  * the words a horse shows are always the words its stored mask reads as:
  *
- *   - a founder rolls today's markings from its breed, and its hidden white is fitted to
- *     those words;
+ *   - a founder (any horse without parents) rolls today's markings from its breed, as if it
+ *     had no white-pattern gene, and its hidden white is fitted to those words. Then its own
+ *     tobiano, frame, sabino, splash and strong white add their white to its face and legs:
+ *     a likelihood, never a certainty (Q-DESK-1328, Q-DESK-591);
  *   - a foal takes its face and legs from its parents' hidden white (Q-DESK-590,
  *     Q-DESK-591). Everything else keeps today's rules: bloody shoulder, snowflake,
  *     frost, body white, sooty, flaxen, pangare, rabicano, and the sparse mane and
  *     tail, inherited from what the parents show (Q-DESK-1315 A).
  *
- * The hidden white knows no breed limits, so a foal's words are then held to the marks its
+ * The hidden white knows no breed limits, so the words are then held to the marks the
  * breed has (Q-DESK-1143 A, see reachableWords), to its breed's white legs and to the face
- * white its sex may have (Q-DESK-964 A). When that changes a word, the hidden white is
- * built again for the limited words. Every such build keeps the inherited part of the first,
- * free one, so a breed's limits never touch what a foal passes on (Equoria-nh9na).
+ * white its sex may have (Q-DESK-964 A). A foal's forbidden mark is left off; a founder's
+ * goes back to the mark it rolled, so a gene never takes white away. When that changes a
+ * word, the hidden white is built again for the limited words. Every such build keeps the
+ * inherited part of the first one, so a breed's limits never touch what a horse passes on
+ * (Equoria-nh9na). A founder whose second build fails shows the marks it rolled.
  *
  * When a foal's hidden white cannot be built (a parent has none yet, or the second build
  * fails), the foal shows today's inherited face and legs under the same limits. After a
@@ -23,7 +27,9 @@
  * could not be built says why. The markings backfill finishes a block that only waited for a parent.
  *
  * `rng` makes exactly the live game's draws, in its order; every hidden draw comes from
- * `hiddenRng`. The words are today's words (Q-DESK-1123 A).
+ * `hiddenRng`. Only a founder with W20 and a white-pattern gene is rolled otherwise than
+ * today: that roll counts the pattern gene, and here it shows by itself. The words are
+ * today's words (Q-DESK-1123 A).
  *
  * Dark until the genetics cutover (Q-GEN-CUTOVER). Pure: no database access.
  */
@@ -32,7 +38,9 @@ import {
   buildFoundationOrdinaryWhite,
   buildInheritedOrdinaryWhite,
   ordinaryWhiteLabelsOf,
+  whitePatternGenes,
 } from './appearanceMarkingRecord.mjs';
+import { whiteEnhancerAllele } from './coatColorNaming.mjs';
 import {
   faceMarkingDefaults,
   faceMarkingLadder,
@@ -48,7 +56,58 @@ import {
 } from './markingGenerationService.mjs';
 
 /**
- * A founder's markings and the hidden white fitted to them.
+ * The genes a founder's marks are rolled from: its own without the white-pattern genes. W20
+ * stays, because the roll counts it, and a W20 horse with a pattern gene would roll one step
+ * more: that gene's white would count twice.
+ */
+function withoutWhitePatternGenes(colorGenotype) {
+  if (!colorGenotype) {
+    return colorGenotype;
+  }
+  const { W_DominantWhite: wPair } = colorGenotype;
+  const onlyW20 = allele => (allele === whiteEnhancerAllele ? allele : 'w');
+  return {
+    ...colorGenotype,
+    W_DominantWhite: typeof wPair === 'string' ? wPair.split('/').map(onlyW20).join('/') : wPair,
+    TO_Tobiano: undefined,
+    O_FrameOvero: undefined,
+    SB1_Sabino1: undefined,
+    SW_SplashWhite: undefined,
+  };
+}
+
+/**
+ * A founder's marks held to what its breed and sex may have. A mark it may not have goes back
+ * to the mark it rolled. Too many white legs for its breed and sex (Q-DESK-701 B): legs that
+ * were plain in its roll go plain again, the last leg first; the rolled ones always fit.
+ */
+function limitFounderWords(shown, rolled, { breedGeneticProfile, colorGenotype, sex }) {
+  const markingBias = breedGeneticProfile?.markingBias;
+  const reachable = reachableWords(markingBias, colorGenotype, []);
+  const face = reachable.face.has(shown.faceMarking) ? shown.faceMarking : rolled.faceMarking;
+  const sexKeepsIt =
+    limitFaceToSex({ faceMarking: face }, breedGeneticProfile, sex).faceMarking === face;
+  const legs = Object.entries(shown.legMarkings).map(([leg, word]) => [
+    leg,
+    reachable.legs(leg).has(word) ? word : rolled.legMarkings[leg],
+  ]);
+  const isRolledWhite = ([leg]) => rolled.legMarkings[leg] !== 'none';
+  // The legs it rolled come first, so they are never the ones above the limit.
+  const rolledFirst = [
+    ...legs.filter(isRolledWhite),
+    ...legs.filter(entry => !isRolledWhite(entry)),
+  ];
+  const limited = limitMarkedLegs(Object.fromEntries(rolledFirst), markingBias, sex);
+  return {
+    faceMarking: sexKeepsIt ? face : rolled.faceMarking,
+    legMarkings: Object.fromEntries(legs.map(([leg]) => [leg, limited[leg]])),
+  };
+}
+
+/**
+ * A founder's markings and its hidden white. Its marks are rolled and its hidden white is
+ * fitted to them without its white-pattern genes, so it passes on what a twin without them
+ * passes on; then those genes show.
  *
  * @param {{ breedName?: string, breedGeneticProfile: object|null, colorName: string|null,
  *   colorGenotype: object|null, sex: string, rng: () => number, hiddenRng: () => number }} input
@@ -63,22 +122,45 @@ export function founderBirthMarkings({
   rng,
   hiddenRng,
 }) {
-  const rolled = generateMarkings(
+  const rolled = limitFaceToSex(
+    generateMarkings(
+      breedGeneticProfile,
+      colorName,
+      rng,
+      withoutWhitePatternGenes(colorGenotype),
+      sex,
+      breedName,
+    ),
     breedGeneticProfile,
-    colorName,
-    rng,
-    colorGenotype,
     sex,
-    breedName,
   );
-  const markings = limitFaceToSex(rolled, breedGeneticProfile, sex);
-  const white = buildFoundationOrdinaryWhite({
-    markingBias: breedGeneticProfile?.markingBias,
-    colorGenotype,
-    liveMarkings: markings,
-    rng: hiddenRng,
-  });
-  return { markings, ...white };
+  const build = (liveMarkings, options) =>
+    buildFoundationOrdinaryWhite({
+      markingBias: breedGeneticProfile?.markingBias,
+      colorGenotype,
+      liveMarkings,
+      rng: hiddenRng,
+      leftOutOfFit: whitePatternGenes,
+      ...options,
+    });
+
+  const first = build(rolled, { showLeftOutWhite: true });
+  if (first.ordinaryWhite.status !== 'current') {
+    return { markings: rolled, ...first };
+  }
+  const shown = wordsOf(first.development);
+  const limited = limitFounderWords(shown, rolled, { breedGeneticProfile, colorGenotype, sex });
+  if (sameWords(shown, limited)) {
+    return { markings: { ...rolled, ...shown }, ...first };
+  }
+  const { breedingValues: keptBreedingValues } = first.ordinaryWhite;
+  // The limited words were drawn with every white gene it has, so none is left out of the fit.
+  const cut = build(limited, { keptBreedingValues, leftOutOfFit: [] });
+  if (cut.ordinaryWhite.status === 'current') {
+    return { markings: { ...rolled, ...limited }, ...cut };
+  }
+  // One more try, for the marks it rolled; a block that fails again says so.
+  return { markings: rolled, ...build(rolled, { keptBreedingValues }) };
 }
 
 /** The face and leg words a mask reads as, in the shape of the live markings. */

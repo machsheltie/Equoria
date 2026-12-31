@@ -36,7 +36,9 @@
  *
  * Words are rolled without the horse's splash genes, so splash is left out of
  * the fit and its white comes off the horse's own part: it passes on what a
- * twin without splash passes on (Equoria-nh9na).
+ * twin without splash passes on (Equoria-nh9na). A new horse's marks are rolled without any
+ * white-pattern gene and fitted the same way, and only then do its genes show
+ * (`showLeftOutWhite`, Equoria-iz9sf).
  *
  * The masks are generated once and never redrawn: nothing here rewrites a
  * stored development block, and words are always read from it.
@@ -107,6 +109,17 @@ const maxSeedAttempts = 64;
 const maxConditionedAttempts = 8;
 /** White genes (covariate ids) today's marking roll does not count; it does count W20. */
 const genesMarksWereRolledWithout = Object.freeze(['splashWhite']);
+/**
+ * Every white-pattern gene (covariate ids): a new horse's marks are rolled without them
+ * (Equoria-iz9sf). Never W20, which every roll counts.
+ */
+export const whitePatternGenes = Object.freeze([
+  'tobiano',
+  'frameOvero',
+  'splashWhite',
+  'sabino1',
+  'dominantWhite',
+]);
 
 function problemFrom(error) {
   return { code: 'buildFailed', message: String(error?.message ?? error) };
@@ -179,7 +192,10 @@ const isWithinLimits = values =>
  * every word is reachable, and the draw is conditioned on the words; without,
  * the first seed and a free draw are used. Only with words: `keptBreedingValues`
  * stay as they are and just the horse's own part is fitted; `leftOutOfFit` names
- * the white genes the words do not know (an empty list: they know them all).
+ * the white genes the words do not know (an empty list: they know them all). With
+ * `showLeftOutWhite` the white of those genes shows on top of the fit instead of coming off
+ * the horse's own part: the masks can then read as more white than the words, and the own
+ * and inherited parts are those of a twin without the genes. No random number is used for it.
  */
 function realize({
   prior,
@@ -187,6 +203,7 @@ function realize({
   colorGenotype,
   keptBreedingValues,
   leftOutOfFit = genesMarksWereRolledWithout,
+  showLeftOutWhite = false,
   nextSeed,
   rng,
   provenance,
@@ -227,9 +244,14 @@ function realize({
       }
       const saved = saveWhiteLeftOutOfFit(fitted, wholeShifts);
       const result = finish(seed, fitted, saved, provenance);
-      if (readsAs(result.development.ordinaryWhiteMasks, words)) {
+      if (!readsAs(result.development.ordinaryWhiteMasks, words)) {
+        continue;
+      }
+      if (!showLeftOutWhite) {
         return result;
       }
+      const shown = { ...drawn, patternShifts: wholeShifts };
+      return finish(seed, shown, shown, provenance);
     }
   }
   return quarantined(provenance.kind, [{ code: 'liveMarkingsUnreachable' }]);
@@ -265,12 +287,22 @@ function wordsFor(liveMarkings) {
 
 /**
  * A foundation horse: breed priors from its breed's marking data, its own
- * developmental seed, and (before the cutover) its live words.
+ * developmental seed, and (before the cutover) its live words. The last three
+ * inputs are for a build with words, see realize.
  *
- * @param {{ markingBias?: unknown, colorGenotype?: unknown, liveMarkings?: unknown, rng: () => number }} input
+ * @param {{ markingBias?: unknown, colorGenotype?: unknown, liveMarkings?: unknown, rng: () => number,
+ *   keptBreedingValues?: Object<string, number>, leftOutOfFit?: string[], showLeftOutWhite?: boolean }} input
  * @returns {{ ordinaryWhite: object, development: object|null }} never throws
  */
-export function buildFoundationOrdinaryWhite({ markingBias, colorGenotype, liveMarkings, rng }) {
+export function buildFoundationOrdinaryWhite({
+  markingBias,
+  colorGenotype,
+  liveMarkings,
+  rng,
+  keptBreedingValues,
+  leftOutOfFit,
+  showLeftOutWhite,
+}) {
   try {
     const read = wordsFor(liveMarkings);
     if (read.problems.length > 0) {
@@ -281,6 +313,9 @@ export function buildFoundationOrdinaryWhite({ markingBias, colorGenotype, liveM
       prior: { centre: means, scale: 1, freeDraw: () => drawFoundationOrdinaryWhite(means, rng) },
       words: read.words,
       colorGenotype,
+      keptBreedingValues,
+      leftOutOfFit,
+      showLeftOutWhite,
       nextSeed: () => newDevelopmentSeed(rng),
       rng,
       provenance: {

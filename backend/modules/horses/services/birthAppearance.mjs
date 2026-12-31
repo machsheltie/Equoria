@@ -18,7 +18,9 @@
  * today's functions reaches the caller, exactly as in the game now.
  *
  * Two random sources, never mixed: `rng` rolls everything the live game rolls (genes,
- * names, markings), `hiddenRng` every hidden value.
+ * names, markings), `hiddenRng` every hidden value. The face and leg white a horse without
+ * parents gets from its white-pattern genes, and a foal's from its parents, comes from the
+ * hidden values (birthMarkings.mjs).
  *
  * `phenotype` has exactly today's keys and today's marking words (Q-DESK-1123 A). A coat is
  * fixed at birth, so there is no age or season input (Q-DESK-1097 A, Q-DESK-1100 A). The
