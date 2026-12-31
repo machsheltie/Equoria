@@ -5,6 +5,10 @@
  * on a tie the one who needed fewer shows, then one by chance. The player it worked for on
  * retiring is recorded for the keepsake. A month with nobody stays empty for good.
  *
+ * A month waits until no show that one of its retired riders rode is still to be settled, so
+ * stars and wins are judged complete. A quarantined show, which the game no longer settles by
+ * itself, is not waited for. A month that fails does not hold back the others.
+ *
  * Each case decides months far ahead of the game, so no other row is in the way. Real database,
  * no mocks. The two runs at once wait behind a row a second client holds.
  *
@@ -14,6 +18,7 @@
  * @gameWideLock exclusive
  */
 
+import { randomBytes } from 'node:crypto';
 import { afterAll, describe, expect, it } from '@jest/globals';
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -21,12 +26,16 @@ import { createBarrierClient, raceBehindLock } from '../../../__tests__/helpers/
 import cronJobService from '../../../services/cronJobs.mjs';
 import { cronJobRegistry } from '../../../services/jobs/index.mjs';
 import { sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
+import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { executeClosedShows } from '../../competition/index.mjs';
 import { chooseRidersOfTheMonth, processRiderRetirement } from '../index.mjs';
 import { createRiderPayFixtures } from './helpers/riderPayFixtures.mjs';
 
 const jobName = 'riderHallOfFame';
 const suiteStartedAt = new Date(Date.now() - 1000);
-const { cleanup, makePlayer, makeRider } = createRiderPayFixtures('TestFixture-riderHallOfFame');
+const { cleanup, makePlayer, makeRider, assignHorse } = createRiderPayFixtures('TestFixture-riderHallOfFame');
+// Run before `cleanup`: a show's rows name the players and horses that goes on to delete.
+const showCleanup = createCleanupTracker();
 const barrierClient = createBarrierClient();
 cleanup.add(() => barrierClient.$disconnect(), 'barrier client');
 cleanup.add(
@@ -34,7 +43,13 @@ cleanup.add(
   'Hall rows',
 );
 cleanup.add(() => prisma.cronRunLog.deleteMany({ where: { jobName, startedAt: { gte: suiteStartedAt } } }), 'job runs');
-afterAll(() => cleanup.run(), 60000);
+afterAll(async () => {
+  try {
+    await showCleanup.run();
+  } finally {
+    await cleanup.run();
+  }
+}, 60000);
 
 /** A five-star rider that retired from `player` (or nobody) at `retiredAt`. */
 const makeRetiree = (player, retiredAt, data = {}) =>
@@ -259,6 +274,118 @@ describe('each month is decided once (Equoria-75ypl.1)', () => {
   }, 60000);
 });
 
+/** A show row holding `stagedOrdering`, as a run leaves it until every place is paid. */
+async function makeShow(data) {
+  const show = await prisma.show.create({
+    data: {
+      name: `TestFixture-riderHallOfFame-${randomBytes(4).toString('hex')}`,
+      discipline: 'Dressage',
+      entryFee: 0,
+      levelMin: 1,
+      levelMax: 999,
+      prize: 0,
+      runDate: new Date(),
+      ...data,
+    },
+  });
+  const byShow = { where: { showId: show.id } };
+  showCleanup.add(() => prisma.competitionResult.deleteMany(byShow), 'results');
+  showCleanup.add(() => prisma.showEntry.deleteMany(byShow), 'entries');
+  showCleanup.add(() => prisma.show.deleteMany({ where: { id: show.id } }), 'show');
+  return show;
+}
+
+/** The saved ranking of a ridden show or Parade, with one horse, ridden by `riderId`. */
+const ranking = riderId => [{ horseId: 1, userId: 'TestFixture', horseName: null, score: 1, placement: 1, riderId }];
+/** What a held Parade saves: each entry as it stood, with the rider assigned that night. */
+const heldParade = riderId => ({ kind: 'paradeHold', entries: [{ assignment: { riderId } }] });
+
+/** Forty days on: past the end of the month `date` is in. */
+const fortyDaysAfter = date => new Date(date.getTime() + 40 * 24 * 60 * 60 * 1000);
+
+describe('a month waits for the shows its riders rode (Equoria-75ypl.1)', () => {
+  it('and is then decided on the wins as they stand', async () => {
+    const player = await makePlayer();
+    const retiredAt = '2075-01-07T09:30:00-05:00';
+    const winner = await makeRetiree(player, retiredAt);
+    // As many wins so far, on fewer shows: taken now, this rider would have the month.
+    await makeRetiree(player, retiredAt, { totalCompetitions: 40 });
+    const horse = await assignHorse(player, winner);
+    showCleanup.add(() => prisma.horseXpEvent.deleteMany({ where: { horseId: horse.id } }), 'horse points');
+    // The show ran and `winner` came first, but paying that place failed.
+    const show = await makeShow({
+      status: 'completed',
+      executedAt: new Date(Date.now() - 60 * 60 * 1000),
+      stagedOrdering: [{ ...ranking(winner.id)[0], horseId: horse.id, userId: player.id }],
+    });
+    await prisma.showEntry.create({
+      data: { showId: show.id, horseId: horse.id, userId: player.id, feePaid: 0 },
+    });
+    const run = () => choose('2075-01-01T00:00:00-05:00', '2075-02-01T00:45:00-05:00');
+
+    expect(await run()).toEqual({ chosen: 0, empty: 0 });
+    expect(await entry('2075-01')).toBeNull();
+
+    await executeClosedShows({ body: { showIds: [show.id] } }, null);
+
+    expect(await run()).toEqual({ chosen: 1, empty: 0 });
+    expect(await entry('2075-01')).toMatchObject({
+      riderId: winner.id,
+      totalWins: 11,
+      totalCompetitions: 51,
+    });
+  }, 60000);
+
+  it.each([
+    { month: '2076-01', what: 'claimed, not completed', status: 'executing', staged: ranking },
+    { month: '2076-03', what: 'waiting to be replayed', status: 'open', staged: ranking },
+    { month: '2076-05', what: 'still being paid', status: 'completed', staged: ranking },
+    { month: '2076-07', what: 'a held Parade', status: 'closed', staged: heldParade },
+  ])(
+    'also for a rider short of five stars, while its show is $what',
+    async ({ month, status, staged }) => {
+      const player = await makePlayer();
+      const retiredAt = new Date(`${month}-07T12:00:00Z`);
+      await makeRetiree(player, retiredAt);
+      // The places still to be paid can give this rider its fifth star, and the month.
+      const rising = await makeRetiree(player, retiredAt, { starLevel: 'advanced' });
+      await makeShow({
+        status,
+        stagedOrdering: staged(rising.id),
+        ...(staged === heldParade ? { showType: 'parade' } : {}),
+      });
+
+      const run = () => choose(`${month}-01T00:00:00-05:00`, fortyDaysAfter(retiredAt));
+      expect(await run()).toEqual({ chosen: 0, empty: 0 });
+      expect(await entry(month)).toBeNull();
+    },
+    60000,
+  );
+
+  it.each([
+    { month: '2077-01', what: 'a quarantined show', status: 'quarantined', ofTheMonth: true },
+    { month: '2077-03', what: 'a cancelled show', status: 'cancelled', ofTheMonth: true },
+    {
+      month: '2077-05',
+      what: 'the unpaid show of a rider who retired in another month',
+      status: 'completed',
+      ofTheMonth: false,
+    },
+  ])(
+    'but not for $what',
+    async ({ month, status, ofTheMonth }) => {
+      const player = await makePlayer();
+      const retiredAt = new Date(`${month}-07T12:00:00Z`);
+      const rider = await makeRetiree(player, retiredAt);
+      const inShow = ofTheMonth ? rider : await makeRetiree(player, '2070-01-07T12:00:00Z');
+      await makeShow({ status, stagedOrdering: ranking(inShow.id) });
+      await choose(`${month}-01T00:00:00-05:00`, fortyDaysAfter(retiredAt));
+      expect(await riderOf(month)).toBe(rider.id);
+    },
+    60000,
+  );
+});
+
 describe('the nightly job (Equoria-75ypl.1)', () => {
   const job = cronJobRegistry.find(({ jobName: name }) => name === jobName);
 
@@ -274,6 +401,37 @@ describe('the nightly job (Equoria-75ypl.1)', () => {
     expect(await riderOf('2027-01')).toBe(january.id);
     expect(await prisma.riderHallOfFameEntry.count({ where: { riderId: before.id } })).toBe(0);
     expect(await prisma.riderHallOfFameEntry.count({ where: { monthKey: { lt: '2027-01' } } })).toBe(0);
+  }, 60000);
+
+  it('decides the other months when one fails, records the failure and tries again', async () => {
+    const player = await makePlayer();
+    await prisma.riderHallOfFameEntry.deleteMany({ where: { monthKey: { lte: '2027-03' } } });
+    // January's rider is already in the Hall, so January's row cannot be written.
+    const january = await makeRetiree(player, '2027-01-11T09:30:00-05:00', { totalWins: 99 });
+    const inTheWay = await prisma.riderHallOfFameEntry.create({
+      data: { monthKey: '2026-12', riderId: january.id },
+    });
+    const february = await makeRetiree(player, '2027-02-08T09:30:00-05:00', { totalWins: 99 });
+    const now = new Date('2027-04-01T00:45:00-04:00');
+    const { applyLock, lockKey } = job;
+
+    await expect(
+      cronJobService.runWithHeartbeat(jobName, () => job.run({ now }), { applyLock, lockKey }),
+    ).rejects.toThrow('2027-01');
+
+    expect(await entry('2027-01')).toBeNull();
+    expect(await riderOf('2027-02')).toBe(february.id);
+    expect(await riderOf('2027-03')).toBeNull();
+    const lastRun = await prisma.cronRunLog.findFirst({
+      where: { jobName },
+      orderBy: { id: 'desc' },
+    });
+    expect(lastRun.status).toBe('error');
+    expect(lastRun.errorMessage).toContain('2027-01');
+
+    await prisma.riderHallOfFameEntry.delete({ where: { id: inTheWay.id } });
+    expect(await job.run({ now })).toEqual({ chosen: 1, empty: 0 });
+    expect(await riderOf('2027-01')).toBe(january.id);
   }, 60000);
 
   it('runs as the scheduler runs it, and the run is recorded as finished', async () => {
