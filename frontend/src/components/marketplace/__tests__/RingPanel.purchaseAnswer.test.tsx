@@ -78,7 +78,21 @@ function Catalog() {
   );
 }
 
-const settle = () => act(() => delay(40));
+/** A purchase waits for the test; every read, also the ring's own of one horse, must end. */
+const isReading = (client: QueryClient) =>
+  client.isFetching() > 0 ||
+  client.isMutating({ predicate: ({ state }) => typeof state.variables === 'number' }) > 0;
+
+/**
+ * Until `isDone`, and nothing is read any more. What an answer changes is drawn, and can start
+ * another read, a tick or two later: so it must be quiet for two ticks on end.
+ */
+async function settle(isDone = () => true) {
+  for (let quiet = 0; quiet < 2; ) {
+    await act(() => delay(1));
+    quiet = isDone() && !clients.some(isReading) ? quiet + 1 : 0;
+  }
+}
 const refuse = (status: number, code: string, data?: object) => () =>
   HttpResponse.json({ success: false, message: 'server words', code, data }, { status });
 const lost = () => HttpResponse.error();
@@ -150,12 +164,14 @@ async function openCatalog(isStrict = false) {
           return state.answer();
         })
       );
+      const before = state.sent;
       fireEvent.click(buyButton()!);
-      await settle();
+      // Kept, because a sign-out takes it out of the cache while it still runs.
+      const purchase = client.getMutationCache().getAll().at(-1)!;
+      await settle(() => state.sent > before);
       return async () => {
         release();
-        await settle();
-        await settle();
+        await settle(() => purchase.state.status !== 'pending');
       };
     },
   };
