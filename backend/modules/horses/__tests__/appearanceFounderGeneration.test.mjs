@@ -444,7 +444,9 @@ describe('genome-native founders', () => {
     expect(result).toEqual({ status: 'refused', reason: 'noViableFounder', attempts: 100 });
   });
 
-  it('preserve exactly one KIT_W4 from the real Camarillo White Horse seed file under both names', () => {
+  // Owner ruling Q-DESK-1310 C (2026-12-30, Equoria-dklvd.3; authorizes this change). Old contract: the real file always gives one
+  // W4. New contract: one or none, as the genes drawn say, and never two.
+  it('preserve one KIT_W4 or none, as drawn, from the real Camarillo White Horse seed file under both names', () => {
     const parsed = parseBreedSourceFile(
       readFileSync(join(breedsDir, 'Camarillo White Horse.txt'), 'utf8'),
       'Camarillo White Horse.txt',
@@ -452,19 +454,19 @@ describe('genome-native founders', () => {
     expect(parsed.name).toBe('Camarillo White Horse');
 
     for (const breedName of [parsed.name, 'Camarillo White']) {
-      for (const [seed, sex] of [
-        [1, 'Mare'],
-        [2, 'Stallion'],
-        [17, 'Mare'],
-      ]) {
-        const result = founder(breedName, parsed.profile, seed, sex);
-        expect(result.status).toBe('generated');
-        expect(dosage(result.genome, 'KIT_W4')).toBe(1);
+      const drawnPairs = new Set();
+      for (let seed = 0; seed < 1500; seed++) {
+        const result = founder(breedName, parsed.profile, seed, seed % 2 === 0 ? 'Stallion' : 'Mare');
+        expect([result.status, result.attempts]).toEqual(['generated', 1]);
+        const drawn = generateGenotype(parsed.profile, seededRng(seed)).W_DominantWhite;
+        drawnPairs.add(drawn);
+        expect([seed, dosage(result.genome, 'KIT_W4')]).toEqual([seed, drawn === 'W4/w' ? 1 : 0]);
         expect(result.provenanceAdjustments).toEqual([]);
         const built = buildGenomeNativeRecord(result.genome);
         expect(built.status).toBe('built');
-        expect(built.colorGenotype.W_DominantWhite).toBe('W4/w');
+        expect(built.colorGenotype.W_DominantWhite).toBe(drawn);
       }
+      expect([...drawnPairs].sort()).toEqual(['W4/w', 'w/w']);
     }
   });
 

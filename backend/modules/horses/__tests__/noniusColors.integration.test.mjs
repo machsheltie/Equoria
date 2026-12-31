@@ -6,6 +6,10 @@
  * Pangare and Flaxen are ordinary shading and stay (Q-DESK-650). e/e stays an allowed pair, so red carriers (E/e 0.25) can still foal a Chestnut. Existing horses keep their
  * genomes: the migration reads and writes only the breeds table.
  * Real database (equoria_test or its private lane), real SQL, no mocks.
+ *
+ * Owner rulings 2026-12-30 (chat-1230-no-foal-only-colors, Q-DESK-1309 B; Equoria-dklvd.3; they authorize changing this test).
+ * Old contract: this migration ends at the seed. New contract: a later migration sells the rare Chestnut (e/e 0.005), so this
+ * one ends at the values of its own time (e/e 0, E/e 0.25), typed here, and the row holds the new ones.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import request from 'supertest';
@@ -41,9 +45,13 @@ const { profile, defaultTrait } = parseBreedSourceFile(
   'Nonius.txt',
 );
 
+// The entries this migration ends at.
+const profileOfItsTime = JSON.parse(JSON.stringify(profile));
+profileOfItsTime.alleleWeights.E_Extension = { 'e/e': 0, 'E/e': 0.25, 'E/E': 0.75 };
+
 // The entries as they were before the migration (old contract).
 const priorProfile = () => {
-  const previous = JSON.parse(JSON.stringify(profile));
+  const previous = JSON.parse(JSON.stringify(profileOfItsTime));
   previous.alleleWeights.E_Extension = { 'e/e': 0.02, 'E/e': 0.25, 'E/E': 0.73 };
   previous.booleanModifiersPrevalence = { sooty: 0.18, flaxen: 0.04, pangare: 0.05, rabicano: 0.04 };
   return previous;
@@ -80,10 +88,10 @@ describe('Nonius colours in the real database (Equoria-widr9)', () => {
     expect(row.defaultTrait).toBe(defaultTrait);
   });
 
-  it('stores no founder Chestnut, keeps the red carrier and the e/e pair, drops Rabicano and keeps the ordinary shading', () => {
+  it('stores the rare founder Chestnut, keeps the red carrier and the e/e pair, drops Rabicano and keeps the ordinary shading', () => {
     const { alleleWeights, allowedAlleles, booleanModifiersPrevalence, appearanceTendencyMeans } =
       row.breedGeneticProfile;
-    expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0, 'E/e': 0.25, 'E/E': 0.75 });
+    expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.005, 'E/e': 0.245, 'E/E': 0.75 });
     expect(allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
     expect(booleanModifiersPrevalence).toEqual({ sooty: 0.18, flaxen: 0.04, pangare: 0.05, rabicano: 0 });
     expect(appearanceTendencyMeans.pangare).toEqual({ value: 336, status: 'derived' });
@@ -93,7 +101,7 @@ describe('Nonius colours in the real database (Equoria-widr9)', () => {
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.6);
   });
 
-  it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+  it('replays the migration twice on the old contract, reaches the values of its time and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
@@ -102,7 +110,7 @@ describe('Nonius colours in the real database (Equoria-widr9)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: profileOfItsTime },
           { name: 'Nonius Cross', breedGeneticProfile: crossRow },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);

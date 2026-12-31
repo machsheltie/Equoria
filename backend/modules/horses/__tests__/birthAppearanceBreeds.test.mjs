@@ -28,7 +28,15 @@ import { coreLoci, generateGenotype, genericDefaults } from '../services/genotyp
 import { inheritMarkings } from '../services/markingGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { foalInput, foalsOf, founderInput, founderPair, profiles, rowOf } from './birthAppearanceTestUtils.mjs';
+import {
+  foalInput,
+  foalsOf,
+  founderInput,
+  founderPair,
+  olderHorse,
+  profiles,
+  rowOf,
+} from './birthAppearanceTestUtils.mjs';
 
 const breeds = [
   'Abaga',
@@ -313,8 +321,13 @@ describe('founder colors keep today’s odds', () => {
 it('a Camarillo with W4 can be registered, one without cannot', () => {
   const breedName = 'Camarillo White Horse';
   const statuses = new Set();
-  // Every founder has it; a foal of two carriers may not.
-  const pair = founderPair(breedName, 0x4000);
+  // Both parents are given one W4, because a founder can be without it (owner ruling Q-DESK-1310 C, 2026-12-30, Equoria-dklvd.3;
+  // authorizes this change; old contract: every founder has it). A foal of two carriers may not have it.
+  const founders = founderPair(breedName, 0x4000);
+  const pair = {
+    sire: olderHorse(founders.sire, { W_DominantWhite: 'W4/w' }),
+    dam: olderHorse(founders.dam, { W_DominantWhite: 'W4/w' }),
+  };
   const foals = foalsOf(breedName, pair, 60, 0x4001);
   foals.forEach(({ source }) => expect(source).toBe('new'));
   for (const { colorGenotype } of [pair.sire, pair.dam, ...foals]) {

@@ -12,6 +12,10 @@
  *     Q-DESK-672) is 12 percent of the bay family and is counted inside bay.
  * The expected hidden-base shares are hard-coded fitted constants naming Q-DESK-660 (pending the owner's
  * answer), never read from the alleleWeights under test. Every tolerance is at most 0.3 points.
+ *
+ * Owner rulings 2026-12-30 (chat-1230-no-foal-only-colors, Q-DESK-1310 C; Equoria-dklvd.3; they authorize changing this test).
+ * Old contract: every new horse was W4/w, so every one was white. New contract: .5 percent are w/w and show the color under the
+ * white. Still never W4/W4. A stream of w/w horses counts those colors.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -21,17 +25,28 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { noteWrongPlainName } from './plainCoatNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Camarillo White Horse.txt');
 const phenotypeRolls = 100000;
 const baseRolls = 400000;
+const coloredRolls = 500000;
 const tolerance = 0.3;
 
 // Q-DESK-660 default A (Bay 50 / Chestnut 25 / Black 15 / Gray 10) with gray 0 for W4 (bead: no gray within
 // W4), renormalised over 90: percentages of all horses. Seal brown is 12 percent of the bay family.
 const hiddenBase = { Bay: 50 / 0.9, Chestnut: 25 / 0.9, Black: 15 / 0.9 };
 const sealBrownPercent = (50 / 0.9) * 0.12;
+
+// Percent of the colored horses, with the limit (4.2 sampling deviations at coloredRolls).
+const coloredShares = [
+  ['Bay', /^(Standard|Golden|Blood|Copper|Mahogany|Honey) Bay$/, 48.481, 0.297],
+  ['Chestnut', / Chestnut$/, 27.78, 0.266],
+  ['Black', /^(Nonfading|Fading) Black$/, 16.668, 0.222],
+  ['Seal Brown', / Seal Brown$/, 6.666, 0.149],
+  ['Wild Bay', /^Wild Bay$/, 0.404, 0.038],
+];
 
 const sealBrownGenotypes = ['At/At', 'At/a'];
 const baseOf = genotype =>
@@ -41,7 +56,9 @@ describe('Camarillo White Horse coat colors (Equoria-chrj3)', () => {
   let profile;
   const names = new Map();
   const flags = new Set();
-  let notWhite = 0;
+  const coloredNames = new Map();
+  const wrongNames = new Set();
+  let wrongWhite = 0;
   let whiteGenotypes = 0;
   let w4w4 = 0;
   let offList = 0;
@@ -57,8 +74,9 @@ describe('Camarillo White Horse coat colors (Equoria-chrj3)', () => {
       const genotype = generateGenotype(profile, rng);
       const phenotype = calculateBreedPhenotype(genotype, profile, shadeRng);
       names.set(phenotype.colorName, (names.get(phenotype.colorName) ?? 0) + 1);
-      if (!phenotype.isWhite) {
-        notWhite++;
+      noteWrongPlainName(wrongNames, genotype, phenotype.colorName);
+      if (phenotype.isWhite !== (genotype.W_DominantWhite === 'W4/w')) {
+        wrongWhite++;
       }
       if (genotype.W_DominantWhite === 'W4/w') {
         whiteGenotypes++;
@@ -100,19 +118,40 @@ describe('Camarillo White Horse coat colors (Equoria-chrj3)', () => {
         sealBrown++;
       }
     }
-  }, 120000);
+    const coloredRng = seededRng(20261216113);
+    for (let i = 0; i < coloredRolls; i++) {
+      const genotype = { ...generateGenotype(profile, coloredRng), W_DominantWhite: 'w/w' };
+      const { colorName } = calculateBreedPhenotype(genotype, profile, coloredRng);
+      noteWrongPlainName(wrongNames, genotype, colorName);
+      coloredNames.set(colorName, (coloredNames.get(colorName) ?? 0) + 1);
+    }
+  }, 180000);
 
   const percent = count => (count / baseRolls) * 100;
 
-  it('names 100 percent of horses Dominant White, with no other pattern', () => {
-    expect([...names.keys()]).toEqual(['Dominant White']);
-    expect(names.get('Dominant White')).toBe(phenotypeRolls);
-    expect(notWhite).toBe(0);
+  it('names 99.5 percent of horses Dominant White and the others by their own color, with no other pattern', () => {
+    // 0.09 is 4 sampling deviations at this count.
+    expect(Math.abs((names.get('Dominant White') / phenotypeRolls) * 100 - 99.5)).toBeLessThan(0.09);
+    expect(names.size).toBeGreaterThan(5);
+    expect([...wrongNames]).toEqual([]);
+    expect(wrongWhite).toBe(0);
     expect([...flags]).toEqual([]);
   });
 
-  it('gives every horse exactly one W4 copy and never rolls W4/W4 (likely lethal per UC Davis VGL)', () => {
-    expect(whiteGenotypes).toBe(phenotypeRolls);
+  it('shows every hidden color on the horses without the white, at the share it has under it', () => {
+    const counted = coloredShares.map(([color, isColor, percentOfColored, limit]) => {
+      const horses = [...coloredNames].filter(([name]) => isColor.test(name)).reduce((sum, [, n]) => sum + n, 0);
+      const share = (horses / coloredRolls) * 100;
+      expect([color, share, Math.abs(share - percentOfColored) < limit]).toEqual([color, share, true]);
+      return horses;
+    });
+    // Every horse is in one of the five, and all 21 shades come.
+    expect(counted.reduce((sum, horses) => sum + horses, 0)).toBe(coloredRolls);
+    expect(coloredNames.size).toBe(21);
+  });
+
+  it('gives every horse one W4 copy or none and never rolls W4/W4 (likely lethal per UC Davis VGL)', () => {
+    expect(whiteGenotypes).toBe(names.get('Dominant White'));
     expect(w4w4).toBe(0);
     expect(offList).toBe(0);
   });
@@ -128,14 +167,15 @@ describe('Camarillo White Horse coat colors (Equoria-chrj3)', () => {
     expect(Math.abs(percent(sealBrown) - sealBrownPercent)).toBeLessThan(tolerance);
   });
 
-  it('keeps the seed file to one W4 copy and one non-modifying genotype at every other locus', () => {
-    const open = ['E_Extension', 'A_Agouti'];
+  it('keeps the seed file to one W4 copy or none and one non-modifying genotype at every other locus', () => {
+    const open = ['E_Extension', 'A_Agouti', 'W_DominantWhite'];
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
       if (!open.includes(locus)) {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['W4/w']);
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['W4/w', 'w/w']);
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'W4/w': 0.995, 'w/w': 0.005 });
     expect(profile.disallowedCombinations).toEqual({ W_DominantWhite: ['W4/W4'] });
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g']);
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
