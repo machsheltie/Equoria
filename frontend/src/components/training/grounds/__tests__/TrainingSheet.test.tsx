@@ -119,6 +119,34 @@ describe('the training sheet', () => {
     expect(screen.getByText('3 shows · Level 2 and up (50+)')).toBeInTheDocument();
   });
 
+  it.each([5, 6])(
+    'says what a gain of %i makes, from the server, and names no trait',
+    async (gain) => {
+      const standingAfter = 40 + gain;
+      serveSheet(() =>
+        sheet({
+          gain,
+          shows: [show({ standing: 40, standingAfter, standingAfterHighest: standingAfter })],
+        })
+      );
+      renderWithClient(<TrainingSheet horseId={1} />);
+      await saddleseat();
+      expect(screen.getByText(`40 → ${standingAfter}`)).toBeInTheDocument();
+      expect(screen.queryByText(/trait/i)).not.toBeInTheDocument();
+    }
+  );
+
+  it('says who a horse is without a breed, and never a level of the horse', async () => {
+    serveSheet(() => {
+      const plain = sheet({ horse: { ...sheet().horse, breed: null } });
+      return { ...plain, horse: { ...plain.horse, level: 7 } };
+    });
+    renderWithClient(<TrainingSheet horseId={1} />);
+    await saddleseat();
+    expect(screen.getByText('15 years')).toBeInTheDocument();
+    expect(screen.queryByText(/Level 7/)).not.toBeInTheDocument();
+  });
+
   it('keeps every button, disabled with its fee, when the money is short', async () => {
     serveSheet(() => sheet(), { money: 399 });
     renderWithClient(<TrainingSheet horseId={1} />);
