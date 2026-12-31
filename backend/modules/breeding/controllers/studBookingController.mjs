@@ -27,8 +27,8 @@
  *   - The fee moves through transferUserMoneyOrThrow (Equoria-e7tgc.3): a
  *     guarded debit (money >= fee), the credit and both ledger rows on this
  *     transaction.
- *   - The sire pin re-proves the listing at commit (owner, Public Stud, fee),
- *     so an unlist, reprice or sale that lands mid-request rolls everything
+ *   - The sire pin re-proves the listing at commit (owner, Public Stud, fee,
+ *     color), so an unlist, reprice, new shade or sale that lands mid-request rolls everything
  *     back and the fee only ever reaches the stallion's owner at commit.
  *   - The dam claim (inFoalSinceDate IS NULL, owner pinned) is the idempotency
  *     point: a double submit's loser matches 0 rows and its money rolls back.
@@ -69,12 +69,18 @@ import {
   feeOf,
   feePredicate,
   feeChanged,
+  colorOf,
+  colorPredicate,
+  looksAsShown,
+  colorChanged,
+  assertNeverRepaintedTx,
   resolveLostClaim,
 } from '../services/studBookingShared.mjs';
 
 /**
  * POST /api/v1/studs/:sireId/bookings
- * Body: { damId: int >= 1, expectedStudFee: int >= 0 }
+ * Body: { damId: int >= 1, expectedStudFee: int >= 0, color?: string | null }
+ * `color` is the one the page showed (Q-DESK-1281): another by now is refused, free.
  * Book the caller's mare to another player's PUBLIC stud.
  */
 export async function bookPublicStud(req, res) {
@@ -82,7 +88,9 @@ export async function bookPublicStud(req, res) {
   const sireId = Number(req.params.sireId);
   const damId = Number(req.body.damId);
   const expectedStudFee = Number(req.body.expectedStudFee);
+  const shownColor = req.body.color;
   let stallionOwnerId = null;
+  let color = null;
 
   try {
     const result = await withRetryableTxMapping(
@@ -93,7 +101,10 @@ export async function bookPublicStud(req, res) {
           if (!dam || dam.userId !== requesterId) {
             throw new BookingRefusal(404, mareNotFound);
           }
-          const sire = await tx.horse.findUnique({ where: { id: sireId } });
+          const sire = await tx.horse.findUnique({
+            where: { id: sireId },
+            include: { birthShade: { select: { horseId: true } } },
+          });
           if (!sire || sire.studStatus !== publicStud || !sire.userId) {
             throw new BookingRefusal(404, stallionUnavailable);
           }
@@ -108,6 +119,10 @@ export async function bookPublicStud(req, res) {
           if (fee !== expectedStudFee) {
             throw feeChanged(fee);
           }
+          if (!looksAsShown(shownColor, sire)) {
+            throw colorChanged();
+          }
+          color = colorOf(sire);
           stallionOwnerId = sire.userId;
 
           const verdict = await validateBreedingPair({ sire, dam, client: tx });
@@ -177,6 +192,7 @@ export async function bookPublicStud(req, res) {
                 userId: stallionOwnerId,
                 studStatus: publicStud,
                 ...feePredicate(fee),
+                ...colorPredicate(color),
               },
               data: { studFee: fee },
             });
@@ -199,6 +215,9 @@ export async function bookPublicStud(req, res) {
           } else {
             await claimDam();
             await pinSire();
+          }
+          if (shownColor === undefined) {
+            await assertNeverRepaintedTx(tx, sireId);
           }
 
           // Equoria-wa1ze: staff may have changed an age, or midnight passed, since the check above.
@@ -329,6 +348,7 @@ export async function bookPublicStud(req, res) {
           stallionOwnerId,
           expectedStudFee,
           studStatus: publicStud,
+          color,
         });
         return res.status(status).json(body);
       } catch (readError) {

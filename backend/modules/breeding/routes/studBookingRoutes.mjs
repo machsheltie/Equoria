@@ -53,6 +53,11 @@ const sireAndMare = [
     .isInt({ min: 0 })
     .withMessage('expectedStudFee must be a non-negative integer')
     .toInt(),
+  // Equoria-wela9: null is a stallion shown without a color; no field at all is a page opened
+  // before this change.
+  body('color')
+    .custom(color => color === undefined || color === null || typeof color === 'string')
+    .withMessage('color must be the color shown on the page'),
 ];
 
 const requestIdParam = [

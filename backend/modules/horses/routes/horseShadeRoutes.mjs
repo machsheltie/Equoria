@@ -31,6 +31,7 @@ import {
 } from '../../economy/index.mjs';
 import { getShadeOffer } from '../services/shadeOffer.mjs';
 import { buyShade, ShadePurchaseRefusedError } from '../services/shadePurchase.mjs';
+import { StudRequestOwnersChangedError } from '../services/studRequestCleanup.mjs';
 import { rejectPollutedRequest, validateHorseId } from './_validators.mjs';
 
 const router = express.Router();
@@ -61,7 +62,11 @@ function sendPurchaseError(res, error) {
   if (error instanceof PriceChangedError) {
     return sendPriceChanged(res, error);
   }
-  if (error instanceof ShadePurchaseRefusedError || error instanceof PremiumTokenRefusedError) {
+  if (
+    error instanceof ShadePurchaseRefusedError ||
+    error instanceof PremiumTokenRefusedError ||
+    error instanceof StudRequestOwnersChangedError
+  ) {
     return res
       .status(error.statusCode)
       .json({ success: false, message: error.message, data: { code: error.code } });
