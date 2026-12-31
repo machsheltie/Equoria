@@ -767,6 +767,23 @@
   }
 }
 
+/* The smallest phone: the price stands under the name, whose words stay whole. */
+@container (max-width: 18rem) {
+  .catalog-book__list {
+    grid-template-columns: 3.125rem minmax(0, 1fr) 2.75rem;
+  }
+
+  .catalog-row__horse {
+    grid-column: 1 / 3;
+    row-gap: 0.125rem;
+  }
+
+  .catalog-row__terms {
+    grid-column: 2;
+    text-align: start;
+  }
+}
+
 /* Very large text on a small screen: one thing under another. */
 @container (max-width: 15rem) {
   .catalog-book__list {
@@ -787,7 +804,7 @@
   }
 
   .catalog-row__terms {
-    text-align: start;
+    grid-column: 1;
   }
 }
 

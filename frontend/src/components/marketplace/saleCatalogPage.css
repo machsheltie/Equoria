@@ -49,7 +49,8 @@ html:has(.sale-page) {
 
 /* The menu at the foot of the screen lies over the page. The book ends above it, with Prev and
    Next in sight, and the picture in the ring gives way on a low screen, so that Buy does too.
-   Both measured on the page as it opens; the chips take one line more. */
+   Both measured on the page as it opens. The chips take one line more from the book only: they
+   stand over it, and the ring begins beside them. */
 @media (min-width: 60em) {
   .sale-page {
     --sale-chips-line: 0rem;
@@ -60,12 +61,17 @@ html:has(.sale-page) {
     --sale-chips-line: 3rem;
   }
 
+  /* The width of the book's column below. */
+  .sale-page .catalog-chips {
+    max-width: calc(98% * 1.78 / 2.78);
+  }
+
+  .sale-page__columns > aside {
+    margin-top: calc(-1 * var(--sale-chips-line));
+  }
+
   .sale-page aside .ring-panel__picture {
-    width: min(
-      100%,
-      21rem,
-      max(9rem, (100dvh - 32.25rem - var(--bottom-nav-height) - var(--sale-chips-line)) * 1.18)
-    );
+    width: min(100%, 21rem, max(9rem, (100dvh - 32.25rem - var(--bottom-nav-height)) * 1.18));
   }
 
   .sale-page__columns {
@@ -73,6 +79,22 @@ html:has(.sale-page) {
     grid-template-columns: minmax(0, 1.78fr) minmax(300px, 1fr);
     gap: 2%;
     align-items: start;
+  }
+}
+
+/* On a phone the words about a horse whose window was shut stay in sight under the top bar,
+   however far down the book the player is. Not where very large text would fill the screen. */
+@media (max-width: 59.99em) and (min-height: 35em) {
+  .sale-page > .sale-page__words {
+    position: sticky;
+    top: var(--roster-pin-top);
+    z-index: 1;
+    padding-block: 0.5rem;
+    background: var(--sale-night);
+  }
+
+  .sale-page > .sale-page__words > :first-child {
+    margin-top: 0;
   }
 }
 
