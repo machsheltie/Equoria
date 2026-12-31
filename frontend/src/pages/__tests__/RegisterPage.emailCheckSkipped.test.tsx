@@ -7,7 +7,7 @@
  * (MSW), with the shape of the server's register and profile answers.
  */
 
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -95,9 +95,12 @@ describe('where sign-up takes a new player (Equoria-8czo4)', () => {
     );
   }
 
+  // Every address that reaches the screen. A layout effect runs in the same step as the page
+  // is drawn, so the log is complete once the page can be found. A passive effect may still be
+  // waiting then (Equoria-hk1me).
   function AddressLog() {
     const { pathname } = useLocation();
-    useEffect(() => {
+    useLayoutEffect(() => {
       visited.push(pathname);
     }, [pathname]);
     return null;
