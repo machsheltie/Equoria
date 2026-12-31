@@ -544,6 +544,29 @@ describe('a press whose answer was lost', () => {
     expect(box).toHaveValue('');
   });
 
+  it.each([
+    ['03', '3'],
+    ['3', '03'],
+  ])('empties them when "%s" was sent and is retyped as "%s"', async (first, retyped) => {
+    const books = serve(run());
+    onChange(() => {
+      books.player.membership = run({ endsAt: april, lastChangeId: 42 });
+      server.use(http.get(playerUrl, lost, { once: true }));
+      return lost();
+    });
+    const user = await find();
+    const box = await monthsToAdd();
+    await user.type(box, first);
+    await user.click(button('Add 3 months'));
+    expect(await screen.findByText(/^Could not refresh the player's Premium/)).toBeInTheDocument();
+    await user.clear(box);
+    await user.type(box, retyped);
+    await user.click(button('Try again'));
+    expect(await screen.findByText(nowApril)).toBeInTheDocument();
+    expect(box).toHaveValue('');
+    expect(button('Add months')).toBeDisabled();
+  });
+
   it('empties them when the press was refused because someone else changed it', async () => {
     const books = serve(run());
     onChange(() => {
