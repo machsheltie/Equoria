@@ -11,11 +11,22 @@
  * charged for (Equoria-dcpyc.12): one begun before either changed trains nothing, and nothing
  * is said above the buttons, where it would push another discipline under the pointer.
  *
+ * What the sheet says went wrong stands at its foot, over the list, so it moves no button;
+ * the room kept under the last row for it only grows, so a list scrolled to its end does
+ * not slide when the line goes.
+ *
  * Keyboard focus goes to the horse's name on a press, so the buttons going away cannot drop
  * it, and a key still held reaches no button when they come back.
  */
 
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+} from 'react';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import Currency from '@/components/ui/Currency';
@@ -26,7 +37,7 @@ import { refreshWhoCanTrain } from '@/hooks/api/useTraining';
 import { useProfile } from '@/hooks/useAuth';
 import { useFreshPress } from '@/hooks/useFreshPress';
 import type { ApiError } from '@/lib/api-client';
-import type { TrainingSheetData, TrainingShow } from '@/lib/api/trainingGrounds';
+import type { TrainingGroup, TrainingSheetData, TrainingShow } from '@/lib/api/trainingGrounds';
 import { actionMessageFor, trainRefused, trainRefusalCodes } from '@/lib/http/actionMessage';
 import { isRefusal } from '@/lib/http/conflict';
 import { userMessageFor } from '@/lib/http/userMessage';
@@ -55,6 +66,10 @@ interface TrainingSheetProps {
    */
   focusName?: boolean;
   onNameFocused?: () => void;
+  /** The group the horse was in when read, for a page opened on it by a link. */
+  onGroupRead?: (_group: TrainingGroup) => void;
+  /** The first-visit tour rings the first Train button. */
+  tourButton?: boolean;
 }
 
 const standingIn = (sheet: TrainingSheetData, discipline: string) =>
@@ -83,6 +98,8 @@ function SheetOfHorse({
   onBack,
   focusName,
   onNameFocused,
+  onGroupRead,
+  tourButton,
 }: TrainingSheetProps) {
   const queryClient = useQueryClient();
   const query = useTrainingSheet(horseId);
@@ -98,6 +115,18 @@ function SheetOfHorse({
   /** Where keyboard focus was when the player picked. */
   const pickedFrom = useRef<Element | null>(null);
   const data = query.data;
+  const readGroup = query.isFetchedAfterMount && !query.isError ? data?.group : undefined;
+  useEffect(() => {
+    if (readGroup) onGroupRead?.(readGroup);
+  }, [readGroup, onGroupRead]);
+
+  const footRef = useRef<HTMLDivElement>(null);
+  const [footRoom, setFootRoom] = useState(0);
+  useLayoutEffect(() => {
+    const height = footRef.current?.offsetHeight ?? 0;
+    if (height > footRoom) setFootRoom(height);
+  });
+
   const hasName = data !== undefined;
   useEffect(() => {
     if (!focusName) {
@@ -184,6 +213,7 @@ function SheetOfHorse({
 
   const entered = new Set(shows.map((show) => show.discipline));
   const others = data.disciplines.filter((discipline) => !entered.has(discipline.name));
+  if (press && tourButton) press.tourDiscipline = shows[0]?.discipline ?? others[0]?.name;
   const half = Math.ceil(others.length / 2);
   const careWords = [
     care.fedToday ? 'Fed' : 'Not fed',
@@ -262,7 +292,11 @@ function SheetOfHorse({
       </div>
 
       {!isBeforeSession && (
-        <div className="tg-sheet__lessons" {...lessonPress.watch}>
+        <div
+          className="tg-sheet__lessons"
+          style={{ '--tg-foot-room': `${footRoom}px` } as CSSProperties}
+          {...lessonPress.watch}
+        >
           <section className="tg-sheet__shows" aria-labelledby="tg-shows-heading">
             <h3 id="tg-shows-heading" className="tg-sheet__heading">
               Upcoming shows
@@ -298,7 +332,11 @@ function SheetOfHorse({
       )}
 
       {(refusal || query.isError || feeUnread) && (
-        <div className="tg-sheet__foot">
+        // With no list to lie over, it follows what is said above it.
+        <div
+          ref={footRef}
+          className={isBeforeSession ? 'tg-sheet__foot tg-sheet__foot--alone' : 'tg-sheet__foot'}
+        >
           {refusal && (
             <p className="tg-sheet__refusal" role="alert">
               {refusal}

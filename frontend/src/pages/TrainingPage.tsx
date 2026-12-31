@@ -1,72 +1,209 @@
 /**
- * TrainingPage — World > Training Grounds Location
+ * The Training Grounds (Equoria-dcpyc.12; Stacey's Q-DESK-1215 A): find the horse on one
+ * side, train it on the other. A computer shows both; a phone shows one at a time.
  *
- * Design-system migration (Equoria-o5hub.21, training/breeding/competition
- * family): operational workflow page → PageHeader (no location artwork),
- * PageContainer wide replaces the local max-w wrappers, Surface for the
- * info panel, SectionLoading for the auth-resolution state.
+ * The chosen horse and the group are kept in the address (?horseId=&group=), so Back and a
+ * reload keep the place. The horse is chosen once and never worked out from the list again:
+ * one press pays, and a list read again must not put another horse's buttons under it.
  */
 
-import { Swords } from 'lucide-react';
-import TrainingDashboard from '@/components/training/TrainingDashboard';
-import { PageContainer } from '@/components/layout/PageContainer';
-import { PageHeader } from '@/components/layout/PageHeader';
-import { Surface } from '@/components/ui/Surface';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
+import { HorseFinder } from '@/components/training/grounds/HorseFinder';
+import { TrainingSheet, type TrainedLine } from '@/components/training/grounds/TrainingSheet';
 import { SectionLoading } from '@/components/ui/state';
 import { useAuth } from '@/contexts/AuthContext';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import type { TrainingGroup, TrainingListData, TrainingListHorse } from '@/lib/api/trainingGrounds';
+import './trainingPage.css';
+
+/** trainingPage.css changes to one side at the same width. */
+const phoneMedia = '(max-width: 730px)';
+const groups: TrainingGroup[] = ['ready', 'trained', 'noTrainer', 'ineligible'];
+
+/** What the address names. `?horse=` is what older links send (Equoria-vlpz4). */
+function namedIn(search: string) {
+  const params = new URLSearchParams(search);
+  const id = Number(params.get('horseId') ?? params.get('horse'));
+  return {
+    horseId: Number.isInteger(id) && id > 0 ? id : null,
+    group: groups.find((group) => group === params.get('group')) ?? null,
+  };
+}
+
+function TrainingGrounds() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const isPhone = useMediaQuery(phoneMedia);
+  const { horseId, group: namedGroup } = namedIn(location.search);
+  const group = namedGroup ?? 'ready';
+  const [note, setNote] = useState<string>();
+  /** The horse just picked, whose name takes keyboard focus. */
+  const [focusFor, setFocusFor] = useState<number | null>(null);
+  /** What the page was opened on, until its choice is made or the player makes one. */
+  const arrival = useRef({ bare: horseId === null, settled: false });
+
+  // A session's answer, and a read's, arrive in functions made before the page changed.
+  const now = useRef({ location, navigate, isPhone, horseId, namedGroup });
+  useLayoutEffect(() => {
+    now.current = { location, navigate, isPhone, horseId, namedGroup };
+  });
+  // Off the page, no horse is open: a late answer must send the player nowhere.
+  useLayoutEffect(
+    () => () => {
+      now.current.horseId = null;
+    },
+    []
+  );
+
+  const write = useCallback(
+    (next: { horseId: number | null; group: TrainingGroup | null }, push = false) => {
+      const { location: at, navigate: go } = now.current;
+      const params = new URLSearchParams(at.search);
+      ['horse', 'horseId', 'group'].forEach((key) => params.delete(key));
+      if (next.horseId !== null) params.set('horseId', String(next.horseId));
+      if (next.group) params.set('group', next.group);
+      go(
+        { search: params.toString() },
+        push ? { state: { fromList: true } } : { replace: true, state: at.state }
+      );
+    },
+    []
+  );
+
+  /** A phone's way back: the step a pick added is taken back, a link's is rewritten. */
+  const showList = useCallback(() => {
+    const { location: at, navigate: go, namedGroup: kept } = now.current;
+    if ((at.state as { fromList?: boolean } | null)?.fromList) go(-1);
+    else write({ horseId: null, group: kept });
+  }, [write]);
+
+  const pick = (horse: TrainingListHorse) => {
+    arrival.current.settled = true;
+    setNote('');
+    setFocusFor(horse.id);
+    if (horse.id !== horseId) write({ horseId: horse.id, group }, isPhone && horseId === null);
+  };
+  const changeGroup = (next: TrainingGroup) => {
+    arrival.current.settled = true;
+    if (next !== group) write({ horseId: null, group: next });
+  };
+  const search = () => {
+    arrival.current.settled = true;
+    if (horseId !== null) write({ horseId: null, group });
+  };
+
+  // On arrival only: a computer opens the first ready horse; with none ready, the page
+  // opens the first group that has horses.
+  const onRead = useCallback(
+    (read: TrainingListData) => {
+      const { namedGroup: kept, isPhone: narrow } = now.current;
+      if (arrival.current.settled) return;
+      arrival.current.settled = true;
+      if (!arrival.current.bare || (kept ?? 'ready') !== 'ready') return;
+      const first = read.horses[0];
+      if (first) {
+        if (!narrow) write({ horseId: first.id, group: 'ready' });
+        return;
+      }
+      const other = groups.find((key) => read.counts[key] > 0);
+      if (!kept && other) write({ horseId: null, group: other });
+    },
+    [write]
+  );
+  // A link names a horse and no group: the list opens on the group the horse is in.
+  const onGroupRead = useCallback(
+    (read: TrainingGroup) => {
+      const { horseId: open, namedGroup: kept } = now.current;
+      if (!kept) write({ horseId: open, group: read });
+    },
+    [write]
+  );
+  const onTrained = useCallback(
+    (trained: TrainedLine) => {
+      setNote(trained.line);
+      // The player may have opened another horse, or left, while the session was sent.
+      if (now.current.isPhone && now.current.horseId === trained.horseId) showList();
+    },
+    [showList]
+  );
+  const onNameFocused = useCallback(() => setFocusFor(null), []);
+
+  // Back on a phone's list, keyboard focus goes to the group, not to search, which would
+  // bring the keyboard up.
+  const page = useRef<HTMLDivElement>(null);
+  const openBefore = useRef(horseId);
+  useLayoutEffect(() => {
+    const was = openBefore.current;
+    openBefore.current = horseId;
+    if (!isPhone || was === null || horseId !== null) return;
+    const at = document.activeElement;
+    if (at && at !== document.body && !page.current?.contains(at)) return;
+    page.current?.querySelector<HTMLElement>('.tg-finder__group[aria-pressed="true"]')?.focus();
+  }, [horseId, isPhone]);
+
+  // On a phone the list stays, unseen, behind the horse: its search and its place in the
+  // list are there on the way back.
+  const listAway = isPhone && horseId !== null;
+
+  return (
+    <div ref={page} className="tg-page" data-testid="training-page">
+      <div
+        className={listAway ? 'tg-page__list tg-page__list--away' : 'tg-page__list'}
+        style={listAway ? { visibility: 'hidden' } : undefined}
+      >
+        <HorseFinder
+          group={group}
+          onGroupChange={changeGroup}
+          selectedId={horseId}
+          onPick={pick}
+          note={note}
+          onRead={onRead}
+          onSearch={search}
+          tourRow={isPhone}
+        />
+      </div>
+      {horseId !== null ? (
+        <TrainingSheet
+          horseId={horseId}
+          onTrained={onTrained}
+          onBack={isPhone ? showList : undefined}
+          focusName={focusFor === horseId}
+          onNameFocused={onNameFocused}
+          onGroupRead={onGroupRead}
+          tourButton={!isPhone}
+        />
+      ) : (
+        !isPhone && (
+          <p className="tg-page__none">
+            Select a name to see that horse’s show entries and discipline levels.
+          </p>
+        )
+      )}
+    </div>
+  );
+}
 
 const TrainingPage = () => {
-  const { user, isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
     return (
-      <PageContainer variant="wide" data-testid="training-page">
+      <div className="tg-page tg-page--shut" data-testid="training-page">
         <SectionLoading label="Entering the Training Grounds…" minHeight="240px" />
-      </PageContainer>
+      </div>
     );
   }
 
   if (!isAuthenticated) {
     return (
-      <PageContainer variant="wide" data-testid="training-page">
-        <Surface variant="panel" className="text-center">
-          <Swords className="w-10 h-10 mx-auto mb-3 text-[var(--gold-400)] opacity-40" />
-          <p className="text-sm text-[var(--text-primary)]">
-            Please log in to access the Training Grounds.
-          </p>
-        </Surface>
-      </PageContainer>
+      <div className="tg-page tg-page--shut" data-testid="training-page">
+        <p>Please log in to access the Training Grounds.</p>
+      </div>
     );
   }
 
-  return (
-    <PageContainer variant="wide" padded={false} className="pb-8" data-testid="training-page">
-      <PageHeader
-        title="Training Grounds"
-        titleVariant="announcer"
-        subtitle="Hone your horses' skills across 24 disciplines. Each session builds your horse's skill in the discipline you train."
-        icon={<Swords className="w-6 h-6 text-[var(--gold-400)]" aria-hidden="true" />}
-      />
-
-      <div className="mt-6">
-        {/* Training Dashboard */}
-        <TrainingDashboard userId={user?.id ?? undefined} />
-      </div>
-
-      {/* Info Panel */}
-      <Surface variant="panel" as="aside" className="mt-10 text-sm text-[var(--text-muted)]">
-        <h3 className="font-semibold text-[var(--text-primary)] mb-2">
-          About the Training Grounds
-        </h3>
-        <ul className="space-y-1 list-disc list-inside">
-          <li>Horses must be at least 3 years old before they can begin formal training</li>
-          <li>Each horse can train once every 7 days</li>
-          <li>Training raises your horse&apos;s training score in that discipline</li>
-          <li>Horses in Bad health cannot train — visit the Vet first</li>
-        </ul>
-      </Surface>
-    </PageContainer>
-  );
+  return <TrainingGrounds />;
 };
 
 export default TrainingPage;
