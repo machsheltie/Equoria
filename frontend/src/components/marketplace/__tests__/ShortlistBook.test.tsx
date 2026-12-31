@@ -53,6 +53,36 @@ describe('the shortlist', () => {
     expect(address()).toBe('');
   });
 
+  it('leaves the keyboard on the shortlist button when it is closed from inside', async () => {
+    const user = userEvent.setup();
+    openCatalogPage('?shortlist=1');
+    await screen.findByText('Starred 1');
+    screen.getByRole('button', { name: 'Close shortlist' }).focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText('Elegant Beauty')).toBeInTheDocument();
+    expect(shortlistButton()).toHaveFocus();
+  });
+
+  it('leaves the keyboard at the results’ count where there is no shortlist button', async () => {
+    const user = userEvent.setup();
+    openCatalogPage('?shortlist=1', { hasShortlistButton: false });
+    await screen.findByText('Starred 1');
+    screen.getByRole('button', { name: 'Close shortlist' }).focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText('Elegant Beauty')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '200 horses' })).toHaveFocus();
+  });
+
+  it('announces its page buttons as its own, and the catalog’s as the catalog’s', async () => {
+    const user = userEvent.setup();
+    openCatalogPage('?shortlist=1');
+    await screen.findByText('Starred 1');
+    expect(screen.getByRole('navigation', { name: 'Pages of your shortlist' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Close shortlist' }));
+    await screen.findByText('Elegant Beauty');
+    expect(screen.getByRole('navigation', { name: 'Pages of the catalog' })).toBeInTheDocument();
+  });
+
   it('shows a horse with both its terms, and one that is on no market', async () => {
     answerShortlist([
       saleHorse({ id: 1, sex: 'Stallion', stud: { mode: 'public', fee: 600 } }),

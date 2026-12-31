@@ -2,7 +2,7 @@
  * The Sale Catalog remembers its place: the page, the row, and how far the book and the
  * page were scrolled (Equoria-aqxv4.7).
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { address, answerShortlist, openCatalogPage } from './catalogPageHarness';
 import { answerSearch, saleHorse } from './saleCatalogHarness';
@@ -90,6 +90,41 @@ describe('Back to the catalog', () => {
     expect(row('Page 2 Horse 3')).toBeInTheDocument();
     expect(list().scrollTop).toBe(400);
     await expectPlace();
+  });
+
+  it('still knows the place after a long stay on a horse’s page', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const opened = await openWithPlace();
+      goAway(opened);
+      await act(() => vi.advanceTimersByTimeAsync(6 * 60_000));
+      press('Back');
+      await screen.findByText('Page 2 Horse 3');
+      await expectPlace();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each<[string, () => void]>([
+    ['the wheel', () => fireEvent.wheel(window)],
+    ['a finger', () => fireEvent.touchMove(window)],
+    ['a key', () => fireEvent.keyDown(document.body, { key: 'PageDown' })],
+  ])('does not pull away a player who scrolled with %s while it was read', async (_, move) => {
+    const opened = await openWithPlace();
+    goAway(opened);
+    opened.client.removeQueries({ queryKey: ['marketplace'] });
+    const answer = holdPages();
+    press('Back');
+    await twoFrames();
+    move();
+    window.scrollTo(0, 50);
+    opened.scrolledTo.mockClear();
+    answer();
+    await screen.findByText('Page 2 Horse 3');
+    await twoFrames();
+    expect(opened.scrolledTo).not.toHaveBeenCalled();
+    expect(window.scrollY).toBe(50);
   });
 
   it('puts them back once the horses are there, when they must be read again', async () => {

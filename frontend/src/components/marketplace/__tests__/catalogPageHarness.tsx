@@ -28,7 +28,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function CatalogPage() {
+function CatalogPage({ hasShortlistButton }: { hasShortlistButton: boolean }) {
   const { filters, onChange, boxes, shortlistPage, onShortlist } = useCatalogSearch();
   const place = useCatalogPlace({ filters, shortlistPage });
   const catalog = useSaleCatalog(filters);
@@ -52,7 +52,9 @@ function CatalogPage() {
   return (
     <>
       <CatalogModes filters={filters} onChange={onChange} />
-      <ShortlistButton shortlistPage={shortlistPage} onShortlist={onShortlist} />
+      {hasShortlistButton && (
+        <ShortlistButton shortlistPage={shortlistPage} onShortlist={onShortlist} />
+      )}
       <CatalogSearch filters={filters} onChange={onChange} boxes={boxes} />
       {shortlistPage === undefined ? (
         <CatalogBook
@@ -94,7 +96,7 @@ function Address() {
 
 export const address = () => screen.getByTestId('address').textContent;
 
-export function openCatalogPage(query = '') {
+export function openCatalogPage(query = '', { hasShortlistButton = true } = {}) {
   // jsdom lays nothing out, so the window keeps the place it is told.
   let top = 0;
   vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => top);
@@ -112,7 +114,10 @@ export function openCatalogPage(query = '') {
       <MemoryRouter initialEntries={[`/marketplace/horses${query}`]}>
         <Address />
         <Routes>
-          <Route path="/marketplace/horses" element={<CatalogPage />} />
+          <Route
+            path="/marketplace/horses"
+            element={<CatalogPage hasShortlistButton={hasShortlistButton} />}
+          />
           <Route path="/horses/:id" element={<HorsePage />} />
         </Routes>
       </MemoryRouter>
