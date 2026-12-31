@@ -113,15 +113,21 @@ A horse gets back only the days it was in the game (owner ruling Q-DESK-1198,
 `Horse.createdAt`, read on the Eastern calendar: in the game when the outage
 began, or with no arrival time, its birth date moves by the whole pause; arrived
 during the outage, by the days from its arrival day to the day of `E`, never
-more than the pause; arrived after the outage, not at all. So a horse bought or
-given afterwards keeps its age, sex, stud listing and waiting stud requests.
+more than the pause; arrived after the outage, not at all. So a horse that is new
+to the game afterwards (from a shop, as a gift, or a new foal) keeps its age,
+sex, stud listing and waiting stud requests. A horse bought from another player
+was already in the game, so it does get its days.
 The rule reads the birth date as it was at that outage, without the days already
-given back for later ones (`daysFromLaterOutages`), so two outages give a horse
-the same days whichever is given back first. One exception: a horse that turned
-21 after the older outage began and before the newer one did gets the newer
-one's days only if the older is given back first. The other clocks are still
-compared as they stand, so give back the older of two outages first, and undo
-the last one applied first.
+given back for later ones (`daysFromLaterOutages`; days given back before the
+Owner last set the horse's age are no longer in the date and do not count). So
+two outages give a horse the same days whichever is given back first, with two
+exceptions. Days are counted whole, so a horse born during the older outage (its
+first day included) can end one day apart between the two orders, mostly when the
+newer outage begins on the date the older one ended. And a horse that turned 21
+after the older outage began and before the newer one did gets the newer one's
+days only if the older is given back first. The other clocks are still compared
+as they stand, so give back the older of two outages first, and undo the last one
+applied first.
 Its training wait still follows Rule 2, so one begun after the outage moves too:
 that is wrong for every horse, older ones included, and is Equoria-p6lzp.
 

@@ -28,16 +28,33 @@ export function daysHere(w) {
  * date of horse alias t. Taken off, they leave the birth date as it was at this outage, the one
  * the rule compares with its dates: an owner may give back the newer of two outages first.
  *
- * None once the birth date is no longer what the last of them wrote (the Owner set the age).
+ * Only the unbroken chain of changes that ends at today's birth date counts: read newest first,
+ * each wrote what the next one found. A date set since (the Owner's set-age tool) breaks it,
+ * and what was given back before that is no longer in the date. An undone time-back that could
+ * not put the date back, a later one having moved it, left its days on it and joins the two sides.
  */
 export function daysFromLaterOutages(w) {
+  // This horse's recorded birth-date changes, and what one of them found and wrote.
+  const changes = Prisma.sql`"time_back_changes" c JOIN "time_backs" b ON b."id" = c."timeBackId"
+    WHERE c."tableName" = 'horses' AND c."field" = 'dateOfBirth' AND c."rowId" = t."id"::text`;
+  const found = Prisma.sql`(c."oldValue" #>> '{}')::date`;
+  const wrote = Prisma.sql`(c."newValue" #>> '{}')::date`;
   return Prisma.sql`COALESCE((
-    SELECT sum((c."newValue" #>> '{}')::date - (c."oldValue" #>> '{}')::date)
-      FILTER (WHERE b."windowStart" >= ${w.e})
-    FROM "time_back_changes" c JOIN "time_backs" b ON b."id" = c."timeBackId"
-    WHERE c."tableName" = 'horses' AND c."field" = 'dateOfBirth' AND c."rowId" = t."id"::text
-      AND b."reversedAt" IS NULL
-    HAVING (array_agg((c."newValue" #>> '{}')::date ORDER BY c."id" DESC))[1] = t."dateOfBirth"
+    SELECT sum(chain."days") FILTER (WHERE chain."later")
+    FROM (
+      SELECT link."days", link."later",
+        bool_and(link."wrote" = link."nextFound" OR EXISTS (
+          SELECT 1 FROM ${changes} AND b."reversedAt" IS NOT NULL AND c."id" > link."id"
+            AND ${found} = link."wrote" AND ${wrote} = link."nextFound"
+        )) OVER (ORDER BY link."id" DESC) AS "unbroken"
+      FROM (
+        SELECT c."id", ${wrote} AS "wrote", ${wrote} - ${found} AS "days",
+          b."windowStart" >= ${w.e} AS "later",
+          lag(${found}, 1, t."dateOfBirth") OVER (ORDER BY c."id" DESC) AS "nextFound"
+        FROM ${changes} AND b."reversedAt" IS NULL
+      ) link
+    ) chain
+    WHERE chain."unbroken"
   ), 0)::int`;
 }
 
