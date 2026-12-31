@@ -6,6 +6,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { refreshWhoCanTrain } from '@/hooks/api/useTraining';
+import { dayMs } from './words';
 
 /** Past the instant itself, so the server's clock has reached it too. */
 const marginMs = 1000;
@@ -42,4 +43,15 @@ export function useReadWhenReady(instants: (string | null)[], onDue?: () => void
     );
     return () => clearTimeout(timer);
   }, [dates, fired, queryClient]);
+}
+
+/** Draws again each time the days left until `instant` become one fewer. */
+export function useDaysLeft(instant: string | null) {
+  const [passed, setPassed] = useState(0);
+  useEffect(() => {
+    const left = Date.parse(instant ?? '') - Date.now();
+    if (!(left > dayMs)) return undefined; // the last day, or no date
+    const timer = setTimeout(() => setPassed((count) => count + 1), (left % dayMs) + marginMs);
+    return () => clearTimeout(timer);
+  }, [instant, passed]);
 }
