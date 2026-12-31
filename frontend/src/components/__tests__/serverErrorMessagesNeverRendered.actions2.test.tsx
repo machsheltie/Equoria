@@ -20,11 +20,11 @@ import { MemoryRouter } from 'react-router';
 import { server } from '@/test/msw/server';
 import { MockAuthProvider } from '@/test/utils';
 import { userMessageFor } from '@/lib/http/userMessage';
-import TrainingSessionModal from '@/components/training/TrainingSessionModal';
+import { TrainingSheet } from '@/components/training/grounds/TrainingSheet';
+import { serveSheet, sheet } from '@/components/training/grounds/__tests__/fixtures';
 import TrainingTab from '@/pages/horse-detail/TrainingTab';
 import CompetitionBrowserPage from '@/pages/CompetitionBrowserPage';
 import ConformationEntryModal from '@/components/competition/ConformationEntryModal';
-import type { TrainableHorse } from '@/lib/api-client';
 import type { Horse } from '@/pages/horse-detail/HorseDetailPageTypes';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -50,20 +50,13 @@ function renderWith(ui: React.ReactElement) {
   );
 }
 
-const trainableHorse: TrainableHorse = {
-  id: 1,
-  name: 'Thunder',
-  gender: 'Stallion',
-  age: 5,
-  canTrain: true,
-  bestDisciplines: ['Barrel Racing'],
-};
-
-describe('TrainingSessionModal — failed training (Equoria-mr1kq)', () => {
+// The sheet of the Training Grounds took the place of the training popup (Equoria-dcpyc.12).
+describe('TrainingSheet — failed training (Equoria-mr1kq)', () => {
   const train = async () => {
     const user = userEvent.setup();
-    renderWith(<TrainingSessionModal horse={trainableHorse} onClose={() => undefined} />);
-    await user.click(await screen.findByRole('button', { name: /start training/i }));
+    serveSheet(() => sheet());
+    renderWith(<TrainingSheet horseId={1} />);
+    await user.click(await screen.findByRole('button', { name: /in Barrel Racing for 400 EQ$/ }));
   };
 
   it('shows mapped copy for a server fault', async () => {

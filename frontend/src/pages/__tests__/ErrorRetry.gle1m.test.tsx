@@ -19,7 +19,7 @@ import { MockAuthProvider } from '@/test/utils';
 import { AuthProvider } from '@/contexts/AuthContext';
 import ConformationShowsPanel from '@/components/competition/ConformationShowsPanel';
 import CompetitionResultsPage from '../CompetitionResultsPage';
-import TrainingDashboard from '@/components/training/TrainingDashboard';
+import TrainingPage from '@/pages/TrainingPage';
 import OnboardingPage from '../OnboardingPage';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -126,29 +126,41 @@ describe('CompetitionResultsPage results error (Equoria-gle1m #3)', () => {
   });
 });
 
-// ── 4. TrainingDashboard ──────────────────────────────────────────────────
+// ── 4. TrainingPage (it took the place of TrainingDashboard, Equoria-dcpyc.12) ──
 
-describe('TrainingDashboard horses error (Equoria-gle1m #4)', () => {
+describe('TrainingPage horses error (Equoria-gle1m #4)', () => {
   it('offers Try Again in the error state and recovers', async () => {
-    const f = failOnce(() => HttpResponse.json({ success: true, data: [] }));
-    server.use(http.get(`${base}/api/v1/training/trainable/u-1`, f.handler));
+    const f = failOnce(() =>
+      HttpResponse.json({
+        success: true,
+        data: {
+          counts: { ready: 0, trained: 0, noTrainer: 0, ineligible: 0 },
+          total: 0,
+          page: 1,
+          totalPages: 1,
+          horses: [],
+        },
+      })
+    );
+    server.use(http.get(`${base}/api/v1/training-grounds`, f.handler));
 
     const user = userEvent.setup();
     render(
       <QueryClientProvider client={newClient()}>
-        <MemoryRouter>
-          <TrainingDashboard userId="u-1" />
-        </MemoryRouter>
+        <MockAuthProvider>
+          <MemoryRouter>
+            <TrainingPage />
+          </MemoryRouter>
+        </MockAuthProvider>
       </QueryClientProvider>
     );
 
-    const errorState = await screen.findByTestId('error-state');
-    expect(errorState).toBeInTheDocument();
+    expect(await screen.findByText('Unable to load your horses')).toBeInTheDocument();
     expect(screen.queryByText(/boom/i)).not.toBeInTheDocument();
-    await user.click(within(errorState).getByRole('button', { name: /try again/i }));
+    await user.click(screen.getByRole('button', { name: /try again/i }));
 
-    expect(await screen.findByTestId('empty-state')).toBeInTheDocument();
-    expect(screen.queryByTestId('error-state')).not.toBeInTheDocument();
+    expect(await screen.findByText('You have no horses to train yet.')).toBeInTheDocument();
+    expect(screen.queryByText('Unable to load your horses')).not.toBeInTheDocument();
   });
 });
 
