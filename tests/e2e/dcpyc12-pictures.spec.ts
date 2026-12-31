@@ -250,7 +250,7 @@ test('pictures', async ({ browser, page }) => {
     });
     if (missing.length) console.log(`${name}: pictures not drawn: ${missing.join(' ')}`);
     await at.waitForTimeout(900);
-    await at.screenshot({ path: `shots/${look}-${name}.png`, animations: 'disabled' });
+    await at.screenshot({ path: `shots/${look}-${name}.png`, animations: name.includes('tour') ? 'allow' : 'disabled' });
   };
   /** The foot of the page, where the game's mark stands. */
   const foot = async (at: Page, name: string) => {
@@ -391,6 +391,23 @@ test('pictures', async ({ browser, page }) => {
     const plainCard = page.getByRole('region', { name: 'Onboarding step 8 of 10' });
     const card = plainCard.or(popUp);
     const priceChanged = page.getByText('The price changed. The button shows the new price.');
+    /** What of the ring is drawn, as the browser computes it. */
+    const ringSeen = async (when: string) => {
+      const ring = page.locator('[style*="onboarding-ring-pulse"]');
+      await expect(ring).toHaveCount(1);
+      const drawn = await ring.evaluate((element) => {
+        const { boxShadow, outlineStyle, borderTopWidth, backgroundColor, animationName } =
+          getComputedStyle(element);
+        return JSON.stringify({
+          boxShadow,
+          outlineStyle,
+          borderTopWidth,
+          backgroundColor,
+          animationName,
+        });
+      });
+      console.log(`EVIDENCE ring, ${when}: ${drawn}`);
+    };
     const ringedAt = async (what: string) => {
       // The tour looks once on arrival; a scroll or a new size makes it look again.
       await page.evaluate(() => window.dispatchEvent(new Event('resize')));
@@ -432,6 +449,11 @@ test('pictures', async ({ browser, page }) => {
     await shot(page, 'computer-tour-first');
     await ringedAt('the first Train button is ringed');
     await shot(page, 'computer-tour');
+    await ringSeen('Training, usual');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await ringSeen('Training, less motion asked for in the computer');
+    await shot(page, 'computer-lessmotion-tour');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await prisma.trainer.update({ where: { id: trainerIds[1] }, data: { starLevel: 'expert' } });
     await page.waitForTimeout(700);
     await buttons.first().click();
@@ -455,6 +477,38 @@ test('pictures', async ({ browser, page }) => {
     await expect.poll(() => skips).toBe(1);
     await expect(page.getByTestId('training-page')).toBeVisible();
     console.log('EVIDENCE the tour: 0 skips by the page, 1 by the player’s own Back');
+
+    // Another page of the tour, with the player's own switch really on.
+    const now = await prisma.user.findUnique({ where: { id: userId } });
+    for (const reducedMotion of [false, true]) {
+      await prisma.user.update({
+        where: { id: userId },
+        data: {
+          settings: {
+            ...now.settings,
+            completedOnboarding: false,
+            onboardingStep: 1,
+            welcomeSeen: true,
+            preferences: { ...now.settings?.preferences, reducedMotion },
+          },
+        },
+      });
+      await page.goto('/bank', { waitUntil: 'domcontentloaded' });
+      await expect(
+        page.locator('[data-onboarding-target="bank-claim-button"]').first()
+      ).toBeVisible({ timeout: 20000 });
+      await page.waitForTimeout(500);
+      await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+      await expect(page.getByRole('dialog', { name: /Onboarding step 1/ })).toBeVisible({
+        timeout: 10000,
+      });
+      const root = await page.evaluate(
+        () => document.documentElement.dataset.reducedMotion ?? 'not set'
+      );
+      await ringSeen(`Bank, Settings Reduced Motion ${reducedMotion} (page mark ${root})`);
+      await shot(page, `computer-bank-tour-${reducedMotion ? 'lessmotion' : 'usual'}`);
+    }
+    await prisma.user.update({ where: { id: userId }, data: { settings: now.settings } });
   }
   if (!isToday) {
     // A stable with no horses, for as long as the pictures take.

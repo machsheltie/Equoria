@@ -388,6 +388,7 @@ export function resolveWhitePatternExpression(stored, source, options = {}) {
       molecular,
       expressionGenome: options.expressionGenome ?? null,
       seed,
+      ordinaryWhiteDrawn: Boolean(options.ordinaryWhiteMasks),
     });
     const masks = developPatternMasks({
       seed,

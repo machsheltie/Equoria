@@ -24,9 +24,10 @@
  *     `colorGenotype` is a projection, verified by converting it forward again
  *     (only phase, which legacy cannot spell, may be dropped). The record's
  *     fingerprint is the projection's, so it reads `current` only beside that
- *     exact colorGenotype. The curl genes change hair, not colour, so the
- *     projection leaves them out and the record keeps them (Equoria-aferp).
- *     Dark until the cutover (Q-GEN-CUTOVER).
+ *     exact colorGenotype. The curl genes change hair and Tiger Eye changes the
+ *     eyes, not the colour, so the projection leaves them out and the record
+ *     keeps them (Equoria-aferp, Equoria-zmlf9). Dark until the cutover
+ *     (Q-GEN-CUTOVER).
  *
  * Pure: no database access.
  */
@@ -47,10 +48,12 @@ const nativeProvenance = new Set(['founderGenerated', 'inherited']);
 /** Statuses whose record holds a genome that readers may use. */
 const genomeStatuses = new Set(['converted', 'genomeNative']);
 /**
- * Genes that change hair, not colour. The old colour record has no place for
- * them and loses nothing without them (Equoria-aferp).
+ * Genes only the genome holds. The old colour record has no place for them and
+ * loses no colour without them: the curls change hair (Equoria-aferp), and the
+ * game gives Tiger Eye no effect but on the iris (Equoria-zmlf9). The live game
+ * never sees them.
  */
-const hairOnlyVariantIds = new Set(['CURLY_KRT25', 'CURLY_SP6']);
+const genomeOnlyVariantIds = new Set(['CURLY_KRT25', 'CURLY_SP6', 'SLC24A5_TE1', 'SLC24A5_TE2']);
 const brindleVariantId = 'MBTPS2_BR1';
 const sexValues = new Set(['XX', 'XY', 'UNKNOWN']);
 const xxSexes = new Set(['Mare', 'Filly']);
@@ -300,9 +303,9 @@ function dosageSummary(genome) {
   });
 }
 
-/** A copy of the genome without its hair-only calls; the input is never changed. */
-function withoutHairOnlyCalls(genome) {
-  const isColour = call => !hairOnlyVariantIds.has(call.variantId);
+/** A copy of the genome without its genome-only calls; the input is never changed. */
+function withoutGenomeOnlyCalls(genome) {
+  const isColour = call => !genomeOnlyVariantIds.has(call.variantId);
   const chromosomes = {};
   for (const [chromosomeId, chromosome] of Object.entries(genome.chromosomes)) {
     const copies = chromosome.copies.map(copy => ({
@@ -352,7 +355,7 @@ function withLivePairOrder(genotype, genome) {
 
 /**
  * The legacy colorGenotype a genome projects to, and whether the projection
- * is verified: nothing but phase and the hair-only genes is lost, and
+ * is verified: nothing but phase and the genome-only genes is lost, and
  * converting the projection forward again gives back the same colour calls,
  * dosages and legacy records.
  *
@@ -360,7 +363,7 @@ function withLivePairOrder(genotype, genome) {
  * @returns {{ colorGenotype: object, problems: object[] }}
  */
 export function projectLegacyColorGenotype(genome) {
-  const colourGenome = withoutHairOnlyCalls(genome);
+  const colourGenome = withoutGenomeOnlyCalls(genome);
   const { genotype: converted, loss } = toLegacyColorGenotype(colourGenome);
   const genotype = withLivePairOrder(withLivePearlSpelling(converted, colourGenome), colourGenome);
   const lost = loss.filter(l => l.code !== 'phaseDropped');
