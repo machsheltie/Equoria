@@ -16,7 +16,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useSaleCatalog } from '@/hooks/api/useMarketplace';
 import type { MarketplaceSearchHorse } from '@/lib/api-client';
 import { server } from '@/test/msw/server';
@@ -130,6 +130,7 @@ async function openRing() {
     bookings: 0,
     buying: undefined as Promise<void> | undefined,
     sent: [] as number[],
+    reading: undefined as Promise<void> | undefined,
   };
   server.use(
     http.get('*/api/v1/horses', () => HttpResponse.json({ success: true, data: [mare] })),
@@ -143,9 +144,10 @@ async function openRing() {
       await ring.buying;
       return ring.buy();
     }),
-    http.get('*/api/v1/marketplace/search', ({ request }) => {
+    http.get('*/api/v1/marketplace/search', async ({ request }) => {
       const isLookup = new URL(request.url).searchParams.has('horseId');
       const says = isLookup ? ring.lookup : ring.page;
+      await ring.reading;
       if (says === 'a fault') return HttpResponse.error();
       const horses = isLookup ? [says] : [says, other];
       const pagination = { page: 1, limit: 30, total: horses.length, totalPages: 1 };
@@ -170,6 +172,11 @@ async function openRing() {
     now: (says: Says) => {
       ring.page = says;
       ring.lookup = says;
+    },
+    /** Asks the catalog's page again, and does not wait for the answer. */
+    askPage: async () => {
+      act(() => void client.invalidateQueries({ queryKey: ['marketplace', 'search'] }));
+      await settle();
     },
     readPage: async () => {
       await act(() => client.invalidateQueries({ queryKey: ['marketplace', 'search'] }));
@@ -440,20 +447,31 @@ describe('the answer to a booking is told, though he has left stud', () => {
     expect(breedButton()).not.toBeInTheDocument();
   });
 
-  it('though the horse was bought meanwhile', async () => {
-    const { ring, pressBuy, book } = await openRing();
-    ring.booked = short;
+  it.each<[string, () => Response, MarketplaceSearchHorse['stud'], string]>([
+    ['refused for EQ', short, stallion.stud, shortWords],
+    ['refused as gone, and off stud', () => refuse(404), null, goneOrMare],
+    // There is no button that could show the new fee.
+    [
+      'refused for a new fee',
+      () => refuse(409, 'studFeeChanged'),
+      { mode: 'public', fee: 600 },
+      'The stud fee changed. Nothing was charged.',
+    ],
+  ])('though the horse was bought meanwhile: %s', async (_, answer, stud, words) => {
+    const { ring, now, pressBuy, book } = await openRing();
+    ring.booked = answer;
     const answerBooking = await book();
     ring.buy = () =>
       HttpResponse.json({
         success: true,
         data: { horseName: stallion.name, newBalance: 6750, salePrice: 3250 },
       });
+    now({ ...stallion, stud });
     await pressBuy();
     expect(screen.getByText('Your horse')).toBeInTheDocument();
     expect(breedButton()).not.toBeInTheDocument();
     await answerBooking();
-    expect(alerts()).toEqual([shortWords]);
+    expect(alerts()).toEqual([words]);
   });
 });
 
@@ -533,6 +551,23 @@ describe('another horse opened while a booking is awaited, and back', () => {
     expect(told(goneOrMare)).toBe(1);
   });
 
+  it('is told to a player who is away for longer than the cache keeps things', async () => {
+    const { ring, book } = await openRing();
+    ring.booked = booked;
+    const answerBooking = await book();
+    // Before the part goes: the cache sets its clock running then.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await lookAway();
+      await answerBooking();
+      await act(() => vi.advanceTimersByTimeAsync(6 * 60_000));
+    } finally {
+      vi.useRealTimers();
+    }
+    await comeBack();
+    expect(told(inFoal)).toBe(1);
+  });
+
   it('words that were seen are not said again, and the button clears them', async () => {
     const { ring, book } = await openRing();
     ring.booked = short;
@@ -553,6 +588,23 @@ describe('a booking refused before the ring is drawn again', () => {
     now({ ...stallion, sale: null });
     const redraw = holdRedraw();
     await readPage();
+    now('a fault');
+    await answerBooking();
+    await redraw();
+    expect(buyButton()).not.toBeInTheDocument();
+  });
+
+  it('nor when that read was asked before the booking was sent', async () => {
+    const { ring, now, askPage, book } = await openRing();
+    const reading = hold();
+    ring.reading = reading.wait;
+    now({ ...stallion, sale: null });
+    await askPage();
+    ring.reading = undefined;
+    const answerBooking = await book();
+    const redraw = holdRedraw();
+    reading.release();
+    await settle();
     now('a fault');
     await answerBooking();
     await redraw();
