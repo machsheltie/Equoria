@@ -64,7 +64,8 @@ const hasSealGenes = ({ E_Extension, A_Agouti }) =>
 // brown founder cannot show; hidden bay and seal brown sit under the grey and no visible seal brown is
 // required. It keeps its At alleles and Seal Brown shades (every other assertion here covers it); only the
 // visible founder roll is exempt, and there G_Gray is forced to g/g so the real generator and color engine
-// still prove seal brown shows in a non-grey descendant.
+// still prove seal brown shows in a non-grey descendant. Equoria-dklvd.2 (owner ruling 2026-12-30, Q-DESK-1286;
+// authorises this wording): old, a purebred foal could be non-grey; new, only a crossbred descendant can.
 const isAlwaysGrey = profile => {
   const allowed = profile.allowedAlleles.G_Gray ?? [];
   const weights = Object.entries(profile.alleleWeights?.G_Gray ?? {});

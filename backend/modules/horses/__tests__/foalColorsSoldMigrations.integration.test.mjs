@@ -4,6 +4,7 @@
  *
  * A migration turns the old row of each breed into its seed row, twice over, touches no other row and no horse, and stops
  * with nothing written when a row cannot take the change. Old and new weights are typed here, never derived from the seed.
+ * A landing can also give a breed pairs that none of its foals may have (Equoria-dklvd.2).
  * Real SQL in the real database, on temporary tables that hide the real ones. No mocks.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
@@ -162,12 +163,30 @@ const rareBaseColors = {
   Trakehner: splash(['n/n', 'SW1/n'], 0.995, 0.005, 0.004),
 };
 
+/** A gene whose allowed pairs and weights stay, and that no foal of the breed may have in these pairs any more. */
+const ban = banned => ({ before: { banned: null }, after: { banned } });
+const noDun = ban(['nd1/nd1', 'nd1/nd2', 'nd2/nd2']);
+const foalsKeepDunAndGrey = {
+  'Fjord horse': {
+    ...Object.fromEntries(cream(0.92, 0.08, 0.0783, 0.0017, ['Fjord horse']))['Fjord horse'],
+    D_Dun: noDun,
+  },
+  'Heck horse': { D_Dun: noDun },
+  'Camargue horse': { G_Gray: ban(['g/g']) },
+};
+
 /** Migration directory, how many breeds it changes, and what it changes. */
 const landings = [
   ['20261231100000_double_creams_part_one', 28, doubleCreamsPartOne],
   ['20261231110000_double_creams_part_two', 28, doubleCreamsPartTwo],
   ['20261231170000_rare_base_colors', 9, rareBaseColors],
+  ['20261231180000_foals_keep_dun_and_grey', 3, foalsKeepDunAndGrey],
 ];
+
+/** Where a profile holds each typed value of a gene. A value that is null is not in the profile. */
+const sections = { allowed: 'allowedAlleles', weights: 'alleleWeights', banned: 'disallowedCombinations' };
+const hasBans = changes =>
+  Object.values(changes).some(genes => Object.values(genes).some(({ after }) => 'banned' in after));
 
 const copyOf = value => JSON.parse(JSON.stringify(value));
 
@@ -175,8 +194,14 @@ const copyOf = value => JSON.parse(JSON.stringify(value));
 function profileWith(changes, breedName, side) {
   const profile = copyOf(readBreed(breedName).profile);
   for (const [locus, values] of Object.entries(changes[breedName])) {
-    profile.allowedAlleles[locus] = [...values[side].allowed];
-    profile.alleleWeights[locus] = { ...values[side].weights };
+    for (const [part, value] of Object.entries(values[side])) {
+      const section = profile[sections[part]];
+      if (value === null) {
+        delete section[locus];
+      } else {
+        section[locus] = copyOf(value);
+      }
+    }
   }
   return profile;
 }
@@ -276,12 +301,17 @@ describe.each(landings)('the migration %s', (dir, breedCount, changes) => {
       for (const [id, breedName] of breedNames.entries()) {
         const row = before(breedName);
         const right = after(breedName);
-        for (const locus of Object.keys(changes[breedName])) {
-          row.allowedAlleles[locus] = ['n/n'];
-          row.alleleWeights[locus] = { 'n/n': 1 };
+        for (const [locus, values] of Object.entries(changes[breedName])) {
+          for (const part of Object.keys(values.after)) {
+            row[sections[part]][locus] = part === 'weights' ? { 'n/n': 1 } : ['n/n'];
+          }
         }
+        // Genes no landing changes in this breed: the Camargue's own change is in G_Gray.
+        const [other, plain, single] =
+          'G_Gray' in changes[breedName] ? ['Rn_Roan', 'rn/rn', 'Rn/rn'] : ['G_Gray', 'g/g', 'G/g'];
         for (const profile of [row, right]) {
-          profile.alleleWeights.G_Gray = { 'g/g': 0.123, 'G/g': 0.877 };
+          profile.alleleWeights[other] = { [plain]: 0.123, [single]: 0.877 };
+          profile.disallowedCombinations = { ...profile.disallowedCombinations, LP_LeopardComplex: ['LP/LP'] };
           profile.note = 'kept';
         }
         await addBreed(tx, id, breedName, row);
@@ -310,6 +340,15 @@ describe.each(landings)('the migration %s', (dir, breedCount, changes) => {
     ['weights that are a list', profile => ({ ...profile, alleleWeights: [] })],
     ['weights that are a text', profile => ({ ...profile, alleleWeights: 'legacy' })],
     ['weights that are empty', profile => ({ ...profile, alleleWeights: {} })],
+    // An empty list of forbidden pairs is right: every row this landing changes had one.
+    ...(hasBans(changes)
+      ? [
+          ['no forbidden pairs', profile => ({ ...profile, disallowedCombinations: undefined })],
+          ['forbidden pairs that are null', profile => ({ ...profile, disallowedCombinations: null })],
+          ['forbidden pairs that are a list', profile => ({ ...profile, disallowedCombinations: [] })],
+          ['forbidden pairs that are a text', profile => ({ ...profile, disallowedCombinations: 'legacy' })],
+        ]
+      : []),
   ])(
     'stops and names the breed when its row holds %s',
     async (_label, broken) => {

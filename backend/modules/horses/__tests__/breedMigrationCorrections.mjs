@@ -488,6 +488,7 @@ export const correctingMigrations = {
     'Orlov-Rostopchin',
     'Skyros Pony',
   ],
+  '20261231180000_foals_keep_dun_and_grey': ['Camargue horse'],
 };
 
 /**
