@@ -124,6 +124,8 @@ function Preview({ outage }: { outage: TimeBackWindow | null }) {
   const stud = studLine(data.fields);
   const unruled = unruledLine(data.unruledFields);
   const unprovable = unprovableLine(data.unprovableCounters);
+  const otherwise = data.horsesUnretiredOtherwise ?? 0;
+  const turnedDuring = data.horsesUnretired - otherwise;
   return (
     <div
       className="flex flex-col gap-2 text-sm text-[var(--text-primary)]"
@@ -133,11 +135,18 @@ function Preview({ outage }: { outage: TimeBackWindow | null }) {
         Gives back {pauseWords(data.pauseSeconds)}.{' '}
         {lines.length > 0 ? `Moves ${lines.join(', ')}.` : 'Nothing would move.'}
       </p>
-      {data.horsesUnretired > 0 && (
+      {turnedDuring > 0 && (
         <p>
-          {data.horsesUnretired === 1
+          {turnedDuring === 1
             ? '1 horse that turned 21 during the outage goes back to 20.'
-            : `${data.horsesUnretired} horses that turned 21 during the outage go back to 20.`}
+            : `${turnedDuring} horses that turned 21 during the outage go back to 20.`}
+        </p>
+      )}
+      {otherwise > 0 && (
+        <p>
+          {otherwise === 1
+            ? '1 horse that is 21 or older now goes back below 21 and is no longer retired. Staff it let go do not come back.'
+            : `${otherwise} horses that are 21 or older now go back below 21 and are no longer retired. Staff they let go do not come back.`}
         </p>
       )}
       {stud && <p>{stud}</p>}

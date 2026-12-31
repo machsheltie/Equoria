@@ -477,20 +477,6 @@ export async function countCounterRule(client, rule, w) {
   return n;
 }
 
-/** Horses that are 21 or older now but under 21 once the birth-date rule has moved them. */
-export async function countHorsesUnretired(client, w) {
-  if (w.days === 0) {
-    return 0;
-  }
-  const { newValue, condition } = birthDateExpressions(w);
-  const [{ n }] = await client.$queryRaw`
-    SELECT count(*)::int AS n FROM "horses" t
-    WHERE ${condition}
-      AND (${w.todayDate}::date - t."dateOfBirth") >= ${daysUntilRetirement}::int
-      AND (${w.todayDate}::date - (${newValue})) < ${daysUntilRetirement}::int`;
-  return n;
-}
-
 /**
  * Undo one column: restore each recorded old value only where the field still
  * holds the value the time-back wrote. Returns restored and skipped counts and

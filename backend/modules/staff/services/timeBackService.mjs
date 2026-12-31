@@ -50,6 +50,7 @@ import {
   countStudEndings,
   restoreBirthDatesTx,
   studRequestPlayers,
+  countHorsesUnretired,
 } from './timeBackBirthDates.mjs';
 import {
   countTackClocks,
@@ -64,7 +65,6 @@ import {
   careerTicksCoverWindow,
   countCounterRule,
   countFieldRule,
-  countHorsesUnretired,
   jobCounterRules,
   movedFieldRules,
   restorableColumns,
@@ -302,7 +302,7 @@ export async function previewTimeBack(input, now = new Date()) {
     pauseSeconds: Math.round(window.pauseMs / 1000),
     pauseDays: w.days,
     fields,
-    horsesUnretired: await countHorsesUnretired(prisma, w),
+    ...(await countHorsesUnretired(prisma, w)),
     jobRuns: describeRuns(runs),
     unruledFields: [...unruledFields],
     unprovableCounters: unprovable,

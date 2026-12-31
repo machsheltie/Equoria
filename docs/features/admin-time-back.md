@@ -398,9 +398,12 @@ minutes. A hold must therefore be durable:
    refuses a repeated time without it (`timeBackTimeAmbiguous`) and ignores it
    on any other time (Codex r2 #4, 2026-11-19).
 3. **Preview** — a dry run with no writes: counts per field, horses that
-   un-retire, how many stud listings end because the horse is under 3 again, how
-   many waiting stud requests are declined for good, worked examples, and every
-   job run inside the window with its irreversible effects.
+   un-retire (those that turned 21 during the outage, after its start date and no
+   later than its end date by birth date, counted apart from the rest; a birth date
+   an age set since put there counts too), how many stud listings end because
+   the horse is under 3 again, how many waiting stud requests are declined for
+   good, worked examples, and every job run inside the window with its
+   irreversible effects.
 4. **Give back** — the Owner asks for an emailed code and types it; the
    operation recomputes everything inside the apply transaction. No confirm
    page and no receipt (owner ruling 2026-10-26): the list of time-backs

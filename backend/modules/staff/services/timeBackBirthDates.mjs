@@ -71,6 +71,35 @@ export async function countStudEndings(client, w) {
 }
 
 /**
+ * Preview: the horses that are 21 or older now but under 21 once the birth-date rule has moved
+ * them (`horsesUnretired`), and how many of those did not turn 21 during the outage
+ * (`horsesUnretiredOtherwise`): after it ended, or by an age set since. A horse turned 21 during
+ * the outage when its 147th day fell after the outage's start date and no later than its end date
+ * (Eastern game days; one 21 on the start date is not moved at all).
+ *
+ * The birth date is read as it is now: a horse that a later outage's days moved was still under
+ * 21 when that one began, so it turned 21 after this one ended with or without those days.
+ */
+export async function countHorsesUnretired(client, w) {
+  if (w.days === 0) {
+    return { horsesUnretired: 0, horsesUnretiredOtherwise: 0 };
+  }
+  const { newValue, condition } = birthDateExpressions(w);
+  const [counted] = await client.$queryRaw`
+    SELECT count(*)::int AS "horsesUnretired",
+      count(*) FILTER (
+        WHERE q."turned" <= ${w.startDate}::date OR q."turned" > ${w.endDate}::date
+      )::int AS "horsesUnretiredOtherwise"
+    FROM (
+      SELECT t."dateOfBirth" + ${daysUntilRetirement}::int AS "turned" FROM "horses" t
+      WHERE ${condition}
+        AND (${w.todayDate}::date - t."dateOfBirth") >= ${daysUntilRetirement}::int
+        AND (${w.todayDate}::date - (${newValue})) < ${daysUntilRetirement}::int
+    ) q`;
+  return counted;
+}
+
+/**
  * The horses this time-back did take from 21 or older to under 21, read from the birth dates
  * it recorded (Equoria-vzc92). A count made before the horses are held can include one whose
  * age the Owner sets in between, which the rule then leaves alone.

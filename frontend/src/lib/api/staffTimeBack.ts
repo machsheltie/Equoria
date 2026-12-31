@@ -41,7 +41,10 @@ export interface TimeBackPreview {
   pauseSeconds: number;
   pauseDays: number;
   fields: Record<string, number>;
+  /** Horses that go back below 21 and are no longer retired. */
   horsesUnretired: number;
+  /** How many of those did not turn 21 during the outage. */
+  horsesUnretiredOtherwise?: number;
   jobRuns: TimeBackJobRun[];
   unruledFields: string[];
   /** Career counts left alone: the record of which staff aged does not cover the window. */
