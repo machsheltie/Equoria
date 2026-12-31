@@ -15,6 +15,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
+import { Told, useToldPlace } from '@/components/common/Told';
 import { InlineError } from '@/components/ui/state';
 import { useAuth } from '@/contexts/AuthContext';
 import { useHorses } from '@/hooks/api/useHorses';
@@ -237,6 +238,8 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
   const select = useRef<HTMLSelectElement>(null);
   const result = useRef<HTMLAnchorElement>(null);
   const givesFocusBack = useRef(false);
+  const isListElsewhere = Boolean(useToldPlace());
+  const isOpenedByKey = useRef(false);
   const [open, setOpen] = useState(false);
   /** How many choices in a row were not sent, because the terms had changed. */
   const [notSent, setNotSent] = useState(0);
@@ -268,6 +271,14 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
   useEffect(() => {
     if (notSent > 0 && select.current) focusAfresh(select.current);
   }, [notSent]);
+
+  // Under the button the list is the next stop of the Tab key; elsewhere the keyboard is taken
+  // there.
+  useEffect(() => {
+    const isByKey = isOpenedByKey.current;
+    isOpenedByKey.current = false;
+    if (isOpen && isByKey && isListElsewhere) select.current?.focus({ preventScroll: true });
+  }, [isOpen, isListElsewhere]);
 
   const choose = (damId: number) => {
     // Asked of the cache, not the last render: a second press can come before the redraw.
@@ -327,7 +338,8 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
           aria-controls={pickerId}
           disabled={cannotAfford || isPending}
           aria-busy={isPending || undefined}
-          onClick={() => {
+          onClick={({ detail }) => {
+            isOpenedByKey.current = detail === 0 && !open;
             setOpen((was) => !was);
             setNotSent(0);
             forget();
@@ -336,49 +348,51 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
           {label ?? breedButtonLabel(stallion.name, kind, fee)}
         </button>
       )}
-      {!isAnswerOnly && cannotAfford && (
-        <p className="horse-page-quiet tack-room__words">
-          You need {fee.toLocaleString()} EQ to {kind === 'private' ? 'ask for' : 'breed to'}{' '}
-          {stallion.name}.
-        </p>
-      )}
+      <Told>
+        {!isAnswerOnly && cannotAfford && (
+          <p className="horse-page-quiet tack-room__words">
+            You need {fee.toLocaleString()} EQ to {kind === 'private' ? 'ask for' : 'breed to'}{' '}
+            {stallion.name}.
+          </p>
+        )}
 
-      {!isOpen && words}
-      {isOpen && (
-        <div className="stud-breed__picker" id={pickerId}>
-          <MarePicker
-            selectId={selectId}
-            selectRef={select}
-            stallion={stallion}
-            terms={`${kind} ${fee}`}
-            disabled={isPending}
-            onChoose={choose}
-            onOtherTerms={() => {
-              forget();
-              setNotSent((before) => before + 1);
-            }}
-          />
-          {words}
-          {notSent > 0 && (
-            <div className="tack-room__refusal">
-              <InlineError message={termsChangedLine(kind, stallion.name, fee)} />
-            </div>
-          )}
-        </div>
-      )}
+        {!isOpen && words}
+        {isOpen && (
+          <div className="stud-breed__picker" id={pickerId}>
+            <MarePicker
+              selectId={selectId}
+              selectRef={select}
+              stallion={stallion}
+              terms={`${kind} ${fee}`}
+              disabled={isPending}
+              onChoose={choose}
+              onOtherTerms={() => {
+                forget();
+                setNotSent((before) => before + 1);
+              }}
+            />
+            {words}
+            {notSent > 0 && (
+              <div className="tack-room__refusal">
+                <InlineError message={termsChangedLine(kind, stallion.name, fee)} />
+              </div>
+            )}
+          </div>
+        )}
 
-      {done && (
-        <div className="stud-breed__done" role="status">
-          <p className="stud-breed__done-line">{done.doneLine}</p>
-          <Link
-            ref={result}
-            to={`/horses/${done.damId}`}
-            className="horse-page-link horse-page-link--standalone"
-          >
-            Open {done.mareName}
-          </Link>
-        </div>
-      )}
+        {done && (
+          <div className="stud-breed__done" role="status">
+            <p className="stud-breed__done-line">{done.doneLine}</p>
+            <Link
+              ref={result}
+              to={`/horses/${done.damId}`}
+              className="horse-page-link horse-page-link--standalone"
+            >
+              Open {done.mareName}
+            </Link>
+          </div>
+        )}
+      </Told>
     </div>
   );
 };

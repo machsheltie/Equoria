@@ -59,7 +59,8 @@ export default function HorseMarketplacePage() {
     [onChoose, isBeside]
   );
 
-  // About horses that are not in the ring. Never above it: Buy must not move.
+  // About horses that are not in the ring. Never above it: Buy must not move. Beside the book
+  // the ring itself has a place for them, clear of the menu at the foot of the screen.
   const trouble = [starTrouble, leftPurchase, leftBooking.trouble].filter(Boolean).join(' ');
   const words = (trouble || leftBooking.done) && (
     <div className="sale-page__words">
@@ -127,8 +128,13 @@ export default function HorseMarketplacePage() {
         )}
         {isBeside && (
           <aside>
-            {ring && <RingPanel {...ring} onPurchased={setBoughtName} />}
-            {words}
+            {ring ? (
+              <RingPanel {...ring} onPurchased={setBoughtName} isBesideBook>
+                {words}
+              </RingPanel>
+            ) : (
+              words
+            )}
           </aside>
         )}
       </div>

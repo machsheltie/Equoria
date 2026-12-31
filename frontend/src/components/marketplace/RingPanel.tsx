@@ -1,8 +1,9 @@
 /**
  * The horse in the ring (Equoria-aqxv4.6, Q-DESK-1251 A): the picture, who it is, and what
  * the player can do. The price is on the button and one press pays it. There is no confirm
- * page and no receipt (owner ruling 2026-10-26). A refusal is said under the button, which
- * keeps the keyboard and then shows the price the horse has now.
+ * page and no receipt (owner ruling 2026-10-26). A refusal is said at the button, which keeps
+ * the keyboard and then shows the price the horse has now: under it in the phone's window, and
+ * above it beside the book, where the menu at the foot of the screen would lie over it.
  */
 import {
   useCallback,
@@ -12,9 +13,11 @@ import {
   useRef,
   useState,
   type MouseEvent,
+  type ReactNode,
 } from 'react';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
+import { Told, ToldPlace } from '@/components/common/Told';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   isKnownGone,
@@ -51,6 +54,10 @@ export interface RingPanelProps {
   onPurchased: (horseName: string) => void;
   /** 'h3' in the phone's window, whose title is the h2. */
   nameAs?: 'h2' | 'h3';
+  /** It stands beside the book, and not in the phone's window. */
+  isBesideBook?: boolean;
+  /** Words about other horses, only beside the book: the window has them under the panel. */
+  children?: ReactNode;
 }
 
 /** Another horse starts afresh: no refusal, price or mare list of the one before. */
@@ -65,6 +72,8 @@ function HorseInRing({
   starTrouble,
   onPurchased,
   nameAs: Name = 'h2',
+  isBesideBook = false,
+  children,
 }: RingPanelProps) {
   const name = useRef<HTMLHeadingElement>(null);
   const still = useStillRing();
@@ -175,59 +184,64 @@ function HorseInRing({
           </p>
           <Parents horse={horse} />
           <Traits horse={horse} />
+          {/* Only `Told` puts anything in it. */}
+          {isBesideBook && <div ref={still.setNotes} className="ring-panel__notes" />}
         </div>
       </div>
-      <div
-        className="ring-panel__offers"
-        data-beside={rows[0]?.length === 2 || undefined}
-        data-under={rows.length > 1 || undefined}
-        data-first={rows[0]?.[0]}
-      >
-        {/* Words that come later stand under the buttons; these were always there. */}
-        {isOwn && (
-          <p className="ring-panel__facts" data-from-start={wasOwn || undefined}>
-            Your horse
-          </p>
-        )}
-        {isHeld('sale') && <HeldPlace of="ring-panel__button--gilt" />}
-        {buyPrice !== undefined && (
-          <BuyButton
-            horse={horse}
-            listedPrice={buyPrice}
-            isAnswerOnly={!canBuy}
-            onAsked={(now) => {
-              notePress(now.press);
-              setAsked(now);
-            }}
-            onTold={handleTold}
-            isReading={isReading}
-            onBought={() => {
-              setIsBought(true);
-              onPurchased(horse.name);
-            }}
-          />
-        )}
-        {!isOwn && !sale && !stud && wordsInstead.length === 0 && (
-          <p className="ring-panel__facts">Unlisted</p>
-        )}
-        {isHeld('stud') && <HeldPlace />}
-        {studTerms && (
-          <StudPairing
-            stallion={horse}
-            terms={studTerms}
-            isAnswerOnly={!stud || isBought}
-            isLeftStudSaid={hasLeftStud && !isBought}
-            onTold={setToldBooking}
-            onRefused={handleStudRefused}
-          />
-        )}
-      </div>
-      {!isBought &&
-        wordsInstead.map(({ words, purchase }) => (
-          <Trouble key={words} purchase={purchase}>
-            {words}
-          </Trouble>
-        ))}
+      <ToldPlace value={isBesideBook ? still.notes : undefined}>
+        <Told>{children}</Told>
+        <div
+          className="ring-panel__offers"
+          data-beside={rows[0]?.length === 2 || undefined}
+          data-under={rows.length > 1 || undefined}
+          data-first={rows[0]?.[0]}
+        >
+          {/* Words that come later stand under the buttons; these were always there. */}
+          {isOwn && (
+            <p className="ring-panel__facts" data-from-start={wasOwn || undefined}>
+              Your horse
+            </p>
+          )}
+          {isHeld('sale') && <HeldPlace of="ring-panel__button--gilt" />}
+          {buyPrice !== undefined && (
+            <BuyButton
+              horse={horse}
+              listedPrice={buyPrice}
+              isAnswerOnly={!canBuy}
+              onAsked={(now) => {
+                notePress(now.press);
+                setAsked(now);
+              }}
+              onTold={handleTold}
+              isReading={isReading}
+              onBought={() => {
+                setIsBought(true);
+                onPurchased(horse.name);
+              }}
+            />
+          )}
+          {!isOwn && !sale && !stud && wordsInstead.length === 0 && (
+            <p className="ring-panel__facts">Unlisted</p>
+          )}
+          {isHeld('stud') && <HeldPlace />}
+          {studTerms && (
+            <StudPairing
+              stallion={horse}
+              terms={studTerms}
+              isAnswerOnly={!stud || isBought}
+              isLeftStudSaid={hasLeftStud && !isBought}
+              onTold={setToldBooking}
+              onRefused={handleStudRefused}
+            />
+          )}
+        </div>
+        {!isBought &&
+          wordsInstead.map(({ words, purchase }) => (
+            <Told key={words}>
+              <Trouble purchase={purchase}>{words}</Trouble>
+            </Told>
+          ))}
+      </ToldPlace>
       <div className="ring-panel__links">
         <Link className="ring-panel__link" to={`/horses/${horse.id}`}>
           Horse details
@@ -383,7 +397,11 @@ function BuyButton({
 
   if (isAnswerOnly) {
     if (!error || isTold) return null;
-    return <Trouble purchase={buy.press}>{wordsFor(horse.name, error)}</Trouble>;
+    return (
+      <Told>
+        <Trouble purchase={buy.press}>{wordsFor(horse.name, error)}</Trouble>
+      </Told>
+    );
   }
 
   const label = `Buy for ${inEq(buy.price)}`;
@@ -411,16 +429,18 @@ function BuyButton({
       >
         {label}
       </button>
-      <div id={wordsId}>
-        {buy.isError && !isKnownGone(client, horse.id) && (
-          <Trouble purchase={buy.press}>
-            {actionMessageFor(buy.error, buyHorseRefused, buyHorseRefusalCodes)}
-          </Trouble>
-        )}
-        {cannotAfford && !isBusy && error?.code !== 'insufficientFunds' && (
-          <p className="ring-panel__small">You do not have enough EQ to buy this horse.</p>
-        )}
-      </div>
+      <Told>
+        <div id={wordsId}>
+          {buy.isError && !isKnownGone(client, horse.id) && (
+            <Trouble purchase={buy.press}>
+              {actionMessageFor(buy.error, buyHorseRefused, buyHorseRefusalCodes)}
+            </Trouble>
+          )}
+          {cannotAfford && !isBusy && error?.code !== 'insufficientFunds' && (
+            <p className="ring-panel__small">You do not have enough EQ to buy this horse.</p>
+          )}
+        </div>
+      </Told>
     </>
   );
 }

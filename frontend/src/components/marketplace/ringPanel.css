@@ -2,7 +2,8 @@
  * The ring, the two books and Edit listing (Equoria-aqxv4.6, Q-DESK-1251 A). Colors are the
  * --sale- tokens; windows, paper, boxes and row pictures come from saleCatalog.css.
  *
- *   ring-panel (__about, __picture, __pending, __words, __name, __seller, __offers, __links)
+ *   ring-panel (__about, __picture, __pending, __words, __name, __seller, __notes, __offers,
+ *               __links)
  *   ring-panel__button, __link, __trouble   also in the windows
  *   sale-records, sale-record               a book, and a line of it
  *   edit-listing
@@ -32,6 +33,15 @@
 
 .ring-panel__words {
   flex: none;
+}
+
+/* Beside the book: the menu at the foot of the screen would lie over words under the buttons. */
+.ring-panel__notes {
+  display: flow-root;
+}
+
+.ring-panel__notes > .ring-panel__facts {
+  margin-top: 0.5rem;
 }
 
 .ring-panel__picture {
@@ -136,7 +146,7 @@
 
 /* One press on Buy pays, so no button may move or change its size for what the panel says or
    opens. Each has a place of one size, whatever its price; the mare list and all words stand
-   on lines of their own under both. tests/e2e/ring-panel-still.spec.ts measures it. */
+   on lines of their own under both, or beside the book in __notes above both. tests/e2e/ring-panel-still.spec.ts measures it. */
 .ring-panel__offers {
   --ring-place: min(50cqi - 0.35rem, 10.5rem);
 
