@@ -24,6 +24,11 @@ const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const createUrl = `${base}/api/v1/shows/create`;
 const nameTaken = 'Another show already has that name. Give yours a different one.';
 
+const anyOpenNow = (_: string, node: Element | null) =>
+  node?.tagName === 'P' && /is open to the Arena\.$/.test(node.textContent ?? '');
+const openNow = (name: string) => (_: string, node: Element | null) =>
+  node?.tagName === 'P' && node.textContent === `${name} is open to the Arena.`;
+
 const hosted = () =>
   HttpResponse.json({ success: true, data: { show: { id: 7 } } }, { status: 201 });
 const refused = () =>
@@ -69,9 +74,9 @@ function open(qc: QueryClient) {
   return { onOpenChange, ...render(tree(qc, onOpenChange)) };
 }
 
-async function fillForm() {
+async function fillForm(name = 'Starlit Dressage Cup') {
   const user = userEvent.setup();
-  await user.type(await screen.findByLabelText(/show name/i), 'Starlit Dressage Cup');
+  await user.type(await screen.findByLabelText(/show name/i), name);
   const discipline = await screen.findByLabelText(/discipline/i);
   await waitFor(() => expect(within(discipline).getByText('Dressage')).toBeInTheDocument());
   await user.selectOptions(discipline, 'Dressage');
@@ -144,6 +149,89 @@ describe('CreateShowDialog hosts one show at a time (Equoria-4ixyu.6)', () => {
     await idle(qc);
     await waitFor(() => expect(hostButton()).toBeEnabled());
     expect(cancelButton()).toBeEnabled();
+    await pressAtOnce(hostButton());
+    await waitFor(() => expect(posts()).toBe(2));
+  });
+
+  it('a window opened again names the show paid for meanwhile and offers only another', async () => {
+    const { posts, bodies, answer } = hold(hosted, hosted);
+    const qc = newClient();
+    const first = open(qc);
+    await fillForm();
+    await pressAtOnce(hostButton());
+    await waitFor(() => expect(posts()).toBe(1));
+    first.unmount();
+
+    const { onOpenChange, unmount } = open(qc);
+    await fillForm();
+    // The payment stands even when the week's count cannot be read again.
+    server.use(
+      http.get(`${base}/api/v1/shows/hosting`, () => HttpResponse.json({}, { status: 500 }))
+    );
+    answer();
+    await idle(qc);
+    expect(await screen.findByText(openNow('Starlit Dressage Cup'))).toBeInTheDocument();
+    expect(hostButton()).toBeDisabled();
+    await pressAtOnce(hostButton());
+    await settle();
+    expect(posts()).toBe(1);
+
+    const user = userEvent.setup();
+    await user.clear(screen.getByLabelText(/show name/i));
+    await user.type(screen.getByLabelText(/show name/i), 'Moonlit Dressage Cup');
+    expect(hostButton()).toBeEnabled();
+    await pressAtOnce(hostButton());
+    await waitFor(() => expect(posts()).toBe(2));
+    expect(bodies[1]).toMatchObject({ name: 'Moonlit Dressage Cup' });
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    unmount();
+
+    // Both have been seen: the next window starts afresh.
+    open(qc);
+    expect(hostButton()).toBeInTheDocument();
+    expect(screen.queryByText(anyOpenNow)).not.toBeInTheDocument();
+  });
+
+  it('a show paid for while no window was open is named when one opens, until closed', async () => {
+    const { posts, answer } = hold(hosted, refused);
+    const qc = newClient();
+    const first = open(qc);
+    await fillForm();
+    await pressAtOnce(hostButton());
+    await waitFor(() => expect(posts()).toBe(1));
+    first.unmount();
+    answer();
+    await idle(qc);
+
+    const again = open(qc);
+    expect(screen.getByText(openNow('Starlit Dressage Cup'))).toBeInTheDocument();
+    await fillForm(' starlit dressage cup');
+    expect(hostButton()).toBeDisabled();
+    await pressAtOnce(cancelButton());
+    expect(again.onOpenChange).toHaveBeenCalledWith(false);
+    again.unmount();
+
+    open(qc);
+    expect(screen.queryByText(anyOpenNow)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['refused', refused],
+    ['lost', () => HttpResponse.error()],
+  ])('a payment %s while no window was open is offered again as unpaid', async (_how, first) => {
+    const { posts, answer } = hold(first, hosted);
+    const qc = newClient();
+    const view = open(qc);
+    await fillForm();
+    await pressAtOnce(hostButton());
+    await waitFor(() => expect(posts()).toBe(1));
+    view.unmount();
+    answer();
+    await idle(qc);
+
+    open(qc);
+    await fillForm();
+    expect(screen.queryByText(anyOpenNow)).not.toBeInTheDocument();
     await pressAtOnce(hostButton());
     await waitFor(() => expect(posts()).toBe(2));
   });

@@ -35,6 +35,8 @@ const show = (id: number, name: string) => ({
   status: 'open',
 });
 
+const alreadyIn = 'Horse is already entered in this show';
+
 const entered = () =>
   HttpResponse.json({ success: true, data: { entryId: 9, horseId: 1, showId: 1, entryFee: 0 } });
 const refused = () =>
@@ -42,22 +44,39 @@ const refused = () =>
 
 function hold(first: () => Response, later: () => Response) {
   const held = holdFirstPost(`${base}/api/v1/competition/enter`, first, later);
+  let reads = Promise.resolve();
+  let countedIn = false;
+  let readsFail = false;
   server.use(
     http.get(`${base}/api/v1/competition`, () =>
       HttpResponse.json({ success: true, data: [show(1, silverbrook), show(2, ashford)] })
     ),
-    http.get(`${base}/api/v1/competition/show/:showId/entry-options`, ({ params }) =>
-      HttpResponse.json({
+    http.get(`${base}/api/v1/competition/show/:showId/entry-options`, async ({ params }) => {
+      const eligible = !(countedIn && params.showId === '1');
+      const reason = eligible ? null : alreadyIn;
+      await reads;
+      if (readsFail) return HttpResponse.json({}, { status: 500 });
+      return HttpResponse.json({
         success: true,
         data: {
           show: { id: Number(params.showId) },
-          horses: [{ horseId: 1, offered: true, eligible: true, reason: null }],
+          horses: [{ horseId: 1, offered: true, eligible, reason }],
         },
-      })
-    ),
+      });
+    }),
     held.handler
   );
-  return held;
+  /** From now on the server counts the horse into Silverbrook; reads are held until the call. */
+  const countIn = ({ fail = false } = {}) => {
+    let release: () => void = () => {};
+    countedIn = true;
+    readsFail = fail;
+    reads = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return () => release();
+  };
+  return { ...held, countIn };
 }
 
 const newClient = () =>
@@ -187,6 +206,51 @@ describe('the ridden entry window sends one entry at a time per show (Equoria-4i
     expect(enterButton()).toHaveAttribute('aria-busy', 'true');
     answer();
     await idle(qc);
+  });
+
+  it.each([
+    ['answers', false],
+    ['fails', true],
+  ])('a returned page keeps Enter off until its new read %s', async (_how, fail) => {
+    const { posts, answer, countIn } = hold(entered, refused);
+    const qc = newClient();
+    const view = await sendHeld(qc, posts);
+    view.unmount();
+
+    render(tree(qc));
+    await screen.findByTestId('ridden-tab-panel');
+    // The entry succeeds while no window of that show is open to read its horses.
+    const release = countIn({ fail });
+    answer();
+    await idle(qc);
+    await openWindow(silverbrook);
+    const notOffered = () => {
+      expect(enterButton()).toBeDisabled();
+      expect(screen.getByTestId('competition-entry-horse-select')).toHaveTextContent(alreadyIn);
+    };
+    await waitFor(() => expect(enterButton()).not.toHaveAttribute('aria-busy', 'true'));
+    notOffered();
+    await pressAtOnce(enterButton());
+    release();
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
+    notOffered();
+    expect(posts()).toBe(1);
+  });
+
+  it('another show still takes a horse just entered', async () => {
+    const { posts, bodies, answer } = hold(entered, entered);
+    const qc = newClient();
+    const view = await sendHeld(qc, posts);
+    view.unmount();
+    answer();
+    await idle(qc);
+
+    render(tree(qc));
+    await openWindow(ashford);
+    await ready();
+    await pressAtOnce(enterButton());
+    await waitFor(() => expect(posts()).toBe(2));
+    expect(bodies[1]).toMatchObject({ showId: 2 });
   });
 
   it('an answer before the returned page listens leaves nothing busy', async () => {
