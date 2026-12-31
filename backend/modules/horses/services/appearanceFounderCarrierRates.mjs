@@ -2,7 +2,7 @@
  * appearanceFounderCarrierRates.mjs
  *
  * What a NEW founder of a breed is drawn with beyond its breed file's colour
- * odds: the owner-approved carrier rates and the curl genes. Which breeds may
+ * odds: the owner-approved carrier rates, the curl genes and Tiger Eye. Which breeds may
  * carry a variant at all is decided in appearanceBreedProvenance.mjs, which
  * never imports this file. Pure functions, no Prisma. Dark until the genetics
  * cutover (Q-GEN-CUTOVER). Never expose these odds to players (q274).
@@ -35,6 +35,23 @@ const founderCurlRows = Object.freeze({
     [80, ['CURLY_SP6'], []],
     [30, ['CURLY_KRT25'], ['CURLY_SP6']],
     [133, [], []],
+  ]),
+});
+
+/**
+ * Q-DESK-969 A: the founders of the Paso Fino (the Puerto Rican one, Q-DESK-673 A)
+ * that start with Tiger Eye. One table for both variants: the ruling's ceiling holds
+ * for every row with either of them, counted once per horse. No TE2/TE2 row (its
+ * look is not settled) and none with both on one copy. Same row shape as the curls.
+ * Secret odds.
+ */
+export const founderTigerEyeRows = Object.freeze({
+  'paso fino': Object.freeze([
+    [12, ['SLC24A5_TE1'], []],
+    [4, ['SLC24A5_TE2'], []],
+    [3, ['SLC24A5_TE1'], ['SLC24A5_TE1']],
+    [1, ['SLC24A5_TE1'], ['SLC24A5_TE2']],
+    [3980, [], []],
   ]),
 });
 
@@ -80,6 +97,26 @@ export function drawFounderVariantCopies(unitId, breedName, random) {
 }
 
 /**
+ * The variants of the breed's drawn row for each copy of one chromosome, or null for a
+ * breed without rows. Reads `random` once, and only for a breed with rows.
+ */
+function drawFounderRow(table, breedName, random, caller) {
+  const breed = normalizeBreedName(breedName);
+  if (!Object.hasOwn(table, breed)) {
+    return null;
+  }
+  const rows = table[breed];
+  const total = rows.reduce((sum, [weight]) => sum + weight, 0);
+  let left = drawRoll(random, caller) * total;
+  const [, copyA, copyB] =
+    rows.find(([weight]) => {
+      left -= weight;
+      return left < 0;
+    }) ?? rows.at(-1);
+  return { copyA: [...copyA], copyB: [...copyB] };
+}
+
+/**
  * The curl genes a NEW founder starts with on each copy of chromosome 11, or
  * null for a breed that is never curly. These are not carrier rates: a founder
  * may start with two copies. Reads `random` (returns [0, 1)) once, and only
@@ -90,17 +127,17 @@ export function drawFounderVariantCopies(unitId, breedName, random) {
  * @returns {{ copyA: string[], copyB: string[] }|null}
  */
 export function drawFounderCurls(breedName, random) {
-  const breed = normalizeBreedName(breedName);
-  if (!Object.hasOwn(founderCurlRows, breed)) {
-    return null;
-  }
-  const rows = founderCurlRows[breed];
-  const total = rows.reduce((sum, [weight]) => sum + weight, 0);
-  let left = drawRoll(random, 'drawFounderCurls') * total;
-  const [, copyA, copyB] =
-    rows.find(([weight]) => {
-      left -= weight;
-      return left < 0;
-    }) ?? rows.at(-1);
-  return { copyA: [...copyA], copyB: [...copyB] };
+  return drawFounderRow(founderCurlRows, breedName, random, 'drawFounderCurls');
+}
+
+/**
+ * The Tiger Eye variants a NEW founder starts with on each copy of chromosome 1, or
+ * null for a breed that never has them. Like the curls, a founder may start with two.
+ *
+ * @param {string} breedName
+ * @param {() => number} random
+ * @returns {{ copyA: string[], copyB: string[] }|null}
+ */
+export function drawFounderTigerEye(breedName, random) {
+  return drawFounderRow(founderTigerEyeRows, breedName, random, 'drawFounderTigerEye');
 }

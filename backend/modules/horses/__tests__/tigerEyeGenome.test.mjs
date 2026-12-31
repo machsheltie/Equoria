@@ -7,6 +7,10 @@
  * it does not. Two copies, or one of each variant on opposite copies, give a
  * tiger-coloured iris. Hidden until the genetics cutover (Q-GEN-CUTOVER).
  *
+ * New Paso Finos can have it (Q-DESK-969 A): five founder rows, one of them without
+ * the gene, drawn after everything else about the horse's genes. The weights are
+ * secret and live only in the code; nothing here prints them.
+ *
  * Real seed data from backend/data/breeds, real code, seeded and fixed random
  * sources, no mocks.
  */
@@ -18,7 +22,14 @@ import {
   legacyGenotypeFingerprint,
   readAppearanceGenomeRecord,
 } from '../services/appearanceGenomeRecord.mjs';
-import { generateFounderAppearanceGenome } from '../services/appearanceFounderGeneration.mjs';
+import { addFounderTigerEye, generateFounderAppearanceGenome } from '../services/appearanceFounderGeneration.mjs';
+import {
+  drawFounderTigerEye,
+  founderTigerEyeRows,
+  getApprovedFounderCarrierRate,
+} from '../services/appearanceFounderCarrierRates.mjs';
+import { evaluateBreedProvenance } from '../services/appearanceBreedProvenance.mjs';
+import { validateAppearanceGenome } from '../services/appearanceGenome.mjs';
 import { registryCallRepresentation } from '../services/appearanceCallRecord.mjs';
 import { variantRegistry } from '../services/appearanceVariantRegistry.mjs';
 import { resolveAppearanceGenome } from '../services/appearanceMolecularResolver.mjs';
@@ -29,7 +40,7 @@ import { linkageModes } from '../services/appearanceRecombinationMap.mjs';
 import { foalBirthAppearance, foundBirthAppearance } from '../services/birthAppearance.mjs';
 import { vetAppearanceView } from '../services/vetAppearanceView.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { foalInput, foalSexOf, founderInput, profiles, rowOf } from './birthAppearanceTestUtils.mjs';
+import { countedRng, foalInput, foalSexOf, founderInput, profiles, rowOf } from './birthAppearanceTestUtils.mjs';
 
 const te1 = 'SLC24A5_TE1';
 const te2 = 'SLC24A5_TE2';
@@ -358,5 +369,248 @@ describe('what stays as it was', () => {
     const answer = vetAppearanceView(horse);
     expect(answer.estimates.length).toBeGreaterThan(0);
     expect(vetAppearanceView(withStoredCopies(horse, row))).toEqual(answer);
+  });
+});
+
+// Equoria-zmlf9 piece B: a new Paso Fino (a horse without parents) can have the gene.
+const founderRows = founderTigerEyeRows['paso fino'];
+const noGene = { label: 'no Tiger Eye', ...clear, tiger: false };
+const founderCases = [carriers[0], carriers[1], twoTe1, opposite, noGene];
+const geneCases = founderCases.slice(0, -1);
+
+const sum = numbers => numbers.reduce((total, n) => total + n, 0);
+const totalWeight = () => sum(founderRows.map(([weight]) => weight));
+const copiesKey = (copyA, copyB) => JSON.stringify([copyA, copyB]);
+
+/** A roll in the middle of the row with these copies, worked out from the table itself. */
+function rollFor({ copyA, copyB }) {
+  const at = founderRows.findIndex(([, a, b]) => copiesKey(a, b) === copiesKey(copyA, copyB));
+  expect(at).toBeGreaterThanOrEqual(0);
+  return (sum(founderRows.slice(0, at).map(([weight]) => weight)) + founderRows[at][0] / 2) / totalWeight();
+}
+
+const founderGenes = (breedName, rng) =>
+  generateFounderAppearanceGenome({ breedName, breedGeneticProfile: profiles.get(pasoFino), sex: 'Mare', rng });
+
+/** A seeded source whose read for the Tiger Eye row, the last one of the founder's genes, is `roll`. */
+function rngWithRow(seed, roll) {
+  const counted = countedRng(seed);
+  founderGenes(pasoFino, counted);
+  const source = seededRng(seed);
+  let reads = 0;
+  return () => {
+    const value = source();
+    reads += 1;
+    return reads === counted.draws ? roll : value;
+  };
+}
+
+/** A new Paso Fino as the game would make it, in the given row. */
+function bornInRow(genes, { sex = 'Mare', seed = 42 } = {}) {
+  return foundBirthAppearance(founderInput(pasoFino, sex, seed, { rng: rngWithRow(seed, rollFor(genes)) }));
+}
+
+const savedFounder = (genes, { sex = 'Mare', seed = 42 } = {}) =>
+  clone(rowOf(bornInRow(genes, { sex, seed }), { id: seed, sex, breedName: pasoFino }));
+
+const founderCall = variantId => ({
+  ...call(variantId),
+  provenanceLabel: { unitId: variantId, evidenceBasis: 'documented', reason: null, rulingRef: 'Q-DESK-969' },
+});
+
+const neverCalled = () => {
+  throw new Error('the random source must not be read');
+};
+
+describe('the founder rows for Tiger Eye', () => {
+  it('are of one breed, for which both variants are documented, and are not also carrier rates', () => {
+    expect(Object.keys(founderTigerEyeRows)).toEqual(['paso fino']);
+    for (const id of [te1, te2]) {
+      expect(evaluateBreedProvenance(id, pasoFino).eligible).toBe(true);
+      expect(getApprovedFounderCarrierRate(id, pasoFino)).toBeNull();
+    }
+  });
+
+  it('are these five genotypes and no other: no TE2/TE2 and none with both on one copy', () => {
+    const named = founderRows.map(([, copyA, copyB]) => copiesKey(copyA, copyB));
+    expect(named.sort()).toEqual(founderCases.map(row => copiesKey(row.copyA, row.copyB)).sort());
+  });
+
+  // Each check is true or false before `expect`, so a failure prints no weight.
+  it('have positive whole weights, and the rows with the gene stay together within the ceiling', () => {
+    const ceiling = { horses: 1, of: 200 }; // Q-DESK-969 A
+    const whole = founderRows.every(([weight]) => Number.isSafeInteger(weight) && weight > 0);
+    const withGene = sum(founderRows.filter(([, a, b]) => a.length + b.length > 0).map(([weight]) => weight));
+    const within = withGene * ceiling.of <= totalWeight() * ceiling.horses;
+    expect({ everyWeightIsAPositiveWholeNumber: whole, combinedShareIsWithinTheCeiling: within }).toEqual({
+      everyWeightIsAPositiveWholeNumber: true,
+      combinedShareIsWithinTheCeiling: true,
+    });
+  });
+});
+
+describe('the founder draw for Tiger Eye', () => {
+  it.each(founderCases)('gives $label for a roll inside its row, on these copies', row => {
+    expect(drawFounderTigerEye(pasoFino, () => rollFor(row))).toEqual({ copyA: row.copyA, copyB: row.copyB });
+  });
+
+  it('changes row exactly at each edge and covers the whole range', () => {
+    const at = roll => drawFounderTigerEye(pasoFino, () => roll);
+    const copiesOf = ([, copyA, copyB]) => ({ copyA, copyB });
+    let edge = 0;
+    for (let i = 0; i < founderRows.length - 1; i++) {
+      edge += founderRows[i][0];
+      expect(at((edge - 0.5) / totalWeight())).toEqual(copiesOf(founderRows[i]));
+      expect(at((edge + 0.5) / totalWeight())).toEqual(copiesOf(founderRows[i + 1]));
+    }
+    expect(at(0)).toEqual(copiesOf(founderRows[0]));
+    expect(at(1 - Number.EPSILON / 2)).toEqual(copiesOf(founderRows.at(-1)));
+  });
+
+  it('reads the random source once, ignores case and spaces in the name, and refuses a bad value', () => {
+    let reads = 0;
+    const drawn = drawFounderTigerEye('  paso FINO ', () => {
+      reads++;
+      return 0.5;
+    });
+    expect([drawn === null, reads]).toEqual([false, 1]);
+    for (const value of [1, -0.01, NaN, undefined]) {
+      expect(() => drawFounderTigerEye(pasoFino, () => value)).toThrow(RangeError);
+    }
+  });
+
+  it('gives no other breed the gene and never reads its random source', () => {
+    const others = [...profiles.keys()].filter(name => name !== pasoFino);
+    expect(others.length).toBeGreaterThan(300);
+    const genome = horseWith(clear).appearanceGenome.genome;
+    for (const name of [...others, 'constructor', '', null, undefined]) {
+      expect([name, drawFounderTigerEye(name, neverCalled)]).toEqual([name, null]);
+      const same = clone(genome);
+      addFounderTigerEye(same, name, neverCalled);
+      expect(same).toEqual(genome);
+    }
+  });
+
+  it('stays out of the horses barrel until the cutover', async () => {
+    const barrel = await import('../index.mjs');
+    for (const name of ['drawFounderTigerEye', 'founderTigerEyeRows', 'addFounderTigerEye']) {
+      expect(Object.hasOwn(barrel, name)).toBe(false);
+    }
+  });
+});
+
+describe('the genes of a new Paso Fino', () => {
+  it.each(founderCases)('hold $label, labelled and phased', row => {
+    const { genome, carrierDraws } = founderGenes(pasoFino, rngWithRow(7, rollFor(row)));
+    expect(validateAppearanceGenome(genome)).toEqual({ valid: true, errors: [] });
+    expect(carrierDraws).toEqual([]);
+    if (row === noGene) {
+      expect(Object.hasOwn(genome.chromosomes, 'ECA1')).toBe(false);
+      return;
+    }
+    expect(genome.chromosomes.ECA1).toEqual({
+      copies: [
+        { copyId: 'A', phasedVariants: row.copyA.map(founderCall) },
+        { copyId: 'B', phasedVariants: row.copyB.map(founderCall) },
+      ],
+      unphasedCalls: [],
+      phaseResolution: 'RESOLVED',
+    });
+  });
+
+  // The other genes and their copies are drawn first and in the same order as before.
+  it('take one more read than a breed without the gene, and it is the last: nothing else moves', () => {
+    let compared = 0;
+    for (let seed = 0; seed < 100; seed++) {
+      const plainRng = countedRng(seed);
+      const plain = founderGenes('Bashkir horse', plainRng);
+      if (plain.provenanceAdjustments.length > 0) {
+        continue;
+      }
+      const pasoRng = countedRng(seed);
+      founderGenes(pasoFino, pasoRng);
+      expect(pasoRng.draws).toBe(plainRng.draws + 1);
+      const { genome } = founderGenes(pasoFino, rngWithRow(seed, rollFor(opposite)));
+      const { ECA1: tiger, ...chromosomes } = genome.chromosomes;
+      expect(variantsOn(tiger)).toEqual([opposite.copyA, opposite.copyB]);
+      expect({ ...genome, chromosomes }).toEqual(plain.genome);
+      compared++;
+    }
+    expect(compared).toBeGreaterThan(20);
+  });
+
+  it.each([
+    ['one copy', ['TRPM1_LP'], []],
+    ['the other copy', [], ['TRPM1_LP']],
+    ['both copies', ['TRPM1_LP'], ['TRPM1_LP']],
+  ])('keep Leopard on %s of chromosome 1, with the new gene beside it', (_label, lpA, lpB) => {
+    const leopard = withCopies(horseWith(clear).appearanceGenome.genome, { copyA: lpA, copyB: lpB });
+    for (const row of founderCases) {
+      const genome = clone(leopard);
+      addFounderTigerEye(genome, pasoFino, () => rollFor(row));
+      expect(variantsOn(genome.chromosomes.ECA1)).toEqual([
+        [...lpA, ...row.copyA],
+        [...lpB, ...row.copyB],
+      ]);
+      expect(genome.chromosomes.ECA1.phaseResolution).toBe('RESOLVED');
+      expect(validateAppearanceGenome(genome)).toEqual({ valid: true, errors: [] });
+      expect(buildGenomeNativeRecord(genome).status).toBe('built');
+    }
+  });
+});
+
+describe('a new Paso Fino with Tiger Eye, and its foals', () => {
+  it.each(geneCases)('with $label is born new and saved, and nothing a player sees says so', row => {
+    const born = bornInRow(row);
+    const plain = bornInRow(noGene);
+    expect([born.source, born.fallbackReason]).toEqual(['new', null]);
+    expect(Object.keys(born.colorGenotype).filter(locus => locus.includes('SLC24A5'))).toEqual([]);
+    for (const field of ['colorGenotype', 'phenotype', 'appearanceTendencies']) {
+      expect(born[field]).toEqual(plain[field]);
+    }
+    const horse = savedFounder(row);
+    expect(variantsOn(horse.appearanceGenome.genome.chromosomes.ECA1)).toEqual([row.copyA, row.copyB]);
+    const without = savedFounder(noGene);
+    expect(irises(without)).not.toEqual(tigerEyes);
+    expect(irises(horse)).toEqual(row.tiger ? tigerEyes : irises(without));
+    const paid = saved => vetAppearanceView({ ...saved, breedName: pasoFino, colorGeneticsTested: true });
+    expect(paid(horse)).toEqual(paid(without));
+  });
+
+  const seeds = Array.from({ length: 32 }, (_, i) => 500 + i);
+
+  /** What each side gives the foals of a new mare and a new stallion, as "sire|dam". */
+  function passedOn(damGenes, sireGenes) {
+    const pair = { sire: savedFounder(sireGenes, { sex: 'Stallion', seed: 41 }), dam: savedFounder(damGenes) };
+    const seen = seeds.map(seed => {
+      const foal = foalOf(pair, seed);
+      const { sire, dam } = foalCopies(foal);
+      // Tiger only with a variant from each side, so one on each copy.
+      expect(irises(foal).join() === tigerEyes.join()).toBe(sire.length > 0 && dam.length > 0);
+      return `${sire.join('+')}|${dam.join('+')}`;
+    });
+    return [...new Set(seen)].sort();
+  }
+
+  const gametesOf = new Map([
+    [carriers[0], ['', te1]],
+    [carriers[1], ['', te2]],
+    [twoTe1, [te1]],
+    [opposite, [te1, te2]],
+  ]);
+
+  it.each(geneCases)('with $label passes it to the foals of a mate without it', row => {
+    expect(passedOn(row, noGene)).toEqual(
+      gametesOf
+        .get(row)
+        .map(gamete => `|${gamete}`)
+        .sort(),
+    );
+  });
+
+  // Two parents with one TE2 each have TE2/TE2 foals, which no new horse is.
+  it.each(geneCases)('with $label and a second such horse has every foal their copies allow', row => {
+    const each = gametesOf.get(row);
+    expect(passedOn(row, row)).toEqual(each.flatMap(sire => each.map(dam => `${sire}|${dam}`)).sort());
   });
 });

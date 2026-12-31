@@ -23,7 +23,9 @@
  *      (provenanceLabel: xGameplayOnly / gameplayOnlyRareFounder / q324).
  *      The curl genes of the American Bashkir Curly (Q-DESK-1013) are not
  *      carrier draws: drawFounderCurls gives both copies of chromosome 11 at
- *      once, already phased, after step 4, so no colour draw moves.
+ *      once, already phased, after step 4, so no colour draw moves. Tiger Eye
+ *      of the Paso Fino (Q-DESK-969 A) is drawn the same way (addFounderTigerEye),
+ *      and is added to chromosome 1 beside what is there.
  *   4. Phase is sampled once and persisted (appearancePhaseAssignment.mjs):
  *      genes at random, documented cis haplotypes kept together, other
  *      same-gene variants kept apart unless no accepted arrangement can
@@ -42,7 +44,11 @@
 import { generateGenotype } from './genotypeGenerationService.mjs';
 import { fromLegacyColorGenotype } from './legacyColorGenotypeConversion.mjs';
 import { evaluateBreedProvenance } from './appearanceBreedProvenance.mjs';
-import { drawFounderCurls, drawFounderVariantCopies } from './appearanceFounderCarrierRates.mjs';
+import {
+  drawFounderCurls,
+  drawFounderTigerEye,
+  drawFounderVariantCopies,
+} from './appearanceFounderCarrierRates.mjs';
 import { getVariant, listFoundationGenerationUnits } from './appearanceVariantRegistry.mjs';
 import { registryCallRepresentation } from './appearanceCallRecord.mjs';
 import { samplePhaseArrangement } from './appearancePhaseAssignment.mjs';
@@ -140,6 +146,23 @@ function applyCarrierDraws(genome, breedName, rng) {
   return drawn;
 }
 
+/** A variant a founder is drawn with already phased, labelled with the ruling that draws it. */
+const phasedFounderCall = (variantId, rulingRef) => ({
+  variantId,
+  ...registryCallRepresentation(variantId),
+  phaseQuality: founderPhaseQuality,
+  provenanceLabel: { unitId: variantId, evidenceBasis: 'documented', reason: null, rulingRef },
+});
+
+const phasedChromosome = (copyA, copyB) => ({
+  copies: [
+    { copyId: 'A', phasedVariants: copyA },
+    { copyId: 'B', phasedVariants: copyB },
+  ],
+  unphasedCalls: [],
+  phaseResolution: 'RESOLVED',
+});
+
 /**
  * A new founder's chromosome 11 with its curl genes (Q-DESK-1013), or null when
  * it has none. Chromosome 11 holds no other appearance gene.
@@ -153,25 +176,32 @@ export function founderCurlChromosome(breedName, rng) {
   if (curls === null || (curls.copyA.length === 0 && curls.copyB.length === 0)) {
     return null;
   }
-  const curlCall = variantId => ({
-    variantId,
-    ...registryCallRepresentation(variantId),
-    phaseQuality: founderPhaseQuality,
-    provenanceLabel: {
-      unitId: variantId,
-      evidenceBasis: 'documented',
-      reason: null,
-      rulingRef: 'Q-DESK-1013',
-    },
+  const curlCall = variantId => phasedFounderCall(variantId, 'Q-DESK-1013');
+  return phasedChromosome(curls.copyA.map(curlCall), curls.copyB.map(curlCall));
+}
+
+/**
+ * Adds a new founder's Tiger Eye (Q-DESK-969 A) to a phased genome. Chromosome 1 also
+ * holds Leopard, so what is there stays on its copy.
+ *
+ * @param {object} genome - a phased founder genome; changed in place
+ * @param {string} breedName
+ * @param {() => number} rng - returns [0, 1); read once, only for a breed with rows
+ */
+export function addFounderTigerEye(genome, breedName, rng) {
+  const drawn = drawFounderTigerEye(breedName, rng);
+  if (drawn === null) {
+    return;
+  }
+  [drawn.copyA, drawn.copyB].forEach((variantIds, copy) => {
+    for (const variantId of variantIds) {
+      const { chromosome } = getVariant(variantId);
+      genome.chromosomes[chromosome] ??= phasedChromosome([], []);
+      genome.chromosomes[chromosome].copies[copy].phasedVariants.push(
+        phasedFounderCall(variantId, 'Q-DESK-969'),
+      );
+    }
   });
-  return {
-    copies: [
-      { copyId: 'A', phasedVariants: curls.copyA.map(curlCall) },
-      { copyId: 'B', phasedVariants: curls.copyB.map(curlCall) },
-    ],
-    unphasedCalls: [],
-    phaseResolution: 'RESOLVED',
-  };
 }
 
 /** Sample every chromosome's phase once; false when one has no viable arrangement. */
@@ -239,6 +269,7 @@ export function generateFounderAppearanceGenome({
     if (curlChromosome !== null) {
       genome.chromosomes.ECA11 = curlChromosome;
     }
+    addFounderTigerEye(genome, breedName, rng);
     genome.migrationProvenance = 'founderGenerated';
     const { valid, errors } = validateAppearanceGenome(genome);
     if (!valid) {
