@@ -182,6 +182,11 @@ describe('giving Premium', () => {
     refusedAs(await look('x'.repeat(65)), 404, 'playerNotFound');
   });
 
+  it('answers playerNotFound for an id the database cannot take', async () => {
+    refusedAs(await look('%00'), 404, 'playerNotFound');
+    refusedAs(await give('%00'), 404, 'playerNotFound');
+  });
+
   it('first pays the day an old run left unpaid, at the old level, then the new first', async () => {
     const startsAt = daysFromNow(-40);
     const userId = await member({
