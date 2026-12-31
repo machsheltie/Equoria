@@ -17,6 +17,7 @@ import BreedingRequests from './stud/BreedingRequests';
 import { maxBreedingAge, minBreedingAge } from '@/lib/horseAgePolicy';
 import VisitorStudSale from './stud/VisitorStudSale';
 import { InlineError } from '@/components/ui/state';
+import { useTold } from '@/hooks/api/useLeftPurchase';
 import { useHorseVisitData } from './horseVisitContext';
 import '@/styles/horsePage.css';
 import '@/styles/horseTackRoom.css';
@@ -31,6 +32,8 @@ interface StudSaleTabProps {
   delistError?: string;
   /** Why the Buy button of another player's horse is gone, said where it stood. */
   saleGone?: string;
+  /** The press of Buy that those words answer. */
+  saleGonePress?: number;
 }
 
 const StudSaleTab: React.FC<StudSaleTabProps> = ({
@@ -40,7 +43,9 @@ const StudSaleTab: React.FC<StudSaleTabProps> = ({
   isDelisting,
   delistError,
   saleGone,
+  saleGonePress,
 }) => {
+  useTold(saleGone ? saleGonePress : undefined);
   // Visitor mode (q205): the same tab, read-only; the visitor's own actions
   // (breed to a stallion at stud, answer a request, buy a listed horse)
   // replace the owner's stud and sale controls.

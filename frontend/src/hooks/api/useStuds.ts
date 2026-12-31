@@ -253,6 +253,8 @@ export function useBookingToTell(sireId: number) {
 
   return {
     booking: answered !== undefined && !isToldHere ? undefined : last,
+    /** The press whose answer this part tells. */
+    told: isToldHere ? answered : undefined,
     isTakingYes: isTaking && status === 'success',
     forget: () => setMine((was) => was && { ...was, isToldHere: false }),
   };

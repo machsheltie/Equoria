@@ -123,12 +123,12 @@ export const isKnownGone = (client: QueryClient, horseId: number) =>
 export const pressRefused = (client: QueryClient, horseId: number) =>
   client.getQueryData<SaleNews>(newsKey(horseId))?.refusals?.sale?.press;
 
-/** Whether a page shows the horse now. */
-const isShown = (client: QueryClient, horseId: number) =>
-  (client
+/** How many parts of a page show the horse now. */
+const shownBy = (client: QueryClient, horseId: number) =>
+  client
     .getQueryCache()
     .find({ queryKey: newsKey(horseId) })
-    ?.getObserversCount() ?? 0) > 0;
+    ?.getObserversCount() ?? 0;
 
 export const noteRefusal = (
   client: QueryClient,
@@ -142,7 +142,7 @@ export const noteRefusal = (
 ) =>
   change(client, horseId, (was) => {
     // The button that was pressed says the new price itself.
-    const isToldHere = error.code !== 'priceChanged' && isShown(client, horseId);
+    const isToldHere = error.code !== 'priceChanged' && shownBy(client, horseId) > 0;
     const refusals = { ...was?.refusals, [of]: isToldHere ? { press, error } : undefined };
     const asked = nextNumber();
     // A booking's refusal says nothing of the sale, and its 404 can be about the mare. So all
@@ -231,6 +231,8 @@ export function useSaleNews(horseId: number): SaleNews | undefined {
   const client = useQueryClient();
   useEffect(
     () => () => {
+      // Another ring still shows the horse, and its words with him.
+      if (shownBy(client, horseId) > 1) return;
       change(client, horseId, (was) =>
         was?.refusals ? { ...was, refusals: undefined } : undefined
       );

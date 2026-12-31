@@ -332,6 +332,7 @@ export function useBuyAtShownPrice(listedPrice: number, horseId?: number) {
         },
       }
     );
-  const { isPending, isError, error, variables } = buy;
-  return { price, isGone, mutate, isPending, isError, error, press: variables?.press };
+  const { isPending, isError, isSuccess, error, variables } = buy;
+  const press = variables?.press;
+  return { price, isGone, mutate, isPending, isError, isSuccess, error, press };
 }
