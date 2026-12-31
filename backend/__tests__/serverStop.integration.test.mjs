@@ -57,6 +57,10 @@ process.on('message', message => {
   else if (message === 'throw') setImmediate(() => { throw new Error('planted crash'); });
   else if (message === 'reject') Promise.reject(new Error('planted crash'));
   else if (message === 'reject text') Promise.reject('planted crash');
+  else if (message === 'reject marked') Promise.reject(Object.assign(new Error('planted crash'), { exception: true }));
+  else if (message === 'reject fields') Promise.reject({ message: 'planted crash', password: 'planted field' });
+  else if (message === 'throw uninspectable') setImmediate(() => { throw { message: 'planted crash', [Symbol.for('nodejs.util.inspect.custom')]() { throw new Error('no words'); } }; });
+  else if (message === 'throw unreadable') setImmediate(() => { throw Object.defineProperty(new Error('planted crash'), 'stack', { get() { throw new Error('no words'); } }); });
   else process.emit(message, message);
 });`;
 
@@ -551,6 +555,63 @@ describe('a server told to stop (Equoria-71iqo)', () => {
     },
     120_000,
   );
+
+  it.each([
+    ['an error marked as the logger marks its own', 'reject marked', 'Unhandled Rejection at: Error: planted crash'],
+    ['a thrown object that cannot be inspected', 'throw uninspectable', 'Uncaught Exception: object: planted crash'],
+    [
+      'a thrown error whose stack cannot be read',
+      'throw unreadable',
+      'Uncaught Exception: (it could not be put into words)',
+    ],
+    ['a rejected object with other fields', 'reject fields', 'Unhandled Rejection at: object: planted crash'],
+  ])(
+    'still stops in order after %s, and logs one short line of it',
+    async (_what, crash, line) => {
+      const server = await startServer('production');
+
+      server.tell(crash);
+
+      await expectCleanStop(server, 1);
+      expect(server.output().split(`error: ${line}`)).toHaveLength(2);
+      expect(server.output()).not.toContain('planted field');
+      expect(stopsStarted(server)).toBe(1);
+    },
+    120_000,
+  );
+
+  it('exits as an error when a signal follows a crash', async () => {
+    const server = await startServer('production');
+
+    await whileASignInIsHeld(server, async () => {
+      server.tell('reject');
+      await server.printed('Starting graceful shutdown');
+      server.tell('SIGTERM');
+      await sleep(300);
+    });
+
+    await expectCleanStop(server, 1);
+    expectLoggedOnce(server);
+    expect(stopsStarted(server)).toBe(1);
+  }, 120_000);
+
+  it('stops once, as an error, when a second crash follows the first', async () => {
+    const server = await startServer('production');
+
+    await whileASignInIsHeld(server, async () => {
+      server.tell('throw');
+      await server.printed('Starting graceful shutdown');
+      server.tell('reject text');
+      await server.printed('Unhandled Rejection at');
+    });
+
+    await expectCleanStop(server, 1);
+    expect(crashLines(server)).toEqual([
+      expect.stringContaining('error: Uncaught Exception:'),
+      expect.stringContaining('error: Unhandled Rejection at:'),
+    ]);
+    expect(stopsStarted(server)).toBe(1);
+  }, 120_000);
 
   it.each(['test', 'production'])(
     'exits as an error when it crashes in %s mode while a signal is stopping it',
