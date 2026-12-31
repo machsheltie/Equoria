@@ -54,9 +54,10 @@ function hold(first: () => Response, later: () => Response) {
   return held;
 }
 
-const newClient = () =>
+/** With `gcTime` 0 the client forgets what nobody watches at once, not after five minutes. */
+const newClient = (gcTime?: number) =>
   new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false, gcTime } },
   });
 
 const tree = (qc: QueryClient, onOpenChange: (open: boolean) => void) => (
@@ -194,7 +195,7 @@ describe('CreateShowDialog hosts one show at a time (Equoria-4ixyu.6)', () => {
 
   it('a show paid for while no window was open is named when one opens, until closed', async () => {
     const { posts, answer } = hold(hosted, refused);
-    const qc = newClient();
+    const qc = newClient(0);
     const first = open(qc);
     await fillForm();
     await pressAtOnce(hostButton());

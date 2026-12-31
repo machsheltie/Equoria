@@ -61,9 +61,10 @@ function hold(first: () => Response, later: () => Response) {
   return held;
 }
 
-const newClient = () =>
+/** With `gcTime` 0 the client forgets what nobody watches at once, not after five minutes. */
+const newClient = (gcTime?: number) =>
   new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false, gcTime } },
   });
 
 const around = (qc: QueryClient, child: React.ReactNode) => (
@@ -187,7 +188,7 @@ describe('a club opens one Parade at a time (Equoria-4ixyu.6)', () => {
     ['while no form is open', true],
   ])('a Parade paid for %s is named, and only another is offered', async (_when, closed) => {
     const { posts, bodies, answer } = hold(opened, opened);
-    const qc = newClient();
+    const qc = newClient(0);
     await sendHeld(qc, posts);
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
