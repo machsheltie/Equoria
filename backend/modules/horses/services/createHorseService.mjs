@@ -42,7 +42,9 @@ import { generateGenotype } from './genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from './phenotypeCalculationService.mjs';
 import { inheritColorGenotype } from './breedingColorInheritanceService.mjs';
 import { getBreedProfile } from '../data/breedProfileLoader.mjs';
-import { generateMarkings, inheritMarkings, limitFaceToSex } from './markingGenerationService.mjs';
+import { finishFoalMarkings } from './foalMarkings.mjs';
+import { generateMarkings, inheritMarkings } from './markingGenerationService.mjs';
+import { withoutMildWhite } from './mildWhite.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
@@ -174,6 +176,8 @@ export async function createHorseFromRequest(reqBody, userId) {
   // When sireId+damId: inherit markings from parent phenotypes (40/40/20 rule)
   // Otherwise: random generation from breed markingBias
   let markings;
+  const otherGenes = withoutMildWhite(colorGenotype); // finishFoalMarkings adds W34 and W35
+  const legLimitSex = sireId || damId ? undefined : reqBody.sex;
   if (sireId && damId && sireHorse?.phenotype && damHorse?.phenotype) {
     markings = inheritMarkings(
       sireHorse.phenotype,
@@ -181,7 +185,7 @@ export async function createHorseFromRequest(reqBody, userId) {
       breedGeneticProfile,
       baseColor.colorName,
       Math.random,
-      colorGenotype,
+      otherGenes,
       // Equoria-a5x2w: the parents' W20 white is read from their genes.
       { sire: sireHorse.colorGenotype ?? null, dam: damHorse.colorGenotype ?? null },
       breedName,
@@ -191,8 +195,8 @@ export async function createHorseFromRequest(reqBody, userId) {
       breedGeneticProfile,
       baseColor.colorName,
       Math.random,
-      colorGenotype,
-      sireId || damId ? undefined : reqBody.sex,
+      otherGenes,
+      legLimitSex,
       breedName,
       // Equoria-enm04: a foal's sparse mane and tail follows the parents that are known.
       sireId || damId ? [sireHorse?.phenotype, damHorse?.phenotype] : undefined,
@@ -201,7 +205,14 @@ export async function createHorseFromRequest(reqBody, userId) {
   // A foal's face white follows the breed's table for its sex (Q-DESK-964 A).
   const phenotype = {
     ...baseColor,
-    ...limitFaceToSex(markings, breedGeneticProfile, reqBody.sex),
+    ...finishFoalMarkings(markings, {
+      breedGeneticProfile,
+      colorGenotype,
+      colorName: baseColor.colorName,
+      sex: reqBody.sex,
+      legLimitSex,
+      rng: Math.random,
+    }),
   };
 
   // Whitelist creation fields to prevent mass-assignment of protected fields

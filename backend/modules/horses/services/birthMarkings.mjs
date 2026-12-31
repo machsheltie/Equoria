@@ -31,6 +31,10 @@
  * today: that roll counts the pattern gene, and here it shows by itself. The words are
  * today's words (Q-DESK-1123 A).
  *
+ * A horse with W34 or W35 is first made as the same horse without them, from the same draws;
+ * then their white is put on its words (mildWhite.mjs, Equoria-lvdh1) and its hidden white is
+ * built again for them, so it passes on what that other horse passes on.
+ *
  * Dark until the genetics cutover (Q-GEN-CUTOVER). Pure: no database access.
  */
 
@@ -39,7 +43,7 @@ import {
   buildInheritedOrdinaryWhite,
   ordinaryWhiteLabelsOf,
 } from './appearanceMarkingRecord.mjs';
-import { mildWhiteAlleles, whiteEnhancerAllele, whiteEnhancerCopies } from './coatColorNaming.mjs';
+import { mildWhiteCopies, whiteEnhancerAllele } from './coatColorNaming.mjs';
 import {
   faceMarkingDefaults,
   faceMarkingLadder,
@@ -54,32 +58,27 @@ import {
   whiteEnhancementLevel,
 } from './markingGenerationService.mjs';
 import {
-  hasMarkedRegion,
-  heldBelowClearWhite,
-  isHeldBelowClearWhite,
-  keepClearWhite,
+  addMildWhite,
+  drawMildWhite,
+  joinMildWhite,
+  withMildWhiteOnBody,
+  withoutMildWhite,
 } from './mildWhite.mjs';
-
-/** The W genes a roll counts by their copies. */
-const countedByRoll = [whiteEnhancerAllele, ...mildWhiteAlleles];
 
 /**
  * The genes a founder's marks are rolled from: its own without the white-pattern genes. W20
  * stays, because the roll counts it, and a W20 horse with a pattern gene would roll one step
- * more: that gene's white would count twice. The mild W34 and W35 stay for the same reason.
- * Without W20 a roll counts no pattern gene, and it must know of one: that gene's white is never
- * held back for a mild gene (mildWhite.mjs).
+ * more: that gene's white would count twice.
  */
 function withoutWhitePatternGenes(colorGenotype) {
-  if (!colorGenotype || whiteEnhancerCopies(colorGenotype.W_DominantWhite) === 0) {
+  if (!colorGenotype) {
     return colorGenotype;
   }
   const { W_DominantWhite: wPair } = colorGenotype;
-  const onlyCounted = allele => (countedByRoll.includes(allele) ? allele : 'w');
+  const onlyW20 = allele => (allele === whiteEnhancerAllele ? allele : 'w');
   return {
     ...colorGenotype,
-    W_DominantWhite:
-      typeof wPair === 'string' ? wPair.split('/').map(onlyCounted).join('/') : wPair,
+    W_DominantWhite: typeof wPair === 'string' ? wPair.split('/').map(onlyW20).join('/') : wPair,
     TO_Tobiano: undefined,
     O_FrameOvero: undefined,
     SB1_Sabino1: undefined,
@@ -116,23 +115,68 @@ function limitFounderWords(shown, rolled, { breedGeneticProfile, colorGenotype, 
 }
 
 /**
- * A founder's markings and its hidden white. Its marks are rolled and its hidden white is
- * fitted to them without its white-pattern genes, so it passes on what a twin without them
- * passes on; then those genes show.
+ * A horse with its mild white put on: `marked` is its finished markings, and its hidden white is
+ * built for them with every gene it has. The inherited part stays that of the horse without the
+ * genes. When it cannot be built, the horse keeps the hidden white and the marks it had without
+ * them, and a mild white that shows is on its body, which no mask holds.
+ *
+ * @param {{ markings: object, ordinaryWhite: object, development: object|null }} without
+ * @param {object} marked
+ * @param {(liveMarkings: object, options: object) => object} build - with the horse's own genes
+ */
+function withMildWhiteBuilt(without, marked, build) {
+  const { markings, ...white } = without;
+  if (white.ordinaryWhite.status !== 'current' || sameWords(markings, marked)) {
+    return { markings: marked, ...white };
+  }
+  const { breedingValues: keptBreedingValues } = white.ordinaryWhite;
+  // These words have the white of every gene in them, so none is left out of the fit.
+  const built = build(marked, { keptBreedingValues, leftOutOfFit: [] });
+  return built.ordinaryWhite.status === 'current'
+    ? { markings: marked, ...built }
+    : { markings: withMildWhiteOnBody(markings, marked), ...white };
+}
+
+/** The build of a founder's hidden white, for marks and options. */
+const founderBuilder =
+  ({ breedGeneticProfile, colorGenotype, hiddenRng }) =>
+  (liveMarkings, options) =>
+    buildFoundationOrdinaryWhite({
+      markingBias: breedGeneticProfile?.markingBias,
+      colorGenotype,
+      liveMarkings,
+      rng: hiddenRng,
+      ...options,
+    });
+
+/**
+ * A founder's markings and its hidden white (see the header).
  *
  * @param {{ breedName?: string, breedGeneticProfile: object|null, colorName: string|null,
  *   colorGenotype: object|null, sex: string, rng: () => number, hiddenRng: () => number }} input
  * @returns {{ markings: object, ordinaryWhite: object, development: object|null }}
  */
-export function founderBirthMarkings({
-  breedName,
-  breedGeneticProfile,
-  colorName,
-  colorGenotype,
-  sex,
-  rng,
-  hiddenRng,
-}) {
+export function founderBirthMarkings(input) {
+  const { colorGenotype, sex, rng } = input;
+  const { rolled, ...without } = founderWithoutMildWhite({
+    ...input,
+    colorGenotype: withoutMildWhite(colorGenotype),
+  });
+  if (mildWhiteCopies(colorGenotype?.W_DominantWhite) === 0) {
+    return without;
+  }
+  const horse = { ...input, legLimitSex: sex, draws: drawMildWhite(rng) };
+  const marked = joinMildWhite(without.markings, addMildWhite(rolled, horse), horse);
+  return withMildWhiteBuilt(without, marked, founderBuilder(input));
+}
+
+/**
+ * A founder without a mild white gene, and the marks it `rolled`. Its marks are rolled and its hidden white is
+ * fitted to them without its white-pattern genes, so it passes on what a twin without them
+ * passes on; then those genes show.
+ */
+function founderWithoutMildWhite(input) {
+  const { breedName, breedGeneticProfile, colorName, colorGenotype, sex, rng } = input;
   const rolled = limitFaceToSex(
     generateMarkings(
       breedGeneticProfile,
@@ -145,32 +189,25 @@ export function founderBirthMarkings({
     breedGeneticProfile,
     sex,
   );
-  const build = (liveMarkings, options) =>
-    buildFoundationOrdinaryWhite({
-      markingBias: breedGeneticProfile?.markingBias,
-      colorGenotype,
-      liveMarkings,
-      rng: hiddenRng,
-      ...options,
-    });
+  const build = founderBuilder(input);
 
   const first = build(rolled, { showLeftOutWhite: true });
   if (first.ordinaryWhite.status !== 'current') {
-    return { markings: rolled, ...first };
+    return { rolled, markings: rolled, ...first };
   }
   const shown = wordsOf(first.development);
   const limited = limitFounderWords(shown, rolled, { breedGeneticProfile, colorGenotype, sex });
   if (sameWords(shown, limited)) {
-    return { markings: { ...rolled, ...shown }, ...first };
+    return { rolled, markings: { ...rolled, ...shown }, ...first };
   }
   const { breedingValues: keptBreedingValues } = first.ordinaryWhite;
   // The limited words were drawn with every white gene it has, so none is left out of the fit.
   const cut = build(limited, { keptBreedingValues, leftOutOfFit: [] });
   if (cut.ordinaryWhite.status === 'current') {
-    return { markings: { ...rolled, ...limited }, ...cut };
+    return { rolled, markings: { ...rolled, ...limited }, ...cut };
   }
   // One more try, for the marks it rolled; a block that fails again says so.
-  return { markings: rolled, ...build(rolled, { keptBreedingValues }) };
+  return { rolled, markings: rolled, ...build(rolled, { keptBreedingValues }) };
 }
 
 /** The face and leg words a mask reads as, in the shape of the live markings. */
@@ -247,19 +284,38 @@ const sameWords = (a, b) =>
  *   rng: () => number, hiddenRng: () => number }} input
  * @returns {{ markings: object, ordinaryWhite: object, development: object|null }}
  */
-export function foalBirthMarkings({
-  sire,
-  dam,
-  breedId,
-  breedName,
-  breedGeneticProfile,
-  colorName,
-  colorGenotype,
-  sex,
-  relatedness,
-  rng,
-  hiddenRng,
-}) {
+export function foalBirthMarkings(input) {
+  const { sire, dam, colorGenotype, sex, rng } = input;
+  const without = foalWithoutMildWhite({
+    ...input,
+    colorGenotype: withoutMildWhite(colorGenotype),
+  });
+  if (mildWhiteCopies(colorGenotype?.W_DominantWhite) === 0) {
+    return without;
+  }
+  const legLimitSex = sire.phenotype && dam.phenotype ? undefined : sex;
+  const horse = { ...input, legLimitSex, draws: drawMildWhite(rng) };
+  return withMildWhiteBuilt(without, addMildWhite(without.markings, horse), foalBuilder(input));
+}
+
+/** The build of a foal's hidden white, for marks and options, or for neither (a free draw). */
+const foalBuilder =
+  ({ sire, dam, colorGenotype, relatedness, hiddenRng }) =>
+  (liveMarkings, options) =>
+    buildInheritedOrdinaryWhite({
+      sireBlock: sire.ordinaryWhite,
+      damBlock: dam.ordinaryWhite,
+      colorGenotype,
+      liveMarkings,
+      rng: hiddenRng,
+      relatedness,
+      ...options,
+    });
+
+/** foalBirthMarkings for a foal without a mild white gene. */
+function foalWithoutMildWhite(input) {
+  const { sire, dam, breedId, breedName, breedGeneticProfile } = input;
+  const { colorName, colorGenotype, sex, rng } = input;
   const liveArgs = [breedGeneticProfile, colorName, rng, colorGenotype];
   const inheritsMarkings = Boolean(sire.phenotype && dam.phenotype);
   const legLimitSex = inheritsMarkings ? undefined : sex;
@@ -280,11 +336,8 @@ export function foalBirthMarkings({
     colorGenotype,
     isCrossbred && inheritsMarkings ? [sire, dam] : [],
   );
-  const { mildWhiteShows } = rolled;
-  const isHeld = isHeldBelowClearWhite(rolled, colorGenotype);
   /** Left-out marks first, so they never use up one of the breed's white legs. */
-  const limit = drawnWords => {
-    const words = isHeld ? heldBelowClearWhite(drawnWords) : drawnWords;
+  const limit = words => {
     const legMarkings = Object.fromEntries(
       Object.entries(words.legMarkings).map(([leg, word]) => [
         leg,
@@ -297,37 +350,22 @@ export function foalBirthMarkings({
       legMarkings: limitMarkedLegs(legMarkings, markingBias, legLimitSex),
     };
   };
-  const live = keepClearWhite(limit(rolled));
+  const live = limit(rolled);
 
-  const build = (liveMarkings, options) =>
-    buildInheritedOrdinaryWhite({
-      sireBlock: sire.ordinaryWhite,
-      damBlock: dam.ordinaryWhite,
-      colorGenotype,
-      liveMarkings,
-      rng: hiddenRng,
-      relatedness,
-      ...options,
-    });
-
+  const build = foalBuilder(input);
   const free = build();
   if (free.ordinaryWhite.status !== 'current') {
     return { markings: live, ...free };
   }
   const drawn = wordsOf(free.development);
-  const heldWords = limit(drawn);
-  // Very few carriers of a mild white gene are plain (Q-DESK-1273 A): one drawn plain shows the live marks.
-  const isDrawnPlain = mildWhiteShows === false && !hasMarkedRegion(heldWords);
-  const limited = isDrawnPlain
-    ? { faceMarking: live.faceMarking, legMarkings: live.legMarkings }
-    : heldWords;
+  const limited = limit(drawn);
   const { breedingValues: keptBreedingValues } = free.ordinaryWhite;
   // These words were drawn with every white gene the foal has, so none is left out of the fit.
   const white = sameWords(drawn, limited)
     ? free
     : build(limited, { keptBreedingValues, leftOutOfFit: [] });
   if (white.ordinaryWhite.status === 'current') {
-    return { markings: keepClearWhite({ ...live, ...limited }), ...white };
+    return { markings: { ...live, ...limited }, ...white };
   }
   // One more try, for the live words it shows now; a block that fails again says so.
   return { markings: live, ...build(live, { keptBreedingValues }) };

@@ -11,16 +11,15 @@ import { calculateBreedPhenotype, calculatePhenotype } from '../services/phenoty
 import { dominantWhiteName } from '../services/coatColorNaming.mjs';
 import {
   generateMarkings,
-  inheritMarkings,
-  limitFaceToSex,
   parentWhiteEnhancementLevel,
   whiteEnhancementLevel,
 } from '../services/markingGenerationService.mjs';
 import { hasPreW20WhiteName } from '../services/markingWhiteEnhancer.mjs';
-import { showsClearWhite, withMildWhite } from '../services/mildWhite.mjs';
+import { withMildWhite } from '../services/mildWhite.mjs';
 import { hasWhiteMarkings, showsWhite, visibleWhitePattern } from '../services/storedMarkings.mjs';
 import { withoutHiddenGenotype } from '../services/publicGenotypeView.mjs';
 import { vetAppearanceView } from '../services/vetAppearanceView.mjs';
+import { bornMarkings } from '../services/foalMarkings.mjs';
 import { founderBirthMarkings, foalBirthMarkings } from '../services/birthMarkings.mjs';
 import { newDevelopmentSeed } from '../services/appearanceMarkingGeometry.mjs';
 import { ordinaryWhitePatternFacts, ordinaryWhitePatternShifts } from '../services/appearanceMarkingModel.mjs';
@@ -79,17 +78,17 @@ function storeHorse(seed, colorGenotype, profile = null, sex = 'Mare') {
 function foalOf(seed, sire, dam, colorGenotype, profile = null, sex = 'Colt') {
   const rng = seededRng(seed);
   const color = calculateBreedPhenotype(colorGenotype, profile, rng, { sire, dam });
-  const markings = inheritMarkings(
-    sire.phenotype,
-    dam.phenotype,
-    profile,
-    color.colorName,
-    rng,
+  const { markings } = bornMarkings({
+    sire,
+    dam,
+    breedName: 'Morgan',
+    breedGeneticProfile: profile,
+    colorName: color.colorName,
     colorGenotype,
-    { sire: sire.colorGenotype, dam: dam.colorGenotype },
-    'Morgan',
-  );
-  return { phenotype: { ...color, ...limitFaceToSex(markings, profile, sex) }, colorGenotype };
+    drawSex: () => sex,
+    rng,
+  });
+  return { phenotype: { ...color, ...markings }, colorGenotype };
 }
 const parentWith = (faceMarking, leg, wPair = 'w/w') => ({
   phenotype: {
@@ -195,7 +194,6 @@ describe('how much white', () => {
       const horses = seedsUpTo(2000).map(seed => storeHorse(seed, genesWith(pair), profile));
       for (const horse of horses) {
         expect(hasClearWhite(horse)).toBe(horse.phenotype.mildWhiteShows);
-        expect(showsClearWhite(horse.phenotype)).toBe(horse.phenotype.mildWhiteShows);
       }
       const shown = share(horses, hasClearWhite);
       expect(shown).toBeGreaterThan(0.45);
