@@ -157,6 +157,8 @@ describe('a purchase refused after an older read had the horse off sale', () => 
     answerSearch({ horses: [offSale] });
     await readPage();
     await waitFor(noBuyButton);
+    // Only the refusal can bring Buy back now, not a read after it.
+    nothingCanBeRead();
     answer();
     expect(await screen.findByRole('alert')).toHaveTextContent(/no longer for sale/);
     await settled();

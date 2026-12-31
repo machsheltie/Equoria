@@ -143,7 +143,13 @@ for (const width of [320, 390]) {
     const number = page.getByRole('dialog').getByText(`#${horses[1].id}`, { exact: true });
     await expect(number).toBeVisible();
     await expect(number).toHaveCSS('font-family', /^"?Artavion Mono/);
-    const isLoaded = () => page.evaluate(() => document.fonts.check('13px "Artavion Mono"', '#1'));
+    // The file of the weight it is drawn in: a browser fetches no other.
+    const isLoaded = () =>
+      number.evaluate((drawn) => {
+        const { fontWeight, fontSize } = getComputedStyle(drawn);
+        const font = `${fontWeight} ${fontSize} "Artavion Mono"`;
+        return document.fonts.check(font, drawn.textContent ?? '');
+      });
     await expect.poll(isLoaded).toBe(true);
     expect(await wordsCut(number)).toEqual([]);
     const box = (await number.boundingBox())!;
@@ -191,15 +197,16 @@ for (const width of [320, 390, 1440]) {
     const showsAll = async (picture: Locator) => {
       await expect(picture).toBeVisible();
       await expect(picture).toHaveCSS('object-fit', 'contain');
-      const sizes = await picture.evaluate((image: HTMLImageElement) => {
+      // It is fetched once it is in sight, so it can come a moment after its frame.
+      const isFetched = () =>
+        picture.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0);
+      await expect.poll(isFetched).toBe(true);
+      const isInside = await picture.evaluate((image: HTMLImageElement) => {
         const frame = image.parentElement!.getBoundingClientRect();
         const box = image.getBoundingClientRect();
-        return {
-          isDrawn: image.naturalWidth > 0,
-          isInside: box.bottom <= frame.bottom + 1 && box.right <= frame.right + 1,
-        };
+        return box.bottom <= frame.bottom + 1 && box.right <= frame.right + 1;
       });
-      expect(sizes).toEqual({ isDrawn: true, isInside: true });
+      expect(isInside).toBe(true);
     };
     await showsAll(row(page, names[0]).locator('.catalog-picture > img'));
     await page.getByRole('button', { name: 'My listings' }).first().click();

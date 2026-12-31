@@ -162,7 +162,7 @@ const longestBreed = 'Cavallo Romano della Maremma Laziale';
 const longestColor = 'Silver Classic Cream Dun Champagne';
 
 /* 640 to 768 px: where the old panel changed its columns. 393 px is a common phone. */
-for (const width of [320, 375, 390, 393, 412, 417, 430, 640, 685, 700, 720, 740, 768, 1366]) {
+for (const width of [320, 360, 375, 390, 393, 412, 417, 430, 640, 685, 700, 720, 740, 768, 1366]) {
   test(`every breed and color is read in full once chosen at ${width} px`, async ({ page }) => {
     await openCatalog(page, width);
     const breed = breedList(page);

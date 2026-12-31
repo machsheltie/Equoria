@@ -100,8 +100,11 @@
 }
 
 .catalog-strip {
+  /* The breed box always has room for the longest word in a breed's name. */
+  --sale-breed-box: 9.875rem;
+
   display: grid;
-  grid-template-columns: 1.2fr 1.3fr 1fr 1fr auto;
+  grid-template-columns: 1.2fr minmax(var(--sale-breed-box), 1.3fr) 1fr 1fr auto;
   gap: 0.4375rem;
   align-items: stretch;
   padding: 0.5625rem 0.75rem;
@@ -110,7 +113,7 @@
 }
 
 .catalog-strip[data-price='false'] {
-  grid-template-columns: 1.2fr 1.3fr 1fr auto;
+  grid-template-columns: 1.2fr minmax(var(--sale-breed-box), 1.3fr) 1fr auto;
 }
 
 .catalog-strip__box {
@@ -147,6 +150,23 @@
   .catalog-strip__more,
   .catalog-strip[data-price='false'] > :first-child {
     grid-column: 1 / -1;
+  }
+}
+
+/* A small phone, where half a line is too narrow for a breed's longest word. */
+@container (max-width: 21.25rem) {
+  .catalog-strip,
+  .catalog-strip[data-price='false'] {
+    grid-template-columns: var(--sale-breed-box) minmax(0, 1fr);
+  }
+
+  .catalog-strip > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .catalog-strip[data-price='true'] > .catalog-strip__more {
+    grid-column: auto;
+    padding-inline: 0.5rem;
   }
 }
 
