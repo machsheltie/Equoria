@@ -68,7 +68,7 @@ function hold(what: 'buy' | 'search') {
 const refuse = (code: string, more: object = {}) =>
   HttpResponse.json({ success: false, message: 'server words', code, ...more }, { status: 409 });
 
-const found = (horses: (typeof nimbus)[]) =>
+const found = (horses: (Omit<typeof nimbus, 'sale'> & { sale: { price: number } | null })[]) =>
   HttpResponse.json({
     success: true,
     data: { horses, pagination: { page: 1, limit: 20, totalPages: 1, total: horses.length } },
@@ -384,6 +384,59 @@ describe('Buy in the Marketplace window, for a horse that was sold to another pl
     await press();
     expect(sent).toHaveLength(2);
     expect(purchased).toHaveBeenCalledWith('Nimbus');
+  });
+
+  /**
+   * All horses, where a horse off sale keeps its row. Refused at 1,500, and again at 3,000 for a
+   * press made before the read after the first refusal was answered: that one has it off sale.
+   */
+  async function refusedAfterAnOffSaleRead() {
+    await openNimbus('/marketplace?forSale=0&atStud=0');
+    sell(1_500);
+    const answers: (() => void)[] = [];
+    server.use(
+      http.get(
+        '*/api/v1/marketplace/search',
+        async () => {
+          await new Promise<void>((resolve) => answers.push(resolve));
+          return found([{ ...stable, sale: null }]);
+        },
+        { once: true }
+      ),
+      // At its new price the horse is on another page of the search.
+      http.get('*/api/v1/marketplace/search', () => found([]))
+    );
+    await press();
+    await showsPrice('1,500');
+    await waitFor(() => expect(answers).toHaveLength(1));
+
+    sell(3_000);
+    const answer = hold('buy');
+    await press();
+    expect(sent).toHaveLength(2);
+    const inTheList = () => screen.queryByRole('button', { name: 'Buy Nimbus', hidden: true });
+    expect(inTheList()).not.toBeNull();
+    answers[0]();
+    await waitFor(() => expect(inTheList()).toBeNull());
+    answer();
+    await settle();
+    await showsPrice('3,000');
+  }
+
+  it('comes back when a refusal newer than that read gives its price', async () => {
+    await refusedAfterAnOffSaleRead();
+    await press();
+    expect(sent.map(({ price }) => price)).toEqual([1_000, 1_500, 3_000]);
+    expect(purchased).toHaveBeenCalledWith('Nimbus');
+  });
+
+  it('goes again when a read newer than that refusal has the horse off sale', async () => {
+    await refusedAfterAnOffSaleRead();
+    server.use(http.get('*/api/v1/marketplace/search', () => found([{ ...stable, sale: null }])));
+    await act(() => client.invalidateQueries({ queryKey: ['marketplace', 'search'] }));
+    await waitFor(() => expect(buyNow()).toBeDisabled());
+    await press();
+    expect(sent).toHaveLength(2);
   });
 });
 
