@@ -1,0 +1,27 @@
+name: 'dcpyc.12 review 5: double tap on a row (throwaway, never merge)'
+on:
+  push:
+    branches: ['probe/dcpyc12-review5']
+permissions:
+  contents: read
+jobs:
+  tap:
+    name: tap (${{ matrix.browser }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit, firefox]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+      - run: npm ci && (cd frontend && npm ci)
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - env:
+          NODE_ENV: development
+        run: npx playwright test --config tests/e2e/training-double-tap.config.ts --project=${{ matrix.browser }}
