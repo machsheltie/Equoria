@@ -22,11 +22,19 @@ interface HorseLineProps {
   horse: TrainingListHorse;
   selected: boolean;
   onPick: (_horse: TrainingListHorse) => void;
+  /** The first-visit tour rings this row. */
+  tourTarget?: boolean;
 }
 
-export function HorseLine({ horse, selected, onPick }: HorseLineProps) {
+export function HorseLine({ horse, selected, onPick, tourTarget }: HorseLineProps) {
   return (
-    <button type="button" className="tg-line" aria-pressed={selected} onClick={() => onPick(horse)}>
+    <button
+      type="button"
+      className="tg-line"
+      aria-pressed={selected}
+      data-onboarding-target={tourTarget ? 'training-start-button' : undefined}
+      onClick={() => onPick(horse)}
+    >
       <HorseArch horse={horse} className="tg-line__arch" />
       <span className="tg-line__who">
         <span className="tg-line__name">{horse.name}</span>
