@@ -94,6 +94,12 @@ describe('who may give, change and end Premium', () => {
     await expectUntouched(userId, row);
   });
 
+  const wellFormed = {
+    level: 1,
+    startsAt: '2026-12-01T17:00:00.000Z',
+    endsAt: '2027-01-01T05:00:00.000Z',
+    lastChangeId: null,
+  };
   const badBodies = [
     ['give', { level: 0, months: 1, seen: null }],
     ['give', { level: 4, months: 1, seen: null }],
@@ -107,9 +113,11 @@ describe('who may give, change and end Premium', () => {
     ['end', {}],
     ['end', { seen: 'none' }],
     ['end', { seen: { level: 1 } }],
-    ['end', { seen: { startsAt: '2026-12-01T17:00:00.000Z', endsAt: '2027-01-01T05:00:00.000Z' } }],
-    ['end', { seen: { level: 1, endsAt: '2027-01-01T05:00:00.000Z' } }],
-    ['end', { seen: { level: 1, startsAt: '2026-12-01T17:00:00.000Z' } }],
+    ['end', { seen: { ...wellFormed, level: undefined } }],
+    ['end', { seen: { ...wellFormed, startsAt: undefined } }],
+    ['end', { seen: { ...wellFormed, endsAt: undefined } }],
+    ['end', { seen: { ...wellFormed, lastChangeId: undefined } }],
+    ['end', { seen: { ...wellFormed, lastChangeId: '7' } }],
   ];
   it.each(badBodies)('refuses %s with %j', async (action, body) => {
     const userId = await newPlayer();
@@ -165,6 +173,7 @@ describe('giving Premium', () => {
         startsAt: row.startsAt.toISOString(),
         endsAt: row.endsAt.toISOString(),
         active: true,
+        lastChangeId: logs[0].id,
       },
     });
   });
@@ -322,6 +331,7 @@ describe('what the Owner sees', () => {
       startsAt: (await rowOf(userId)).startsAt.toISOString(),
       endsAt: endedAt.toISOString(),
       active: false,
+      lastChangeId: null,
     });
   });
 
