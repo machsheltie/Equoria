@@ -4,13 +4,24 @@
  */
 import { useLayoutEffect, useReducer, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import type { ApiError } from '@/lib/api-client';
 import { breedingRefusal } from '@/pages/horse-detail/stud/studBreeding';
 import { nameOf } from './useLeftPurchase';
-import { isBooking, takeLeftBookings } from './useStuds';
+import { isBooking, takeLeftBookings, type BreedingKind } from './useStuds';
 
 export interface LeftBookings {
   done?: string;
   trouble?: string;
+}
+
+/** Refusals whose words do not name the stallion. Away from him it must be said whose they are. */
+const namelessCodes = ['insufficientFunds', 'studFeeChanged', 'mareHasPendingRequest'];
+
+function refusalAwayFromHim(error: ApiError, name: string, kind: BreedingKind): string {
+  const words = breedingRefusal(error, name, kind);
+  return error.code && namelessCodes.includes(error.code)
+    ? `The breeding to ${name} did not go ahead. ${words}`
+    : words;
 }
 
 /** Each answer once, and its words until the next booking is sent. */
@@ -33,7 +44,9 @@ export function useLeftBooking(inRing: number | undefined): LeftBookings {
   useLayoutEffect(() => {
     const left = takeLeftBookings(client, inRing).map(({ sent, error }) => ({
       isDone: !error,
-      words: error ? breedingRefusal(error, nameOf(client, sent.sireId), sent.kind) : sent.doneLine,
+      words: error
+        ? refusalAwayFromHim(error, nameOf(client, sent.sireId), sent.kind)
+        : sent.doneLine,
     }));
     if (left.length > 0) setTold((before) => [...before, ...left]);
   }, [client, inRing, looks]);
