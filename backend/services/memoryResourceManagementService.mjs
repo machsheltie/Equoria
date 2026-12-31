@@ -506,18 +506,9 @@ class MemoryResourceManager extends EventEmitter {
       this.cleanupAllResources();
     });
 
-    // Handle uncaught exceptions — log but do not re-emit to avoid crash loops
-    process.on('uncaughtException', error => {
-      logger.error(`[MemoryManager] Uncaught exception: ${error.message}`);
-    });
-
-    // Handle unhandled promise rejections — log but do not re-emit to avoid crash loops
-    process.on('unhandledRejection', reason => {
-      logger.error(`[MemoryManager] Unhandled promise rejection: ${reason}`);
-    });
-
-    // SIGTERM and SIGINT belong to server.mjs, which answers the open requests first and then
-    // calls shutdownMemoryManagement (Equoria-8lbew).
+    // No crash listeners: one that only logs would keep a crashed program running
+    // (Equoria-tl359). Those, with SIGTERM and SIGINT, belong to server.mjs, which answers the
+    // open requests first and then calls shutdownMemoryManagement (Equoria-8lbew).
   }
 
   /**

@@ -19,6 +19,7 @@
  */
 
 import net from 'node:net';
+import { inspect } from 'node:util';
 import dotenv from 'dotenv';
 import { validateEnvironment } from './utils/validateEnvironment.mjs';
 import app from './app.mjs';
@@ -200,15 +201,25 @@ const shutdown = async (signal, { isCrash = false } = {}) => {
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
 
-// Handle uncaught exceptions
+// The logger drops a second argument that is not an object, so what was thrown or rejected goes
+// into the line itself unless it is an Error.
+function logCrash(label, reason) {
+  if (reason instanceof Error) {
+    logger.error(label, reason);
+  } else {
+    logger.error(`${label} ${inspect(reason)}`);
+  }
+}
+
+// The only crash handlers (Equoria-tl359). A crash before this point is Node's to report, and
+// ends the process.
 process.on('uncaughtException', error => {
-  logger.error('Uncaught Exception:', error);
+  logCrash('Uncaught Exception:', error);
   shutdown('uncaughtException', { isCrash: true });
 });
 
-// Handle unhandled promise rejections
-process.on('unhandledRejection', (reason, promise) => {
-  logger.error('Unhandled Rejection at:', promise, 'reason:', reason);
+process.on('unhandledRejection', reason => {
+  logCrash('Unhandled Rejection at:', reason);
   shutdown('unhandledRejection', { isCrash: true });
 });
 
