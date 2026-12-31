@@ -74,15 +74,17 @@ export function leavePurchases(client: QueryClient, ofHorse?: number) {
 /**
  * What became of a purchase whose horse left the ring before the answer came. The panel that
  * was pressed is gone by then, so the page asks here: a success goes to `onPurchased`, and
- * the words for anything else come back, to be shown until the next purchase. An answer that
- * came while the player was on another page is told once, on the way back.
+ * the words for anything else come back, those of every such purchase, to be shown until the
+ * next press of Buy. An answer that came while the player was on another page is told once, on
+ * the way back.
  */
 export function useLeftPurchase(
   inRing: number | undefined,
   onPurchased: (horseName: string) => void
 ): string | undefined {
   const client = useQueryClient();
-  const [trouble, setTrouble] = useState<string>();
+  /** One line for each purchase: more than one can be left behind. */
+  const [troubles, setTroubles] = useState<string[]>([]);
   const report = useRef(onPurchased);
   useEffect(() => {
     report.current = onPurchased;
@@ -112,23 +114,27 @@ export function useLeftPurchase(
       for (const queryKey of [['marketplace'], ['horses'], ['profile']]) {
         void client.invalidateQueries({ queryKey });
       }
-      return wordsFor(name, error as ApiError);
+      // The cache does not say what a change fails with; a purchase, by the API client, with this.
+      return wordsFor(name, error as unknown as ApiError);
     };
 
     const cameWhileAway = all.flatMap((each) => tell(each) ?? []);
-    if (cameWhileAway.length > 0) setTrouble(cameWhileAway.join(' '));
+    if (cameWhileAway.length > 0) setTroubles((before) => [...before, ...cameWhileAway]);
 
-    return purchases.subscribe(({ mutation, type }) => {
-      const press = mutation && purchaseIn(mutation)?.press;
-      if (type !== 'updated' || press === undefined) return;
+    return purchases.subscribe((event) => {
+      if (event.type !== 'updated') return;
+      const { mutation, action } = event;
+      const press = purchaseIn(mutation)?.press;
+      if (press === undefined) return;
       // Sent before a sign-out: its answer is not for whoever plays now.
       if (!purchases.getAll().some((each) => purchaseIn(each)?.press === press)) return;
-      if (mutation.state.status === 'pending') setTrouble(undefined);
+      // The press itself, not a purchase that goes on when the connection is back.
+      if (action.type === 'pending') setTroubles([]);
       const words = tell(mutation);
-      if (words) setTrouble(words);
+      if (words) setTroubles((before) => [...before, words]);
     });
   }, [client]);
-  return trouble;
+  return troubles.join(' ') || undefined;
 }
 
 /**
