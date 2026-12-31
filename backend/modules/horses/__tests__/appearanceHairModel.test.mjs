@@ -317,6 +317,14 @@ describe('an inherited hair value is held at the limit the reader allows (Equori
     });
   });
 
+  // The builders take any roll between 0 and 1, however close to either end.
+  it.each([[1e-300], [1 - 2 ** -53]])('a horse’s own part is held as well, founder and foal (roll %d)', roll => {
+    const rng = () => roll;
+    const drawn = buildFoundationHairBlock({ rng });
+    expect(readHairBlock(drawn).state).toBe('current');
+    expect(readHairBlock(foalOf(drawn, drawn, rng)).state).toBe('current');
+  });
+
   // The foal of parents at 8 has two more whorls, at four draws each; so it had before the hold.
   it('the hold takes no random draw', () => {
     expect(drawsFor(parentAt(0))).toBe(26);

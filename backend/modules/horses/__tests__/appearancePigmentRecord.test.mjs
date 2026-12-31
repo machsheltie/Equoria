@@ -216,6 +216,14 @@ describe('an inherited pigment value is held at the limit the reader allows (Equ
     });
   });
 
+  // The builders take any roll between 0 and 1, however close to either end.
+  it.each([[1e-300], [1 - 2 ** -53]])('a horse’s own part is held as well, founder and foal (roll %d)', roll => {
+    const rng = () => roll;
+    const drawn = buildFoundationPigmentBlock({ rng });
+    expect(readPigmentBlock(drawn).state).toBe('current');
+    expect(readPigmentBlock(foalOf(drawn, drawn, rng)).state).toBe('current');
+  });
+
   it('the hold takes no random draw', () => {
     expect(drawsFor(parentAt(0))).toBe(14);
     expect(drawsFor(parentAt(8))).toBe(14);
