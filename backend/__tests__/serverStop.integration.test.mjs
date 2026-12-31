@@ -19,7 +19,10 @@ import jwt from 'jsonwebtoken';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import http from 'node:http';
 import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -55,6 +58,7 @@ const liveUpdates = createLiveUpdatesClient();
 const userIds = [];
 const children = [];
 const servers = [];
+const clients = [];
 
 beforeAll(async () => {
   const scope = () => ({ in: userIds });
@@ -68,6 +72,9 @@ beforeAll(async () => {
 
 afterEach(async () => {
   liveUpdates.closeAll();
+  for (const client of clients.splice(0)) {
+    client.destroy();
+  }
   for (const child of children.splice(0)) {
     await child.kill();
   }
@@ -88,7 +95,7 @@ async function freePort() {
 }
 
 /** A real server process, started and done with what it does at start. */
-async function startServer(nodeEnv) {
+async function startServer(nodeEnv, extraEnv = {}) {
   const port = await freePort();
   const { JEST_WORKER_ID: _worker, ...env } = process.env;
   const catchUpBefore = (await lastRun('staffPayCatchUp'))?.id ?? 0;
@@ -104,6 +111,7 @@ async function startServer(nodeEnv) {
         PORT: String(port),
         ALLOWED_ORIGINS: origin,
         EQUORIA_TEST_LOGS: '1',
+        ...extraEnv,
       },
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     },
@@ -121,6 +129,7 @@ async function startServer(nodeEnv) {
     url: route => `http://localhost:${port}${route}`,
     output: () => output,
     exited,
+    hasExited: () => !running(),
     tell: message => child.send(message),
     async kill() {
       if (running()) {
@@ -156,13 +165,33 @@ async function makeUser() {
   return user;
 }
 
-/** `Connection: close`, so no idle connection of the test's own keeps a stopping server open. */
-const logIn = (server, user) =>
-  fetch(server.url('/api/v1/auth/login'), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Origin: origin, Connection: 'close' },
-    body: JSON.stringify({ email: user.email, password: user.plainPassword }),
-  });
+const signIn = user => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', Origin: origin },
+  body: JSON.stringify({ email: user.email, password: user.plainPassword }),
+});
+
+/** `Connection: close`, so this one never keeps a stopping server open. */
+const logIn = (server, user) => {
+  const { headers, ...rest } = signIn(user);
+  return fetch(server.url('/api/v1/auth/login'), { ...rest, headers: { ...headers, Connection: 'close' } });
+};
+
+/** A client that sends all it asks over one kept-alive connection, as a proxy or a browser does. */
+function keptAliveClient() {
+  const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
+  clients.push(agent);
+  const ask = async (server, route, { method, headers, body } = {}) => {
+    const asked = http.request(server.url(route), { agent, method, headers });
+    asked.end(body);
+    const [answer] = await once(asked, 'response');
+    return new globalThis.Response(Buffer.concat(await answer.toArray()), {
+      status: answer.statusCode,
+      headers: answer.headers,
+    });
+  };
+  return { agent, ask, logIn: (server, user) => ask(server, '/api/v1/auth/login', signIn(user)) };
+}
 
 const accessTokenOf = cookies =>
   cookies
@@ -190,6 +219,9 @@ async function expectCut(stream) {
   expect(stream.wasCut).toBe(true);
 }
 
+/** Sooner than an idle kept-alive connection would let it go, which takes Node's 5 s. */
+const expectGoneAtOnce = async server => expect(await holdsWithin(server.hasExited, promptlyMs)).toBe(true);
+
 async function expectCleanStop(server, exitCode) {
   expect(await server.exited).toBe(exitCode);
   expect(server.output()).not.toContain('Forced shutdown');
@@ -198,7 +230,7 @@ async function expectCleanStop(server, exitCode) {
 }
 
 /** Run `work` while a sign-in is held in the database, then let it finish and expect its answer. */
-async function whileASignInIsHeld(server, work) {
+async function whileASignInIsHeld(server, work, send = logIn) {
   const user = await makeUser();
   const barrier = await holdLock(
     barrierClient,
@@ -208,7 +240,7 @@ async function whileASignInIsHeld(server, work) {
   try {
     // Settled from the start, so a server that cuts the request fails the test below and
     // not the process.
-    settled = Promise.allSettled([logIn(server, user)]);
+    settled = Promise.allSettled([send(server, user)]);
     await barrier.waitForQueued(1);
     await work();
   } finally {
@@ -218,6 +250,7 @@ async function whileASignInIsHeld(server, work) {
   expect(reason).toBeUndefined();
   await response.arrayBuffer();
   expect(response.status).toBe(200);
+  return response;
 }
 
 const stopsStarted = server => server.output().split('Starting graceful shutdown').length - 1;
@@ -252,6 +285,113 @@ describe('a server told to stop (Equoria-71iqo)', () => {
     expect(stopsStarted(server)).toBe(1);
   }, 120_000);
 
+  it('closes a kept-alive connection with the answer it owes there, and is gone at once', async () => {
+    const server = await startServer('test');
+    const client = keptAliveClient();
+
+    const answer = await whileASignInIsHeld(
+      server,
+      async () => {
+        server.tell('SIGTERM');
+        await server.printed('Starting graceful shutdown');
+      },
+      client.logIn,
+    );
+
+    await expectGoneAtOnce(server);
+    await expectCleanStop(server, 0);
+    expect(answer.headers.get('connection')).toBe('close');
+  }, 120_000);
+
+  it('takes no more requests on a kept-alive connection whose client asks again after its answer', async () => {
+    const server = await startServer('test');
+    const client = keptAliveClient();
+    await whileASignInIsHeld(
+      server,
+      async () => {
+        server.tell('SIGTERM');
+        await server.printed('Starting graceful shutdown');
+      },
+      client.logIn,
+    );
+
+    let answered = 0;
+    const askUntilRefused = async () => {
+      for (;;) {
+        await client.ask(server, '/health');
+        answered += 1;
+        await sleep(200);
+      }
+    };
+    // At the latest when the server is gone.
+    await expect(askUntilRefused()).rejects.toMatchObject({ code: expect.stringMatching(/^ECONN/) });
+
+    await expectCleanStop(server, 0);
+    expect(answered).toBe(0);
+  }, 120_000);
+
+  it('finishes a download under way on a kept-alive connection, then closes it', async () => {
+    const size = 32 * 1024 * 1024;
+    const pageDir = await mkdtemp(path.join(os.tmpdir(), 'equoria-server-stop-'));
+    cleanup.add(() => rm(pageDir, { recursive: true, force: true }), 'the page folder');
+    await writeFile(path.join(pageDir, 'large.bin'), Buffer.alloc(size));
+    const server = await startServer('test', { FRONTEND_DIST_DIR: pageDir });
+    const { agent } = keptAliveClient();
+    const [download] = await once(http.get(server.url('/large.bin'), { agent }), 'response');
+    expect(download.headers.connection).toBe('keep-alive');
+
+    // Not read yet, so most of the file is still to be sent.
+    server.tell('SIGTERM');
+    await server.printed('Starting graceful shutdown');
+    await sleep(300);
+    expect(server.output()).not.toContain('HTTP server closed');
+    let received = 0;
+    for await (const chunk of download) {
+      received += chunk.length;
+    }
+
+    expect(received).toBe(size);
+    await expectGoneAtOnce(server);
+    await expectCleanStop(server, 0);
+  }, 120_000);
+
+  it('does not wait for a connection that was opened and never used', async () => {
+    const server = await startServer('test');
+    const unused = net.connect(server.address().port, 'localhost').on('error', () => {});
+    clients.push(unused);
+    await once(unused, 'connect');
+    // Answered after it was opened, so the server has it by now.
+    await signedInToken(server);
+
+    server.tell('SIGTERM');
+
+    await expectGoneAtOnce(server);
+    await expectCleanStop(server, 0);
+  }, 120_000);
+
+  it('is forced to exit as an error when a request hangs', async () => {
+    const server = await startServer('test');
+    const user = await makeUser();
+    const barrier = await holdLock(
+      barrierClient,
+      tx => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${user.id} FOR NO KEY UPDATE`,
+    );
+    try {
+      const hanging = expect(logIn(server, user)).rejects.toThrow('fetch failed');
+      await barrier.waitForQueued(1);
+      server.tell('SIGTERM');
+
+      expect(await server.exited).toBe(1);
+      expect(server.output()).toContain('Forced shutdown after timeout');
+      await hanging;
+    } finally {
+      await barrier.release();
+    }
+  }, 120_000);
+
+  // The crash cases prove server.mjs's own handlers, which work alone only in test mode. On the
+  // live site app.mjs still adds a second pair that exits 1 at once, with no clean-up, until
+  // Equoria-tl359 removes it.
   it.each([
     ['an uncaught exception', 'throw'],
     ['an unhandled rejection', 'reject'],
@@ -269,6 +409,7 @@ describe('a server told to stop (Equoria-71iqo)', () => {
     120_000,
   );
 
+  // In test mode for the same reason (Equoria-tl359).
   it('exits as an error when it crashes while a signal is stopping it', async () => {
     const server = await startServer('test');
 
