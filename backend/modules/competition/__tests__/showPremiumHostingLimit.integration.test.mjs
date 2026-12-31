@@ -3,7 +3,7 @@
  * Lantern 15, Moonlight 20, Starlight 25; everyone else 10. Real routes, real database.
  */
 
-import { describe, it, expect, beforeAll, beforeEach, afterAll } from '@jest/globals';
+import { describe, it, expect, jest, beforeAll, beforeEach, afterEach, afterAll } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import app from '../../../app.mjs';
@@ -18,6 +18,18 @@ const uid = () => randomBytes(5).toString('hex');
 const cleanup = createCleanupTracker();
 const barrierClient = createBarrierClient();
 const dayMs = 24 * 3600 * 1000;
+const everyTimerButDate = [
+  'hrtime',
+  'nextTick',
+  'performance',
+  'queueMicrotask',
+  'setImmediate',
+  'clearImmediate',
+  'setInterval',
+  'clearInterval',
+  'setTimeout',
+  'clearTimeout',
+];
 let user;
 let token;
 let csrf;
@@ -37,11 +49,11 @@ const hostingStatus = () =>
     .set('Origin', 'http://localhost:3000')
     .set('Authorization', `Bearer ${token}`);
 
-/** `count` shows this host already made just after the week began. */
-function seedShows(count) {
-  const createdAt = new Date(startOfShowWeek(new Date()).getTime() + 1000);
+/** `count` shows this host already made, by default just after the week began. */
+function seedShows(count, { client = prisma, createdAt } = {}) {
+  createdAt ??= new Date(startOfShowWeek(new Date()).getTime() + 1000);
   const closeDate = new Date(createdAt.getTime() + 7 * dayMs);
-  return prisma.show.createMany({
+  return client.show.createMany({
     data: Array.from({ length: count }, () => ({
       name: `TestFixture-premwk-seed-${uid()}`,
       discipline: 'Dressage',
@@ -235,5 +247,80 @@ describe('the clock is read after the host row is locked', () => {
     expect(show.openDate.getTime()).toBeGreaterThanOrEqual(releasedAfter.getTime());
     expect(show.createdAt).toEqual(show.openDate);
     expect(show.closeDate.getTime() - show.openDate.getTime()).toBe(7 * dayMs);
+  });
+});
+
+/**
+ * Sends a request while a transaction holds the host's row, as a create does, runs `meanwhile`
+ * once the request waits for that row (or has already answered), then lets the row go.
+ * `write` is what that transaction saves; others see it only after the release.
+ */
+async function sendWhileHostIsBusy(send, { write, meanwhile } = {}) {
+  const barrier = await holdLock(barrierClient, async tx => {
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${user.id} FOR NO KEY UPDATE`;
+    await write?.(tx);
+  });
+  let inFlight;
+  try {
+    inFlight = Promise.resolve(send());
+    const queued = barrier.waitForQueued(1);
+    // A request that never waits answers first; its answer is judged by the test.
+    await Promise.race([queued, inFlight]);
+    await meanwhile?.();
+  } finally {
+    await barrier.release();
+  }
+  return inFlight;
+}
+
+describe('the hosting status gives the count, the limit and the week of one moment', () => {
+  it('waits for a create in progress: the tenth show as Premium starts reads 10 of 15', async () => {
+    await seedShows(9);
+
+    const res = await sendWhileHostIsBusy(hostingStatus, {
+      write: tx => seedShows(1, { client: tx }),
+      meanwhile: () => giveMembership(1, { startsAt: new Date() }),
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ hostedThisWeek: 10, weeklyLimit: 15 });
+  });
+});
+
+describe('a request that waits across Monday 00:00 Eastern belongs to the new week', () => {
+  afterEach(() => jest.useRealTimers());
+
+  const thisWeek = () => startOfShowWeek(new Date());
+
+  /** Ten shows late on Sunday, and only the Date set back to one second before the week turned. */
+  async function onSundayNightWithTenHosted() {
+    const weekStart = thisWeek();
+    await seedShows(10, { createdAt: new Date(weekStart.getTime() - 3600 * 1000) });
+    jest.useFakeTimers({ doNotFake: everyTimerButDate, now: weekStart.getTime() - 1000 });
+    return weekStart;
+  }
+
+  it('creates the show in the new week, not counting the old one', async () => {
+    const weekStart = await onSundayNightWithTenHosted();
+
+    const res = await sendWhileHostIsBusy(createShowRequest, { meanwhile: () => jest.useRealTimers() });
+
+    expect(res.status).toBe(201);
+    const made = await prisma.show.count({
+      where: { createdByUserId: user.id, createdAt: { gte: weekStart } },
+    });
+    expect(made).toBe(1);
+  });
+
+  it('answers the status for the new week', async () => {
+    const weekStart = await onSundayNightWithTenHosted();
+
+    const res = await sendWhileHostIsBusy(hostingStatus, { meanwhile: () => jest.useRealTimers() });
+
+    expect(res.body.data).toEqual({
+      hostedThisWeek: 0,
+      weeklyLimit: 10,
+      weekStartedAt: weekStart.toISOString(),
+    });
   });
 });
