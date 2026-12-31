@@ -1,26 +1,29 @@
 
-test('DIAG what is on top where the tour card and the top bar meet', async ({ page }) => {
-  await openGrounds(page, { width: 390, height: 844 }, onTour());
+test('DIAG where the page stands after a scroll to its end and back', async ({ page }) => {
+  await serveGrounds(page, { width: 390, height: 844 }, onTour());
+  await page.goto('/training');
+  await expect(page.getByRole('button', { name: /^Elegant Beauty/ })).toBeVisible();
   await expect(tourCard(page)).toBeInViewport({ ratio: 1 });
-  for (const end of [false, true]) {
-    await page.evaluate(
-      (toEnd) => window.scrollTo(0, toEnd ? document.documentElement.scrollHeight : 0),
-      end
+  await page.evaluate(() => {
+    const seen: number[] = [];
+    Object.assign(window, { seen });
+    addEventListener('scroll', () => seen.push(Math.round(scrollY)), { passive: true });
+  });
+  const read = async (when: string) =>
+    console.log(
+      `DIAG ${when}: ` +
+        (await page.evaluate(() => {
+          const whole = document.documentElement;
+          const card = document.querySelector('.tour-card')!.getBoundingClientRect();
+          return `scrollY ${scrollY} of ${whole.scrollHeight - innerHeight}, smooth ${getComputedStyle(whole).scrollBehavior}/${getComputedStyle(document.body).scrollBehavior}, card ${Math.round(card.top)}, scrolls ${(window as unknown as { seen: number[] }).seen.join(' ')}`;
+        }))
     );
+  for (const to of [9999, 0, 9999, 0]) {
+    await page.evaluate((y) => window.scrollTo(0, y), to);
+    await read(`at once after ${to}`);
     await places(page);
-    const seen = await page.evaluate(() => {
-      const box = document.querySelector('.tour-card')!.getBoundingClientRect();
-      const says = (e: Element | null) =>
-        e
-          ? `${e.tagName.toLowerCase()} "${(e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 30)}"`
-          : 'nothing';
-      const bar = [...document.querySelectorAll<HTMLElement>('header button, header a')].map((b) => {
-        const r = b.getBoundingClientRect();
-        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-        return `${says(b)} | on top: ${says(top)} | pressable ${!!top && b.contains(top)} | over the card ${r.bottom > box.top && r.top < box.bottom}`;
-      });
-      return `scrollY ${Math.round(scrollY)}, card ${Math.round(box.top)} to ${Math.round(box.bottom)}\n${bar.join('\n')}`;
-    });
-    console.log(`DIAG at the ${end ? 'end' : 'start'}: ${seen}`);
+    await read(`two frames after ${to}`);
+    await page.waitForTimeout(600);
+    await read(`600 ms after ${to}`);
   }
 });

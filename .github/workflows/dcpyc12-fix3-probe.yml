@@ -54,7 +54,7 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: '**/package-lock.json'
-      - run: rm -rf probe.playwright.config.ts tests/e2e/dcpyc12-pictures.spec.ts && npm ci && (cd backend && npm ci) && (cd frontend && npm ci) && (cd packages/database && npm ci && npx prisma generate --schema=prisma)
+      - run: rm -rf probe-diag-tail.ts probe.playwright.config.ts tests/e2e/dcpyc12-pictures.spec.ts && npm ci && (cd backend && npm ci) && (cd frontend && npm ci) && (cd packages/database && npm ci && npx prisma generate --schema=prisma)
       - run: npm run typecheck
       - run: npm run typecheck:frontend-tests
       - run: npm run lint
@@ -90,14 +90,14 @@ jobs:
       - env:
           NODE_ENV: development
         run: npx playwright test --config probe.playwright.config.ts --project=${{ matrix.browser }}
-      - name: what is on top where the card and the top bar meet
-        if: ${{ !cancelled() && matrix.browser == 'chromium' }}
+      - name: where the page stands after a scroll
+        if: ${{ !cancelled() && matrix.browser == 'firefox' }}
         env:
           NODE_ENV: development
           DIAG: '1'
         run: |
           cat tests/e2e/training-rows-still.spec.ts probe-diag-tail.ts > tests/e2e/training-diag.spec.ts
-          npx playwright test --config probe.playwright.config.ts --project=chromium -g DIAG
+          npx playwright test --config probe.playwright.config.ts --project=firefox -g DIAG --repeat-each=5
       - name: the tour's checks fail on the old look
         if: ${{ !cancelled() && matrix.browser == 'chromium' }}
         env:
