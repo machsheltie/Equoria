@@ -314,7 +314,8 @@
   margin: 0;
   color: var(--sale-gold-words);
   font-family: var(--font-entity);
-  font-size: var(--text-2xl);
+  /* Very large text on a small screen: "catalog" stays whole. */
+  font-size: min(var(--text-2xl), 11vw);
   font-weight: 400;
   overflow-wrap: anywhere;
 }

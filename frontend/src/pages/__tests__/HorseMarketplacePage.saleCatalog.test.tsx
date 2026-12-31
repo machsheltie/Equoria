@@ -290,6 +290,21 @@ describe('an answer whose horse is not in the ring', () => {
   it.each([
     ['refused', () => refuse(404), 'Midnight Sovereign is no longer standing at stud'],
     ['accepted', () => HttpResponse.json({ success: true, data: {} }), 'Wren'],
+    [
+      'refused for the EQ',
+      () => refuse(400, 'insufficientFunds'),
+      "The breeding to Midnight Sovereign did not go ahead. You don't have enough EQ for this stud fee.",
+    ],
+    [
+      'refused for a new fee',
+      () => refuse(409, 'studFeeChanged'),
+      'The breeding to Midnight Sovereign did not go ahead. The stud fee changed. Nothing was charged.',
+    ],
+    [
+      'refused for a mare who waits',
+      () => refuse(409, 'mareHasPendingRequest'),
+      'The breeding to Midnight Sovereign did not go ahead. That mare already has a request waiting for an answer.',
+    ],
   ] as const)('a booking %s after another was chosen is told once', async (_, answer, said) => {
     const stallion = saleHorse({
       id: 100009,
