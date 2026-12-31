@@ -1,12 +1,15 @@
 /** "Train 400 EQ": one press, one session, the fee on the button (Equoria-dcpyc.11). */
 
+import type { MouseEvent } from 'react';
 import Currency from '@/components/ui/Currency';
 
 export interface TrainPress {
   fee: number;
   disabled: boolean;
+  /** The horse is being read again: no press counts, and the button keeps keyboard focus. */
+  waiting: boolean;
   busy: boolean;
-  onPress: (_discipline: string) => void;
+  onPress: (_discipline: string, _click: MouseEvent) => void;
 }
 
 interface TrainButtonProps extends TrainPress {
@@ -19,6 +22,7 @@ export function TrainButton({
   discipline,
   fee,
   disabled,
+  waiting,
   busy,
   onPress,
 }: TrainButtonProps) {
@@ -29,8 +33,9 @@ export function TrainButton({
       className="tg-train"
       aria-label={`Train ${horseName} in ${discipline}${price}`}
       disabled={disabled}
+      aria-disabled={waiting || undefined}
       aria-busy={busy || undefined}
-      onClick={() => onPress(discipline)}
+      onClick={(event) => onPress(discipline, event)}
     >
       <span>Train</span>
       {fee > 0 && <Currency amount={fee} />}

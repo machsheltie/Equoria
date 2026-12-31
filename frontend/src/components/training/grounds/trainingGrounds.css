@@ -404,6 +404,11 @@
   font-size: var(--text-sm);
 }
 
+/* A word joiner (U+2060): no width, and no line breaks at it. */
+.tg-show__joiner::after {
+  content: '\2060';
+}
+
 .tg-show__name,
 .tg-show__figure {
   color: var(--gold-bright);
@@ -465,13 +470,14 @@
   font-size: var(--text-xs);
 }
 
-.tg-train:hover:enabled {
+.tg-train:hover:enabled:not([aria-disabled='true']) {
   background: var(--gold-bright);
   color: var(--bg-deep-space);
 }
 
 .tg-train:disabled,
-.tg-finder__more:disabled {
+.tg-train[aria-disabled='true'],
+.tg-finder__more[aria-disabled='true'] {
   opacity: 0.55;
   cursor: not-allowed;
 }
@@ -497,5 +503,21 @@
 @media (max-width: 730px) {
   .tg-sheet__back {
     display: block;
+  }
+}
+
+/* The player's own colors take grounds and shadows away: a line marks what is picked. */
+@media (forced-colors: active) {
+  .tg-finder__group {
+    border-bottom-color: Canvas;
+  }
+
+  .tg-finder__group[aria-pressed='true'] {
+    border-bottom-color: Highlight;
+  }
+
+  .tg-line[aria-pressed='true'] {
+    border-left: 0.25rem solid Highlight;
+    padding-left: calc(4% - 0.25rem);
   }
 }

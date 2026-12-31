@@ -4,7 +4,14 @@
  * the chosen horse; `note` is its line about the last session.
  */
 
-import { useEffect, useState } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type RefObject,
+} from 'react';
 import { ErrorState, SectionLoading } from '@/components/ui/state';
 import { useTrainingHorses } from '@/hooks/api/useTrainingGrounds';
 import type { TrainingGroup, TrainingListData, TrainingListHorse } from '@/lib/api/trainingGrounds';
@@ -21,6 +28,21 @@ const groups: [TrainingGroup, string][] = [
 
 /** How long typing rests before the name is asked for. */
 const typingRestMs = 300;
+
+/** Notes in `hadFocus`, just before it goes, whether keyboard focus was on it. */
+function MoreButton({
+  hadFocus,
+  ...button
+}: ComponentProps<'button'> & { hadFocus: RefObject<boolean> }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    return () => {
+      hadFocus.current = element !== null && element === document.activeElement;
+    };
+  }, [hadFocus]);
+  return <button ref={ref} type="button" className="tg-finder__more" {...button} />;
+}
 
 interface HorseFinderProps {
   group: TrainingGroup;
@@ -46,6 +68,23 @@ export function HorseFinder({ group, onGroupChange, selectedId, onPick, note }: 
   if (fresh && fresh !== counts) setCounts(fresh);
 
   const horses = list.data?.pages.flatMap((page) => page.horses) ?? [];
+  // With the last page "Show more horses" goes. If keyboard focus was on it, the first new
+  // horse takes it, or the last horse when there is no new one.
+  const rows = useRef<HTMLUListElement>(null);
+  const firstNew = useRef(-1);
+  const moreHadFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!moreHadFocus.current) return;
+    moreHadFocus.current = false;
+    const items = [...(rows.current?.children ?? [])];
+    (items[firstNew.current] ?? items.at(-1))?.querySelector('button')?.focus();
+  });
+  const showMore = () => {
+    if (list.isFetchingNextPage) return;
+    firstNew.current = horses.length;
+    void list.fetchNextPage();
+  };
+
   const groupName = groups.find(([key]) => key === group)![1];
   const emptyWords = () => {
     if (find || entered) return `No horses match this search in ${groupName}.`;
@@ -117,7 +156,7 @@ export function HorseFinder({ group, onGroupChange, selectedId, onPick, note }: 
           <p className="tg-finder__empty">{emptyWords()}</p>
         ) : (
           <>
-            <ul className="tg-finder__list" aria-label="Horses">
+            <ul ref={rows} className="tg-finder__list" aria-label="Horses">
               {horses.map((horse) => (
                 <li key={horse.id}>
                   <HorseLine horse={horse} selected={horse.id === selectedId} onPick={onPick} />
@@ -130,14 +169,13 @@ export function HorseFinder({ group, onGroupChange, selectedId, onPick, note }: 
               </p>
             )}
             {list.hasNextPage && (
-              <button
-                type="button"
-                className="tg-finder__more"
-                disabled={list.isFetchingNextPage}
-                onClick={() => void list.fetchNextPage()}
+              <MoreButton
+                hadFocus={moreHadFocus}
+                aria-disabled={list.isFetchingNextPage || undefined}
+                onClick={showMore}
               >
                 Show more horses
-              </button>
+              </MoreButton>
             )}
           </>
         )}

@@ -1,4 +1,7 @@
-/** What the Training Grounds says about times, days and levels. */
+/**
+ * What the Training Grounds says about times, days and levels. An hour is held to its am or pm
+ * by a no-break space (\u00a0), so a narrow line never parts them.
+ */
 
 import { gameDayIndex, gameTimeZone } from '@/lib/gameTime';
 
@@ -15,7 +18,7 @@ export function readyWords(instant: string): string {
     readyFormatter.formatToParts(new Date(instant)).map(({ type, value }) => [type, value])
   );
   const minutes = parts.minute === '00' ? '' : `:${parts.minute}`;
-  return `Ready ${parts.weekday} · ${parts.hour}${minutes} ${parts.dayPeriod.toLowerCase()}`;
+  return `Ready ${parts.weekday} · ${parts.hour}${minutes}\u00a0${parts.dayPeriod.toLowerCase()}`;
 }
 
 /** A run day is a calendar day, so it is read as written, never in the browser's zone. */
@@ -28,7 +31,7 @@ export function runDayWords(day: string, now: Date = new Date()): string {
     // Further off, a weekday alone could be taken for this week's.
     ...(near ? {} : { month: 'short', day: 'numeric' }),
   });
-  return `Next · ${words}${near ? '' : ','} 3 am ET`;
+  return `Next · ${words}${near ? '' : ','} 3\u00a0am\u00a0ET`;
 }
 
 /** The first score of a level: the server's level table (competitionLevels.mjs). */

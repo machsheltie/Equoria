@@ -7,11 +7,15 @@
  * from the sheet read again, never from the figures promised before the press. The buttons
  * wait while the sheet is being read again, and while that read has failed.
  *
+ * There is no confirm step, so a press must be meant for the discipline and the fee it is
+ * charged for (Equoria-dcpyc.12): one begun before either changed trains nothing, and nothing
+ * is said above the buttons, where it would push another discipline under the pointer.
+ *
  * Keyboard focus goes to the horse's name on a press, so the buttons going away cannot drop
  * it, and a key still held reaches no button when they come back.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import Currency from '@/components/ui/Currency';
@@ -20,8 +24,9 @@ import { useTrainingSheet } from '@/hooks/api/useTrainingGrounds';
 import { useTrainAtShownFee } from '@/hooks/api/useTrainAtShownFee';
 import { refreshWhoCanTrain } from '@/hooks/api/useTraining';
 import { useProfile } from '@/hooks/useAuth';
+import { useFreshPress } from '@/hooks/useFreshPress';
 import type { ApiError } from '@/lib/api-client';
-import type { TrainingSheetData } from '@/lib/api/trainingGrounds';
+import type { TrainingSheetData, TrainingShow } from '@/lib/api/trainingGrounds';
 import { actionMessageFor, trainRefused, trainRefusalCodes } from '@/lib/http/actionMessage';
 import { isRefusal } from '@/lib/http/conflict';
 import { userMessageFor } from '@/lib/http/userMessage';
@@ -45,7 +50,8 @@ interface TrainingSheetProps {
   onBack?: () => void;
   /**
    * Set when the player picks a horse: keyboard focus goes to its name, at once or when it
-   * has been read. `onNameFocused` then says to clear it, so the next pick asks again.
+   * has been read, unless the player has moved it elsewhere by then. `onNameFocused` then says
+   * to clear it either way, so the next pick asks again.
    */
   focusName?: boolean;
   onNameFocused?: () => void;
@@ -53,6 +59,23 @@ interface TrainingSheetProps {
 
 const standingIn = (sheet: TrainingSheetData, discipline: string) =>
   sheet.disciplines.find((entry) => entry.name === discipline)?.standing;
+
+const showKey = (show: TrainingShow) => `${show.discipline}-${show.levelMin}-${show.levelMax}`;
+
+/**
+ * One press guard for all the Train buttons, on the box around them: when a row moves, the
+ * button now under a finger can be one that has only just been drawn, and has heard nothing.
+ * `terms` is the fee and the place of the rows, null while there is no fee. The first ones
+ * need no pause: nothing else stood there before.
+ */
+function useLessonPress(terms: string | null, takesPress: boolean) {
+  const [firstTerms, setFirstTerms] = useState(terms);
+  if (firstTerms === null && terms !== null) setFirstTerms(terms);
+  return useFreshPress(
+    takesPress && terms !== null ? terms : '',
+    terms === null || terms === firstTerms ? '' : terms
+  );
+}
 
 function SheetOfHorse({
   horseId,
@@ -67,22 +90,38 @@ function SheetOfHorse({
   const money = useProfile().data?.user?.money;
   const [refusal, setRefusal] = useState<string | null>(null);
   // A session sent from this sheet: no second one is offered, even if the re-read fails.
-  const [justTrained, setJustTrained] = useState(false);
+  const [trainedAt, setTrainedAt] = useState<number | null>(null);
+  const justTrained = trainedAt !== null;
 
   const nameRef = useRef<HTMLHeadingElement>(null);
   const focusGiven = useRef(false);
+  /** Where keyboard focus was when the player picked. */
+  const pickedFrom = useRef<Element | null>(null);
   const data = query.data;
   const hasName = data !== undefined;
   useEffect(() => {
     if (!focusName) {
       focusGiven.current = false;
+      pickedFrom.current = null;
       return;
     }
+    pickedFrom.current ??= document.activeElement;
     if (!hasName || focusGiven.current) return;
     focusGiven.current = true;
-    nameRef.current?.focus();
+    const now = document.activeElement;
+    if (!now || now === document.body || now === pickedFrom.current) nameRef.current?.focus();
     onNameFocused?.();
   }, [focusName, hasName, onNameFocused]);
+
+  // A sheet kept from before may no longer be true: no press until it has been read. Once it
+  // has, a later read only makes the buttons wait: a disabled one would drop keyboard focus.
+  const waiting = query.isFetching && query.isFetchedAfterMount && !query.isError;
+  const outOfDate = query.isError || (query.isFetching && !waiting);
+  const layout = data?.shows.map((show) => `${showKey(show)}-${show.staysInLevel}`).join();
+  const lessonPress = useLessonPress(
+    data && fee > 0 ? `${fee} ${layout}` : null,
+    !isTraining && !waiting && !outOfDate
+  );
 
   if (!data) {
     return (
@@ -105,11 +144,11 @@ function SheetOfHorse({
   const ready = group === 'ready' && !justTrained;
   const short = ready && typeof money === 'number' && fee > money;
   const feeUnread = ready && fee <= 0 && !feeOnly && !trainer.isLoading;
-  // A sheet kept from before may no longer be true: no press until it has been read.
-  const outOfDate = query.isFetching || query.isError;
+  // Read before the session, and the read after it failed: not where the horse stands now.
+  const isBeforeSession = justTrained && query.isError && query.dataUpdatedAt <= trainedAt;
 
   const handlePress = async (discipline: string) => {
-    if (isTrainingNow()) return;
+    if (isTrainingNow() || waiting) return;
     setRefusal(null);
     nameRef.current?.focus();
     const before = standingIn(data, discipline);
@@ -122,7 +161,7 @@ function SheetOfHorse({
       if (!isRefusal(error as ApiError)) refreshWhoCanTrain(queryClient);
       return;
     }
-    setJustTrained(true);
+    setTrainedAt(Date.now());
     let line = `${horse.name} · ${discipline}`;
     // A failed re-read is said below (query.isError); the line then names no figures.
     const reread = await query.refetch();
@@ -135,8 +174,11 @@ function SheetOfHorse({
     ? {
         fee,
         disabled: isTraining || outOfDate || short || fee <= 0,
+        waiting,
         busy: isTraining,
-        onPress: (discipline) => void handlePress(discipline),
+        onPress: (discipline: string, click: MouseEvent) => {
+          if (lessonPress.isFresh(click)) void handlePress(discipline);
+        },
       }
     : null;
 
@@ -219,61 +261,67 @@ function SheetOfHorse({
         <span>{careWords}</span>
       </div>
 
-      {refusal && (
-        <p className="tg-sheet__refusal" role="alert">
-          {refusal}
-        </p>
-      )}
-      {query.isError && (
-        <p className="tg-sheet__refusal" role="alert">
-          We couldn’t read this horse again.{' '}
-          <button type="button" className="tg-link" onClick={() => void query.refetch()}>
-            Try Again
-          </button>
-        </p>
-      )}
-      {feeUnread && (
-        <p className="tg-sheet__refusal" role="alert">
-          We couldn’t read your trainer’s fee.{' '}
-          <button type="button" className="tg-link" onClick={() => void trainer.refetch()}>
-            Try Again
-          </button>
-        </p>
+      {!isBeforeSession && (
+        <div className="tg-sheet__lessons" {...lessonPress.watch}>
+          <section className="tg-sheet__shows" aria-labelledby="tg-shows-heading">
+            <h3 id="tg-shows-heading" className="tg-sheet__heading">
+              Upcoming shows
+            </h3>
+            {shows.length === 0 ? (
+              <p>No upcoming entries</p>
+            ) : (
+              <ul className="tg-sheet__column">
+                {shows.map((show) => (
+                  <ShowLesson
+                    key={showKey(show)}
+                    horseName={horse.name}
+                    show={show}
+                    press={press}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
+          <section aria-labelledby="tg-others-heading">
+            <div className="tg-sheet__rest">
+              <h3 id="tg-others-heading" className="tg-sheet__heading">
+                {shows.length > 0 ? 'Other disciplines' : 'All disciplines'}
+              </h3>
+              <span>Standing &amp; level</span>
+            </div>
+            <div className="tg-sheet__columns">
+              {lessons(others.slice(0, half))}
+              {lessons(others.slice(half))}
+            </div>
+          </section>
+        </div>
       )}
 
-      <div className="tg-sheet__lessons">
-        <section className="tg-sheet__shows" aria-labelledby="tg-shows-heading">
-          <h3 id="tg-shows-heading" className="tg-sheet__heading">
-            Upcoming shows
-          </h3>
-          {shows.length === 0 ? (
-            <p>No upcoming entries</p>
-          ) : (
-            <ul className="tg-sheet__column">
-              {shows.map((show) => (
-                <ShowLesson
-                  key={`${show.discipline}-${show.levelMin}-${show.levelMax}`}
-                  horseName={horse.name}
-                  show={show}
-                  press={press}
-                />
-              ))}
-            </ul>
+      {(refusal || query.isError || feeUnread) && (
+        <div className="tg-sheet__foot">
+          {refusal && (
+            <p className="tg-sheet__refusal" role="alert">
+              {refusal}
+            </p>
           )}
-        </section>
-        <section aria-labelledby="tg-others-heading">
-          <div className="tg-sheet__rest">
-            <h3 id="tg-others-heading" className="tg-sheet__heading">
-              {shows.length > 0 ? 'Other disciplines' : 'All disciplines'}
-            </h3>
-            <span>Standing &amp; level</span>
-          </div>
-          <div className="tg-sheet__columns">
-            {lessons(others.slice(0, half))}
-            {lessons(others.slice(half))}
-          </div>
-        </section>
-      </div>
+          {query.isError && (
+            <p className="tg-sheet__refusal" role="alert">
+              We couldn’t read this horse again.{' '}
+              <button type="button" className="tg-link" onClick={() => void query.refetch()}>
+                Try Again
+              </button>
+            </p>
+          )}
+          {feeUnread && (
+            <p className="tg-sheet__refusal" role="alert">
+              We couldn’t read your trainer’s fee.{' '}
+              <button type="button" className="tg-link" onClick={() => void trainer.refetch()}>
+                Try Again
+              </button>
+            </p>
+          )}
+        </div>
+      )}
     </article>
   );
 }
