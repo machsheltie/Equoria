@@ -440,6 +440,10 @@ for (const screen of tourScreens) {
           }, end);
           await staysAt(page, end, `sent to its ${end ? 'end' : 'start'}`);
         }
+        // Firefox turns the page back before the list: a button still scrolled away has no ring.
+        await page.locator(part).evaluate((box) => {
+          box.scrollTop = 0;
+        });
         await expect(ringed(page), 'the ring is back').toBeVisible();
       });
     }
@@ -461,7 +465,17 @@ for (const screen of tourScreens) {
       await expect(tourCard(page)).toBeInViewport({ ratio: 1 });
       await isClearThroughout(page, 'with a ring');
 
-      if (isPhone) return;
+      if (isPhone) {
+        // A row as wide as the glass is ringed inside itself, at the pulse's widest (6 px) too:
+        // the ring touches neither the search box above nor the horse below, and has its sides.
+        const ring = (await ringed(page).boundingBox())!;
+        const row = (await page.locator('[data-onboarding-target]').first().boundingBox())!;
+        expect(ring.x - 6).toBeGreaterThanOrEqual(row.x);
+        expect(ring.y - 6).toBeGreaterThanOrEqual(row.y);
+        expect(ring.x + ring.width + 6).toBeLessThanOrEqual(row.x + row.width);
+        expect(ring.y + ring.height + 6).toBeLessThanOrEqual(row.y + row.height);
+        return;
+      }
       // Its button scrolled away under the horse's name: no ring is left over the name.
       await lookAgain(page);
       await expect(ringed(page)).toBeVisible();

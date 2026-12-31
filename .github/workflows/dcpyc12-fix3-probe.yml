@@ -63,9 +63,9 @@ jobs:
         env:
           NODE_ENV: development
         run: |
-          git fetch --depth=1 origin ce5ef9815f95c338ccb3eedd90d4043ba3ecdbec
-          git checkout ce5ef9815f95c338ccb3eedd90d4043ba3ecdbec -- frontend/src/components/onboarding frontend/src/components/training/grounds
-          if npx playwright test --config probe.playwright.config.ts --project=${{ matrix.browser }} --max-failures=0 -g 'page scrolls on|page stays where' > red.log 2>&1; then echo 'the old source passed: these checks prove nothing'; exit 1; fi
+          git fetch --depth=1 origin b7d44b0060997c06e801202451578aca72ce4b3c
+          git checkout b7d44b0060997c06e801202451578aca72ce4b3c -- frontend/src/components/onboarding
+          if npx playwright test --config probe.playwright.config.ts --project=${{ matrix.browser }} --max-failures=0 -g 'on arrival, ringed' > red.log 2>&1; then echo 'the old source passed: these checks prove nothing'; exit 1; fi
           grep -E "✘|✓|passed|failed" red.log | head -60
           grep -E -A8 "^ +Error:" red.log | cut -c1-160 | head -160
       - if: failure()
