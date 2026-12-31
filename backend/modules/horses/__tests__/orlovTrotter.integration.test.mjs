@@ -2,6 +2,10 @@
  * Orlov Trotter Cream correction against the real database (Equoria-eiarx): the database row equals the seed, and the
  * data-only migration turns the prior no-Cream row into that seed without changing existing horses. Real equoria_test,
  * real SQL and services, no mocks.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import request from 'supertest';
@@ -41,6 +45,15 @@ const priorProfile = () => {
   return previous;
 };
 
+// Two Creams came later (Equoria-dklvd): this older migration writes one copy at most.
+const creamAfterMigration = { allowed: ['n/n', 'n/Cr'], weights: { 'n/n': 0.995, 'n/Cr': 0.005 } };
+// What this older migration leaves: the seed, with Cream as it writes it.
+const profileAfterMigration = {
+  ...profile,
+  allowedAlleles: { ...profile.allowedAlleles, Cr_Cream: creamAfterMigration.allowed },
+  alleleWeights: { ...profile.alleleWeights, Cr_Cream: creamAfterMigration.weights },
+};
+
 describe('Orlov Trotter in the real database (Equoria-eiarx)', () => {
   let row;
 
@@ -69,16 +82,16 @@ describe('Orlov Trotter in the real database (Equoria-eiarx)', () => {
     expect(row.defaultTrait).toBe('Harness Racing');
   });
 
-  it('stores only the supported rare one-copy Cream founder roll and leaves Grey and Roan as they were', () => {
+  it('stores the supported rare Cream founder roll, a fifth of it with two copies, and leaves Grey and Roan as they were', () => {
     const { allowedAlleles, alleleWeights } = row.breedGeneticProfile;
-    expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
-    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
+    expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.004, 'Cr/Cr': 0.001 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.5, 'G/g': 0.42, 'G/G': 0.08 });
     expect(allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 1 });
   });
 
-  it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+  it('replays the migration twice on the old contract, reaches the seed of its time and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
@@ -87,7 +100,7 @@ describe('Orlov Trotter in the real database (Equoria-eiarx)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: profileAfterMigration },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -105,8 +118,8 @@ describe('Orlov Trotter in the real database (Equoria-eiarx)', () => {
       await tx.$executeRawUnsafe(migrationSql);
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
       expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
-      expect(result.breedGeneticProfile.allowedAlleles?.Cr_Cream).toEqual(profile.allowedAlleles.Cr_Cream);
-      expect(result.breedGeneticProfile.alleleWeights?.Cr_Cream).toEqual(profile.alleleWeights.Cr_Cream);
+      expect(result.breedGeneticProfile.allowedAlleles?.Cr_Cream).toEqual(creamAfterMigration.allowed);
+      expect(result.breedGeneticProfile.alleleWeights?.Cr_Cream).toEqual(creamAfterMigration.weights);
     });
   });
 

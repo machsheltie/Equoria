@@ -158,8 +158,15 @@ function priorProfile(breed) {
 // Equoria-983tc (owner rulings Q-DESK-682 B and 760, which authorise changing this test). Old contract: this migration
 // leaves today's Selale seed. New contract: batch 6 later removed Selale sabino, so this one still writes the values
 // recorded here. The live row is checked in breedColorBatch6.integration.test.mjs.
+// Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors, which authorizes changing this test). Old
+// contract: a new horse of these breeds has at most one Cream, as this migration writes it. New contract: a later migration
+// (double_creams_part_two) lets a new horse have two; this one still writes the values recorded here.
 const replayed = breed => {
   const profile = copyOf(seeds[breed].profile);
+  if (breed === 'Zangersheide') {
+    profile.allowedAlleles.Cr_Cream = ['n/n', 'n/Cr'];
+    profile.alleleWeights.Cr_Cream = { 'n/n': 0.995, 'n/Cr': 0.005 };
+  }
   if (breed === 'Selale') {
     profile.allowedAlleles.SB1_Sabino1 = ['n/n', 'SB1/n'];
     profile.alleleWeights.SB1_Sabino1 = { 'n/n': 0.97, 'SB1/n': 0.03 };

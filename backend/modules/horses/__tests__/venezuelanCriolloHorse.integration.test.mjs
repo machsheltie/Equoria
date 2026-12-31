@@ -15,6 +15,10 @@
  * twice, and touches no other breed.
  *
  * Real DB (equoria_test or its private lane), real generators, seeded RNG, no mocks.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import request from 'supertest';
@@ -119,7 +123,7 @@ describe('Venezuelan Criollo horse in the real database (Equoria-89nld, Equoria-
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('replays the migration twice on the old row, reaches the seed and leaves other rows alone', async () => {
+  it('replays the migration twice on the old row, reaches the seed of its time and leaves other rows alone', async () => {
     // The row as Equoria-89nld left it: no Cream, rabicano 0.05, no cream shade tables.
     const prior = JSON.parse(JSON.stringify(seedProfile));
     prior.allowedAlleles.Cr_Cream = ['n/n'];
@@ -138,8 +142,11 @@ describe('Venezuelan Criollo horse in the real database (Equoria-89nld, Equoria-
     }
     // Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this
     // migration leaves today's breed file. New contract: a later migration gave these four all their shades.
+    // Two Creams came later (Equoria-dklvd): this migration writes one copy at most.
     const replayed = {
       ...seedProfile,
+      allowedAlleles: { ...seedProfile.allowedAlleles, Cr_Cream: ['n/n', 'n/Cr'] },
+      alleleWeights: { ...seedProfile.alleleWeights, Cr_Cream: { 'n/n': 0.995, 'n/Cr': 0.005 } },
       shadeBias: {
         ...seedProfile.shadeBias,
         Dunalino: { standard: 1 },

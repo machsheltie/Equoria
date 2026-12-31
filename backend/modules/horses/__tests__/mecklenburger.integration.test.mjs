@@ -2,6 +2,10 @@
  * Mecklenburger against the real database (Equoria-fa8nm, Q-DESK-681 A): one breed data set. The
  * database row is the seed file; migration 20261217850000 turns the prior row into the seed, run twice.
  * Real DB (equoria_test or its private lane), no mocks.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import request from 'supertest';
@@ -50,8 +54,12 @@ const priorProfile = () => {
 // This breed migration predates the shade names of Equoria-rm07z: it writes Smoky Black's earlier two labels, and
 // migration 20261221820000 renames them to the seed's one standard shade. The seed is the end state, so the row right
 // after this migration is the seed with the earlier labels.
+// Two Creams came later (Equoria-dklvd): this older migration writes one copy at most.
+const creamAfterMigration = { allowed: ['n/n', 'n/Cr'], weights: { 'n/n': 0.995, 'n/Cr': 0.005 } };
 const profileAfterMigration = {
   ...profile,
+  allowedAlleles: { ...profile.allowedAlleles, Cr_Cream: creamAfterMigration.allowed },
+  alleleWeights: { ...profile.alleleWeights, Cr_Cream: creamAfterMigration.weights },
   shadeBias: { ...profile.shadeBias, 'Smoky Black': { faded: 0.5, 'rich chocolate': 0.5 } },
 };
 
@@ -79,10 +87,10 @@ describe('Mecklenburger in the real database (Equoria-fa8nm)', () => {
     expect(row.defaultTrait).toBe('Dressage');
   });
 
-  it('stores single Cream at 1 in 200, no double copy, and shade sets for the new colors', () => {
+  it('stores Cream at 1 in 200, a fifth of it with two copies, and shade sets for the new colors', () => {
     const { allowedAlleles, alleleWeights, shadeBias } = row.breedGeneticProfile;
-    expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
-    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
+    expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.004, 'Cr/Cr': 0.001 });
     expect(shadeBias['Smoky Black']).toEqual({ standard: 1 });
     for (const color of ['Palomino', 'Buckskin']) {
       expect(Object.keys(shadeBias[color]).length).toBeGreaterThan(1);
@@ -99,7 +107,7 @@ describe('Mecklenburger in the real database (Equoria-fa8nm)', () => {
     }
   });
 
-  it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+  it('replays the migration twice on the old contract, reaches the seed of its time and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
@@ -126,7 +134,7 @@ describe('Mecklenburger in the real database (Equoria-fa8nm)', () => {
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
       expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
       expect(result.breedGeneticProfile.shadeBias.Buckskin).toEqual(profile.shadeBias.Buckskin);
-      expect(result.breedGeneticProfile.allowedAlleles.Cr_Cream).toEqual(profile.allowedAlleles.Cr_Cream);
+      expect(result.breedGeneticProfile.allowedAlleles.Cr_Cream).toEqual(creamAfterMigration.allowed);
     });
   });
 

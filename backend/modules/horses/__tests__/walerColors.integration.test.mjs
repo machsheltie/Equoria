@@ -2,6 +2,10 @@
  * Waler against the real database (Equoria-8fwqq; Q-DESK-681, Q-DESK-682 B): one breed data set. The database row is the
  * seed file; migration 20261222640000 turns the prior row (Grey 0.10, e/e 0.30, Cream 0.07 + 0.01 double, Tobiano locked)
  * into the seed, run twice. Real DB (equoria_test or its private lane), no mocks.
+ *
+ * Two Creams are sold (Equoria-dklvd.3; owner ruling 2026-12-30, chat-1230-no-foal-only-colors and Q-DESK-1307; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import request from 'supertest';
@@ -47,6 +51,15 @@ const priorProfile = () => {
   return previous;
 };
 
+// Two Creams came later (Equoria-dklvd): this older migration lists two copies with weight 0.
+const creamAfterMigration = { allowed: ['n/n', 'n/Cr', 'Cr/Cr'], weights: { 'n/n': 0.98, 'n/Cr': 0.02, 'Cr/Cr': 0 } };
+// What this older migration leaves: the seed, with Cream as it writes it.
+const profileAfterMigration = {
+  ...profile,
+  allowedAlleles: { ...profile.allowedAlleles, Cr_Cream: creamAfterMigration.allowed },
+  alleleWeights: { ...profile.alleleWeights, Cr_Cream: creamAfterMigration.weights },
+};
+
 describe('Waler in the real database (Equoria-8fwqq)', () => {
   let row;
 
@@ -70,7 +83,7 @@ describe('Waler in the real database (Equoria-8fwqq)', () => {
     expect(row.defaultTrait).toBe(defaultTrait);
   });
 
-  it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+  it('replays the migration twice on the old contract, reaches the seed of its time and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
@@ -79,7 +92,7 @@ describe('Waler in the real database (Equoria-8fwqq)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: profileAfterMigration },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -97,7 +110,7 @@ describe('Waler in the real database (Equoria-8fwqq)', () => {
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
       expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
       for (const locus of ['E_Extension', 'Cr_Cream', 'G_Gray', 'TO_Tobiano']) {
-        expect(result.breedGeneticProfile.alleleWeights[locus]).toEqual(profile.alleleWeights[locus]);
+        expect(result.breedGeneticProfile.alleleWeights[locus]).toEqual(profileAfterMigration.alleleWeights[locus]);
       }
       expect(result.breedGeneticProfile.allowedAlleles.TO_Tobiano).toEqual(profile.allowedAlleles.TO_Tobiano);
     });

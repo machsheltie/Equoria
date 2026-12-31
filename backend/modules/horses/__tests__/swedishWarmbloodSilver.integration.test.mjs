@@ -2,6 +2,10 @@
  * Swedish Warmblood silver against the real database (Equoria-me7mk): one breed data set. The database row is
  * the seed file; migration 20261222210000 turns the prior row into the seed, run twice, and leaves other rows and
  * non-object profiles alone. Real DB (equoria_test or its private lane), no mocks.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -91,7 +95,7 @@ describe('Swedish Warmblood silver in the real database (Equoria-me7mk)', () => 
     expect(stored.shadeBias['Silver Seal']).toEqual({ light: 0.333, standard: 0.333, dark: 0.333 });
     expect(stored.shadeBias['Silver Smoky Black']).toEqual({ light: 0.3, standard: 0.4, dark: 0.3 });
     expect(stored.alleleWeights.G_Gray).toEqual({ 'g/g': 0.88, 'G/g': 0.12 });
-    expect(stored.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.97, 'n/Cr': 0.03 });
+    expect(stored.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.97, 'n/Cr': 0.029, 'Cr/Cr': 0.001 });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {

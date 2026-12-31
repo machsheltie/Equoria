@@ -10,6 +10,10 @@
  *
  * Measured marking coverage (real generator, fixed arbitrary seed; each check is at least 4.2 sampling deviations of its own
  * share): face 400,000 rolls, every face value.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -87,7 +91,7 @@ describe('Mezen horse white markings in the real database (Equoria-i7d8g)', () =
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.96, 'G/g': 0.04 });
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.9792, 'Rn/rn': 0.0208 });
     expect(alleleWeights.D_Dun).toEqual({ 'D/nd2': 0.2021, 'nd2/nd2': 0.7979 });
-    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.974, 'n/Cr': 0.026 });
+    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.974, 'n/Cr': 0.025, 'Cr/Cr': 0.001 });
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.245, 'E/e': 0.42, 'E/E': 0.335 });
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.476);
     expect(markingBias.face).toEqual(newFace);

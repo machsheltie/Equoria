@@ -228,11 +228,24 @@ function priorProfile(breed) {
 // Equoria-wk6vq (owner ruling Q-DESK-682 B, which authorises changing this test). Old contract: the live Standardbred row
 // holds this batch's Extension weights. New contract: batch 11 lowered chestnut again, so this migration still writes the
 // weights recorded here, and breedColorWk6vq.integration.test.mjs takes them on to the seed.
-const movedAgain = { Standardbred: ['E_Extension'] };
+// Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors, which authorizes changing this test). Old
+// contract: a new horse of these breeds has at most one Cream, as this migration writes it. New contract: a later migration
+// (double_creams_part_two) lets a new horse have two; this one still writes the values recorded here.
+const movedAgain = {
+  Standardbred: ['E_Extension'],
+  'Tuva horse': ['Cr_Cream'],
+  Wielkopolski: ['Cr_Cream'],
+};
+const wasMoved = (breed, section, key) =>
+  ['allowedAlleles', 'alleleWeights'].includes(section) && movedAgain[breed]?.includes(key);
 const replayed = breed => {
   const profile = copyOf(seeds[breed].profile);
   for (const locus of movedAgain[breed] ?? []) {
-    profile.alleleWeights[locus] = copyOf(approved[breed].alleleWeights[locus]);
+    for (const section of ['allowedAlleles', 'alleleWeights']) {
+      if (approved[breed][section]?.[locus]) {
+        profile[section][locus] = copyOf(approved[breed][section][locus]);
+      }
+    }
   }
   if (newShadeTables[breed]?.['Seal Buckskin']) {
     profile.shadeBias['Seal Buckskin'] = { light: 0.25, standard: 0.25, dark: 0.25, sealskin: 0.25 };
@@ -269,7 +282,7 @@ describe('breed color batch 2 in the real database', () => {
     expect(row.defaultTrait).toBe(seeds[breed].defaultTrait);
     for (const [section, values] of Object.entries(approved[breed])) {
       for (const [key, value] of Object.entries(values)) {
-        if (!(section === 'alleleWeights' && movedAgain[breed]?.includes(key))) {
+        if (!wasMoved(breed, section, key)) {
           expect([section, key, row.breedGeneticProfile[section][key]]).toEqual([section, key, value]);
         }
       }

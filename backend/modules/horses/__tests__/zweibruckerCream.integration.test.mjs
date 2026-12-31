@@ -2,6 +2,10 @@
  * Zweibrücker Cream against the real database (Equoria-co79r, Q-DESK-681 A): the database row equals the seed, and the
  * data-only migration 20261221440000 turns the prior row (Cr_Cream n/n only) into that seed without touching other rows.
  * Real database (equoria_test or its private lane), real SQL, no mocks.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import request from 'supertest';
@@ -46,6 +50,15 @@ const priorProfile = () => {
   return previous;
 };
 
+// Two Creams came later (Equoria-dklvd): this older migration writes one copy at most.
+const creamAfterMigration = { allowed: ['n/n', 'n/Cr'], weights: { 'n/n': 0.995, 'n/Cr': 0.005 } };
+// What this older migration leaves: the seed, with Cream as it writes it.
+const profileAfterMigration = {
+  ...profile,
+  allowedAlleles: { ...profile.allowedAlleles, Cr_Cream: creamAfterMigration.allowed },
+  alleleWeights: { ...profile.alleleWeights, Cr_Cream: creamAfterMigration.weights },
+};
+
 describe('Zweibrücker Cream in the real database (Equoria-co79r)', () => {
   let row;
 
@@ -74,10 +87,10 @@ describe('Zweibrücker Cream in the real database (Equoria-co79r)', () => {
     expect(row.defaultTrait).toBe('Show Jumping');
   });
 
-  it('stores one-copy Cream at 0.005 and leaves gray, E, A, silver, tobiano and white markings alone', () => {
+  it('stores Cream at 0.005, a fifth of it with two copies, and leaves gray, E, A, silver, tobiano and white markings alone', () => {
     const { allowedAlleles, alleleWeights, markingBias } = row.breedGeneticProfile;
-    expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
-    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
+    expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.004, 'Cr/Cr': 0.001 });
     expect(alleleWeights.Z_Silver).toEqual({ 'n/n': 1 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.85, 'G/g': 0.15 });
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.3, 'E/e': 0.45, 'E/E': 0.25 });
@@ -86,7 +99,7 @@ describe('Zweibrücker Cream in the real database (Equoria-co79r)', () => {
     expect(row.breedGeneticProfile.booleanModifiersPrevalence.flaxen).toBe(0.08);
   });
 
-  it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+  it('replays the migration twice on the old contract, reaches the seed of its time and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
@@ -95,7 +108,7 @@ describe('Zweibrücker Cream in the real database (Equoria-co79r)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: profileAfterMigration },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }

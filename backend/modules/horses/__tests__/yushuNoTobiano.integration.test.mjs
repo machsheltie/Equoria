@@ -2,6 +2,10 @@
  * Yushu Horse Tobiano removal against the real database (Equoria-0l4mw, Q-DESK-684): the database row
  * equals the seed, and the data-only migration turns the prior row (TO_Tobiano to/to 0.96, TO/to 0.04, both listed) into that
  * seed without touching other rows or any other key. Real equoria_test, real SQL and services, no mocks.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import request from 'supertest';
@@ -68,12 +72,12 @@ describe('Yushu Horse in the real database (Equoria-0l4mw)', () => {
     expect(row.defaultTrait).toBe(defaultTrait);
   });
 
-  it('stores no Tobiano gene (to/to only, weight 1) and leaves Cream, Dun, Grey and every other pattern locus alone', () => {
+  it('stores no Tobiano gene (to/to only, weight 1) and the ruled Cream, Dun, Grey and every other pattern locus', () => {
     const { allowedAlleles, alleleWeights } = row.breedGeneticProfile;
     expect(allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(alleleWeights.TO_Tobiano).toEqual({ 'to/to': 1 });
-    expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
-    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.96, 'n/Cr': 0.04 });
+    expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.96, 'n/Cr': 0.039, 'Cr/Cr': 0.001 });
     expect(allowedAlleles.D_Dun).toEqual(['D/nd2', 'nd2/nd2']);
     expect(alleleWeights.D_Dun).toEqual({ 'D/nd2': 0.0641, 'nd2/nd2': 0.9359 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.8125, 'G/g': 0.1775, 'G/G': 0.01 });

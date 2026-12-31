@@ -2,6 +2,10 @@
  * Marwari horse Chestnut and Grey steps against the real database (Equoria-rewjo, Q-DESK-682 B): the database row equals the
  * seed, and the data-only migration turns the prior row (e/e 0.42, E/e 0.38, E/E 0.20; g/g 0.65, G/g 0.28, G/G 0.07) into
  * that seed without touching other rows or any other locus. Real equoria_test, real SQL and services, no mocks.
+ *
+ * Two Creams are sold (Equoria-dklvd.3; owner ruling 2026-12-30, chat-1230-no-foal-only-colors and Q-DESK-1307; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import request from 'supertest';
@@ -82,7 +86,7 @@ describe('Marwari horse in the real database (Equoria-rewjo)', () => {
       'A+/A': 0.0029,
       'A+/a': 0.0036,
     });
-    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.96, 'n/Cr': 0.04 });
+    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.96, 'n/Cr': 0.039, 'Cr/Cr': 0.001 });
     expect(alleleWeights.D_Dun).toEqual({ 'D/nd1': 0.04, 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.71 });
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 1 });
     expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 533, status: 'derived' });
