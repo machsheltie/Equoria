@@ -546,7 +546,9 @@ describe('Icelandic horse coat colors (Equoria-p6wbk, Q-DESK-682 B)', () => {
     expect(profile.alleleWeights.Z_Silver).toEqual({ 'n/n': 0.92, 'Z/n': 0.08 });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.8, 'G/g': 0.17, 'G/G': 0.03 });
     expect(profile.alleleWeights.TO_Tobiano).toEqual({ 'to/to': 0.85, 'TO/to': 0.13, 'TO/TO': 0.02 });
-    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.95, 'SW1/n': 0.05 });
+    // Owner rulings 2026-12-30 (chat-1230-no-foal-only-colors, Q-DESK-1286; Equoria-dklvd.3; they authorize this change).
+    // Old contract: SW1/n 0.05, and two splash genes only in foals. New contract: 0.049 and 0.001.
+    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.95, 'SW1/n': 0.049, 'SW1/SW1': 0.001 });
     expect(profile.alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 0.995, 'SB1/n': 0.005 });
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.25, flaxen: 0.15, pangare: 0.1, rabicano: 0.08 });
     expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 544, status: 'derived' });

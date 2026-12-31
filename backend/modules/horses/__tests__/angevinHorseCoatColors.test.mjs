@@ -19,6 +19,10 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Owner rulings 2026-12-30 (chat-1230-no-foal-only-colors, Q-DESK-1309 B; Equoria-dklvd.3; they authorize changing this test).
+ * Old contract: every new horse was bay or seal brown, and only a foal could be black. New contract: a/a is .5 percent of new
+ * horses, taken from every other pair in proportion, so black is sold as a rare color.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -28,6 +32,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { noteWrongPlainName } from './plainCoatNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Angevin horse.txt');
@@ -37,7 +42,7 @@ const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Maho
 
 // Owner ruling 2026-12-11 (Q-DESK-672, Equoria-2raf5): every bay breed carries seal brown. 20% of
 // the breed's A copies became At, so 12% of the researched bay share now rolls as
-// seal brown (the brown end of the bay range) and the bay coats keep the rest (bayKept).
+// seal brown (the brown end of the bay range) and the bay coats keep the rest.
 const sealBrownNames = [
   'Standard Seal Brown',
   'Dark Seal Brown',
@@ -46,20 +51,21 @@ const sealBrownNames = [
   'Mahogany Seal Brown',
   'Chocolate Seal Brown',
 ];
-const bayKept = 0.88;
-// Wild Bay is one part in a hundred of plain bay (Equoria-j6cg4), so the other bay shades share the rest.
-const plainBayKept = 0.99;
+const blackNames = ['Nonfading Black', 'Fading Black'];
 
 describe('Angevin horse coat colors (Equoria-bbobt)', () => {
   let profile;
   const counts = new Map();
   const flags = new Set();
+  const wrongNames = new Set();
 
   beforeAll(() => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Angevin horse.txt'));
     const rng = seededRng(20261211);
     for (let i = 0; i < rolls; i++) {
-      const phenotype = calculateBreedPhenotype(generateGenotype(profile, rng), profile, rng);
+      const genotype = generateGenotype(profile, rng);
+      const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+      noteWrongPlainName(wrongNames, genotype, phenotype.colorName);
       for (const flag of [
         'isAppaloosa',
         'isWhite',
@@ -82,23 +88,32 @@ describe('Angevin horse coat colors (Equoria-bbobt)', () => {
   const near = (names, percent, tolerance) =>
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
-  it('rolls only bay coats, and no pattern or overlay flags', () => {
-    expect([...counts.keys()].filter(name => ![...bayNames, ...sealBrownNames].includes(name))).toEqual([]);
+  it('rolls only bay, seal brown and black coats, and no pattern or overlay flags', () => {
+    const known = [...bayNames, ...sealBrownNames, ...blackNames];
+    expect([...counts.keys()].filter(name => !known.includes(name))).toEqual([]);
     expect([...flags]).toEqual([]);
   });
 
-  it('rolls the headline family: all bay (95 plus the unknown 5 spread over it)', () => {
-    near([...bayNames, ...sealBrownNames], 100, 0.01);
-    near(sealBrownNames, 100 * (1 - bayKept), 0.3);
+  it('gives every horse a name that fits its own genes', () => {
+    expect([...wrongNames]).toEqual([]);
   });
 
-  it('rolls each bay shade at its share of the whole breed (target / 0.95)', () => {
-    near(['Standard Bay'], 49 * bayKept * plainBayKept, 0.5);
-    near(['Golden Bay'], 9 * bayKept * plainBayKept, 0.3);
-    near(['Blood Bay'], 12 * bayKept * plainBayKept, 0.3);
-    near(['Copper Bay'], 9 * bayKept * plainBayKept, 0.3);
-    near(['Mahogany Bay'], 16 * bayKept * plainBayKept, 0.4);
-    near(['Honey Bay'], 5 * bayKept * plainBayKept, 0.3);
+  it('rolls the headline families: bay with seal brown 99.5, and rare black', () => {
+    near([...bayNames, ...sealBrownNames], 99.5, 0.09);
+    near(sealBrownNames, 11.94, 0.3);
+    near(blackNames, 0.5, 0.09);
+    near(['Nonfading Black'], 0.25, 0.065);
+    near(['Fading Black'], 0.25, 0.065);
+  });
+
+  // Plain bay is .8684 of new horses; each shade is its weight (49, 9, 12, 9, 16 or 5 of 100) of that.
+  it('rolls each bay shade at its share of the whole breed', () => {
+    near(['Standard Bay'], 42.5516, 0.5);
+    near(['Golden Bay'], 7.8156, 0.3);
+    near(['Blood Bay'], 10.4208, 0.3);
+    near(['Copper Bay'], 7.8156, 0.3);
+    near(['Mahogany Bay'], 13.8944, 0.4);
+    near(['Honey Bay'], 4.342, 0.3);
   });
 
   it('rolls Wild Bay from the A+ allele, not from a shade weight', () => {
@@ -123,7 +138,9 @@ describe('Angevin horse coat colors (Equoria-bbobt)', () => {
       'A+/A',
       'A+/a',
       'A+/At',
+      'a/a',
     ]);
+    expect(profile.alleleWeights.A_Agouti['a/a']).toBe(0.005);
     expect(Object.keys(profile.shadeBias).sort()).toEqual(['Bay', 'Black', 'Seal Brown']);
   });
 });

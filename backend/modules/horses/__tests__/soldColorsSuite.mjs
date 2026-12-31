@@ -73,6 +73,33 @@ export const doubleCreamGenes = {
   'Silver Smoky Cream': { ...twoCreams, ...black, ...silver },
 };
 
+const allOf = (names, genes) => Object.fromEntries(names.map(name => [name, genes]));
+
+/** The colors without Cream, with the genes that make them. */
+export const plainColorGenes = {
+  ...allOf(
+    ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay'],
+    {},
+  ),
+  'Wild Bay': wildBay,
+  ...allOf(
+    ['Standard', 'Dark', 'Light', 'Black', 'Mahogany', 'Chocolate'].map(
+      shade => `${shade} Seal Brown`,
+    ),
+    sealBrown,
+  ),
+  ...allOf(['Nonfading Black', 'Fading Black'], black),
+  ...allOf(
+    ['Standard', 'Red', 'Light', 'Golden', 'Dark', 'Liver'].map(shade => `${shade} Chestnut`),
+    chestnut,
+  ),
+  Grulla: { ...black, ...dun },
+  'Red Dun': { ...chestnut, ...dun },
+  'Red Roan': { ...chestnut, ...roan },
+  'Red Dun Roan': { ...chestnut, ...dun, ...roan },
+  'Dominant White': { W_DominantWhite: 'W4/w' },
+};
+
 /** A draw in the middle of the share of the first of these pairs that is sold, in the order the generator adds up. */
 function drawFor(profile, locus, pairs) {
   const weights = Object.entries(profile.alleleWeights[locus] ?? {});
@@ -106,7 +133,12 @@ async function madeWith(way, breed, source) {
   }
   const horse = await prisma.horse.findUniqueOrThrow({
     where: { id },
-    select: { breedId: true, colorGenotype: true, phenotype: true },
+    select: {
+      breedId: true,
+      colorGenotype: true,
+      phenotype: true,
+      breed: { select: { name: true } },
+    },
   });
   await way.clear(id);
   return horse;
@@ -146,9 +178,9 @@ export async function drawsBeforeGenes(way, breed) {
 
 /**
  * Asks this way in for a horse of each [color name, genes that make it] and gives what did not come: [name, what came or
- * why it can not]. The horse must also have the very genes that were drawn.
+ * why it can not]. The horse must also have the very genes that were drawn. `onHorse` gets the color name and the saved horse.
  */
-export async function colorsNotSold(way, breed, before, colors) {
+export async function colorsNotSold(way, breed, before, colors, onHorse = () => {}) {
   const profile = breed.breedGeneticProfile;
   const missing = [];
   for (const [colorName, wantedGenes] of colors) {
@@ -174,6 +206,7 @@ export async function colorsNotSold(way, breed, before, colors) {
       listedRng([...before, ...draws], seededRng(seed ?? 0)),
     );
     expect(horse.breedId).toBe(breed.id);
+    onHorse(colorName, horse);
     if (horse.phenotype.colorName !== colorName) {
       missing.push([colorName, horse.phenotype.colorName]);
     } else if (genesOf(horse.colorGenotype) !== genesOf(drawn)) {

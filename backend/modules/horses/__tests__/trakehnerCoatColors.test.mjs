@@ -22,6 +22,10 @@
  *
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: seven even
  * plain seal browns with Sealskin. New contract: six even plain seal browns, because Sealskin needs cream.
+ *
+ * Owner rulings 2026-12-30 (chat-1230-no-foal-only-colors, Q-DESK-1286 and Q-DESK-1088 A; Equoria-dklvd.3; they authorize changing this test).
+ * Old contract: one copy .005 and never two. New contract: one copy .004 and two .001, so two splash genes are sold too. Carriers
+ * stay .5 percent.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -29,6 +33,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { noteWrongPlainName } from './plainCoatNames.mjs';
 
 const file = new URL('../../../data/breeds/Trakehner.txt', import.meta.url);
 // Equoria-j6cg4: 1,250,000 rolls, not 1,000,000. The tolerances are unchanged and hold four sampling deviations.
@@ -65,6 +70,8 @@ describe('Trakehner coat colors (Equoria-t2dff)', () => {
   const flags = new Set();
   let splashCarriers = 0;
   let splashHomozygous = 0;
+  const wrongNames = new Set();
+  const wrongSplash = new Set();
   const splashStream = new Map();
   let splashStreamFlagged = 0;
 
@@ -78,6 +85,10 @@ describe('Trakehner coat colors (Equoria-t2dff)', () => {
       splashCarriers += copies > 0 ? 1 : 0;
       splashHomozygous += copies > 1 ? 1 : 0;
       const phenotype = calculateBreedPhenotype(genotype, profile, phenotypeRng);
+      noteWrongPlainName(wrongNames, genotype, phenotype.colorName);
+      if (phenotype.hasSplash !== copies > 0) {
+        wrongSplash.add(`${genotype.SW_SplashWhite}: ${phenotype.hasSplash}`);
+      }
       for (const flag of ['isWhite', 'hasFrameOvero', 'hasSabino', 'isBrindle', 'hasTobiano', 'isAppaloosa']) {
         if (phenotype[flag]) {
           flags.add(flag);
@@ -91,7 +102,9 @@ describe('Trakehner coat colors (Equoria-t2dff)', () => {
     const forcedRng = seededRng(20261233);
     const forcedPhenotypeRng = seededRng(20261234);
     for (let i = 0; i < splashRolls; i++) {
-      const phenotype = calculateBreedPhenotype(generateGenotype(forced, forcedRng), forced, forcedPhenotypeRng);
+      const genotype = generateGenotype(forced, forcedRng);
+      const phenotype = calculateBreedPhenotype(genotype, forced, forcedPhenotypeRng);
+      noteWrongPlainName(wrongNames, genotype, phenotype.colorName);
       splashStreamFlagged += phenotype.hasSplash ? 1 : 0;
       const key = phenotype.colorName.endsWith('Grey') ? 'gray' : phenotype.colorName;
       splashStream.set(key, (splashStream.get(key) ?? 0) + 1);
@@ -112,9 +125,9 @@ describe('Trakehner coat colors (Equoria-t2dff)', () => {
     expect(breedName).toBe('Trakehner');
   });
 
-  it('seeds one-copy Splash White 1 at 0.005 and nothing else new', () => {
-    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n']);
-    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.995, 'SW1/n': 0.005 });
+  it('seeds Splash White 1 with one copy at 0.004 and two at 0.001, and nothing else new', () => {
+    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n', 'SW1/SW1']);
+    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.995, 'SW1/n': 0.004, 'SW1/SW1': 0.001 });
     expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n']);
     expect(profile.allowedAlleles.Z_Silver).toEqual(['n/n']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
@@ -126,9 +139,16 @@ describe('Trakehner coat colors (Equoria-t2dff)', () => {
     expect(profile.markingBias.legsGeneralProbability).toBe(0.35);
   });
 
-  it('rolls one splash copy in about 1 in 200 founders and never two', () => {
+  it('rolls splash in about 1 in 200 founders: one copy at 0.4 percent and two at 0.1', () => {
     within((splashCarriers / rolls) * 100, 0.5, 0.05);
-    expect(splashHomozygous).toBe(0);
+    // 4.2 sampling deviations of each share or more.
+    within(((splashCarriers - splashHomozygous) / rolls) * 100, 0.4, 0.024);
+    within((splashHomozygous / rolls) * 100, 0.1, 0.012);
+  });
+
+  it('gives every horse a name, and the splash pattern or none, that fits its own genes', () => {
+    expect([...wrongNames]).toEqual([]);
+    expect([...wrongSplash]).toEqual([]);
   });
 
   it('rolls no other pattern flag, and no dun or cream coat among starting horses', () => {
