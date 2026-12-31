@@ -80,7 +80,9 @@ function ordinaryIris(irisBackgroundBlock) {
  * (Equoria-yn6py): the Snowdrop color is a PROVISIONAL game mapping by likeness
  * to double Cream, no source found reports it; lightBrown for two Pearls is a
  * game approximation of the published "amber or tan". Champagne stays amber
- * (Q-DESK-1110), also with two Pearls.
+ * (Q-DESK-1110), also with two Pearls. Tiger Eye (Equoria-zmlf9, Mack and others
+ * 2017): two TE2 is PROVISIONAL, the one known horse was blue-eyed and also had
+ * one Cream; Tiger Eye above two Creams and Champagne is a game rule.
  */
 function molecularIris(molecular, interpretation, ordinaryBackground) {
   const iris = interpretation?.iris;

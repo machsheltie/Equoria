@@ -301,10 +301,12 @@ describe('saving a horse with curl genes', () => {
   });
 
   it('still refuses any other gene the old colour record has no place for', () => {
-    const tigerEye = 'SLC24A5_TE1';
+    // Old contract: Tiger Eye was the example. Stacey asked for it to be stored (29 Dec 2026,
+    // Q-DESK-1337 A, Equoria-zmlf9), so a chromosome 3 marker the old record cannot spell is.
+    const unspellable = 'KIT_RN1';
     for (const row of [rows[1], rows[5]]) {
       const genome = founderWithRow(row);
-      genome.chromosomes.ECA1 ??= {
+      genome.chromosomes.ECA3 ??= {
         copies: [
           { copyId: 'A', phasedVariants: [] },
           { copyId: 'B', phasedVariants: [] },
@@ -312,14 +314,14 @@ describe('saving a horse with curl genes', () => {
         unphasedCalls: [],
         phaseResolution: 'RESOLVED',
       };
-      genome.chromosomes.ECA1.copies[0].phasedVariants.push({
-        variantId: tigerEye,
+      genome.chromosomes.ECA3.copies[0].phasedVariants.push({
+        variantId: unspellable,
         phaseQuality: 'STATISTICAL',
-        ...registryCallRepresentation(tigerEye),
+        ...registryCallRepresentation(unspellable),
       });
       expect(buildGenomeNativeRecord(genome)).toEqual({
         status: 'refused',
-        problems: [{ code: 'projectionLoss', loss: [{ code: 'noLegacyRepresentation', variantId: tigerEye }] }],
+        problems: [{ code: 'projectionLoss', loss: [{ code: 'noLegacyRepresentation', variantId: unspellable }] }],
       });
     }
   });

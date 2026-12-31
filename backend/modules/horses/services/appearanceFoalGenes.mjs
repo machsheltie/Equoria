@@ -18,8 +18,8 @@
  *   - a breed also has the genes it is approved to start new horses with
  *     (appearanceFounderCarrierRates.mjs, by breed name). Its file leaves them out
  *     until the cutover, because the live game would show them at once. Mushroom in
- *     Falabellas is one (Q-DESK-496). The curl genes need no such rule: they are
- *     not in the old genotype, so no breed rule removes them;
+ *     Falabellas is one (Q-DESK-496). The curl genes and Tiger Eye need no such rule:
+ *     they are not in the old genotype, so no breed rule removes them;
  *   - when no try fits, the answer is a refusal, never a throw. The caller then
  *     uses the live inheritance, so the foal is still born.
  *
