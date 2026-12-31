@@ -2,7 +2,8 @@
  * The list side of the Training Grounds (Equoria-dcpyc.11, piece T2; Q-DESK-1215 A): the four
  * groups, search, "Entered in shows" and the horses, 50 at a time. The page owns the group and
  * the chosen horse; `note` is its line about the last session. `onRead` tells it what a read
- * of the whole group found, and `onSearch` that the player is searching.
+ * of the whole group found, and `onSearch` that the player is searching. `away` says the list
+ * is out of sight, behind a phone's open horse.
  */
 
 import {
@@ -33,6 +34,9 @@ const groups: [TrainingGroup, string][] = [
 
 /** How long typing rests before the name is asked for. */
 const typingRestMs = 300;
+
+/** How long a list stands in sight before the line on it is written. */
+const quietMs = 100;
 
 /** Notes in `hadFocus`, just before it goes, whether keyboard focus was on it. */
 function MoreButton({
@@ -67,6 +71,7 @@ interface HorseFinderProps {
   onSearch?: () => void;
   /** The first-visit tour rings the first horse. */
   tourRow?: boolean;
+  away?: boolean;
 }
 
 export function HorseFinder({
@@ -78,6 +83,7 @@ export function HorseFinder({
   onRead,
   onSearch,
   tourRow,
+  away = false,
 }: HorseFinderProps) {
   const [typed, setTyped] = useState('');
   const [find, setFind] = useState('');
@@ -106,8 +112,28 @@ export function HorseFinder({
 
   // A pick takes the last line's words away but not its room, or the list would jump under a
   // double click. trainingGrounds.css keeps the room with the words drawn unseen.
+  // A change of group changes the whole list, and gives the room back.
   const [lastNote, setLastNote] = useState(note);
-  if (note && note !== lastNote) setLastNote(note);
+  const [noteGroup, setNoteGroup] = useState(group);
+  if (group !== noteGroup) {
+    setNoteGroup(group);
+    setLastNote(note);
+  } else if (note && note !== lastNote) setLastNote(note);
+
+  // A screen reader hears only what is written on a list already in sight: a line that came
+  // while the list was away is written again, in the room kept for it, once the list is back.
+  const [wasAway, setWasAway] = useState(away);
+  const [isQuiet, setIsQuiet] = useState(false);
+  if (away !== wasAway) {
+    setWasAway(away);
+    setIsQuiet(!away);
+  }
+  useEffect(() => {
+    if (!isQuiet) return undefined;
+    const timer = setTimeout(() => setIsQuiet(false), quietMs);
+    return () => clearTimeout(timer);
+  }, [isQuiet]);
+
   // With the last page "Show more horses" goes. If keyboard focus was on it, the first new
   // horse takes it, or the last horse when there is no new one.
   const rows = useRef<HTMLUListElement>(null);
@@ -185,7 +211,7 @@ export function HorseFinder({
       </div>
       {/* Always here, so a screen reader hears the line when it is written. */}
       <p className="tg-finder__note" role="status" data-last={lastNote || undefined}>
-        {note}
+        {isQuiet ? '' : note}
       </p>
       {list.isRefetchError && horses.length > 0 && (
         <ReadAgain
