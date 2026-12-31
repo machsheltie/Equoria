@@ -23,7 +23,8 @@ is a layout, a page structure or a copy deck.
 ## Owner rulings that bind every shop
 
 - A new account starts with 10,000 gameplay coins. The Bank's weekly claim is
-  5,000 coins (`PRODUCT.md`, "Economy and show rulings").
+  5,000 coins (`PRODUCT.md`, "Economy and show rulings"). A Premium member's
+  weekly claim is 10,000 coins (Q-DESK-980).
 - There is no system conception fee, listing fee, sale commission or stud-fee
   house cut. Shops are the only places coin leaves the game.
 - Meaningful horse work stays player-performed: there is no batch feeding,

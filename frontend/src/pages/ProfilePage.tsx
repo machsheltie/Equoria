@@ -39,6 +39,7 @@ import { PageLoading, ErrorState, InlineError } from '@/components/ui/state';
 import Currency from '@/components/ui/Currency';
 import { Input, Textarea, FormField } from '@/components/ui/form';
 import XPLevelDisplay from '../components/common/XPLevelDisplay';
+import PremiumProfileLine from '../components/common/PremiumProfileLine';
 import StatisticsCard from '../components/common/StatisticsCard';
 import ActivityFeed from '../components/common/ActivityFeed';
 import { StatisticType } from '../lib/statistics-utils';
@@ -241,6 +242,7 @@ const ProfilePage: React.FC = () => {
               <p className="text-xs text-role-secondary">{uiText.profile.subtitle}</p>
               <AvatarEntryLink />
               <CrestEntryLink />
+              <PremiumProfileLine />
             </div>
 
             {/* Owner ruling q173: success is the page showing the saved values; a

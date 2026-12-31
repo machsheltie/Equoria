@@ -9,7 +9,8 @@ import type { ApiError } from '@/lib/http/types';
 import { pressKeyFor, settlePressKey } from '@/lib/utils/pressKey';
 import { staffKeys } from './useStaff';
 
-const premiumTokensKey = (userId: string) => [...staffKeys.all, 'premium-tokens', userId] as const;
+export const premiumTokensKey = (userId: string) =>
+  [...staffKeys.all, 'premium-tokens', userId] as const;
 
 /** Read again whenever the tab is looked at, so a gift made in another tab is on the list. */
 export function usePlayerPremiumTokens(userId: string) {

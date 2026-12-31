@@ -33,6 +33,7 @@ import StaffHorseLookup from '@/components/staff/StaffHorseLookup';
 import StaffOutage from '@/components/staff/StaffOutage';
 import { StaffFlaggedAddresses } from '@/components/staff/StaffLinkedAccounts';
 import StaffPayrollDiagnostics from '@/components/staff/StaffPayrollDiagnostics';
+import StaffPremium from '@/components/staff/StaffPremium';
 import StaffPremiumTokens from '@/components/staff/StaffPremiumTokens';
 import StaffQuarantinedShows from '@/components/staff/StaffQuarantinedShows';
 import StaffRenames from '@/components/staff/StaffRenames';
@@ -115,6 +116,7 @@ export default function StewardsOfficePage() {
           {can('report.review') && <StaffForumReports onCheckinRequired={onCheckinRequired} />}
           {can('words.manage') && <StaffForumWords onCheckinRequired={onCheckinRequired} />}
           {can('clubs.create') && <StaffClubs onCheckinRequired={onCheckinRequired} />}
+          {can('premium.membership') && <StaffPremium onCheckinRequired={onCheckinRequired} />}
           {can('premium.tokens') && <StaffPremiumTokens onCheckinRequired={onCheckinRequired} />}
           {can('rename') && <StaffRenames onCheckinRequired={onCheckinRequired} />}
           {can('accounts.linked.view') && (
