@@ -34,6 +34,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -42,7 +46,7 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Danish Sport Pony.txt');
@@ -81,6 +85,8 @@ const palominoNames = [
   'Isabella Palomino',
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
+// Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
+const twoCreamNames = ['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'];
 
 describe('Danish Sport Pony coat colors (Equoria-etro2)', () => {
   let profile;
@@ -115,7 +121,7 @@ describe('Danish Sport Pony coat colors (Equoria-etro2)', () => {
   it('rolls only the named coats, the grays and tobiano, with no other pattern or overlay flags', () => {
     const known = new Set([
       'Wild Buckskin',
-      'Wild Perlino',
+      ...twoCreamNames,
       ...bayNames,
       ...sealBrownNames,
       ...chestnutNames,
@@ -136,15 +142,15 @@ describe('Danish Sport Pony coat colors (Equoria-etro2)', () => {
   it('rolls bay 34 and black 16 at the targets, chestnut and the cream coats at the fit', () => {
     near([...bayNames, ...sealBrownNames], 34, 0.3);
     near(sealBrownNames, 34 * (1 - bayKept), 0.3);
-    near(blackNames, 16, 0.25);
+    near(blackNames, 15.9, 0.25);
     near(chestnutNames, 23.7, 0.3);
-    near(palominoNames, 4.3, 0.2);
-    near([...buckskinNames, 'Seal Buckskin'], 6.0, 0.25);
-    near(['Seal Buckskin'], 6.0 * (1 - bayKept), 0.25);
+    near(palominoNames, 4.13, 0.2);
+    near([...buckskinNames, 'Seal Buckskin'], 5.86, 0.25);
+    near(['Seal Buckskin'], 5.86 * (1 - bayKept), 0.25);
   });
 
   it('rolls Smoky Black from cream on black: about 2.4 of the whole breed', () => {
-    near(['Smoky Black'], 2.4, 0.2);
+    near(['Smoky Black'], 2.36, 0.2);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
@@ -175,19 +181,19 @@ describe('Danish Sport Pony coat colors (Equoria-etro2)', () => {
   });
 
   it('rolls the palomino shades at the fit (targets 2.45, 1.75, 1.05, 0.84, 0.56, 0.35 of 7)', () => {
-    near(['Classic Palomino'], 1.5, 0.15);
-    near(['Golden Palomino'], 1.08, 0.12);
-    near(['Light Palomino'], 0.65, 0.1);
-    near(['Dark Palomino'], 0.52, 0.1);
-    near(['Chocolate Palomino'], 0.34, 0.08);
-    near(['Isabella Palomino'], 0.22, 0.08);
+    near(['Classic Palomino'], 1.446, 0.15);
+    near(['Golden Palomino'], 1.033, 0.12);
+    near(['Light Palomino'], 0.62, 0.1);
+    near(['Dark Palomino'], 0.496, 0.1);
+    near(['Chocolate Palomino'], 0.331, 0.08);
+    near(['Isabella Palomino'], 0.207, 0.08);
   });
 
   it('rolls the buckskin shades at the fit (targets 1.8, 1.12, 0.68, 0.4 of 4)', () => {
-    near(['Classic Buckskin'], 2.72 * bayKept, 0.2);
-    near(['Golden Buckskin'], 1.69 * bayKept, 0.15);
-    near(['Buttermilk Buckskin'], 1.03 * bayKept, 0.12);
-    near(['Copper Buckskin'], 0.6 * bayKept, 0.1);
+    near(['Classic Buckskin'], 2.353, 0.2);
+    near(['Golden Buckskin'], 1.464, 0.15);
+    near(['Buttermilk Buckskin'], 0.889, 0.12);
+    near(['Copper Buckskin'], 0.523, 0.1);
   });
 
   it('keeps the seed file to base color, cream, gray and tobiano: every other locus has one allowed pair', () => {
@@ -196,7 +202,8 @@ describe('Danish Sport Pony coat colors (Equoria-etro2)', () => {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.846, 'n/Cr': 0.1476, 'Cr/Cr': 0.0064 });
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to', 'TO/to']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
@@ -216,5 +223,10 @@ describe('Danish Sport Pony coat colors (Equoria-etro2)', () => {
       'Wild Buckskin',
       'Wild Perlino',
     ]);
+  });
+
+  it('sells these colors with two Creams, together at their share', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
+    near(twoCreamNames, 0.538, 0.08);
   });
 });

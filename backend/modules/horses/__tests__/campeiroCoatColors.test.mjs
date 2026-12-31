@@ -37,6 +37,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -45,7 +49,7 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Campeiro.txt');
@@ -71,9 +75,14 @@ const bayKept = 0.9257;
 // the cream horses the same share shows as Wild Buckskin.
 const plainKept = 1 - 0.0063 / 0.8631;
 const unknownKept = 0.95;
-const creamShare = 29 / 69; // buckskin : (bay + buckskin), also the Smoky Black share of the black family
+// Of all horses 0.4203 (29 / 69, buckskin : bay + buckskin) carry Cream: 0.3634 one copy and 0.0569 two.
+const oneCream = 0.3634;
+const twoCreams = 0.0569;
+const buckskinTarget = 29 * (oneCream / 0.4203);
 const blackFamily = 5 / unknownKept;
-const plainBlack = blackFamily * (1 - creamShare);
+const plainBlack = blackFamily * (1 - oneCream - twoCreams);
+// Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
+const twoCreamNames = ['Perlino', 'Perlino Roan', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'];
 
 describe('Campeiro coat colors (Equoria-kbwzg)', () => {
   let profile;
@@ -143,17 +152,17 @@ describe('Campeiro coat colors (Equoria-kbwzg)', () => {
     familyPercent: (40 / unknownKept) * bayKept * plainKept,
   }));
   const buckskinShades = [
-    [['Classic Buckskin'], 13.05, 'standard', 0.15],
-    [['Golden Buckskin'], 8.12, 'golden', 0.15],
-    [['Buttermilk Buckskin'], 4.93, 'cream', 0.15],
-    [['Copper Buckskin'], 2.9, 'copper', 0.15],
+    [['Classic Buckskin'], 0.45 * buckskinTarget, 'standard', 0.15],
+    [['Golden Buckskin'], 0.28 * buckskinTarget, 'golden', 0.15],
+    [['Buttermilk Buckskin'], 0.17 * buckskinTarget, 'cream', 0.15],
+    [['Copper Buckskin'], 0.1 * buckskinTarget, 'copper', 0.15],
   ].map(([names, target, key, tolerance]) => ({
     names,
     percent: (target / unknownKept) * bayKept * plainKept,
     tolerance,
     family: 'Buckskin',
     key,
-    familyPercent: (29 / unknownKept) * bayKept * plainKept,
+    familyPercent: (buckskinTarget / unknownKept) * bayKept * plainKept,
   }));
   const sealShades = sealBrownNames.map((name, index) => ({
     names: [name],
@@ -176,18 +185,18 @@ describe('Campeiro coat colors (Equoria-kbwzg)', () => {
     expect(roanNames.get('Blue Roan')).toBeGreaterThan(0);
     // 5 / 0.95 roan, of which the seal brown bases (At/At 0.0293 + At/a 0.04 of the genotypes) are 0.0693
     const sealRoan = (roanNames.get('Seal Brown Roan') / rolls) * 100;
-    expect(Math.abs(sealRoan - (5 / unknownKept) * 0.0693)).toBeLessThan(0.1);
+    expect(Math.abs(sealRoan - (5 / unknownKept) * 0.0693 * (1 - twoCreams))).toBeLessThan(0.1);
   });
 
   it('rolls bay (with seal brown), buckskin (with Seal Buckskin) and black (with Smoky Black) at the targets', () => {
     nearTarget([...bayNames, ...sealBrownNames], 40 / unknownKept, 0.25);
     nearTarget(sealBrownNames, (40 / unknownKept) * (1 - bayKept), 0.15);
-    nearTarget([...buckskinNames, 'Wild Buckskin', 'Seal Buckskin'], 29 / unknownKept, 0.25);
+    nearTarget([...buckskinNames, 'Wild Buckskin', 'Seal Buckskin'], buckskinTarget / unknownKept, 0.25);
     nearTarget(['Wild Bay'], (40 / unknownKept) * bayKept * (1 - plainKept), 0.08);
-    nearTarget(['Wild Buckskin'], (29 / unknownKept) * bayKept * (1 - plainKept), 0.08);
-    nearTarget(['Seal Buckskin'], (29 / unknownKept) * (1 - bayKept), 0.15);
-    nearTarget([...blackNames, 'Smoky Black'], blackFamily, 0.2);
-    nearTarget(['Smoky Black'], blackFamily * creamShare, 0.15);
+    nearTarget(['Wild Buckskin'], (buckskinTarget / unknownKept) * bayKept * (1 - plainKept), 0.08);
+    nearTarget(['Seal Buckskin'], (buckskinTarget / unknownKept) * (1 - bayKept), 0.15);
+    nearTarget([...blackNames, 'Smoky Black'], blackFamily * (1 - twoCreams), 0.2);
+    nearTarget(['Smoky Black'], blackFamily * oneCream, 0.15);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
@@ -219,7 +228,7 @@ describe('Campeiro coat colors (Equoria-kbwzg)', () => {
     // 0.01 is smaller than the shift a 0.05 change of either black weight causes (checked below)
     expect(Math.abs(nonfading / (nonfading + fading) - 0.77)).toBeLessThan(0.01);
     expect(Math.abs((nonfading + fading) * 100 - plainBlack)).toBeLessThan(0.15);
-    // the bead's Nonfading 3.85 / Fading 1.15 cannot both be met: Smoky Black takes 29 / 69 of the family
+    // the bead's Nonfading 3.85 / Fading 1.15 cannot both be met: Cream takes 29 / 69 of the family
     expect(nonfading * 100).toBeLessThan(3.85 / unknownKept);
     expect(fading * 100).toBeLessThan(1.15 / unknownKept);
   });
@@ -251,7 +260,7 @@ describe('Campeiro coat colors (Equoria-kbwzg)', () => {
   it('rolls only the named coats, never chestnut, palomino, white, brindle, pinto or leopard, and no genotype outside the starting list', () => {
     const known = new Set([
       'Wild Buckskin',
-      'Wild Perlino',
+      ...twoCreamNames,
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
@@ -269,12 +278,19 @@ describe('Campeiro coat colors (Equoria-kbwzg)', () => {
     expect(profile.allowedAlleles.E_Extension).toEqual(['E/E']);
     expect(profile.allowedAlleles.G_Gray.sort()).toEqual(['G/g', 'g/g']);
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
-    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['n/Cr', 'n/n']);
+    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['Cr/Cr', 'n/Cr', 'n/n']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.5797, 'n/Cr': 0.3634, 'Cr/Cr': 0.0569 });
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
     expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp']);
     expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w']);
     expect(profile.ratingProfiles.isGaitedBreed).toBe(true);
+  });
+
+  it('sells these colors with two Creams, together at their share', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
+    // 5.69 percent without the 16.84 of gray, and without the 0.26 of Perlino Roan
+    nearTarget(twoCreamNames, 4.4733, 0.15);
   });
 });
