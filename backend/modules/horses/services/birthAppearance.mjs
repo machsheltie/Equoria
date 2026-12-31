@@ -46,7 +46,8 @@ import { foalBirthMarkings, founderBirthMarkings } from './birthMarkings.mjs';
 import { inheritColorGenotype } from './breedingColorInheritanceService.mjs';
 import { dilutedColorName, familyShadeNames } from './coatColorNaming.mjs';
 import { coreLoci, generateGenotype } from './genotypeGenerationService.mjs';
-import { generateMarkings, inheritMarkings, limitFaceToSex } from './markingGenerationService.mjs';
+import { bornMarkings } from './foalMarkings.mjs';
+import { generateMarkings, limitFaceToSex } from './markingGenerationService.mjs';
 import { calculateBreedPhenotype } from './phenotypeCalculationService.mjs';
 
 /** The new genetics cannot make this coat; `reason` is a code, safe to log. */
@@ -244,12 +245,17 @@ function todaysFoal(input) {
   const genesOf = { sire: sire?.colorGenotype ?? null, dam: dam?.colorGenotype ?? null };
   const colorGenotype = inheritColorGenotype(genesOf.sire, genesOf.dam, breedGeneticProfile, rng);
   const color = calculateBreedPhenotype(colorGenotype, breedGeneticProfile, rng, { sire, dam });
-  const markingArgs = [breedGeneticProfile, color.colorName, rng, colorGenotype];
-  const markings =
-    sire?.phenotype && dam?.phenotype
-      ? inheritMarkings(sire.phenotype, dam.phenotype, ...markingArgs, genesOf, breedName)
-      : generateMarkings(...markingArgs, sex, breedName, [sire?.phenotype, dam?.phenotype]);
-  const phenotype = { ...color, ...limitFaceToSex(markings, breedGeneticProfile, sex) };
+  const { markings } = bornMarkings({
+    sire,
+    dam,
+    breedName,
+    breedGeneticProfile,
+    colorName: color.colorName,
+    colorGenotype,
+    drawSex: () => sex,
+    rng,
+  });
+  const phenotype = { ...color, ...markings };
   return {
     colorGenotype,
     phenotype,

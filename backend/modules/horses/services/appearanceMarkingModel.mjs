@@ -139,14 +139,15 @@ export const ordinaryWhitePatternCovariates = Object.freeze([
     legs: Object.freeze({ meanShift: 1.5, sd: 0.5 }),
     enabledByDefault: true,
   }),
-  // W34 and W35 (Equoria-lvdh1): as W20, one step of white for each copy (Q-DESK-1273 A). Last, so
-  // that every other gene keeps its draw.
+  // W34 and W35 (Equoria-lvdh1): as W20, one step of white for each copy (Q-DESK-1273 A). Last, and
+  // drawn only for a horse with one, so that every other horse and gene keeps its draws.
   Object.freeze({
     id: 'mildWhite',
     fact: 'mildWhiteCopies',
     face: Object.freeze({ meanShift: 0.5, sd: 0.2 }),
     legs: Object.freeze({ meanShift: 0.5, sd: 0.2 }),
     enabledByDefault: true,
+    drawnOnlyWhenCarried: true,
   }),
 ]);
 
@@ -456,7 +457,8 @@ export function ordinaryWhitePatternFacts(colorGenotype) {
 /**
  * The white each of the horse's white-pattern genes gives each region: every
  * effect is drawn from the developmental seed whether or not the gene is
- * carried, so the draws never shift with the genotype. Draw once for a seed and
+ * carried, so the draws never shift with the genotype. Only the last one, the mild
+ * white, is drawn for its carriers alone (nothing is drawn after it). Draw once for a seed and
  * add up as often as needed (sumPatternEffects).
  *
  * `splashStrength` multiplies the drawn splash effect (Equoria-nh9na).
@@ -472,9 +474,13 @@ export function drawPatternEffects({
   covariates = ordinaryWhitePatternCovariates,
 }) {
   const rng = seededDevelopmentRandom(seed, 'patternExpressivity');
-  const drawn = covariates.map(covariate => {
+  const doseOf = covariate => {
     const fact = facts?.[covariate.fact];
-    const dose = typeof fact === 'number' ? fact : fact === true ? 1 : 0;
+    return typeof fact === 'number' ? fact : fact === true ? 1 : 0;
+  };
+  const drawnHere = covariates.filter(one => !one.drawnOnlyWhenCarried || doseOf(one) > 0);
+  const drawn = drawnHere.map(covariate => {
+    const dose = doseOf(covariate);
     const effects = ordinaryWhiteRegions.map(region => {
       const part = region === 'face' ? 'face' : 'legs';
       const { meanShift, sd } = covariate[part];

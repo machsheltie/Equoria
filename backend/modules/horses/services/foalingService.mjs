@@ -48,7 +48,7 @@ import { generateTemperament } from './temperamentService.mjs';
 import { generateGenotype } from './genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from './phenotypeCalculationService.mjs';
 import { inheritColorGenotype } from './breedingColorInheritanceService.mjs';
-import { generateMarkings, inheritMarkings, limitFaceToSex } from './markingGenerationService.mjs';
+import { bornMarkings } from './foalMarkings.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { calculatePregnancyEpigeneticChances } from './pregnancyBonus.mjs';
@@ -353,32 +353,18 @@ export async function createFoalFromPregnancy({ damId, options = {} } = {}) {
     sire: { colorGenotype: sireColorGenotype, phenotype: sirePhenotype },
     dam: { colorGenotype: damColorGenotype, phenotype: damPhenotype },
   });
-  const markingArgs = [breedGeneticProfile, baseColor.colorName, rng, colorGenotype];
   // Sex: direct callers may pass options.sex; the foaling job does not (50/50 via rng).
-  const drawSex = () => (options.sex ? options.sex : rng() < 0.5 ? 'Filly' : 'Colt');
-  const inheritsMarkings = Boolean(sirePhenotype && damPhenotype);
-  // Equoria-9f1hr (Q-DESK-701 B): a foal whose parents have no markings rolls
-  // them from the breed like a founder, under the breed's white-leg limit for
-  // its sex, so its sex is drawn first. A foal that inherits markings keeps the
-  // old draw order (markings, then sex), so seeded rolls are unchanged.
-  const rolledSex = inheritsMarkings ? null : drawSex();
-  const markings = inheritsMarkings
-    ? inheritMarkings(
-        sirePhenotype,
-        damPhenotype,
-        ...markingArgs,
-        {
-          // Equoria-a5x2w: the parents' W20 white is read from their genes.
-          sire: sireColorGenotype,
-          dam: damColorGenotype,
-        },
-        breedName,
-      )
-    : generateMarkings(...markingArgs, rolledSex, breedName, [sirePhenotype, damPhenotype]);
-
-  const resolvedSex = rolledSex ?? drawSex();
-  // Its face white follows the breed's table for its sex (Q-DESK-964 A); nothing is drawn.
-  const phenotype = { ...baseColor, ...limitFaceToSex(markings, breedGeneticProfile, resolvedSex) };
+  const { markings, sex: resolvedSex } = bornMarkings({
+    sire: { phenotype: sirePhenotype, colorGenotype: sireColorGenotype },
+    dam: { phenotype: damPhenotype, colorGenotype: damColorGenotype },
+    breedName,
+    breedGeneticProfile,
+    colorName: baseColor.colorName,
+    colorGenotype,
+    drawSex: () => (options.sex ? options.sex : rng() < 0.5 ? 'Filly' : 'Colt'),
+    rng,
+  });
+  const phenotype = { ...baseColor, ...markings };
 
   // Equoria-tl5l8: birth discipline at +5; drawn last so seeded colour/sex rolls are unchanged.
   const birthDiscipline = await resolveFoalBirthDiscipline({
