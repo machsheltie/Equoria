@@ -43,10 +43,6 @@ DECLARE
     'Skyros Pony', '{
       "allowedAlleles": {"A_Agouti": ["A/a", "At/a", "A+/A+", "A+/A", "A+/a", "A+/At", "a/a"]},
       "alleleWeights": {"A_Agouti": {"A/a": 0.788, "At/a": 0.199, "A+/a": 0.008, "a/a": 0.005}}
-    }'::jsonb,
-    'Trakehner', '{
-      "allowedAlleles": {"SW_SplashWhite": ["n/n", "SW1/n", "SW1/SW1"]},
-      "alleleWeights": {"SW_SplashWhite": {"n/n": 0.995, "SW1/n": 0.004, "SW1/SW1": 0.001}}
     }'::jsonb
   );
   "broken" text;
