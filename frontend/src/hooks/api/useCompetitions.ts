@@ -77,6 +77,18 @@ export function useCompetitionsPage(params: CompetitionListPageParams) {
   });
 }
 
+/**
+ * Whether an empty answer to `asked` is the doing of its filters (Equoria-repq7).
+ * The server filters, so only the unfiltered first page says whether there is
+ * any show at all; until it has said there is none, the filters are the reason.
+ */
+export function useFiltersMayHideShows(asked: CompetitionListPageParams): boolean {
+  const { limit, showType } = asked;
+  const { data } = useCompetitionsPage({ page: 1, limit, showType });
+  const filtered = Object.keys(asked).some((key) => !['page', 'limit', 'showType'].includes(key));
+  return filtered && data?.competitions.length !== 0;
+}
+
 export function useDisciplines() {
   return useQuery<
     { disciplines: string[]; disciplineDetails: Record<string, unknown>[] },

@@ -12,7 +12,8 @@
  * Story 5-1: Competition Entry System - Task 3
  */
 
-import { Trophy } from 'lucide-react';
+import { Filter, Trophy } from 'lucide-react';
+import EmptyStatePrimitive from '@/components/ui/EmptyState';
 import CompetitionCard, { type Competition } from './CompetitionCard';
 
 /**
@@ -26,6 +27,8 @@ export interface CompetitionListProps {
   title?: string;
   /** Optional server-reported total across all pages (falls back to competitions.length). */
   totalCount?: number;
+  /** An empty list is the chosen filters' doing: there are shows under other choices. */
+  filteredOut?: boolean;
 }
 
 /**
@@ -62,6 +65,20 @@ const EmptyState = () => (
   </div>
 );
 
+/** Shows exist, but none under the chosen filters (Equoria-repq7). */
+const FilteredEmptyState = () => (
+  <div data-testid="empty-state">
+    <div data-testid="filtered-empty-state">
+      <EmptyStatePrimitive
+        variant="filtered"
+        icon={<Filter className="h-8 w-8" aria-hidden="true" />}
+        title="No competitions match your filters"
+        description="Try adjusting your filters to see more results."
+      />
+    </div>
+  </div>
+);
+
 /**
  * CompetitionList component
  *
@@ -74,6 +91,7 @@ const CompetitionList = ({
   className = '',
   title,
   totalCount,
+  filteredOut = false,
 }: CompetitionListProps) => {
   const competitionCount = competitions.length;
   const displayedCount = totalCount ?? competitionCount;
@@ -112,7 +130,9 @@ const CompetitionList = ({
         )}
 
         {/* Empty State */}
-        {!isLoading && competitionCount === 0 && <EmptyState />}
+        {!isLoading &&
+          competitionCount === 0 &&
+          (filteredOut ? <FilteredEmptyState /> : <EmptyState />)}
 
         {/* Competition Grid */}
         {!isLoading && competitionCount > 0 && (

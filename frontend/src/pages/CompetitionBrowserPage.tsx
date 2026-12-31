@@ -17,6 +17,7 @@ import { Trophy, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   competitionKeys,
   useCompetitionsPage,
+  useFiltersMayHideShows,
   useShowEntryOptions,
 } from '@/hooks/api/useCompetitions';
 import { useHorses } from '@/hooks/api/useHorses';
@@ -133,6 +134,7 @@ const CompetitionBrowserPage = (): JSX.Element => {
     () => (data ?? []).filter((c) => c.showType !== 'conformation' && c.showType !== 'parade'),
     [data]
   );
+  const filteredOut = useFiltersMayHideShows(listQueryParams);
   const { data: horses = [], isPending: horsesPending, error: horsesError } = useHorses();
   const { data: customBarnRoster, isError: customBarnRosterFailed } = useCustomBarns();
   const entryHorses = useMemo(
@@ -517,6 +519,7 @@ const CompetitionBrowserPage = (): JSX.Element => {
               onCompetitionClick={handleCompetitionClick}
               title="Available Competitions"
               totalCount={hasServerPagination ? pagination?.totalRecords : undefined}
+              filteredOut={filteredOut}
             />
 
             {/* Multi-page Pagination (Equoria-c9tbd, BF-08) */}
