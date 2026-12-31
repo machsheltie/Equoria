@@ -29,7 +29,8 @@ export function isBuying(client: QueryClient, horseId: number): boolean {
   return client.isMutating({ predicate: (each) => purchaseIn(each)?.horseId === horseId }) > 0;
 }
 
-function nameOf(client: QueryClient, horseId: number): string {
+/** The horse's name, from any page of the catalog that has him. */
+export function nameOf(client: QueryClient, horseId: number): string {
   const pages = client.getQueriesData<MarketplaceSearchResult>({
     queryKey: ['marketplace', 'search'],
   });
@@ -77,6 +78,14 @@ const pages = new Set<() => void>();
  */
 export const markTold = (press: number | undefined) => press !== undefined && untold.delete(press);
 
+/**
+ * Buy is pressed again for this horse, here or on his own page. Words about a purchase stand
+ * until the next press, so those not drawn yet are over too.
+ */
+export function endUntold(horseId: number) {
+  for (const [press, left] of untold) if (left.horseId === horseId) untold.delete(press);
+}
+
 /** The words that are drawn with this tell what became of the press, if there is one. */
 export function useTold(press: number | undefined) {
   useLayoutEffect(() => {
@@ -91,19 +100,20 @@ export function useTold(press: number | undefined) {
  */
 export function useNotePress({ id, name }: Pick<MarketplaceSearchHorse, 'id' | 'name'>) {
   const last = useRef<number>(undefined);
-  useLayoutEffect(
-    () => () => {
-      const left = last.current === undefined ? undefined : untold.get(last.current);
+  useLayoutEffect(() => {
+    const pressedHere = () => (last.current === undefined ? undefined : untold.get(last.current));
+    // The ring can be hidden and shown again without being made anew.
+    const back = pressedHere();
+    if (back) back.isInRing = true;
+    return () => {
+      const left = pressedHere();
       if (!left) return;
       left.isInRing = false;
       pages.forEach((look) => look());
-    },
-    []
-  );
+    };
+  }, []);
   return (press: number) => {
     last.current = press;
-    // Words about a purchase stand until the next press, so those not drawn yet are over too.
-    for (const [earlier, { horseId }] of untold) if (horseId === id) untold.delete(earlier);
     untold.set(press, { horseId: id, name, isInRing: true });
   };
 }

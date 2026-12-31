@@ -40,6 +40,7 @@ import {
   takeDown,
   useNewsForBuy,
 } from './saleNews';
+import { endUntold } from './useLeftPurchase';
 import { isNotHersRead } from './useStuds';
 import { refreshWhoCanTrain } from './useTraining';
 import { isRefusal } from '@/lib/http/conflict';
@@ -237,6 +238,7 @@ export function useBuyHorse() {
     /** Gives back the number of the press. */
     mutate: (purchase: HorsePurchase, options?: Parameters<typeof buy.mutate>[1]) => {
       const press = nextPress();
+      endUntold(purchase.horseId);
       buy.mutate({ ...purchase, press }, options);
       return press;
     },
