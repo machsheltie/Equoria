@@ -171,6 +171,24 @@ describe('the ridden entry window sends one entry at a time per show (Equoria-4i
     await ready();
   });
 
+  it('a returned page shows it running from the first draw of the window', async () => {
+    const { posts, answer } = hold(refused, entered);
+    const qc = newClient();
+    const view = await sendHeld(qc, posts);
+    view.unmount();
+
+    render(tree(qc));
+    const panel = await screen.findByTestId('ridden-tab-panel');
+    const card = await within(panel).findByText(silverbrook);
+    act(() => {
+      fireEvent.click(card);
+    });
+    // Asked at once: the click's redraw brings a later recount that would hide the fault.
+    expect(enterButton()).toHaveAttribute('aria-busy', 'true');
+    answer();
+    await idle(qc);
+  });
+
   it('an answer before the returned page listens leaves nothing busy', async () => {
     const { posts, answer } = hold(refused, entered);
     const qc = newClient();
