@@ -1,7 +1,8 @@
 /**
  * The list side of the Training Grounds (Equoria-dcpyc.11, piece T2; Q-DESK-1215 A): the four
  * groups, search, "Entered in shows" and the horses, 50 at a time. The page owns the group and
- * the chosen horse; `note` is its line about the last session.
+ * the chosen horse; `note` is its line about the last session. `onRead` tells it what a read
+ * of the whole group found, and `onSearch` that the player is searching.
  */
 
 import {
@@ -50,9 +51,22 @@ interface HorseFinderProps {
   selectedId: number | null;
   onPick: (_horse: TrainingListHorse) => void;
   note?: string;
+  onRead?: (_first: TrainingListData) => void;
+  onSearch?: () => void;
+  /** The first-visit tour rings the first horse. */
+  tourRow?: boolean;
 }
 
-export function HorseFinder({ group, onGroupChange, selectedId, onPick, note }: HorseFinderProps) {
+export function HorseFinder({
+  group,
+  onGroupChange,
+  selectedId,
+  onPick,
+  note,
+  onRead,
+  onSearch,
+  tourRow,
+}: HorseFinderProps) {
   const [typed, setTyped] = useState('');
   const [find, setFind] = useState('');
   const [entered, setEntered] = useState(false);
@@ -66,6 +80,14 @@ export function HorseFinder({ group, onGroupChange, selectedId, onPick, note }: 
   // The counts are of the whole stable: they stay while another group is read.
   const [counts, setCounts] = useState<TrainingListData['counts']>();
   if (fresh && fresh !== counts) setCounts(fresh);
+
+  // Not rows kept from an earlier visit or an earlier search: only what has just been read.
+  const first = list.data?.pages[0];
+  const isWholeGroup = !find && !entered && !list.isPlaceholderData;
+  const isJustRead = isWholeGroup && list.isFetchedAfterMount && !list.isError;
+  useEffect(() => {
+    if (isJustRead && first) onRead?.(first);
+  }, [isJustRead, first, onRead]);
 
   const horses = list.data?.pages.flatMap((page) => page.horses) ?? [];
   // With the last page "Show more horses" goes. If keyboard focus was on it, the first new
@@ -97,7 +119,7 @@ export function HorseFinder({ group, onGroupChange, selectedId, onPick, note }: 
   return (
     <div className="tg-finder">
       <header className="tg-finder__scene">
-        <h1 className="tg-finder__title">Training Grounds</h1>
+        <h1 className="tg-finder__title type-announcer-title">Training Grounds</h1>
       </header>
       <nav className="tg-finder__groups" aria-label="Training status">
         {groups.map(([key, label]) => (
@@ -120,13 +142,19 @@ export function HorseFinder({ group, onGroupChange, selectedId, onPick, note }: 
           aria-label="Find a horse by name"
           maxLength={100}
           value={typed}
-          onChange={(event) => setTyped(event.target.value)}
+          onChange={(event) => {
+            setTyped(event.target.value);
+            onSearch?.();
+          }}
         />
         <label className="tg-finder__entered">
           <input
             type="checkbox"
             checked={entered}
-            onChange={(event) => setEntered(event.target.checked)}
+            onChange={(event) => {
+              setEntered(event.target.checked);
+              onSearch?.();
+            }}
           />
           Entered in shows
         </label>
@@ -157,9 +185,14 @@ export function HorseFinder({ group, onGroupChange, selectedId, onPick, note }: 
         ) : (
           <>
             <ul ref={rows} className="tg-finder__list" aria-label="Horses">
-              {horses.map((horse) => (
+              {horses.map((horse, index) => (
                 <li key={horse.id}>
-                  <HorseLine horse={horse} selected={horse.id === selectedId} onPick={onPick} />
+                  <HorseLine
+                    horse={horse}
+                    selected={horse.id === selectedId}
+                    onPick={onPick}
+                    tourTarget={tourRow && index === 0}
+                  />
                 </li>
               ))}
             </ul>
