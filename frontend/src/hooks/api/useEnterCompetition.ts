@@ -33,13 +33,23 @@
  * }
  */
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   submitCompetitionEntry,
   EntryData,
   EntryResult,
   CompetitionApiError,
 } from '@/lib/api/competitions';
+import { competitionsApi, type ApiError } from '@/lib/api-client';
+import { useAuth } from '@/contexts/AuthContext';
+import {
+  actionMessageFor,
+  enterShowRefusalCodes,
+  enterShowRefused,
+} from '@/lib/http/actionMessage';
+import { activeDisciplineTypesQueryKeys } from './useActiveDisciplineTypes';
+import { competitionKeys } from './useCompetitions';
+import { stableHomeQueryKey } from './useStableHome';
 import { competitionFilteredQueryKeys } from './useCompetitionsFiltered';
 import { competitionDetailsQueryKeys } from './useCompetitionDetails';
 import { horseEligibilityQueryKeys } from './useHorseEligibility';
@@ -93,6 +103,58 @@ export function useEnterCompetition() {
       if (import.meta.env.MODE !== 'test') {
         console.error('Failed to enter competition:', error.message);
       }
+    },
+  });
+}
+
+/** Every entry being sent, from the ridden window and from a Parade's (Equoria-4ixyu.6). */
+export const enterShowKey = ['competitions', 'enter'] as const;
+
+/** Whether an entry for this show is being sent, wherever it was started. */
+export function isEnteringShow(client: QueryClient, showId: number): boolean {
+  return (
+    client.isMutating({
+      mutationKey: enterShowKey,
+      predicate: ({ state }) =>
+        (state.variables as { competitionId: number } | undefined)?.competitionId === showId,
+    }) > 0
+  );
+}
+
+/** The ridden window's entry: one horse into one show. */
+export function useEnterShow({
+  onEntered,
+  onRefused,
+}: {
+  onEntered: (competitionId: number) => void;
+  onRefused: (message: string) => void;
+}) {
+  const queryClient = useQueryClient();
+  const { refetchProfile } = useAuth();
+
+  return useMutation<
+    { entryId: number; horseId: number; showId: number; entryFee: number },
+    ApiError,
+    { competitionId: number; horseId: number }
+  >({
+    mutationKey: enterShowKey,
+    mutationFn: ({ competitionId, horseId }) => competitionsApi.enter({ competitionId, horseId }),
+    onSuccess: async (_entry, { competitionId }) => {
+      onEntered(competitionId);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: competitionKeys.all }),
+        queryClient.invalidateQueries({ queryKey: activeDisciplineTypesQueryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: stableHomeQueryKey }),
+        refetchProfile(),
+        queryClient.invalidateQueries({ queryKey: ['transactions'] }),
+      ]);
+    },
+    onError: (apiError, { competitionId }) => {
+      onRefused(actionMessageFor(apiError, enterShowRefused, enterShowRefusalCodes));
+      // The horse may have changed since its verdict was read.
+      void queryClient.invalidateQueries({
+        queryKey: competitionKeys.entryOptions(competitionId),
+      });
     },
   });
 }
