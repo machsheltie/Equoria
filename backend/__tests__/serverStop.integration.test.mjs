@@ -45,9 +45,12 @@ const promptlyMs = 2_000;
 const secret = () => `${randomBytes(48).toString('base64url')}aA1!`;
 const childSecrets = { JWT_SECRET: secret(), JWT_REFRESH_SECRET: secret() };
 
-/** In the child: a message names a stop signal to raise, or a way to crash. */
-const obey = `process.on('message', message => {
-  if (message === 'throw') setImmediate(() => { throw new Error('planted crash'); });
+/** In the child: a message names a stop signal to raise, a way to crash, or asks for a count. */
+const obey = `import { ServerResponse } from 'node:http';
+import { queryObjects } from 'node:v8';
+process.on('message', message => {
+  if (message === 'count answers') process.send(queryObjects(ServerResponse, { format: 'count' }));
+  else if (message === 'throw') setImmediate(() => { throw new Error('planted crash'); });
   else if (message === 'reject') Promise.reject(new Error('planted crash'));
   else process.emit(message, message);
 });`;
@@ -131,6 +134,12 @@ async function startServer(nodeEnv, extraEnv = {}) {
     exited,
     hasExited: () => !running(),
     tell: message => child.send(message),
+    /** How many answers its memory still holds once all it can free is freed. */
+    async answersInMemory() {
+      const counted = once(child, 'message');
+      child.send('count answers');
+      return (await counted)[0];
+    },
     async kill() {
       if (running()) {
         child.kill('SIGKILL');
@@ -193,6 +202,56 @@ function keptAliveClient() {
   return { agent, ask, logIn: (server, user) => ask(server, '/api/v1/auth/login', signIn(user)) };
 }
 
+/**
+ * A client that writes its requests one behind the other on one connection, without waiting for
+ * the answers (HTTP/1.1 pipelining).
+ */
+async function pipeliningClient(server) {
+  const connection = net.connect(server.address().port, 'localhost').on('error', () => {});
+  clients.push(connection);
+  const client = {
+    text: '',
+    closed: false,
+    leave: () => connection.destroy(),
+    send: (...requests) =>
+      connection.write(
+        requests
+          .map(({ route, method = 'GET', headers = {}, body = '' }) =>
+            [
+              `${method} ${route} HTTP/1.1`,
+              'Host: localhost',
+              `Content-Length: ${Buffer.byteLength(body)}`,
+              ...Object.entries(headers).map(([name, value]) => `${name}: ${value}`),
+              '',
+              body,
+            ].join('\r\n'),
+          )
+          .join(''),
+      ),
+    answers: () =>
+      client.text
+        .split('HTTP/1.1 ')
+        .slice(1)
+        .map(answer => ({
+          status: Number(answer.slice(0, 3)),
+          isLast: /^connection: close\r$/im.test(answer),
+        })),
+  };
+  connection.setEncoding('utf8').on('data', chunk => {
+    client.text += chunk;
+  });
+  connection.once('close', () => {
+    client.closed = true;
+  });
+  await once(connection, 'connect');
+  return client;
+}
+
+const signInRequest = user => ({ route: '/api/v1/auth/login', ...signIn(user) });
+
+/** Whether a sign-in of this user is committed. */
+const isSignedIn = async user => (await prisma.refreshToken.count({ where: { userId: user.id } })) > 0;
+
 const accessTokenOf = cookies =>
   cookies
     .find(cookie => cookie.startsWith('accessToken='))
@@ -229,13 +288,14 @@ async function expectCleanStop(server, exitCode) {
   expect(server.output()).toContain('Graceful shutdown complete');
 }
 
+/** A sign-in of this user waits in the database until the release. */
+const holdSignIn = user =>
+  holdLock(barrierClient, tx => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${user.id} FOR NO KEY UPDATE`);
+
 /** Run `work` while a sign-in is held in the database, then let it finish and expect its answer. */
 async function whileASignInIsHeld(server, work, send = logIn) {
   const user = await makeUser();
-  const barrier = await holdLock(
-    barrierClient,
-    tx => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${user.id} FOR NO KEY UPDATE`,
-  );
+  const barrier = await holdSignIn(user);
   let settled;
   try {
     // Settled from the start, so a server that cuts the request fails the test below and
@@ -330,6 +390,65 @@ describe('a server told to stop (Equoria-71iqo)', () => {
     expect(answered).toBe(0);
   }, 120_000);
 
+  it('gives every answer it owes on one connection, and closes it with the last', async () => {
+    const server = await startServer('test');
+    const users = [await makeUser(), await makeUser()];
+    const client = await pipeliningClient(server);
+    const barriers = [];
+    try {
+      for (const user of users) {
+        barriers.push(await holdSignIn(user));
+      }
+      client.send(...users.map(signInRequest));
+      for (const barrier of barriers) {
+        await barrier.waitForQueued(1);
+      }
+      server.tell('SIGTERM');
+      await server.printed('Starting graceful shutdown');
+
+      await barriers[0].release();
+      expect(await holdsWithin(() => client.answers().length === 1, promptlyMs)).toBe(true);
+    } finally {
+      for (const barrier of barriers) {
+        await barrier.release();
+      }
+    }
+
+    expect(await holdsWithin(() => client.closed, promptlyMs)).toBe(true);
+    expect(client.answers()).toEqual([
+      { status: 200, isLast: false },
+      { status: 200, isLast: true },
+    ]);
+    expect(await isSignedIn(users[1])).toBe(true);
+    await expectGoneAtOnce(server);
+    await expectCleanStop(server, 0);
+  }, 120_000);
+
+  it('does not begin a request that arrives behind the last answer it owes', async () => {
+    const server = await startServer('test');
+    const [first, late] = [await makeUser(), await makeUser()];
+    const client = await pipeliningClient(server);
+    const barrier = await holdSignIn(first);
+    try {
+      client.send(signInRequest(first));
+      await barrier.waitForQueued(1);
+      server.tell('SIGTERM');
+      await server.printed('Starting graceful shutdown');
+
+      client.send(signInRequest(late));
+      // It would be done well within this time, and its answer could never be given.
+      expect(await holdsWithin(() => isSignedIn(late), promptlyMs)).toBe(false);
+    } finally {
+      await barrier.release();
+    }
+
+    expect(await holdsWithin(() => client.closed, promptlyMs)).toBe(true);
+    expect(client.answers()).toEqual([{ status: 200, isLast: true }]);
+    await expectGoneAtOnce(server);
+    await expectCleanStop(server, 0);
+    expect(await isSignedIn(late)).toBe(false);
+  }, 120_000);
+
   it('finishes a download under way on a kept-alive connection, then closes it', async () => {
     const size = 32 * 1024 * 1024;
     const pageDir = await mkdtemp(path.join(os.tmpdir(), 'equoria-server-stop-'));
@@ -372,10 +491,7 @@ describe('a server told to stop (Equoria-71iqo)', () => {
   it('is forced to exit as an error when a request hangs', async () => {
     const server = await startServer('test');
     const user = await makeUser();
-    const barrier = await holdLock(
-      barrierClient,
-      tx => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${user.id} FOR NO KEY UPDATE`,
-    );
+    const barrier = await holdSignIn(user);
     try {
       const hanging = expect(logIn(server, user)).rejects.toThrow('fetch failed');
       await barrier.waitForQueued(1);
@@ -422,6 +538,39 @@ describe('a server told to stop (Equoria-71iqo)', () => {
 
     await expectCleanStop(server, 1);
     expect(stopsStarted(server)).toBe(1);
+  }, 120_000);
+});
+
+describe('a running server (Equoria-71iqo)', () => {
+  // When a connection closes, Node 22 gives an answer that still waits behind another no `close`
+  // event; Node 24 does. So this one can fail only on Node 22, which GitHub runs.
+  it('forgets the answers of a client that left while they waited behind another', async () => {
+    const server = await startServer('test');
+    const token = await signedInToken(server);
+    const leaveWithAnswerWaiting = async () => {
+      const client = await pipeliningClient(server);
+      // The live connection never ends, so the answer behind it has to wait.
+      client.send(
+        { route: '/api/v1/events/stream', headers: { Authorization: `Bearer ${token}` } },
+        { route: '/health' },
+      );
+      expect(await holdsWithin(() => client.text.includes('event: streamReady'), promptlyMs)).toBe(true);
+      client.leave();
+    };
+    await leaveWithAnswerWaiting();
+    const before = await server.answersInMemory();
+
+    for (let left = 0; left < 10; left += 1) {
+      await leaveWithAnswerWaiting();
+    }
+
+    let added;
+    const areForgotten = async () => {
+      added = (await server.answersInMemory()) - before;
+      return added <= 0;
+    };
+    await holdsWithin(areForgotten, promptlyMs);
+    expect(added).toBeLessThanOrEqual(0);
   }, 120_000);
 });
 
