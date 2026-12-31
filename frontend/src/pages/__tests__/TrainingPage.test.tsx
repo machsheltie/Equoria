@@ -5,147 +5,24 @@
  * apiClient; only HTTP and the screen's width are answered.
  */
 
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
-import { Route, Routes, useLocation, useNavigate, type NavigateFunction } from 'react-router';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { afterEach, describe, expect, it } from 'vitest';
-import { http, HttpResponse } from 'msw';
-import { server } from '../../test/msw/server';
-import { MemoryRouter, MockAuthProvider } from '../../test/utils';
-import type { TrainingGroup, TrainingListHorse } from '@/lib/api/trainingGrounds';
-import { base, ok, sheet } from '@/components/training/grounds/__tests__/fixtures';
-import TrainingPage from '../TrainingPage';
-
-const names: Record<number, string> = { 1: 'Elegant Beauty', 2: 'Bold Heritage' };
-const none = 'Select a name to see that horse’s show entries and discipline levels.';
-
-/** A stable as the server has it now; a test moves a horse by writing its group. */
-function serveStable(start: Record<number, TrainingGroup> = { 1: 'ready', 2: 'ready' }) {
-  const stable = { groups: { ...start }, sent: [] as unknown[], lists: [] as string[] };
-  let answer: (() => void) | undefined;
-  const held = { on: false };
-  const row = (id: number): TrainingListHorse => ({
-    id,
-    name: names[id],
-    breed: 'Arabian',
-    ageYears: 5,
-    imageUrl: null,
-    reason: null,
-    reasonKind: stable.groups[id] === 'ready' ? null : 'trained',
-    nextEligibleAt: stable.groups[id] === 'trained' ? '2031-03-04T20:00:00.000Z' : null,
-    entered: [],
-  });
-  const ids = () => Object.keys(stable.groups).map(Number);
-  server.use(
-    http.get(`${base}/api/v1/training-grounds`, ({ request }) => {
-      const query = new URL(request.url).searchParams;
-      const group = query.get('group') as TrainingGroup;
-      stable.lists.push(group);
-      const find = (query.get('find') ?? '').toLowerCase();
-      const counts = { ready: 0, trained: 0, noTrainer: 0, ineligible: 0 };
-      ids().forEach((id) => (counts[stable.groups[id]] += 1));
-      const horses = ids()
-        .filter((id) => stable.groups[id] === group && names[id].toLowerCase().includes(find))
-        .map(row);
-      return ok({ counts, total: horses.length, page: 1, totalPages: 1, horses });
-    }),
-    http.get(`${base}/api/v1/training-grounds/:horseId`, ({ params }) => {
-      const id = Number(params.horseId);
-      const group = stable.groups[id];
-      return ok(
-        sheet({
-          horse: { id, name: names[id], breed: 'Arabian', ageYears: 5, imageUrl: null },
-          group,
-          shows: [],
-          nextEligibleAt: group === 'trained' ? '2031-03-04T20:00:00.000Z' : null,
-        })
-      );
-    }),
-    http.get(`${base}/api/v1/trainers/assignments`, () =>
-      ok([1, 2].map((id) => ({ id, horseId: id, isActive: true, trainerSessionRate: 400 })))
-    ),
-    http.get(`${base}/api/v1/auth/profile`, () =>
-      HttpResponse.json({ status: 'success', data: { user: { id: '1', money: 5000 } } })
-    ),
-    http.post(`${base}/api/v1/training/train`, async ({ request }) => {
-      const body = (await request.json()) as { horseId: number };
-      stable.sent.push(body);
-      if (held.on) {
-        await new Promise<void>((resolve) => {
-          answer = resolve;
-        });
-      }
-      stable.groups[body.horseId] = 'trained';
-      return HttpResponse.json({ success: true, message: 'server words', updatedScore: 20 });
-    })
-  );
-  return Object.assign(stable, {
-    /** Holds every session's answer back until `answer` is called. */
-    hold: () => {
-      held.on = true;
-    },
-    answer: async () => {
-      await waitFor(() => expect(answer).toBeDefined());
-      answer!();
-    },
-  });
-}
-
-const route: { search: string; go?: NavigateFunction; path: string } = { search: '', path: '' };
-function Where() {
-  const location = useLocation();
-  route.search = location.search;
-  route.path = location.pathname;
-  route.go = useNavigate();
-  return null;
-}
-
-const wideScreen = window.matchMedia;
-function onAPhone() {
-  window.matchMedia = ((query: string) => ({
-    matches: query === '(max-width: 730px)',
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  })) as unknown as typeof window.matchMedia;
-}
-afterEach(() => {
-  window.matchMedia = wideScreen;
-});
-
-function open(address = '/training') {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-  const view = render(
-    <QueryClientProvider client={client}>
-      <MockAuthProvider>
-        <MemoryRouter initialEntries={[address]}>
-          <Where />
-          <Routes>
-            <Route path="/training" element={<TrainingPage />} />
-            <Route path="*" element={null} />
-          </Routes>
-        </MemoryRouter>
-      </MockAuthProvider>
-    </QueryClientProvider>
-  );
-  return { ...view, client };
-}
-
-const sheetName = (name: string) => screen.findByRole('heading', { level: 2, name });
-const sheets = () => screen.queryAllByRole('article', { name: 'Selected horse' });
-const groupButton = (name: RegExp) => screen.findByRole('button', { name, pressed: true });
-const row = async (name: string) =>
-  within(await screen.findByRole('list', { name: 'Horses' })).findByRole('button', {
-    name: new RegExp(name),
-  });
-const trainButtons = () => screen.queryAllByRole('button', { name: /^Train / });
-const trainIn = (name: string) =>
-  screen.findByRole('button', { name: `Train ${name} in Barrel Racing for 400 EQ` });
-const address = () => Object.fromEntries(new URLSearchParams(route.search));
+import { describe, expect, it } from 'vitest';
+import {
+  address,
+  groupButton,
+  none,
+  onAPhone,
+  open,
+  route,
+  row,
+  serveStable,
+  sheetName,
+  sheets,
+  trainButtons,
+  trainIn,
+} from './trainingGroundsPage';
 
 describe('which horse is open', () => {
   it('a link to a trained horse shows its next date and nothing to press', async () => {

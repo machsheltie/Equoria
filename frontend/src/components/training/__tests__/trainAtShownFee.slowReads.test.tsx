@@ -2,9 +2,12 @@
  * A corrected training fee survives slow trainer reads (Equoria-6ylxn.3, Codex finding).
  *
  * Old behavior: the fee a refusal named lived in the component that pressed. A trainer read
- * begun before the refusal but answered after it brought the old fee back, and so did closing
- * the popup or leaving the Training tab during a slow re-read. Now every place that shows the
+ * begun before the refusal but answered after it brought the old fee back, and so did leaving
+ * the horse or the Training tab during a slow re-read. Now every place that shows the
  * fee shows the corrected one until a read begun after the refusal answers.
+ *
+ * The Training Grounds' sheet stands where its popup stood (Equoria-dcpyc.12). It takes no press
+ * without a fee, so each case begins from a fee that was read.
  *
  * Real components, hooks and apiClient; only HTTP is answered, and each trainer read is held
  * until the test answers it, so the order of the answers is the real one.
@@ -19,12 +22,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../../test/msw/server';
 import { MemoryRouter } from '../../../test/utils';
-import { useAssignTrainer, useDismissTrainer } from '@/hooks/api/useTrainers';
+import { trainerKeys, useAssignTrainer, useDismissTrainer } from '@/hooks/api/useTrainers';
 import CareTeamSection from '@/pages/horse-detail/CareTeamSection';
 import HorseActionBar from '@/pages/horse-detail/HorseActionBar';
 import TrainingTab from '@/pages/horse-detail/TrainingTab';
 import type { Horse } from '@/pages/horse-detail/HorseDetailPageTypes';
-import TrainingSessionModal from '../TrainingSessionModal';
+import { TrainingSheet } from '../grounds/TrainingSheet';
+import { ok, serveSheet, sheet } from '../grounds/__tests__/fixtures';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const words = 'The price changed. The button shows the new price.';
@@ -76,13 +80,22 @@ function holdTrainerReads() {
   };
 }
 
-/** Trains at 500 and refuses anything else, as the server does; records the fees sent. */
-function trainsAt500() {
+/**
+ * Trains at 500 and refuses anything else, as the server does; records the fees sent. The
+ * answers wait for `until`.
+ */
+function trainsAt500(until: Promise<void> = Promise.resolve()) {
   const sent: unknown[] = [];
+  serveSheet(() => sheet());
   server.use(
+    http.get(`${base}/api/v1/training-grounds/:horseId`, ({ params }) => {
+      const id = Number(params.horseId);
+      return ok(sheet({ horse: { ...sheet().horse, id, name: `TestFixture-Comet${id}` } }));
+    }),
     http.post(`${base}/api/v1/training/train`, async ({ request }) => {
       const { price } = (await request.json()) as { price?: unknown };
       sent.push(price);
+      await until;
       return price === 500
         ? HttpResponse.json({
             success: true,
@@ -104,21 +117,7 @@ function trainsAt500() {
 }
 
 const tab = <TrainingTab key="tab" horse={horseNumbered(1)} />;
-const popupFor = (id: number) => (
-  <TrainingSessionModal
-    key={`popup${id}`}
-    horse={{
-      id,
-      name: `TestFixture-Comet${id}`,
-      gender: 'Mare',
-      age: 5,
-      canTrain: true,
-      bestDisciplines: [],
-    }}
-    onClose={() => {}}
-  />
-);
-const popup = popupFor(1);
+const sheetOf = (id: number) => <TrainingSheet key="sheet" horseId={id} />;
 const actionBar = (
   <HorseActionBar
     key="bar"
@@ -129,7 +128,16 @@ const actionBar = (
   />
 );
 
-const popupButton = () => screen.findByRole('button', { name: /Train Horse|Start Training/ });
+const sheetButton = (id = 1) =>
+  screen.findByRole('button', {
+    name: new RegExp(`^Train TestFixture-Comet${id} in Barrel Racing`),
+  });
+const pressSheet = async () => {
+  await waitFor(async () => expect(await sheetButton()).toBeEnabled());
+  await userEvent.click(await sheetButton());
+};
+/** Long enough to read a new fee: the sheet takes no press sooner (useFreshPress). */
+const readTheFee = () => new Promise((resolve) => setTimeout(resolve, 700));
 const tabButton = () => screen.findByTestId('train-button');
 const pickDressage = async () =>
   userEvent.click(await screen.findByRole('button', { name: /select dressage discipline/i }));
@@ -156,69 +164,78 @@ function open(ui: React.ReactElement) {
     </QueryClientProvider>
   );
   const view = render(wrap(ui));
-  return { show: (next: React.ReactNode) => view.rerender(wrap(next)) };
+  return { queryClient, show: (next: React.ReactNode) => view.rerender(wrap(next)) };
 }
 
 describe('a trainer read begun before the refusal (Equoria-6ylxn.3)', () => {
-  it('cannot bring the old fee back when it answers after it', async () => {
-    const reads = holdTrainerReads();
+  /** A press at 200 while the trainer is read a second time; its refusal begins a third. */
+  async function refusedDuringRead() {
     const sent = trainsAt500();
-    open(popup);
+    const reads = holdTrainerReads();
+    const { queryClient } = open(sheetOf(1));
     await reads.begun(1);
-    await userEvent.click(await popupButton());
-    expect(await screen.findByText(words)).toBeInTheDocument();
-    expect(await popupButton()).toHaveTextContent('500');
-
     await reads.answer(1, assignment('Alice Thornton', 200));
-    expect(await popupButton()).toHaveTextContent('500');
+    void queryClient.invalidateQueries({ queryKey: trainerKeys.assignments() });
+    await reads.begun(2);
+    expect(await sheetButton()).toHaveTextContent('200');
+    await pressSheet();
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    await reads.begun(3);
+    return { reads, sent };
+  }
 
-    await userEvent.click(await popupButton());
-    await waitFor(() => expect(sent).toEqual([null, 500]));
+  it('cannot bring the old fee back when it answers after it', async () => {
+    const { reads, sent } = await refusedDuringRead();
+    expect(await sheetButton()).toHaveTextContent('500');
+
+    await reads.answer(2, assignment('Alice Thornton', 200));
+    expect(await sheetButton()).toHaveTextContent('500');
+
+    await readTheFee();
+    await pressSheet();
+    await waitFor(() => expect(sent).toEqual([200, 500]));
   });
 
   it('is replaced by a read begun after it, whose fee is then shown', async () => {
-    const reads = holdTrainerReads();
-    trainsAt500();
-    open(popup);
-    await reads.begun(1);
-    await userEvent.click(await popupButton());
-    await screen.findByText(words);
-    await reads.begun(2);
-
-    await reads.answer(2, assignment('Cora Finch', 300));
-    expect(await popupButton()).toHaveTextContent('300');
-    await reads.answer(1, assignment('Alice Thornton', 200));
-    expect(await popupButton()).toHaveTextContent('300');
+    const { reads } = await refusedDuringRead();
+    await reads.answer(3, assignment('Cora Finch', 300));
+    expect(await sheetButton()).toHaveTextContent('300');
+    await reads.answer(2, assignment('Alice Thornton', 200));
+    expect(await sheetButton()).toHaveTextContent('300');
   });
 });
 
 describe('leaving while the trainer is read again (Equoria-6ylxn.3)', () => {
-  async function refusedInPopup() {
-    const reads = holdTrainerReads();
+  async function refusedOnSheet() {
     const sent = trainsAt500();
-    const { show } = open(popup);
+    const reads = holdTrainerReads();
+    const { show } = open(sheetOf(1));
     await reads.begun(1);
     await reads.answer(1, assignment('Alice Thornton', 200), assignment('Dell Marsh', 220, 2));
-    expect(await popupButton()).toHaveTextContent('200');
-    await userEvent.click(await popupButton());
+    expect(await sheetButton()).toHaveTextContent('200');
+    await pressSheet();
     await screen.findByText(words);
     await reads.begun(2);
     return { reads, sent, show };
   }
 
-  it('closing and reopening the popup keeps the corrected fee, and the press trains', async () => {
-    const { sent, show } = await refusedInPopup();
-    show(null);
-    show(popup);
-    expect(await popupButton()).toHaveTextContent('500');
+  it.each([
+    ['another horse', sheetOf(2)],
+    ['the page', null],
+  ])('opening %s and coming back keeps the corrected fee, and the press trains', async (_, to) => {
+    const { sent, show } = await refusedOnSheet();
+    show(to);
+    if (to) await sheetButton(2);
+    show(sheetOf(1));
+    expect(await sheetButton()).toHaveTextContent('500');
 
-    await userEvent.click(await popupButton());
+    await pressSheet();
     await waitFor(() => expect(sent).toEqual([200, 500]));
   });
 
   it('leaving the Training tab and coming back keeps the corrected fee', async () => {
-    const reads = holdTrainerReads();
     const sent = trainsAt500();
+    const reads = holdTrainerReads();
     const { show } = open(tab);
     await reads.begun(1);
     await reads.answer(1, assignment('Alice Thornton', 200));
@@ -238,25 +255,31 @@ describe('leaving while the trainer is read again (Equoria-6ylxn.3)', () => {
   });
 
   it('the horse page action bar shows the corrected fee too', async () => {
-    const { show } = await refusedInPopup();
+    const { show } = await refusedOnSheet();
     show(actionBar);
     expect(await screen.findByTestId('action-train')).toHaveTextContent(/Train Horse\s*500/);
   });
 
   it('the action bar names the corrected fee when the old read found no trainer', async () => {
+    let refuse = () => {};
+    trainsAt500(new Promise<void>((resolve) => (refuse = resolve)));
     const reads = holdTrainerReads();
-    trainsAt500();
-    const { show } = open(popup);
+    const { queryClient, show } = open(sheetOf(1));
     await reads.begun(1);
-    await reads.answer(1);
-    await userEvent.click(await popupButton());
+    await reads.answer(1, assignment('Alice Thornton', 200));
+    await pressSheet();
+    // The trainer is gone by the time the refusal comes.
+    void queryClient.invalidateQueries({ queryKey: trainerKeys.assignments() });
+    await reads.begun(2);
+    await reads.answer(2);
+    refuse();
     await screen.findByText(words);
     show(actionBar);
     expect(await screen.findByTestId('action-train')).toHaveTextContent(/Train Horse\s*500/);
   });
 
   it('the Care Team never puts the corrected fee beside the old trainer', async () => {
-    const { reads, show } = await refusedInPopup();
+    const { reads, show } = await refusedOnSheet();
     show(<CareTeamSection horseId={1} age={5} />);
     const row = within(await screen.findByTestId('care-team-trainer'));
     expect(row.getByText('Loading trainer…')).toBeInTheDocument();
@@ -268,17 +291,17 @@ describe('leaving while the trainer is read again (Equoria-6ylxn.3)', () => {
   });
 
   it("another horse keeps its own trainer's fee", async () => {
-    const { show } = await refusedInPopup();
-    show(popupFor(2));
-    expect(await popupButton()).toHaveTextContent('220');
+    const { show } = await refusedOnSheet();
+    show(sheetOf(2));
+    expect(await sheetButton(2)).toHaveTextContent('220');
   });
 
   it('a read that answers while nothing shows the fee still ends the correction', async () => {
-    const { reads, show } = await refusedInPopup();
+    const { reads, show } = await refusedOnSheet();
     show(null);
     await reads.answer(2, assignment('Cora Finch', 300));
-    show(popup);
-    expect(await popupButton()).toHaveTextContent('300');
+    show(sheetOf(1));
+    expect(await sheetButton()).toHaveTextContent('300');
   });
 });
 
@@ -287,8 +310,8 @@ describe('the trainer is changed after the refusal (Equoria-6ylxn.3)', () => {
     ['assign other', [assignment('Cora Finch', 300)], /Train Horse\s*300/],
     ['dismiss', [], /^Assign Trainer$/],
   ])('%s: a read begun before the change cannot answer for it', async (button, after, shown) => {
-    const reads = holdTrainerReads();
     trainsAt500();
+    const reads = holdTrainerReads();
     let changed = 0;
     const saved = () => {
       changed += 1;
@@ -298,9 +321,10 @@ describe('the trainer is changed after the refusal (Equoria-6ylxn.3)', () => {
       http.post(`${base}/api/v1/trainers/assignments`, saved),
       http.delete(`${base}/api/v1/trainers/:trainerId/dismiss`, saved)
     );
-    const { show } = open(popup);
+    const { show } = open(sheetOf(1));
     await reads.begun(1);
-    await userEvent.click(await popupButton());
+    await reads.answer(1, assignment('Alice Thornton', 200));
+    await pressSheet();
     await screen.findByText(words);
     await reads.begun(2);
 
