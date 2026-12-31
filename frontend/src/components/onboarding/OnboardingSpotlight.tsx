@@ -13,7 +13,8 @@
  *   - When on wrong route or target not found or out of sight: renders a floating guide card
  *     with navigation
  *   - On a page that gives the card a place of its own (tourPlace.ts) the card stands there,
- *     ringed or not, and lies over nothing; only the ring is drawn over the page
+ *     ringed or not, and lies over nothing; only the ring is drawn over the page. Such a card
+ *     is part of the page and no pop-up: it is no dialog, and Back is the page's own
  *   - "Next →" advances step; "Skip tutorial" calls complete-onboarding immediately
  *   - The server completes onboarding when the tour reaches step 10. So "Next →"
  *     on card 9 only reveals card 10 here, and card 10's "Finish!" makes that
@@ -162,8 +163,7 @@ const isSamePlace = (a: DOMRect | null, b: DOMRect) =>
 
 /**
  * Where the ring goes; null while there is nothing to ring. Once a target has been ringed, the
- * ring follows it as the page changes and lets go of one that is hidden or gone: a pop-up left
- * over it would take the page's own Back for the player's "skip the tour" (Equoria-dcpyc.12).
+ * ring follows it as the page changes and lets go of one that is hidden or gone (Equoria-dcpyc.12).
  */
 function useTargetRect(target: string | null, pathname: string, place: HTMLElement | null) {
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
@@ -286,13 +286,16 @@ const OnboardingSpotlight: React.FC = () => {
   // Back takes the same path as Escape (skip the tour) while the spotlight
   // tooltip, the tour's pop-up (role=dialog), is showing. The floating guide
   // card is not a pop-up, so Back leaves the page as usual (Equoria-j37s6).
+  // Nor is a card in the page's own place. Its ring comes and goes as the page is
+  // scrolled, and a history step taken back then makes the browser put back an old
+  // scroll position: the page jumped under the player's hand (Equoria-dcpyc.12).
   const skipOnBack = useCallback(() => skipTutorial(), [skipTutorial]);
   const spotlightShown =
     isActive &&
     activeStep !== null &&
     targetRect !== null &&
     location.pathname === activeStep.route;
-  useBackClosesDialog(spotlightShown, skipOnBack);
+  useBackClosesDialog(spotlightShown && !place, skipOnBack);
 
   useEffect(() => {
     if (!isActive) return;
@@ -324,7 +327,6 @@ const OnboardingSpotlight: React.FC = () => {
         {createPortal(
           <section
             className="tour-card"
-            role={spotlightShown ? 'dialog' : undefined}
             aria-label={`Onboarding step ${activeStep.step} of ${onboardingSteps.length}`}
           >
             <p className="tour-card__step">
