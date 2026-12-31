@@ -22,3 +22,24 @@ export function daysHere(w) {
     ELSE GREATEST(0, LEAST(${w.days}::int, ${w.endDate}::date - ${arrivalDate}))
   END)`;
 }
+
+/**
+ * The days (SQL int) that standing time-backs for LATER outages have already added to the birth
+ * date of horse alias t. Taken off, they leave the birth date as it was at this outage, the one
+ * the rule compares with its dates: an owner may give back the newer of two outages first.
+ *
+ * None once the birth date is no longer what the last of them wrote (the Owner set the age).
+ */
+export function daysFromLaterOutages(w) {
+  return Prisma.sql`COALESCE((
+    SELECT sum((c."newValue" #>> '{}')::date - (c."oldValue" #>> '{}')::date)
+      FILTER (WHERE b."windowStart" >= ${w.e})
+    FROM "time_back_changes" c JOIN "time_backs" b ON b."id" = c."timeBackId"
+    WHERE c."tableName" = 'horses' AND c."field" = 'dateOfBirth' AND c."rowId" = t."id"::text
+      AND b."reversedAt" IS NULL
+    HAVING (array_agg((c."newValue" #>> '{}')::date ORDER BY c."id" DESC))[1] = t."dateOfBirth"
+  ), 0)::int`;
+}
+
+/** What the birth-date rule (timeBackRules.mjs) moves by, and moves its outage's dates on by. */
+export const birthDateDays = Object.freeze({ days: daysHere, laterDays: daysFromLaterOutages });

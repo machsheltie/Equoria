@@ -393,6 +393,26 @@ describe('a time-back and the horses that came after the outage (Q-DESK-1198)', 
     expect(bornOn(await reloadAll(named))).toEqual({ foal: dayKey(18), ageSet: dayKey(7) });
   }, 120_000);
 
+  it('counts a horse the older outage makes 20 again when the newer one was given back first', async () => {
+    const older = { start: `${dayKey(172)}T03:00`, end: `${dayKey(162)}T03:00` };
+    const newer = { start: `${dayKey(160)}T03:00`, end: `${dayKey(140)}T03:00` };
+    const before = await preview(older);
+    // 25 now: the newer outage's 20 days make it 22, the older one's 10 days then 20.
+    const retired = await horse('Mare', dayKey(175), { createdAt: longAgo });
+    const first = await applyWindow(newer);
+    expect((await reload(retired.id)).age).toBe(22);
+
+    const previewed = await preview(older);
+    expect(previewed.unretired).toBe(before.unretired + 1);
+    const second = await applyWindow(older);
+
+    expect(counts(second.summary)).toEqual(previewed);
+    expect(await reload(retired.id)).toMatchObject({ dateOfBirth: dayKey(145), age: 20 });
+    await undo(second.id);
+    await undo(first.id);
+    expect(await reload(retired.id)).toMatchObject({ dateOfBirth: dayKey(175), age: 25 });
+  }, 120_000);
+
   it('reads the arrival day on the Eastern calendar across both clock changes', async () => {
     // Born `born`, arrived at `arrived` (UTC). The comment gives the Eastern time.
     const arrivedAt = (born, arrived) => horse('Mare', born, { createdAt: new Date(arrived) });

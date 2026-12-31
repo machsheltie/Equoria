@@ -115,6 +115,13 @@ began, or with no arrival time, its birth date moves by the whole pause; arrived
 during the outage, by the days from its arrival day to the day of `E`, never
 more than the pause; arrived after the outage, not at all. So a horse bought or
 given afterwards keeps its age, sex, stud listing and waiting stud requests.
+The rule reads the birth date as it was at that outage, without the days already
+given back for later ones (`daysFromLaterOutages`), so two outages give a horse
+the same days whichever is given back first. One exception: a horse that turned
+21 after the older outage began and before the newer one did gets the newer
+one's days only if the older is given back first. The other clocks are still
+compared as they stand, so give back the older of two outages first, and undo
+the last one applied first.
 Its training wait still follows Rule 2, so one begun after the outage moves too:
 that is wrong for every horse, older ones included, and is Equoria-p6lzp.
 
