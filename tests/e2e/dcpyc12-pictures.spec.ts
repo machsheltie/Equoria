@@ -1,19 +1,75 @@
 /** Throwaway (probe branch only): pictures of the Training Grounds from the real game. */
 import { test, expect, type Page } from '@playwright/test';
-import { createAuthedSession } from './helpers/api';
+import { createAuthedSession, csrfMutate } from './helpers/api';
 import { seedOwnedHorse } from './fixtures/ownedHorses';
 import { markHorseFedTwoDaysAgo } from './fixtures/feedHistory';
 import { loadE2ePrisma } from './helpers/e2eTestStack.mjs';
 
 const isToday = process.env.LOOK === 'today';
-const barn: [string, string, 'mare' | 'stallion', number, number][] = [
-  // name, breed, sex, age, first standing
-  ['Copper Lantern', 'American Saddlebred', 'mare', 7, 147],
-  ['Winter Wren', 'Arabian', 'mare', 5, 62],
-  ['Harbor Light', 'Thoroughbred', 'stallion', 6, 113],
-  ['Juniper Lane', 'Morgan', 'mare', 9, 88],
-  ['Midnight Ferry', 'Friesian', 'stallion', 4, 24],
-  ['Sweet Clover', 'American Quarter Horse', 'mare', 11, 205],
+// The ten stats, in this order; then the trained points, keyed by the discipline's own name
+// ('Saddleseat', 'Fine Harness'), which is what training writes and the server reads.
+const statNames = [
+  'precision',
+  'strength',
+  'speed',
+  'agility',
+  'intelligence',
+  'stamina',
+  'balance',
+  'flexibility',
+  'obedience',
+  'focus',
+];
+type Horse = [string, string, 'mare' | 'stallion', number, number[], Record<string, number>];
+const barn: Horse[] = [
+  [
+    'Copper Lantern',
+    'American Saddlebred',
+    'mare',
+    18,
+    [52, 44, 38, 47, 55, 36, 58, 61, 53, 49],
+    { Saddleseat: 90, 'Fine Harness': 25 },
+  ],
+  [
+    'Winter Wren',
+    'Arabian',
+    'mare',
+    5,
+    [13, 11, 18, 16, 17, 20, 14, 15, 15, 17],
+    { Dressage: 5, Endurance: 10 },
+  ],
+  [
+    'Harbor Light',
+    'Thoroughbred',
+    'stallion',
+    11,
+    [24, 29, 42, 31, 33, 39, 30, 27, 28, 26],
+    { Racing: 44 },
+  ],
+  [
+    'Juniper Lane',
+    'Morgan',
+    'mare',
+    13,
+    [34, 37, 29, 33, 39, 35, 36, 32, 41, 30],
+    { 'Western Pleasure': 30 },
+  ],
+  [
+    'Midnight Ferry',
+    'Friesian',
+    'stallion',
+    4,
+    [15, 17, 12, 16, 18, 15, 19, 16, 17, 11],
+    { Dressage: 5 },
+  ],
+  [
+    'Sweet Clover',
+    'American Quarter Horse',
+    'mare',
+    14,
+    [38, 46, 51, 47, 36, 39, 41, 40, 37, 42],
+    { Reining: 75, 'Western Pleasure': 50 },
+  ],
 ];
 const others = ['Marigold', 'Old Tobias', 'Pebble Creek', 'Sunday Best', 'Tansy', 'Little Owl'];
 const trainers = [
@@ -32,7 +88,30 @@ test('pictures', async ({ browser, page }) => {
   const ids: number[] = [];
   let userId = '';
   const trainerIds: number[] = [];
-  for (const [name, breedName, sex, age, standing] of barn) {
+  type Sheet = {
+    disciplines: { name: string; standing: number; level: number }[];
+    shows: {
+      discipline: string;
+      standing: number;
+      level: number;
+      levelMin: number | null;
+      levelMax: number | null;
+    }[];
+  };
+  const sheetOf = async (id: number): Promise<Sheet> => {
+    const answer = await session.request.get(`/api/v1/training-grounds/${id}`);
+    expect(answer.ok()).toBe(true);
+    return (await answer.json()).data;
+  };
+  const say = async (what: string, id: number) => {
+    const sheet = await sheetOf(id);
+    const some = ['Saddleseat', 'Fine Harness', 'Dressage', 'Western Pleasure', 'Racing'];
+    const told = sheet.disciplines
+      .filter((one) => some.includes(one.name))
+      .map((one) => `${one.name} ${one.standing} (Level ${one.level})`);
+    console.log(`EVIDENCE ${what}: ${told.join(', ')}`);
+  };
+  for (const [name, breedName, sex, age, stats, trained] of barn) {
     const breed =
       (await prisma.breed.findFirst({ where: { name: breedName } })) ??
       (await prisma.breed.findFirst({ where: { name: { contains: breedName } } }));
@@ -43,18 +122,24 @@ test('pictures', async ({ browser, page }) => {
     );
     ids.push(horse.id);
     await markHorseFedTwoDaysAgo(horse.id);
+    if (ids.length === 1) {
+      const row = await prisma.horse.findUnique({ where: { id: horse.id } });
+      console.log(`EVIDENCE as seeded: ${statNames.map((stat) => `${stat} ${row[stat]}`)}`);
+      const oldKeys = { saddleseat: 147, fineHarness: 118, dressage: 74, westernPleasure: 20 };
+      await prisma.horse.update({ where: { id: horse.id }, data: { disciplineScores: oldKeys } });
+      await say(`old script keys ${JSON.stringify(oldKeys)}`, horse.id);
+      const ownNames = { Saddleseat: 147, 'Fine Harness': 118, Dressage: 74, Racing: 20 };
+      await prisma.horse.update({ where: { id: horse.id }, data: { disciplineScores: ownNames } });
+      await say(`the server's own names ${JSON.stringify(ownNames)}, stats still 0`, horse.id);
+    }
     await prisma.horse.update({
       where: { id: horse.id },
       data: {
         lastVettedDate: new Date(),
         lastShod: new Date(),
         lastFedDate: new Date(),
-        disciplineScores: {
-          saddleseat: standing,
-          fineHarness: Math.round(standing * 0.8),
-          dressage: Math.round(standing * 0.5),
-          westernPleasure: 20,
-        },
+        ...Object.fromEntries(statNames.map((stat, at) => [stat, stats[at]])),
+        disciplineScores: trained,
       },
     });
     userId ||= (await prisma.horse.findUnique({ where: { id: horse.id } })).userId;
@@ -91,13 +176,19 @@ test('pictures', async ({ browser, page }) => {
   }
   // Shows the first three horses are entered in, over the next days.
   const day = 86_400_000;
-  const enter = async (horse: number, discipline: string, level: number, days: number) => {
+  const enter = async (
+    horse: number,
+    discipline: string,
+    levelMin: number,
+    levelMax: number,
+    days: number
+  ) => {
     const show = await prisma.show.create({
       data: {
-        name: `${discipline} Evening ${horse}-${level}-${days}`,
+        name: `${discipline} Evening ${horse}-${days}`,
         discipline,
-        levelMin: level,
-        levelMax: level,
+        levelMin,
+        levelMax,
         entryFee: 50,
         prize: 500,
         runDate: new Date(Date.now() + days * day),
@@ -110,11 +201,28 @@ test('pictures', async ({ browser, page }) => {
       data: { showId: show.id, horseId: ids[horse], userId, feePaid: 50 },
     });
   };
-  await enter(0, 'Saddleseat', 3, 2);
-  await enter(0, 'Saddleseat', 3, 4);
-  await enter(0, 'Fine Harness', 3, 3);
-  await enter(1, 'Dressage', 1, 3);
-  await enter(2, 'Saddleseat', 3, 5);
+  await enter(0, 'Saddleseat', 3, 3, 2);
+  await enter(0, 'Saddleseat', 3, 3, 4);
+  await enter(0, 'Fine Harness', 2, 2, 3);
+  await enter(1, 'Dressage', 1, 1, 3);
+  await enter(2, 'Racing', 2, 2, 5);
+  await enter(3, 'Western Pleasure', 1, 5, 6);
+  // Every entry is one the horse's level allows, by the server's own figures.
+  const expected: [number, string, number][] = [
+    [0, 'Saddleseat', 147],
+    [0, 'Fine Harness', 82],
+    [1, 'Dressage', 19],
+    [2, 'Racing', 83],
+    [3, 'Western Pleasure', 64],
+  ];
+  for (const [horse, discipline, standing] of expected) {
+    const sheet = await sheetOf(ids[horse]);
+    const show = sheet.shows.find((one) => one.discipline === discipline)!;
+    console.log(`EVIDENCE ${barn[horse][0]} ${JSON.stringify(show)}`);
+    expect(show.standing).toBe(standing);
+    expect(show.level).toBeGreaterThanOrEqual(show.levelMin!);
+    expect(show.level).toBeLessThanOrEqual(show.levelMax!);
+  }
   await prisma.user.update({ where: { id: userId }, data: { money: 12_480 } });
 
   const look = isToday ? 'today' : 'new';
@@ -196,16 +304,17 @@ test('pictures', async ({ browser, page }) => {
     await shot(page, `${size}-refused`);
 
     // One trained, with its result.
-    const trained = index === 0 ? 'Harbor Light' : 'Juniper Lane';
+    const [trained, inWhat] =
+      index === 0 ? ['Harbor Light', 'Racing'] : ['Juniper Lane', 'Western Pleasure'];
     if (size === 'phone') await page.getByRole('button', { name: /Back to horses/ }).click();
     await open(trained);
     const lesson = page.getByRole('button', {
-      name: new RegExp(`^Train ${trained} in Saddleseat for \\d`),
+      name: new RegExp(`^Train ${trained} in ${inWhat} for \\d`),
     });
     await expect(lesson).toBeEnabled({ timeout: 20000 });
     await page.waitForTimeout(700);
     await lesson.click();
-    await expect(page.getByText(new RegExp(`^${trained} · Saddleseat · `))).toBeVisible();
+    await expect(page.getByText(new RegExp(`^${trained} · ${inWhat} · \\d+ → \\d+`))).toBeVisible();
     await shot(page, `${size}-trained`);
     if (size === 'computer') {
       // The keyboard's way back to the list, seen only while it has focus.
@@ -233,5 +342,18 @@ test('pictures', async ({ browser, page }) => {
       await shot(page, `${size}-trained-horse`);
     }
   }
+  const breed = await prisma.breed.findFirst({ where: { name: 'Morgan' } });
+  const bought = await csrfMutate(session, 'POST', '/api/v1/marketplace/store/buy', {
+    breedId: breed.id,
+    sex: 'mare',
+  });
+  expect(bought.ok()).toBe(true);
+  const boughtId = Number((await bought.json()).data.horse.id);
+  const row = await prisma.horse.findUnique({ where: { id: boughtId } });
+  console.log(
+    `EVIDENCE bought at the Horse Trader: ${statNames.map((stat) => `${stat} ${row[stat]}`)}; ` +
+      `disciplineScores ${JSON.stringify(row.disciplineScores)}`
+  );
+  await say('the bought horse, as the server tells it', boughtId);
   await session.context.close();
 });
