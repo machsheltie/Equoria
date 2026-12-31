@@ -32,6 +32,10 @@
  *   Smoky Black                     0.238     0.238  whole 0.019 (4.2 sd; worst 0.0058, 1.3 sd); forced 0.15 (4.2 sd; worst 0.043, 1.2 sd)
  *   Seal Buckskin                   0.129     0.129  whole 0.0069-0.012 (4.2 sd; worst 0.0039, 1.4 sd); forced 0.076-0.13 (4.2 sd; worst 0.035, 1.9 sd)
  *   Wild Buckskin                  0.0069    0.0069  forced 0.15 (4.2 sd; worst 0.023, 0.7 sd)
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describeAllowedCoats, describeBreedCoats, sealLoci } from './coatStreamSuite.mjs';
 import { expected } from './westphalianHorseCoatShares.mjs';
@@ -50,7 +54,7 @@ describeBreedCoats({
         E_Extension: { 'e/e': 0.25, 'E/e': 0.75 },
         A_Agouti: { 'a/a': 0.25, 'A/a': 0.25, 'At/a': 0.25, 'A+/a': 0.25 },
         G_Gray: { 'g/g': 1 },
-        Cr_Cream: { 'n/n': 0.5, 'n/Cr': 0.5 },
+        Cr_Cream: { 'n/n': 0.4, 'n/Cr': 0.4, 'Cr/Cr': 0.2 },
       },
     },
     seal: { rolls: 1100000, seeds: [20263465, 20263466], forced: sealLoci },

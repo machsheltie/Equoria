@@ -40,6 +40,10 @@
  *   Smoky Grulla                    0.00   0.00462  forced 0.11 (4.2 sd; worst 0.042, 1.7 sd)
  *   Seal Brown Dunskin              0.00   0.00203  forced 0.11 (4.2 sd; worst 0.049, 1.9 sd)
  *   Wild Buckskin                   0.00   0.00162  forced 0.11 (4.2 sd; worst 0.066, 2.6 sd)
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describeAllowedCoats, describeBreedCoats, sealLoci } from './coatStreamSuite.mjs';
 import { expected } from './tuvaHorseCoatShares.mjs';
@@ -58,7 +62,7 @@ describeBreedCoats({
         E_Extension: { 'e/e': 0.25, 'E/e': 0.75 },
         A_Agouti: { 'a/a': 0.25, 'A/a': 0.25, 'At/a': 0.25, 'A+/a': 0.25 },
         G_Gray: { 'g/g': 1 },
-        Cr_Cream: { 'n/n': 0.5, 'n/Cr': 0.5 },
+        Cr_Cream: { 'n/n': 0.4, 'n/Cr': 0.4, 'Cr/Cr': 0.2 },
         D_Dun: { 'nd2/nd2': 0.5, 'D/nd1': 0.5 },
       },
     },
