@@ -90,6 +90,9 @@ const palominoNames = [
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
 const roanNames = ['Bay Roan', 'Red Roan', 'Blue Roan', 'Seal Brown Roan', 'Buckskin Roan', 'Palomino Roan'];
 
+// The names of roan horses with two Creams: roan shows on a bay only, the others have the plain name of their color.
+const roanTwoCreamNames = ['Perlino Roan', 'Cremello', 'Seal Perlino', 'Smoky Cream'];
+
 // Seal brown (At/At 0.0184 and At/a 0.0394) is 0.0578 / 0.657 of the non-black horses.
 const sealShare = 0.0578 / 0.657;
 const bayKept = 1 - sealShare;
@@ -179,6 +182,11 @@ const creamed = genotype => genotype.Cr_Cream === 'n/Cr';
 const noCream = genotype => genotype.Cr_Cream === 'n/n';
 const chestnutBase = genotype => genotype.E_Extension === 'e/e';
 const blackAgouti = genotype => genotype.A_Agouti === 'a/a';
+// Under two Creams roan shows in the name of a bay horse only (Perlino Roan). A chestnut, black or seal brown one has the
+// plain name of its color.
+const namesRoan = genotype =>
+  isRoan(genotype) &&
+  (genotype.Cr_Cream !== 'Cr/Cr' || (!chestnutBase(genotype) && !['a/a', 'At/At', 'At/a'].includes(genotype.A_Agouti)));
 // The plain (non-gray, non-roan) horses that make up each family. A horse with two Creams is in none of them.
 const inFamily = {
   Bay: genotype => isPool(genotype) && !chestnutBase(genotype) && !blackAgouti(genotype) && noCream(genotype),
@@ -213,7 +221,7 @@ describe('Bhirum Pony coat colors (Equoria-fmeua)', () => {
         }
       }
       const category = phenotype.isGrey ? 'gray' : /Roan/.test(phenotype.colorName) ? 'roan' : 'plain';
-      const expected = isGray(genotype) ? 'gray' : isRoan(genotype) ? 'roan' : 'plain';
+      const expected = isGray(genotype) ? 'gray' : namesRoan(genotype) ? 'roan' : 'plain';
       if (category !== expected) {
         categoryMismatches++;
       }
@@ -286,7 +294,7 @@ describe('Bhirum Pony coat colors (Equoria-fmeua)', () => {
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...flags]).toEqual([]);
     expect(categoryMismatches).toBe(0);
-    expect([...roanCounts.keys()].filter(name => name !== 'Perlino Roan' && !roanNames.includes(name))).toEqual([]);
+    expect([...roanCounts.keys()].filter(name => ![...roanNames, ...roanTwoCreamNames].includes(name))).toEqual([]);
   });
 
   it('sells these colors with two Creams', () => {

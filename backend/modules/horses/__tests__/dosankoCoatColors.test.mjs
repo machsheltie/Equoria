@@ -89,6 +89,8 @@ const sealNames = [
 ];
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
 const roanNames = ['Bay Roan', 'Red Roan', 'Blue Roan', 'Seal Brown Roan', 'Buckskin Roan', 'Palomino Roan'];
+// The names of roan horses with two Creams: roan shows on a bay only, the others have the plain name of their color.
+const roanTwoCreamNames = ['Perlino Roan', 'Cremello', 'Seal Perlino', 'Smoky Cream'];
 const wholeSeed = 20264121;
 const markingSeed = 20264122;
 // Percent of the whole breed, hard-coded (see the header for the arithmetic).
@@ -407,7 +409,7 @@ describe('Dosanko coat colors (Equoria-xk48m)', () => {
   it('rolls Roan at 26.865% (27% less the Roan a Grey horse hides) and Grey at 0.5%, with only listed names', () => {
     within('roan', (roanShown / wholeRolls) * 100, 26.865, wholeRolls, familyCap);
     within('grey', (greyShown / wholeRolls) * 100, 0.5, wholeRolls, familyCap);
-    expect([...roanCounts.keys()].filter(name => name !== 'Perlino Roan' && !roanNames.includes(name))).toEqual([]);
+    expect([...roanCounts.keys()].filter(name => ![...roanNames, ...roanTwoCreamNames].includes(name))).toEqual([]);
     expect([...greyCounts.keys()].filter(name => !greyNames.includes(name))).toEqual([]);
     for (const name of ['Bay Roan', 'Red Roan', 'Blue Roan', 'Seal Brown Roan', 'Buckskin Roan', 'Palomino Roan']) {
       expect([name, roanCounts.has(name)]).toEqual([name, true]);
