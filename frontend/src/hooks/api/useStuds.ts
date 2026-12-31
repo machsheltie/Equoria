@@ -178,7 +178,10 @@ function lastBooking(client: QueryClient, sireId: number) {
     predicate: ({ state }) =>
       (state.variables as BreedToStallionVars | undefined)?.sireId === sireId,
   });
-  return ofHim[ofHim.length - 1] as Mutation<unknown, ApiError, BreedToStallionVars> | undefined;
+  // The cache does not say what kind of change each one is; the key above does.
+  return ofHim[ofHim.length - 1] as unknown as
+    | Mutation<unknown, ApiError, BreedToStallionVars>
+    | undefined;
 }
 
 /**
