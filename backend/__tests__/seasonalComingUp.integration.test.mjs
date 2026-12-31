@@ -231,7 +231,9 @@ describe('GET /api/v1/seasonal-coming-up', () => {
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toContain('no-store');
     expect(Object.keys(res.body.data).sort()).toEqual([
+      'crafts', // Q-DESK-587
       'materialName', // Equoria-hmm14.4
+      'nextShowDay', // Q-DESK-906 A
       'showDays',
       'themeEndsOn',
       'themeName',
