@@ -101,7 +101,7 @@ export default function HorseMarketplacePage() {
       <div className="sale-page__top">
         <h1 className="sale-page__title">The Sale Catalog</h1>
         <div className="sale-page__choices">
-          <CatalogModes filters={filters} onChange={onChange} />
+          <CatalogModes filters={filters} onChange={onChange} isShortlistOpen={isShortlist} />
           <ShortlistButton shortlistPage={shortlistPage} onShortlist={onShortlist} />
         </div>
       </div>

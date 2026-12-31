@@ -152,6 +152,20 @@ describe('the page', () => {
     expect(inRing()).toBe('Horse number 1');
   });
 
+  it('marks only the book that is open: Shortlist, or one of the four choices', async () => {
+    openPage(() => ({ horses: three }));
+    await findRing();
+    const marked = () =>
+      screen.getAllByRole('button', { pressed: true }).map(({ textContent }) => textContent);
+    expect(marked()).toEqual(['All offers']);
+    fireEvent.click(screen.getByRole('button', { name: /^Shortlist( ·|$)/ }));
+    await waitFor(() => expect(marked()).toEqual([expect.stringMatching(/^Shortlist/)]));
+    // The one that was open before takes the player back to it.
+    fireEvent.click(screen.getByRole('button', { name: 'All offers' }));
+    await waitFor(() => expect(marked()).toEqual(['All offers']));
+    expect(screen.getByTestId('address')).not.toHaveTextContent('shortlist');
+  });
+
   it('opens on a phone with the book, and a pressed row brings the ring over it', async () => {
     isWide = false;
     openPage({ horses: three });
