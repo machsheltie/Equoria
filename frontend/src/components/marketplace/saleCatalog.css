@@ -85,6 +85,7 @@
 }
 
 .catalog-modes__shortlist > svg {
+  display: inline-block;
   width: 0.9em;
   height: 0.9em;
   margin-inline-end: 0.3em;
