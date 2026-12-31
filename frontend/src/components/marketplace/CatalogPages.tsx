@@ -13,9 +13,18 @@ export interface CatalogPagesProps {
   search: string | undefined;
   isWaiting: boolean;
   onPage: (page: number) => void;
+  /** What a screen reader calls these pages. */
+  label?: string;
 }
 
-export function CatalogPages({ page, lastPage, search, isWaiting, onPage }: CatalogPagesProps) {
+export function CatalogPages({
+  page,
+  lastPage,
+  search,
+  isWaiting,
+  onPage,
+  label = 'Pages of the catalog',
+}: CatalogPagesProps) {
   const [text, setText] = useState(String(page));
   const [seen, setSeen] = useState({ page, search });
   if (page !== seen.page || search !== seen.search) {
@@ -34,7 +43,7 @@ export function CatalogPages({ page, lastPage, search, isWaiting, onPage }: Cata
   };
 
   return (
-    <nav className="catalog-pages" aria-label="Pages of the catalog">
+    <nav className="catalog-pages" aria-label={label}>
       <button
         type="button"
         className="catalog-pages__button"

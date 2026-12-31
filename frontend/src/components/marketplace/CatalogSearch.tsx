@@ -39,6 +39,9 @@ export function CatalogSearch({ filters, onChange, boxes }: CatalogSearchProps) 
   const [isRefining, setRefining] = useState(false);
   /** Which failure of the breeds the player has put away: when it was. */
   const [closedNotice, setClosedNotice] = useState<number>();
+  /** While the player's own "Read the breeds again" runs, the notice and its button stay. */
+  const [isReadingAgain, setReadingAgain] = useState(false);
+  const notice = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const moreFilters = useRef<HTMLButtonElement>(null);
   const breeds = useBreeds();
@@ -49,6 +52,14 @@ export function CatalogSearch({ filters, onChange, boxes }: CatalogSearchProps) 
   ];
 
   const capWord = capWords[catalogModeOf(filters)];
+  const focusBreed = () => strip.current?.querySelector('select')?.focus();
+  const readBreedsAgain = async () => {
+    setReadingAgain(true);
+    const { isSuccess } = await breeds.refetch();
+    // The notice goes now. A player who has moved on is left where they are.
+    if (isSuccess && notice.current?.contains(document.activeElement)) focusBreed();
+    setReadingAgain(false);
+  };
 
   return (
     <div className="catalog-search">
@@ -115,14 +126,14 @@ export function CatalogSearch({ filters, onChange, boxes }: CatalogSearchProps) 
       </div>
       {/* Over what follows, not above it: it can come late, and Buy must not move under a
           finger. So it can be put away. */}
-      {breeds.isError && closedNotice !== breeds.errorUpdatedAt && (
-        <div className="catalog-search__under">
+      {(isReadingAgain || (breeds.isError && closedNotice !== breeds.errorUpdatedAt)) && (
+        <div ref={notice} className="catalog-search__under">
           <p className="catalog-trouble" role="alert">
-            The breeds could not be read.{' '}
+            <span key={breeds.errorUpdatedAt}>The breeds could not be read.</span>{' '}
             <button
               type="button"
               className="catalog-trouble__again"
-              onClick={() => void breeds.refetch()}
+              onClick={() => void readBreedsAgain()}
             >
               Read the breeds again
             </button>{' '}
@@ -132,7 +143,8 @@ export function CatalogSearch({ filters, onChange, boxes }: CatalogSearchProps) 
               aria-label="Close this notice"
               onClick={() => {
                 setClosedNotice(breeds.errorUpdatedAt);
-                strip.current?.querySelector('select')?.focus();
+                setReadingAgain(false);
+                focusBreed();
               }}
             >
               Close

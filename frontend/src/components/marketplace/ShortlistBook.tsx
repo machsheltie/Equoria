@@ -3,7 +3,7 @@
  * and pages, starred horses only, newest star first. It opens over the results; closing it
  * returns to them. A horse is shown with both its terms, whatever the search asks for.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useReadShortlistAgain, type useHorseShortlist } from '@/hooks/api/useHorseShortlist';
 import { useBookKeyboard, useBookPlace, useTurnedPage } from '@/hooks/useCatalogBook';
 import type { OpenShortlist } from '@/hooks/useCatalogSearch';
@@ -65,6 +65,24 @@ export function ShortlistBook({
   const noteTurn = useTurnedPage(list, count, isDrawn, page);
   useBookPlace(list, isDrawn, { startAt, onPlace });
 
+  // Closed from inside, the book takes the keyboard with it. It goes to the button that opens
+  // the shortlist, or where a page has none, to the count of the results that come back.
+  const wantsCount = useRef(false);
+  useLayoutEffect(
+    () => () => {
+      if (!wantsCount.current) return;
+      // Once the results' book is drawn.
+      queueMicrotask(() => document.querySelector<HTMLElement>('.catalog-book__count')?.focus());
+    },
+    []
+  );
+  const close = () => {
+    const opener = document.querySelector<HTMLElement>('.catalog-modes__shortlist');
+    if (opener) opener.focus();
+    else wantsCount.current = true;
+    onShortlist(undefined);
+  };
+
   const countWords = `${total.toLocaleString('en-US')} ${total === 1 ? 'horse' : 'horses'}`;
   const spoken = trouble
     ? ''
@@ -91,11 +109,7 @@ export function ShortlistBook({
           </p>
           <BookRecords onOpenListings={onOpenListings} onOpenSalesBook={onOpenSalesBook} />
           <div className="catalog-book__order">
-            <button
-              type="button"
-              className="catalog-book__clear"
-              onClick={() => onShortlist(undefined)}
-            >
+            <button type="button" className="catalog-book__clear" onClick={close}>
               Close shortlist
             </button>
           </div>
@@ -139,6 +153,7 @@ export function ShortlistBook({
               page={page}
               lastPage={lastPage}
               search="shortlist"
+              label="Pages of your shortlist"
               isWaiting={false}
               onPage={(next) => {
                 noteTurn();

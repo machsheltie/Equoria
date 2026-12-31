@@ -14,6 +14,28 @@ export interface BookPlaceProps {
   onPlace?: (spot: BookSpot) => void;
 }
 
+const scrollKeys = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
+
+/** Whether the player has scrolled the page themselves since the book appeared. */
+function useHasScrolled() {
+  const hasScrolled = useRef(false);
+  useEffect(() => {
+    // What the player does, not the scroll event: the browser scrolls too.
+    const note = (event: Event) => {
+      if (event instanceof KeyboardEvent) {
+        // In a box or on a button these keys do not move the page.
+        const onControl = (event.target as Element).closest('input, select, textarea, button');
+        if (!scrollKeys.has(event.key) || onControl) return;
+      }
+      hasScrolled.current = true;
+    };
+    const kinds = ['wheel', 'touchmove', 'keydown'];
+    kinds.forEach((kind) => window.addEventListener(kind, note, { passive: true }));
+    return () => kinds.forEach((kind) => window.removeEventListener(kind, note));
+  }, []);
+  return hasScrolled;
+}
+
 /**
  * Puts the book back where the player left it, once its horses are drawn, and tells from
  * then on where it is. Before that it tells nothing: a page still being read is short, and
@@ -25,6 +47,7 @@ export function useBookPlace(
   { startAt, onPlace }: BookPlaceProps
 ) {
   const isPlaced = useRef(false);
+  const hasScrolled = useHasScrolled();
   const latest = useRef(startAt);
   useLayoutEffect(() => {
     latest.current = startAt;
@@ -42,7 +65,10 @@ export function useBookPlace(
     // After the browser's own try, which ran while the last page was still up.
     const frame = window.requestAnimationFrame(() => {
       isPlaced.current = true;
-      if (start && window.scrollY !== start.page) window.scrollTo(0, start.page);
+      // A player who scrolled while the page was slow to come is not pulled away.
+      if (start && !hasScrolled.current && window.scrollY !== start.page) {
+        window.scrollTo(0, start.page);
+      }
       tell();
     });
     rows?.addEventListener('scroll', tell, { passive: true });
@@ -52,7 +78,7 @@ export function useBookPlace(
       rows?.removeEventListener('scroll', tell);
       window.removeEventListener('scroll', tell);
     };
-  }, [list, isDrawn, onPlace]);
+  }, [list, isDrawn, onPlace, hasScrolled]);
 }
 
 /**
