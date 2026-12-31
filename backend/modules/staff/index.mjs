@@ -13,7 +13,11 @@ export { can, isStaffRole, rolesWithCapability, satisfiesRole } from './capabili
 // Equoria-ehlbj: the owner's quarantine tools live in the competition module. They
 // write the staff audit record, and the staff routes reach them through a port
 // the app layer fills (staff cannot import competition: that edge would be a cycle).
-export { recordStaffActionTx, recordStaffFailure } from './services/staffActionLogService.mjs';
+export {
+  latestStaffActionId,
+  recordStaffActionTx,
+  recordStaffFailure,
+} from './services/staffActionLogService.mjs';
 export {
   SignInRefusedError,
   accountStanding,
