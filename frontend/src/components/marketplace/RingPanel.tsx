@@ -347,8 +347,10 @@ function BuyButton({
   const error = buy.error as unknown as ApiError | null;
   // Told beside the button, or by the ring where it stood: nothing more is awaited. Asked of the
   // cache: the answer can be drawn here before the ring is drawn with what it says.
-  const isTold = error !== null && (!isAnswerOnly || pressRefused(client, horse.id) === buy.press);
-  const told = isTold ? buy.press : undefined;
+  const isGone = isAnswerOnly || isKnownGone(client, horse.id);
+  const isTold = error !== null && (!isGone || pressRefused(client, horse.id) === buy.press);
+  // That no answer came is said until the next press, also when a read then takes Buy away.
+  const told = isTold && isRefusal(error) ? buy.press : undefined;
   useEffect(() => {
     if (told !== undefined) onTold(told);
   }, [told, onTold]);
