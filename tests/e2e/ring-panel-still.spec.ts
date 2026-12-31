@@ -200,6 +200,42 @@ for (const screen of screens) {
       await stand('the EQ is short');
     });
 
+    // Beside the book the menu at the foot of the screen lies over what stands under the buttons.
+    if (screen.width > 960) {
+      test('aqxv4.7: beside the book the list and the words leave the links in place too', async ({
+        page,
+      }) => {
+        const server = await openRing(page, screen);
+        await bringIntoView(page);
+        const link = page.getByRole('link', { name: 'Horse details' });
+        const linkAt = async () => {
+          await settle(page);
+          const { x, y } = (await link.boundingBox())!;
+          return { x: Math.round(x), y: Math.round(y) };
+        };
+        const start = await linkAt();
+        const buyTop = (await places(page)).buy!.y;
+        const isOverBuy = async (part: ReturnType<typeof mares>) => {
+          const box = (await part.boundingBox())!;
+          return box.y >= 0 && box.y + box.height <= buyTop;
+        };
+
+        await breed(page).click();
+        await expect(mares(page)).toBeVisible();
+        expect.soft(await linkAt(), 'the mare list is open').toEqual(start);
+        expect.soft(await isOverBuy(mares(page)), 'the list is in sight above Buy').toBe(true);
+        await breed(page).click();
+
+        server.refusal = { status: 409, code: 'priceChanged', data: { currentPrice: 7000 } };
+        await buy(page).click();
+        await expect.poll(() => server.answer).toBeDefined();
+        server.answer!();
+        await expect(page.getByRole('alert')).toBeVisible();
+        expect.soft(await linkAt(), 'the horse was refused').toEqual(start);
+        expect.soft(await isOverBuy(page.getByRole('alert')), 'so are the words').toBe(true);
+      });
+    }
+
     test('aqxv4.6: a second press on the same spot never buys the horse', async ({ page }) => {
       const server = await openRing(page, screen);
       await bringIntoView(page);

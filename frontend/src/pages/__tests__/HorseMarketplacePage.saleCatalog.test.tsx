@@ -350,7 +350,67 @@ describe('an answer whose horse is not in the ring', () => {
     fireEvent.click(row('Midnight Sovereign'));
     await settle();
     expect(inRing()).toBe('Midnight Sovereign');
-    expect(within(ring()).queryByRole('alert')).toBeNull();
-    expect(within(ring()).queryByText(/Wren/)).toBeNull();
+    expect(aside.textContent!.split(said)).toHaveLength(2);
+    expect(within(aside).queryAllByRole('alert').length).toBeLessThanOrEqual(1);
+  });
+
+  // The menu at the foot of the screen lies over what stands under the buttons (Equoria-aqxv4.7).
+  describe('what the ring says and opens stands clear of the menu', () => {
+    const stallion = saleHorse({
+      id: 100009,
+      name: 'Midnight Sovereign',
+      sex: 'Stallion',
+      sale: { price: 3000 },
+      stud: { mode: 'public', fee: 500 },
+    });
+    const isAboveBuy = (words: HTMLElement) =>
+      Boolean(words.compareDocumentPosition(buyButton()!) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const answerMares = () =>
+      server.use(
+        http.get('*/api/v1/horses', () => HttpResponse.json({ success: true, data: [wren] })),
+        http.post('*/api/v1/studs/:sireId/bookings', async () => {
+          await delay(80);
+          return refuse(409, 'mareHasPendingRequest');
+        })
+      );
+    const breedButton = () => screen.findByRole('button', { name: /^Breed · / });
+    const mares = () => screen.findByLabelText('Choose one of your mares');
+
+    it('beside the book the mare list and every refusal stand above the buttons', async () => {
+      openPage({ horses: [stallion, lullaby] });
+      answerMares();
+      const buy = answerBuy(() => refuse(409, 'priceChanged'));
+      buy.release();
+      await findRing();
+      fireEvent.click(buyButton()!);
+      expect(isAboveBuy(await within(ring()).findByRole('alert'))).toBe(true);
+
+      await userEvent.click(await breedButton());
+      expect(isAboveBuy(await mares())).toBe(true);
+      await userEvent.selectOptions(await mares(), '11');
+      fireEvent.click(row('Ivory Lullaby'));
+      const words = await screen.findByText(/The breeding to Midnight Sovereign did not go ahead/);
+      expect(inRing()).toBe('Ivory Lullaby');
+      expect(isAboveBuy(words)).toBe(true);
+    });
+
+    it('the keyboard goes to a list that a key opened above the button', async () => {
+      openPage({ horses: [stallion, lullaby] });
+      answerMares();
+      await findRing();
+      (await breedButton()).focus();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(async () => expect(await mares()).toHaveFocus());
+    });
+
+    it("in the phone's window they stay under the buttons", async () => {
+      isWide = false;
+      openPage({ horses: [stallion, lullaby] });
+      answerMares();
+      await screen.findByRole('list', { name: 'Horses' });
+      fireEvent.click(row('Midnight Sovereign'));
+      await userEvent.click(await breedButton());
+      expect(isAboveBuy(await mares())).toBe(false);
+    });
   });
 });

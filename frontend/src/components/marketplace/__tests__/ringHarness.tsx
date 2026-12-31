@@ -53,7 +53,7 @@ function Page(start: RingAtStart) {
         >
           <div />
           <aside>
-            <RingPanel {...ring} />
+            <RingPanel {...ring} isBesideBook />
           </aside>
         </div>
       ) : (

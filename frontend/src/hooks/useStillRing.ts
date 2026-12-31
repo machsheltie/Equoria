@@ -7,10 +7,12 @@
  * - With very large text the picture has little to give. What stands above then gets taller,
  *   and the window scrolls by as much, so the buttons stay where they are on the glass.
  * - The panel never gets shorter, or a window scrolled to its end would slide down.
+ * - Words and lists that come and go above the buttons have a place of their own there, `notes`.
+ *   The height is measured without them, so the buttons stand where they do when it is empty.
  *
  * Another width or text size starts afresh.
  */
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 /** What scrolls the panel: the phone's window, or the page. */
 function scrollerOf(panel: HTMLElement): Element {
@@ -24,6 +26,7 @@ export function useStillRing() {
   const panel = useRef<HTMLElement>(null);
   const about = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLDivElement>(null);
+  const [notes, setNotes] = useState<HTMLElement | null>(null);
 
   useLayoutEffect(() => {
     const [whole, above, below] = [panel.current, about.current, words.current];
@@ -37,7 +40,11 @@ export function useStillRing() {
         size = now;
         above.style.height = '';
         whole.style.minHeight = '';
-        above.style.height = `${above.offsetHeight}px`;
+        above.style.height = `${above.offsetHeight - (notes?.offsetHeight ?? 0)}px`;
+        // Nothing stands here yet that could move.
+        if (above.scrollHeight > above.clientHeight) {
+          above.style.height = `${above.scrollHeight}px`;
+        }
         tallest = whole.offsetHeight;
       } else if (above.scrollHeight > above.clientHeight) {
         // The picture has no more room to give; nothing may be cut off.
@@ -61,7 +68,7 @@ export function useStillRing() {
     watch.observe(whole);
     watch.observe(below);
     return () => watch.disconnect();
-  }, []);
+  }, [notes]);
 
-  return { panel, about, words };
+  return { panel, about, words, notes, setNotes };
 }

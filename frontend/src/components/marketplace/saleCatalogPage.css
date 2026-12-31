@@ -90,3 +90,31 @@ html:has(.sale-page) {
     justify-content: center;
   }
 }
+
+/* A phone: the four choices and Shortlist on one line, as in the approved picture; a choice of
+   two words may take two lines in its button. In rem, so very large text keeps its two rows. */
+.sale-page__top {
+  container: sale-page-top / inline-size;
+}
+
+@container sale-page-top (min-width: 20.5rem) and (max-width: 34rem) {
+  .sale-page__choices {
+    flex-wrap: nowrap;
+    gap: 0.375rem;
+    width: 100%;
+  }
+
+  .sale-page__choices .catalog-modes {
+    flex-wrap: nowrap;
+  }
+
+  .sale-page__choices .catalog-modes:first-child {
+    flex: 1 1 0;
+  }
+
+  .sale-page__choices .catalog-modes__mode {
+    padding: 0.25rem 0.3125rem;
+    font-size: 0.8125rem;
+    line-height: 1.15;
+  }
+}
