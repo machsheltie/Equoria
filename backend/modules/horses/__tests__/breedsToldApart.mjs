@@ -4,6 +4,9 @@
  * Two breeds can carry the same genes with other chances, so many draws give both the same horse. A test that asks for such
  * a horse can not see that a request used another breed's profile. Here the draws are worked out that no other breed of the
  * list answers with the same genes.
+ *
+ * A gene is picked in the order in which the profile holds its pairs, so give the very profiles the horses are made from. For
+ * horses made from the database those are the database rows: a seed file holds the same pairs in another order.
  */
 import { coreLoci, generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { allelePairKey } from '../services/allelePairRules.mjs';

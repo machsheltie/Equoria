@@ -10,7 +10,9 @@
  * the breed's own profile, so one breed for each gene is enough there.
  *
  * Two breeds can give the same horse for every color asked here (the Hungarian Warmblood and the Kisber Felver do). So each
- * breed is also asked for a horse whose genes no other breed of the list gives (breedsToldApart.mjs).
+ * breed is also asked for a horse whose genes no other breed of the list gives (breedsToldApart.mjs). The draws for it come from
+ * the database rows, never from the seed files: the database keeps the keys of a profile in an order of its own, a gene is
+ * picked in that order, and so the same draw can pick another gene from a row than from its seed file.
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach, jest } from '@jest/globals';
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -73,17 +75,18 @@ const doubleCreams = colorsByBreeds.flatMap(([names, breeds]) =>
 // A coat with two splash genes has the name of its color.
 const twoSplashGenes = ['Standard Bay', { SW_SplashWhite: 'SW1/SW1' }];
 
-// From the seed files, which the first test compares with the database rows.
-const profiles = Object.fromEntries(doubleCreams.map(([breed]) => [breed, readBreed(breed).profile]));
-const tellingDraws = drawsThatTellApart(profiles);
-
 const { ways, setUp, cleanUp } = waysIn('foal');
 const breeds = new Map();
+// The profiles as the database gives them, which is what every way in reads, and the draws worked out from them.
+let profiles;
+let tellingDraws;
 
 beforeAll(async () => {
   const names = doubleCreams.map(([breed]) => breed);
   const rows = await prisma.breed.findMany({ where: { name: { in: names } } });
   rows.forEach(row => breeds.set(row.name, row));
+  profiles = Object.fromEntries(rows.map(row => [row.name, row.breedGeneticProfile]));
+  tellingDraws = drawsThatTellApart(profiles);
   await setUp(breeds.get('Banker horse'));
 }, 60000);
 

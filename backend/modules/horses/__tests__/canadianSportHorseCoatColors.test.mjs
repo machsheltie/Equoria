@@ -9,7 +9,8 @@
  *   Palomino 2%    Classic 0.7, Golden 0.5, Light 0.3, Dark 0.24, Chocolate 0.16, Isabella 0.1
  *   Dun 1%         every coat named for dun (Bay Dun, Grulla, Red Dun and the cream and seal brown duns; a seal
  *                  brown dun with two Creams is named Seal Perlino: about 6 in 10 million, so 1% stays)
- *   Roan 2%        every roan coat (a roan with dun, cream or seal brown is counted as roan)
+ *   Roan 2%        every coat named for roan (a roan with dun, cream or seal brown is counted as roan; a roan with two
+ *                  Creams that is not bay, or has dun, has a name without Roan: 0.000992, so 1.999008 are named for it)
  * Categories are classified in the order gray, roan, dun, then the base coat; the seed file solves
  * its loci in the same order (gray 0.12, roan 0.0227 of the non-gray, dun 0.0116 of the rest).
  * No pinto, leopard, silver, champagne, splash or white among starting horses.
@@ -126,6 +127,12 @@ const plainBlackFit = 0.9882;
 const plainBuckskinTotal = 0.8161;
 // Fitted family shares of the whole breed (percent), the numbers the cost check below compares with the bead.
 const fitted = { bay: 47.14, chestnut: 24.3, black: 12.09, palomino: 0.4713, buckskin: 0.9139 };
+
+// Roan by name: the bead's 2 less the roans with two Creams that have a name without Roan. Roans with two Creams are 100 x 0.88
+// (no gray) x 0.0227 (roan) x 0.001 (two Creams) = 0.0019976. Without Roan are the chestnuts (0.2918), blacks (0.7082 x 0.201)
+// and seal browns (0.7082 x 0.0799), 0.49073338 together, and of the bays (the other 0.50926662) the 0.0116 with dun:
+// 0.0019976 x (0.49073338 + 0.50926662 x 0.0116) = 0.000992.
+const namedRoan = 1.999008;
 
 // Each shade check: the names counted, the percent of the whole breed (the bead's share, scaled by
 // the documented fit), the tolerance, the forced stream, and the family and key that carry its
@@ -351,7 +358,7 @@ describe('Canadian Sport Horse coat colors (Equoria-zg36a)', () => {
   it('rolls gray, roan and dun at their bead targets', () => {
     // 200,000 seeded rolls: one standard deviation of a 12% share is about 0.07 points.
     near(grayCount / familyRolls, 12, 0.2);
-    near(roanShare(), 2, 0.15);
+    near(roanShare(), namedRoan, 0.15);
     near(dunShare(), 1, 0.15);
   });
 
