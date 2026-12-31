@@ -82,6 +82,8 @@ const coats = {
   },
   bodyWhite: { genes: { W_DominantWhite: 'W20/W20' }, flags: [] },
   dominantWhite: { genes: { W_DominantWhite: 'W5/w' }, flags: ['isWhite'] },
+  // The mild white genes (Equoria-lvdh1): two copies, whose white always shows.
+  mildWhite: { genes: { W_DominantWhite: 'W34/W35' }, flags: [] },
 };
 
 /** Genotype and the phenotype the live engine stores for it. */
@@ -107,7 +109,7 @@ function allKeys(value, found = new Set()) {
 
 const sentHiddenKeys = body => {
   const keys = allKeys(body);
-  return hiddenKeys.filter(key => keys.has(key));
+  return [...hiddenKeys, 'mildWhiteShows'].filter(key => keys.has(key));
 };
 
 const visiblePartOf = phenotype => Object.fromEntries(visibleKeys.map(key => [key, phenotype[key]]));
@@ -193,6 +195,7 @@ function expectSeenOnly(row, label, body) {
   expect(row.phenotype).toEqual(visiblePartOf(storedBefore[label].phenotype));
   expect(sentHiddenKeys(body)).toEqual([]);
   expect(row).not.toHaveProperty('colorGenotype');
+  expect(JSON.stringify(body)).not.toMatch(/\bW3[45]\b/);
 }
 
 describe('fixtures', () => {
@@ -200,6 +203,7 @@ describe('fixtures', () => {
     const { phenotype } = storedBefore[label];
     expect(hiddenKeys.filter(key => phenotype[key] === true).sort()).toEqual([...flags].sort());
     expect(hiddenKeys.filter(key => !Object.hasOwn(phenotype, key))).toEqual([]);
+    expect(phenotype.mildWhiteShows).toBe(label === 'mildWhite' ? true : undefined);
   });
 });
 
@@ -395,6 +399,7 @@ describe('whitePattern names only what shows', () => {
   const frameGenes = { O_FrameOvero: 'O/n' };
   const splashGenes = { SW_SplashWhite: 'SW1/n' };
   const tobianoGenes = { TO_Tobiano: 'TO/to' };
+  const mildGenes = allele => ({ W_DominantWhite: `${allele}/w` });
   /** Two horses alike in everything but one gene that cannot be seen. */
   const twins = [
     { silent: 'frame', face: 'star', base: {}, extra: frameGenes, words: null },
@@ -402,6 +407,8 @@ describe('whitePattern names only what shows', () => {
     { silent: 'one splash gene', face: 'blaze', base: {}, extra: splashGenes, words: null },
     { silent: 'frame', face: 'blaze', base: tobianoGenes, extra: frameGenes, words: 'Tobiano' },
     { silent: 'one splash gene', face: 'blaze', base: tobianoGenes, extra: splashGenes, words: 'Tobiano' },
+    { silent: 'W34', face: 'strip', base: {}, extra: mildGenes('W34'), words: null },
+    { silent: 'W35', face: 'strip', base: {}, extra: mildGenes('W35'), words: null },
   ];
   const made = {};
   let search;
@@ -414,7 +421,9 @@ describe('whitePattern names only what shows', () => {
     const seen = liveColor(base).phenotype;
     const { colorGenotype, phenotype } = liveColor({ ...base, ...genes });
     const flags = Object.fromEntries(hiddenKeys.map(key => [key, phenotype[key]]));
-    return { colorGenotype, phenotype: { ...seen, ...flags, faceMarking } };
+    // A mild white gene that does not show is saved as that answer.
+    const quiet = Object.hasOwn(phenotype, 'mildWhiteShows') ? { mildWhiteShows: false } : {};
+    return { colorGenotype, phenotype: { ...seen, ...flags, ...quiet, faceMarking } };
   };
 
   beforeAll(async () => {
@@ -458,6 +467,13 @@ describe('whitePattern names only what shows', () => {
     expect(body.data.whitePattern).toBe('Sabino');
     expect(sentHiddenKeys(body)).toEqual([]);
     expect([...allKeys(body)]).not.toContain('colorGenotype');
+  });
+
+  it.each(views)('%s reads "Sabino" of a mild white gene that shows, and nothing of the gene', async (_label, read) => {
+    const body = await read(untested.mildWhite);
+    expect(body.data.whitePattern).toBe('Sabino');
+    expect(sentHiddenKeys(body)).toEqual([]);
+    expect(JSON.stringify(body)).not.toMatch(/colorGenotype|\bW3[45]\b/);
   });
 
   it('the game admin reads the same word as a player', async () => {
