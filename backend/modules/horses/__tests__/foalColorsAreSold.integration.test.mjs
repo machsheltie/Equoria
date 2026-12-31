@@ -4,7 +4,8 @@
  * Owner ruling 2026-12-30 (chat-1230-no-foal-only-colors): "There should be zero breeds where the horses only come in those
  * colors as born foals", because all foundation stock comes from the store. By her answers: the Henson horse, the Marwari horse
  * and the Waler (Q-DESK-1307), the North Swedish Horse (Q-DESK-1308), the Ardennais, the New Forest pony, the Nooitgedachter and
- * the Pónei da Terceira (Q-DESK-1311). Each landing adds its breeds. everyFoalColorIsSold.test.mjs proves the same for every breed
+ * the Pónei da Terceira (Q-DESK-1311), chestnut and black in four breeds (Q-DESK-1309), the colored Camarillo White Horse
+ * (Q-DESK-1310), and two splash genes in four breeds that had one (Q-DESK-1286). Each landing adds its breeds. everyFoalColorIsSold.test.mjs proves the same for every breed
  * from the breed files; here the horses are really made. soldColorsSuite.mjs says how.
  *
  * The creation service makes every color of every breed. The Horse Trader and the starter step use the same generator with
@@ -21,13 +22,25 @@ import { drawsThatTellApart, genesFrom } from './breedsToldApart.mjs';
 import { loadBreedSourceRows } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { breedRosterCount } from '../../../__tests__/helpers/breedRosterCount.mjs';
 import { readBreed } from './coatStreamSuite.mjs';
-import { colorsNotSold, doubleCreamGenes, drawsBeforeGenes, genesNotOfThisBreed, waysIn } from './soldColorsSuite.mjs';
+import { isInBreedRegistry } from '../services/breedRegistryService.mjs';
+import {
+  colorsNotSold,
+  doubleCreamGenes,
+  drawsBeforeGenes,
+  genesNotOfThisBreed,
+  plainColorGenes,
+  waysIn,
+} from './soldColorsSuite.mjs';
 
 const always = ['Cremello', 'Perlino', 'Seal Perlino', 'Wild Perlino'];
 const five = [...always, 'Smoky Cream'];
 const duns = ['Cremello Dun', 'Perlino Dun', 'Smoky Cream Dun'];
 const silvers = ['Silver Perlino', 'Silver Smoky Cream'];
-/** For each landing the double cream colors, and the breeds that sell exactly those. */
+const blacks = ['Nonfading Black', 'Fading Black'];
+const chestnuts = ['Standard', 'Red', 'Light', 'Golden', 'Dark', 'Liver'].map(shade => `${shade} Chestnut`);
+// A coat with two splash genes has the name of its color.
+const twoSplashGenes = ['Standard Bay', { SW_SplashWhite: 'SW1/SW1' }];
+/** For each landing the new colors (a name, or a name with its genes), and the breeds that sell them. */
 const colorsByLanding = {
   'part one': [
     [
@@ -116,14 +129,31 @@ const colorsByLanding = {
     [[...five, ...silvers], ['Swedish Warmblood']],
     [[...five, ...duns, 'Perlino Roan', ...silvers], ['Waler']],
   ],
+  'rare base colors': [
+    [blacks, ['Angevin horse']],
+    [chestnuts, ['Nonius']],
+    [[...chestnuts, 'Red Dun', 'Red Roan', 'Red Dun Roan'], ['Orlov-Rostopchin']],
+    [[...blacks, 'Grulla'], ['Skyros Pony']],
+    [Object.keys(plainColorGenes).filter(name => !/Grulla|Red Dun|Red Roan/.test(name)), ['Camarillo White Horse']],
+    [[twoSplashGenes], ['Aegidienberger', 'Falabella', 'Icelandic horse', 'Trakehner']],
+  ],
 };
-const creamsOf = landing =>
-  colorsByLanding[landing].flatMap(([names, breeds]) =>
-    breeds.map(breed => [breed, names.map(name => [name, doubleCreamGenes[name]])]),
+const colorGenes = { ...doubleCreamGenes, ...plainColorGenes };
+const withGenes = color => (Array.isArray(color) ? color : [color, colorGenes[color]]);
+const colorsOf = landing =>
+  colorsByLanding[landing].flatMap(([colors, breeds]) => breeds.map(breed => [breed, colors.map(withGenes)]));
+const soldColors = Object.keys(colorsByLanding).flatMap(colorsOf);
+
+/** Makes every color, says what did not come, and checks who is in the breed's registry: every horse but a colored Camarillo. */
+async function notSoldOrRegistered(way, breed, before, colors) {
+  const registered = [];
+  const missing = await colorsNotSold(way, breed, before, colors, (name, horse) =>
+    registered.push([name, isInBreedRegistry(horse)]),
   );
-const doubleCreams = Object.keys(colorsByLanding).flatMap(creamsOf);
-// A coat with two splash genes has the name of its color.
-const twoSplashGenes = ['Standard Bay', { SW_SplashWhite: 'SW1/SW1' }];
+  const isRegistered = name => breed.name !== 'Camarillo White Horse' || name === 'Dominant White';
+  expect([breed.name, registered]).toEqual([breed.name, colors.map(([name]) => [name, isRegistered(name)])]);
+  return missing;
+}
 
 const { ways, setUp, cleanUp } = waysIn('foal');
 const breeds = new Map();
@@ -133,7 +163,7 @@ let profiles;
 let tellingDraws;
 
 beforeAll(async () => {
-  const names = doubleCreams.map(([breed]) => breed);
+  const names = soldColors.map(([breed]) => breed);
   const roster = [...(await loadBreedSourceRows()).keys()];
   const rows = await prisma.breed.findMany({ where: { name: { in: roster } } });
   rows.forEach(row => breeds.set(row.name, row));
@@ -149,12 +179,24 @@ afterEach(() => {
 afterAll(cleanUp, 60000);
 
 describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
-  it('has 28 breeds in each landing, and the database row of each is its seed file', () => {
-    expect(Object.keys(colorsByLanding).map(landing => creamsOf(landing).length)).toEqual([28, 28]);
-    expect(new Set(doubleCreams.map(([breed]) => breed)).size).toBe(56);
-    for (const [breed] of doubleCreams) {
+  it('has 28, 28 and 9 breeds in its landings, and the database row of each is its seed file', () => {
+    expect(Object.keys(colorsByLanding).map(landing => colorsOf(landing).length)).toEqual([28, 28, 9]);
+    expect(new Set(soldColors.map(([breed]) => breed)).size).toBe(65);
+    // Every color has its genes: a name without them would ask for a plain bay.
+    expect(soldColors.flatMap(([, colors]) => colors).filter(([, genes]) => !genes)).toEqual([]);
+    for (const [breed] of soldColors) {
       expect([breed, breeds.get(breed)?.breedGeneticProfile]).toEqual([breed, readBreed(breed).profile]);
     }
+  });
+
+  // The other two breeds with two splash genes have a coat test of their own.
+  it.each([
+    ['Aegidienberger', { 'n/n': 0.97, 'SW1/n': 0.029, 'SW1/SW1': 0.001 }],
+    ['Falabella', { 'n/n': 0.98, 'SW1/n': 0.019, 'SW1/SW1': 0.001 }],
+  ])('sells the %s with two splash genes at its share', (breed, weights) => {
+    const { allowedAlleles, alleleWeights } = breeds.get(breed).breedGeneticProfile;
+    expect(allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n', 'SW1/SW1']);
+    expect(alleleWeights.SW_SplashWhite).toEqual(weights);
   });
 
   it('has draws for each breed that no other breed of the game answers with the same genes', () => {
@@ -164,19 +206,19 @@ describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
     const pairs = Object.keys(tellingDraws).flatMap(asked =>
       roster.filter(other => other !== asked).map(other => [asked, other]),
     );
-    expect(pairs).toHaveLength(56 * (breedRosterCount - 1));
+    expect(pairs).toHaveLength(65 * (breedRosterCount - 1));
     expect(pairs.filter(([asked, other]) => `${answers(asked, asked)}` === `${answers(other, asked)}`)).toEqual([]);
   });
 
   it.each(Object.keys(colorsByLanding))(
-    'the creation service sells every double cream color of every breed of %s, with the genes of that breed',
+    'the creation service sells every new color of every breed of %s, with the genes of that breed',
     async landing => {
       const way = ways['the creation service'];
       const missing = [];
-      for (const [breed, colors] of creamsOf(landing)) {
+      for (const [breed, colors] of colorsOf(landing)) {
         // Found for each breed: every special gait of a gaited breed takes two more draws before the genes.
         const before = await drawsBeforeGenes(way, breeds.get(breed));
-        const notSold = await colorsNotSold(way, breeds.get(breed), before, colors);
+        const notSold = await notSoldOrRegistered(way, breeds.get(breed), before, colors);
         const wrongGenes = await genesNotOfThisBreed(way, breeds.get(breed), before, tellingDraws[breed]);
         missing.push(...[...notSold, ...wrongGenes].map(row => [breed, ...row]));
       }
@@ -188,14 +230,18 @@ describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
   const waysAndBreeds = Object.keys(ways).flatMap(wayName => [
     [wayName, 'Banker horse', 'every double cream color, and one with two splash genes', [twoSplashGenes]],
     [wayName, 'Waler', 'every double cream color', []],
+    [wayName, 'Camarillo White Horse', 'white, and in every plain color', []],
+    [wayName, 'Skyros Pony', 'black and Grulla', []],
+    [wayName, 'Orlov-Rostopchin', 'every chestnut, and with Dun and Roan', []],
+    [wayName, 'Trakehner', 'bay with two splash genes', []],
   ]);
   it.each(waysAndBreeds)(
     '%s sells a %s in %s',
     async (wayName, breedName, _colors, others) => {
       const breed = breeds.get(breedName);
       const before = await drawsBeforeGenes(ways[wayName], breed);
-      const [, creams] = doubleCreams.find(([name]) => name === breedName);
-      expect(await colorsNotSold(ways[wayName], breed, before, [...creams, ...others])).toEqual([]);
+      const [, colors] = soldColors.find(([name]) => name === breedName);
+      expect(await notSoldOrRegistered(ways[wayName], breed, before, [...colors, ...others])).toEqual([]);
       expect(await genesNotOfThisBreed(ways[wayName], breed, before, tellingDraws[breedName])).toEqual([]);
     },
     240000,
