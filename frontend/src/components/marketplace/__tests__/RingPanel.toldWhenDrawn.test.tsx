@@ -6,7 +6,7 @@
  * The real ring, horse page and useLeftPurchase, with the server's answers at the HTTP
  * boundary. Tellings are counted over the whole page.
  */
-import { useState } from 'react';
+import { Activity, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
@@ -51,6 +51,8 @@ const leaveCatalog = 'Leave the catalog';
 const hisPage = 'His own page';
 const comeBack = 'Come back';
 const openAgain = 'Open the catalog again';
+const hideRing = 'Hide the ring';
+const showRing = 'Show the ring';
 
 /** The way between the pages, which stands outside them. */
 function Ways() {
@@ -71,6 +73,7 @@ function Catalog({ rings }: { rings: number }) {
   const { data } = useSaleCatalog({ forSale: true, atStud: true });
   const [chosenId, setChosenId] = useState<number | undefined>(sovereign.id);
   const [open, setOpen] = useState(() => Array.from({ length: rings }, (_, at) => at));
+  const [isHidden, setHidden] = useState(false);
   const [bought, setBought] = useState<string[]>([]);
   const onPurchased = (name: string) => setBought((before) => [...before, name]);
   const trouble = useLeftPurchase(chosenId, onPurchased);
@@ -88,18 +91,23 @@ function Catalog({ rings }: { rings: number }) {
       <button type="button" onClick={() => setChosenId(undefined)}>
         Shut
       </button>
+      <button type="button" onClick={() => setHidden(!isHidden)}>
+        {isHidden ? showRing : hideRing}
+      </button>
       {shown &&
         open.map((at) => (
           <div key={at} data-testid={`ring ${at}`}>
             <button type="button" onClick={() => setOpen(open.filter((each) => each !== at))}>
               Close ring {at}
             </button>
-            <RingPanel
-              horse={shown}
-              isStarred={false}
-              onStar={() => {}}
-              onPurchased={onPurchased}
-            />
+            <Activity mode={isHidden ? 'hidden' : 'visible'}>
+              <RingPanel
+                horse={shown}
+                isStarred={false}
+                onStar={() => {}}
+                onPurchased={onPurchased}
+              />
+            </Activity>
           </div>
         ))}
       {trouble && <p data-testid="told">{trouble}</p>}
@@ -364,6 +372,31 @@ describe('a purchase answered while the player is on his own page', () => {
     expect(told()).toEqual([]);
     await press(comeBack);
     expect(told()).toEqual([expect.stringMatching(/^No answer came about Midnight Sovereign\./)]);
+  });
+
+  it('is not told in the catalog any more once Buy was pressed again on his page', async () => {
+    const { state, buy } = await openCatalog();
+    const { answer } = await buy(lost);
+    await press(hisPage);
+    await answer();
+    state.says = { ...sovereign, ...own };
+    server.use(http.post('*/api/v1/marketplace/buy/:horseId', bought));
+    fireEvent.click(screen.getByRole('button', { name: /^Buy for/ }));
+    await settle();
+    await press(comeBack);
+    expect(told()).toEqual([]);
+  });
+});
+
+describe('a purchase whose ring was hidden and shown again', () => {
+  it('is told by that ring alone', async () => {
+    const { buy } = await openCatalog();
+    const { answer } = await buy(refuse(400, 'notForSale'), offSale);
+    await press(hideRing);
+    await press(showRing);
+    await answer();
+    expect(told()).toEqual([expect.stringMatching(/no longer for sale/)]);
+    expect(ring(0).getByRole('alert')).toBeInTheDocument();
   });
 });
 

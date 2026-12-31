@@ -7,7 +7,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
-import { MemoryRouter, useLocation } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   answerSearch,
@@ -44,6 +44,21 @@ const [beauty, lullaby] = three;
 
 const Address = () => <span data-testid="address">{useLocation().search}</span>;
 
+/** The way to another page and back, which stands outside them. */
+function Ways() {
+  const navigate = useNavigate();
+  return (
+    <>
+      <button type="button" onClick={() => navigate('/elsewhere')}>
+        Leave
+      </button>
+      <button type="button" onClick={() => navigate(-1)}>
+        Go back
+      </button>
+    </>
+  );
+}
+
 function openPage(answer: Parameters<typeof answerSearch>[0]) {
   answerSearch(answer);
   const shortlist = { horses: [], pagination: { page: 1, limit: 30, total: 0, totalPages: 0 } };
@@ -65,7 +80,11 @@ function openPage(answer: Parameters<typeof answerSearch>[0]) {
       <MockAuthProvider userOverrides={{ money: 10_000 }}>
         <MemoryRouter initialEntries={['/marketplace/horses']}>
           <Address />
-          <HorseMarketplacePage />
+          <Ways />
+          <Routes>
+            <Route path="/marketplace/horses" element={<HorseMarketplacePage />} />
+            <Route path="/elsewhere" element={<p>Elsewhere</p>} />
+          </Routes>
         </MemoryRouter>
       </MockAuthProvider>
     </QueryClientProvider>
@@ -203,6 +222,25 @@ describe('which horse Buy is for', () => {
     expect(inRing()).toBe('Elegant Beauty');
     expect(within(ring()).getByText(words)).toBeInTheDocument();
     expect(buyButton()).toBeNull();
+  });
+
+  it.each([
+    ['still in the book', three],
+    ['sold meanwhile', [beauty]],
+    ['sold with every other horse of his search', []],
+  ])('is the same after another page and Back: %s', async (_, later) => {
+    const client = openPage(() => now);
+    await findRing();
+    fireEvent.click(row('Ivory Lullaby'));
+    fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
+    expect(screen.queryByRole('region', { name: 'In the ring' })).toBeNull();
+    now = { horses: later };
+    fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+    await readAgain(client);
+    const count = later.length === 0 ? /^No horses match\./ : /^\d horses?$/;
+    expect(await screen.findByText(count)).toBeInTheDocument();
+    await settle();
+    expect(inRing()).toBe('Ivory Lullaby');
   });
 
   it('buys once when Buy is pressed again before the sale is drawn', async () => {

@@ -3,7 +3,7 @@
  * Q-DESK-1251 A): one box for a name or a number, breed, sex, the most the player
  * will pay, and More filters. Every change goes back to page 1.
  */
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useBreeds } from '@/hooks/api/useBreeds';
 import type { CatalogBoxes } from '@/hooks/useCatalogSearch';
 import { catalogModeOf, textOf, wholeOf, type CatalogMode } from '@/lib/utils/saleCatalogFilters';
@@ -41,7 +41,6 @@ export function CatalogSearch({ filters, onChange, boxes }: CatalogSearchProps) 
   const [closedNotice, setClosedNotice] = useState<number>();
   /** While the player's own "Read the breeds again" runs, the notice and its button stay. */
   const [isReadingAgain, setReadingAgain] = useState(false);
-  const notice = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const moreFilters = useRef<HTMLButtonElement>(null);
   const breeds = useBreeds();
@@ -52,7 +51,7 @@ export function CatalogSearch({ filters, onChange, boxes }: CatalogSearchProps) 
   ];
 
   const capWord = capWords[catalogModeOf(filters)];
-  const focusBreed = () => strip.current?.querySelector('select')?.focus();
+  const focusBreed = useCallback(() => strip.current?.querySelector('select')?.focus(), []);
   const readBreedsAgain = async () => {
     setReadingAgain(true);
     await breeds.refetch();
@@ -60,13 +59,14 @@ export function CatalogSearch({ filters, onChange, boxes }: CatalogSearchProps) 
   };
   const hasNotice = isReadingAgain || (breeds.isError && closedNotice !== breeds.errorUpdatedAt);
   // The breeds can also be read by themselves, when the player comes back to the window. The
-  // notice goes with the keyboard in it then. A player who has moved on is left where they are.
-  useLayoutEffect(() => {
-    const shown = notice.current;
-    return () => {
-      if (shown?.contains(document.activeElement)) focusBreed();
-    };
-  }, [hasNotice]);
+  // notice goes with the keyboard in it then: this runs just before it leaves the page, as an
+  // effect would not. A player who has moved on is left where they are.
+  const notice = useCallback(
+    (shown: HTMLDivElement) => () => {
+      if (shown.contains(document.activeElement)) focusBreed();
+    },
+    [focusBreed]
+  );
 
   return (
     <div className="catalog-search">
