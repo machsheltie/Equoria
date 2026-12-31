@@ -19,6 +19,7 @@ import {
   type ListingOutcome,
   type ListingTerms,
 } from '@/hooks/api/useSaleListings';
+import { useIsMutatingNow } from '@/hooks/api/useMutatingNow';
 import { useFreshPress } from '@/hooks/useFreshPress';
 import type { ApiError, SaleListing } from '@/lib/api-client';
 import type { StudMode } from '@/lib/api/studs';
@@ -181,7 +182,8 @@ export function EditListing({ listing, onClose, onLeftRefusal }: EditListingProp
   // Over 20 he can only be taken off stud.
   const canStand =
     isMaleHorseSex(sex) && age !== null && age >= minBreedingAge && age <= maxBreedingAge;
-  const isBusy = save.isPending || undefined;
+  // Asked of the cache: the window may have been opened again while a change still runs.
+  const isBusy = useIsMutatingNow(saleListingKeys.change(id)) || undefined;
   const isGone = outcomes.some(isNoLongerTheirs);
   const isOpen = outcomes.some(isNotKnown);
   const mainButton = useRef<HTMLButtonElement>(null);
