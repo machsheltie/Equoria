@@ -20,6 +20,7 @@
  * still being read at that moment is not kept (Equoria-4f8ul).
  * The same two calls close the live-updates connections of what they forget
  * (watchSession, Equoria-hbgar), so they are for sessions that really ended.
+ * A server that is stopping closes them all, ending no session (endAllWatched).
  *
  * Lock order (Equoria-5mp0l): the player's User row first, then token rows.
  * A sign-in, a renewal and every change that ends sessions (password reset or
@@ -65,6 +66,8 @@ const sessionOpenCache = new Map();
 let endings = 0;
 /** One { userId, familyId, onEnd } per open live-updates connection. */
 const watchedSessions = new Set();
+/** Set for good once the server is stopping (endAllWatched). */
+let isClosing = false;
 
 /** A refresh-token row that can still be renewed. */
 const liveTokenWhere = () => ({
@@ -129,6 +132,18 @@ function endWatched(matches) {
     }
   }
 }
+
+/**
+ * Close every watched live connection, whoever's it is, because the server is
+ * stopping (Equoria-71iqo). No session ends by this.
+ */
+export function endAllWatched() {
+  isClosing = true;
+  endWatched(() => true);
+}
+
+/** Is the server stopping? No live connection may open from then on. */
+export const areConnectionsClosing = () => isClosing;
 
 /**
  * Forget cached answers for families that were just ended, and close their live

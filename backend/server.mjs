@@ -15,7 +15,7 @@
  * 3. Initialize Express app
  * 4. Start HTTP server
  * 5. Initialize cron jobs
- * 6. Handle graceful shutdown
+ * 6. Handle graceful shutdown: exit 0 after a stop signal, 1 after a crash
  */
 
 import dotenv from 'dotenv';
@@ -32,6 +32,7 @@ import { shutdownMemoryManagement } from './services/memoryResourceManagementSer
 import { checkAndAlertMultiInstance } from './utils/sseMultiInstanceGuard.mjs';
 import { preloadBreedProfiles, assertBreedProfilesLoaded } from './modules/horses/index.mjs';
 import { fillRiderPool } from './modules/riders/index.mjs';
+import { endAllWatched } from './utils/sessionFamilies.mjs';
 
 // Load environment variables FIRST
 dotenv.config();
@@ -101,20 +102,30 @@ const server = app.listen(PORT, () => {
   checkAndAlertMultiInstance();
 });
 
-// Graceful shutdown handler
-const shutdown = async signal => {
+// Graceful shutdown handler. It runs once; a crash at any point of it makes the exit an
+// error, because the host restarts a server only after one (Equoria-71iqo).
+let isStopping = false;
+let exitCode = 0;
+const shutdown = async (signal, { isCrash = false } = {}) => {
+  if (isCrash) {
+    exitCode = 1;
+  }
+  if (isStopping) {
+    return;
+  }
+  isStopping = true;
   logger.info(`\n${signal} received. Starting graceful shutdown...`);
+
+  // Stop cron jobs (production only) first, so none starts while open requests finish.
+  if (nodeEnv === 'production') {
+    logger.info('Stopping cron jobs...');
+    stopCronJobs();
+  }
 
   server.close(async () => {
     logger.info('HTTP server closed');
 
     try {
-      // Stop cron jobs (production only)
-      if (nodeEnv === 'production') {
-        logger.info('Stopping cron jobs...');
-        stopCronJobs();
-      }
-
       // Shutdown memory management
       logger.info('Shutting down memory management...');
       shutdownMemoryManagement();
@@ -124,12 +135,16 @@ const shutdown = async signal => {
       await prisma.$disconnect();
 
       logger.info('✅ Graceful shutdown complete');
-      process.exit(0);
+      process.exit(exitCode);
     } catch (error) {
       logger.error('Error during shutdown:', error);
       process.exit(1);
     }
   });
+
+  // Live-updates connections never finish by themselves, so server.close would wait for
+  // them until the forced exit. Their browsers reconnect.
+  endAllWatched();
 
   // Force shutdown after 10 seconds
   setTimeout(() => {
@@ -145,13 +160,13 @@ process.on('SIGINT', () => shutdown('SIGINT'));
 // Handle uncaught exceptions
 process.on('uncaughtException', error => {
   logger.error('Uncaught Exception:', error);
-  shutdown('uncaughtException');
+  shutdown('uncaughtException', { isCrash: true });
 });
 
 // Handle unhandled promise rejections
 process.on('unhandledRejection', (reason, promise) => {
   logger.error('Unhandled Rejection at:', promise, 'reason:', reason);
-  shutdown('unhandledRejection');
+  shutdown('unhandledRejection', { isCrash: true });
 });
 
 export default server;
