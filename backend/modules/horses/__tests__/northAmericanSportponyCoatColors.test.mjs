@@ -46,8 +46,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'North American Sportpony.txt');
@@ -190,7 +190,7 @@ describe('North American Sportpony coat colors (Equoria-c24zs)', () => {
     const shadeRng = seededRng(20261214411);
     for (let i = 0; i < rolls; i++) {
       const genotype = generateGenotype(profile, rng);
-      const phenotype = calculateBreedPhenotype(genotype, profile, shadeRng);
+      const phenotype = namedBreedPhenotype(genotype, profile, shadeRng);
       for (const flag of ['isAppaloosa', 'isWhite', 'hasSplash', 'isBrindle', 'hasFrameOvero']) {
         if (phenotype[flag]) {
           flags.add(flag);
@@ -221,7 +221,7 @@ describe('North American Sportpony coat colors (Equoria-c24zs)', () => {
       }
       for (const [family, belongs] of Object.entries(inFamily)) {
         if (belongs(genotype)) {
-          const name = calculateBreedPhenotype(genotype, profile, familyShadeRng[family]).colorName;
+          const name = namedBreedPhenotype(genotype, profile, familyShadeRng[family]).colorName;
           families[family].horses++;
           families[family].counts.set(name, (families[family].counts.get(name) ?? 0) + 1);
         }

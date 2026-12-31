@@ -61,10 +61,10 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
-import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
+import { getBaseColor } from '../services/coatColorNaming.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namedBreedPhenotype, namedDilutedColor } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Blazer horse.txt');
@@ -322,7 +322,7 @@ describe('Blazer horse coat colors (Equoria-3hsla, Q-DESK-687)', () => {
           genotypeCounts.hiddenSilver++;
         }
       }
-      const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+      const phenotype = namedBreedPhenotype(genotype, profile, rng);
       if (silverCarrier && genotype.E_Extension === 'e/e' && phenotype.colorName.includes('Silver')) {
         hiddenSilverNamedSilver++;
       }
@@ -479,7 +479,7 @@ describe('Blazer horse coat colors (Equoria-3hsla, Q-DESK-687)', () => {
                           MFSD12_Mushroom,
                         };
                         expect(getBaseColor(genotype)).toBe('sealBrown');
-                        named.add(dilutedColorName(genotype, roanShows));
+                        named.add(namedDilutedColor(genotype, roanShows));
                       }
                     }
                   }

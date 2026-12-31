@@ -5,6 +5,7 @@
  * Many of these colors are too rare to be met in a test's stream of new horses. A test lets them appear there without
  * asking for them, and proves here, from the genes themselves, that the breed sells exactly the ones it types.
  */
+import { dilutedColorName } from '../services/coatColorNaming.mjs';
 import { coreLoci } from '../services/genotypeGenerationService.mjs';
 import {
   calculateBreedPhenotype,
@@ -137,6 +138,15 @@ export function namedBreedPhenotype(genotype, profile, rng) {
   noteWrongCreamName(wrong, genotype, phenotype.colorName);
   refuseWrongCreamNames(wrong);
   return phenotype;
+}
+
+/** The real namer's name for this genotype with or without a roan that shows, refused when it does not fit its Creams. */
+export function namedDilutedColor(genotype, roanShows) {
+  const name = dilutedColorName(genotype, roanShows);
+  const wrong = new Set();
+  noteWrongCreamName(wrong, { ...genotype, Rn_Roan: roanShows ? 'Rn/rn' : 'rn/rn' }, name);
+  refuseWrongCreamNames(wrong);
+  return name;
 }
 
 /** How far a share in percent may be off in a stream of this many rolls: 4.2 sampling deviations. */

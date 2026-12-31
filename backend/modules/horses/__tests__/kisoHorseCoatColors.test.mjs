@@ -96,12 +96,11 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
-import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
+import { getBaseColor } from '../services/coatColorNaming.mjs';
 import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namedDilutedColor, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Kiso horse.txt');
@@ -414,7 +413,7 @@ describe('Kiso horse coat colors (Equoria-upc1k)', () => {
       if (genotype.D_Dun.includes('D/')) {
         bump('dun');
       }
-      const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+      const phenotype = namedBreedPhenotype(genotype, profile, rng);
       for (const flag of patternFlags) {
         if (phenotype[flag]) {
           flags.add(flag);
@@ -439,7 +438,7 @@ describe('Kiso horse coat colors (Equoria-upc1k)', () => {
       let mismatches = 0;
       for (let i = 0; i < lockstepRolls; i++) {
         const genotype = { ...generateGenotype(profile, genotypeRng), ...loci };
-        const phenotype = calculateBreedPhenotype(genotype, profile, namerRng);
+        const phenotype = namedBreedPhenotype(genotype, profile, namerRng);
         const shade = selectShade(family, profile.shadeBias, 0, twinRng);
         colorNames.add(phenotype.colorName);
         const expectedName = nameOfShade ? nameOfShade[shade] : family;
@@ -744,7 +743,7 @@ describe('Kiso horse coat colors (Equoria-upc1k)', () => {
                           MFSD12_Mushroom,
                         };
                         expect(getBaseColor(genotype)).toBe('sealBrown');
-                        named.add(dilutedColorName(genotype, roanShows));
+                        named.add(namedDilutedColor(genotype, roanShows));
                       }
                     }
                   }

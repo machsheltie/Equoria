@@ -43,9 +43,8 @@ import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const file = new URL('../../../data/breeds/Canadian horse.txt', import.meta.url);
@@ -187,7 +186,7 @@ function roll(profile, seed, rolls) {
   const counts = new Map();
   const flags = new Set();
   for (let i = 0; i < rolls; i++) {
-    const phenotype = calculateBreedPhenotype(generateGenotype(profile, rng), profile, rng);
+    const phenotype = namedBreedPhenotype(generateGenotype(profile, rng), profile, rng);
     counts.set(phenotype.colorName, (counts.get(phenotype.colorName) ?? 0) + 1);
     for (const flag of flagNames) {
       if (phenotype[flag]) {

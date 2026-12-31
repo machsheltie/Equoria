@@ -87,9 +87,9 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { selectShade } from '../services/coatShade.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
-import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
+import { getBaseColor } from '../services/coatColorNaming.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namedBreedPhenotype, namedDilutedColor } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Peruvian Paso.txt');
@@ -424,7 +424,7 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
     const rng = seededRng(seed);
     const names = new Map();
     for (let i = 0; i < count; i++) {
-      const phenotype = calculateBreedPhenotype(generateGenotype(forced, rng), forced, rng);
+      const phenotype = namedBreedPhenotype(generateGenotype(forced, rng), forced, rng);
       bump(names, phenotype.colorName);
       if (onRoll) {
         onRoll(phenotype);
@@ -502,7 +502,7 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
         counts[shade] = (counts[shade] ?? 0) + 1;
       }
       for (let i = 0; i < linkRolls; i++) {
-        const phenotype = calculateBreedPhenotype(genotype, profile, familyRng);
+        const phenotype = namedBreedPhenotype(genotype, profile, familyRng);
         bump(linkedNames, phenotype.colorName);
         bump(linkedShades, phenotype.shade);
       }
@@ -656,7 +656,7 @@ describe('Peruvian Paso stored shades and masked coats (Equoria-ybnd1)', () => {
                         if (getBaseColor(genotype) !== 'sealBrown') {
                           notSealBase++;
                         }
-                        named.add(dilutedColorName(genotype, roanShows));
+                        named.add(namedDilutedColor(genotype, roanShows));
                       }
                     }
                   }

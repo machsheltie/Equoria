@@ -48,8 +48,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Piquira.txt');
@@ -191,7 +191,7 @@ describe('Piquira coat colors (Equoria-40pc8)', () => {
     const rng = seededRng(20261214);
     const shadeRng = seededRng(20261215);
     for (let i = 0; i < rolls; i++) {
-      const phenotype = calculateBreedPhenotype(generateGenotype(profile, rng), profile, shadeRng);
+      const phenotype = namedBreedPhenotype(generateGenotype(profile, rng), profile, shadeRng);
       for (const flag of ['isAppaloosa', 'isWhite', 'hasFrameOvero', 'hasSabino', 'hasSplash', 'isBrindle']) {
         if (phenotype[flag]) {
           flags.add(flag);

@@ -78,10 +78,10 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { selectShade } from '../services/coatShade.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { allowedGenotypeSpace } from '../../../__tests__/helpers/allowedGenotypeSpace.mjs';
+import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Belgian Riding Pony.txt');
@@ -241,7 +241,7 @@ function tally(profile, seed, space) {
   for (let i = 0; i < wholeRolls; i++) {
     const genotype = generateGenotype(profile, rng);
     seen.add(space.signature(genotype));
-    const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+    const phenotype = namedBreedPhenotype(genotype, profile, rng);
     for (const [locus, pair] of Object.entries(genotype)) {
       if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
         offList++;
@@ -293,7 +293,7 @@ function nameAllowedSpace(profile, space) {
       }
     }
     for (let i = 0; i < spaceDraws; i++) {
-      const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+      const phenotype = namedBreedPhenotype(genotype, profile, rng);
       if (phenotype.isGrey) {
         continue;
       }
@@ -323,7 +323,7 @@ function rollForced(profile, stream) {
   let mismatches = 0;
   for (let i = 0; i < lockstepRolls; i++) {
     const genotype = { ...generateGenotype(profile, genotypeRng), ...stream.loci };
-    const phenotype = calculateBreedPhenotype(genotype, profile, namerRng);
+    const phenotype = namedBreedPhenotype(genotype, profile, namerRng);
     // The namer turns the rolled shade into the owner's name (the engine's shade field then reads standard), so the
     // twin's rolled shade must name the horse with one of that shade's names.
     const shade = selectShade(stream.family, profile.shadeBias, 0, twinRng);

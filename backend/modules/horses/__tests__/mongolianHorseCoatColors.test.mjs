@@ -49,8 +49,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Mongolian Horse.txt');
@@ -101,7 +101,7 @@ describe('Mongolian Horse coat colors (Equoria-7jp1f)', () => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Mongolian Horse.txt'));
     const rng = seededRng(20261211);
     for (let i = 0; i < rolls; i++) {
-      const phenotype = calculateBreedPhenotype(generateGenotype(profile, rng), profile, rng);
+      const phenotype = namedBreedPhenotype(generateGenotype(profile, rng), profile, rng);
       for (const flag of ['isAppaloosa', 'isWhite', 'hasFrameOvero', 'hasSabino', 'hasSplash', 'isBrindle']) {
         if (phenotype[flag]) {
           flags.add(flag);

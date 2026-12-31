@@ -57,9 +57,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Canadian Sport Horse.txt');
@@ -292,7 +291,7 @@ describe('Canadian Sport Horse coat colors (Equoria-zg36a)', () => {
     const rng = seededRng(seed);
     const counts = new Map();
     for (let i = 0; i < rolls; i++) {
-      bump(counts, calculateBreedPhenotype(generateGenotype(forced, rng), forced, rng).colorName);
+      bump(counts, namedBreedPhenotype(generateGenotype(forced, rng), forced, rng).colorName);
     }
     return counts;
   };
@@ -303,7 +302,7 @@ describe('Canadian Sport Horse coat colors (Equoria-zg36a)', () => {
     const familyRng = seededRng(20261214);
     for (let i = 0; i < familyRolls; i++) {
       const genotype = generateGenotype(profile, familyRng);
-      const phenotype = calculateBreedPhenotype(genotype, profile, familyRng);
+      const phenotype = namedBreedPhenotype(genotype, profile, familyRng);
       for (const [locus, pair] of Object.entries(genotype)) {
         if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
           offList++;

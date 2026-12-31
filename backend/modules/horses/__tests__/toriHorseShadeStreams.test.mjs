@@ -44,7 +44,6 @@
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import {
   allowedListGaps,
@@ -58,6 +57,7 @@ import {
   sdOfShare,
   streamProfile,
 } from './toriHorseStreams.mjs';
+import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
 
 const creamRolls = 1350000;
 const sealRolls = 1000000;
@@ -150,7 +150,7 @@ describe('Tori horse coat colors on forced streams (Equoria-3i8kk)', () => {
     const phenotypeRng = seededRng(seed + 1);
     for (let i = 0; i < familyShadeRolls; i++) {
       const genotype = pool[i % poolSize];
-      const phenotype = calculateBreedPhenotype(genotype, profile, phenotypeRng);
+      const phenotype = namedBreedPhenotype(genotype, profile, phenotypeRng);
       countName(counts[stream], phenotype.colorName);
       notePatterns(patterns[stream], genotype, phenotype);
     }

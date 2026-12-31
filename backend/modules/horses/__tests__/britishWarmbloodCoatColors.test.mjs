@@ -30,9 +30,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams, sampledWithin } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams, sampledWithin } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'British Warmblood.txt');
@@ -52,7 +51,7 @@ describe('British Warmblood single Cream, no Tobiano (Equoria-rxu6b, Equoria-0tn
     const bump = key => counts.set(key, (counts.get(key) ?? 0) + 1);
     for (let i = 0; i < rolls; i++) {
       const genotype = generateGenotype(profile, rng);
-      const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+      const phenotype = namedBreedPhenotype(genotype, profile, rng);
       for (const [locus, pair] of Object.entries(genotype)) {
         if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
           offList++;
@@ -132,7 +131,7 @@ describe('British Warmblood single Cream, no Tobiano (Equoria-rxu6b, Equoria-0tn
       G_Gray: 'g/g',
       Cr_Cream: 'n/Cr',
     };
-    const phenotype = calculateBreedPhenotype(genotype, profile, seededRng(1));
+    const phenotype = namedBreedPhenotype(genotype, profile, seededRng(1));
     expect(phenotype.colorName).toBe('Smoky Black');
     expect(phenotype.hasTobiano).toBe(false);
   });

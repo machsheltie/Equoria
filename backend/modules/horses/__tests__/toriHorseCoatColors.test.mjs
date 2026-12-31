@@ -51,7 +51,6 @@
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { generateMarkings } from '../services/markingGenerationService.mjs';
 import { generateBooleanModifiers } from '../services/markingBooleanModifiers.mjs';
 import { ruleComputedMeans } from '../../../scripts/generate-appearance-tendency-means.mjs';
@@ -66,6 +65,7 @@ import {
   rollStream,
   sdOfShare,
 } from './toriHorseStreams.mjs';
+import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
 
 const wholeRolls = 1800000;
 const modifierRolls = 1200000;
@@ -226,7 +226,7 @@ describe('Tori horse coat colors (Equoria-3i8kk)', () => {
     const markingRng = seededRng(20261247);
     for (let i = 0; i < markingRolls; i++) {
       const genotype = generateGenotype(profile, markingRng);
-      const phenotype = calculateBreedPhenotype(genotype, profile, markingRng);
+      const phenotype = namedBreedPhenotype(genotype, profile, markingRng);
       const markings = generateMarkings(
         profile,
         phenotype.colorName,

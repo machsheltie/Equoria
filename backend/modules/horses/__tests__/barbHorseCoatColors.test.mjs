@@ -76,9 +76,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams, sampledWithin } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams, sampledWithin } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Barb horse.txt');
@@ -192,7 +191,7 @@ const rollForced = (profile, { forced, seed, rolls: streamRolls }) => {
   const pool = Array.from({ length: genotypePool }, () => generateGenotype(forcedProfile, rng));
   const forcedNames = new Map();
   for (let i = 0; i < streamRolls; i++) {
-    const phenotype = calculateBreedPhenotype(pool[i % genotypePool], forcedProfile, rng);
+    const phenotype = namedBreedPhenotype(pool[i % genotypePool], forcedProfile, rng);
     const label = `${phenotype.colorName}|${phenotype.shade}`;
     forcedNames.set(label, (forcedNames.get(label) ?? 0) + 1);
   }
@@ -216,7 +215,7 @@ describe('Barb horse rare Palomino (Equoria-1ipcy)', () => {
     const bump = key => counts.set(key, (counts.get(key) ?? 0) + 1);
     for (let i = 0; i < rolls; i++) {
       const genotype = generateGenotype(profile, rng);
-      const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+      const phenotype = namedBreedPhenotype(genotype, profile, rng);
       for (const [locus, pair] of Object.entries(genotype)) {
         if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
           offList++;
@@ -304,7 +303,7 @@ describe('Barb horse rare Palomino (Equoria-1ipcy)', () => {
       Rn_Roan: 'rn/rn',
       Cr_Cream: 'n/Cr',
     };
-    const phenotype = calculateBreedPhenotype(genotype, profile, seededRng(1));
+    const phenotype = namedBreedPhenotype(genotype, profile, seededRng(1));
     expect(phenotype.colorName).toMatch(new RegExp(name));
   });
 
@@ -318,7 +317,7 @@ describe('Barb horse rare Palomino (Equoria-1ipcy)', () => {
       Rn_Roan: 'rn/rn',
       Cr_Cream: 'n/n',
     };
-    const nameOf = changes => calculateBreedPhenotype({ ...seal, ...changes }, profile, seededRng(1)).colorName;
+    const nameOf = changes => namedBreedPhenotype({ ...seal, ...changes }, profile, seededRng(1)).colorName;
     expect(nameOf({ Rn_Roan: 'Rn/rn' })).toBe('Seal Brown Roan');
     expect(nameOf({ D_Dun: 'D/nd1' })).toBe('Seal Dun');
     expect(nameOf({ D_Dun: 'D/nd2' })).toBe('Seal Dun');

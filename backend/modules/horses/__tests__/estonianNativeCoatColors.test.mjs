@@ -83,10 +83,9 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 
@@ -380,7 +379,7 @@ describe('Estonian Native coat colors (Equoria-yc3bp)', () => {
       if (genotype.Z_Silver === 'Z/Z') {
         twoSilverFounders++;
       }
-      const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+      const phenotype = namedBreedPhenotype(genotype, profile, rng);
       nameCounts.set(phenotype.colorName, (nameCounts.get(phenotype.colorName) ?? 0) + 1);
       const pairKey = `${phenotype.colorName}|${phenotype.shade}`;
       pairCounts.set(pairKey, (pairCounts.get(pairKey) ?? 0) + 1);
@@ -400,7 +399,7 @@ describe('Estonian Native coat colors (Equoria-yc3bp)', () => {
       let mismatches = 0;
       for (let i = 0; i < lockstepRolls; i++) {
         const genotype = { ...generateGenotype(profile, genotypeRng), ...loci };
-        const phenotype = calculateBreedPhenotype(genotype, profile, namerRng);
+        const phenotype = namedBreedPhenotype(genotype, profile, namerRng);
         if (!matches(phenotype, selectShade(family, profile.shadeBias, 0, twinRng))) {
           mismatches++;
         }
@@ -413,7 +412,7 @@ describe('Estonian Native coat colors (Equoria-yc3bp)', () => {
       // 400 rolls: the rarest shade is 5 in a hundred, so a shade list that is not complete fails.
       for (let i = 0; i < 400; i++) {
         const genotype = { ...generateGenotype(profile, nameRng), ...plainLoci, ...loci };
-        names.add(calculateBreedPhenotype(genotype, profile, nameRng).colorName);
+        names.add(namedBreedPhenotype(genotype, profile, nameRng).colorName);
       }
       forcedNameResults.push([label, [...names].sort(), expected]);
     }

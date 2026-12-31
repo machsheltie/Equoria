@@ -42,9 +42,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { isDoubleCreamName, namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { isDoubleCreamName, namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Bidet horse.txt');
@@ -99,7 +98,7 @@ const rollColors = (profile, seed, count) => {
   const names = new Map();
   for (let i = 0; i < count; i++) {
     const genotype = generateGenotype(profile, rng);
-    const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+    const phenotype = namedBreedPhenotype(genotype, profile, rng);
     const family = familyOf(phenotype);
     families.set(family, (families.get(family) ?? 0) + 1);
     names.set(phenotype.colorName, (names.get(phenotype.colorName) ?? 0) + 1);
