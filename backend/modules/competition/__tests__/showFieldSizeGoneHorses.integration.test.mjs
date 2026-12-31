@@ -15,7 +15,7 @@ import request from 'supertest';
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
-import { gameDayIndex } from '../../../utils/gameTime.mjs';
+import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { executeConformationShow } from '../services/conformationShowService.mjs';
 import { createConformationPayoutFixtures, evenLuck, regions } from './helpers/conformationPayoutFixtures.mjs';
 
@@ -24,8 +24,7 @@ const fee = 100;
 const memoryCeilingBytes = 1.5 * 1024 * 1024 * 1024;
 
 const fixtures = createConformationPayoutFixtures('TestFixture-hzq6bgone');
-const today = gameDayIndex(new Date());
-const aged = years => ({ dateOfBirth: new Date((today - years * 7) * dayMs), age: years });
+const aged = years => ({ dateOfBirth: gameCalendarDate(new Date(), -years * 7), age: years });
 const [adult, veteran] = [8, 16].map(aged);
 
 const get = async (player, path) => {
