@@ -4,10 +4,11 @@
  *
  * Each change is one transaction: the player's User row, then the membership row (the order
  * payDueMembershipTokensTx takes), then the clock, the tokens already due, the change and the staff
- * record. The page sends `seen`, the level, start date and end date exactly as it showed them (null
- * for a player with no membership), and all three must still be true once the rows are locked. The
- * start date tells one run from the next: the row is reused, giving Premium sets a new start and
- * nothing else moves it. Level and end date alone repeat, since a run ends at the start of a day.
+ * record. The page sends `seen`, the level, both dates and `lastChangeId` exactly as it was given
+ * them (null for a player with no membership), and all four must still be true once the rows are
+ * locked. `lastChangeId` is the newest staff record of a change here: every change writes one, so
+ * a level changed and changed back is still seen as changed. The dates also catch time given back
+ * after an outage, which moves the end and writes no such record.
  *
  * When each change pays the tokens already due:
  *   give        before the new run replaces the old one (nothing for a run ended by hand), and after
@@ -22,7 +23,7 @@ import AppError from '../../../../errors/AppError.mjs';
 import { gameDateParts, gameMonthsLater } from '../../../../utils/gameTime.mjs';
 import { finalizeNotificationAfterCommit } from '../../../../utils/notificationService.mjs';
 import { withRetryableTxMapping } from '../../../../utils/retryableTransaction.mjs';
-import { isStaffRole, recordStaffActionTx } from '../../../staff/index.mjs';
+import { isStaffRole, latestStaffActionId, recordStaffActionTx } from '../../../staff/index.mjs';
 import { premiumLevels } from '../premiumLevels.mjs';
 import { nextTokenDay, payDueMembershipTokensTx } from './membershipTokens.mjs';
 import { activeMembershipWhere, premiumStatusOf } from './premiumStatus.mjs';
@@ -57,13 +58,20 @@ function requireMonthsInTheCalendar(startsAt, months) {
   }
 }
 
-const isAsSeen = (row, seen) =>
+const changeRecord = userId => ({
+  capability: 'premium.membership',
+  targetType: 'player',
+  targetId: userId,
+});
+
+const isAsSeen = (row, lastChangeId, seen) =>
   row === null
     ? seen === null
     : seen !== null &&
       seen.level === row.level &&
       seen.startsAt === row.startsAt.toISOString() &&
-      seen.endsAt === row.endsAt.toISOString();
+      seen.endsAt === row.endsAt.toISOString() &&
+      seen.lastChangeId === lastChangeId;
 
 function requireActive(active) {
   if (!active) {
@@ -76,8 +84,8 @@ function requireActive(active) {
  * @param {object} request
  * @param {{ id: string, role: string }} request.actor - the Owner
  * @param {string} request.userId
- * @param {{ level: number, startsAt: string, endsAt: string }|null} request.seen - the run as the
- *   page showed it
+ * @param {{ level: number, startsAt: string, endsAt: string, lastChangeId: number|null }|null}
+ *   request.seen - the run as the page was given it
  * @param {(change: object) => Promise<object>} apply
  * @param {{ staffToo?: boolean }} [options] `staffToo` lets the change reach a staff account
  * @returns {Promise<object>} the player as readPlayerPremium answers
@@ -97,7 +105,7 @@ async function changeMembership({ actor, userId, seen }, apply, { staffToo = fal
       if (!staffToo && isStaffRole(player.role)) {
         throw new PremiumRefusedError('recipientNotAPlayer');
       }
-      if (!isAsSeen(row, seen)) {
+      if (!isAsSeen(row, await latestStaffActionId(tx, changeRecord(userId)), seen)) {
         throw new PremiumRefusedError('changedMeanwhile');
       }
 
@@ -112,9 +120,7 @@ async function changeMembership({ actor, userId, seen }, apply, { staffToo = fal
       await recordStaffActionTx(tx, {
         actorId: actor.id,
         actorRole: actor.role,
-        capability: 'premium.membership',
-        targetType: 'player',
-        targetId: userId,
+        ...changeRecord(userId),
         before: row && { level: row.level, endsAt: row.endsAt },
         after: { ...after, username: player.username },
       });
@@ -225,10 +231,14 @@ export function endPremium({ actor, userId, seen }) {
  * What the Owner sees of one player.
  * @param {string} userId
  * @returns {Promise<{ userId: string, username: string, isPlayer: boolean,
- *   membership: { level: number, startsAt: Date, endsAt: Date, active: boolean }|null }>}
+ *   membership: { level: number, startsAt: Date, endsAt: Date, active: boolean,
+ *     lastChangeId: number|null }|null }>}
  * @throws {PremiumRefusedError} playerNotFound
  */
 export async function readPlayerPremium(userId) {
+  // Read first: a change that lands between the two reads leaves the page an old id, which is
+  // refused, never a new id beside an old run.
+  const lastChangeId = await latestStaffActionId(prisma, changeRecord(userId));
   const player = await prisma.user.findUnique({
     where: { id: userId },
     select: { username: true, role: true, premiumMembership: true },
@@ -246,6 +256,7 @@ export async function readPlayerPremium(userId) {
       startsAt: row.startsAt,
       endsAt: row.endsAt,
       active: premiumStatusOf(row, new Date()).active,
+      lastChangeId,
     },
   };
 }
