@@ -264,6 +264,46 @@ describe('the training sheet', () => {
     await waitFor(() => expect(trainButtons()).toHaveLength(23), { timeout: 4000 });
   });
 
+  it('counts the days down after a session, and offers Train again on the horse left open', async () => {
+    clockAt('2031-02-25T20:00:00Z');
+    const due = '2031-03-04T20:00:00.000Z';
+    let done = false;
+    serveSheet(() =>
+      done && Date.now() < Date.parse(due) ? { ...trained(), nextEligibleAt: due } : sheet()
+    );
+    serveTraining(() => {
+      done = true;
+    });
+    const { client } = renderWithClient(<TrainingSheet horseId={1} />);
+    await userEvent.click(await saddleseat());
+    expect(await screen.findByText('Ready in 7 days')).toBeInTheDocument();
+
+    /** The player comes back to the window: the horse is read again. */
+    const comeBackAt = async (instant: string) => {
+      vi.setSystemTime(new Date(instant));
+      await act(() => client.refetchQueries({ queryKey: ['training'] }));
+    };
+    await comeBackAt('2031-02-27T21:00:00Z');
+    expect(screen.getByText('Ready in 5 days')).toBeInTheDocument();
+    await comeBackAt('2031-03-04T14:00:00Z');
+    expect(screen.getByText('Ready Tue · 3 pm ET')).toBeInTheDocument();
+    expect(trainButtons()).toHaveLength(0);
+    await comeBackAt('2031-03-04T20:00:05Z');
+    expect(screen.getByText('One session every 7 days')).toBeInTheDocument();
+    expect(trainButtons()).toHaveLength(23);
+  });
+
+  it('counts a day down while nothing is read', async () => {
+    let due = '';
+    serveSheet(() => (due ? { ...trained(), nextEligibleAt: due } : sheet()));
+    serveTraining(() => {
+      due = new Date(Date.now() + 6 * 86_400_000 + 500).toISOString();
+    });
+    renderWithClient(<TrainingSheet horseId={1} />);
+    await userEvent.click(await saddleseat());
+    expect(await screen.findByText('Ready in 6 days', {}, { timeout: 4000 })).toBeInTheDocument();
+  });
+
   it('gives the way to a trainer', async () => {
     serveSheet(() =>
       sheet({ group: 'noTrainer', reasonKind: 'noTrainer', reason: 'Needs one.', trainer: null })
