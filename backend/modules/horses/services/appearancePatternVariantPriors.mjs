@@ -493,7 +493,8 @@ export const patternInteractionRules = deepFreeze({
     // Added to nearWhiteLiability after the factor (Equoria-vt530); of several partners the
     // largest, once. SB1: however the two are arranged. The W partners: only with W20 on the
     // chromosome across from them, because nothing is reported for the other arrangement.
-    // KIT_W22 stands for the chromosome with W20 and W22 too.
+    // KIT_W22 stands for the chromosome with W20 and W22 too. Beside that chromosome SB1 gets its
+    // amount even without another W20, and no factor: it is already in the joined value.
     nearWhiteShift: {
       anyArrangement: { KIT_SB1: 1.6 },
       oppositeChromosome: { KIT_W5: 2.3, KIT_W10: 2, KIT_W22: 1.7 },

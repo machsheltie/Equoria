@@ -351,6 +351,36 @@ describe('W20 beside another white gene: which chromosome it is on', () => {
     expect(all.nearWhiteLiability).toBeCloseTo(partners.nearWhiteLiability + 2.3, 4);
   });
 
+  // The W20 of a joined W20+W22 chromosome pushes SB1 too; its factor is already in the joined value.
+  it.each([
+    ['SB1 first', opposite('KIT_SB1', ['KIT_W20', 'KIT_W22'])],
+    ['W20+W22 first', opposite(['KIT_W20', 'KIT_W22'], 'KIT_SB1')],
+  ])('SB1 across from W20+W22, %s: its push once, with no factor and no wider spread', (_name, spec) => {
+    // W22 alone has the joined value, so without any W20 this is the same pair of looks, unpushed.
+    const plain = meansOf(opposite('KIT_SB1', 'KIT_W22')).kitWhite;
+    expect(plain.meanShift.nearWhiteLiability).toBeCloseTo(-0.3, 4);
+
+    const joined = meansOf(spec).kitWhite;
+    expect(joined.units.map(unit => unit.unitId)).toEqual(['KIT_SB1', 'KIT_W20_W22']);
+    expect(joined.meanShift).toEqual({ ...plain.meanShift, nearWhiteLiability: 1.3 });
+    expect(joined.sdScale).toBe(plain.sdScale);
+  });
+
+  it('SB1 and W20+W22 with a W20 of its own too: still only the largest push, once', () => {
+    const all = kitMean(opposite(['KIT_SB1', 'KIT_W20'], ['KIT_W20', 'KIT_W22']));
+    expect(all.nearWhiteLiability).toBeCloseTo(-0.3 + 1.7, 4);
+  });
+
+  it.each([
+    ['W15', 'KIT_W15', 0.9],
+    ['W19', 'KIT_W19', 0.6],
+  ])('SB1 beside %s and W20: the SB1 push reaches them, once', (_name, id, nearWhite) => {
+    const partners = kitMean(opposite('KIT_SB1', id));
+    const pushed = closeTo({ ...timesW20(partners), nearWhiteLiability: nearWhite });
+    expect(kitMean(opposite(['KIT_SB1', id], 'KIT_W20'))).toEqual(pushed);
+    expect(kitMean(opposite(id, ['KIT_SB1', 'KIT_W20']))).toEqual(pushed);
+  });
+
   // Three W genes: the old pair holds two, so such a horse cannot be stored today.
   it('W20 opposite W20+W22 looks like W20 opposite W22 (the look only: no such horse can be stored)', () => {
     expect(kitMean(opposite(['KIT_W20', 'KIT_W22'], 'KIT_W20'))).toEqual(kitMean(opposite('KIT_W22', 'KIT_W20')));
@@ -419,11 +449,17 @@ describe('W20 has one owner for face and legs: the ordinary marks', () => {
       const list = seeds(300, 82);
       let kitDrewFaceOrLegs = 0;
       let kitDrewBody = 0;
+      let compared = 0;
       list.forEach((developmentSeed, i) => {
         const ordinaryWhiteMasks = masks[i];
         const drawn = resolved(spec, { developmentSeed, ordinaryWhiteMasks });
         const marksOnly = resolved({}, { developmentSeed, ordinaryWhiteMasks });
         const patternOnly = resolved(spec, { developmentSeed });
+        // A near-white horse is white on face and legs from the pattern itself: its own case below.
+        if (drawn.components.kitWhite.details.nearWhite) {
+          return;
+        }
+        compared += 1;
         expect(pick(drawn.combined.melanocyteAbsence, faceAndLegCells)).toEqual(
           pick(marksOnly.combined.melanocyteAbsence, faceAndLegCells),
         );
@@ -432,9 +468,33 @@ describe('W20 has one owner for face and legs: the ordinary marks', () => {
         kitDrewFaceOrLegs += Object.keys(pick(patternCells, faceAndLegCells)).length > 0 ? 1 : 0;
         kitDrewBody += Object.keys(drawn.components.kitWhite.cells).length > 0 ? 1 : 0;
       });
+      // None of these seeds is near-white, so every one of them is compared.
+      expect(compared).toBe(300);
       // The comparison is about something: the pattern does draw both without the marks.
       expect(kitDrewFaceOrLegs).toBeGreaterThan(100);
       expect(kitDrewBody).toBeGreaterThan(20);
+    },
+  );
+
+  // Near-white by chance is very rare with W20 alone; a high inherited value forces it here.
+  it.each(w20Horses)(
+    '%s of W20 alone, near-white: the whole near-white pattern stays beside the marks',
+    (_n, spec, pair) => {
+      const inherited = foundationPatternExpressionGenome(seededUniform(8));
+      inherited.byFamily.kitWhite.nearWhiteLiability = 10;
+      const masks = ordinaryMarks(40, 87, pair);
+      seeds(40, 88).forEach((developmentSeed, i) => {
+        const options = { developmentSeed, expressionGenome: inherited };
+        const drawn = resolved(spec, { ...options, ordinaryWhiteMasks: masks[i] }).components.kitWhite;
+        const patternOnly = resolved(spec, options).components.kitWhite;
+        expect(drawn.details.nearWhite).toBe(true);
+        expect(drawn.details).toEqual(patternOnly.details);
+        expect(drawn.cells).toEqual(patternOnly.cells);
+        const whiteCells = [...headCells.filter(id => !eyeCells.includes(id)), ...legCells].filter(
+          id => !drawn.details.retainedPigment.includes(id),
+        );
+        expect(whiteCells.filter(id => drawn.cells[id] !== 1)).toEqual([]);
+      });
     },
   );
 

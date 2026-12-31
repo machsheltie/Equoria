@@ -224,13 +224,18 @@ export function ordinaryWhiteComponent(seed, masks) {
 
 /**
  * A pattern's cells beside drawn ordinary marks (Equoria-vt530). The marks already hold the face
- * and leg white of W20, so a pattern whose only gene is W20 draws no head or leg cell.
+ * and leg white of W20, so a pattern whose only gene is W20 draws no head or leg cell. A
+ * near-white pattern keeps every cell: its face and leg white is not the marks' white again.
  *
  * @param {Array<{ unitId: string }>|undefined} units - the genes behind the pattern
- * @param {Object<string, number>} cells
+ * @param {{ cells: Object<string, number>, details: { nearWhite?: boolean } }} built
  */
-export function withoutW20FaceAndLegs(units, cells) {
-  if (!units?.length || units.some(unit => unit.unitId !== 'KIT_W20')) {
+export function withoutW20FaceAndLegs(units, { cells, details }) {
+  if (
+    details.nearWhite === true ||
+    !units?.length ||
+    units.some(unit => unit.unitId !== 'KIT_W20')
+  ) {
     return cells;
   }
   return Object.fromEntries(

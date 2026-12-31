@@ -328,6 +328,14 @@ function kitWhiteMeans(molecular, ordinaryWhiteDrawn) {
       units.map(u => unitMeanShift(u, axes, interactions)),
       axes,
     );
+    // The W20 of a joined W20+W22 chromosome pushes SB1 too (Equoria-vt530). Its factor and
+    // spread are already in the joined value, so only the push is added.
+    const joined = units.some(u => u.unitId === 'KIT_W20_W22');
+    if (joined && (molecular.dosages.KIT_SB1 ?? 0) > 0) {
+      const { anyArrangement } = patternInteractionRules.w20Enhancer.nearWhiteShift;
+      meanShift.nearWhiteLiability += anyArrangement.KIT_SB1;
+      interactions.push({ ruleId: 'w20JoinedNearWhite', partnerUnits: ['KIT_SB1'] });
+    }
   }
   return { units, interactions, meanShift, axisSdScale };
 }
@@ -365,7 +373,7 @@ function plainFamilyMeans(family, molecular) {
  * W20's face and leg white has one owner (Equoria-vt530): with `ordinaryWhiteDrawn` the horse's
  * ordinary marks, which count each W20 copy, are drawn too, so W20 changes no face or leg value
  * here, neither its partner's nor Eden White's. A W20-only pattern keeps its own values;
- * developPatternMasks draws no head or leg from them.
+ * developPatternMasks draws no head or leg from them unless the pattern is near-white.
  *
  * @param {{ dosages: object, kitPhase: string, kitCopies: string[][] }} molecular
  * @param {{ ordinaryWhiteDrawn?: boolean }} [options]

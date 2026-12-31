@@ -578,7 +578,7 @@ export function developPatternMasks({ seed, expression, ordinaryWhiteMasks = nul
     }
     const built = familyFields[family](realized.axes, fieldNoise(seed, family));
     const { units } = realized;
-    const drawn = ordinaryWhiteMasks ? withoutW20FaceAndLegs(units, built.cells) : built.cells;
+    const drawn = ordinaryWhiteMasks ? withoutW20FaceAndLegs(units, built) : built.cells;
     const cells = cleanCells(drawn);
     components[family] = {
       channel: patternFamilyDefinitions[family].channel,
