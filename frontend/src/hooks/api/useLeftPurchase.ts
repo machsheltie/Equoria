@@ -37,7 +37,8 @@ function nameOf(client: QueryClient, horseId: number): string {
   return `Horse #${horseId}`;
 }
 
-function wordsFor(name: string, error: ApiError): string {
+/** The words for a purchase that did not go through, where no Buy button stands. */
+export function wordsFor(name: string, error: ApiError): string {
   if (!isRefusal(error)) {
     return `No answer came about ${name}. If the purchase went through, the horse is in your stable.`;
   }
@@ -51,6 +52,12 @@ function wordsFor(name: string, error: ApiError): string {
 
 /** Purchases whose panel is gone and whose answer nobody was told, with the horse's name. */
 const untold = new WeakMap<object, string>();
+
+/** Refusals that the page has told, by the horse's name. */
+const toldByPage = new WeakSet<ApiError>();
+
+/** Whether the page tells this refusal, so that the horse's own panel must not tell it too. */
+export const isToldByPage = (refusal: ApiError) => toldByPage.has(refusal);
 
 /**
  * What became of a purchase whose horse left the ring before the answer came. The panel that
@@ -97,6 +104,7 @@ export function useLeftPurchase(
       for (const queryKey of [['marketplace'], ['horses'], ['profile']]) {
         void client.invalidateQueries({ queryKey });
       }
+      toldByPage.add(error as ApiError);
       return wordsFor(name, error as ApiError);
     };
 
@@ -105,6 +113,8 @@ export function useLeftPurchase(
 
     return purchases.subscribe(({ mutation, type }) => {
       if (!mutation || type !== 'updated' || horseBought(mutation) === undefined) return;
+      // Sent before a sign-out: its answer is not for whoever plays now.
+      if (!purchases.getAll().includes(mutation)) return;
       if (mutation.state.status === 'pending') setTrouble(undefined);
       const words = tell(mutation);
       if (words) setTrouble(words);

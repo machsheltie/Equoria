@@ -20,11 +20,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useHorses } from '@/hooks/api/useHorses';
 import { useFreshPress } from '@/hooks/useFreshPress';
 import {
-  studKeys,
+  lastBooking,
   useBookingToTell,
   useBreedToStallion,
   type BreedingKind,
-  type BreedToStallionVars,
 } from '@/hooks/api/useStuds';
 import type { ApiError } from '@/lib/api-client';
 import { toBreedingHorses } from '@/lib/api/breedingHorse';
@@ -223,7 +222,7 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
   const queryClient = useQueryClient();
   const breed = useBreedToStallion();
   // Not `breed`: the answer can come after this part was taken away and put back.
-  const { booking, forget } = useBookingToTell(stallion.id);
+  const { booking, isTaking, forget } = useBookingToTell(stallion.id);
   const button = useRef<HTMLButtonElement>(null);
   const select = useRef<HTMLSelectElement>(null);
   const result = useRef<HTMLAnchorElement>(null);
@@ -246,14 +245,14 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
   // The list is shut while the answer is awaited, and gone when it is yes: the keyboard's
   // place goes with it in most browsers. It comes back to the list, or to the mare in foal.
   useEffect(() => {
-    if (isPending || !givesFocusBack.current) return;
+    if (isPending || isTaking || !givesFocusBack.current) return;
     givesFocusBack.current = false;
     const list = select.current;
     const held = document.activeElement;
     if (held && held !== document.body && held !== list) return;
     if (list) focusAfresh(list);
     else (result.current ?? button.current)?.focus();
-  }, [isPending]);
+  }, [isPending, isTaking]);
 
   useEffect(() => {
     if (notSent > 0 && select.current) focusAfresh(select.current);
@@ -261,20 +260,27 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
 
   const choose = (damId: number) => {
     // Asked of the cache, not the last render: a second press can come before the redraw.
-    const isRunning = queryClient.isMutating({
-      mutationKey: studKeys.breed(),
-      predicate: ({ state }) =>
-        (state.variables as BreedToStallionVars | undefined)?.sireId === stallion.id,
-    });
-    if (isRunning > 0) return;
+    if (lastBooking(queryClient, stallion.id)?.state.status === 'pending') return;
     setNotSent(0);
     givesFocusBack.current = true;
     const mareName = horses?.find((horse) => horse.id === damId)?.name ?? 'Your mare';
     const doneLine = breedingDoneLine(kind, mareName, stallion.name, ownerName ?? null);
     // The promise, not the callbacks of `mutate`: those are dropped once this part is gone.
-    breed.mutateAsync({ kind, sireId: stallion.id, damId, fee, mareName, doneLine }).then(
+    const answer = breed.mutateAsync({
+      kind,
+      sireId: stallion.id,
+      damId,
+      fee,
+      mareName,
+      doneLine,
+    });
+    const sentNow = lastBooking(queryClient, stallion.id);
+    answer.then(
       () => setOpen(false),
-      (refusal: ApiError) => onRefused?.(refusal)
+      (refusal: ApiError) => {
+        // After a sign-out it is not this player's any more.
+        if (lastBooking(queryClient, stallion.id) === sentNow) onRefused?.(refusal);
+      }
     );
   };
 
