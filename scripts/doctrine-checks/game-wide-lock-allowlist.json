@@ -7,6 +7,12 @@
       "reason": "Runs each registry job against a stub service that only records the method name; the four direct-handler jobs (salaries, token cleanup, foaling, retirement) are compared by reference and skipped before job.run, so nothing touches the database."
     },
     {
+      "file": "backend/modules/competition/__tests__/majorEventsJob.integration.test.mjs",
+      "entryPoint": "runScheduled",
+      "calls": ["await cronJobService.runScheduled(job);"],
+      "reason": "`job` is the majorEvents descriptor, found by name in the registry. While its first Mondays are null, which this file asserts, the run opens nothing; with dates it only inserts game-held shows and changes no player's row."
+    },
+    {
       "file": "backend/modules/competition/__tests__/showControllerConcurrentExecuteRace.test.mjs",
       "entryPoint": "executeClosedShows (unscoped)",
       "calls": [
