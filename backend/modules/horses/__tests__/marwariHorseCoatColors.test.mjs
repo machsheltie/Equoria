@@ -544,8 +544,9 @@ describe('Marwari horse coat colors (Equoria-rewjo, Q-DESK-682 B)', () => {
 
   it('keeps the name lists complete: every rolled name with Grey, Dun, Palomino, Buckskin, Smoky or Dunalino in it is listed; the names of two Creams are the four typed ones; no Roan, Silver or Champagne name rolls', () => {
     expect([...knownNames].filter(name => /Grey$/.test(name)).sort()).toEqual([...greyNames].sort());
+    // Old contract: no Smoky Cream. It is a name of two Creams with Smoky in it, sold since Equoria-dklvd.3 (Q-DESK-1307).
     expect([...knownNames].filter(name => /Dun|Palomino|Buckskin|Smoky|Grulla|Dunalino/.test(name)).sort()).toEqual(
-      [...creamAndDunNames].sort(),
+      [...creamAndDunNames, 'Smoky Cream'].sort(),
     );
     expect(
       [...knownNames]

@@ -62,6 +62,9 @@
  * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
  * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
  * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
+ * The stream grows with it, from 850,000 horses to 900,000: fewer horses are Classic Buckskin, so a 0.05 change of its
+ * weight now moves it by 0.0349 points (0.0357 before), and 4.2 sampling deviations of 850,000 horses are 0.0352. The
+ * deviations asked for stay 4.2 and no cap moves, so no tolerance is wider than 850,000 horses would give.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -78,9 +81,10 @@ import { allowedGenotypeSpace } from '../../../__tests__/helpers/allowedGenotype
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Timor Pony.txt');
 const wholeSeed = 20261501;
-// Hard-coded stream size: the 4 sampling deviation need of the tightest check (Standard Bay 13.6551 at 0.15 points is
-// about 838,000 horses). The sizing test reads this same constant.
-const wholeRolls = 850000;
+// Hard-coded stream size: the need of the tightest check. Classic Buckskin (0.60006) must be held closer than the 0.0349
+// points a 0.05 change of its weight moves it, which at 4.2 sampling deviations takes about 863,000 horses. The sizing test
+// reads this same constant.
+const wholeRolls = 900000;
 const spaceGenotypes = 288;
 const spaceDraws = 40;
 const shadeCap = 0.15;
@@ -467,7 +471,7 @@ describe('Timor Pony coat colors (Equoria-053k3)', () => {
   it('reads its own seed file: the parsed breed name is Timor Pony and only listed genotypes roll', () => {
     expect(breedName).toBe('Timor Pony');
     expect(offList).toBe(0);
-    expect(wholeRolls).toBe(850000);
+    expect(wholeRolls).toBe(900000);
   });
 
   it('rolls gray and dun at the exact shares, the bead 12 and 8 scaled up by 100 / 95', () => {
