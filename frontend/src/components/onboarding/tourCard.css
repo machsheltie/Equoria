@@ -1,0 +1,51 @@
+/**
+ * The welcome tour's card in a page's own place (tourPlace.ts; Equoria-dcpyc.12): a band across
+ * the head of the page, one line on a computer. It takes room, so it covers nothing.
+ */
+
+.tour-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+  padding: 0.625rem clamp(0.875rem, 2.4vw, 2.5rem);
+  border-bottom: 1px solid var(--celestial-primary);
+  background: var(--celestial-navy-900);
+  font-family: var(--font-body);
+}
+
+.tour-card p {
+  margin: 0;
+}
+
+.tour-card__step {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+}
+
+.tour-card__words {
+  flex: 1 1 16rem;
+  color: var(--cream);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.tour-card__ways {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+@media (max-width: 730px) {
+  .tour-card__step,
+  .tour-card__words,
+  .tour-card__ways {
+    flex: 1 1 100%;
+  }
+
+  .tour-card__ways > :first-child {
+    flex: 1;
+  }
+}
