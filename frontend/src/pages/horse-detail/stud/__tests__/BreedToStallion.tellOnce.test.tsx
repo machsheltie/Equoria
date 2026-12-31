@@ -251,3 +251,61 @@ describe('an answer that waits for a part to tell it', () => {
     expect(onRefused).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('every booking has its own answer, told once', () => {
+  /** Wren is chosen again in the open list. The answer comes when the returned function is called. */
+  const chooseAgain = async () => {
+    let release = () => {};
+    const answered = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    held.push(release);
+    server.use(
+      http.post('*/api/v1/studs/99/bookings', async () => {
+        await answered;
+        return refused();
+      })
+    );
+    const list = screen.getByLabelText('Choose one of your mares');
+    fireEvent.pointerDown(list);
+    fireEvent.change(list, { target: { value: '11' } });
+    await settle();
+    return async () => {
+      release();
+      await settle();
+    };
+  };
+
+  it('refused three times in the same words', async () => {
+    const onRefused = vi.fn();
+    const { client, book } = openPage(<Part onRefused={onRefused} />);
+    const answer = await book(refused);
+    await answer();
+    expect(told(short)).toBe(1);
+    for (const times of [2, 3]) {
+      const answerAgain = await chooseAgain();
+      expect(told(short)).toBe(0);
+      await answerAgain();
+      expect(client.getMutationCache().getAll()).toHaveLength(times);
+      expect(told(short)).toBe(1);
+      expect(onRefused).toHaveBeenCalledTimes(times);
+    }
+    const numbers = onRefused.mock.calls.map(([, press]) => press);
+    expect(new Set(numbers).size).toBe(3);
+  });
+
+  it('refused, told, and refused again while the player was away', async () => {
+    const { show, book } = openPage(<Part key="one" />);
+    const first = await book(refused);
+    await first();
+    await show(<Part key="two" />);
+    expect(told(short)).toBe(0);
+    const second = await book(refused);
+    await show(null);
+    await second();
+    await show(<Part key="three" />);
+    expect(told(short)).toBe(1);
+    await show(<Part key="four" />);
+    expect(told(short)).toBe(0);
+  });
+});
