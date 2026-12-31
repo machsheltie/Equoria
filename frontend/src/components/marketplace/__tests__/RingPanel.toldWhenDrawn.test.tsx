@@ -396,14 +396,13 @@ describe('a purchase answered while the player is on his own page', () => {
 });
 
 describe('a purchase whose ring was hidden and shown again', () => {
-  it('is told by that ring alone', async () => {
+  it.each(purchaseAnswers)('is told once: %s', async (_, reply, words, after) => {
     const { buy } = await openCatalog();
-    const { answer } = await buy(refuse(400, 'notForSale'), offSale);
+    const { answer } = await buy(reply, after);
     await press(hideRing);
     await press(showRing);
     await answer();
-    expect(told()).toEqual([expect.stringMatching(/no longer for sale/)]);
-    expect(ring(0).getByRole('alert')).toBeInTheDocument();
+    expect(told()).toEqual([expect.stringMatching(words)]);
   });
 });
 

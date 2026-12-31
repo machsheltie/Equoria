@@ -12,6 +12,7 @@ html:has(.sale-page) {
 .sale-page {
   max-width: 88rem;
   margin-inline: auto;
+  padding-top: 0.5rem;
 }
 
 .sale-page__top {
@@ -46,7 +47,27 @@ html:has(.sale-page) {
   margin-top: 0.75rem;
 }
 
+/* The menu at the foot of the screen lies over the page. The book ends above it, with Prev and
+   Next in sight, and the picture in the ring gives way on a low screen, so that Buy does too.
+   Both measured on the page as it opens; the chips take one line more. */
 @media (min-width: 60em) {
+  .sale-page {
+    --sale-chips-line: 0rem;
+    --sale-book-room: calc(21.875rem + var(--bottom-nav-height) + var(--sale-chips-line));
+  }
+
+  .sale-page:has(.catalog-chips) {
+    --sale-chips-line: 3rem;
+  }
+
+  .sale-page aside .ring-panel__picture {
+    width: min(
+      100%,
+      21rem,
+      max(11rem, (100dvh - 32.25rem - var(--bottom-nav-height) - var(--sale-chips-line)) * 1.18)
+    );
+  }
+
   .sale-page__columns {
     display: grid;
     grid-template-columns: minmax(0, 1.78fr) minmax(300px, 1fr);

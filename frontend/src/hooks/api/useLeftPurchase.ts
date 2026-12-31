@@ -100,18 +100,17 @@ export function useTold(press: number | undefined) {
  */
 export function useNotePress({ id, name }: Pick<MarketplaceSearchHorse, 'id' | 'name'>) {
   const last = useRef<number>(undefined);
-  useLayoutEffect(() => {
-    const pressedHere = () => (last.current === undefined ? undefined : untold.get(last.current));
-    // The ring can be hidden and shown again without being made anew.
-    const back = pressedHere();
-    if (back) back.isInRing = true;
-    return () => {
-      const left = pressedHere();
+  useLayoutEffect(
+    () => () => {
+      const left = last.current === undefined ? undefined : untold.get(last.current);
       if (!left) return;
+      // Also when React only hides the ring and shows it again: its button has stopped following
+      // the purchase by then (MutationObserver), so it would not hear the answer.
       left.isInRing = false;
       pages.forEach((look) => look());
-    };
-  }, []);
+    },
+    []
+  );
   return (press: number) => {
     last.current = press;
     untold.set(press, { horseId: id, name, isInRing: true });
