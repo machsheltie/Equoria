@@ -74,8 +74,19 @@ export async function trainAndAssertInPlace(
 
   // It has moved to Trained, with its next date.
   await page.getByRole('button', { name: /^Trained \d+$/ }).click();
+  // Trained just now, it is ready a week from today: the row carries the date, on the game's
+  // Eastern clock, so it cannot read as today (Equoria-dcpyc.12). The one exception is the
+  // hour a year when a week of hours ends six days on, as the clocks go back.
+  const eastern = (at: number | Date, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', ...options }).format(at);
+  const dayOf = (at: number | Date) =>
+    Date.parse(`${eastern(at, { year: 'numeric', month: 'numeric', day: 'numeric' })} UTC`);
+  const isDated = (dayOf(parsed) - dayOf(nowMs)) / 864e5 >= 7;
+  const date = isDated ? `, ${eastern(parsed, { month: 'short', day: 'numeric' })}` : '';
   await expect(listedHorse(page, horseName)).toContainText(
-    /Ready (Sun|Mon|Tue|Wed|Thu|Fri|Sat) · \d/,
+    new RegExp(
+      `Ready ${eastern(parsed, { weekday: 'short' })}${date} · \\d{1,2}(:\\d\\d)?\\s(am|pm)\\sET`
+    ),
     { timeout: 15000 }
   );
 }
