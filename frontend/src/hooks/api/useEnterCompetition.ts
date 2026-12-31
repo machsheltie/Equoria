@@ -40,7 +40,7 @@ import {
   EntryResult,
   CompetitionApiError,
 } from '@/lib/api/competitions';
-import { competitionsApi, type ApiError } from '@/lib/api-client';
+import { competitionsApi, type ApiError, type ShowEntryOptions } from '@/lib/api-client';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   actionMessageFor,
@@ -121,6 +121,40 @@ export function isEnteringShow(client: QueryClient, showId: number): boolean {
   );
 }
 
+/** The server's own words for a horse already in the show (competitionEntryRules.mjs). */
+const alreadyEnteredReason = 'Horse is already entered in this show';
+
+/**
+ * Writes a made entry into the show's horse list, so no window offers that horse again before
+ * the list has been read anew, even when that read fails. A read already under way was judged
+ * before the entry and is dropped; the caller invalidates the list afterwards.
+ */
+export async function noteEntered(
+  client: QueryClient,
+  { competitionId, horseId }: { competitionId: number; horseId: number }
+) {
+  const queryKey = competitionKeys.entryOptions(competitionId);
+  await client.cancelQueries({ queryKey });
+  client.setQueryData<ShowEntryOptions>(
+    queryKey,
+    (list) =>
+      list && {
+        ...list,
+        horses: list.horses.map((horse) =>
+          horse.horseId === horseId
+            ? {
+                ...horse,
+                alreadyEntered: true,
+                eligible: false,
+                code: 'alreadyEntered',
+                reason: alreadyEnteredReason,
+              }
+            : horse
+        ),
+      }
+  );
+}
+
 /** The ridden window's entry: one horse into one show. */
 export function useEnterShow({
   onEntered,
@@ -139,8 +173,9 @@ export function useEnterShow({
   >({
     mutationKey: enterShowKey,
     mutationFn: ({ competitionId, horseId }) => competitionsApi.enter({ competitionId, horseId }),
-    onSuccess: async (_entry, { competitionId }) => {
-      onEntered(competitionId);
+    onSuccess: async (_entry, sent) => {
+      onEntered(sent.competitionId);
+      await noteEntered(queryClient, sent);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: competitionKeys.all }),
         queryClient.invalidateQueries({ queryKey: activeDisciplineTypesQueryKeys.all }),

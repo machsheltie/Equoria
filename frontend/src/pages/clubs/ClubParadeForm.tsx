@@ -24,9 +24,11 @@ import { FormField, Input, NumberInput, Select } from '@/components/ui/form';
 import { actionMessageFor, type ActionCodeCopy, type ActionCopy } from '@/lib/http/actionMessage';
 import { DISCIPLINES } from '@/lib/utils/training-utils';
 import { showNameMaxLength } from '@/constants/showTextLimits';
-import { isOpeningClubParade, useCreateClubParade } from '@/hooks/api/useClubs';
+import { clubParadeKey, isOpeningClubParade, useCreateClubParade } from '@/hooks/api/useClubs';
 import { useMutationCacheNow } from '@/hooks/api/useMutatingNow';
+import { useUnseenSuccess } from '@/hooks/api/useUnseenSuccess';
 import type { ClubMembership } from '@/lib/api-client';
+import type { ClubParadeInput } from '@/lib/api/clubs';
 
 /** The EQ the club pays out as the Parade's prize (Q-DESK-800: a regular club show). */
 const clubParadePrize = 1_000;
@@ -57,6 +59,10 @@ export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onCl
   const queryClient = useQueryClient();
   // Equoria-4ixyu.6: this club's Parade, read from the cache, so a reopened form shows it.
   const opening = useMutationCacheNow((client) => isOpeningClubParade(client, membership.club.id));
+  // This club's Parade opened while no form was there to hear it: said here, not offered again.
+  const { unseen, isUnseen, markSeen } = useUnseenSuccess<ClubParadeInput>(clubParadeKey, (sent) =>
+    sent.clubId === membership.club.id ? sent.name : null
+  );
   const [name, setName] = useState('');
   const [discipline, setDiscipline] = useState('');
   const [entryFee, setEntryFee] = useState<number | string>(0);
@@ -67,7 +73,7 @@ export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onCl
 
   const submit = () => {
     // Asked of the cache, not the last render: a second press can come before the redraw.
-    if (!ready || isOpeningClubParade(queryClient, membership.club.id)) return;
+    if (!ready || isOpeningClubParade(queryClient, membership.club.id) || isUnseen(name)) return;
     createParade.mutate(
       {
         clubId: membership.club.id,
@@ -75,7 +81,12 @@ export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onCl
         discipline,
         entryFee: fee,
       },
-      { onSuccess: onClose }
+      {
+        onSuccess: (_made, sent) => {
+          markSeen(sent);
+          onClose();
+        },
+      }
     );
   };
 
@@ -134,6 +145,11 @@ export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onCl
           />
         )}
       </FormField>
+      {unseen.map((parade) => (
+        <p key={parade.id} role="status" className="text-sm text-role-secondary">
+          <strong>{parade.name}</strong> is open.
+        </p>
+      ))}
       {createParade.isError && (
         <InlineError
           message={actionMessageFor(createParade.error, paradeRefused, paradeRefusedByCode)}
@@ -146,6 +162,7 @@ export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onCl
           size="sm"
           onClick={() => {
             createParade.reset();
+            markSeen();
             onClose();
           }}
         >
@@ -154,7 +171,7 @@ export const ClubParadeForm: React.FC<ClubParadeFormProps> = ({ membership, onCl
         <Button
           type="button"
           size="sm"
-          disabled={!ready || opening}
+          disabled={!ready || opening || isUnseen(name)}
           onClick={submit}
           data-testid="club-parade-submit"
         >

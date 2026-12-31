@@ -87,7 +87,7 @@ export function useLeaveClub() {
   });
 }
 
-const clubParadeKey = ['clubs', 'parade'] as const;
+export const clubParadeKey = ['clubs', 'parade'] as const;
 
 /** Whether this club's Parade is being opened, wherever it was started (Equoria-4ixyu.6). */
 export function isOpeningClubParade(client: QueryClient, clubId: number): boolean {
@@ -105,6 +105,8 @@ export function useCreateClubParade() {
   return useMutation({
     mutationKey: clubParadeKey,
     mutationFn: (payload: ClubParadeInput) => clubsApi.createClubParade(payload),
+    // Kept until a form has shown it: see useUnseenSuccess.
+    gcTime: Infinity,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['competitions'] });
     },

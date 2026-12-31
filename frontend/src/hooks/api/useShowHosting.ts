@@ -38,6 +38,8 @@ export function useCreateShow() {
   return useMutation<{ show: HostedShow }, ApiError, CreateShowInput>({
     mutationKey: showHostingKeys.create(),
     mutationFn: showsApi.create,
+    // Kept until a form has shown it: see useUnseenSuccess.
+    gcTime: Infinity,
     onSuccess: async () => {
       await Promise.all([
         refetchProfile(),
