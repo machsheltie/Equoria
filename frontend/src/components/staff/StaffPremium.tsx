@@ -50,30 +50,43 @@ interface ControlProps {
   send: (change: PremiumChange, onDone?: () => void) => void;
   /** The change that waits for its answer. Every button is off meanwhile. */
   waiting: PremiumChange | undefined;
+  /** The membership the page shows, as one value that differs whenever any of it does. */
+  shown: string;
 }
 
 function MonthsForm({
   label,
   action,
   waiting,
+  shown,
   words,
   onSubmit,
 }: {
   label: string;
   action: PremiumChange['action'];
   waiting: ControlProps['waiting'];
+  shown: ControlProps['shown'];
   /** The button's words, with the months typed or without any. */
   words: (months: string | null) => string;
   onSubmit: (months: number, onDone: () => void) => void;
 }) {
   const [typed, setTyped] = useState('');
+  const [sent, setSent] = useState<{ typed: string; shown: string } | null>(null);
+  // The membership changed after the amount was sent, so it may be in it already (the answer can
+  // be lost): the box does not offer it a second time.
+  if (sent && sent.shown !== shown) {
+    setSent(null);
+    if (typed === sent.typed) setTyped('');
+  }
   const months = /^\d+$/.test(typed.trim()) ? Number(typed) : 0;
   const tooMany = months > mostMonths;
   const ready = months > 0 && !tooMany;
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (ready && !waiting) onSubmit(months, () => setTyped(''));
+    if (!ready || waiting) return;
+    setSent({ typed, shown });
+    onSubmit(months, () => setTyped(''));
   };
 
   return (
@@ -105,7 +118,7 @@ function MonthsForm({
   );
 }
 
-function GiveForm({ send, waiting }: ControlProps) {
+function GiveForm({ send, waiting, shown }: ControlProps) {
   const [level, setLevel] = useState(levels[0]);
   const { data } = usePremiumMembers();
   const what = data?.levels.find((one) => one.level === level);
@@ -133,6 +146,7 @@ function GiveForm({ send, waiting }: ControlProps) {
         label="Months"
         action="give"
         waiting={waiting}
+        shown={shown}
         words={(months) => (months ? `Give ${months} of ${levelNames[level]}` : 'Give Premium')}
         onSubmit={(months, onDone) => send({ action: 'give', level, months }, onDone)}
       />
@@ -156,13 +170,14 @@ function EndButton({ send, waiting }: ControlProps) {
   );
 }
 
-function RunningControls({ level, send, waiting }: ControlProps & { level: number }) {
+function RunningControls({ level, send, waiting, shown }: ControlProps & { level: number }) {
   return (
     <>
       <MonthsForm
         label="Months to add"
         action="add-months"
         waiting={waiting}
+        shown={shown}
         words={(months) => (months ? `Add ${months}` : 'Add months')}
         onSubmit={(months, onDone) => send({ action: 'add-months', months }, onDone)}
       />
@@ -182,7 +197,7 @@ function RunningControls({ level, send, waiting }: ControlProps & { level: numbe
             </Button>
           ))}
       </div>
-      <EndButton send={send} waiting={waiting} />
+      <EndButton send={send} waiting={waiting} shown={shown} />
     </>
   );
 }
@@ -216,6 +231,7 @@ function FoundPlayer({ userId, onCheckinRequired }: WatchProps & { userId: strin
   };
   const controls: ControlProps = {
     waiting: change.isPending ? change.variables.change : undefined,
+    shown: JSON.stringify(seen),
     send: (what, onDone) => {
       if (!change.isPending) change.mutate({ change: what, seen }, { onSuccess: onDone });
     },

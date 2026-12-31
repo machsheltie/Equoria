@@ -15,7 +15,8 @@ const dayWords = (instant: string) =>
 export function PremiumProfileLine() {
   const { data, isError, isFetching, refetch } = useOwnPremium();
 
-  if (!data) {
+  // A failed read is said also over an earlier "no Premium", which may no longer be true.
+  if (!data?.premium) {
     if (!isError) return null;
     return (
       <div className="premium-profile__trouble">
@@ -32,7 +33,6 @@ export function PremiumProfileLine() {
       </div>
     );
   }
-  if (!data.premium) return null;
 
   const { levelName, endsAt, nextTokens } = data.premium;
   return (

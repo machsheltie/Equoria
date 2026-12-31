@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/state';
 import { useAuth } from '@/contexts/AuthContext';
 import { bankApi } from '@/lib/api-client';
-import type { ClaimStatusResponse } from '@/lib/api/bank';
+import type { ClaimStatusResponse, WeeklyClaimResponse } from '@/lib/api/bank';
 import { actionMessageFor, claimPayRefused } from '@/lib/http/actionMessage';
 import { userMessageFor } from '@/lib/http/userMessage';
 import '@/styles/vault.css';
@@ -52,8 +52,11 @@ const BankPage: React.FC = () => {
   const queryClient = useQueryClient();
   const [claiming, setClaiming] = useState(false);
   const [claimError, setClaimError] = useState<ClaimFailure | null>(null);
-  /** What was paid, only when it is not the amount the button named at the press. */
-  const [paidInstead, setPaidInstead] = useState<number | null>(null);
+  /**
+   * What was paid, only when it is not the amount the button named at the press. It belongs to the
+   * pay week of that claim, named by when the next one starts.
+   */
+  const [paidInstead, setPaidInstead] = useState<WeeklyClaimResponse | null>(null);
 
   // Pay status is server truth, cached per user. A failed read is an error with
   // a retry — never "collectable" (Equoria-ffj5j, doctrine §1/§4).
@@ -85,7 +88,9 @@ const BankPage: React.FC = () => {
         : `The pay for ${lostWeeks} lost while the game was down.`;
 
   const collectedInstead =
-    paidInstead === null ? '' : `You collected ${paidInstead.toLocaleString('en-US')} EQ. `;
+    paidInstead && paidInstead.nextClaimDate === claimStatus.data?.nextClaimDate
+      ? `You collected ${paidInstead.amount.toLocaleString('en-US')} EQ. `
+      : '';
   const payLine = claimed
     ? `${collectedInstead}Come back next week — a new pay week starts Sunday, Eastern time.`
     : claimStatus.isSuccess
@@ -121,7 +126,7 @@ const BankPage: React.FC = () => {
     setPaidInstead(null);
     try {
       const result = await bankApi.claimWeekly();
-      if (result.amount !== claimAmount) setPaidInstead(result.amount);
+      if (result.amount !== claimAmount) setPaidInstead(result);
       await markCollected(result.nextClaimDate);
       // Apply the authoritative newBalance from the claim response so the
       // top-bar total moves even if the background refetch is slow or fails.
