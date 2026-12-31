@@ -231,12 +231,12 @@ function useTargetRect(target: string | null, pathname: string, place: HTMLEleme
 }
 
 const ringPad = 6;
-const ringAround = (target: DOMRect): React.CSSProperties => ({
+const ringAround = (target: DOMRect, pad = ringPad): React.CSSProperties => ({
   position: 'fixed',
-  top: target.top - ringPad,
-  left: target.left - ringPad,
-  width: target.width + ringPad * 2,
-  height: target.height + ringPad * 2,
+  top: target.top - pad,
+  left: target.left - pad,
+  width: target.width + pad * 2,
+  height: target.height + pad * 2,
   borderRadius: 'var(--radius-md)',
   pointerEvents: 'none',
   animation: 'onboarding-ring-pulse 1.8s ease-in-out infinite',
@@ -321,9 +321,12 @@ const OnboardingSpotlight: React.FC = () => {
   // ── A CARD IN THE PAGE'S OWN PLACE ─────────────────────────────────────────
   // One card, ringed or not, so that nothing under it moves when the ring comes and goes.
   if (place) {
+    // A row as wide as the glass is ringed inside itself: around it, the ring would lie over the
+    // rows above and below, with its sides off the screen.
+    const pad = targetRect !== null && targetRect.left < ringPad ? -ringPad : ringPad;
     return (
       <>
-        {spotlightShown && <div style={ringAround(targetRect)} aria-hidden="true" />}
+        {spotlightShown && <div style={ringAround(targetRect, pad)} aria-hidden="true" />}
         {createPortal(
           <section
             className="tour-card"
