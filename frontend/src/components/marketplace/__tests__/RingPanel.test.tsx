@@ -16,7 +16,7 @@ import { server } from '@/test/msw/server';
 import { MockAuthProvider } from '@/test/utils';
 import { RingPanel } from '../RingPanel';
 import { RingWindow } from '../RingWindow';
-import { answerSearch, asked, saleHorse } from './saleCatalogHarness';
+import { answerSearch, asked, lineOf, saleHorse } from './saleCatalogHarness';
 
 const clients: QueryClient[] = [];
 afterEach(() => clients.splice(0).forEach((client) => client.clear()));
@@ -171,7 +171,7 @@ describe('the horse in the ring', () => {
     const ring = within(screen.getByRole('region', { name: 'In the ring' }));
     expect(ring.getByRole('img', { name: 'Elegant Beauty' })).toBeInTheDocument();
     expect(ring.getByText('American Saddlebred · 7 years · Mare')).toBeInTheDocument();
-    expect(ring.getByText('Red Chestnut · #100003')).toBeInTheDocument();
+    expect(ring.getByText(lineOf('Red Chestnut · #100003'))).toBeInTheDocument();
     expect(ring.getByRole('link', { name: 'Alder Hollow' })).toHaveAttribute(
       'href',
       '/players/Alder%20Hollow'
@@ -182,6 +182,11 @@ describe('the horse in the ring', () => {
       'href',
       '/horses/100003'
     );
+  });
+
+  it('writes the number in record lettering, as on every other list of horses', async () => {
+    await openRing([beauty]);
+    expect(screen.getByText('#100003')).toHaveClass('type-record');
   });
 
   it('leaves out the lines a store horse has nothing for, and says when it is not listed', async () => {
@@ -406,7 +411,7 @@ describe('buying', () => {
       horses: [query.get('horseId') ? { ...beauty, color: 'Liver Chestnut' } : beauty],
     }));
     await user.click(buyButton());
-    expect(await screen.findByText('Liver Chestnut · #100003')).toBeInTheDocument();
+    expect(await screen.findByText(lineOf('Liver Chestnut · #100003'))).toBeInTheDocument();
     fireEvent.click(buyButton(), { detail: 2 });
     await lookFirst();
     expect(sent).toHaveLength(1);
@@ -451,12 +456,116 @@ describe('buying', () => {
       horses: [query.get('horseId') ? { ...beauty, color: 'Liver Chestnut' } : beauty],
     }));
     await user.click(buyButton());
-    await screen.findByText('Liver Chestnut · #100003');
+    await screen.findByText(lineOf('Liver Chestnut · #100003'));
     // The button is ready again, so only the new color can stop this press.
     await waitFor(() => expect(buyButton()).not.toHaveAttribute('aria-disabled'));
     pressEnter(buyButton());
     await act(() => delay(60));
     expect(sent.map(({ body }) => body)).toEqual([{ price: 3250, color: 'Red Chestnut' }]);
+  });
+
+  // The server looks at the sale before it looks at any of these (buyHorseController.mjs), so
+  // each of them says that she is for sale. From ListingDetailDialog.offSale, "comes back ...".
+  const forSaleStill: [string, Refusal, string, RegExp][] = [
+    ['color', refusal(409, 'colorChanged'), '3,250', /changed color/],
+    ['price', serverSays.priceIs3600, '3,600', /price changed/i],
+    ['player\u2019s EQ', serverSays.tooPoor, '3,250', /not have enough EQ/],
+  ];
+  it.each(forSaleStill)(
+    'can be bought after a refusal for the %s, though a read asked before had her off sale',
+    async (_, { status, body }, price, words) => {
+      await openRing([beauty]);
+      const client = clients[clients.length - 1];
+      let refuse = () => {};
+      const refused = new Promise<void>((resolve) => (refuse = resolve));
+      const sent: unknown[] = [];
+      server.use(
+        http.post('*/api/v1/marketplace/buy/:horseId', async ({ request }) => {
+          sent.push(await request.json());
+          if (sent.length === 1) await refused;
+          return HttpResponse.json(body, { status });
+        })
+      );
+      // Off sale for a moment, and the page was read just then.
+      answerSearch(() => ({ horses: [{ ...beauty, sale: null }] }));
+      fireEvent.click(buyButton());
+      await waitFor(() => expect(sent).toHaveLength(1));
+      await act(() => client.invalidateQueries({ queryKey: ['marketplace', 'search'] }));
+      await waitFor(noBuyButton);
+      // For sale again, but no read says so: none of them gets an answer.
+      server.use(http.get('*/api/v1/marketplace/search', () => HttpResponse.error()));
+      refuse();
+      await waitFor(() => expect(buyButton()).toHaveTextContent(`Buy for ${price} EQ`));
+      await waitFor(() => expect(client.isFetching() + client.isMutating()).toBe(0));
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+      expect(screen.getByRole('alert')).toHaveTextContent(words);
+      expect(buyButton()).toHaveTextContent(`Buy for ${price} EQ`);
+
+      // The next press sends what the button and the line above it say, nothing else.
+      expect(screen.getByText(lineOf('Red Chestnut · #100003'))).toBeInTheDocument();
+      await lookFirst();
+      fireEvent.click(buyButton());
+      await waitFor(() => expect(sent).toHaveLength(2));
+      expect(sent[1]).toEqual({ price: Number(price.replace(',', '')), color: 'Red Chestnut' });
+    }
+  );
+
+  it('keeps the price an earlier refusal gave, after a read had her off sale and her color was refused', async () => {
+    await openRing([beauty]);
+    let answerRead = () => {};
+    const read = new Promise<void>((resolve) => (answerRead = resolve));
+    let refuse = () => {};
+    const refused = new Promise<void>((resolve) => (refuse = resolve));
+    const reads: string[] = [];
+    // She costs 3,600 now. The read after that, asked before the second press, says "off sale";
+    // later she is on no page, and the read of her alone fails.
+    answerSearch(async () => {
+      reads.push('page');
+      if (reads.filter((what) => what === 'page').length > 1) return { horses: [] };
+      await read;
+      return { horses: [{ ...beauty, sale: null }] };
+    });
+    server.use(
+      http.get('*/api/v1/marketplace/search', ({ request }) =>
+        new URL(request.url).searchParams.has('horseId')
+          ? HttpResponse.json({}, { status: 500 })
+          : undefined
+      ),
+      http.post('*/api/v1/marketplace/buy/:horseId', async () => {
+        reads.push('buy');
+        const isFirst = reads.filter((what) => what === 'buy').length === 1;
+        if (!isFirst) await refused;
+        const { status, body } = isFirst ? serverSays.priceIs3600 : refusal(409, 'colorChanged');
+        return HttpResponse.json(body, { status });
+      })
+    );
+    const client = clients[clients.length - 1];
+    fireEvent.click(buyButton());
+    await waitFor(() => expect(buyButton()).toHaveTextContent('Buy for 3,600 EQ'));
+    await waitFor(() => expect(reads).toEqual(['buy', 'page']));
+    await lookFirst();
+    fireEvent.click(buyButton());
+    await waitFor(() => expect(reads).toEqual(['buy', 'page', 'buy']));
+    answerRead();
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    noBuyButton();
+    refuse();
+    await waitFor(() => expect(buyButton()).toHaveTextContent('Buy for 3,600 EQ'));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(buyButton()).toHaveTextContent('Buy for 3,600 EQ');
+    expect(screen.getByRole('alert')).toHaveTextContent(/changed color/);
+  });
+
+  it('stays away after a refusal that says nothing of the sale, when a read had her off sale', async () => {
+    await openRing([beauty]);
+    const client = clients[clients.length - 1];
+    answerBuying(serverSays.soldThatMoment);
+    answerSearch(() => ({ horses: [{ ...beauty, sale: null }] }));
+    fireEvent.click(buyButton());
+    await act(() => client.invalidateQueries({ queryKey: ['marketplace', 'search'] }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/no longer for sale/);
+    await waitFor(() => expect(client.isFetching() + client.isMutating()).toBe(0));
+    noBuyButton();
   });
 
   it('forgets a refusal when another horse comes into the ring', async () => {

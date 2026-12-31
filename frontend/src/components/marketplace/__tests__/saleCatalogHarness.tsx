@@ -187,3 +187,7 @@ export function openCatalog(address = '', queries: DefaultOptions['queries'] = {
   );
   return { ...page, client };
 }
+
+/** A line of the ring by all its words, also when its number stands in letters of its own. */
+export const lineOf = (words: string) => (_: string, line: Element | null) =>
+  line?.tagName === 'P' && line.textContent === words;
