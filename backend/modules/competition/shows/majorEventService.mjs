@@ -12,6 +12,10 @@
  * Like the weekly Conformation Shows, an event has no host, no creator and no club, so no
  * hosting limit counts it, and nothing is held in escrow when it opens.
  *
+ * Each event is opened in a short transaction of its own. The job holds one of the pool's three
+ * connections for its lock, so a write that is blocked must not keep a second one: the database
+ * ends it after statementLimitMs, the connection goes back, and the next night opens the event.
+ *
  * The nightly job (services/jobs/majorEventsJob.mjs) calls this. Nothing opens while the first
  * Mondays are null.
  */
@@ -20,9 +24,18 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { majorEventClosesAt, majorEventsOfWeek } from '../rules/majorEventRules.mjs';
 import { startOfShowWeek } from '../rules/showHostingLimits.mjs';
 
+/** The longest one statement of the opener may take, waiting for a lock included. */
+const statementLimitMs = 5_000;
+/**
+ * `timeout` ends a transaction between statements only; one that waits for a lock is ended by the
+ * statement limit. `maxWait` is the pool's own wait (dbPoolConfig.mjs), as for a plain query: a
+ * busy minute must not cost the week an event.
+ */
+const openingTxOptions = { timeout: statementLimitMs, maxWait: 30_000 };
+
 /** The first of "name", "name (2)", "name (3)" that no show holds. */
-async function firstFreeName(baseName) {
-  const sameName = await prisma.show.findMany({
+async function firstFreeName(tx, baseName) {
+  const sameName = await tx.show.findMany({
     where: { OR: [{ name: baseName }, { name: { startsWith: `${baseName} (` } }] },
     select: { name: true },
   });
@@ -40,54 +53,62 @@ async function firstFreeName(baseName) {
  *
  * @returns {Promise<object|null>} the show opened, or null when it was there
  */
-async function openEventIfMissing(event, now) {
+async function openEventIfMissing(event, clock) {
   let refusal = null;
   for (;;) {
-    const existing = await prisma.show.findFirst({
-      where: {
-        prestigeEventClass: event.eventClass,
-        prestigeOccurrenceKey: event.occurrenceKey,
-        levelMin: event.levelMin,
-      },
-      select: { id: true },
-    });
-    if (existing) {
-      return null;
-    }
-    const name = await firstFreeName(event.name);
-    if (refusal?.name === name) {
-      // Neither the event nor the name is there, so looking again would never end.
-      throw refusal.error;
-    }
-
-    const closeDate = majorEventClosesAt(now);
+    let name;
     try {
-      return await prisma.show.create({
-        data: {
-          prestigeEventClass: event.eventClass,
-          prestigeOccurrenceKey: event.occurrenceKey,
-          name,
-          showType: event.showType,
-          discipline: event.discipline,
-          levelMin: event.levelMin,
-          levelMax: event.levelMax,
-          entryFee: event.entryFee,
-          prize: 0,
-          prizeEscrow: 0,
-          feeEscrow: 0,
-          hostUserId: null,
-          createdByUserId: null,
-          createdByClubId: null,
-          status: 'open',
-          openDate: now,
-          closeDate,
-          runDate: closeDate,
-          createdAt: now,
-        },
-      });
+      return await prisma.$transaction(async tx => {
+        // Transaction-local (is_local = true), so it ends with this event.
+        await tx.$queryRaw`SELECT set_config('statement_timeout', ${`${statementLimitMs}ms`}, true)`;
+        const existing = await tx.show.findFirst({
+          where: {
+            prestigeEventClass: event.eventClass,
+            prestigeOccurrenceKey: event.occurrenceKey,
+            levelMin: event.levelMin,
+          },
+          select: { id: true },
+        });
+        if (existing) {
+          return null;
+        }
+        name = await firstFreeName(tx, event.name);
+        if (refusal?.name === name) {
+          // Neither the event nor the name is there, so looking again would never end.
+          throw refusal.error;
+        }
+
+        // Read right before the write, not once for the week: an event that opens late still gets
+        // its seven days. The write itself waits statementLimitMs at most.
+        const openDate = clock();
+        const closeDate = majorEventClosesAt(openDate);
+        return tx.show.create({
+          data: {
+            prestigeEventClass: event.eventClass,
+            prestigeOccurrenceKey: event.occurrenceKey,
+            name,
+            showType: event.showType,
+            discipline: event.discipline,
+            levelMin: event.levelMin,
+            levelMax: event.levelMax,
+            entryFee: event.entryFee,
+            prize: 0,
+            prizeEscrow: 0,
+            feeEscrow: 0,
+            hostUserId: null,
+            createdByUserId: null,
+            createdByClubId: null,
+            status: 'open',
+            openDate,
+            closeDate,
+            runDate: closeDate,
+            createdAt: openDate,
+          },
+        });
+      }, openingTxOptions);
     } catch (error) {
       // Someone took the event or the name since the reads: look again.
-      if (error.code !== 'P2002') {
+      if (error.code !== 'P2002' || error === refusal?.error) {
         throw error;
       }
       refusal = { name, error };
@@ -100,19 +121,24 @@ async function openEventIfMissing(event, now) {
  * any number of times, and at once with another run. An event that cannot open does not stop
  * the others.
  *
+ * The week is the one in which the run begins. Each event opens at its own moment and closes seven
+ * game days after it.
+ *
  * @param {{ now?: Date, firstMondays: { weekly: Date|null, invitational: Date|null } }} options -
- *   firstMondays: the first Monday of Qualifiers and Championships, and of Invitationals; null
- *   for not set, and then that kind does not open
+ *   now: one fixed moment for the whole run, for tests; left out, the real clock is read for each
+ *   event. firstMondays: the first Monday of Qualifiers and Championships, and of Invitationals;
+ *   null for not set, and then that kind does not open
  * @returns {Promise<{ weekStart: Date, opened: object[] }>} the shows this run opened
  * @throws {AggregateError} after the whole list was tried, naming every event that did not open
  */
-export async function openMajorEvents({ now = new Date(), firstMondays }) {
-  const weekStart = startOfShowWeek(now);
+export async function openMajorEvents({ now, firstMondays }) {
+  const clock = () => now ?? new Date();
+  const weekStart = startOfShowWeek(clock());
   const opened = [];
   const failures = [];
   for (const event of majorEventsOfWeek(weekStart, firstMondays)) {
     try {
-      const show = await openEventIfMissing(event, now);
+      const show = await openEventIfMissing(event, clock);
       if (show) {
         opened.push(show);
       }

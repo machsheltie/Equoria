@@ -32,8 +32,10 @@ import { startOfShowWeek } from '../rules/showHostingLimits.mjs';
 const kindOrder = majorEventKindFacts.map(({ kind }) => kind);
 const factsOf = kind => majorEventKindFacts.find(facts => facts.kind === kind);
 
+const takesEntries = ({ closeDate }, now) => closeDate.getTime() > now.getTime();
+
 /** One show as a line's event, or null for a show whose class or key cannot be read. */
-function readEvent(show, { enteredHorses, rankedHorses }) {
+function readEvent(show, { enteredHorses, rankedHorses, now }) {
   try {
     const kind = majorEventKindOf({
       eventClass: show.prestigeEventClass,
@@ -58,6 +60,7 @@ function readEvent(show, { enteredHorses, rankedHorses }) {
         horsesWithRank: offered.length,
         rankedHorseIds: offered,
         rankedElsewhere: elsewhere,
+        ...(takesEntries(show, now) ? {} : { entriesClosed: true }),
       },
     };
   } catch (error) {
@@ -67,21 +70,22 @@ function readEvent(show, { enteredHorses, rankedHorses }) {
 }
 
 /**
- * The shows that share one closing, as players read it. Shows that close in the night they run
- * share it whatever the minute ("before midnight Eastern"), because an opener that ran twice in
- * one night gives its events two times (Equoria-3siaj.7). Any other closing is its own moment.
+ * The shows that share one closing, as players read it: those that close on one game day and run
+ * in one night. Every event of a week opens, and so closes, at a moment of its own
+ * (Equoria-3siaj.7), also after a Time Back has moved them all.
  */
-function closingOf({ closeDate }) {
-  const runDay = scheduledRunDayIndex(closeDate);
-  return gameDayIndex(closeDate) === runDay ? `night ${runDay}` : closeDate.getTime();
-}
+const closingOf = ({ closeDate }) =>
+  `closes ${gameDayIndex(closeDate)}, runs ${scheduledRunDayIndex(closeDate)}`;
 
 /**
- * The shows of one closing: a line for each kind of competition they hold. The first of them to
- * close closes the week, so entries never look open on a show that takes none.
+ * The shows of one closing: a line for each kind of competition they hold. Each event takes entries
+ * until its own deadline. `closesAt` is the next deadline of those that still do, so it is never
+ * past while one does and never later than an open event's own.
  */
 function buildWeek(readShows, now) {
-  const closesAt = new Date(Math.min(...readShows.map(({ closeDate }) => closeDate.getTime())));
+  const open = readShows.filter(show => takesEntries(show, now));
+  const closings = (open.length > 0 ? open : readShows).map(({ closeDate }) => closeDate.getTime());
+  const closesAt = new Date(Math.min(...closings));
   const lines = majorEventScopeKeys.flatMap(scopeKey => {
     const onLine = readShows.filter(({ scope }) => scope.scopeKey === scopeKey);
     if (onLine.length === 0) {
@@ -96,7 +100,7 @@ function buildWeek(readShows, now) {
   return {
     closesAt,
     runsOn: startOfGameDayIndex(scheduledRunDayIndex(closesAt)),
-    entriesOpen: closesAt.getTime() > now.getTime(),
+    entriesOpen: open.length > 0,
     lines,
   };
 }
@@ -140,7 +144,7 @@ export function buildMajorEventsView({
 }) {
   const byClosing = new Map();
   for (const show of shows) {
-    const read = readEvent(show, { enteredHorses, rankedHorses });
+    const read = readEvent(show, { enteredHorses, rankedHorses, now });
     if (read) {
       const closing = closingOf(show);
       const shown = { ...read, closeDate: show.closeDate };
