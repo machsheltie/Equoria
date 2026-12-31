@@ -122,6 +122,8 @@ async function openGrounds(page: Page, screen: Screen, own?: HorseAnswers) {
   await page.goto('/training?horseId=1');
   await expect(buttons(page).first()).toBeEnabled();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  // A button that has only just come takes no press (training-double-tap.spec.ts).
+  await page.waitForTimeout(600);
   return server;
 }
 

@@ -151,6 +151,8 @@ async function open(page: Page) {
 const readTheFee = () => new Promise((resolve) => setTimeout(resolve, 700));
 
 async function press(page: Page) {
+  // Nor does it take one just as its buttons have come (useSettledPress).
+  if (page === 'sheet') await readTheFee();
   await userEvent.click(await pages[page].button());
 }
 

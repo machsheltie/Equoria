@@ -20,6 +20,7 @@ import {
   groupButton,
   newClient,
   open,
+  pressTrain,
   row,
   serveStable,
   sheetName,
@@ -31,10 +32,6 @@ import {
 const refused = () =>
   HttpResponse.json({ success: false, message: 'server words' }, { status: 400 });
 const session = (horseId: number) => ({ horseId, discipline: 'Barrel Racing', price: 400 });
-const pressTrain = async (name: string) => {
-  await waitFor(async () => expect(await trainIn(name)).toBeEnabled());
-  await userEvent.click(await trainIn(name));
-};
 /** Lets a request that should not have been made reach the server. */
 const settle = () => act(() => delay(50));
 

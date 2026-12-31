@@ -141,12 +141,14 @@ const sheetButton = (id = 1) =>
   screen.findByRole('button', {
     name: new RegExp(`^Train TestFixture-Comet${id} in Barrel Racing`),
   });
-const pressSheet = async () => {
-  await waitFor(async () => expect(await sheetButton()).toBeEnabled());
-  await userEvent.click(await sheetButton());
-};
 /** Long enough to read a new fee: the sheet takes no press sooner (useFreshPress). */
 const readTheFee = () => new Promise((resolve) => setTimeout(resolve, 700));
+const pressSheet = async () => {
+  await waitFor(async () => expect(await sheetButton()).toBeEnabled());
+  // Nor does it take one just as its buttons have come (useSettledPress).
+  await readTheFee();
+  await userEvent.click(await sheetButton());
+};
 const tabButton = () => screen.findByTestId('train-button');
 const pickDressage = async () =>
   userEvent.click(await screen.findByRole('button', { name: /select dressage discipline/i }));

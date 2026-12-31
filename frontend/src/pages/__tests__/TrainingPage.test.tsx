@@ -16,6 +16,7 @@ import {
   none,
   onAPhone,
   open,
+  pressTrain,
   route,
   row,
   serveStable,
@@ -55,7 +56,7 @@ describe('which horse is open', () => {
   it('that horse stays when the list is read again with another first', async () => {
     const stable = serveStable();
     open();
-    await userEvent.click(await trainIn('Elegant Beauty'));
+    await pressTrain('Elegant Beauty');
     expect(await screen.findByText('Elegant Beauty · Barrel Racing · 15 → 15')).toBeVisible();
     await waitFor(() =>
       expect(
@@ -110,7 +111,7 @@ describe('which horse is open', () => {
   it('a pick puts keyboard focus on that horse’s name and takes the last line away', async () => {
     serveStable();
     open();
-    await userEvent.click(await trainIn('Elegant Beauty'));
+    await pressTrain('Elegant Beauty');
     await screen.findByText('Elegant Beauty · Barrel Racing · 15 → 15');
     await userEvent.click(await row('Bold Heritage'));
     expect(await sheetName('Bold Heritage')).toHaveFocus();
@@ -154,7 +155,7 @@ describe('which horse is open', () => {
   it('a pick keeps the room of the last line, so the list does not move', async () => {
     serveStable();
     open();
-    await userEvent.click(await trainIn('Elegant Beauty'));
+    await pressTrain('Elegant Beauty');
     const line = await screen.findByText('Elegant Beauty · Barrel Racing · 15 → 15');
     await userEvent.click(await row('Bold Heritage'));
     expect(line).toBeEmptyDOMElement();
@@ -165,7 +166,7 @@ describe('which horse is open', () => {
   it('that room goes with a change of group, where the whole list changes', async () => {
     serveStable();
     open();
-    await userEvent.click(await trainIn('Elegant Beauty'));
+    await pressTrain('Elegant Beauty');
     const line = await screen.findByText('Elegant Beauty · Barrel Racing · 15 → 15');
     await userEvent.click(await row('Bold Heritage'));
     await userEvent.click(await screen.findByRole('button', { name: 'Trained 1' }));
@@ -177,7 +178,7 @@ describe('which horse is open', () => {
   it('after a session, one step back from the name leads to the next horse', async () => {
     serveStable();
     open();
-    await userEvent.click(await trainIn('Elegant Beauty'));
+    await pressTrain('Elegant Beauty');
     await screen.findByText('Elegant Beauty · Barrel Racing · 15 → 15');
     await waitFor(() =>
       expect(
@@ -278,7 +279,7 @@ describe('on a phone, one side at a time', () => {
     serveStable();
     open();
     await userEvent.click(await row('Elegant Beauty'));
-    await userEvent.click(await trainIn('Elegant Beauty'));
+    await pressTrain('Elegant Beauty');
     expect(await screen.findByText('Elegant Beauty · Barrel Racing · 15 → 15')).toBeInTheDocument();
     await waitFor(() => expect(sheets()).toHaveLength(0));
     expect(address()).not.toHaveProperty('horseId');
@@ -303,7 +304,7 @@ describe('on a phone, one side at a time', () => {
       characterData: true,
       attributes: true,
     });
-    await userEvent.click(await trainIn('Elegant Beauty'));
+    await pressTrain('Elegant Beauty');
     await waitFor(() => expect(seen.at(-1)).toBe('Elegant Beauty · Barrel Racing · 15 → 15'));
     watch.disconnect();
     expect(seen[0]).toBe('');
@@ -317,7 +318,7 @@ describe('on a phone, one side at a time', () => {
     stable.hold();
     open();
     await userEvent.click(await row('Elegant Beauty'));
-    await userEvent.click(await trainIn('Elegant Beauty'));
+    await pressTrain('Elegant Beauty');
     await userEvent.click(screen.getByRole('button', { name: /Back to horses/ }));
     await userEvent.click(await row('Bold Heritage'));
     await sheetName('Bold Heritage');
@@ -335,7 +336,7 @@ describe('on a phone, one side at a time', () => {
     const { client } = open('/elsewhere-first');
     await act(async () => route.go!('/training'));
     await userEvent.click(await row('Elegant Beauty'));
-    await userEvent.click(await trainIn('Elegant Beauty'));
+    await pressTrain('Elegant Beauty');
     await act(async () => route.go!('/elsewhere'));
     await stable.answer();
     await waitFor(() => expect(client.isMutating()).toBe(0));

@@ -45,6 +45,8 @@ export async function trainAndAssertInPlace(
 ): Promise<void> {
   const button = trainButton(sheet, horseName, 'Dressage');
   await expect(button).toBeEnabled({ timeout: 10000 });
+  // A button that has only just come takes no press (Equoria-dcpyc.12, useSettledPress).
+  await page.waitForTimeout(600);
 
   const trainResp = page.waitForResponse(
     (r) => r.url().includes('/api/v1/training/train') && r.request().method() === 'POST',

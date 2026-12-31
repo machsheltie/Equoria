@@ -1,10 +1,11 @@
 /** Shared by the Training Grounds part tests: a sheet, its trainer, and a render with a client. */
 
 import React from 'react';
-import { render } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { http, HttpResponse } from 'msw';
-import { vi } from 'vitest';
+import { delay, http, HttpResponse } from 'msw';
+import { expect, vi } from 'vitest';
 import { server } from '../../../../test/msw/server';
 import { MemoryRouter } from '../../../../test/utils';
 import type { TrainingSheetData, TrainingShow } from '@/lib/api/trainingGrounds';
@@ -137,4 +138,14 @@ export function renderWithClient(ui: React.ReactElement) {
     </QueryClientProvider>
   );
   return { ...view, client };
+}
+
+/**
+ * Presses a Train button as a player does who has seen it: one that has only just come takes no
+ * press (useSettledPress). TrainingSheet.press.test.tsx has the presses that come sooner.
+ */
+export async function pressOnceSeen(find: () => Promise<HTMLElement>, press = userEvent.click) {
+  await waitFor(async () => expect(await find()).toBeEnabled());
+  await act(() => delay(600));
+  await press(await find());
 }

@@ -22,6 +22,7 @@ import { AuthProvider } from '@/contexts/AuthContext';
 import {
   newClient,
   onAPhone,
+  pressTrain,
   row,
   serveStable,
   sheetName,
@@ -135,7 +136,7 @@ describe('the welcome tour on a phone', () => {
     await ringsWithoutAStep();
     await userEvent.click(await row('Elegant Beauty'));
     await waitFor(async () => expect(await trainIn('Elegant Beauty')).toBeEnabled());
-    await userEvent.click(await trainIn('Elegant Beauty'));
+    await pressTrain('Elegant Beauty');
     await waitFor(() => expect(sheets()).toHaveLength(0));
     expect(stable.sent).toHaveLength(1);
     await settle();
@@ -249,7 +250,7 @@ describe('the welcome tour on a computer', () => {
     // The tour looks once on arrival; a scroll makes it look again.
     fireEvent.scroll(document.querySelector('.tg-sheet__lessons')!);
     await ringsWithoutAStep();
-    await userEvent.click(await trainIn('Elegant Beauty'));
+    await pressTrain('Elegant Beauty');
     await waitFor(() => expect(trainButtons()).toHaveLength(0));
     await waitFor(() => expect(ringed()).toBeNull(), { timeout: 3000 });
     expect(screen.getByText('Step 8 of 10')).toBeInTheDocument();

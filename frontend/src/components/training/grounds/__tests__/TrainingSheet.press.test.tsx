@@ -15,7 +15,7 @@ import type { TrainingListHorse } from '@/lib/api/trainingGrounds';
 import { HorseFinder } from '../HorseFinder';
 import { TrainingSheet } from '../TrainingSheet';
 import { runDayWords } from '../words';
-import { base, ok, renderWithClient, serveSheet, sheet, show } from './fixtures';
+import { base, ok, pressOnceSeen, renderWithClient, serveSheet, sheet, show } from './fixtures';
 
 const sheetUrl = `${base}/api/v1/training-grounds/1`;
 const trainUrl = `${base}/api/v1/training/train`;
@@ -94,6 +94,7 @@ describe('which presses train the horse', () => {
     const sent = serveSessions();
     const { client } = renderWithClient(<TrainingSheet horseId={1} />);
     const button = await trainIn('Saddleseat');
+    later();
     fireEvent.click(button, { detail: 2 });
     expect(client.isMutating()).toBe(0);
     expect(button).toBeEnabled();
@@ -105,6 +106,8 @@ describe('which presses train the horse', () => {
     serveSheet(() => sheet());
     const sent = serveSessions({ dearer: true });
     const { client } = renderWithClient(<TrainingSheet horseId={1} />);
+    await waitFor(async () => expect(await trainIn('Saddleseat')).toBeEnabled());
+    later();
     await userEvent.click(await trainIn('Saddleseat'));
     await waitFor(async () => expect(await trainIn('Saddleseat', 500)).toBeEnabled());
     const button = await trainIn('Saddleseat', 500);
@@ -122,6 +125,7 @@ describe('which presses train the horse', () => {
     const sent = serveSessions();
     const { client } = renderWithClient(<TrainingSheet horseId={1} />);
     const button = await trainIn('Saddleseat');
+    later();
     fireEvent.pointerDown(button, mouse);
     read = dressageEntered();
     await act(() => client.invalidateQueries({ queryKey: ['training', 'grounds'] }));
@@ -145,6 +149,7 @@ describe('which presses train the horse', () => {
     const sent = serveSessions();
     const { client } = renderWithClient(<TrainingSheet horseId={1} />);
     await trainIn('Saddleseat');
+    later();
     fedToday = true;
     await act(() => client.invalidateQueries({ queryKey: ['training', 'grounds'] }));
     await screen.findByText(/^Fed · /);
@@ -165,6 +170,7 @@ describe('which presses train the horse', () => {
     const sent = serveSessions();
     const { client } = renderWithClient(<TrainingSheet horseId={1} />);
     const under = await trainIn('Saddleseat');
+    later();
     fireEvent.pointerDown(under, finger);
     read = dressageEntered();
     await act(() => client.invalidateQueries({ queryKey: ['training', 'grounds'] }));
@@ -210,6 +216,7 @@ describe('which presses train the horse', () => {
     const sent = serveSessions();
     const { client } = renderWithClient(<TrainingSheet horseId={1} />);
     const button = await trainIn('Hunter');
+    later();
     const read = gate();
     server.use(
       http.get(sheetUrl, async () => {
@@ -378,7 +385,7 @@ describe('what is said takes no room above the Train buttons', () => {
     serveSheet(() => sheet());
     serveSessions({ dearer: true });
     renderWithClient(<TrainingSheet horseId={1} />);
-    await userEvent.click(await trainIn('Saddleseat'));
+    await pressOnceSeen(() => trainIn('Saddleseat'));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('The price changed.');
     expectAfterTheButtons(alert);
@@ -417,7 +424,7 @@ describe('figures from before a session', () => {
       })
     );
     renderWithClient(<TrainingSheet horseId={1} />);
-    await userEvent.click(await trainIn('Saddleseat'));
+    await pressOnceSeen(() => trainIn('Saddleseat'));
     expect(await screen.findByRole('alert')).toHaveTextContent('couldn’t read this horse');
     expect(screen.getByText('Ready in 7 days')).toBeInTheDocument();
     expect(screen.queryByText('Standing now')).not.toBeInTheDocument();
