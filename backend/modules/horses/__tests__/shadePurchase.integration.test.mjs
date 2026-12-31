@@ -10,6 +10,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 
+import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import {
   createBarrierClient,
@@ -19,6 +20,7 @@ import {
 } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { alignAppearanceShades } from '../../../scripts/align-appearance-shades.mjs';
 import { coatImageUrl } from '../services/coatImageService.mjs';
+import { premiumShopOpenSetting } from '../../economy/index.mjs';
 import { claimHorseOwnershipTx } from '../services/horseOwnershipService.mjs';
 import {
   bayGenes,
@@ -33,6 +35,10 @@ import {
 } from './shadePurchaseTestUtils.mjs';
 
 const shop = shadeShop('TestFixture-li9s45');
+
+// The shop ships closed (Equoria-li9s4.13); these are the tests of what it sells once open.
+app.set(premiumShopOpenSetting, true);
+
 const barrierClient = createBarrierClient();
 
 beforeAll(() => barrierClient.$connect());

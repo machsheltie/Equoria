@@ -12,10 +12,15 @@
 
 import { describe, it, expect, afterAll, afterEach } from '@jest/globals';
 
+import app from '../app.mjs';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { createBarrierClient, raceBehindLock } from './helpers/rowLockBarrier.mjs';
+import { premiumShopOpenSetting } from '../modules/economy/premiumShop/services/premiumShopSwitch.mjs';
 import { buy as buyShade, post, shadeShop } from '../modules/horses/__tests__/shadePurchaseTestUtils.mjs';
 import { __TESTING_ONLY_setMarketplaceRaceBarrier as setRaceBarrier } from '../modules/marketplace/services/marketplaceRaceBarrier.mjs';
+
+// The shop ships closed (Equoria-li9s4.13); these are the tests of what it sells once open.
+app.set(premiumShopOpenSetting, true);
 
 const shop = shadeShop('TestFixture-li9s45c');
 const price = 400;

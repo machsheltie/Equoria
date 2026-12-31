@@ -30,6 +30,10 @@ import { generateTestToken } from '../../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../../tests/helpers/csrfHelper.mjs';
 import { grantPremiumTokensTx, spendPremiumTokensTx } from '../../services/premiumTokenLedgerService.mjs';
 import { tackInventory } from '../../tackShop/services/tackInventory.mjs';
+import { premiumShopOpenSetting } from '../services/premiumShopSwitch.mjs';
+
+// The shop ships closed (Equoria-li9s4.13); these are the tests of what it sells once open.
+app.set(premiumShopOpenSetting, true);
 
 const sale = '3111-01';
 const next = '3111-02';

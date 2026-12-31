@@ -18,9 +18,12 @@ import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createBarrierClient, raceBehindLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
-import { payMembershipTokens, spendPremiumTokensTx } from '../../economy/index.mjs';
+import { payMembershipTokens, premiumShopOpenSetting, spendPremiumTokensTx } from '../../economy/index.mjs';
 import { grantCustomBarnSlots } from '../services/customBarnService.mjs';
 import { buy as buyShade, post, shadeShop } from './shadePurchaseTestUtils.mjs';
+
+// The shop ships closed (Equoria-li9s4.13); these are the tests of what it sells once open.
+app.set(premiumShopOpenSetting, true);
 
 /** Q-DESK-1055 A, written out here so that a changed price fails. */
 const barnSpacePrice = 3;
