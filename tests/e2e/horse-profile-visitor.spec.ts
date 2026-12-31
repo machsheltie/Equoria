@@ -121,3 +121,88 @@ test('a visitor can follow bloodlines without inheriting owner controls', async 
     ]);
   }
 });
+
+// Equoria-ntb0f: the player's own read of another player's horse answered 404 and is asked
+// again on every return to the window. The visitor page must not be redrawn for it.
+test('a visitor keeps an opened control after leaving the window and returning', async ({
+  browser,
+}) => {
+  const prisma = await loadE2ePrisma();
+  const owner = await createSeededPlayerSession(browser);
+  const visitor = await createAuthedSession(browser);
+  const stamp = randomUUID().slice(0, 8);
+  const horses: SeededHorse[] = [];
+
+  try {
+    const starter = await owner.request.get(`/api/v1/horses/${owner.starterHorseId}`);
+    expect(starter.ok()).toBeTruthy();
+    const { breedId } = (await starter.json()).data;
+    const options = { requireHorseListVisibility: false };
+    const stallion = await seedOwnedHorse(
+      owner,
+      { breedId, name: `Standing Sire ${stamp}`, sex: 'stallion', age: 7 },
+      options
+    );
+    horses.push(stallion);
+    horses.push(
+      await seedOwnedHorse(
+        visitor,
+        { breedId, name: `Visiting Mare ${stamp}`, sex: 'mare', age: 4 },
+        options
+      )
+    );
+    await prisma.$transaction([
+      prisma.horse.update({
+        where: { id: stallion.id },
+        data: { studStatus: 'At Public Stud', studFee: 500 },
+      }),
+    ]);
+
+    const page = await visitor.context.newPage();
+    await page.goto(`/horses/${stallion.id}?tab=stud-sale`);
+    await page.getByRole('button', { name: new RegExp(`^Breed to ${stallion.name}`) }).click();
+    const picker = page.getByLabel('Choose one of your mares');
+    await expect(picker).toBeVisible();
+
+    // Hold the own read, so the page is looked at while it is under way.
+    let release: () => void = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    let ownReads = 0;
+    await page.route(`**/api/v1/horses/${stallion.id}`, async (route) => {
+      ownReads += 1;
+      await held;
+      await route.continue();
+    });
+    const answered = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === `/api/v1/horses/${stallion.id}`
+    );
+
+    for (const state of ['hidden', 'visible']) {
+      await page.evaluate((value) => {
+        Object.defineProperty(document, 'visibilityState', {
+          configurable: true,
+          get: () => value,
+        });
+        window.dispatchEvent(new Event('visibilitychange'));
+      }, state);
+    }
+
+    await expect.poll(() => ownReads).toBe(1);
+    await expect(page.getByLabel('Loading horse details')).toHaveCount(0);
+    await expect(picker).toBeVisible();
+    release();
+    expect((await answered).status()).toBe(404);
+    await expect(page.getByLabel('Loading horse details')).toHaveCount(0);
+    await expect(picker).toBeVisible();
+    await expect(page.getByTestId('horse-owner-line')).toHaveText(`Owned by ${owner.username}`);
+  } finally {
+    await visitor.context.close();
+    await owner.context.close();
+    await rm(owner.storageStatePath, { force: true });
+    await prisma.$transaction([
+      ...horses.reverse().map(({ id }) => prisma.horse.delete({ where: { id } })),
+      prisma.horse.delete({ where: { id: owner.starterHorseId } }),
+      prisma.user.delete({ where: { id: owner.userId } }),
+    ]);
+  }
+});
