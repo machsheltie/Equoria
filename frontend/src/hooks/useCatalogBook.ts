@@ -22,6 +22,8 @@ function useHasScrolled() {
   useEffect(() => {
     // What the player does, not the scroll event: the browser scrolls too.
     const note = (event: Event) => {
+      // Sideways, as a trackpad sends it when the player swipes back.
+      if (event instanceof WheelEvent && Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
       if (event instanceof KeyboardEvent) {
         // In a box or on a button these keys do not move the page.
         const onControl = (event.target as Element).closest('input, select, textarea, button');

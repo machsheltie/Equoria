@@ -22,8 +22,11 @@ export interface SaleNews {
   /** Its place among everything that was asked or refused. */
   asked: number;
   said: Said;
-  /** For the words of a page that shows the horse, so forgotten when the horse leaves it. */
-  refusal?: { of: 'sale' | 'stud'; error: ApiError };
+  /**
+   * For the words of a page that shows the horse, so forgotten when the horse leaves it. A
+   * purchase and a booking can both be refused, and neither takes the other's words away.
+   */
+  refusals?: { sale?: ApiError; stud?: ApiError };
   /**
    * Set once a read has said something of the sale since the last refusal, so its price is
    * newer than the one the refusal gave (Equoria-s942n).
@@ -116,17 +119,21 @@ export const noteRefusal = (
   shown?: Said
 ) =>
   change(client, horseId, (was) => {
-    // A booking's 404 can be about the mare.
-    const now = of === 'sale' ? saidBy(error) : {};
+    // The button that was pressed says the new price itself.
+    const isToldHere = error.code !== 'priceChanged' && isShown(client, horseId);
+    const refusals = { ...was?.refusals, [of]: isToldHere ? error : undefined };
+    const asked = nextNumber();
+    // A booking's refusal says nothing of the sale, and its 404 can be about the mare. So all
+    // that is known stays, and what the page shows only fills in what is not.
+    if (of === 'stud') return { ...was, asked, said: { ...shown, ...was?.said }, refusals };
+    const now = saidBy(error);
     const isPriceOver = was?.priceRead || now.sale === null;
     return {
-      asked: nextNumber(),
+      asked,
       said: { ...was?.said, ...shown, ...now },
-      isOffSaleOutdated: of === 'sale' ? now.sale !== null : was?.isOffSaleOutdated,
+      isOffSaleOutdated: now.sale !== null,
       refusedPrice: currentPriceOf(error) ?? (isPriceOver ? undefined : was?.refusedPrice),
-      // The button that was pressed says the new price itself.
-      refusal:
-        error.code === 'priceChanged' || !isShown(client, horseId) ? undefined : { of, error },
+      refusals,
     };
   });
 
@@ -194,7 +201,9 @@ export function useSaleNews(horseId: number): SaleNews | undefined {
   const client = useQueryClient();
   useEffect(
     () => () => {
-      change(client, horseId, (was) => (was?.refusal ? { ...was, refusal: undefined } : undefined));
+      change(client, horseId, (was) =>
+        was?.refusals ? { ...was, refusals: undefined } : undefined
+      );
     },
     [client, horseId]
   );

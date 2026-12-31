@@ -124,15 +124,15 @@ export function useSaleNow(horseId: number): {
 } {
   const news = useSaleNews(horseId);
   if (!news) return {};
-  const { said, refusal } = news;
-  if (refusal?.of !== 'sale') return { sale: said.sale };
+  const { said, refusals } = news;
+  if (!refusals?.sale) return { sale: said.sale };
   if (said.isOwnHorse) return { sale: null, gone: buyHorseRefusalCodes.alreadyYours };
   if (said.sale !== null) return { sale: said.sale };
   return {
     sale: null,
     gone:
-      refusal.error.statusCode === 404
-        ? actionMessageFor(refusal.error, buyHorseRefused, buyHorseRefusalCodes)
+      refusals.sale.statusCode === 404
+        ? actionMessageFor(refusals.sale, buyHorseRefused, buyHorseRefusalCodes)
         : buyHorseRefusalCodes.notForSale,
   };
 }
