@@ -315,6 +315,38 @@ describe('monthly crafts: saving', () => {
     ]);
   });
 
+  it('refuses a new or changed last day that has passed (Equoria-4m2ca.14)', async () => {
+    const past = {
+      status: 422,
+      code: 'craftPast',
+      message: 'A craft’s last day cannot be a day that has passed.',
+    };
+    // Running on April 10, and News has said nothing of it.
+    const [running] = await publishedMonth('2041-04', [craft('2041-04-05', '2041-04-20')]);
+    const endingOn = endsOn => ({ crafts: [sent(running, { endsOn })] });
+
+    await expect(saveAt('2041-04-10', '2041-04', endingOn('2041-04-09'))).rejects.toMatchObject(past);
+    expect(await storedCrafts('2041-04')).toEqual([running]);
+
+    // It has finished: its last day cannot move to another day that has passed either.
+    await expect(saveAt('2041-04-25', '2041-04', endingOn('2041-04-22'))).rejects.toMatchObject(past);
+    expect(await storedCrafts('2041-04')).toEqual([running]);
+  });
+
+  it('takes a last day of today, and renames a finished craft (Equoria-4m2ca.14)', async () => {
+    const [running] = await publishedMonth('2041-04', [craft('2041-04-05', '2041-04-20')]);
+
+    await saveAt('2041-04-10', '2041-04', { crafts: [sent(running, { endsOn: '2041-04-10' })] });
+    const [ended] = await storedCrafts('2041-04');
+    expect(ended).toMatchObject({ id: running.id, endsOn: '2041-04-10' });
+
+    // Its old days are sent back unchanged, so they do not block the save.
+    await saveAt('2041-04-25', '2041-04', {
+      crafts: [sent(ended, { name: `${prefix} Finished Browband` })],
+    });
+    expect(await storedCrafts('2041-04')).toEqual([{ ...ended, name: `${prefix} Finished Browband` }]);
+  });
+
   it.each(['user', 'moderator', 'admin'])('%s cannot save crafts', async role => {
     const res = await send(
       'put',
@@ -367,6 +399,19 @@ describe('monthly crafts: a craft News has announced', () => {
     expect(await storedCrafts('2041-05')).toEqual([{ ...stored, name: `${prefix} New Name`, details: 'In gold.' }]);
     const omitted = await put('2041-05', { story: 'A story' });
     expect(omitted.status).toBe(200);
+  });
+
+  it('keeps its days and stays when "has finished" is all News said (Equoria-4m2ca.14)', async () => {
+    const [stored] = await publishedMonth('2041-05', [craft('2041-05-14', '2041-05-20')]);
+    // News missed the craft and speaks first on the day after its last.
+    await run(noon('2041-05-21'));
+    expect((await craftNews()).map(item => item.sourceKey)).toEqual([`seasonalCraft:end:${stored.id}:2041-05-20`]);
+    expect((await read('2041-05')).body.data.crafts[0].announced).toBe(true);
+
+    await locked('2041-05', [sent(stored, { startsOn: '2041-05-15' })]);
+    await locked('2041-05', [sent(stored, { endsOn: '2041-05-28' })]);
+    await locked('2041-05', []);
+    expect(await storedCrafts('2041-05')).toEqual([stored]);
   });
 });
 
