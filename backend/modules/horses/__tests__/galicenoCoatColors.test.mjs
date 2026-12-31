@@ -45,9 +45,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams, sampledWithin } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams, sampledWithin } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Galiceno.txt');
@@ -185,7 +184,7 @@ describe('Galiceno coat colors (Equoria-9vlnn)', () => {
       creamHomozygous += creamCopies > 1 ? 1 : 0;
       roanCarriers += roanCopies > 0 ? 1 : 0;
       roanHomozygous += roanCopies > 1 ? 1 : 0;
-      const phenotype = calculateBreedPhenotype(genotype, profile, phenotypeRng);
+      const phenotype = namedBreedPhenotype(genotype, profile, phenotypeRng);
       for (const flag of [
         'isWhite',
         'hasFrameOvero',
@@ -219,7 +218,7 @@ describe('Galiceno coat colors (Equoria-9vlnn)', () => {
     for (let i = 0; i < forcedRolls; i++) {
       const base = generateGenotype(drawProfile, drawRng);
       for (const [variant, loci] of Object.entries(variantLoci)) {
-        const phenotype = calculateBreedPhenotype({ ...base, ...loci }, drawProfile, variantRngs[variant]);
+        const phenotype = namedBreedPhenotype({ ...base, ...loci }, drawProfile, variantRngs[variant]);
         const key = phenotype.colorName.endsWith('Grey') ? 'gray' : phenotype.colorName;
         variantStreams[variant].set(key, (variantStreams[variant].get(key) ?? 0) + 1);
       }

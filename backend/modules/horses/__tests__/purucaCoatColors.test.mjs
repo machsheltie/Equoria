@@ -45,8 +45,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Puruca.txt');
@@ -107,7 +107,7 @@ describe('Puruca coat colors (Equoria-kmmu5)', () => {
     const bump = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
     for (let i = 0; i < rolls; i++) {
       const genotype = generateGenotype(profile, rng);
-      const phenotype = calculateBreedPhenotype(genotype, profile, shadeRng);
+      const phenotype = namedBreedPhenotype(genotype, profile, shadeRng);
       for (const [locus, pair] of Object.entries(genotype)) {
         if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
           offList++;

@@ -46,11 +46,11 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype, sampleWeightedAllele } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { generateBooleanModifiers } from '../services/markingBooleanModifiers.mjs';
 import { ruleComputedMeans } from '../../../scripts/generate-appearance-tendency-means.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { leopardGroup } from './leopardSpellings.mjs';
+import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Walkaloosa.txt');
@@ -280,7 +280,7 @@ describe('Walkaloosa coat colours (Equoria-437zc)', () => {
     for (let i = 0; i < rolls[stream]; i++) {
       const genotype = drawGenotype(streamProfile, loci, rng);
       onGenotype?.(genotype);
-      const phenotype = calculateBreedPhenotype(genotype, streamProfile, rng);
+      const phenotype = namedBreedPhenotype(genotype, streamProfile, rng);
       const key = `${phenotype.colorName}|${phenotype.shade}`;
       counts[stream][key] = (counts[stream][key] ?? 0) + 1;
     }

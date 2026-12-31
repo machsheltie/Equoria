@@ -57,12 +57,11 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
-import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
+import { getBaseColor } from '../services/coatColorNaming.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { generateFaceMarking, generateLegMarkings } from '../services/markingGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namedDilutedColor, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Dosanko.txt');
@@ -262,7 +261,7 @@ describe('Dosanko coat colors (Equoria-xk48m)', () => {
       if (genotype.D_Dun.includes('D')) {
         genotypeCounts.dun++;
       }
-      const phenotype = calculateBreedPhenotype(genotype, profile, shadeRng);
+      const phenotype = namedBreedPhenotype(genotype, profile, shadeRng);
       for (const flag of patternFlags) {
         if (phenotype[flag]) {
           flags.add(flag);
@@ -500,7 +499,7 @@ describe('Dosanko coat colors (Equoria-xk48m)', () => {
                           MFSD12_Mushroom,
                         };
                         expect(getBaseColor(genotype)).toBe('sealBrown');
-                        named.add(dilutedColorName(genotype, roanShows));
+                        named.add(namedDilutedColor(genotype, roanShows));
                       }
                     }
                   }

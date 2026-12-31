@@ -52,9 +52,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Bhirum Pony.txt');
@@ -214,7 +213,7 @@ describe('Bhirum Pony coat colors (Equoria-fmeua)', () => {
     const shadeRng = seededRng(20261214591);
     for (let i = 0; i < rolls; i++) {
       const genotype = generateGenotype(profile, rng);
-      const phenotype = calculateBreedPhenotype(genotype, profile, shadeRng);
+      const phenotype = namedBreedPhenotype(genotype, profile, shadeRng);
       for (const flag of ['isAppaloosa', 'isWhite', 'hasSplash', 'isBrindle', 'hasFrameOvero', 'hasTobiano']) {
         if (phenotype[flag]) {
           flags.add(flag);
@@ -244,13 +243,13 @@ describe('Bhirum Pony coat colors (Equoria-fmeua)', () => {
       }
       if (isRoan(genotype)) {
         roanWhole++;
-        const name = calculateBreedPhenotype(genotype, profile, roanRng).colorName;
+        const name = namedBreedPhenotype(genotype, profile, roanRng).colorName;
         roanCounts.set(name, (roanCounts.get(name) ?? 0) + 1);
         continue;
       }
       for (const [family, belongs] of Object.entries(inFamily)) {
         if (belongs(genotype)) {
-          const name = calculateBreedPhenotype(genotype, profile, familyShadeRng[family]).colorName;
+          const name = namedBreedPhenotype(genotype, profile, familyShadeRng[family]).colorName;
           families[family].horses++;
           families[family].counts.set(name, (families[family].counts.get(name) ?? 0) + 1);
         }

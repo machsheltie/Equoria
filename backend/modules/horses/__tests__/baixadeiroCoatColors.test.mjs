@@ -49,8 +49,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Baixadeiro.txt');
@@ -145,7 +145,7 @@ describe('Baixadeiro coat colors (Equoria-blj1u, Equoria-8j7tw, Equoria-eb2io)',
     const rng = seededRng(mainSeed);
     for (let i = 0; i < mainRolls; i++) {
       const genotype = generateGenotype(profile, rng);
-      const phenotype = calculateBreedPhenotype(genotype, profile, rng);
+      const phenotype = namedBreedPhenotype(genotype, profile, rng);
       for (const [locus, pair] of Object.entries(genotype)) {
         if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
           offList++;
@@ -177,7 +177,7 @@ describe('Baixadeiro coat colors (Equoria-blj1u, Equoria-8j7tw, Equoria-eb2io)',
         G_Gray: 'g/g',
         Rn_Roan: 'rn/rn',
       };
-      bump(blackShadeCounts, calculateBreedPhenotype(genotype, profile, blackRng).colorName);
+      bump(blackShadeCounts, namedBreedPhenotype(genotype, profile, blackRng).colorName);
     }
   }, 120000);
 

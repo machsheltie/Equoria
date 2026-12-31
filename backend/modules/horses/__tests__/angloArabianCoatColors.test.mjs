@@ -62,9 +62,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams, sampledWithin } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams, sampledWithin } from './doubleCreamsSold.mjs';
 import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -168,7 +167,7 @@ describe('Anglo-Arabian Tobiano, single Cream and Grey step (Equoria-bjt1q)', ()
       for (let i = 0; i < rolls; i++) {
         bump(
           names,
-          calculateBreedPhenotype(generateGenotype(forcedProfile, familyRng), forcedProfile, familyRng).colorName,
+          namedBreedPhenotype(generateGenotype(forcedProfile, familyRng), forcedProfile, familyRng).colorName,
         );
       }
       return names;
@@ -186,7 +185,7 @@ describe('Anglo-Arabian Tobiano, single Cream and Grey step (Equoria-bjt1q)', ()
     rng = seededRng(20261812);
     for (let i = 0; i < smallRolls; i++) {
       const genotype = { ...generateGenotype(profile, rng), TO_Tobiano: 'TO/to', G_Gray: 'g/g' };
-      if (!calculateBreedPhenotype(genotype, profile, rng).hasTobiano) {
+      if (!namedBreedPhenotype(genotype, profile, rng).hasTobiano) {
         forcedTobianoAll = false;
       }
     }
@@ -208,7 +207,7 @@ describe('Anglo-Arabian Tobiano, single Cream and Grey step (Equoria-bjt1q)', ()
       bump(grey, genotype.G_Gray);
       bump(tobiano, genotype.TO_Tobiano);
       bump(cream, genotype.Cr_Cream);
-      const phenotype = calculateBreedPhenotype(genotype, wholeProfile, rng);
+      const phenotype = namedBreedPhenotype(genotype, wholeProfile, rng);
       if (phenotype.hasTobiano) {
         wholeTobiano++;
       }

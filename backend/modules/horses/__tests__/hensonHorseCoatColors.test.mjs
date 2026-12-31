@@ -72,10 +72,9 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -244,7 +243,7 @@ describe('Henson horse coat colors (Equoria-tq7xh)', () => {
           genotypeCounts.twoCreams++;
         }
       }
-      const phenotype = calculateBreedPhenotype(genotype, rollProfile, rng);
+      const phenotype = namedBreedPhenotype(genotype, rollProfile, rng);
       for (const flag of patternFlags) {
         if (phenotype[flag]) {
           flags.add(flag);

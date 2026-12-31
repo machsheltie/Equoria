@@ -54,8 +54,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Gotland Russ.txt');
@@ -260,7 +260,7 @@ describe('Gotland Russ coat colors (Equoria-vow01)', () => {
     const rng = seededRng(seed);
     const counts = new Map();
     for (let i = 0; i < forcedRolls; i++) {
-      bump(counts, calculateBreedPhenotype(generateGenotype(forced, rng), forced, rng).colorName);
+      bump(counts, namedBreedPhenotype(generateGenotype(forced, rng), forced, rng).colorName);
     }
     return counts;
   };
@@ -271,7 +271,7 @@ describe('Gotland Russ coat colors (Equoria-vow01)', () => {
     const familyRng = seededRng(20261214910);
     for (let i = 0; i < familyRolls; i++) {
       const genotype = generateGenotype(profile, familyRng);
-      const phenotype = calculateBreedPhenotype(genotype, profile, familyRng);
+      const phenotype = namedBreedPhenotype(genotype, profile, familyRng);
       for (const [locus, pair] of Object.entries(genotype)) {
         if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
           offList++;

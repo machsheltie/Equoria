@@ -84,12 +84,11 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { selectShade } from '../services/coatShade.mjs';
-import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
+import { getBaseColor } from '../services/coatColorNaming.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namedDilutedColor, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Jeju horse.txt');
@@ -410,7 +409,7 @@ describe('Jeju horse coat colors (Equoria-3edyc)', () => {
       if (genotype.Cr_Cream === 'Cr/Cr') {
         twoCreams++;
       }
-      const phenotype = calculateBreedPhenotype(genotype, profile, shadeRng);
+      const phenotype = namedBreedPhenotype(genotype, profile, shadeRng);
       if (phenotype.hasTobiano) {
         tobianoPhenotype++;
       }
@@ -445,7 +444,7 @@ describe('Jeju horse coat colors (Equoria-3edyc)', () => {
       let mismatches = 0;
       for (let i = 0; i < lockstepRolls; i++) {
         const genotype = { ...generateGenotype(profile, genotypeRng), ...loci };
-        const phenotype = calculateBreedPhenotype(genotype, profile, namerRng);
+        const phenotype = namedBreedPhenotype(genotype, profile, namerRng);
         const shade = selectShade(family, profile.shadeBias, 0, twinRng);
         colorNames.add(phenotype.colorName);
         const expectedName = nameOfShade ? nameOfShade[shade] : family;
@@ -664,7 +663,7 @@ describe('Jeju horse coat colors (Equoria-3edyc)', () => {
     for (const genotype of genotypes) {
       expect(getBaseColor(genotype)).toBe('sealBrown');
       for (const roanShows of [false, true]) {
-        named.add(dilutedColorName(genotype, roanShows));
+        named.add(namedDilutedColor(genotype, roanShows));
       }
     }
     const checked = new Set(['Seal Brown', ...absentSealModifierNames, ...rollingSealModifierNames]);

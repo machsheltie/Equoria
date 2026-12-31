@@ -48,8 +48,8 @@ import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
 
 const file = new URL('../../../data/breeds/Kentucky Mountain Saddle.txt', import.meta.url);
 const rolls = 1000000;
@@ -213,7 +213,7 @@ describe('Kentucky Mountain Saddle coat colors (Equoria-c18kq)', () => {
       }
       carriers += genotype.Ch_Champagne === 'Ch/n' ? 1 : 0;
       doubleCopies += genotype.Ch_Champagne === 'Ch/Ch' ? 1 : 0;
-      const phenotype = calculateBreedPhenotype(genotype, profile, phenotypeRng);
+      const phenotype = namedBreedPhenotype(genotype, profile, phenotypeRng);
       for (const flag of [
         'isWhite',
         'hasFrameOvero',
@@ -239,7 +239,7 @@ describe('Kentucky Mountain Saddle coat colors (Equoria-c18kq)', () => {
     const forcedRng = seededRng(20261253);
     const forcedPhenotypeRng = seededRng(20261254);
     for (let i = 0; i < forcedRolls; i++) {
-      const phenotype = calculateBreedPhenotype(
+      const phenotype = namedBreedPhenotype(
         generateGenotype(forcedProfile, forcedRng),
         forcedProfile,
         forcedPhenotypeRng,
@@ -266,7 +266,7 @@ describe('Kentucky Mountain Saddle coat colors (Equoria-c18kq)', () => {
       const counts = new Map();
       let namedWrong = 0;
       for (let i = 0; i < shadeRolls; i++) {
-        const phenotype = calculateBreedPhenotype(genotype, profile, shadeRng);
+        const phenotype = namedBreedPhenotype(genotype, profile, shadeRng);
         if (phenotype.colorName !== name) {
           namedWrong++;
         }

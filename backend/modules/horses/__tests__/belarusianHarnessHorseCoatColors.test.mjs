@@ -78,12 +78,11 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { selectShade } from '../services/coatShade.mjs';
-import { dilutedColorName, familyShadeName, getBaseColor } from '../services/coatColorNaming.mjs';
+import { familyShadeName, getBaseColor } from '../services/coatColorNaming.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namedDilutedColor, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Belarusian Harness Horse.txt');
@@ -326,7 +325,7 @@ describe('Belarusian Harness Horse coat colors (Equoria-m0yjs, Equoria-2oe5m)', 
       if (genotype.Cr_Cream === 'Cr/Cr') {
         doubleCream++;
       }
-      const phenotype = calculateBreedPhenotype(genotype, profile, shadeRng);
+      const phenotype = namedBreedPhenotype(genotype, profile, shadeRng);
       for (const flag of [
         'isWhite',
         'isBrindle',
@@ -362,7 +361,7 @@ describe('Belarusian Harness Horse coat colors (Equoria-m0yjs, Equoria-2oe5m)', 
       let mismatches = 0;
       for (let i = 0; i < lockstepRolls; i++) {
         const genotype = { ...generateGenotype(profile, genotypeRng), ...loci };
-        const phenotype = calculateBreedPhenotype(genotype, profile, namerRng);
+        const phenotype = namedBreedPhenotype(genotype, profile, namerRng);
         const direct = familyShadeName(family, selectShade(family, profile.shadeBias, 0, twinRng), 0);
         if (phenotype.shade !== direct.shade || phenotype.colorName !== direct.colorName) {
           mismatches++;
@@ -638,7 +637,7 @@ describe('Belarusian Harness Horse coat colors (Equoria-m0yjs, Equoria-2oe5m)', 
                           MFSD12_Mushroom,
                         };
                         expect(getBaseColor(genotype)).toBe('sealBrown');
-                        named.add(dilutedColorName(genotype, roanShows));
+                        named.add(namedDilutedColor(genotype, roanShows));
                       }
                     }
                   }

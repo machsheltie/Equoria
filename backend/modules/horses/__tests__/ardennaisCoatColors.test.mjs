@@ -29,9 +29,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
-import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Ardennais.txt');
@@ -76,7 +75,7 @@ describe('Ardennais coat colors (Equoria-xcqmw)', () => {
     ({ profile } = parseBreedSourceFile(readFileSync(breedFile, 'utf8'), 'Ardennais.txt'));
     const rng = seededRng(20261211);
     for (let i = 0; i < rolls; i++) {
-      const phenotype = calculateBreedPhenotype(generateGenotype(profile, rng), profile, rng);
+      const phenotype = namedBreedPhenotype(generateGenotype(profile, rng), profile, rng);
       for (const flag of [
         'isAppaloosa',
         'isWhite',
