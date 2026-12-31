@@ -80,8 +80,9 @@ describe('W20 keeps the horse its own color (Equoria-a5x2w)', () => {
     }
   });
 
+  // Q-DESK-1231 A (Equoria-lvdh1): W35 no longer names a color, so W32/W35 left this list and W31/W32 took its place.
   it('two W alleles other than W20 are still compound dominant white', () => {
-    for (const pair of ['W5/W10', 'W10/W22', 'W32/W35']) {
+    for (const pair of ['W5/W10', 'W10/W22', 'W31/W32']) {
       expect(calculatePhenotype({ ...wildType, W_DominantWhite: pair }).colorName).toBe('Compound Dominant White');
     }
   });

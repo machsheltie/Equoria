@@ -215,9 +215,18 @@ describe('white-pattern genes shift the carrier’s liabilities (phenotype only)
         SB1_Sabino1: 'SB1/n',
         SW_SplashWhite: 'SW1/n',
       }),
-    ).toEqual({ w20Copies: 1, dominantWhite: true, tobiano: true, frameOvero: false, sabino1: true, splash: true });
+    ).toEqual({
+      w20Copies: 1,
+      mildWhiteCopies: 0, // Equoria-lvdh1 (Q-DESK-1231 A): the two mild genes are counted apart
+      dominantWhite: true,
+      tobiano: true,
+      frameOvero: false,
+      sabino1: true,
+      splash: true,
+    });
     expect(ordinaryWhitePatternFacts(null)).toEqual({
       w20Copies: 0,
+      mildWhiteCopies: 0,
       dominantWhite: false,
       tobiano: false,
       frameOvero: false,

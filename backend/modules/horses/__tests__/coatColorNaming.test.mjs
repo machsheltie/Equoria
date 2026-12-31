@@ -301,16 +301,18 @@ describe("owner's coat color names (Equoria-7woyj)", () => {
   // w20WhiteEnhancer.test.mjs. The other alleles keep the q315 names.
   // Equoria-5faem (Q-DESK-681 A): W1, W8 and W21 are new to the game. Old contract: W8 and W21 were not on the sabino
   // list. New contract: they are, because the real horses have large white patches and are not all white; W1 is plain.
+  // Equoria-lvdh1 (Q-DESK-1231 A, 2026-12-28): W35 is a very mild white gene, so the horse keeps its own color. Old
+  // contract: W35 alone was dominant white sabino, and W32/W35 a compound. New contract: W35 names nothing (mildWhite.test.mjs).
   it('dominant white: plain, sabino for one spotting allele, compound for two (q315)', () => {
     expect(calculatePhenotype(genes('bay', { W_DominantWhite: 'W4/w' })).colorName).toBe('Dominant White');
     expect(calculatePhenotype(genes('bay', { W_DominantWhite: 'W3/w' })).colorName).toBe('Dominant White');
     expect(calculatePhenotype(genes('bay', { W_DominantWhite: 'W1/w' })).colorName).toBe('Dominant White');
-    expect(spottedDominantWhiteAlleles).toEqual(['W5', 'W8', 'W10', 'W13', 'W19', 'W21', 'W22', 'W31', 'W32', 'W35']);
+    expect(spottedDominantWhiteAlleles).toEqual(['W5', 'W8', 'W10', 'W13', 'W19', 'W21', 'W22', 'W31', 'W32']);
     for (const allele of spottedDominantWhiteAlleles) {
       const phenotype = calculatePhenotype(genes('bay', { W_DominantWhite: `${allele}/w` }));
       expect(phenotype).toMatchObject({ colorName: 'Dominant White Sabino', isWhite: true });
     }
-    for (const pair of ['W5/W10', 'W10/W22', 'W5/W22', 'W32/W35']) {
+    for (const pair of ['W5/W10', 'W10/W22', 'W5/W22', 'W31/W32']) {
       const phenotype = calculatePhenotype(genes('chestnut', { W_DominantWhite: pair }));
       expect(phenotype).toMatchObject({ colorName: 'Compound Dominant White', isWhite: true });
     }
@@ -385,10 +387,11 @@ describe('new alleles: dominance order and inheritance (Equoria-7woyj)', () => {
     });
     // Snowdrop sunshine with mushroom is not on the owner's list: mushroom names it.
     expect(calculatePhenotype(foal).colorName).toBe('Mushroom Bay');
-    // A W35 carrier passes W35 on; one copy is dominant white sabino.
+    // A W35 carrier passes W35 on; the foal keeps its own color (Q-DESK-1231 A; it was dominant white sabino before).
     const whiteFoal = inheritColorGenotype(genes('bay', { W_DominantWhite: 'W35/w' }), genes('bay'), null, () => 0);
     expect(whiteFoal.W_DominantWhite).toBe('W35/w');
-    expect(calculatePhenotype(whiteFoal).colorName).toBe('Dominant White Sabino');
+    expect(calculatePhenotype(whiteFoal).colorName).toBe('Standard Bay');
+    expect(calculatePhenotype(whiteFoal).isWhite).toBe(false);
     // One copy from each carrier parent: snowdrop sunshine.
     const carrierSire = genes('bay sdp2');
     const carrierDam = genes('bay sun2');
