@@ -7,8 +7,9 @@
  *
  *   - yes: it has at least one clear sign, a blaze, a stocking or body white, and its white
  *     pattern reads "Sabino" (storedMarkings.mjs). Two copies always show;
- *   - no: it has a raised chance of every ordinary mark (whiteEnhancementLevel), all held below
- *     the clear signs, and very few of these horses have no white at all.
+ *   - no: it has a raised chance of every ordinary mark (whiteEnhancementLevel), and very few of
+ *     these horses have no white at all. Its marks are held below the clear signs, unless it has
+ *     another white gene: a mild gene never takes away white that another gene gave.
  *
  * The answer is saved because marks cannot tell: a horse without the genes can have a blaze. It
  * is not one of the fields a player is sent (publicGenotypeView.mjs). A horse that a stronger
@@ -17,7 +18,8 @@
  * Only a carrier draws here, after every other marking, so all other horses keep their draws.
  */
 
-import { mildWhiteCopies } from './coatColorNaming.mjs';
+import { mildWhiteCopies, whiteEnhancerCopies } from './coatColorNaming.mjs';
+import { carriesWhitePatternGene } from './markingWhiteEnhancer.mjs';
 
 const oneCopyShows = 0.5;
 /** Of the carriers that do not show it clearly, the share without any white (Q-DESK-1273: "very few"). */
@@ -37,6 +39,14 @@ export function showsClearWhite({ faceMarking, legMarkings, advancedMarkings }) 
 /** Whether a face or a leg has any white. */
 export const hasMarkedRegion = ({ faceMarking, legMarkings }) =>
   isMarked(faceMarking) || Object.values(legMarkings).some(isMarked);
+
+/** Whether another gene, W20 or a white-pattern gene, may have given a mild carrier its white. */
+const hasOtherWhiteGene = colorGenotype =>
+  whiteEnhancerCopies(colorGenotype.W_DominantWhite) > 0 || carriesWhitePatternGene(colorGenotype);
+
+/** Whether marks are held below the clear signs: the answer was no, and no other gene gave them. */
+export const isHeldBelowClearWhite = ({ mildWhiteShows }, colorGenotype) =>
+  mildWhiteShows === false && !hasOtherWhiteGene(colorGenotype);
 
 /** The face and legs with a blaze held to a strip, and a stocking to a sock. */
 export function heldBelowClearWhite(markings) {
@@ -137,9 +147,11 @@ export function withMildWhite(markings, { colorGenotype, colorName, rng, breedLi
     const shown = { ...markings, mildWhiteShows: true };
     return showsClearWhite(shown) ? shown : withClearSign(shown, breedLimits, rng);
   }
-  const quiet = { ...heldBelowClearWhite(markings), mildWhiteShows: false };
+  const answered = { ...markings, mildWhiteShows: false };
+  const isHeld = isHeldBelowClearWhite(answered, colorGenotype);
+  const quiet = isHeld ? heldBelowClearWhite(answered) : answered;
   if (rng() < plainShare) {
-    return withoutMarks(quiet);
+    return isHeld ? withoutMarks(quiet) : quiet;
   }
   return hasMarkedRegion(quiet) ? quiet : withOrdinaryMark(quiet, breedLimits, rng);
 }

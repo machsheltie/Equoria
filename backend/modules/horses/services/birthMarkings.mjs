@@ -39,7 +39,7 @@ import {
   buildInheritedOrdinaryWhite,
   ordinaryWhiteLabelsOf,
 } from './appearanceMarkingRecord.mjs';
-import { mildWhiteAlleles, whiteEnhancerAllele } from './coatColorNaming.mjs';
+import { mildWhiteAlleles, whiteEnhancerAllele, whiteEnhancerCopies } from './coatColorNaming.mjs';
 import {
   faceMarkingDefaults,
   faceMarkingLadder,
@@ -53,8 +53,12 @@ import {
   stepMarking,
   whiteEnhancementLevel,
 } from './markingGenerationService.mjs';
-import { carriesWhitePatternGene } from './markingWhiteEnhancer.mjs';
-import { hasMarkedRegion, heldBelowClearWhite, keepClearWhite } from './mildWhite.mjs';
+import {
+  hasMarkedRegion,
+  heldBelowClearWhite,
+  isHeldBelowClearWhite,
+  keepClearWhite,
+} from './mildWhite.mjs';
 
 /** The W genes a roll counts by their copies. */
 const countedByRoll = [whiteEnhancerAllele, ...mildWhiteAlleles];
@@ -63,9 +67,11 @@ const countedByRoll = [whiteEnhancerAllele, ...mildWhiteAlleles];
  * The genes a founder's marks are rolled from: its own without the white-pattern genes. W20
  * stays, because the roll counts it, and a W20 horse with a pattern gene would roll one step
  * more: that gene's white would count twice. The mild W34 and W35 stay for the same reason.
+ * Without W20 a roll counts no pattern gene, and it must know of one: that gene's white is never
+ * held back for a mild gene (mildWhite.mjs).
  */
 function withoutWhitePatternGenes(colorGenotype) {
-  if (!colorGenotype) {
+  if (!colorGenotype || whiteEnhancerCopies(colorGenotype.W_DominantWhite) === 0) {
     return colorGenotype;
   }
   const { W_DominantWhite: wPair } = colorGenotype;
@@ -275,8 +281,7 @@ export function foalBirthMarkings({
     isCrossbred && inheritsMarkings ? [sire, dam] : [],
   );
   const { mildWhiteShows } = rolled;
-  // A pattern gene's white is in the drawn words too, and is no sign of the mild gene (Equoria-lvdh1).
-  const isHeld = mildWhiteShows === false && !carriesWhitePatternGene(colorGenotype);
+  const isHeld = isHeldBelowClearWhite(rolled, colorGenotype);
   /** Left-out marks first, so they never use up one of the breed's white legs. */
   const limit = drawnWords => {
     const words = isHeld ? heldBelowClearWhite(drawnWords) : drawnWords;
