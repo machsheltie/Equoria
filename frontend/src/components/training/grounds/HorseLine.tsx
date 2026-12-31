@@ -2,6 +2,7 @@
 
 import type { TrainingListHorse } from '@/lib/api/trainingGrounds';
 import { HorseArch } from '@/pages/stable/horseArch';
+import { ignoreHeldEnter } from './heldEnter';
 import { ageWords, readyWords } from './words';
 
 /** The words at the right of a row: its entered shows, or why it cannot train. */
@@ -33,6 +34,7 @@ export function HorseLine({ horse, selected, onPick, tourTarget }: HorseLineProp
       className="tg-line"
       aria-pressed={selected}
       data-onboarding-target={tourTarget ? 'training-start-button' : undefined}
+      onKeyDown={ignoreHeldEnter}
       onClick={() => onPick(horse)}
     >
       <HorseArch horse={horse} className="tg-line__arch" />

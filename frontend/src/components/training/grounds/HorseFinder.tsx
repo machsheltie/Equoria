@@ -17,7 +17,10 @@ import { ErrorState, SectionLoading } from '@/components/ui/state';
 import { useTrainingHorses } from '@/hooks/api/useTrainingGrounds';
 import type { TrainingGroup, TrainingListData, TrainingListHorse } from '@/lib/api/trainingGrounds';
 import { userMessageFor } from '@/lib/http/userMessage';
+import { ignoreHeldEnter } from './heldEnter';
 import { HorseLine } from './HorseLine';
+import { ReadAgain } from './ReadAgain';
+import { useFocusAfterTryAgain } from './useFocusAfterTryAgain';
 import './trainingGrounds.css';
 
 const groups: [TrainingGroup, string][] = [
@@ -42,7 +45,15 @@ function MoreButton({
       hadFocus.current = element !== null && element === document.activeElement;
     };
   }, [hadFocus]);
-  return <button ref={ref} type="button" className="tg-finder__more" {...button} />;
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className="tg-finder__more"
+      onKeyDown={ignoreHeldEnter}
+      {...button}
+    />
+  );
 }
 
 interface HorseFinderProps {
@@ -107,6 +118,11 @@ export function HorseFinder({
     void list.fetchNextPage();
   };
 
+  // After a Try Again that worked, the open group takes keyboard focus: on a phone, search
+  // would bring the keyboard up.
+  const openGroup = useRef<HTMLButtonElement>(null);
+  const tryAgain = useFocusAfterTryAgain(() => (list.isPending ? null : openGroup.current));
+
   const groupName = groups.find(([key]) => key === group)![1];
   const emptyWords = () => {
     if (find || entered) return `No horses match this search in ${groupName}.`;
@@ -125,6 +141,7 @@ export function HorseFinder({
         {groups.map(([key, label]) => (
           <button
             key={key}
+            ref={group === key ? openGroup : undefined}
             type="button"
             className="tg-finder__group"
             aria-pressed={group === key}
@@ -164,12 +181,13 @@ export function HorseFinder({
         {note}
       </p>
       {list.isRefetchError && horses.length > 0 && (
-        <p className="tg-finder__stale" role="alert">
-          We couldn’t read your horses again.{' '}
-          <button type="button" className="tg-link" onClick={() => void list.refetch()}>
-            Try Again
-          </button>
-        </p>
+        <ReadAgain
+          className="tg-finder__stale"
+          words="We couldn’t read your horses again."
+          failures={list.errorUpdateCount}
+          reading={list.isFetching}
+          onTryAgain={() => tryAgain(list.refetch)}
+        />
       )}
       <div className="tg-finder__herd">
         {list.isPending ? (
@@ -178,7 +196,7 @@ export function HorseFinder({
           <ErrorState
             title="Unable to load your horses"
             message={userMessageFor(list.error).message}
-            retry={{ label: 'Try Again', onClick: () => void list.refetch() }}
+            retry={{ label: 'Try Again', onClick: () => tryAgain(list.refetch) }}
           />
         ) : horses.length === 0 ? (
           <p className="tg-finder__empty">{emptyWords()}</p>
