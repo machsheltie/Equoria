@@ -145,7 +145,14 @@ export function useBreedToStallion() {
       return studsApi.requestPrivateStud(sireId, damId, fee);
     },
     onSuccess: () => refreshAfterBreeding(qc),
-    onError: (error) => refreshOnConflict(qc, error, [['horses'], ['marketplace']]),
+    // Not `refreshOnConflict`: like a completed breeding, a refused one must not put this
+    // horse's own (404) read back to pending and flash the page to its skeleton
+    // (Equoria-gt5pt).
+    onError: (error) => {
+      if (!isConflictError(error)) return;
+      qc.invalidateQueries({ queryKey: ['horses'], predicate: (query) => !isNotHersRead(query) });
+      qc.invalidateQueries({ queryKey: ['marketplace'] });
+    },
   });
 }
 

@@ -10,6 +10,7 @@
  */
 
 import React, { useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Surface } from '@/components/ui/Surface';
 import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/state';
@@ -25,6 +26,8 @@ import {
   GameDialogFooter,
 } from '@/components/ui/game/GameDialog';
 import { useBuyAtShownPrice } from '@/hooks/api/useMarketplace';
+import { isBuying } from '@/hooks/api/useLeftPurchase';
+import { useFreshPress } from '@/hooks/useFreshPress';
 import type { MarketplaceListing } from '@/lib/api-client';
 import { HorsePicture } from '@/components/horse/HorsePicture';
 import './marketplaceNames.css';
@@ -45,19 +48,40 @@ export const ListingDetailDialog: React.FC<ListingDetailDialogProps> = ({
   onPurchased,
   onColorChanged,
 }) => {
+  const client = useQueryClient();
   // The price on the button is the price the Buy request carries (Equoria-b6zb2), and the
-  // color is that of the picture above it (Equoria-li9s4.5).
-  const buyMutation = useBuyAtShownPrice(listing.salePrice);
+  // color is that of the picture above it (Equoria-li9s4.5). `listing.id` lets a lower price
+  // read since a refusal bring the button back down (Equoria-s942n).
+  const buyMutation = useBuyAtShownPrice(listing.salePrice, listing.id);
   const shownPrice = buyMutation.price;
 
   const canBuy = userBalance >= shownPrice;
 
-  const handleBuy = useCallback(() => {
-    buyMutation.mutate(
-      { horseId: listing.id, color: listing.color },
-      { onSuccess: () => onPurchased(listing.name), onColorChanged }
-    );
-  }, [buyMutation, listing.id, listing.color, listing.name, onPurchased, onColorChanged]);
+  // A press meant for the terms before a refusal or a read changed them must not buy at the
+  // new ones (Equoria-s942n), the same as the horse page (Equoria-gt5pt), but with no pause
+  // of its own: aqxv4.7 brings that.
+  const press = useFreshPress(`${shownPrice} ${listing.color}`, '');
+
+  const handleBuy = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      // Asked of the cache, not the last render: a second press can come before the redraw.
+      if (!press.isFresh(event) || isBuying(client, listing.id)) return;
+      buyMutation.mutate(
+        { horseId: listing.id, color: listing.color },
+        { onSuccess: () => onPurchased(listing.name), onColorChanged }
+      );
+    },
+    [
+      press,
+      client,
+      buyMutation,
+      listing.id,
+      listing.color,
+      listing.name,
+      onPurchased,
+      onColorChanged,
+    ]
+  );
 
   return (
     <GameDialog
@@ -128,6 +152,7 @@ export const ListingDetailDialog: React.FC<ListingDetailDialogProps> = ({
               className="w-full"
               disabled={!canBuy || buyMutation.isPending}
               pending={buyMutation.isPending}
+              {...press.watch}
               onClick={handleBuy}
               title={!canBuy ? 'Insufficient funds' : undefined}
             >

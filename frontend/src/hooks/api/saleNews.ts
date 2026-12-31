@@ -6,8 +6,14 @@
  * dropped says nothing. Until something is refused or bought there is no news of a horse, and
  * the pages show what they read.
  */
-import { useEffect } from 'react';
-import { skipToken, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import {
+  notifyManager,
+  skipToken,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import type { ApiError, MarketplaceSearchHorse, MarketplaceSearchResult } from '@/lib/api-client';
 
 type Said = Partial<MarketplaceSearchHorse>;
@@ -18,6 +24,11 @@ export interface SaleNews {
   said: Said;
   /** For the words of a page that shows the horse, so forgotten when the horse leaves it. */
   refusal?: { of: 'sale' | 'stud'; error: ApiError };
+  /**
+   * Set once a read has said something of the sale since the last refusal, so its price is
+   * newer than the one the refusal gave (Equoria-s942n).
+   */
+  priceRead?: true;
 }
 
 /** Everything asked or refused is numbered as it happens. */
@@ -30,11 +41,16 @@ const change = (
   client: QueryClient,
   horseId: number,
   next: (_was: SaleNews | undefined) => SaleNews | undefined
-) => client.setQueryData<SaleNews>(newsKey(horseId), next);
+) => {
+  // A page that asks only for the price (useKnownPrice) does not watch the horse, so what
+  // nobody watches must not be thrown away after a few minutes.
+  client.setQueryDefaults(['saleNews'], { gcTime: Infinity });
+  return client.setQueryData<SaleNews>(newsKey(horseId), next);
+};
 
 const learn = (client: QueryClient, horseId: number, asked: number, said: Said) =>
   change(client, horseId, (was) =>
-    was && was.asked < asked ? { ...was, asked, said } : undefined
+    was && was.asked < asked ? { ...was, asked, said, priceRead: true } : undefined
   );
 
 /** Makes a read and takes down what it says of each horse, as of when it was asked. */
@@ -110,6 +126,24 @@ export function noteRowGiven(client: QueryClient, row: MarketplaceSearchHorse) {
     .getQueriesData<Partial<MarketplaceSearchResult>>({ queryKey: ['marketplace'] })
     .some(([, page]) => page?.horses?.some((each) => saysTheSame(each, row)));
   if (!isRead) learn(client, row.id, nextNumber(), row);
+}
+
+/**
+ * The price a read has given the horse since its last refusal, for a button whose own listing
+ * is a copy that no read renews (Equoria-s942n). Unlike useSaleNews, it does not mark the horse
+ * as shown, so it keeps no refusal's words for a page that shows it.
+ */
+export function useKnownPrice(horseId: number | undefined): number | undefined {
+  const client = useQueryClient();
+  const subscribe = useCallback(
+    (changed: () => void) => client.getQueryCache().subscribe(notifyManager.batchCalls(changed)),
+    [client]
+  );
+  return useSyncExternalStore(subscribe, () => {
+    if (horseId === undefined) return undefined;
+    const news = client.getQueryData<SaleNews>(newsKey(horseId));
+    return news?.priceRead ? news.said.sale?.price : undefined;
+  });
 }
 
 /** The news of the horse this page shows. */

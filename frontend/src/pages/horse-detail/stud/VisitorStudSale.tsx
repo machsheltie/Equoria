@@ -118,7 +118,7 @@ const BuyHorseButton: React.FC<{ horse: HorseVisit; price: number }> = ({
   price: listedPrice,
 }) => {
   const client = useQueryClient();
-  const buy = useBuyAtShownPrice(listedPrice);
+  const buy = useBuyAtShownPrice(listedPrice, horse.id);
   const price = buy.price;
   // Asked of the cache: this button may be a new one while the purchase still runs.
   const isBusy = useMutationCacheNow((cache) => isBuying(cache, horse.id));

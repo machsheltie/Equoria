@@ -29,7 +29,7 @@ import {
   MarketplaceSearchFilters,
   MarketplaceSearchHorse,
 } from '@/lib/api-client';
-import { noteBought, noteRefusal, rowsSay, takeDown } from './saleNews';
+import { noteBought, noteRefusal, rowsSay, takeDown, useKnownPrice } from './saleNews';
 import { isNotHersRead } from './useStuds';
 import { refreshWhoCanTrain } from './useTraining';
 import { isRefusal } from '@/lib/http/conflict';
@@ -228,9 +228,14 @@ export function useBuyHorse() {
  * it (Equoria-li9s4.5). If the read fails, the buyer's next press is refused again and reads again.
  */
 export function useReadListingAgain(onRead: (_horse: MarketplaceSearchHorse) => void) {
+  const client = useQueryClient();
   return useMutation({
     mutationFn: (horseId: number) =>
-      horseMarketplaceApi.search({ forSale: true, atStud: false, horseId }),
+      takeDown(
+        client,
+        () => horseMarketplaceApi.search({ forSale: true, atStud: false, horseId }),
+        rowsSay
+      ),
     onSuccess: ({ horses: [now] }) => {
       if (now) onRead(now);
     },
@@ -260,13 +265,22 @@ export function useReadHorseNow() {
  * price, the refusal carries the new one and the button shows it; the next
  * click buys at that price. No confirm page (owner ruling 2026-10-26).
  *
+ * `horseId` lets a price read since the last refusal, lower than the one it gave, bring the
+ * button back down again (Equoria-s942n); the sale ring asks for none, so its own price stays
+ * as the refusal left it until the next one.
+ *
  * `onColorChanged` runs when the horse got another color after it was shown
  * (Equoria-li9s4.5): the caller reads the listing again.
  */
-export function useBuyAtShownPrice(listedPrice: number) {
+export function useBuyAtShownPrice(listedPrice: number, horseId?: number) {
   const buy = useBuyHorse();
   const [seen, setSeen] = useState<{ listed: number; price: number } | null>(null);
-  const price = seen && seen.listed === listedPrice ? seen.price : listedPrice;
+  const known = useKnownPrice(horseId);
+  const kept = seen && seen.listed === listedPrice ? seen.price : listedPrice;
+  const price = known === undefined ? kept : Math.min(kept, known);
+  if (known !== undefined && (seen?.listed !== listedPrice || seen?.price !== price)) {
+    setSeen({ listed: listedPrice, price });
+  }
   const mutate = (
     { horseId, color }: Omit<HorsePurchase, 'price'>,
     { onSuccess, onColorChanged }: { onSuccess?: () => void; onColorChanged?: () => void } = {}
