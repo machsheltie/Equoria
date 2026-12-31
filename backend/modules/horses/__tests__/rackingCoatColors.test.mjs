@@ -66,6 +66,13 @@
  *   Wild Amber Cream Champagne            0.00  0.000165  forced 0.058 (4.2 sd; worst 0.023, 1.7 sd)
  *   Classic Cream Dun Champagne           0.00  0.000161  forced 0.082 (4.2 sd; worst 0.022, 1.1 sd)
  *   Sable Cream Dun Champagne             0.00 0.0000657  forced 0.082 (4.2 sd; worst 0.027, 1.4 sd)
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays; every name of two Creams is rolled in the forced
+ * stream, where one Cream is on a quarter and two are on a quarter.
+ * The coverage table above was measured before this; the suite itself checks every tolerance against 4 sampling deviations.
+ * This replaces any line above that says otherwise.
  */
 import { describeBreedCoats, sealLoci } from './coatStreamSuite.mjs';
 import { expected } from './rackingCoatShares.mjs';
@@ -84,7 +91,7 @@ describeBreedCoats({
         E_Extension: { 'e/e': 0.25, 'E/e': 0.75 },
         A_Agouti: { 'a/a': 0.25, 'A/a': 0.25, 'At/a': 0.25, 'A+/a': 0.25 },
         G_Gray: { 'g/g': 1 },
-        Cr_Cream: { 'n/n': 0.5, 'n/Cr': 0.5 },
+        Cr_Cream: { 'n/n': 0.5, 'n/Cr': 0.25, 'Cr/Cr': 0.25 },
         D_Dun: { 'nd2/nd2': 0.5, 'D/nd1': 0.5 },
         Rn_Roan: { 'rn/rn': 0.5, 'Rn/rn': 0.5 },
         Ch_Champagne: { 'n/n': 0.5, 'Ch/n': 0.5 },
