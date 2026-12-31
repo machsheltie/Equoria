@@ -482,6 +482,12 @@ export const correctingMigrations = {
     'Venezuelan Criollo horse',
     'Yushu Horse',
   ],
+  '20261231170000_rare_base_colors': [
+    'Angevin horse',
+    'Camarillo White Horse',
+    'Orlov-Rostopchin',
+    'Skyros Pony',
+  ],
 };
 
 /**
