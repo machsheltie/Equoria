@@ -196,8 +196,9 @@ async function makeEntrant(label, userExtra = {}) {
     email: `${fixture}-host-${uid()}@example.com`,
     money: startingMoney,
   });
-  const openDate = new Date(Date.now() - 60 * 60 * 1000);
-  const closeDate = new Date(openDate.getTime() + 7 * day);
+  // Open since before either outage: a show gets back only the time it was open (Q-DESK-1198).
+  const openDate = new Date(Date.now() - 40 * day);
+  const closeDate = new Date(Date.now() - 60 * 60 * 1000 + 7 * day);
   const show = await createTestShow({
     name: `${fixture}-show`,
     discipline: 'Conformation',
