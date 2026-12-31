@@ -45,6 +45,7 @@ const canStillClick = ({ pointer, lifted }: Press, now: Moment) =>
  */
 function pressRecord(shownNow: () => string) {
   let presses: Press[] = [];
+  /** Or a device that is not said, which can be one. */
   let hasFingers = false;
   let spaceBegan: string | undefined;
 
@@ -60,7 +61,7 @@ function pressRecord(shownNow: () => string) {
     if (event.button !== 0) return;
     const isFinger = event.pointerType === 'touch' || event.pointerType === 'pen';
     const pointer = isFinger ? event.pointerId : 'mouse';
-    if (isFinger) hasFingers = true;
+    if (event.pointerType !== 'mouse') hasFingers = true;
     const now = { done: event.timeStamp, heard: performance.now() };
     presses = presses.filter((press) => canStillClick(press, now));
     if (event.type === 'pointerdown' || event.buttons & 1) begin(pointer);
