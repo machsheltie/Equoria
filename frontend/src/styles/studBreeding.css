@@ -108,11 +108,11 @@
 }
 
 /* He has left stud: only what became of a booking is said, and with nothing to say, no gap. */
-.stud-answer > .stud-breed {
+.stud-booking-told > .stud-breed {
   margin-top: 0;
 }
 
-.stud-answer:has(> .stud-breed:empty) {
+.stud-booking-told:has(> .stud-breed:empty) {
   display: none;
 }
 

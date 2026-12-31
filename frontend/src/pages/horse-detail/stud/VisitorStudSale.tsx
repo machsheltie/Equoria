@@ -49,7 +49,7 @@ const StudPlaque: React.FC<{ horse: HorseVisit }> = ({ horse }) => {
   return (
     // One section in one place: the Breed part that drew an answer is the one that tells it.
     <section
-      className={horse.stud ? 'stud-plaque' : 'stud-answer'}
+      className={horse.stud ? 'stud-plaque' : 'stud-booking-told'}
       aria-labelledby={horse.stud ? `stud-plaque-${horse.id}` : undefined}
     >
       {horse.stud && (
