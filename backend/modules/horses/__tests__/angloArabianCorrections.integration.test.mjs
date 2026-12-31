@@ -2,6 +2,10 @@
  * Anglo-Arabian corrections against the real database (Equoria-bjt1q): one breed data set. The database row is the
  * seed file; migration 20261217790000 turns the prior row into the seed, run twice. Real DB (equoria_test or its
  * private lane), no mocks.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import request from 'supertest';
@@ -47,6 +51,14 @@ const priorProfile = () => {
   return previous;
 };
 
+// What this older migration leaves: the seed, with Cream as it writes it. Two Creams came later (Equoria-dklvd.1).
+const creamAfterMigration = { allowed: ['n/n', 'n/Cr'], weights: { 'n/n': 0.995, 'n/Cr': 0.005 } };
+const profileAfterMigration = () => ({
+  ...profile,
+  allowedAlleles: { ...profile.allowedAlleles, Cr_Cream: creamAfterMigration.allowed },
+  alleleWeights: { ...profile.alleleWeights, Cr_Cream: creamAfterMigration.weights },
+});
+
 describe('Anglo-Arabian in the real database (Equoria-bjt1q)', () => {
   let row;
 
@@ -71,18 +83,18 @@ describe('Anglo-Arabian in the real database (Equoria-bjt1q)', () => {
     expect(row.defaultTrait).toBe('Eventing');
   });
 
-  it('stores rare Tobiano and single Cream and the Grey step; agouti and derived mean untouched', () => {
+  it('stores rare Tobiano and Cream and the Grey step; agouti and derived mean untouched', () => {
     const { allowedAlleles, alleleWeights, appearanceTendencyMeans } = row.breedGeneticProfile;
-    expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
     expect(allowedAlleles.TO_Tobiano).toEqual(['to/to', 'TO/to']);
-    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
+    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.004, 'Cr/Cr': 0.001 });
     expect(alleleWeights.TO_Tobiano).toEqual({ 'to/to': 0.995, 'TO/to': 0.005 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.67, 'G/g': 0.26, 'G/G': 0.07 });
     expect(alleleWeights.A_Agouti['a/a']).toBe(0.28);
     expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 542, status: 'derived' });
   });
 
-  it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+  it('replays the migration twice on the old contract, reaches the seed of its time and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
@@ -91,7 +103,7 @@ describe('Anglo-Arabian in the real database (Equoria-bjt1q)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: profileAfterMigration() },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
@@ -108,10 +120,10 @@ describe('Anglo-Arabian in the real database (Equoria-bjt1q)', () => {
       await tx.$executeRawUnsafe(migrationSql);
       const [result] = await tx.$queryRaw`SELECT "breedGeneticProfile" FROM "breeds"`;
       expect(result.breedGeneticProfile.booleanModifiersPrevalence).toEqual(profile.booleanModifiersPrevalence);
-      expect(result.breedGeneticProfile.alleleWeights.Cr_Cream).toEqual(profile.alleleWeights.Cr_Cream);
+      expect(result.breedGeneticProfile.alleleWeights.Cr_Cream).toEqual(creamAfterMigration.weights);
       expect(result.breedGeneticProfile.alleleWeights.TO_Tobiano).toEqual(profile.alleleWeights.TO_Tobiano);
       expect(result.breedGeneticProfile.alleleWeights.G_Gray).toEqual(profile.alleleWeights.G_Gray);
-      expect(result.breedGeneticProfile.allowedAlleles.Cr_Cream).toEqual(profile.allowedAlleles.Cr_Cream);
+      expect(result.breedGeneticProfile.allowedAlleles.Cr_Cream).toEqual(creamAfterMigration.allowed);
       expect(result.breedGeneticProfile.allowedAlleles.TO_Tobiano).toEqual(profile.allowedAlleles.TO_Tobiano);
     });
   });

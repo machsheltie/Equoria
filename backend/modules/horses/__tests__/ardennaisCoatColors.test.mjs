@@ -18,6 +18,10 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors and Q-DESK-1311; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -27,6 +31,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Ardennais.txt');
@@ -91,7 +96,7 @@ describe('Ardennais coat colors (Equoria-xcqmw)', () => {
 
   const share = names => names.reduce((sum, name) => sum + (counts.get(name) ?? 0), 0) / rolls;
   const grayNames = () => [...counts.keys()].filter(name => name.endsWith('Grey'));
-  const creamNames = () => [...counts.keys()].filter(name => /Buckskin|Palomino|Smoky/.test(name));
+  const creamNames = () => [...counts.keys()].filter(name => /Buckskin|Palomino|Smoky|Cremello|Perlino/.test(name));
   const near = (names, percent, tolerance) =>
     expect([names, Math.abs(share(names) * 100 - percent) < tolerance]).toEqual([names, true]);
 
@@ -99,7 +104,18 @@ describe('Ardennais coat colors (Equoria-xcqmw)', () => {
     near(creamNames(), 0.18, 0.1);
     expect(share(creamNames())).toBeLessThan(0.005);
     expect(profile.alleleWeights.Cr_Cream['n/Cr']).toBeLessThanOrEqual(0.005);
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+  });
+
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual([
+      'Cremello',
+      'Perlino',
+      'Perlino Roan',
+      'Seal Perlino',
+      'Smoky Cream',
+      'Wild Perlino',
+    ]);
   });
 
   it('rolls the families at their shares: bay 47.85, chestnut 22.12, black 4.16, grey 6.94', () => {

@@ -2,6 +2,10 @@
  * Henson horse Dun step against the real database (Equoria-tq7xh): the database row equals the seed, and the data-only migration
  * turns the prior row (D/D 0.25, nd2/nd2 0.15) into that seed without touching other rows. Real equoria_test lane database,
  * real SQL and services, no mocks.
+ *
+ * Two Creams are sold (Equoria-dklvd.3; owner ruling 2026-12-30, chat-1230-no-foal-only-colors and Q-DESK-1307; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import request from 'supertest';
@@ -89,7 +93,7 @@ describe('Henson horse in the real database (Equoria-tq7xh)', () => {
       'A+/A': 0.0026,
       'A+/a': 0.0036,
     });
-    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.95, 'n/Cr': 0.05 });
+    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.95, 'n/Cr': 0.049, 'Cr/Cr': 0.001 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
     expect(appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 536, status: 'derived' });
   });

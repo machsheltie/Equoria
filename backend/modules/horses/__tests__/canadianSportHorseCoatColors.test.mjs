@@ -44,6 +44,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -53,6 +57,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Canadian Sport Horse.txt');
@@ -114,7 +119,7 @@ const chestnutFit = 1.0125;
 const plainBlackFit = 0.9882;
 const plainBuckskinTotal = 0.866;
 // Fitted family shares of the whole breed (percent), the numbers the cost check below compares with the bead.
-const fitted = { bay: 47.14, chestnut: 24.3, black: 12.1, palomino: 0.5, buckskin: 0.96 };
+const fitted = { bay: 47.14, chestnut: 24.3, black: 12.1, palomino: 0.475, buckskin: 0.912 };
 
 // Each shade check: the names counted, the percent of the whole breed (the bead's share, scaled by
 // the documented fit), the tolerance, the forced stream, and the family and key that carry its
@@ -438,10 +443,27 @@ describe('Canadian Sport Horse coat colors (Equoria-zg36a)', () => {
     within('Isabella Palomino', 0.05);
   });
 
+  const doubleCreamNames = [
+    'Cremello',
+    'Cremello Dun',
+    'Perlino',
+    'Perlino Dun',
+    'Perlino Roan',
+    'Seal Perlino',
+    'Smoky Cream',
+    'Smoky Cream Dun',
+    'Wild Perlino',
+  ];
+
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(doubleCreamNames);
+  });
+
   it('rolls only the named coats, never white, pinto, leopard, splash or brindle, and no genotype outside the starting list', () => {
     const known = new Set([
       'Wild Buckskin',
-      'Wild Perlino',
+      // Rare, so they may appear in the stream; the test above proves them from the genes.
+      ...doubleCreamNames,
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
@@ -470,7 +492,7 @@ describe('Canadian Sport Horse coat colors (Equoria-zg36a)', () => {
 
   it('keeps the seed file honest about its starting pairs', () => {
     expect(profile.allowedAlleles.G_Gray.sort()).toEqual(['G/G', 'G/g', 'g/g']);
-    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['n/Cr', 'n/n']);
+    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['Cr/Cr', 'n/Cr', 'n/n']);
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
     expect(profile.allowedAlleles.D_Dun.sort()).toEqual(['D/nd2', 'nd2/nd2']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);

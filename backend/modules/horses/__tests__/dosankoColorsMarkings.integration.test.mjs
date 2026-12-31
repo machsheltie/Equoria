@@ -3,6 +3,10 @@
  * data-only migration 20261221350000 turns the prior row (Rn/rn 0.22; Cream n/n only; Grey g/g only; face none 0.55, star
  * 0.20; legsGeneralProbability 0.25) into that seed without touching other rows. Real database (equoria_test or its private
  * lane), real SQL and services, no mocks.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import request from 'supertest';
@@ -52,6 +56,13 @@ const priorProfile = () => {
   return previous;
 };
 
+// What this older migration leaves: the seed, with Cream as it writes it. Two Creams came later (Equoria-dklvd.1).
+const profileAfterMigration = () => ({
+  ...profile,
+  allowedAlleles: { ...profile.allowedAlleles, Cr_Cream: ['n/n', 'n/Cr'] },
+  alleleWeights: { ...profile.alleleWeights, Cr_Cream: { 'n/n': 0.95, 'n/Cr': 0.05 } },
+});
+
 describe('Dosanko in the real database (Equoria-xk48m)', () => {
   let row;
 
@@ -82,10 +93,10 @@ describe('Dosanko in the real database (Equoria-xk48m)', () => {
 
   it('stores the one-step Roan, Cream, Grey and white-marking weights and leaves the E and A loci alone', () => {
     const { allowedAlleles, alleleWeights, markingBias } = row.breedGeneticProfile;
-    expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
     expect(allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.73, 'Rn/rn': 0.27 });
-    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.95, 'n/Cr': 0.05 });
+    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.95, 'n/Cr': 0.049, 'Cr/Cr': 0.001 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.995, 'G/g': 0.005 });
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.3205, 'E/e': 0.45, 'E/E': 0.2295 });
     expect(markingBias.face).toEqual({ none: 0.6, star: 0.15, strip: 0.12, blaze: 0.05, snip: 0.08 });
@@ -93,7 +104,7 @@ describe('Dosanko in the real database (Equoria-xk48m)', () => {
     expect(markingBias.legSpecificProbabilities).toEqual({ coronet: 0.4, pastern: 0.3, sock: 0.18, stocking: 0.12 });
   });
 
-  it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+  it('replays the migration twice on the old contract, reaches the seed of its time and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
@@ -102,7 +113,7 @@ describe('Dosanko in the real database (Equoria-xk48m)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: profileAfterMigration() },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }

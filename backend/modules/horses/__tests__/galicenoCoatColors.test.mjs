@@ -34,6 +34,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -43,6 +47,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams, sampledWithin } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Galiceno.txt');
@@ -81,6 +86,18 @@ const creamCoatNames = [
   'Wild Buckskin',
   'Smoky Black',
   'Seal Buckskin',
+];
+// Two Creams: rare, so they may appear in the stream and are proven from the genes.
+const doubleCreamNames = [
+  'Cremello',
+  'Cremello Dun',
+  'Perlino',
+  'Perlino Dun',
+  'Perlino Roan',
+  'Seal Perlino',
+  'Smoky Cream',
+  'Smoky Cream Dun',
+  'Wild Perlino',
 ];
 const roanCoatNames = ['Red Roan', 'Bay Roan', 'Blue Roan', 'Seal Brown Roan'];
 const dunCoatNames = ['Red Dun', 'Bay Dun', 'Grulla', 'Seal Dun'];
@@ -227,9 +244,9 @@ describe('Galiceno coat colors (Equoria-9vlnn)', () => {
     expect(breedName).toBe('Galiceno');
   });
 
-  it('seeds one-copy Cream and one-copy Roan at 0.005 each and nothing else new', () => {
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
+  it('seeds Cream (a fifth of it with two copies) and one-copy Roan at 0.005 each and nothing else new', () => {
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.004, 'Cr/Cr': 0.001 });
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.995, 'Rn/rn': 0.005 });
     expect(profile.allowedAlleles.Z_Silver).toEqual(['n/n']);
@@ -244,10 +261,11 @@ describe('Galiceno coat colors (Equoria-9vlnn)', () => {
     expect(profile.markingBias.legsGeneralProbability).toBe(0.3);
   });
 
-  it('rolls one Cream copy and one Roan copy in about 1 in 200 founders each and never two', () => {
+  it('rolls Cream and one Roan copy in about 1 in 200 founders each, and two Creams in about 1 in 1,000', () => {
     within((creamCarriers / rolls) * 100, 0.5, 0.05);
     within((roanCarriers / rolls) * 100, 0.5, 0.05);
-    expect(creamHomozygous).toBe(0);
+    within((creamHomozygous / rolls) * 100, 0.1, sampledWithin(0.1, rolls));
+    expect(namesWithTwoCreams(profile)).toEqual(doubleCreamNames);
     expect(roanHomozygous).toBe(0);
   });
 
@@ -261,6 +279,7 @@ describe('Galiceno coat colors (Equoria-9vlnn)', () => {
       ...dunCoatNames,
       ...creamCoatNames,
       ...roanCoatNames,
+      ...doubleCreamNames,
     ]);
     const mixes = new Set([
       'Dunalino',
@@ -314,8 +333,9 @@ describe('Galiceno coat colors (Equoria-9vlnn)', () => {
     }
   });
 
-  it('rolls Cream coats alone and Roan coats alone at 0.444 of founders each (halving or doubling fails)', () => {
-    within(percent(creamCoatNames), 0.444, 0.05);
+  it('rolls one-copy Cream coats alone at 0.355 and Roan coats alone at 0.444 of founders (halving or doubling fails)', () => {
+    // 0.444 x 0.8: one Cream copy keeps four of the five carriers.
+    within(percent(creamCoatNames), 0.3552, 0.05);
     within(percent(roanCoatNames), 0.444, 0.05);
   });
 

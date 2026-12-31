@@ -4,6 +4,10 @@
  * single Tobiano, from 20261217570000) into the seed, run twice. Old contract: Tobiano TO/to 0.005 (cross-registry
  * evidence only). New contract (Q-DESK-760, pure-breed evidence only): Tobiano locked at to/to; single Cream stays.
  * Real DB (equoria_test or its private lane), no mocks.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import request from 'supertest';
@@ -70,11 +74,11 @@ describe('British Warmblood in the real database (Equoria-rxu6b)', () => {
     expect(row.defaultTrait).toBe('Dressage');
   });
 
-  it('stores single Cream at 1 in 200 and Tobiano locked off, with no other white pattern', () => {
+  it('stores Cream at 1 in 200, a fifth of it with two copies, and Tobiano locked off, with no other white pattern', () => {
     const { allowedAlleles, alleleWeights } = row.breedGeneticProfile;
-    expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
     expect(allowedAlleles.TO_Tobiano).toEqual(['to/to']);
-    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
+    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.004, 'Cr/Cr': 0.001 });
     expect(alleleWeights.TO_Tobiano).toEqual({ 'to/to': 1.0 });
     for (const locus of [
       'SW_SplashWhite',

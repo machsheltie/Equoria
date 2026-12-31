@@ -3,6 +3,10 @@
  * 20261222200000_estonian_native_silver_cream_roan_step turns the prior row (no Silver or Cream, Roan 10%) into that seed without
  * touching other rows or other profile keys. One-copy Silver and Cream at 0.005 (Q-DESK-681 A), Roan -5 (Q-DESK-682 B).
  * Real database (equoria_test or its private lane), real SQL, no mocks.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import request from 'supertest';
@@ -58,6 +62,13 @@ const priorProfile = () => {
   return previous;
 };
 
+// What this older migration leaves: the seed, with Cream as it writes it. Two Creams came later (Equoria-dklvd.1).
+const profileAfterMigration = () => ({
+  ...profile,
+  allowedAlleles: { ...profile.allowedAlleles, Cr_Cream: ['n/n', 'n/Cr'] },
+  alleleWeights: { ...profile.alleleWeights, Cr_Cream: { 'n/n': 0.995, 'n/Cr': 0.005 } },
+});
+
 describe('Estonian Native colors in the real database (Equoria-yc3bp)', () => {
   let row;
 
@@ -87,10 +98,10 @@ describe('Estonian Native colors in the real database (Equoria-yc3bp)', () => {
 
   it('stores the stepped weight maps and allowed pairs and leaves the rest of the profile alone', () => {
     const { alleleWeights, allowedAlleles, markingBias } = row.breedGeneticProfile;
-    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
+    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.004, 'Cr/Cr': 0.001 });
     expect(alleleWeights.Z_Silver).toEqual({ 'n/n': 0.995, 'Z/n': 0.005 });
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.95, 'Rn/rn': 0.05 });
-    expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
     expect(allowedAlleles.Z_Silver).toEqual(['n/n', 'Z/n']);
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.88, 'G/g': 0.12 });
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.3, 'E/e': 0.42, 'E/E': 0.28 });
@@ -109,7 +120,7 @@ describe('Estonian Native colors in the real database (Equoria-yc3bp)', () => {
     expect(markingBias.legsGeneralProbability).toBe(0.3);
   });
 
-  it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+  it('replays the migration twice on the old contract, reaches the seed of its time and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
@@ -125,7 +136,7 @@ describe('Estonian Native colors in the real database (Equoria-yc3bp)', () => {
               allowedAlleles: { Cr_Cream: ['n/n'] },
             },
           },
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: profileAfterMigration() },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }

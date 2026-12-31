@@ -19,6 +19,10 @@
  *
  * Each tolerance is at least 5 standard deviations of the sampling error of its stream (400000 rolls, sd 0.011 points
  * at 0.5 per cent). Drives the real generator and color engine with the real seed profile and a fixed seed.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -28,6 +32,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams, sampledWithin } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'British Warmblood.txt');
@@ -58,7 +63,7 @@ describe('British Warmblood single Cream, no Tobiano (Equoria-rxu6b, Equoria-0tn
       if (phenotype.hasTobiano) {
         tobianoHorses++;
       }
-      if (/Palomino|Buckskin|Smoky/.test(phenotype.colorName)) {
+      if (/Palomino|Buckskin|Smoky(?! Cream)/.test(phenotype.colorName)) {
         creamNames++;
         if (genotype.Cr_Cream !== 'n/Cr') {
           notCreamCarrier++;
@@ -74,16 +79,15 @@ describe('British Warmblood single Cream, no Tobiano (Equoria-rxu6b, Equoria-0tn
 
   it('stores the new lists and weights exactly', () => {
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
     expect(profile.alleleWeights.TO_Tobiano).toEqual({ 'to/to': 1.0 });
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.004, 'Cr/Cr': 0.001 });
   });
 
-  it('rolls only genotypes the seed lists, never a double copy', () => {
+  it('rolls only genotypes the seed lists, never a Tobiano copy', () => {
     expect(offList).toBe(0);
     expect(counts.get('tobiano:TO/TO') ?? 0).toBe(0);
     expect(counts.get('tobiano:TO/to') ?? 0).toBe(0);
-    expect(counts.get('cream:Cr/Cr') ?? 0).toBe(0);
   });
 
   it('rolls no Tobiano horse at all (Q-DESK-760)', () => {
@@ -91,8 +95,13 @@ describe('British Warmblood single Cream, no Tobiano (Equoria-rxu6b, Equoria-0tn
     expect(tobianoHorses).toBe(0);
   });
 
-  it('rolls one-copy Cream on 1 in 200 horses (was none)', () => {
-    expect(Math.abs(share(counts.get('cream:n/Cr') ?? 0) - 0.5)).toBeLessThan(0.06);
+  it('rolls one-copy Cream on 4 in 1,000 horses and two copies on 1 in 1,000 (was 5 in 1,000 with one)', () => {
+    expect(Math.abs(share(counts.get('cream:n/Cr') ?? 0) - 0.4)).toBeLessThan(0.06);
+    expect(Math.abs(share(counts.get('cream:Cr/Cr') ?? 0) - 0.1)).toBeLessThan(sampledWithin(0.1, rolls));
+  });
+
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino']);
   });
 
   it('shows a Cream color (palomino, buckskin, smoky) only on a one-copy carrier', () => {

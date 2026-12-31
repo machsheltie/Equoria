@@ -41,6 +41,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -50,6 +54,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Bhirum Pony.txt');
@@ -95,9 +100,9 @@ const fitPercent = {
   Bay: 37.0855,
   Chestnut: 24.1915,
   Black: 19.3612,
-  Palomino: 1.008,
-  Buckskin: 1.5452,
-  SmokyBlack: 0.8067,
+  Palomino: 0.9828,
+  Buckskin: 1.5066,
+  SmokyBlack: 0.7865,
 };
 
 // Hard-coded targets from bead Equoria-fmeua ("Equoria profile targets": named shade targets are
@@ -171,15 +176,16 @@ const isGray = genotype => genotype.G_Gray.includes('G');
 const isRoan = genotype => genotype.Rn_Roan.includes('Rn');
 const isPool = genotype => !isGray(genotype) && !isRoan(genotype);
 const creamed = genotype => genotype.Cr_Cream === 'n/Cr';
+const noCream = genotype => genotype.Cr_Cream === 'n/n';
 const chestnutBase = genotype => genotype.E_Extension === 'e/e';
 const blackAgouti = genotype => genotype.A_Agouti === 'a/a';
-// The plain (non-gray, non-roan) horses that make up each family.
+// The plain (non-gray, non-roan) horses that make up each family. A horse with two Creams is in none of them.
 const inFamily = {
-  Bay: genotype => isPool(genotype) && !chestnutBase(genotype) && !blackAgouti(genotype) && !creamed(genotype),
+  Bay: genotype => isPool(genotype) && !chestnutBase(genotype) && !blackAgouti(genotype) && noCream(genotype),
   Buckskin: genotype => isPool(genotype) && !chestnutBase(genotype) && !blackAgouti(genotype) && creamed(genotype),
-  Chestnut: genotype => isPool(genotype) && chestnutBase(genotype) && !creamed(genotype),
+  Chestnut: genotype => isPool(genotype) && chestnutBase(genotype) && noCream(genotype),
   Palomino: genotype => isPool(genotype) && chestnutBase(genotype) && creamed(genotype),
-  Black: genotype => isPool(genotype) && !chestnutBase(genotype) && blackAgouti(genotype) && !creamed(genotype),
+  Black: genotype => isPool(genotype) && !chestnutBase(genotype) && blackAgouti(genotype) && noCream(genotype),
   SmokyBlack: genotype => isPool(genotype) && !chestnutBase(genotype) && blackAgouti(genotype) && creamed(genotype),
 };
 
@@ -262,6 +268,11 @@ describe('Bhirum Pony coat colors (Equoria-fmeua)', () => {
   it('rolls only the named coats, with the genotype categories matching the engine and no other pattern', () => {
     const known = new Set([
       'Wild Buckskin',
+      // Two Creams: rare, so they may appear and are proven from the genes below.
+      'Cremello',
+      'Perlino',
+      'Seal Perlino',
+      'Smoky Cream',
       'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
@@ -275,7 +286,18 @@ describe('Bhirum Pony coat colors (Equoria-fmeua)', () => {
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...flags]).toEqual([]);
     expect(categoryMismatches).toBe(0);
-    expect([...roanCounts.keys()].filter(name => !roanNames.includes(name))).toEqual([]);
+    expect([...roanCounts.keys()].filter(name => name !== 'Perlino Roan' && !roanNames.includes(name))).toEqual([]);
+  });
+
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual([
+      'Cremello',
+      'Perlino',
+      'Perlino Roan',
+      'Seal Perlino',
+      'Smoky Cream',
+      'Wild Perlino',
+    ]);
   });
 
   it('rolls gray 11 and roan 5 of the whole breed', () => {
@@ -388,7 +410,7 @@ describe('Bhirum Pony coat colors (Equoria-fmeua)', () => {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);

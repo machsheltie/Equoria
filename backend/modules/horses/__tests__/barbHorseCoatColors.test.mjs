@@ -65,6 +65,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -74,6 +78,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams, sampledWithin } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Barb horse.txt');
@@ -222,7 +227,7 @@ describe('Barb horse rare Palomino (Equoria-1ipcy)', () => {
       if (/Palomino/.test(phenotype.colorName)) {
         bump('palomino');
       }
-      if (/Palomino|Buckskin|Smoky/.test(phenotype.colorName)) {
+      if (/Palomino|Buckskin|Smoky(?! Cream)/.test(phenotype.colorName)) {
         creamNames++;
         if (genotype.Cr_Cream !== 'n/Cr') {
           notCreamCarrier++;
@@ -241,30 +246,44 @@ describe('Barb horse rare Palomino (Equoria-1ipcy)', () => {
   });
 
   it('stores the new list and weights exactly', () => {
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.004, 'Cr/Cr': 0.001 });
   });
 
-  it('rolls only genotypes the seed lists, never a double Cream copy', () => {
+  it('rolls only genotypes the seed lists', () => {
     expect(offList).toBe(0);
-    expect(counts.get('cream:Cr/Cr') ?? 0).toBe(0);
   });
 
-  it('rolls one-copy Cream on 1 in 200 horses (was none)', () => {
-    expect(Math.abs(share(counts.get('cream:n/Cr') ?? 0) - 0.5)).toBeLessThan(0.06);
+  it('rolls one-copy Cream on 4 in 1,000 horses and two copies on 1 in 1,000 (was 5 in 1,000 with one)', () => {
+    expect(Math.abs(share(counts.get('cream:n/Cr') ?? 0) - 0.4)).toBeLessThan(0.06);
+    expect(Math.abs(share(counts.get('cream:Cr/Cr') ?? 0) - 0.1)).toBeLessThan(sampledWithin(0.1, rolls));
+  });
+
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual([
+      'Cremello',
+      'Cremello Dun',
+      'Perlino',
+      'Perlino Dun',
+      'Perlino Roan',
+      'Seal Perlino',
+      'Smoky Cream',
+      'Smoky Cream Dun',
+      'Wild Perlino',
+    ]);
   });
 
   it('can be born Palomino (was impossible)', () => {
     expect(counts.get('palomino') ?? 0).toBeGreaterThan(0);
-    // 0.28 chestnut x 0.005 Cream x 0.4858 plain (not Grey, Roan or Dun) = 0.068 per cent of founders (sd 0.004).
-    near('Palomino', share(counts.get('palomino') ?? 0), 0.068, 0.02);
+    // 0.28 chestnut x 0.004 one Cream x 0.4858 plain (not Grey, Roan or Dun) = 0.0544 per cent of founders (sd 0.004).
+    near('Palomino', share(counts.get('palomino') ?? 0), 0.0544, 0.02);
   });
 
   it('rolls Buckskin (Seal Buckskin included) and Smoky Black at their one-copy Cream shares', () => {
-    // Bay base 0.4458 + Seal Brown base 0.0726 = 0.5184; Black base 0.2016; each x 0.005 x 0.4858.
+    // Bay base 0.4458 + Seal Brown base 0.0726 = 0.5184; Black base 0.2016; each x 0.004 x 0.4858.
     const buckskin = [...names].filter(([name]) => /Buckskin/.test(name)).reduce((sum, [, n]) => sum + n, 0);
-    near('Buckskin', share(buckskin), 0.126, 0.03);
-    near('Smoky Black', nameShare('Smoky Black'), 0.049, 0.02);
+    near('Buckskin', share(buckskin), 0.1007, 0.03);
+    near('Smoky Black', nameShare('Smoky Black'), 0.0392, 0.02);
   });
 
   it('shows a Cream color (palomino, buckskin, smoky) only on a one-copy carrier', () => {
@@ -369,10 +388,10 @@ describe('Barb horse rare Palomino (Equoria-1ipcy)', () => {
 
   it('rolls Seal Dun, Seal Brown Roan and Seal Buckskin at their founder shares', () => {
     // Seal base 0.0726 x one Dun copy 0.08 x plain (0.55 x 0.96 x 0.995) -> 0.305; Roan 0.0726 x 0.04 x 0.55 x
-    // 0.995 -> 0.1596 (with or without Dun); Cream 0.0726 x 0.005 x 0.4858 -> 0.0176.
+    // 0.995 -> 0.1596 (with or without Dun); one Cream 0.0726 x 0.004 x 0.4858 -> 0.0141.
     near('Seal Dun', nameShare('Seal Dun'), 0.305, 0.03);
     near('Seal Brown Roan', nameShare('Seal Brown Roan'), 0.1596, 0.025);
-    near('Seal Buckskin', nameShare('Seal Buckskin'), 0.0176, 0.007);
+    near('Seal Buckskin', nameShare('Seal Buckskin'), 0.0141, 0.007);
   });
 
   it('names Smoky Black on its own and rolls Dun, Roan and Grey modifiers by their own names', () => {

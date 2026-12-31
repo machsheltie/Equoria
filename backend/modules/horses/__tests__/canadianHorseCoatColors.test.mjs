@@ -34,6 +34,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -41,6 +45,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
 import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const file = new URL('../../../data/breeds/Canadian horse.txt', import.meta.url);
@@ -121,6 +126,8 @@ const palominoNames = [
   'Isabella Palomino',
 ];
 const sealBuckskinNames = ['Seal Buckskin'];
+// Two Creams: rare, so they may appear in a stream and are proven from the genes.
+const doubleCreamNames = ['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'];
 const sealModifierNames = ['Seal Brown Roan', 'Seal Dun', 'Seal Brown Dunskin'];
 
 // Family targets, percent of the whole breed.
@@ -131,14 +138,14 @@ const familyTargets = [
   { label: 'Plain Chestnut', names: chestnutNames, percent: 17.7575 },
 ];
 
-// Cream coats, percent of the whole breed, on the stream with Cream forced on and Grey off.
+// One-copy Cream coats, percent of the whole breed, on the stream with Cream forced on and Grey off.
 const creamTargets = [
-  { label: 'Smoky Black', names: smokyNames, percent: 0.4827, tolerance: creamTolerances.smoky },
-  { label: 'Buckskin', names: buckskinNames, percent: 0.2756, tolerance: creamTolerances.buckskin },
-  { label: 'Palomino', names: palominoNames, percent: 0.1794, tolerance: creamTolerances.palomino },
-  { label: 'Seal Buckskin', names: sealBuckskinNames, percent: 0.0474, tolerance: creamTolerances.sealBuckskin },
+  { label: 'Smoky Black', names: smokyNames, percent: 0.4344, tolerance: creamTolerances.smoky },
+  { label: 'Buckskin', names: buckskinNames, percent: 0.248, tolerance: creamTolerances.buckskin },
+  { label: 'Palomino', names: palominoNames, percent: 0.1615, tolerance: creamTolerances.palomino },
+  { label: 'Seal Buckskin', names: sealBuckskinNames, percent: 0.0427, tolerance: creamTolerances.sealBuckskin },
 ];
-const creamStreamPercent = 0.985;
+const creamStreamPercent = 0.8865;
 
 // Shade targets, percent of the whole breed, with the stream and shadeBias key that set them.
 const shadeTargets = [
@@ -198,7 +205,7 @@ const forcedProfile = (profile, loci) => {
 };
 
 // Seal brown modifier names this breed's own seed genes can roll. Every other name of the namer is absent.
-const rollingSealModifierNames = ['Seal Buckskin'];
+const rollingSealModifierNames = ['Seal Buckskin', 'Seal Perlino'];
 const absentSealModifierNames = absentSealBrownModifierNames(rollingSealModifierNames);
 
 describe('Canadian horse coat colors (Equoria-jpvze)', () => {
@@ -240,7 +247,7 @@ describe('Canadian horse coat colors (Equoria-jpvze)', () => {
   it('reads the Canadian horse seed and pins its founder weights', () => {
     expect(name).toBe('Canadian horse');
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.1821, 'E/e': 0.4294, 'E/E': 0.3885 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.5991,
@@ -253,7 +260,7 @@ describe('Canadian horse coat colors (Equoria-jpvze)', () => {
       'At/a': 0.0535,
     });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.985, 'G/g': 0.015 });
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.99, 'n/Cr': 0.01 });
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.99, 'n/Cr': 0.009, 'Cr/Cr': 0.001 });
   });
 
   it('rolls only the named base, grey and cream coats, with no pattern flags', () => {
@@ -267,6 +274,7 @@ describe('Canadian horse coat colors (Equoria-jpvze)', () => {
       ...buckskinNames,
       ...palominoNames,
       ...sealBuckskinNames,
+      ...doubleCreamNames,
     ]);
     for (const stream of allStreams()) {
       expect([...stream.counts.keys()].filter(coat => !known.has(coat))).toEqual([]);
@@ -274,11 +282,15 @@ describe('Canadian horse coat colors (Equoria-jpvze)', () => {
     }
   });
 
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(doubleCreamNames);
+  });
+
   it('never rolls a modifier on the seal brown base, each checked by name', () => {
     for (const modifier of sealModifierNames) {
       expect([modifier, allStreams().some(stream => stream.counts.has(modifier))]).toEqual([modifier, false]);
     }
-    // Seal Buckskin is the one Cream coat on the seal brown base: only with Cream, never without it.
+    // Seal Buckskin is the coat of one Cream on the seal brown base: only with Cream, never without it.
     expect(shadeStreamsById['Seal Brown'].counts.has('Seal Buckskin')).toBe(false);
     expect(sealCreamStream.counts.has('Seal Buckskin')).toBe(true);
   });

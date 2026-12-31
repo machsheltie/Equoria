@@ -31,6 +31,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -40,6 +44,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { isDoubleCreamName, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Bidet horse.txt');
@@ -47,7 +52,16 @@ const rolls = 400000;
 const tolerance = 0.15;
 
 // Hard-coded expectations, percent of all horses (see the header for how each is derived).
-const expectedFamilies = { roan: 9.18, dun: 7.1475, chestnut: 78.686, palomino: 2.4337, bay: 2.4757, buckskin: 0.0766 };
+// Two Creams: 0.1 x 0.9082 (no roan) x 0.9213 (no dun) = 0.0837; Palomino and Buckskin keep 29 of their 30 parts.
+const expectedFamilies = {
+  roan: 9.18,
+  dun: 7.1475,
+  chestnut: 78.686,
+  palomino: 2.3526,
+  bay: 2.4757,
+  buckskin: 0.074,
+  doubleCream: 0.0837,
+};
 // Bead chestnut shade split (21.75 / 24 / 8.25 / 5.25 / 15.75 of 75) scaled to the fitted chestnut total.
 const expectedChestnutShades = { standard: 22.819, red: 25.18, light: 8.655, golden: 5.508, darkOrLiver: 16.524 };
 
@@ -58,6 +72,9 @@ const familyOf = phenotype => {
   }
   if (/Dun|Grulla/.test(name)) {
     return 'dun';
+  }
+  if (isDoubleCreamName(name)) {
+    return 'doubleCream';
   }
   if (/Palomino/.test(name)) {
     return 'palomino';
@@ -100,12 +117,10 @@ describe('Bidet horse coat colors (Equoria-xqf3y)', () => {
     result = rollColors(profile, 20261214, rolls);
   }, 60000);
 
-  it('rolls only the six families and no unlisted pattern, white or gray coat', () => {
+  it('rolls only the seven families and no unlisted pattern, white or gray coat', () => {
     expect([...result.families.keys()].sort()).toEqual(Object.keys(expectedFamilies).sort());
     for (const name of result.names.keys()) {
-      expect(name).not.toMatch(
-        /^Black( Roan)?$|Smoky|Grey|Gray|White|Cremello|Perlino|Champagne|Silver|Leopard|Appaloosa/,
-      );
+      expect(name).not.toMatch(/^Black( Roan)?$|Smoky|Grey|Gray|White|Champagne|Silver|Leopard|Appaloosa/);
     }
   });
 
@@ -119,7 +134,21 @@ describe('Bidet horse coat colors (Equoria-xqf3y)', () => {
     expect(percentOf(result.families, 'roan')).toBeGreaterThan(9.18 - tolerance);
     expect(percentOf(result.families, 'dun')).toBeGreaterThan(7.1475 - tolerance);
     expect(percentOf(result.families, 'buckskin')).toBeGreaterThan(0);
+    // The tolerance of the families is wider than this share, so it has its own: 4.2 sampling deviations.
+    expect(Math.abs(percentOf(result.families, 'doubleCream') - 0.0837)).toBeLessThan(0.0192);
     expect(sumNames(/Buckskin/)).toBeGreaterThan(0);
+  });
+
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual([
+      'Cremello',
+      'Cremello Dun',
+      'Perlino',
+      'Perlino Dun',
+      'Perlino Roan',
+      'Seal Perlino',
+      'Wild Perlino',
+    ]);
   });
 
   it('rolls the five chestnut shades within 0.15 points (Dark and Liver together)', () => {
@@ -180,7 +209,7 @@ describe('Bidet horse coat colors (Equoria-xqf3y)', () => {
   it('holds the roan and dun alleles at the solved weights and allows no other overlay', () => {
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.9082, 'Rn/rn': 0.0918 });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd2/nd2': 0.9213, 'D/nd2': 0.0787 });
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.97, 'n/Cr': 0.03 });
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.97, 'n/Cr': 0.029, 'Cr/Cr': 0.001 });
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.9695, 'E/e': 0.02, 'E/E': 0.0105 });
     for (const locus of ['G_Gray', 'W_DominantWhite', 'TO_Tobiano', 'Z_Silver', 'Ch_Champagne', 'LP_LeopardComplex']) {
       expect([locus, profile.allowedAlleles[locus].length]).toEqual([locus, 1]);

@@ -51,6 +51,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -60,6 +64,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams, sampledWithin } from './doubleCreamsSold.mjs';
 import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -98,7 +103,9 @@ const palominoNames = [
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
 const creamNames = [...palominoNames, ...buckskinNames, 'Smoky Black', 'Wild Buckskin', 'Seal Buckskin'];
-// Seal Brown modifiers this profile cannot roll: Roan is rn/rn only, Dun is nd1/nd2 only, there is no double Cream.
+// Two Creams: rare, so they may appear in the stream and are proven from the genes.
+const doubleCreamNames = ['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'];
+// Seal Brown modifiers this profile cannot roll: Roan is rn/rn only, Dun is nd1/nd2 only.
 const sealModifiersThatCannotRoll = ['Seal Brown Roan', 'Seal Dun', 'Seal Brown Dunskin'];
 
 // The loci that change a coat name, rolled through the real generator and namer. Every other locus of this breed has a
@@ -129,7 +136,7 @@ const families = {
 };
 
 // Seal brown modifier names this breed's own seed genes can roll. Every other name of the namer is absent.
-const rollingSealModifierNames = ['Seal Buckskin'];
+const rollingSealModifierNames = ['Seal Buckskin', 'Seal Perlino'];
 const absentSealModifierNames = absentSealBrownModifierNames(rollingSealModifierNames);
 
 describe('Anglo-Arabian Tobiano, single Cream and Grey step (Equoria-bjt1q)', () => {
@@ -187,7 +194,14 @@ describe('Anglo-Arabian Tobiano, single Cream and Grey step (Equoria-bjt1q)', ()
     // Whole-breed stream: Grey, Cream, Tobiano, Extension, Agouti and Dun rolled together through the real generator
     // and namer. Carries the Grey, Tobiano, single Cream, base-family and Chestnut, Bay and Black shade checks.
     const wholeProfile = onlyLoci(profile, nameLoci);
-    const known = new Set([...chestnutNames, ...bayNames, ...blackNames, ...sealNames, ...creamNames]);
+    const known = new Set([
+      ...chestnutNames,
+      ...bayNames,
+      ...blackNames,
+      ...sealNames,
+      ...creamNames,
+      ...doubleCreamNames,
+    ]);
     rng = seededRng(20261813);
     for (let i = 0; i < wholeRolls; i++) {
       const genotype = generateGenotype(wholeProfile, rng);
@@ -259,7 +273,7 @@ describe('Anglo-Arabian Tobiano, single Cream and Grey step (Equoria-bjt1q)', ()
   it('parses the Anglo-Arabian seed and rolls only genotypes it lists', () => {
     expect(parsedName).toBe('Anglo-Arabian');
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to', 'TO/to']);
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g', 'G/G']);
     expect(offList).toBe(0);
     expect(unexpectedNames.size).toBe(0);
@@ -267,7 +281,7 @@ describe('Anglo-Arabian Tobiano, single Cream and Grey step (Equoria-bjt1q)', ()
 
   it('stores the corrected weights exactly', () => {
     expect(profile.alleleWeights.TO_Tobiano).toEqual({ 'to/to': 0.995, 'TO/to': 0.005 });
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.004, 'Cr/Cr': 0.001 });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.67, 'G/g': 0.26, 'G/G': 0.07 });
   });
 
@@ -287,12 +301,13 @@ describe('Anglo-Arabian Tobiano, single Cream and Grey step (Equoria-bjt1q)', ()
     expect(forcedTobianoAll).toBe(true);
   });
 
-  it('rolls single Cream n/Cr about 1 in 200, never a double copy; halving or doubling it fails', () => {
-    within(genotypeShare(cream, 'n/Cr', wholeRolls), 0.5, 0.05);
-    // Cream coats on non-Grey horses: 0.005 x 0.67 = 0.335 per cent of founders.
-    within(pct(wholeCreamCoats, wholeRolls), 0.335, 0.04);
+  it('rolls one Cream n/Cr about 4 in 1,000 and two about 1 in 1,000; halving or doubling either fails', () => {
+    within(genotypeShare(cream, 'n/Cr', wholeRolls), 0.4, 0.05);
+    within(genotypeShare(cream, 'Cr/Cr', wholeRolls), 0.1, sampledWithin(0.1, wholeRolls));
+    // One-copy Cream coats on non-Grey horses: 0.004 x 0.67 = 0.268 per cent of founders.
+    within(pct(wholeCreamCoats, wholeRolls), 0.268, 0.04);
     expect(cream.get('n/Cr')).toBeGreaterThan(0);
-    expect(cream.has('Cr/Cr')).toBe(false);
+    expect(namesWithTwoCreams(profile)).toEqual(doubleCreamNames);
   });
 
   it('whole-breed base families move with the Grey step: Chestnut 23.333, Bay 26.831, Black 12.133, Seal Brown 4.368', () => {
@@ -332,7 +347,7 @@ describe('Anglo-Arabian Tobiano, single Cream and Grey step (Equoria-bjt1q)', ()
     }
   });
 
-  it('no Seal Brown Roan, Seal Dun or Seal Brown Dunskin rolls; Seal Buckskin is the one Cream coat on Seal Brown', () => {
+  it('no Seal Brown Roan, Seal Dun or Seal Brown Dunskin rolls; Seal Buckskin is the coat of one Cream on Seal Brown', () => {
     for (const name of sealModifiersThatCannotRoll) {
       expect(sealNamesRolled.has(name)).toBe(false);
       expect(wholeNames.has(name)).toBe(false);

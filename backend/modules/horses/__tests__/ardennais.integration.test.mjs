@@ -4,6 +4,10 @@
  * both the seed file and the 20261214180000_ardennais_cream_rare migration.
  *
  * Real DB (equoria_test or a private test lane), no mocks.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors and Q-DESK-1311; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -37,7 +41,7 @@ describe('Ardennais in the real database (Equoria-xcqmw)', () => {
     expect(row.defaultTrait).toBe(seed.defaultTrait);
   });
 
-  it('stores cream as a rare exception only (n/Cr 0.002), not the old routine 3 percent', () => {
-    expect(row.breedGeneticProfile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.998, 'n/Cr': 0.002 });
+  it('stores cream as a rare exception only (0.002 of new horses), not the old routine 3 percent', () => {
+    expect(row.breedGeneticProfile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.998, 'n/Cr': 0.0016, 'Cr/Cr': 0.0004 });
   });
 });

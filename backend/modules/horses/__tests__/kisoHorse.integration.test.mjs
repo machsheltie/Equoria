@@ -3,6 +3,10 @@
  * 20261222160000 turns the prior row (A_Agouti a/a 0.10, A/a 0.36, A/A 0.288, A/At 0.144, At/At 0.018, At/a 0.09; E_Extension e/e 0.10,
  * E/e 0.40, E/E 0.50, which it leaves alone) into that seed without touching other rows or other keys of the profile.
  * Real database (equoria_test or its private lane), real SQL and services, no mocks.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import request from 'supertest';
@@ -112,7 +116,7 @@ describe('Kiso horse in the real database (Equoria-upc1k)', () => {
       'nd1/nd2': 0.15,
       'nd2/nd2': 0.55,
     });
-    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.96, 'n/Cr': 0.04 });
+    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.96, 'n/Cr': 0.039, 'Cr/Cr': 0.001 });
     expect(markingBias.face).toEqual({ none: 0.58, star: 0.18, strip: 0.12, blaze: 0.04, snip: 0.08 });
     expect(markingBias.legsGeneralProbability).toBe(0.2);
   });
