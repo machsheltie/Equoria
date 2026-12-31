@@ -287,6 +287,32 @@ describe('the hosting status gives the count, the limit and the week of one mome
   });
 });
 
+describe('a hosting status that cannot get the host row in time', () => {
+  // A show cancellation can hold that row for longer than a read's transaction lasts.
+  it('answers that the show service is busy, as a create does', async () => {
+    const barrier = await holdHostRow();
+    let inFlight;
+    try {
+      inFlight = Promise.resolve(hostingStatus());
+      await barrier.waitForQueued(1);
+      // Past the five seconds Prisma gives an interactive transaction, the product's own limit.
+      await new Promise(resolve => setTimeout(resolve, 5500));
+    } finally {
+      await barrier.release();
+    }
+    const res = await inFlight;
+
+    expect({ status: res.status, body: res.body }).toEqual({
+      status: 503,
+      body: {
+        success: false,
+        code: 'serviceBusy',
+        message: 'Show service is busy right now, please retry in a moment.',
+      },
+    });
+  }, 30000);
+});
+
 describe('a request that waits across Monday 00:00 Eastern belongs to the new week', () => {
   afterEach(() => jest.useRealTimers());
 
