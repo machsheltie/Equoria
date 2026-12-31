@@ -13,10 +13,11 @@ import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { delay, http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppQueryClient } from '@/lib/queryClient';
 import HorseDetailPage from '@/pages/HorseDetailPage';
 import { server } from '@/test/msw/server';
+import { drawFrames, holdFrames, painted } from '@/test/paint';
 import { MockAuthProvider } from '@/test/utils';
 
 const words = {
@@ -72,7 +73,15 @@ let ownRead: Promise<void> | undefined;
 const refuse = (status: number, code?: string, data?: object) =>
   HttpResponse.json({ success: false, message: 'server words', code, data }, { status });
 
+let stopFrames: () => void;
+
+afterEach(() => {
+  vi.useRealTimers();
+  stopFrames();
+});
+
 beforeEach(() => {
+  stopFrames = drawFrames();
   stable = { ...sonata };
   sent = [];
   bookings = 0;
@@ -124,8 +133,14 @@ function open() {
   return client;
 }
 
-const buyButton = (price = '3,250') =>
+const hasBuy = (price = '3,250') =>
   screen.findByRole('button', { name: `Buy Moonrise Sonata (${price} EQ)` });
+/** Buy, once it is on the screen too. */
+async function buyButton(price?: string) {
+  const button = await hasBuy(price);
+  await painted();
+  return button;
+}
 const anyBuy = () => screen.queryByRole('button', { name: /^(Buy |Buying)/ });
 const settle = (ms = 60) => act(() => delay(ms));
 /** Longer than the pause after new terms. */
@@ -146,18 +161,26 @@ async function book() {
 
 describe('The price on another player’s horse page after a refusal at a higher one', () => {
   it('is a lower one read since, and Buy buys at it', async () => {
+    // The clock that the page reads goes only by hand: the pause is as long on any runner.
+    vi.useFakeTimers({ toFake: ['performance', 'Date'] });
+    const pass = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
     const client = open();
     const button = await buyButton();
+    pass(1000);
     stable = { ...stable, salePrice: 9000 };
     fireEvent.click(button);
     await buyButton('9,000');
     await settle();
+    pass(1000);
 
     await readAgain(client, 3250);
-    fireEvent.click(await buyButton());
-    await readTheTerms();
+    const lower = await buyButton();
+    pass(499);
+    fireEvent.click(lower);
+    await settle();
     expect(sent).toHaveLength(1);
-    fireEvent.click(await buyButton());
+    pass(1);
+    fireEvent.click(lower);
     await waitFor(() => expect(sent).toEqual([3250, 3250]));
   });
 
@@ -183,6 +206,30 @@ describe('A press on another player’s horse page that is heard late', () => {
     await readAgain(client, 3600);
     const button = await buyButton('3,600');
     fireEvent(button, made);
+    await readTheTerms();
+    fireEvent.pointerUp(button);
+    fireEvent.click(button, { detail: 1 });
+    await settle();
+    expect(sent).toEqual([]);
+
+    await userEvent.click(button);
+    await waitFor(() => expect(sent).toEqual([3600]));
+  });
+});
+
+describe('A press on another player’s horse page before a new price is painted', () => {
+  it('buys nothing at it, however long it is held', async () => {
+    const client = open();
+    await buyButton();
+    const frames = holdFrames();
+    let button: HTMLElement;
+    try {
+      await readAgain(client, 3600);
+      button = await hasBuy('3,600');
+      fireEvent.pointerDown(button);
+    } finally {
+      frames.letGo();
+    }
     await readTheTerms();
     fireEvent.pointerUp(button);
     fireEvent.click(button, { detail: 1 });

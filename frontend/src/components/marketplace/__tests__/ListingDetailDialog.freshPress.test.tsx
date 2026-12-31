@@ -22,7 +22,9 @@ import { delay, http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { server } from '@/test/msw/server';
+import { drawFrames, holdFrames, painted } from '@/test/paint';
 import { HorseSearch } from '../HorseSearch';
+import { ListingDetailDialog } from '../ListingDetailDialog';
 
 const nimbus = {
   id: 21,
@@ -46,6 +48,7 @@ let sent: { price: number; color: string }[];
 /** Set to keep an answer back until it is let go. */
 let holds: Partial<Record<'buy' | 'search', Promise<void>>>;
 let client: QueryClient;
+let stopFrames: () => void;
 
 const sell = (price: number) => {
   stable = { ...stable, sale: { price } };
@@ -72,6 +75,7 @@ const found = (horses: (typeof nimbus)[]) =>
   });
 
 beforeEach(() => {
+  stopFrames = drawFrames();
   stable = { ...nimbus };
   isSold = false;
   sent = [];
@@ -100,6 +104,7 @@ beforeEach(() => {
 afterEach(() => {
   client.clear();
   vi.useRealTimers();
+  stopFrames();
 });
 
 const purchased = vi.fn();
@@ -118,23 +123,30 @@ async function openNimbus(link = '/marketplace') {
   );
   await userEvent.click(await screen.findByRole('button', { name: 'Buy Nimbus' }));
   await waitFor(() => expect(buyNow()).toHaveTextContent('1,000'));
+  await painted();
 }
 
 /** The horse is another color now, and has the picture of it. */
 const recolor = () => {
   stable = { ...stable, color: 'Copper Bay', imageUrl: '/copper.webp' };
 };
-const showsCopper = () =>
-  waitFor(() => {
+const showsCopper = async () => {
+  await waitFor(() => {
     const picture = within(screen.getByRole('dialog')).getByRole('img', { name: 'Nimbus' });
     expect(picture).toHaveAttribute('src', expect.stringContaining('copper'));
   });
+  await painted();
+};
 
-const showsPrice = (price: string) =>
+const hasPrice = (price: string) =>
   waitFor(() => {
     expect(buyNow()).toHaveTextContent(price);
     expect(buyNow()).toBeEnabled();
   });
+const showsPrice = async (price: string) => {
+  await hasPrice(price);
+  await painted();
+};
 
 /** A press of its own: down, up and one click. */
 async function press() {
@@ -244,6 +256,28 @@ describe('Buy in the Marketplace window, after a refusal at a new price', () => 
     answer();
     await showsPrice('3,000');
     fireEvent(buyNow(), made);
+    end();
+    await settle();
+    expect(sent).toHaveLength(1);
+
+    await press();
+    expect(sent[1]).toEqual({ price: 3_000, color: 'Golden Bay' });
+  });
+
+  // The page has the new price, and the screen still the old one (Codex, s942n round 2).
+  it.each(ways)('a %s press made before it is painted sends nothing', async (...way) => {
+    const [, begin, end] = way;
+    await openNimbus();
+    sell(3_000);
+    const frames = holdFrames();
+    try {
+      await press();
+      await hasPrice('3,000');
+      begin();
+    } finally {
+      frames.letGo();
+    }
+    await painted();
     end();
     await settle();
     expect(sent).toHaveLength(1);
@@ -455,6 +489,30 @@ describe('The price in the Marketplace window after a refusal at a higher one', 
     await showsCopper();
     answer();
     await showsPrice('2,000');
+  });
+
+  // The read is answered before the refusal, and the window is given it only afterwards.
+  it('is that of a refusal, also when the read before it is drawn after it', async () => {
+    sell(2_000);
+    const stats = { speed: 1, stamina: 1, agility: 1, precision: 1, strength: 1, intelligence: 1 };
+    const windowAt = (salePrice: number) => (
+      <QueryClientProvider client={client}>
+        <ListingDetailDialog
+          listing={{ ...nimbus, salePrice, seller: 'Someone', stats }}
+          userBalance={5_000}
+          onClose={() => {}}
+          onPurchased={purchased}
+        />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(windowAt(1_000));
+    await showsPrice('1,000');
+    await press();
+    await showsPrice('2,000');
+    rerender(windowAt(9_000));
+    await showsPrice('2,000');
+    await press();
+    expect(sent.map(({ price }) => price)).toEqual([1_000, 2_000]);
   });
 
   it('is that of a newer read of the search, not of an older color read', async () => {
