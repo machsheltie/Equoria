@@ -15,6 +15,7 @@ import { server } from '@/test/msw/server';
 import { openBeforeListening } from '@/test/openBeforeListening';
 import { holdFirstPost, pressAtOnce, settle } from '@/test/heldPost';
 import { MockAuthProvider } from '@/test/utils';
+import { competitionKeys } from '@/hooks/api/useCompetitions';
 import ParadeEntryDialog from '../ParadeEntryDialog';
 
 const alreadyEntered = 'That horse is already on this Parade list.';
@@ -58,19 +59,29 @@ const refused = () =>
 
 function hold(first: () => Response, later: () => Response) {
   const held = holdFirstPost('*/api/v1/competition/enter', first, later);
+  let reads = Promise.resolve();
+  /** Holds every read of the window's horses made from now on, until the returned call. */
+  const holdReads = () => {
+    let release: () => void = () => {};
+    reads = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return () => release();
+  };
   server.use(
-    http.get('*/api/v1/competition/show/:showId/entry-options', ({ params }) =>
-      HttpResponse.json({
+    http.get('*/api/v1/competition/show/:showId/entry-options', async ({ params }) => {
+      await reads;
+      return HttpResponse.json({
         success: true,
         data: { show: parade(Number(params.showId)), horses: [starlight] },
-      })
-    ),
+      });
+    }),
     http.get('*/api/v1/inventory', () =>
       HttpResponse.json({ success: true, data: { items: [], total: 0 } })
     ),
     held.handler
   );
-  return held;
+  return { ...held, holdReads };
 }
 
 const newClient = () =>
@@ -179,10 +190,15 @@ describe('ParadeEntryDialog sends one entry at a time per Parade (Equoria-4ixyu.
   });
 
   it('an answer before the returned window listens leaves no button waiting', async () => {
-    const { posts, answer } = hold(refused, entered);
+    const { posts, answer, holdReads } = hold(entered, refused);
     const qc = newClient();
     const view = await sendHeld(qc, posts);
     view.unmount();
+
+    // The horses are being read again as the window is shown, a slow connection. Showing it
+    // then redraws nothing by itself; a redraw counts again and would hide the fault.
+    const release = holdReads();
+    void qc.refetchQueries({ queryKey: competitionKeys.entryOptions(31) });
 
     await openBeforeListening(tree(qc), async () => {
       answer();
@@ -190,5 +206,7 @@ describe('ParadeEntryDialog sends one entry at a time per Parade (Equoria-4ixyu.
     });
     // Asked at once: any later redraw counts again and would hide the fault.
     expect(screen.getByTestId('parade-enter')).toBeEnabled();
+    release();
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
   });
 });
