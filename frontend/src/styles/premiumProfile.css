@@ -1,0 +1,15 @@
+/** The member's Premium line on Profile (Equoria-hoawb.3), over Celestial Night tokens. */
+
+.premium-profile {
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  text-wrap: balance;
+}
+
+.premium-profile__trouble {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}

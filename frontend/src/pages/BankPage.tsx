@@ -52,6 +52,8 @@ const BankPage: React.FC = () => {
   const queryClient = useQueryClient();
   const [claiming, setClaiming] = useState(false);
   const [claimError, setClaimError] = useState<ClaimFailure | null>(null);
+  /** What was paid, only when it is not the amount the button named at the press. */
+  const [paidInstead, setPaidInstead] = useState<number | null>(null);
 
   // Pay status is server truth, cached per user. A failed read is an error with
   // a retry — never "collectable" (Equoria-ffj5j, doctrine §1/§4).
@@ -82,8 +84,10 @@ const BankPage: React.FC = () => {
         ? `This week’s pay, plus ${lostWeeks} of pay lost while the game was down.`
         : `The pay for ${lostWeeks} lost while the game was down.`;
 
+  const collectedInstead =
+    paidInstead === null ? '' : `You collected ${paidInstead.toLocaleString('en-US')} EQ. `;
   const payLine = claimed
-    ? 'Come back next week — a new pay week starts Sunday, Eastern time.'
+    ? `${collectedInstead}Come back next week — a new pay week starts Sunday, Eastern time.`
     : claimStatus.isSuccess
       ? payWaiting
       : claimStatus.isError
@@ -114,8 +118,10 @@ const BankPage: React.FC = () => {
   const handleClaim = async () => {
     setClaiming(true);
     setClaimError(null);
+    setPaidInstead(null);
     try {
       const result = await bankApi.claimWeekly();
+      if (result.amount !== claimAmount) setPaidInstead(result.amount);
       await markCollected(result.nextClaimDate);
       // Apply the authoritative newBalance from the claim response so the
       // top-bar total moves even if the background refetch is slow or fails.

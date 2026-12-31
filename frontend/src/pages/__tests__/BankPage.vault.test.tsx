@@ -102,15 +102,16 @@ describe('BankPage — the week’s pay pickup (Equoria-lvq5w)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('says what was paid only when it is not what the button said (Equoria-hoawb.3)', async () => {
+  it('does not repeat an amount that is what the button said (Equoria-hoawb.3)', async () => {
     stubBank();
-    const { unmount } = renderVault();
+    renderVault();
     await userEvent.click(await screen.findByRole('button', { name: 'Collect 7,250 EQ' }));
     expect(await screen.findByText(/^Come back next week/)).toBeInTheDocument();
     expect(screen.queryByText(/You collected/)).not.toBeInTheDocument();
-    unmount();
+  });
 
-    // Premium ended while the page was open.
+  it('says what was paid when Premium ended while the page was open (Equoria-hoawb.3)', async () => {
+    stubBank();
     server.use(
       http.get(`${base}/api/v1/bank/claim-status`, () =>
         HttpResponse.json({
