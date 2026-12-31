@@ -319,6 +319,17 @@ describe('an answer whose horse is not in the ring', () => {
       () => refuse(409, 'mareHasPendingRequest'),
       'The breeding to Midnight Sovereign did not go ahead. That mare already has a request waiting for an answer.',
     ],
+    // Beside another horse's Buy, "try again" alone would be about that horse.
+    [
+      'refused as one too many',
+      () => refuse(429),
+      'The breeding to Midnight Sovereign did not go ahead. Slow down a moment',
+    ],
+    [
+      'left without an answer',
+      () => refuse(500),
+      'No answer came about the breeding to Midnight Sovereign. Look at your mare to see if it went through.',
+    ],
   ] as const)('a booking %s after another was chosen is told once', async (_, answer, said) => {
     const stallion = saleHorse({
       id: 100009,
