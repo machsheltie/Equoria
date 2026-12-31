@@ -42,6 +42,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -50,7 +54,7 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Baixadeiro.txt');
@@ -86,7 +90,15 @@ const palominoNames = [
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
 const blackNames = ['Nonfading Black', 'Fading Black'];
-const roanNames = ['Bay Roan', 'Buckskin Roan', 'Red Roan', 'Seal Brown Roan', 'Blue Roan', 'Palomino Roan'];
+const roanNames = [
+  'Bay Roan',
+  'Buckskin Roan',
+  'Red Roan',
+  'Seal Brown Roan',
+  'Blue Roan',
+  'Palomino Roan',
+  'Perlino Roan',
+];
 
 // Hard-coded expected shares of the whole breed in percent, with the sampling tolerance of each.
 const families = [
@@ -95,14 +107,14 @@ const families = [
   {
     label: 'buckskin including seal buckskin',
     names: [...buckskinNames, 'Seal Buckskin'],
-    expected: 5.965,
+    expected: 5.6455,
     tolerance: 0.15,
   },
-  { label: 'seal buckskin', names: ['Seal Buckskin'], expected: 0.2385, tolerance: 0.06 },
+  { label: 'seal buckskin', names: ['Seal Buckskin'], expected: 0.2272, tolerance: 0.06 },
   { label: 'chestnut', names: chestnutNames, expected: 2.8621, tolerance: 0.1 },
-  { label: 'palomino', names: palominoNames, expected: 0.5971, tolerance: 0.08 },
-  { label: 'black including smoky black', names: [...blackNames, 'Smoky Black'], expected: 0.3315, tolerance: 0.03 },
-  { label: 'smoky black', names: ['Smoky Black'], expected: 0.0572, tolerance: 0.015 },
+  { label: 'palomino', names: palominoNames, expected: 0.5687, tolerance: 0.08 },
+  { label: 'black including smoky black', names: [...blackNames, 'Smoky Black'], expected: 0.3288, tolerance: 0.03 },
+  { label: 'smoky black', names: ['Smoky Black'], expected: 0.0545, tolerance: 0.015 },
 ];
 const shades = [
   { family: 'Bay', key: 'standard', names: ['Standard Bay'], expected: 13.4512, tolerance: 0.15 },
@@ -111,10 +123,10 @@ const shades = [
   { family: 'Bay', key: 'copper', names: ['Copper Bay'], expected: 2.4706, tolerance: 0.1 },
   { family: 'Bay', key: 'dark', names: ['Mahogany Bay'], expected: 4.3922, tolerance: 0.12 },
   { family: 'Bay', key: 'honey', names: ['Honey Bay'], expected: 1.3726, tolerance: 0.1 },
-  { family: 'Buckskin', key: 'standard', names: ['Classic Buckskin'], expected: 2.5769, tolerance: 0.1 },
-  { family: 'Buckskin', key: 'golden', names: ['Golden Buckskin'], expected: 1.6034, tolerance: 0.1 },
-  { family: 'Buckskin', key: 'cream', names: ['Buttermilk Buckskin'], expected: 0.9735, tolerance: 0.08 },
-  { family: 'Buckskin', key: 'copper', names: ['Copper Buckskin'], expected: 0.5726, tolerance: 0.06 },
+  { family: 'Buckskin', key: 'standard', names: ['Classic Buckskin'], expected: 2.4382, tolerance: 0.1 },
+  { family: 'Buckskin', key: 'golden', names: ['Golden Buckskin'], expected: 1.5171, tolerance: 0.1 },
+  { family: 'Buckskin', key: 'cream', names: ['Buttermilk Buckskin'], expected: 0.9211, tolerance: 0.08 },
+  { family: 'Buckskin', key: 'copper', names: ['Copper Buckskin'], expected: 0.5418, tolerance: 0.06 },
   { family: 'Chestnut', key: 'standard', names: ['Standard Chestnut'], expected: 0.83, tolerance: 0.08 },
   { family: 'Chestnut', key: 'medium', names: ['Red Chestnut'], expected: 0.9159, tolerance: 0.08 },
   { family: 'Chestnut', key: 'light', names: ['Light Chestnut'], expected: 0.3148, tolerance: 0.06 },
@@ -123,12 +135,15 @@ const shades = [
 ];
 const roanShares = [
   { names: ['Bay Roan'], expected: 5.8837, tolerance: 0.15 },
-  { names: ['Buckskin Roan'], expected: 1.2274, tolerance: 0.08 },
+  { names: ['Buckskin Roan'], expected: 1.1691, tolerance: 0.08 },
   { names: ['Red Roan'], expected: 0.6134, tolerance: 0.06 },
-  { names: ['Seal Brown Roan'], expected: 0.2961, tolerance: 0.05 },
-  { names: ['Blue Roan'], expected: 0.071, tolerance: 0.02 },
-  { names: ['Palomino Roan'], expected: 0.128, tolerance: 0.02 },
+  { names: ['Seal Brown Roan'], expected: 0.2937, tolerance: 0.05 },
+  { names: ['Blue Roan'], expected: 0.0705, tolerance: 0.02 },
+  { names: ['Perlino Roan'], expected: 0.0583, tolerance: 0.02 },
+  { names: ['Palomino Roan'], expected: 0.1219, tolerance: 0.02 },
 ];
+// Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
+const twoCreamNames = ['Cremello', 'Perlino', 'Perlino Roan', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'];
 
 describe('Baixadeiro coat colors (Equoria-blj1u, Equoria-8j7tw, Equoria-eb2io)', () => {
   let profile;
@@ -187,9 +202,9 @@ describe('Baixadeiro coat colors (Equoria-blj1u, Equoria-8j7tw, Equoria-eb2io)',
   const nearTarget = (names, target, tolerance) =>
     expect([names, Math.abs(percent(names) - target) < tolerance]).toEqual([names, true]);
 
-  it('rolls gray 53.43 and roan 8.2196 of all horses (the bead shares x / 0.97 x 0.9967)', () => {
+  it('rolls gray 53.43 and roan 8.2106 of all horses (the bead shares x / 0.97 x 0.9967, less the roans two Creams hide)', () => {
     expect(Math.abs(grayPercent() - 53.43)).toBeLessThan(0.25);
-    expect(Math.abs(roanPercent() - 8.2196)).toBeLessThan(0.15);
+    expect(Math.abs(roanPercent() - 8.2106)).toBeLessThan(0.15);
   });
 
   it('rolls each roan coat by its own name, Seal Brown Roan and Blue Roan included', () => {
@@ -218,7 +233,7 @@ describe('Baixadeiro coat colors (Equoria-blj1u, Equoria-8j7tw, Equoria-eb2io)',
   });
 
   it('documented cost: bay, buckskin and chestnut sit under the bead shares by the cream fit (Q-DESK-664)', () => {
-    // constants only: bead share x 0.9967 against the least-squares fit
+    // constants only: bead share x 0.9967 against the least-squares fit; buckskin and palomino with one Cream or two
     const gaps = { bay: 28.7707 - 28.5947, buckskin: 6.1652 - 5.965, chestnut: 3.0826 - 2.8621, palomino: 0.5971 };
     expect(gaps.bay).toBeGreaterThan(0.1);
     expect(gaps.bay).toBeLessThan(0.25);
@@ -230,7 +245,7 @@ describe('Baixadeiro coat colors (Equoria-blj1u, Equoria-8j7tw, Equoria-eb2io)',
   it('documented cost: black is the 2016 study share, 1 in 305 (0.33), taken proportionally from the other families (Q-DESK-752)', () => {
     // constants only: black 0.33 is the study share (1 of 305); gray, roan, bay, buckskin and chestnut each x 0.9967
     expect(Math.abs(1 / 305 - 0.0033)).toBeLessThan(0.0001);
-    expect(Math.abs(percent([...blackNames, 'Smoky Black']) - 0.3315)).toBeLessThan(0.03);
+    expect(Math.abs(percent([...blackNames, 'Smoky Black']) - 0.3288)).toBeLessThan(0.03);
     expect(Math.abs(53.43 / 53.6082 - 0.9967)).toBeLessThan(0.001);
     expect(Math.abs(percent(['GRAY']) / 53.6082 - 0.9967)).toBeLessThan(0.006);
   });
@@ -259,7 +274,7 @@ describe('Baixadeiro coat colors (Equoria-blj1u, Equoria-8j7tw, Equoria-eb2io)',
   });
 
   it('keeps every shade tolerance smaller than the shift a 0.05 change in its own weight causes', () => {
-    const familyPercent = { Bay: 27.4515, Buckskin: 5.7265, Chestnut: 2.8621 };
+    const familyPercent = { Bay: 27.4515, Buckskin: 5.4183, Chestnut: 2.8621 };
     for (const { names, tolerance, family, key } of shades) {
       const weights = profile.shadeBias[family];
       const total = Object.values(weights).reduce((sum, value) => sum + value, 0);
@@ -285,7 +300,7 @@ describe('Baixadeiro coat colors (Equoria-blj1u, Equoria-8j7tw, Equoria-eb2io)',
   it('rolls only the named coats, never white, brindle, pinto or leopard, and no genotype outside the starting list', () => {
     const known = new Set([
       'Wild Buckskin',
-      'Wild Perlino',
+      ...twoCreamNames,
       'GRAY',
       ...bayNames,
       ...sealBrownNames,
@@ -324,12 +339,22 @@ describe('Baixadeiro coat colors (Equoria-blj1u, Equoria-8j7tw, Equoria-eb2io)',
     });
     expect(profile.allowedAlleles.G_Gray.sort()).toEqual(['G/G', 'G/g', 'g/g']);
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
-    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['n/Cr', 'n/n']);
+    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['Cr/Cr', 'n/Cr', 'n/n']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.8274, 'n/Cr': 0.1644, 'Cr/Cr': 0.0082 });
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
     expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp']);
     expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w']);
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
+  });
+
+  it('sells these colors with two Creams, together at their share', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
+    nearTarget(
+      twoCreamNames.filter(name => name !== 'Perlino Roan'),
+      0.3236,
+      0.05,
+    );
   });
 });

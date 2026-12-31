@@ -34,6 +34,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -42,7 +46,7 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Cuban Paso.txt');
@@ -80,6 +84,8 @@ const palominoNames = [
   'Isabella Palomino',
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
+// Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
+const twoCreamNames = ['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'];
 
 describe('Cuban Paso coat colors (Equoria-ag5lr)', () => {
   let profile;
@@ -123,7 +129,7 @@ describe('Cuban Paso coat colors (Equoria-ag5lr)', () => {
   it('rolls only the named coats, Smoky Black and gray: no dun, roan or pattern flag', () => {
     const known = new Set([
       'Wild Buckskin',
-      'Wild Perlino',
+      ...twoCreamNames,
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
@@ -146,10 +152,10 @@ describe('Cuban Paso coat colors (Equoria-ag5lr)', () => {
   });
 
   it('shows the documented cream cost: palomino about 0.9 (target 4), buckskin about 4.2 (target 3)', () => {
-    near(palominoNames, 0.89, 0.2);
-    near([...buckskinNames, 'Seal Buckskin'], 4.2, 0.4);
-    near(['Seal Buckskin'], 4.2 * (1 - bayKept), 0.4);
-    near(['Smoky Black'], 0.66, 0.15);
+    near(palominoNames, 0.83, 0.2);
+    near([...buckskinNames, 'Seal Buckskin'], 4.17, 0.4);
+    near(['Seal Buckskin'], 4.17 * (1 - bayKept), 0.4);
+    near(['Smoky Black'], 0.65, 0.15);
     // the cost is real: palomino stays well under the bead's 4, buckskin over its 3
     expect(share(palominoNames) * 100).toBeLessThan(2);
     expect(share(buckskinNames) * 100).toBeGreaterThan(3);
@@ -207,7 +213,8 @@ describe('Cuban Paso coat colors (Equoria-ag5lr)', () => {
     }
     expect(profile.allowedAlleles.E_Extension.sort()).toEqual(['E/E', 'E/e', 'e/e']);
     expect(profile.allowedAlleles.G_Gray.sort()).toEqual(['G/g', 'g/g']);
-    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['n/Cr', 'n/n']);
+    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['Cr/Cr', 'n/Cr', 'n/n']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.938, 'n/Cr': 0.061, 'Cr/Cr': 0.001 });
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
@@ -227,5 +234,10 @@ describe('Cuban Paso coat colors (Equoria-ag5lr)', () => {
       'Wild Perlino',
     ]);
     expect(counts.has('Standard Seal Brown')).toBe(true);
+  });
+
+  it('sells these colors with two Creams, together at their share', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
+    near(twoCreamNames, 0.093, 0.04);
   });
 });

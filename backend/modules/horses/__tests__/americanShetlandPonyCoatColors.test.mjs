@@ -35,6 +35,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -43,7 +47,7 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'American Shetland Pony.txt');
@@ -81,6 +85,20 @@ const palominoNames = [
   'Isabella Palomino',
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
+// Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
+const twoCreamNames = [
+  'Cremello',
+  'Cremello Dun',
+  'Perlino',
+  'Perlino Dun',
+  'Perlino Roan',
+  'Seal Perlino',
+  'Silver Perlino',
+  'Silver Smoky Cream',
+  'Smoky Cream',
+  'Smoky Cream Dun',
+  'Wild Perlino',
+];
 
 describe('American Shetland Pony coat colors (Equoria-fpsmw)', () => {
   let profile;
@@ -152,11 +170,11 @@ describe('American Shetland Pony coat colors (Equoria-fpsmw)', () => {
     nearTarget([...bayNames, ...sealBrownNames], 23.86, 0.3);
     nearTarget(sealBrownNames, 23.86 * (1 - bayKept), 0.3);
     nearTarget(chestnutNames, 22.15, 0.3);
-    nearTarget([...blackNames, 'Smoky Black'], 17, 0.3);
-    nearTarget(palominoNames, 3.85, 0.2);
-    nearTarget([...buckskinNames, 'Seal Buckskin'], 4.14, 0.2);
-    nearTarget(['Seal Buckskin'], 4.14 * (1 - bayKept), 0.2);
-    nearTarget(['Smoky Black'], 2.5, 0.2);
+    nearTarget([...blackNames, 'Smoky Black'], 16.9, 0.3);
+    nearTarget(palominoNames, 3.69, 0.2);
+    nearTarget([...buckskinNames, 'Seal Buckskin'], 3.96, 0.2);
+    nearTarget(['Seal Buckskin'], 3.96 * (1 - bayKept), 0.2);
+    nearTarget(['Smoky Black'], 2.42, 0.2);
     // the documented cream cost keeps each family within 0.4 points of the bead target
     nearTarget([...bayNames, ...sealBrownNames], 24, 0.4);
     nearTarget(sealBrownNames, 24 * (1 - bayKept), 0.4);
@@ -216,7 +234,7 @@ describe('American Shetland Pony coat colors (Equoria-fpsmw)', () => {
   it('rolls only the named plain coats, never white, brindle or leopard, and no genotype outside the starting list', () => {
     const known = new Set([
       'Wild Buckskin',
-      'Wild Perlino',
+      ...twoCreamNames,
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
@@ -237,10 +255,17 @@ describe('American Shetland Pony coat colors (Equoria-fpsmw)', () => {
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
     expect(profile.allowedAlleles.D_Dun.sort()).toEqual(['D/nd2', 'nd2/nd2']);
     expect(profile.allowedAlleles.Z_Silver.sort()).toEqual(['Z/n', 'n/n']);
-    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['n/Cr', 'n/n']);
+    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['Cr/Cr', 'n/Cr', 'n/n']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.852, 'n/Cr': 0.1421, 'Cr/Cr': 0.0059 });
     expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
     expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp']);
     expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w']);
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
+  });
+
+  it('sells these colors with two Creams, together at their share', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
+    // 0.5211 percent without gray, roan, dun and silver, of the 0.82 that show no tobiano
+    nearTarget(twoCreamNames, 0.427, 0.07);
   });
 });
