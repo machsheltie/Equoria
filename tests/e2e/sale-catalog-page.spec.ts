@@ -99,7 +99,7 @@ const row = (page: Page, name: string) =>
 const wordsCut = (text: Locator) =>
   text.evaluate((element) => {
     const cut: string[] = [];
-    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const walker = document.createTreeWalker(element, 4); // the texts only
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       for (const word of (node.textContent ?? '').matchAll(/\S+/g)) {
         const range = document.createRange();
