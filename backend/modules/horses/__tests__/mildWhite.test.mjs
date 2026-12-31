@@ -188,19 +188,16 @@ describe('how much white', () => {
   describe.each(['ordinary', 'sparse', 'noWhite'])('a breed with %s markings', profileName => {
     const profile = profiles[profileName];
 
-    it.each([...oneCopyPairs, 'W20/W35'])(
-      '%s: about half show it clearly, and the saved answer is what one sees',
-      pair => {
-        const horses = seedsUpTo(2000).map(seed => storeHorse(seed, genesWith(pair), profile));
-        for (const horse of horses) {
-          expect(hasClearWhite(horse)).toBe(horse.phenotype.mildWhiteShows);
-          expect(showsClearWhite(horse.phenotype)).toBe(horse.phenotype.mildWhiteShows);
-        }
-        const shown = share(horses, hasClearWhite);
-        expect(shown).toBeGreaterThan(0.45);
-        expect(shown).toBeLessThan(0.55);
-      },
-    );
+    it.each(oneCopyPairs)('%s: about half show it clearly, and the saved answer is what one sees', pair => {
+      const horses = seedsUpTo(2000).map(seed => storeHorse(seed, genesWith(pair), profile));
+      for (const horse of horses) {
+        expect(hasClearWhite(horse)).toBe(horse.phenotype.mildWhiteShows);
+        expect(showsClearWhite(horse.phenotype)).toBe(horse.phenotype.mildWhiteShows);
+      }
+      const shown = share(horses, hasClearWhite);
+      expect(shown).toBeGreaterThan(0.45);
+      expect(shown).toBeLessThan(0.55);
+    });
 
     it.each(twoCopyPairs)('%s: always shows it clearly', pair => {
       for (const seed of seedsUpTo(400)) {
@@ -225,6 +222,54 @@ describe('how much white', () => {
       expect(share(quiet, isPlain)).toBeLessThan(share(others, isPlain));
     },
   );
+
+  // Q-DESK-1273: they "should still have a higher chance of white markings in general of all types".
+  describe('white that another gene gave stays', () => {
+    const faceSteps = ['none', 'snip', 'star', 'strip', 'blaze'];
+    const legSteps = ['none', 'coronet', 'pastern', 'sock', 'stocking'];
+    const white = ({ phenotype }) =>
+      Object.values(phenotype.legMarkings).reduce(
+        (sum, word) => sum + legSteps.indexOf(word),
+        faceSteps.indexOf(phenotype.faceMarking),
+      );
+    const average = horses => horses.reduce((sum, horse) => sum + white(horse), 0) / horses.length;
+    const quietOf = horses => horses.filter(({ phenotype }) => phenotype.mildWhiteShows === false);
+    const bold = parentWith('blaze', 'stocking', 'W20/w');
+    const bare = parentWith('none', 'none');
+    const makers = {
+      'a store horse': storeHorse,
+      'a store horse of a breed with little white': (seed, genes) => storeHorse(seed, genes, profiles.sparse),
+      'a foal': (seed, genes) => foalOf(seed, bold, bare, genes),
+    };
+
+    it.each(Object.entries(makers))('%s with W20 and a quiet mild gene has no less than with W20', (_label, make) => {
+      const horses = pair => seedsUpTo(3000).map(seed => make(seed, genesWith(pair)));
+      const w20Only = horses('W20/w');
+      for (const pair of ['W20/W34', 'W20/W35']) {
+        const all = horses(pair);
+        const shown = share(all, ({ phenotype }) => phenotype.mildWhiteShows);
+        expect(shown).toBeGreaterThan(0.45);
+        expect(shown).toBeLessThan(0.55);
+        const quiet = quietOf(all);
+        expect(average(quiet)).toBeGreaterThanOrEqual(average(w20Only));
+        expect(share(quiet, horse => markedRegions(horse) === 0)).toBeLessThan(0.06);
+        // Its white is no sign of the mild gene, so it never adds to the name.
+        quiet.forEach(horse => expect(visibleWhitePattern(horse)).toBeNull());
+      }
+    });
+
+    it.each([
+      ['W20/W35', {}],
+      ['W35/w', { TO_Tobiano: 'TO/to' }],
+      ['W34/w', { SW_SplashWhite: 'SW1/n' }],
+      ['W34/w', { SB1_Sabino1: 'SB1/n' }],
+      ['W35/w', { O_FrameOvero: 'O/n' }],
+    ])('%s beside %j: a blaze and a stocking stay, and the answer is still no', (pair, others) => {
+      const quiet = quietOf(seedsUpTo(1000).map(seed => storeHorse(seed, genesWith(pair, others))));
+      expect(quiet.some(({ phenotype }) => phenotype.faceMarking === 'blaze')).toBe(true);
+      expect(quiet.some(({ phenotype }) => Object.values(phenotype.legMarkings).includes('stocking'))).toBe(true);
+    });
+  });
 
   it('they have every kind of ordinary mark', () => {
     const quiet = seedsUpTo(1500)
@@ -360,7 +405,26 @@ describe('the hidden genetics', () => {
     }
   });
 
-  it('a foal’s saved answer is what one sees, and a pattern gene keeps its own white', () => {
+  it('beside tobiano a mild gene is rolled as in the live game, and tobiano only adds white', () => {
+    const ladders = [
+      ['none', 'snip', 'star', 'strip', 'blaze'],
+      ...Array(4).fill(['none', 'coronet', 'pastern', 'sock', 'stocking']),
+    ];
+    const colorGenotype = genesWith('W35/w', { TO_Tobiano: 'TO/to' });
+    const { colorName } = calculatePhenotype(colorGenotype);
+    let quietBlazes = 0;
+    for (const seed of seedsUpTo(150)) {
+      const live = generateMarkings(null, colorName, seededRng(seed), colorGenotype, 'Mare');
+      const shown = marksOf(asHorse(birthOf(seed, colorGenotype)));
+      marksOf({ phenotype: live }).forEach((word, i) =>
+        expect(ladders[i].indexOf(shown[i])).toBeGreaterThanOrEqual(ladders[i].indexOf(word)),
+      );
+      quietBlazes += !live.mildWhiteShows && live.faceMarking === 'blaze' ? 1 : 0;
+    }
+    expect(quietBlazes).toBeGreaterThan(0);
+  });
+
+  it('a foal’s saved answer is what one sees, and another gene keeps its own white', () => {
     const parent = seed => {
       const birth = birthOf(seed, plainGenes);
       return {
@@ -385,8 +449,10 @@ describe('the hidden genetics', () => {
     expect(share(foals, hasClearWhite)).toBeGreaterThan(0.38);
     expect(share(foals, hasClearWhite)).toBeLessThan(0.62);
     expect(share(foals, ({ phenotype }) => !hasWhiteMarkings(phenotype))).toBeLessThan(0.08);
-    // Tobiano whitens the legs by itself, so a stocking beside it says nothing about the mild gene.
-    const beside = seedsUpTo(200).map(seed => asHorse(foal(seed, genesWith('W35/w', { TO_Tobiano: 'TO/to' }))));
-    expect(beside.some(horse => !horse.phenotype.mildWhiteShows && hasClearWhite(horse))).toBe(true);
+    // W20 and tobiano whiten by themselves, so a clear sign beside them says nothing about the mild gene.
+    for (const genes of [genesWith('W20/W35'), genesWith('W35/w', { TO_Tobiano: 'TO/to' })]) {
+      const beside = seedsUpTo(200).map(seed => asHorse(foal(seed, genes)));
+      expect(beside.some(horse => !horse.phenotype.mildWhiteShows && hasClearWhite(horse))).toBe(true);
+    }
   });
 });
