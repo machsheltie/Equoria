@@ -1,5 +1,5 @@
 /**
- * Sale History keeps the keyboard's place (Equoria-w6pwt).
+ * The Sales book keeps the keyboard's place (Equoria-w6pwt).
  *
  * "Show older sales" was disabled while it loaded, and a real browser takes the
  * focus off a disabled button: after a failed load it was left on the page
@@ -65,8 +65,8 @@ test('"Show older sales" keeps the keyboard while it loads and after it fails', 
     if (url.pathname === historyPath && url.searchParams.has('cursor')) asked += 1;
   });
   await page.goto('/marketplace/horses', { waitUntil: 'domcontentloaded' });
-  await page.getByTestId('tab-history').click();
-  const sales = page.locator('.market-sale');
+  await page.getByRole('button', { name: 'Sales book' }).click();
+  const sales = page.getByRole('dialog').locator('.sale-record');
   await expect(sales).toHaveCount(100);
   const older = page.getByRole('button', { name: 'Show older sales' });
 
@@ -92,7 +92,7 @@ test('"Show older sales" keeps the keyboard while it loads and after it fails', 
   await page.keyboard.press('Enter');
   await expect(older).toHaveAttribute('aria-busy', 'true');
   await expect.soft(older, 'focus while a doomed page loads').toBeFocused();
-  const failure = page.getByRole('alert').filter({ hasText: "couldn't load older sales" });
+  const failure = page.getByRole('alert').filter({ hasText: /couldn.t load older sales/ });
   await expect(failure).toBeVisible({ timeout: 30_000 });
   await expect(older).not.toHaveAttribute('aria-busy', 'true');
   await expect.soft(older, 'focus after the failure').toBeFocused();

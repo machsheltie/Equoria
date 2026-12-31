@@ -1,10 +1,11 @@
 /**
- * The Horse Marketplace fits the screen (Equoria-w6ncu).
+ * The Sale Catalog fits the screen, and every word of its lists is read in full
+ * (Equoria-w6ncu, Equoria-g1i3m; on the Sale Catalog since Equoria-aqxv4.7).
  *
- * The hidden native input behind each "show me" checkbox was as wide as the
- * whole page, so the page scrolled sideways on computers and phones.
+ * The page once scrolled sideways on computers and phones, its lists cut their words off, and
+ * its choices ran past the edge.
  */
-import { test as base, expect } from '@playwright/test';
+import { test as base, expect, type Locator, type Page } from '@playwright/test';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
 
 const test = base.extend<object, { marketPlayer: SeededPlayerSession }>({
@@ -21,220 +22,186 @@ const test = base.extend<object, { marketPlayer: SeededPlayerSession }>({
   },
 });
 
+async function openCatalog(page: Page, width: number) {
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto('/marketplace/horses', { waitUntil: 'domcontentloaded' });
+  await expect(breedList(page).locator('option')).not.toHaveCount(1);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+}
+
+const strip = (page: Page) => page.getByRole('search', { name: 'Horses' });
+const breedList = (page: Page) => page.getByRole('combobox', { name: 'Breed', exact: true });
+
+async function openRefine(page: Page) {
+  await page.getByRole('button', { name: 'More filters' }).click();
+  const refine = page.getByRole('dialog', { name: 'Refine the catalog' });
+  await expect(refine).toBeVisible();
+  const color = refine.getByRole('combobox', { name: 'Coat color' });
+  await expect(color.locator('option')).not.toHaveCount(1);
+  return refine;
+}
+
+/** The fields of this part, and those past the edge of the screen. */
+const fieldsOf = (part: Locator) =>
+  part.evaluate((element) => {
+    const { clientWidth } = document.documentElement;
+    const fields = [...element.querySelectorAll('input, select')];
+    return {
+      fields: fields.length,
+      cutOff: fields
+        .filter((field) => {
+          const box = field.getBoundingClientRect();
+          return box.left < 0 || box.right > clientWidth;
+        })
+        .map((field) => field.outerHTML.slice(0, 120)),
+    };
+  });
+
+const sidewaysRoom = (page: Page) =>
+  page.evaluate(() => {
+    const { scrollWidth, clientWidth } = document.documentElement;
+    return scrollWidth - clientWidth;
+  });
+
 for (const width of [320, 390, 1366, 1920]) {
   test(`no sideways scrolling and no cut-off filter at ${width} px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/marketplace/horses', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: 'Advanced filters' }).click();
-    await expect(page.getByLabel('Max Stud Fee (EQ)')).toBeVisible();
-    await page.evaluate(() => document.fonts.ready);
+    await openCatalog(page, width);
+    const inStrip = await fieldsOf(strip(page));
+    expect(inStrip.fields, 'fields of the search').toBeGreaterThanOrEqual(3);
+    expect.soft(inStrip.cutOff, 'fields of the search past the edge').toEqual([]);
+    expect.soft(await sidewaysRoom(page), 'the page').toBeLessThanOrEqual(0);
 
-    const size = await page.evaluate(() => {
-      const { scrollWidth, clientWidth } = document.documentElement;
-      const fields = [...document.querySelectorAll('main input, main select')];
-      return {
-        scrollWidth,
-        clientWidth,
-        fields: fields.length,
-        cutOff: fields
-          .filter((field) => {
-            const box = field.getBoundingClientRect();
-            return box.left < 0 || box.right > clientWidth;
-          })
-          .map((field) => field.outerHTML.slice(0, 120)),
-      };
-    });
-    expect(size.fields, 'filter fields found').toBeGreaterThanOrEqual(12);
-    expect.soft(size.scrollWidth, 'page width').toBeLessThanOrEqual(size.clientWidth);
-    expect.soft(size.cutOff, 'fields past the screen edge').toEqual([]);
+    // Two prices, two fees, two ages, the stud availability and the coat color.
+    const refine = await openRefine(page);
+    const inRefine = await fieldsOf(refine);
+    expect(inRefine.fields, 'fields of More filters').toBe(8);
+    expect.soft(inRefine.cutOff, 'fields of More filters past the edge').toEqual([]);
+    expect.soft(await sidewaysRoom(page), 'More filters').toBeLessThanOrEqual(0);
   });
 }
 
-/*
- * Equoria-g1i3m: on a phone the filter lists cut their words off, the third tab
- * ran past the tab strip, and "At stud" dropped to a new line under a blank band.
- * A list does not report clipped text, so its words are measured in its own font.
- */
 for (const width of [320, 360, 375, 390]) {
-  test(`filter words and tabs are read in full at ${width} px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/marketplace/horses', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: 'Advanced filters' }).click();
-    await page.locator('#filter-breedId').selectOption({ label: 'American Bashkir Curly' });
-    // The choice lands in the page link first; wait until the list shows it.
-    await expect(page.locator('#filter-breedId')).toHaveValue(/^\d+$/);
-    await page.evaluate(() => document.fonts.ready.then(() => undefined));
-
-    const found = await page.evaluate(() => {
-      const pen = document.createElement('canvas').getContext('2d')!;
-      const lists = [...document.querySelectorAll('main select')] as HTMLSelectElement[];
-      const cutOff = lists.flatMap((list) => {
-        const style = getComputedStyle(list);
-        pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-        const room =
-          list.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-        // Breed and color names are many and some very long: the chosen one.
-        // Sort, sex and stud are short lists: every choice in them.
-        const long = ['filter-breedId', 'filter-color'].includes(list.id);
-        const read = long ? [list.options[list.selectedIndex]] : [...list.options];
-        return read
-          .filter((option) => pen.measureText(option.text).width > room)
-          .map((option) => option.text);
-      });
-      const strip = document.querySelector('main [role="tablist"]')!;
-      const choices = [...document.querySelectorAll('main fieldset label')].map((label) =>
-        label.getBoundingClientRect()
-      );
-      const tabs = [...strip.querySelectorAll('[role="tab"]')];
+  test(`the choices are read in full at ${width} px`, async ({ page }) => {
+    await openCatalog(page, width);
+    const modes = await page.getByRole('group', { name: 'Show', exact: true }).evaluate((group) => {
+      const { clientWidth } = document.documentElement;
+      const buttons = [...group.querySelectorAll('button')];
       return {
-        lists: lists.length,
-        cutOff,
-        tabRows: new Set(tabs.map((tab) => Math.round(tab.getBoundingClientRect().top))).size,
-        tabsPast: strip.scrollWidth - strip.clientWidth,
-        blankBand: Math.max(...choices.slice(1).map((box, i) => box.top - choices[i].bottom)),
+        words: buttons.map((button) => button.textContent),
+        past: buttons
+          .filter((button) => {
+            const words = document.createRange();
+            words.selectNodeContents(button);
+            const box = button.getBoundingClientRect();
+            return [...words.getClientRects()].some(
+              (line) =>
+                line.left < Math.max(0, box.left) - 1 ||
+                line.right > Math.min(clientWidth, box.right) + 1
+            );
+          })
+          .map((button) => button.textContent),
+        lines: new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().top)))
+          .size,
       };
     });
-    expect(found.lists, 'filter lists found').toBe(5);
-    expect.soft(found.cutOff, 'words cut off in a list').toEqual([]);
-    expect.soft(found.tabsPast, 'tabs past the strip').toBeLessThanOrEqual(0);
-    // The three tabs still share one line where there is room for them.
-    if (width === 390) expect.soft(found.tabRows, 'lines of tabs').toBe(1);
-    expect.soft(found.blankBand, 'blank band between "Show me" choices').toBeLessThanOrEqual(1);
+    expect(modes.words.length, 'choices found').toBeGreaterThanOrEqual(4);
+    expect.soft(modes.past, 'choices cut off').toEqual([]);
+    // They share one line where there is room for them.
+    if (width === 390) expect.soft(modes.lines, 'lines of choices').toBe(1);
   });
 }
 
-/*
- * Equoria-g1i3m: a chosen breed or color is read in full, the longest included.
- * A closed list is one line, so a long name is written over it and wraps; the
- * words the player sees are measured, whichever of the two shows them.
+/**
+ * Lays each choice of a list out as if it were chosen: its name is written over the closed
+ * list and wraps. It must stay inside the box and clear of the arrow, and no word may stand
+ * on two lines.
  */
-const longestNames = [
-  { id: 'filter-breedId', label: 'Cavallo Romano della Maremma Laziale' },
-  { id: 'filter-color', label: 'Silver Classic Cream Dun Champagne' },
-];
+const readChoices = (list: Locator) =>
+  list.evaluate((select: HTMLSelectElement) => {
+    const written = select.nextElementSibling as HTMLElement;
+    const text = written.firstChild!;
+    const chosen = text.nodeValue;
+    const arrow = select.parentElement!.querySelector('svg')!;
+    const names = [...select.options].map((option) => option.text);
+    const cutOff: string[] = [];
+    const broken: string[] = [];
+    for (const name of names) {
+      text.nodeValue = name;
+      const box = select.getBoundingClientRect();
+      const right = arrow.getBoundingClientRect().left;
+      const words = document.createRange();
+      words.selectNodeContents(written);
+      const isInFull = [...words.getClientRects()].every(
+        (line) =>
+          line.left >= box.left &&
+          line.right <= right + 1 &&
+          line.top >= box.top - 1 &&
+          line.bottom <= box.bottom + 1
+      );
+      if (!isInFull) cutOff.push(name);
+      for (const match of name.matchAll(/[^\s-]+-?|-/g)) {
+        words.setStart(text, match.index);
+        words.setEnd(text, match.index + match[0].length);
+        const lines = new Set([...words.getClientRects()].map((part) => Math.round(part.top)));
+        if (lines.size > 1) broken.push(`${match[0]} (on two lines)`);
+      }
+    }
+    text.nodeValue = chosen;
+    return { shown: written.textContent, choices: names.length, cutOff, broken };
+  });
 
-/* 640 to 768 px: where the panel changes from two columns to four. */
-/* 393 px is a common phone; two columns start above 416 px. */
+async function expectReadInFull(list: Locator, what: string, atLeast: number) {
+  const found = await readChoices(list);
+  expect(found.choices, `${what}: choices listed`).toBeGreaterThanOrEqual(atLeast);
+  expect.soft(found.cutOff, `${what}: names cut off`).toEqual([]);
+  expect.soft(found.broken, `${what}: words broken in two`).toEqual([]);
+  return found.shown;
+}
+
+const longestBreed = 'Cavallo Romano della Maremma Laziale';
+const longestColor = 'Silver Classic Cream Dun Champagne';
+
+/* 640 to 768 px: where the old panel changed its columns. 393 px is a common phone. */
 for (const width of [320, 375, 390, 393, 412, 417, 430, 640, 685, 700, 720, 740, 768, 1366]) {
   test(`every breed and color is read in full once chosen at ${width} px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/marketplace/horses', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: 'Advanced filters' }).click();
-    for (const { id, label } of longestNames) {
-      await page.locator(`#${id}`).selectOption({ label });
-      // The choice lands in the page link first; wait until the list shows it.
-      await expect(page.locator(`#${id} option:checked`)).toHaveText(label);
-    }
-    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await openCatalog(page, width);
+    const breed = breedList(page);
+    await breed.selectOption({ label: longestBreed });
+    // The choice lands in the page link first; wait until the list shows it.
+    await expect(breed.locator('option:checked')).toHaveText(longestBreed);
+    expect.soft(await expectReadInFull(breed, 'Breed', 100)).toBe(longestBreed);
+    const sex = page.getByRole('combobox', { name: 'Sex', exact: true });
+    await expectReadInFull(sex, 'Sex', 3);
+    const order = page.getByRole('combobox', { name: 'Order', exact: true });
+    await expectReadInFull(order, 'Order', 3);
 
-    const found = await page.evaluate((chosen) => {
-      const pen = document.createElement('canvas').getContext('2d')!;
-      return chosen.map(({ id, label }) => {
-        const list = document.getElementById(id) as HTMLSelectElement;
-        const style = getComputedStyle(list);
-        pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-        const inset = (side: 'Left' | 'Right') =>
-          parseFloat(style[`border${side}Width`]) + parseFloat(style[`padding${side}`]);
-        const room = list.getBoundingClientRect().width - inset('Left') - inset('Right');
-        // The list's own words are see-through when a name is written over it.
-        const written =
-          style.color === 'rgba(0, 0, 0, 0)' ? (list.nextElementSibling as HTMLElement) : null;
-
-        const readInFull = (name: string) => {
-          if (!written) return pen.measureText(name).width <= room;
-          // Lay each name out as if chosen: inside the box, clear of the arrow.
-          written.firstChild!.nodeValue = name;
-          const box = list.getBoundingClientRect();
-          const words = document.createRange();
-          words.selectNodeContents(written);
-          return [...words.getClientRects()].every(
-            (line) =>
-              line.left >= box.left + inset('Left') - 1 &&
-              line.right <= box.right - inset('Right') + 1 &&
-              line.top >= box.top &&
-              line.bottom <= box.bottom
-          );
-        };
-
-        const shown = written ? written.textContent : list.options[list.selectedIndex].text;
-        const names = [...list.options].map((option) => option.text);
-        const shownInFull = shown === label && readInFull(label);
-        const cutOff = names.filter((name) => !readInFull(name));
-        if (written) written.firstChild!.nodeValue = label;
-        const broken = names
-          .flatMap((name) => name.split(/(?<=-)|\s+/))
-          .filter((word) => pen.measureText(word).width > room);
-        // And as laid out: no word of a written name sits on two lines.
-        if (written) {
-          const word = document.createRange();
-          for (const name of names) {
-            const node = written.firstChild!;
-            node.nodeValue = name;
-            for (const match of name.matchAll(/[^\s-]+-?|-/g)) {
-              word.setStart(node, match.index);
-              word.setEnd(node, match.index + match[0].length);
-              const lines = new Set([...word.getClientRects()].map((part) => Math.round(part.top)));
-              if (lines.size > 1) broken.push(`${match[0]} (on two lines)`);
-            }
-          }
-          written.firstChild!.nodeValue = label;
-        }
-        return { id, choices: names.length, shownInFull, cutOff, broken };
-      });
-    }, longestNames);
-
-    // Sort, sex and stud show one line each: every word of every choice.
-    const oneLine = await page.evaluate(
-      (written) => {
-        const pen = document.createElement('canvas').getContext('2d')!;
-        const lists = [...document.querySelectorAll('main select')] as HTMLSelectElement[];
-        const short = lists.filter((list) => !written.includes(list.id));
-        const cutOff = short.flatMap((list) => {
-          const style = getComputedStyle(list);
-          pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-          const room =
-            list.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-          return [...list.options]
-            .filter((option) => pen.measureText(option.text).width > room)
-            .map((option) => option.text);
-        });
-        return { lists: short.length, cutOff };
-      },
-      longestNames.map(({ id }) => id)
-    );
-    expect(oneLine.lists, 'one-line lists found').toBe(3);
-    expect.soft(oneLine.cutOff, 'sort, sex and stud words cut off').toEqual([]);
-
-    for (const { id, choices, shownInFull, cutOff, broken } of found) {
-      expect(choices, `${id}: choices listed`).toBeGreaterThan(100);
-      expect.soft(shownInFull, `${id}: the chosen name is read in full`).toBe(true);
-      expect.soft(cutOff, `${id}: names cut off`).toEqual([]);
-      // Names wrap between words.
-      expect.soft(broken, `${id}: words broken in two`).toEqual([]);
-    }
+    const refine = await openRefine(page);
+    const color = refine.getByRole('combobox', { name: 'Coat color' });
+    await color.selectOption({ label: longestColor });
+    await expect(color.locator('option:checked')).toHaveText(longestColor);
+    expect.soft(await expectReadInFull(color, 'Coat color', 100)).toBe(longestColor);
+    const access = refine.getByRole('combobox', { name: 'Stud availability' });
+    await expectReadInFull(access, 'Stud availability', 3);
   });
 }
 
 test('the breed list still works from the keyboard and is named once', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 900 });
-  await page.goto('/marketplace/horses', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Advanced filters' }).click();
-  const breed = page.getByRole('combobox', { name: 'Breed', exact: true });
-  await expect(breed.locator('option')).not.toHaveCount(1);
-
+  await openCatalog(page, 320);
+  const breed = breedList(page);
   await breed.focus();
   await page.keyboard.type('Cavallo Romano');
-  await expect(breed.locator('option:checked')).toHaveText('Cavallo Romano della Maremma Laziale');
+  await expect(breed.locator('option:checked')).toHaveText(longestBreed);
   // The name written over the list follows it, and screen readers skip it.
-  const written = page.locator('#filter-breedId + [aria-hidden="true"]');
-  await expect(written).toHaveText('Cavallo Romano della Maremma Laziale');
+  const written = breed.locator('xpath=following-sibling::*[@aria-hidden="true"][1]');
+  await expect(written).toHaveText(longestBreed);
   // A click on the written name reaches the list.
-  const reached = await written.evaluate((name) => {
+  const isReached = await written.evaluate((name) => {
     name.scrollIntoView({ block: 'center' });
     const box = name.getBoundingClientRect();
-    return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.id;
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return hit === name.previousElementSibling;
   });
-  expect(reached).toBe('filter-breedId');
+  expect(isReached).toBe(true);
   // High contrast shows the list's own one-line words, so the name covers them.
   await page.emulateMedia({ forcedColors: 'active' });
   await expect(written).toBeVisible();
