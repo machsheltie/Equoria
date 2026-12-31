@@ -138,7 +138,7 @@ const ProgramWeek = ({ week, activeBarn, onOpen }: WeekProps) => {
   const { enterBy, run } = weekWords(week);
   const headingId = `major-events-${Date.parse(week.closesAt)}`;
   const noRank = noRankWords(
-    week.lines.flatMap((line) => line.events),
+    week.lines.flatMap((line) => line.events).filter((event) => !event.entriesClosed),
     activeBarn
   );
 
@@ -171,7 +171,7 @@ const ProgramWeek = ({ week, activeBarn, onOpen }: WeekProps) => {
                   event={event}
                   competition={line.competition}
                   activeBarn={activeBarn}
-                  entriesOpen={week.entriesOpen}
+                  entriesOpen={week.entriesOpen && !event.entriesClosed}
                   onOpen={() => onOpen(line, event)}
                 />
               ))}

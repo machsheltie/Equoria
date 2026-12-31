@@ -26,6 +26,8 @@ export interface MajorEvent {
   rankedHorseIds: number[];
   /** How many hold it and stand outside the Active barn. */
   rankedElsewhere: number;
+  /** Its own deadline is past, also while others of its week still take entries. */
+  entriesClosed?: true;
 }
 
 export interface MajorEventLine {
@@ -36,9 +38,11 @@ export interface MajorEventLine {
 }
 
 export interface MajorEventWeek {
+  /** The next deadline of the events that still take entries. */
   closesAt: string;
   /** Midnight Eastern of the date the shows run on, a few hours before they do. */
   runsOn: string;
+  /** At least one of its events takes entries. */
   entriesOpen: boolean;
   lines: MajorEventLine[];
 }
