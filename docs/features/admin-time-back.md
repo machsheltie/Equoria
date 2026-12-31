@@ -3,7 +3,8 @@
 - **Status:** Active contract — implemented 2026-11-18 (Equoria-puj1e.5); the
   newer clocks move too since owner ruling q383 (2026-11-18)
 - **Owner:** Project owner (Stacey)
-- **Last verified:** 2026-12-28 (the spray and grooming product dates move too;
+- **Last verified:** 2026-12-31 (a wait gets back only the time it lost to the outage;
+  2026-12-28: the spray and grooming product dates move too;
   2026-12-07: a waiting hold, apply or undo keeps no transaction open; each
   career week given back at most once; apply and reverse lock rows in a show
   entry's order)
@@ -95,12 +96,12 @@ horse, undo every horse it recorded a change of (`timeBackHorseLocks.mjs`, Equor
 then moves only the horses it took: one saved after that pass is new since the outage, lost no
 time, and keeps its clocks and its age.
 
-| Rule                   | Applies to                                          | New value                                                                |
-| ---------------------- | --------------------------------------------------- | ------------------------------------------------------------------------ |
-| **1 Past event**       | anchors whose elapsed time drives play              | `t ≤ S → t + N`; `S < t < E → E`; `t ≥ E → t`                            |
-| **2 Pending deadline** | future unlock/close times                           | `t > S → t + N`; otherwise unchanged (nothing already finished re-locks) |
-| **3 Job counter**      | integers a scheduled job advanced inside the window | give back the weeks the job recorded adding to each row in the window    |
-| **4 Never moved**      | security, accounting, records, history displays     | unchanged                                                                |
+| Rule                   | Applies to                                          | New value                                                                                                                               |
+| ---------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| **1 Past event**       | anchors whose elapsed time drives play              | `t ≤ S → t + N`; `S < t < E → E`; `t ≥ E → t`                                                                                           |
+| **2 Pending deadline** | future unlock/close times                           | `t > S → t + (E − max(B, S))`, never less than `t`; `B` is when the wait began; otherwise unchanged (nothing already finished re-locks) |
+| **3 Job counter**      | integers a scheduled job advanced inside the window | give back the weeks the job recorded adding to each row in the window                                                                   |
+| **4 Never moved**      | security, accounting, records, history displays     | unchanged                                                                                                                               |
 
 `@db.Date` columns (`Horse.dateOfBirth`, `Horse.lastBredDate`,
 `Horse.lastVettedDate`) move by the window's length on the Eastern clock rounded
@@ -131,8 +132,25 @@ after the older outage began and before the newer one did gets the newer one's
 days only if the older is given back first. The other clocks are still compared
 as they stand, so give back the older of two outages first, and undo the last one
 applied first.
-Its training wait still follows Rule 2, so one begun after the outage moves too:
-that is wrong for every horse, older ones included, and is Equoria-p6lzp.
+
+A wait gets back only the time it lost to the outage (the same ruling, Equoria-p6lzp;
+`timeBackWaits.mjs`): the whole pause when it began before `S`, the time from its start to
+`E` when it began during the outage, nothing when it began later. When it began:
+
+- `Horse.trainingCooldown`: exactly 7 days before the wait first ended. Time-backs may have
+  moved that end since, so the rule walks the horse's recorded changes back to it. The three
+  cases of a wait therefore come out the same whichever of several outages is given back first.
+- `Show.closeDate` and `runDate`: `openDate`, which never moves. No `openDate`: the whole pause.
+- `ClubElection` and `HallOfFameRound`: `startsAt`. A vote opened during the outage starts at
+  `E`; one still to open now moves whole. `endsAt` moves before `startsAt`, which it reads.
+- `ClubPrestigeQuarter.closesAt`: 00:00 Eastern on the day after its `quarter`, for every club of
+  the quarter, also one named later.
+- `Groom.feeUnpaidSince` and `Rider.feeUnpaidSince`: a mark at or after `E` stays; an earlier one
+  moves by whole game weeks, as below.
+
+`PremiumMembership.endsAt` and `WeeklyTaskSet.claimClosesAt` keep their own conditions: the whole
+pause when begun before `S`, otherwise nothing. A wait that was over before a newer outage but not
+before an older one still depends on the order: give back the older first.
 
 The weekly-bucketed fields (`Groom.feeUnpaidSince`, `Rider.feeUnpaidSince`)
 move by the window's whole game weeks: the most `k` for which `k` Eastern
