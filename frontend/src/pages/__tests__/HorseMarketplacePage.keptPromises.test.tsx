@@ -101,6 +101,29 @@ describe('the search', () => {
     }
   });
 
+  it('offers every coat color the server lists, and asks for the one chosen with the other limits (merxy)', async () => {
+    answerSearch();
+    server.use(
+      http.get('*/api/v1/marketplace/colors', () =>
+        HttpResponse.json({ success: true, data: ['Bay', 'Dark Bay', 'Steel Gray'] })
+      )
+    );
+    const { user } = openPage();
+    await user.click(await screen.findByRole('button', { name: 'More filters' }));
+    const refine = within(await screen.findByRole('dialog'));
+    const color = refine.getByRole('combobox', { name: 'Coat color' });
+    await within(color).findByRole('option', { name: 'Steel Gray' });
+    const [, ...colors] = within(color).getAllByRole('option');
+    expect(colors.map(({ textContent }) => textContent)).toEqual(['Bay', 'Dark Bay', 'Steel Gray']);
+    await user.selectOptions(color, 'Steel Gray');
+    await user.type(refine.getByRole('textbox', { name: 'Min. stud fee EQ' }), '100');
+    await user.type(refine.getByRole('textbox', { name: 'Max. sale price EQ' }), '5000');
+    await user.click(refine.getByRole('button', { name: 'See horses' }));
+    await waitFor(() => expect(lastAsked().get('color')).toBe('Steel Gray'));
+    expect(lastAsked().get('minStudFee')).toBe('100');
+    expect(lastAsked().get('maxPrice')).toBe('5000');
+  });
+
   it('says neither "no horses" nor the server’s words when the book cannot be read', async () => {
     answerSearch();
     server.use(
@@ -304,6 +327,23 @@ describe('the sale books', () => {
     soldAt: '2026-04-01T12:00:00Z',
     type: 'sold',
     counterparty: 'Clove Creek',
+  });
+
+  it.each([
+    ['My listings', 'my-listings'],
+    ['Sales book', 'history'],
+  ])('%s says nothing in the server’s words when it cannot be read (l22ki)', async (name, path) => {
+    answerSearch();
+    server.use(
+      http.get(`*/api/v1/marketplace/${path}`, () =>
+        HttpResponse.json({ status: 'error', message: 'boom detail' }, { status: 500 })
+      )
+    );
+    const { user } = openPage();
+    await user.click(await screen.findByRole('button', { name }));
+    const book = within(await screen.findByRole('dialog'));
+    expect(await book.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(book.queryByText(/boom detail/)).not.toBeInTheDocument();
   });
 
   it('keeps the sales shown when older ones cannot be read, and asks for those again (1199)', async () => {
