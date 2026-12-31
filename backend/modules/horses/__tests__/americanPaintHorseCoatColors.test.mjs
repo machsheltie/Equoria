@@ -475,3 +475,4 @@ describe('American Paint Horse coat colors (Equoria-r7v45)', () => {
     expect(stream.names.get(name)).toBeGreaterThan(0);
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.3).

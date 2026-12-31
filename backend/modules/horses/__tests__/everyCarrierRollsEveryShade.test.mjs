@@ -248,3 +248,4 @@ describe('every carrier rolls every shade (Equoria-j6cg4)', () => {
     expect(off).toEqual([['American Cream Draft', 'Gold Cream Champagne']]);
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.3).

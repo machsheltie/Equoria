@@ -80,3 +80,4 @@ describe('the nightly naming of breeders of standing', () => {
     expect(await standingsIn(breed)).toEqual([{ userId: breeder.id, standing: 'established' }]);
   }, 60_000);
 });
+// Named for one wide run, never to land (Equoria-dklvd.3).

@@ -58,3 +58,4 @@ describe('the plain coat names the coat tests check horses with', () => {
     expect(() => plainNamesFor({ ...black, Cr_Cream: 'n/Cr' })).toThrow('not a plain coat');
   });
 });
+// Named for one wide run, never to land (Equoria-dklvd.3).
