@@ -1,15 +1,19 @@
 /** The list side of the Training Grounds (Equoria-dcpyc.11, piece T2). Only HTTP is answered. */
 
 import { useState } from 'react';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../../../test/msw/server';
 import type { TrainingGroup, TrainingListHorse } from '@/lib/api/trainingGrounds';
 import { HorseFinder } from '../HorseFinder';
-import { base, ok, renderWithClient } from './fixtures';
+import { base, clockAt, ok, renderWithClient } from './fixtures';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const horse = (id: number, over: Partial<TrainingListHorse> = {}): TrainingListHorse => ({
   id,
@@ -106,11 +110,13 @@ describe('the horse list', () => {
   });
 
   it('gives each group its reason, in few words', async () => {
+    // The Wednesday before: the day is near enough for its weekday alone.
+    clockAt('2031-03-05T17:00:00Z');
     serveList();
     renderWithClient(<Finder />);
     await row(/Horse 1/);
     await userEvent.click(screen.getByRole('button', { name: 'Trained 132' }));
-    expect(await row(/Horse 3/)).toHaveTextContent('Ready Sun · 4:30 pm');
+    expect(await row(/Horse 3/)).toHaveTextContent('Ready Sun · 4:30 pm ET');
     await userEvent.click(screen.getByRole('button', { name: 'No trainer 18' }));
     expect(await row(/Horse 4/)).toHaveTextContent('No trainer');
     await userEvent.click(screen.getByRole('button', { name: 'Ineligible 34' }));
@@ -143,6 +149,45 @@ describe('the horse list', () => {
     server.resetHandlers();
     await userEvent.click(retry);
     expect(await screen.findByText('You have no horses to train yet.')).toBeInTheDocument();
+  });
+
+  it('reads again when the week of a listed horse ends while the page is open', async () => {
+    const due = Date.now() + 100;
+    let reads = 0;
+    server.use(
+      http.get(`${base}/api/v1/training-grounds`, () => {
+        reads += 1;
+        const still = Date.now() < due;
+        const horses = still
+          ? [horse(3, { reasonKind: 'trained', nextEligibleAt: new Date(due).toISOString() })]
+          : [];
+        return ok({
+          counts: { ready: still ? 0 : 1, trained: horses.length, noTrainer: 0, ineligible: 0 },
+          total: horses.length,
+          page: 1,
+          totalPages: 1,
+          horses,
+        });
+      })
+    );
+    renderWithClient(<Finder />);
+    await row(/Horse 3/);
+    expect(
+      await screen.findByRole('button', { name: 'Ready 1' }, { timeout: 4000 })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Horse 3/ })).not.toBeInTheDocument();
+    expect(reads).toBe(2);
+  });
+
+  it('does not read over and over for a day years off', async () => {
+    const asked = serveList();
+    renderWithClient(<Finder />);
+    await row(/Horse 1/);
+    await userEvent.click(screen.getByRole('button', { name: 'Trained 132' }));
+    await row(/Horse 3/);
+    const reads = asked.length;
+    await act(() => new Promise((resolve) => setTimeout(resolve, 150)));
+    expect(asked).toHaveLength(reads);
   });
 
   it('says a re-read that failed, keeping the rows and a way to try again', async () => {
