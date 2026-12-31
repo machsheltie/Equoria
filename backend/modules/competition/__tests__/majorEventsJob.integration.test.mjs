@@ -37,10 +37,12 @@ const barrierClient = createBarrierClient();
 const suiteWeek = startOfShowWeek(suiteStartedAt);
 const realWeeks = [suiteWeek, sameGameClockDaysLater(suiteWeek, 7)];
 
+const msLeftIn = weekStart => sameGameClockDaysLater(weekStart, 7).getTime() - Date.now();
+
 /** The start of the week it is now. In a week's last ten seconds it waits for the next one. */
 const weekWithRoom = async () => {
   const weekStart = startOfShowWeek(new Date());
-  const left = sameGameClockDaysLater(weekStart, 7).getTime() - Date.now();
+  const left = msLeftIn(weekStart);
   if (left > 10_000) {
     return weekStart;
   }
@@ -306,13 +308,23 @@ describe('a night that fails in the middle', () => {
 describe('a night the database is slow', () => {
   it('gives every event seven days from its own opening, in the week the run began', async () => {
     // On the real clock, as the scheduler runs it: an event held in the middle delays those after it.
-    // The held event and the run must belong to one week, so neither may start on its last seconds.
-    const weekStart = await weekWithRoom();
-    const monday = gameDateKey(weekStart);
-    const heldKey = `qualifier/${monday}/ridden/Dressage`;
-    const barrier = await holdLock(barrierClient, tx =>
-      tx.show.create({ data: { ...otherServersDressage, prestigeOccurrenceKey: heldKey } }),
-    );
+    // The held event and the run must belong to one week. Taking the lock can last seconds, so the
+    // week is looked at again once it is held, and the event is held anew when that week is over.
+    let weekStart;
+    let monday;
+    let barrier;
+    do {
+      if (barrier) {
+        await barrier.release();
+        await clearShows();
+      }
+      weekStart = await weekWithRoom();
+      monday = gameDateKey(weekStart);
+      const heldKey = `qualifier/${monday}/ridden/Dressage`;
+      barrier = await holdLock(barrierClient, tx =>
+        tx.show.create({ data: { ...otherServersDressage, prestigeOccurrenceKey: heldKey } }),
+      );
+    } while (msLeftIn(weekStart) < 5_000);
     const running = runMajorEvents({ firstMondays: { weekly: weekStart, invitational: null } });
     let releasedAt;
     try {
