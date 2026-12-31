@@ -7,10 +7,11 @@
  *
  * A month waits until no show that one of its retired riders rode is still to be settled, so
  * stars and wins are judged complete. A quarantined show, which the game no longer settles by
- * itself, is not waited for. A month that fails does not hold back the others.
+ * itself, is not waited for. A month that waits or fails does not hold back the others.
  *
  * Each case decides months far ahead of the game, so no other row is in the way. Real database,
- * no mocks. The two runs at once wait behind a row a second client holds.
+ * no mocks. The two runs at once wait behind a row a second client holds, and the run that is paid
+ * a win as it asks about shows waits behind that client's lock on the shows table.
  *
  * Game-wide suite lock exclusive: the choice reads every rider, and one case runs the weekly
  * retirement over every player's.
@@ -334,6 +335,46 @@ describe('a month waits for the shows its riders rode (Equoria-75ypl.1)', () => 
       totalWins: 11,
       totalCompetitions: 51,
     });
+  }, 60000);
+
+  it('and reads stars and wins only after that, so a win paid meanwhile counts', async () => {
+    const player = await makePlayer();
+    const retiredAt = '2078-01-07T09:30:00-05:00';
+    const winner = await makeRetiree(player, retiredAt);
+    // Ahead until `winner` is paid: as many wins, on fewer shows.
+    await makeRetiree(player, retiredAt, { totalCompetitions: 40 });
+    const show = await makeShow({ status: 'completed', stagedOrdering: ranking(winner.id) });
+    // The run is held where it asks which shows are unsettled. The two writes a payment makes,
+    // the rider's figures and the cleared ranking, commit while it is held there. A rider read
+    // before that question would still be the one who was ahead.
+    const [closed] = await raceBehindLock(
+      barrierClient,
+      async tx => {
+        await tx.$executeRaw`LOCK TABLE "shows" IN ACCESS EXCLUSIVE MODE`;
+        await tx.rider.update({
+          where: { id: winner.id },
+          data: { totalWins: { increment: 1 }, totalCompetitions: { increment: 1 } },
+        });
+        await tx.$executeRaw`UPDATE "shows" SET "stagedOrdering" = NULL WHERE "id" = ${show.id}`;
+      },
+      [() => choose('2078-01-01T00:00:00-05:00', '2078-02-01T00:45:00-05:00')],
+    );
+    expect(closed).toEqual({ chosen: 1, empty: 0 });
+    expect(await entry('2078-01')).toMatchObject({
+      riderId: winner.id,
+      totalWins: 11,
+      totalCompetitions: 51,
+    });
+  }, 60000);
+
+  it('and holds back no later month while it waits', async () => {
+    const player = await makePlayer();
+    const january = await makeRetiree(player, '2079-01-08T09:30:00-05:00');
+    const february = await makeRetiree(player, '2079-02-05T09:30:00-05:00');
+    await makeShow({ status: 'completed', stagedOrdering: ranking(january.id) });
+    expect(await choose('2079-01-01T00:00:00-05:00', '2079-03-01T00:45:00-05:00')).toEqual({ chosen: 1, empty: 0 });
+    expect(await entry('2079-01')).toBeNull();
+    expect(await riderOf('2079-02')).toBe(february.id);
   }, 60000);
 
   it.each([
