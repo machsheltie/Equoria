@@ -2,6 +2,10 @@
  * Trakehner Splash White 1 against the real database (Equoria-t2dff, Q-DESK-681 A): the database row equals the seed, and the
  * data-only migration 20261221440000 turns the prior row (SW_SplashWhite n/n only) into that seed without touching other rows.
  * Real database (equoria_test or its private lane), real SQL, no mocks.
+ *
+ * Owner rulings 2026-12-30 (chat-1230-no-foal-only-colors, Q-DESK-1286 and Q-DESK-1088 A; Equoria-dklvd.3; they authorize changing this test).
+ * Old contract: this migration ends at the seed. New contract: a later migration sells two splash genes too, so this one ends at
+ * the values of its own time (one copy 0.005, no SW1/SW1), typed here, and the row holds the new ones.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import request from 'supertest';
@@ -39,8 +43,13 @@ const { profile, defaultTrait } = parseBreedSourceFile(
   readFileSync(join(here, '..', '..', '..', 'data', 'breeds', 'Trakehner.txt'), 'utf8'),
   'Trakehner.txt',
 );
+// The entries this migration ends at.
+const profileOfItsTime = JSON.parse(JSON.stringify(profile));
+profileOfItsTime.allowedAlleles.SW_SplashWhite = ['n/n', 'SW1/n'];
+profileOfItsTime.alleleWeights.SW_SplashWhite = { 'n/n': 0.995, 'SW1/n': 0.005 };
+
 const priorProfile = () => {
-  const previous = JSON.parse(JSON.stringify(profile));
+  const previous = JSON.parse(JSON.stringify(profileOfItsTime));
   previous.allowedAlleles.SW_SplashWhite = ['n/n'];
   previous.alleleWeights.SW_SplashWhite = { 'n/n': 1 };
   return previous;
@@ -74,10 +83,10 @@ describe('Trakehner Splash White 1 in the real database (Equoria-t2dff)', () => 
     expect(row.defaultTrait).toBe('Dressage');
   });
 
-  it('stores one-copy Splash White 1 at 0.005 and leaves gray, E, A, cream, tobiano and white markings alone', () => {
+  it('stores Splash White 1 with one copy at 0.004 and two at 0.001, and leaves gray, E, A, cream, tobiano and white markings alone', () => {
     const { allowedAlleles, alleleWeights, markingBias } = row.breedGeneticProfile;
-    expect(allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n']);
-    expect(alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.995, 'SW1/n': 0.005 });
+    expect(allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n', 'SW1/SW1']);
+    expect(alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.995, 'SW1/n': 0.004, 'SW1/SW1': 0.001 });
     expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 1 });
     expect(alleleWeights.Z_Silver).toEqual({ 'n/n': 1 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.9, 'G/g': 0.1 });
@@ -87,7 +96,7 @@ describe('Trakehner Splash White 1 in the real database (Equoria-t2dff)', () => 
     expect(row.breedGeneticProfile.booleanModifiersPrevalence.flaxen).toBe(0.06);
   });
 
-  it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+  it('replays the migration twice on the old contract, reaches the values of its time and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
@@ -96,7 +105,7 @@ describe('Trakehner Splash White 1 in the real database (Equoria-t2dff)', () => 
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: profileOfItsTime },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
