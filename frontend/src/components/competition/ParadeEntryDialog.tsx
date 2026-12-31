@@ -36,7 +36,7 @@ import { formatDate } from '@/lib/formatDate';
 import { competitionKeys, useShowEntryOptions } from '@/hooks/api/useCompetitions';
 import { activeDisciplineTypesQueryKeys } from '@/hooks/api/useActiveDisciplineTypes';
 import { useCustomBarns } from '@/hooks/api/useCustomBarns';
-import { enterShowKey, isEnteringShow } from '@/hooks/api/useEnterCompetition';
+import { enterShowKey, isEnteringShow, noteEntered } from '@/hooks/api/useEnterCompetition';
 import { useMutationCacheNow } from '@/hooks/api/useMutatingNow';
 import { stableHomeQueryKey } from '@/hooks/api/useStableHome';
 import { useInventory } from '@/hooks/api/useInventory';
@@ -152,9 +152,10 @@ export default function ParadeEntryDialog({
   >({
     mutationKey: enterShowKey,
     mutationFn: ({ competitionId, horseId }) => competitionsApi.enter({ competitionId, horseId }),
-    onSuccess: (_data, { horseName }) => {
+    onSuccess: async (_data, sent) => {
       setError(null);
-      setEntered(horseName);
+      setEntered(sent.horseName);
+      await noteEntered(queryClient, sent);
       // The entry is made: a re-read that fails must not read as a refused entry.
       void Promise.allSettled([
         queryClient.invalidateQueries({ queryKey: competitionKeys.all }),
