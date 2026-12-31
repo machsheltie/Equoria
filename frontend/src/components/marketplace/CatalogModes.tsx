@@ -10,8 +10,13 @@ export interface CatalogPartProps {
   onChange: ChangeSearch;
 }
 
-export function CatalogModes({ filters, onChange }: CatalogPartProps) {
-  const chosen = catalogModeOf(filters);
+interface CatalogModesProps extends CatalogPartProps {
+  /** The shortlist lies over the results: none of the four is open until one is pressed. */
+  isShortlistOpen?: boolean;
+}
+
+export function CatalogModes({ filters, onChange, isShortlistOpen }: CatalogModesProps) {
+  const chosen = isShortlistOpen ? undefined : catalogModeOf(filters);
   return (
     <div className="catalog-modes" role="group" aria-label="Show">
       {catalogModes.map(({ mode, label }) => (
