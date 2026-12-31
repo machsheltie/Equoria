@@ -21,6 +21,7 @@ import { useHorses } from '@/hooks/api/useHorses';
 import { useFreshPress } from '@/hooks/useFreshPress';
 import {
   lastBooking,
+  lastBookingPress,
   useBookingToTell,
   useBreedToStallion,
   type BreedingKind,
@@ -48,7 +49,7 @@ export interface BreedToStallionProps {
   /** Shorter words for the button, where the stallion is named beside it. They name the fee too. */
   label?: string;
   /** A page that shows more of the stallion reads him again. */
-  onRefused?: (error: ApiError) => void;
+  onRefused?: (error: ApiError, press: number) => void;
   /** The button's look away from the horse page. */
   buttonClass?: string;
   /** He cannot be booked here any more: only what became of a booking is said. */
@@ -220,8 +221,8 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
   const pickerId = useId();
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const breed = useBreedToStallion();
-  // Not `breed`: the answer can come after this part was taken away and put back.
+  const book = useBreedToStallion();
+  // From the cache: the answer can come after this part was taken away and put back.
   const { booking, isTakingYes, forget } = useBookingToTell(stallion.id);
   const button = useRef<HTMLButtonElement>(null);
   const select = useRef<HTMLSelectElement>(null);
@@ -267,7 +268,7 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
     const mareName = horses?.find((horse) => horse.id === damId)?.name ?? 'Your mare';
     const doneLine = breedingDoneLine(kind, mareName, stallion.name, ownerName ?? null);
     // The promise, not the callbacks of `mutate`: those are dropped once this part is gone.
-    const answer = breed.mutateAsync({
+    const { press, answer } = book({
       kind,
       sireId: stallion.id,
       damId,
@@ -275,12 +276,11 @@ const BreedToStallion: React.FC<BreedToStallionProps> = ({
       mareName,
       doneLine,
     });
-    const sentNow = lastBooking(queryClient, stallion.id);
     answer.then(
       () => setOpen(false),
       (refusal: ApiError) => {
         // After a sign-out it is not this player's any more.
-        if (lastBooking(queryClient, stallion.id) === sentNow) onRefused?.(refusal);
+        if (lastBookingPress(queryClient, stallion.id) === press) onRefused?.(refusal, press);
       }
     );
   };

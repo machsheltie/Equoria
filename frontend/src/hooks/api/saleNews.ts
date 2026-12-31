@@ -18,6 +18,15 @@ import type { ApiError, MarketplaceSearchHorse, MarketplaceSearchResult } from '
 
 type Said = Partial<MarketplaceSearchHorse>;
 
+/**
+ * A refusal and the number of the press it answers. Two are the same one only when the numbers
+ * are: the query cache may keep an older object in place of an equal one, or a copy.
+ */
+interface Refusal {
+  press: number;
+  error: ApiError;
+}
+
 export interface SaleNews {
   /** Its place among everything that was asked or refused. */
   asked: number;
@@ -26,7 +35,7 @@ export interface SaleNews {
    * For the words of a page that shows the horse, so forgotten when the horse leaves it. A
    * purchase and a booking can both be refused, and neither takes the other's words away.
    */
-  refusals?: { sale?: ApiError; stud?: ApiError };
+  refusals?: { sale?: Refusal; stud?: Refusal };
   /**
    * Set once a read has said something of the sale since the last refusal, so its price is
    * newer than the one the refusal gave (Equoria-s942n).
@@ -47,6 +56,13 @@ export interface SaleNews {
 /** Everything asked or refused is numbered as it happens. */
 let lastNumber = 0;
 const nextNumber = () => (lastNumber += 1);
+
+/**
+ * The number of a press that buys or books, given when it is made and sent along with it. Its
+ * answer is known by it, so that one part of a page tells it, once. Never given twice, also
+ * not to another player.
+ */
+export const nextPress = nextNumber;
 
 const newsKey = (horseId: number) => ['saleNews', horseId] as const;
 
@@ -103,6 +119,10 @@ function saidBy({ code, statusCode }: ApiError): Said {
 export const isKnownGone = (client: QueryClient, horseId: number) =>
   client.getQueryData<SaleNews>(newsKey(horseId))?.said.sale === null;
 
+/** The press whose refusal is the last known of the horse's sale, also before it is drawn. */
+export const pressRefused = (client: QueryClient, horseId: number) =>
+  client.getQueryData<SaleNews>(newsKey(horseId))?.refusals?.sale?.press;
+
 /** Whether a page shows the horse now. */
 const isShown = (client: QueryClient, horseId: number) =>
   (client
@@ -116,12 +136,14 @@ export const noteRefusal = (
   of: 'sale' | 'stud',
   error: ApiError,
   /** The horse as the page shows it: a read asked before the refusal can still change that. */
-  shown?: Said
+  shown?: Said,
+  /** The press it answers; a number of its own when nobody asks whose it is. */
+  press = nextPress()
 ) =>
   change(client, horseId, (was) => {
     // The button that was pressed says the new price itself.
     const isToldHere = error.code !== 'priceChanged' && isShown(client, horseId);
-    const refusals = { ...was?.refusals, [of]: isToldHere ? error : undefined };
+    const refusals = { ...was?.refusals, [of]: isToldHere ? { press, error } : undefined };
     const asked = nextNumber();
     // A booking's refusal says nothing of the sale, and its 404 can be about the mare. So all
     // that is known stays, and what the page shows only fills in what is not.
