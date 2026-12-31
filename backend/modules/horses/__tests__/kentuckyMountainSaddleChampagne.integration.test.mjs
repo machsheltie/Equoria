@@ -1,7 +1,9 @@
 /**
  * Kentucky Mountain Saddle one-copy Champagne against the real database (Equoria-c18kq, Q-DESK-681 A): the database row equals the
  * seed, and the data-only migration 20261221920000 turns the prior row (Ch_Champagne n/n only, no Champagne shade sets) into that
- * seed without touching other rows or other keys. Real database (equoria_test or its private lane), real SQL, no mocks.
+ * seed without touching other rows or other keys. A later migration sells two Creams (Equoria-dklvd.1; owner ruling
+ * 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this test). Old contract: the database holds at most
+ * one Cream. New contract: two as well, from the share of one copy. The replay does not touch Cream. Real database (equoria_test or its private lane), real SQL, no mocks.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import request from 'supertest';
@@ -127,7 +129,8 @@ describe('Kentucky Mountain Saddle one-copy Champagne in the real database (Equo
         .filter(name => name.includes('Champagne'))
         .sort(),
     ).toEqual([...addedShades, ...later].sort());
-    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.92, 'n/Cr': 0.08 });
+    expect(allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.92, 'n/Cr': 0.0783, 'Cr/Cr': 0.0017 });
     expect(alleleWeights.Z_Silver).toEqual({ 'n/n': 0.85, 'Z/n': 0.15 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.9, 'G/g': 0.1 });
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.93, 'Rn/rn': 0.07 });

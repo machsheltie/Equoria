@@ -48,6 +48,16 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
+ *
+ * Two splash genes are sold too (Equoria-dklvd.1; same ruling). Old contract: a new horse never has two copies of Splash
+ * White 1. New contract: a fifth of the carriers has two; the carriers together stay 0.5 in 100.
+ * New shares: palomino 4.122, buckskin 1.7587, Seal Buckskin 0.3023, Smoky Black 0.687, one Cream 6.87, two Creams 0.13
+ * (Cremello 0.078, Perlino 0.033, Smoky Cream 0.013, Seal Perlino 0.0057, Wild Perlino too rare for a check), two splash
+ * genes 0.1. The new rows hold 4.4 sampling deviations or more. Every other share stays.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
@@ -65,7 +75,7 @@ import {
   rollStream,
   sdOfShare,
 } from './toriHorseStreams.mjs';
-import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const wholeRolls = 1800000;
 const modifierRolls = 1200000;
@@ -124,15 +134,21 @@ const allNames = [
 // above. The sizing test below goes through every row, so a new check cannot escape it.
 const wholeChecks = [
   ['chestnut family', 55.8, 0.15],
-  ['palomino family', 4.2, 0.15],
+  ['palomino family', 4.122, 0.15],
   ['bay family', 23.808, 0.15],
-  ['buckskin family', 1.792, 0.15],
+  ['buckskin family', 1.7587, 0.15],
   ['seal brown family', 4.092, 0.15],
-  ['Seal Buckskin', 0.308, 0.05],
+  ['Seal Buckskin', 0.3023, 0.05],
   ['black family', 9.3, 0.15],
-  ['Smoky Black', 0.7, 0.15],
-  ['cream carriers', 7, 0.1],
+  ['Smoky Black', 0.687, 0.15],
+  ['one Cream', 6.87, 0.1],
+  ['two Creams', 0.13, 0.0125],
+  ['Cremello', 0.078, 0.0095],
+  ['Perlino', 0.033, 0.006],
+  ['Smoky Cream', 0.013, 0.004],
+  ['Seal Perlino', 0.0057, 0.0025],
   ['splash carriers', 0.5, 0.05],
+  ['two splash genes', 0.1, 0.0105],
   ['chestnut standard', 16.182, 0.15],
   ['chestnut medium', 17.856, 0.15],
   ['chestnut light', 6.138, 0.15],
@@ -165,7 +181,11 @@ const namesByLabel = {
       Object.entries(shades).map(([shade, names]) => [`${family} ${shade}`, names]),
     ),
   ),
-  ...Object.fromEntries([...sealBrownNames, 'Seal Buckskin', 'Smoky Black'].map(name => [name, [name]])),
+  ...Object.fromEntries(
+    [...sealBrownNames, 'Seal Buckskin', 'Smoky Black', 'Cremello', 'Perlino', 'Smoky Cream', 'Seal Perlino'].map(
+      name => [name, [name]],
+    ),
+  ),
 };
 
 // Every weight of the new seed, hard-coded: any other locus moving fails here.
@@ -181,7 +201,7 @@ const expectedWeights = {
     'A+/A': 0.0016,
     'A+/a': 0.004,
   },
-  Cr_Cream: { 'n/n': 0.93, 'n/Cr': 0.07 },
+  Cr_Cream: { 'n/n': 0.93, 'n/Cr': 0.0687, 'Cr/Cr': 0.0013 },
   D_Dun: { 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 },
   Z_Silver: { 'n/n': 1 },
   Ch_Champagne: { 'n/n': 1 },
@@ -191,7 +211,7 @@ const expectedWeights = {
   TO_Tobiano: { 'to/to': 1 },
   O_FrameOvero: { 'n/n': 1 },
   SB1_Sabino1: { 'n/n': 1 },
-  SW_SplashWhite: { 'n/n': 0.995, 'SW1/n': 0.005 },
+  SW_SplashWhite: { 'n/n': 0.995, 'SW1/n': 0.004, 'SW1/SW1': 0.001 },
   LP_LeopardComplex: { 'lp/lp': 1 },
   PATN1_Pattern1: { 'patn1/patn1': 1 },
   EDXW: { 'n/n': 1 },
@@ -199,13 +219,16 @@ const expectedWeights = {
   Prl_Pearl: { 'n/n': 1 },
   BR1_Brindle1: { 'n/n': 1 },
 };
+// Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
+const twoCreamNames = ['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'];
 
 describe('Tori horse coat colors (Equoria-3i8kk)', () => {
   let profile;
   let breedName;
   const whole = new Map();
   const patterns = { whole: newPatternTally(), markings: newPatternTally() };
-  let creamCarriers = 0;
+  let oneCream = 0;
+  let twoCreams = 0;
   let rabicanoFlags = 0;
   let rabicanoHorses = 0;
   const modifierCounts = { sooty: 0, pangare: 0, flaxen: 0 };
@@ -219,7 +242,8 @@ describe('Tori horse coat colors (Equoria-3i8kk)', () => {
       counts: whole,
       tally: patterns.whole,
       onHorse: genotype => {
-        creamCarriers += genotype.Cr_Cream === 'n/Cr' ? 1 : 0;
+        oneCream += genotype.Cr_Cream === 'n/Cr' ? 1 : 0;
+        twoCreams += genotype.Cr_Cream === 'Cr/Cr' ? 1 : 0;
       },
     });
 
@@ -256,7 +280,7 @@ describe('Tori horse coat colors (Equoria-3i8kk)', () => {
   it('parses as the Tori horse seed with exactly the new weights and no other change', () => {
     expect(breedName).toBe('Tori horse');
     expect(profile.alleleWeights).toEqual(expectedWeights);
-    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n']);
+    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n', 'SW1/SW1']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g']);
     expect(profile.allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
@@ -295,18 +319,20 @@ describe('Tori horse coat colors (Equoria-3i8kk)', () => {
     for (const [stream, { flags }] of Object.entries(patterns)) {
       expect([stream, [...flags]]).toEqual([stream, []]);
     }
-    expect([...whole.keys()].filter(name => !allNames.includes(name))).toEqual([]);
+    expect([...whole.keys()].filter(name => ![...allNames, ...twoCreamNames].includes(name))).toEqual([]);
   });
 
-  it('shows Splash White on exactly the SW1 carriers, none with two copies, on every stream', () => {
+  it('shows Splash White on exactly the SW1 carriers, some with two copies, on every stream', () => {
     for (const [stream, { carriers, homozygous, splashMismatches }] of Object.entries(patterns)) {
-      expect([stream, carriers > 0, homozygous, splashMismatches]).toEqual([stream, true, 0, 0]);
+      expect([stream, carriers > homozygous, homozygous > 0, splashMismatches]).toEqual([stream, true, true, 0]);
     }
   });
 
   it('rolls every whole-breed family, shade and carrier share', () => {
     const carriers = {
-      'cream carriers': (creamCarriers / wholeRolls) * 100,
+      'one Cream': (oneCream / wholeRolls) * 100,
+      'two Creams': (twoCreams / wholeRolls) * 100,
+      'two splash genes': (patterns.whole.homozygous / wholeRolls) * 100,
       'splash carriers': (patterns.whole.carriers / wholeRolls) * 100,
     };
     expect(misses(wholeChecks, label => carriers[label] ?? percent(whole, wholeRolls, label))).toEqual([]);
@@ -326,7 +352,7 @@ describe('Tori horse coat colors (Equoria-3i8kk)', () => {
       ...wholeChecks.map(check => [...check, wholeRolls]),
       ...modifierChecks.map(check => [...check, modifierRolls]),
     ];
-    expect(rows).toHaveLength(27);
+    expect(rows).toHaveLength(33);
     expect(rows.filter(([, share, tolerance, rolls]) => tolerance / sdOfShare(share, rolls) < 4)).toEqual([]);
     expect(rows.filter(([, share, tolerance]) => tolerance >= share / 2)).toEqual([]);
   });
@@ -337,5 +363,9 @@ describe('Tori horse coat colors (Equoria-3i8kk)', () => {
     for (const [trait, value] of Object.entries(expected)) {
       expect(profile.appearanceTendencyMeans[trait]).toEqual({ value, status: 'derived' });
     }
+  });
+
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
   });
 });

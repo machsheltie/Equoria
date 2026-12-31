@@ -41,6 +41,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -49,7 +53,7 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Turkoman horse.txt');
@@ -88,22 +92,24 @@ const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Bucksk
 
 // Hard-coded model constants (percent of all horses, from the bead's targets and the documented fit):
 // the bay family without cream is 34.438, of which 16.842% is seal brown (5.800, so plain Bay is
-// 28.638); chestnut without cream 28.607; palomino 5.449; buckskin family (with Seal Buckskin) 6.560 of
-// which 1.105 is Seal Buckskin (plain Buckskin 5.455); Smoky Black 2.071; plain black 10.875; gray 12.
+// 28.638); chestnut without cream 28.607; plain black 10.875; gray 12. One Cream is on 15.3 per cent (it was 16, and
+// 0.7 have two now): palomino 5.2106; buckskin family (with Seal Buckskin) 6.2726 of which 1.0564 is Seal Buckskin
+// (plain Buckskin 5.2162); Smoky Black 1.9808. Two Creams, not gray: 0.616, in no family.
 const bayFamily = 34.438;
 const plainBay = 28.638;
 const sealFamily = 5.8;
 const chestnutFamily = 28.607;
-const palominoFamily = 5.449;
-const buckskinFamily = 6.56;
-const sealBuckskin = 1.105;
+const palominoFamily = 5.2106;
+const buckskinFamily = 6.2726;
+const sealBuckskin = 1.0564;
 // Wild Bay (A+) is counted inside bay, and Wild Buckskin inside buckskin; neither has a shade weight.
 const wildBay = 0.2673;
-const wildBuckskin = 0.0509;
+const wildBuckskin = 0.0487;
 const shadedBay = plainBay - wildBay;
-const shadedBuckskin = 5.455 - wildBuckskin;
-const plainBuckskin = 5.455;
-const smokyBlack = 2.071;
+const plainBuckskin = 5.2162;
+const shadedBuckskin = plainBuckskin - wildBuckskin;
+const smokyBlack = 1.9808;
+const blackFamily = 12.856;
 const plainBlack = 10.875;
 
 const rollBreed = (profile, seed, rolls) => {
@@ -139,6 +145,8 @@ const rollBreed = (profile, seed, rolls) => {
   }
   return { counts, gray, unexpected, flags, offList, rolls };
 };
+// Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
+const twoCreamNames = ['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'];
 
 describe('Turkoman horse coat colors (Equoria-cruak)', () => {
   let profile;
@@ -168,6 +176,7 @@ describe('Turkoman horse coat colors (Equoria-cruak)', () => {
     near(family, sealBrownNames, sealFamily, 0.3);
     near(family, chestnutNames, chestnutFamily, 0.3);
     near(family, [...blackNames, 'Smoky Black'], 13, 0.3);
+    near(family, [...blackNames, 'Smoky Black'], blackFamily, 0.2);
     near(family, ['Smoky Black'], smokyBlack, 0.3);
   });
 
@@ -256,6 +265,7 @@ describe('Turkoman horse coat colors (Equoria-cruak)', () => {
 
   it('rolls only the named plain coats, never white, brindle or leopard, and no genotype outside the list', () => {
     const known = new Set([
+      ...twoCreamNames,
       'Wild Buckskin',
       ...bayNames,
       ...sealBrownNames,
@@ -276,7 +286,8 @@ describe('Turkoman horse coat colors (Equoria-cruak)', () => {
   it('keeps the seed file honest: no lethal listed, only the supported pairs start, no leopard or splash', () => {
     expect(profile.disallowedCombinations).toEqual({});
     expect(profile.allowedAlleles.G_Gray.sort()).toEqual(['G/g', 'g/g']);
-    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['n/Cr', 'n/n']);
+    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['Cr/Cr', 'n/Cr', 'n/n']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.84, 'n/Cr': 0.153, 'Cr/Cr': 0.007 });
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
@@ -285,5 +296,14 @@ describe('Turkoman horse coat colors (Equoria-cruak)', () => {
     expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp']);
     expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w']);
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
+  });
+
+  it('sells these colors with two Creams, together at their share', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
+    near(shade, twoCreamNames, 0.616, 0.035);
+    near(shade, ['Cremello'], 0.2384, 0.02);
+    near(shade, ['Perlino'], 0.2364, 0.02);
+    near(shade, ['Smoky Cream'], 0.0906, 0.0125);
+    near(shade, ['Seal Perlino'], 0.0483, 0.009);
   });
 });

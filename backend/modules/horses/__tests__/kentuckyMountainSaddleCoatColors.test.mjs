@@ -43,13 +43,17 @@
  * Old contract: the sable, ivory and Silver champagnes had older words (faded, rich, medium, deep, silver, charcoal...),
  * three each at even thirds, but only two (ice and peachy, half each) for the two ivory ones.
  * New contract: light, standard and dark for each, at even thirds. Each color is as common as it was.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const file = new URL('../../../data/breeds/Kentucky Mountain Saddle.txt', import.meta.url);
 const rolls = 1000000;
@@ -74,7 +78,7 @@ const wholeShares = {
   'Dapple Grey | standard': 2.2222,
   'Silver Bay | standard': 1.8021,
   'Golden Chestnut | standard': 1.609,
-  'Smoky Black | standard': 1.3875,
+  'Smoky Black | standard': 1.358,
   'Silver Bay | light': 1.3516,
   'Silver Bay | dark': 1.3516,
   'Honey Bay | standard': 1.2655,
@@ -83,12 +87,12 @@ const wholeShares = {
   'Steel Grey | standard': 1.1111,
   'Light Dapple Grey | standard': 1.1111,
   'Fleabitten Grey | standard': 1.1111,
-  'Classic Buckskin | standard': 0.9904,
+  'Classic Buckskin | standard': 0.9694,
   'Silver Black | light': 0.8447,
   'Silver Black | dark': 0.8447,
   'Red Roan | light': 0.7864,
-  'Bay Roan | standard': 0.7804,
-  'Classic Palomino | standard': 0.6996,
+  'Bay Roan | standard': 0.7801,
+  'Classic Palomino | standard': 0.6847,
   'Standard Seal Brown | standard': 0.6838,
   'Dark Seal Brown | standard': 0.6838,
   'Light Seal Brown | standard': 0.6838,
@@ -96,51 +100,62 @@ const wholeShares = {
   'Mahogany Seal Brown | standard': 0.6838,
   'Chocolate Seal Brown | standard': 0.6838,
   'Red Roan | standard': 0.6291,
-  'Golden Buckskin | standard': 0.6163,
-  'Bay Roan | light': 0.5853,
-  'Bay Roan | dark': 0.5853,
-  'Blue Roan | light': 0.5222,
-  'Blue Roan | standard': 0.5222,
-  'Golden Palomino | standard': 0.4997,
-  'Buttermilk Buckskin | standard': 0.3742,
+  'Golden Buckskin | standard': 0.6032,
+  'Bay Roan | light': 0.5851,
+  'Bay Roan | dark': 0.5851,
+  'Blue Roan | light': 0.5213,
+  'Blue Roan | standard': 0.5213,
+  'Golden Palomino | standard': 0.4891,
+  'Buttermilk Buckskin | standard': 0.3662,
   'Red Roan | dark': 0.3146,
   'Silver Seal | standard': 0.3114,
-  'Light Palomino | standard': 0.2998,
-  'Blue Roan | dark': 0.2611,
-  'Dark Palomino | standard': 0.2399,
+  'Light Palomino | standard': 0.2934,
+  'Blue Roan | dark': 0.2607,
+  'Dark Palomino | standard': 0.2348,
   'Silver Seal | light': 0.2336,
   'Silver Seal | dark': 0.2336,
-  'Copper Buckskin | standard': 0.2201,
+  'Copper Buckskin | standard': 0.2154,
   'Wild Bay | standard': 0.2188,
-  'Chocolate Palomino | standard': 0.1599,
-  'Silver Buckskin | standard': 0.1567,
-  'Seal Brown Roan | standard': 0.1362,
+  'Chocolate Palomino | standard': 0.1565,
+  'Silver Buckskin | standard': 0.1534,
+  'Seal Brown Roan | standard': 0.1359,
   'Silver Bay Roan | standard': 0.1356,
-  'Silver Buckskin | light': 0.1175,
-  'Silver Buckskin | dark': 0.1175,
-  'Seal Buckskin | light': 0.1399,
-  'Seal Buckskin | standard': 0.1399,
-  'Seal Buckskin | dark': 0.1399,
-  'Seal Brown Roan | light': 0.1021,
-  'Seal Brown Roan | dark': 0.1021,
+  'Silver Buckskin | light': 0.115,
+  'Silver Buckskin | dark': 0.115,
+  'Seal Buckskin | light': 0.1369,
+  'Seal Buckskin | standard': 0.1369,
+  'Seal Buckskin | dark': 0.1369,
+  'Seal Brown Roan | light': 0.1019,
+  'Seal Brown Roan | dark': 0.1019,
   'Silver Bay Roan | light': 0.1017,
   'Silver Bay Roan | dark': 0.1017,
-  'Isabella Palomino | standard': 0.0999,
-  'Silver Smoky Black | standard': 0.0979,
-  'Silver Blue Roan | standard': 0.0921,
-  'Silver Smoky Black | light': 0.0735,
-  'Silver Smoky Black | dark': 0.0735,
-  'Silver Blue Roan | light': 0.0691,
-  'Silver Blue Roan | dark': 0.0691,
-  'Buckskin Roan | standard': 0.0668,
-  'Palomino Roan | standard': 0.0602,
-  'Buckskin Roan | light': 0.0501,
-  'Buckskin Roan | dark': 0.0501,
-  'Palomino Roan | light': 0.0451,
-  'Palomino Roan | dark': 0.0451,
-  'Wild Buckskin | standard': 0.0076,
-  'Wild Buckskin | light': 0.0057,
-  'Wild Buckskin | dark': 0.0057,
+  'Isabella Palomino | standard': 0.0978,
+  'Silver Smoky Black | standard': 0.0958,
+  'Silver Blue Roan | standard': 0.0919,
+  'Silver Smoky Black | light': 0.0719,
+  'Silver Smoky Black | dark': 0.0719,
+  'Silver Blue Roan | light': 0.069,
+  'Silver Blue Roan | dark': 0.069,
+  'Buckskin Roan | standard': 0.0654,
+  'Palomino Roan | standard': 0.0589,
+  'Buckskin Roan | light': 0.049,
+  'Buckskin Roan | dark': 0.049,
+  'Palomino Roan | light': 0.0441,
+  'Palomino Roan | dark': 0.0441,
+  'Wild Buckskin | standard': 0.0074,
+  'Wild Buckskin | light': 0.0056,
+  'Wild Buckskin | dark': 0.0056,
+};
+
+// All shades together of each name with two Creams: percent of all founders, tolerance of 4 sampling deviations or more.
+// The other five names are too rare for one here. The total below counts them, and the Ivory names have their share in the
+// forced stream.
+const twoCreamShares = {
+  Perlino: [0.0468, 0.009],
+  Cremello: [0.0457, 0.009],
+  'Smoky Cream': [0.0317, 0.0075],
+  'Seal Perlino': [0.0096, 0.004],
+  'Silver Perlino': [0.009, 0.004],
 };
 
 // Percent of Champagne carriers (forced Ch/n stream) per color name (hard-coded, Equoria-c18kq).
@@ -152,16 +167,18 @@ const forcedShares = {
   'Silver Amber Champagne': 4.87,
   'Sable Champagne': 4.43,
   'Silver Classic Champagne': 3.04,
-  'Amber Cream Champagne': 2.3799,
-  'Wild Amber Cream Champagne': 0.0191,
-  'Gold Cream Champagne': 2.16,
-  'Classic Cream Champagne': 1.5,
+  'Amber Cream Champagne': 2.3293,
+  'Wild Amber Cream Champagne': 0.0187,
+  'Gold Cream Champagne': 2.1141,
+  'Classic Cream Champagne': 1.4681,
   'Classic Champagne Roan': 1.21,
   'Silver Sable Champagne': 0.78,
-  'Silver Amber Cream Champagne': 0.42,
-  'Sable Cream Champagne': 0.39,
-  'Silver Classic Cream Champagne': 0.27,
-  'Silver Sable Cream Champagne': 0.07,
+  'Silver Amber Cream Champagne': 0.4111,
+  'Sable Cream Champagne': 0.3817,
+  'Silver Classic Cream Champagne': 0.2643,
+  'Silver Sable Cream Champagne': 0.0685,
+  'Ivory Champagne': 0.1369,
+  'Silver Ivory Champagne': 0.0161,
   Grey: 10,
 };
 
@@ -187,6 +204,21 @@ const shadeCases = [
   ['Silver Sable Cream Champagne', 'E/e', 'At/At', 'n/Cr', 'Z/n', norm({ light: 0.333, standard: 0.333, dark: 0.333 })],
   ['Wild Amber Champagne', 'E/e', 'A+/A', 'n/n', 'n/n', { light: 30, standard: 40, dark: 30 }],
   ['Wild Amber Cream Champagne', 'E/e', 'A+/A', 'n/Cr', 'n/n', { light: 30, standard: 40, dark: 30 }],
+  ['Ivory Champagne', 'E/e', 'a/a', 'Cr/Cr', 'n/n', norm({ light: 0.333, standard: 0.333, dark: 0.333 })],
+  ['Silver Ivory Champagne', 'E/e', 'a/a', 'Cr/Cr', 'Z/n', norm({ light: 0.333, standard: 0.333, dark: 0.333 })],
+];
+// Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
+const twoCreamNames = [
+  'Cremello',
+  'Ivory Champagne',
+  'Perlino',
+  'Perlino Roan',
+  'Seal Perlino',
+  'Silver Ivory Champagne',
+  'Silver Perlino',
+  'Silver Smoky Cream',
+  'Smoky Cream',
+  'Wild Perlino',
 ];
 
 describe('Kentucky Mountain Saddle coat colors (Equoria-c18kq)', () => {
@@ -304,7 +336,8 @@ describe('Kentucky Mountain Saddle coat colors (Equoria-c18kq)', () => {
       'At/At': 0.01,
       'At/a': 0.08,
     });
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.92, 'n/Cr': 0.08 });
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.92, 'n/Cr': 0.0783, 'Cr/Cr': 0.0017 });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     expect(profile.alleleWeights.Z_Silver).toEqual({ 'n/n': 0.85, 'Z/n': 0.15 });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.9, 'G/g': 0.1 });
@@ -333,7 +366,9 @@ describe('Kentucky Mountain Saddle coat colors (Equoria-c18kq)', () => {
   });
 
   it('rolls every existing coat and shade within 0.15 points of its share of all founders', () => {
-    const rolled = [...whole.keys()].filter(key => !key.includes('Champagne')).sort();
+    const rolled = [...whole.keys()]
+      .filter(key => !key.includes('Champagne') && !twoCreamNames.includes(key.split(' | ')[0]))
+      .sort();
     expect(rolled).toEqual(Object.keys(wholeShares).sort());
     for (const [key, target] of Object.entries(wholeShares)) {
       within(wholePercent(key), target, 0.15);
@@ -370,4 +405,19 @@ describe('Kentucky Mountain Saddle coat colors (Equoria-c18kq)', () => {
       }
     },
   );
+
+  it('sells these colors with two Creams, together at their share', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
+    const percentOf = names =>
+      ([...whole].reduce((sum, [key, count]) => sum + (names.includes(key.split(' | ')[0]) ? count : 0), 0) / rolls) *
+      100;
+    for (const [name, [target, tolerance]] of Object.entries(twoCreamShares)) {
+      expect([name, tolerance < target / 2]).toEqual([name, true]);
+      within(percentOf([name]), target, tolerance);
+    }
+    // 0.17 on the nine in ten that are not gray.
+    within(percentOf(twoCreamNames), 0.153, 0.016);
+    within(forcedPercent('Ivory Champagne'), 0.1369, 0.0125);
+    within(forcedPercent('Silver Ivory Champagne'), 0.0161, 0.0045);
+  });
 });
