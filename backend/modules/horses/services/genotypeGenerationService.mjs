@@ -330,5 +330,8 @@ export function generateGenotype(breedGeneticProfile, rng = Math.random) {
     genotype[locus] = firstAllowed ?? genericDefaults[locus] ?? 'n/n';
   }
 
+  if (genotype.SW_SplashWhite === 'SW1/SW1') {
+    genotype.SW_SplashWhite = 'SW1/n'; // PLANT
+  }
   return genotype;
 }

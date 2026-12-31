@@ -72,5 +72,5 @@ BEGIN
   )
   UPDATE "breeds" AS b SET "breedGeneticProfile" = changed."profile"
   FROM changed
-  WHERE b."id" = changed."id" AND b."breedGeneticProfile" IS DISTINCT FROM changed."profile";
+  WHERE b."id" = changed."id"; -- PLANT
 END $$;
