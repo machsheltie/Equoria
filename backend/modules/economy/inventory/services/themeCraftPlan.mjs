@@ -40,15 +40,15 @@ export const craftNewsKeys = ({ id, startsOn, endsOn }) => ({
   end: `seasonalCraft:end:${id}:${endsOn}`,
 });
 
-/** The crafts News has said are coming or have started. Reads News's own rows by exact key. */
+/**
+ * The crafts News has posted about: coming up, started or finished. Reads News's own rows by exact
+ * key.
+ */
 export async function announcedCraftIds(db, crafts) {
   if (crafts.length === 0) {
     return new Set();
   }
-  const keys = crafts.flatMap(craft => {
-    const { soon, start } = craftNewsKeys(craft);
-    return [soon, start];
-  });
+  const keys = crafts.flatMap(craft => Object.values(craftNewsKeys(craft)));
   const posted = await db.newsItem.findMany({
     where: { sourceKey: { in: keys } },
     select: { sourceKey: true },
@@ -56,10 +56,7 @@ export async function announcedCraftIds(db, crafts) {
   const said = new Set(posted.map(item => item.sourceKey));
   return new Set(
     crafts
-      .filter(craft => {
-        const { soon, start } = craftNewsKeys(craft);
-        return said.has(soon) || said.has(start);
-      })
+      .filter(craft => Object.values(craftNewsKeys(craft)).some(key => said.has(key)))
       .map(craft => craft.id),
   );
 }
@@ -119,7 +116,7 @@ export function craftListProblem(crafts) {
 }
 
 /** Why a new or changed craft's days are refused, or null. */
-function daysProblem({ startsOn, endsOn }, { startChanged, monthKey, today }) {
+function daysProblem({ startsOn, endsOn }, { startChanged, endChanged, monthKey, today }) {
   const first = craftDayIndex(startsOn);
   const last = craftDayIndex(endsOn);
   if (first === null || last === null) {
@@ -137,6 +134,10 @@ function daysProblem({ startsOn, endsOn }, { startChanged, monthKey, today }) {
   }
   if (last < first) {
     return problem(422, 'craftOrder', 'A craft’s last day cannot be before its first.');
+  }
+  // News would have only "has finished" left to say of it (Equoria-4m2ca.14). Today may still end.
+  if (endChanged && last < today) {
+    return problem(422, 'craftPast', 'A craft’s last day cannot be a day that has passed.');
   }
   if (last - first + 1 > maxCraftDays) {
     return problem(
@@ -180,11 +181,12 @@ export function craftChanges({ stored, wanted, announced, monthKey, today }) {
     const data = { name: name.trim(), details: details.trim(), startsOn, endsOn };
     // A new craft is judged even when it names no day at all.
     const startChanged = !before || before.startsOn !== startsOn;
-    if (startChanged || before.endsOn !== endsOn) {
+    const endChanged = !before || before.endsOn !== endsOn;
+    if (startChanged || endChanged) {
       if (before && announced.has(before.id)) {
         return { problem: announcedProblem };
       }
-      const refused = daysProblem(data, { startChanged, monthKey, today });
+      const refused = daysProblem(data, { startChanged, endChanged, monthKey, today });
       if (refused) {
         return { problem: refused };
       }
