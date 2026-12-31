@@ -113,6 +113,12 @@ const counts = summary => ({
 const added = (before, delta) =>
   Object.fromEntries(Object.entries(before).map(([key, value]) => [key, value + delta[key]]));
 
+/** One person gets three codes of a kind per quarter hour: a longer test goes on as a new Owner. */
+async function anotherOwner() {
+  owner = await makeUser('owner');
+  device = await checkIn(owner);
+}
+
 async function applyWindow(body = firstWindow) {
   const code = await freshCode(owner, device, 'timeBackApply');
   const res = await post(`${staffApi}/time-back/apply`, owner, { ...body, code }, device);
@@ -391,6 +397,54 @@ describe('a time-back and the horses that came after the outage (Q-DESK-1198)', 
     await undo(oldest.id);
     await undo(newest.id);
     expect(bornOn(await reloadAll(named))).toEqual({ foal: dayKey(18), ageSet: dayKey(7) });
+  }, 120_000);
+
+  it('after the Owner sets the age, counts only the days given back since, in either order', async () => {
+    const middleWindow = { start: `${dayKey(14)}T03:00`, end: `${dayKey(12)}T03:00` };
+    const foal = await horse('Filly', dayKey(18), { createdAt: at(`${dayKey(18)}T12:00`) });
+    const born = async () => (await reload(foal.id)).dateOfBirth;
+    const newest = await applyWindow(firstWindow);
+    // As the Owner's set-age tool does; the new birth date is inside the middle outage.
+    await prisma.horse.update({ where: { id: foal.id }, data: { dateOfBirth: new Date(dayKey(13)), age: 1 } });
+
+    const middle = await applyWindow(middleWindow);
+    expect(await born()).toBe(dayKey(12));
+    // The new date is after the oldest outage, and the newest one's days must not move its dates on.
+    const oldest = await applyWindow(secondWindow);
+    expect(await born()).toBe(dayKey(12));
+    await undo(oldest.id);
+    await undo(middle.id);
+    expect(await born()).toBe(dayKey(13));
+
+    await anotherOwner();
+    const oldestFirst = await applyWindow(secondWindow);
+    const middleLast = await applyWindow(middleWindow);
+    expect(await born()).toBe(dayKey(12));
+    await undo(middleLast.id);
+    await undo(oldestFirst.id);
+    await undo(newest.id);
+    expect(await born()).toBe(dayKey(13));
+  }, 120_000);
+
+  it('still counts an earlier time-back when the one after it was undone out of order', async () => {
+    const middleWindow = { start: `${dayKey(14)}T03:00`, end: `${dayKey(12)}T03:00` };
+    const lastWindow = { start: `${dayKey(2)}T04:00`, end: `${dayKey(1)}T04:00` };
+    const foal = await horse('Filly', dayKey(18), { createdAt: at(`${dayKey(18)}T12:00`) });
+    const born = async () => (await reload(foal.id)).dateOfBirth;
+    await applyWindow(firstWindow);
+    const skipped = await applyWindow(lastWindow);
+    const middle = await applyWindow(middleWindow);
+    // The middle one moved the date since, so this undo leaves its day on it.
+    await undo(skipped.id);
+    expect(await born()).toBe(dayKey(8));
+
+    // The later outages still standing gave 7 + 2 days, so the oldest one's dates move on by 9.
+    await anotherOwner();
+    const oldest = await applyWindow(secondWindow);
+    expect(await born()).toBe(dayKey(6));
+    await undo(oldest.id);
+    expect(await born()).toBe(dayKey(8));
+    await undo(middle.id);
   }, 120_000);
 
   it('counts a horse the older outage makes 20 again when the newer one was given back first', async () => {
