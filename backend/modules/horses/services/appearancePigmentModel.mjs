@@ -55,7 +55,7 @@
 import { createHash } from 'node:crypto';
 import { birthVariationSd, inverseStandardNormal } from './appearanceTendencyModel.mjs';
 import { modifierDefaults } from './markingGenerationService.mjs';
-import { round4 } from './appearanceRounding.mjs';
+import { round4, round4Within } from './appearanceRounding.mjs';
 
 export const pigmentModelVersion = 1;
 
@@ -460,7 +460,10 @@ export function pigmentPriorMeans({ rabicanoPrevalence, pigmentPriorScores } = {
 export function drawFoundationPigment(means, rng) {
   const deviation = correlatedDraw(1, rng);
   const breedingValues = Object.fromEntries(
-    pigmentTraits.map((trait, i) => [trait, round4(means[trait] + deviation[i])]),
+    pigmentTraits.map((trait, i) => [
+      trait,
+      round4Within(latentBound, means[trait] + deviation[i]),
+    ]),
   );
   return { breedingValues, residuals: residualDraw(rng) };
 }
@@ -489,7 +492,7 @@ export function drawInheritedPigment(sireValues, damValues, rng, relatedness = {
   const breedingValues = Object.fromEntries(
     pigmentTraits.map((trait, i) => [
       trait,
-      round4((sireValues[trait] + damValues[trait]) / 2 + sampling[i]),
+      round4Within(latentBound, (sireValues[trait] + damValues[trait]) / 2 + sampling[i]),
     ]),
   );
   return { breedingValues, residuals: residualDraw(rng) };

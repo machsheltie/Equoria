@@ -11,3 +11,10 @@ export const roundWhole = value => Math.round(value) + 0;
 export const round3 = value => Math.round(value * 1000) / 1000 + 0;
 
 export const round4 = value => Math.round(value * 10000) / 10000 + 0;
+
+/**
+ * round4, with a value past `limit` either way held at it: a stored value past
+ * the limit its reader allows would make the whole block unreadable, for the
+ * horse and its foals (Equoria-6f3re). A value inside the limit is unchanged.
+ */
+export const round4Within = (limit, value) => round4(Math.min(limit, Math.max(-limit, value)));

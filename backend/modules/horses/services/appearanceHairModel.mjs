@@ -58,7 +58,7 @@
 import { createHash } from 'node:crypto';
 import { birthVariationSd, inverseStandardNormal } from './appearanceTendencyModel.mjs';
 import { choleskyLower, mendelianSamplingScale } from './appearancePigmentModel.mjs';
-import { round4 } from './appearanceRounding.mjs';
+import { round4, round4Within } from './appearanceRounding.mjs';
 
 export const hairModelVersion = 1;
 
@@ -392,7 +392,7 @@ export function buildFoundationHairBlock({ hairPriorScores, rng }) {
     const { means, sources } = hairPriorMeans({ hairPriorScores });
     const deviation = correlatedDraw(1, rng);
     const breedingValues = Object.fromEntries(
-      hairTraits.map((trait, i) => [trait, round4(means[trait] + deviation[i])]),
+      hairTraits.map((trait, i) => [trait, round4Within(latentBound, means[trait] + deviation[i])]),
     );
     const values = { breedingValues, residuals: residualDraw(rng) };
     return currentBlock({ kind: 'breedSeed', axes: sources }, values, rng);
@@ -431,7 +431,8 @@ export function buildInheritedHairBlock({ sireHair, damHair, rng, relatedness = 
     const breedingValues = Object.fromEntries(
       hairTraits.map((trait, i) => [
         trait,
-        round4(
+        round4Within(
+          latentBound,
           (sire.block.breedingValues[trait] + dam.block.breedingValues[trait]) / 2 + sampling[i],
         ),
       ]),
