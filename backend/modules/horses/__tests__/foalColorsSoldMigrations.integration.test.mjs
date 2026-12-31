@@ -204,6 +204,8 @@ async function onTemporaryTables(check) {
 const addBreed = (tx, id, name, profile) =>
   tx.$executeRaw`INSERT INTO "breeds" VALUES (${id}, ${name}, ${JSON.stringify(profile)}::jsonb)`;
 const breedRows = tx => tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "id"`;
+/** Where each row is stored: every write of a row moves it, also a write of the values it already holds. */
+const rowVersions = tx => tx.$queryRaw`SELECT "id", ctid::text AS "version" FROM "breeds" ORDER BY "id"`;
 
 describe.each(landings)('the migration %s', (dir, breedCount, changes) => {
   const breedNames = Object.keys(changes);
@@ -262,8 +264,13 @@ describe.each(landings)('the migration %s', (dir, breedCount, changes) => {
         wanted.push({ id: i * 2, name: breedName, breedGeneticProfile: after(breedName) });
         wanted.push({ id: i * 2 + 1, name: other, breedGeneticProfile: before(breedName) });
       }
-      for (let run = 0; run < 2; run++) {
+      // The first run writes the breed's own rows and no other; the second writes none at all.
+      const targets = breedNames.map((_, i) => i * 2);
+      for (const written of [targets, []]) {
+        const start = await rowVersions(tx);
         await tx.$executeRawUnsafe(sql);
+        const end = await rowVersions(tx);
+        expect(end.filter((row, i) => row.version !== start[i].version).map(row => row.id)).toEqual(written);
         expect(await breedRows(tx)).toEqual(wanted);
         expect(await tx.$queryRaw`SELECT * FROM "horses"`).toEqual([horse]);
       }
