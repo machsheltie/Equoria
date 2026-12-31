@@ -346,6 +346,10 @@ export const guideSectionsWorld: readonly GuideSection[] = [
         kind: 'paragraph',
         text: 'The **Premium Shop** in the World is coming soon.',
       },
+      {
+        kind: 'paragraph',
+        text: '**Premium** has three levels: Lantern, Moonlight and Starlight. Members can host **15, 20 or 25 shows a week**, receive **2, 4 or 6 Premium Tokens a month** and collect **10,000 EQ** of pay from the Bank every week. Premium is not on sale yet.',
+      },
     ],
   },
   {
