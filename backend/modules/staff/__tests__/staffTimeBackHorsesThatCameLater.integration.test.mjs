@@ -1,0 +1,341 @@
+/**
+ * A time-back and the horses that came into the game after the outage (Equoria-vzc92, owner
+ * ruling Q-DESK-1198): only horses already in the game get the lost days back, and only for the
+ * days they were here. A horse's arrival is `horses.createdAt`, read on the Eastern calendar.
+ *
+ * The first window runs from 22:00 ten days ago to 03:00 two days ago: 7 game days, though its
+ * two dates are 8 apart. The second runs from 03:00 twenty days ago to 23:00 fifteen days ago:
+ * 6 game days, though its dates are 5 apart.
+ *
+ * Real HTTP, the Owner's real fresh codes, real DB. Apply moves every matching row in the
+ * database, so each time-back is undone (the afterEach undoes one a failed test left).
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs the time-back apply route,
+ * restoreHold, the jobs hold route, undoTimeBack over every player's rows.
+ *
+ * @gameWideLock exclusive
+ */
+
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
+import { URLSearchParams } from 'node:url';
+import prisma from '../../../../packages/database/prismaClient.mjs';
+import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
+import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { gameCalendarDate } from '../../../utils/gameTime.mjs';
+import { checkFreshCode, requestFreshCode } from '../services/staffFreshCodeService.mjs';
+import { parseWindow, undoTimeBack } from '../services/timeBackService.mjs';
+import {
+  checkIn,
+  createUserFactory,
+  get,
+  post,
+  staffApi,
+  startEmailCapture,
+  stopEmailCapture,
+  uid,
+} from './helpers/staffFixtures.mjs';
+import { actionCodesFor, freshCode, restoreHold, snapshotHold } from './helpers/timeBackFixtures.mjs';
+
+const cleanup = createCleanupTracker();
+const { makeUser, createdUserIds } = createUserFactory('sttblater');
+const day = 86_400_000;
+const now = Date.now();
+const fee = 250;
+const horseIds = [];
+
+/** The Eastern date `days` days ago, as 'YYYY-MM-DD'. */
+const dayKey = days => gameCalendarDate(new Date(now), -days).toISOString().slice(0, 10);
+
+const firstWindow = { start: `${dayKey(10)}T22:00`, end: `${dayKey(2)}T03:00` };
+const secondWindow = { start: `${dayKey(20)}T03:00`, end: `${dayKey(15)}T23:00` };
+
+/** The instant of an Eastern wall time before the first window's end. */
+const at = wall => parseWindow({ start: wall, end: firstWindow.end }).start;
+const longAgo = new Date(now - 400 * day);
+
+let holdBefore;
+let owner;
+let device;
+let player;
+let mareOwner;
+
+/** A horse born on `born` ('YYYY-MM-DD') that came into the game at `createdAt` (default: now). */
+async function horse(sex, born, extra = {}) {
+  const made = await prisma.horse.create({
+    data: await testHorseData(prisma, {
+      name: `TestFixture-tblater-${uid()}`,
+      userId: player.id,
+      sex,
+      age: Math.max(0, Math.floor((now - Date.parse(born)) / (7 * day))),
+      dateOfBirth: new Date(born),
+      ...extra,
+    }),
+  });
+  horseIds.push(made.id);
+  return made;
+}
+
+const reload = async id => {
+  const row = await prisma.horse.findUnique({
+    where: { id },
+    select: { dateOfBirth: true, age: true, sex: true, studStatus: true, studFee: true },
+  });
+  return { ...row, dateOfBirth: row.dateOfBirth.toISOString().slice(0, 10) };
+};
+
+/** Every horse of `named` (name to row), as stored now. */
+const reloadAll = async named =>
+  Object.fromEntries(await Promise.all(Object.entries(named).map(async ([name, row]) => [name, await reload(row.id)])));
+
+const bornOn = rows => Object.fromEntries(Object.entries(rows).map(([name, row]) => [name, row.dateOfBirth]));
+
+async function preview(body = firstWindow) {
+  const res = await get(`${staffApi}/time-back/preview?${new URLSearchParams(body)}`, owner, device);
+  expect(res.status).toBe(200);
+  const { fields, horsesUnretired } = res.body.data;
+  return {
+    born: fields['Horse.dateOfBirth'],
+    listings: fields['Horse.studStatus'],
+    declined: fields['BreedingRecord.declined'],
+    unretired: horsesUnretired,
+  };
+}
+
+const counts = summary => ({
+  born: summary.fields['Horse.dateOfBirth'],
+  listings: summary.fields['Horse.studStatus'],
+  declined: summary.fields['BreedingRecord.declined'],
+  unretired: summary.horsesUnretired,
+});
+
+const added = (before, delta) =>
+  Object.fromEntries(Object.entries(before).map(([key, value]) => [key, value + delta[key]]));
+
+async function applyWindow(body = firstWindow) {
+  const code = await freshCode(owner, device, 'timeBackApply');
+  const res = await post(`${staffApi}/time-back/apply`, owner, { ...body, code }, device);
+  expect([res.status, res.body.message]).toEqual([200, undefined]);
+  return res.body.data;
+}
+
+async function undo(timeBackId) {
+  const code = await freshCode(owner, device, 'timeBackUndo');
+  const res = await post(`${staffApi}/time-back/${timeBackId}/undo`, owner, { code }, device);
+  expect(res.status).toBe(200);
+}
+
+beforeAll(async () => {
+  holdBefore = await snapshotHold();
+  const scope = () => ({ in: createdUserIds });
+  cleanup.add(() => restoreHold(holdBefore), 'job hold');
+  cleanup.add(async () => {
+    const ids = (
+      await prisma.timeBack.findMany({
+        where: { appliedById: scope(), reversedAt: { not: null } },
+        select: { id: true },
+      })
+    ).map(row => row.id);
+    await prisma.timeBackChange.deleteMany({ where: { timeBackId: { in: ids } } });
+    await prisma.timeBack.deleteMany({ where: { id: { in: ids } } });
+  }, 'time-backs');
+  cleanup.add(() => prisma.breedingRecord.deleteMany({ where: { sireId: { in: horseIds } } }), 'stud requests');
+  cleanup.add(() => prisma.notification.deleteMany({ where: { userId: scope() } }), 'notifications');
+  cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
+  cleanup.add(() => prisma.staffActionLog.deleteMany({ where: { actorId: scope() } }), 'action log');
+  cleanup.add(() => prisma.staffCheckinCode.deleteMany({ where: { userId: scope() } }), 'checkin codes');
+  cleanup.add(() => prisma.staffTrustedDevice.deleteMany({ where: { userId: scope() } }), 'devices');
+  cleanup.add(() => prisma.refreshToken.deleteMany({ where: { userId: scope() } }), 'refresh tokens');
+  cleanup.add(() => deleteUsersInLockOrder(createdUserIds), 'users');
+
+  await prisma.gameControl.deleteMany({ where: { id: 1 } });
+  startEmailCapture();
+  owner = await makeUser('owner');
+  device = await checkIn(owner);
+  expect((await post(`${staffApi}/jobs/hold`, owner, {}, device)).status).toBe(200);
+  stopEmailCapture();
+}, 120_000);
+
+afterAll(() => cleanup.run(), 120_000);
+
+// Never leave a time-back applied, also when the test failed before its own undo.
+afterEach(async () => {
+  const open = await prisma.timeBack.findMany({
+    where: { appliedById: { in: createdUserIds }, reversedAt: null },
+    orderBy: { id: 'desc' },
+    select: { id: true },
+  });
+  try {
+    for (const { id } of open) {
+      await requestFreshCode(owner, 'timeBackUndo');
+      const proof = await checkFreshCode(owner, 'timeBackUndo', actionCodesFor(owner.email).at(-1));
+      await undoTimeBack({ actor: owner, timeBackId: id, proof });
+    }
+  } finally {
+    stopEmailCapture();
+  }
+}, 120_000);
+
+// A new Owner each time: one person may ask for only a few codes an hour.
+beforeEach(async () => {
+  startEmailCapture();
+  owner = await makeUser('owner');
+  device = await checkIn(owner);
+  player = await makeUser('user');
+  mareOwner = await makeUser('user');
+});
+
+describe('a time-back and the horses that came after the outage (Q-DESK-1198)', () => {
+  it('gives each horse only the days it was in the game; preview, apply and undo agree', async () => {
+    const before = await preview();
+    const born = dayKey(70);
+    const named = {
+      longOwned: await horse('Mare', born, { createdAt: longAgo }),
+      noArrivalDate: await horse('Mare', born, { createdAt: null }),
+      firstNight: await horse('Mare', born, { createdAt: at(`${dayKey(10)}T23:00`) }),
+      midway: await horse('Mare', born, { createdAt: at(`${dayKey(5)}T21:00`) }),
+      lastDay: await horse('Mare', born, { createdAt: at(`${dayKey(2)}T00:30`) }),
+      boughtAfter: await horse('Mare', born),
+      foaledInside: await horse('Filly', dayKey(6), { createdAt: at(`${dayKey(6)}T12:00`) }),
+      givenYoung: await horse('Filly', dayKey(7), { createdAt: at(`${dayKey(4)}T12:00`) }),
+      // 21 now, and 20 again only with enough days back.
+      retiredLongOwned: await horse('Mare', dayKey(150), { createdAt: longAgo }),
+      retiredMidway: await horse('Mare', dayKey(148), { createdAt: at(`${dayKey(5)}T21:00`) }),
+      stillRetiredMidway: await horse('Mare', dayKey(151), { createdAt: at(`${dayKey(5)}T21:00`) }),
+      retiredBoughtAfter: await horse('Mare', dayKey(150)),
+    };
+    const stored = await reloadAll(named);
+
+    const previewed = await preview();
+    expect(previewed).toEqual(added(before, { born: 9, listings: 0, declined: 0, unretired: 2 }));
+    const applied = await applyWindow();
+
+    expect(counts(applied.summary)).toEqual(previewed);
+    const moved = await reloadAll(named);
+    expect(bornOn(moved)).toEqual({
+      longOwned: dayKey(63),
+      noArrivalDate: dayKey(63),
+      // Never more than the pause, though eight dates lie between its arrival and the end.
+      firstNight: dayKey(63),
+      // Arrived at 21:00 Eastern, already the next day in UTC.
+      midway: dayKey(67),
+      lastDay: born,
+      boughtAfter: born,
+      foaledInside: dayKey(2),
+      givenYoung: dayKey(5),
+      retiredLongOwned: dayKey(143),
+      retiredMidway: dayKey(145),
+      stillRetiredMidway: dayKey(148),
+      retiredBoughtAfter: dayKey(150),
+    });
+    expect(moved.longOwned.age).toBe(9);
+    expect(moved.boughtAfter).toEqual(stored.boughtAfter);
+
+    await undo(applied.id);
+    expect(await reloadAll(named)).toEqual(stored);
+  }, 120_000);
+
+  it('leaves a young stallion bought after or midway at stud, with his request still waiting', async () => {
+    const before = await preview();
+    const listed = { studStatus: 'At Public Stud', studFee: fee };
+    const named = {
+      // Three years old; the whole pause would make either of them two.
+      boughtAfter: await horse('Stallion', dayKey(21), listed),
+      boughtMidway: await horse('Stallion', dayKey(25), { ...listed, createdAt: at(`${dayKey(5)}T21:00`) }),
+    };
+    const mare = await horse('Mare', dayKey(70), { userId: mareOwner.id });
+    const request = await prisma.breedingRecord.create({
+      data: {
+        kind: 'privateStud',
+        status: 'PENDING',
+        fee,
+        sireId: named.boughtAfter.id,
+        damId: mare.id,
+        mareOwnerId: mareOwner.id,
+        stallionOwnerId: player.id,
+        sireName: named.boughtAfter.name,
+        damName: mare.name,
+        mareOwnerName: 'mare owner',
+        stallionOwnerName: 'stud owner',
+      },
+    });
+    const stored = await reloadAll(named);
+
+    const previewed = await preview();
+    expect(previewed).toMatchObject({ listings: before.listings, declined: before.declined });
+    const applied = await applyWindow();
+
+    expect(counts(applied.summary)).toEqual(previewed);
+    expect(await reload(named.boughtAfter.id)).toEqual(stored.boughtAfter);
+    expect(await reload(named.boughtMidway.id)).toEqual({
+      ...stored.boughtMidway,
+      dateOfBirth: dayKey(22),
+    });
+    expect(await prisma.breedingRecord.findUnique({ where: { id: request.id } })).toMatchObject({
+      status: 'PENDING',
+    });
+    expect(await prisma.notification.count({ where: { userId: mareOwner.id } })).toBe(0);
+
+    await undo(applied.id);
+    expect(await reloadAll(named)).toEqual(stored);
+  }, 120_000);
+
+  it('a second time-back counts the arrival against its own outage', async () => {
+    const born = dayKey(70);
+    const named = {
+      longOwned: await horse('Mare', born, { createdAt: longAgo }),
+      // Half an hour after midnight: before the earlier outage began, on the day it began.
+      thatNight: await horse('Mare', born, { createdAt: at(`${dayKey(20)}T00:30`) }),
+      betweenTheTwo: await horse('Mare', born, { createdAt: at(`${dayKey(12)}T12:00`) }),
+      boughtAfter: await horse('Mare', born),
+    };
+    const stored = await reloadAll(named);
+
+    const later = await applyWindow(firstWindow);
+    const earlier = await applyWindow(secondWindow);
+
+    expect(bornOn(await reloadAll(named))).toEqual({
+      longOwned: dayKey(70 - 7 - 6),
+      thatNight: dayKey(70 - 7 - 6),
+      betweenTheTwo: dayKey(70 - 7),
+      boughtAfter: born,
+    });
+    await undo(earlier.id);
+    await undo(later.id);
+    expect(await reloadAll(named)).toEqual(stored);
+  }, 120_000);
+
+  it('reads the arrival day on the Eastern calendar across both clock changes', async () => {
+    // Born `born`, arrived at `arrived` (UTC). The comment gives the Eastern time.
+    const arrivedAt = (born, arrived) => horse('Mare', born, { createdAt: new Date(arrived) });
+    const spring = {
+      // 7 March 23:30, before the clocks go forward: 4 days of the 11th remain.
+      beforeChange: await arrivedAt('2026-01-15', '2026-03-08T04:30:00.000Z'),
+      // 8 March 23:30, after: 3.
+      afterChange: await arrivedAt('2026-01-15', '2026-03-09T03:30:00.000Z'),
+    };
+    const autumn = {
+      // 31 October 23:30, before the clocks go back: 4 days to the 4th.
+      beforeChange: await arrivedAt('2026-09-01', '2026-11-01T03:30:00.000Z'),
+      // 1 November 23:30, after: 3.
+      changeDay: await arrivedAt('2026-09-01', '2026-11-02T04:30:00.000Z'),
+      // 2 November 23:30: 2.
+      afterChange: await arrivedAt('2026-09-01', '2026-11-03T04:30:00.000Z'),
+    };
+
+    const march = await applyWindow({ start: '2026-03-06T22:00', end: '2026-03-11T03:00' });
+    expect(bornOn(await reloadAll(spring))).toEqual({
+      beforeChange: '2026-01-19',
+      afterChange: '2026-01-18',
+    });
+    await undo(march.id);
+
+    const november = await applyWindow({ start: '2026-10-30T22:00', end: '2026-11-04T03:00' });
+    expect(bornOn(await reloadAll(autumn))).toEqual({
+      beforeChange: '2026-09-05',
+      changeDay: '2026-09-04',
+      afterChange: '2026-09-03',
+    });
+    await undo(november.id);
+  }, 120_000);
+});
