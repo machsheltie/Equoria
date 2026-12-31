@@ -1,3 +1,5 @@
+-- Chestnut (Equoria-dklvd.3, owner ruling 2026-12-30, chat-1230-no-foal-only-colors, Q-DESK-1309 B): two carriers can foal
+-- it, so it is sold too, as a rare color: e/e 0.005, taken from E/e.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
@@ -68,8 +70,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "disallowedCombinations": {},
   "alleleWeights": {
     "E_Extension": {
-      "e/e": 0,
-      "E/e": 0.25,
+      "e/e": 0.005,
+      "E/e": 0.245,
       "E/E": 0.75
     },
     "A_Agouti": {"a/a": 0.6, "A/a": 0.2772, "A/A": 0.0317, "A/At": 0.016, "At/At": 0.002, "At/a": 0.07, "A+/A": 0.0003, "A+/a": 0.0028},

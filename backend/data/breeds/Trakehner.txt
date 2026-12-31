@@ -1,5 +1,7 @@
 -- Splash White 1 (Q-DESK-681 A, Q-DESK-665 A, Equoria-t2dff): Hauswirth et al. 2012 Table 2 (PLoS Genetics, doi 10.1371/journal.pgen.1002653) and OMIA 000214 record SW1 in typed Trakehners.
--- That is a known gene in a few registered horses and no breed-wide rate, so one copy SW1/n is about 1 in 200 founders (0.005), never two copies at the start. Splash is a pattern flag on top of any coat.
+-- That is a known gene in a few registered horses and no breed-wide rate, so about 1 in 200 founders carries it. Splash is a pattern flag on top of any coat.
+-- Two carriers can foal SW1/SW1, so that is sold too, rarely (Equoria-dklvd.3, owner ruling 2026-12-30, chat-1230-no-foal-only-colors,
+-- Q-DESK-1286): one copy 0.004, two copies 0.001.
 -- Gray 0.1, base colors, white markings and every other locus are unchanged (Q-682; Q-DESK-783: nothing shows the markings smaller).
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
@@ -49,7 +51,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     ],
     "SW_SplashWhite": [
       "n/n",
-      "SW1/n"
+      "SW1/n",
+      "SW1/SW1"
     ],
     "LP_LeopardComplex": [
       "lp/lp"
@@ -113,7 +116,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     },
     "SW_SplashWhite": {
       "n/n": 0.995,
-      "SW1/n": 0.005
+      "SW1/n": 0.004,
+      "SW1/SW1": 0.001
     },
     "LP_LeopardComplex": {
       "lp/lp": 1
