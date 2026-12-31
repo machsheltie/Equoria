@@ -4,11 +4,21 @@ import React from 'react';
 import { render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
+import { vi } from 'vitest';
 import { server } from '../../../../test/msw/server';
 import { MemoryRouter } from '../../../../test/utils';
 import type { TrainingSheetData, TrainingShow } from '@/lib/api/trainingGrounds';
 
 export const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+/**
+ * The page reads this time until vi.useRealTimers. It stands still, so a press is never older
+ * than the button under it; timers and the frames' clock stay real.
+ */
+export function clockAt(instant: string) {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(instant));
+}
 
 /** The 23 disciplines of a breed that is not gaited, as the server lists them. */
 export const disciplineNames = [
