@@ -59,8 +59,9 @@ const wildBay = { A_Agouti: ['A+/A', 'A+/a'] };
 const dun = { D_Dun: ['D/nd2', 'D/nd1'] };
 const silver = { Z_Silver: 'Z/n' };
 const roan = { Rn_Roan: 'Rn/rn' };
+const champagne = { Ch_Champagne: 'Ch/n' };
 
-/** The double cream colors without Champagne, with the genes that make them. */
+/** The double cream colors, with the genes that make them. */
 export const doubleCreamGenes = {
   Cremello: { ...twoCreams, ...chestnut },
   Perlino: twoCreams,
@@ -73,6 +74,9 @@ export const doubleCreamGenes = {
   'Perlino Roan': { ...twoCreams, ...roan },
   'Silver Perlino': { ...twoCreams, ...silver },
   'Silver Smoky Cream': { ...twoCreams, ...black, ...silver },
+  'Ivory Champagne': { ...twoCreams, ...champagne },
+  'Ivory Dun Champagne': { ...twoCreams, ...champagne, ...dun },
+  'Silver Ivory Champagne': { ...twoCreams, ...champagne, ...silver },
 };
 
 const allOf = (names, genes) => Object.fromEntries(names.map(name => [name, genes]));

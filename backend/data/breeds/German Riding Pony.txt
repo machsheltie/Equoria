@@ -28,12 +28,15 @@
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
+-- No colors only foals can have (Equoria-dklvd.1, owner ruling 2026-12-30, chat-1230-no-foal-only-colors):
+-- a new horse can have two Creams too. Before, it had at most one copy, and two were for foals. The horses with
+-- one copy or two are together as many as before. This replaces any line above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('German Riding Pony', 'Dressage', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
-    "Cr_Cream": ["n/n", "n/Cr"],
+    "Cr_Cream": ["n/n", "n/Cr", "Cr/Cr"],
     "D_Dun": ["nd2/nd2"],
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n"],
@@ -55,7 +58,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "alleleWeights": {
     "E_Extension": {"e/e": 0.386, "E/e": 0.3, "E/E": 0.314},
     "A_Agouti": {"a/a": 0.2908, "A/a": 0.2359, "A/A": 0.2606, "A/At": 0.1316, "At/At": 0.0165, "At/a": 0.0596, "A+/A": 0.0026, "A+/a": 0.0024},
-    "Cr_Cream": {"n/n": 0.8, "n/Cr": 0.2},
+    "Cr_Cream": {"n/n": 0.8, "n/Cr": 0.1889, "Cr/Cr": 0.0111},
     "D_Dun": {"nd2/nd2": 1.0},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},

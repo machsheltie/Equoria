@@ -5,7 +5,9 @@
  * colors as born foals", because all foundation stock comes from the store. By her answers: the Henson horse, the Marwari horse
  * and the Waler (Q-DESK-1307), the North Swedish Horse (Q-DESK-1308), the Ardennais, the New Forest pony, the Nooitgedachter and
  * the Pónei da Terceira (Q-DESK-1311), chestnut and black in four breeds (Q-DESK-1309), the colored Camarillo White Horse
- * (Q-DESK-1310), and two splash genes in four breeds that had one (Q-DESK-1286). Each landing adds its breeds. everyFoalColorIsSold.test.mjs proves the same for every breed
+ * (Q-DESK-1310), and two splash genes in four breeds that had one (Q-DESK-1286); in part three the Chilean horse, Marajoara,
+ * Pantaneiro, Peruvian Paso and Puruca (Q-DESK-1306), the Boerperd (1307), the Dolehest (1308), the Blazer horse and the
+ * Gotland Russ (1311). Each landing adds its breeds. everyFoalColorIsSold.test.mjs proves the same for every breed
  * from the breed files; here the horses are really made. soldColorsSuite.mjs says how.
  *
  * The creation service makes every color of every breed. The Horse Trader and the starter step use the same generator with
@@ -38,6 +40,7 @@ const duns = ['Cremello Dun', 'Perlino Dun', 'Smoky Cream Dun'];
 const silvers = ['Silver Perlino', 'Silver Smoky Cream'];
 const blacks = ['Nonfading Black', 'Fading Black'];
 const chestnuts = ['Standard', 'Red', 'Light', 'Golden', 'Dark', 'Liver'].map(shade => `${shade} Chestnut`);
+const ivory = 'Ivory Champagne';
 // A coat with two splash genes has the name of its color.
 const twoSplashGenes = ['Standard Bay', { SW_SplashWhite: 'SW1/SW1' }];
 /** For each landing the new colors (a name, or a name with its genes), and the breeds that sell them. */
@@ -137,6 +140,59 @@ const colorsByLanding = {
     [Object.keys(plainColorGenes).filter(name => !/Grulla|Red Dun|Red Roan/.test(name)), ['Camarillo White Horse']],
     [[twoSplashGenes], ['Aegidienberger', 'Falabella', 'Icelandic horse', 'Trakehner']],
   ],
+  'part three': [
+    [
+      five,
+      [
+        'Belgian Riding Pony',
+        'Costa Rican Saddle Horse',
+        'Cuban Paso',
+        'Danish Sport Pony',
+        'Dolehest',
+        'Frederiksborger',
+        'German Riding Pony',
+        'Gotland Russ',
+        'Marajoara',
+        'National Show Horse',
+        'North American Sportpony',
+        'Pampa horse',
+        'Tori horse',
+        'Turkoman horse',
+      ],
+    ],
+    [
+      [...five, 'Perlino Roan'],
+      ['Baixadeiro', 'French Saddle Pony', 'Petiso Argentino', 'Piquira', 'Puruca'],
+    ],
+    [
+      [...five, ...duns],
+      ['Boerperd', 'Chilean horse', 'Spanish Jennet', 'Tiger Horse'],
+    ],
+    [
+      [...five, ...duns, 'Perlino Roan'],
+      [
+        'Canadian Rustic Pony',
+        'Choctaw horse',
+        'Mongolian Horse',
+        'Peruvian Paso',
+        'Quarter Pony',
+        'Walkaloosa',
+        'Žemaitukas',
+      ],
+    ],
+    // Without the red gene there is no Cremello.
+    [['Perlino', 'Seal Perlino', 'Wild Perlino', 'Smoky Cream', 'Perlino Roan'], ['Campeiro']],
+    // Without the black Agouti gene there is no Smoky Cream.
+    [always, ['Lavradeiro']],
+    [[...always, 'Cremello Dun', 'Perlino Dun', 'Perlino Roan'], ['Pantaneiro']],
+    [
+      [...five, ...duns, 'Perlino Roan', ...silvers],
+      ['American Shetland Pony', 'Blazer horse'],
+    ],
+    [[...five, 'Perlino Roan', ...silvers, ivory, 'Silver Ivory Champagne'], ['Kentucky Mountain Saddle']],
+    [[...five, ...duns, 'Perlino Roan', ivory, 'Ivory Dun Champagne'], ['Racking']],
+    [[...five, ivory], ['Spotted Saddle horse']],
+  ],
 };
 const colorGenes = { ...doubleCreamGenes, ...plainColorGenes };
 const withGenes = color => (Array.isArray(color) ? color : [color, colorGenes[color]]);
@@ -179,9 +235,9 @@ afterEach(() => {
 afterAll(cleanUp, 60000);
 
 describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
-  it('has 28, 28 and 9 breeds in its landings, and the database row of each is its seed file', () => {
-    expect(Object.keys(colorsByLanding).map(landing => colorsOf(landing).length)).toEqual([28, 28, 9]);
-    expect(new Set(soldColors.map(([breed]) => breed)).size).toBe(65);
+  it('has 28, 28, 9 and 38 breeds in its landings, and the database row of each is its seed file', () => {
+    expect(Object.keys(colorsByLanding).map(landing => colorsOf(landing).length)).toEqual([28, 28, 9, 38]);
+    expect(new Set(soldColors.map(([breed]) => breed)).size).toBe(103);
     // Every color has its genes: a name without them would ask for a plain bay.
     expect(soldColors.flatMap(([, colors]) => colors).filter(([, genes]) => !genes)).toEqual([]);
     for (const [breed] of soldColors) {
@@ -206,7 +262,7 @@ describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
     const pairs = Object.keys(tellingDraws).flatMap(asked =>
       roster.filter(other => other !== asked).map(other => [asked, other]),
     );
-    expect(pairs).toHaveLength(65 * (breedRosterCount - 1));
+    expect(pairs).toHaveLength(103 * (breedRosterCount - 1));
     expect(pairs.filter(([asked, other]) => `${answers(asked, asked)}` === `${answers(other, asked)}`)).toEqual([]);
   });
 
@@ -227,6 +283,16 @@ describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
     400000,
   );
 
+  it.each(['National Show Horse', 'Spotted Saddle horse', 'Tori horse'])(
+    'the creation service sells a %s with two splash genes',
+    async breedName => {
+      const way = ways['the creation service'];
+      const before = await drawsBeforeGenes(way, breeds.get(breedName));
+      expect(await colorsNotSold(way, breeds.get(breedName), before, [twoSplashGenes])).toEqual([]);
+    },
+    60000,
+  );
+
   const waysAndBreeds = Object.keys(ways).flatMap(wayName => [
     [wayName, 'Banker horse', 'every double cream color, and one with two splash genes', [twoSplashGenes]],
     [wayName, 'Waler', 'every double cream color', []],
@@ -234,6 +300,7 @@ describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
     [wayName, 'Skyros Pony', 'black and Grulla', []],
     [wayName, 'Orlov-Rostopchin', 'every chestnut, and with Dun and Roan', []],
     [wayName, 'Trakehner', 'bay with two splash genes', []],
+    [wayName, 'Spotted Saddle horse', 'every double cream color, and one with two splash genes', [twoSplashGenes]],
   ]);
   it.each(waysAndBreeds)(
     '%s sells a %s in %s',
