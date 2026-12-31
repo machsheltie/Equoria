@@ -301,16 +301,16 @@ test.describe('Phones with double-size browser text (Equoria-kzp5o)', () => {
   }) => {
     await openAtTextSize(page, '/marketplace/horses', 320, 32);
     await expect(page.getByTestId('horse-marketplace-page')).toBeVisible();
-    await page.getByLabel('Search horses by name').fill(phoneData.listedHorseName);
-    await expect(page.getByRole('link', { name: phoneData.listedHorseName })).toBeVisible({
-      timeout: 15000,
-    });
+    await page.getByLabel('Horse name or number').fill(phoneData.listedHorseName);
+    await expect(
+      page.locator('.catalog-row__horse').filter({ hasText: phoneData.listedHorseName })
+    ).toBeVisible({ timeout: 15000 });
 
     await expectNoHorizontalOverflow(page, 'Market search (default) 320px 200%');
 
-    await page.getByRole('button', { name: 'Advanced filters' }).click();
-    await expect(page.getByLabel('Max Stud Fee (EQ)')).toBeVisible();
-    await expectNoHorizontalOverflow(page, 'Market search (advanced filters) 320px 200%');
+    await page.getByRole('button', { name: 'More filters' }).click();
+    await expect(page.getByLabel('Max. stud fee EQ')).toBeVisible();
+    await expectNoHorizontalOverflow(page, 'Market search (More filters) 320px 200%');
   });
 
   test('My results does not scroll sideways at 320 px with double text', async ({

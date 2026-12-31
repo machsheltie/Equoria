@@ -2,7 +2,7 @@
  * Long names on a small phone (Equoria-19y1z).
  *
  * A 30-character player name or a 40-character horse name with no spaces made
- * the Marketplace wider than a 320 px screen. Every place there that shows one
+ * the Marketplace, now the Sale Catalog, wider than a 320 px screen. Every place there that shows one
  * must hold it: on screen, whole, never cut off.
  *
  * The spec makes its own two players and horse, searches for that horse by name
@@ -54,17 +54,20 @@ async function expectReadable(page: Page, text: Locator, where: string) {
   expect.soft(seen.scrollWidth, `${where}: page width`).toBeLessThanOrEqual(seen.clientWidth);
 }
 
-/** No line of the dialog's title runs under its Close button. */
+/** No line of the window's title or the horse's name runs under its Close button. */
 async function expectClearOfClose(dialog: Locator, where: string) {
   const close = dialog.getByRole('button', { name: 'Close', exact: true });
   await expect(close, where).toBeVisible();
   const button = await close.elementHandle();
-  const covered = await dialog.getByRole('heading').evaluate((title, closeButton) => {
-    const range = document.createRange();
-    range.selectNodeContents(title);
+  const covered = await dialog.getByRole('heading').evaluateAll((titles, closeButton) => {
     const x = closeButton!.getBoundingClientRect();
-    const lines = [...range.getClientRects()];
+    const lines = titles.flatMap((title) => {
+      const range = document.createRange();
+      range.selectNodeContents(title);
+      return [...range.getClientRects()];
+    });
     return {
+      titles: titles.length,
       lines: lines.length,
       under: lines
         .filter(
@@ -78,6 +81,7 @@ async function expectClearOfClose(dialog: Locator, where: string) {
         ),
     };
   }, button);
+  expect(covered.titles, `${where}: the title and the name`).toBe(2);
   expect(covered.lines, `${where}: no title text to measure`).toBeGreaterThan(0);
   expect.soft(covered.under, `${where}: Close button over the title`).toEqual([]);
 }
@@ -111,7 +115,7 @@ test('the longest player and horse names fit the Marketplace at 320 px', async (
     const sellerPage = await seller.context.newPage();
     await sellerPage.setViewportSize({ width: 320, height: 800 });
     await sellerPage.goto('/marketplace/horses', { waitUntil: 'domcontentloaded' });
-    await sellerPage.getByTestId('tab-my-listings').click();
+    await sellerPage.getByRole('button', { name: 'My listings' }).click();
     await expectReadable(
       sellerPage,
       sellerPage.getByText(horseName, { exact: true }),
@@ -121,36 +125,35 @@ test('the longest player and horse names fit the Marketplace at 320 px', async (
     const page = await buyer.context.newPage();
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto('/marketplace/horses', { waitUntil: 'domcontentloaded' });
-    await page.getByLabel('Search horses by name').fill(horseName);
+    await page.getByLabel('Horse name or number').fill(horseName);
     const row = page.getByRole('listitem').filter({ hasText: horseName });
-    await expectReadable(page, row.getByRole('link', { name: horseName }), 'search row horse');
-    await expectReadable(
-      page,
-      row.getByRole('link', { name: seller.username }),
-      'search row player'
-    );
+    await expectReadable(page, row.getByText(horseName, { exact: true }), 'row horse');
+    await expectReadable(page, row.getByText(seller.username, { exact: true }), 'row player');
 
-    await row.getByRole('button', { name: `Buy ${horseName}` }).click();
-    const dialog = page.getByTestId('listing-detail-dialog');
-    await expectReadable(page, dialog.getByRole('heading', { name: horseName }), 'buy box horse');
-    await expectReadable(page, dialog.getByText(seller.username), 'buy box seller');
+    await row.locator('.catalog-row__horse').click();
+    const dialog = page.getByRole('dialog', { name: 'In the ring' });
+    await expectReadable(page, dialog.getByRole('heading', { name: horseName }), 'ring horse');
+    await expectReadable(page, dialog.getByRole('link', { name: seller.username }), 'ring seller');
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 800 });
-      await expectClearOfClose(dialog, `buy box at ${width} px`);
+      await expectClearOfClose(dialog, `ring at ${width} px`);
     }
 
-    await dialog.getByRole('button', { name: /Buy now for/ }).click();
+    await dialog.getByRole('button', { name: /^Buy for/ }).click();
     const moment = page.getByTestId('cinematic-moment-subtitle');
     await expectReadable(page, moment, 'purchase moment');
     await page.keyboard.press('Escape');
     await expect(moment).toBeHidden();
 
-    await page.getByTestId('tab-history').click();
-    await expectReadable(page, page.getByText(horseName, { exact: true }), 'buyer history horse');
+    // The window goes with the purchase, or stays open: either way the Sales book is next.
+    if (await dialog.isVisible()) await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await page.getByRole('button', { name: 'Sales book' }).click();
+    await expectReadable(page, page.getByText(horseName, { exact: true }), 'Sales book horse');
     await expectReadable(page, page.getByText(`Bought from ${seller.username}`), 'bought from');
 
     await sellerPage.reload({ waitUntil: 'domcontentloaded' });
-    await sellerPage.getByTestId('tab-history').click();
+    await sellerPage.getByRole('button', { name: 'Sales book' }).click();
     await expectReadable(sellerPage, sellerPage.getByText(`Sold to ${buyer.username}`), 'sold to');
   } finally {
     await seller.context.close();
