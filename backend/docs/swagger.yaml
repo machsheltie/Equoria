@@ -741,6 +741,18 @@ paths:
       responses:
         '200': { description: 'Paginated list of competitions' }
 
+  /competition/theme-shows:
+    get:
+      tags: [Competition]
+      summary: 'Open theme shows of the monthly themes'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          {
+            description: 'showId, name, themeName, showType, discipline, levels, entryFee, prize, lastEntryDay (Eastern), pieceName, materialName',
+          }
+        '401': { description: 'Not signed in' }
+
   /competition/enter-show:
     post:
       tags: [Competition]

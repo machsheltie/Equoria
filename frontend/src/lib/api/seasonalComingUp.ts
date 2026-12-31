@@ -20,6 +20,10 @@ export interface SeasonalComingUpView {
   showDays: string[];
   /** The Sunday this week's tasks end; null when there are none to see. */
   weekEndsOn: string | null;
+  /** The 15th, while theme shows wait to open then. */
+  nextShowDay?: string | null;
+  /** Crafts from a week before their first day through their last. */
+  crafts?: { name: string; details: string; startsOn: string; endsOn: string }[];
 }
 
 export const seasonalComingUpApi = {

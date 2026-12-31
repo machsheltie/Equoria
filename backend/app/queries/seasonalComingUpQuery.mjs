@@ -77,18 +77,62 @@ async function materialToWin(now) {
   return parade ? (await materialOfThemeShow(prisma, parade)).name : null;
 }
 
+/** Crafts are announced a week before their first day (Q-DESK-587). */
+const craftNoticeDays = 7;
+
+/**
+ * The 15th of this month, while it is still ahead and the published theme has a ridden show
+ * planned for it that has not opened. Never the 1st: those open within the hour.
+ */
+async function nextThemeShowDay(now) {
+  if (gameDateParts(now).day >= 15) {
+    return null;
+  }
+  const monthKey = gameMonthKey(now);
+  const waiting = await prisma.seasonalThemeShow.findFirst({
+    where: {
+      theme: { monthKey, status: 'published' },
+      openingDay: 15,
+      showType: 'ridden',
+      showId: null,
+    },
+    select: { id: true },
+  });
+  return waiting ? `${monthKey}-15` : null;
+}
+
+/**
+ * The published themes' crafts, chosen by date and not by month: from a week before the first
+ * day through the last day. Names and dates only.
+ */
+function currentCrafts(now) {
+  const noticeThrough = gameDateKey(startOfGameDayIndex(gameDayIndex(now) + craftNoticeDays));
+  return prisma.seasonalCraft.findMany({
+    where: {
+      theme: { status: 'published' },
+      startsOn: { lte: noticeThrough },
+      endsOn: { gte: gameDateKey(now) },
+    },
+    select: { name: true, details: true, startsOn: true, endsOn: true },
+    orderBy: [{ startsOn: 'asc' }, { id: 'asc' }],
+  });
+}
+
 /**
  * @param {string} userId the signed-in player
  * @param {{ now?: Date }} [options]
  * @returns {Promise<{ today: string, themeName: string|null, themeEndsOn: string|null,
- *   materialName: string|null, showDays: string[], weekEndsOn: string|null }>} `themeName`
+ *   materialName: string|null, showDays: string[], weekEndsOn: string|null,
+ *   nextShowDay: string|null,
+ *   crafts: Array<{ name: string, details: string, startsOn: string, endsOn: string }> }>} `themeName`
  *   and `themeEndsOn` are null until the month's theme is published; `materialName` is null
  *   when no Parade open to entries gives the month's material; `weekEndsOn` (the Sunday) is
- *   null when the player has no tasks to see this week
+ *   null when the player has no tasks to see this week; `nextShowDay` (the 15th) is null when
+ *   no theme show is waiting to open then
  */
 export async function getSeasonalComingUp(userId, { now = new Date() } = {}) {
   const { weekKey, endsAt } = currentWeeklyTaskWeek(now);
-  const [theme, materialName, showDays, week] = await Promise.all([
+  const [theme, materialName, showDays, week, nextShowDay, crafts] = await Promise.all([
     prisma.seasonalTheme.findUnique({
       where: { monthKey: gameMonthKey(now) },
       select: { name: true, status: true },
@@ -96,6 +140,8 @@ export async function getSeasonalComingUp(userId, { now = new Date() } = {}) {
     materialToWin(now),
     nextParadeDays(now),
     getWeeklyRewardView({ userId, weekKey, now }),
+    nextThemeShowDay(now),
+    currentCrafts(now),
   ]);
   const published = theme?.status === 'published';
   return {
@@ -105,5 +151,7 @@ export async function getSeasonalComingUp(userId, { now = new Date() } = {}) {
     materialName,
     showDays,
     weekEndsOn: week ? gameDateKey(endsAt.getTime() - 1) : null,
+    nextShowDay,
+    crafts,
   };
 }

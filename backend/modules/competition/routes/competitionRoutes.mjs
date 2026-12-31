@@ -25,6 +25,7 @@ import {
   getShowEntriesWithHorseStats,
 } from '../services/competitionRouteQueries.mjs';
 import { listMajorEvents } from '../controllers/majorEventsController.mjs';
+import { getThemeShows } from '../services/themeShowList.mjs';
 import { listOpenShows } from '../controllers/openShowsController.mjs';
 import { enterCompetitionShow } from '../controllers/competitionEntryController.mjs';
 
@@ -32,6 +33,17 @@ const router = express.Router();
 
 router.get('/', queryRateLimiter, auth, listOpenShows);
 router.get('/major-events', queryRateLimiter, auth, listMajorEvents);
+// Equoria-4m2ca.9.1: the open shows of the months' themes, for the Seasonal Events page.
+router.get('/theme-shows', queryRateLimiter, auth, async (req, res) => {
+  try {
+    const data = await getThemeShows();
+    res.set('Cache-Control', 'no-store');
+    return res.json({ success: true, data });
+  } catch (error) {
+    logger.error(`[competitionRoutes.GET /theme-shows] ${error.message}`);
+    return res.status(500).json({ success: false, message: 'Failed to load the theme shows' });
+  }
+});
 
 /**
  * POST /enter-show — REMOVED (Equoria-kacla, 410 Gone)

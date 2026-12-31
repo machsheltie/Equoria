@@ -65,6 +65,19 @@ function setName(themeName, count) {
   return `${themeName.replace(/^the\s+/i, '')} ${count === 1 ? 'Parade' : 'Parades'}`;
 }
 
+/**
+ * Where a set's last day of entry ends, as a player counts days: a close in the small hours
+ * belongs to the night before, so a show closing at 00:04 on the 8th has January 7 as its last.
+ * @param {Date} closesAt
+ * @returns {{ hour: number, afterMidnight: boolean, lastEntryEnd: Date }} `lastEntryEnd` is the
+ *   instant just after the last day of entry (Eastern)
+ */
+export function lastEntryOf(closesAt) {
+  const { hour } = gameDateParts(closesAt);
+  const afterMidnight = hour < smallHoursEnd;
+  return { hour, afterMidnight, lastEntryEnd: afterMidnight ? startOfGameDay(closesAt) : closesAt };
+}
+
 /** The entries one set is due at `now`. */
 function entriesForSet({ themeName, openedAt, shows }, now) {
   const today = gameDayIndex(now);
@@ -80,11 +93,8 @@ function entriesForSet({ themeName, openedAt, shows }, now) {
   );
   // The close the set opened with (eventParadeService.mjs), whatever has moved since.
   const key = new Date(openedAt.getTime() + msPerWeek).toISOString();
-  const { hour } = gameDateParts(closesAt);
-  const afterMidnight = hour < smallHoursEnd;
+  const { hour, afterMidnight, lastEntryEnd } = lastEntryOf(closesAt);
   const atNight = afterMidnight || hour >= lateNightStart;
-  // Where the last day of entry ends, as a player counts days.
-  const lastEntryEnd = afterMidnight ? startOfGameDay(closesAt) : closesAt;
   const lastEntryDay = gameDayIndex(lastEntryEnd.getTime() - 1);
   const open = [];
   const close = [];
