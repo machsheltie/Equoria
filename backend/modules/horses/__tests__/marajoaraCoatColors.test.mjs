@@ -41,6 +41,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -49,7 +53,7 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Marajoara.txt');
@@ -58,8 +62,8 @@ const tolerance = 0.15;
 // The two plain black shades split 0.77 : 0.23, so a 0.05 weight change moves Nonfading Black only
 // 0.08 points; their tolerance is 0.07 so a wrong weight cannot pass.
 const blackTolerance = 0.07;
-// The palomino family is only 4.02 points, so a 0.05 change of Classic Palomino's weight moves it
-// 0.125 points; the palomino shade tolerance is 0.10.
+// The palomino family is only 3.79 points, so a 0.05 change of Classic Palomino's weight moves it
+// 0.117 points; the palomino shade tolerance is 0.10.
 const palominoTolerance = 0.1;
 
 const bayNames = ['Standard Bay', 'Golden Bay', 'Blood Bay', 'Copper Bay', 'Mahogany Bay', 'Honey Bay', 'Wild Bay'];
@@ -96,9 +100,9 @@ const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Bucksk
 const bayKept = 0.8921;
 // Fitted family shares of the whole breed (see the header): bead targets Bay 36, Buckskin 11.
 const bayFit = 35.67;
-const buckskinFit = 9.2;
+const buckskinFit = 8.67;
 const chestnutFit = 15.59;
-const paloFit = 4.02;
+const paloFit = 3.79;
 const plainBlackFit = 7.57;
 const sealBrownFit = 3.85;
 
@@ -133,39 +137,41 @@ const shadeChecks = [
   },
   {
     names: ['Classic Buckskin'],
-    percent: 3.69,
+    percent: 3.482,
     family: 'Buckskin',
     key: 'standard',
     familyPercent: buckskinFit * bayKept,
   },
   {
     names: ['Golden Buckskin'],
-    percent: 2.3,
+    percent: 2.167,
     family: 'Buckskin',
     key: 'golden',
     familyPercent: buckskinFit * bayKept,
   },
   {
     names: ['Buttermilk Buckskin'],
-    percent: 1.4,
+    percent: 1.315,
     family: 'Buckskin',
     key: 'cream',
     familyPercent: buckskinFit * bayKept,
   },
   {
     names: ['Copper Buckskin'],
-    percent: 0.82,
+    percent: 0.774,
     family: 'Buckskin',
     key: 'copper',
     familyPercent: buckskinFit * bayKept,
   },
-  { names: ['Classic Palomino'], percent: 1.4035, family: 'Palomino', key: 'standard', familyPercent: paloFit },
-  { names: ['Golden Palomino'], percent: 1.0025, family: 'Palomino', key: 'golden', familyPercent: paloFit },
-  { names: ['Light Palomino'], percent: 0.6015, family: 'Palomino', key: 'light', familyPercent: paloFit },
-  { names: ['Dark Palomino'], percent: 0.4812, family: 'Palomino', key: 'dark', familyPercent: paloFit },
-  { names: ['Chocolate Palomino'], percent: 0.3208, family: 'Palomino', key: 'chocolate', familyPercent: paloFit },
-  { names: ['Isabella Palomino'], percent: 0.2005, family: 'Palomino', key: 'isabella', familyPercent: paloFit },
+  { names: ['Classic Palomino'], percent: 1.3267, family: 'Palomino', key: 'standard', familyPercent: paloFit },
+  { names: ['Golden Palomino'], percent: 0.9476, family: 'Palomino', key: 'golden', familyPercent: paloFit },
+  { names: ['Light Palomino'], percent: 0.5686, family: 'Palomino', key: 'light', familyPercent: paloFit },
+  { names: ['Dark Palomino'], percent: 0.4549, family: 'Palomino', key: 'dark', familyPercent: paloFit },
+  { names: ['Chocolate Palomino'], percent: 0.3032, family: 'Palomino', key: 'chocolate', familyPercent: paloFit },
+  { names: ['Isabella Palomino'], percent: 0.1895, family: 'Palomino', key: 'isabella', familyPercent: paloFit },
 ];
+// Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
+const twoCreamNames = ['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'];
 
 describe('Marajoara coat colors (Equoria-sog0f)', () => {
   let profile;
@@ -214,19 +220,19 @@ describe('Marajoara coat colors (Equoria-sog0f)', () => {
     expect(Math.abs((grays / rolls) * 100 - 26)).toBeLessThan(tolerance);
   });
 
-  it('rolls bay (seal brown inside it) at the fit 35.67 of the bead 36, and black at the fit 9.52 of the bead 10', () => {
+  it('rolls bay (seal brown inside it) at the fit 35.67 of the bead 36, and black at the fit 9.41 of the bead 10', () => {
     near([...bayNames, ...sealBrownNames], bayFit);
     near(sealBrownNames, sealBrownFit);
-    near(blackNames, 9.52);
+    near(blackNames, 9.41);
     near(plainBlackNames, plainBlackFit);
-    near(['Smoky Black'], 1.95);
+    near(['Smoky Black'], 1.84);
   });
 
-  it('rolls chestnut 15.59 (bead 17), palomino 4.02 (unlisted), buckskin 9.2 with Seal Buckskin 0.99 (bead 11)', () => {
+  it('rolls chestnut 15.59 (bead 17), palomino 3.79 (unlisted), buckskin 8.67 with Seal Buckskin 0.94 (bead 11)', () => {
     near(chestnutNames, chestnutFit);
     near(palominoNames, paloFit);
     near([...buckskinNames, 'Seal Buckskin'], buckskinFit);
-    near(['Seal Buckskin'], 0.99);
+    near(['Seal Buckskin'], 0.94);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
@@ -270,10 +276,10 @@ describe('Marajoara coat colors (Equoria-sog0f)', () => {
     }
   });
 
-  it('rolls only the named coats, never dun, white, roan, pinto or cremello, and no genotype outside the list', () => {
+  it('rolls only the named coats, never dun, white, roan or pinto, and no genotype outside the list', () => {
     const known = new Set([
       'Wild Buckskin',
-      'Wild Perlino',
+      ...twoCreamNames,
       ...bayNames,
       ...sealBrownNames,
       ...blackNames,
@@ -305,7 +311,8 @@ describe('Marajoara coat colors (Equoria-sog0f)', () => {
   it('keeps the seed file honest: gray, cream and the base loci only', () => {
     expect(profile.allowedAlleles.G_Gray.sort()).toEqual(['G/G', 'G/g', 'g/g']);
     expect(profile.allowedAlleles.E_Extension.sort()).toEqual(['E/E', 'E/e', 'e/e']);
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.795, 'n/Cr': 0.1933, 'Cr/Cr': 0.0117 });
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
@@ -327,5 +334,10 @@ describe('Marajoara coat colors (Equoria-sog0f)', () => {
       'Wild Perlino',
     ]);
     expect(profile.disallowedCombinations).toEqual({});
+  });
+
+  it('sells these colors with two Creams, together at their share', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
+    near(twoCreamNames, 0.8658, 0.06);
   });
 });

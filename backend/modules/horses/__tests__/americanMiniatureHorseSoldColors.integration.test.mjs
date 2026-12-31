@@ -19,12 +19,9 @@ const silver = { Z_Silver: 'Z/n' };
 const champagne = { Ch_Champagne: 'Ch/n' };
 const twoLeopards = { LP_LeopardComplex: 'LP/LP' };
 
-/** Every color, with the genes that make it: the eleven double creams without Champagne first. */
+/** Every color, with the genes that make it: the fourteen double creams the breeds share first. */
 const colors = [
   ...Object.entries(doubleCreamGenes),
-  ['Ivory Champagne', { ...twoCreams, ...champagne }],
-  ['Ivory Dun Champagne', { ...twoCreams, ...champagne, ...dun }],
-  ['Silver Ivory Champagne', { ...twoCreams, ...champagne, ...silver }],
   ['Silver Ivory Dun Champagne', { ...twoCreams, ...champagne, ...silver, ...dun }],
   ['Fewspot Leopard', { ...twoLeopards, PATN1_Pattern1: 'PATN1/patn1' }],
   ['Snowcap', twoLeopards],

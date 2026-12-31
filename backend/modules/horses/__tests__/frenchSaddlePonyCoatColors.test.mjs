@@ -40,6 +40,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -48,7 +52,7 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'French Saddle Pony.txt');
@@ -90,9 +94,9 @@ const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Bucksk
 const roanNames = ['Bay Roan', 'Red Roan', 'Blue Roan', 'Buckskin Roan', 'Palomino Roan', 'Seal Brown Roan'];
 
 // Family shares of the whole breed at the shipped fit (tobiano 0.04, gray 0.1563, roan 0.0247, then
-// e/e 0.3911, a/a 0.2079 and n/Cr 0.158 on the remaining 79 percent). Bay includes its seal brown
+// e/e 0.3911, a/a 0.2079 and one Cream 0.1512 on the remaining 79 percent). Bay includes its seal brown
 // horses and Buckskin its Seal Buckskin; Black is the plain (cream-free) black horses.
-const fitPercent = { Bay: 32.1, Chestnut: 26.0, Black: 8.42, Smoky: 1.58, Palomino: 4.9, Buckskin: 6.02 };
+const fitPercent = { Bay: 32.1, Chestnut: 26.0, Black: 8.42, Smoky: 1.51, Palomino: 4.67, Buckskin: 5.76 };
 // The share of the group that keeps the named (non-seal) shades.
 const keptOfGroup = { Bay: bayKept, Chestnut: 1, Black: 1, Palomino: 1, Buckskin: bayKept };
 
@@ -164,18 +168,25 @@ const isPinto = genotype => genotype.TO_Tobiano.includes('TO');
 const isGray = genotype => genotype.G_Gray.includes('G');
 const isRoan = genotype => genotype.Rn_Roan.includes('Rn');
 const isPool = genotype => !isPinto(genotype) && !isGray(genotype) && !isRoan(genotype);
-const isCream = genotype => genotype.Cr_Cream.includes('Cr');
+const noCream = genotype => genotype.Cr_Cream === 'n/n';
+const oneCream = genotype => genotype.Cr_Cream === 'n/Cr';
 const chestnutBase = genotype => genotype.E_Extension === 'e/e';
+// With two Creams only a bay base shows its roan in the name (Perlino Roan).
+const namedByCreamsOnly = genotype =>
+  genotype.Cr_Cream === 'Cr/Cr' && (chestnutBase(genotype) || ['a/a', 'At/a', 'At/At'].includes(genotype.A_Agouti));
 const blackBase = genotype => !chestnutBase(genotype) && genotype.A_Agouti === 'a/a';
 // The plain (pinto-free, non-gray, non-roan) horses that make up each family.
 const inFamily = {
-  Bay: genotype => isPool(genotype) && !isCream(genotype) && !chestnutBase(genotype) && !blackBase(genotype),
-  Chestnut: genotype => isPool(genotype) && !isCream(genotype) && chestnutBase(genotype),
-  Black: genotype => isPool(genotype) && !isCream(genotype) && blackBase(genotype),
-  Palomino: genotype => isPool(genotype) && isCream(genotype) && chestnutBase(genotype),
-  Buckskin: genotype => isPool(genotype) && isCream(genotype) && !chestnutBase(genotype) && !blackBase(genotype),
-  Smoky: genotype => isPool(genotype) && isCream(genotype) && blackBase(genotype),
+  Bay: genotype => isPool(genotype) && noCream(genotype) && !chestnutBase(genotype) && !blackBase(genotype),
+  Chestnut: genotype => isPool(genotype) && noCream(genotype) && chestnutBase(genotype),
+  Black: genotype => isPool(genotype) && noCream(genotype) && blackBase(genotype),
+  Palomino: genotype => isPool(genotype) && oneCream(genotype) && chestnutBase(genotype),
+  Buckskin: genotype => isPool(genotype) && oneCream(genotype) && !chestnutBase(genotype) && !blackBase(genotype),
+  Smoky: genotype => isPool(genotype) && oneCream(genotype) && blackBase(genotype),
+  TwoCreams: genotype => isPool(genotype) && genotype.Cr_Cream === 'Cr/Cr',
 };
+// Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
+const twoCreamNames = ['Cremello', 'Perlino', 'Perlino Roan', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'];
 
 describe('French Saddle Pony coat colors (Equoria-j07dj)', () => {
   let profile;
@@ -209,7 +220,13 @@ describe('French Saddle Pony coat colors (Equoria-j07dj)', () => {
           : /Roan/.test(phenotype.colorName)
             ? 'roan'
             : 'plain';
-      const expected = isPinto(genotype) ? 'pinto' : isGray(genotype) ? 'gray' : isRoan(genotype) ? 'roan' : 'plain';
+      const expected = isPinto(genotype)
+        ? 'pinto'
+        : isGray(genotype)
+          ? 'gray'
+          : isRoan(genotype) && !namedByCreamsOnly(genotype)
+            ? 'roan'
+            : 'plain';
       if (category !== expected) {
         categoryMismatches++;
       }
@@ -267,6 +284,7 @@ describe('French Saddle Pony coat colors (Equoria-j07dj)', () => {
   it('rolls only the named coats, with the genotype categories matching the engine and no other pattern', () => {
     const known = new Set([
       'Wild Buckskin', // a buckskin with the Wild Bay allele (Equoria-j6cg4)
+      ...twoCreamNames,
       ...bayNames,
       ...sealBrownNames,
       ...chestnutNames,
@@ -286,7 +304,8 @@ describe('French Saddle Pony coat colors (Equoria-j07dj)', () => {
     expect(categoryMismatches).toBe(0);
     expect([...families.Smoky.counts.keys()]).toEqual(['Smoky Black']);
     for (const name of families.Roan.counts.keys()) {
-      expect(roanNames).toContain(name);
+      // a roan that two Creams hide has the name its Creams give
+      expect([...roanNames, 'Perlino Roan', 'Cremello', 'Smoky Cream', 'Seal Perlino']).toContain(name);
     }
   });
 
@@ -303,21 +322,21 @@ describe('French Saddle Pony coat colors (Equoria-j07dj)', () => {
     expect(Math.abs(bay - 32)).toBeLessThan(0.25);
     expect(Math.abs(chestnut - 26)).toBeLessThan(0.15);
     expect(Math.abs(wholePercent('Black') - 8.42)).toBeLessThan(0.1);
-    expect(Math.abs(wholePercent('Smoky') - 1.58)).toBeLessThan(0.1);
+    expect(Math.abs(wholePercent('Smoky') - 1.51)).toBeLessThan(0.1);
     expect(Math.abs(wholePercent('Black') + wholePercent('Smoky') - 10)).toBeLessThan(0.15);
   });
 
-  it('rolls palomino and buckskin at the documented cream fit (cost: 4.90 vs 6 and 6.02 vs 5)', () => {
-    expect(Math.abs(wholePercent('Palomino') - 4.9)).toBeLessThan(0.1);
-    expect(Math.abs(wholePercent('Buckskin') - 6.02)).toBeLessThan(0.1);
+  it('rolls palomino and buckskin at the documented cream fit (cost: 4.67 vs 6 and 5.76 vs 5)', () => {
+    expect(Math.abs(wholePercent('Palomino') - 4.67)).toBeLessThan(0.1);
+    expect(Math.abs(wholePercent('Buckskin') - 5.76)).toBeLessThan(0.1);
   });
 
   // The documented cost (owner question Q-DESK-667, still open): the bead target against the fitted
   // share pinned above, both hard-coded, so the gap is stated and cannot grow unnoticed. No rolled
   // share is compared with a bead target at a wider tolerance than the caps.
   it.each([
-    ['palomino', 6, fitPercent.Palomino, -1.1],
-    ['buckskin with Seal Buckskin', 5, fitPercent.Buckskin, 1.02],
+    ['palomino', 6, fitPercent.Palomino, -1.33],
+    ['buckskin with Seal Buckskin', 5, fitPercent.Buckskin, 0.76],
   ])(
     'documents the cost of the fit for %s (owner question Q-DESK-667): bead %s, fit %s, gap %s',
     (name, bead, fit, gap) => {
@@ -330,7 +349,7 @@ describe('French Saddle Pony coat colors (Equoria-j07dj)', () => {
       (names.reduce((sum, name) => sum + (families[family].counts.get(name) ?? 0), 0) / families[family].horses) *
       fitPercent[family];
     expect(Math.abs(sealShare('Bay', sealBrownNames) - 32.1 * 0.088)).toBeLessThan(0.1);
-    expect(Math.abs(sealShare('Buckskin', ['Seal Buckskin']) - 6.02 * 0.088)).toBeLessThan(0.1);
+    expect(Math.abs(sealShare('Buckskin', ['Seal Buckskin']) - 5.76 * 0.088)).toBeLessThan(0.1);
   });
 
   it('rolls Seal Brown Roan, Buckskin Roan and Palomino Roan inside the roan family', () => {
@@ -393,7 +412,8 @@ describe('French Saddle Pony coat colors (Equoria-j07dj)', () => {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.842, 'n/Cr': 0.1512, 'Cr/Cr': 0.0068 });
     expect(profile.allowedAlleles.A_Agouti).toEqual([
       'a/a',
       'A/a',
@@ -432,5 +452,12 @@ describe('French Saddle Pony coat colors (Equoria-j07dj)', () => {
       'Wild Buckskin',
       'Wild Perlino',
     ]);
+  });
+
+  it('sells these colors with two Creams, together at their share', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
+    // the horses with two Creams that no gray, tobiano or roan covers, a group of their own
+    expect(Math.abs(wholePercent('TwoCreams') - 0.537)).toBeLessThan(0.04);
+    expect([...families.TwoCreams.counts.keys()].sort()).toEqual(twoCreamNames.filter(name => name !== 'Perlino Roan'));
   });
 });

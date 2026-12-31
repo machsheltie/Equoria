@@ -47,6 +47,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -55,7 +59,7 @@ import { fileURLToPath } from 'node:url';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { namedBreedPhenotype } from './doubleCreamsSold.mjs';
+import { namedBreedPhenotype, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Gotland Russ.txt');
@@ -96,16 +100,16 @@ const palominoNames = [
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
 
 // Documented fit, as percent of the whole breed (99 percent non-leopard x the locus weights):
-// bay-like 52.09 (plain bay 44.45, seal brown 7.64), buckskin 8.55 (plain 7.30, Seal Buckskin
-// 1.25), chestnut 17.35, palomino 2.85, black 18.16 (plain 15.60, Smoky Black 2.56).
+// bay-like 52.09 (plain bay 44.45, seal brown 7.64), buckskin 8.22 (plain 7.02, Seal Buckskin
+// 1.21), chestnut 17.35, palomino 2.74, black 18.07 (plain 15.60, Smoky Black 2.46), two Creams 0.53.
 const plainBayTotal = 44.446;
 const sealTotal = 7.643;
 const chestnutFit = 17.348;
 const plainBlackFit = 15.603;
-const plainBuckskinTotal = 7.296;
-const palominoFit = 2.848;
+const plainBuckskinTotal = 7.016;
+const palominoFit = 2.739;
 // Fitted family shares of the whole breed (percent), the numbers the cost check below compares with the bead.
-const fitted = { bay: 52.09, buckskin: 8.55, black: 18.16, chestnut: 17.35, palomino: 2.85 };
+const fitted = { bay: 52.09, buckskin: 8.22, black: 18.07, chestnut: 17.35, palomino: 2.74 };
 
 // Each shade check: the names counted, the percent of the whole breed (the bead's share within its
 // family, scaled by the documented fit), the forced stream, and the family and key that carry its
@@ -227,6 +231,8 @@ const streamTotals = {
   buckskin: plainBuckskinTotal,
   palomino: palominoFit,
 };
+// Every name of a new horse with two Creams, plain or with another gene. The rarest may be missing from the stream.
+const twoCreamNames = ['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'];
 
 describe('Gotland Russ coat colors (Equoria-vow01)', () => {
   let profile;
@@ -316,9 +322,9 @@ describe('Gotland Russ coat colors (Equoria-vow01)', () => {
     near(share([...bayNames, ...sealBrownNames]), fitted.bay);
     near(share(sealBrownNames), sealTotal);
     near(share([...buckskinNames, 'Seal Buckskin']), fitted.buckskin);
-    near(share(['Seal Buckskin']), 1.2545);
+    near(share(['Seal Buckskin']), 1.2064);
     near(share([...blackNames, 'Smoky Black']), fitted.black);
-    near(share(['Smoky Black']), 2.561);
+    near(share(['Smoky Black']), 2.463);
     near(share(chestnutNames), fitted.chestnut);
     near(share(palominoNames), fitted.palomino);
   });
@@ -328,10 +334,10 @@ describe('Gotland Russ coat colors (Equoria-vow01)', () => {
   // share is compared with a bead target at a wider tolerance than the caps.
   it.each([
     ['bay with seal brown', 52, fitted.bay, 0.09],
-    ['black with Smoky Black', 18, fitted.black, 0.16],
-    ['buckskin with Seal Buckskin', 8, fitted.buckskin, 0.55],
+    ['black with Smoky Black', 18, fitted.black, 0.07],
+    ['buckskin with Seal Buckskin', 8, fitted.buckskin, 0.22],
     ['chestnut', 17, fitted.chestnut, 0.35],
-    ['palomino', 4, fitted.palomino, -1.15],
+    ['palomino', 4, fitted.palomino, -1.26],
   ])(
     'documents the cost of the fit for %s (owner question Q-DESK-727): bead %s, fit %s, gap %s',
     (name, bead, fit, gap) => {
@@ -396,7 +402,7 @@ describe('Gotland Russ coat colors (Equoria-vow01)', () => {
   it('rolls only the named coats, never gray, dun, roan, white, pinto or splash, and no genotype outside the starting list', () => {
     const known = new Set([
       'Wild Buckskin',
-      'Wild Perlino',
+      ...twoCreamNames,
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
@@ -413,7 +419,8 @@ describe('Gotland Russ coat colors (Equoria-vow01)', () => {
 
   it('keeps the seed file honest about its starting pairs', () => {
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g']);
-    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['n/Cr', 'n/n']);
+    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['Cr/Cr', 'n/Cr', 'n/n']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.859, 'n/Cr': 0.1356, 'Cr/Cr': 0.0054 });
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
@@ -436,5 +443,10 @@ describe('Gotland Russ coat colors (Equoria-vow01)', () => {
     expect(profile.advancedMarkingsBias.frostProbabilityMultiplier).toBe(1);
     expect(profile.disallowedCombinations).toEqual({});
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
+  });
+
+  it('sells these colors with two Creams, together at their share', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
+    near(share(twoCreamNames), 0.5346, 0.06);
   });
 });
