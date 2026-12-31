@@ -209,6 +209,13 @@ describe('NEW_PLAYER_GUIDE owner rulings of 2026-10-23', () => {
     expect(joined).not.toContain("traits don't change a show score");
   });
 
+  it('names the three Premium levels, and neither jobs nor saved searches (Equoria-hoawb.3)', () => {
+    expect(allText).toContain(
+      '**Premium** has three levels: Lantern, Moonlight and Starlight. Members can host **15, 20 or 25 shows a week**, receive **2, 4 or 6 Premium Tokens a month** and collect **10,000 EQ** of pay from the Bank every week. Premium is not on sale yet.'
+    );
+    expect(allText.join(' ')).not.toMatch(/saved (show )?search|player job/i);
+  });
+
   it('promises no premium trainers', () => {
     expect(allText.join(' ')).not.toMatch(/premium trainer/i);
   });
