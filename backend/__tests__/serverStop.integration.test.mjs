@@ -38,6 +38,16 @@ import { streamUserEvents } from '../modules/events/controllers/eventStreamContr
 import { userListenerCount } from '../services/eventBus.mjs';
 import * as sessions from '../utils/sessionFamilies.mjs';
 import { createTestUser } from './config/test-helpers.mjs';
+import {
+  breakTheLog,
+  crashes,
+  crashLines,
+  crashTexts,
+  expectCrashText,
+  expectLoggedOnce,
+  obey,
+  stopsStarted,
+} from './helpers/plantedCrashes.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
 import { closeServer, createLiveUpdatesClient, holdsWithin, listen } from './helpers/liveUpdatesClient.mjs';
 import { createBarrierClient, holdLock } from './helpers/rowLockBarrier.mjs';
@@ -48,21 +58,6 @@ const origin = 'http://localhost:3000';
 const promptlyMs = 2_000;
 const secret = () => `${randomBytes(48).toString('base64url')}aA1!`;
 const childSecrets = { JWT_SECRET: secret(), JWT_REFRESH_SECRET: secret() };
-
-/** In the child: a message names a stop signal to raise, a way to crash, or asks for a count. */
-const obey = `import { ServerResponse } from 'node:http';
-import { queryObjects } from 'node:v8';
-process.on('message', message => {
-  if (message === 'count answers') process.send(queryObjects(ServerResponse, { format: 'count' }));
-  else if (message === 'throw') setImmediate(() => { throw new Error('planted crash'); });
-  else if (message === 'reject') Promise.reject(new Error('planted crash'));
-  else if (message === 'reject text') Promise.reject('planted crash');
-  else if (message === 'reject marked') Promise.reject(Object.assign(new Error('planted crash'), { exception: true }));
-  else if (message === 'reject fields') Promise.reject({ message: 'planted crash', password: 'planted field' });
-  else if (message === 'throw uninspectable') setImmediate(() => { throw { message: 'planted crash', [Symbol.for('nodejs.util.inspect.custom')]() { throw new Error('no words'); } }; });
-  else if (message === 'throw unreadable') setImmediate(() => { throw Object.defineProperty(new Error('planted crash'), 'stack', { get() { throw new Error('no words'); } }); });
-  else process.emit(message, message);
-});`;
 
 const cleanup = createCleanupTracker();
 const barrierClient = createBarrierClient();
@@ -329,25 +324,6 @@ async function whileASignInIsHeld(server, work, send = logIn) {
   return response;
 }
 
-const stopsStarted = server => server.output().split('Starting graceful shutdown').length - 1;
-
-/** The log's error lines that name the planted crash. */
-const crashLines = server =>
-  server
-    .output()
-    .split('\n')
-    .filter(line => / error: .*planted crash/.test(line));
-
-/** One line, and it is server.mjs's own. */
-const expectLoggedOnce = server =>
-  expect(crashLines(server)).toEqual([expect.stringMatching(/ error: (Uncaught Exception|Unhandled Rejection at):/)]);
-
-const crashes = [
-  ['an uncaught exception', 'throw'],
-  ['an unhandled rejection', 'reject'],
-  ['a rejection whose reason is no Error', 'reject text'],
-];
-
 describe('a server told to stop (Equoria-71iqo)', () => {
   it('cuts its live connection and stops at once, and the next server takes the same sign-in', async () => {
     const server = await startServer('test');
@@ -579,6 +555,51 @@ describe('a server told to stop (Equoria-71iqo)', () => {
     },
     120_000,
   );
+
+  it.each(crashTexts)(
+    'logs %s, and still stops in order',
+    async (_what, crash, texts, absent) => {
+      const server = await startServer('production');
+
+      server.tell(crash);
+
+      await expectCleanStop(server, 1);
+      expectCrashText(server, texts, absent);
+    },
+    120_000,
+  );
+
+  it('still stops in order after a crash when every log line throws', async () => {
+    const server = await startServer('production');
+    await breakTheLog(server);
+
+    server.tell('throw');
+
+    expect(await holdsWithin(server.hasExited, 20_000)).toBe(true);
+    expect(await server.exited).toBe(1);
+    expect(server.output()).toContain('Uncaught Exception: Error: planted crash');
+    expect(server.output()).toContain('Disconnecting database');
+    expect(server.output()).not.toContain('Forced shutdown');
+  }, 120_000);
+
+  it('is still forced to exit when a request hangs and every log line throws', async () => {
+    const server = await startServer('production');
+    const user = await makeUser();
+    const barrier = await holdSignIn(user);
+    try {
+      const hanging = expect(logIn(server, user)).rejects.toThrow('fetch failed');
+      await barrier.waitForQueued(1);
+      await breakTheLog(server);
+      server.tell('throw');
+
+      expect(await holdsWithin(server.hasExited, 20_000)).toBe(true);
+      expect(await server.exited).toBe(1);
+      expect(server.output()).toContain('Forced shutdown after timeout');
+      await hanging;
+    } finally {
+      await barrier.release();
+    }
+  }, 120_000);
 
   it('exits as an error when a signal follows a crash', async () => {
     const server = await startServer('production');
