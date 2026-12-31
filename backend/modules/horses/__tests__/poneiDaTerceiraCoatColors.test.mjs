@@ -39,6 +39,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors and Q-DESK-1311; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -48,6 +52,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fileName = 'Pónei da Terceira.txt';
@@ -85,8 +90,8 @@ const palominoNames = [
   'Isabella Palomino',
 ];
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
-// fitted buckskin family over the bead's 3 (documented cost)
-const buckskinRatio = 0.61;
+// fitted buckskin family over the bead's 3 (documented cost): 80 percent plain x 0.05 one Cream x 0.448 bay
+const buckskinRatio = 0.5973;
 
 // every shade check: names, expected share of ALL horses (percent), tolerance, and the family's share
 // (the tolerance must stay under the shift a 0.05 change of that shade's own weight causes)
@@ -104,16 +109,16 @@ const shadeChecks = [
   [['Dark Chestnut', 'Liver Chestnut'], 5.46, 0.15, 26],
   [['Nonfading Black'], 12.6, 0.15, 16],
   [['Fading Black'], 3.44, 0.15, 16],
-  [['Classic Buckskin'], 1.35 * bayKept * buckskinRatio, 0.06, 1.84],
-  [['Golden Buckskin'], 0.84 * bayKept * buckskinRatio, 0.06, 1.84],
-  [['Buttermilk Buckskin'], 0.51 * bayKept * buckskinRatio, 0.06, 1.84],
-  [['Copper Buckskin'], 0.3 * bayKept * buckskinRatio, 0.06, 1.84],
-  [['Classic Palomino'], 1.45 * 0.35, 0.06, 1.45],
-  [['Golden Palomino'], 1.45 * 0.25, 0.06, 1.45],
-  [['Light Palomino'], 1.45 * 0.15, 0.06, 1.45],
-  [['Dark Palomino'], 1.45 * 0.12, 0.06, 1.45],
-  [['Chocolate Palomino'], 1.45 * 0.08, 0.06, 1.45],
-  [['Isabella Palomino'], 1.45 * 0.05, 0.06, 1.45],
+  [['Classic Buckskin'], 1.35 * bayKept * buckskinRatio, 0.06, 1.79],
+  [['Golden Buckskin'], 0.84 * bayKept * buckskinRatio, 0.06, 1.79],
+  [['Buttermilk Buckskin'], 0.51 * bayKept * buckskinRatio, 0.06, 1.79],
+  [['Copper Buckskin'], 0.3 * bayKept * buckskinRatio, 0.06, 1.79],
+  [['Classic Palomino'], 1.36 * 0.35, 0.06, 1.36],
+  [['Golden Palomino'], 1.36 * 0.25, 0.06, 1.36],
+  [['Light Palomino'], 1.36 * 0.15, 0.06, 1.36],
+  [['Dark Palomino'], 1.36 * 0.12, 0.06, 1.36],
+  [['Chocolate Palomino'], 1.36 * 0.08, 0.06, 1.36],
+  [['Isabella Palomino'], 1.36 * 0.05, 0.06, 1.36],
 ];
 
 describe('Pónei da Terceira coat colors (Equoria-uzsr7)', () => {
@@ -189,12 +194,12 @@ describe('Pónei da Terceira coat colors (Equoria-uzsr7)', () => {
   });
 
   it('rolls buckskin and the unlisted palomino at the documented cream cost', () => {
-    // bead: Buckskin 3, no Palomino; one cream rate (n/Cr 0.051) serves both
-    nearTarget([...buckskinNames, 'Seal Buckskin'], 1.8, 0.15);
+    // bead: Buckskin 3, no Palomino; one cream rate (n/Cr 0.05) serves both
+    nearTarget([...buckskinNames, 'Seal Buckskin'], 1.792, 0.15);
     expect(share([...buckskinNames, 'Seal Buckskin']) * 100).toBeLessThan(3);
-    nearTarget(['Seal Buckskin'], 1.84 * (1 - bayKept), 0.1);
-    nearTarget(palominoNames, 1.45, 0.15);
-    nearTarget(['Smoky Black'], 0.85, 0.1);
+    nearTarget(['Seal Buckskin'], 1.792 * (1 - bayKept), 0.1);
+    nearTarget(palominoNames, 1.36, 0.15);
+    nearTarget(['Smoky Black'], 0.848, 0.1);
   });
 
   it('rolls each shade at its share of the whole breed, each tolerance under a 0.05 weight shift', () => {
@@ -214,9 +219,25 @@ describe('Pónei da Terceira coat colors (Equoria-uzsr7)', () => {
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual([
+      'Cremello',
+      'Perlino',
+      'Perlino Roan',
+      'Seal Perlino',
+      'Smoky Cream',
+      'Wild Perlino',
+    ]);
+  });
+
   it('rolls only the named plain coats, never white, brindle, pinto or leopard, and no genotype outside the starting list', () => {
     const known = new Set([
       'Wild Buckskin',
+      // Two Creams: too rare to ask the stream for each name, so they may appear.
+      'Cremello',
+      'Perlino',
+      'Seal Perlino',
+      'Smoky Cream',
       'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
@@ -236,7 +257,7 @@ describe('Pónei da Terceira coat colors (Equoria-uzsr7)', () => {
     expect(profile.disallowedCombinations).toEqual({});
     expect(profile.allowedAlleles.G_Gray.sort()).toEqual(['G/G', 'G/g', 'g/g']);
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
-    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['n/Cr', 'n/n']);
+    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['Cr/Cr', 'n/Cr', 'n/n']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);

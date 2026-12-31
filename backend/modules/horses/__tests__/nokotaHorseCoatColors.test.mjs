@@ -23,6 +23,10 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: some
  * shades and Wild Bay never rolled, and Sealskin was a plain seal brown. New contract: every shade of each color
  * rolls, Wild Bay is rare and counted inside bay, and Sealskin needs cream. Color family totals are unchanged.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -137,10 +141,10 @@ describe('Nokota horse coat colors (Equoria-0j9ot, Equoria-zzaox)', () => {
     expect(Math.abs(bayFamily - oldBayFamilyBase)).toBeLessThanOrEqual(cap);
   });
 
-  it('leaves Gray, Roan, Cream, Dun, Sabino 1 and the markings alone, and adds no Tobiano', () => {
+  it('leaves Gray, Roan, Dun, Sabino 1 and the markings alone, holds the ruled Cream, and adds no Tobiano', () => {
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.85, 'G/g': 0.15 });
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.58, 'Rn/rn': 0.42 });
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.96, 'n/Cr': 0.04 });
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.96, 'n/Cr': 0.039, 'Cr/Cr': 0.001 });
     expect(profile.alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 0.92, 'SB1/n': 0.08 });
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(profile.markingBias.legsGeneralProbability).toBe(0.5);

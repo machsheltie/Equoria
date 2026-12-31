@@ -2,7 +2,7 @@
  * Mecklenburger: shade weights of the one-copy Cream families (Equoria-fa8nm, Q-DESK-681 A). Companion to
  * mecklenburgerCoatColors.test.mjs, which carries the coverage table and the whole-breed stream.
  *
- * Palomino (0.1232 per cent of founders), Buckskin (0.1901) and Smoky Black (0.0950) are far under 5 per cent, so each
+ * Palomino (0.0986 per cent of founders), Buckskin (0.1521) and Smoky Black (0.0760) are far under 5 per cent, so each
  * family's shades are read within the family on a stream that forces the family's loci through the real generator and
  * namer, at 0.15 points of the within-family share. Rolls give 4.0 sampling deviations or more at 0.15 points (1,000,000
  * for a sixth, 1,340,000 for a quarter, 1,780,000 for a half). Each stream asserts its exact set of colour names (so a

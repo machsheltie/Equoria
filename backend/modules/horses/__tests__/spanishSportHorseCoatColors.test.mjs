@@ -38,6 +38,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -47,6 +51,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Spanish Sport Horse.txt');
@@ -82,7 +87,8 @@ const buckskinFamily = [...buckskinNames, 'Seal Buckskin'];
 
 // Bead targets versus the shipped fit, constants only (percent of the whole breed).
 const BEAD = { palomino: 1, buckskin: 1, smokyBlack: 0, nonfadingBlack: 6.93 };
-const FITTED = { palomino: 0.563, buckskin: 1.283, smokyBlack: 0.234, nonfadingBlack: 6.75 };
+// One copy keeps 25 of its 26 parts: 0.563, 1.283 and 0.234 become these.
+const FITTED = { palomino: 0.5413, buckskin: 1.2337, smokyBlack: 0.225, nonfadingBlack: 6.75 };
 
 // Seal brown share of the bay family and of buckskin (Q-DESK-672): 1 - bayKept.
 const bayKept = 0.9033;
@@ -135,6 +141,11 @@ describe('Spanish Sport Horse coat colors (Equoria-zcpk4)', () => {
   it('rolls only the named coats, the grays and tobiano, with no other pattern or overlay flags', () => {
     const known = new Set([
       'Wild Buckskin',
+      // Two Creams: too rare to ask the stream for each name, so they may appear.
+      'Cremello',
+      'Perlino',
+      'Seal Perlino',
+      'Smoky Cream',
       'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
@@ -147,6 +158,10 @@ describe('Spanish Sport Horse coat colors (Equoria-zcpk4)', () => {
       expect([...stream.counts.keys()].filter(name => !known.has(name) && !name.endsWith('Grey'))).toEqual([]);
       expect([...stream.flags]).toEqual([]);
     }
+  });
+
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino']);
   });
 
   it('rolls tobiano at 2 and gray at 18 of the whole breed', () => {
@@ -209,20 +224,20 @@ describe('Spanish Sport Horse coat colors (Equoria-zcpk4)', () => {
   });
 
   it('rolls the palomino shades at the fit (bead 0.35, 0.25, 0.15, 0.12, 0.08, 0.05 of 1)', () => {
-    near(creamStream, ['Classic Palomino'], 0.197, 0.02);
-    near(creamStream, ['Golden Palomino'], 0.141, 0.02);
-    near(creamStream, ['Light Palomino'], 0.0845, 0.015);
-    near(creamStream, ['Dark Palomino'], 0.0676, 0.015);
-    near(creamStream, ['Chocolate Palomino'], 0.045, 0.012);
-    near(creamStream, ['Isabella Palomino'], 0.0282, 0.01);
+    near(creamStream, ['Classic Palomino'], 0.1894, 0.02);
+    near(creamStream, ['Golden Palomino'], 0.1356, 0.02);
+    near(creamStream, ['Light Palomino'], 0.0813, 0.015);
+    near(creamStream, ['Dark Palomino'], 0.065, 0.015);
+    near(creamStream, ['Chocolate Palomino'], 0.0433, 0.012);
+    near(creamStream, ['Isabella Palomino'], 0.0271, 0.01);
   });
 
   it('rolls the buckskin shades at the fit (bead 0.45, 0.28, 0.17, 0.10 of 1), Seal Buckskin apart', () => {
-    near(creamStream, ['Classic Buckskin'], 0.5215, 0.04);
-    near(creamStream, ['Golden Buckskin'], 0.3245, 0.03);
-    near(creamStream, ['Buttermilk Buckskin'], 0.197, 0.025);
-    near(creamStream, ['Copper Buckskin'], 0.1159, 0.02);
-    near(creamStream, ['Seal Buckskin'], 0.1241, 0.02);
+    near(creamStream, ['Classic Buckskin'], 0.5014, 0.04);
+    near(creamStream, ['Golden Buckskin'], 0.312, 0.03);
+    near(creamStream, ['Buttermilk Buckskin'], 0.1894, 0.025);
+    near(creamStream, ['Copper Buckskin'], 0.1114, 0.02);
+    near(creamStream, ['Seal Buckskin'], 0.1193, 0.02);
   });
 
   it('keeps every shade tolerance below the shift a 0.05 change of its own weight would cause', () => {
@@ -249,7 +264,7 @@ describe('Spanish Sport Horse coat colors (Equoria-zcpk4)', () => {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to', 'TO/to']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);

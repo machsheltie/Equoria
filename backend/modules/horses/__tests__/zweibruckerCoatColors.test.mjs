@@ -27,6 +27,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -36,6 +40,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams, sampledWithin } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Zweibrücker.txt');
@@ -166,9 +171,9 @@ describe('Zweibrücker coat colors (Equoria-co79r)', () => {
     expect(breedName).toBe('Zweibrücker');
   });
 
-  it('seeds one-copy Cream at 0.005 and nothing else new at the Cream locus', () => {
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
+  it('seeds Cream at 0.005, a fifth of it with two copies, and nothing else new at the Cream locus', () => {
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.004, 'Cr/Cr': 0.001 });
     expect(profile.allowedAlleles.Z_Silver).toEqual(['n/n']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
@@ -179,9 +184,13 @@ describe('Zweibrücker coat colors (Equoria-co79r)', () => {
     expect(profile.markingBias.legsGeneralProbability).toBe(0.35);
   });
 
-  it('rolls one Cream copy in about 1 in 200 founders and never two', () => {
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino']);
+  });
+
+  it('rolls Cream in about 1 in 200 founders, with two copies in 1 in 1,000', () => {
     within((creamCarriers / rolls) * 100, 0.5, 0.05);
-    expect(creamHomozygous).toBe(0);
+    within((creamHomozygous / rolls) * 100, 0.1, sampledWithin(0.1, rolls));
   });
 
   it('rolls no pattern flag, and no dun coat among starting horses', () => {

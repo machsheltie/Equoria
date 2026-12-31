@@ -41,6 +41,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors and Q-DESK-1311; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -50,6 +54,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'New Forest pony.txt');
@@ -67,7 +72,7 @@ const sealBrownNames = [
 ];
 // (At/At 0.0231 + At/a 0.06) / (1 - a/a 0.1235): the share of the bay coats that are seal brown
 const bayKept = 1 - (0.0231 + 0.06) / (1 - 0.1235);
-// cream (n/Cr 0.034) turns 3.4% of every base into buckskin, palomino or Smoky Black; with the base
+// cream (n/Cr 0.033, Cr/Cr 0.001) turns 3.4% of every base into buckskin, palomino or Smoky Black; with the base
 // mix that leaves the bay family at about 46.8 of the bead's 47
 const bayFit = 46.8 / 47;
 // Equoria-j6cg4: Wild Bay takes the A+ weights (0.0037 + 0.0024) out of the pairs that show bay.
@@ -153,12 +158,13 @@ describe('New Forest pony coat colors (Equoria-1oclg)', () => {
   });
 
   it('rolls buckskin and palomino at the documented cream cost', () => {
+    // From the genes: 80 percent plain x 0.033 one Cream x the base color; chestnut 0.3085, black 0.6915 x 0.1235.
     nearTarget([...buckskinNames, 'Seal Buckskin'], 2, 0.5);
-    nearTarget([...buckskinNames, 'Seal Buckskin'], 1.65, 0.15);
-    nearTarget(['Seal Buckskin'], 1.65 * (1 - bayKept), 0.1);
-    // the bead lists no palomino; cream lands on chestnut, so about 0.85 appears
-    nearTarget(palominoNames, 0.85, 0.15);
-    nearTarget(['Smoky Black'], 0.27, 0.1);
+    nearTarget([...buckskinNames, 'Seal Buckskin'], 1.6, 0.15);
+    nearTarget(['Seal Buckskin'], 1.6 * (1 - bayKept), 0.1);
+    // the bead lists no palomino; cream lands on chestnut, so about 0.8144 appears
+    nearTarget(palominoNames, 0.8144, 0.15);
+    nearTarget(['Smoky Black'], 0.2255, 0.1);
   });
 
   it('rolls each bay shade at its share of the whole breed', () => {
@@ -175,8 +181,8 @@ describe('New Forest pony coat colors (Equoria-1oclg)', () => {
     expect(profile.shadeBias.Bay.wild).toBeUndefined();
   });
 
-  it('rolls each buckskin shade near 1.65 over the family weights', () => {
-    const plain = 1.65 * bayKept;
+  it('rolls each buckskin shade near 1.6 over the family weights', () => {
+    const plain = 1.6 * bayKept;
     nearTarget(['Classic Buckskin'], plain * 0.45, 0.04);
     nearTarget(['Golden Buckskin'], plain * 0.28, 0.04);
     nearTarget(['Buttermilk Buckskin'], plain * 0.17, 0.04);
@@ -191,13 +197,13 @@ describe('New Forest pony coat colors (Equoria-1oclg)', () => {
     nearTarget(['Dark Chestnut', 'Liver Chestnut'], 5.04, 0.2);
   });
 
-  it('rolls each palomino shade at the Connemara weights over the 0.85 family', () => {
-    nearTarget(['Classic Palomino'], 0.85 * 0.35, 0.04);
-    nearTarget(['Golden Palomino'], 0.85 * 0.25, 0.04);
-    nearTarget(['Light Palomino'], 0.85 * 0.15, 0.04);
-    nearTarget(['Dark Palomino'], 0.85 * 0.12, 0.04);
-    nearTarget(['Chocolate Palomino'], 0.85 * 0.08, 0.04);
-    nearTarget(['Isabella Palomino'], 0.85 * 0.05, 0.04);
+  it('rolls each palomino shade at the Connemara weights over the 0.8144 family', () => {
+    nearTarget(['Classic Palomino'], 0.8144 * 0.35, 0.04);
+    nearTarget(['Golden Palomino'], 0.8144 * 0.25, 0.04);
+    nearTarget(['Light Palomino'], 0.8144 * 0.15, 0.04);
+    nearTarget(['Dark Palomino'], 0.8144 * 0.12, 0.04);
+    nearTarget(['Chocolate Palomino'], 0.8144 * 0.08, 0.04);
+    nearTarget(['Isabella Palomino'], 0.8144 * 0.05, 0.04);
   });
 
   it('rolls the black shades: Nonfading matches the bead, Fading takes the Smoky Black cost', () => {
@@ -216,9 +222,25 @@ describe('New Forest pony coat colors (Equoria-1oclg)', () => {
     expect(0.2).toBeLessThan(shift(chestnutNames));
   });
 
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual([
+      'Cremello',
+      'Perlino',
+      'Perlino Roan',
+      'Seal Perlino',
+      'Smoky Cream',
+      'Wild Perlino',
+    ]);
+  });
+
   it('rolls only the named plain coats, never white, brindle, pinto or leopard, and no genotype outside the starting list', () => {
     const known = new Set([
       'Wild Buckskin',
+      // Two Creams: too rare to ask the stream for each name, so they may appear.
+      'Cremello',
+      'Perlino',
+      'Seal Perlino',
+      'Smoky Cream',
       'Wild Perlino',
       ...bayNames,
       ...sealBrownNames,
@@ -238,7 +260,7 @@ describe('New Forest pony coat colors (Equoria-1oclg)', () => {
     expect(profile.disallowedCombinations).toEqual({});
     expect(profile.allowedAlleles.G_Gray.sort()).toEqual(['G/G', 'G/g', 'g/g']);
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
-    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['n/Cr', 'n/n']);
+    expect(profile.allowedAlleles.Cr_Cream.sort()).toEqual(['Cr/Cr', 'n/Cr', 'n/n']);
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);

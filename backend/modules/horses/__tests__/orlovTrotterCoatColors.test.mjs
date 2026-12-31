@@ -39,6 +39,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -51,6 +55,7 @@ import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs'
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Orlov Trotter.txt');
@@ -132,14 +137,14 @@ const shadeTargets = [
   { names: ['Chocolate Seal Brown'], percent: 0.6144 },
   { names: ['Dark Seal Brown'], percent: 0.6144 },
   { names: ['Mahogany Seal Brown'], percent: 0.6144 },
-  { names: ['Classic Buckskin'], percent: 0.05 },
-  { names: ['Smoky Black'], percent: 0.1069 },
-  { names: ['Golden Buckskin'], percent: 0.0311 },
-  { names: ['Buttermilk Buckskin'], percent: 0.0189 },
+  { names: ['Classic Buckskin'], percent: 0.04 },
+  { names: ['Smoky Black'], percent: 0.0855 },
+  { names: ['Golden Buckskin'], percent: 0.0249 },
+  { names: ['Buttermilk Buckskin'], percent: 0.0151 },
   // The rarest names are checked together: one alone would need far more rolls.
-  { names: ['Copper Buckskin', 'Wild Buckskin'], percent: 0.0121 },
-  { names: ['Seal Buckskin'], percent: 0.0185 },
-  { names: palominoNames, percent: 0.0125 },
+  { names: ['Copper Buckskin', 'Wild Buckskin'], percent: 0.0097 },
+  { names: ['Seal Buckskin'], percent: 0.0148 },
+  { names: palominoNames, percent: 0.01 },
 ];
 const familyTargets = [
   {
@@ -162,7 +167,7 @@ const familyTargets = [
   { label: 'Seal Brown', names: sealNames, percent: 3.6865 },
   { label: 'Black', names: ['Nonfading Black', 'Fading Black'], percent: 21.2682 },
   { label: 'Grey', names: greyNames, percent: 50 },
-  { label: 'Cream', names: creamNames, percent: 0.25 },
+  { label: 'Cream', names: creamNames, percent: 0.2 },
 ];
 const absentSealModifierNames = [
   'Ivory Champagne',
@@ -179,7 +184,6 @@ const absentSealModifierNames = [
   'Seal Dun',
   'Seal Pearl',
   'Seal Pearl Dun',
-  'Seal Perlino',
   'Seal Perlino Pearl',
   'Seal Brown Roan',
   'Silver Ivory Champagne',
@@ -198,8 +202,10 @@ const absentSealModifierNames = [
   'Sunshine Seal Buckskin',
   'Sunshine Seal Pearl',
 ];
-const absentCreamNames = ['Perlino', 'Cremello', 'Smoky Cream', 'Palomino Dunskin', 'Buckskin Roan'];
-const knownNames = new Set(shadeTargets.flatMap(target => target.names));
+const absentCreamNames = ['Palomino Dunskin', 'Buckskin Roan'];
+// Two Creams: too rare to ask the stream for each name, so they may appear there and are proven from the genes.
+const twoCreamNames = ['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'];
+const knownNames = new Set([...shadeTargets.flatMap(target => target.names), ...twoCreamNames]);
 
 describe('Orlov Trotter coat colors (Equoria-eiarx)', () => {
   let profile;
@@ -279,14 +285,18 @@ describe('Orlov Trotter coat colors (Equoria-eiarx)', () => {
     expect([...shadeCounts.keys()].filter(name => !knownNames.has(name))).toEqual([]);
   });
 
-  it('adds only a one-copy Cream founder roll at about 1 in 200; no Cr/Cr founder dose is claimed', () => {
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
-    near((creamGenotypes / wholeRolls) * 100, 0.5, wholeRolls, creamCap);
-    expect(doubleCreamFounders).toBe(0);
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
   });
 
-  it('keeps Cr/Cr viable for foals of two n/Cr parents even though Cr/Cr is not a founder roll', () => {
+  it('rolls Cream in about 1 in 200 founders, with two copies in 1 in 1,000', () => {
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.004, 'Cr/Cr': 0.001 });
+    near((creamGenotypes / wholeRolls) * 100, 0.5, wholeRolls, creamCap);
+    near((doubleCreamFounders / wholeRolls) * 100, 0.1, wholeRolls, creamCap);
+  });
+
+  it('keeps Cr/Cr viable for foals of two n/Cr parents where Cr/Cr is a rare founder roll', () => {
     near((doubleCreamFoals / inheritanceRolls) * 100, 25, inheritanceRolls, inheritanceCap);
   });
 
@@ -302,14 +312,14 @@ describe('Orlov Trotter coat colors (Equoria-eiarx)', () => {
     }
   });
 
-  it('rolls the four one-copy Cream names, each its own tight share, and no double-Cream name', () => {
+  it('rolls the four one-copy Cream names, each its own tight share, and no name the breed cannot have', () => {
     for (const name of creamNames) {
       expect([name, shadeCounts.has(name)]).toEqual([name, true]);
     }
     for (const name of absentCreamNames) {
       expect([name, shadeCounts.has(name)]).toEqual([name, false]);
     }
-    near(shareOf(shadeCounts, wholeRolls, creamNames), 0.25, wholeRolls, creamCap);
+    near(shareOf(shadeCounts, wholeRolls, creamNames), 0.2, wholeRolls, creamCap);
   });
 
   it('locks all six Seal Brown shade names to the real namer and keeps each within 0.15 points of the family', () => {
@@ -347,8 +357,8 @@ describe('Orlov Trotter coat colors (Equoria-eiarx)', () => {
         named.add(dilutedColorName(genotype, roanShows));
       }
     }
-    const checked = new Set(['Seal Brown', 'Seal Buckskin', ...absentSealModifierNames]);
-    expect(absentSealModifierNames).toHaveLength(32);
+    const checked = new Set(['Seal Brown', 'Seal Buckskin', 'Seal Perlino', ...absentSealModifierNames]);
+    expect(absentSealModifierNames).toHaveLength(31);
     expect(checked.size).toBe(34);
     expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
@@ -362,7 +372,8 @@ describe('Orlov Trotter coat colors (Equoria-eiarx)', () => {
       ]),
       ...familyTargets.map(({ label, percent }) => [label, deviationsInTolerance(percent, wholeRolls, familyCap)]),
       ['Cream genotype', deviationsInTolerance(0.5, wholeRolls, creamCap)],
-      ['Cream names', deviationsInTolerance(0.25, wholeRolls, creamCap)],
+      ['two Creams', deviationsInTolerance(0.1, wholeRolls, creamCap)],
+      ['Cream names', deviationsInTolerance(0.2, wholeRolls, creamCap)],
       ...sealNames.map(name => [name, deviationsInTolerance(16.6667, sealRolls, shadeCap)]),
       ['Cr/Cr foals', deviationsInTolerance(25, inheritanceRolls, inheritanceCap)],
     ];

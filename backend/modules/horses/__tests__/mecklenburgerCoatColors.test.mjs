@@ -19,11 +19,11 @@
  *   Bay           37.8259 % whole breed (1,050,000) 0.15 >= 4.0 (Standard 15.1304, Golden and Mahogany 11.3478)
  *   Black         18.9130 % whole breed (1,050,000) 0.15 >= 4.0 (each of 2 shades 9.4565)
  *   Seal Brown     6.3043 % forced family (1,000,000) 0.15 >= 4.0 (each of 6 shades 16.6667 of the family)
- *   Palomino       0.1232 % forced family (1,000,000, ShadeFamilies file) 0.15 >= 4.0 (each of 6 shades)
- *   Buckskin       0.1901 % forced family (1,340,000, ShadeFamilies file) 0.15 >= 4.0 (each of 4 shades)
- *   Smoky Black    0.0950 % forced family (1,780,000, ShadeFamilies file) 0.15 >= 4.0 (its one shade, Q-DESK-808 A)
- *   Grey 12 % and n/Cr 0.5 % are read on the whole-breed stream at 0.05 points (capped at 4.2 sd).
- *   Seal Buckskin  0.0317 % of all horses, read on the whole-breed stream at 4.2 sd.
+ *   Palomino       0.0986 % forced family (1,000,000, ShadeFamilies file) 0.15 >= 4.0 (each of 6 shades)
+ *   Buckskin       0.1521 % forced family (1,340,000, ShadeFamilies file) 0.15 >= 4.0 (each of 4 shades)
+ *   Smoky Black    0.0760 % forced family (1,780,000, ShadeFamilies file) 0.15 >= 4.0 (its one shade, Q-DESK-808 A)
+ *   Grey 12 %, n/Cr 0.4 % and Cr/Cr 0.1 % are read on the whole-breed stream at 0.05 points (capped at 4.2 sd).
+ *   Seal Buckskin  0.0253 % of all horses, read on the whole-breed stream at 4.2 sd.
  * The tolerance is the smaller of the stated cap and 4.2 sampling deviations of the share. The meta-test reads the same
  * constants as the asserts. Seeds are fixed arbitrary numbers; other seeds were checked by a scratch script.
  *
@@ -35,6 +35,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -46,6 +50,7 @@ import { selectShade } from '../services/coatShade.mjs';
 import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { isDoubleCreamName, namesWithTwoCreams } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Mecklenburger.txt');
@@ -111,7 +116,7 @@ const shadeTargets = [
   { names: ['Standard Chestnut'], percent: 7.1098 },
   { names: ['Golden Chestnut'], percent: 1.7162 },
   ...sealNames.map(name => ({ names: [name], percent: 1.0507 })),
-  { names: ['Seal Buckskin'], percent: 0.0317, cap: 0.0073 },
+  { names: ['Seal Buckskin'], percent: 0.0253, cap: 0.0073 },
 ];
 const familyTargets = [
   {
@@ -150,7 +155,6 @@ const absentSealModifierNames = [
   'Seal Dun',
   'Seal Pearl',
   'Seal Pearl Dun',
-  'Seal Perlino',
   'Seal Perlino Pearl',
   'Seal Brown Roan',
   'Silver Ivory Champagne',
@@ -169,9 +173,11 @@ const absentSealModifierNames = [
   'Sunshine Seal Buckskin',
   'Sunshine Seal Pearl',
 ];
+// Two Creams: too rare to ask the stream for each name, so they may appear there and are proven from the genes.
+const twoCreamNames = ['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'];
 const knownNames = new Set([
   'Wild Buckskin',
-  'Wild Perlino',
+  ...twoCreamNames,
   ...shadeTargets.flatMap(target => target.names),
   ...greyNames,
   ...creamNames,
@@ -206,7 +212,11 @@ describe('Mecklenburger coat colors (Equoria-fa8nm)', () => {
         doubleCream++;
       }
       const phenotype = calculateBreedPhenotype(genotype, profile, wholeRng);
-      if (/Palomino|Buckskin|Smoky/.test(phenotype.colorName) && genotype.Cr_Cream !== 'n/Cr') {
+      if (
+        /Palomino|Buckskin|Smoky/.test(phenotype.colorName) &&
+        !isDoubleCreamName(phenotype.colorName) &&
+        genotype.Cr_Cream !== 'n/Cr'
+      ) {
         creamNamedWithoutCream++;
       }
       shadeCounts.set(phenotype.colorName, (shadeCounts.get(phenotype.colorName) ?? 0) + 1);
@@ -248,20 +258,25 @@ describe('Mecklenburger coat colors (Equoria-fa8nm)', () => {
     expect([...shadeCounts.keys()].filter(name => !knownNames.has(name))).toEqual([]);
   });
 
-  it('adds only a one-copy Cream founder roll at about 1 in 200; no double-Cream horse is claimed', () => {
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
-    near((creamCarriers / wholeRolls) * 100, 0.5, wholeRolls, rareCap);
-    expect(doubleCream).toBe(0);
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(twoCreamNames);
+  });
+
+  it('rolls one Cream copy in about 4 of 1,000 founders and two in about 1 of 1,000', () => {
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.004, 'Cr/Cr': 0.001 });
+    near((creamCarriers / wholeRolls) * 100, 0.4, wholeRolls, rareCap);
+    near((doubleCream / wholeRolls) * 100, 0.1, wholeRolls, rareCap);
   });
 
   it('shows Palomino, Buckskin or Smoky Black only on a one-copy Cream carrier, and can be born Palomino', () => {
     expect(creamNamedWithoutCream).toBe(0);
     const palomino = [...shadeCounts].filter(([name]) => /Palomino/.test(name)).reduce((sum, [, n]) => sum + n, 0);
     expect(palomino).toBeGreaterThan(0);
-    // 0.28 chestnut x 0.005 Cream x 0.88 not Grey = 0.1232 per cent of all horses.
-    near((palomino / wholeRolls) * 100, 0.1232, wholeRolls, rareCap);
-    near(shareOf(shadeCounts, wholeRolls, ['Smoky Black']), 0.095, wholeRolls, rareCap);
+    // 0.28 chestnut x 0.004 one Cream x 0.88 not Grey = 0.0986 per cent of all horses.
+    near((palomino / wholeRolls) * 100, 0.0986, wholeRolls, rareCap);
+    // 0.72 not chestnut x 0.3 black x 0.004 x 0.88 = 0.076.
+    near(shareOf(shadeCounts, wholeRolls, ['Smoky Black']), 0.076, wholeRolls, rareCap);
   });
 
   it('rolls every coat name within its own tolerance of the hard-coded whole-breed share', () => {
@@ -311,8 +326,8 @@ describe('Mecklenburger coat colors (Equoria-fa8nm)', () => {
         named.add(dilutedColorName(genotype, roanShows));
       }
     }
-    const checked = new Set(['Seal Brown', 'Seal Buckskin', ...absentSealModifierNames]);
-    expect(absentSealModifierNames).toHaveLength(32);
+    const checked = new Set(['Seal Brown', 'Seal Buckskin', 'Seal Perlino', ...absentSealModifierNames]);
+    expect(absentSealModifierNames).toHaveLength(31);
     expect(checked.size).toBe(34);
     expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
@@ -325,9 +340,10 @@ describe('Mecklenburger coat colors (Equoria-fa8nm)', () => {
         deviationsInTolerance(percent, wholeRolls, cap ?? shadeCap),
       ]),
       ...familyTargets.map(({ label, percent }) => [label, deviationsInTolerance(percent, wholeRolls, familyCap)]),
-      ['Cream carrier', deviationsInTolerance(0.5, wholeRolls, rareCap)],
-      ['Palomino', deviationsInTolerance(0.1232, wholeRolls, rareCap)],
-      ['Smoky Black', deviationsInTolerance(0.095, wholeRolls, rareCap)],
+      ['one Cream', deviationsInTolerance(0.4, wholeRolls, rareCap)],
+      ['two Creams', deviationsInTolerance(0.1, wholeRolls, rareCap)],
+      ['Palomino', deviationsInTolerance(0.0986, wholeRolls, rareCap)],
+      ['Smoky Black', deviationsInTolerance(0.076, wholeRolls, rareCap)],
       ...sealNames.map(name => [name, deviationsInTolerance(16.6667, sealRolls, shadeCap)]),
     ];
     expect(multiples.filter(([, multiple]) => multiple < 4)).toEqual([]);

@@ -12,6 +12,10 @@
  *
  * Tolerance is at least 5 standard deviations of the sampling error (400000 rolls, sd 0.011 points at 0.5 per cent).
  * Drives the real generator and color engine with the real seed profile and a fixed seed.
+ *
+ * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing
+ * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
+ * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -21,6 +25,7 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { isDoubleCreamName, namesWithTwoCreams, sampledWithin } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Novokirghiz.txt');
@@ -49,7 +54,7 @@ describe('Novokirghiz rare Buckskin (Equoria-1joja)', () => {
       if (/Buckskin/.test(phenotype.colorName)) {
         bump('buckskin');
       }
-      if (/Palomino|Buckskin|Smoky/.test(phenotype.colorName)) {
+      if (/Palomino|Buckskin|Smoky/.test(phenotype.colorName) && !isDoubleCreamName(phenotype.colorName)) {
         creamNames++;
         if (genotype.Cr_Cream !== 'n/Cr') {
           notCreamCarrier++;
@@ -61,23 +66,37 @@ describe('Novokirghiz rare Buckskin (Equoria-1joja)', () => {
   const share = count => (count / rolls) * 100;
 
   it('stores the new list and weights exactly', () => {
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.005 });
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.995, 'n/Cr': 0.004, 'Cr/Cr': 0.001 });
   });
 
-  it('rolls only genotypes the seed lists, never a double Cream copy', () => {
+  it('rolls only genotypes the seed lists', () => {
     expect(offList).toBe(0);
-    expect(counts.get('cream:Cr/Cr') ?? 0).toBe(0);
   });
 
-  it('rolls one-copy Cream on 1 in 200 horses (was none)', () => {
-    expect(Math.abs(share(counts.get('cream:n/Cr') ?? 0) - 0.5)).toBeLessThan(0.06);
+  it('rolls one-copy Cream on 4 in 1,000 horses and two copies on 1 in 1,000 (was 5 in 1,000 with one)', () => {
+    expect(Math.abs(share(counts.get('cream:n/Cr') ?? 0) - 0.4)).toBeLessThan(0.06);
+    expect(Math.abs(share(counts.get('cream:Cr/Cr') ?? 0) - 0.1)).toBeLessThan(sampledWithin(0.1, rolls));
+  });
+
+  it('sells these colors with two Creams', () => {
+    expect(namesWithTwoCreams(profile)).toEqual([
+      'Cremello',
+      'Cremello Dun',
+      'Perlino',
+      'Perlino Dun',
+      'Perlino Roan',
+      'Seal Perlino',
+      'Smoky Cream',
+      'Smoky Cream Dun',
+      'Wild Perlino',
+    ]);
   });
 
   it('can be born Buckskin (was impossible), as a share of the Cream carriers', () => {
     expect(counts.get('buckskin') ?? 0).toBeGreaterThan(0);
-    // Bay family is about 52.5 per cent before 20 per cent Grey: expect roughly 0.5 x 0.525 x 0.8 of founders.
-    expect(Math.abs(share(counts.get('buckskin') ?? 0) - 0.21)).toBeLessThan(0.08);
+    // Bay family is about 52.5 per cent before 20 per cent Grey: expect roughly 0.4 x 0.525 x 0.8 of founders.
+    expect(Math.abs(share(counts.get('buckskin') ?? 0) - 0.168)).toBeLessThan(0.08);
   });
 
   it('shows a Cream color (palomino, buckskin, smoky) only on a one-copy carrier', () => {
