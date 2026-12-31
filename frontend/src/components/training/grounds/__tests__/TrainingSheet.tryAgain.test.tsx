@@ -98,6 +98,95 @@ describe('keyboard focus after Try Again', () => {
   });
 });
 
+describe('Try Again beside what was read before', () => {
+  const words = 'We couldn’t read this horse again.';
+
+  it('waits while it reads, asks once, and says a second failure again', async () => {
+    serveSheet(() => sheet());
+    const { client } = renderWithClient(<TrainingSheet horseId={1} />);
+    await nameHeading();
+    let reads = 0;
+    let answer = () => {};
+    server.use(
+      http.get(sheetUrl, async () => {
+        reads += 1;
+        if (reads > 1) await new Promise<void>((resolve) => (answer = resolve));
+        return failed();
+      })
+    );
+    await act(() => client.invalidateQueries({ queryKey: ['training', 'grounds'] }));
+    const said = await screen.findByText(words);
+    const button = await tryAgain();
+    act(() => button.focus());
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(reads).toBe(2));
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.keyboard('{Enter}');
+
+    act(() => answer());
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(reads).toBe(2);
+    expect(await tryAgain()).toHaveFocus();
+    expect(await tryAgain()).not.toHaveAttribute('aria-disabled');
+    // New words in the alert, so a screen reader says them again.
+    expect(screen.getByRole('alert')).toContainElement(screen.getByText(words));
+    expect(screen.getByText(words)).not.toBe(said);
+  });
+});
+
+describe('keyboard focus after Try Again in the horse list', () => {
+  const listUrl = `${base}/api/v1/training-grounds`;
+  const page = () =>
+    ok({
+      counts: { ready: 1, trained: 0, noTrainer: 0, ineligible: 0 },
+      total: 1,
+      page: 1,
+      totalPages: 1,
+      horses: [
+        {
+          id: 1,
+          name: 'Elegant Beauty',
+          breed: 'Arabian',
+          ageYears: 5,
+          imageUrl: null,
+          reason: null,
+          reasonKind: null,
+          nextEligibleAt: null,
+          entered: [],
+        },
+      ],
+    });
+  const finder = (
+    <HorseFinder group="ready" onGroupChange={() => {}} selectedId={null} onPick={() => {}} />
+  );
+  const openGroup = () => screen.findByRole('button', { name: 'Ready 1' });
+  const pressTryAgain = async () => {
+    const button = await tryAgain();
+    server.use(http.get(listUrl, page));
+    act(() => button.focus());
+    await userEvent.keyboard('{Enter}');
+  };
+
+  it('goes to the open group when the horses could not be read, and now can', async () => {
+    server.use(http.get(listUrl, failed));
+    renderWithClient(finder);
+    await pressTryAgain();
+    await screen.findByRole('button', { name: /Elegant Beauty/ });
+    await waitFor(async () => expect(await openGroup()).toHaveFocus());
+  });
+
+  it('goes to the open group when the horses on screen are read again', async () => {
+    server.use(http.get(listUrl, page));
+    const { client } = renderWithClient(finder);
+    await openGroup();
+    server.use(http.get(listUrl, failed));
+    await act(() => client.invalidateQueries({ queryKey: ['training', 'grounds'] }));
+    await pressTryAgain();
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(await openGroup()).toHaveFocus();
+  });
+});
+
 describe('words of the sheet and the list', () => {
   it('a next date that is no date is not drawn as one', async () => {
     serveSheet(() =>

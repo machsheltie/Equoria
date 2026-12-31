@@ -12,12 +12,9 @@
  * are removed in favor of real-DB Playwright coverage. No bypass headers,
  * no mocks — uses the global-setup storage state + the seeded testHorseId.
  *
- * TrainingHistoryPanel lives inside TrainingDashboard (the /training page),
- * not inside ProgressionTab — its primary surface is already exercised by
- * tests/e2e/training-flow.spec.ts (training-page testid + train buttons).
- * This spec extends that coverage with a discipline-status assertion on the
- * /training page, so the deleted TrainingHistoryPanel unit test is replaced
- * by real-data E2E without inventing a second route for it.
+ * The /training page is exercised by tests/e2e/training-flow.spec.ts. This spec
+ * adds that a link to one horse shows where it stands in each discipline there,
+ * and no training history (retired by Equoria-0fzdj.3).
  */
 
 import { test, expect } from '@playwright/test';
@@ -74,22 +71,22 @@ test.describe('Horse Detail — Progression Tab (Equoria-prfgh)', () => {
     await expect(page.getByRole('heading', { name: /Age-Up Counter/i })).toHaveCount(0);
   });
 
-  test('training dashboard exposes discipline status surface (DisciplineStatusPanel)', async ({
+  test('a link to a horse on the training page shows its standing in each discipline', async ({
     page,
   }) => {
-    // DisciplineStatusPanel renders inside TrainingDashboard on /training
-    // (Equoria-0fzdj.3 retired the player-facing Training History section).
     const creds = readTestCredentials();
     const horseId = creds.testHorseId;
     expect(horseId, 'global-setup must seed testHorseId').toBeTruthy();
     await page.goto(`/training?horse=${horseId}`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-testid="training-page"]')).toBeVisible({ timeout: 20000 });
 
-    // The "Discipline Status" heading renders unconditionally once a horse is
-    // selected via ?horse=<id>; "Training History" must not appear.
-    await expect(page.getByRole('heading', { name: /Discipline Status/i }).first()).toBeVisible({
+    // Old contract: a "Discipline Status" panel under the horse cards. Now the horse's own
+    // side of the page lists them (Equoria-dcpyc.12).
+    const sheet = page.getByRole('article', { name: 'Selected horse' });
+    await expect(sheet.getByRole('heading', { name: /^(All|Other) disciplines$/ })).toBeVisible({
       timeout: 15000,
     });
+    await expect(sheet.getByText(/^Lv \d+$/).first()).toBeVisible();
     await expect(page.getByRole('heading', { name: /Training History/i })).toHaveCount(0);
   });
 });

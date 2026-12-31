@@ -1,36 +1,27 @@
 /**
  * Training Flow — E2E Tests (Equoria-aqa6c, Equoria-c61qa child)
  *
- * Extends the canonical training coverage in core-game-flows.spec.ts (AC4) with
- * deeper assertions for the training modal sub-UI that vi.mock'd unit tests
- * previously covered:
+ * Extends the canonical training coverage in core-game-flows.spec.ts (AC4) against the real
+ * server and database, with no mocks:
  *
- *  - TrainingSessionModal trait-modifiers section renders against real horse data
- *  - Discipline selector is interactive and exposes a Check Eligibility action
- *  - TrainingDashboard exposes the "training-page" surface with at least one
- *    actionable train button (replaces TrainingDashboard.test.tsx grouping/filter
- *    unit tests with a real-data E2E that is honest about what users see)
+ *  - a horse that can train is listed under Ready, and is found by name
+ *  - its side of the page offers every discipline with the trainer's fee on the button, and
+ *    neither trait modifiers nor an eligibility check of its own
+ *  - one press trains it, and the page itself shows the result
  *
- * Constitution §3 mandate: vi.mock'd API-client/hook unit tests for these
- * surfaces have been removed in favor of this real-DB Playwright coverage.
- * Replaced files:
- *   - frontend/src/components/training/__tests__/TrainingDashboard.test.tsx
- *   - frontend/src/components/training/__tests__/TrainingSessionModal.test.tsx
- *   - frontend/src/components/training/__tests__/TrainingSessionModal.beta.test.tsx
- *
- * The horse history panel and recommendation panel sub-components are still
- * covered by their existing vi.mock tests; replacing them is tracked as a
- * separate follow-up (see Equoria-aqa6c notes).
+ * Old contract, up to Equoria-dcpyc.12 (Stacey's Q-DESK-1215 A): a card per horse opened a
+ * session popup with a discipline choice and a Check Eligibility button. The server now says
+ * who is ready before anything can be pressed, so there is nothing left to check.
  */
 import { test, expect } from '@playwright/test';
 import { createAuthedSession, type AuthedSession } from './helpers/api';
 import { seedOwnedHorse } from './fixtures/ownedHorses';
 import { markHorseFedTwoDaysAgo } from './fixtures/feedHistory';
 import { makeHorseReadyToTrain, removeFixtureTrainer } from './fixtures/trainingReadiness';
-import { trainAndAssertInPlace } from './helpers/training';
+import { openHorseToTrain, trainAndAssertInPlace, trainButton } from './helpers/training';
 
-test.describe('Training Flow — Deep Modal & Dashboard Coverage', () => {
-  let trainingHorseId: number | null = null;
+test.describe('Training Flow — the Training Grounds', () => {
+  const horseName = `Training Flow Horse ${Date.now()}`;
   let fixtureTrainerId: number | null = null;
   let session: AuthedSession;
 
@@ -58,16 +49,14 @@ test.describe('Training Flow — Deep Modal & Dashboard Coverage', () => {
       session,
       {
         breedId,
-        name: `Training Flow Horse ${Date.now()}`,
+        name: horseName,
         sex: 'stallion',
         age: 5,
       },
-      // Every assertion runs against the Training Grounds dashboard, which
-      // reads the UNCACHED GET /training/trainable/:userId. This spec never
-      // renders the cached horse list.
+      // Every assertion runs against the Training Grounds, which read the UNCACHED
+      // GET /training-grounds. This spec never renders the cached horse list.
       { requireHorseListVisibility: false }
     );
-    trainingHorseId = horse.id;
 
     // Behaviour change 2026-10-23: a never-fed horse counts as critical health
     // and cannot train ("Feed and vet to restore health"). Old contract: a
@@ -88,90 +77,35 @@ test.describe('Training Flow — Deep Modal & Dashboard Coverage', () => {
     await session?.context.close();
   });
 
-  test('training dashboard exposes the training-page surface with action buttons', async ({
-    page,
-  }) => {
-    expect(trainingHorseId).not.toBeNull();
-
+  test('a horse that can train is listed under Ready', async ({ page }) => {
     await page.goto('/training', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('[data-testid="training-page"]')).toBeVisible({
-      timeout: 20000,
+    await expect(page.locator('[data-testid="training-page"]')).toBeVisible({ timeout: 20000 });
+    await expect(page.getByRole('button', { name: /^Ready \d+$/, pressed: true })).toBeVisible({
+      timeout: 15000,
     });
-
-    // The fresh horse must be actionable (no cooldown). This replaces the
-    // unit-test assertion that ready horses render with a Train action.
-    const trainBtn = page.locator(`[data-testid="train-button-${trainingHorseId}"]`);
-    await expect(trainBtn).toBeVisible({ timeout: 15000 });
+    await page.getByRole('searchbox', { name: 'Find a horse by name' }).fill(horseName);
+    await expect(
+      page.getByRole('list', { name: 'Horses' }).getByRole('button', { name: horseName })
+    ).toBeVisible({ timeout: 15000 });
   });
 
-  // Owner ruling 2026-10-23 (Equoria-576c0.1; ruling Q9 2026-10-21): a weekly
-  // session adds a flat +5 with no trait scaling, and the training screens'
-  // invented Trait Modifiers panel is removed. OLD CONTRACT: this test required
-  // that panel to render. NEW: the session popup opens against the real horse
-  // and shows no trait modifiers.
-  test('opening the training modal shows no trait modifiers section', async ({ page }) => {
-    expect(trainingHorseId).not.toBeNull();
-
-    await page.goto('/training', { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('[data-testid="training-page"]', { timeout: 20000 });
-
-    const trainBtn = page.locator(`[data-testid="train-button-${trainingHorseId}"]`);
-    await expect(trainBtn).toBeVisible({ timeout: 15000 });
-    await trainBtn.click();
-
-    // The popup has really opened (its real action is there) before the
-    // absence checks run.
-    // Old contract: 'Start Training', because the fixture trainer was invisible to the page
-    // (Equoria-6ylxn.3).
-    await expect(page.getByRole('button', { name: /train horse\s*\d/i })).toBeVisible({
-      timeout: 10000,
-    });
-    await expect(page.locator('[data-testid="trait-modifiers-section"]')).toHaveCount(0);
-    await expect(page.getByRole('dialog').getByText(/trait modifiers/i)).toHaveCount(0);
-  });
-
-  test('training modal exposes Train Horse with its fee and Check Eligibility actions', async ({
+  // Owner ruling 2026-10-23 (Equoria-576c0.1): a weekly session has no trait scaling, so the
+  // training screens show no trait modifiers.
+  test('the open horse offers each discipline with its fee, and no trait modifiers', async ({
     page,
   }) => {
-    expect(trainingHorseId).not.toBeNull();
-
-    await page.goto('/training', { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('[data-testid="training-page"]', { timeout: 20000 });
-
-    const trainBtn = page.locator(`[data-testid="train-button-${trainingHorseId}"]`);
-    await expect(trainBtn).toBeVisible({ timeout: 15000 });
-    await trainBtn.click();
-
-    // Both real actions must be present and not replaced by a no-op placeholder.
-    // This replaces the deleted .beta.test.tsx negative-assertion that the
-    // "Learn more about traits" no-op button is absent.
-    // Old contract: 'Start Training', because the fixture trainer was invisible to the page
-    // (Equoria-6ylxn.3).
-    await expect(page.getByRole('button', { name: /train horse\s*\d/i })).toBeVisible({
-      timeout: 10000,
-    });
-    await expect(page.getByRole('button', { name: /check eligibility/i })).toBeVisible({
-      timeout: 10000,
-    });
+    const sheet = await openHorseToTrain(page, horseName);
+    for (const discipline of ['Dressage', 'Barrel Racing', 'Western Pleasure']) {
+      await expect(trainButton(sheet, horseName, discipline)).toBeEnabled({ timeout: 10000 });
+    }
+    await expect(sheet.getByText(/trait/i)).toHaveCount(0);
     await expect(page.getByRole('button', { name: /learn more about traits/i })).toHaveCount(0);
   });
 
-  // Owner ruling q173 (2026-10-28): no results popup; the popup closes and
-  // the row moves (old contract: a "Training Results" view with the date).
-  test('submitting training closes the popup and moves the horse, with a real next date (Equoria-8gwtm)', async ({
+  test('one press trains the horse and moves it, with a real next date (Equoria-8gwtm)', async ({
     page,
   }) => {
-    expect(trainingHorseId).not.toBeNull();
-
-    await page.goto('/training', { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('[data-testid="training-page"]', { timeout: 20000 });
-
-    const trainBtn = page.locator(`[data-testid="train-button-${trainingHorseId}"]`);
-    await expect(trainBtn).toBeVisible({ timeout: 15000 });
-    await trainBtn.click();
-
-    // Equoria-8gwtm: the other tests in this file stop at Start-Training
-    // button VISIBILITY. Actually train, and assert a real next date.
-    await trainAndAssertInPlace(page, trainingHorseId as number);
+    const sheet = await openHorseToTrain(page, horseName);
+    await trainAndAssertInPlace(page, sheet, horseName);
   });
 });

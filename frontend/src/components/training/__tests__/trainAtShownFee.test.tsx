@@ -1,10 +1,13 @@
 /**
  * Train sends the fee its button shows (Equoria-6ylxn.3), on both pages that train: the horse
- * page's Training tab and the Training Center's popup.
+ * page's Training tab and the Training Grounds' sheet (Equoria-dcpyc.12; before it, a popup).
  *
  * Old contract: a press named no fee, and whatever the horse's trainer cost was taken. Now a
  * refused press says the price changed and shows the new fee, also while the trainer is still
  * being read again or cannot be. Real components, hooks and apiClient; only HTTP is answered.
+ *
+ * Where the trainer cannot be read, the tab's press names no fee and learns it from the refusal;
+ * the sheet, which has no confirm step, keeps its buttons waiting beside Try Again.
  */
 
 import React from 'react';
@@ -16,10 +19,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { delay, http, HttpResponse } from 'msw';
 import { server } from '../../../test/msw/server';
 import { MemoryRouter } from '../../../test/utils';
-import type { TrainableHorse } from '@/lib/api-client';
 import TrainingTab from '@/pages/horse-detail/TrainingTab';
 import type { Horse } from '@/pages/horse-detail/HorseDetailPageTypes';
-import TrainingSessionModal from '../TrainingSessionModal';
+import { TrainingSheet } from '../grounds/TrainingSheet';
+import { serveSheet, sheet } from '../grounds/__tests__/fixtures';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const words = 'The price changed. The button shows the new price.';
@@ -46,14 +49,6 @@ const horse: Horse = {
   },
   disciplineScores: { Dressage: 10 },
 };
-const trainableHorse: TrainableHorse = {
-  id: 1,
-  name: horse.name,
-  gender: 'Mare',
-  age: 5,
-  canTrain: true,
-  bestDisciplines: [],
-};
 
 const assignment = (trainerName: string, trainerSessionRate: number) => ({
   id: 7,
@@ -78,6 +73,7 @@ const never = async () => {
 /** The first assignments read answers `first`, every later one `later`; counts them. */
 function serveTrainer(first: () => Response, later: () => Response | Promise<Response>) {
   const reads = { count: 0 };
+  serveSheet(() => sheet({ horse: { ...sheet().horse, name: horse.name } }));
   server.use(
     http.get(`${base}/api/v1/trainers/assignments`, () => {
       reads.count += 1;
@@ -115,7 +111,8 @@ function trainsAt500() {
   return sent;
 }
 
-const onClose = vi.fn();
+const onTrained = vi.fn();
+const sheetButton = { name: /^Train TestFixture-Comet in Barrel Racing/ };
 const pages = {
   tab: {
     ui: <TrainingTab horse={horse} />,
@@ -126,19 +123,19 @@ const pages = {
     // Nothing is left picked once the session is done.
     trained: () => expect(screen.queryByTestId('train-button')).not.toBeInTheDocument(),
   },
-  popup: {
-    ui: <TrainingSessionModal horse={trainableHorse} onClose={onClose} />,
+  sheet: {
+    ui: <TrainingSheet horseId={horse.id} onTrained={onTrained} />,
     discipline: 'Barrel Racing',
-    button: () => screen.findByRole('button', { name: /Train Horse|Start Training/ }),
+    button: () => screen.findByRole('button', sheetButton),
     pick: async () => undefined,
-    trained: () => expect(onClose).toHaveBeenCalledTimes(1),
+    trained: () => expect(onTrained).toHaveBeenCalledTimes(1),
   },
 };
 type Page = keyof typeof pages;
-const both: Page[] = ['tab', 'popup'];
+const both: Page[] = ['tab', 'sheet'];
 
 async function open(page: Page) {
-  onClose.mockClear();
+  onTrained.mockClear();
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -149,6 +146,9 @@ async function open(page: Page) {
   );
   await pages[page].pick();
 }
+
+/** Long enough to read a new fee: the sheet takes no press sooner (useFreshPress). */
+const readTheFee = () => new Promise((resolve) => setTimeout(resolve, 700));
 
 async function press(page: Page) {
   await userEvent.click(await pages[page].button());
@@ -178,6 +178,7 @@ describe.each(both)('Train at the shown fee: %s (Equoria-6ylxn.3)', (page) => {
     await waitFor(() => expect(reads.count).toBe(2));
     await expectFee(page, 500);
 
+    await readTheFee();
     await press(page);
     await waitFor(pages[page].trained);
     expect(sent).toEqual([sentBody(page, 200), sentBody(page, 500)]);
@@ -198,33 +199,11 @@ describe.each(both)('Train at the shown fee: %s (Equoria-6ylxn.3)', (page) => {
     await new Promise((resolve) => setTimeout(resolve, 60));
     await expectFee(page, 500);
 
+    await readTheFee();
     await press(page);
     await waitFor(pages[page].trained);
     expect(sent).toEqual([sentBody(page, 200), sentBody(page, 500)]);
   });
-
-  it.each([
-    ['is read', newTrainer],
-    ['never answers', never],
-    ['fails again', failed],
-  ])(
-    'a trainer that could not be read: the press names no fee, and the refusal shows it (re-read %s)',
-    async (_how, later) => {
-      const reads = serveTrainer(failed, later);
-      const sent = trainsAt500();
-      await open(page);
-      await waitFor(() => expect(reads.count).toBe(1));
-      expect(await pages[page].button()).not.toHaveTextContent(/\d/);
-      await press(page);
-
-      expect(await screen.findByText(words)).toBeInTheDocument();
-      await waitFor(() => expect(reads.count).toBe(2));
-      await expectFee(page, 500);
-      await press(page);
-      await waitFor(pages[page].trained);
-      expect(sent).toEqual([sentBody(page, null), sentBody(page, 500)]);
-    }
-  );
 
   it('the fee read after the refusal wins over the one the refusal named', async () => {
     serveTrainer(oldTrainer, () => list(assignment('Cora Finch', 300)));
@@ -236,6 +215,59 @@ describe.each(both)('Train at the shown fee: %s (Equoria-6ylxn.3)', (page) => {
     expect(await screen.findByText(words)).toBeInTheDocument();
     await expectFee(page, 300);
   });
+});
+
+describe('a trainer that could not be read (Equoria-6ylxn.3, Equoria-dcpyc.12)', () => {
+  it.each([
+    ['is read', newTrainer],
+    ['never answers', never],
+    ['fails again', failed],
+  ])(
+    'the tab: the press names no fee, and the refusal shows it (re-read %s)',
+    async (_how, later) => {
+      const reads = serveTrainer(failed, later);
+      const sent = trainsAt500();
+      await open('tab');
+      await waitFor(() => expect(reads.count).toBe(1));
+      expect(await pages.tab.button()).not.toHaveTextContent(/\d/);
+      await press('tab');
+
+      expect(await screen.findByText(words)).toBeInTheDocument();
+      await waitFor(() => expect(reads.count).toBe(2));
+      await expectFee('tab', 500);
+      await press('tab');
+      await waitFor(pages.tab.trained);
+      expect(sent).toEqual([sentBody('tab', null), sentBody('tab', 500)]);
+    }
+  );
+
+  it.each([
+    ['is read', newTrainer, true],
+    ['never answers', never, false],
+    ['fails again', failed, false],
+  ])(
+    'the sheet: no button names a fee or can be pressed until Try Again has read it (re-read %s)',
+    async (_how, later, isRead) => {
+      const reads = serveTrainer(failed, later);
+      const sent = trainsAt500();
+      await open('sheet');
+      await userEvent.click(await screen.findByRole('button', { name: 'Try Again' }));
+      await waitFor(() => expect(reads.count).toBe(2));
+      if (!isRead) {
+        await new Promise((resolve) => setTimeout(resolve, 60));
+        const button = await pages.sheet.button();
+        expect(button).toBeDisabled();
+        expect(button).not.toHaveTextContent(/\d/);
+        await userEvent.click(button);
+        expect(sent).toEqual([]);
+        return;
+      }
+      await expectFee('sheet', 500);
+      await press('sheet');
+      await waitFor(pages.sheet.trained);
+      expect(sent).toEqual([sentBody('sheet', 500)]);
+    }
+  );
 });
 
 describe('the trainer beside the Train button after a refusal (Equoria-6ylxn.3)', () => {

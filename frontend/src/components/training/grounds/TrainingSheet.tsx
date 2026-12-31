@@ -43,8 +43,10 @@ import { isRefusal } from '@/lib/http/conflict';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { HorseArch } from '@/pages/stable/horseArch';
 import { DisciplineLesson } from './DisciplineLesson';
+import { ReadAgain } from './ReadAgain';
 import { ShowLesson } from './ShowLesson';
 import type { TrainPress } from './TrainButton';
+import { useFocusAfterTryAgain } from './useFocusAfterTryAgain';
 import { ageWords, readyWords } from './words';
 import './trainingGrounds.css';
 
@@ -127,22 +129,7 @@ function SheetOfHorse({
     if (height > footRoom) setFootRoom(height);
   });
 
-  // A Try Again that worked is gone, and keyboard focus with it: the name takes it, unless
-  // the player has gone elsewhere.
-  const triedAgain = useRef<Element | null>(null);
-  const tryAgain = (read: () => unknown) => {
-    triedAgain.current = document.activeElement;
-    void read();
-  };
-  useEffect(() => {
-    const now = document.activeElement;
-    if (!triedAgain.current || now === triedAgain.current) return;
-    if (now && now !== document.body) triedAgain.current = null;
-    else if (nameRef.current) {
-      triedAgain.current = null;
-      nameRef.current.focus();
-    }
-  });
+  const tryAgain = useFocusAfterTryAgain(() => nameRef.current);
 
   const hasName = data !== undefined;
   useEffect(() => {
@@ -163,7 +150,8 @@ function SheetOfHorse({
   // has, a later read only makes the buttons wait: a disabled one would drop keyboard focus.
   const waiting = query.isFetching && query.isFetchedAfterMount && !query.isError;
   const outOfDate = query.isError || (query.isFetching && !waiting);
-  const layout = data?.shows.map((show) => `${showKey(show)}-${show.staysInLevel}`).join();
+  // All that is drawn above or between the buttons: a line more or less moves them.
+  const layout = data && JSON.stringify([data.horse, data.trainer, data.care, data.shows]);
   const lessonPress = useLessonPress(
     data && fee > 0 ? `${fee} ${layout}` : null,
     !isTraining && !waiting && !outOfDate
@@ -360,20 +348,21 @@ function SheetOfHorse({
             </p>
           )}
           {query.isError && (
-            <p className="tg-sheet__refusal" role="alert">
-              We couldn’t read this horse again.{' '}
-              <button type="button" className="tg-link" onClick={() => tryAgain(query.refetch)}>
-                Try Again
-              </button>
-            </p>
+            <ReadAgain
+              className="tg-sheet__refusal"
+              words="We couldn’t read this horse again."
+              failures={query.errorUpdateCount}
+              reading={query.isFetching}
+              onTryAgain={() => tryAgain(query.refetch)}
+            />
           )}
           {feeUnread && (
-            <p className="tg-sheet__refusal" role="alert">
-              We couldn’t read your trainer’s fee.{' '}
-              <button type="button" className="tg-link" onClick={() => tryAgain(trainer.refetch)}>
-                Try Again
-              </button>
-            </p>
+            <ReadAgain
+              className="tg-sheet__refusal"
+              words="We couldn’t read your trainer’s fee."
+              reading={trainer.isFetching}
+              onTryAgain={() => tryAgain(trainer.refetch)}
+            />
           )}
         </div>
       )}
