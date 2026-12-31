@@ -1,0 +1,68 @@
+# Throwaway: Equoria-x9bpf, times the monthly leaderboards on a disposable database. Never merged.
+# No secrets, no push; the database and everything in it is made up inside this job.
+name: 'Probe x9bpf (throwaway)'
+on:
+  push:
+    branches: ['probe/x9bpf-*']
+permissions:
+  contents: read
+env:
+  DATABASE_URL: 'postgresql://test:test@localhost:5432/equoria_test'
+  JWT_SECRET: 'Test-JWT-Secret-For-CI-Minimum-32-Chars-Long-A1'
+  JWT_REFRESH_SECRET: 'Test-Refresh-Secret-For-CI-Minimum-32-Chars-B2'
+  NODE_ENV: 'test'
+  FIELD_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+jobs:
+  month:
+    name: 'A real month on the monthly boards'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: equoria_test
+        options: >-
+          --shm-size 1g
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: '22.x' }
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci
+        working-directory: ./backend
+      - run: npm ci
+        working-directory: ./packages/database
+      - name: Generate Prisma client and run migrations
+        working-directory: ./packages/database
+        run: |
+          npx prisma generate --schema=prisma
+          npx prisma migrate deploy --schema=prisma
+      - name: Seed breeds
+        working-directory: ./backend
+        run: |
+          npm run seed
+          npm run seed:breeds
+      - name: Let autovacuum look every second (days are written in minutes here)
+        run: |
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 \
+            -c "ALTER SYSTEM SET autovacuum_naptime = '1s'" -c "SELECT pg_reload_conf()"
+          nproc; free -h; lscpu | grep 'Model name'; df -h /
+      - name: Measure
+        working-directory: ./backend
+        run: node --max-old-space-size=1536 measureMonth.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: plans
+          path: backend/plans.txt
+          retention-days: 7
