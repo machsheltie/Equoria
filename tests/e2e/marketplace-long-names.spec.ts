@@ -128,7 +128,11 @@ test('the longest player and horse names fit the Marketplace at 320 px', async (
     await page.getByLabel('Horse name or number').fill(horseName);
     const row = page.getByRole('listitem').filter({ hasText: horseName });
     await expectReadable(page, row.getByText(horseName, { exact: true }), 'row horse');
+    // A phone's rows leave the player to the ring, which is read below; wider rows name them.
+    await page.setViewportSize({ width: 640, height: 800 });
+    await expectReadable(page, row.getByText(horseName, { exact: true }), 'wide row horse');
     await expectReadable(page, row.getByText(seller.username, { exact: true }), 'row player');
+    await page.setViewportSize({ width: 320, height: 800 });
 
     await row.locator('.catalog-row__horse').click();
     const dialog = page.getByRole('dialog', { name: 'In the ring' });
