@@ -139,6 +139,26 @@ describe('which presses train the horse', () => {
     await waitFor(() => expect(sent).toEqual([session('Saddleseat')]));
   });
 
+  it('not a press just after a line above the rows changed, which can move them', async () => {
+    let fedToday = false;
+    serveSheet(() => sheet({ care: { ...sheet().care, fedToday } }));
+    const sent = serveSessions();
+    const { client } = renderWithClient(<TrainingSheet horseId={1} />);
+    await trainIn('Saddleseat');
+    fedToday = true;
+    await act(() => client.invalidateQueries({ queryKey: ['training', 'grounds'] }));
+    await screen.findByText(/^Fed · /);
+    await waitFor(async () =>
+      expect(await trainIn('Saddleseat')).not.toHaveAttribute('aria-disabled')
+    );
+    await userEvent.click(await trainIn('Saddleseat'));
+    expect(client.isMutating()).toBe(0);
+    expect(sent).toEqual([]);
+    later();
+    await userEvent.click(await trainIn('Saddleseat'));
+    await waitFor(() => expect(sent).toEqual([session('Saddleseat')]));
+  });
+
   it('not a tap that ends on a row which was not there when it began', async () => {
     let read = sheet();
     serveSheet(() => read);
@@ -407,6 +427,19 @@ describe('where keyboard focus stays', () => {
     const firstNew = await screen.findByRole('button', { name: /Horse 5/ });
     expect(more).not.toBeInTheDocument();
     expect(firstNew).toHaveFocus();
+  });
+
+  it('with nothing opened by an Enter still held down', async () => {
+    servePages(2);
+    renderWithClient(<ListAndSheet />);
+    const held = { key: 'Enter', repeat: true };
+    const more = await screen.findByRole('button', { name: 'Show more horses' });
+    // fireEvent answers false when the page has refused the key.
+    expect(fireEvent.keyDown(more, { key: 'Enter' })).toBe(true);
+    expect(fireEvent.keyDown(more, held)).toBe(false);
+    const horse = within(screen.getByRole('list', { name: 'Horses' })).getAllByRole('button')[0];
+    expect(fireEvent.keyDown(horse, { key: 'Enter' })).toBe(true);
+    expect(fireEvent.keyDown(horse, held)).toBe(false);
   });
 
   it('where the player went while the last horses were read', async () => {
