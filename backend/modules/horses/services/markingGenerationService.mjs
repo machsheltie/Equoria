@@ -15,7 +15,6 @@
  *   - booleanModifiersPrevalence           — per-modifier probability overrides
  *
  * Used by: horseRoutes.mjs (POST /horses)
- * Story: 31E-3 — Marking System
  *
  * Owner ruling 2026-10-28 (q252, Equoria-tcata): snowflake and frost spotting
  * appear only on horses that carry the appaloosa gene (LP at the
