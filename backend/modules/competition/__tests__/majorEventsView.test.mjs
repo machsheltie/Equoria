@@ -144,6 +144,43 @@ describe('the weeks of the program', () => {
     expect(next[0].opensOn).toEqual(nextMonday);
   });
 
+  it('a week opened in two runs of one night is one week, closed from its first closing on', () => {
+    const shows = weekOfShows(february1, minutes(february8, 47));
+    for (const show of shows.slice(20)) {
+      show.closeDate = minutes(february8, 52);
+    }
+    const weeksAt = now => view({ shows, now }).weeks;
+
+    const [week, ...others] = weeksAt(minutes(february1, 60));
+    expect(others).toEqual([]);
+    expect(week).toMatchObject({ closesAt: minutes(february8, 47), runsOn: february8, entriesOpen: true });
+    expect(week.lines).toHaveLength(25);
+    for (const line of week.lines) {
+      expect(line.events.map(event => event.kind)).toEqual(['Qualifier', 'Championship']);
+    }
+    expect(weeksAt(minutes(february8, 50)).map(({ entriesOpen }) => entriesOpen)).toEqual([false]);
+  });
+
+  it('a week finished a night later keeps two closings, because they are two nights', () => {
+    const shows = weekOfShows(february1, minutes(february8, 47));
+    const tuesday = winter('2027-02-09');
+    shows[0].closeDate = minutes(tuesday, 47);
+    const { weeks } = view({ shows, now: minutes(february1, 60) });
+    expect(weeks.map(week => [week.closesAt, week.runsOn, week.lines.length])).toEqual([
+      [minutes(february8, 47), february8, 25],
+      [minutes(tuesday, 47), tuesday, 1],
+    ]);
+  });
+
+  it('a closing in the afternoon stays apart from the closing of that night, though both run together', () => {
+    const tuesday = winter('2027-02-09');
+    const shows = weekOfShows(february1, minutes(tuesday, 47));
+    const afternoon = new Date('2027-02-08T19:00:00.000Z');
+    shows[0].closeDate = afternoon;
+    const { weeks } = view({ shows, now: february1 });
+    expect(weeks.map(({ closesAt }) => closesAt)).toEqual([afternoon, minutes(tuesday, 47)]);
+  });
+
   it('leaves out a show whose key cannot be read, and keeps the others', () => {
     const shows = weekOfShows(february1, minutes(february8, 45));
     shows[0].prestigeOccurrenceKey = 'qualifier/not-a-week';

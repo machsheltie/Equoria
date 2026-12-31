@@ -45,6 +45,7 @@ import { runRiderPoolFill } from '../services/jobs/riderPoolFillJob.mjs';
 import { runMonthlyPresidentVotes } from '../services/jobs/monthlyPresidentVotesJob.mjs';
 import { runMembershipTokens } from '../services/jobs/membershipTokensJob.mjs';
 import { runRiderHallOfFame } from '../services/jobs/riderHallOfFameJob.mjs';
+import { runMajorEvents } from '../services/jobs/majorEventsJob.mjs';
 import { runFoalingJobScheduled } from '../services/jobs/foalingJob.mjs';
 import { runRiderTrainerRetirement } from '../services/jobs/riderTrainerRetirementJob.mjs';
 import cronJobService from '../services/cronJobs.mjs';
@@ -190,6 +191,14 @@ const expectedJobs = [
     lockKey: 'cronJobService:riderHallOfFame',
     staleAfterMs: 30 * 60 * 60 * 1000,
   },
+  // Equoria-3siaj.7 (Q-DESK-771 A, Q-DESK-1061 A): the week's Qualifiers and Championships, nightly
+  // 00:47 Eastern (a free minute; a missed Monday is made up the next night), appended last.
+  {
+    jobName: 'majorEvents',
+    schedule: '47 0 * * *',
+    lockKey: 'cronJobService:majorEvents',
+    staleAfterMs: 30 * 60 * 60 * 1000,
+  },
 ];
 
 afterEach(() => {
@@ -281,6 +290,7 @@ describe('cron job registry structure (Equoria-fx4e7)', () => {
       breederStandings: runBreederStandings,
       membershipTokens: runMembershipTokens,
       riderHallOfFame: runRiderHallOfFame,
+      majorEvents: runMajorEvents,
     };
 
     for (const job of cronJobRegistry) {
