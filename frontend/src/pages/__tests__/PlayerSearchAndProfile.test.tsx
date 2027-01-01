@@ -165,6 +165,13 @@ describe('PlayerSearchPage & PublicPlayerProfilePage (Equoria-h3b6u)', () => {
 
 describe('PublicPlayerProfilePage: a bio is words, never markup (Equoria-usyx5)', () => {
   it('shows not-found state for a name that cannot be decoded (Equoria-nq5x9)', async () => {
+    // The mock server's `:username` pattern does not match an encoded percent sign, so this
+    // answers the exact address the page must send, as the server answers an unknown name.
+    server.use(
+      http.get(/\/api\/v1\/users\/public\/50%25$/, () =>
+        HttpResponse.json({ success: false, message: 'Player not found' }, { status: 404 })
+      )
+    );
     renderPlayerRoutes('/players/50%');
     expect(await screen.findByText('No equestrian named "50%" was found.')).toBeInTheDocument();
   });
