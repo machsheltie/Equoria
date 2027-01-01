@@ -80,6 +80,8 @@ export { isDefaultSignature } from './services/defaultGenotypeSignature.mjs';
 export { withoutHiddenGenotype } from './services/publicGenotypeView.mjs';
 // Equoria-yew2m: a seed that inserts its horses itself gives them the coat createHorse would.
 export { createHorse, founderAppearanceFields } from './services/horseCreation.mjs';
+// Equoria-qtkfo: the Owner's set-age and the show settlements hold a horse's parents with it.
+export { holdHorsesAndParentsTx } from './services/horseParentLocks.mjs';
 export { claimHorseOwnershipTx, pinHorseOwnerTx } from './services/horseOwnershipService.mjs';
 // Genetics slice 2 (Equoria-8xxnf): every write of colorGenotype outside this module spreads these fields.
 export {

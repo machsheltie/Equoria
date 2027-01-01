@@ -38,7 +38,7 @@ import { recordStaffShowsTx } from '../../../services/staffGrowthService.mjs';
 import { refundWithdrawnEntryFeeInTx, settleShowFeeEscrowInTx } from '../shows/showEscrowTx.mjs';
 import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
 import { clearStagedOrdering } from '../shows/showSettlementRecovery.mjs';
-import { recordClassPrestigeTx } from '../../horses/index.mjs';
+import { holdHorsesAndParentsTx, recordClassPrestigeTx } from '../../horses/index.mjs';
 import { paidPlaceCount } from '../rules/competitionRewards.mjs';
 import { runFactsOf, runOwnerOrEntrant } from '../rules/runOwner.mjs';
 import { rankConformationClasses } from './conformationShowRanking.mjs';
@@ -48,7 +48,6 @@ import {
   activeGroomsForLegacyEntries,
   applyConformationRewards,
   handlerSelect,
-  lockPresentHorsesTx,
 } from './conformationShowSettlement.mjs';
 import {
   awardConformationExperienceInTx,
@@ -245,7 +244,7 @@ function scoreInputsOf(f, scored, tieRolls) {
  */
 async function settleClasses(tx, show, frozen, withdrawn, { ranAt, now, rng }) {
   const showId = show.id;
-  const presentHorseIds = await lockPresentHorsesTx(
+  const presentHorseIds = await holdHorsesAndParentsTx(
     tx,
     [...frozen, ...withdrawn].map(f => f.horseId),
   );

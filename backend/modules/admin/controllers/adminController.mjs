@@ -20,6 +20,7 @@ import nightlyTraitRevealJob from '../../../services/jobs/nightlyTraitRevealJob.
 import {
   StudRequestOwnersChangedError,
   declinePendingRequestsForSire,
+  holdHorsesAndParentsTx,
   listHorsePrestigeLedger,
   lockAccountsForStudEndTx,
   minBreedingAgeYears,
@@ -213,7 +214,8 @@ export async function manualHorseAging(req, res) {
  *
  * Equoria-uk236: the accounts it needs are locked before the horse, as everywhere else: the
  * players whose stud requests it may decline, and the horse's owner and breeder, whose foreign
- * keys PostgreSQL checks again when one transaction updates the horse a second time.
+ * keys PostgreSQL checks again when one transaction updates the horse a second time. Equoria-qtkfo:
+ * its parents, for the same reason, with it.
  */
 export async function setHorseAge(req, res) {
   try {
@@ -248,6 +250,7 @@ export async function setHorseAge(req, res) {
             horseId,
             userIds: [people?.userId, people?.breederId].filter(Boolean),
           });
+          await holdHorsesAndParentsTx(tx, [horseId]);
           // One day for the birth date and the age, read anew by each start: midnight may have
           // passed since the last one.
           const now = new Date();

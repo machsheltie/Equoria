@@ -72,7 +72,11 @@ import {
 import { recordRiddenResultTotals } from '../../../utils/monthlyTotals.mjs';
 import { recordStaffShowsTx } from '../../../services/staffGrowthService.mjs';
 import { finalizeStaffNews } from '../../staff/index.mjs';
-import { invalidateHorseXpCaches, recordHorsePrestigeTx } from '../../horses/index.mjs';
+import {
+  holdHorsesAndParentsTx,
+  invalidateHorseXpCaches,
+  recordHorsePrestigeTx,
+} from '../../horses/index.mjs';
 import { failedUnderClaim, recordShowFailure, recordUnpaidPlacing } from './showFailureLog.mjs';
 import { planRecoveredPlacings, recordFailedPayout, vanishedShareJobs } from './vanishedShare.mjs';
 
@@ -115,8 +119,8 @@ export async function settleEntryInTx(
   // unescrowed prizes, and they do not exist yet (Equoria-286xv).
   const paid = await takeEscrowedPrizeInTx(tx, show, prize, staged);
 
-  // The horse now, not at its winnings update (Equoria-mwjst.3); FOR NO KEY UPDATE, as it takes.
-  await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horseId} FOR NO KEY UPDATE`;
+  // The horse now, not at its winnings update (Equoria-mwjst.3), and its parents (Equoria-qtkfo).
+  await holdHorsesAndParentsTx(tx, [horseId]);
 
   // Create competition result (row shape owned by competitionResultRecord)
   await tx.competitionResult.create({
