@@ -31,6 +31,7 @@ import { executeClosedShows } from '../shows/showExecutionService.mjs';
 import { cancelShowByOwner } from '../shows/showCancelService.mjs';
 import { runQuarantinedShow, testRunQuarantinedShow } from '../shows/showQuarantineResolution.mjs';
 import { runHeldParade } from '../services/paradeShowRun.mjs';
+import { diagnoseQuarantinedShow } from '../shows/showQuarantineDiagnosis.mjs';
 import { reapStaleExecutingShows } from '../../../services/jobs/impl/showExecutionReaper.mjs';
 
 const prefix = 'TestFixture-h80q4-parade';
@@ -41,6 +42,7 @@ const entryFee = 50;
 let seq = 0;
 const riderIds = [];
 const groomIds = [];
+const failedShowIds = [];
 
 const regions = score =>
   Object.fromEntries(
@@ -50,6 +52,9 @@ const wholeGaits = { walk: 70, trot: 68, canter: 74, gallop: 66, gaiting: null }
 const brokenGaits = { walk: 70 };
 
 afterAll(async () => {
+  await prisma.cronRunLog.deleteMany({
+    where: { jobName: 'showFailure', OR: failedShowIds.map(id => ({ summary: { path: ['showId'], equals: id } })) },
+  });
   await prisma.groomAssignment.deleteMany({ where: { groomId: { in: groomIds } } });
   await prisma.groom.deleteMany({ where: { id: { in: groomIds } } });
   await prisma.rider.deleteMany({ where: { id: { in: riderIds } } });
@@ -635,4 +640,43 @@ describe('a held Parade pays the places it recorded, whoever is gone since (Q-DE
     expect(await gainsOf(entrants, moneyAfterEntry)).toEqual([entryFee, entryFee]);
     expect(await showRow(show.id)).toMatchObject({ status: 'completed', prizeEscrow: 0, feeEscrow: 0 });
   }, 120000);
+});
+
+// Equoria-3c98z: the row of a withdrawn horse is written before any payout, so it is no paid placing.
+describe('Diagnose of a held Parade quarantined by failed payouts', () => {
+  it.each([
+    ['every payout failed', [0, 2], 'no placing has a recorded result or prize payment', [null]],
+    ['one placing was paid', [2], 'some placings already paid', [1, null]],
+  ])(
+    'with a withdrawn horse, says only what was settled when %s',
+    async (_label, failing, said, placings) => {
+      const { show, entrants } = await dueParadeWithEntrants(3);
+      failedShowIds.push(show.id);
+      await prisma.horse.update({ where: { id: entrants[1].horse.id }, data: { gaitScores: brokenGaits } });
+      const runNight = new Date();
+      await runAt(show, runNight);
+      // A payout counts the show for the horse's rider: with that rider gone it rolls back.
+      const riders = await prisma.riderAssignment.findMany({
+        where: { horseId: { in: failing.map(i => entrants[i].horse.id) } },
+        select: { riderId: true },
+      });
+      expect(riders).toHaveLength(failing.length);
+      await prisma.rider.deleteMany({ where: { id: { in: riders.map(r => r.riderId) } } });
+
+      for (const day of [8, 9, 10]) {
+        const failed = await runAt(show, new Date(runNight.getTime() + day * dayMs)).then(
+          () => null,
+          e => e,
+        );
+        // The run rejects with the error of its first unpaid placing.
+        expect(failed).toMatchObject({ message: expect.stringMatching(/No record was found|not found/) });
+      }
+      expect(await showRow(show.id)).toMatchObject({ status: 'quarantined', executionAttempts: 3 });
+      expect((await resultsOf(show.id)).map(r => r.placement).sort()).toEqual(placings);
+
+      const { report } = await diagnoseQuarantinedShow(show.id);
+      expect(report).toContain(`kind: half-settled (${said})`);
+    },
+    120000,
+  );
 });
