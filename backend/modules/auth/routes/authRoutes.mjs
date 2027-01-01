@@ -22,6 +22,7 @@ import { authRateLimiter } from '../../../middleware/authRateLimiter.mjs';
 import * as authController from '../controllers/authController.mjs';
 import { getCsrfToken } from '../../../middleware/csrf.mjs';
 import { strongPasswordChain } from '../validators/strongPasswordChain.mjs';
+import { personName } from '../validators/personName.mjs';
 import { verifyPlayerLoginCode } from '../controllers/playerLoginCodeController.mjs';
 
 const router = express.Router();
@@ -49,16 +50,8 @@ router.post(
     // change-password via strongPasswordChain() so all three password-write
     // sites enforce the identical policy from one place.
     strongPasswordChain('password', 'Password'),
-    body('firstName')
-      .trim()
-      .isLength({ min: 1, max: 50 })
-      .withMessage('First name must be between 1 and 50 characters')
-      .escape(),
-    body('lastName')
-      .trim()
-      .isLength({ min: 1, max: 50 })
-      .withMessage('Last name must be between 1 and 50 characters')
-      .escape(),
+    personName('firstName', 'First name'),
+    personName('lastName', 'Last name'),
     // COPPA age gate (Equoria-iqzn). DOB is mandatory and must be a real
     // date. The authoritative under-13 rejection lives in the controller
     // (server-side, fail-closed) — this validator only ensures the field is

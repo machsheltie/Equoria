@@ -26,6 +26,7 @@ import { allowOnlyBodyFields } from '../../../middleware/bodyFieldAllowList.mjs'
 import * as authController from '../controllers/authController.mjs';
 import { updatePlayerLoginCodeSetting } from '../controllers/playerLoginCodeController.mjs';
 import { strongPasswordChain } from '../validators/strongPasswordChain.mjs';
+import { personName } from '../validators/personName.mjs';
 
 const router = express.Router();
 
@@ -38,24 +39,8 @@ router.put(
   '/profile',
   profileRateLimiter,
   [
-    // isString comes first: trim would turn an object into text.
-    body('firstName')
-      .optional()
-      .isString()
-      .withMessage('First name must be between 1 and 50 characters')
-      .trim()
-      .isLength({ min: 1, max: 50 })
-      .withMessage('First name must be between 1 and 50 characters')
-      .escape(),
-    // isString comes first: trim would turn an object into text.
-    body('lastName')
-      .optional()
-      .isString()
-      .withMessage('Last name must be between 1 and 50 characters')
-      .trim()
-      .isLength({ min: 1, max: 50 })
-      .withMessage('Last name must be between 1 and 50 characters')
-      .escape(),
+    personName('firstName', 'First name', { optional: true }),
+    personName('lastName', 'Last name', { optional: true }),
     body('username')
       .optional()
       .isLength({ min: usernameMinLength, max: usernameMaxLength })
