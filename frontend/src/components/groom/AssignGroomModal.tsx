@@ -69,6 +69,11 @@ interface AssignGroomModalProps {
 }
 
 /**
+ * Equoria-oiwo1: no place left. A number that did not arrive is not a free place.
+ */
+const hasNoPlace = (groom: Groom): boolean => !(groom.availableSlots > 0);
+
+/**
  * Q-DESK-547 A (Equoria-07ymp): the groom's revealed likes and dislikes that apply to
  * this horse, as one short line in the profile's words. Nothing while loading, when
  * the read fails, or when nothing revealed applies. Never the personality fit.
@@ -206,7 +211,7 @@ const AssignGroomModal: React.FC<AssignGroomModalProps> = ({
                     className={`block border rounded-[var(--radius-md)] p-4 cursor-pointer transition-all ${
                       selectedGroomId === groom.id
                         ? 'border-[var(--gold-primary)] bg-[var(--btn-gold-bg)]'
-                        : groom.availableSlots === 0
+                        : hasNoPlace(groom)
                           ? 'border-[var(--glass-border)] bg-[var(--glass-surface-subtle-bg)] cursor-not-allowed opacity-60'
                           : 'border-[var(--glass-border)] hover:border-[var(--gold-light)] hover:bg-[var(--glass-glow)]'
                     }`}
@@ -218,7 +223,7 @@ const AssignGroomModal: React.FC<AssignGroomModalProps> = ({
                         value={groom.id}
                         checked={selectedGroomId === groom.id}
                         onChange={() => setSelectedGroomId(groom.id)}
-                        disabled={groom.availableSlots === 0}
+                        disabled={hasNoPlace(groom)}
                         className="mt-1 mr-3 shrink-0"
                         aria-label={`${groom.name} - ${staffLevelPhrase(groom.starLevel)} - ${groom.availableSlots} ${groom.availableSlots === 1 ? 'slot' : 'slots'} available`}
                       />
@@ -249,7 +254,7 @@ const AssignGroomModal: React.FC<AssignGroomModalProps> = ({
                             <span className="font-medium">Slots:</span>{' '}
                             <span
                               className={
-                                groom.availableSlots === 0
+                                hasNoPlace(groom)
                                   ? 'text-[var(--status-danger)] font-semibold'
                                   : 'text-[var(--status-success)] font-semibold'
                               }

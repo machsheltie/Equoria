@@ -29,6 +29,7 @@ import {
   revealedGrowthView,
 } from '../../../services/staffGrowthService.mjs';
 import { letGroomGoTx } from '../services/groomLetGoPay.mjs';
+import { maxHorsesPerGroom } from '../services/groomFeeBasisService.mjs';
 
 const groomListSelect = {
   id: true,
@@ -61,6 +62,20 @@ const groomListSelect = {
 function withAgeYears(groom) {
   const { startAge: _startAge, careerWeeks: _careerWeeks, ...rest } = groom;
   return { ...rest, ageYears: groomAgeYears(groom), ...staffLabels('groom', groom) };
+}
+
+/**
+ * Equoria-oiwo1: how many horses the groom looks after now, the most one groom may have, and
+ * the places left. `groomAssignments` holds the active ones only; `_count` also counts the
+ * ended ones, so it is not the number to use.
+ */
+function placesOf({ groomAssignments }) {
+  const currentAssignments = groomAssignments.length;
+  return {
+    currentAssignments,
+    maxAssignments: maxHorsesPerGroom,
+    availableSlots: Math.max(0, maxHorsesPerGroom - currentAssignments),
+  };
 }
 
 /**
@@ -99,7 +114,7 @@ export async function getUserGrooms(req, res) {
     ]);
 
     // Equoria-fby1t: every groom's identity carries their age.
-    const groomsWithAge = grooms.map(withAgeYears);
+    const groomsWithAge = grooms.map(groom => ({ ...withAgeYears(groom), ...placesOf(groom) }));
 
     res.status(200).json({
       success: true,
