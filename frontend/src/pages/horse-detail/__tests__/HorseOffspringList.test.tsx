@@ -50,6 +50,36 @@ function renderList() {
 }
 
 describe('HorseOffspringList (Equoria-oey96.55)', () => {
+  it('names the rank of a foal that has nothing else, and tells it with the link', async () => {
+    server.use(
+      http.get(OFFSPRING, () =>
+        HttpResponse.json({ success: true, data: [{ id: 90, name: 'Moonflower' }] })
+      ),
+      http.get(`${base}/api/v1/horses/41/progeny-honors`, () =>
+        HttpResponse.json({
+          success: true,
+          data: {
+            foals: [
+              {
+                id: 90,
+                hallOfFame: false,
+                conformationTitle: null,
+                rank: { showType: 'ridden', discipline: 'Dressage', rank: 'elite' },
+                result: null,
+              },
+            ],
+          },
+        })
+      )
+    );
+    renderList();
+
+    expect(await screen.findByText('Elite rank in Dressage')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Moonflower' })).toHaveAccessibleDescription(
+      'Elite rank in Dressage'
+    );
+  });
+
   it("lists each offspring's name as a link to that horse", async () => {
     server.use(
       http.get(OFFSPRING, () =>

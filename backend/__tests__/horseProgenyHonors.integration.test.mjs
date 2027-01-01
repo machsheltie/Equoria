@@ -91,6 +91,28 @@ async function place(foal, { on = 1, show: showExtra = {}, ...ledger } = {}) {
   return { showId, name };
 }
 
+/** One stored Prestige rank; no kind means the overall one. */
+const hold = (foal, rank, kind = null, prestigeEventId = null) =>
+  prisma.horsePrestigeRank.create({
+    data: {
+      horseId: foal.id,
+      scopeKey: kind ? `${kind.showType}/${kind.discipline}` : 'overall',
+      showType: kind?.showType ?? null,
+      discipline: kind?.discipline ?? null,
+      rank,
+      prestigeEventId,
+      prestigeTotal: 0,
+      evidence: {},
+      rulesVersion: 'test',
+      reachedAt: day(1),
+    },
+  });
+
+const ridden = discipline => ({ showType: 'ridden', discipline });
+const inConformation = { showType: 'conformation', discipline: 'Conformation' };
+const overallRank = rank => ({ showType: null, discipline: null, rank });
+const rankOf = async (foal, user) => (await honorsOf([foal], user))[0]?.rank;
+
 /** The one result the route gives this foal, or undefined when the foal is left out. */
 const resultOf = async (foal, user) => (await honorsOf([foal], user))[0]?.result;
 
@@ -143,6 +165,7 @@ describe('what a foal is known for', () => {
         id: winner.id,
         hallOfFame: false,
         conformationTitle: null,
+        rank: null,
         result: {
           event: null,
           showType: 'ridden',
@@ -153,8 +176,8 @@ describe('what a foal is known for', () => {
           moreTitles: 0,
         },
       },
-      { id: titled.id, hallOfFame: false, conformationTitle: 'Noteworthy', result: null },
-      { id: inducted.id, hallOfFame: true, conformationTitle: null, result: null },
+      { id: titled.id, hallOfFame: false, conformationTitle: 'Noteworthy', rank: null, result: null },
+      { id: inducted.id, hallOfFame: true, conformationTitle: null, rank: null, result: null },
     ]);
   });
 
@@ -235,6 +258,76 @@ describe('what a foal is known for', () => {
     await place(foal, { fieldSize: 6, distinctOwnerCount: 4, eventClass: 'championship' });
     expect(await honorsOf([foal])).toEqual([]);
   });
+});
+
+describe("a foal's highest Prestige rank (Equoria-vdsgk.4)", () => {
+  it('lists a foal that has only a rank', async () => {
+    const foal = await makeFoal();
+    await hold(foal, 'recognized');
+    expect(await honorsOf([foal])).toEqual([
+      {
+        id: foal.id,
+        hallOfFame: false,
+        conformationTitle: null,
+        rank: overallRank('recognized'),
+        result: null,
+      },
+    ]);
+  });
+
+  it('names the overall rank unless one kind of competition is higher', async () => {
+    const [overallHigher, level, kindHigher, onlyKind] = [
+      await makeFoal(),
+      await makeFoal(),
+      await makeFoal(),
+      await makeFoal(),
+    ];
+    await hold(overallHigher, 'recognized');
+    await hold(overallHigher, 'elite');
+    await hold(overallHigher, 'distinguished', ridden('Dressage'));
+    await hold(level, 'elite');
+    await hold(level, 'elite', ridden('Dressage'));
+    await hold(kindHigher, 'accomplished');
+    await hold(kindHigher, 'distinguished', inConformation);
+    await hold(kindHigher, 'renowned', ridden('Dressage'));
+    await hold(kindHigher, 'recognized', ridden('Dressage'));
+    await hold(onlyKind, 'recognized', inConformation);
+
+    expect(await rankOf(overallHigher)).toEqual(overallRank('elite'));
+    expect(await rankOf(level)).toEqual(overallRank('elite'));
+    expect(await rankOf(kindHigher)).toEqual({ ...ridden('Dressage'), rank: 'renowned' });
+    expect(await rankOf(onlyKind)).toEqual({ ...inConformation, rank: 'recognized' });
+  });
+
+  it('hides a rank from a show still paying its placings, from the owner too', async () => {
+    const everyone = [parentOwner, foalOwner, visitor];
+    const foal = await makeFoal();
+    const paying = await place(foal, {
+      on: 10,
+      show: { status: 'executing', stagedOrdering: [{ horseId: foal.id, placement: 1 }] },
+    });
+    const { id: eventId } = await prisma.horsePrestigeEvent.findFirst({
+      where: { showId: paying.showId },
+      select: { id: true },
+    });
+    await hold(foal, 'elite', null, eventId);
+    for (const user of everyone) {
+      expect(await honorsOf([foal], user)).toEqual([]);
+    }
+
+    await hold(foal, 'recognized');
+    for (const user of everyone) {
+      expect(await rankOf(foal, user)).toEqual(overallRank('recognized'));
+    }
+
+    await prisma.show.update({
+      where: { id: paying.showId },
+      data: { status: 'completed', stagedOrdering: Prisma.DbNull },
+    });
+    for (const user of everyone) {
+      expect(await rankOf(foal, user)).toEqual(overallRank('elite'));
+    }
+  }, 30_000);
 });
 
 describe('a show that has not finished settling', () => {

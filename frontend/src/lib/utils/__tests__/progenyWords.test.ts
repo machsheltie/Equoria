@@ -11,6 +11,7 @@ const honor = (parts: Partial<ProgenyHonor>): ProgenyHonor => ({
   id: 90,
   hallOfFame: false,
   conformationTitle: null,
+  rank: null,
   result: null,
   ...parts,
 });
@@ -35,6 +36,41 @@ describe('progenyHonorsLine', () => {
     expect(progenyHonorsLine(honor({ conformationTitle: 'Distinguished' }))).toBe(
       'Conformation title: Distinguished'
     );
+  });
+
+  it('names the rank after Hall of Fame, with its kind of competition and the word rank', () => {
+    const elite = { showType: 'ridden', discipline: 'Dressage', rank: 'elite' };
+    expect(
+      progenyHonorsLine(honor({ hallOfFame: true, conformationTitle: 'Noteworthy', rank: elite }))
+    ).toBe('Hall of Fame · Elite rank in Dressage · Conformation title: Noteworthy');
+    expect(
+      progenyHonorsLine(honor({ rank: { showType: null, discipline: null, rank: 'renowned' } }))
+    ).toBe('Renowned rank');
+    // "Distinguished" is a Conformation title too.
+    expect(
+      progenyHonorsLine(
+        honor({
+          conformationTitle: 'Distinguished',
+          rank: { showType: null, discipline: null, rank: 'distinguished' },
+        })
+      )
+    ).toBe('Distinguished rank · Conformation title: Distinguished');
+  });
+
+  it.each([
+    ['conformation', 'Conformation', 'Legendary rank in Conformation'],
+    ['parade', 'Parade', 'Legendary rank in Parade'],
+    ['ridden', 'Show Jumping', 'Legendary rank in Show Jumping'],
+  ])('names a %s rank', (showType, discipline, words) => {
+    expect(progenyHonorsLine(honor({ rank: { showType, discipline, rank: 'legendary' } }))).toBe(
+      words
+    );
+  });
+
+  it('never prints a rank it does not know', () => {
+    expect(
+      progenyHonorsLine(honor({ rank: { showType: null, discipline: null, rank: 'mythic' } }))
+    ).toBeNull();
   });
 
   it('says nothing for a foal with no honors', () => {
