@@ -465,3 +465,89 @@ describe('the assignment worked and the next read failed (Equoria-hxt2t, review 
     expect(backLink()).not.toBeInTheDocument();
   });
 });
+
+describe('who trains the horse, after a hire whose re-read failed (Equoria-am134)', () => {
+  const replaced = (horseName: string, trainer: string) =>
+    `${horseName}: now with ${trainer}, who will be replaced`;
+  const sortAgain = (user: User) =>
+    user.selectOptions(screen.getByTestId('sort-select'), 'rate-asc');
+  /** The status lines a screen reader would speak. */
+  const spoken = () =>
+    screen
+      .getAllByRole('status')
+      .filter((line) => line.textContent !== '' && line.getAttribute('aria-live') !== 'off')
+      .map((line) => line.textContent);
+
+  /** Comet's page, Bea Reed hired, and no list of who trains whom read since. */
+  async function hireBeaUnread(earlier?: string) {
+    const state = serveStable();
+    if (earlier) {
+      state.trainers = [ownTrainer(5, earlier)];
+      state.trainerAssignments = [{ trainerId: 5, trainerName: earlier, horseId: 9 }];
+    }
+    const page = visit('/trainers?horseId=9');
+    await screen.findByTestId('hire-button-offerBea');
+    if (earlier) await screen.findByText(replaced('Comet', earlier));
+    await waitFor(() => expect(state.reads.trainerAssignments).toBe(1));
+    await settle();
+    state.failing.trainerAssignments = 500;
+    await hireTrainer(page.user, 'Bea');
+    await screen.findByText('Comet is now with Bea Reed.');
+    await settle();
+    return { state, ...page };
+  }
+
+  it('choosing again still names the trainer just hired, not the one before', async () => {
+    const { user } = await hireBeaUnread('Ada Finch');
+    await sortAgain(user);
+    expect(screen.getByText(replaced('Comet', 'Bea Reed'))).toBeInTheDocument();
+    expect(screen.queryByText(/Ada Finch/)).not.toBeInTheDocument();
+  });
+
+  it('with no trainer before, the line does not go blank', async () => {
+    const { user } = await hireBeaUnread();
+    await sortAgain(user);
+    expect(screen.getByText(replaced('Comet', 'Bea Reed'))).toBeInTheDocument();
+  });
+
+  it('two horses, one hire each: each keeps its own trainer', async () => {
+    const state = serveStable();
+    const { user } = visit('/trainers');
+    await user.click(screen.getByTestId('hire-tab'));
+    const choice = await screen.findByLabelText('Assign to which horse?');
+    await within(choice).findByRole('option', { name: 'Juniper' });
+    await waitFor(() => expect(state.reads.trainerAssignments).toBe(1));
+    await settle();
+    state.failing.trainerAssignments = 500;
+
+    await user.selectOptions(choice, '9');
+    await hireTrainer(user, 'Ada');
+    await screen.findByText('Comet is now with Ada Reed.');
+    await user.selectOptions(choice, '12');
+    await hireTrainer(user, 'Bea');
+    await screen.findByText('Juniper is now with Bea Reed.');
+
+    await user.selectOptions(choice, '9');
+    expect(screen.getByText(replaced('Comet', 'Ada Reed'))).toBeInTheDocument();
+    await user.selectOptions(choice, '12');
+    expect(screen.getByText(replaced('Juniper', 'Bea Reed'))).toBeInTheDocument();
+  });
+
+  it('a list read after the hire wins over the memory of it', async () => {
+    const { state, user, qc } = await hireBeaUnread('Ada Finch');
+    // Given to somebody else in another tab, and this page reads the list again.
+    state.trainerAssignments = [{ trainerId: 6, trainerName: 'Cy Stone', horseId: 9 }];
+    state.failing = {};
+    await act(() => qc.invalidateQueries({ queryKey: ['trainers', 'assignments'] }));
+    await sortAgain(user);
+    expect(await screen.findByText(replaced('Comet', 'Cy Stone'))).toBeInTheDocument();
+    expect(screen.queryByText(/now with Bea Reed/)).not.toBeInTheDocument();
+  });
+
+  it('a hire is announced once, and the next choice is heard again', async () => {
+    const { user } = await hireBeaUnread();
+    expect(spoken()).toEqual(['Bea Reed has joined your trainers and now trains Comet.']);
+    await sortAgain(user);
+    expect(spoken()).toEqual([replaced('Comet', 'Bea Reed')]);
+  });
+});
