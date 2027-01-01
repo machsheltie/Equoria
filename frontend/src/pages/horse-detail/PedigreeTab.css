@@ -672,9 +672,9 @@
   }
 }
 
-/* The smallest phones: the header gives its sides to "Generations", which then breaks
+/* Small phones: the header gives its sides to "Generations", which then breaks
    only between words. Larger text can still break it rather than widen the page. */
-@media (max-width: 359px) {
+@media (max-width: 374px) {
   .studbook__header {
     padding: 0;
   }
