@@ -141,7 +141,8 @@ describe('profile: the stable has its own name (Equoria-kgush)', () => {
     cleanup.add(() => prisma.user.delete({ where: { id: user.id } }), 'user');
     const signedIn = path => request(app).get(path).set('Authorization', `Bearer ${token}`);
 
-    for (const typed of ['Hay < Oats > Straw', 'data: Farm', 'on time = always', '&lt;b&gt;']) {
+    const typedNames = ['Starlight <b>Farm</b>', 'Hay < Oats > Straw', 'data: Farm', 'on time = always', '&lt;b&gt;'];
+    for (const typed of typedNames) {
       const res = await putProfile(token, { stableName: typed });
       expect(res.status).toBe(200);
       expect(res.body.data.user.stableName).toBe(typed);

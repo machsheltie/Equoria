@@ -184,3 +184,56 @@ describe('INTEGRATION: the profile saves a first and last name (Equoria-h67fe)',
     expect(await storedNames(id)).toEqual(['Before', 'Change']);
   }, 60_000);
 });
+
+/** Names neither door takes, and the words each is refused with. */
+const refusedNames = (field, label) => [
+  [{ [field]: 'Nu\u0000l' }, `${label} has a character that cannot be saved`],
+  [{ [field]: 7 }, `${label} must be between 1 and 50 characters`],
+  [{ [field]: ['x'] }, `${label} must be between 1 and 50 characters`],
+];
+const everyRefusedName = [...refusedNames('firstName', 'First name'), ...refusedNames('lastName', 'Last name')];
+
+describe('INTEGRATION: sign-up and the profile refuse the same names (Equoria-h67fe)', () => {
+  it('refuses them at sign-up and stores no account', async () => {
+    for (const [body, message] of everyRefusedName) {
+      resetRateLimitStore();
+      made += 1;
+      const username = `${tag}_${made}`;
+
+      const res = await request(app)
+        .post('/api/v1/auth/register')
+        .set('Origin', origin)
+        .send({
+          username,
+          email: `${username}@example.com`,
+          password: 'SecurePass123!',
+          firstName: 'Good',
+          lastName: 'Name',
+          dateOfBirth: '1990-01-01',
+          ...body,
+        });
+      // Anything wrongly stored is still removed afterwards.
+      if (res.body.data?.user?.id) {
+        userIds.push(res.body.data.user.id);
+      }
+
+      expect([res.status, res.body.message]).toEqual([400, message]);
+      expect(await prisma.user.count({ where: { username } })).toBe(0);
+    }
+  }, 60_000);
+
+  it('refuses them on the profile and changes nothing', async () => {
+    const id = await confirmedPlayer();
+
+    for (const [body, message] of everyRefusedName) {
+      resetRateLimitStore();
+      const res = await putProfile(id, { ...body, bio: 'Bays' });
+
+      expect([res.status, res.body.message]).toEqual([400, message]);
+    }
+
+    expect(await storedNames(id)).toEqual(['Before', 'Change']);
+    const row = await prisma.user.findUnique({ where: { id }, select: { settings: true } });
+    expect(row.settings?.bio).not.toBe('Bays');
+  }, 60_000);
+});
