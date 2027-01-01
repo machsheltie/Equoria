@@ -125,7 +125,10 @@ const StudbookEntry: React.FC<{ place: StudbookPlace }> = ({ place }) => {
       {role}
       <Link to={`/horses/${entry.id}`} className="studbook-place__link">
         {generation <= 3 && <StudbookMedallion entry={entry} />}
-        <span className="studbook-place__name">
+        <span
+          className="studbook-place__name"
+          data-triple-w={entry.name.includes('WWW') || undefined}
+        >
           <span className="studbook-sr">{relation}:</span> {entry.name}
         </span>
       </Link>

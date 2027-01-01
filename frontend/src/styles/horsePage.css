@@ -1107,8 +1107,11 @@ button.horse-page-choice {
   overflow-wrap: normal;
 }
 
-/* The title face draws WWW as one shape, which the browser measures too narrow when it
-   breaks a long name. Only such a name loses the joined letters. */
-[data-testid='horse-profile-gold-frame'][data-triple-w] h1 {
+/* The name faces draw WWW as one shape, which the browser measures too narrow when it
+   breaks a long name. Only such a name loses the joined letters: the page's title, and
+   the names the pedigree chart wraps (its horse and that horse's parents). */
+[data-testid='horse-profile-gold-frame'][data-triple-w] h1,
+.studbook-root__name[data-triple-w],
+.studbook-place--gen1 .studbook-place__name[data-triple-w] {
   font-variant-ligatures: no-common-ligatures;
 }

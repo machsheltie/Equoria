@@ -65,7 +65,9 @@ const HorseRoot: React.FC<{ root: HorsePedigreeEntry }> = ({ root }) => {
   return (
     <div className="studbook-root" data-testid="studbook-horse">
       <StudbookMedallion entry={root} className="studbook-medallion--plate" />
-      <h4 className="studbook-root__name">{root.name}</h4>
+      <h4 className="studbook-root__name" data-triple-w={root.name.includes('WWW') || undefined}>
+        {root.name}
+      </h4>
       <p className="studbook-root__coat">
         {colorWithShade(root.colorName, root.shade, root.whitePattern)}
       </p>
