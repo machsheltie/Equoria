@@ -377,3 +377,52 @@ describe('Glitter Spray today against parade night', () => {
     expect(option).not.toHaveProperty('glitterSprayWearsOff');
   });
 });
+
+// Equoria-7j353: the show's status is the word the shows list gives it, and the entry window
+// still decides entryOpen from the stored row.
+describe('the show status a player is told', () => {
+  const stagedOrdering = { placements: [] };
+
+  async function showHeldAs(stored) {
+    const show = await makeShow();
+    await prisma.show.update({ where: { id: show.id }, data: stored });
+    return show;
+  }
+
+  it.each([
+    ['quarantined', { status: 'quarantined' }, 'closed', false],
+    ['executing', { status: 'executing' }, 'closed', false],
+    ['cancelled', { status: 'cancelled' }, 'closed', false],
+    ['completed and still paying', { status: 'completed', stagedOrdering }, 'closed', false],
+    ['completed and settled', { status: 'completed' }, 'completed', false],
+    ['open', { status: 'open' }, 'open', true],
+  ])('in the entry options of a %s show', async (_held, stored, status, entryOpen) => {
+    const show = await showHeldAs(stored);
+
+    const res = await getOptions(show.id);
+
+    expect(res.status).toBe(200);
+    expect({ status: res.body.data.show.status, entryOpen: res.body.data.show.entryOpen }).toEqual({
+      status,
+      entryOpen,
+    });
+  });
+
+  // A cancelled show answers 404 here, and a quarantined one keeps its own wording (q30).
+  it.each([
+    ['executing', { status: 'executing' }, 'closed'],
+    ['completed and still paying', { status: 'completed', stagedOrdering }, 'closed'],
+    ['completed and settled', { status: 'completed' }, 'completed'],
+    ['open', { status: 'open' }, 'open'],
+  ])('with the entered field of a %s show', async (_held, stored, status) => {
+    const show = await showHeldAs(stored);
+
+    const res = await request(app)
+      .get(`/api/v1/competition/show/${show.id}/entries`)
+      .set('Origin', ORIGIN)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.show.status).toBe(status);
+  });
+});
