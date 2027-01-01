@@ -12,7 +12,15 @@
  * standalone /conformation-shows route redirects here.
  */
 
-import { type JSX, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type JSX,
+  type MouseEvent,
+  type RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { formatDate } from '@/lib/formatDate';
 import { competitionDisciplineLabel } from '@/lib/utils/training-utils';
 import { onlineManager } from '@tanstack/react-query';
@@ -62,6 +70,7 @@ const LoadFailure = ({
   focusAfter,
 }: LoadFailureProps) => {
   const [held, setHeld] = useState<string | null>(null);
+  // The player pressed this Try again and is still on it (Equoria-1kzji).
   const pressed = useRef(false);
   const words = message ?? (loaded ? null : held);
 
@@ -80,9 +89,10 @@ const LoadFailure = ({
 
   if (words === null) return null;
 
-  const press = () => {
+  const press = (event: MouseEvent<HTMLButtonElement>) => {
     if (fetching) return;
-    pressed.current = true;
+    // Some browsers do not focus a clicked button: then there is no place to keep.
+    pressed.current = document.activeElement === event.currentTarget;
     setHeld(words);
     void retry();
   };
@@ -98,6 +108,10 @@ const LoadFailure = ({
         aria-disabled={fetching}
         aria-busy={fetching}
         onClick={press}
+        onBlur={(event) => {
+          // A window switch also blurs, but leaves the button the active element.
+          if (document.activeElement !== event.currentTarget) pressed.current = false;
+        }}
       >
         Try again
       </Button>
@@ -285,11 +299,14 @@ const ConformationShowsPanel = (): JSX.Element => {
       <section aria-label="Open conformation shows">
         <h2 className="conformation-tab__heading">Open Shows</h2>
         {showsPending && <SectionLoading label="Loading conformation shows" minHeight="80px" />}
-        {showsPending && showsFetchStatus === 'paused' && !onlineManager.isOnline() && (
-          <p className="conformation-tab__quiet" role="status">
-            No connection. The shows will load when it returns.
-          </p>
-        )}
+        {/* Always on the page, so a screen reader hears the line arrive. */}
+        <div role="status">
+          {showsPending && showsFetchStatus === 'paused' && !onlineManager.isOnline() && (
+            <p className="conformation-tab__quiet">
+              No connection. The shows will load when it returns.
+            </p>
+          )}
+        </div>
         {/* EMPTY only via a successful fetch — never over a failed one. */}
         {!showsPending && !error && conformationShows.length === 0 && (
           <p className="conformation-tab__quiet" data-testid="conformation-empty-state">
