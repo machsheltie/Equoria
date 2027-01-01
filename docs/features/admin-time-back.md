@@ -333,7 +333,8 @@ What a time-back can still cost:
 - A mare in foal whose feeding hours on one of her days fell in the outage: that day can stay missed.
 - An undo that puts the pregnancy back: her seven days are the earlier ones again, so a feed after
   them no longer counts, and one of them that had no feed is a missed day.
-- Two outages in one pregnancy given back newest first: one fed day can go uncounted (Equoria-d6ojo).
+- A mare who missed a day, often her breeding day: it can stay missed even when her seven new days
+  were all fed, with one outage or two.
 - For every other horse, and for a mare in foal without the record, the moved clock still decides
   whether one who is not hungry may be fed. That horse can lose the day's feeding and its chance of a
   stat point, but no feed and no hunger level.
