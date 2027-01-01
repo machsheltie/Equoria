@@ -70,11 +70,13 @@ async function openWorkshop(page: Page, width: number, textSize: number) {
 /** Each material's words against its count, by the boxes of the text actually painted. */
 async function measureMaterials(page: Page) {
   return page.evaluate(() => {
-    // The desktop row centres its parts; the phone row starts them level.
-    const centred = window.matchMedia('(min-width: 768px)').matches;
+    // The desktop row centres its parts; the phone row starts them level. Which one is on the
+    // page is read from the row itself: the width it starts at grows with the text (Equoria-ge6w9).
+    const oneRow =
+      getComputedStyle(document.querySelector('.leathersmith-material')!).display === 'grid';
     const level = (el: Element) => {
       const { top, height } = el.getBoundingClientRect();
-      return centred ? top + height / 2 : top;
+      return oneRow ? top + height / 2 : top;
     };
     const { clientWidth } = document.documentElement;
     // Each element given here holds text only, so its range is that text's own lines.
@@ -107,7 +109,7 @@ async function measureMaterials(page: Page) {
       if (counted.some((b) => b.left < -1 || b.right > clientWidth + 1)) outside.push(name);
       drop.push(level(have) - level(goods));
     }
-    return { rows: rows.length, covered, outside, drop, broken };
+    return { rows: rows.length, oneRow, covered, outside, drop, broken };
   });
 }
 
@@ -205,6 +207,7 @@ for (const [width, textSize] of [
     expect(bought.buttons).toHaveLength(bought.sales);
     expect(bought.buttons.filter((b) => b.outside || b.spills || b.height < 44)).toEqual([]);
     // On the ordinary screens the count stays level with the name.
+    if (textSize === 16) expect(materials.oneRow).toBe(width >= 768);
     if (textSize === 16 && width >= 390) {
       expect(materials.drop.filter((px) => Math.abs(px) > 4)).toEqual([]);
     }
