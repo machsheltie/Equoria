@@ -20,7 +20,7 @@ export const irisBackgroundTraits = Object.freeze(['hue']);
  * green into blue-green (appearanceLocalPigmentAnatomy.mjs). Color genes and
  * white markings are decided above the ordinary color and have no limit.
  */
-const irisLimitCuts = Object.freeze({ amber: 1.5, green: 2.5 });
+export const irisLimitCuts = Object.freeze({ amber: 1.5, green: 2.5 });
 
 // Separate measurements supported by the coat literature. Bend/wave already
 // belongs to the existing hair block, and molecular curl overrides remain in
