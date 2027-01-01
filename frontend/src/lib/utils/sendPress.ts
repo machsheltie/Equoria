@@ -71,8 +71,6 @@ export async function sendPress<Answer>({ key, send, wasInView, whenLost }: Pres
 
 /** A purchase whose answer did not come: its key may be of one the shop has charged. */
 interface UnansweredPurchase {
-  /** The balance the page showed at its first press. */
-  moneyAtPress: number | undefined;
   dropKeyIfOver: () => void;
   stopWatching: () => void;
 }
@@ -116,8 +114,8 @@ interface Purchase<Answer> {
  * While the page shows that the press failed, the same button is the same press, whatever
  * balance was read meanwhile: the page reads it by itself when the connection is back, and
  * still says to try again. The key is dropped once that failure is gone (the player left the
- * shop, or pressed another Buy) and the balance is another one than at the press. The same
- * balance says that the purchase was not done, or not yet.
+ * shop, or pressed another Buy) and the balance is another one than at the last press of it.
+ * The same balance says nothing new: that press was not done, or not yet.
  *
  * The page already showed what a key from before a reload had bought when the balance it
  * showed at the press is the balance of now.
@@ -131,18 +129,16 @@ export async function sendPurchase<Answer extends { repeated?: boolean }>({
   const key = pressKeyOf(press);
   const player = playerOnPage();
   const name = `${press}:${player}`;
-  const moneyNow = moneyShown(queryClient, player);
+  const moneyAtPress = moneyShown(queryClient, player);
   // Not watched while this runs: a key on its way must not be dropped.
-  const before = unansweredPurchases.get(name);
-  before?.stopWatching();
+  unansweredPurchases.get(name)?.stopWatching();
   try {
     return await sendPress({
       key,
       send,
-      wasInView: (answer) => answer.repeated === true && moneyLeft(answer) === moneyNow,
+      wasInView: (answer) => answer.repeated === true && moneyLeft(answer) === moneyAtPress,
     });
   } catch (error) {
-    const moneyAtPress = before?.moneyAtPress ?? moneyNow;
     const stopListening = queryClient.getQueryCache().subscribe(({ type, query }) => {
       if (type === 'updated' && query.queryKey[0] === 'profile') dropKeyIfOver();
     });
@@ -157,7 +153,7 @@ export async function sendPurchase<Answer extends { repeated?: boolean }>({
       stopWatching();
       key.settle(player);
     };
-    unansweredPurchases.set(name, { moneyAtPress, dropKeyIfOver, stopWatching });
+    unansweredPurchases.set(name, { dropKeyIfOver, stopWatching });
     dropKeyIfOver();
     throw error;
   }
