@@ -366,7 +366,7 @@
 }
 
 .studbook-chart {
-  --studbook-row: 24px;
+  --studbook-row: 32px;
   --studbook-gap: 16px;
   display: grid;
   grid-template-columns: var(--studbook-columns);
@@ -376,7 +376,7 @@
 
 /* The horse, parents, grandparents. */
 .studbook-chart--left {
-  --studbook-columns: minmax(10rem, 1.2fr) minmax(8.5rem, 1fr) minmax(9rem, 1fr);
+  --studbook-columns: minmax(9.25rem, 1.2fr) minmax(8rem, 1fr) minmax(9rem, 1fr);
 }
 
 /* Great-grandparents, fourth and fifth generations. */
@@ -581,11 +581,11 @@
   row-gap: 0;
 }
 
-/* Parents and grandparents have room for a second line: a white pattern is the last
-   word of the coat, so a cut line would lose it (Equoria-mxjkz). */
-.studbook-place--gen1 .studbook-place__coat,
-.studbook-place--gen2 .studbook-place__coat {
+/* A white pattern is the last word of the coat, so every coat wraps and none is cut
+   (Equoria-mxjkz, Equoria-lzj11). */
+.studbook-place__coat {
   white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .studbook-place--gen4 .studbook-place__coat {
