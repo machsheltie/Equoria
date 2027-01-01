@@ -70,15 +70,18 @@ const LoadFailure = ({
   focusAfter,
 }: LoadFailureProps) => {
   const [held, setHeld] = useState<string | null>(null);
-  // The player pressed this Try again and is still on it (Equoria-1kzji).
+  // The player pressed this Try again, and whether focus is on it now (Equoria-1kzji).
   const pressed = useRef(false);
+  const onButton = useRef(false);
   const words = message ?? (loaded ? null : held);
 
   useEffect(() => {
     if (!loaded) return;
     setHeld(null);
-    if (!pressed.current) return;
+    const keepPlace = pressed.current && onButton.current;
     pressed.current = false;
+    onButton.current = false;
+    if (!keepPlace) return;
     // Only when the button took the focus with it, never from somewhere else.
     if (document.activeElement !== document.body) return;
     focusAfter
@@ -92,7 +95,8 @@ const LoadFailure = ({
   const press = (event: MouseEvent<HTMLButtonElement>) => {
     if (fetching) return;
     // Some browsers do not focus a clicked button: then there is no place to keep.
-    pressed.current = document.activeElement === event.currentTarget;
+    pressed.current = true;
+    onButton.current = document.activeElement === event.currentTarget;
     setHeld(words);
     void retry();
   };
@@ -108,9 +112,12 @@ const LoadFailure = ({
         aria-disabled={fetching}
         aria-busy={fetching}
         onClick={press}
+        onFocus={() => {
+          onButton.current = true;
+        }}
         onBlur={(event) => {
           // A window switch also blurs, but leaves the button the active element.
-          if (document.activeElement !== event.currentTarget) pressed.current = false;
+          if (document.activeElement !== event.currentTarget) onButton.current = false;
         }}
       >
         Try again
@@ -148,6 +155,9 @@ const ConformationShowsPanel = (): JSX.Element => {
   const [entry, setEntry] = useState<SelectedEntry | null>(null);
   const horseSelect = useRef<HTMLSelectElement>(null);
   const showSelect = useRef<HTMLSelectElement>(null);
+  // False for the first render, so a status region is on the page before its words.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   const conformationShows = useMemo(
     () => competitions.filter((c) => c.showType === 'conformation'),
@@ -301,11 +311,14 @@ const ConformationShowsPanel = (): JSX.Element => {
         {showsPending && <SectionLoading label="Loading conformation shows" minHeight="80px" />}
         {/* Always on the page, so a screen reader hears the line arrive. */}
         <div role="status">
-          {showsPending && showsFetchStatus === 'paused' && !onlineManager.isOnline() && (
-            <p className="conformation-tab__quiet">
-              No connection. The shows will load when it returns.
-            </p>
-          )}
+          {mounted &&
+            showsPending &&
+            showsFetchStatus === 'paused' &&
+            !onlineManager.isOnline() && (
+              <p className="conformation-tab__quiet">
+                No connection. The shows will load when it returns.
+              </p>
+            )}
         </div>
         {/* EMPTY only via a successful fetch — never over a failed one. */}
         {!showsPending && !error && conformationShows.length === 0 && (
