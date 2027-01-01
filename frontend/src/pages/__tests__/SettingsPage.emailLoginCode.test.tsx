@@ -185,7 +185,9 @@ describe('SettingsPage email sign-in codes', () => {
     await user.click(emailCodesSwitch);
 
     await waitFor(() => expect(emailCodesSwitch).toHaveAttribute('aria-checked', 'true'));
-    expect(screen.getByRole('status')).toHaveTextContent(/email sign-in codes are now enabled/i);
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(/email sign-in codes are now enabled/i)
+    );
   });
 
   it('shows authored refusal feedback, preserves the setting, and omits backend wording', async () => {
