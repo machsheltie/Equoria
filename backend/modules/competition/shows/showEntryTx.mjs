@@ -9,6 +9,7 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
+import { entryWindowWhere } from '../rules/showEntryWindow.mjs';
 import { checkEntryEligibility, holdEntryStaffTx } from '../services/entryEligibility.mjs';
 import {
   systemAccountShowEscrow,
@@ -30,14 +31,7 @@ import { recordWeeklyTaskProgressTx } from '../../events/index.mjs';
  * @param {Date} [now]
  */
 export function openForEntriesWhere(showId, now = new Date()) {
-  return {
-    id: showId,
-    status: 'open',
-    AND: [
-      { OR: [{ openDate: null }, { openDate: { lte: now } }] },
-      { OR: [{ closeDate: null }, { closeDate: { gt: now } }] },
-    ],
-  };
+  return { id: showId, ...entryWindowWhere(now) };
 }
 
 /**

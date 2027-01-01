@@ -22,9 +22,12 @@ import { findKeysetPage } from '../../../utils/paginationHelper.mjs';
  * for the numbered-page client. Each show is mapped to the fields the Arena cards
  * read, with its real entry count (Equoria-fyoca).
  *
+ * `readMore` adds further fields to the page's shows (Equoria-r29zc): it gets the rows as read,
+ * with the event class and key that are never sent, and answers a Map of fields by show id.
+ *
  * @throws {InvalidCursorError} on a cursor that cannot be decoded
  */
-export async function listShowsPaginated({ where, skip, limit, cursor }) {
+export async function listShowsPaginated({ where, skip, limit, cursor, readMore = null }) {
   const [{ items: shows, pageInfo }, total] = await Promise.all([
     findKeysetPage(args => prisma.show.findMany(args), {
       where,
@@ -43,7 +46,12 @@ export async function listShowsPaginated({ where, skip, limit, cursor }) {
     }),
     prisma.show.count({ where }),
   ]);
-  return { shows: shows.map(toShowListItem), total, pageInfo };
+  const more = readMore ? await readMore(shows) : new Map();
+  return {
+    shows: shows.map(show => ({ ...toShowListItem(show), ...more.get(show.id) })),
+    total,
+    pageInfo,
+  };
 }
 
 export function getShowMetadata(showId) {

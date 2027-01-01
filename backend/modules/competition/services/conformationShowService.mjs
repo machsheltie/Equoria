@@ -229,6 +229,34 @@ export async function validateConformationEntry(
 }
 
 /**
+ * The Conformation entry's own rules for a horse and the groom who would present it, in one
+ * place for the entry transaction and for the Arena list (Equoria-r29zc): the groom may work
+ * (checkGroomMayWork), the horse is Fair or better (not Bad) and is otherwise eligible
+ * (validateConformationEntry). The shared entry rules and the entry window come before it.
+ *
+ * @param {Object} client - Prisma client or the entry transaction
+ * @param {{ horse: Object, groom: Object|null, userId: string, closeDate?: Date|null }} input -
+ *   `groom`: one on the player's staff; null for a horse without a groom
+ * @returns {Promise<{ refusal: { code: string, message?: string, errors?: string[] }|null,
+ *   result: Object|null }>} `result`: what validateConformationEntry answered, when it was asked
+ */
+export async function judgeConformationEntry(client, { horse, groom, userId, closeDate = null }) {
+  const work = groom ? checkGroomMayWork(groom) : { allowed: true };
+  if (!work.allowed) {
+    return { refusal: { code: 'groomCannotWork', message: work.reason }, result: null };
+  }
+  if (hasBadHealth(horse)) {
+    const message = badHealthMessage(horse.name, 'enter competitions');
+    return { refusal: { code: 'conformationIneligible', message }, result: null };
+  }
+  const result = await validateConformationEntry(horse, groom, userId, client, { closeDate });
+  return {
+    refusal: result.valid ? null : { code: 'conformationIneligible', errors: result.errors },
+    result,
+  };
+}
+
+/**
  * The conformation entry rules, decided INSIDE the entry transaction
  * (Equoria-mwjst). The request's earlier reads are only a fast refusal; this is
  * the authority. Runs after the shared entry rules have locked the entrant's
@@ -241,9 +269,9 @@ export async function validateConformationEntry(
  * before the grooms (Equoria-qc7cx), and the horse row (holdEntryStaffTx), which
  * replacing a groom locks without locking the groom it replaces (Equoria-n92w8). Every
  * rule then reads the rows as they are now: the groom still on the entrant's
- * staff, allowed to work (checkGroomMayWork: not retired, active, fee paid),
- * assigned to the horse, and the horse Fair or better (not Bad) and
- * otherwise eligible (validateConformationEntry, on this transaction).
+ * staff, and judgeConformationEntry on this transaction: the groom allowed to work
+ * (not retired, active, fee paid) and assigned to the horse, and the horse Fair or
+ * better (not Bad) and otherwise eligible.
  *
  * @param {Object} tx - the entry transaction
  * @param {{ horseId: number, groomId: number, userId: string, closeDate?: Date|null }} input -
@@ -261,21 +289,10 @@ export async function checkConformationEntryInTx(
     throw new EntryRefusalError('groomNotOnStaff');
   }
   const groom = await tx.groom.findUnique({ where: { id: groomId } });
-  const work = checkGroomMayWork(groom);
-  if (!work.allowed) {
-    throw new EntryRefusalError('groomCannotWork', work.reason);
-  }
-
   const horse = await tx.horse.findUnique({ where: { id: horseId } });
-  if (hasBadHealth(horse)) {
-    throw new EntryRefusalError(
-      'conformationIneligible',
-      badHealthMessage(horse.name, 'enter competitions'),
-    );
-  }
-  const result = await validateConformationEntry(horse, groom, userId, tx, { closeDate });
-  if (!result.valid) {
-    throw new EntryRefusalError('conformationIneligible', undefined, result.errors);
+  const { refusal, result } = await judgeConformationEntry(tx, { horse, groom, userId, closeDate });
+  if (refusal) {
+    throw new EntryRefusalError(refusal.code, refusal.message, refusal.errors);
   }
   // Q-G6-FINAL: the groom's Show Handling for this horse is fixed at entry, from
   // its growth items (hidden and revealed alike), drawn now if the groom has none

@@ -28,6 +28,7 @@ import {
 import { horseLevelForShow } from '../rules/competitionLevels.mjs';
 import { conformationClassMoveAge } from '../rules/conformationClassRules.mjs';
 import { rankRuleOf, showEventSelect } from '../rules/majorEventRules.mjs';
+import { entryWindowRefusal } from '../rules/showEntryWindow.mjs';
 import { sendEntryRefusal } from '../services/entryEligibility.mjs';
 import {
   validateConformationEntry,
@@ -152,27 +153,9 @@ export async function enterConformationShow(req, res) {
 
     // Entry window (Equoria-mwjst): the same reads and messages as the regular
     // show entry. The entry transaction re-checks all three atomically.
-    const now = new Date();
-    if (show.status !== 'open') {
-      return res
-        .status(409)
-        .json({ success: false, message: 'This show is no longer accepting entries' });
-    }
-    if (show.openDate && new Date(show.openDate) > now) {
-      return res
-        .status(409)
-        .json({ success: false, message: 'This show is not open for entries yet' });
-    }
-    // Owner ruling 2026-10-12: settlement waits for closeDate, so a show
-    // without one could never settle the fees it took.
-    if (!show.closeDate) {
-      return res.status(409).json({
-        success: false,
-        message: 'This show has no closing date and is not taking entries',
-      });
-    }
-    if (new Date(show.closeDate) <= now) {
-      return res.status(409).json({ success: false, message: 'Entry period has closed' });
+    const notTakingEntries = entryWindowRefusal(show);
+    if (notTakingEntries) {
+      return res.status(409).json({ success: false, message: notTakingEntries.message });
     }
 
     // Guard: duplicate entry check before DB constraint (AC1)

@@ -13,8 +13,14 @@
  * (Equoria-cmw85.19): ?cursor continues a list, ?page / ?limit keep working, and
  * the page/total envelope gains `pageInfo`. ?level=N lists only the shows open
  * to that level (Equoria-i33ow).
+ *
+ * ?forHorseId=N (one of the player's own horses) says on every show whether that horse may enter,
+ * `yourHorse: { eligible, code, reason, entered }`, and answers `horseReason`: why the horse can
+ * enter none of the kinds asked for, or null. With eligibleOnly=true the list, its total and its
+ * pages hold only the shows the horse may enter now (Equoria-r29zc, services/showsForHorse.mjs).
  */
 
+import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
 import { teamShowType } from '../../../constants/teamEvents.mjs';
 import logger from '../../../utils/logger.mjs';
 import {
@@ -23,6 +29,7 @@ import {
   parsePaginationParams,
 } from '../../../utils/paginationHelper.mjs';
 import { listShowsPaginated } from '../services/competitionRouteQueries.mjs';
+import { readHorseForShows } from '../services/showsForHorse.mjs';
 import { maxHorseLevel } from '../rules/competitionLevels.mjs';
 import { majorEventClasses } from '../rules/competitionRewards.mjs';
 import { competitionDisciplines } from '../rules/disciplineRules.mjs';
@@ -152,19 +159,38 @@ function parsePrizeQuery(raw) {
   return { prize: normalized, error: null };
 }
 
-function parseUnenteredOnlyQuery(raw) {
-  const { text, error } = readOptionalStringQuery(raw, 'unenteredOnly');
+/** A true/false question; left out is false. */
+function parseYesNoQuery(raw, fieldName) {
+  const { text, error } = readOptionalStringQuery(raw, fieldName);
   if (error || text === null) {
-    return { unenteredOnly: false, error };
+    return { yes: false, error };
   }
   const normalized = text.toLowerCase();
-  if (normalized === 'true') {
-    return { unenteredOnly: true, error: null };
+  if (normalized !== 'true' && normalized !== 'false') {
+    return { yes: false, error: `${fieldName} must be "true" or "false"` };
   }
-  if (normalized === 'false') {
-    return { unenteredOnly: false, error: null };
+  return { yes: normalized === 'true', error: null };
+}
+
+/** ?forHorseId= with ?eligibleOnly=, which asks about that horse and so needs it. */
+function parseForHorseQuery(rawHorseId, rawEligibleOnly) {
+  const { text, error: horseError } = readOptionalStringQuery(rawHorseId, 'forHorseId');
+  const { yes: eligibleOnly, error: eligibleOnlyError } = parseYesNoQuery(
+    rawEligibleOnly,
+    'eligibleOnly',
+  );
+  const refuse = error => ({ forHorseId: null, eligibleOnly: false, error });
+  if (horseError || eligibleOnlyError) {
+    return refuse(horseError || eligibleOnlyError);
   }
-  return { unenteredOnly: false, error: 'unenteredOnly must be "true" or "false"' };
+  if (text === null) {
+    return refuse(eligibleOnly ? 'eligibleOnly needs forHorseId' : null);
+  }
+  const forHorseId = /^\d+$/.test(text) ? Number(text) : 0;
+  if (forHorseId < 1 || forHorseId > maxPostgresInt) {
+    return refuse('forHorseId must be a horse number');
+  }
+  return { forHorseId, eligibleOnly, error: null };
 }
 
 function buildDateRangeCondition(dateRange, now = new Date()) {
@@ -211,6 +237,12 @@ function buildPrizeFilter(prize) {
   }
 }
 
+/** The fields asked for beside each show's own, by show id. */
+async function readShowExtras(shows, { horse }) {
+  const yourHorse = await horse.yourHorseOnShows(shows);
+  return new Map(shows.map(({ id }) => [id, { yourHorse: yourHorse.get(id) }]));
+}
+
 export async function listOpenShows(req, res) {
   try {
     const { page, limit, skip } = parsePaginationParams(req, { defaultLimit: 20, maxLimit: 100 });
@@ -226,9 +258,15 @@ export async function listOpenShows(req, res) {
     const { dateRange, error: dateRangeError } = parseDateRangeQuery(req.query.dateRange);
     const { entryFee, error: entryFeeError } = parseEntryFeeQuery(req.query.entryFee);
     const { prize, error: prizeError } = parsePrizeQuery(req.query.prize);
-    const { unenteredOnly, error: unenteredOnlyError } = parseUnenteredOnlyQuery(
+    const { yes: unenteredOnly, error: unenteredOnlyError } = parseYesNoQuery(
       req.query.unenteredOnly,
+      'unenteredOnly',
     );
+    const {
+      forHorseId,
+      eligibleOnly,
+      error: forHorseError,
+    } = parseForHorseQuery(req.query.forHorseId, req.query.eligibleOnly);
 
     const validationError =
       levelError ||
@@ -237,7 +275,8 @@ export async function listOpenShows(req, res) {
       dateRangeError ||
       entryFeeError ||
       prizeError ||
-      unenteredOnlyError;
+      unenteredOnlyError ||
+      forHorseError;
     if (validationError) {
       return res.status(400).json({ success: false, message: validationError });
     }
@@ -294,14 +333,27 @@ export async function listOpenShows(req, res) {
       where.AND = andConditions;
     }
 
+    let horse = null;
+    if (forHorseId !== null) {
+      horse = await readHorseForShows({ horseId: forHorseId, userId: req.user.id });
+      if (!horse) {
+        // Another player's horse and no horse at all are one answer (CWE-639).
+        return res.status(404).json({ success: false, message: 'Horse not found' });
+      }
+    }
+
     const { shows, total, pageInfo } = await listShowsPaginated({
-      where,
+      where: eligibleOnly ? await horse.onlyEnterable(where) : where,
       skip,
       limit,
       cursor,
+      readMore: horse ? rows => readShowExtras(rows, { horse }) : null,
     });
 
-    return buildPaginatedResponse(res, shows, { page, limit, total }, {}, { pageInfo });
+    const topLevel = horse
+      ? { pageInfo, horseReason: horse.reasonForNone({ showType, discipline }) }
+      : { pageInfo };
+    return buildPaginatedResponse(res, shows, { page, limit, total }, {}, topLevel);
   } catch (error) {
     if (error instanceof InvalidCursorError) {
       return res.status(400).json({ success: false, message: error.message });

@@ -160,9 +160,7 @@ const enterInto = (show, horse, userId = player.id) =>
 
 beforeAll(async () => {
   cleanup.add(async () => {
-    for (const id of showIds) {
-      await releaseShowEscrow(prisma, id);
-    }
+    await releaseShowEscrow(prisma, showIds);
     await prisma.showEntry.deleteMany({ where: { showId: { in: showIds } } });
     await prisma.show.deleteMany({ where: { id: { in: showIds } } });
   }, 'shows');
@@ -174,6 +172,7 @@ beforeAll(async () => {
   }, 'staff');
   cleanup.add(() => cleanupTestHorses(prisma, horseIds), 'horses');
   cleanup.add(async () => {
+    await prisma.customBarn.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.userTransaction.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
   }, 'users');
