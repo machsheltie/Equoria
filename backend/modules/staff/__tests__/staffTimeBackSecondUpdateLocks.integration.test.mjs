@@ -175,6 +175,23 @@ afterEach(async () => {
 
 const readHorse = ({ id }) => prisma.horse.findUniqueOrThrow({ where: { id } });
 const answerOf = ({ status, body }) => [status, body.message];
+
+/**
+ * Runs `work` while the barrier is held, then always opens it and waits for every request in
+ * `sent`, also when the work or the opening fails: nothing may still run when the clean-up starts.
+ * The first failure is the one thrown.
+ */
+async function whileHeld(barrier, sent, work) {
+  const [worked] = await Promise.allSettled([work()]);
+  const [opened] = await Promise.allSettled([barrier.release()]);
+  await Promise.allSettled(sent);
+  for (const step of [worked, opened]) {
+    if (step.status === 'rejected') {
+      throw step.reason;
+    }
+  }
+  return worked.value;
+}
 const makePlayer = (extra = {}) => makeUser('user', { money: startingMoney, ...extra });
 
 /** A player's mare that the Owner bred. */
@@ -339,16 +356,12 @@ describe('an action that updates a horse twice, during the undo of a time-back (
           tx => tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horse.id} FOR NO KEY UPDATE`,
         );
         const sent = [];
-        try {
+        await whileHeld(barrier, sent, async () => {
           for (const send of [sendAction, sendUndo]) {
             sent.push(Promise.resolve(send()));
             await waitForBlockedSessions(barrierClient, barrier.pid, sent.length, 15_000, { among: ownPids });
           }
-        } finally {
-          await barrier.release();
-          // Also after a failed wait: no request may still run when the clean-up starts.
-          await Promise.allSettled(sent);
-        }
+        });
         return Promise.all(sent);
       });
 
@@ -408,22 +421,17 @@ describe("the breeder's account in a sale (Equoria-dtzxr)", () => {
         barrierClient,
         tx => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${breeder.id} FOR UPDATE`,
       );
-      let selling;
-      let free;
-      try {
-        selling = Promise.resolve(sendSale());
+      const sent = [];
+      const free = await whileHeld(barrier, sent, async () => {
+        sent.push(Promise.resolve(sendSale()));
         await waitForBlockedSessions(barrierClient, barrier.pid, 1, 15_000, { among: ownPids });
-        free = {
+        return {
           lower: await accountIsFree(lower),
           upper: await accountIsFree(upper),
           horse: await horseIsFree(horse),
         };
-      } finally {
-        await barrier.release();
-        // Also after a failed wait: the sale may not still run when the clean-up starts.
-        await Promise.allSettled([selling]);
-      }
-      const sale = await selling;
+      });
+      const [sale] = await Promise.all(sent);
 
       expect(free).toEqual({ lower: false, upper: true, horse: true });
       expect(answerOf(sale)).toEqual([200, expect.stringContaining('You purchased')]);
@@ -442,12 +450,7 @@ describe("the breeder's account in a sale (Equoria-dtzxr)", () => {
       barrierClient,
       tx => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${breeder.id} FOR NO KEY UPDATE`,
     );
-    let sale;
-    try {
-      sale = await sendSale();
-    } finally {
-      await barrier.release();
-    }
+    const sale = await whileHeld(barrier, [], async () => sendSale());
 
     expect(answerOf(sale)).toEqual([200, expect.stringContaining('You purchased')]);
     expect(await readHorse(horse)).toMatchObject({ userId: lower.id });
