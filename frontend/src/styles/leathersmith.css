@@ -88,6 +88,17 @@
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * Large text: the price wraps inside the button, which grows to hold it (Equoria-o1oei).
+ * Two classes, to win over the shared button's own height and one-line text.
+ */
+.leathersmith-material__sale .leathersmith-material__buy {
+  max-width: 100%;
+  height: auto;
+  min-height: 44px;
+  white-space: normal;
+}
+
 .leathersmith-material__refusal {
   grid-column: 1 / -1;
   flex-basis: 100%;
