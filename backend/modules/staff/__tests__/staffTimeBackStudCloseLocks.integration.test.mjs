@@ -8,7 +8,8 @@
  *   - apply holds the Owner's account and waits for the request of a stallion it takes off stud;
  *   - undo holds the Owner's account and waits for the stallion, while unlisting him (or putting
  *     him at Public Stud) holds him and waits for the request.
- * Now the account comes before the request.
+ * Now the account comes before the request. The last describe is about that account: a request the
+ * first read missed is not ended, and one that has already ended locks no account.
  *
  * The order is forced, not timed: another connection holds a row that the first request sent
  * reaches, and each next one is sent once the one before it waits.
@@ -108,10 +109,11 @@ async function horseOf(player, sex, age, extra = {}) {
 
 const privateStallion = (player, age) => horseOf(player, 'Stallion', age, { studStatus: 'At Private Stud', studFee });
 
-/** The pending request of the mare's owner for him. */
-const pendingRequest = (sire, stallionOwner, mare, mareOwner) =>
-  prisma.breedingRecord.create({
+/** The pending request of the mare's owner for him. `client` may be an open transaction. */
+const pendingRequest = (sire, stallionOwner, mare, mareOwner, { client = prisma, id } = {}) =>
+  client.breedingRecord.create({
     data: {
+      id,
       kind: 'privateStud',
       status: 'PENDING',
       fee: studFee,
@@ -392,4 +394,133 @@ describe('a cancelled request while its stallion leaves Private Stud, during an 
     },
     120_000,
   );
+});
+
+describe('a request that changes between its first read and its claim (Equoria-cv50k)', () => {
+  it.each([
+    { action: 'a rejection, the Owner asked', verb: 'reject', ownerAsked: true },
+    { action: 'a cancellation, the Owner has the stallion', verb: 'cancel', ownerAsked: false },
+  ])(
+    '$action: a request the first read missed is not ended, as no account was locked for it',
+    async ({ verb, ownerAsked }) => {
+      const player = await makePlayer();
+      const [asker, holder] = ownerAsked ? [owner, player] : [player, owner];
+      const stallion = await privateStallion(holder, 5);
+      const mare = await horseOf(asker, 'Mare', 10);
+      const [{ id }] = await prisma.$queryRaw`
+        SELECT nextval(pg_get_serial_sequence('breeding_records', 'id'))::int AS "id"`;
+      const sendAction = await preparePost(
+        `/api/v1/studs/requests/${id}/${verb}`,
+        verb === 'cancel' ? asker : holder,
+        {},
+      );
+
+      // The request is written but not committed, so a read misses it. The table lock lets reads
+      // through and stops an update, which then sees the request once it is committed.
+      const [acted] = await sendInOrder(
+        async tx => {
+          await pendingRequest(stallion, holder, mare, asker, { client: tx, id });
+          await tx.$executeRaw`LOCK TABLE "breeding_records" IN SHARE MODE`;
+        },
+        [sendAction],
+      );
+
+      expect(answerOf(acted)).toEqual([404, 'Request not found']);
+      expect(await readRequest({ id })).toMatchObject({ status: 'PENDING', declineReason: null });
+      expect({ owner: await noticeTypesOf(owner), player: await noticeTypesOf(player) }).toEqual({
+        owner: [],
+        player: [],
+      });
+    },
+    120_000,
+  );
+
+  // Nothing in the game changes the players of a request. The claim must not depend on that.
+  it('a cancellation ends only a request that still names the player whose account it locked', async () => {
+    const player = await makePlayer();
+    const other = await makePlayer();
+    const stallion = await privateStallion(owner, 5);
+    const mare = await horseOf(player, 'Mare', 10);
+    const stud = await pendingRequest(stallion, owner, mare, player);
+    const sendCancel = await preparePost(`/api/v1/studs/requests/${stud.id}/cancel`, player, {});
+
+    // The cancellation has read the request and waits for the account of the Owner.
+    const [cancelled] = await sendInOrder(
+      async tx => {
+        await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${owner.id} FOR UPDATE`;
+        await tx.breedingRecord.update({ where: { id: stud.id }, data: { stallionOwnerId: other.id } });
+      },
+      [sendCancel],
+    );
+
+    expect(answerOf(cancelled)).toEqual([409, 'This request has already been answered or withdrawn.']);
+    expect(await readRequest(stud)).toMatchObject({ status: 'PENDING', declineReason: null });
+    expect({ owner: await noticeTypesOf(owner), other: await noticeTypesOf(other) }).toEqual({ owner: [], other: [] });
+  }, 120_000);
+
+  it('a failed approval whose request has already ended does not wait for an account a time-back holds', async () => {
+    const player = await makePlayer();
+    const stallion = await privateStallion(player, 5);
+    const mare = await horseOf(owner, 'Mare', 10);
+    const stud = await pendingRequest(stallion, player, mare, owner);
+    const sendApproval = await preparePost(`/api/v1/studs/requests/${stud.id}/approve`, player, {});
+    const among = await appPoolSessionPids(prisma);
+    const barriers = [];
+    const hold = async lock => {
+      const barrier = await holdLock(barrierClient, lock);
+      barriers.push(barrier);
+      return barrier;
+    };
+    let answer;
+
+    const approveLate = async () => {
+      // As an undo does for as long as it runs.
+      const account = await hold(tx => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${owner.id} FOR UPDATE`);
+      // The approval reads the pending request, then stops at the horses while he is taken off stud.
+      const unlisting = await hold(async tx => {
+        await tx.$executeRaw`LOCK TABLE "horses" IN ACCESS EXCLUSIVE MODE`;
+        await tx.horse.update({ where: { id: stallion.id }, data: { studStatus: 'Not at Stud', studFee: 0 } });
+        await tx.breedingRecord.update({
+          where: { id: stud.id },
+          data: { status: 'DECLINED', declineReason: 'listingChanged', resolvedAt: new Date() },
+        });
+      });
+      let isAnswered = false;
+      const settled = () => {
+        isAnswered = true;
+      };
+      answer = Promise.resolve(sendApproval());
+      answer.then(settled, settled);
+      await waitForBlockedSessions(barrierClient, unlisting.pid, 1, 15_000, { among });
+      await unlisting.release();
+      const deadline = performance.now() + 15_000;
+      while (performance.now() < deadline) {
+        if (isAnswered) {
+          return 'answered while the account is held';
+        }
+        if ((await waitForBlockedSessions(barrierClient, account.pid, 0, 15_000, { among })) > 0) {
+          return 'waits for the account';
+        }
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      throw new Error('The approval was neither answered nor seen waiting for the account');
+    };
+    // Open both barriers and let the approval finish, also when a step failed.
+    const [worked] = await Promise.allSettled([approveLate()]);
+    const opened = await Promise.allSettled(barriers.map(barrier => barrier.release()));
+    const [answered] = await Promise.allSettled([answer]);
+    for (const step of [worked, ...opened, answered]) {
+      if (step.status === 'rejected') {
+        throw step.reason;
+      }
+    }
+
+    expect(worked.value).toBe('answered while the account is held');
+    expect(answerOf(answered.value)).toEqual([409, 'This request has already been answered or withdrawn.']);
+    expect(await readRequest(stud)).toMatchObject({ status: 'DECLINED', declineReason: 'listingChanged' });
+    expect({ owner: await noticeTypesOf(owner), player: await noticeTypesOf(player) }).toEqual({
+      owner: [],
+      player: [],
+    });
+  }, 120_000);
 });
