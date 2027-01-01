@@ -5,6 +5,11 @@
  * Real database, real app, titles written by the settlement's own writer. The rule reads every
  * title in the game, so the read tests run inside a transaction that first deletes the titles
  * and is always rolled back: other suites' rows cannot decide them. No mocks.
+ *
+ * Exclusive: it commits Championship titles, which change the gold frame for every horse in the
+ * game while they stand (Equoria-3siaj.9).
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';

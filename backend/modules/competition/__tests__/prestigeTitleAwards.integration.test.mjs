@@ -9,6 +9,11 @@
  *
  * Real runs, real routes, real database, no mocks. Every event has a key of its own. Where only
  * the ledger writer matters, `settle` calls the one function every settlement path uses.
+ *
+ * Exclusive: it commits Championship titles, which change the gold frame for every horse in the
+ * game while they stand (Equoria-3siaj.9).
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll, afterEach } from '@jest/globals';

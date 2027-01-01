@@ -3,6 +3,11 @@
  *
  * Real app, JWT, CSRF and database, no mocks. Every title here is written by the settlement's own
  * recordHorsePrestigeTx, from a field with its placings and the owners at the run.
+ *
+ * Exclusive: it commits Championship titles, which change the gold frame for every horse in the
+ * game while they stand (Equoria-3siaj.9).
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';

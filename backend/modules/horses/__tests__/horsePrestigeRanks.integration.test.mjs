@@ -9,6 +9,11 @@
  * Real database, no mocks. `settle` calls the one function every settlement path uses; the
  * shows that really run are in competition/__tests__/prestigeRankSettlement. The catch-up is
  * always handed its horses: without them it judges the whole game.
+ *
+ * Exclusive: it commits Championship titles, which change the gold frame for every horse in the
+ * game while they stand (Equoria-3siaj.9).
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll, afterEach } from '@jest/globals';

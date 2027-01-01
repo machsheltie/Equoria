@@ -7,6 +7,11 @@
  * before and after, and the show ends with nothing. Burned fees leave no ledger row, so only that
  * total can show them. Real entries, real settlement, real database; a payment is made to fail
  * inside Postgres, and an overlap is forced with a real row lock, never a timer.
+ *
+ * Exclusive: it commits Championship titles, which change the gold frame for every horse in the
+ * game while they stand (Equoria-3siaj.9).
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, afterAll, afterEach } from '@jest/globals';

@@ -15,7 +15,7 @@
  * S2), the query half of the former horseModelService.
  */
 
-import prisma from '../../../../packages/database/prismaClient.mjs';
+import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { findKeysetPage } from '../../../utils/paginationHelper.mjs';
 import { liveHorseSex } from '../../../utils/horseAge.mjs';
@@ -149,7 +149,9 @@ export async function getWinsByHorse(horseIds, client = prisma) {
  * Which of the listed horses wear the gold frame (Equoria-3siaj.9; the rule and its rulings
  * are in goldFrameRules.mjs). At most two reads for the whole page, none per horse: the
  * page's own titles, and, only when none of those is a Championship, whether the game has one.
- * A sold horse keeps its titles, whoever owned it when it won them.
+ * A sold horse keeps its titles, whoever owned it when it won them. A title from a show still
+ * paying its placings (it keeps its ranking until the last one is paid) counts for neither,
+ * as results stay hidden until then (Q-DESK-1053).
  *
  * @param {number[]} horseIds
  * @param {Map<number, number>} winsByHorse - from getWinsByHorse
@@ -160,14 +162,18 @@ export async function getGoldFrameHorses(horseIds, winsByHorse, client = prisma)
   if (horseIds.length === 0) {
     return new Set();
   }
+  const settledTitle = {
+    kind: 'title',
+    prestigeEvent: { show: { stagedOrdering: { equals: Prisma.DbNull } } },
+  };
   const titles = await client.horsePrestigeAward.findMany({
-    where: { kind: 'title', horseId: { in: horseIds } },
+    where: { ...settledTitle, horseId: { in: horseIds } },
     select: { horseId: true, awardKey: true },
   });
   const championshipWon =
     titles.some(title => title.awardKey.startsWith(championshipTitleKeyPrefix)) ||
     (await client.horsePrestigeAward.findFirst({
-      where: { kind: 'title', awardKey: { startsWith: championshipTitleKeyPrefix } },
+      where: { ...settledTitle, awardKey: { startsWith: championshipTitleKeyPrefix } },
       select: { id: true },
     })) !== null;
   return new Set(

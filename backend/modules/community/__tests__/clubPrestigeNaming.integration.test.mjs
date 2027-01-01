@@ -4,6 +4,11 @@
  *
  * Real database, no mocks. Every run is handed this file's own clubs. A show's result is a ledger
  * row, stored directly or, where the settlement's own words matter, by the settlement itself.
+ *
+ * Exclusive: it commits Championship titles, which change the gold frame for every horse in the
+ * game while they stand (Equoria-3siaj.9).
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll, afterEach, jest } from '@jest/globals';

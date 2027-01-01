@@ -5,6 +5,11 @@
  * The job's own shows, the live entry handlers and the nightly run; real database, no mocks. The
  * weeks lie in 2041, which belongs to this file. A show is moved to a closing seven days from now
  * before a horse enters (a horse would be too old in 2041); its class and key stay the job's.
+ *
+ * Exclusive: it commits Championship titles, which change the gold frame for every horse in the
+ * game while they stand (Equoria-3siaj.9).
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll, afterEach } from '@jest/globals';

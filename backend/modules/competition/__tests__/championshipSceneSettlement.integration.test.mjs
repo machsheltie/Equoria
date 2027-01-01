@@ -6,6 +6,11 @@
  * competitionPlacement. So a listener here asks, at each of those events, which scenes wait: the
  * page has the scene when the answer to the last one names the horse. Real entries, settlement,
  * event bus and database; a settlement is made to fail inside PostgreSQL, never by a timer.
+ *
+ * Exclusive: it commits Championship titles, which change the gold frame for every horse in the
+ * game while they stand (Equoria-3siaj.9).
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, afterAll, afterEach } from '@jest/globals';

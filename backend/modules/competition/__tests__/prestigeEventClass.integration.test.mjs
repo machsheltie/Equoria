@@ -11,6 +11,11 @@
  *
  * Real run, real routes, real database, no mocks. Each show has five new horses of five
  * owners, so the field is valid, its weight is 1.00 and no win is a repeat.
+ *
+ * Exclusive: it commits Championship titles, which change the gold frame for every horse in the
+ * game while they stand (Equoria-3siaj.9).
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, afterAll, afterEach } from '@jest/globals';

@@ -5,6 +5,11 @@
  * Real runs, real routes, real database, no mocks. The winner has earlier results in the ledger,
  * just short of a rank. Which points and results a rank asks for, and the nightly catch-up, are
  * in horses/__tests__/horsePrestigeRanks and horsePrestigeRankRules.
+ *
+ * Exclusive: it commits Championship titles, which change the gold frame for every horse in the
+ * game while they stand (Equoria-3siaj.9).
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, afterAll, afterEach } from '@jest/globals';

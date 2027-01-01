@@ -90,6 +90,46 @@
   ],
   "exclusiveWithoutAllRowJob": [
     {
+      "file": "backend/modules/competition/__tests__/majorEventPayout.integration.test.mjs",
+      "reason": "The file commits championship titles, and the first Championship title in the game changes the stable list's gold frame for every horse (Equoria-3siaj.9), so no suite that reads the frame may run beside it; it runs no all-row job."
+    },
+    {
+      "file": "backend/modules/competition/__tests__/championshipSceneSettlement.integration.test.mjs",
+      "reason": "The file commits championship titles, and the first Championship title in the game changes the stable list's gold frame for every horse (Equoria-3siaj.9), so no suite that reads the frame may run beside it; it runs no all-row job."
+    },
+    {
+      "file": "backend/modules/competition/__tests__/majorEventsJobPayout.integration.test.mjs",
+      "reason": "The file commits championship titles, and the first Championship title in the game changes the stable list's gold frame for every horse (Equoria-3siaj.9), so no suite that reads the frame may run beside it; it runs no all-row job."
+    },
+    {
+      "file": "backend/modules/competition/__tests__/prestigeTitleAwards.integration.test.mjs",
+      "reason": "The file commits championship titles, and the first Championship title in the game changes the stable list's gold frame for every horse (Equoria-3siaj.9), so no suite that reads the frame may run beside it; it runs no all-row job."
+    },
+    {
+      "file": "backend/modules/competition/__tests__/championshipScene.integration.test.mjs",
+      "reason": "The file commits championship titles, and the first Championship title in the game changes the stable list's gold frame for every horse (Equoria-3siaj.9), so no suite that reads the frame may run beside it; it runs no all-row job."
+    },
+    {
+      "file": "backend/modules/competition/__tests__/prestigeRankSettlement.integration.test.mjs",
+      "reason": "The file commits championship titles, and the first Championship title in the game changes the stable list's gold frame for every horse (Equoria-3siaj.9), so no suite that reads the frame may run beside it; it runs no all-row job."
+    },
+    {
+      "file": "backend/modules/competition/__tests__/prestigeEventClass.integration.test.mjs",
+      "reason": "The file commits championship titles, and the first Championship title in the game changes the stable list's gold frame for every horse (Equoria-3siaj.9), so no suite that reads the frame may run beside it; it runs no all-row job."
+    },
+    {
+      "file": "backend/modules/community/__tests__/clubPrestigeNaming.integration.test.mjs",
+      "reason": "The file commits championship titles, and the first Championship title in the game changes the stable list's gold frame for every horse (Equoria-3siaj.9), so no suite that reads the frame may run beside it; it runs no all-row job."
+    },
+    {
+      "file": "backend/modules/horses/__tests__/horsePrestigeRanks.integration.test.mjs",
+      "reason": "The file commits championship titles, and the first Championship title in the game changes the stable list's gold frame for every horse (Equoria-3siaj.9), so no suite that reads the frame may run beside it; it runs no all-row job."
+    },
+    {
+      "file": "backend/modules/horses/__tests__/goldFrame.integration.test.mjs",
+      "reason": "The file commits championship titles, and the first Championship title in the game changes the stable list's gold frame for every horse (Equoria-3siaj.9), so no suite that reads the frame may run beside it; it runs no all-row job."
+    },
+    {
       "file": "backend/modules/competition/__tests__/ownerShowCancel.integration.test.mjs",
       "reason": "The file asserts the game-wide show escrow balance (a SystemAccount every show pays into), so another file paying from that escrow at the same moment breaks the count; it runs no all-row job and is exclusive only so no other file changes that balance while it runs (Equoria-0ynxh)."
     },
