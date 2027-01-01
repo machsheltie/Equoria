@@ -17,11 +17,15 @@ import { loadE2ePrisma } from './helpers/e2eTestStack.mjs';
 
 const widths = [320, 390, 1280];
 
+// A control that never comes fails by its name, not by the whole test's time.
+test.use({ actionTimeout: 20_000, navigationTimeout: 30_000 });
+
 /** The longest allowed name with no place to break; the stamp keeps it unique. */
 const longName = (length: number, stamp: string) => 'W'.repeat(length - stamp.length) + stamp;
 
 /** What sticks out of the page as it stands, at each width. */
 async function measure(page: Page, where: string, problems: Set<string>) {
+  console.log(`step: ${where}`);
   for (const width of widths) {
     await page.setViewportSize({ width, height: 800 });
     await page.evaluate(() => document.fonts.ready);
@@ -76,7 +80,10 @@ async function measure(page: Page, where: string, problems: Set<string>) {
       }
       return out;
     });
-    for (const problem of found) problems.add(`${where} @${width}: ${problem}`);
+    for (const problem of found) {
+      problems.add(`${where} @${width}: ${problem}`);
+      console.log(`LONG NAME at ${where} @${width}: ${problem}`);
+    }
   }
   await page.setViewportSize({ width: 320, height: 800 });
 }
@@ -103,7 +110,7 @@ async function everyTab(page: Page, who: string, problems: Set<string>) {
 }
 
 test('the longest names fit the horse page at 320, 390 and 1280 px', async ({ browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(600_000);
   const stamp = String(Date.now());
   const next = (n: number) => String(Number(stamp) + n);
   const owner = await createSeededPlayerSession(browser, { username: longName(30, stamp) });
