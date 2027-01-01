@@ -155,9 +155,12 @@ const ConformationShowsPanel = (): JSX.Element => {
   const [entry, setEntry] = useState<SelectedEntry | null>(null);
   const horseSelect = useRef<HTMLSelectElement>(null);
   const showSelect = useRef<HTMLSelectElement>(null);
-  // False for the first render, so a status region is on the page before its words.
+  // A short wait, so a screen reader meets the empty status region before its words arrive.
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setMounted(true), 100);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const conformationShows = useMemo(
     () => competitions.filter((c) => c.showType === 'conformation'),
