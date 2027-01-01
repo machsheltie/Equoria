@@ -7,6 +7,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { screenName, setTextSize, type Screen } from './helpers/rosterPage';
 import {
   horsePageApp,
+  patternedAnswers,
   refuse,
   thunder,
   usualAnswers,
@@ -307,3 +308,54 @@ test.describe('where the page starts', () => {
     expect(await outOfTheFirstView(page, ['[data-testid="action-groom-horse"]'])).toEqual([]);
   });
 });
+
+// Q-DESK-1088 A (Equoria-lzj11): the white pattern is the last words of a coat, so a cut
+// coat loses it. jsdom lays nothing out: only a browser can say a word is cut.
+// Both the page served today and the one waiting to replace it hold the same book.
+for (const { shown, screen } of (['today', 'waiting'] as const).flatMap((shown) =>
+  [usual[2], usual[6]].map((screen) => ({ shown, screen }))
+)) {
+  test(`every coat in the pedigree is read whole at ${screenName(screen)}, ${shown}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: screen.width, height: screen.height });
+    await horsePageApp(page, patternedAnswers(), shown);
+    await page.goto('/horses/7');
+    await tab(page, 'Pedigree').click();
+    const coats = page.locator('.studbook-place__coat');
+    await expect(coats).toHaveCount(30);
+    await page.evaluate(() => document.fonts.ready);
+    const cut = await coats.evaluateAll((all) =>
+      all
+        .filter(
+          (coat) =>
+            coat.scrollWidth > coat.clientWidth + 1 || coat.scrollHeight > coat.clientHeight + 1
+        )
+        .map(
+          (coat) =>
+            `${coat.closest('[data-generation]')!.getAttribute('data-generation')}: ${coat.textContent}`
+        )
+    );
+    expect(cut, 'cut coats').toEqual([]);
+    // A coat that wraps must not run into the place above or below it.
+    const over = await page.locator('.studbook-place--recorded').evaluateAll((places) =>
+      places
+        .filter((place) => {
+          const box = place.getBoundingClientRect();
+          return [...place.children].some((part) => {
+            const inner = part.getBoundingClientRect();
+            return inner.top < box.top - 1 || inner.bottom > box.bottom + 1;
+          });
+        })
+        .map((place) => place.textContent)
+    );
+    expect(over, 'places too small for their words').toEqual([]);
+    // On a computer nothing runs past its page; a phone scrolls the chart sideways.
+    if (screen.width >= 1024) {
+      const past = await page
+        .locator('.studbook-chart__scroll')
+        .evaluateAll((charts) => charts.map((chart) => chart.scrollWidth - chart.clientWidth));
+      expect(past, 'px past each page').toEqual([0, 0]);
+    }
+  });
+}
