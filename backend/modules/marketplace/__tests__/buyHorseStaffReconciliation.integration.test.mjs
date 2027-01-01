@@ -35,6 +35,7 @@ import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { __TESTING_ONLY_setMarketplaceRaceBarrier } from '../services/marketplaceRaceBarrier.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { birthDateForAge } from '../../../utils/horseAge.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 const fixturePrefix = 'TestFixture-6p398-6-staff';
@@ -70,7 +71,7 @@ async function makeHorse(ownerId, { forSale = false, salePrice = 0 } = {}) {
       ...fixtureColor(),
       name: `${fixturePrefix}-horse-${tag()}`,
       sex: 'Mare',
-      dateOfBirth: new Date('2019-06-15'),
+      dateOfBirth: birthDateForAge(6),
       age: 6,
       userId: ownerId,
       healthStatus: 'Excellent',
