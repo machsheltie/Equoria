@@ -194,6 +194,17 @@ describe('CommunityPage — hub stats four-state (Equoria-r4cyk)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  // One of anything is singular (Equoria-eddrc), on the card and on the banner.
+  it('calls a single thread "Active thread" on the card and the banner', async () => {
+    stubHappy({ total: 1 });
+
+    renderPage();
+
+    expect(await screen.findByText('Active thread', { exact: true })).toBeInTheDocument();
+    expect(screen.getByText('Active Thread', { exact: true })).toBeInTheDocument();
+    expect(screen.queryByText(/active threads/i)).not.toBeInTheDocument();
+  });
+
   // SUCCESS + ZERO — a real 0 renders as "0", not as the old '…' conflation.
   it('renders a real 0 (not "…") when a stat is genuinely zero', async () => {
     stubHappy({ total: 0, unread: 0, conversations: 0, openElections: 0, hall: emptyHall });
