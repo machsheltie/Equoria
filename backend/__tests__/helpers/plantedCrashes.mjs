@@ -4,13 +4,10 @@
  */
 
 import { expect } from '@jest/globals';
-import { once } from 'node:events';
-
-const loggerUrl = new URL('../../utils/logger.mjs', import.meta.url).href;
 
 /**
  * In the child: a message names a stop signal to raise, a way to crash or a value to reject with,
- * asks for a count, or makes every log line throw.
+ * or asks for a count.
  */
 export const obey = `import { ServerResponse } from 'node:http';
 import { queryObjects } from 'node:v8';
@@ -45,10 +42,6 @@ process.on('message', message => {
   else if (message === 'throw uninspectable') setImmediate(() => { throw { message: 'planted crash', [Symbol.for('nodejs.util.inspect.custom')]() { throw new Error('no words'); } }; });
   else if (message === 'throw unreadable') setImmediate(() => { throw Object.defineProperty(new Error('planted crash'), 'stack', { get() { throw new Error('no words'); } }); });
   else if (Object.hasOwn(values, message)) Promise.reject(values[message]());
-  else if (message === 'break the log') import('${loggerUrl}').then(({ default: logger }) => {
-    for (const level of ['error', 'warn', 'info', 'debug']) logger[level] = () => { throw new Error('the log is broken'); };
-    process.send('the log is broken');
-  });
   else process.emit(message, message);
 });`;
 
@@ -155,13 +148,6 @@ export const crashTexts = [
   ['null', 'null', ['object: null'], []],
   ['an object without a message', 'no message', ['object: (no message)'], ['planted field']],
 ];
-
-/** From now on every log line of this server throws. */
-export async function breakTheLog(server) {
-  const broken = once(server.child, 'message');
-  server.tell('break the log');
-  await broken;
-}
 
 /** Its one crash line starts with the first of these texts and has the others, and none of `absent`. */
 export function expectCrashText(server, [first, ...others], absent) {

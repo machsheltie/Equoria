@@ -39,7 +39,6 @@ import { userListenerCount } from '../services/eventBus.mjs';
 import * as sessions from '../utils/sessionFamilies.mjs';
 import { createTestUser } from './config/test-helpers.mjs';
 import {
-  breakTheLog,
   crashes,
   crashLines,
   crashTexts,
@@ -568,38 +567,6 @@ describe('a server told to stop (Equoria-71iqo)', () => {
     },
     120_000,
   );
-
-  it('still stops in order after a crash when every log line throws', async () => {
-    const server = await startServer('production');
-    await breakTheLog(server);
-
-    server.tell('throw');
-
-    expect(await holdsWithin(server.hasExited, 20_000)).toBe(true);
-    expect(await server.exited).toBe(1);
-    expect(server.output()).toContain('Uncaught Exception: Error: planted crash');
-    expect(server.output()).toContain('Disconnecting database');
-    expect(server.output()).not.toContain('Forced shutdown');
-  }, 120_000);
-
-  it('is still forced to exit when a request hangs and every log line throws', async () => {
-    const server = await startServer('production');
-    const user = await makeUser();
-    const barrier = await holdSignIn(user);
-    try {
-      const hanging = expect(logIn(server, user)).rejects.toThrow('fetch failed');
-      await barrier.waitForQueued(1);
-      await breakTheLog(server);
-      server.tell('throw');
-
-      expect(await holdsWithin(server.hasExited, 20_000)).toBe(true);
-      expect(await server.exited).toBe(1);
-      expect(server.output()).toContain('Forced shutdown after timeout');
-      await hanging;
-    } finally {
-      await barrier.release();
-    }
-  }, 120_000);
 
   it('exits as an error when a signal follows a crash', async () => {
     const server = await startServer('production');

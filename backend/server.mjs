@@ -142,34 +142,6 @@ function closeConnectionsOnceAnswered() {
   }
 }
 
-// A log line of the stop or of a crash. It never throws, for the stop has to finish even when the
-// logger cannot write.
-function log(level, text) {
-  try {
-    if (level === 'error') {
-      logger.error(text);
-    } else {
-      logger.info(text);
-    }
-  } catch {
-    try {
-      process.stderr.write(`${text}\n`);
-    } catch {
-      // Nowhere is left to write it.
-    }
-  }
-}
-
-// The app's own exit listener writes a log line too, and one that throws there keeps the process
-// running. The second call runs no listeners.
-function exit(code) {
-  try {
-    process.exit(code);
-  } catch {
-    process.exit(code);
-  }
-}
-
 // Graceful shutdown handler. It runs once; a crash at any point of it makes the exit an
 // error, because the host restarts a server only after one (Equoria-71iqo).
 let isStopping = false;
@@ -185,42 +157,38 @@ const shutdown = async (signal, { isCrash = false } = {}) => {
   // Force shutdown after 10 seconds. Set first, so that a failure below cannot leave the server
   // running.
   setTimeout(() => {
-    log('error', '❌ Forced shutdown after timeout');
-    exit(1);
+    logger.error('❌ Forced shutdown after timeout');
+    process.exit(1);
   }, 10000);
 
-  log('info', `\n${signal} received. Starting graceful shutdown...`);
+  logger.info(`\n${signal} received. Starting graceful shutdown...`);
 
   // Stop cron jobs (production only) first, so none starts while open requests finish.
   if (nodeEnv === 'production') {
-    log('info', 'Stopping cron jobs...');
-    try {
-      stopCronJobs();
-    } catch (error) {
-      logCrash('Error stopping cron jobs:', error);
-    }
+    logger.info('Stopping cron jobs...');
+    stopCronJobs();
   }
 
   // The plain close: the HTTP server's own also cuts an answer that is written but not yet sent.
   net.Server.prototype.close.call(server, async () => {
-    log('info', 'HTTP server closed');
+    logger.info('HTTP server closed');
 
     try {
       try {
         // Shutdown memory management
-        log('info', 'Shutting down memory management...');
+        logger.info('Shutting down memory management...');
         shutdownMemoryManagement();
       } finally {
         // Disconnect Prisma
-        log('info', 'Disconnecting database...');
+        logger.info('Disconnecting database...');
         await prisma.$disconnect();
       }
 
-      log('info', '✅ Graceful shutdown complete');
-      exit(exitCode);
+      logger.info('✅ Graceful shutdown complete');
+      process.exit(exitCode);
     } catch (error) {
       logCrash('Error during shutdown:', error);
-      exit(1);
+      process.exit(1);
     }
   });
 
@@ -279,7 +247,8 @@ function describeCrash(reason, outer = []) {
   return `${head.slice(0, 1000)}${isShortCode ? ` (code ${code})` : ''}${frames}${causedBy}`;
 }
 
-// Never throws, for the orderly stop has to start whatever was thrown.
+// Putting a value into words can itself fail, and the orderly stop has to start whatever was
+// thrown.
 function logCrash(label, reason) {
   let text;
   try {
@@ -287,7 +256,7 @@ function logCrash(label, reason) {
   } catch {
     text = unreadable;
   }
-  log('error', `${label} ${text}`);
+  logger.error(`${label} ${text}`);
 }
 
 // The only crash handlers (Equoria-tl359). A crash before this point is Node's to report, and
