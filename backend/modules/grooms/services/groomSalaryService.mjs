@@ -171,7 +171,8 @@ export const salaryConfig = {
  * was collected and none of their grooms was marked unpaid. If their payment had failed and it was
  * the marking, some may have been marked, and a payment that lost its connection may have been taken
  * all the same. A marking that started and broke off does not stop the run; `results.notMarked`
- * counts those grooms that may still work (mayWorkUnpaid). Either way the next run puts it right.
+ * counts those grooms that may still work (mayWorkUnpaid). Either way the next run in the same pay
+ * week puts it right; in a later week, the week-end settlement does.
  *
  * Race safety: the "already paid?" read and the debit share a per-(user,
  * payWeek) transaction-scoped Postgres advisory lock (`pg_advisory_xact_lock`)
@@ -233,7 +234,7 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
       processed: 0,
       successful: 0,
       failed: 0,
-      skipped: 0, // Equoria-icqqm: users fully paid for this pay week already
+      skipped: 0, // users charged nothing: paid already, hired this week, or the grooms have left
       graced: 0, // Equoria-ypb7d.3: grooms that entered the one-week grace period
       arrearsCollected: 0, // Equoria-bgdfb: owed weeks settled by this pass
       uncollected: 0, // Equoria-2ti1j: grooms whose fee a THROW (not lack of funds) left uncollected
@@ -400,7 +401,7 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
         if (txOutcome.skipped) {
           results.skipped++;
           logger.info(
-            `[groomSalaryService] Skipped user ${user.username} — all grooms already paid for pay week starting ${payWeekStart.toISOString()}`,
+            `[groomSalaryService] Skipped user ${user.username} — no groom fee due for pay week starting ${payWeekStart.toISOString()}`,
           );
           continue;
         }
@@ -425,7 +426,7 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
     }
 
     logger.info(
-      `[groomSalaryService] Weekly salary processing complete. Processed: ${results.processed}, Successful: ${results.successful}, Skipped (already paid): ${results.skipped}, Failed: ${results.failed}, Not reached: ${results.notReached}, Grooms not marked: ${results.notMarked}, Total: $${results.totalAmount}`,
+      `[groomSalaryService] Weekly salary processing complete. Processed: ${results.processed}, Successful: ${results.successful}, Skipped: ${results.skipped}, Failed: ${results.failed}, Not reached: ${results.notReached}, Grooms not marked: ${results.notMarked}, Total: $${results.totalAmount}`,
     );
 
     return results;

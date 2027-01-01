@@ -10,8 +10,9 @@
  * Each player's payment waits for an apply or undo of time given back to end
  * (Equoria-8f5wr, groomPaydayTransaction.mjs). When one cannot start, or a groom whose
  * fee was not paid may still be able to work, the answer is 503 with what is known to be
- * done; a second run puts it right and charges nobody twice. It does not read the job
- * hold: payday works while the jobs are held.
+ * done. A second run in the same pay week puts it right and charges nobody twice; in the next
+ * one it collects that week instead. It does not read the job hold: payday works while the jobs
+ * are held.
  */
 
 import logger from '../../../utils/logger.mjs';
@@ -41,25 +42,35 @@ const nothingCollected = () => ({
 });
 
 /**
+ * A run pays the week it starts in. What is left of an ended week is settled by the week-end job
+ * (weeklySalariesJob.mjs), which takes no coins: it marks the groom or sends it away, or does
+ * nothing when that week is not owed.
+ */
+const runAgain =
+  'Try again in a minute. That can finish this payday only until its pay week ends, at midnight Eastern between Saturday and Sunday. ' +
+  'After that, a run collects for the new week, also from players who paid for the old one. ' +
+  "What was left unpaid is then up to the game's week-end check: it takes no coins, but those grooms may stop working or leave. " +
+  'Nobody is charged twice for the same week.';
+
+/**
  * What a payday that did not deal with everyone tells the Owner. It claims only what is known: a
- * payment or a marking that lost its connection may have been saved all the same.
+ * payment or a marking that lost its connection may have been saved all the same, and a player is
+ * skipped for more than one reason (paid, hired this week, let the groom go), so none is named.
  */
 function unfinishedMessage(result) {
   const parts = [
     result.notReached > 0 ? 'The payday stopped early.' : 'The payday is not complete.',
-    `Players who paid: ${result.successful}. Already paid: ${result.skipped}. Did not pay, or the payment was not confirmed: ${result.failed}.`,
+    `Players who paid: ${result.successful}. Skipped: ${result.skipped}. Payment failed or not confirmed: ${result.failed}.`,
   ];
   if (result.notReached > 0) {
     parts.push(
-      `Not reached: ${result.notReached}; the payday did not finish with them. Their fees may not have been collected, and their unpaid grooms may still be able to work.`,
+      `Not reached: ${result.notReached}; the payday did not finish with them. Their fees may not have been collected, and their grooms may still be able to work unpaid.`,
     );
   }
   if (result.notMarked > 0) {
-    parts.push(
-      `Unpaid grooms that may not be marked: ${result.notMarked}; they may still be able to work.`,
-    );
+    parts.push(`Grooms that may still be able to work unpaid: ${result.notMarked}.`);
   }
-  parts.push('Run it again in a minute to finish. Nobody is charged twice.');
+  parts.push(runAgain);
   return parts.join(' ');
 }
 
@@ -83,14 +94,14 @@ export async function runGroomPayroll(req, res, next) {
       }
       return serviceBusy(
         res,
-        'The payday could not start, so it collected no fees. Try again in a minute.',
+        `The payday could not start, so it collected no fees. ${runAgain}`,
         nothingCollected(),
       );
     }
     if (result.notReached > 0 || result.notMarked > 0) {
       return serviceBusy(res, unfinishedMessage(result), result);
     }
-    return res.json({ success: true, message: 'Groom payday completed', data: result });
+    return res.json({ success: true, message: 'The groom payday ran to its end', data: result });
   } catch (error) {
     return next(error);
   }
