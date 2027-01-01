@@ -510,6 +510,15 @@ describe('who trains the horse, after a hire whose re-read failed (Equoria-am134
     expect(screen.getByText(replaced('Comet', 'Bea Reed'))).toBeInTheDocument();
   });
 
+  it('a switch to Manage Trainers and back still names the trainer just hired', async () => {
+    const { user } = await hireBeaUnread('Ada Finch');
+    await user.click(screen.getByTestId('manage-tab'));
+    await waitFor(() => expect(screen.queryByTestId('sort-select')).not.toBeInTheDocument());
+    await user.click(screen.getByTestId('hire-tab'));
+    expect(await screen.findByText(replaced('Comet', 'Bea Reed'))).toBeInTheDocument();
+    expect(screen.queryByText(/now with Ada Finch/)).not.toBeInTheDocument();
+  });
+
   it('two horses, one hire each: each keeps its own trainer', async () => {
     const state = serveStable();
     const { user } = visit('/trainers');
