@@ -56,6 +56,12 @@ describe('payroll outcome words', () => {
       /^The player does not have enough EQ for that week\./
     );
   });
+
+  it('says a rider week written down as owed (Equoria-szmkr)', () => {
+    expect(outcomeWords('stillUnpaid', 'Hazel', 0)).toBe(
+      "Hazel's week is written down as owed: they cannot ride until the player pays every owed week."
+    );
+  });
 });
 
 describe('StaffPayrollDiagnostics', () => {
