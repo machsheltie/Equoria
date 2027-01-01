@@ -8,7 +8,8 @@
  *
  * A refused horse hears one reason, and everywhere the same one (Equoria-z3xhx): that it is already
  * entered; then why the show takes no entries (entryWindowRefusal); then the entry rules. Only the
- * Conformation entry speaks of a horse in Bad health before it looks at the show.
+ * Conformation entry checks the horse (the player's own, not in Bad health) and the groom (on the
+ * player's staff) before it looks at the show.
  */
 
 import { entryRefusals } from '../../../utils/competitionEntryRules.mjs';

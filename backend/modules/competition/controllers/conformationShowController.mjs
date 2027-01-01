@@ -164,7 +164,7 @@ export async function enterConformationShow(req, res) {
     // show entry. The entry transaction re-checks all three atomically.
     const notTakingEntries = entryWindowRefusal(show);
     if (notTakingEntries) {
-      return res.status(409).json({ success: false, message: notTakingEntries.message });
+      return res.status(409).json({ success: false, ...notTakingEntries });
     }
 
     // Run full validation via service layer
