@@ -608,7 +608,7 @@ describe('the fixture purge of a horse that a time-back is moving (Equoria-cv50k
 
   /** Refused with nothing deleted; run again after the time-back, it purges. */
   async function expectRefusedThenPurged(refused, fixture) {
-    expect(refused).toMatch(/nightly job or a time-back is running.*nothing was deleted/is);
+    expect(refused).toMatch(/nightly job is running, or the game is giving back lost days.*nothing was deleted/is);
     expect(await countLeft(fixture)).toEqual([1, 1]);
     expect(await fixture.sendPurge()).toEqual({ deletedUsers: 1 });
     expect(await countLeft(fixture)).toEqual([0, 0]);

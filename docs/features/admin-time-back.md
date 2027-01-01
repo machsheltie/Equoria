@@ -400,10 +400,12 @@ minutes. A hold must therefore be durable:
   nightly jobs.)
 - The hand-run clean-up of leaked test accounts
   (`backend/scripts/purge-leaked-test-fixtures.mjs --execute`) takes the barrier
-  in shared mode before its other locks (Equoria-cv50k): an apply or undo writes
-  a horse more than once and needs its owner's account for the second write.
-  Started during an apply or undo that outlasts its 5 second limit, it stops
-  with nothing deleted and can be run again.
+  exclusively as its first lock, without waiting (Equoria-cv50k): an apply, an
+  undo, a conformation settlement and a birth each hold a horse while they need
+  its owner's account, and the purge holds the account while it waits for the
+  horse. Started while a job, settlement or time-back is running, it is refused
+  with nothing deleted and can be run again. It is refused the same way when a
+  horse it collected no longer belongs to one of the matched accounts.
 - The Owner's manual groom payday takes the barrier in shared mode in each
   player's own payment transaction, before its other locks (Equoria-8f5wr): an
   undo takes a player's grooms in more than one pass, so side by side the two

@@ -126,6 +126,14 @@
       "reason": "The file adds a present-day, active time_backs row, and every settlement of a groom's or rider's pay week reads all of them, so another file settling pay at the same moment would find its week given back; it runs no all-row job and is exclusive only so no other file reads that row while it stands (Equoria-xylza)."
     },
     {
+      "file": "backend/modules/events/__tests__/weeklyTaskPurge.integration.test.mjs",
+      "reason": "The file calls the fixture purge, which takes the nightly-job barrier exclusively and is refused while another file holds it (a show cancel, a groom payday, a scheduled run); it runs no all-row job and is exclusive only so no other file holds the barrier while it runs (Equoria-cv50k)."
+    },
+    {
+      "file": "backend/modules/horses/__tests__/customBarnPurge.integration.test.mjs",
+      "reason": "The file calls the fixture purge, which takes the nightly-job barrier exclusively and is refused while another file holds it (a show cancel, a groom payday, a scheduled run); it runs no all-row job and is exclusive only so no other file holds the barrier while it runs (Equoria-cv50k)."
+    },
+    {
       "file": "backend/__tests__/helpers/gameWideSuiteLockExclusive.test.mjs",
       "reason": "The test environment's own self-test: proves a file with the exclusive pragma holds only the exclusive game-wide lock. It runs no job; it is exclusive to be observed."
     }

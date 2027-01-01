@@ -6,6 +6,11 @@
  * bystander's rows are untouched; an outside holder of a granted record that names a
  * claim blocks the purge before anything is deleted. Fixtures are suite-owned (far-future
  * week 2099-02-02, its own theme) and removed by id, fail loud.
+ *
+ * Game-wide suite lock exclusive (Equoria-cv50k): the purge script is refused while another
+ * file holds the nightly-job barrier.
+ *
+ * @gameWideLock exclusive
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach } from '@jest/globals';
 import { randomBytes } from 'node:crypto';

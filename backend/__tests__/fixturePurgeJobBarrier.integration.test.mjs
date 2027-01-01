@@ -45,7 +45,7 @@ const fixtures = createConformationPayoutFixtures('TestFixture-cv50kpurge');
 const cleanup = createCleanupTracker();
 const soldHorseIds = [];
 const mareIds = [];
-const busyRefusal = /nightly job or a time-back is running.*nothing was deleted/is;
+const busyRefusal = /nightly job is running, or the game is giving back lost days.*nothing was deleted/is;
 
 let barrierClient;
 let holdBefore;

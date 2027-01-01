@@ -62,7 +62,10 @@ import prisma from '../../packages/database/prismaClient.mjs';
 import { purgeFixtureWardrobeTx } from '../modules/users/index.mjs';
 import { purgeFixtureBarnsTx } from '../modules/horses/index.mjs';
 import { purgeFixtureWeeklyTasksTx } from '../modules/events/index.mjs';
-import { takeJobBarrierSharedTx } from '../modules/staff/index.mjs';
+import { lockJobHoldTx } from '../modules/staff/index.mjs';
+
+/** The purge did not run; the message is for the person running it. Nothing was deleted. */
+class PurgeRefusedError extends Error {}
 
 /**
  * TEST-ONLY user matcher. This is the ONLY heuristic used to decide what is a
@@ -206,11 +209,48 @@ async function collectDryRunCounts() {
 }
 
 /**
+ * Keep every nightly job, show settlement, apply and undo out until `tx` ends, or refuse at
+ * once when one is running. Each of them holds a horse while it needs his owner's account;
+ * the purge holds the account while it waits for the horse.
+ */
+async function excludeJobsOrRefuseTx(tx) {
+  try {
+    await lockJobHoldTx(tx);
+  } catch (error) {
+    if (error.code !== 'jobsRunning') {
+      throw error;
+    }
+    throw new PurgeRefusedError(
+      'Refused: a nightly job is running, or the game is giving back lost days. Nothing was deleted. ' +
+        'Run the purge again once it has finished.',
+      { cause: error },
+    );
+  }
+}
+
+/** Lock the collected horses; refuse when one no longer belongs to a matched user. */
+async function lockOwnHorsesOrRefuseTx(tx, userIds, horseIds) {
+  const rows = await tx.$queryRaw`
+    SELECT "id", "userId" FROM "horses" WHERE "id" = ANY(${horseIds}::int[])
+    ORDER BY "id" FOR UPDATE`;
+  const ownIds = new Set(rows.filter(row => userIds.includes(row.userId)).map(row => row.id));
+  const changed = horseIds.filter(id => !ownIds.has(id));
+  if (changed.length > 0) {
+    throw new PurgeRefusedError(
+      'Refused: these horses no longer belong to the matched test accounts ' +
+        `(sold or gone since they were collected): ${changed.join(', ')}. ` +
+        'Nothing was deleted. Run the purge again to collect afresh.',
+    );
+  }
+}
+
+/**
  * FK-ordered, userId-scoped deletion of the matched test users. Every
  * Restrict relation is cleared before the final user.delete. Runs in a single
- * transaction so a partial failure rolls back (no half-deleted users). The
- * nightly-job barrier and then the accounts are locked first: it can run while the
- * game is serving requests.
+ * transaction so a partial failure rolls back (no half-deleted users). It can run
+ * while the game is serving requests, so it first takes the nightly-job barrier, the
+ * accounts and the horses, and is refused with nothing deleted when a job or a
+ * time-back is running or a collected horse is no longer the matched users'.
  *
  * NOTE on lineage: unlike the GDPR path, this does NOT attempt to preserve
  * ancestors with surviving external descendants. Leaked test horses are
@@ -225,16 +265,16 @@ async function executeScopedPurge(userIds, horseIds) {
   }
 
   await prisma.$transaction(async tx => {
-    // Never beside a time-back's apply or undo (Equoria-cv50k): they write a horse more than
-    // once, and the second write needs his owner's account, which this holds while it waits
-    // for the horse. This waits for them holding nothing; they wait for this the same way.
-    await takeJobBarrierSharedTx(tx);
+    // Never beside a nightly job or a time-back (Equoria-cv50k). Must be the first statement.
+    await excludeJobsOrRefuseTx(tx);
     // Then the accounts, before any other row (Equoria-cv50k), in the order every other path takes
     // them (COLLATE "C"). Deleting a horse writes to its stud requests, and ending a request
     // holds the account it tells while it waits for the request.
     await tx.$queryRaw`
       SELECT "id" FROM "User" WHERE "id" = ANY(${userIds}::text[])
       ORDER BY "id" COLLATE "C" FOR UPDATE`;
+    // The horses were collected before this transaction; one may have been sold since.
+    await lockOwnHorsesOrRefuseTx(tx, userIds, horseIds);
 
     // ── Club election artifacts authored by the matched users ──────────────
     await tx.clubBallot.deleteMany({ where: { voterId: { in: userIds } } });
@@ -414,7 +454,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       process.exit(0);
     })
     .catch(async err => {
-      console.error('Fatal:', err);
+      if (err instanceof PurgeRefusedError) {
+        console.error(err.message);
+      } else {
+        console.error('Fatal:', err);
+      }
       await prisma.$disconnect();
       process.exit(1);
     });

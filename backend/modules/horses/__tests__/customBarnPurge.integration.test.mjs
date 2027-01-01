@@ -1,3 +1,11 @@
+/**
+ * The leaked-fixture purge and a player's custom barns (Equoria-zo8qx).
+ *
+ * Game-wide suite lock exclusive (Equoria-cv50k): the purge script is refused while another
+ * file holds the nightly-job barrier.
+ *
+ * @gameWideLock exclusive
+ */
 import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
 import { randomBytes } from 'node:crypto';
 

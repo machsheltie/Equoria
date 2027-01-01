@@ -84,7 +84,12 @@ export { purgeSettledEmails, runEmailOutbox } from './services/ticketEmailOutbox
 // under the nightly-job barrier lock (Codex r2 #1).
 export { admitJobRunTx } from './services/jobHoldService.mjs';
 // Equoria-puj1e.5.3: show settlements that are not nightly jobs take the same barrier, shared.
-export { isConnectionWaitTimeout, takeJobBarrierSharedTx } from './services/jobHoldService.mjs';
+// Equoria-cv50k: the hand-run fixture purge takes it exclusively, or is refused.
+export {
+  isConnectionWaitTimeout,
+  lockJobHoldTx,
+  takeJobBarrierSharedTx,
+} from './services/jobHoldService.mjs';
 // Equoria-puj1e.5 (owner ruling 2026-10-12): a time-back owes players the bank weeks an
 // outage covered; the bank pays them from this settings key with the weekly claim.
 export { owedWeeklyClaimsKey } from './services/timeBackBankClaims.mjs';
