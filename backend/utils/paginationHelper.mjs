@@ -236,8 +236,8 @@ const cursorValueReaders = {
       ? n
       : undefined;
   },
-  // The database refuses any text with a NUL in it.
-  string: v => (typeof v === 'string' && !v.includes('\0') ? v : undefined),
+  // The database refuses any text with a NUL or half a character (a lone surrogate) in it.
+  string: v => (typeof v === 'string' && v.isWellFormed() && !v.includes('\0') ? v : undefined),
   date: v => {
     const d = typeof v === 'string' ? new Date(v) : null;
     // An unreadable date has a NaN year, which fails both comparisons.
