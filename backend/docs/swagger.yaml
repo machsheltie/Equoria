@@ -464,7 +464,7 @@ paths:
         '409':
           description: >-
             The herb cannot be given (data.code givenToday, wellFed, oneIsEnough, notInFoal,
-            eliteFeed or alreadyCounted), or the horse changed meanwhile (horseChanged)
+            feedingDaysOver, eliteFeed or alreadyCounted), or the horse changed meanwhile (horseChanged)
 
   '/horses/{id}/herbs':
     get:

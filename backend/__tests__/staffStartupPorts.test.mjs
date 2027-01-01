@@ -23,6 +23,7 @@ import prisma from '../../packages/database/prismaClient.mjs';
 import {
   declinePendingRequestsForSire,
   horseNameRejectionReason,
+  recountPregnancyFeedsTx,
   releaseStaffIfRetiredTx,
 } from '../modules/horses/index.mjs';
 import { createClubTx, endBlockedFriendshipsTx } from '../modules/community/index.mjs';
@@ -93,6 +94,33 @@ describe('staff start-up ports fail closed until registered (Equoria-masgo)', ()
 
     port.registerRetiredStaffRelease(releaseStaffIfRetiredTx);
     expect(await prisma.$transaction(tx => port.releaseRetiredHorseStaffTx(tx, horseId))).toBeNull();
+  });
+
+  it('counting the feeds of moved pregnancies: throws unregistered; registered, runs the horses rule in the transaction', async () => {
+    const port = await freshPort('pregnancyFeedsPort.mjs');
+    const recounted = await prisma.$transaction(async tx => {
+      const window = {
+        windowStart: new Date(0),
+        windowEnd: new Date(60_000),
+        pauseSeconds: 60,
+        appliedById: randomUUID(),
+        summary: {},
+      };
+      const timeBack = await tx.timeBack.create({ data: { ...window, reversedAt: new Date() } });
+      // A time-back that moved no pregnancy asks for nothing.
+      await expect(port.recountMovedPregnanciesTx(tx, timeBack.id)).resolves.toBe(0);
+      const change = { tableName: 'horses', rowId: '2147483000', field: 'inFoalSinceDate' }; // no such mare
+      await tx.timeBackChange.create({ data: { timeBackId: timeBack.id, ...change } });
+      await expect(port.recountMovedPregnanciesTx(tx, timeBack.id)).rejects.toThrow(
+        'Counting the feeds of a mare in foal was not registered at start-up',
+      );
+      port.registerPregnancyFeedRecount(recountPregnancyFeedsTx);
+      const count = await port.recountMovedPregnanciesTx(tx, timeBack.id);
+      await tx.timeBackChange.deleteMany({ where: { timeBackId: timeBack.id } });
+      await tx.timeBack.delete({ where: { id: timeBack.id } });
+      return count;
+    });
+    expect(recounted).toBe(0);
   });
 
   it('creating a club: throws unregistered; registered, runs the community function in the transaction', async () => {

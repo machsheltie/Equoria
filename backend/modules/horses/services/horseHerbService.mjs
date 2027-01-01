@@ -6,7 +6,7 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { bondScoreMax } from '../../../config/groomConfig.mjs';
-import { alreadyFedToday, getFeedHealth } from '../../../utils/horseHealth.mjs';
+import { getFeedHealth } from '../../../utils/horseHealth.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import {
   feedingHerbById,
@@ -24,6 +24,7 @@ import {
 import { detectAndRecordFoalMilestonesCore } from './foalMilestoneService.mjs';
 import { isFoalByBirthDate } from './foalAgeUtils.mjs';
 import { isPregnancyFeedingDay } from './pregnancyBonus.mjs';
+import { pregnancyFeedingNow } from './pregnancyFeedDays.mjs';
 
 const horseGone = 'That horse is no longer yours. Please reload your stable.';
 
@@ -32,15 +33,15 @@ export function herbError(status, { code, message }) {
   return Object.assign(new Error(message), { status, code });
 }
 
-/** What the rules ask about a horse. */
-const herbFactsOf = (horse, now) => ({
+/** What the rules ask about a horse. `firstFeedingToday`: from pregnancyFeedingNow. */
+const herbFactsOf = (horse, now, firstFeedingToday) => ({
   name: horse.name,
   tack: horse.tack,
   hunger: getFeedHealth(horse, now),
   inFoal: Boolean(horse.inFoalSinceDate),
   feedingDaysOver: !isPregnancyFeedingDay(horse.inFoalSinceDate, now),
   feedTier: horse.equippedFeedType,
-  firstFeedingToday: !alreadyFedToday(horse.lastFedDate, now),
+  firstFeedingToday,
   bondFull: horse.bondScore >= bondScoreMax,
 });
 
@@ -52,11 +53,13 @@ const herbFactsOf = (horse, now) => ({
  * @param {{ itemId: string }} herb
  * @param {object} horse
  * @param {Date} now
+ * @param {boolean} [firstFeedingToday] from pregnancyFeedingNow; only an herb for a mare in foal
+ *   asks for it
  * @returns {object[]} a new array
  * @throws {Error & { status: number, code: string }} when it is refused, or none is left
  */
-export function takeHerbFor(inventory, herb, horse, now) {
-  const refusal = herbRefusal(herb, herbFactsOf(horse, now), now);
+export function takeHerbFor(inventory, herb, horse, now, firstFeedingToday = false) {
+  const refusal = herbRefusal(herb, herbFactsOf(horse, now, firstFeedingToday), now);
   if (refusal) {
     throw herbError(409, refusal);
   }
@@ -75,7 +78,8 @@ export function takeHerbFor(inventory, herb, horse, now) {
 export async function herbsForHorse({ userId, horse, now = new Date() }) {
   const owner = await prisma.user.findUnique({ where: { id: userId }, select: { settings: true } });
   const inventory = Array.isArray(owner?.settings?.inventory) ? owner.settings.inventory : [];
-  const facts = herbFactsOf(horse, now);
+  const { firstToday } = await pregnancyFeedingNow(prisma, horse, now);
+  const facts = herbFactsOf(horse, now, firstToday);
   return {
     givenToday: herbGivenToday(horse.tack, now),
     herbs: heldHerbs(inventory).map(({ herb, count }) => ({

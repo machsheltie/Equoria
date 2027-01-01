@@ -67,7 +67,8 @@ the 8-day world-wide foaling fast-forward does not.
    through owed weekly claims; `Horse.tack.glitterSpray.sprayedAt` and
    `Horse.tack.groomingProducts.*.usedAt` moved as past events;
    `User.settings` milestones, crafted
-   timestamps and `herbGatheredOn`, and `Horse.tack.herb.givenOn`, never moved), and a new one is added there by hand.
+   timestamps and `herbGatheredOn`, `Horse.tack.herb.givenOn` and
+   `Horse.tack.pregnancyFeeds`, never moved), and a new one is added there by hand.
 
 ## Rulebook
 
@@ -293,6 +294,14 @@ run logs, display-only staff dates, `User.settings` milestones and crafted
 timestamps, `User.settings.herbGatheredOn` (the Eastern day of a Herbalist's last
 gather, a day's name and not a clock, Equoria-t4ekc.1), `Horse.tack.herb.givenOn`
 (the Eastern day a horse last had an herb, likewise a day's name, Equoria-t4ekc.3), MFA recovery codes.
+
+**Feeding days of a mare in foal (Equoria-n7kna):** `Horse.tack.pregnancyFeeds` holds the instant
+she was bred and the real Eastern days she was fed on, and never moves. When a time-back (or its
+undo) moves `Horse.inFoalSinceDate`, `Horse.pregnancyFeedingsByTier` is counted again from those
+days and every recorded move of the pregnancy (`horses/services/pregnancyFeedDays.mjs`): a feed
+counts at most once, a day at most once, and only the seven days from the breeding day count. The
+count can go down after a time-back. Undo counts from the same real days, so it is exact. A mare
+bred before the record was kept has none, and her counts are left alone.
 
 **Spray and grooming product dates (Equoria-4d2a9):**
 `Horse.tack.glitterSpray.sprayedAt` and `Horse.tack.groomingProducts.*.usedAt` are

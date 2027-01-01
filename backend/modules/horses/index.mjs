@@ -69,6 +69,8 @@ export {
   assertHorseTakesNewStaffTx,
   releaseStaffIfRetiredTx,
 } from './services/horseRetirementStaff.mjs';
+// Equoria-n7kna: a time-back has the feeds of the mares it moved counted again, by the staff port.
+export { recountPregnancyFeedsTx } from './services/pregnancyFeedDays.mjs';
 // Equoria-wa1ze: the same pass stores the sex word that goes with each horse's age.
 export { writeGrownHorseSexes } from './services/grownHorseSexes.mjs';
 // Equoria-wa1ze: and it ends the stud listing of a horse under 3.

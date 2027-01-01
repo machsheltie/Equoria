@@ -41,6 +41,7 @@ import { updateUserSettingsPaths } from '../../../utils/userSettingsPaths.mjs';
 import { gameDateKey } from '../../../utils/gameTime.mjs';
 import { herbError, takeHerbFor } from './horseHerbService.mjs';
 import { isPregnancyFeedingDay } from './pregnancyBonus.mjs';
+import { pregnancyFeedEntry, pregnancyFeedingNow } from './pregnancyFeedDays.mjs';
 
 // Stat boost pool. Names match Horse schema fields exactly. The retired numeric
 // endurance and boldness stats are not in it (CHAT-1208-TEN-STAT, Equoria-10u77.2 and
@@ -85,6 +86,22 @@ const utc = date => Prisma.sql`(${date.toISOString()}::timestamptz AT TIME ZONE 
 // here for backward compatibility with existing importers
 // (feedHorseRetryableTxError.test.mjs).
 export { isRetryableTxError } from '../../../utils/retryableTransaction.mjs';
+
+/**
+ * `tack` with a mare's feeding noted on its day, an herb's day marked, or both: one expression, as a
+ * column may be set once. Onto an object always: jsonb_set answers NULL for SQL NULL and fails on an
+ * array, and either way the mark would be lost. A day to note means the record is there.
+ */
+function tackWith({ feedDayKey, feedEntry, herbDay }) {
+  let tack = Prisma.sql`CASE WHEN jsonb_typeof("tack") = 'object' THEN "tack" ELSE '{}'::jsonb END`;
+  if (feedDayKey) {
+    tack = Prisma.sql`jsonb_set(${tack}, ARRAY['pregnancyFeeds', 'fed', ${feedDayKey}::text], ${JSON.stringify(feedEntry)}::jsonb, true)`;
+  }
+  if (herbDay) {
+    tack = Prisma.sql`jsonb_set(${tack}, '{herb}', jsonb_build_object('givenOn', ${herbDay}::text), true)`;
+  }
+  return tack;
+}
 
 // The claim's compare-and-swap operand: the feed clock exactly as this feeding
 // read it (NULL stays NULL), converted to UTC wall time like utc() above.
@@ -227,7 +244,7 @@ export async function feedHorse({ userId, horseId, herbItemId, rng = Math.random
       // Whether today counts for her foal is asked of the held row: Time Back can move the pregnancy
       // and leave the feed clock (Equoria-t7nit).
       const [held] = await tx.$queryRaw`
-        SELECT "inFoalSinceDate" FROM "horses" WHERE "id" = ${horse.id} FOR NO KEY UPDATE`;
+        SELECT "inFoalSinceDate", "tack" FROM "horses" WHERE "id" = ${horse.id} FOR NO KEY UPDATE`;
       const feedNow = new Date();
       // Equoria-66qkj: the live age (a pending 21st birthday already counts).
       const retired = liveHorseAgeYears(horse, feedNow) >= retirementAgeYears;
@@ -284,8 +301,13 @@ export async function feedHorse({ userId, horseId, herbItemId, rng = Math.random
       if (equippedFeedClearedDueToEmpty) {
         inventory.splice(idx, 1);
       }
+      // Equoria-n7kna: whether this is the day's first feed for her foal. The held row says it, by
+      // the days her feeds lie on once a time-back has moved her pregnancy.
+      const forFoal = await pregnancyFeedingNow(tx, { ...horse, ...held }, feedNow);
       // The herb second: removing the feed's record moves every record after it.
-      const inventoryLeft = herb ? takeHerbFor(inventory, herb, horse, feedNow) : inventory;
+      const inventoryLeft = herb
+        ? takeHerbFor(inventory, herb, horse, feedNow, forFoal.firstToday)
+        : inventory;
       const effects = herbFeedingEffects(herb, tier.id);
       const { hungerSince } = hungerFeedingPlan(horse, feedNow, effects.hungerLevels);
 
@@ -302,6 +324,7 @@ export async function feedHorse({ userId, horseId, herbItemId, rng = Math.random
       //   - equippedFeedType := NULL    (when inventory hit 0)
       //   - pregnancyFeedingsByTier[tier] += 1  (on her seven days in foal — JSONB increment)
       //   - tack.herb := today          (when an herb is given)
+      //   - tack.pregnancyFeeds.fed[today] := this feeding (a mare in foal, once a day)
       //
       // The WHERE clause is a compare-and-swap on the feed clock exactly as this
       // feeding read it (lastFedDate and hungerSince): whether a feeding is
@@ -348,13 +371,12 @@ export async function feedHorse({ userId, horseId, herbItemId, rng = Math.random
         setFragments.push(Prisma.sql`${statCol} = ${statCol} + 1`);
       }
 
-      const firstFeedToday = !alreadyFedToday(horse.lastFedDate, feedNow);
-      if (firstFeedToday) {
+      if (!alreadyFedToday(horse.lastFedDate, feedNow)) {
         // Equoria-kwdrn: a mare bred later today counts this feed (breedingDayFeedingsTx).
         setFragments.push(Prisma.sql`"lastFedTier" = ${tier.id}`);
       }
 
-      if (firstFeedToday && isPregnancyFeedingDay(held?.inFoalSinceDate, feedNow)) {
+      if (forFoal.firstToday && isPregnancyFeedingDay(held?.inFoalSinceDate, feedNow)) {
         // pregnancyFeedingsByTier[tier.id] += 1 at most once per Eastern game day
         // (Equoria-6euf8 / BF-13): same-day catch-up feeds restore hunger but must
         // not double-count gestation days toward the all-7-days stat boost.
@@ -369,13 +391,20 @@ export async function feedHorse({ userId, horseId, herbItemId, rng = Math.random
       }
 
       const alsoUnchanged = [];
+      const today = gameDateKey(feedNow);
+      if (herb || forFoal.dayKey) {
+        const tack = tackWith({
+          feedDayKey: forFoal.dayKey,
+          feedEntry: pregnancyFeedEntry({
+            tier: tier.id,
+            herbPoints: effects.pregnancyPoints,
+            at: feedNow,
+          }),
+          herbDay: herb ? today : null,
+        });
+        setFragments.push(Prisma.sql`"tack" = ${tack}`);
+      }
       if (herb) {
-        const today = gameDateKey(feedNow);
-        // Onto an object always: jsonb_set answers NULL for SQL NULL and fails on an array, and
-        // either way the day's mark would be lost.
-        setFragments.push(
-          Prisma.sql`"tack" = jsonb_set(CASE WHEN jsonb_typeof("tack") = 'object' THEN "tack" ELSE '{}'::jsonb END, '{herb}', jsonb_build_object('givenOn', ${today}::text), true)`,
-        );
         alsoUnchanged.push(
           Prisma.sql`AND "tack" #>> '{herb,givenOn}' IS DISTINCT FROM ${today}::text`,
         );

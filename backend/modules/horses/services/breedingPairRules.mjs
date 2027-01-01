@@ -39,6 +39,8 @@ import {
   startOfGameDayIndex,
 } from '../../../utils/gameTime.mjs';
 import { listedStudStatuses } from '../../../constants/schema.mjs';
+import { isPlainObject } from '../../../utils/copyOnWriteRewrite.mjs';
+import { newPregnancyFeeds } from './pregnancyFeedDays.mjs';
 import { horseSexFilterValues } from '../../../../packages/database/horseSexCanonical.mjs';
 
 /** Minimum breeding age in game-years (PRD-08 s2.5). 3 game-years = 21 real days. */
@@ -420,20 +422,21 @@ export async function heldPairRefusal(tx, { sireId, damId, now }) {
 /**
  * The column values the guarded pregnancy claim writes on the dam. Everything
  * that must happen exactly once per pregnancy rides on that ONE statement:
- * the claim itself, the sire, the per-tier feed counters (the breeding day's
- * feed, from breedingDayFeedingsTx), and the pending foal name. `lastBredDate`
+ * the claim itself, the sire, the per-tier feed counters and the record of her feeding
+ * days on her tack (both from breedingDayFeedingsTx), and the pending foal name. `lastBredDate`
  * (the 7-day mare cooldown anchor) is NOT stamped at conception — it is stamped
  * atomically at foaling in `foalingService.createFoalFromPregnancy` (owner
  * ruling 2026-12-04, BF-06 / Equoria-kvire). The foal's breed is NOT stored: it
  * is always the parents' breed, read at foaling (Equoria-5nwwf).
  *
- * @param {{ sireId: number, name?: string | null, now: Date, feedings: Record<string, number> }} params
+ * @param {{ sireId: number, name?: string | null, now: Date,
+ *   feedings: { pregnancyFeedingsByTier: Record<string, number>, tack: object } }} params
  */
 export function pregnancyClaimData({ sireId, name, now, feedings }) {
   return {
     inFoalSinceDate: now,
     pregnancySireId: sireId,
-    pregnancyFeedingsByTier: feedings,
+    ...feedings,
     pendingFoalName: name ?? null,
   };
 }
@@ -455,19 +458,32 @@ export function pregnancyClaimData({ sireId, name, now, feedings }) {
  * "on" it, stays as the safe side should one ever be: that day is in the
  * pregnancy too, and she cannot be fed on it again.
  *
- * @param {object} tx - the caller's interactive transaction client, holding the mare's row
+ * Her tack is written whole with the new record of her feeding days on it (Equoria-n7kna), so the
+ * caller must also hold her owner's User row: an equip writes the whole tack back under that row
+ * alone. Every breeding path takes it before the horses.
+ *
+ * @param {object} tx - the caller's interactive transaction client, holding the mare's row and her
+ *   owner's account
  * @param {number} damId
  * @param {Date} now - the instant the claim writes as inFoalSinceDate
- * @returns {Promise<Record<string, number>>} feeds by tier, for pregnancyClaimData
+ * @returns {Promise<{ pregnancyFeedingsByTier: Record<string, number>, tack: object }>} for
+ *   pregnancyClaimData
  */
 export async function breedingDayFeedingsTx(tx, damId, now) {
   const dam = await tx.horse.findUnique({
     where: { id: damId },
-    select: { lastFedDate: true, lastFedTier: true },
+    select: { lastFedDate: true, lastFedTier: true, tack: true },
   });
   const fedToday =
     dam?.lastFedTier && dam.lastFedDate && gameDayIndex(dam.lastFedDate) >= gameDayIndex(now);
-  return fedToday ? { [dam.lastFedTier]: 1 } : {};
+  const feed = fedToday ? { tier: dam.lastFedTier, at: dam.lastFedDate } : null;
+  return {
+    pregnancyFeedingsByTier: feed ? { [feed.tier]: 1 } : {},
+    tack: {
+      ...(isPlainObject(dam?.tack) ? dam.tack : {}),
+      pregnancyFeeds: newPregnancyFeeds(now, feed),
+    },
+  };
 }
 
 /** Owner ruling S-Q4 (Stacey, 2026-10-16): the 409 every other breeding path answers. */
