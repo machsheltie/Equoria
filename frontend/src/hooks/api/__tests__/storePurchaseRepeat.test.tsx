@@ -6,7 +6,7 @@
  */
 
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider, type UseMutationResult } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
@@ -192,6 +192,9 @@ describe.each(shops)(
   }
 );
 
+/** One for each test: what the page remembers of an unanswered purchase outlives a test. */
+let playersSoFar = 0;
+
 /**
  * The shop charged a press and its answer was lost. While the page shows that failure, the
  * same button is the same press. Once the failure is gone and the balance is another one than
@@ -200,8 +203,12 @@ describe.each(shops)(
 describe.each(shops)('$shop: a press after one whose answer was lost', (shop) => {
   const price = 1000;
 
+  afterEach(() => noteSignedOut());
+
   /** A shop that keeps its books as the server does; the answers whose turn is in `lostTurns` are lost. */
   function open(...lostTurns: number[]) {
+    const player = String((playersSoFar += 1));
+    noteSignedIn(player);
     const books = { money: shown, paid: [] as string[], sends: 0, answers: Promise.resolve() };
     server.use(
       http.post(shop.path, async ({ request }) => {
@@ -221,7 +228,7 @@ describe.each(shops)('$shop: a press after one whose answer was lost', (shop) =>
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
-    const profile = (money: number) => ({ user: { id: 1, money } });
+    const profile = (money: number, id = player) => ({ user: { id, money } });
     client.setQueryData(['profile'], profile(shown));
     const openPage = () =>
       renderHook(() => shop.use(), {
@@ -253,7 +260,7 @@ describe.each(shops)('$shop: a press after one whose answer was lost', (shop) =>
       act(async () => {
         await askBalance(money);
       });
-    return { books, client, send, press, askBalance, readBalance, leaveAndReturn };
+    return { player, profile, books, client, send, press, askBalance, readBalance, leaveAndReturn };
   }
 
   it('buys after a newer purchase was answered', async () => {
@@ -293,7 +300,7 @@ describe.each(shops)('$shop: a press after one whose answer was lost', (shop) =>
   });
 
   it('is charged once when the balance was asked for before the answer was lost', async () => {
-    const { books, press, askBalance } = open(1);
+    const { books, press, askBalance, leaveAndReturn } = open(1);
     let answer: (_money: number) => void = () => undefined;
     const reading = askBalance(() => new Promise((resolve) => (answer = resolve)));
     await press();
@@ -301,50 +308,40 @@ describe.each(shops)('$shop: a press after one whose answer was lost', (shop) =>
       answer(shown);
       await reading;
     });
+    leaveAndReturn();
     await press();
     expect(books.paid).toHaveLength(1);
   });
 
   it("is charged once when the balance told was another player's", async () => {
-    noteSignedIn('1');
-    try {
-      const { books, client, press } = open(1);
-      await press();
-      act(() => {
-        client.setQueryData(['profile'], { user: { id: 2, money: 70 } });
-      });
-      await press();
-      expect(books.paid).toHaveLength(1);
-    } finally {
-      noteSignedOut();
-    }
+    const { books, client, profile, press, leaveAndReturn } = open(1);
+    await press();
+    act(() => {
+      client.setQueryData(['profile'], profile(70, 'another'));
+    });
+    leaveAndReturn();
+    await press();
+    expect(books.paid).toHaveLength(1);
   });
 
   it('another player has a key of their own, and leaves the first one alone', async () => {
-    noteSignedIn('1');
-    try {
-      const { books, client, press, leaveAndReturn } = open(1);
-      await press();
+    const { player, books, client, profile, press, leaveAndReturn } = open(1);
+    const signIn = (id: string, money: number) => {
       noteSignedOut();
-      noteSignedIn('2');
+      noteSignedIn(id);
       act(() => {
-        client.setQueryData(['profile'], { user: { id: 2, money: 70 } });
+        client.setQueryData(['profile'], profile(money, id));
       });
       leaveAndReturn();
-      await press();
-      expect(books.paid).toHaveLength(2);
+    };
+    await press();
+    signIn('another', 70);
+    await press();
+    expect(books.paid).toHaveLength(2);
 
-      noteSignedOut();
-      noteSignedIn('1');
-      act(() => {
-        client.setQueryData(['profile'], { user: { id: 1, money: shown } });
-      });
-      leaveAndReturn();
-      await press();
-      expect(books.paid).toHaveLength(2);
-    } finally {
-      noteSignedOut();
-    }
+    signIn(player, shown);
+    await press();
+    expect(books.paid).toHaveLength(2);
   });
 
   it('is charged once when the page was left and the balance read is as before', async () => {
@@ -372,22 +369,45 @@ describe.each(shops)('$shop: a press after one whose answer was lost', (shop) =>
     expect(books.paid).toHaveLength(1);
   });
 
-  it('a press that was lost twice buys once the page is left: the balance changed since the first', async () => {
-    const { books, press, readBalance, leaveAndReturn } = open(1, 2);
+  it('after two lost answers the balance at the second press counts', async () => {
+    const { books, press, readBalance, leaveAndReturn } = open(1, 2, 3);
     await press();
     await readBalance();
     await press();
+    leaveAndReturn();
+    // Nothing on the page is new since that press.
+    await press();
+    expect(books.paid).toHaveLength(1);
+
+    books.money += 50;
+    await readBalance();
     leaveAndReturn();
     await press();
     expect(books.paid).toHaveLength(2);
   });
 
+  it('is charged once when EQ came in between a refusal and the press that was lost', async () => {
+    const { books, client, profile, press, leaveAndReturn } = open(1);
+    server.use(http.post(shop.path, refused, { once: true }));
+    await press();
+    expect(books.sends).toBe(0);
+    act(() => {
+      client.setQueryData(['profile'], profile(shown + 50));
+    });
+    await press();
+    leaveAndReturn();
+    await press();
+    expect(books.sends).toBe(2);
+    expect(books.paid).toHaveLength(1);
+  });
+
   it('is charged once when something else of the profile changed', async () => {
-    const { books, client, press } = open(1);
+    const { books, client, profile, press, leaveAndReturn } = open(1);
     await press();
     act(() => {
-      client.setQueryData(['profile'], { user: { id: 1, money: shown, preferences: {} } });
+      client.setQueryData(['profile'], { user: { ...profile(shown).user, preferences: {} } });
     });
+    leaveAndReturn();
     await press();
     expect(books.paid).toHaveLength(1);
   });
