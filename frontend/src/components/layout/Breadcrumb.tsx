@@ -20,6 +20,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useNameOfHorse } from '@/hooks/api/useNameOfHorse';
 import { useTrainerMarketplace, useUserTrainers } from '@/hooks/api/useTrainers';
 import { isUnnamed } from '@/lib/horseNamePolicy';
+import { decodeAddressText } from '@/lib/utils/decodeAddressText';
 
 /** Full-path label overrides — checked before segment lookup to resolve ambiguous segments */
 const pathLabelOverrides: Record<string, string> = {
@@ -129,7 +130,7 @@ function crumbLabel(path: string, segment: string): ReactNode {
   if (/^\/competition-results\/[^/]+$/.test(path)) return 'Results';
   if (/^\/message-board\/[^/]+$/.test(path)) return 'Thread';
   // A player's address ends in the name they chose.
-  if (/^\/players\/[^/]+$/.test(path)) return decodeURIComponent(segment);
+  if (/^\/players\/[^/]+$/.test(path)) return decodeAddressText(segment);
   return pathLabelOverrides[path] || routeLabels[segment];
 }
 

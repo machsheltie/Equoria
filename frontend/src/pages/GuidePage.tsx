@@ -31,6 +31,7 @@ import { PageContainer } from '@/components/layout/PageContainer';
 import { Surface } from '@/components/ui/Surface';
 import { prefersReducedMotion } from '@/lib/displayPreferences';
 import { keepClearOfTopBar } from '@/lib/utils/keepClearOfTopBar';
+import { decodeAddressText } from '@/lib/utils/decodeAddressText';
 import {
   guideClosingLine,
   guideTitle,
@@ -226,7 +227,7 @@ export default function GuidePage() {
   // Land on the chapter named by the URL hash and give its heading focus.
   useEffect(() => {
     if (!hash) return;
-    const id = decodeURIComponent(hash.slice(1));
+    const id = decodeAddressText(hash.slice(1));
     const target = document.getElementById(id);
     if (!target) return;
     const heading = id === topId ? target : document.getElementById(`${id}-title`);
