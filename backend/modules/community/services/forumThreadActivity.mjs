@@ -30,10 +30,10 @@ const cursorTypes = ['bool', 'date', 'int'];
 const utc = date => Prisma.sql`(${date.toISOString()}::timestamptz AT TIME ZONE 'UTC')`;
 
 /**
- * The same rule for one thread whose posts are already loaded (the thread page).
+ * The same rule for one thread (the thread page).
  * @param {Date} createdAt the thread's opening time
- * @param {{ status: string, createdAt: Date }[]} posts the posts this viewer is shown
- *   (hidden writers already left out; the viewer's own held posts may be among them)
+ * @param {{ status: string, createdAt: Date }[]} posts posts this viewer is shown, the newest
+ *   published one among them (hidden writers already left out)
  * @returns {Date}
  */
 export function activityAsSeen(createdAt, posts) {

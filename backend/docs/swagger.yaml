@@ -1703,13 +1703,29 @@ paths:
   '/forum/threads/{id}':
     get:
       tags: [Forum]
-      summary: 'Get thread with posts'
+      summary: 'Get thread with a page of its posts'
+      description: >-
+        Without cursor, before, post or at, the first page. The first of them that is sent wins.
       security: [{ bearerAuth: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: cursor, in: query, description: 'Posts after it', schema: { type: string } }
+        - { name: before, in: query, description: 'Posts before it', schema: { type: string } }
+        - {
+            name: post,
+            in: query,
+            description: 'The page starts with this post, or the next one that can be shown',
+            schema: { type: integer },
+          }
+        - { name: at, in: query, schema: { type: string, enum: [newest] } }
+        - { name: limit, in: query, schema: { type: integer, default: 50, maximum: 100 } }
       responses:
         '200':
-          description: "Thread detail; horseCard is the live card of the thread's horse, or null"
+          description: >-
+            Thread detail; horseCard is the live card of the thread's horse, or null. pageInfo
+            holds nextCursor, hasMore, previousCursor and hasPrevious. A page of long posts holds
+            fewer than limit.
+        '400': { description: 'A cursor or post that cannot be read' }
         '404': { description: 'Thread not found' }
 
   '/forum/threads/{id}/posts':

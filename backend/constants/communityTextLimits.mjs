@@ -18,3 +18,13 @@ export const messageMaxLength = 20000;
  * smaller (20,000 x 7).
  */
 export const stewardTextPageRows = 20;
+
+/**
+ * The most text in one page of a thread's posts, in stored bytes (Equoria-1g867): a page ends
+ * before the post that would pass it, and a first post always comes. JSON writes at most six
+ * units for a stored byte (a control character), so a page's texts are under 6,000,000 units of
+ * the 10,485,760 allowed. The seven-unit character above is four bytes, and the longest post of
+ * the widest stored characters 63,206 x 7 = 442,442 bytes, so no post is larger than a page. A
+ * hundred posts' other fields, the thread and its horse card are under 100,000.
+ */
+export const threadPageTextBytes = 1_000_000;

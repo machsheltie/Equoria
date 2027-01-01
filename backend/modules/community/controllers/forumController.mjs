@@ -4,7 +4,7 @@
  *
  * Routes:
  *   GET  /api/forum/threads           → list threads by section, pinned first
- *   GET  /api/forum/threads/:id       → thread detail with posts
+ *   GET  /api/forum/threads/:id       → thread detail with a page of its posts
  *   POST /api/forum/threads           → create thread (first post included)
  *   POST /api/forum/threads/:id/posts → reply to thread
  *   POST /api/forum/threads/:id/view  → increment viewCount
@@ -48,6 +48,7 @@ import {
   salesHorseSelect,
 } from '../services/salesHorse.mjs';
 import { activityAsSeen, findThreadPageHidingWriters } from '../services/forumThreadActivity.mjs';
+import { findThreadPostPage } from '../services/threadPostPages.mjs';
 import { positiveIdFrom } from '../validators/addressId.mjs';
 
 /** In-memory dedup map: key = `${userId}:${threadId}`, value = timestamp of last view increment */
@@ -56,6 +57,7 @@ const viewCooldownMs = 60 * 60 * 1000; // 1 hour
 
 const validSections = ['general', 'art', 'sales', 'services', 'clubs', 'venting'];
 const threadsPerPage = 20;
+const postsPerPage = 50;
 
 /**
  * Owner ruling q376 (Equoria-puj1e.3): a held post or thread is shown only to its
@@ -223,13 +225,20 @@ export async function getThreads(req, res) {
 }
 
 /**
- * GET /api/forum/threads/:id
- * Returns a single thread with all its posts, and the card of the horse it shows, if any.
+ * GET /api/forum/threads/:id?cursor= | ?before= | ?post= | ?at=newest (and &limit=)
+ * Returns a single thread with one page of its posts, and the card of the horse it shows, if
+ * any. The page: the posts after `cursor`, before `before`, from `post` on (the next one shown,
+ * or else the newest page, when that post cannot be shown, without saying why), the newest, or
+ * the first (Equoria-1g867). The counts and `lastActivityAt` are the whole thread's.
  */
 export async function getThread(req, res) {
   const id = positiveIdFrom(req.params.id);
   if (!id || id <= 0) {
     return res.status(400).json({ success: false, message: 'Invalid thread ID' });
+  }
+  const post = req.query.post === undefined ? null : positiveIdFrom(req.query.post);
+  if (req.query.post !== undefined && post === null) {
+    return res.status(400).json({ success: false, message: 'Invalid post ID' });
   }
 
   try {
@@ -240,11 +249,6 @@ export async function getThread(req, res) {
       include: {
         author: { select: { id: true, username: true } },
         horse: { select: salesHorseSelect },
-        posts: {
-          where: { ...visibleTo(viewerId), ...notBy(hiddenIds) },
-          orderBy: { createdAt: 'asc' },
-          include: { author: { select: { id: true, username: true, role: true } } },
-        },
       },
     });
 
@@ -265,7 +269,19 @@ export async function getThread(req, res) {
     }
 
     // Equoria-m2jpv.1: the horse row never goes out, only the card made from it.
-    const { posts, horse, ...threadData } = thread;
+    const { horse, ...threadData } = thread;
+    const where = { threadId: id, ...visibleTo(viewerId), ...notBy(hiddenIds) };
+    const { limit, cursor } = readKeysetParams(req.query, { def: postsPerPage, max: 100 });
+    const { posts, pageInfo } = await findThreadPostPage(prisma, {
+      where,
+      include: { author: { select: { id: true, username: true, role: true } } },
+      limit,
+      cursor,
+      before: req.query.before,
+      post,
+      newest: req.query.at === 'newest',
+    });
+    const postCount = await prisma.forumPost.count({ where });
     // q382: the viewer's own open reports, so a post they reported says so.
     const reported =
       typeof viewerId === 'string' && viewerId !== '' && posts.length > 0
@@ -292,21 +308,34 @@ export async function getThread(req, res) {
           })
         : 0;
     // Equoria-qvwlv (review-1 F3): the stored time carries hidden writers' replies, so a
-    // viewer who hides someone gets the list's rule, worked out from the posts shown.
-    const threadShown =
+    // viewer who hides someone gets the list's rule, from the newest post they are shown.
+    const newestShown =
       hiddenIds.length > 0
-        ? { ...threadData, lastActivityAt: activityAsSeen(threadData.createdAt, posts) }
-        : threadData;
+        ? await prisma.forumPost.findMany({
+            where: { ...where, status: 'published' },
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            select: { status: true, createdAt: true },
+          })
+        : null;
+    const threadShown = newestShown
+      ? { ...threadData, lastActivityAt: activityAsSeen(threadData.createdAt, newestShown) }
+      : threadData;
     return res.json({
       success: true,
       data: {
         thread: threadShown,
         posts: shaped,
+        pageInfo,
+        postCount,
         hiddenPostCount,
         horseCard: salesHorseCard(horse, thread.authorId),
       },
     });
   } catch (error) {
+    if (error instanceof InvalidCursorError) {
+      return res.status(400).json({ success: false, message: error.message });
+    }
     logger.error(`[forumController.getThread] ${error.message}`);
     return res.status(500).json({ success: false, message: 'Failed to fetch thread' });
   }
