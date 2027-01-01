@@ -61,7 +61,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import ListReloadNotice from '@/components/common/ListReloadNotice';
 import StaffJoinedSlip from '@/components/common/StaffJoinedSlip';
 import { useFocusAfterHire } from '@/hooks/useFocusAfterHire';
-import { horseNotYoursWords, trainerHorseNote } from '@/lib/utils/trainerHorseNote';
+import { horseNotYoursWords, replacedWords, trainerHorseNote } from '@/lib/utils/trainerHorseNote';
 import { staffLevelLabel, staffLevelOrder } from '@/lib/staffLevels';
 import '@/styles/returningStaff.css';
 
@@ -74,6 +74,8 @@ interface TrainerListProps {
   horseNotYours?: boolean;
   /** Who trains which horse now, to say whom a hire would replace. */
   assignments?: TrainerAssignmentEntry[];
+  /** When that list was read; 0 if never. */
+  assignmentsReadAt?: number;
 }
 
 /** A trainer just hired, for which horse, and where their card stood. */
@@ -85,6 +87,7 @@ const TrainerList: React.FC<TrainerListProps> = ({
   horseId,
   horseNotYours = false,
   assignments,
+  assignmentsReadAt = 0,
 }) => {
   const { user } = useAuth();
   // The trainer the last Assign click was for: its card shows "Assigning..." and any refusal.
@@ -108,6 +111,8 @@ const TrainerList: React.FC<TrainerListProps> = ({
   const hireMutation = useHireTrainer();
   const refreshMutation = useRefreshTrainerMarketplace();
   const [joined, setJoined] = useState<Joined | null>(null);
+  // Who was hired for each horse. The next choice must not lose it (Equoria-am134).
+  const [hired, setHired] = useState<Record<number, { name: string; at: number }>>({});
   // Also true for a request started before the player left this page and came back.
   const queryClient = useQueryClient();
   const hirePending = useIsMutatingNow(trainerKeys.hire());
@@ -181,6 +186,8 @@ const TrainerList: React.FC<TrainerListProps> = ({
         onSuccess: () => {
           setSelectedTrainer(null);
           setJoined({ trainer, index, horseId: assignHorseId });
+          const given = { name: fullName(trainer), at: Date.now() };
+          setHired((before) => ({ ...before, [assignHorseId]: given }));
         },
       }
     );
@@ -246,8 +253,13 @@ const TrainerList: React.FC<TrainerListProps> = ({
     if (joined?.horseId === assignHorseId) {
       return `${horseName} is now with ${fullName(joined.trainer)}.`;
     }
-    const note = trainerHorseNote(assignments ?? [], assignHorseId);
-    return note ? `${horseName}: ${note.words.replace(/^N/, 'n')}` : '';
+    // A list read before the hire does not know of it: the failed re-read left the old one.
+    const given = hired[assignHorseId];
+    const words =
+      given && assignmentsReadAt <= given.at
+        ? replacedWords(given.name)
+        : trainerHorseNote(assignments ?? [], assignHorseId)?.words;
+    return words ? `${horseName}: ${words.replace(/^N/, 'n')}` : '';
   };
 
   return (
@@ -409,7 +421,12 @@ const TrainerList: React.FC<TrainerListProps> = ({
       )}
 
       {/* Always present, so that a screen reader hears the first words that arrive in it. */}
-      <p role="status" className="returning-staff__present-trainer">
+      {/* Silent just after a hire: the status line below tells that news (Equoria-am134). */}
+      <p
+        role="status"
+        aria-live={joined?.horseId === assignHorseId ? 'off' : 'polite'}
+        className="returning-staff__present-trainer"
+      >
         {presentTrainer()}
       </p>
 

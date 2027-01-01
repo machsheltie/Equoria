@@ -36,7 +36,7 @@ const TrainersPage: React.FC = () => {
   const { user } = useAuth();
   // Come from a horse, a player's own trainer can take it too (Equoria-sriba).
   const { data: ownTrainers } = useUserTrainers(horseId ? (user?.id ?? '') : '');
-  const { data: assignments } = useTrainerAssignments();
+  const { data: assignments, dataUpdatedAt: assignmentsReadAt } = useTrainerAssignments();
   const canUseOwnTrainer = Array.isArray(ownTrainers) && ownTrainers.length > 0;
 
   return (
@@ -87,6 +87,7 @@ const TrainersPage: React.FC = () => {
               horseId={horseId}
               horseNotYours={horseState === 'notYours'}
               assignments={assignments}
+              assignmentsReadAt={assignmentsReadAt}
             />
           </TabsContent>
         </Tabs>

@@ -16,8 +16,12 @@ export function trainerHorseNote(
   if (!current) return null;
   return current.trainerId === trainerId
     ? { isTheirs: true, words: 'Already with this trainer' }
-    : { isTheirs: false, words: `Now with ${current.trainerName}, who will be replaced` };
+    : { isTheirs: false, words: replacedWords(current.trainerName) };
 }
+
+/** Said of a horse that another hire or assignment would take from this trainer. */
+export const replacedWords = (trainerName: string) =>
+  `Now with ${trainerName}, who will be replaced`;
 
 /** A trainer needs a horse, and the one in the address is not hers (Equoria-hxt2t). */
 export const horseNotYoursWords = 'The horse you came from is not in your stable. Choose another.';
