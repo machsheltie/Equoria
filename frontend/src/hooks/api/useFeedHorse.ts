@@ -16,11 +16,23 @@
  * is also read again at once when it is on screen (Equoria-7ho8q.6.9).
  */
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { refreshWhoCanTrain } from './useTraining';
 import { useReadOnceGone } from './useReadOnceGone';
 import { isRefusal } from '@/lib/http/conflict';
 import { horseFeedApi, ApiError, FeedHorseResponse, HorseSummary } from '@/lib/api-client';
+
+/**
+ * Reads the horse again now, in place of any read under way: that one may have been
+ * asked before the feed, and its late answer is dropped (Equoria-xrbw9). Stopped here
+ * because a refetch alone waits for a first read. Silent, so that what the page holds
+ * stays as it is, a 404 included, until the new read answers.
+ */
+function readHorseAgain(queryClient: QueryClient, horseId: number) {
+  const horse = { queryKey: ['horses', horseId], exact: true };
+  void queryClient.cancelQueries(horse, { revert: false, silent: true });
+  void queryClient.refetchQueries(horse);
+}
 
 export function useFeedHorse(horseId: number) {
   const queryClient = useQueryClient();
@@ -46,19 +58,24 @@ export function useFeedHorse(horseId: number) {
         );
         // A stat roll changes numbers the POST response does not carry, so
         // refetch the horse now (the POST has committed) instead of leaving it
-        // stale until the page is reopened (Equoria-du3ye).
-        if (data.statBoost) {
-          void queryClient.refetchQueries({ queryKey: ['horses', data.horse.id], exact: true });
+        // stale until the page is reopened (Equoria-du3ye). A read under way may
+        // be older than the feed, so it is replaced.
+        const { fetchStatus = 'idle' } = queryClient.getQueryState(['horses', data.horse.id]) ?? {};
+        if (data.statBoost || fetchStatus !== 'idle') {
+          readHorseAgain(queryClient, data.horse.id);
         }
         // Hunger counts toward the Bad health that stops training.
         refreshWhoCanTrain(queryClient);
       }
     },
-    // A refusal can mean she was fed elsewhere, which lifts hunger's hold on training.
+    // A refusal can mean she was fed elsewhere, which lifts hunger's hold on training
+    // and turns Feed off.
     // After any other failure she may have been fed: ask once the player has left.
     onError: (error) => {
-      if (isRefusal(error)) refreshWhoCanTrain(queryClient);
-      else readOnceGone((when) => refreshWhoCanTrain(queryClient, when));
+      if (isRefusal(error)) {
+        readHorseAgain(queryClient, horseId);
+        refreshWhoCanTrain(queryClient);
+      } else readOnceGone((when) => refreshWhoCanTrain(queryClient, when));
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['inventory'], refetchType: 'none' });
