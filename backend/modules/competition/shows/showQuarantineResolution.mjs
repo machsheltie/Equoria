@@ -30,7 +30,6 @@
  *     placements with no result row are paid, like the nightly re-drive.
  */
 
-import { createHash } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import AppError from '../../../errors/AppError.mjs';
 import logger from '../../../utils/logger.mjs';
@@ -58,6 +57,7 @@ import { readStagedOrdering } from '../services/competitionScoring.mjs';
 import { announceChampionshipScenes } from '../services/championshipScene.mjs';
 import { recordedRanking } from '../rules/stagedRanking.mjs';
 import { checkConservation, countCoins } from './settlementCoinCount.mjs';
+import { planDigest } from './settlementPlanDigest.mjs';
 import { recordShowFailure } from './showFailureLog.mjs';
 import {
   announceVanishedShare,
@@ -181,21 +181,6 @@ function planSettlement(liveShow) {
       ? planPlacementPayouts(show, ordering, new Set())
       : { pending: [], unpaidPrizeShare: 0 }),
   };
-}
-
-/** The digest of what a plan pays, so Run Show only runs what was tested. */
-function planDigest(show, plan) {
-  const payload = JSON.stringify({
-    showId: show.id,
-    kind: plan.kind,
-    placements: plan.pending.map(p => [p.staged.horseId, p.staged.placement, p.prize]),
-    vanished: (plan.vanished ?? []).map(p => [p.staged.horseId, p.staged.placement, p.prize]),
-    unpaidPrizeShare: plan.unpaidPrizeShare,
-    prizeRefund: plan.prizeRefund,
-    prizeEscrow: show.prizeEscrow,
-    feeEscrow: show.feeEscrow,
-  });
-  return createHash('sha256').update(payload).digest('hex');
 }
 
 /** Every account the settlement can pay: the placings' owners and the host. */
