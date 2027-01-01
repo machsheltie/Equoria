@@ -218,20 +218,24 @@ const staffed = {
   },
 };
 
-for (const width of [320, 375]) {
+for (const { width, text } of [
+  { width: 320, text: 32 },
+  { width: 375, text: 32 },
+  { width: 375, text: 24 },
+]) {
   for (const [who, address] of [
     ['her own horse', '/horses/7'],
     ["another player's horse", `/horses/${visited.id}`],
   ]) {
-    test(`the care team stays in its card at ${width} px, double text, ${who}`, async ({
+    test(`the care team stays in its card at ${width} px, text ${text} px, ${who}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 568 });
-      await setTextSize(page, 32);
+      await setTextSize(page, text);
       await horsePageApp(page, staffed, 'today');
       await page.goto(address);
       await page.addStyleTag({ content: '* { scrollbar-width: none !important; }' });
-      await expect(page.locator('html')).toHaveCSS('font-size', '32px');
+      await expect(page.locator('html')).toHaveCSS('font-size', `${text}px`);
       const team = page.getByTestId('care-team');
       await expect(team.getByTestId('staff-level')).toHaveCount(3);
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
