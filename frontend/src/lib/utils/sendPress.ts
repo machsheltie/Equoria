@@ -78,16 +78,33 @@ interface UnansweredPurchase {
 /** By button and player. */
 const unansweredPurchases = new Map<string, UnansweredPurchase>();
 
-/** The buttons whose purchase an open shop page is running, or shows the failure of. */
-const pressesOnPage = new Set<string>();
+const dropKeysThatAreOver = () =>
+  unansweredPurchases.forEach(({ dropKeyIfOver }) => dropKeyIfOver());
 
-/** Call while a shop page stands at `press` (usePressOnPage.ts). Gives what ends that. */
-export function keepPressOnPage(press: string): () => void {
-  pressesOnPage.add(press);
+/**
+ * The buttons the open shop page stands at, oldest purchase first: those it is running, and
+ * those that failed and have no newer purchase answered. Undefined while no shop is open.
+ */
+let pressesOnPage: Set<string> | undefined;
+
+/** Call when a shop page opens (useOpenShopPage.ts). Gives what to call when it closes. */
+export function openShopPage(): () => void {
+  const presses = new Set<string>();
+  pressesOnPage = presses;
   return () => {
-    pressesOnPage.delete(press);
-    unansweredPurchases.forEach(({ dropKeyIfOver }) => dropKeyIfOver());
+    if (pressesOnPage === presses) pressesOnPage = undefined;
+    dropKeysThatAreOver();
   };
+}
+
+/** The shop answered `press`, so the page no longer stands at the purchases older than it. */
+function leaveOlderPresses(press: string): void {
+  if (!pressesOnPage?.has(press)) return;
+  for (const older of pressesOnPage) {
+    if (older === press) break;
+    pressesOnPage.delete(older);
+  }
+  dropKeysThatAreOver();
 }
 
 /** The balance on the page, when it is this player's. */
@@ -114,8 +131,9 @@ interface Purchase<Answer> {
  * While the page shows that the press failed, the same button is the same press, whatever
  * balance was read meanwhile: the page reads it by itself when the connection is back, and
  * still says to try again. The key is dropped once that failure is gone (the player left the
- * shop, or pressed another Buy) and the balance is another one than at the last press of it.
- * The same balance says nothing new: that press was not done, or not yet.
+ * shop, or the shop answered a newer purchase) and the balance is another one than at the last
+ * press of it. The same balance says nothing new: that press was not done, or not yet. A newer
+ * purchase without an answer leaves the older key alone: "try again" can mean either of them.
  *
  * The page already showed what a key from before a reload had bought when the balance it
  * showed at the press is the balance of now.
@@ -132,12 +150,17 @@ export async function sendPurchase<Answer extends { repeated?: boolean }>({
   const moneyAtPress = moneyShown(queryClient, player);
   // Not watched while this runs: a key on its way must not be dropped.
   unansweredPurchases.get(name)?.stopWatching();
+  // Pressed again, an unanswered purchase keeps its place: it is the same one.
+  pressesOnPage?.add(press);
   try {
-    return await sendPress({
+    const answer = await sendPress({
       key,
       send,
-      wasInView: (answer) => answer.repeated === true && moneyLeft(answer) === moneyAtPress,
+      wasInView: (given) => given.repeated === true && moneyLeft(given) === moneyAtPress,
     });
+    leaveOlderPresses(press);
+    pressesOnPage?.delete(press);
+    return answer;
   } catch (error) {
     const stopListening = queryClient.getQueryCache().subscribe(({ type, query }) => {
       if (type === 'updated' && query.queryKey[0] === 'profile') dropKeyIfOver();
@@ -149,12 +172,14 @@ export async function sendPurchase<Answer extends { repeated?: boolean }>({
     const dropKeyIfOver = () => {
       const money = moneyShown(queryClient, player);
       const isOther = money !== undefined && moneyAtPress !== undefined && money !== moneyAtPress;
-      if (pressesOnPage.has(press) || !isOther) return;
+      if (pressesOnPage?.has(press) || !isOther) return;
       stopWatching();
       key.settle(player);
     };
     unansweredPurchases.set(name, { dropKeyIfOver, stopWatching });
     dropKeyIfOver();
+    const failure = error as ApiError;
+    if (!isWithoutAnswer(failure) && !failure.notDone) leaveOlderPresses(press);
     throw error;
   }
 }

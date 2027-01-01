@@ -10,7 +10,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { refreshWhoCanTrain } from './useTraining';
 import { horseMarketplaceApi, breedsApi, type Breed } from '@/lib/api-client';
 import { sendPurchase } from '@/lib/utils/sendPress';
-import { usePressOnPage } from './usePressOnPage';
+import { useOpenShopPage } from './useOpenShopPage';
 
 export type { Breed };
 
@@ -41,7 +41,9 @@ const pressOf = ({ breedId, sex }: HorseOrder) => `store-horse:${breedId}:${sex}
  */
 export function useBuyStoreHorse() {
   const queryClient = useQueryClient();
-  const purchase = useMutation({
+  useOpenShopPage();
+
+  return useMutation({
     mutationKey: horseTraderKeys.buy(),
     mutationFn: (order: HorseOrder) =>
       sendPurchase({
@@ -64,6 +66,4 @@ export function useBuyStoreHorse() {
       refreshWhoCanTrain(queryClient);
     },
   });
-  usePressOnPage(purchase.variables && pressOf(purchase.variables));
-  return purchase;
 }
