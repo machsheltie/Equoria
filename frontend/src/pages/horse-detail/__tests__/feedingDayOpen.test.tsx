@@ -5,11 +5,12 @@
  * The real horse read, feed and buttons; MSW only at the HTTP boundary.
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
+import { useFeedHorse } from '@/hooks/api/useFeedHorse';
 import { useHorse } from '@/hooks/api/useHorses';
 import { server } from '@/test/msw/server';
 import HorseActionBar from '../HorseActionBar';
@@ -103,4 +104,185 @@ describe.each([
     const { button } = await feedButton(Actions, { feedingDayOpen: true, equippedFeedType: null });
     expect(button).toBeDisabled();
   });
+});
+
+/** An answer that comes when the test says so. */
+function later() {
+  let come: () => void = () => {};
+  const wait = new Promise<void>((done) => (come = done));
+  // Long enough for it to pass through the API client, also when nobody waits for it.
+  const release = () =>
+    act(async () => {
+      come();
+      await new Promise((done) => setTimeout(done, 50));
+    });
+  return { wait, release };
+}
+
+const key = ['horses', 7];
+const yesterday = () => new Date(Date.now() - 86_400_000).toISOString();
+const gone = () =>
+  HttpResponse.json({ success: false, message: 'Horse not found' }, { status: 404 });
+
+/**
+ * Her page, with a server that answers each read with what it held when the read came.
+ * `holds` keeps the answer to a read back, by the number of the read.
+ */
+function openPage(before: object, holds: Record<number, Promise<void>>, feeding?: Promise<void>) {
+  const state = { isFed: false, isSold: false, isDown: false, reads: 0 };
+  server.use(
+    http.get('*/api/v1/horses/7', async () => {
+      const { isFed, isSold, isDown } = state;
+      state.reads += 1;
+      await holds[state.reads];
+      if (isDown) return HttpResponse.json({ success: false }, { status: 500 });
+      if (isSold) return gone();
+      return ok({ ...mare(), ...(isFed ? { feedingDayOpen: false } : before) });
+    }),
+    http.post('*/api/v1/horses/7/feed', async () => {
+      if (state.isFed) return HttpResponse.json({ success: false }, { status: 400 });
+      state.isFed = true;
+      await feeding;
+      const { id, name, equippedFeedType, lastFedDate, feedHealth } = mare();
+      return ok({
+        horse: { id, name, equippedFeedType, lastFedDate, feedHealth },
+        feed: { tier: 'basic', name: 'Basic Feed' },
+        remainingUnits: 9,
+        statBoost: null,
+      });
+    })
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const open = () =>
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <HorsePage Actions={HorseActionBar} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+  const startRead = () =>
+    act(async () => void client.refetchQueries({ queryKey: key, exact: true }));
+  const isSent = (reads: number) => waitFor(() => expect(state.reads).toBe(reads));
+  return { state, client, open, startRead, isSent };
+}
+
+/** A Feed button of a page that holds no copy of her. */
+function Feeder() {
+  const feed = useFeedHorse(7);
+  return <button onClick={() => feed.mutate()}>Feed elsewhere</button>;
+}
+const pressElsewhere = (client: QueryClient) => {
+  render(
+    <QueryClientProvider client={client}>
+      <Feeder />
+    </QueryClientProvider>
+  );
+  return screen.findByText('Feed elsewhere');
+};
+
+const feedIsOff = () => {
+  expect(screen.getByTestId('action-feed')).toBeDisabled();
+  expect(screen.getByTestId('action-feed')).toHaveAttribute('title', fedToday);
+};
+
+describe('a read of her that began before the feed (Equoria-xrbw9)', () => {
+  const mares = [
+    ['her open feeding day', () => ({ feedingDayOpen: true })],
+    ['her older feed clock', () => ({ lastFedDate: yesterday() })],
+  ] as const;
+
+  it.each(mares)('does not bring back %s when it answers late', async (_what, before) => {
+    const older = later();
+    const { open, startRead, isSent } = openPage(before(), { 2: older.wait });
+    open();
+    const button = await screen.findByTestId('action-feed');
+    await startRead();
+    await isSent(2);
+    fireEvent.click(button);
+    await waitFor(feedIsOff);
+
+    await older.release();
+    feedIsOff();
+    // She was being read for a reason: she is read again, after the feed.
+    await isSent(3);
+  });
+
+  it('does not either when the read after the feed fails', async () => {
+    const [older, newer] = [later(), later()];
+    const { state, open, startRead, isSent } = openPage(
+      { feedingDayOpen: true },
+      { 2: older.wait, 3: newer.wait }
+    );
+    open();
+    const button = await screen.findByTestId('action-feed');
+    await startRead();
+    await isSent(2);
+    state.isDown = true;
+    fireEvent.click(button);
+    await isSent(3);
+    feedIsOff();
+    await newer.release();
+    await older.release();
+    feedIsOff();
+  });
+
+  it('does not fill a page opened again before the feed was answered', async () => {
+    const [older, feeding] = [later(), later()];
+    const { client, open, isSent } = openPage(
+      { feedingDayOpen: true },
+      { 2: older.wait },
+      feeding.wait
+    );
+    const first = open();
+    await screen.findByTestId('action-feed');
+    first.unmount();
+    client.removeQueries({ queryKey: key });
+    open();
+    await isSent(2);
+    expect(screen.queryByTestId('action-feed')).toBeNull();
+    // The feed reaches the server after the reopened page has asked.
+    fireEvent.click(await pressElsewhere(client));
+    await feeding.release();
+
+    await screen.findByTestId('action-feed');
+    feedIsOff();
+    await older.release();
+    feedIsOff();
+  });
+
+  it('still says when she has changed owner', async () => {
+    const [older, newer] = [later(), later()];
+    const { state, client, open, startRead, isSent } = openPage(
+      { feedingDayOpen: true },
+      { 2: older.wait, 3: newer.wait }
+    );
+    open();
+    const button = await screen.findByTestId('action-feed');
+    state.isSold = true;
+    await startRead();
+    await isSent(2);
+    fireEvent.click(button);
+    await isSent(3);
+    await older.release();
+    expect(screen.queryByTestId('action-feed')).toBeNull();
+    await newer.release();
+    expect(screen.queryByTestId('action-feed')).toBeNull();
+    expect(client.getQueryState(key)).toMatchObject({
+      data: undefined,
+      error: { statusCode: 404 },
+    });
+  });
+});
+
+it('a refused feed reads her again, so Feed says she was fed elsewhere (Equoria-xrbw9)', async () => {
+  const { state, open } = openPage({ feedingDayOpen: true }, {});
+  open();
+  const button = await screen.findByTestId('action-feed');
+  state.isFed = true;
+  fireEvent.click(button);
+  await waitFor(feedIsOff);
+  expect(state.reads).toBe(2);
 });
