@@ -12,7 +12,7 @@
 import { describe, it, expect, afterAll } from '@jest/globals';
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import { handleUnpaidFees, recordUncollectedFees } from '../services/groomFeeArrearsService.mjs';
+import { handleUnpaidFees, mayWorkUnpaid, recordUncollectedFees } from '../services/groomFeeArrearsService.mjs';
 import { replayGroomPayrollTx } from '../services/groomPayrollReplay.mjs';
 import { processWeeklySalaries } from '../services/groomSalaryService.mjs';
 import {
@@ -308,6 +308,17 @@ describe("the owner's payday leaves a groom hired this week alone (Q-DESK-1050 A
     expect([replay.outcome, replay.amount]).toEqual(['hiredThatWeek', 0]);
     expect(await moneyOf(player)).toBe(1000);
   }, 60000);
+});
+
+describe('whether a groom may still work with the week unpaid (Equoria-8f5wr)', () => {
+  it('yes when that cannot be read, no when the week is paid', async () => {
+    const player = await makePlayer();
+    const groom = await makeGroom(player);
+    expect(await mayWorkUnpaid('unreadable', player.id, thisWeek())).toBe(true);
+    expect(await mayWorkUnpaid(groom.id, player.id, thisWeek())).toBe(true);
+    await paidWeek(player, groom, thisWeek());
+    expect(await mayWorkUnpaid(groom.id, player.id, thisWeek())).toBe(false);
+  });
 });
 
 describe('what the Staff page is told', () => {

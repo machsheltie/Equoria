@@ -53,6 +53,7 @@ import {
   stopEmailCapture,
   uid,
 } from './helpers/staffFixtures.mjs';
+import { holdConnections } from './helpers/holdConnections.mjs';
 import {
   actionCodesFor,
   easternWall,
@@ -194,39 +195,6 @@ const barrierHolders = async () =>
         AND (("classid"::bigint << 32) | "objid"::bigint) = ${barrierKey}::bigint`
   ).map(row => row.pid);
 
-/** Hold `count` of the app's own pooled connections, as jobs and requests do. */
-function holdConnections(count) {
-  let open;
-  const gate = new Promise(resolve => {
-    open = resolve;
-  });
-  const entered = [];
-  const held = Array.from({ length: count }, () => {
-    let enter;
-    entered.push(
-      new Promise(resolve => {
-        enter = resolve;
-      }),
-    );
-    return prisma.$transaction(
-      async tx => {
-        await tx.$queryRaw`SELECT 1`;
-        enter();
-        await gate;
-      },
-      { maxWait: 40_000, timeout: 60_000 },
-    );
-  });
-  const ended = Promise.all(held);
-  return {
-    ready: Promise.race([Promise.all(entered), ended]),
-    async release() {
-      open();
-      await ended;
-    },
-  };
-}
-
 const groomRowBarrier = groom =>
   openRowLockBarrier(barrierClient, tx => tx.$queryRaw`SELECT "id" FROM "grooms" WHERE "id" = ${groom.id} FOR UPDATE`);
 
@@ -254,6 +222,9 @@ async function twoPlayersWithAGroom() {
   registerGroomPayrollRun(() => processWeeklySalaries(new Date(), { userId: { in: [player.id, other.id] } }));
   return { first, second };
 }
+
+/** Every answer that asks for a second run says until when that finishes this payday. */
+const untilTheWeekEnds = /only until its pay week ends, at midnight Eastern between Saturday and Sunday/;
 
 const groomPaydayRoute = `${staffApi}/payroll/grooms/run`;
 const owesThisWeek = { spent: 0, rows: ['missedInsufficientFunds'], marked: true };
@@ -621,6 +592,49 @@ describe("The Owner's groom payday beside an undo of time given back (Equoria-8f
     expect(again.status).toBe(200);
     expect(Object.keys(paid.body.data ?? {}).sort()).toEqual(Object.keys(again.body.data).sort());
     expect(paid.body.data).toMatchObject({ processed: 0, successful: 0, totalAmount: 0, notReached: null });
+    expect(paid.body.message).toMatch(untilTheWeekEnds);
+  }, 120_000);
+
+  it('does not say a player has paid whose only groom was let go before the payment', async () => {
+    const { first, second } = await twoPlayersWithAGroom();
+    cleanup.add(() => prisma.groom.deleteMany({ where: { id: first.id } }), 'groom let go');
+    const lettingGo = await openRowLockBarrier(barrierClient, tx =>
+      tx.groom.update({ where: { id: first.id }, data: { userId: null } }),
+    );
+    const paid = await paydayCutOffByUndo(lettingGo);
+
+    expect([paid.status, paid.body.data]).toMatchObject([503, { successful: 0, skipped: 1, notReached: 1 }]);
+    expect(await prisma.groomSalaryPayment.count({ where: { groomId: first.id } })).toBe(0);
+    expect(await outcomeFor(second)).toEqual(untouched);
+    expect(paid.body.message).not.toMatch(/already paid/i);
+    expect(paid.body.message).toMatch(/Skipped: 1\./);
+  }, 120_000);
+
+  it('says that a second run finishes this payday only until the pay week ends', async () => {
+    const { first, second } = await twoPlayersWithAGroom();
+    // The Sunday to come, so the engagement the first payment opens is older than the second week.
+    const thisWeek = startOfGameWeek(new Date(now), 0).getTime();
+    const sunday = startOfGameWeek(new Date(thisWeek + 7.5 * day), 0).getTime();
+    const runAt = time =>
+      registerGroomPayrollRun(() =>
+        processWeeklySalaries(new Date(time), { userId: { in: [first.userId, second.userId] } }),
+      );
+    runAt(sunday - 60_000);
+    const paid = await paydayCutOffByUndo(await groomRowBarrier(first));
+    expect([paid.status, paid.body.data]).toMatchObject([503, { successful: 1, notReached: 1 }]);
+
+    // Two minutes later a new week has begun: the first player pays for it too, and nobody has
+    // collected the old week from the second.
+    runAt(sunday + 60_000);
+    const again = await post(groomPaydayRoute, owner, {}, device);
+    expect([again.status, again.body.data]).toMatchObject([200, { successful: 2, skipped: 0 }]);
+    const fee = hiredStaffFee(first);
+    expect(await outcomeFor(first)).toEqual({ spent: 2 * fee, rows: ['paid', 'paid'], marked: false });
+    expect(await outcomeFor(second)).toEqual(paidOnce(second));
+
+    expect(paid.body.message).toMatch(untilTheWeekEnds);
+    expect(paid.body.message).toMatch(/After that, a run collects for the new week, also from players who paid/);
+    expect(paid.body.message).toMatch(/Nobody is charged twice for the same week/);
   }, 120_000);
 
   it('stops, and says so, when an undo keeps it from marking the groom of a player short of coins', async () => {
