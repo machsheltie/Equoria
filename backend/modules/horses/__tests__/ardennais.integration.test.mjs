@@ -8,6 +8,9 @@
  * Two Creams are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors and Q-DESK-1311; it authorizes changing
  * this test). Old contract: a new horse has at most one Cream, two are for foals. New contract: a new horse can have two,
  * taken from the share of one copy, so the total of Cream carriers stays. This replaces any line above that says otherwise.
+ *
+ * Grey goes down (Equoria-dklvd.5; owner rulings Q-DESK-681 A and 682 B), in two steps. The first is the migration
+ * 20270103130000_ardennais_grey_step_one.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -43,5 +46,11 @@ describe('Ardennais in the real database (Equoria-xcqmw)', () => {
 
   it('stores cream as a rare exception only (0.002 of new horses), not the old routine 3 percent', () => {
     expect(row.breedGeneticProfile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.998, 'n/Cr': 0.0016, 'Cr/Cr': 0.0004 });
+  });
+
+  it('stores the first step down of grey, in the row and in the seed file', () => {
+    const grey = { 'g/g': 0.98, 'G/g': 0.017, 'G/G': 0.003 };
+    expect(row.breedGeneticProfile.alleleWeights.G_Gray).toEqual(grey);
+    expect(seed.profile.alleleWeights.G_Gray).toEqual(grey);
   });
 });

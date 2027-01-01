@@ -208,12 +208,25 @@ doubleCreamsPartThree['Tori horse'].SW_SplashWhite = {
   after: { allowed: splashPairs, weights: { 'n/n': 0.995, 'SW1/n': 0.004, 'SW1/SW1': 0.001 } },
 };
 
+const greyPairs = ['g/g', 'G/g', 'G/G'];
+// Equoria-dklvd.5 (Q-DESK-681 A, 682 B): the first of two steps down.
+const ardennaisGreyStepOne = {
+  Ardennais: {
+    G_Gray: gene(greyPairs, { 'g/g': 0.93, 'G/g': 0.06, 'G/G': 0.01 }, greyPairs, {
+      'g/g': 0.98,
+      'G/g': 0.017,
+      'G/G': 0.003,
+    }),
+  },
+};
+
 /** Migration directory, how many breeds it changes, and what it changes. */
 const landings = [
   ['20261231100000_double_creams_part_one', 28, doubleCreamsPartOne],
   ['20261231110000_double_creams_part_two', 28, doubleCreamsPartTwo],
   ['20261231170000_rare_base_colors', 9, rareBaseColors],
   ['20261231180000_double_creams_part_three', 38, doubleCreamsPartThree],
+  ['20270103130000_ardennais_grey_step_one', 1, ardennaisGreyStepOne],
 ];
 
 const copyOf = value => JSON.parse(JSON.stringify(value));
@@ -334,8 +347,10 @@ describe.each(landings)('the migration %s', (dir, breedCount, changes) => {
           row.allowedAlleles[locus] = ['n/n'];
           row.alleleWeights[locus] = { 'n/n': 1 };
         }
+        // A gene this breed's landing does not touch: one with made-up values of its own.
+        const untouched = 'G_Gray' in changes[breedName] ? 'Rn_Roan' : 'G_Gray';
         for (const profile of [row, right]) {
-          profile.alleleWeights.G_Gray = { 'g/g': 0.123, 'G/g': 0.877 };
+          profile.alleleWeights[untouched] = { 'g/g': 0.123, 'G/g': 0.877 };
           profile.note = 'kept';
         }
         await addBreed(tx, id, breedName, row);
@@ -375,14 +390,17 @@ describe.each(landings)('the migration %s', (dir, breedCount, changes) => {
     60000,
   );
 
-  it('names every broken breed at once, and no healthy one', async () => {
-    const [first, healthy, last] = [...breedNames].sort();
-    const answer = await answerTo([
-      [last, {}],
-      [healthy, before(healthy)],
-      [first, null],
-    ]);
-    expect(answer).toContain(`cannot take the change: ${first}, ${last}`);
-    expect(answer).not.toContain(healthy);
-  });
+  // It takes three breeds. A landing of one breed has that breed broken in each way above.
+  if (breedCount >= 3) {
+    it('names every broken breed at once, and no healthy one', async () => {
+      const [first, healthy, last] = [...breedNames].sort();
+      const answer = await answerTo([
+        [last, {}],
+        [healthy, before(healthy)],
+        [first, null],
+      ]);
+      expect(answer).toContain(`cannot take the change: ${first}, ${last}`);
+      expect(answer).not.toContain(healthy);
+    });
+  }
 });
