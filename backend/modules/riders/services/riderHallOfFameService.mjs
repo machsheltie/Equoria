@@ -28,6 +28,31 @@ import logger from '../../../utils/logger.mjs';
  */
 const firstRecordedMonth = new Date('2027-01-01T00:00:00-05:00');
 
+/**
+ * The Hall as a player reads it (Equoria-75ypl.3): every month's row, newest first, with the
+ * name and figures copied when the rider was chosen. A month with nobody has them all null.
+ * Only the rider and their record (Q-DESK-1288 A): the rider's row and the player are not read,
+ * so nothing here can give away the hidden retirement age. One row a month, so no pages.
+ */
+export async function listRiderHallOfFame() {
+  const rows = await prisma.riderHallOfFameEntry.findMany({
+    select: {
+      monthKey: true,
+      firstName: true,
+      lastName: true,
+      totalWins: true,
+      totalCompetitions: true,
+    },
+    orderBy: { monthKey: 'desc' },
+  });
+  return rows.map(row => ({
+    month: row.monthKey,
+    name: row.firstName === null ? null : `${row.firstName} ${row.lastName}`,
+    wins: row.totalWins,
+    shows: row.totalCompetitions,
+  }));
+}
+
 /** The ended months from the one beginning at `firstMonth` that have no row yet, oldest first. */
 async function undecidedMonths(firstMonth, now) {
   const months = [];

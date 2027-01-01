@@ -4,6 +4,7 @@
  *
  * Path summary:
  *   GET  /roster-cap              → how many riders the player may hold
+ *   GET  /hall-of-fame            → the rider Hall of Fame (Equoria-75ypl.3)
  *   GET  /user/:userId            → get user's hired riders
  *   GET  /assignments             → get all active assignments for current user
  *   POST /assignments             → assign a rider to a horse
@@ -36,6 +37,7 @@ import {
   dismissRider,
 } from '../controllers/riderController.mjs';
 import { getRiderPayStatusHandler, payRiderHandler } from '../controllers/riderPayController.mjs';
+import { getRiderHallOfFameHandler } from '../controllers/riderHallOfFameController.mjs';
 // Equoria-jk9oj.2: declare auth at the router that OWNS these mutations rather
 // than inferring it from the authRouter mount comment. Idempotent with the
 // mount-level authenticateToken; the guard travels with the file if re-mounted.
@@ -66,6 +68,12 @@ const handleValidationErrors = (req, res, next) => {
  * How many riders the player may hold (by stable level); the number the hire path enforces.
  */
 router.get('/roster-cap', getRiderRosterLimit);
+
+/**
+ * GET /api/v1/riders/hall-of-fame
+ * Each month of the rider Hall of Fame, newest first.
+ */
+router.get('/hall-of-fame', getRiderHallOfFameHandler);
 
 // ── Riders-for-hire pool (owner ruling 2026-10-28, q177; Equoria-xlw03) ───────
 
