@@ -1023,6 +1023,16 @@
       "reason": "inPaydayTransaction(body): runs only the body it is handed, in a transaction that holds the nightly-job barrier shared; changes no rows itself."
     },
     {
+      "name": "isConnectionWaitTimeout",
+      "files": ["backend/modules/staff/services/jobHoldService.mjs"],
+      "reason": "isConnectionWaitTimeout(error): reads the error it is handed; no database operation (Equoria-8f5wr)."
+    },
+    {
+      "name": "mayWorkUnpaid",
+      "files": ["backend/modules/grooms/services/groomFeeArrearsService.mjs"],
+      "reason": "mayWorkUnpaid(groomId, userId, payWeekStart): reads whether one player's one groom may still work with the week unpaid; no writes (Equoria-8f5wr)."
+    },
+    {
       "name": "handleUnpaidFees",
       "files": ["backend/modules/grooms/services/groomFeeArrearsService.mjs"],
       "reason": "handleUnpaidFees(userId, unpaid, ...): handles one player's unpaid grooms."
