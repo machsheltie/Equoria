@@ -17,7 +17,8 @@ import { randomBytes } from 'node:crypto';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { enterCompetitionShow } from '../controllers/competitionEntryController.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
-import { repairVanishedShareOwnerXp } from '../shows/vanishedShare.mjs';
+import { recordFailedPayout, repairVanishedShareOwnerXp } from '../shows/vanishedShare.mjs';
+import { ownerPlacementXpReason } from '../services/competitionAwards.mjs';
 import { testRunQuarantinedShow, runQuarantinedShow, latestToolUse } from '../shows/showQuarantineResolution.mjs';
 import { createEventParade } from '../shows/eventParadeService.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
@@ -257,6 +258,25 @@ describe('a Parade placing whose horse vanished before recovery is still paid ou
       [3, 60],
     ]);
   }, 180000);
+
+  it('counts a try for a vanished placing whose coins are due although its XP was given', async () => {
+    const parade = await buildParade();
+    const { second, third } = await payOnlyTheWinner(parade);
+    // Both unpaid horses go, and each place has its XP already: only their coins are still due.
+    for (const [placement, { owner, horse }] of [second, third].entries()) {
+      await prisma.horse.delete({ where: { id: horse.id } });
+      const reason = ownerPlacementXpReason(placement + 2, horse.name, 'Dressage', parade.showId);
+      await prisma.xpEvent.create({ data: { userId: owner.id, amount: 10, reason } });
+    }
+    await prisma.show.update({ where: { id: parade.showId }, data: { executionAttempts: 0 } });
+    const show = await prisma.show.findUnique({ where: { id: parade.showId } });
+
+    expect(await recordFailedPayout(show)).toBe('counted');
+    expect(await prisma.show.findUnique({ where: { id: parade.showId } })).toMatchObject({
+      executionAttempts: 1,
+      prizeEscrow: 150,
+    });
+  }, 180_000);
 
   it("gives a vanished placing's entrant its owner XP (15 for second), exactly once, on the nightly recovery", async () => {
     const parade = await buildParade();

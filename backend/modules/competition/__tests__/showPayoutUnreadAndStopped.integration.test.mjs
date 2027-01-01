@@ -33,6 +33,8 @@ import {
 } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
 import { diagnoseQuarantinedShow } from '../shows/showQuarantineDiagnosis.mjs';
+import { recordFailedPayout } from '../shows/vanishedShare.mjs';
+import { ownerPlacementXpReason } from '../services/competitionAwards.mjs';
 import { createFundedShowFixtures, fakeRes, moneyOf } from './helpers/fundedShowFixtures.mjs';
 
 const prize = 1000;
@@ -500,6 +502,22 @@ describe('a third failed try while another run pays the last placing', () => {
     expect(await runShow(show)).toBeNull();
     expect(await readShow(show)).toMatchObject({ status: 'completed', stagedOrdering: null });
     expect(await xpOf(winner.userId)).toEqual(given);
+  }, 180_000);
+
+  it('counts a try when only the unpaid prize share is still owed', async () => {
+    const show = await halfSettledShow(1);
+    const { ordering, winner } = await deleteWinnersHorse(show);
+    const { discipline } = await readShow(show);
+    // The winner's place has its XP, so by itself it reads as settled; the host's share is not out.
+    const reason = ownerPlacementXpReason(1, winner.horseName, discipline, show.showId);
+    await prisma.xpEvent.create({ data: { userId: winner.userId, amount: 20, reason } });
+
+    expect(await recordFailedPayout(await readShow(show))).toBe('counted');
+    expect(await readShow(show)).toMatchObject({
+      executionAttempts: 1,
+      prizeEscrow: prize,
+      stagedOrdering: ordering,
+    });
   }, 180_000);
 
   it('still quarantines a show that owes a place, its horse there or gone', async () => {
