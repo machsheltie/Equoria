@@ -141,6 +141,11 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
   /** Presses, counted from 1, that the shop answers only when the test says so. */
   let held: Record<number, Promise<void>>;
 
+  /** Declared for one shop only: GitHub's run refuses skipped tests. */
+  const onlyAt = (name: string) => (title: string, run: () => Promise<void>) => {
+    if (shop.shop === name) it(title, run);
+  };
+
   /** As the server does it: one key is charged once. */
   function save(key: string) {
     const repeated = charged.has(key);
@@ -502,7 +507,7 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
     isNotTold();
   });
 
-  it.runIf(shop.shop === 'Horse Trader')('keeps the chosen breed after the notice', async () => {
+  onlyAt('Horse Trader')('keeps the chosen breed after the notice', async () => {
     await open();
     await pressAndLoseConnection();
     await pressBuy();
@@ -512,22 +517,19 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
     expect(screen.getByTestId(buyButton)).toBeEnabled();
   });
 
-  it.runIf(shop.shop === 'Horse Trader')(
-    'is told after the purchase of the other sex was refused',
-    async () => {
-      turnedAway = { 2: 403 };
-      await open();
-      await pressAndLoseConnection();
-      await pressBuy('other');
+  onlyAt('Horse Trader')('is told after the purchase of the other sex was refused', async () => {
+    turnedAway = { 2: 403 };
+    await open();
+    await pressAndLoseConnection();
+    await pressBuy('other');
 
-      await pressBuy();
-      expect(sent[2]).toBe(sent[0]);
-      expect(charged.size).toBe(1);
-      await isTold();
-    }
-  );
+    await pressBuy();
+    expect(sent[2]).toBe(sent[0]);
+    expect(charged.size).toBe(1);
+    await isTold();
+  });
 
-  it.runIf(shop.shop === 'Feed Shop')(
+  onlyAt('Feed Shop')(
     'is told when a busy answer shows while another tier is being answered',
     async () => {
       turnedAway = { 3: 429 };
@@ -547,7 +549,7 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
     }
   );
 
-  it.runIf(shop.shop === 'Feed Shop')(
+  onlyAt('Feed Shop')(
     'is told, and then buys, after other tiers were refused and its own press met a busy shop',
     async () => {
       turnedAway = { 2: 400, 3: 503, 4: 400 };
@@ -567,7 +569,7 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
     }
   );
 
-  it.runIf(shop.shop === 'Feed Shop')(
+  onlyAt('Feed Shop')(
     'is still told at the next press when another tier was pressed before that answer came',
     async () => {
       await open();
