@@ -6,7 +6,7 @@
  */
 import { test, expect, type Page } from '@playwright/test';
 import { setTextSize, type Screen } from './helpers/rosterPage';
-import { born, horsePageApp, usualAnswers, visited } from './helpers/horsePageApp';
+import { born, care, horsePageApp, usualAnswers, visited } from './helpers/horsePageApp';
 
 test.use({
   storageState: { cookies: [], origins: [] },
@@ -176,11 +176,71 @@ for (const screen of everySize) {
       expect(seen.left).toBeGreaterThanOrEqual(0);
       expect(seen.right).toBeLessThanOrEqual(measured.room);
       expect(measured.slides).toBeLessThanOrEqual(measured.slidesWithoutPicture);
-      // At 320 px with double text the care team's trainer row in Overview already
-      // slides the page 4 px, with or without this change; everywhere else, nothing.
-      if (!(screen.width === 320 && screen.text)) {
-        expect(measured.slides).toBeLessThanOrEqual(0);
-      }
+      expect(measured.slides).toBeLessThanOrEqual(0);
+    });
+  }
+}
+
+// The three Care Team rows with the longest level word (Equoria-yc5dh).
+const person = (name: string) => ({ name, starLevel: 'intermediate' });
+const staffed = {
+  ...usualAnswers(),
+  '/trainers/assignments': [
+    {
+      id: 1,
+      trainerId: 1,
+      trainerName: 'Alice Thornton',
+      horseId: 7,
+      isActive: true,
+      trainerSessionRate: 1250,
+      trainerStarLevel: 'intermediate',
+      trainerPersonality: 'encouraging',
+    },
+  ],
+  '/grooms/care/7': { ...care, groom: { id: 1, ...person('Hazel Brook') } },
+  '/riders/assignments': [
+    {
+      id: 1,
+      riderId: 1,
+      horseId: 7,
+      isActive: true,
+      riderName: 'Rowan Ashford',
+      riderStarLevel: 'intermediate',
+    },
+  ],
+  '/horses/99/visit': {
+    ...visited,
+    careTeam: {
+      trainer: person('Alice Thornton'),
+      groom: person('Hazel Brook'),
+      rider: person('Rowan Ashford'),
+    },
+  },
+};
+
+for (const width of [320, 375]) {
+  for (const [who, address] of [
+    ['her own horse', '/horses/7'],
+    ["another player's horse", `/horses/${visited.id}`],
+  ]) {
+    test(`the care team stays in its card at ${width} px, double text, ${who}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 568 });
+      await setTextSize(page, 32);
+      await horsePageApp(page, staffed, 'today');
+      await page.goto(address);
+      await page.addStyleTag({ content: '* { scrollbar-width: none !important; }' });
+      await expect(page.locator('html')).toHaveCSS('font-size', '32px');
+      const team = page.getByTestId('care-team');
+      await expect(team.getByTestId('staff-level')).toHaveCount(3);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      const measured = await team.evaluate((card) => ({
+        card: card.scrollWidth - card.clientWidth,
+        page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }));
+      expect(measured.page).toBeLessThanOrEqual(0);
+      expect(measured.card).toBeLessThanOrEqual(0);
     });
   }
 }
