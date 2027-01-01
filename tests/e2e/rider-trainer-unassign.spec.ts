@@ -112,6 +112,8 @@ async function pickTrainerListingId(session: AuthedSession): Promise<string> {
   if (offers.length === 0) {
     const refreshRes = await csrfMutate(session, 'POST', '/api/v1/trainers/marketplace/refresh', {
       force: true,
+      // A paid refresh sends the fee its button shows (Equoria-6ylxn.4).
+      price: 50,
     });
     expect(
       refreshRes.ok(),
