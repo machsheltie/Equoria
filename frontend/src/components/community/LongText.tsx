@@ -53,6 +53,7 @@ export const LongText = memo(function LongText({ text, what, className = '' }: L
 
   const isLong = startLength < text.length;
   const start = text.slice(0, startLength);
+  const label = open ? 'See less' : 'See more';
 
   return (
     <>
@@ -69,6 +70,8 @@ export const LongText = memo(function LongText({ text, what, className = '' }: L
           ref={buttonRef}
           type="button"
           variant="link"
+          className="px-0"
+          aria-label={`${label} of this ${what}`}
           aria-expanded={open}
           aria-controls={id}
           onClick={() => {
@@ -76,10 +79,7 @@ export const LongText = memo(function LongText({ text, what, className = '' }: L
             setOpen(!open);
           }}
         >
-          <span>
-            {open ? 'See less' : 'See more'}
-            <span className="sr-only"> of this {what}</span>
-          </span>
+          {label}
         </Button>
       )}
     </>
