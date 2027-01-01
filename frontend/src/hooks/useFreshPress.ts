@@ -177,6 +177,8 @@ function pressRecord(
  * `restsAtFirst` is for a button that can appear under the finger that brought it: the second of
  * two taps on a row would press it. A pointer's press counts only when it began after the pause.
  * That runs from when the button came, not from its paint, so a slow page does not prolong it.
+ * A caller that stays while its button is not drawn passes false for that time, and the button
+ * rests again when it comes back.
  */
 export function useFreshPress(terms: string, readFirst = terms, restsAtFirst = false) {
   const shown = useRef(terms);

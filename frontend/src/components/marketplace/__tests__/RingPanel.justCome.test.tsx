@@ -80,3 +80,28 @@ it.each(places)('buys nothing when another horse has just come, %s', async (_, p
   await pressBuy(700);
   await waitFor(() => expect(sent).toEqual(['88']));
 });
+
+it.each(places)(
+  'buys nothing when Buy comes back after a lost answer, off sale and on sale again, %s',
+  async (_, phone) => {
+    server.use(
+      http.post('*/api/v1/marketplace/buy/:horseId', ({ params }) => {
+        sent.push(String(params.horseId));
+        return HttpResponse.error();
+      })
+    );
+    const { rerender } = render(page(beauty, phone));
+    await rest();
+    await pressBuy(400);
+    await screen.findByRole('alert');
+    // The purchase is still untold, so its part stays while the horse is off sale, unseen.
+    rerender(page({ ...beauty, sale: null }, phone));
+    expect(screen.queryByRole('button', { name: /^Buy for/ })).toBeNull();
+    rerender(page(beauty, phone));
+    await pressBuy(400);
+    expect(sent).toEqual(['87']);
+    await rest();
+    await pressBuy(400);
+    await waitFor(() => expect(sent).toEqual(['87', '87']));
+  }
+);
