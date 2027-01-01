@@ -63,7 +63,7 @@ describe('StaffOutage horses back below 21', () => {
   it('gives each kind its own sentence, the two counts adding up to the total', async () => {
     const text = await previewText(5, 3);
 
-    expect(text).toContain('2 horses that turned 21 during the outage go back to 20.');
+    expect(text).toContain('2 horses that turned 21 during the outage go back below 21.');
     expect(text).toContain(
       '3 horses that are 21 or older now go back below 21 and are no longer retired. Staff they let go do not come back.'
     );
@@ -82,7 +82,7 @@ describe('StaffOutage horses back below 21', () => {
   it('says nothing of other horses when all turned 21 during the outage', async () => {
     const text = await previewText(1, 0);
 
-    expect(text).toContain('1 horse that turned 21 during the outage goes back to 20.');
+    expect(text).toContain('1 horse that turned 21 during the outage goes back below 21.');
     expect(text).not.toContain('21 or older');
   });
 

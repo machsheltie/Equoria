@@ -166,7 +166,7 @@ describe('StaffOutage', () => {
       )
     ).toBeInTheDocument();
     expect(
-      within(preview).getByText(/1 horse that turned 21 during the outage goes back to 20/)
+      within(preview).getByText(/1 horse that turned 21 during the outage goes back below 21\./)
     ).toBeInTheDocument();
     expect(within(preview).getByText(/Shows were run and their prizes paid\./)).toBeInTheDocument();
     expect(

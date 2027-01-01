@@ -138,8 +138,8 @@ function Preview({ outage }: { outage: TimeBackWindow | null }) {
       {turnedDuring > 0 && (
         <p>
           {turnedDuring === 1
-            ? '1 horse that turned 21 during the outage goes back to 20.'
-            : `${turnedDuring} horses that turned 21 during the outage go back to 20.`}
+            ? '1 horse that turned 21 during the outage goes back below 21.'
+            : `${turnedDuring} horses that turned 21 during the outage go back below 21.`}
         </p>
       )}
       {otherwise > 0 && (
