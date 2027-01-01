@@ -20,8 +20,10 @@ import {
 import logger from '../../../utils/logger.mjs';
 import { starterStatKeys } from '../../horses/index.mjs';
 import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
+import { InvalidCursorError, readKeysetParams } from '../../../utils/paginationHelper.mjs';
 import {
   getShowMetadata,
+  getShowEntriesPage,
   getShowEntriesWithHorseStats,
 } from '../services/competitionRouteQueries.mjs';
 import { listMajorEvents } from '../controllers/majorEventsController.mjs';
@@ -117,8 +119,13 @@ router.get('/show/:showId/results', queryRateLimiter, async (req, res) => {
  * players can scout the field during the 7-day entry window. Per entered
  * horse: breed, level, top-3 stats, and the player who entered it (the
  * entrant keeps the result if the horse is sold mid-window, owner ruling
- * q256; Equoria-bm9ag). Plus header data (entry count,
- * max entries, days remaining, show status).
+ * q256; Equoria-bm9ag). Plus header data (entry count, days remaining, show
+ * status) and `yourEntered`, how many of the entries the reader made.
+ *
+ * ?limit (20, at most 100) or ?cursor reads one page, first entered first, and
+ * adds `pageInfo: { nextCursor, hasMore }`; `entryCount` and `yourEntered`
+ * stay those of the whole field. Without them the whole field is sent. A cursor
+ * that is not one of this show's is a 400 (Equoria-71g96).
  *
  * Authenticated (the whole /api/competition router is mounted under the
  * app's authRouter, which applies authenticateToken). Scouting is a
@@ -158,7 +165,11 @@ router.get(
       // A horse's top stats come from its ten stats (CHAT-1208-TEN-STAT, Equoria-10u77.2).
       const statKeys = starterStatKeys;
 
-      const entries = await getShowEntriesWithHorseStats(showId, req.user.id);
+      const paged = req.query.limit !== undefined || req.query.cursor !== undefined;
+      const page = paged
+        ? await getShowEntriesPage(showId, req.user.id, readKeysetParams(req.query))
+        : null;
+      const entries = page?.entries ?? (await getShowEntriesWithHorseStats(showId, req.user.id));
 
       const field = entries.map(e => {
         const h = e.horse;
@@ -208,11 +219,17 @@ router.get(
           ...toPlayerShowStatus(show.status),
           closeDate: show.closeDate,
         },
-        entryCount: field.length,
+        entryCount: page?.entryCount ?? field.length,
+        yourEntered:
+          page?.yourEntered ?? entries.filter(({ user }) => user.id === req.user.id).length,
         daysRemaining,
         entries: field,
+        ...(page ? { pageInfo: page.pageInfo } : {}),
       });
     } catch (error) {
+      if (error instanceof InvalidCursorError) {
+        return res.status(400).json({ success: false, message: error.message });
+      }
       logger.error(`[competitionRoutes.GET /show/:showId/entries] Error: ${error.message}`);
       res.status(500).json({
         success: false,

@@ -12,7 +12,12 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { withoutUnsettledStatGains } from '../../users/index.mjs';
 import { enterShowTx } from '../shows/showEntryTx.mjs';
 import { toShowListItem } from './showListView.mjs';
-import { findKeysetPage } from '../../../utils/paginationHelper.mjs';
+import {
+  decodeCursor,
+  findKeysetPage,
+  InvalidCursorError,
+} from '../../../utils/paginationHelper.mjs';
+import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
 
 /**
  * One page of shows, soonest first, on the keyset convention (Equoria-cmw85.19):
@@ -95,56 +100,119 @@ export function getShowMetadata(showId) {
  * @param {{ client?: object }} [options] a Prisma client
  */
 export function getShowEntriesWithHorseStats(showId, viewerId, { client = prisma } = {}) {
-  return client.$transaction(
-    async tx => {
-      const entries = await findEntriesWithHorseStats(tx, showId);
-      const horses = await withoutUnsettledStatGains(
-        tx,
-        entries.map(entry => entry.horse),
-        { exceptOwnerId: viewerId },
-      );
-      return entries.map((entry, index) => ({ ...entry, horse: horses[index] }));
-    },
-    // Wait for a free connection as a plain read does; Prisma's own limit is 2 seconds.
-    { isolationLevel: 'RepeatableRead', maxWait: 10_000 },
-  );
+  return client.$transaction(async tx => {
+    const entries = await tx.showEntry.findMany({
+      where: { showId },
+      orderBy: fieldSort.map(({ key, dir }) => ({ [key]: dir })),
+      select: fieldEntrySelect,
+    });
+    return withSettledHorses(tx, entries, viewerId);
+  }, fieldSnapshot);
 }
 
-function findEntriesWithHorseStats(db, showId) {
-  return db.showEntry.findMany({
-    where: { showId },
-    orderBy: { createdAt: 'asc' },
+/**
+ * One page of that field, in the same order and by the same rule (Equoria-71g96). `entryCount`
+ * is the whole field and `yourEntered` the entries in it this player made, in the page's snapshot.
+ *
+ * @param {number} showId
+ * @param {string} viewerId
+ * @param {{ limit: number, cursor: string|null }} page as readKeysetParams returns it
+ * @param {{ client?: object }} [options] a Prisma client
+ * @throws {InvalidCursorError} on a cursor that is not one of this show's
+ */
+export async function getShowEntriesPage(
+  showId,
+  viewerId,
+  { limit, cursor },
+  { client = prisma } = {},
+) {
+  if (cursor) {
+    checkFieldCursor(cursor, showId);
+  }
+  return client.$transaction(async tx => {
+    const { items, pageInfo } = await findKeysetPage(args => tx.showEntry.findMany(args), {
+      where: { showId },
+      sort: fieldSort,
+      limit,
+      cursor,
+      extra: { select: fieldEntrySelect },
+    });
+    return {
+      entries: await withSettledHorses(tx, items, viewerId),
+      pageInfo,
+      entryCount: await tx.showEntry.count({ where: { showId } }),
+      yourEntered: await tx.showEntry.count({ where: { showId, userId: viewerId } }),
+    };
+  }, fieldSnapshot);
+}
+
+// Wait for a free connection as a plain read does; Prisma's own limit is 2 seconds.
+const fieldSnapshot = { isolationLevel: 'RepeatableRead', maxWait: 10_000 };
+
+// First entered first. The show is the same on every row: it ties a cursor to its own list.
+const fieldSort = [
+  { key: 'showId', dir: 'asc', type: 'int' },
+  { key: 'createdAt', dir: 'asc', type: 'date' },
+  { key: 'id', dir: 'asc', type: 'int' },
+];
+
+/** A cursor comes from the client: one of another list, or with values no column can hold, is refused. */
+function checkFieldCursor(cursor, showId) {
+  const [cursorShowId, enteredAt, entryId] = decodeCursor(
+    cursor,
+    fieldSort.map(({ type }) => type),
+  );
+  const year = enteredAt.getUTCFullYear();
+  if (
+    cursorShowId !== showId ||
+    year < 1970 ||
+    year > 9999 ||
+    entryId < 1 ||
+    entryId > maxPostgresInt
+  ) {
+    throw new InvalidCursorError();
+  }
+}
+
+async function withSettledHorses(tx, entries, viewerId) {
+  const horses = await withoutUnsettledStatGains(
+    tx,
+    entries.map(entry => entry.horse),
+    { exceptOwnerId: viewerId },
+  );
+  return entries.map((entry, index) => ({ ...entry, horse: horses[index] }));
+}
+
+const fieldEntrySelect = {
+  id: true,
+  showId: true, // for the cursor
+  createdAt: true,
+  // The player who entered the horse: the show settles to them even if the
+  // horse is sold mid-window (owner ruling q256, Equoria-bm9ag).
+  user: { select: { id: true, username: true } },
+  horse: {
     select: {
       id: true,
-      createdAt: true,
-      // The player who entered the horse: the show settles to them even if the
-      // horse is sold mid-window (owner ruling q256, Equoria-bm9ag).
-      user: { select: { id: true, username: true } },
-      horse: {
-        select: {
-          id: true,
-          userId: true, // for the rule above; never sent
-          name: true,
-          breed: { select: { name: true } },
-          precision: true,
-          strength: true,
-          speed: true,
-          agility: true,
-          intelligence: true,
-          stamina: true,
-          balance: true,
-          flexibility: true,
-          obedience: true,
-          focus: true,
-          // The level reads the scorer's flat score: training and tack count
-          // (Equoria-n56bt).
-          disciplineScores: true,
-          tack: true,
-        },
-      },
+      userId: true, // for the unsettled-gain rule; never sent
+      name: true,
+      breed: { select: { name: true } },
+      precision: true,
+      strength: true,
+      speed: true,
+      agility: true,
+      intelligence: true,
+      stamina: true,
+      balance: true,
+      flexibility: true,
+      obedience: true,
+      focus: true,
+      // The level reads the scorer's flat score: training and tack count
+      // (Equoria-n56bt).
+      disciplineScores: true,
+      tack: true,
     },
-  });
-}
+  },
+};
 
 // A conformation entry needs a groom (validated only by the conformation entry
 // route); a groomless entry would fail settlement for the whole show.
