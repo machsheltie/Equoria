@@ -179,7 +179,9 @@ describe('a field of seven, four of them entered at the same moment', () => {
 
   it('the cursor holds only what the last row of its page already shows', async () => {
     const { entries: rows, pageInfo } = await read(viewer, show.id, '?limit=2');
-    const held = JSON.parse(Buffer.from(pageInfo.nextCursor.slice(3), 'base64url').toString('utf8'));
+    const held = JSON.parse(
+      Buffer.from(pageInfo.nextCursor.slice('entrants:c1:'.length), 'base64url').toString('utf8'),
+    );
     expect(held).toEqual([show.id, rows[1].entryId]);
   });
 
@@ -313,13 +315,13 @@ describe('a field of seven, four of them entered at the same moment', () => {
 
   describe('a cursor that is not one of this list', () => {
     const at = new Date(enteredFrom).toISOString();
-    const cursorParam = values => `cursor=${encodeURIComponent(encodeCursor(values))}`;
+    const cursorParam = values => `cursor=${encodeURIComponent(`entrants:${encodeCursor(values)}`)}`;
 
     it.each([
       ['plain text', () => 'cursor=nonsense'],
-      ['the prefix alone', () => 'cursor=c1:'],
-      ['broken JSON', () => `cursor=c1:${Buffer.from('[1,').toString('base64url')}`],
-      ['JSON that is no list', () => `cursor=c1:${Buffer.from('{"a":1}').toString('base64url')}`],
+      ['the prefix alone', () => 'cursor=entrants:c1:'],
+      ['broken JSON', () => `cursor=entrants:c1:${Buffer.from('[1,').toString('base64url')}`],
+      ['JSON that is no list', () => `cursor=entrants:c1:${Buffer.from('{"a":1}').toString('base64url')}`],
       ['the list of shows', () => cursorParam([at, 5])],
       ['text for the id', () => cursorParam([show.id, 'x'])],
       ['a fraction for the id', () => cursorParam([show.id, 1.5])],
@@ -550,6 +552,6 @@ it('a stat point of a show still paying out is on no page but its owner’s', as
   );
 
   const { nextCursor } = (await read(viewer, show.id, '?limit=1')).pageInfo;
-  expect(decodeCursor(nextCursor, ['int', 'int'])).toHaveLength(2);
+  expect(decodeCursor(nextCursor.slice('entrants:'.length), ['int', 'int'])).toHaveLength(2);
   expect((await read(rival, show.id, '?limit=1')).pageInfo.nextCursor).toBe(nextCursor);
 });

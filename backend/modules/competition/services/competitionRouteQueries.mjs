@@ -128,20 +128,21 @@ export async function getShowEntriesPage(
   { limit, cursor },
   { client = prisma } = {},
 ) {
-  if (cursor) {
-    checkFieldCursor(cursor, showId);
-  }
+  const after = cursor ? readFieldCursor(cursor, showId) : null;
   return client.$transaction(async tx => {
     const { items, pageInfo } = await findKeysetPage(args => tx.showEntry.findMany(args), {
       where: { showId },
       sort: fieldPageSort,
       limit,
-      cursor,
+      cursor: after,
       extra: { select: fieldEntrySelect },
     });
     return {
       entries: await withSettledHorses(tx, items, viewerId),
-      pageInfo,
+      pageInfo: {
+        ...pageInfo,
+        nextCursor: pageInfo.nextCursor && fieldCursorPrefix + pageInfo.nextCursor,
+      },
       entryCount: await tx.showEntry.count({ where: { showId } }),
       yourEntered: await tx.showEntry.count({ where: { showId, userId: viewerId } }),
     };
@@ -155,21 +156,33 @@ const fieldSnapshot = { isolationLevel: 'RepeatableRead', maxWait: 10_000 };
 // within a show a later commit always has the higher id and no cursor can pass an entry still
 // being made. `createdAt` promises less: it is a clock's reading, which can step back, and the
 // column's own default is the start of the transaction, before the lock is waited for.
-// The show is the same on every row: it ties a cursor to its own list.
+// The show is the same on every row: it ties a cursor to its own show.
 const fieldPageSort = [
   { key: 'showId', dir: 'asc', type: 'int' },
   { key: 'id', dir: 'asc', type: 'int' },
 ];
 
-/** A cursor comes from the client: one of another list, or with an id no column can hold, is refused. */
-function checkFieldCursor(cursor, showId) {
+// Names this list: another list's cursor can hold two whole numbers too, such as the sale
+// list's price and horse id.
+const fieldCursorPrefix = 'entrants:';
+
+/**
+ * The keyset cursor inside the one the client sent. One of another list or another show, or
+ * with an id no column can hold, is refused.
+ */
+function readFieldCursor(cursor, showId) {
+  if (typeof cursor !== 'string' || !cursor.startsWith(fieldCursorPrefix)) {
+    throw new InvalidCursorError();
+  }
+  const keysetCursor = cursor.slice(fieldCursorPrefix.length);
   const [cursorShowId, entryId] = decodeCursor(
-    cursor,
+    keysetCursor,
     fieldPageSort.map(({ type }) => type),
   );
   if (cursorShowId !== showId || entryId < 1 || entryId > maxPostgresInt) {
     throw new InvalidCursorError();
   }
+  return keysetCursor;
 }
 
 async function withSettledHorses(tx, entries, viewerId) {
