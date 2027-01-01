@@ -64,9 +64,15 @@ export function useBookVetAppointment() {
       queryClient.invalidateQueries({ queryKey: ['profile'] });
     },
     onError: (error, { horseId, serviceId }) => {
-      // A 409 says the horse has moved on (vetted elsewhere, 21 by now, or her health and
-      // so the fee): the dropdowns, the list's card and who can train may be out of date.
-      if (error.statusCode !== 409) return;
+      // A short purse (400) holds less than the page shows, and a horse that is gone (404)
+      // may have been sold for coins: the balance is read again.
+      if (error.statusCode === 400 || error.statusCode === 404) {
+        void queryClient.invalidateQueries({ queryKey: ['profile'] });
+      }
+      // A 404 says the horse is gone, a 409 that she has moved on (vetted elsewhere, 21 by
+      // now, or her health and so the fee): the dropdowns, the list's card and who can train
+      // may be out of date.
+      if (error.statusCode !== 404 && error.statusCode !== 409) return;
       void queryClient.invalidateQueries({ queryKey: ['horses'] });
       refreshWhoCanTrain(queryClient);
       const currentPrice = currentPriceOf(error);
