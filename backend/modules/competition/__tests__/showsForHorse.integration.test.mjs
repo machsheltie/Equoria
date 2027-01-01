@@ -141,12 +141,22 @@ async function post(path, body, user = player) {
     .send(body);
 }
 
-/** Every item of a list, page by page, with the total each page gave. */
+/**
+ * Names every show of this file. The list is the whole game's, and a show another suite removes
+ * between two pages or two reads shifts what comes after it (Equoria-31v2p).
+ */
+const ownShows = `q=${encodeURIComponent(`r29zc ${tag}`)}`;
+
+/**
+ * Every item of a list, page by page, with the total each page gave. Of this file's shows only;
+ * a query that begins with its own `q=` narrows the names itself.
+ */
 async function readAll(query, { limit = 100, user = player } = {}) {
   const items = [];
   const totals = [];
+  const named = query.startsWith('q=') ? query : `${ownShows}&${query}`;
   for (let page = 1; page <= 500; page += 1) {
-    const res = await get(`${list}?${query}&limit=${limit}&page=${page}`, user);
+    const res = await get(`${list}?${named}&limit=${limit}&page=${page}`, user);
     expect(res.status).toBe(200);
     items.push(...res.body.data);
     totals.push(res.body.pagination.totalRecords);
@@ -447,8 +457,9 @@ describe('GET /api/v1/competition?forHorseId', () => {
     expect(new Set(paged.totals)).toEqual(new Set([whole.items.length]));
     expect(paged.items.every(({ yourHorse }) => yourHorse.eligible)).toBe(true);
 
-    const first = await get(`${list}?${query}&limit=3`);
-    const next = await get(`${list}?${query}&limit=3&cursor=${first.body.pageInfo.nextCursor}`);
+    const first = await get(`${list}?${ownShows}&${query}&limit=3`);
+    const after = first.body.pageInfo.nextCursor;
+    const next = await get(`${list}?${ownShows}&${query}&limit=3&cursor=${after}`);
     expect(idsOf(next.body.data)).toEqual(idsOf(whole.items.slice(3, 6)));
   });
 
