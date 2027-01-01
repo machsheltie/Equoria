@@ -17,8 +17,8 @@ export const irisBackgroundTraits = Object.freeze(['hue']);
  * How light a horse's ordinary eyes may be (Q-DESK-1323, Equoria-yn6py): the
  * inherited hue, and that hue plus the horse's own variation, both stay under
  * the cut. These are the cuts where the eye rules turn amber into green and
- * green into blue-green (appearanceLocalPigmentAnatomy.mjs). Color genes and
- * white markings are decided above the ordinary color and have no limit.
+ * green into blue-green. Color genes and white markings are decided above the
+ * ordinary color and have no limit.
  */
 export const irisLimitCuts = Object.freeze({ amber: 1.5, green: 2.5 });
 

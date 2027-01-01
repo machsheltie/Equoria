@@ -3,8 +3,8 @@
  *
  * Equoria-yn6py, piece 2a (Q-DESK-1323): the ordinary eye color a horse is born
  * with, kept in its tendency record as `irisBackground`. Connected to nothing
- * yet. The eye rules (appearanceLocalPigmentAnatomy.mjs) decide color genes and
- * blue from white markings above this color; neither is limited here.
+ * yet. The eye rules decide color genes and blue from white markings above this
+ * color; neither is limited here.
  *
  *   - One hue: an inherited value plus the horse's own variation. Only the
  *     inherited value passes to a foal. The scale is the eye rules' own, where
@@ -89,7 +89,8 @@ const problemFrom = error => ({ code: 'buildFailed', message: String(error?.mess
  *   `legacySeed` for a horse older than the hidden records
  * @returns {object} the block; never throws
  */
-export function buildFoundationIrisBlock({ irisLimit, kind = 'breedSeed', rng }) {
+export function buildFoundationIrisBlock(input) {
+  const { irisLimit, kind = 'breedSeed', rng } = input ?? {};
   try {
     return drawnBlock({
       mean: founderMean,
@@ -108,10 +109,12 @@ export function buildFoundationIrisBlock({ irisLimit, kind = 'breedSeed', rng })
  * never a guess, never its breed's limit.
  *
  * @param {{ sireIris: unknown, damIris: unknown, rng: () => number,
- *   relatedness?: { sireInbreeding?: number, damInbreeding?: number } }} input
+ *   relatedness?: { sireInbreeding?: number, damInbreeding?: number } | null }} input -
+ *   `relatedness` null or left out counts as no inbreeding
  * @returns {object} the block; never throws
  */
-export function buildInheritedIrisBlock({ sireIris, damIris, rng, relatedness = {} }) {
+export function buildInheritedIrisBlock(input) {
+  const { sireIris, damIris, rng, relatedness } = input ?? {};
   try {
     const sire = readStoredIrisBlock(sireIris);
     const dam = readStoredIrisBlock(damIris);
@@ -127,7 +130,8 @@ export function buildInheritedIrisBlock({ sireIris, damIris, rng, relatedness = 
     return drawnBlock({
       mean: (sire.block.breedingValues.hue + dam.block.breedingValues.hue) / 2,
       sd:
-        inheritedSd * mendelianSamplingScale(relatedness.sireInbreeding, relatedness.damInbreeding),
+        inheritedSd *
+        mendelianSamplingScale(relatedness?.sireInbreeding, relatedness?.damInbreeding),
       limit: [sire, dam].some(read => read.block.limit === 'green') ? 'green' : 'amber',
       provenance: { kind: 'inherited', axes: { hue: 'inherited' }, sources: {} },
       rng,
@@ -157,7 +161,8 @@ export const seededIrisRandom = (horseId, purpose) =>
   seededPigmentRandom(horseId, `irisBackground:${purpose}`);
 
 /** Such a foal's block once both parents have usable ones: the birth rule, seeded. */
-export function buildLateInheritedIrisBlock({ horseId, sireIris, damIris, relatedness }) {
+export function buildLateInheritedIrisBlock(input) {
+  const { horseId, sireIris, damIris, relatedness } = input ?? {};
   const rng = seededIrisRandom(horseId, 'inherited');
   return buildInheritedIrisBlock({ sireIris, damIris, rng, relatedness });
 }
@@ -173,14 +178,13 @@ const irisOf = stored =>
  *
  * @param {unknown} record - never changed
  * @param {{ irisLimit?: unknown, sireTendencies?: unknown, damTendencies?: unknown,
- *   relatedness?: { sireInbreeding?: number, damInbreeding?: number }, rng: () => number }} input -
+ *   relatedness?: { sireInbreeding?: number, damInbreeding?: number } | null,
+ *   rng: () => number }} input -
  *   `irisLimit` is the breed's word and counts only for a horse without parents
  * @returns {unknown} the record; never throws
  */
-export function addIrisBackground(
-  record,
-  { irisLimit, sireTendencies, damTendencies, relatedness, rng } = {},
-) {
+export function addIrisBackground(record, input) {
+  const { irisLimit, sireTendencies, damTendencies, relatedness, rng } = input ?? {};
   if (
     readAppearanceTendencyRecord(record).state !== 'current' ||
     Object.hasOwn(record, 'irisBackground')
