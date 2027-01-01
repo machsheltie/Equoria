@@ -11,8 +11,9 @@
  * The order is forced, not timed: another connection holds the horse. The action is sent and
  * waits for it, then the undo is sent. Once let go, the action gets the horse first.
  *
- * Two more needed an account they did not hold:
+ * Three more needed an account they did not hold:
  * - A free booking of the Owner's stallion tells the Owner last (Equoria-f2kol).
+ * - A training updated the horse two or three times, so it needed the breeder (Equoria-j480q).
  * - The undo itself updates a horse or show twice and so needs its owner or host, whom a staff
  *   rename held while it waited for that row (`undoFirst`: here the undo gets it first)
  *   (Equoria-nzdvz).
@@ -40,6 +41,7 @@ import {
 } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
+import { getDisciplineStats } from '../../competition/index.mjs';
 import { checkFreshCode, requestFreshCode } from '../services/staffFreshCodeService.mjs';
 import { undoTimeBack } from '../services/timeBackService.mjs';
 import {
@@ -79,8 +81,10 @@ const windowBody = {
 const startingMoney = 5000;
 const salePrice = 1200;
 const studFee = 250;
+const trainerFee = 200; // a 2-star trainer's price for one training
 const horseIds = [];
 const showIds = [];
+const trainerIds = [];
 
 let holdBefore;
 let owner;
@@ -133,7 +137,9 @@ beforeAll(async () => {
   cleanup.add(() => prisma.userTransaction.deleteMany({ where: { userId: scope() } }), 'ledger rows');
   cleanup.add(() => prisma.horseSale.deleteMany({ where: { horseId: { in: horseIds } } }), 'sales');
   cleanup.add(() => prisma.show.deleteMany({ where: { id: { in: showIds } } }), 'shows');
+  cleanup.add(() => prisma.trainingLog.deleteMany({ where: { horseId: { in: horseIds } } }), 'training logs');
   cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
+  cleanup.add(() => prisma.trainer.deleteMany({ where: { id: { in: trainerIds } } }), 'trainers');
   cleanup.add(() => prisma.auditLog.deleteMany({ where: { userId: scope() } }), 'audit log');
   cleanup.add(() => prisma.staffActionLog.deleteMany({ where: { actorId: scope() } }), 'action log');
   cleanup.add(() => prisma.staffCheckinCode.deleteMany({ where: { userId: scope() } }), 'checkin codes');
@@ -262,6 +268,68 @@ async function moderator() {
 
 const moneyOf = async ({ id }) =>
   Number((await prisma.user.findUniqueOrThrow({ where: { id }, select: { money: true } })).money);
+
+/** A training in Dressage of a player's horse that the Owner bred, with a 2-star trainer. */
+async function dressageTraining(extra = {}) {
+  const player = await makePlayer();
+  const horse = await mareBredByTheOwner(player, extra);
+  const trainer = await prisma.trainer.create({
+    data: {
+      userId: player.id,
+      firstName: 'TestFixture',
+      lastName: `tbtwice-${uid()}`,
+      personality: 'focused',
+      starLevel: 'novice',
+      speciality: 'Dressage',
+    },
+  });
+  trainerIds.push(trainer.id);
+  await prisma.trainerAssignment.create({
+    data: { trainerId: trainer.id, horseId: horse.id, userId: player.id },
+  });
+  const statSum = row => getDisciplineStats('Dressage').reduce((sum, stat) => sum + row[stat], 0);
+  return {
+    horse,
+    prepare: () =>
+      preparePost('/api/v1/training/train', player, {
+        horseId: horse.id,
+        discipline: 'Dressage',
+        price: trainerFee,
+      }),
+    leaves: { disciplineScores: { Dressage: 5 } },
+    /** One training, and one only: its fee, log row, star share, wait and raised stat points. */
+    async alsoLeaves({ statPoints }) {
+      const hidden = await prisma.horse.findUniqueOrThrow({
+        where: { id: horse.id },
+        select: { trainerStarCarry: true },
+      });
+      const after = await readHorse(horse);
+      const logs = await prisma.trainingLog.findMany({
+        where: { horseId: horse.id },
+        select: { discipline: true, scoreBefore: true, scoreAfter: true },
+      });
+      const fees = await prisma.userTransaction.count({
+        where: { userId: player.id, category: 'trainingFee', amount: trainerFee },
+      });
+      expect({
+        ...hidden,
+        logs,
+        fees,
+        money: await moneyOf(player),
+        statPoints: statSum(after) - statSum(horse),
+      }).toEqual({
+        trainerStarCarry: 3,
+        logs: [{ discipline: 'Dressage', scoreBefore: 0, scoreAfter: 5 }],
+        fees: 1,
+        money: startingMoney - trainerFee,
+        statPoints,
+      });
+      // A week's wait, give or take the hour of a clock change; and the save time is really now.
+      expect(Math.abs(after.trainingCooldown.getTime() - Date.now() - 7 * day)).toBeLessThan(day);
+      expect(Math.abs(after.updatedAt.getTime() - Date.now())).toBeLessThan(day / 48);
+    },
+  };
+}
 
 /**
  * Each `setUp` makes the horses before the outage is applied. It gives the `horse` (or `show`)
@@ -428,6 +496,24 @@ const actions = [
         prepare: () => prepareRename('shows', show, name, staff),
         leaves: { name, runDate: show.runDate },
       };
+    },
+  },
+  {
+    action: "the training of a player's horse that the Owner bred (Equoria-j480q)",
+    says: 'trained in Dressage. +5 added.',
+    async setUp() {
+      const training = await dressageTraining();
+      return { ...training, alsoLeaves: () => training.alsoLeaves({ statPoints: 0 }) };
+    },
+  },
+  {
+    action: "the training of a player's Focused horse that the Owner bred (Equoria-j480q)",
+    says: 'trained in Dressage. +5 added.',
+    async setUp() {
+      const training = await dressageTraining({
+        epigeneticModifiers: { positive: ['focused'], negative: [], hidden: [] },
+      });
+      return { ...training, alsoLeaves: () => training.alsoLeaves({ statPoints: 2 }) };
     },
   },
 ];
