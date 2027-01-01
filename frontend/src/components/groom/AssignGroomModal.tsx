@@ -226,7 +226,7 @@ const AssignGroomModal: React.FC<AssignGroomModalProps> = ({
                   <label
                     key={groom.id}
                     className={`block border rounded-[var(--radius-md)] p-4 cursor-pointer transition-all ${
-                      selectedGroomId === groom.id
+                      selectedGroomId === groom.id && !hasNoPlace(groom)
                         ? 'border-[var(--gold-primary)] bg-[var(--btn-gold-bg)]'
                         : hasNoPlace(groom)
                           ? 'border-[var(--glass-border)] bg-[var(--glass-surface-subtle-bg)] cursor-not-allowed opacity-60'

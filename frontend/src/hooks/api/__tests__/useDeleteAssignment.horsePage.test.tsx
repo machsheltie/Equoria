@@ -1,7 +1,7 @@
 /**
  * Taking a groom off a horse refreshes what the horse's page and the next actions read, so
- * neither still names the groom (Equoria-1uuih), whatever became of the request
- * (Equoria-oiwo1).
+ * neither still names the groom (Equoria-1uuih). A refused or unanswered one reads none of
+ * them again (Equoria-oiwo1).
  *
  * Real hooks and a real QueryClient; the HTTP boundary is MSW.
  */
@@ -20,10 +20,10 @@ import { useNextActions } from '../useNextActions';
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 it.each([
-  ['done', () => HttpResponse.json({ success: true })],
-  ['refused', () => HttpResponse.json({ success: false, message: 'no' }, { status: 400 })],
-  ['unanswered', () => HttpResponse.error()],
-])('after a %s unassign the horse page and next actions are read again', async (_name, answer) => {
+  ['done', () => HttpResponse.json({ success: true }), 2],
+  ['refused', () => HttpResponse.json({ success: false, message: 'no' }, { status: 400 }), 1],
+  ['unanswered', () => HttpResponse.error(), 1],
+])('after a %s unassign the horse page reads are as expected', async (_name, answer, times) => {
   const reads = { care: 0, familiarity: 0, next: 0 };
   const count = (key: keyof typeof reads, data: unknown) => () => {
     reads[key] += 1;
@@ -59,5 +59,6 @@ it.each([
   await act(async () => {
     await result.current.unassign.mutateAsync(3).catch(() => undefined);
   });
-  await waitFor(() => expect(reads).toEqual(every(2)));
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  await waitFor(() => expect(reads).toEqual(every(times)));
 });

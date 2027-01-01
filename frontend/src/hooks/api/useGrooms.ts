@@ -20,6 +20,8 @@ import {
   MarketplaceData,
   SalarySummary,
 } from '@/lib/api-client';
+import { isAnswerLost } from '@/lib/http/answerInTime';
+import { isRefusal } from '@/lib/http/conflict';
 import { takeFromList } from './takeFromList';
 import { nextActionsKeys } from './useNextActions';
 
@@ -130,8 +132,10 @@ export function useRefreshMarketplace() {
 }
 
 /**
- * What reads who looks after which horse. Read again after every assign or unassign, refused
- * and unanswered ones too: the server may hold something else than the page (Equoria-oiwo1).
+ * What reads who looks after which horse. Read again after an assign or unassign that was
+ * done, and after a refused assign: the server holds something else than the page
+ * (Equoria-oiwo1). Not when no answer came: reads that fail too would replace the Groom
+ * Quarters page, and with it the reason.
  */
 function readGroomCareAgain(queryClient: QueryClient) {
   // The assignments, and the groom list with each groom's places.
@@ -157,8 +161,13 @@ export function useAssignGroom() {
     }
   >({
     mutationFn: (data) => groomsApi.assignGroom(data),
-    onSettled: () => readGroomCareAgain(queryClient),
-    // Equoria-mljz9 — NO hook onError here on purpose. The sole consumer
+    onSuccess: () => readGroomCareAgain(queryClient),
+    // No feedback here (below), only the refresh: a refused assign can mean stale places.
+    // 408 is a lost answer, not a refusal.
+    onError: (error) => {
+      if (isRefusal(error) && !isAnswerLost(error)) readGroomCareAgain(queryClient);
+    },
+    // Equoria-mljz9 — NO feedback from the hook on purpose. The sole consumer
     // (AssignGroomModal) already surfaces assign failures at the call site via
     // its own onError → inline error, and doctrine §2 mandates exactly ONE
     // feedback per mutation (hook OR call site, not both). Adding a hook toast
@@ -230,7 +239,7 @@ export function useDeleteAssignment() {
 
   return useMutation<{ success: boolean }, ApiError, number>({
     mutationFn: (assignmentId) => groomsApi.deleteAssignment(assignmentId),
-    onSettled: () => readGroomCareAgain(queryClient),
+    onSuccess: () => readGroomCareAgain(queryClient),
     // NO hook onError on purpose: MyGroomsDashboard shows a failed unassign
     // beside the assignment it was for (owner ruling q173: no pop-ups; doctrine
     // §2: one feedback per mutation). Old contract: a floating toast.

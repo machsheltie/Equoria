@@ -78,4 +78,20 @@ describe('AssignGroomModal places', () => {
 
     expect(screen.getByRole('radio', { name: /Unknown Una/ })).toBeDisabled();
   });
+
+  it('says Unknown, with no count, when no number was sent', () => {
+    const {
+      availableSlots: _free,
+      currentAssignments: _held,
+      maxAssignments: _most,
+      ...unknown
+    } = sentGroom(2, 'Unknown Una', 1);
+    open([unknown]);
+
+    expect(screen.getByRole('radio', { name: /Unknown Una/ })).toHaveAccessibleName(
+      /slots unknown$/
+    );
+    expect(screen.getByText('Unknown')).toBeInTheDocument();
+    expect(screen.queryByText(/assigned\)/)).not.toBeInTheDocument();
+  });
 });

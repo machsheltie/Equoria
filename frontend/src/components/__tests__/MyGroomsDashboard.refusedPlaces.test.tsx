@@ -1,12 +1,13 @@
 /**
- * MyGroomsDashboard — after an assign or unassign that was refused or got no answer, the
- * places shown are the server's again, and the reason stays readable (Equoria-oiwo1).
+ * MyGroomsDashboard — after a refused assign, the places shown are the server's again, and
+ * the reason stays readable. When no answer came, nothing is read again, so reads that fail
+ * too cannot replace the page and hide the reason (Equoria-oiwo1).
  *
  * Real hooks and the real api-client; only the network is answered by MSW.
  */
 
 import { describe, it, expect } from 'vitest';
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -92,7 +93,11 @@ async function pressAssign(user: ReturnType<typeof userEvent.setup>) {
 async function expectFullWindow() {
   expect(await screen.findByText('(20/20 assigned)')).toBeInTheDocument();
   const dialog = screen.getByTestId('assign-groom-modal');
-  expect(within(dialog).getByRole('radio', { name: /Alice Thornton/ })).toBeDisabled();
+  const choice = within(dialog).getByRole('radio', { name: /Alice Thornton/ });
+  expect(choice).toBeDisabled();
+  // Still checked, but shut: it does not keep the gold chosen look.
+  expect(choice.closest('label')).not.toHaveClass('border-[var(--gold-primary)]');
+  expect(choice.closest('label')).toHaveClass('opacity-60');
   expect(within(dialog).getByRole('button', { name: /^assign groom$/i })).toBeDisabled();
   await settle();
   expect(dialog).toContainElement(document.activeElement as HTMLElement);
@@ -120,88 +125,29 @@ describe('MyGroomsDashboard — places after a refused or unanswered assign', ()
     expect(dialog.getByRole('alert')).toHaveTextContent(/already cares for 20 horses/i);
   }, 30000);
 
-  it('an unanswered assign the server did shows the place as taken', async () => {
-    const user = userEvent.setup();
-    const game = renderDashboard(19);
-    server.use(
-      http.post(`${base}/api/v1/groom-assignments`, () => {
-        game.assignments.push(row(19));
-        return HttpResponse.error();
-      })
-    );
-
-    await pressAssign(user);
-
-    const dialog = await expectFullWindow();
-    expect(dialog.getByRole('alert')).not.toBeEmptyDOMElement();
-  }, 30000);
-
-  it('the reason stays when the lists cannot be read again either', async () => {
-    const user = userEvent.setup();
-    const game = renderDashboard(19);
-    server.use(
-      http.post(`${base}/api/v1/groom-assignments`, () => {
-        game.down = true;
-        return HttpResponse.error();
-      })
-    );
-
-    await pressAssign(user);
-    await screen.findByRole('alert');
-    await settle();
-
-    expect(screen.getByTestId('assign-groom-modal')).toBeInTheDocument();
-    expect(screen.getByRole('alert')).not.toBeEmptyDOMElement();
-    expect(screen.queryByText("Couldn't load your grooms")).not.toBeInTheDocument();
-  }, 30000);
-});
-
-describe('MyGroomsDashboard — places after a refused or unanswered unassign', () => {
   it.each([
-    ['refused', () => HttpResponse.json({ success: false, message: 'inactive' }, { status: 400 })],
-    ['unanswered', () => HttpResponse.error()],
+    ['with no answer', () => HttpResponse.error()],
+    ['answered 408', () => HttpResponse.json({ success: false }, { status: 408 })],
   ])(
-    'a %s unassign of a horse already off reads the lists again',
+    'an assign %s keeps the window and its reason when the lists cannot be read either',
     async (_name, answer) => {
       const user = userEvent.setup();
-      const game = renderDashboard(20);
+      const game = renderDashboard(19);
       server.use(
-        http.delete(`${base}/api/v1/groom-assignments/:id`, () => {
-          game.assignments.shift();
+        http.post(`${base}/api/v1/groom-assignments`, () => {
+          game.down = true;
           return answer();
         })
       );
 
-      const card = await screen.findByTestId('groom-card-10');
-      await user.click((await within(card).findAllByRole('button', { name: 'Unassign Groom' }))[0]);
+      await pressAssign(user);
+      await screen.findByRole('alert');
+      await settle();
 
-      expect(await within(card).findByRole('button', { name: 'Assign to Horse' })).toBeEnabled();
-      expect(within(card).getByText('19 / 20')).toBeInTheDocument();
-      // Its row is gone; the reason is not, and the keyboard is on it.
-      const reason = await within(card).findByRole('alert');
-      expect(reason).toHaveTextContent('Could not unassign the groom.');
-      await waitFor(() => expect(document.activeElement).toContainElement(reason));
-      expect(document.activeElement).not.toBe(document.body);
+      expect(screen.getByTestId('assign-groom-modal')).toBeInTheDocument();
+      expect(screen.getByRole('alert')).not.toBeEmptyDOMElement();
+      expect(screen.queryByText("Couldn't load your grooms")).not.toBeInTheDocument();
     },
     30000
   );
-
-  it('the reason stays when the lists cannot be read again either', async () => {
-    const user = userEvent.setup();
-    const game = renderDashboard(3);
-    server.use(
-      http.delete(`${base}/api/v1/groom-assignments/:id`, () => {
-        game.down = true;
-        return HttpResponse.error();
-      })
-    );
-
-    const card = await screen.findByTestId('groom-card-10');
-    await user.click((await within(card).findAllByRole('button', { name: 'Unassign Groom' }))[0]);
-    await within(card).findByRole('alert');
-    await settle();
-
-    expect(screen.getByRole('alert')).toHaveTextContent('Could not unassign the groom.');
-    expect(screen.queryByText("Couldn't load your grooms")).not.toBeInTheDocument();
-  }, 30000);
 });
