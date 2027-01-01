@@ -93,14 +93,14 @@ export const AccountSection: React.FC<AccountSectionProps> = ({
   const savedByKeyboard = useRef(false);
 
   // After a save there is nothing left to save, so Save Changes is disabled and the
-  // keyboard goes to the saved name (Equoria-r4j5y). A mouse press gets no focus ring
-  // on the field; a player who has moved elsewhere stays there.
+  // keyboard goes to the saved name (Equoria-r4j5y). A mouse press moves nothing, and
+  // only a button that still has the keyboard hands it on: a player on another control
+  // or on blank page stays there. This runs before the browser drops focus from a
+  // disabled button.
   useLayoutEffect(() => {
     if (isSavingAccount || !saveAccountDisabled || !savedByKeyboard.current) return;
     savedByKeyboard.current = false;
-    const active = document.activeElement;
-    // The browser may already have taken the focus off the disabled button.
-    if (active === saveButton.current || active === document.body) usernameField.current?.focus();
+    if (document.activeElement === saveButton.current) usernameField.current?.focus();
   }, [isSavingAccount, saveAccountDisabled]);
 
   return (

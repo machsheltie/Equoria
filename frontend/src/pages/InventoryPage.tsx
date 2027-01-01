@@ -216,6 +216,7 @@ const InventoryPage: React.FC = () => {
     data: catalog,
     isError: catalogFailed,
     isFetching: catalogFetching,
+    isPaused: catalogPaused,
     refetch: refetchCatalog,
   } = useFeedCatalog();
 
@@ -227,18 +228,29 @@ const InventoryPage: React.FC = () => {
     return map;
   }, [catalog]);
 
-  // The notice and its button are gone while the feed details are read again. The
-  // keyboard goes to the button when it comes back, or to the first card once the
-  // details are in (Equoria-r4j5y), unless the player has moved somewhere else.
+  // With no details yet, the notice and its button are gone while they are read
+  // again. The keyboard goes to the button when it comes back, or to the first card
+  // once the details are in (Equoria-r4j5y), unless the player has moved somewhere
+  // else. Offline the read only waits, so nothing is decided until it goes on.
   useEffect(() => {
-    if (catalogFetching || !retriedByKeyboard.current) return;
+    if (catalogFetching || catalogPaused || !retriedByKeyboard.current) return;
     retriedByKeyboard.current = false;
     if (document.activeElement !== document.body) return;
     const next = catalogFailed
       ? '[data-testid="feed-details-error"] button'
       : '[role="button"][data-testid^="inventory-item-"], button[data-testid^="inventory-item-"]';
     grid.current?.querySelector<HTMLElement>(next)?.focus();
-  }, [catalogFetching, catalogFailed]);
+  }, [catalogFetching, catalogPaused, catalogFailed]);
+
+  // A mouse or a finger on the page is a player who has gone elsewhere, also on
+  // blank page, which leaves the focus where the missing button left it.
+  useEffect(() => {
+    const forget = () => {
+      retriedByKeyboard.current = false;
+    };
+    document.addEventListener('pointerdown', forget, true);
+    return () => document.removeEventListener('pointerdown', forget, true);
+  }, []);
 
   const handleUnequip = (item: InventoryItem) => {
     setUnequippingId(item.id);
@@ -305,6 +317,7 @@ const InventoryPage: React.FC = () => {
               type="button"
               size="sm"
               pending={catalogFetching}
+              keepFocusWhilePending
               onClick={(event) => {
                 // A click from the keyboard counts no presses.
                 retriedByKeyboard.current = event.detail === 0;

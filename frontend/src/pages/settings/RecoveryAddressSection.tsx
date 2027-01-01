@@ -35,6 +35,9 @@ import { useEmailChangeStatus, useRequestEmailChange } from '@/hooks/useAuth';
 import { recoveryAddressMessage } from '@/lib/http/authErrorMessages';
 import { emailSchema } from '@/lib/validation-schemas';
 
+/** A field that cannot be typed in while the form sends looks like a disabled one. */
+const sendingFieldLook = 'opacity-40 cursor-not-allowed';
+
 /** Honest rendering of a server timestamp; never a plausible-looking guess. */
 function formatLapses(value: string): string {
   const parsed = Date.parse(value);
@@ -61,7 +64,7 @@ export const RecoveryAddressSection: React.FC = () => {
   const [errorDismissed, setErrorDismissed] = useState(false);
   const openButton = useRef<HTMLButtonElement>(null);
   const submitButton = useRef<HTMLButtonElement>(null);
-  /** The keyboard was on the submit button when the form was put away. */
+  /** The keyboard was in the form when a send put it away. */
   const sentByKeyboard = useRef(false);
 
   // The form goes after a send, and the keyboard to the button that takes its
@@ -136,9 +139,11 @@ export const RecoveryAddressSection: React.FC = () => {
 
   /** Success: put the form away and keep what the mutation reported. */
   const finishForm = () => {
-    const button = submitButton.current;
+    const active = document.activeElement;
     sentByKeyboard.current =
-      document.activeElement === button && !!button?.matches(':focus-visible');
+      !!active &&
+      !!submitButton.current?.form?.contains(active) &&
+      active.matches(':focus-visible');
     clearForm();
   };
 
@@ -299,7 +304,9 @@ export const RecoveryAddressSection: React.FC = () => {
                     setNewEmail(event.target.value);
                     clearFieldError('email');
                   }}
-                  disabled={isSending}
+                  // Not `disabled`, which would drop the keyboard from the field.
+                  readOnly={isSending}
+                  className={isSending ? sendingFieldLook : undefined}
                   autoComplete="email"
                   placeholder="you@example.com"
                 />
@@ -321,7 +328,8 @@ export const RecoveryAddressSection: React.FC = () => {
                     setPassword(event.target.value);
                     clearFieldError('password');
                   }}
-                  disabled={isSending}
+                  readOnly={isSending}
+                  className={isSending ? sendingFieldLook : undefined}
                   autoComplete="current-password"
                 />
               )}
