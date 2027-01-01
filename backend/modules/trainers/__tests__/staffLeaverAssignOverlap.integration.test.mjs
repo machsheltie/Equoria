@@ -41,6 +41,7 @@ import {
   autoRetireOverdueTrainers,
   trainerMandatoryRetirementWeeks,
 } from '../services/riderTrainerRetirementService.mjs';
+import { sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
 
 const prefix = 'TestFixture-staffLeaver';
 const tag = () => randomBytes(4).toString('hex');
@@ -131,7 +132,7 @@ const staffKinds = {
           riderRetirementSchedule: {
             create: {
               retirementAge: 50,
-              noticeSentAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+              noticeSentAt: sameGameClockDaysLater(new Date(), -7),
             },
           },
         },

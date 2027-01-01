@@ -36,6 +36,7 @@ import { createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLoc
 import { processRiderRetirement } from '../../riders/index.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
+import { sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 const fixturePrefix = 'TestFixture-r9u5k';
@@ -118,7 +119,7 @@ describe('rider retirement ends the assignment on the horse (Equoria-r9u5k)', ()
         startAge: 20,
         careerWeeks: 30,
         riderRetirementSchedule: {
-          create: { retirementAge: 50, noticeSentAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
+          create: { retirementAge: 50, noticeSentAt: sameGameClockDaysLater(new Date(), -7) },
         },
       },
     });

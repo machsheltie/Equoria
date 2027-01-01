@@ -31,13 +31,14 @@ import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { processRiderTrainerRetirement } from '../index.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
 
 // The one-week notice type (riders riderRetirementService.riderRetiringNotificationType).
 const riderRetiringNotificationType = 'riderRetiring';
 
 const fixturePrefix = 'TestFixture-g8fhu';
 const suffix = randomBytes(6).toString('hex');
-const aWeekAgo = () => new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+const aWeekAgo = () => sameGameClockDaysLater(new Date(), -7);
 // Well past the trainer retirement threshold (80 career weeks).
 const overdueCareerWeeks = 200;
 

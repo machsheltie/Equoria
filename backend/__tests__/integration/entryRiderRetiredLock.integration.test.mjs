@@ -21,6 +21,7 @@ import {
   showFeeAccount,
   untouched,
 } from '../helpers/entryStaffLeaveFixtures.mjs';
+import { sameGameClockDaysLater } from '../../utils/gameTime.mjs';
 
 const fixtures = createEntryStaffLeaveFixtures('TestFixture-n92w8r');
 const { makeCase, enter, overlap, entryState } = fixtures;
@@ -33,7 +34,7 @@ async function retiringCase(showType) {
     data: {
       riderId: c.rider.id,
       retirementAge: 50,
-      noticeSentAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+      noticeSentAt: sameGameClockDaysLater(new Date(), -7),
     },
   });
   return c;

@@ -33,7 +33,7 @@ import {
 // Equoria-odjt: spread a CI-proven valid colorGenotype+phenotype so fixture
 // horses can never leak as NULL-phenotype rows.
 import { fixtureColor } from '../../tests/helpers/fixtureColor.mjs';
-import { gameCalendarDate } from '../../utils/gameTime.mjs';
+import { gameCalendarDate, sameGameClockDaysLater } from '../../utils/gameTime.mjs';
 import { testHorseData } from '../helpers/createTestHorse.mjs';
 
 const UNIQUE = randomBytes(6).toString('hex');
@@ -118,7 +118,7 @@ describe('rider retirement at a hidden age (Equoria-osum, Equoria-or2ua)', () =>
       startAge: 20,
       careerWeeks: 30,
       retirementAge: 50,
-      noticeSentAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+      noticeSentAt: sameGameClockDaysLater(new Date(), -7),
     });
     const assignment = await prisma.riderAssignment.create({
       data: { riderId: overdueRider.id, horseId: testHorse.id, userId: testUser.id, isActive: true },
@@ -148,7 +148,7 @@ describe('rider retirement at a hidden age (Equoria-osum, Equoria-or2ua)', () =>
       startAge: 20,
       careerWeeks: 40,
       retirementAge: 50,
-      noticeSentAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+      noticeSentAt: sameGameClockDaysLater(new Date(), -7),
     });
     expect((await processRiderRetirement()).retiredIds).toContain(rider.id);
     expect((await processRiderRetirement()).retiredIds).not.toContain(rider.id);
