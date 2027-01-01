@@ -585,9 +585,9 @@
       "reason": "refundWithdrawnEntryFeeInTx(tx, { showId, userId, amount }): returns one withdrawn entry's fee from the one show's escrow to its entrant."
     },
     {
-      "name": "lockPresentHorsesTx",
-      "files": ["backend/modules/competition/services/conformationShowSettlement.mjs"],
-      "reason": "lockPresentHorsesTx(tx, horseIds): locks the horses of the one show it is handed; no writes (Equoria-cjz1j.1)."
+      "name": "holdHorsesAndParentsTx",
+      "files": ["backend/modules/horses/services/horseParentLocks.mjs"],
+      "reason": "holdHorsesAndParentsTx(tx, horseIds): locks the horses it is handed, those of one show or one placing, and their parents; no writes (Equoria-qtkfo)."
     },
     {
       "name": "lockConformationPlayersTx",
