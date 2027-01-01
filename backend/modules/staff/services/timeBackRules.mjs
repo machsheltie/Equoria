@@ -267,7 +267,7 @@ export const restorableColumns = Object.freeze([
     type: 'int',
     counter: true,
   })),
-  ...rulesAfterCounters.map(restorableField),
+  ...rulesAfterCounters.map(r => ({ ...restorableField(r), afterCounters: true })),
   // Audit labels only. Earlier releases recorded time_back_changes rows under
   // these two names; Equoria-z4v77.4 dropped both columns, so undo reports
   // those rows as skipped from time_back_changes alone and never reads or

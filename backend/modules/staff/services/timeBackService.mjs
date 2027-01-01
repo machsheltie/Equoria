@@ -48,6 +48,7 @@ import {
 import {
   applyDerivedRulesTx,
   countStudEndings,
+  lockRetiredStaffTx,
   releaseRetiredStaffTx,
   restoreBirthDatesTx,
   studRequestPlayers,
@@ -522,11 +523,17 @@ export async function undoTimeBack({ actor, timeBackId, proof }) {
       for (const [key, outcome] of Object.entries(tackClocks)) {
         record(key, outcome);
       }
+      // Equoria-2eho9: the horses this makes 21 again give up their staff below. Their staff
+      // rows are taken before any assignment is restored: letting a groom or trainer go holds
+      // that row and waits for the assignments.
+      let retiredIds;
       for (const column of restorableColumns) {
+        if (column.afterCounters) {
+          retiredIds ??= await lockRetiredStaffTx(tx, birthDates.wentBackIds);
+        }
         record(column.key, await restoreColumnTx(tx, timeBackId, column));
       }
-      // Last of the row locks: assignments come after every staff row (Equoria-2eho9).
-      await releaseRetiredStaffTx(tx, birthDates.wentBackIds);
+      await releaseRetiredStaffTx(tx, retiredIds);
       restored[owedClaimsSummaryKey] = owed.restored;
       skipped[owedClaimsSummaryKey] = owed.skipped;
       restored[owedRewardsSummaryKey] = owedRewards.restored;
