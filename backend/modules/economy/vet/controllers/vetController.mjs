@@ -204,6 +204,24 @@ export async function bookVetAppointment(req, res) {
     // work and its debit rolls back with the thrown error.
     const isPanel = service.id === geneticTestingId;
 
+    // The horse as the booking finds her inside its transaction, refused by the same rules
+    // and in the same order whether or not the purse could pay: owned, seen by the vet,
+    // something left to gain, and the fee her button showed.
+    const checkBookingTx = async (tx, now) => {
+      const fresh = await tx.horse.findFirst({ where: { id: horseId, userId } });
+      if (!fresh) {
+        throw new AlreadyDoneError('missing');
+      }
+      // A mare who has just foaled is retired, whatever else is true of her.
+      assertVetSees(fresh, now);
+      if (isPanel ? fresh.colorGeneticsTested : isAlreadyVetted(fresh, now)) {
+        throw new AlreadyDoneError();
+      }
+      if (!isPanel) {
+        assertShownPrice(price, healthCheckFee(vetHealthOf(fresh, now)));
+      }
+    };
+
     let updatedHorse;
     let updatedUser;
     let charge = service.cost;
@@ -237,6 +255,16 @@ export async function bookVetAppointment(req, res) {
             category: 'vetServiceBurn',
             description: `Vet fee — ${service.name} for ${horse.name}`,
             metadata: { horseId, serviceId },
+          }).catch(async error => {
+            if (!(error instanceof InsufficientFundsError)) {
+              throw error;
+            }
+            // The booking is answered before the purse (Equoria-7tlt5): a press that
+            // overlapped one already paid for must say the horse has had the service, not
+            // that coins are short. A short purse debited nothing, and a press that waited
+            // for the first one's User row reads its work here.
+            await checkBookingTx(tx, new Date());
+            throw error;
           });
           // The "already done" test reads the horse AFTER the debit's User row lock,
           // so concurrent bookings by one owner serialise and cannot both pass it, and
@@ -249,21 +277,10 @@ export async function bookVetAppointment(req, res) {
           await tx.$queryRaw`
             SELECT "id" FROM "horses"
             WHERE "id" = ${horseId} AND "userId" = ${userId} FOR NO KEY UPDATE`;
-          const fresh = await tx.horse.findFirst({ where: { id: horseId, userId } });
-          if (!fresh) {
-            throw new AlreadyDoneError('missing');
-          }
           // One clock for every rule and date from here, the visit's own included: a booking
-          // that waited past Eastern midnight belongs to the new day. A mare who has just
-          // foaled is retired, whatever else is true of her.
+          // that waited past Eastern midnight belongs to the new day.
           const now = new Date();
-          assertVetSees(fresh, now);
-          if (isPanel ? fresh.colorGeneticsTested : isAlreadyVetted(fresh, now)) {
-            throw new AlreadyDoneError();
-          }
-          if (!isPanel) {
-            assertShownPrice(price, healthCheckFee(vetHealthOf(fresh, now)));
-          }
+          await checkBookingTx(tx, now);
           const { count } = await tx.horse.updateMany({
             where: { id: horseId, userId, AND: [vetVisibleWhere(now)] },
             // Date-only column: the Eastern calendar date of the visit.

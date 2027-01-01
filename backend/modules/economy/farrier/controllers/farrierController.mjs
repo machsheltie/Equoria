@@ -161,8 +161,8 @@ export async function shoeHorse(req, res) {
             }
             // The horse is answered before the purse (Equoria-7tlt5): the same press
             // again, after a lost answer, must say she is shod, not that coins are short.
-            // A short purse debited and locked nothing, and a press that waited for the
-            // first one's User row reads its shoeing here.
+            // A short purse debited nothing (a press that waited for the first one's User
+            // row may hold it until the rollback), and it reads that shoeing here.
             throw (await horseRefusal(tx, { horseId, userId, now: new Date() })) ?? error;
           });
           // One clock for every rule and date from here, read once the horse's row is held too:

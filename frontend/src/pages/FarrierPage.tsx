@@ -27,7 +27,7 @@ import { PageContainer } from '@/components/layout/PageContainer';
 import { Surface } from '@/components/ui/Surface';
 import { SectionLoading, ErrorState, InlineError } from '@/components/ui/state';
 import EmptyState from '@/components/ui/EmptyState';
-import { ServiceHorseBox } from '@/components/world/ServiceHorseBox';
+import { ServiceConfirmation, ServiceHorseBox } from '@/components/world/ServiceHorseBox';
 import { actionMessageFor } from '@/lib/http/actionMessage';
 import { noAnswer } from '@/lib/http/answerInTime';
 import { userMessageFor } from '@/lib/http/userMessage';
@@ -96,8 +96,11 @@ const FarrierPage: React.FC = () => {
     );
   };
 
-  // The refused horse may have been the only one listed, and its box went with it.
-  const emptyRef = useFocusWhenNoneLeft(horses.data?.length === 0, outcome?.failure);
+  // The horse pressed for may have been the only one listed, and its box went with it.
+  const emptyRef = useFocusWhenNoneLeft(
+    horses.data?.length === 0,
+    outcome?.confirmation ?? outcome?.failure
+  );
 
   const renderServices = () => {
     if (services.isLoading || horses.isLoading) {
@@ -147,7 +150,10 @@ const FarrierPage: React.FC = () => {
     if (farrierHorses.length === 0) {
       return (
         <div data-testid="farrier-services" ref={emptyRef}>
-          {/* The refused horse may have been the only one listed. */}
+          {/* The horse pressed for may have been the only one listed. */}
+          {outcome?.confirmation && (
+            <ServiceConfirmation message={outcome.confirmation} className="text-sm mb-4" />
+          )}
           {outcome?.failure && (
             <InlineError message={outcome.failure} className="flex justify-center mb-4" />
           )}

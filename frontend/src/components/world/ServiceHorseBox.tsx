@@ -53,6 +53,19 @@ interface ServiceHorseBoxProps {
   onboardingTarget?: string;
 }
 
+/** The words for a purchase that was made; the page shows them too once no box is left. */
+export const ServiceConfirmation: React.FC<{ message: string; className?: string }> = ({
+  message,
+  className = '',
+}) => (
+  <p
+    className={`flex items-center justify-center gap-2 text-[var(--role-success-text)] ${className}`}
+  >
+    <CheckCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+    {message}
+  </p>
+);
+
 export const ServiceHorseBox: React.FC<ServiceHorseBoxProps> = ({
   serviceId,
   title,
@@ -177,12 +190,7 @@ export const ServiceHorseBox: React.FC<ServiceHorseBoxProps> = ({
       </Button>
 
       <div aria-live="polite" className="mt-3 min-h-[1.25rem] text-sm">
-        {confirmation && (
-          <p className="flex items-center justify-center gap-2 text-[var(--role-success-text)]">
-            <CheckCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-            {confirmation}
-          </p>
-        )}
+        {confirmation && <ServiceConfirmation message={confirmation} />}
         {failure && (
           <p role="alert" className="text-[var(--role-danger-text)]">
             {failure}

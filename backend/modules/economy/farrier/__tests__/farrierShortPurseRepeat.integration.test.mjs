@@ -2,8 +2,8 @@
  * Farrier: a repeat press by a player who can no longer pay (Equoria-7tlt5).
  *
  * The first shoeing took the fee and its answer was lost. The same press again must say
- * the horse has been shod, never that the purse is short, and take no second fee. A horse
- * that is due is still refused for a short purse.
+ * the horse has been shod, never that the purse is short, and take no second fee. (A due
+ * horse refused for a short purse is covered in farrierBookConcurrentRace.)
  *
  * Real DB, no mocks; the controller is driven directly.
  */

@@ -23,11 +23,12 @@ export function isConflictError(error: unknown): boolean {
 }
 
 /**
- * True when the server refused the press (4xx), so it did nothing. With no answer or a
- * 5xx it may have worked, and reading at once may fail too (Equoria-sqgjl).
+ * True when the server refused the press (4xx), so it did nothing. With no answer, a 408
+ * (something in between gave up waiting, see `isAnswerLost`) or a 5xx it may have worked,
+ * and reading at once may fail too (Equoria-sqgjl).
  */
 export function isRefusal(error: { statusCode: number }): boolean {
-  return error.statusCode >= 400 && error.statusCode < 500;
+  return error.statusCode >= 400 && error.statusCode < 500 && error.statusCode !== 408;
 }
 
 /** Invalidate the owning queries when `error` is a 409; any other error leaves the cache alone. */
