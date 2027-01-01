@@ -12,7 +12,7 @@
  */
 
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -39,6 +39,8 @@ const done = () =>
   });
 const alreadyShod = () =>
   HttpResponse.json({ success: false, message: 'already', data: null }, { status: 409 });
+const gone = () =>
+  HttpResponse.json({ success: false, message: 'Horse not found', data: null }, { status: 404 });
 
 /** The list the server holds now; a shoeing handler changes it. */
 function stub() {
@@ -152,6 +154,58 @@ describe('FarrierPage after a shoeing (Equoria-7tlt5)', () => {
     const go = await screen.findByRole('button', { name: 'Go to Stable' });
     await waitFor(() => expect(go).toHaveFocus());
     expect(screen.getByText('Starlight has been shod and gained +1 Speed.')).toBeInTheDocument();
+  });
+
+  it('goes to "Go to Stable" and says why when the only horse has been sold', async () => {
+    const held = stub();
+    server.use(
+      http.post(SHOE, () => {
+        // She is sold while the press waits.
+        held.horses = [];
+        return gone();
+      })
+    );
+    const queryClient = renderPage();
+    queryClient.setQueryData(['profile'], {});
+    queryClient.setQueryData(['horses', 'probe'], []);
+
+    await pressByKeyboard(userEvent.setup());
+
+    const go = await screen.findByRole('button', { name: 'Go to Stable' });
+    await waitFor(() => expect(go).toHaveFocus());
+    expect(screen.getByRole('alert')).toHaveTextContent("That horse couldn't be found.");
+    expect(held.reads).toBe(2);
+    for (const key of [['profile'], ['horses', 'probe']]) {
+      expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+    }
+  });
+
+  it('drops a sold horse and keeps the keyboard when another horse is left', async () => {
+    const held = stub();
+    server.use(
+      http.post(SHOE, () => {
+        // She is sold while the press waits.
+        held.horses = [{ ...due, id: 2, name: 'Comet' }];
+        return gone();
+      })
+    );
+    const queryClient = renderPage();
+    queryClient.setQueryData(['profile'], {});
+    queryClient.setQueryData(['horses', 'probe'], []);
+
+    await pressByKeyboard(userEvent.setup());
+
+    await waitFor(() => expect(dropdown()).toHaveFocus());
+    expect(dropdown()).toHaveValue('');
+    expect(button()).toBeDisabled();
+    expect(screen.queryByRole('option', { name: /Starlight/ })).not.toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('service-box-basic-shoes')).getByRole('alert')
+    ).toHaveTextContent("That horse couldn't be found.");
+    expect(held.reads).toBe(2);
+    for (const key of [['profile'], ['horses', 'probe']]) {
+      expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+    }
   });
 
   it('takes a 408 for a lost answer: marked out of date, not read while she is here', async () => {

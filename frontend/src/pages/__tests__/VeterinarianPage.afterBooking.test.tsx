@@ -48,6 +48,8 @@ const booked = () =>
   });
 const alreadyVetted = () =>
   HttpResponse.json({ success: false, message: 'already', data: null }, { status: 409 });
+const gone = () =>
+  HttpResponse.json({ success: false, message: 'Horse not found', data: null }, { status: 404 });
 
 /** The list the server holds now; a booking handler changes it. */
 function stub(listed: unknown[] = [due]) {
@@ -231,6 +233,80 @@ describe('VeterinarianPage after a booking (Equoria-7tlt5)', () => {
     const go = await screen.findByRole('button', { name: 'Go to Stable' });
     await waitFor(() => expect(go).toHaveFocus());
     expect(screen.getByText('Due Mare is in Excellent health.')).toBeInTheDocument();
+  });
+
+  it('goes to "Go to Stable" and says why when the only horse has been sold', async () => {
+    const held = stub();
+    server.use(
+      http.post(BOOK, () => {
+        // She is sold while the press waits.
+        held.horses = [];
+        return gone();
+      })
+    );
+    const queryClient = renderPage();
+    queryClient.setQueryData(['profile'], {});
+    queryClient.setQueryData(['horses', 'probe'], []);
+
+    await pressByKeyboard(userEvent.setup());
+
+    const go = await screen.findByRole('button', { name: 'Go to Stable' });
+    await waitFor(() => expect(go).toHaveFocus());
+    expect(screen.getByRole('alert')).toHaveTextContent("That horse couldn't be found.");
+    expect(held.reads).toBe(2);
+    for (const key of [['profile'], ['horses', 'probe']]) {
+      expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+    }
+  });
+
+  it('drops a sold horse and keeps the keyboard when another horse is left', async () => {
+    const held = stub();
+    server.use(
+      http.post(BOOK, () => {
+        // She is sold while the press waits.
+        held.horses = [{ ...due, id: 2, name: 'Other Mare' }];
+        return gone();
+      })
+    );
+    const queryClient = renderPage();
+    queryClient.setQueryData(['profile'], {});
+    queryClient.setQueryData(['horses', 'probe'], []);
+
+    await pressByKeyboard(userEvent.setup());
+
+    await waitFor(() => expect(dropdown()).toHaveFocus());
+    expect(dropdown()).toHaveValue('');
+    expect(button()).toBeDisabled();
+    expect(screen.queryByRole('option', { name: /Due Mare/ })).not.toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('service-box-health-check')).getByRole('alert')
+    ).toHaveTextContent("That horse couldn't be found.");
+    expect(held.reads).toBe(2);
+    for (const key of [['profile'], ['horses', 'probe']]) {
+      expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+    }
+  });
+
+  it('marks the coins out of date after a short purse, and keeps the horse chosen', async () => {
+    const held = stub();
+    server.use(
+      http.post(BOOK, () =>
+        HttpResponse.json(
+          { success: false, message: 'Insufficient funds', data: null },
+          { status: 400 }
+        )
+      )
+    );
+    const queryClient = renderPage();
+    queryClient.setQueryData(['profile'], {});
+
+    await pressByKeyboard(userEvent.setup());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Check your balance.');
+    expect(queryClient.getQueryState(['profile'])?.isInvalidated).toBe(true);
+    expect(dropdown()).toHaveValue('1');
+    expect(button()).toHaveFocus();
+    expect(held.reads).toBe(1);
   });
 
   it('takes a 408 for a lost answer: the coins and the list are out of date', async () => {
