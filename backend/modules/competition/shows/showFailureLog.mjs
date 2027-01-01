@@ -16,6 +16,7 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { deployedCommitSha } from '../../../utils/deployedCommitSha.mjs';
+import { holdsClaim } from './showSettlementRecovery.mjs';
 
 /** The cron_run_logs job name of a show failure row. */
 export const showFailureJobName = 'showFailure';
@@ -65,6 +66,26 @@ export async function recordShowFailure(showId, { source, error, message, detail
       `[showFailureLog] Could not record a failure of show ${showId}: ${logError.message}`,
     );
   }
+}
+
+/**
+ * What a claimed show's error comes to, as the run's failures. While the claim is held, one
+ * recorded failure; the reaper counts that try when it releases the claim, so it is never counted
+ * here. Once the claim is lost the reaper has counted it, and nothing is left to report.
+ */
+export async function failedUnderClaim(show, now, error) {
+  const held = await holdsClaim(show.id, now).catch(() => true); // unreadable: never hide the error
+  if (!held) {
+    logger.warn(
+      `[showExecutionService] Show ${show.id}: this run failed after it lost its claim; not counted: ${error.message}`,
+    );
+    return [];
+  }
+  logger.error(
+    `[showExecutionService] Show ${show.id} (${show.name}) did not settle: ${error.message}`,
+  );
+  await recordShowFailure(show.id, { source: 'nightlyRun', error });
+  return [error];
 }
 
 /**

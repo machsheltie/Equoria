@@ -34,7 +34,6 @@ import {
   finishPaidShow,
   payoutUserIds,
   planPlacementPayouts,
-  holdsClaim,
   holdsPayout,
   readRecoverableOrdering,
   recordFailedSettlementAttempt,
@@ -74,7 +73,7 @@ import { recordRiddenResultTotals } from '../../../utils/monthlyTotals.mjs';
 import { recordStaffShowsTx } from '../../../services/staffGrowthService.mjs';
 import { finalizeStaffNews } from '../../staff/index.mjs';
 import { invalidateHorseXpCaches, recordHorsePrestigeTx } from '../../horses/index.mjs';
-import { recordShowFailure } from './showFailureLog.mjs';
+import { failedUnderClaim, recordShowFailure } from './showFailureLog.mjs';
 import { planRecoveredPlacings, vanishedShareJobs } from './vanishedShare.mjs';
 
 // ── BA-4: Overnight show execution ────────────────────────────────────────────
@@ -449,26 +448,6 @@ async function completeClaim(show, claimedOrdering, opts) {
   // and recoverPartiallySettledShow finishes it (Equoria-cmw85.2).
   const live = await completeClaimedShow(show, now);
   return live && { live, stagedOrdering };
-}
-
-/**
- * What a claimed show's error comes to, as the run's failures. While the claim is held, one
- * recorded failure; the reaper counts that try when it releases the claim, so it is never counted
- * here. Once the claim is lost the reaper has counted it, and nothing is left to report.
- */
-async function failedUnderClaim(show, now, error) {
-  const held = await holdsClaim(show.id, now).catch(() => true); // unreadable: never hide the error
-  if (!held) {
-    logger.warn(
-      `[showExecutionService] Show ${show.id}: this run failed after it lost its claim; not counted: ${error.message}`,
-    );
-    return [];
-  }
-  logger.error(
-    `[showExecutionService] Show ${show.id} (${show.name}) did not settle: ${error.message}`,
-  );
-  await recordShowFailure(show.id, { source: 'nightlyRun', error });
-  return [error];
 }
 
 /**
