@@ -9,14 +9,17 @@
  * (e.g. a show payout) was overwritten by training's stale absolute value.
  *
  * Every write here commits or rolls back together, and the score gain is an
- * in-database increment on the committed row value. The caller computes all
+ * in-database increment on the committed row value. The horse is locked first and
+ * updated once, with everything the session changes on it (Equoria-j480q): from a
+ * second update on, PostgreSQL checks all the horse's references again, and the
+ * breeder's account is not one this transaction holds. The caller computes all
  * inputs (modifiers, XP amount) before calling. Training never writes a horse
  * stat (owner rulings 2026-10-19 and 2026-10-21), with one exception: an active
  * Focused trait adds +2 to one of the discipline's three scoring stats, inside
  * this same transaction (Equoria-issgt, focusedTraining.mjs). An active Eager
  * Learner adds +1 to the discipline score gain, also inside it (Equoria-br8s1), and
  * the trainer's stars add 1 more now and then (Q-DESK-974 A, trainerStarGain.mjs):
- * the part-point waiting on the horse moves in the same UPDATE as the score.
+ * the part-point waiting on the horse moves in the same UPDATE.
  *
  * Trainer fee (owner ruling 2026-10-22, Equoria-3kegj): the owner pays the
  * horse's assigned trainer the star level's price once, inside this transaction,
@@ -126,6 +129,10 @@ async function lockAssignedTrainerTx(tx, horseId) {
   }
 }
 
+// A plain timestamp column holds UTC wall time. A Date bound into raw SQL would be converted in
+// the session's time zone, so the instant goes in as text (horseFeedService.mjs does the same).
+const utc = date => Prisma.sql`(${date.toISOString()}::timestamptz AT TIME ZONE 'UTC')`;
+
 // Thrown inside the transaction when the atomic cooldown claim loses the race,
 // so every write already made in it rolls back; caught by identity below.
 const cooldownClaimLost = Symbol('trainingCooldownClaimLost');
@@ -203,20 +210,26 @@ export async function commitTrainingSession({
           await lockSystemAccountTx(tx, systemAccountBurn);
         }
 
-        // Equoria-0ihyi: atomic cooldown claim. Only the first racer flips
-        // trainingCooldown forward and gets count===1; a loser rolls back.
+        // Equoria-0ihyi: atomic cooldown claim. The horse is held, then read by a new
+        // statement, which sees what the last racer committed: only the first finds the
+        // cooldown over, and holds the horse until its UPDATE below moves it forward; a
+        // loser rolls back.
         // Equoria-kiwe5: the claim also requires the payer to still own the
         // horse, so a horse sold mid-request is not trained on the seller's
         // coins and the buyer's week is not used.
-        const claim = await tx.horse.updateMany({
+        // Equoria-br8s1: the trait lists come from this locked row, so an active Eager
+        // Learner or Focused cannot change between check and write. The trainer-star
+        // part-point is hidden, so it is named.
+        await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horseId} FOR NO KEY UPDATE`;
+        const claimed = await tx.horse.findFirst({
           where: {
             id: horseId,
             ...(ownerId ? { userId: ownerId } : {}),
             OR: [{ trainingCooldown: null }, { trainingCooldown: { lte: cooldownNow } }],
           },
-          data: { trainingCooldown: nextEligible },
+          select: { epigeneticModifiers: true, trainerStarCarry: true },
         });
-        if (claim.count === 0) {
+        if (!claimed) {
           if (ownerId) {
             const current = await tx.horse.findUnique({
               where: { id: horseId },
@@ -265,20 +278,23 @@ export async function commitTrainingSession({
           });
         }
 
-        // Equoria-br8s1: the trait lists are read on the row this transaction has
-        // just claimed (locked), so an active Eager Learner cannot change between
-        // check and write. The +1 commits or rolls back with the score below. The
-        // trainer-star part-point is read here too; it is hidden, so it is named.
-        const traitRow = await tx.horse.findUnique({
-          where: { id: horseId },
-          select: { epigeneticModifiers: true, trainerStarCarry: true },
-        });
         const { disciplineGain, carryAfter } = addTrainerStarGain(
-          disciplineGainBreakdown(traitRow?.epigeneticModifiers, disciplineScoreIncrease),
-          { starLevel: trainer.starLevel, carry: traitRow?.trainerStarCarry },
+          disciplineGainBreakdown(claimed.epigeneticModifiers, disciplineScoreIncrease),
+          { starLevel: trainer.starLevel, carry: claimed.trainerStarCarry },
         );
         const scoreIncrease = disciplineGain.total;
 
+        // Equoria-issgt: an ACTIVE Focused adds +2 to one randomly chosen scoring
+        // stat of this discipline. The column name is one of the discipline table's
+        // own stats (getDisciplineStats), never anything the player sent.
+        const focusedGain = focusedStatGain(claimed.epigeneticModifiers, discipline, rng);
+        const focusedStat = focusedGain && Prisma.raw(`"${focusedGain.stat}"`);
+        const raiseFocusedStat = focusedGain
+          ? Prisma.sql`, ${focusedStat} = ${focusedStat} + ${focusedGain.amount}`
+          : Prisma.empty;
+
+        // The one write to the horse (Equoria-j480q): cooldown, score, star share and
+        // the Focused stat. updatedAt is named: only Prisma's own updates set it.
         // disciplineScores[discipline] += increase, on the committed value.
         // A non-object column (null / array / scalar) starts from {} — the
         // same four-part guard asFlagObject applies on the read side.
@@ -290,7 +306,10 @@ export async function commitTrainingSession({
             ARRAY[${discipline}]::text[],
             to_jsonb(COALESCE(("disciplineScores" ->> ${discipline})::numeric, 0) + ${scoreIncrease}),
             true),
-            "trainerStarCarry" = ${carryAfter}
+            "trainerStarCarry" = ${carryAfter},
+            "trainingCooldown" = ${utc(nextEligible)},
+            "updatedAt" = ${utc(new Date())}
+            ${raiseFocusedStat}
           WHERE "id" = ${horseId}
           RETURNING ("disciplineScores" ->> ${discipline})::numeric AS "scoreAfter"`);
 
@@ -300,18 +319,6 @@ export async function commitTrainingSession({
         const after = Number(scoreRow?.scoreAfter);
         const before = after - scoreIncrease;
         const recorded = Number.isInteger(after) && Number.isInteger(before);
-
-        // Equoria-issgt: an ACTIVE Focused adds +2 to one randomly chosen scoring
-        // stat of this discipline. Read on the row this transaction has just
-        // claimed (locked), so the trait cannot change between check and write;
-        // it commits or rolls back with the cooldown claim, the score and the log.
-        const focusedGain = focusedStatGain(traitRow?.epigeneticModifiers, discipline, rng);
-        if (focusedGain) {
-          await tx.horse.update({
-            where: { id: horseId },
-            data: { [focusedGain.stat]: { increment: focusedGain.amount } },
-          });
-        }
 
         const trainedAt = new Date();
         const trainingLog = await tx.trainingLog.create({
