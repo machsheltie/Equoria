@@ -218,3 +218,4 @@ describe('GET /api/v1/horses result-history reads', () => {
     expect(answer(tied)).toEqual({ firstPlaceWins: 1, hasChampionship: true });
   }, 60_000);
 });
+// run on this head (throwaway)

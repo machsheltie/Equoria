@@ -121,3 +121,4 @@ describe('placement readers agree (Equoria-f46tb)', () => {
     expect(row.hasChampionship).toBe(true);
   });
 });
+// run on this head (throwaway)
