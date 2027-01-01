@@ -39,14 +39,18 @@ export function useTackInventory() {
 
 const pressOf = ({ itemId }: { itemId: string }) => `tack-purchase:${itemId}`;
 
-/** Each press carries a key, as at the Horse Trader (Equoria-vnu9z). */
-export function usePurchaseTackItem() {
+/**
+ * Each press carries a key, as at the Horse Trader (Equoria-vnu9z). `shows` says whether the
+ * page draws the ordered item's card, where "already bought" is said.
+ */
+export function usePurchaseTackItem(shows?: (_order: { itemId: string }) => boolean) {
   const queryClient = useQueryClient();
 
   return useShopPurchase<TackPurchaseResult, { itemId: string }>({
     mutationKey: tackShopKeys.purchase(),
     pressOf,
     send: (order, requestKey) => tackShopApi.purchaseItem(order, requestKey),
+    shows,
     onSuccess: (result) => {
       queryClient.setQueryData(
         ['profile'],

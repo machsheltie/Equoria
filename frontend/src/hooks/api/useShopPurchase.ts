@@ -4,7 +4,7 @@
  * order (pressKey.ts), so pressing again after a lost answer is not charged again.
  *
  * Only the shop's answer to that order ends the key: a purchase made now at once, "already
- * bought" when the open page has that answer to show, so that the next press buys. Errors, other
+ * bought" when the open page shows it (`shows`), so that the next press buys. Errors, other
  * purchases, the balance, leaving the page, a reload and sign-out never end it.
  *
  * `data` belongs to the latest purchase of this page and is gone when the page closes: an
@@ -23,6 +23,8 @@ interface ShopPurchase<Answer, Order> {
   pressOf: (_order: Order) => string;
   send: (_order: Order, _requestKey: string) => Promise<Answer>;
   onSuccess: UseMutationOptions<Answer, ApiError, Order>['onSuccess'];
+  /** Whether the page draws the place that says "already bought" for this order. Left out: always. */
+  shows?: (_order: Order) => boolean;
 }
 
 export function useShopPurchase<Answer extends { repeated?: boolean }, Order>({
@@ -30,6 +32,7 @@ export function useShopPurchase<Answer extends { repeated?: boolean }, Order>({
   pressOf,
   send,
   onSuccess,
+  shows,
 }: ShopPurchase<Answer, Order>) {
   const mutation = useMutation<Answer, ApiError, Order>({
     mutationKey,
@@ -43,13 +46,14 @@ export function useShopPurchase<Answer extends { repeated?: boolean }, Order>({
     onSuccess,
   });
   const { data, variables } = mutation;
+  const isShown = variables !== undefined && (shows?.(variables) ?? true);
 
-  // The page has "already bought" to show: only now may the next press buy.
+  // The page shows "already bought": only now may the next press buy.
   useEffect(() => {
-    if (data?.repeated && variables !== undefined) {
+    if (data?.repeated && variables !== undefined && isShown) {
       settlePressKey(pressOf(variables), playerOnPage());
     }
-  }, [data, variables, pressOf]);
+  }, [data, variables, pressOf, isShown]);
 
   return mutation;
 }

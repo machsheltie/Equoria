@@ -28,12 +28,45 @@ import { useIsMutatingNow } from '@/hooks/api/useMutatingNow';
 
 export const ShopTab: React.FC = () => {
   const { data, isLoading, isError, error, refetch } = useTackInventory();
-  const purchaseMutation = usePurchaseTackItem();
   const queryClient = useQueryClient();
   // Also true for a purchase started before the player left this page and came back.
   const buying = useIsMutatingNow(tackShopKeys.purchase());
   const [purchaseSuccess, setPurchaseSuccess] = useState<string | null>(null);
   const [disciplineFilter, setDisciplineFilter] = useState('All');
+
+  // Filter functional items by discipline (excludes decorative category). An
+  // item is listed only under the shows where it counts: the server's
+  // `countsIn`, from the show scorer's own rule (Equoria-szhht).
+  const filteredCategories = useMemo(() => {
+    if (!data?.categories) return {};
+    const result: Record<string, TackItem[]> = {};
+
+    for (const [cat, items] of Object.entries(data.categories)) {
+      if (cat === 'decorative') continue; // Rendered separately below
+      const filtered =
+        disciplineFilter === 'All'
+          ? items
+          : items.filter((item) => (item.countsIn ?? []).includes(disciplineFilter));
+      if (filtered.length > 0) {
+        result[cat] = filtered;
+      }
+    }
+    return result;
+  }, [data?.categories, disciplineFilter]);
+
+  const decorativeItems = useMemo(
+    () => (data?.categories?.['decorative'] ?? []) as TackItem[],
+    [data?.categories]
+  );
+
+  // Whether that item's card is on the page: a filter or a failed reload can take it away, and
+  // "already bought" is said on the card (useShopPurchase).
+  const isCardDrawn = ({ itemId }: { itemId: string }) =>
+    !isError &&
+    [...Object.values(filteredCategories).flat(), ...decorativeItems].some(
+      (item) => item.id === itemId
+    );
+  const purchaseMutation = usePurchaseTackItem(isCardDrawn);
 
   const handlePurchase = (item: TackItem) => {
     // Asked of the cache, not the last render: a second press can come before the redraw.
@@ -65,31 +98,6 @@ export const ShopTab: React.FC = () => {
     purchaseMutation.data?.repeated && purchaseMutation.variables?.itemId === item.id
       ? `Your earlier purchase of ${item.name} went through, so nothing was charged this time. Press Buy again for another.`
       : null;
-
-  // Filter functional items by discipline (excludes decorative category). An
-  // item is listed only under the shows where it counts: the server's
-  // `countsIn`, from the show scorer's own rule (Equoria-szhht).
-  const filteredCategories = useMemo(() => {
-    if (!data?.categories) return {};
-    const result: Record<string, TackItem[]> = {};
-
-    for (const [cat, items] of Object.entries(data.categories)) {
-      if (cat === 'decorative') continue; // Rendered separately below
-      const filtered =
-        disciplineFilter === 'All'
-          ? items
-          : items.filter((item) => (item.countsIn ?? []).includes(disciplineFilter));
-      if (filtered.length > 0) {
-        result[cat] = filtered;
-      }
-    }
-    return result;
-  }, [data?.categories, disciplineFilter]);
-
-  const decorativeItems = useMemo(
-    () => (data?.categories?.['decorative'] ?? []) as TackItem[],
-    [data?.categories]
-  );
 
   const categoryNames = data?.categoryDisplayNames ?? defaultCategoryNames;
 
