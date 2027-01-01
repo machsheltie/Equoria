@@ -1,0 +1,4 @@
+backend/modules/horses/__tests__/kentuckyMountainSaddleCoatColors.test.mjs
+backend/modules/horses/__tests__/spanishJennetCoatColors.test.mjs
+backend/modules/horses/__tests__/spottedSaddleHorseCoatColors.test.mjs
+backend/modules/horses/__tests__/rackingCoatColors.test.mjs

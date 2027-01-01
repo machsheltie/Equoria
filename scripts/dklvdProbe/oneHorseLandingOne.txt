@@ -1,0 +1,15 @@
+backend/modules/horses/__tests__/angloArabianCoatColors.test.mjs
+backend/modules/horses/__tests__/ardennaisCoatColors.test.mjs
+backend/modules/horses/__tests__/barbHorseCoatColors.test.mjs
+backend/modules/horses/__tests__/belarusianHarnessHorseCoatColors.test.mjs
+backend/modules/horses/__tests__/bhirumPonyCoatColors.test.mjs
+backend/modules/horses/__tests__/bidetHorseCoatColors.test.mjs
+backend/modules/horses/__tests__/britishWarmbloodCoatColors.test.mjs
+backend/modules/horses/__tests__/canadianHorseCoatColors.test.mjs
+backend/modules/horses/__tests__/canadianSportHorseCoatColors.test.mjs
+backend/modules/horses/__tests__/dosankoCoatColors.test.mjs
+backend/modules/horses/__tests__/estonianNativeCoatColors.test.mjs
+backend/modules/horses/__tests__/galicenoCoatColors.test.mjs
+backend/modules/horses/__tests__/hensonHorseCoatColors.test.mjs
+backend/modules/horses/__tests__/jejuHorseCoatColors.test.mjs
+backend/modules/horses/__tests__/kisoHorseCoatColors.test.mjs

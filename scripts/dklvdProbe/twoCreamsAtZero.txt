@@ -1,0 +1,4 @@
+backend/modules/horses/__tests__/everyFoalColorIsSold.test.mjs
+backend/modules/horses/__tests__/foalColorsSoldMigrations.integration.test.mjs
+backend/modules/horses/__tests__/foalColorsAreSold.integration.test.mjs
+backend/modules/horses/__tests__/breedMigrationSeedParity.test.mjs

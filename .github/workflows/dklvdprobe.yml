@@ -1,0 +1,66 @@
+name: 'dklvd.1 landings 3 and 4: wide set, deploy, planted faults (throwaway, never merge)'
+on:
+  push:
+    branches: ['probe/dklvd-l34*']
+permissions:
+  contents: read
+env:
+  DATABASE_URL: 'postgresql://test:test@localhost:5432/equoria_test'
+  JWT_SECRET: 'Test-JWT-Secret-For-CI-Minimum-32-Chars-Long-A1'
+  JWT_REFRESH_SECRET: 'Test-Refresh-Secret-For-CI-Minimum-32-Chars-B2'
+  NODE_ENV: 'test'
+  PORT: '3000'
+  NO_COLOR: '1'
+  FIELD_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+jobs:
+  check:
+    name: '${{ matrix.list }} ${{ matrix.part }}'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      # Leaves runners for the other branches.
+      max-parallel: 9
+      matrix:
+        include:
+          - { list: lane, part: 1, of: 1, fault: '' }
+          - { list: toriList, part: 1, of: 1, fault: toriList }
+          - { list: spottedOldSplash, part: 1, of: 1, fault: spottedOldSplash }
+          - { list: twoCreamsAtZero, part: 1, of: 1, fault: twoCreamsAtZero }
+          - { list: breedNotInMigration, part: 1, of: 1, fault: breedNotInMigration }
+          - { list: wrongCorrections, part: 1, of: 1, fault: wrongCorrections }
+          - { list: oneHorseFoalList, part: 1, of: 1, fault: oneHorseFoalList }
+          - { list: oneHorseLandingOne, part: 1, of: 1, fault: oneHorseLandingOne }
+          - { list: oneHorseIvory, part: 1, of: 1, fault: oneHorseIvory }
+          - { list: wide, part: 1, of: 6, fault: '' }
+          - { list: wide, part: 2, of: 6, fault: '' }
+          - { list: wide, part: 3, of: 6, fault: '' }
+          - { list: wide, part: 4, of: 6, fault: '' }
+          - { list: wide, part: 5, of: 6, fault: '' }
+          - { list: wide, part: 6, of: 6, fault: '' }
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: equoria_test
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+        ports:
+          - 5432:5432
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false, fetch-depth: 0, filter: 'blob:none' }
+      - uses: actions/setup-node@v6
+        with: { node-version: '22.x', cache: npm, cache-dependency-path: '**/package-lock.json' }
+      - run: npm ci --no-audit --no-fund && (cd backend && npm ci) && (cd packages/database && npm ci)
+      - name: plant the fault
+        if: matrix.fault != ''
+        run: node scripts/dklvdProbe/plant.mjs ${{ matrix.fault }} && git diff
+      - working-directory: packages/database
+        run: npx prisma generate --schema=prisma && npx prisma migrate deploy --schema=prisma
+      - working-directory: backend
+        run: npm run seed && npm run seed:breeds
+      - name: run the files
+        run: node scripts/dklvdProbe/run.mjs scripts/dklvdProbe/${{ matrix.list }}.txt ${{ matrix.part }} ${{ matrix.of }}

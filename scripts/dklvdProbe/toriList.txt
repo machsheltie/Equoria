@@ -1,0 +1,8 @@
+backend/modules/horses/__tests__/everyFoalColorIsSold.test.mjs
+backend/modules/horses/__tests__/foalColorsSoldMigrations.integration.test.mjs
+backend/modules/horses/__tests__/foalColorsAreSold.integration.test.mjs
+backend/modules/horses/__tests__/breedMigrationSeedParity.test.mjs
+backend/modules/horses/__tests__/toriHorseCoatColors.test.mjs
+backend/modules/horses/__tests__/toriHorseShadeStreams.test.mjs
+backend/modules/horses/__tests__/toriHorseColors.integration.test.mjs
+backend/modules/horses/__tests__/breedProfileData.test.mjs
