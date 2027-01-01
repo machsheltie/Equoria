@@ -9,7 +9,7 @@
  * - Salary summaries
  */
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   groomsApi,
   ApiError,
@@ -129,6 +129,21 @@ export function useRefreshMarketplace() {
   });
 }
 
+/**
+ * What reads who looks after which horse. Read again after every assign or unassign, refused
+ * and unanswered ones too: the server may hold something else than the page (Equoria-oiwo1).
+ */
+function readGroomCareAgain(queryClient: QueryClient) {
+  // The assignments, and the groom list with each groom's places.
+  void queryClient.invalidateQueries({ queryKey: groomKeys.all });
+  // The horse's own page reads its groom from its care status, under ['horses', id]: going
+  // straight back must not say "No groom assigned" (Equoria-hxt2t), nor name one who was
+  // taken off (Equoria-1uuih). So do the stable list's care counts and every horse's staff
+  // familiarity.
+  void queryClient.invalidateQueries({ queryKey: ['horses'] });
+  void queryClient.invalidateQueries({ queryKey: nextActionsKeys.all });
+}
+
 export function useAssignGroom() {
   const queryClient = useQueryClient();
 
@@ -142,15 +157,7 @@ export function useAssignGroom() {
     }
   >({
     mutationFn: (data) => groomsApi.assignGroom(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: groomKeys.assignments() });
-      queryClient.invalidateQueries({ queryKey: groomKeys.all });
-      // The horse's own page reads its groom from its care status, under ['horses', id]: going
-      // straight back must not say "No groom assigned" (Equoria-hxt2t). So do the stable
-      // list's care counts and every horse's staff familiarity.
-      queryClient.invalidateQueries({ queryKey: ['horses'] });
-      queryClient.invalidateQueries({ queryKey: nextActionsKeys.all });
-    },
+    onSettled: () => readGroomCareAgain(queryClient),
     // Equoria-mljz9 — NO hook onError here on purpose. The sole consumer
     // (AssignGroomModal) already surfaces assign failures at the call site via
     // its own onError → inline error, and doctrine §2 mandates exactly ONE
@@ -223,10 +230,7 @@ export function useDeleteAssignment() {
 
   return useMutation<{ success: boolean }, ApiError, number>({
     mutationFn: (assignmentId) => groomsApi.deleteAssignment(assignmentId),
-    onSuccess: () => {
-      // The groom list too: it carries each groom's places (Equoria-oiwo1).
-      queryClient.invalidateQueries({ queryKey: groomKeys.all });
-    },
+    onSettled: () => readGroomCareAgain(queryClient),
     // NO hook onError on purpose: MyGroomsDashboard shows a failed unassign
     // beside the assignment it was for (owner ruling q173: no pop-ups; doctrine
     // §2: one feedback per mutation). Old contract: a floating toast.

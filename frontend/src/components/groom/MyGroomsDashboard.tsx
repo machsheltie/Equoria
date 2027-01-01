@@ -11,7 +11,7 @@
  * EmptyState, semantic role tokens. Dialogs were already GameDialog.
  */
 
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Link } from 'react-router';
 import { formatDate } from '@/lib/formatDate';
 import { userMessageFor } from '@/lib/http/userMessage';
@@ -90,7 +90,7 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
   const {
     data: groomsResponse,
     isLoading: groomsLoading,
-    isError: groomsIsError,
+    isLoadingError: groomsIsError,
     error: groomsError,
     refetch: refetchGrooms,
   } = useUserGrooms(userId);
@@ -99,7 +99,7 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
   const {
     data: assignmentsResponse,
     isLoading: assignmentsLoading,
-    isError: assignmentsIsError,
+    isLoadingError: assignmentsIsError,
     error: assignmentsError,
     refetch: refetchAssignments,
   } = useGroomAssignments();
@@ -108,13 +108,20 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
   const {
     data: salaryCostsResponse,
     isLoading: salaryCostsLoading,
-    isError: salaryIsError,
+    isLoadingError: salaryIsError,
     error: salaryError,
     refetch: refetchSalaries,
   } = useGroomSalaries();
 
   // Unassign mutation using centralized hook
   const unassignMutation = useDeleteAssignment();
+  // Whose card the last Unassign was pressed on: the row itself may be gone once the lists
+  // are read again (Equoria-oiwo1).
+  const [unassignedFromGroomId, setUnassignedFromGroomId] = useState<number | null>(null);
+  // The keyboard was on the row that left: it goes to the reason left in its place.
+  const holdKeyboard = useCallback((reason: HTMLDivElement | null) => {
+    if (reason && document.activeElement === document.body) reason.focus();
+  }, []);
 
   // Equoria-j2a51: getUserGrooms/getAssignments now return real arrays (the
   // envelope is extracted in grooms.ts); default to [] defensively.
@@ -160,6 +167,8 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
     );
   }
 
+  // A read that fails after the lists have shown keeps them, and what they were saying about a
+  // press: only a first load that fails is this state (Equoria-oiwo1).
   // Error state — ERROR before EMPTY (FRONTEND_ASYNC_STATE_DOCTRINE §1,
   // Equoria-mljz9). A failed grooms/assignments/salaries fetch defaults
   // finalGrooms to [] and would otherwise fall through to the "No Grooms Hired"
@@ -232,7 +241,8 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
 
   // One click unassigns: no confirm dialog (owner ruling 2026-10-26, no confirm
   // pages; Equoria-wmjc0).
-  const handleUnassignClick = (assignmentId: number) => {
+  const handleUnassignClick = (assignmentId: number, groomId: number) => {
+    setUnassignedFromGroomId(groomId);
     unassignMutation.mutate(assignmentId);
   };
 
@@ -366,6 +376,10 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
           const weeklyFee = feeForGroom(groom.id);
           const availableSlots = maxAssignments - groomAssignments.length;
           const isFullyAssigned = availableSlots === 0;
+          const unassignFailedRowGone =
+            unassignMutation.isError &&
+            unassignedFromGroomId === groom.id &&
+            !groomAssignments.some((a) => a.id === unassignMutation.variables);
 
           return (
             <Surface
@@ -520,7 +534,7 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
                             type="button"
                             variant="ghost"
                             size="icon"
-                            onClick={() => handleUnassignClick(assignment.id)}
+                            onClick={() => handleUnassignClick(assignment.id, groom.id)}
                             disabled={unassignMutation.isPending}
                             className="text-[var(--role-danger-text)] hover:bg-[var(--role-danger-bg)] hover:no-underline rounded-full"
                             title="Unassign Groom"
@@ -540,6 +554,13 @@ const MyGroomsDashboard: React.FC<MyGroomsDashboardProps> = ({
                           )}
                       </div>
                     ))}
+                  </div>
+                )}
+                {unassignFailedRowGone && (
+                  <div ref={holdKeyboard} tabIndex={-1} className="mt-1">
+                    <InlineError
+                      message={`Could not unassign the groom. ${userMessageFor(unassignMutation.error).message}`}
+                    />
                   </div>
                 )}
               </div>

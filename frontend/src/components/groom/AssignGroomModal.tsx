@@ -36,7 +36,7 @@
  * 'Personalities clash'), fed by a `horseTemperament` prop.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { User, AlertCircle } from 'lucide-react';
 import { useAssignGroom, useGroomHorseSynergy } from '../../hooks/api/useGrooms';
 import type { Groom } from '@/lib/api-client';
@@ -72,6 +72,12 @@ interface AssignGroomModalProps {
  * Equoria-oiwo1: no place left. A number that did not arrive is not a free place.
  */
 const hasNoPlace = (groom: Groom): boolean => !(groom.availableSlots > 0);
+
+/** "3 slots available", or null when the number did not arrive. */
+const slotsPhrase = (groom: Groom): string | null =>
+  typeof groom.availableSlots === 'number'
+    ? `${groom.availableSlots} ${groom.availableSlots === 1 ? 'slot' : 'slots'} available`
+    : null;
 
 /**
  * Q-DESK-547 A (Equoria-07ymp): the groom's revealed likes and dislikes that apply to
@@ -156,6 +162,17 @@ const AssignGroomModal: React.FC<AssignGroomModalProps> = ({
   // Get selected groom details
   const selectedGroom = availableGrooms.find((g) => g.id === selectedGroomId);
 
+  // The list can be read again while the window is open, and the chosen groom can come back
+  // full (Equoria-oiwo1). A shut radio cannot hold the keyboard: it moves to Cancel.
+  const chosenIsFull = selectedGroom !== undefined && hasNoPlace(selectedGroom);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const held = document.activeElement;
+    if (chosenIsFull && held instanceof HTMLInputElement && held.name === 'groom') {
+      cancelRef.current?.focus();
+    }
+  }, [chosenIsFull]);
+
   return (
     <GameDialog
       open={isOpen && !submitted}
@@ -225,7 +242,7 @@ const AssignGroomModal: React.FC<AssignGroomModalProps> = ({
                         onChange={() => setSelectedGroomId(groom.id)}
                         disabled={hasNoPlace(groom)}
                         className="mt-1 mr-3 shrink-0"
-                        aria-label={`${groom.name} - ${staffLevelPhrase(groom.starLevel)} - ${groom.availableSlots} ${groom.availableSlots === 1 ? 'slot' : 'slots'} available`}
+                        aria-label={`${groom.name} - ${staffLevelPhrase(groom.starLevel)} - ${slotsPhrase(groom) ?? 'slots unknown'}`}
                       />
                       <div className="flex-1 min-w-0">
                         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-2">
@@ -259,10 +276,11 @@ const AssignGroomModal: React.FC<AssignGroomModalProps> = ({
                                   : 'text-[var(--status-success)] font-semibold'
                               }
                             >
-                              {groom.availableSlots} {groom.availableSlots === 1 ? 'slot' : 'slots'}{' '}
-                              available
-                            </span>{' '}
-                            ({groom.currentAssignments}/{groom.maxAssignments} assigned)
+                              {slotsPhrase(groom) ?? 'Unknown'}
+                            </span>
+                            {typeof groom.currentAssignments === 'number' &&
+                              typeof groom.maxAssignments === 'number' &&
+                              ` (${groom.currentAssignments}/${groom.maxAssignments} assigned)`}
                           </p>
                         </div>
                       </div>
@@ -300,6 +318,7 @@ const AssignGroomModal: React.FC<AssignGroomModalProps> = ({
         {/* Footer — one gold primary (Assign Groom); Cancel secondary (D-08) */}
         <GameDialogFooter>
           <Button
+            ref={cancelRef}
             type="button"
             variant="secondary"
             onClick={onClose}
@@ -311,7 +330,7 @@ const AssignGroomModal: React.FC<AssignGroomModalProps> = ({
           <Button
             type="button"
             onClick={handleAssign}
-            disabled={!selectedGroomId || assignMutation.isPending}
+            disabled={!selectedGroomId || chosenIsFull || assignMutation.isPending}
             aria-label="Assign groom"
           >
             {assignMutation.isPending ? 'Assigning...' : 'Assign Groom'}
