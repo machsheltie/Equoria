@@ -7,24 +7,26 @@
 
 import React from 'react';
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/msw/server';
+import { Breadcrumb } from '@/components/layout/Breadcrumb';
 import PlayerSearchPage from '../PlayerSearchPage';
 import PublicPlayerProfilePage from '../PublicPlayerProfilePage';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
-function renderPlayerRoutes(initialEntry = '/players') {
+function renderPlayerRoutes(initialEntry = '/players', { withPathLine = false } = {}) {
   const qc = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[initialEntry]}>
+        {withPathLine && <Breadcrumb />}
         <Routes>
           <Route path="/players" element={<PlayerSearchPage />} />
           <Route path="/players/:username" element={<PublicPlayerProfilePage />} />
@@ -201,5 +203,19 @@ describe('PublicPlayerProfilePage: a bio is words, never markup (Equoria-usyx5)'
     const shown = await screen.findByText(bio);
     expect(shown.querySelector('img, script')).toBeNull();
     expect(shown.childNodes).toHaveLength(1);
+  });
+});
+
+describe('PublicPlayerProfilePage under its path line (Equoria-nq5x9)', () => {
+  it('draws the page and the path line for a name that cannot be decoded', async () => {
+    server.use(
+      http.get(/\/api\/v1\/users\/public\/50%25$/, () =>
+        HttpResponse.json({ success: false, message: 'Player not found' }, { status: 404 })
+      )
+    );
+    renderPlayerRoutes('/players/50%', { withPathLine: true });
+    expect(await screen.findByText('No equestrian named "50%" was found.')).toBeInTheDocument();
+    const pathLine = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(pathLine).getByText('50%')).toBeInTheDocument();
   });
 });

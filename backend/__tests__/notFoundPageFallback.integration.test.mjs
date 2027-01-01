@@ -45,12 +45,29 @@ const apiAddresses = [
   '/api\\v1/auth/nothing#x',
   'http://x/api/v1/auth/nothing',
   'http://x/API/v1/auth/nothing',
+  // A percent sign that is not a valid code (Equoria-nq5x9).
+  '/api/50%',
+  '/API/v1/auth/nothing%',
+  '/health/%E0%A4%A',
 ];
 const pageAddresses = ['/horses/5', '/Horses/5?from=/api/v1', '/my-stable/health', 'http://x/horses/5'];
+// A typed or reloaded address with a percent sign that is not a valid code (Equoria-nq5x9).
+const badPercentAddresses = ['/players/50%', '/players/%', '/horses/%E0%A4%A', '/50%?from=/players'];
+// Encoded ways out of the static folders: each gets the page, never a file from outside them.
+const traversalAddresses = [
+  '/..%2f..%2fpackage.json',
+  '/%2e%2e%2f%2e%2e%2fbackend%2f.env',
+  '/assets/..%2f..%2f..%2fbackend%2fapp.mjs',
+  '/..%5c..%5cbackend%5capp.mjs',
+  '/..%2f50%',
+];
+// A real API route with a value that cannot be decoded.
+const badRouteValue = '/api/v1/breeds/50%';
 const unknownChanges = ['/API/V1/auth/nothing', 'http://x/api/v1/auth/nothing', '/api\\v1/auth/nothing#x'];
 
 const prefix = `fallback${randomBytes(5).toString('hex')}`;
 const ownPage = `<!doctype html><html><body>page of ${prefix}</body></html>`;
+const ownFile = `file of ${prefix}`;
 const cleanup = createCleanupTracker();
 let realPageBefore;
 let realPageDuring;
@@ -65,6 +82,7 @@ function makeBuiltPage() {
   const dir = mkdtempSync(path.join(os.tmpdir(), `${prefix}-`));
   cleanup.add(() => rmSync(dir, { recursive: true }), 'temporary page folder');
   writeFileSync(path.join(dir, 'index.html'), ownPage);
+  writeFileSync(path.join(dir, `${prefix}.txt`), ownFile);
   return dir;
 }
 
@@ -100,7 +118,14 @@ beforeAll(async () => {
       FALLBACK_PROBE_AGENT: prefix,
       FRONTEND_DIST_DIR: pageDir,
       FALLBACK_PROBE_POSTS: JSON.stringify(unknownChanges),
-      FALLBACK_PROBE_URLS: JSON.stringify([...apiAddresses, ...pageAddresses]),
+      FALLBACK_PROBE_URLS: JSON.stringify([
+        ...apiAddresses,
+        ...pageAddresses,
+        ...badPercentAddresses,
+        ...traversalAddresses,
+        badRouteValue,
+        `/${prefix}.txt`,
+      ]),
     },
     encoding: 'utf-8',
     timeout: 90000,
@@ -135,6 +160,22 @@ describe('production page fallback (Equoria-8lbew)', () => {
       type: 'text/html',
       message: ownPage,
     });
+  });
+
+  it.each([...badPercentAddresses, ...traversalAddresses])('gives the page, and nothing else, at %s', url => {
+    expect(result.answers[`GET ${url}`]).toEqual({
+      status: 200,
+      type: 'text/html',
+      message: ownPage,
+    });
+  });
+
+  it('still refuses a value a real API route cannot decode with a JSON error', () => {
+    expect(result.answers[`GET ${badRouteValue}`]).toMatchObject({ status: 400, type: 'application/json' });
+  });
+
+  it('still serves a built file', () => {
+    expect(result.answers[`GET /${prefix}.txt`]).toEqual({ status: 200, type: 'text/plain', message: ownFile });
   });
 
   it.each(unknownChanges)('refuses a signed-in change to %s', url => {
