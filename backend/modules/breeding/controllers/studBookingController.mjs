@@ -21,7 +21,8 @@
  *     horse pins, so a return there would mint or burn coin.
  *   - User rows first, ascending id (the repository lock ruling), then horse
  *     rows in ascending id, then the BreedingRecord insert. All writes are
- *     inline in this file.
+ *     inline in this file. Both owners' rows, also when the fee is 0: the record
+ *     and the notice refer to the stallion's owner (Equoria-f2kol).
  *   - The booking's one time is read once both horses are held, so a booking
  *     that waited past Eastern midnight begins on the new day (Equoria-a7fvr).
  *   - The fee moves through transferUserMoneyOrThrow (Equoria-e7tgc.3): a
@@ -137,9 +138,20 @@ export async function bookPublicStud(req, res) {
 
           // ── Money: User rows first (the helper locks them in ascending id) ──
           if (!(fee > 0)) {
-            // A free booking moves no money: the mare's owner is still locked before the horses,
-            // as the weekly task recorder below takes the row (Equoria-m1wpx).
-            await lockWeeklyTaskPlayerTx(tx, requesterId);
+            // A free booking moves no money, but both owners are still locked before the horses,
+            // ascending id: the weekly task recorder below takes the mare's owner
+            // (Equoria-m1wpx), and the record and the notice check that the stallion's owner is
+            // there (FOR KEY SHARE, Equoria-f2kol).
+            const lockMareOwner = () => lockWeeklyTaskPlayerTx(tx, requesterId);
+            const lockStallionOwner = () =>
+              tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${stallionOwnerId} FOR KEY SHARE`;
+            if (stallionOwnerId < requesterId) {
+              await lockStallionOwner();
+              await lockMareOwner();
+            } else {
+              await lockMareOwner();
+              await lockStallionOwner();
+            }
           } else {
             try {
               await transferUserMoneyOrThrow(tx, {
