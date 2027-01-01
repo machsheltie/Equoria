@@ -285,11 +285,12 @@ export interface HorseSummary extends SimpleHorseStats {
   inFoalSinceDate?: string | null;
   pregnancySireId?: number | null;
   pregnancyFeedingsByTier?: Record<string, number>;
-  // Equoria-55bo.6: real per-horse championship signal, derived by the list
-  // serializer from the horse's actual 1st-place CompetitionResult rows
-  // (counted in one batched query, no N+1). Drives the
-  // gold edge of a champion's card on the stable page (Spec 11.3.13).
-  // NOT a hardcoded "featured" flag — hasChampionship === firstPlaceWins > 0.
+  // Equoria-55bo.6: real per-horse signals read by the list serializer for the
+  // whole page at once (no N+1). firstPlaceWins counts the horse's first places.
+  // hasChampionship drives the gold edge of its card on the stable page
+  // (Spec 11.3.13): until the first Championship has been won it means
+  // firstPlaceWins > 0, and from then on that the horse holds a title
+  // (Equoria-3siaj.9). NOT a hardcoded "featured" flag.
   firstPlaceWins?: number;
   hasChampionship?: boolean;
 }

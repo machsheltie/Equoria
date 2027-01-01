@@ -18,6 +18,7 @@ import { maxPostgresInt, rejectPollutedRequest, validateHorseId } from './_valid
 import {
   listHorses,
   getWinsByHorse,
+  getGoldFrameHorses,
   getPendingStudRequestsForDams,
 } from '../services/horseRouteQueries.mjs';
 import { breedingStateFields } from '../services/breedingPairRules.mjs';
@@ -119,7 +120,10 @@ router.get('/', queryRateLimiter, authenticateToken, rejectPollutedRequest, asyn
     // Equoria-55bo.6: each horse carries its real 1st-place count (the gold edge of a
     // champion's card, Spec 11.3.13), read for the whole page at once, without the
     // history (Equoria-90smo).
-    const winsByHorse = await getWinsByHorse(horses.map(h => h.id));
+    const pageIds = horses.map(h => h.id);
+    const winsByHorse = await getWinsByHorse(pageIds);
+    // Equoria-3siaj.9: which of them wear that gold edge (goldFrameRules.mjs).
+    const goldFrame = await getGoldFrameHorses(pageIds, winsByHorse);
 
     // Equoria-q4uem.9 slice 6 (S-Q4): the pending stud request holding a mare
     // is shown to her OWNER only — an admin listing another player's horses
@@ -140,12 +144,11 @@ router.get('/', queryRateLimiter, authenticateToken, rejectPollutedRequest, asyn
           ...breedingStateFields(h, pendingByDam.get(h.id) ?? null, {
             viewerOwns: h.userId === req.user.id,
           }),
-          // Equoria-55bo.6: real championship signal derived from actual
-          // 1st-place CompetitionResult rows (NOT a hardcoded flag). The
-          // stable card draws its gold edge when hasChampionship is true.
-          // firstPlaceWins is the underlying count.
+          // Equoria-55bo.6, Equoria-3siaj.9: the stable card draws its gold edge
+          // when hasChampionship is true (real results and titles, never a
+          // hardcoded flag). firstPlaceWins is the horse's count of first places.
           firstPlaceWins,
-          hasChampionship: firstPlaceWins > 0,
+          hasChampionship: goldFrame.has(h.id),
         };
       }),
     });

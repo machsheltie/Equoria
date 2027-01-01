@@ -21,6 +21,7 @@ import { findKeysetPage } from '../../../utils/paginationHelper.mjs';
 import { liveHorseSex } from '../../../utils/horseAge.mjs';
 import { buildPedigreeTree, fetchPedigreeGraph } from './pedigreeWalker.mjs';
 import { visibleWhitePattern } from './storedMarkings.mjs';
+import { championshipTitleKeyPrefix } from '../rules/goldFrameRules.mjs';
 
 /**
  * The horse-list select shape (Equoria-tkyx, Equoria-lvjy, Equoria-u7e6,
@@ -145,15 +146,35 @@ export async function getWinsByHorse(horseIds, client = prisma) {
 }
 
 /**
- * Which of the listed horses wear the gold frame (Equoria-3siaj.9).
+ * Which of the listed horses wear the gold frame (Equoria-3siaj.9; the rule and its rulings
+ * are in goldFrameRules.mjs). At most two reads for the whole page, none per horse: the
+ * page's own titles, and, only when none of those is a Championship, whether the game has one.
+ * A sold horse keeps its titles, whoever owned it when it won them.
  *
  * @param {number[]} horseIds
  * @param {Map<number, number>} winsByHorse - from getWinsByHorse
  * @param {object} [client] - a Prisma or transaction client
  * @returns {Promise<Set<number>>}
  */
-export async function getGoldFrameHorses(horseIds, winsByHorse, _client = prisma) {
-  return new Set(horseIds.filter(id => (winsByHorse.get(id) ?? 0) > 0));
+export async function getGoldFrameHorses(horseIds, winsByHorse, client = prisma) {
+  if (horseIds.length === 0) {
+    return new Set();
+  }
+  const titles = await client.horsePrestigeAward.findMany({
+    where: { kind: 'title', horseId: { in: horseIds } },
+    select: { horseId: true, awardKey: true },
+  });
+  const championshipWon =
+    titles.some(title => title.awardKey.startsWith(championshipTitleKeyPrefix)) ||
+    (await client.horsePrestigeAward.findFirst({
+      where: { kind: 'title', awardKey: { startsWith: championshipTitleKeyPrefix } },
+      select: { id: true },
+    })) !== null;
+  return new Set(
+    championshipWon
+      ? titles.map(title => title.horseId)
+      : horseIds.filter(id => (winsByHorse.get(id) ?? 0) > 0),
+  );
 }
 
 /** As many foals as the Progeny tab shows at a time (Equoria-vdsgk.2). */

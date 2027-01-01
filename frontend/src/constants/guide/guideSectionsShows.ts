@@ -119,6 +119,7 @@ export const guideSectionsShows: readonly GuideSection[] = [
           '**Stat allocations:** every **1,000 Horse Points** earns your horse one stat point to place where you choose. You can save allocations and use them whenever you like.',
           "**A chance at a stat:** after a show, 1st place has a **10%** chance, 2nd **5%** and 3rd **3%** of gaining +1 in one of that discipline's three stats, picked at random.",
           '**Ties:** if two horses finish on the same score, their luck is rolled again until one comes out ahead. Placings are never shared and prizes are never split.',
+          "**The gold edge** on a horse's card in your stable marks a show winner until the first Championship is won; after that it marks Champions.",
         ],
       },
     ],
