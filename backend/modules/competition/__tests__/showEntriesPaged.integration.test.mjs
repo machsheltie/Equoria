@@ -50,6 +50,8 @@ async function makeShow(state = {}) {
     data: {
       name: `${prefix}-show-${uid()}`,
       discipline,
+      levelMin: 1,
+      levelMax: 5,
       entryFee: 0,
       prize: 0,
       status: 'open',
