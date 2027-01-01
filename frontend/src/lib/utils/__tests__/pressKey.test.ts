@@ -17,7 +17,7 @@ describe('a kept key belongs to one player (Equoria-lfmj1)', () => {
     const adas = pressKeyFor(craft, 'ada');
     const beas = pressKeyFor(craft, 'bea');
     expect(beas).not.toBe(adas);
-    settlePressKey(craft, 'bea');
+    settlePressKey(craft, 'bea', beas);
     expect(pressKeyFor(craft, 'ada')).toBe(adas);
     expect(pressKeyFor(craft, 'bea')).not.toBe(beas);
   });

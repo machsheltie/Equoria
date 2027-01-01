@@ -39,11 +39,18 @@ export function useGivePremiumTokens(userId: string) {
   const press = `giftTokens:${userId}`;
   return useMutation({
     mutationKey: [...staffKeys.all, 'premium-tokens', 'give'],
-    mutationFn: (gift: NewTokenGift) =>
-      staffPremiumTokensApi.give(userId, gift, pressKeyFor(press)),
-    onSuccess: () => settlePressKey(press),
-    onError: (error) => {
-      if ((error as Partial<ApiError>).code === 'operationKeyReused') settlePressKey(press);
+    mutationFn: async (gift: NewTokenGift) => {
+      const requestKey = pressKeyFor(press);
+      try {
+        const given = await staffPremiumTokensApi.give(userId, gift, requestKey);
+        settlePressKey(press, null, requestKey);
+        return given;
+      } catch (error) {
+        if ((error as Partial<ApiError>).code === 'operationKeyReused') {
+          settlePressKey(press, null, requestKey);
+        }
+        throw error;
+      }
     },
     onSettled: useReadAgain(userId),
   });

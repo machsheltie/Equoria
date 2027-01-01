@@ -15,7 +15,7 @@ describe('the key that names one press of Buy (Equoria-7apqc)', () => {
     const key = purchaseKeyFor('leather', 3);
     expect(key).toMatch(/^[0-9a-f-]{36}$/);
     expect(purchaseKeyFor('leather', 3)).toBe(key);
-    settlePurchaseKey('leather', 3);
+    settlePurchaseKey('leather', 3, null, key);
     expect(purchaseKeyFor('leather', 3)).not.toBe(key);
   });
 
@@ -27,7 +27,7 @@ describe('the key that names one press of Buy (Equoria-7apqc)', () => {
       purchaseKeyFor('dye', 3),
     ];
     expect(new Set(keys).size).toBe(3);
-    settlePurchaseKey('leather', 1);
+    settlePurchaseKey('leather', 1, null, keys[1]);
     expect(purchaseKeyFor('leather', 3)).toBe(keys[0]);
     expect(purchaseKeyFor('dye', 3)).toBe(keys[2]);
   });
@@ -51,7 +51,7 @@ describe('the key that names one press of Buy (Equoria-7apqc)', () => {
     const { purchaseKeyFor, settlePurchaseKey } = await loadPage();
     const key = purchaseKeyFor('leather', 3);
     expect(purchaseKeyFor('leather', 3)).toBe(key);
-    settlePurchaseKey('leather', 3);
+    settlePurchaseKey('leather', 3, null, key);
     expect(purchaseKeyFor('leather', 3)).not.toBe(key);
   });
 });

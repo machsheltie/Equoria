@@ -27,6 +27,9 @@ interface ShopPurchase<Answer, Order> {
   shows?: (_order: Order) => boolean;
 }
 
+/** The key that was sent for each answer: only that one is ended by it. */
+const sentFor = new WeakMap<object, string>();
+
 export function useShopPurchase<Answer extends { repeated?: boolean }, Order>({
   mutationKey,
   pressOf,
@@ -39,8 +42,10 @@ export function useShopPurchase<Answer extends { repeated?: boolean }, Order>({
     mutationFn: async (order) => {
       const press = pressOf(order);
       const player = playerOnPage();
-      const answer = await send(order, pressKeyFor(press, player));
-      if (!answer.repeated) settlePressKey(press, player);
+      const requestKey = pressKeyFor(press, player);
+      const answer = await send(order, requestKey);
+      sentFor.set(answer, requestKey);
+      if (!answer.repeated) settlePressKey(press, player, requestKey);
       return answer;
     },
     onSuccess,
@@ -50,8 +55,9 @@ export function useShopPurchase<Answer extends { repeated?: boolean }, Order>({
 
   // The page shows "already bought": only now may the next press buy.
   useEffect(() => {
-    if (data?.repeated && variables !== undefined && isShown) {
-      settlePressKey(pressOf(variables), playerOnPage());
+    const sentKey = data && sentFor.get(data);
+    if (data?.repeated && sentKey && variables !== undefined && isShown) {
+      settlePressKey(pressOf(variables), playerOnPage(), sentKey);
     }
   }, [data, variables, pressOf, isShown]);
 

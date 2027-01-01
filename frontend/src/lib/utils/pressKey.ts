@@ -82,7 +82,12 @@ export function pressKeyFor(press: string, player: string | null = null): string
   return key;
 }
 
-/** The shop did it: the next press is one of its own. */
-export function settlePressKey(press: string, player: string | null = null): void {
-  forget(nameOf(press, player));
+/**
+ * The shop did the press that carried `sentKey`: the next press is one of its own. A key kept
+ * since for the same button stays. A page the browser restores (Back) can settle an old answer
+ * again, and the tab's storage may by then hold the key of a newer press (Equoria-vnu9z).
+ */
+export function settlePressKey(press: string, player: string | null, sentKey: string): void {
+  const name = nameOf(press, player);
+  if (keptKey(name) === sentKey) forget(name);
 }

@@ -107,7 +107,7 @@ const answerWasLost = (error: ApiError) => isWithoutAnswer(error) && !error.notD
 interface PressKey {
   isFromBefore: (_player: string | null) => boolean;
   take: (_player: string | null) => string;
-  settle: (_player: string | null) => void;
+  settle: (_player: string | null, _sentKey: string) => void;
 }
 
 const craftKey = (recipeId: string): PressKey => {
@@ -115,7 +115,7 @@ const craftKey = (recipeId: string): PressKey => {
   return {
     isFromBefore: (player) => isPressKeyFromBefore(press, player),
     take: (player) => pressKeyFor(press, player),
-    settle: (player) => settlePressKey(press, player),
+    settle: (player, sentKey) => settlePressKey(press, player, sentKey),
   };
 };
 
@@ -148,7 +148,7 @@ async function sendPress<Answer>({ key, send, wasInView, whenLost }: Press<Answe
       wasLost = true;
       return whenLost(() => send(requestKey), error);
     });
-    key.settle(player);
+    key.settle(player, requestKey);
     return { answer, wasLost };
   };
   const { answer, wasLost } = await sendOnce();
@@ -272,7 +272,7 @@ export function useBuyMaterial() {
         key: {
           isFromBefore: (player) => isPurchaseKeyFromBefore(material, quantity, player),
           take: (player) => purchaseKeyFor(material, quantity, player),
-          settle: (player) => settlePurchaseKey(material, quantity, player),
+          settle: (player, sentKey) => settlePurchaseKey(material, quantity, player, sentKey),
         },
         send: (requestKey) => craftingApi.buyMaterial(purchase, requestKey),
         wasInView: (bought) => bought.have === have,

@@ -22,9 +22,10 @@ export const purchaseKeyFor = (
   player: string | null = null
 ): string => pressKeyFor(pressOf(material, quantity), player);
 
-/** The shop sold it: the next press is a purchase of its own. */
+/** The shop sold the press that carried `sentKey`: the next press is a purchase of its own. */
 export const settlePurchaseKey = (
   material: Material,
   quantity: number,
-  player: string | null = null
-): void => settlePressKey(pressOf(material, quantity), player);
+  player: string | null,
+  sentKey: string
+): void => settlePressKey(pressOf(material, quantity), player, sentKey);
