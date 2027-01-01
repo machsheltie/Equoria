@@ -7,8 +7,11 @@
  * the leaving held the dam FOR UPDATE and waited for the foal. The sale now takes the parents
  * and the foal lowest id first, as the leaving does.
  *
- * The order is forced, not timed: another connection holds the foal. The sale is sent and waits
- * for it, then the leaving starts and waits behind it.
+ * The Owner's set-age of the foal updates it a second time too, and takes them in the same way
+ * (Equoria-qtkfo). The show settlements: competition's settlementStaffLeavingLocks.
+ *
+ * The order is forced, not timed: another connection holds the foal. The sale (or the set-age) is
+ * sent and waits for it, then the leaving starts and waits behind it.
  *
  * Real DB, real HTTP, real CSRF, real retirement passes. No mocks.
  *
@@ -34,6 +37,7 @@ import {
 } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
+import { checkedInDeviceCookie } from '../../../tests/helpers/staffDeviceFixture.mjs';
 import { sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { processRiderRetirement } from '../../riders/index.mjs';
@@ -62,11 +66,13 @@ cleanup.add(() => cleanupTestHorses(prisma, horses), 'horses');
 cleanup.add(() => prisma.rider.deleteMany({ where: { firstName: prefix } }), 'riders');
 cleanup.add(() => prisma.notification.deleteMany({ where: { userId: { in: userIds } } }), 'notifications');
 cleanup.add(() => prisma.userTransaction.deleteMany({ where: { userId: { in: userIds } } }), 'ledger rows');
+cleanup.add(() => prisma.auditLog.deleteMany({ where: { userId: { in: userIds } } }), 'audit log');
+cleanup.add(() => prisma.staffTrustedDevice.deleteMany({ where: { userId: { in: userIds } } }), 'devices');
 cleanup.add(() => prisma.user.deleteMany({ where: { id: { in: userIds } } }), 'players');
 cleanup.add(() => barrierClient.$disconnect(), 'barrier client');
 afterAll(() => cleanup.run(), 30000);
 
-async function makePlayer() {
+async function makePlayer(role = 'user') {
   const name = `${prefix}-${tag()}`;
   const user = await prisma.user.create({
     data: {
@@ -77,15 +83,16 @@ async function makePlayer() {
       firstName: 'Staff',
       lastName: 'Leaving',
       money: 5000,
+      role,
     },
   });
   userIds.push(user.id);
-  return { id: user.id, token: generateTestToken({ id: user.id, email: user.email, role: 'user' }) };
+  return { id: user.id, token: generateTestToken({ id: user.id, email: user.email, role }) };
 }
 
 /** Fetches the CSRF pair now and gives the sender, so that sending is one request. */
-async function prepare(method, path, { token }, body = {}) {
-  const csrf = await fetchCsrf(app);
+async function prepare(method, path, { token, device }, body = {}) {
+  const csrf = await fetchCsrf(app, { extraCookies: device ? [`accessToken=${token}`, device] : [] });
   return () => {
     const call = request(app)[method](path);
     return call
@@ -179,6 +186,31 @@ const leavings = [
   },
 ];
 
+/** Sends each in turn while another connection holds the horse, lets go of it, and settles them all. */
+async function raceBehindHorse(horse, senders) {
+  const among = await appPoolSessionPids(prisma);
+  const barrier = await openRowLockBarrier(
+    barrierClient,
+    tx => tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horse.id} FOR NO KEY UPDATE`,
+  );
+  const sent = [];
+  let settled;
+  try {
+    for (const send of senders) {
+      sent.push(Promise.resolve(send()));
+      await waitForBlockedSessions(barrierClient, barrier.pid, sent.length, 15000, { among });
+    }
+  } finally {
+    // Nothing may still run when the clean-up starts, whatever failed.
+    try {
+      await barrier.release();
+    } finally {
+      settled = await Promise.allSettled(sent);
+    }
+  }
+  return settled;
+}
+
 describe('the sale of a foal while the staff of the foal and its dam leave (Equoria-ki5aa)', () => {
   it.each(leavings)(
     '$leaving: it and the sale both finish',
@@ -192,26 +224,7 @@ describe('the sale of a foal while the staff of the foal and its dam leave (Equo
       const sendSale = await prepare('post', `/api/v1/marketplace/buy/${foal.id}`, buyer, { price: salePrice });
       const leave = await prepareLeaving(seller, member);
 
-      const among = await appPoolSessionPids(prisma);
-      const barrier = await openRowLockBarrier(
-        barrierClient,
-        tx => tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${foal.id} FOR NO KEY UPDATE`,
-      );
-      const sent = [];
-      let settled;
-      try {
-        for (const send of [sendSale, leave]) {
-          sent.push(Promise.resolve(send()));
-          await waitForBlockedSessions(barrierClient, barrier.pid, sent.length, 15000, { among });
-        }
-      } finally {
-        // Nothing may still run when the clean-up starts, whatever failed.
-        try {
-          await barrier.release();
-        } finally {
-          settled = await Promise.allSettled(sent);
-        }
-      }
+      const settled = await raceBehindHorse(foal, [sendSale, leave]);
 
       // A pass the database stopped throws; a request it stopped answers 500 or 503.
       const [sale, left] = settled;
@@ -225,6 +238,35 @@ describe('the sale of a foal while the staff of the foal and its dam leave (Equo
         select: { userId: true, damId: true },
       });
       expect(sold).toEqual({ userId: buyer.id, damId: dam.id });
+      expect(await active(member)).toBe(0);
+    },
+    60000,
+  );
+});
+
+describe('the set-age of a foal while the staff of the foal and its dam leave (Equoria-qtkfo)', () => {
+  it.each(leavings)(
+    '$leaving: it and the set-age both finish',
+    async ({ hire, prepareLeaving, expectLeft, active }) => {
+      const owner = await makePlayer('owner');
+      owner.device = await checkedInDeviceCookie(owner.id);
+      const player = await makePlayer();
+      const dam = await makeHorse(player, 12);
+      const foal = await makeHorse(player, 5, { damId: dam.id });
+      expect(dam.id).toBeLessThan(foal.id); // so the leaving takes the dam first
+      const member = await hire(player, [dam.id, foal.id]);
+      const setAge = await prepare('post', `/api/v1/admin/horses/${foal.id}/set-age`, owner, { gameAge: 8 });
+      const leave = await prepareLeaving(player, member);
+
+      const [aged, left] = await raceBehindHorse(foal, [setAge, leave]);
+
+      expect({
+        setAge: aged.reason ?? [aged.value.status, aged.value.body.message],
+        leaving: left.reason?.message,
+      }).toEqual({ setAge: [200, expect.stringContaining('set to game age 8')], leaving: undefined });
+      expectLeft(member, left.value);
+      const { age, damId } = await prisma.horse.findUnique({ where: { id: foal.id } });
+      expect({ age, damId }).toEqual({ age: 8, damId: dam.id });
       expect(await active(member)).toBe(0);
     },
     60000,
