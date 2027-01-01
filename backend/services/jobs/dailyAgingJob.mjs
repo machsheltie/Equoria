@@ -14,6 +14,5 @@ export default Object.freeze({
   // Runs at 00:05 Eastern, after the trait evaluation at 00:00.
   schedule: '5 0 * * *',
   applyLock: true,
-  staleAfterMs: 30 * 60 * 60 * 1000,
   run: service => service.processHorseAging(),
 });

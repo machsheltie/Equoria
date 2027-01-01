@@ -35,6 +35,5 @@ export default Object.freeze({
   jobName: 'weeklyConformationShows',
   schedule: '12 * * * *',
   applyLock: true,
-  staleAfterMs: 2 * 60 * 60 * 1000,
   run: runWeeklyConformationShows,
 });

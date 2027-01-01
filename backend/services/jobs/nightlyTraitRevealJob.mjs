@@ -9,14 +9,12 @@
  * Schedule: 00:40 Eastern, after the game day has ended, on a minute no other
  * job in either registry starts on.
  * Advisory-locked so only one replica runs it; the per-horse progress key and
- * row lock keep a re-run from rolling a day twice. 30h staleness, like the
- * other daily jobs.
+ * row lock keep a re-run from rolling a day twice.
  */
 
 export default Object.freeze({
   jobName: 'nightlyTraitReveal',
   schedule: '40 0 * * *',
   applyLock: true,
-  staleAfterMs: 30 * 60 * 60 * 1000,
   run: service => service.revealTraitsFromCare(),
 });

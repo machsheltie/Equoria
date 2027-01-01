@@ -5,7 +5,6 @@
  * every night, so a missed night is made up by the next, and a standing is written once.
  *
  * Schedule: 05:50 Eastern, a minute no other job starts on, well after the nightly shows (03:00).
- * 30h staleness, like the other daily jobs.
  */
 import { nameBreederStandings } from '../../modules/horses/index.mjs';
 
@@ -21,6 +20,5 @@ export default Object.freeze({
   jobName: 'breederStandings',
   schedule: '50 5 * * *',
   applyLock: true,
-  staleAfterMs: 30 * 60 * 60 * 1000,
   run: runBreederStandings,
 });

@@ -6,7 +6,7 @@
  * due pays nothing.
  *
  * Schedule: 00:50 Eastern, a free minute early in the new game day. Advisory-locked so one replica
- * runs it. 30h staleness, like the other daily jobs.
+ * runs it.
  */
 import { payMembershipTokens } from '../../modules/economy/index.mjs';
 
@@ -32,6 +32,5 @@ export default Object.freeze({
   schedule: '50 0 * * *',
   applyLock: true,
   lockKey: 'cronJobService:membershipTokens',
-  staleAfterMs: 30 * 60 * 60 * 1000,
   run: runMembershipTokens,
 });

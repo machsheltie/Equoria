@@ -9,7 +9,6 @@
  * on a night when a horse could not be judged.
  *
  * Schedule: 05:25 Eastern, a minute no other job starts on, well after the nightly shows (03:00).
- * 30h staleness, like the other daily jobs.
  */
 import { grantLaurelGold } from '../../modules/crafting/index.mjs';
 import { catchUpHorsePrestigeRanks } from '../../modules/horses/index.mjs';
@@ -61,6 +60,5 @@ export default Object.freeze({
   jobName: 'prestigeRankCatchUp',
   schedule: '25 5 * * *',
   applyLock: true,
-  staleAfterMs: 30 * 60 * 60 * 1000,
   run: runPrestigeRankCatchUp,
 });

@@ -15,6 +15,5 @@ export default Object.freeze({
   // Runs nightly at 03:30 Eastern.
   schedule: '30 3 * * *',
   applyLock: true,
-  staleAfterMs: 30 * 60 * 60 * 1000,
   run: service => service.purgeExpiredAuditLogs(),
 });

@@ -19,6 +19,5 @@ export default Object.freeze({
   jobName: 'hallOfFameRounds',
   schedule: '13 * * * *',
   applyLock: true,
-  staleAfterMs: 2 * 60 * 60 * 1000,
   run: service => service.runHallOfFameRounds(),
 });

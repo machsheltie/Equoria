@@ -6,8 +6,7 @@
  * openMonthlyPresidentVotes opens one vote per club and month, so the other nights open nothing.
  *
  * Schedule: 00:09 Eastern, a free minute after the 00:03 election run, so a run-off that ends
- * that night frees its club the same night. Advisory-locked so one replica runs it. 30h
- * staleness, like the other daily jobs.
+ * that night frees its club the same night. Advisory-locked so one replica runs it.
  */
 import logger from '../../utils/logger.mjs';
 import { openMonthlyPresidentVotes } from '../../modules/community/index.mjs';
@@ -35,6 +34,5 @@ export default Object.freeze({
   schedule: '9 0 * * *',
   applyLock: true,
   lockKey: 'cronJobService:monthlyPresidentVotes',
-  staleAfterMs: 30 * 60 * 60 * 1000,
   run: runMonthlyPresidentVotes,
 });

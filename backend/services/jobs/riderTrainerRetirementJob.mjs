@@ -49,7 +49,5 @@ export default Object.freeze({
   schedule: '30 9 * * 1',
   applyLock: true,
   lockKey: 'cronJobService:riderTrainerRetirement',
-  // Heartbeat staleness budget (Equoria-cmw85.9): 168h period + 24h tolerance, as the primary registry.
-  staleAfterMs: 192 * 60 * 60 * 1000,
   run: runRiderTrainerRetirement,
 });

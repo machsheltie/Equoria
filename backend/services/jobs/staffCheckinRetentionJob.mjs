@@ -20,6 +20,5 @@ export default Object.freeze({
   // Runs nightly at 03:50 Eastern.
   schedule: '50 3 * * *',
   applyLock: true,
-  staleAfterMs: 30 * 60 * 60 * 1000,
   run: service => service.purgeStaleStaffCheckins(),
 });

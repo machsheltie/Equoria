@@ -8,9 +8,9 @@
  *
  * Time constants (correlated set — see impl/showExecutionReaper.mjs):
  * runs every 30 minutes; the impl's staleness threshold is 2h, so a
- * stranded show is recovered at most ~2.5h after its claim; staleAfterMs
- * (heartbeat budget) is 1h — 2x the schedule period, so one missed tick
- * does not false-alarm but a dead job surfaces within the hour.
+ * stranded show is recovered at most ~2.5h after its claim. The job counts as
+ * late after 1h (2x the schedule period), so one missed tick does not
+ * false-alarm but a dead job surfaces within the hour.
  *
  * Equoria-bvddn.15 / Equoria-cmw85.8 (owner ruling 2026-09-30): minutes shifted from :00/:30 to :08/:38
  * (same 30-minute cadence) so it no longer starts in the same minute as another
@@ -25,6 +25,5 @@ export default Object.freeze({
   // Old: '*/30 * * * *'.
   schedule: '8,38 * * * *',
   applyLock: true,
-  staleAfterMs: 60 * 60 * 1000,
   run: service => service.reapStaleExecutingShows(),
 });

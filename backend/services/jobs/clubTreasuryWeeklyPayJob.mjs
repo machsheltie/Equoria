@@ -10,8 +10,7 @@
  *
  * Schedule: 00:10 Eastern, a free minute early in the new game day. Advisory-
  * locked so one replica runs it; each club's pay is a guarded conditional
- * update, so even two runs at once pay a week once. 30h staleness, like the
- * other daily jobs.
+ * update, so even two runs at once pay a week once.
  */
 import logger from '../../utils/logger.mjs';
 import { payClubTreasuryWeeks } from '../../modules/community/index.mjs';
@@ -42,6 +41,5 @@ export default Object.freeze({
   schedule: '10 0 * * *',
   applyLock: true,
   lockKey: 'cronJobService:clubTreasuryWeeklyPay',
-  staleAfterMs: 30 * 60 * 60 * 1000,
   run: runClubTreasuryWeeklyPay,
 });

@@ -11,12 +11,6 @@
  * and CronRunLog history. The Monday 09:45 Eastern career pass follows the
  * Sunday pay-week settlement and Monday rider/trainer retirement pass.
  *
- * STALENESS BUDGET
- *   192h = the 168h weekly period plus 24h tolerance, matching
- *   `weeklyRiderTrainerCareerWeeks`. This is the value
- *   that makes the health endpoint able to say "this pass has not run" — the
- *   whole reason the job lives in this registry.
- *
  * The advisory lock (`applyLock: true`, Equoria-dx65z) keeps two passes from
  * running at once; a second pass later in the same game week adds no year to a
  * groom already aged (Equoria-bvddn.18). Retirement itself is
@@ -31,7 +25,5 @@ export default Object.freeze({
   // is load-bearing.
   schedule: '45 9 * * 1',
   applyLock: true,
-  // Weekly cadence → 192h budget (168h period + 24h tolerance).
-  staleAfterMs: 192 * 60 * 60 * 1000,
   run: service => service.runGroomCareerProgression(),
 });

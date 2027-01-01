@@ -11,7 +11,7 @@
  *
  * Schedule: 00:47 Eastern, a free minute. Nightly and not hourly, because an event closes at the
  * clock time it opened: it must close before the 3:00 show run, or it would pay a day late.
- * Advisory-locked so one replica runs it. 30h staleness, like the other daily jobs.
+ * Advisory-locked so one replica runs it.
  */
 import logger from '../../utils/logger.mjs';
 import { majorEventFirstMondays, openMajorEvents } from '../../modules/competition/index.mjs';
@@ -43,6 +43,5 @@ export default Object.freeze({
   schedule: '47 0 * * *',
   applyLock: true,
   lockKey: 'cronJobService:majorEvents',
-  staleAfterMs: 30 * 60 * 60 * 1000,
   run: runMajorEvents,
 });

@@ -25,6 +25,5 @@ export default Object.freeze({
   schedule: '17 0 * * *',
   applyLock: true,
   lockKey: 'cronJobService:weeklySalaries',
-  staleAfterMs: 30 * 60 * 60 * 1000,
   run: runStaffPayCatchUp,
 });

@@ -78,6 +78,5 @@ export default Object.freeze({
   jobName: 'seasonalThemeParades',
   schedule: '4 * * * *',
   applyLock: true,
-  staleAfterMs: 2 * 60 * 60 * 1000,
   run: runSeasonalThemeParades,
 });

@@ -66,7 +66,5 @@ export default Object.freeze({
   schedule: '15 3 * * *',
   applyLock: true,
   lockKey: 'cronJobService:tokenCleanup',
-  // Heartbeat staleness budget (Equoria-cmw85.9): 24h period + 6h tolerance, as the primary registry.
-  staleAfterMs: 30 * 60 * 60 * 1000,
   run: runTokenCleanup,
 });

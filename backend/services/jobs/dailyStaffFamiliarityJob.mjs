@@ -12,14 +12,12 @@
  *
  * Schedule: 00:20 Eastern, early in the new game day, on a minute no other job in
  * either registry starts on. Advisory-locked so only one replica runs it; the
- * per-pair game-day guard keeps a re-run from accruing a pair twice. 30h
- * staleness, like the other daily jobs.
+ * per-pair game-day guard keeps a re-run from accruing a pair twice.
  */
 
 export default Object.freeze({
   jobName: 'dailyStaffFamiliarity',
   schedule: '20 0 * * *',
   applyLock: true,
-  staleAfterMs: 30 * 60 * 60 * 1000,
   run: service => service.accrueStaffFamiliarity(),
 });

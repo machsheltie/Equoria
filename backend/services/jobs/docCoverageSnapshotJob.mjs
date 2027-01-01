@@ -22,7 +22,5 @@ export default Object.freeze({
   // Runs daily at 04:00 Eastern.
   schedule: '0 4 * * *',
   applyLock: true,
-  // Daily job: 24h period + 6h tolerance (mirrors the other daily budgets).
-  staleAfterMs: 30 * 60 * 60 * 1000,
   run: service => service.recordDocCoverageSnapshot(),
 });

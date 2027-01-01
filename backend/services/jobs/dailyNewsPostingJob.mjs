@@ -9,13 +9,12 @@
  * Schedule: 00:02 Eastern, at the start of the game day, on a minute no other
  * job in either registry starts on.
  * Advisory-locked so only one replica runs it; the UNIQUE sourceKey keeps a
- * re-run from posting anything twice. 30h staleness, like the other daily jobs.
+ * re-run from posting anything twice.
  */
 
 export default Object.freeze({
   jobName: 'dailyNewsPosting',
   schedule: '2 0 * * *',
   applyLock: true,
-  staleAfterMs: 30 * 60 * 60 * 1000,
   run: service => service.postDailyNews(),
 });

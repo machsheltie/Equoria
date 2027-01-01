@@ -3,15 +3,13 @@
  *
  * Single ordered list of every scheduled-job descriptor that CronJobService
  * wires in `start()`. Each descriptor is `{ jobName, schedule, applyLock,
- * staleAfterMs, run, lockKey? }`:
+ * run, lockKey? }`:
  *   - jobName      — canonical key (CronJobService.jobs / heartbeats key,
  *                    /api/v1/staff/server-health/job-health key).
  *   - schedule     — node-cron schedule string (Eastern game clock, GAME_TIME_ZONE).
  *   - applyLock    — true => wrap in pg_try_advisory_xact_lock so the
  *                    side-effect runs EXACTLY ONCE cluster-wide (Equoria-iot0h).
  *   - lockKey      — optional established advisory-lock key for rolling deploys.
- *   - staleAfterMs — heartbeat staleness budget (Equoria-0elk) — surfaced in
- *                    the cron-health endpoint and used by getHealth().
  *   - run(service) — thunk invoking the matching CronJobService instance
  *                    method. The domain impls stay as instance methods on the
  *                    class because integration tests call them directly on the
@@ -20,7 +18,10 @@
  *                    and they share a `this`-coupled call graph; moving the
  *                    bodies to free functions would break that contract. This
  *                    registry extracts the per-job METADATA + wiring, which is
- *                    what bloated start()/JOB_STALENESS_MS.
+ *                    what bloated start().
+ *
+ * How late a job may be is not set per job: cronJobMonitor reads it from
+ * `schedule` (Equoria-kjzys).
  *
  * Scheduled jobs share one Postgres pool and hold a connection for their
  * advisory lock. Pick a free start time when adding a job (Equoria-bvddn.15).

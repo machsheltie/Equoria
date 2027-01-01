@@ -11,7 +11,7 @@ import { transitionElectionStatuses as transitionElectionStatusesImpl } from './
 import * as retentionMaintenanceImpl from './jobs/impl/retentionMaintenance.mjs';
 import * as showExecutionReaperImpl from './jobs/impl/showExecutionReaper.mjs';
 import * as groomCareerProgressionImpl from './jobs/impl/groomCareerProgression.mjs';
-// Equoria-fx4e7: per-job descriptors (schedule + lock policy + staleness budget
+// Equoria-fx4e7: per-job descriptors (schedule + lock policy
 // + run thunk) live in backend/services/jobs/. start() iterates this registry
 // instead of carrying ten inline cron.schedule(...) blocks.
 import { cronJobRegistry } from './jobs/index.mjs';
@@ -148,7 +148,7 @@ class CronJobService {
    * Equoria-iot0h: every PRODUCTION schedule uses `applyLock: true` so with
    * replicas > 1 the side-effect runs EXACTLY ONCE cluster-wide via
    * pg_try_advisory_xact_lock; the loser records status:'skipped-locked'.
-   * Equoria-fx4e7: the per-job descriptors (schedule + applyLock + staleAfterMs
+   * Equoria-fx4e7: the per-job descriptors (schedule + applyLock
    * + run thunk) live in backend/services/jobs/. We iterate the ordered
    * cronJobRegistry and put each job on its schedule, on the owner's Eastern game
    * clock (scheduleCronJob), through runScheduled. Map insertion order is

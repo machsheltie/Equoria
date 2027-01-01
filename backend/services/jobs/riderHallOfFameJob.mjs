@@ -7,7 +7,7 @@
  * each month once, so the other nights write nothing.
  *
  * Schedule: 00:45 Eastern, a free minute early in the new game day. Advisory-locked so one replica
- * runs it. 30h staleness, like the other daily jobs.
+ * runs it.
  */
 import logger from '../../utils/logger.mjs';
 import { chooseRidersOfTheMonth } from '../../modules/riders/index.mjs';
@@ -32,6 +32,5 @@ export default Object.freeze({
   schedule: '45 0 * * *',
   applyLock: true,
   lockKey: 'cronJobService:riderHallOfFame',
-  staleAfterMs: 30 * 60 * 60 * 1000,
   run: runRiderHallOfFame,
 });

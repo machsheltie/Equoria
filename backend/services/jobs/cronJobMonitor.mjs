@@ -72,28 +72,16 @@ export function toIsoStringSafe(value) {
 }
 
 /**
- * Equoria-304a: Threshold for firing a stale-heartbeat operational alert.
- * Daily jobs run every 24h with a 6h tolerance (jobStalenessMs = 30h), but we
- * want a noisier alert at 25h since by then a daily job is provably skipped
- * (24h + 1h grace). Alert debounces — one alert per stale streak.
+ * Equoria-304a: the daily deadline (24h + 1h grace): by then a daily job is
+ * provably skipped. Used for a job the registry does not know.
  */
 export const staleAlertThresholdMs = 25 * 60 * 60 * 1000;
 
 /**
- * Equoria-0elk / fx4e7: per-job stale-after thresholds (ms) for the heartbeat
- * health endpoint. Derived from the per-job registry (each descriptor carries
- * its own staleAfterMs) so a new job cannot ship a schedule without also
- * declaring its staleness budget. If `now - lastFinishedAt > stalenessMs`, the
- * job is flagged STALE in /api/v1/staff/server-health/job-health responses.
- */
-export const jobStalenessMs = Object.freeze(
-  Object.fromEntries(cronJobRegistry.map(job => [job.jobName, job.staleAfterMs])),
-);
-
-/**
- * Equoria-ahmau: per-job alert thresholds, derived from each registered job's
- * own schedule (interval + grace). Same registry source as jobStalenessMs, so a
- * job cannot be registered without a rhythm: an unreadable schedule throws here.
+ * Equoria-ahmau: per-job deadlines, derived from each registered job's own
+ * schedule (interval + grace), so a job cannot be registered without a rhythm:
+ * an unreadable schedule throws here. Equoria-kjzys (Q-DESK-938 A): the alert
+ * and the job-health page both call a job late past this one deadline.
  */
 export const jobAlertThresholdMs = Object.freeze(
   Object.fromEntries(
@@ -103,8 +91,6 @@ export const jobAlertThresholdMs = Object.freeze(
     ]),
   ),
 );
-
-const defaultStalenessMs = 30 * 60 * 60 * 1000;
 
 export class CronJobMonitor {
   constructor() {
@@ -301,7 +287,8 @@ export class CronJobMonitor {
           // Fame rounds), so only the election job fills the election columns.
           ...cronRunLogColumns(summaryObj, {
             elections:
-              jobName === electionTransitionJob.jobName || !Object.hasOwn(jobStalenessMs, jobName),
+              jobName === electionTransitionJob.jobName ||
+              !Object.hasOwn(jobAlertThresholdMs, jobName),
           }),
           errorMessage,
           summary: summaryObj,
@@ -361,14 +348,14 @@ export class CronJobMonitor {
     const toAlert = [];
     for (const [jobName, block] of Object.entries(health.jobs)) {
       // Fire only when this job is overdue by its own rhythm plus grace
-      // (Equoria-ahmau; 25h for a daily job), independent of the per-job
-      // staleness flag.
+      // (Equoria-ahmau; 25h for a daily job), recomputed here rather than read
+      // from block.stale.
       // Equoria-ykxd6: the last finish is the newest of this process's
       // heartbeat and the durable CronRunLog history, so a deploy does not
       // make a job that ran last week read as "never ran".
       const finishedAtMs = latestFinishedMs(block);
       const staleForMs = finishedAtMs === null ? Infinity : nowMs - finishedAtMs;
-      if (staleForMs <= this.alertThresholdMsFor(jobName)) {
+      if (!isStaleBlock(block, nowMs, this.alertThresholdMsFor(jobName))) {
         // Equoria-kjzys: seen fresh, so the next real miss is a new stale streak.
         this.staleAlertState.delete(jobName);
         continue;
@@ -423,7 +410,7 @@ export class CronJobMonitor {
    * For each scheduled job, returns lastStartedAt / lastFinishedAt (or null if
    * never run in this process — the "cron silently didn't run" signal), status
    * ('success' | 'error' | 'running' | 'never-run'), the last-success summary,
-   * the per-job staleness threshold, and a `stale` flag. Top-level `anyStale`
+   * the job's deadline (`stalenessMs`), and a `stale` flag. Top-level `anyStale`
    * lets monitoring boolean-alert without walking the per-job map.
    *
    * @param {Iterable<string>} jobNames - scheduler-owned job keys to report on.
@@ -439,12 +426,12 @@ export class CronJobMonitor {
 
     for (const jobName of new Set(jobNames)) {
       const hb = this.heartbeats.get(jobName) ?? null;
-      const stalenessMs = jobStalenessMs[jobName] ?? defaultStalenessMs;
+      const stalenessMs = this.alertThresholdMsFor(jobName);
       const lastFinishedAt = hb?.finishedAt ?? null;
       const lastStartedAt = hb?.startedAt ?? null;
       const status = hb?.status ?? 'never-run';
 
-      // Equoria-kjzys: same staleness rule as the alert (successful finishes only).
+      // Equoria-kjzys: same rule and deadline as the alert (successful finishes only).
       const stale = isStaleBlock(
         { status, lastFinishedAt, lastSuccessAt: null },
         nowMs,

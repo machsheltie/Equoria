@@ -45,7 +45,5 @@ export default Object.freeze({
   schedule: '25 0 * * *',
   applyLock: true,
   lockKey: 'cronJobService:foaling',
-  // Heartbeat staleness budget (Equoria-cmw85.9): 24h period + 6h tolerance, as the primary registry.
-  staleAfterMs: 30 * 60 * 60 * 1000,
   run: runFoalingJobScheduled,
 });

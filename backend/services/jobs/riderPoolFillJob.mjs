@@ -12,8 +12,7 @@
  * The job must not be named `riderPool:newcomers`: the change takes the lock of that name
  * while the runner holds the job's own, so it would wait for itself.
  *
- * Schedule: 00:55 Eastern, a minute no other job starts on. 30h staleness, like the other
- * daily jobs.
+ * Schedule: 00:55 Eastern, a minute no other job starts on.
  */
 import { rotateRiderPool } from '../../modules/riders/index.mjs';
 
@@ -33,6 +32,5 @@ export default Object.freeze({
   jobName: 'riderPoolFill',
   schedule: '55 0 * * *',
   applyLock: true,
-  staleAfterMs: 30 * 60 * 60 * 1000,
   run: runRiderPoolFill,
 });

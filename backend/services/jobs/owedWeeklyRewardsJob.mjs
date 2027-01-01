@@ -9,7 +9,7 @@
  * so a re-run never pays twice.
  *
  * Schedule: 00:35 Eastern, a free minute early in the new game day. Advisory-locked so one
- * replica runs it. 30h staleness, like the other daily jobs.
+ * replica runs it.
  */
 import { grantOwedWeeklyRewards } from '../../modules/economy/index.mjs';
 
@@ -36,6 +36,5 @@ export default Object.freeze({
   schedule: '35 0 * * *',
   applyLock: true,
   lockKey: 'cronJobService:owedWeeklyRewards',
-  staleAfterMs: 30 * 60 * 60 * 1000,
   run: runOwedWeeklyRewards,
 });

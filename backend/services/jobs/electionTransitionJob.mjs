@@ -20,6 +20,5 @@ export default Object.freeze({
   schedule: '3,18,33,48 * * * *',
   applyLock: true,
   // 15-minute cadence → 30min budget (15min period + 15min tolerance).
-  staleAfterMs: 30 * 60 * 1000,
   run: service => service.transitionElectionStatuses(),
 });

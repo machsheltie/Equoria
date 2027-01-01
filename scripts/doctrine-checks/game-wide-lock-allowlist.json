@@ -273,11 +273,6 @@
       "reason": "claimStamp(now) of each staff kind in the module's private tables (groom, rider, trainer) returns the extra columns a pair's daily accrual writes ({ lastAssignedAt: now } for a groom pair, {} otherwise); it builds an object and touches no rows. The accrual that spreads it into its updateMany (accrueStaffFamiliarityTx) is scoped to one pair's row id."
     },
     {
-      "name": "jobStalenessMs",
-      "files": ["backend/services/jobs/cronJobMonitor.mjs"],
-      "reason": "A frozen map from each registry job's jobName to its staleAfterMs (numbers): Object.fromEntries(cronJobRegistry.map(job => [job.jobName, job.staleAfterMs])). The held-value walk reaches every job through the registry it reads, but it keeps only each job's name and threshold, no function; getHealth only reads a number from it."
-    },
-    {
       "name": "jobAlertThresholdMs",
       "files": ["backend/services/jobs/cronJobMonitor.mjs"],
       "reason": "A frozen map from each registry job's jobName to its alert threshold in milliseconds, computed from the job's own schedule string; the held-value walk reaches every job through the registry it reads, but the map keeps only names and numbers, no function."
@@ -285,7 +280,7 @@
     {
       "name": "alertThresholdMsFor",
       "files": ["backend/services/jobs/cronJobMonitor.mjs"],
-      "reason": "Reads one number from the in-memory jobAlertThresholdMs map for evaluateStaleAlerts; no database access."
+      "reason": "Reads one number from the in-memory jobAlertThresholdMs map for getHealth and evaluateStaleAlerts; no database access."
     },
     {
       "name": "stop",
@@ -1448,7 +1443,7 @@
       "file": "backend/modules/staff/routes/staffRoutes.mjs",
       "method": "get",
       "path": "/server-health/job-health",
-      "reason": "Reads the cron health snapshot (getServerJobHealth -> CronJobService.getHealthWithHistory -> cronJobMonitor.getHealth). cronJobMonitor maps cronJobRegistry to each job's jobName and staleAfterMs, so the walk reaches every job descriptor whole, run included; the route never calls a run."
+      "reason": "Reads the cron health snapshot (getServerJobHealth -> CronJobService.getHealthWithHistory -> cronJobMonitor.getHealth). cronJobMonitor maps cronJobRegistry to each job's jobName and schedule-derived deadline, so the walk reaches every job descriptor whole, run included; the route never calls a run."
     },
     {
       "file": "backend/modules/staff/routes/staffRoutes.mjs",
