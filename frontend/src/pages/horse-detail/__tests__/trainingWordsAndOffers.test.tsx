@@ -194,6 +194,45 @@ describe('A horse of 21 or older is offered no training', () => {
     expect(within(line).queryByRole('link')).not.toBeInTheDocument();
   });
 
+  // Equoria-kqkrp: a mare in foal keeps her trainer at 21, but no session can
+  // ever be bought, so neither place names a price.
+  it.each([
+    ['Care Team', 'care-team-trainer'],
+    ['HorseTrainerPanel', 'horse-trainer-panel'],
+  ])('%s names the trainer at 21 with no price per session', async (place, testId) => {
+    stubReads();
+    const mare = horseWith({ age: 21, inFoalSinceDate: '2026-12-20T00:00:00Z' });
+    const { queryClient } = renderWith(
+      place === 'Care Team' ? (
+        <OverviewTab horse={mare} onAssignRider={() => {}} />
+      ) : (
+        <HorseTrainerPanel horseId={horseId} age={21} />
+      )
+    );
+
+    const line = screen.getByTestId(testId);
+    expect(await within(line).findByRole('link', { name: 'Alice Thornton' })).toBeInTheDocument();
+    await settled(queryClient);
+    expect(line).not.toHaveTextContent(/per session|250/);
+  });
+
+  it.each([
+    ['Care Team', 'care-team-trainer'],
+    ['HorseTrainerPanel', 'horse-trainer-panel'],
+  ])('%s still names the price per session at 20', async (place, testId) => {
+    stubReads();
+    renderWith(
+      place === 'Care Team' ? (
+        <OverviewTab horse={horseWith({ age: 20 })} onAssignRider={() => {}} />
+      ) : (
+        <HorseTrainerPanel horseId={horseId} age={20} />
+      )
+    );
+
+    const line = screen.getByTestId(testId);
+    await waitFor(() => expect(line).toHaveTextContent(/250 EQ per session/));
+  });
+
   // Owner ruling Q-DESK-864 A (Equoria-bopjj): foals under 3 do not work with
   // a trainer; old contract (Equoria-iuh05) offered Assign Trainer at age 2.
   it.each([3, 20])('at age %i Care Team still offers Assign Trainer', async (age) => {
