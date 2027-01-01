@@ -13,6 +13,7 @@
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { forumApi, ForumSection, CreateThreadRequest } from '@/lib/api-client';
 import type { ForumReportReason, ThreadPageStart, ThreadView } from '@/lib/api/forum';
+import type { ApiError } from '@/lib/http/types';
 
 /** Threads stay fresh for 60 s — active board, but no need to hammer the API */
 const threadsStaleTime = 60_000;
@@ -58,6 +59,9 @@ export function useThread(id: number | null, view: ThreadView = {}, visit?: stri
       pageInfo?.previousCursor ? { before: pageInfo.previousCursor } : undefined,
     staleTime: threadStaleTime,
     enabled: id != null,
+    // Offline, a button that reads on says what happened instead of waiting without a word.
+    networkMode: 'always',
+    refetchOnReconnect: true,
   });
 
   const loaded = query.data?.pages ?? [];
@@ -66,6 +70,10 @@ export function useThread(id: number | null, view: ThreadView = {}, visit?: stri
   const [first] = pages;
   const posts = pages.flatMap((page) => page.posts ?? []);
   const { error, isFetchNextPageError, isFetchPreviousPageError } = query;
+  // The query keeps the last error while it loads again; a button says only how its own load ended.
+  const idle = query.fetchStatus === 'idle';
+  const isPageError = isFetchNextPageError || isFetchPreviousPageError;
+  const isGone = (error as Partial<ApiError> | null)?.statusCode === 404;
 
   return {
     thread: first?.thread ?? null,
@@ -77,17 +85,18 @@ export function useThread(id: number | null, view: ThreadView = {}, visit?: stri
     horseCard: first?.horseCard ?? null,
     isLoading: query.isLoading,
     isFetching: query.isFetching,
-    // A failed next or previous page is said at its own button; the posts stay.
-    error: isFetchNextPageError || isFetchPreviousPageError ? null : error,
+    // A failed next or previous page is said at its own button. Once loaded, the posts stay, and
+    // anything being written among them, until a read of them says the thread is gone.
+    error: loaded.length > 0 && (isPageError || !isGone) ? null : error,
     later: {
       hasMore: query.hasNextPage,
-      error: isFetchNextPageError ? error : null,
+      error: idle && isFetchNextPageError ? error : null,
       pending: query.isFetchingNextPage,
       onMore: query.fetchNextPage,
     },
     earlier: {
       hasMore: query.hasPreviousPage,
-      error: isFetchPreviousPageError ? error : null,
+      error: idle && isFetchPreviousPageError ? error : null,
       pending: query.isFetchingPreviousPage,
       onMore: query.fetchPreviousPage,
     },
