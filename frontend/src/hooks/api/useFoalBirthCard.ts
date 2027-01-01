@@ -18,6 +18,9 @@ export interface FoalBirthCardData {
   imageUrl: string | null;
   sex: string;
   colorName: string | null;
+  shade?: string | null;
+  /** The white pattern that shows on the coat, in words (Q-DESK-1088 A). */
+  whitePattern?: string | null;
   markings: HorseMarkings | null;
   /** Mane, tail and feathering in the server's words (Q-DESK-1012 A). */
   hairLines?: HairLine[];

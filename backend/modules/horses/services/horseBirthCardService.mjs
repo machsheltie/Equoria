@@ -21,7 +21,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { playerTraitLabel, visibleTraitKeys } from '../../traits/index.mjs';
 import { coatImageUrl } from './coatImageService.mjs';
 import { isFoalByBirthDate } from './foalAgeUtils.mjs';
-import { storedMarkingsOf } from './storedMarkings.mjs';
+import { storedMarkingsOf, visibleWhitePattern } from './storedMarkings.mjs';
 
 /**
  * The card's markings: the horse's stored markings only (what the horse page
@@ -40,9 +40,10 @@ const foalHorseSelect = {
   dateOfBirth: true,
   imageUrl: true,
   phenotype: true,
+  colorGenotype: true,
   epigeneticModifiers: true,
   breed: { select: { name: true } },
-  birthShade: { select: { colorName: true } },
+  birthShade: { select: { colorName: true, shade: true } },
   sire: { select: { name: true } },
   dam: { select: { name: true } },
 };
@@ -74,6 +75,7 @@ async function ownedFoal(client, horseId, userId, now, select = foalHorseSelect)
  * @param {Date} [now]
  * @returns {Promise<null | {
  *   imageUrl: string|null, sex: string, colorName: string|null,
+ *   shade: string|null, whitePattern: string|null,
  *   markings: object|null,
  *   sire: {name: string}|null, dam: {name: string}|null,
  *   traits: Array<{name: string}>
@@ -96,12 +98,19 @@ export async function getBirthCard(horseId, userId, now = new Date()) {
   // With a bought shade the row holds that shade and its picture; the birth's are kept or looked up.
   const { birthShade } = horse;
   const imageUrl = birthShade ? coatImageUrl(horse.breed?.name, birthShade) : horse.imageUrl;
-  const { colorName } = birthShade ?? horse.phenotype ?? {};
+  const { colorName, shade } = birthShade ?? horse.phenotype ?? {};
 
   return {
     imageUrl: imageUrl ?? null,
     sex: horse.sex,
     colorName: typeof colorName === 'string' ? colorName : null,
+    shade: typeof shade === 'string' ? shade : null,
+    // The word for a pattern that can be seen, judged on the coat the card names
+    // (Q-DESK-1088 A). The genes are read here and never sent.
+    whitePattern: visibleWhitePattern({
+      colorGenotype: horse.colorGenotype,
+      phenotype: { ...horse.phenotype, colorName },
+    }),
     markings: cardMarkings(horse.phenotype),
     sire: horse.sire ? { name: horse.sire.name } : null,
     dam: horse.dam ? { name: horse.dam.name } : null,

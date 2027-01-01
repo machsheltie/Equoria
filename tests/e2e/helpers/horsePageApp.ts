@@ -372,5 +372,5 @@ const patterned = (id: number, depth: number): object | null =>
 /** The usual answers, with five generations of patterned horses behind Thunder. */
 export const patternedAnswers = (): HorseAnswers => ({
   ...usualAnswers(),
-  '/horses/7/pedigree': patterned(1, 6),
+  '/horses/7/pedigree': { ...(patterned(1, 6) as object), name: 'Thunder', sex: 'Stallion' },
 });
