@@ -116,6 +116,8 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
   let savesAtOnce: boolean;
   /** How many answers are lost before the first one comes. */
   let lostAnswers: number;
+  /** The press, counted from 1, that a busy server turns away with this status. */
+  let busy: { turn: number; status: number } | undefined;
 
   /** As the server does it: one key is charged once. */
   function save(key: string) {
@@ -139,6 +141,7 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
     charged = new Set();
     savesAtOnce = true;
     lostAnswers = 1;
+    busy = undefined;
     server.use(
       http.get('*/api/v1/auth/profile', () => {
         profileReads += 1;
@@ -156,6 +159,9 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
       http.post(buyPath, ({ request }) => {
         const key = request.headers.get('Idempotency-Key') ?? '';
         sent.push(key);
+        if (sent.length === busy?.turn) {
+          return HttpResponse.json({ success: false, message: 'Busy' }, { status: busy.status });
+        }
         if (sent.length > lostAnswers) {
           const repeated = save(key);
           return ok({ ...bought(money), ...(repeated && { repeated }) });
@@ -281,6 +287,43 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
     expect(sent[2]).toBe(sent[0]);
     expect(charged.size).toBe(2);
   });
+
+  it.each([429, 503])(
+    'Buy is the same press when the purchase pressed after it met a busy shop (%i)',
+    async (status) => {
+      busy = { turn: 2, status };
+      await open();
+      await pressAndLoseConnection();
+      await pressBuy('other');
+      await connectionReturns();
+      await shows(start - price);
+
+      await pressBuy();
+      expect(sent[2]).toBe(sent[0]);
+      expect(charged.size).toBe(1);
+    }
+  );
+
+  it.each([429, 503])(
+    'Buy of the older purchase after a busy answer (%i) leaves the newer one the same press',
+    async (status) => {
+      lostAnswers = 2;
+      busy = { turn: 3, status };
+      await open();
+      await pressAndLoseConnection();
+      await pressBuy('other');
+      await pressBuy('other');
+      expect(sent[2]).toBe(sent[1]);
+
+      await pressBuy();
+      expect(sent[3]).toBe(sent[0]);
+      await shows(start - 2 * price);
+
+      await pressBuy('other');
+      expect(sent[4]).toBe(sent[1]);
+      expect(charged.size).toBe(2);
+    }
+  );
 
   it('Buy buys once the player left the message behind and the balance changed', async () => {
     await open();

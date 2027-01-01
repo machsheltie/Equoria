@@ -21,7 +21,9 @@ const left = 4000;
 
 const ok = (data: unknown) => HttpResponse.json({ success: true, data });
 const lost = () => HttpResponse.error();
-const refused = () => HttpResponse.json({ success: false, message: 'No' }, { status: 400 });
+const refusedWith = (status: number) => () =>
+  HttpResponse.json({ success: false, message: 'No' }, { status });
+const refused = refusedWith(400);
 
 type Purchase = UseMutationResult<any, any, any, unknown>;
 
@@ -306,6 +308,61 @@ describe.each(shops)('$shop: a press after one whose answer was lost', (shop) =>
     await readBalance();
     await press();
     expect(books.paid).toHaveLength(2);
+  });
+
+  it.each([429, 500, 503])(
+    'is charged once when the purchase pressed after it met a busy shop (%i)',
+    async (status) => {
+      const { books, press, readBalance } = open(1);
+      await press();
+      server.use(http.post(shop.path, refusedWith(status), { once: true }));
+      await press(shop.otherPress);
+      expect(books.sends).toBe(1);
+      await readBalance();
+      await press();
+      expect(books.sends).toBe(2);
+      expect(books.paid).toHaveLength(1);
+    }
+  );
+
+  it.each([429, 500, 503])(
+    'pressed again after a busy answer (%i) to a newer purchase, it is still the older one',
+    async (status) => {
+      const { books, press } = open(1, 2);
+      await press();
+      await press(shop.otherPress);
+      server.use(http.post(shop.path, refusedWith(status), { once: true }));
+      await press(shop.otherPress);
+      await press();
+      expect(books.paid).toHaveLength(2);
+
+      // Only the older purchase was answered, so the newer one is still the same press.
+      await press(shop.otherPress);
+      expect(books.sends).toBe(4);
+      expect(books.paid).toHaveLength(2);
+    }
+  );
+
+  it('is charged once when the page was left while it was sent again, and that was lost too', async () => {
+    const { books, send, press, readBalance, leaveAndReturn } = open(1, 2);
+    await press();
+    await readBalance();
+    let answer: () => void = () => undefined;
+    books.answers = new Promise((resolve) => (answer = resolve));
+    let again: Promise<unknown> = Promise.resolve();
+    act(() => {
+      again = send();
+    });
+    await waitFor(() => expect(books.sends).toBe(2));
+    // The balance is another one than at the first press, but not than at the one on its way.
+    leaveAndReturn();
+    await act(async () => {
+      answer();
+      await again;
+    });
+    await press();
+    expect(books.sends).toBe(3);
+    expect(books.paid).toHaveLength(1);
   });
 
   it('is charged once when only an older purchase was answered after it', async () => {
