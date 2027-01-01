@@ -160,7 +160,7 @@ const enterInto = (show, horse, userId = player.id) =>
 
 beforeAll(async () => {
   cleanup.add(async () => {
-    await releaseShowEscrow(prisma, showIds);
+    await releaseShowEscrow(showIds);
     await prisma.showEntry.deleteMany({ where: { showId: { in: showIds } } });
     await prisma.show.deleteMany({ where: { id: { in: showIds } } });
   }, 'shows');

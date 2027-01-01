@@ -49,6 +49,13 @@ const cleanup = createCleanupTracker();
 let player;
 let horse;
 
+// Every stat at 1000 makes level 16 in every discipline, so some of the first 15 shows take it.
+const stats = Object.fromEntries(
+  'speed stamina agility balance precision intelligence strength flexibility obedience focus'
+    .split(' ')
+    .map(name => [name, 1000]),
+);
+
 async function addHorse() {
   const made = await createTestHorse(
     prisma,
@@ -60,6 +67,7 @@ async function addHorse() {
       userId: player.id,
       healthStatus: 'Excellent',
       lastFedDate: new Date(),
+      ...stats,
     },
     horseIds,
   );
@@ -88,6 +96,7 @@ async function addShows(name, count) {
   const added = await prisma.show.findMany({
     where: { name: { startsWith: `r29zcReads ${tag} ${name} ` } },
     select: { id: true },
+    orderBy: { id: 'asc' },
   });
   await prisma.showEntry.createMany({
     data: added
@@ -164,7 +173,8 @@ describe('statements of the Arena questions', () => {
 
     expect(few.everyShow.body.pagination.totalRecords).toBe(15);
     expect(many.everyShow.body.pagination.totalRecords).toBe(415);
-    expect(few.enterable.body.data.length).toBeGreaterThan(0);
+    // Shows 6, 9 and 12: not entered, not Gaited, and open to level 16.
+    expect(few.enterable.body.pagination.totalRecords).toBe(3);
     expect(many.enterable.body.pagination.totalRecords).toBeGreaterThan(few.enterable.body.pagination.totalRecords);
     expect(many.summary.body.data.horses).toHaveLength(3);
 

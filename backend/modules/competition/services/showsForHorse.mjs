@@ -181,8 +181,9 @@ export async function readHorseForShows({ horseId, userId, db = prisma, now = ne
       const accepted = groups.filter(
         group => judged(() => rulesRefusal(group, false), JSON.stringify(group)) === null,
       );
-      // An empty OR matches nothing, as it must.
-      return { AND: [open, { OR: accepted }] };
+      // Prisma drops an empty OR inside an AND, which would list every open show.
+      const enterable = accepted.length > 0 ? { OR: accepted } : { id: { in: [] } };
+      return { AND: [open, enterable] };
     },
 
     /**
