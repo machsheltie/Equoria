@@ -1,0 +1,348 @@
+/**
+ * Undo retires the horses it makes 21 again (Equoria-2eho9).
+ *
+ * A time-back makes a 21-year-old horse 20 or younger, and its owner may give it a groom, rider
+ * and trainer. Undo puts the birth date back, so it releases them as turning 21 does; a mare in
+ * foal keeps hers until she foals (owner ruling 2026-10-23). The let-go race is forced, not
+ * timed: another connection holds the first horse's rider assignment.
+ *
+ * Real HTTP, the Owner's real fresh codes, real DB. Apply moves every matching row in the
+ * database, so each time-back is undone (the afterEach undoes one a failed test left).
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs the time-back apply route,
+ * restoreHold, the jobs hold route, undoTimeBack over every player's rows.
+ *
+ * @gameWideLock exclusive
+ */
+
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
+import request from 'supertest';
+import app from '../../../app.mjs';
+import prisma from '../../../../packages/database/prismaClient.mjs';
+import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
+import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import {
+  appPoolSessionPids,
+  createBarrierClient,
+  holdLock,
+  waitForBlockedSessions,
+} from '../../../__tests__/helpers/rowLockBarrier.mjs';
+import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
+import { gameCalendarDate } from '../../../utils/gameTime.mjs';
+import { checkFreshCode, requestFreshCode } from '../services/staffFreshCodeService.mjs';
+import { undoTimeBack } from '../services/timeBackService.mjs';
+import {
+  ORIGIN,
+  checkIn,
+  cookiesFor,
+  createUserFactory,
+  post,
+  preparePost,
+  staffApi,
+  startEmailCapture,
+  stopEmailCapture,
+  uid,
+} from './helpers/staffFixtures.mjs';
+import {
+  actionCodesFor,
+  easternWall,
+  freshCode,
+  restoreHold,
+  snapshotHold,
+  toMinute,
+  inGameBeforeTheOutage,
+} from './helpers/timeBackFixtures.mjs';
+
+const cleanup = createCleanupTracker();
+const { makeUser, createdUserIds } = createUserFactory('sttbretire');
+const day = 86_400_000;
+const now = Date.now();
+/** A 28-day outage, from 29 days ago to yesterday. */
+const windowBody = {
+  start: easternWall(toMinute(now - 29 * day)),
+  end: easternWall(toMinute(now - day)),
+};
+const horseIds = [];
+
+let holdBefore;
+let owner;
+let device;
+let barrierClient;
+let player;
+
+const reload = id => prisma.horse.findUnique({ where: { id }, select: { dateOfBirth: true, age: true } });
+
+/** A mare `days` Eastern days old. */
+async function horse(days, extra = {}) {
+  const made = await prisma.horse.create({
+    data: await testHorseData(prisma, {
+      name: `TestFixture-tbretire-${uid()}`,
+      userId: player.id,
+      createdAt: inGameBeforeTheOutage,
+      sex: 'Mare',
+      age: Math.floor(days / 7),
+      dateOfBirth: gameCalendarDate(new Date(now), -days),
+      ...extra,
+    }),
+  });
+  horseIds.push(made.id);
+  return made;
+}
+
+async function applyWindow() {
+  const code = await freshCode(owner, device, 'timeBackApply');
+  const send = await preparePost(`${staffApi}/time-back/apply`, owner, { ...windowBody, code }, device);
+  const res = await send();
+  expect([res.status, res.body.message]).toEqual([200, undefined]);
+  return res.body.data;
+}
+
+async function prepareUndo(timeBackId) {
+  const code = await freshCode(owner, device, 'timeBackUndo');
+  return preparePost(`${staffApi}/time-back/${timeBackId}/undo`, owner, { code }, device);
+}
+
+async function undo(timeBackId) {
+  const res = await (await prepareUndo(timeBackId))();
+  expect(res.status).toBe(200);
+}
+
+beforeAll(async () => {
+  holdBefore = await snapshotHold();
+  barrierClient = createBarrierClient();
+  const scope = () => ({ in: createdUserIds });
+  cleanup.add(() => barrierClient.$disconnect(), 'barrier client');
+  cleanup.add(() => restoreHold(holdBefore), 'job hold');
+  cleanup.add(async () => {
+    const ids = (
+      await prisma.timeBack.findMany({
+        where: { appliedById: scope(), reversedAt: { not: null } },
+        select: { id: true },
+      })
+    ).map(row => row.id);
+    await prisma.timeBackChange.deleteMany({ where: { timeBackId: { in: ids } } });
+    await prisma.timeBack.deleteMany({ where: { id: { in: ids } } });
+  }, 'time-backs');
+  cleanup.add(() => prisma.notification.deleteMany({ where: { userId: scope() } }), 'notifications');
+  cleanup.add(() => prisma.groom.deleteMany({ where: { userId: scope() } }), 'grooms');
+  cleanup.add(() => prisma.rider.deleteMany({ where: { userId: scope() } }), 'riders');
+  cleanup.add(() => prisma.trainer.deleteMany({ where: { userId: scope() } }), 'trainers');
+  cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
+  cleanup.add(() => prisma.staffActionLog.deleteMany({ where: { actorId: scope() } }), 'action log');
+  cleanup.add(() => prisma.staffCheckinCode.deleteMany({ where: { userId: scope() } }), 'checkin codes');
+  cleanup.add(() => prisma.staffTrustedDevice.deleteMany({ where: { userId: scope() } }), 'devices');
+  cleanup.add(() => prisma.refreshToken.deleteMany({ where: { userId: scope() } }), 'refresh tokens');
+  cleanup.add(() => deleteUsersInLockOrder(createdUserIds), 'users');
+
+  await prisma.gameControl.deleteMany({ where: { id: 1 } });
+  startEmailCapture();
+  owner = await makeUser('owner');
+  device = await checkIn(owner);
+  expect((await post(`${staffApi}/jobs/hold`, owner, {}, device)).status).toBe(200);
+  stopEmailCapture();
+}, 120_000);
+
+afterAll(() => cleanup.run(), 120_000);
+
+// Never leave a time-back applied, also when the test failed before its own undo.
+afterEach(async () => {
+  const open = await prisma.timeBack.findMany({
+    where: { appliedById: { in: createdUserIds }, reversedAt: null },
+    orderBy: { id: 'desc' },
+    select: { id: true },
+  });
+  try {
+    for (const { id } of open) {
+      await requestFreshCode(owner, 'timeBackUndo');
+      const proof = await checkFreshCode(owner, 'timeBackUndo', actionCodesFor(owner.email).at(-1));
+      await undoTimeBack({ actor: owner, timeBackId: id, proof });
+    }
+  } finally {
+    stopEmailCapture();
+  }
+}, 120_000);
+
+// A new Owner each time: one person may ask for only a few codes an hour.
+beforeEach(async () => {
+  startEmailCapture();
+  owner = await makeUser('owner');
+  device = await checkIn(owner);
+  player = await makeUser('user');
+});
+
+/** The player's own request, its CSRF pair fetched now; call the result to send it. */
+async function prepareRequest(method, path) {
+  const csrf = await fetchCsrf(app, { origin: ORIGIN, extraCookies: cookiesFor(player) });
+  const agent = request(app);
+  return () =>
+    agent[method](path)
+      .set('Origin', ORIGIN)
+      .set('Cookie', csrf.cookieHeader)
+      .set('X-CSRF-Token', csrf.csrfToken)
+      .send({});
+}
+
+/** A groom, rider and trainer on the player's staff, on no horse yet. */
+async function hireStaff() {
+  const name = { firstName: 'TestFixture', lastName: `tbretire-${uid()}`, personality: 'calm' };
+  const groom = await prisma.groom.create({
+    data: {
+      name: `TestFixture-tbretire-${uid()}`,
+      personality: 'gentle',
+      starLevel: 'rookie',
+      startAge: 20,
+      userId: player.id,
+    },
+  });
+  const rider = await prisma.rider.create({ data: { ...name, userId: player.id } });
+  const trainer = await prisma.trainer.create({
+    data: { ...name, speciality: 'Dressage', userId: player.id },
+  });
+  return { groom, rider, trainer };
+}
+
+/** The player assigns them on the real routes. */
+async function assign(path, body) {
+  const res = await post(path, player, body);
+  expect([res.status, res.body.message]).toEqual([201, expect.any(String)]);
+}
+
+const assignGroom = (horseId, { groom }) => assign('/api/v1/groom-assignments', { groomId: groom.id, horseId });
+const assignRider = (horseId, { rider }) => assign('/api/v1/riders/assignments', { riderId: rider.id, horseId });
+const assignTrainer = (horseId, { trainer }) =>
+  assign('/api/v1/trainers/assignments', { trainerId: trainer.id, horseId });
+
+async function assignAll(horseId, staff) {
+  await assignGroom(horseId, staff);
+  await assignRider(horseId, staff);
+  await assignTrainer(horseId, staff);
+}
+
+/** Which of a horse's assignments stand, and whether the ended groom's has its end date. */
+async function staffOn(horseId) {
+  const active = { select: { isActive: true } };
+  const [grooms, riders, trainers] = await Promise.all([
+    prisma.groomAssignment.findMany({
+      where: { foalId: horseId },
+      select: { isActive: true, endDate: true },
+    }),
+    prisma.riderAssignment.findMany({ where: { horseId }, ...active }),
+    prisma.trainerAssignment.findMany({ where: { horseId }, ...active }),
+  ]);
+  return {
+    grooms: grooms.map(g => ({ isActive: g.isActive, ended: g.endDate !== null })),
+    riders: riders.map(r => r.isActive),
+    trainers: trainers.map(t => t.isActive),
+  };
+}
+
+const allStanding = { grooms: [{ isActive: true, ended: false }], riders: [true], trainers: [true] };
+const allEnded = { grooms: [{ isActive: false, ended: true }], riders: [false], trainers: [false] };
+
+describe('undo retires the horses it makes 21 again (Equoria-2eho9)', () => {
+  // 150 days old is 21; the 28-day window takes it to 122 days, 17.
+  const retiredDays = 150;
+
+  it('ends the groom, rider and trainer given to a horse while it was under 21 again', async () => {
+    const old = await horse(retiredDays);
+    const applied = await applyWindow();
+    expect(await reload(old.id)).toMatchObject({ age: 17 });
+    await assignAll(old.id, await hireStaff());
+    expect(await staffOn(old.id)).toEqual(allStanding);
+
+    await undo(applied.id);
+
+    expect(await reload(old.id)).toMatchObject({ dateOfBirth: old.dateOfBirth, age: 21 });
+    expect(await staffOn(old.id)).toEqual(allEnded);
+  }, 120_000);
+
+  it('releases them too where a nightly pass aged the horse in between, its age left at 20', async () => {
+    const old = await horse(retiredDays);
+    const applied = await applyWindow();
+    await assignAll(old.id, await hireStaff());
+    await prisma.horse.update({ where: { id: old.id }, data: { age: 18 } });
+
+    await undo(applied.id);
+
+    expect(await reload(old.id)).toMatchObject({ dateOfBirth: old.dateOfBirth, age: 20 });
+    expect(await staffOn(old.id)).toEqual(allEnded);
+  }, 120_000);
+
+  it('leaves a mare in foal her staff', async () => {
+    const mare = await horse(retiredDays, {
+      inFoalSinceDate: new Date(now - day / 2),
+    });
+    const applied = await applyWindow();
+    await assignAll(mare.id, await hireStaff());
+
+    await undo(applied.id);
+
+    expect(await reload(mare.id)).toMatchObject({ age: 21 });
+    expect(await staffOn(mare.id)).toEqual(allStanding);
+  }, 120_000);
+
+  it('leaves a horse that is still under 21 after the undo its staff', async () => {
+    const younger = await horse(140); // 20; 112 days, 16, after the time-back
+    const applied = await applyWindow();
+    await assignAll(younger.id, await hireStaff());
+
+    await undo(applied.id);
+
+    expect(await reload(younger.id)).toMatchObject({ age: 20 });
+    expect(await staffOn(younger.id)).toEqual(allStanding);
+  }, 120_000);
+
+  it.each([
+    {
+      kind: 'groom',
+      assignKind: assignGroom,
+      letGo: ({ groom }) => ['post', `/api/v1/grooms/${groom.id}/release`],
+      standing: ids => prisma.groomAssignment.count({ where: { foalId: { in: ids }, isActive: true } }),
+    },
+    {
+      kind: 'trainer',
+      assignKind: assignTrainer,
+      letGo: ({ trainer }) => ['delete', `/api/v1/trainers/${trainer.id}/dismiss`],
+      standing: ids => prisma.trainerAssignment.count({ where: { horseId: { in: ids }, isActive: true } }),
+    },
+  ])(
+    'a $kind on two of those horses, let go during the undo: both finish',
+    async ({ assignKind, letGo, standing }) => {
+      const first = await horse(retiredDays);
+      const second = await horse(retiredDays);
+      const applied = await applyWindow();
+      const staff = await hireStaff();
+      // The second horse's assignment is the older row, so one statement ending both takes it
+      // first, while the undo releases the first horse first.
+      await assignKind(second.id, staff);
+      await assignKind(first.id, staff);
+      await assignRider(first.id, staff);
+      const ride = await prisma.riderAssignment.findFirstOrThrow({ where: { horseId: first.id } });
+      const sendLetGo = await prepareRequest(...letGo(staff));
+      const sendUndo = await prepareUndo(applied.id);
+
+      // Held between the undo's first horse and its second: her rider's assignment.
+      const ownPids = await appPoolSessionPids(prisma);
+      const barrier = await holdLock(
+        barrierClient,
+        tx => tx.$queryRaw`SELECT "id" FROM "rider_assignments" WHERE "id" = ${ride.id} FOR UPDATE`,
+      );
+      let undoing;
+      let lettingGo;
+      try {
+        undoing = Promise.resolve(sendUndo());
+        await waitForBlockedSessions(barrierClient, barrier.pid, 1, 15_000, { among: ownPids });
+        lettingGo = Promise.resolve(sendLetGo());
+        await waitForBlockedSessions(barrierClient, barrier.pid, 2, 15_000, { among: ownPids });
+      } finally {
+        await barrier.release();
+      }
+      const [undone, gone] = await Promise.all([undoing, lettingGo]);
+
+      expect([undone.status, gone.status]).toEqual([200, 200]);
+      expect(await standing([first.id, second.id])).toBe(0);
+    },
+    120_000,
+  );
+});
