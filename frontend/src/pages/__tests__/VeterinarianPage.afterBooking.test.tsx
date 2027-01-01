@@ -51,10 +51,13 @@ const alreadyVetted = () =>
 
 /** The list the server holds now; a booking handler changes it. */
 function stub(listed: unknown[] = [due]) {
-  const held = { horses: listed };
+  const held = { horses: listed, reads: 0 };
   server.use(
     http.get(SERVICES, () => HttpResponse.json({ success: true, data: services })),
-    http.get(HORSES, () => HttpResponse.json({ success: true, data: held.horses }))
+    http.get(HORSES, () => {
+      held.reads += 1;
+      return HttpResponse.json({ success: true, data: held.horses });
+    })
   );
   return held;
 }
@@ -228,7 +231,8 @@ describe('VeterinarianPage after a booking (Equoria-7tlt5)', () => {
         return alreadyVetted();
       })
     );
-    renderPage();
+    const queryClient = renderPage();
+    queryClient.setQueryData(['profile'], {});
     await pressByKeyboard(user);
     await waitFor(() => expect(sent).toBe(1));
     expect(button()).toHaveAttribute('aria-busy', 'true');
@@ -241,6 +245,12 @@ describe('VeterinarianPage after a booking (Equoria-7tlt5)', () => {
     expect(button()).not.toHaveAttribute('aria-busy');
     expect(button()).not.toHaveAttribute('aria-disabled');
     expect(button()).toHaveFocus();
+    // The coins may be spent and the mare treated: marked out of date, not read while the
+    // player is here.
+    for (const key of [['profile'], ['vet', 'horses']]) {
+      expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+    }
+    expect(held.reads).toBe(1);
 
     await user.keyboard('{Enter}');
 

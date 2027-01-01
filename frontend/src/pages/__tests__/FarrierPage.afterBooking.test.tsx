@@ -136,6 +136,27 @@ describe('FarrierPage after a shoeing (Equoria-7tlt5)', () => {
     await waitFor(() => expect(go).toHaveFocus());
   });
 
+  it('reads the list again and marks the balance after a refusal that is not a 409', async () => {
+    const held = stub();
+    server.use(
+      http.post(SHOE, () => {
+        held.horses = [shod];
+        return HttpResponse.json(
+          { success: false, message: 'Insufficient funds', data: null },
+          { status: 400 }
+        );
+      })
+    );
+    const queryClient = renderPage();
+    queryClient.setQueryData(['profile'], {});
+
+    await pressByKeyboard(userEvent.setup());
+
+    await waitFor(() => expect(held.reads).toBe(2));
+    await waitFor(() => expect(dropdown()).toHaveValue(''));
+    expect(queryClient.getQueryState(['profile'])?.isInvalidated).toBe(true);
+  });
+
   it('ends a shoeing that is never answered, and a second press is refused, not charged', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
