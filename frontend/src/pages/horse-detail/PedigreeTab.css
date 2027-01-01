@@ -376,7 +376,7 @@
 
 /* The horse, parents, grandparents. */
 .studbook-chart--left {
-  --studbook-columns: minmax(9.25rem, 1.2fr) minmax(8rem, 1fr) minmax(9rem, 1fr);
+  --studbook-columns: minmax(9rem, 1.2fr) minmax(8.5rem, 1fr) minmax(9rem, 1fr);
 }
 
 /* Great-grandparents, fourth and fifth generations. */
