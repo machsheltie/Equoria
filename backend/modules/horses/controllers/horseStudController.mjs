@@ -13,18 +13,22 @@
  * CURRENT owner — `updateMany` with `userId: req.user.id` in the WHERE, inside
  * a retryable transaction — and a claim that matches no row answers the same
  * 404 the ownership middleware gives a horse the caller does not own.
+ *
+ * Equoria-uk236: both first lock the players whose requests they may decline, then the horse, as
+ * every other path does. Each updates the horse once, so PostgreSQL does not check its foreign
+ * keys (owner, breeder) again; a second update would need those accounts in the first pass too.
  */
-import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import {
-  withRetryableTxMapping,
-  RetryableTransactionError,
-} from '../../../utils/retryableTransaction.mjs';
+import { RetryableTransactionError } from '../../../utils/retryableTransaction.mjs';
 import { AppError } from '../../../errors/index.mjs';
 import { studStatuses } from '../../../constants/schema.mjs';
 import { finalizeNotificationAfterCommit } from '../../../utils/notificationService.mjs';
 import { recordOwnerStudChangeTx } from '../../staff/index.mjs';
-import { declinePendingRequestsForSire } from '../services/studRequestCleanup.mjs';
+import {
+  declinePendingRequestsForSire,
+  lockAccountsForHorseSaleTx,
+  runWithAccountsFirst,
+} from '../services/studRequestCleanup.mjs';
 import {
   isMaleHorse,
   minBreedingAgeYears,
@@ -182,70 +186,69 @@ export async function listHorseAtStud(req, res) {
 
     const horseId = req.horse.id;
     const ownerId = req.user.id;
-    const { updated, notifications } = await withRetryableTxMapping(
-      prisma.$transaction(
-        async tx => {
-          const current = await tx.horse.findUnique({
-            where: { id: horseId },
-            select: { studStatus: true },
-          });
-          const listedStatuses = Object.values(studStatusByMode);
-          const statusToWrite =
-            requestedStatus ??
-            (!isNewListing && listedStatuses.includes(current?.studStatus)
-              ? current.studStatus
-              : studStatusByMode.public);
-          // Guarded claim: the caller must STILL own this stallion at write time. On his
-          // 3rd birthday he may still be stored as a Colt (Equoria-wa1ze).
-          const claim = await tx.horse.updateMany({
-            where: {
-              id: horseId,
-              userId: ownerId,
-              sex: { in: horseSexFilterValues('Stallion') },
-              ...((isFeeOnly || isModeChange) && { studStatus: { in: listedStatuses } }),
-              // SQL's NOT IN never matches an empty column.
-              ...(isNewListing && {
-                OR: [{ studStatus: null }, { studStatus: { notIn: listedStatuses } }],
-              }),
-            },
-            // Undefined leaves the mode he has.
-            data: { studStatus: isFeeOnly ? undefined : statusToWrite, studFee },
-          });
-          if (claim.count !== 1) {
-            const isStillTheirs =
-              (isFeeOnly || isModeChange || isNewListing) &&
-              (await tx.horse.count({ where: { id: horseId, userId: ownerId } })) === 1;
-            if (!isStillTheirs) {
-              throw horseNotFound();
-            }
-            const { name } = req.horse;
-            throw isNewListing
-              ? new OtherStandingError('alreadyAtStud', `${name} is already at stud.`)
-              : new OtherStandingError('notAtStud', `${name} is not at stud.`);
+    const { updated, notifications } = await runWithAccountsFirst(
+      async tx => {
+        const lockedOwnerIds = await lockAccountsForHorseSaleTx(tx, { horseId, userIds: [] });
+        const current = await tx.horse.findUnique({
+          where: { id: horseId },
+          select: { studStatus: true },
+        });
+        const listedStatuses = Object.values(studStatusByMode);
+        const statusToWrite =
+          requestedStatus ??
+          (!isNewListing && listedStatuses.includes(current?.studStatus)
+            ? current.studStatus
+            : studStatusByMode.public);
+        // Guarded claim: the caller must STILL own this stallion at write time. On his
+        // 3rd birthday he may still be stored as a Colt (Equoria-wa1ze).
+        const claim = await tx.horse.updateMany({
+          where: {
+            id: horseId,
+            userId: ownerId,
+            sex: { in: horseSexFilterValues('Stallion') },
+            ...((isFeeOnly || isModeChange) && { studStatus: { in: listedStatuses } }),
+            // SQL's NOT IN never matches an empty column.
+            ...(isNewListing && {
+              OR: [{ studStatus: null }, { studStatus: { notIn: listedStatuses } }],
+            }),
+          },
+          // Undefined leaves the mode he has.
+          data: { studStatus: isFeeOnly ? undefined : statusToWrite, studFee },
+        });
+        if (claim.count !== 1) {
+          const isStillTheirs =
+            (isFeeOnly || isModeChange || isNewListing) &&
+            (await tx.horse.count({ where: { id: horseId, userId: ownerId } })) === 1;
+          if (!isStillTheirs) {
+            throw horseNotFound();
           }
-          await recordOwnerStudChangeTx(tx, horseId);
-          // The claim holds the row now: ask his age again, as staff may have changed it
-          // since the check above (Equoria-wa1ze). Throwing rolls the listing back.
-          const listed = await tx.horse.findUnique({
-            where: { id: horseId },
-            select: studListingSelect,
-          });
-          const heldAgeRefusal = studAgeRefusal(listed);
-          if (heldAgeRefusal) {
-            throw Object.assign(new Error(heldAgeRefusal.code), { studRefusal: heldAgeRefusal });
-          }
-          const declined =
-            listed.studStatus === studStatusByMode.private
-              ? []
-              : await declinePendingRequestsForSire(tx, {
-                  sireId: horseId,
-                  reason: 'listingChanged',
-                });
-          return { updated: listed, notifications: declined };
-        },
-        { timeout: 30000 },
-      ),
-      { message: busyMessage },
+          const { name } = req.horse;
+          throw isNewListing
+            ? new OtherStandingError('alreadyAtStud', `${name} is already at stud.`)
+            : new OtherStandingError('notAtStud', `${name} is not at stud.`);
+        }
+        await recordOwnerStudChangeTx(tx, horseId);
+        // The claim holds the row now: ask his age again, as staff may have changed it
+        // since the check above (Equoria-wa1ze). Throwing rolls the listing back.
+        const listed = await tx.horse.findUnique({
+          where: { id: horseId },
+          select: studListingSelect,
+        });
+        const heldAgeRefusal = studAgeRefusal(listed);
+        if (heldAgeRefusal) {
+          throw Object.assign(new Error(heldAgeRefusal.code), { studRefusal: heldAgeRefusal });
+        }
+        const declined =
+          listed.studStatus === studStatusByMode.private
+            ? []
+            : await declinePendingRequestsForSire(tx, {
+                sireId: horseId,
+                reason: 'listingChanged',
+                lockedOwnerIds,
+              });
+        return { updated: listed, notifications: declined };
+      },
+      { message: busyMessage, txOptions: { timeout: 30000 } },
     );
     for (const note of notifications) {
       finalizeNotificationAfterCommit(note.userId, note.type, note.payload);
@@ -294,34 +297,33 @@ export async function unlistHorseAtStud(req, res) {
 
     const horseId = req.horse.id;
     const ownerId = req.user.id;
-    const { updated, notifications } = await withRetryableTxMapping(
-      prisma.$transaction(
-        async tx => {
-          // Guarded claim: the caller must STILL own this horse at write time.
-          const claim = await tx.horse.updateMany({
-            where: { id: horseId, userId: ownerId },
-            data: { studStatus: studStatuses.none, studFee: 0 },
-          });
-          if (claim.count !== 1) {
-            throw horseNotFound();
-          }
-          await recordOwnerStudChangeTx(tx, horseId);
-          // Owner ruling S-Q2 (2026-10-16): unlisting declines pending requests.
-          const declined = await declinePendingRequestsForSire(tx, {
-            sireId: horseId,
-            reason: 'listingChanged',
-          });
-          return {
-            updated: await tx.horse.findUnique({
-              where: { id: horseId },
-              select: studListingSelect,
-            }),
-            notifications: declined,
-          };
-        },
-        { timeout: 30000 },
-      ),
-      { message: busyMessage },
+    const { updated, notifications } = await runWithAccountsFirst(
+      async tx => {
+        const lockedOwnerIds = await lockAccountsForHorseSaleTx(tx, { horseId, userIds: [] });
+        // Guarded claim: the caller must STILL own this horse at write time.
+        const claim = await tx.horse.updateMany({
+          where: { id: horseId, userId: ownerId },
+          data: { studStatus: studStatuses.none, studFee: 0 },
+        });
+        if (claim.count !== 1) {
+          throw horseNotFound();
+        }
+        await recordOwnerStudChangeTx(tx, horseId);
+        // Owner ruling S-Q2 (2026-10-16): unlisting declines pending requests.
+        const declined = await declinePendingRequestsForSire(tx, {
+          sireId: horseId,
+          reason: 'listingChanged',
+          lockedOwnerIds,
+        });
+        return {
+          updated: await tx.horse.findUnique({
+            where: { id: horseId },
+            select: studListingSelect,
+          }),
+          notifications: declined,
+        };
+      },
+      { message: busyMessage, txOptions: { timeout: 30000 } },
     );
     for (const note of notifications) {
       finalizeNotificationAfterCommit(note.userId, note.type, note.payload);

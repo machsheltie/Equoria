@@ -15,17 +15,52 @@
  * with its own guarded `updateMany` (status still PENDING), so a request an
  * approval completed concurrently is never declined and never notified.
  */
+import prisma from '../../../../packages/database/prismaClient.mjs';
 import AppError from '../../../errors/AppError.mjs';
 import { createNotificationTx } from '../../../utils/notificationService.mjs';
+import {
+  RetryableTransactionError,
+  runRetryableTransaction,
+} from '../../../utils/retryableTransaction.mjs';
 
 /**
  * A pending request names a player to tell whose account the caller had not locked before the
- * horse (Equoria-wa1ze). Thrown before the helper writes anything; the caller rolls back.
+ * horse (Equoria-wa1ze). Thrown before the helper writes anything; the caller rolls back. The
+ * Owner's set-age throws it too, for a horse sold while it waited (Equoria-uk236).
  */
 export class StudRequestOwnersChangedError extends AppError {
   constructor() {
     super('Someone just asked for this stallion. Try again.', 409);
     this.code = 'studRequestOwnersChanged';
+  }
+}
+
+/** Starts a transaction may make when stud requests keep arriving for the horse (Equoria-t0962). */
+const maxStarts = 5;
+
+/**
+ * Run a transaction that takes its accounts with lockAccountsForHorseSaleTx. One that met a player
+ * it had not locked (StudRequestOwnersChangedError) rolled back whole; it starts over and now sees
+ * that player. No request can arrive once the horse is claimed.
+ *
+ * @template T
+ * @param {(tx: object) => Promise<T>} work
+ * @param {{ message: string, txOptions?: object }} options - `message`: the 503's, when the
+ *   database is too busy or every start met another new player
+ * @returns {Promise<T>}
+ */
+export async function runWithAccountsFirst(work, { message, txOptions }) {
+  for (let start = 1; ; start += 1) {
+    try {
+      return await runRetryableTransaction(prisma, work, { message, txOptions });
+    } catch (error) {
+      if (!(error instanceof StudRequestOwnersChangedError)) {
+        throw error;
+      }
+      if (start >= maxStarts) {
+        throw new RetryableTransactionError(message);
+      }
+    }
   }
 }
 

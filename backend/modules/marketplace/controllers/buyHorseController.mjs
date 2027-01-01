@@ -9,12 +9,7 @@
  * horse off the market, buy it another shade and list it again at the same price.
  */
 
-import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import {
-  RetryableTransactionError,
-  runRetryableTransaction,
-} from '../../../utils/retryableTransaction.mjs';
 import { createNotification } from '../../../utils/notificationService.mjs';
 import {
   InsufficientFundsError,
@@ -24,9 +19,9 @@ import {
 import { __TESTING_ONLY_awaitMarketplaceRaceBarrier as awaitRaceBarrier } from '../services/marketplaceRaceBarrier.mjs';
 import { reconcileHorseOnTransfer } from '../services/horseTransferReconciliation.mjs';
 import {
-  StudRequestOwnersChangedError,
   claimHorseOwnershipTx,
   lockAccountsForHorseSaleTx,
+  runWithAccountsFirst,
 } from '../../horses/index.mjs';
 
 /** The color as the Marketplace search shows it: null when the horse has none. */
@@ -46,31 +41,6 @@ const listingChangedError = () =>
   });
 
 const busyMessage = 'The marketplace is busy right now, please retry in a moment.';
-
-/** Starts a purchase may make when stud requests keep arriving for the horse (Equoria-t0962). */
-const maxPurchaseStarts = 5;
-
-/**
- * Run the purchase. One that met a stud request from a player it had not locked rolled back whole;
- * it starts over and now sees that request. None can arrive once the horse is claimed.
- */
-async function runPurchase(purchase) {
-  for (let start = 1; ; start += 1) {
-    try {
-      return await runRetryableTransaction(prisma, purchase, {
-        message: busyMessage,
-        txOptions: { timeout: 30000 }, // 30s: 7+ DB ops can exceed the 5s default under load
-      });
-    } catch (error) {
-      if (!(error instanceof StudRequestOwnersChangedError)) {
-        throw error;
-      }
-      if (start >= maxPurchaseStarts) {
-        throw new RetryableTransactionError(busyMessage);
-      }
-    }
-  }
-}
 
 /**
  * POST /api/v1/marketplace/buy/:horseId
@@ -303,7 +273,10 @@ export async function buyHorse(req, res) {
       };
       return { sold, finalizeAfterCommit };
     };
-    const { sold: result, finalizeAfterCommit } = await runPurchase(purchase);
+    const { sold: result, finalizeAfterCommit } = await runWithAccountsFirst(purchase, {
+      message: busyMessage,
+      txOptions: { timeout: 30000 }, // 30s: 7+ DB ops can exceed the 5s default under load
+    });
     finalizeAfterCommit(); // stud-request notices, of the start that committed (q4uem.9)
 
     await createNotification(buyerId, 'horsePurchased', {

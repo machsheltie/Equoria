@@ -18,13 +18,15 @@
 import cronJobService from '../../../services/cronJobs.mjs';
 import nightlyTraitRevealJob from '../../../services/jobs/nightlyTraitRevealJob.mjs';
 import {
+  StudRequestOwnersChangedError,
   declinePendingRequestsForSire,
   listHorsePrestigeLedger,
+  lockAccountsForHorseSaleTx,
   minBreedingAgeYears,
   runFoalingJob,
+  runWithAccountsFirst,
 } from '../../horses/index.mjs';
 import { finishHorseAge, planHorseAge, writeHorseAgeTx } from '../../../utils/horseAgingSystem.mjs';
-import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import {
   getTraitRevelationAnalytics,
   traitRosterIds,
@@ -208,6 +210,10 @@ export async function manualHorseAging(req, res) {
  * Equoria-0ro0p: the birth date and the age it implies are written in one
  * transaction, and a number that names no horse answers 404 with the
  * Steward's Office copy.
+ *
+ * Equoria-uk236: the accounts it needs are locked before the horse, as everywhere else: the
+ * players whose stud requests it may decline, and the horse's owner and breeder, whose foreign
+ * keys PostgreSQL checks again when one transaction updates the horse a second time.
  */
 export async function setHorseAge(req, res) {
   try {
@@ -235,8 +241,16 @@ export async function setHorseAge(req, res) {
     // row, so the stored age the plan starts from cannot move underneath it.
     let written;
     try {
-      written = await withRetryableTxMapping(
-        prisma.$transaction(async tx => {
+      written = await runWithAccountsFirst(
+        async tx => {
+          const people = await tx.horse.findUnique({
+            where: { id: horseId },
+            select: { userId: true, breederId: true },
+          });
+          const lockedOwnerIds = await lockAccountsForHorseSaleTx(tx, {
+            horseId,
+            userIds: [people?.userId, people?.breederId].filter(Boolean),
+          });
           const horse = await tx.horse.update({
             where: { id: horseId },
             data: { dateOfBirth },
@@ -247,8 +261,14 @@ export async function setHorseAge(req, res) {
               dateOfBirth: true,
               age: true,
               studStatus: true,
+              userId: true,
+              breederId: true,
             },
           });
+          // Sold while this waited for the accounts: start over with the new owner's.
+          if ([horse.userId, horse.breederId].some(id => id && !lockedOwnerIds.has(id))) {
+            throw new StudRequestOwnersChangedError();
+          }
           await recordOwnerAgeChangeTx(tx, horseId);
           const plan = planHorseAge(horse);
           await writeHorseAgeTx(tx, horseId, plan);
@@ -272,10 +292,12 @@ export async function setHorseAge(req, res) {
             notifications = await declinePendingRequestsForSire(tx, {
               sireId: horseId,
               reason: 'listingChanged',
+              lockedOwnerIds,
             });
           }
           return { horse, plan, notifications };
-        }),
+        },
+        { message: 'The server is busy right now, please retry in a moment.' },
       );
     } catch (error) {
       if (error?.code === 'P2025') {

@@ -55,6 +55,8 @@ export {
   cancelPendingRequestForMare,
   // Equoria-t0962: the sale locks the players it will tell with the traders, before the horse.
   lockAccountsForHorseSaleTx,
+  // Equoria-uk236: starts over when it met a player it had not locked (also the Owner's set-age).
+  runWithAccountsFirst,
   StudRequestOwnersChangedError,
 } from './services/studRequestCleanup.mjs';
 export { runFoalingJob, createFoalFromPregnancy } from './services/foalingService.mjs';
