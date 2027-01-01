@@ -19,6 +19,7 @@ import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { birthDateForAge } from '../../../utils/horseAge.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 
@@ -65,7 +66,7 @@ beforeAll(async () => {
       ...fixtureColor(),
       name: `TestFixture-TrainerHorse-${Date.now()}`,
       sex: 'Colt',
-      dateOfBirth: new Date('2021-01-01'),
+      dateOfBirth: birthDateForAge(4),
       age: 4,
       userId: user.id,
     }),
