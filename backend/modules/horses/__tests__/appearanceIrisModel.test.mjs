@@ -125,6 +125,16 @@ describe('Equoria-yn6py | a horse without parents', () => {
     }
   });
 
+  it("keeps the horse's own variation, lighter or darker, beside its inherited value", () => {
+    for (const irisLimit of ['amber', 'green']) {
+      const at = own => buildFoundationIrisBlock({ irisLimit, rng: draws(0.5, own) });
+      const [darker, lighter] = [at(0.3), at(0.7)];
+      expect(darker.residuals.hue).toBeLessThan(0);
+      expect(lighter.residuals.hue).toBeGreaterThan(0);
+      expect(lighter.breedingValues).toEqual(darker.breedingValues);
+    }
+  });
+
   it('says it is a game default, for a new horse and for an old one', () => {
     expect(buildFoundationIrisBlock({ rng: half }).provenance).toEqual({
       kind: 'breedSeed',
@@ -192,6 +202,24 @@ describe('Equoria-yn6py | a foal', () => {
       rng: half,
     });
     expect(foal).toEqual(iris('green', -0.5));
+  });
+
+  it("keeps the foal's own variation, lighter or darker, beside its inherited value", () => {
+    const parent = iris('green', -1);
+    const at = own => buildInheritedIrisBlock({ sireIris: parent, damIris: parent, rng: draws(0.5, own) });
+    const [darker, lighter] = [at(0.3), at(0.7)];
+    expect(darker.residuals.hue).toBeLessThan(0);
+    expect(lighter.residuals.hue).toBeGreaterThan(0);
+    expect([darker, lighter].map(block => block.breedingValues.hue)).toEqual([-1, -1]);
+  });
+
+  it('finishes when the inbreeding of its parents is given as null, as if left out', () => {
+    const parents = { sireIris: iris('amber', -1), damIris: iris('green', 0) };
+    const at = relatedness => buildInheritedIrisBlock({ ...parents, relatedness, rng: draws(0.3, 0.7) });
+    expectUnderLimit(at(null), 'green');
+    expect(at(null)).toEqual(at(undefined));
+    const late = relatedness => buildLateInheritedIrisBlock({ horseId: 'seed:7', ...parents, relatedness });
+    expect(late(null)).toEqual(late(undefined));
   });
 
   it('varies less when its parents are inbred, by the shared birth rule', () => {
@@ -300,6 +328,18 @@ describe('Equoria-yn6py | a broken random source', () => {
   });
 });
 
+describe('Equoria-yn6py | a call without an input', () => {
+  it.each([undefined, null])('%s gives a quarantined block, never an error', input => {
+    const founder = buildFoundationIrisBlock(input);
+    expect(founder.provenance.kind).toBe('breedSeed');
+    expect(founder.problems).toEqual([expect.objectContaining({ code: 'buildFailed' })]);
+    expect(readStoredIrisBlock(founder).state).toBe('quarantined');
+    for (const build of [buildInheritedIrisBlock, buildLateInheritedIrisBlock]) {
+      expect(awaitsParentIris(build(input))).toBe(true);
+    }
+  });
+});
+
 describe('Equoria-yn6py | awaitsParentIris', () => {
   it('is true only for a foal that waits for a parent and nothing else', () => {
     const waiting = buildInheritedIrisBlock({ rng: half });
@@ -335,6 +375,8 @@ describe('Equoria-yn6py | adding the eye color to a finished record', () => {
       damTendencies,
       rng: seededIrisRandom('record', 'foal'),
     });
+  // Its parents have no eye block when it is built, so it can only come from the step under test.
+  const foal = foalOf(founder, founder);
   const without = ({ irisBackground: _irisBackground, ...rest }) => rest;
 
   it('gives a horse without parents its block and changes nothing else', () => {
@@ -351,6 +393,13 @@ describe('Equoria-yn6py | adding the eye color to a finished record', () => {
     });
   });
 
+  it('finishes a foal whose inbreeding is given as null', () => {
+    const parent = { ...founder, irisBackground: iris('amber', -1) };
+    const parents = { sireTendencies: parent, damTendencies: parent };
+    const added = addIrisBackground(foal, { ...parents, relatedness: null, rng: half });
+    expectUnderLimit(added.irisBackground, 'amber');
+  });
+
   it('keeps the label of an old horse', () => {
     const old = { ...founder, provenance: { kind: 'legacySeed' } };
     expect(addIrisBackground(old, { rng: half }).irisBackground.provenance.kind).toBe('legacySeed');
@@ -363,7 +412,6 @@ describe('Equoria-yn6py | adding the eye color to a finished record', () => {
       [amber, green, 'green'],
       [amber, amber, 'amber'],
     ]) {
-      const foal = foalOf(sireTendencies, damTendencies);
       for (const irisLimit of ['amber', 'green']) {
         const added = addIrisBackground(foal, { irisLimit, sireTendencies, damTendencies, rng: half });
         expectUnderLimit(added.irisBackground, limit);
@@ -375,7 +423,7 @@ describe('Equoria-yn6py | adding the eye color to a finished record', () => {
 
   it("passes the parents' inbreeding on", () => {
     const parent = { ...founder, irisBackground: iris('amber', -1) };
-    const added = addIrisBackground(foalOf(parent, parent), {
+    const added = addIrisBackground(foal, {
       sireTendencies: parent,
       damTendencies: parent,
       relatedness: { sireInbreeding: 1, damInbreeding: 1 },
@@ -389,7 +437,6 @@ describe('Equoria-yn6py | adding the eye color to a finished record', () => {
     const noLimit = { ...founder, irisBackground: withoutLimit(iris('green', 0)) };
     const overLimit = { ...founder, irisBackground: iris('green', 2.5) };
     const unreadable = { ...good, recordVersion: 99 };
-    const foal = foalOf(good, founder);
     for (const [damTendencies, state] of [
       [founder, 'missing'],
       [undefined, 'missing'],
@@ -432,13 +479,18 @@ describe('Equoria-yn6py | adding the eye color to a finished record', () => {
     expect(added.irisBackground.status).toBe('quarantined');
     expect(readAppearanceTendencyRecord(added).state).toBe('current');
     expect(without(added)).toEqual(founder);
-    expect(addIrisBackground(founder).irisBackground.status).toBe('quarantined');
+    for (const input of [undefined, null]) {
+      expect(addIrisBackground(founder, input).irisBackground.status).toBe('quarantined');
+    }
   });
 });
 
-describe('Equoria-yn6py | the eye model is connected to nothing yet', () => {
+describe('Equoria-yn6py | who may use the eye model', () => {
   const files = productionFiles();
   const model = 'modules/horses/services/appearanceIrisModel.mjs';
+  // The exact list, empty while no horse is given an eye color. The piece that
+  // connects the model names its file here, with the reason.
+  const importers = [];
   const names = [
     'addIrisBackground',
     'awaitsParentIris',
@@ -448,15 +500,17 @@ describe('Equoria-yn6py | the eye model is connected to nothing yet', () => {
     'seededIrisRandom',
   ];
 
-  it('no production file imports it', () => {
+  it('exactly the listed production files import it', () => {
     expect(files.map(relativeProductionPath)).toContain(model);
-    expect(importersOf(files, 'appearanceIrisModel')).toEqual([]);
+    expect(importersOf(files, 'appearanceIrisModel')).toEqual(importers);
   });
 
-  it('no other production file names its functions, and the horses barrel exports none', async () => {
+  it('no file outside the list names its functions, and the horses barrel exports none', async () => {
     const barrel = await import('../index.mjs');
     for (const name of names) {
-      expect(matchingProductionFiles(files, new RegExp(`\\b${name}\\b`))).toEqual([model]);
+      const naming = matchingProductionFiles(files, new RegExp(`\\b${name}\\b`));
+      expect(naming).toContain(model);
+      expect(naming.filter(file => file !== model && !importers.includes(file))).toEqual([]);
       expect(Object.hasOwn(barrel, name)).toBe(false);
     }
   });
