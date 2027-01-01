@@ -29,7 +29,7 @@
 
 import { retirementAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import { HorseRetiredError } from '../../../errors/HorseRetiredError.mjs';
-import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
+import { getHorseAgeYears, liveHorseAgeYears } from '../../../utils/horseAge.mjs';
 
 /**
  * End every active groom, rider and trainer assignment on one horse.
@@ -125,8 +125,16 @@ export async function releaseStaffIfRetiredTx(tx, horseId, now = new Date()) {
 export async function assertHorseTakesNewStaffTx(tx, horseId) {
   const [horse] = await tx.$queryRaw`
     SELECT "age", "dateOfBirth", "inFoalSinceDate" FROM "horses" WHERE "id" = ${horseId} FOR UPDATE`;
+  if (!horse || horse.inFoalSinceDate !== null) {
+    return;
+  }
   // Equoria-66qkj: the live age (a pending 21st birthday already counts).
-  if (horse && liveHorseAgeYears(horse) >= retirementAgeYears && horse.inFoalSinceDate === null) {
+  // Equoria-5ql72: also the birth date's own age. The live age trusts the birth date
+  // only when it is one year ahead of the stored age, so with the nightly pass held for
+  // over a week a horse past 21 would read as 20 again. The next pass stores the birth
+  // date's age whatever was stored, so a horse it makes 21 is retired already.
+  const birthDateAgeYears = getHorseAgeYears(horse.dateOfBirth);
+  if (Math.max(liveHorseAgeYears(horse), birthDateAgeYears) >= retirementAgeYears) {
     throw new HorseRetiredError();
   }
 }
