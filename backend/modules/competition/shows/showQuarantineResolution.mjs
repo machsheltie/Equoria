@@ -26,8 +26,8 @@
  *     staged ordering is replayed (a held Parade's recorded places whoever is gone
  *     since); with none usable it is scored fresh at test run time and staged then (the only
  *     write a test run keeps), so Run Show pays exactly the placings she saw, no new luck.
- *   - half-settled: it was 'completed' and paid some placings. Only the staged
- *     placements with no result row are paid, like the nightly re-drive.
+ *   - half-settled: it was 'completed' or has result rows; some placings, or none, may be paid.
+ *     Only the staged placements with no result row are paid, like the nightly re-drive.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -93,7 +93,7 @@ export async function loadQuarantinedShow(client, showId) {
     omit: { prestigeEventClass: false }, // what the plan knows a major event by
     include: {
       entries: { include: { horse: { select: scoringHorseSelect } } },
-      competitionResults: { select: { horseId: true } },
+      competitionResults: { select: { horseId: true, placement: true } },
     },
   });
   if (!show) {

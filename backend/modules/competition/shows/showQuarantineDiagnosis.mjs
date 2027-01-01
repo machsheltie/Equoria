@@ -116,13 +116,14 @@ function knownFeesLine(show, { feesToCreator }) {
 
 /**
  * How far the show got, as its result rows and payout ledger rows tell it. A half-settled show may
- * have neither: every try can fail before its first payment (Equoria-3c98z).
+ * have neither: every try can fail before its first payment (Equoria-3c98z). A result row stands for
+ * a placing only when it has a placement: a held class writes the rows of withdrawn horses first.
  */
 function kindLine(show, plan) {
   if (plan.kind !== 'halfSettled') {
     return 'unexecuted (nobody paid yet)';
   }
-  return show.competitionResults.length > 0 || show.paidPlacings.length > 0
+  return show.competitionResults.some(r => r.placement !== null) || show.paidPlacings.length > 0
     ? 'half-settled (some placings already paid)'
     : 'half-settled (no placing has a recorded result or prize payment)';
 }

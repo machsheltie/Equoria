@@ -420,8 +420,9 @@ async function owesAPlacingTx(tx, show, { pending, vanished, unpaidPrizeShare })
  * cleared the ordering yet, so what is owed is read again here, under the show row lock every
  * shared payout takes: a payment that already holds that row is waited for, and a show that owes
  * nothing is left to that run, or to the next recovery, to finish (Equoria-3c98z). A payment still
- * waiting for the player's row holds nothing yet and is not waited for: the show can be
- * quarantined here and then paid in full by that run, which leaves it for Run Show to finish.
+ * waiting for a player's row holds nothing on the show row yet and is not waited for: the show
+ * can be quarantined here and then paid in full by that run, which leaves it for Run Show to
+ * finish.
  * It takes no other lock.
  *
  * @param {{ id: number }} show - the show as the run holds it
