@@ -114,7 +114,7 @@ function StableNameForm({ current, onDone }: { current: string; onDone: () => vo
         {...box}
       />
       <span className="stable-plate__choices">
-        <Button type="submit" size="sm" pending={isPending}>
+        <Button type="submit" size="sm" pending={isPending} keepFocusWhilePending>
           Save
         </Button>
         <Button type="button" size="sm" variant="secondary" disabled={isPending} onClick={onDone}>

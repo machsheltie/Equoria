@@ -15,7 +15,7 @@
  *   - Tack: subtitle = "N in inventory", meta = none, gold border + star if equipped
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Package, Shield, Leaf, Sparkles, Wrench, Star, Layers } from 'lucide-react';
 import { useInventory, useUnequipItem } from '@/hooks/api/useInventory';
@@ -205,6 +205,9 @@ const InventoryPage: React.FC = () => {
   const [activeInfo, setActiveInfo] = useState<{ title: string; description: string } | null>(null);
 
   const queryClient = useQueryClient();
+  const grid = useRef<HTMLDivElement>(null);
+  /** "Try Again" for the feed details was pressed by keyboard. */
+  const retriedByKeyboard = useRef(false);
   const { items, total, isLoading, error } = useInventory();
   const unequipMutation = useUnequipItem();
   // The catalog only adds feed details (stat-roll, pregnancy, description); a
@@ -223,6 +226,19 @@ const InventoryPage: React.FC = () => {
     });
     return map;
   }, [catalog]);
+
+  // The notice and its button are gone while the feed details are read again. The
+  // keyboard goes to the button when it comes back, or to the first card once the
+  // details are in (Equoria-r4j5y), unless the player has moved somewhere else.
+  useEffect(() => {
+    if (catalogFetching || !retriedByKeyboard.current) return;
+    retriedByKeyboard.current = false;
+    if (document.activeElement !== document.body) return;
+    const next = catalogFailed
+      ? '[data-testid="feed-details-error"] button'
+      : '[role="button"][data-testid^="inventory-item-"], button[data-testid^="inventory-item-"]';
+    grid.current?.querySelector<HTMLElement>(next)?.focus();
+  }, [catalogFetching, catalogFailed]);
 
   const handleUnequip = (item: InventoryItem) => {
     setUnequippingId(item.id);
@@ -289,7 +305,10 @@ const InventoryPage: React.FC = () => {
               type="button"
               size="sm"
               pending={catalogFetching}
-              onClick={() => void refetchCatalog()}
+              onClick={(event) => {
+                retriedByKeyboard.current = event.currentTarget.matches(':focus-visible');
+                void refetchCatalog();
+              }}
             >
               Try Again
             </Button>
@@ -340,7 +359,7 @@ const InventoryPage: React.FC = () => {
       />
 
       <div className="mt-6 pb-8">
-        <div data-testid="inventory-grid">
+        <div data-testid="inventory-grid" ref={grid}>
           <CanonicalTabs tabs={tabs} defaultValue="all" />
         </div>
 

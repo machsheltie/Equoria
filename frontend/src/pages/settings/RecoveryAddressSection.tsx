@@ -25,7 +25,7 @@
  *    went with authenticator-app sign-in (owner ruling 2026-10-29, q305).
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import '@/styles/settings.css';
 import { Mail, ShieldCheck, ShieldAlert, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -59,6 +59,18 @@ export const RecoveryAddressSection: React.FC = () => {
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [errorDismissed, setErrorDismissed] = useState(false);
+  const openButton = useRef<HTMLButtonElement>(null);
+  const submitButton = useRef<HTMLButtonElement>(null);
+  /** The keyboard was on the submit button when the form was put away. */
+  const sentByKeyboard = useRef(false);
+
+  // The form goes after a send, and the keyboard to the button that takes its
+  // place (Equoria-r4j5y).
+  useEffect(() => {
+    if (isChanging || !sentByKeyboard.current) return;
+    sentByKeyboard.current = false;
+    openButton.current?.focus();
+  }, [isChanging]);
 
   /**
    * Clear a field's error the moment the player starts correcting it — leaving
@@ -123,7 +135,12 @@ export const RecoveryAddressSection: React.FC = () => {
   };
 
   /** Success: put the form away and keep what the mutation reported. */
-  const finishForm = () => clearForm();
+  const finishForm = () => {
+    const button = submitButton.current;
+    sentByKeyboard.current =
+      document.activeElement === button && !!button?.matches(':focus-visible');
+    clearForm();
+  };
 
   const openForm = () => {
     setErrorDismissed(true);
@@ -256,6 +273,7 @@ export const RecoveryAddressSection: React.FC = () => {
 
         {!isChanging ? (
           <Button
+            ref={openButton}
             type="button"
             variant="secondary"
             className="settings-panel__action"
@@ -331,10 +349,12 @@ export const RecoveryAddressSection: React.FC = () => {
                 Cancel
               </Button>
               <Button
+                ref={submitButton}
                 type="submit"
                 variant="secondary"
                 className="settings-panel__action"
                 pending={isSending}
+                keepFocusWhilePending
                 data-testid="recovery-address-submit"
               >
                 Send the Confirmation
