@@ -30,8 +30,10 @@ async function measure(page: Page, where: string, problems: Set<string>) {
       const out: string[] = [];
       const describe = (node: Element) =>
         `<${node.tagName.toLowerCase()} class="${(node.getAttribute('class') ?? '').slice(0, 70)}">`;
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+      const texts = [...document.querySelectorAll('body *')].flatMap((part) =>
+        [...part.childNodes].filter((child) => child instanceof Text)
+      );
+      for (const text of texts) {
         if (!text.textContent?.includes('WWWWWWWW')) continue;
         const node = text.parentElement!;
         // Words for a screen reader only, and the pedigree chart's ellipsis.
