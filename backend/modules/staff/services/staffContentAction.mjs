@@ -53,12 +53,23 @@ export function intId(raw) {
 /**
  * Lock the owning account's row and refuse when the actor may not act on it.
  * A null owner (an unowned horse, a show with no host) is never refused.
+ *
+ * `keyStays`: the action does not change the owner's id or username. The owner is then locked
+ * FOR NO KEY UPDATE, which still waits for a change of role but lets a check that the account
+ * is there through: a time-back that holds the horse or show, which the action then waits for,
+ * updates it twice and needs that check (Equoria-nzdvz).
+ * @param {object} tx
+ * @param {{ id: string, role: string }} actor
+ * @param {string|null|undefined} ownerId
+ * @param {{ keyStays?: boolean }} [options]
  */
-export async function lockAndJudgeOwner(tx, actor, ownerId) {
+export async function lockAndJudgeOwner(tx, actor, ownerId, { keyStays = false } = {}) {
   if (!ownerId) {
     return null;
   }
-  const rows = await tx.$queryRaw`SELECT id, role FROM "User" WHERE id = ${ownerId} FOR UPDATE`;
+  const rows = keyStays
+    ? await tx.$queryRaw`SELECT id, role FROM "User" WHERE id = ${ownerId} FOR NO KEY UPDATE`
+    : await tx.$queryRaw`SELECT id, role FROM "User" WHERE id = ${ownerId} FOR UPDATE`;
   const owner = rows[0];
   if (!owner) {
     return null;

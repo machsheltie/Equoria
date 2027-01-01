@@ -87,7 +87,7 @@ export function renameHorse(req, res, next) {
         throw notFound('horse', 'renameHorseNotFound');
       }
       // Lock order: the owning account before the horse.
-      await lockAndJudgeOwner(tx, actor, seen.userId);
+      await lockAndJudgeOwner(tx, actor, seen.userId, { keyStays: true });
       const rows =
         await tx.$queryRaw`SELECT id, name, "userId" FROM horses WHERE id = ${id} FOR UPDATE`;
       const horse = rows[0];
@@ -151,7 +151,7 @@ export function renameShow(req, res, next) {
       if (!seen) {
         throw notFound('show', 'renameShowNotFound');
       }
-      await lockAndJudgeOwner(tx, actor, seen.createdByUserId);
+      await lockAndJudgeOwner(tx, actor, seen.createdByUserId, { keyStays: true });
       const rows =
         await tx.$queryRaw`SELECT id, name, "createdByUserId" FROM shows WHERE id = ${id} FOR UPDATE`;
       const show = rows[0];
