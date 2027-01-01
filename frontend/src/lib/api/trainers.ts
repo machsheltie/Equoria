@@ -93,8 +93,12 @@ export const trainersApi = {
       marketplaceId,
       ...(horseId === undefined ? {} : { horseId }),
     }),
-  refreshMarketplace: (force: boolean = false) =>
-    apiClient.post<TrainerMarketplaceData>('/api/v1/trainers/marketplace/refresh', { force }),
+  // A paid refresh sends the fee its button shows (Equoria-6ylxn.4); a free one sends none.
+  refreshMarketplace: (price?: number) =>
+    apiClient.post<TrainerMarketplaceData>(
+      '/api/v1/trainers/marketplace/refresh',
+      price === undefined ? { force: false } : { force: true, price }
+    ),
   assignTrainer: (data: { trainerId: number; horseId: number; notes?: string }) =>
     apiClient.post<{ success: boolean }>('/api/v1/trainers/assignments', data),
   deleteAssignment: (assignmentId: number) =>

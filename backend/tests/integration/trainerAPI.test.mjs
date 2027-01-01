@@ -1,4 +1,8 @@
 /**
+ * Contract changed by Equoria-6ylxn.4 (a button charges only the price it shows). Old: a
+ * paid staff-list refresh sent `force: true` alone. New: it also sends `price`, the fee
+ * on the button, and is refused with 409 without it.
+ *
  * Trainer API Integration Tests
  * Tests for the complete trainer marketplace and assignment workflow.
  *
@@ -20,6 +24,7 @@ import request from 'supertest';
 import { createTestUser, createTestHorse, cleanupTestData } from '../helpers/testAuth.mjs';
 import prisma from '../../../packages/database/prismaClient.mjs';
 import app from '../../app.mjs';
+import { trainerMarketplaceConfig } from '../../modules/trainers/services/trainerMarketplace.mjs';
 
 import { fetchCsrf } from '../helpers/csrfHelper.mjs';
 describe('🎓 INTEGRATION: Trainer API', () => {
@@ -168,7 +173,7 @@ describe('🎓 INTEGRATION: Trainer API', () => {
         .set('Origin', 'http://localhost:3000')
         .set('Cookie', __csrf__.cookieHeader)
         .set('X-CSRF-Token', __csrf__.csrfToken)
-        .send({ force: true });
+        .send({ force: true, price: trainerMarketplaceConfig.premiumRefreshCost });
 
       expect([200, 400]).toContain(res.status);
       if (res.status === 200) {

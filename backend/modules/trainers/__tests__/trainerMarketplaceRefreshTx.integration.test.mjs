@@ -1,4 +1,8 @@
 /**
+ * Contract changed by Equoria-6ylxn.4 (a button charges only the price it shows). Old: a
+ * paid staff-list refresh sent `force: true` alone. New: it also sends `price`, the fee
+ * on the button, and is refused with 409 without it.
+ *
  * refreshTrainerMarketplace — $transaction wrap sentinel (Equoria-t65fh,
  * hjtys follow-up #4).
  *
@@ -132,7 +136,7 @@ describe('refreshTrainerMarketplace — $transaction wrap (Equoria-t65fh)', () =
     });
     expect(before.money).toBe(startingMoney);
 
-    const h = makeReqRes(user.id, { force: true });
+    const h = makeReqRes(user.id, { force: true, price: refreshCost });
     await refreshTrainerMarketplace(h.req, h.res);
 
     expect(h.res.statusValue).toBe(200);
@@ -160,7 +164,7 @@ describe('refreshTrainerMarketplace — $transaction wrap (Equoria-t65fh)', () =
     const user = await createUser(startingMoney);
     const seeded = await seedRecentMarketplace(user.id);
 
-    const h = makeReqRes(user.id, { force: true });
+    const h = makeReqRes(user.id, { force: true, price: refreshCost });
     await refreshTrainerMarketplace(h.req, h.res);
 
     expect(h.res.statusValue).toBe(400);

@@ -18,6 +18,9 @@ import {
   debitMoneyOrThrow,
   InsufficientFundsError,
   systemAccountBurn,
+  assertShownPrice,
+  PriceChangedError,
+  sendPriceChanged,
 } from '../../economy/index.mjs';
 // Equoria-oey96.8: roster-cap enforcement. Same-module config deep import;
 // Shared roster-cap error. The cap keys on the player's level (q245).
@@ -118,7 +121,7 @@ export async function getTrainerMarketplace(req, res) {
 export async function refreshTrainerMarketplace(req, res) {
   try {
     const userId = req.user.id;
-    const { force = false } = req.body;
+    const { force = false, price } = req.body;
 
     const record = await prisma.staffMarketplaceState.findUnique({
       where: { userIdStaffType: { userId, staffType } },
@@ -134,6 +137,8 @@ export async function refreshTrainerMarketplace(req, res) {
     }
 
     if (refreshCost > 0 && force) {
+      // Only the fee the button showed is charged (Equoria-6ylxn.4).
+      assertShownPrice(price, refreshCost);
       const user = await prisma.user.findUnique({ where: { id: userId }, select: { money: true } });
       if (!user) {
         return res.status(404).json({ success: false, message: 'User not found', data: null });
@@ -209,6 +214,9 @@ export async function refreshTrainerMarketplace(req, res) {
       },
     });
   } catch (error) {
+    if (error instanceof PriceChangedError) {
+      return sendPriceChanged(res, error);
+    }
     // Equoria-7x9po: surface the retryable 503 from withRetryableTxMapping.
     if (error?.status === 503) {
       return res.status(503).json({ success: false, message: error.message, data: null });

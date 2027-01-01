@@ -367,7 +367,11 @@ export async function hireAndAssignTrainer(page: Page, horseId: number): Promise
   if (offers.length === 0) {
     offers = offersOf(
       await expectOk(
-        await csrfRequest(page, 'POST', '/api/v1/trainers/marketplace/refresh', { force: true }),
+        // A paid refresh sends the fee its button shows (Equoria-6ylxn.4).
+        await csrfRequest(page, 'POST', '/api/v1/trainers/marketplace/refresh', {
+          force: true,
+          price: 50,
+        }),
         'POST /api/v1/trainers/marketplace/refresh'
       )
     );

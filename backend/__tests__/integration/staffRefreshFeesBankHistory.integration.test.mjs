@@ -1,4 +1,8 @@
 /**
+ * Contract changed by Equoria-6ylxn.4 (a button charges only the price it shows). Old: a
+ * paid staff-list refresh sent `force: true` alone. New: it also sends `price`, the fee
+ * on the button, and is refused with 409 without it.
+ *
  * Old contract: hire by private offer ID. Q-DESK-873 B: hire from the shared pool without refreshing private offers.
  *
  * A paid staff-marketplace refresh shows once in Bank history, as spending
@@ -56,8 +60,8 @@ async function seedPaidState(userId, staffType) {
   });
 }
 
-/** Paid refresh over HTTP: force=true, as the one-click button sends it. */
-async function paidRefresh(user, path) {
+/** Paid refresh over HTTP: force=true and the fee shown, as the one-click button sends it. */
+async function paidRefresh(user, path, price) {
   const csrf = await fetchCsrf(app);
   return request(app)
     .post(path)
@@ -65,7 +69,7 @@ async function paidRefresh(user, path) {
     .set('Authorization', `Bearer ${tokenFor(user)}`)
     .set('Cookie', csrf.cookieHeader)
     .set('X-CSRF-Token', csrf.csrfToken)
-    .send({ force: true });
+    .send({ force: true, price });
 }
 
 describe('Bank history: a paid staff marketplace refresh shows once, as spending (Equoria-7rh8m)', () => {
@@ -82,7 +86,7 @@ describe('Bank history: a paid staff marketplace refresh shows once, as spending
     userIds.push(buyer.id);
     await seedPaidState(buyer.id, 'groom');
 
-    const res = await paidRefresh(buyer, '/api/v1/groom-marketplace/refresh');
+    const res = await paidRefresh(buyer, '/api/v1/groom-marketplace/refresh', groomConfig.premiumRefreshCost);
     expect(res.status).toBe(200);
 
     const history = await historyOf(buyer);
@@ -114,7 +118,11 @@ describe('Bank history: a paid staff marketplace refresh shows once, as spending
     userIds.push(buyer.id);
     await seedPaidState(buyer.id, 'trainer');
 
-    const res = await paidRefresh(buyer, '/api/v1/trainers/marketplace/refresh');
+    const res = await paidRefresh(
+      buyer,
+      '/api/v1/trainers/marketplace/refresh',
+      trainerMarketplaceConfig.premiumRefreshCost,
+    );
     expect(res.status).toBe(200);
 
     const history = await historyOf(buyer);

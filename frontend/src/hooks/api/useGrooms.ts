@@ -21,6 +21,7 @@ import {
   SalarySummary,
 } from '@/lib/api-client';
 import { takeFromList } from './takeFromList';
+import { showChangedRefreshFee } from './changedRefreshFee';
 import { nextActionsKeys } from './useNextActions';
 
 // Query Keys
@@ -113,9 +114,10 @@ export function useHireGroom() {
 export function useRefreshMarketplace() {
   const queryClient = useQueryClient();
 
-  return useMutation<MarketplaceData, ApiError, boolean | undefined>({
+  // The variable is the fee the pressed button showed; none for a free refresh.
+  return useMutation<MarketplaceData, ApiError, number | undefined>({
     mutationKey: groomKeys.refresh(),
-    mutationFn: (force) => groomsApi.refreshMarketplace(force),
+    mutationFn: (price) => groomsApi.refreshMarketplace(price),
     onSuccess: async () => {
       // A paid refresh spends EQ: refresh the live balance (nav + Bank) — Equoria-7rh8m
       void queryClient.invalidateQueries({ queryKey: ['profile'] });
@@ -123,9 +125,10 @@ export function useRefreshMarketplace() {
       // a second press in between would pay again for nothing (Equoria-srgmd).
       await queryClient.invalidateQueries({ queryKey: groomKeys.marketplace() });
     },
-    // NO hook onError on purpose: GroomList shows a refused refresh beside the
-    // refresh button (owner ruling q161: errors show next to the button that
-    // failed, in plain words). Old contract: a floating toast (Equoria-mljz9).
+    // Says nothing here: GroomList shows a refused refresh beside the refresh button
+    // (owner ruling q161: errors show next to the button that failed, in plain
+    // words). Old contract: a floating toast (Equoria-mljz9).
+    onError: (error) => showChangedRefreshFee(queryClient, groomKeys.marketplace(), error),
   });
 }
 

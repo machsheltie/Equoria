@@ -12,6 +12,9 @@
  * Refresh of private offers too, checked here. It is gone; what a rider hire does to the
  * balance is checked in RiderList.hireBalance and useHireRiderFromPool.
  *
+ * Contract changed by Equoria-6ylxn.4. Old: the hooks took `true` for a paid refresh.
+ * New: they take the fee the pressed button showed, and send it as `price`.
+ *
  * Real hooks and api-client run; only the network is stubbed (MSW).
  */
 import { describe, it, expect, vi } from 'vitest';
@@ -30,12 +33,14 @@ const cases = [
     name: 'groom',
     path: '/api/v1/groom-marketplace/refresh',
     useHook: useRefreshMarketplace,
+    fee: 100,
     data: { grooms: [], refreshCost: 0, canRefreshFree: true, refreshCount: 1 },
   },
   {
     name: 'trainer',
     path: '/api/v1/trainers/marketplace/refresh',
     useHook: useRefreshTrainerMarketplace,
+    fee: 50,
     data: { trainers: [], refreshCost: 0, canRefreshFree: true, refreshCount: 1 },
   },
 ] as const;
@@ -56,7 +61,7 @@ describe.each(cases)('$name marketplace refresh — balance invalidation (Equori
 
     const { result } = renderHook(() => c.useHook(), { wrapper: wrapper(qc) });
     await act(async () => {
-      result.current.mutate(true);
+      result.current.mutate(c.fee);
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
@@ -75,7 +80,7 @@ describe.each(cases)('$name marketplace refresh — balance invalidation (Equori
 
     const { result } = renderHook(() => c.useHook(), { wrapper: wrapper(qc) });
     await act(async () => {
-      result.current.mutate(true);
+      result.current.mutate(c.fee);
     });
     await waitFor(() => expect(result.current.isError).toBe(true));
 

@@ -29,6 +29,7 @@ import {
   TrainerMarketplaceData,
 } from '@/lib/api-client';
 import { takeFromList } from './takeFromList';
+import { showChangedRefreshFee } from './changedRefreshFee';
 
 // Re-export types for convenience
 export type { TrainerEntry, TrainerAssignmentEntry, MarketplaceTrainer, TrainerMarketplaceData };
@@ -201,9 +202,10 @@ export function useHireTrainer() {
 export function useRefreshTrainerMarketplace() {
   const queryClient = useQueryClient();
 
-  return useMutation<TrainerMarketplaceData, ApiError, boolean | undefined>({
+  // The variable is the fee the pressed button showed; none for a free refresh.
+  return useMutation<TrainerMarketplaceData, ApiError, number | undefined>({
     mutationKey: trainerKeys.refresh(),
-    mutationFn: (force) => trainersApi.refreshMarketplace(force),
+    mutationFn: (price) => trainersApi.refreshMarketplace(price),
     onSuccess: async () => {
       // A paid refresh spends EQ: refresh the live balance (nav + Bank) — Equoria-7rh8m
       void queryClient.invalidateQueries({ queryKey: ['profile'] });
@@ -211,6 +213,7 @@ export function useRefreshTrainerMarketplace() {
       // a second press in between would pay again for nothing (Equoria-k47sw).
       await queryClient.invalidateQueries({ queryKey: trainerKeys.marketplace() });
     },
+    onError: (error) => showChangedRefreshFee(queryClient, trainerKeys.marketplace(), error),
   });
 }
 

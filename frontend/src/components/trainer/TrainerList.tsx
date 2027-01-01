@@ -55,6 +55,7 @@ import {
   hireRefusalCodes,
   hireRefused,
   refreshRefused,
+  priceChangedCopy,
 } from '@/lib/http/actionMessage';
 import EmptyState from '@/components/ui/EmptyState';
 import ListReloadNotice from '@/components/common/ListReloadNotice';
@@ -186,10 +187,10 @@ const TrainerList: React.FC<TrainerListProps> = ({
   };
 
   const handleRefresh = () => {
-    if (running(trainerKeys.refresh())) return;
-    const force = !data?.canRefreshFree;
+    // Nothing to press until the list is read: the button shows no true fee before then.
+    if (!data || running(trainerKeys.refresh())) return;
     clearAttempt();
-    refreshMutation.mutate(force);
+    refreshMutation.mutate(data.canRefreshFree ? undefined : data.refreshCost);
   };
 
   const cards = shown.map((trainer, index) => {
@@ -272,10 +273,11 @@ const TrainerList: React.FC<TrainerListProps> = ({
           size="sm"
           data-testid="refresh-marketplace-button"
           onClick={handleRefresh}
-          disabled={refreshing}
-          aria-label="Refresh marketplace"
+          disabled={refreshing || !data}
+          // Once the list is read the visible words name it, so that the fee is heard.
+          aria-label={data ? undefined : 'Refresh marketplace'}
         >
-          <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
           {data?.canRefreshFree ? (
             'Free Refresh'
           ) : (
@@ -288,7 +290,7 @@ const TrainerList: React.FC<TrainerListProps> = ({
 
       {refreshMutation.isError && (
         <InlineError
-          message={actionMessageFor(refreshMutation.error, refreshRefused)}
+          message={actionMessageFor(refreshMutation.error, refreshRefused, priceChangedCopy)}
           className="-mt-3"
         />
       )}

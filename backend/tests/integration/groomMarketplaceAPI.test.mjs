@@ -1,4 +1,8 @@
 /**
+ * Contract changed by Equoria-6ylxn.4 (a button charges only the price it shows). Old: a
+ * paid staff-list refresh sent `force: true` alone. New: it also sends `price`, the fee
+ * on the button, and is refused with 409 without it.
+ *
  * Groom Marketplace API Integration Tests
  * Tests for the complete groom marketplace API workflow
  *
@@ -16,6 +20,7 @@ import request from 'supertest';
 import { createTestUser } from '../helpers/testAuth.mjs';
 import { forceExpireMarketplace } from '../../modules/grooms/controllers/groomMarketplaceController.mjs';
 import prisma from '../../../packages/database/prismaClient.mjs';
+import { marketplaceConfig } from '../../modules/grooms/services/groomMarketplace.mjs';
 import { createCleanupTracker } from '../../__tests__/helpers/failLoudCleanup.mjs';
 import app from '../../app.mjs';
 
@@ -249,7 +254,7 @@ describe('🏪 INTEGRATION: Groom Marketplace API', () => {
         .set('Origin', 'http://localhost:3000')
         .set('Cookie', __csrf__.cookieHeader)
         .set('X-CSRF-Token', __csrf__.csrfToken)
-        .send({ force: true });
+        .send({ force: true, price: marketplaceConfig.premiumRefreshCost });
 
       expect(refreshResponse.status).toBe(200);
       expect(refreshResponse.body.success).toBe(true);

@@ -44,6 +44,7 @@ import {
   hireRefusalCodes,
   hireRefused,
   refreshRefused,
+  priceChangedCopy,
 } from '@/lib/http/actionMessage';
 import { userMessageFor } from '@/lib/http/userMessage';
 import StaffJoinedSlip from '@/components/common/StaffJoinedSlip';
@@ -278,7 +279,7 @@ const GroomList: React.FC<GroomListProps> = ({
     pressedRefresh.current = byKeyboard ? event.currentTarget : null;
     if (!byKeyboard) event.currentTarget.blur();
     clearAttempt();
-    refreshMutation.mutate(!isFreeRefresh);
+    refreshMutation.mutate(isFreeRefresh ? undefined : marketplaceData?.refreshCost);
   };
   const refreshLabel = isFreeRefresh ? (
     <span>Free Refresh Available</span>
@@ -423,7 +424,9 @@ const GroomList: React.FC<GroomListProps> = ({
       {/* A refused refresh says why beside the button (owner ruling q161). */}
       {refreshMutation.isError && (
         <div data-testid="refresh-error" className="-mt-3 lg:text-right">
-          <InlineError message={actionMessageFor(refreshMutation.error, refreshRefused)} />
+          <InlineError
+            message={actionMessageFor(refreshMutation.error, refreshRefused, priceChangedCopy)}
+          />
         </div>
       )}
 

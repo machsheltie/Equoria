@@ -1,4 +1,8 @@
 /**
+ * Contract changed by Equoria-6ylxn.4 (a button charges only the price it shows). Old: a
+ * paid staff-list refresh sent `force: true` alone. New: it also sends `price`, the fee
+ * on the button, and is refused with 409 without it.
+ *
  * groomMarketplaceController.refreshMarketplace money-debit hardening sentinel
  * (Equoria-t7ywe).
  *
@@ -153,7 +157,9 @@ describe('groomMarketplaceController.refreshMarketplace money-debit hardening (E
     const responses = await Promise.all(
       [0, 1].map(() => {
         const res = fakeRes();
-        return refreshMarketplace({ user: { id: buyer.id }, body: { force: true } }, res).then(() => res);
+        return refreshMarketplace({ user: { id: buyer.id }, body: { force: true, price: refreshCost } }, res).then(
+          () => res,
+        );
       }),
     );
 
@@ -200,7 +206,7 @@ describe('groomMarketplaceController.refreshMarketplace money-debit hardening (E
     const burnBefore = await burnBalance();
 
     const res = fakeRes();
-    await refreshMarketplace({ user: { id: buyer.id }, body: { force: true } }, res);
+    await refreshMarketplace({ user: { id: buyer.id }, body: { force: true, price: refreshCost } }, res);
 
     expect(res.statusCode).toBe(200);
     expect(res.body?.success).toBe(true);
@@ -242,7 +248,7 @@ describe('groomMarketplaceController.refreshMarketplace money-debit hardening (E
     const moneyBefore = await userMoney(buyer.id);
 
     const res = fakeRes();
-    await refreshMarketplace({ user: { id: buyer.id }, body: { force: true } }, res);
+    await refreshMarketplace({ user: { id: buyer.id }, body: { force: true, price: refreshCost } }, res);
 
     // The refresh did NOT succeed (the upsert genuinely failed).
     expect(res.statusCode).not.toBe(200);

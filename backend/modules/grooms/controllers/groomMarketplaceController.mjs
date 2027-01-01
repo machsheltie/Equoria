@@ -23,6 +23,9 @@ import {
   debitMoneyOrThrow,
   InsufficientFundsError,
   systemAccountBurn,
+  assertShownPrice,
+  PriceChangedError,
+  sendPriceChanged,
 } from '../../economy/index.mjs';
 import { groomRosterFullMessage, readGroomRosterStanding } from '../services/groomRosterLimit.mjs';
 import { CapExceededError } from '../groomErrors.mjs';
@@ -129,7 +132,7 @@ export async function getMarketplace(req, res) {
 export async function refreshMarketplace(req, res) {
   try {
     const userId = req.user.id;
-    const { force = false } = req.body;
+    const { force = false, price } = req.body;
     logger.info(`[groomMarketplace] Refreshing marketplace for user ${userId}, force: ${force}`);
 
     const record = await prisma.staffMarketplaceState.findUnique({
@@ -156,6 +159,8 @@ export async function refreshMarketplace(req, res) {
     // atomic debitMoneyOrThrow inside the tx below — this pre-check is cosmetic
     // and NOT relied on for concurrency safety.
     if (refreshCost > 0 && force) {
+      // Only the fee the button showed is charged (Equoria-6ylxn.4).
+      assertShownPrice(price, refreshCost);
       const user = await prisma.user.findUnique({ where: { id: userId }, select: { money: true } });
       if (!user) {
         return res.status(404).json({ success: false, message: 'User not found', data: null });
@@ -246,6 +251,9 @@ export async function refreshMarketplace(req, res) {
       },
     });
   } catch (error) {
+    if (error instanceof PriceChangedError) {
+      return sendPriceChanged(res, error);
+    }
     // Equoria-7x9po: surface the retryable 503 from withRetryableTxMapping.
     if (error?.status === 503) {
       return res.status(503).json({ success: false, message: error.message, data: null });

@@ -1,4 +1,8 @@
 /**
+ * Contract changed by Equoria-6ylxn.4 (a button charges only the price it shows). Old: a
+ * paid staff-list refresh sent `force: true` alone. New: it also sends `price`, the fee
+ * on the button, and is refused with 409 without it.
+ *
  * Every groom write route refuses a caller with no login and a player acting on
  * another player's groom or horse, and the refusal changes nothing on either
  * account (Equoria-g750f.1, from the Codex remote audit of 2026-12-07).
@@ -43,6 +47,7 @@ import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs'
 import { giveStaffGrowthProfile } from '../../../__tests__/helpers/staffGrowthFixture.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { systemAccountBurn, systemAccountShowEscrow } from '../../economy/index.mjs';
+import { marketplaceConfig } from '../services/groomMarketplace.mjs';
 import { recordPayrollFailure } from '../../staff/index.mjs';
 
 const ORIGIN = 'http://localhost:3000';
@@ -663,6 +668,7 @@ describe("groom write routes refuse another player's groom or horse and change n
 
     const res = await send('post', '/api/v1/groom-marketplace/refresh', w.rival, {
       force: true,
+      price: marketplaceConfig.premiumRefreshCost,
       userId: w.owner.user.id,
     });
 
