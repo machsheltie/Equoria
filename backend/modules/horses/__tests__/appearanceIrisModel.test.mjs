@@ -296,20 +296,29 @@ describe('Equoria-yn6py | a foal finished later', () => {
     expect(late.breedingValues.hue).toBe(-0.25);
   });
 
-  it.each([undefined, null, '', 'undefined', 'null', 'seed:', 'seed:undefined', 'seed:null', Number.NaN, {}])(
-    'without a horse number (%j) nothing is drawn and the foal goes on waiting',
+  it.each([
+    ...[undefined, null, '', 'undefined', 'null', 'seed:', 'seed:undefined', 'seed:null', Number.NaN, {}],
+    ...['seed:[object Object]', 'seed:NaN', 'seed', 'seed:0', 'seed:-1', 'seed:1.5', 'seed:7 ', -1, 1.5],
+  ])('without a horse number (%j) nothing is drawn and the foal goes on waiting', horseId => {
+    const late = buildLateInheritedIrisBlock({ horseId, ...parents });
+    expect(late).toEqual({
+      irisBackgroundVersion: 1,
+      status: 'quarantined',
+      breedingValues: null,
+      residuals: null,
+      provenance: { kind: 'inherited', axes: {}, sources: {} },
+      problems: [{ code: 'lateSeedMissing' }],
+    });
+    expect(readStoredIrisBlock(late).state).toBe('quarantined');
+    expect(awaitsParentIris(late)).toBe(true);
+  });
+
+  // The scripts' shape is the run's seed, a colon and the horse's number; the
+  // seed is any text, colons included.
+  it.each(['seed:1', 'seed:10', 'a longer run seed:with:colons:2147483647'])(
+    'accepts the seed of a real run (%s)',
     horseId => {
-      const late = buildLateInheritedIrisBlock({ horseId, ...parents });
-      expect(late).toEqual({
-        irisBackgroundVersion: 1,
-        status: 'quarantined',
-        breedingValues: null,
-        residuals: null,
-        provenance: { kind: 'inherited', axes: {}, sources: {} },
-        problems: [{ code: 'lateSeedMissing' }],
-      });
-      expect(readStoredIrisBlock(late).state).toBe('quarantined');
-      expect(awaitsParentIris(late)).toBe(true);
+      expectUnderLimit(buildLateInheritedIrisBlock({ horseId, ...parents }), 'green');
     },
   );
 
