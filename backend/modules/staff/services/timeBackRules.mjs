@@ -72,7 +72,7 @@ const fieldRules = Object.freeze([
     table: 'horses',
     column: 'dateOfBirth',
     type: 'date',
-    ...birthDateDays, // Only horses under 21 at the start; one that turned 21 inside goes back to 20.
+    ...birthDateDays, // Only horses under 21 at the start; one that turned 21 inside goes back below 21.
     extra: w => Prisma.sql`t."dateOfBirth" > (${w.startDate}::date - ${daysUntilRetirement}::int)`,
   },
   {

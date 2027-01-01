@@ -185,7 +185,7 @@ an earlier one and the two, as one, give other weeks back than the first did alo
 ### Classification (2026-10-06 code survey)
 
 **Rule 1 — past events:** `Horse.dateOfBirth` (only horses under 21 at `S`; a
-horse that turned 21 inside the window returns to 20; only the days the horse
+horse that turned 21 inside the window goes back below 21; only the days the horse
 was in the game, see above), `Horse.lastBredDate`,
 `Horse.inFoalSinceDate`, `Horse.lastVettedDate`, `Horse.lastGroomed`,
 `Horse.lastShod`, `Horse.lastFedDate`, `TrainingLog.trainedAt` (the
