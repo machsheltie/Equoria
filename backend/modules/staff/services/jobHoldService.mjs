@@ -43,6 +43,10 @@
  * while apply, undo or a hold change holds the barrier (apply moves open shows'
  * dates), and those wait for a settlement already running. They do not read
  * the hold: only the nightly jobs stop while it is on.
+ *
+ * The Owner's manual groom payday takes it the same way, for the whole run
+ * (Equoria-8f5wr, staffPayrollController): an undo takes grooms in more than
+ * one pass and could deadlock with it.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
