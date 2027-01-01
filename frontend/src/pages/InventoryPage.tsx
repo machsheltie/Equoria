@@ -20,6 +20,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Package, Shield, Leaf, Sparkles, Wrench, Star, Layers } from 'lucide-react';
 import { useInventory, useUnequipItem } from '@/hooks/api/useInventory';
 import { useFeedCatalog } from '@/hooks/api/useFeedShop';
+import { useForgetOnPointerDown } from '@/hooks/useForgetOnPointerDown';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Surface } from '@/components/ui/Surface';
@@ -241,16 +242,7 @@ const InventoryPage: React.FC = () => {
       : '[role="button"][data-testid^="inventory-item-"], button[data-testid^="inventory-item-"]';
     grid.current?.querySelector<HTMLElement>(next)?.focus();
   }, [catalogFetching, catalogPaused, catalogFailed]);
-
-  // A mouse or a finger on the page is a player who has gone elsewhere, also on
-  // blank page, which leaves the focus where the missing button left it.
-  useEffect(() => {
-    const forget = () => {
-      retriedByKeyboard.current = false;
-    };
-    document.addEventListener('pointerdown', forget, true);
-    return () => document.removeEventListener('pointerdown', forget, true);
-  }, []);
+  useForgetOnPointerDown(retriedByKeyboard);
 
   const handleUnequip = (item: InventoryItem) => {
     setUnequippingId(item.id);

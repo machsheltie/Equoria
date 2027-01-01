@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button';
 import { Surface } from '@/components/ui/Surface';
 import { Input, PasswordInput, FormField, Switch } from '@/components/ui/form';
 import { InlineError } from '@/components/ui/state';
+import { useForgetOnPointerDown } from '@/hooks/useForgetOnPointerDown';
 import { RecoveryAddressSection } from './RecoveryAddressSection';
 
 export interface AccountSectionProps {
@@ -93,15 +94,16 @@ export const AccountSection: React.FC<AccountSectionProps> = ({
   const savedByKeyboard = useRef(false);
 
   // After a save there is nothing left to save, so Save Changes is disabled and the
-  // keyboard goes to the saved name (Equoria-r4j5y). A mouse press moves nothing, and
-  // only a button that still has the keyboard hands it on: a player on another control
-  // or on blank page stays there. This runs before the browser drops focus from a
-  // disabled button.
+  // keyboard goes to the saved name (Equoria-r4j5y). A mouse press moves nothing; a
+  // player who has moved elsewhere, also to blank page, stays there.
   useLayoutEffect(() => {
     if (isSavingAccount || !saveAccountDisabled || !savedByKeyboard.current) return;
     savedByKeyboard.current = false;
-    if (document.activeElement === saveButton.current) usernameField.current?.focus();
+    const active = document.activeElement;
+    // The browser has already taken the focus off the disabled button.
+    if (active === saveButton.current || active === document.body) usernameField.current?.focus();
   }, [isSavingAccount, saveAccountDisabled]);
+  useForgetOnPointerDown(savedByKeyboard);
 
   return (
     <Surface variant="panel" className="settings-panel" data-testid="settings-account">
