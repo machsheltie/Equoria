@@ -5,7 +5,7 @@
  */
 
 import { afterEach, describe, it, expect } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { http, HttpResponse } from 'msw';
 import {
@@ -206,5 +206,78 @@ describe('Conformation tab retry focus and offline words (Equoria-5p7ks)', () =>
     onlineManager.setOnline(true);
     expect(await screen.findByTestId(`conformation-show-row-${show.id}`)).toBeInTheDocument();
     expect(screen.queryByText(line)).not.toBeInTheDocument();
+  });
+});
+
+// Equoria-1kzji: a later background success leaves the player where they are.
+describe('Conformation tab after a failed retry (Equoria-1kzji)', () => {
+  const failTwiceThenAnswer = async (press: (button: HTMLElement) => void) => {
+    let calls = 0;
+    renderPanel(() => (++calls < 3 ? failed() : ok([horse])));
+    const button = await screen.findByRole('button', { name: 'Try again: horses' });
+    press(button);
+    await waitFor(() => expect(calls).toBe(2));
+    await waitFor(() => expect(button).toHaveAttribute('aria-busy', 'false'));
+    return button;
+  };
+
+  const backgroundSuccess = async () => {
+    await client.refetchQueries({ queryKey: ['horses'] });
+    expect(await screen.findByRole('option', { name: horse.name })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Try again: horses' })).not.toBeInTheDocument()
+    );
+  };
+
+  const pressByKeyboard = (button: HTMLElement) => {
+    button.focus();
+    fireEvent.click(button);
+  };
+
+  it('leaves focus alone when the player has left Try again', async () => {
+    const button = await failTwiceThenAnswer(pressByKeyboard);
+    button.blur();
+
+    await backgroundSuccess();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('leaves focus alone after a click that never focused Try again', async () => {
+    await failTwiceThenAnswer((button) => fireEvent.click(button));
+
+    await backgroundSuccess();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('hands focus to the list when the player is still on Try again', async () => {
+    await failTwiceThenAnswer(pressByKeyboard);
+
+    await backgroundSuccess();
+    expect(screen.getByTestId('conformation-horse-select')).toHaveFocus();
+  });
+
+  it('puts the offline line into a status region that was already on the page', async () => {
+    let calls = 0;
+    renderPanel(
+      () => ok([horse]),
+      1,
+      () => {
+        if (++calls > 1) return ok([show]);
+        // The connection drops with the first answer, so the retry pauses.
+        onlineManager.setOnline(false);
+        return failed();
+      }
+    );
+    const section = screen.getByRole('region', { name: 'Open conformation shows' });
+    const regions = within(section).getAllByRole('status');
+
+    const line = await screen.findByText('No connection. The shows will load when it returns.');
+    const region = line.closest('[role="status"]');
+    expect(regions).toContain(region);
+
+    onlineManager.setOnline(true);
+    expect(await screen.findByTestId(`conformation-show-row-${show.id}`)).toBeInTheDocument();
+    expect(region).toBeInTheDocument();
+    expect(region).toBeEmptyDOMElement();
   });
 });
