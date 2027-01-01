@@ -1,6 +1,7 @@
 /**
  * Leathersmith: whole item names at double text on a phone, and a keyboard craft that keeps
- * the player's place, in a real browser on the real server (Equoria-it983).
+ * the player's place, in a real browser on the real server (Equoria-it983). No material's
+ * count is painted over its name (Equoria-8wpp2).
  */
 import { test as base, expect, type Page } from '@playwright/test';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
@@ -16,20 +17,18 @@ type UserPrisma = {
   };
 };
 
-/** Leather for exactly two Basic Halters. */
-async function giveTwoLeather(userId: string): Promise<void> {
+async function giveMaterials(userId: string, materials: Record<string, number>): Promise<void> {
   const prisma = (await loadE2ePrisma()) as UserPrisma;
   const { settings } = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
   await prisma.user.update({
     where: { id: userId },
-    data: {
-      settings: {
-        ...settings,
-        craftingMaterials: { leather: 2, cloth: 0, dye: 0, metal: 0, thread: 0 },
-      },
-    },
+    data: { settings: { ...settings, craftingMaterials: materials } },
   });
 }
+
+/** Leather for exactly two Basic Halters. */
+const giveTwoLeather = (userId: string) =>
+  giveMaterials(userId, { leather: 2, cloth: 0, dye: 0, metal: 0, thread: 0 });
 
 const test = base.extend<{ crafter: SeededPlayerSession }>({
   crafter: async ({ browser }, use) => {
@@ -66,8 +65,44 @@ async function openWorkshop(page: Page, width: number, textSize: number) {
   await page.evaluate(() => document.fonts.ready);
 }
 
+/** Each material's words against its count, by the boxes of the text actually painted. */
+async function measureMaterials(page: Page) {
+  return page.evaluate(() => {
+    const { clientWidth } = document.documentElement;
+    // Each element given here holds text only, so its range is that text's own lines.
+    const painted = (elements: Iterable<Element>) =>
+      [...elements].flatMap((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return [...range.getClientRects()];
+      });
+    const rows = [...document.querySelectorAll('.leathersmith-material')];
+    const covered: string[] = [];
+    const outside: string[] = [];
+    const drop: number[] = [];
+    for (const row of rows) {
+      const name = row.getAttribute('aria-label')!;
+      const goods = row.querySelector('.leathersmith-material__goods')!;
+      const have = row.querySelector('.leathersmith-material__have')!;
+      const counted = painted([have]);
+      const hit = painted(goods.querySelectorAll('h3, p')).some((a) =>
+        counted.some(
+          (b) =>
+            Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+            Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+        )
+      );
+      if (hit) covered.push(name);
+      if (counted.some((b) => b.left < -1 || b.right > clientWidth + 1)) outside.push(name);
+      drop.push(have.getBoundingClientRect().top - goods.getBoundingClientRect().top);
+    }
+    return { rows: rows.length, covered, outside, drop };
+  });
+}
+
 for (const [width, textSize] of [
   [320, 32],
+  [320, 16],
   [390, 16],
   [1366, 16],
 ]) {
@@ -101,6 +136,7 @@ for (const [width, textSize] of [
         .map((name) => name.textContent);
       return { names: names.length, cut, outside };
     });
+    const materials = await measureMaterials(page);
     // A viewport as tall as the page: a screenshot that has to resize it puts the text size
     // back to normal, so measure first and prove the picture was taken at the same size.
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -112,6 +148,44 @@ for (const [width, textSize] of [
     expect(await rootSize()).toBe(textSize);
     expect(measured.names).toBeGreaterThanOrEqual(4);
     expect({ cut: measured.cut, outside: measured.outside }).toEqual({ cut: [], outside: [] });
+    expect(materials.rows).toBe(5);
+    expect({ covered: materials.covered, outside: materials.outside }).toEqual({
+      covered: [],
+      outside: [],
+    });
+    // On the ordinary screens the count stays level with the name.
+    if (textSize === 16 && width >= 390) {
+      expect(materials.drop.filter((px) => Math.abs(px) > 4)).toEqual([]);
+    }
+  });
+}
+
+for (const textSize of [32, 16]) {
+  test(`huge material counts cover no name at 320 px with ${textSize} px text`, async ({
+    page,
+    crafter,
+  }, testInfo) => {
+    await giveMaterials(crafter.userId, {
+      leather: 2,
+      cloth: 0,
+      dye: 0,
+      metal: 1_000_000,
+      thread: 100_000_000,
+    });
+    await openWorkshop(page, 320, textSize);
+    await expect(page.getByText('You have 100,000,000')).toBeVisible();
+    const materials = await measureMaterials(page);
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.setViewportSize({ width: 320, height });
+    await page.getByTestId('crafting-page').screenshot({
+      path: testInfo.outputPath(`crafting-huge-${textSize}.png`),
+      animations: 'disabled',
+    });
+    expect(materials.rows).toBe(5);
+    expect({ covered: materials.covered, outside: materials.outside }).toEqual({
+      covered: [],
+      outside: [],
+    });
   });
 }
 

@@ -7,7 +7,7 @@
  */
 
 import React from 'react';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -15,6 +15,7 @@ import { MemoryRouter } from 'react-router';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/msw/server';
 import CraftingPage from '../CraftingPage';
+import { craftItemRefused } from '@/lib/http/actionMessage';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -35,7 +36,7 @@ const recipe = (id: string, name: string, affordable: boolean) => ({
 });
 
 /** A workshop holding `leather` pieces, whose craft is answered only once released. */
-function workshop(leather: number) {
+function workshop(leather: number, refusedLeaving?: number) {
   let left = leather;
   let release: () => void = () => {};
   const held = new Promise<void>((resolve) => {
@@ -57,6 +58,11 @@ function workshop(leather: number) {
     ),
     http.post(`${base}/api/v1/crafting/craft`, async () => {
       await held;
+      // Refused: nothing was made, though the shelf may have changed meanwhile.
+      if (refusedLeaving !== undefined) {
+        left = refusedLeaving;
+        return HttpResponse.json({ success: false, message: 'refused' }, { status: 400 });
+      }
       left -= 1;
       return HttpResponse.json({
         success: true,
@@ -118,5 +124,31 @@ describe('CraftingPage — focus after a keyboard craft (Equoria-it983)', () => 
     release();
     await waitFor(() => expect(halter).toBeEnabled());
     expect(elsewhere).toHaveFocus();
+  });
+
+  it('gives the button its place back after a refused craft', async () => {
+    const release = workshop(2, 2);
+    const halter = await pressHalterByKeyboard();
+    release();
+    expect(await screen.findByRole('alert')).toHaveTextContent(craftItemRefused[400]!);
+    await waitFor(() => expect(halter).toHaveFocus());
+    expect(halter).toBeEnabled();
+  });
+
+  it('goes to the item name when a refusal leaves no materials', async () => {
+    const release = workshop(1, 0);
+    await pressHalterByKeyboard();
+    release();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Halter' })).toHaveFocus());
+    expect(screen.getByRole('alert')).toHaveTextContent(craftItemRefused[400]!);
+  });
+
+  it('gives the place back without scrolling the page', async () => {
+    const release = workshop(2);
+    const halter = await pressHalterByKeyboard();
+    const focus = vi.spyOn(halter, 'focus');
+    release();
+    await waitFor(() => expect(halter).toHaveFocus());
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   });
 });
