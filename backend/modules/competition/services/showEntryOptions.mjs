@@ -54,6 +54,7 @@ import { isGameRunParade, isThemeShow } from '../rules/competitionRewards.mjs';
 import { rankRuleOf, showEventSelect } from '../rules/majorEventRules.mjs';
 import { entryWindowRefusal } from '../rules/showEntryWindow.mjs';
 import { teamEntryOnlyMessage } from './competitionRouteQueries.mjs';
+import { playerShowStatus } from './playerShowView.mjs';
 
 /** Thrown for a show this screen does not serve; carries a stable code. */
 export class ShowEntryOptionsError extends Error {
@@ -273,7 +274,7 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
       levelMin: show.levelMin,
       levelMax: show.levelMax,
       closeDate: show.closeDate,
-      status: show.status,
+      status: await playerShowStatus(show, { client: db }),
       entryOpen: notTakingEntries === null,
       heldBy: heldBy(show),
       ...(isParade

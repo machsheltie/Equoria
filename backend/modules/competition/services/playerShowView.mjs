@@ -120,6 +120,18 @@ function browseStatus(show, settledIds) {
 }
 
 /**
+ * The list's word for one show already read, for an answer about that show alone.
+ *
+ * @param {{ id: number, status: string }} show
+ * @param {{ client?: object }} [options] a Prisma client
+ * @returns {Promise<'open'|'closed'|'completed'>}
+ */
+export async function playerShowStatus(show, { client = prisma } = {}) {
+  const completedIds = show.status === 'completed' ? [show.id] : [];
+  return browseStatus(show, new Set(await getSettledShowIds(completedIds, { client })));
+}
+
+/**
  * One show in the list.
  *
  * @param {object} show a row read with browseShowSelect

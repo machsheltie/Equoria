@@ -3,6 +3,7 @@ import { body, param, validationResult } from 'express-validator';
 import conformationShowRoutes from './conformationShowRoutes.mjs';
 import { getUserResultsSummary } from '../services/resultModelService.mjs';
 import { getShowResultsView, toPlayerShowStatus } from '../services/competitionResultRecord.mjs';
+import { playerShowStatus } from '../services/playerShowView.mjs';
 import { requireOwnership } from '../../../middleware/ownership.mjs';
 import {
   getActiveDisciplineTypes,
@@ -219,7 +220,10 @@ router.get(
           name: show.name,
           discipline: show.discipline,
           entryFee: show.entryFee,
-          ...toPlayerShowStatus(show.status),
+          // The shows list's word; a quarantined show keeps its own wording (q30).
+          ...(show.status === 'quarantined'
+            ? toPlayerShowStatus(show.status)
+            : { status: await playerShowStatus(show) }),
           closeDate: show.closeDate,
         },
         entryCount: page?.entryCount ?? field.length,

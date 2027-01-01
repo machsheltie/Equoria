@@ -1109,7 +1109,9 @@ paths:
                             closeDate: { type: string, format: date-time, nullable: true }
                             entryCount: { type: integer }
                       pagination: { type: object }
-        '400': { description: 'Unknown status, or a discipline that is not one value' }
+        '400':
+          description: 'An internal status (executing or quarantined), or a status or discipline that is not one value'
+        '500': { description: 'A status that is no show status' }
 
   /shows/create:
     post:
