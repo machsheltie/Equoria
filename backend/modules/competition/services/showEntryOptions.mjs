@@ -46,7 +46,7 @@ import {
   ordinaryDecorationIds,
   paradeItemPlaces,
 } from '../../economy/index.mjs';
-import { loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
+import { checkGroomMayWork, loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
 import { readEntryBarn } from '../../horses/index.mjs';
 import { horseLevelForShow, horseLevelSelect } from '../rules/competitionLevels.mjs';
 import { scheduledRunDayIndex } from '../rules/conformationShowRules.mjs';
@@ -107,10 +107,10 @@ async function themeMaterialOf(db, show) {
 }
 
 /**
- * The active groom per horse (GroomAssignment.isActive), with its name.
+ * The active groom per horse (GroomAssignment.isActive), with what says whether they may work.
  * @param {object} db
  * @param {number[]} horseIds
- * @returns {Promise<Map<number, { id: number, name: string }>>}
+ * @returns {Promise<Map<number, { id: number, name: string, retired: boolean, isActive: boolean, feeUnpaidSince: Date|null }>>}
  */
 async function loadActiveGrooms(db, horseIds) {
   if (horseIds.length === 0) {
@@ -119,15 +119,34 @@ async function loadActiveGrooms(db, horseIds) {
   const rows = await db.groomAssignment.findMany({
     where: { foalId: { in: horseIds }, isActive: true },
     orderBy: [{ startDate: 'desc' }, { id: 'desc' }],
-    select: { foalId: true, groom: { select: { id: true, name: true, retired: true } } },
+    select: {
+      foalId: true,
+      groom: {
+        select: { id: true, name: true, retired: true, isActive: true, feeUnpaidSince: true },
+      },
+    },
   });
   const byHorse = new Map();
   for (const row of rows) {
     if (!byHorse.has(row.foalId) && row.groom && !row.groom.retired) {
-      byHorse.set(row.foalId, { id: row.groom.id, name: row.groom.name });
+      byHorse.set(row.foalId, row.groom);
     }
   }
   return byHorse;
+}
+
+/**
+ * Why an assigned groom cannot work, by the grooms' own rule, and for an owed fee where to pay
+ * it (Equoria-rot84). Null when there is no groom or they may work: the entry rule's words stand.
+ */
+function assignedGroomRefusal(groom) {
+  const work = groom ? checkGroomMayWork(groom) : null;
+  if (!work || work.allowed) {
+    return null;
+  }
+  return work.code === 'feeUnpaid'
+    ? `${work.reason} Press Pay Groom on the Staff page.`
+    : work.reason;
 }
 
 /**
@@ -235,6 +254,7 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
     });
     const closed = alreadyEntered ? null : notTakingEntries;
     const code = closed?.code ?? ruleCode;
+    const groom = grooms.get(horse.id);
     const option = {
       horseId: horse.id,
       name: horse.name,
@@ -245,10 +265,11 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
       reason:
         closed?.message ??
         (code
-          ? entryRefusalMessage(code, { activeTypes, show, horseLevel, rankRequirement })
+          ? ((code === 'groomRequired' ? assignedGroomRefusal(groom) : null) ??
+            entryRefusalMessage(code, { activeTypes, show, horseLevel, rankRequirement }))
           : null),
       rider: riders.get(horse.id) ?? null,
-      groom: grooms.get(horse.id) ?? null,
+      groom: groom ? { id: groom.id, name: groom.name } : null,
     };
     if (isParade) {
       option.decorations = ordinaryDecorationIds(horse.tack).map(itemId => ({

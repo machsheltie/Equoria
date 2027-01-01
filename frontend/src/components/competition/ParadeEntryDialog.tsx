@@ -66,7 +66,8 @@ const paradeEntryCodes = {
   entryPeriodClosed: 'Entries for this Parade have closed.',
   showNotOpen: 'This Parade is no longer taking entries.',
   riderRequired: 'A Parade horse needs its rider. Assign a rider to this horse first.',
-  // Also the server's refusal for a groom who is assigned but owed a fee.
+  // Also the server's refusal for a groom who is assigned but owed a fee: the re-read horse's
+  // reason then takes this sentence's place (Equoria-rot84).
   groomRequired: 'A Parade horse needs a groom who is assigned and paid.',
 };
 
@@ -162,6 +163,13 @@ export default function ParadeEntryDialog({
       void refreshAfterDress();
     },
   });
+
+  // A groom refusal of a horse that has a groom says what the fresh read says of it.
+  const refused = horses.find((h) => h.horseId === enter.variables?.horseId);
+  const refusalWords =
+    error === paradeEntryCodes.groomRequired && refused?.code === 'groomRequired' && refused.groom
+      ? refused.reason
+      : error;
 
   // A failed or unfinished inventory read is not an empty inventory: no entry until it is in.
   const inventoryReady = !inventory.isLoading && !inventory.error;
@@ -327,7 +335,7 @@ export default function ParadeEntryDialog({
 
             {error && (
               <p className="parade-entry__refusal" role="alert">
-                {error}
+                {refusalWords}
               </p>
             )}
           </div>
