@@ -68,6 +68,12 @@ async function openWorkshop(page: Page, width: number, textSize: number) {
 /** Each material's words against its count, by the boxes of the text actually painted. */
 async function measureMaterials(page: Page) {
   return page.evaluate(() => {
+    // The desktop row centres its parts; the phone row starts them level.
+    const centred = window.matchMedia('(min-width: 768px)').matches;
+    const level = (el: Element) => {
+      const { top, height } = el.getBoundingClientRect();
+      return centred ? top + height / 2 : top;
+    };
     const { clientWidth } = document.documentElement;
     // Each element given here holds text only, so its range is that text's own lines.
     const painted = (elements: Iterable<Element>) =>
@@ -94,7 +100,7 @@ async function measureMaterials(page: Page) {
       );
       if (hit) covered.push(name);
       if (counted.some((b) => b.left < -1 || b.right > clientWidth + 1)) outside.push(name);
-      drop.push(have.getBoundingClientRect().top - goods.getBoundingClientRect().top);
+      drop.push(level(have) - level(goods));
     }
     return { rows: rows.length, covered, outside, drop };
   });
