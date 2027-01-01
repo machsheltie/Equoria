@@ -4,30 +4,48 @@
  * meant for something else. Before this, opening the mare list moved Buy to where Breed had
  * been, and a second press on the same spot bought the horse.
  *
- * Only a real browser lays the panel out. No page holds it yet, so this mounts the real
- * parts beside the public sign-in page and answers their calls here.
+ * A real signed-in player on the real Sale Catalog (Equoria-aqxv4.7), whose own style sheet
+ * decides how much room the words have; only the market's horses, the player's mares and EQ,
+ * and the answers to Buy and Breed are given here.
  */
-import { test, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
+import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
 import { screenName, setTextSize, type Screen } from './helpers/rosterPage';
 
-test.use({
-  storageState: { cookies: [], origins: [] },
-  // Scroll bars take room on Windows; Playwright hides them.
-  launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] },
+const test = base.extend<object, { buyer: SeededPlayerSession }>({
+  buyer: [
+    async ({ browser }, use) => {
+      const player = await createSeededPlayerSession(browser);
+      await use(player);
+      await player.context.close();
+    },
+    { scope: 'worker' },
+  ],
+  storageState: async ({ buyer }, use) => {
+    await use(buyer.storageStatePath);
+  },
 });
+
+// Scroll bars take room on Windows; Playwright hides them.
+test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
 
 const screens: Screen[] = [
   { width: 320, height: 640 },
   { width: 320, height: 640, text: 32 },
   { width: 390, height: 844 },
   { width: 768, height: 1024 },
+  { width: 960, height: 768 },
   { width: 1024, height: 768 },
   { width: 1366, height: 768 },
   { width: 1366, height: 768, text: 32 },
   { width: 1440, height: 900 },
   { width: 1536, height: 864 },
   { width: 1920, height: 1080 },
+  { width: 1920, height: 1080, text: 32 },
 ];
+
+/** From 60em on, in the player's own text size, the ring stands beside the book. */
+const isBesideBook = ({ width, text = 16 }: Screen) => width >= 60 * text;
 
 const stallion = {
   id: 100007,
@@ -50,6 +68,14 @@ const stallion = {
 };
 type Horse = typeof stallion;
 
+/** The rest of the page of the book. */
+const others: Horse[] = Array.from({ length: 29 }, (_, at) => ({
+  ...stallion,
+  id: 100044 + at * 37,
+  name: `Evening Primrose ${at + 1}`,
+  imageUrl: '/images/breeds/morgan/nonfadingblack.webp',
+}));
+
 const wren = {
   id: 11,
   name: 'Wren',
@@ -68,12 +94,26 @@ interface Refusal {
   data?: object;
 }
 
-/** The panel at one screen's size; what was sent, and what the server says next. */
+const ring = (page: Page) => page.getByRole('region', { name: 'In the ring' });
+const buy = (page: Page) => ring(page).getByRole('button', { name: /^Buy for/ });
+const breed = (page: Page) => ring(page).getByRole('button', { name: /^(Breed|Request) · / });
+const mares = (page: Page) => ring(page).getByLabel('Choose one of your mares');
+const inBook = (page: Page, name: string) =>
+  page.locator('.catalog-row__horse', { hasText: name }).first();
+
+/** Puts the horse in the ring: beside the book, or in the window over it. */
+async function choose(page: Page, name: string) {
+  await inBook(page, name).click();
+  await expect(ring(page).getByRole('heading', { name, exact: true })).toBeVisible();
+}
+
+/** The page at one screen's size; what was sent, and what the server says next. */
 async function openRing(page: Page, screen: Screen, over: Partial<Horse> = {}) {
   const horse = { ...stallion, ...over };
   const server = {
     /** What the catalog says of the horse when he is read again. */
     now: horse,
+    money: 20_000_000,
     refusal: undefined as Refusal | undefined,
     /** Holds an answer back until it is called. */
     answer: undefined as (() => void) | undefined,
@@ -82,49 +122,81 @@ async function openRing(page: Page, screen: Screen, over: Partial<Horse> = {}) {
   };
   await page.setViewportSize({ width: screen.width, height: screen.height });
   if (screen.text) await setTextSize(page, screen.text);
-  await page.goto('/login');
-  await page.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
-    const request = route.request();
-    const path = new URL(request.url()).pathname;
-    const say = (body: object, status = 200) => route.fulfill({ status, json: body });
-    if (path.endsWith('/csrf-token')) return say({ csrfToken: 'x' });
-    // The sign-in page under the ring may still be asking to renew a sign-in it never had.
-    if (path.startsWith('/api/v1/auth/')) return say({ success: false, message: 'none' }, 400);
-    if (request.method() === 'GET') {
-      if (path === '/api/v1/horses') return say({ success: true, data: [wren] });
-      if (path !== '/api/v1/marketplace/search') return route.abort();
-      const pagination = { page: 1, limit: 30, total: 1, totalPages: 1 };
-      return say({ success: true, data: { horses: [server.now], pagination } });
-    }
-    const isPurchase = path.startsWith('/api/v1/marketplace/buy/');
-    (isPurchase ? server.purchases : server.breedings).push(path);
-    await new Promise<void>((resolve) => {
-      server.answer = resolve;
-    });
-    const { refusal } = server;
-    if (!refusal) return say({ success: true, data: { newBalance: 1, requestId: 1 } });
-    const { status, ...rest } = refusal;
-    return say({ success: false, message: 'server words', ...rest }, status);
+  await page.route('**/api/v1/marketplace/search**', (route) => {
+    const number = new URL(route.request().url()).searchParams.get('horseId');
+    const book = [server.now, ...others];
+    const horses = number ? book.filter(({ id }) => String(id) === number) : book;
+    const pagination = { page: 1, limit: 30, total: horses.length, totalPages: 1 };
+    return route.fulfill({ json: { success: true, data: { horses, pagination } } });
   });
-  // A string, so the test runner leaves the import for the browser and Vite.
-  await page.evaluate(
-    `import('/src/components/marketplace/__tests__/ringHarness.tsx').then((harness) =>
-      harness.mountRing(${JSON.stringify({ horse, money: 20_000_000 })}))`
+  await page.route(/\/api\/v1\/horses(\?.*)?$/, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { success: true, data: [wren] } })
+      : route.continue()
   );
-  await expect(page.getByRole('heading', { name: horse.name })).toBeVisible();
+  await page.route(/\/api\/v1\/auth\/profile(\?.*)?$/, async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const response = await route.fetch();
+    const profile = await response.json();
+    if (profile.data?.user) profile.data.user.money = server.money;
+    return route.fulfill({ response, json: profile });
+  });
+  for (const [path, sent] of [
+    ['**/api/v1/marketplace/buy/**', server.purchases],
+    ['**/api/v1/studs/**', server.breedings],
+  ] as const) {
+    await page.route(path, async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      sent.push(new URL(route.request().url()).pathname);
+      await new Promise<void>((resolve) => {
+        server.answer = resolve;
+      });
+      const { refusal } = server;
+      if (!refusal) {
+        return route.fulfill({ json: { success: true, data: { newBalance: 1, requestId: 1 } } });
+      }
+      const { status, ...rest } = refusal;
+      return route.fulfill({ status, json: { success: false, message: 'server words', ...rest } });
+    });
+  }
+  await page.goto('/marketplace/horses', { waitUntil: 'domcontentloaded' });
+  await expect(inBook(page, horse.name)).toBeVisible();
+  // The first horse of the book is in the ring beside it; on a phone a press brings him.
+  if (isBesideBook(screen)) await expect(ring(page)).toBeVisible();
+  else await choose(page, horse.name);
+  await expect(ring(page).getByRole('heading', { name: horse.name })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(isBesideBook(screen) ? 0 : 1);
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  // The page itself is still being put together for a moment.
+  let before = '';
+  const isSteady = async () => {
+    const now = JSON.stringify(await places(page));
+    const isSame = now === before;
+    before = now;
+    return isSame;
+  };
+  await expect.poll(isSteady, { intervals: [200] }).toBe(true);
   return server;
 }
+type Server = Awaited<ReturnType<typeof openRing>>;
 
-/** The catalog says something new of the horse, or the player's EQ changed. */
-const changeRing = (page: Page, now: { horse?: Partial<Horse>; money?: number }) =>
-  page.evaluate((what) => {
-    (window as unknown as { changeRing: (_now: object) => void }).changeRing(what);
-  }, now);
-
-const buy = (page: Page) => page.getByRole('button', { name: /^Buy for/ });
-const breed = (page: Page) => page.getByRole('button', { name: /^(Breed|Request) · / });
-const mares = (page: Page) => page.getByLabel('Choose one of your mares');
+/**
+ * The catalog says something new of the horse, or the player's EQ changed: the player comes
+ * back to the tab after a while, and the page reads both again.
+ */
+async function changeRing(
+  page: Page,
+  server: Server,
+  { horse, money }: { horse?: Partial<Horse>; money?: number }
+) {
+  server.now = { ...server.now, ...horse };
+  server.money = money ?? server.money;
+  await page.evaluate(() => {
+    const clock = Date.now.bind(Date);
+    Date.now = () => clock() + 10 * 60_000;
+    window.dispatchEvent(new Event('visibilitychange'));
+  });
+}
 
 /** Two frames, so that everything which follows a new size has run. */
 const settle = (page: Page) =>
@@ -149,10 +221,20 @@ async function places(page: Page) {
   return { buy: await place(buy(page)), breed: await place(breed(page)) };
 }
 
-/** Both buttons on the glass, as for a player about to press one. */
+/** Both buttons on the glass, clear of the menu, as for a player about to press one. */
 async function bringIntoView(page: Page) {
-  await breed(page).scrollIntoViewIfNeeded();
-  await buy(page).scrollIntoViewIfNeeded();
+  const isClear = (button: ReturnType<typeof buy>) =>
+    button.evaluate((element) => {
+      const { left, top, bottom, width } = element.getBoundingClientRect();
+      return [top + 2, bottom - 2].every((y) =>
+        element.contains(document.elementFromPoint(left + width / 2, y))
+      );
+    });
+  if ((await isClear(breed(page))) && (await isClear(buy(page)))) return;
+  await breed(page).evaluate((button) =>
+    button.closest('.ring-panel__offers')!.scrollIntoView({ block: 'center', behavior: 'instant' })
+  );
+  await settle(page);
 }
 
 for (const screen of screens) {
@@ -173,16 +255,17 @@ for (const screen of screens) {
 
       server.refusal = { status: 409, code: 'studTermsChanged' };
       await mares(page).selectOption({ index: 1 });
-      await expect(page.getByText('Breeding…')).toBeAttached();
+      await expect(ring(page).getByText('Breeding…')).toBeAttached();
       await stand('the mare is being asked for');
       await expect.poll(() => server.answer).toBeDefined();
       server.answer!();
-      await expect(page.getByRole('alert')).toBeAttached();
+      await expect(ring(page).getByRole('alert')).toBeAttached();
       await expect(buy(page)).not.toHaveAttribute('aria-disabled');
       await stand('the mare was refused');
 
       server.answer = undefined;
       server.refusal = { status: 409, code: 'priceChanged', data: { currentPrice: 9_999_999 } };
+      server.now = { ...server.now, sale: { price: 9_999_999 } };
       await buy(page).click();
       await expect(buy(page)).toHaveAttribute('aria-busy', 'true');
       await stand('the horse is being bought');
@@ -195,19 +278,19 @@ for (const screen of screens) {
       await expect(mares(page)).toHaveCount(0);
       await stand('the mare list is shut');
 
-      await changeRing(page, { money: 10 });
-      await expect(page.getByText(/not have enough EQ/)).toBeAttached();
+      await changeRing(page, server, { money: 10 });
+      await expect(ring(page).getByText(/not have enough EQ/)).toBeAttached();
       await stand('the EQ is short');
     });
 
     // Beside the book the menu at the foot of the screen lies over what stands under the buttons.
-    if (screen.width > 960) {
+    if (isBesideBook(screen)) {
       test('aqxv4.7: beside the book the list and the words leave the links in place too', async ({
         page,
       }) => {
         const server = await openRing(page, screen);
         await bringIntoView(page);
-        const link = page.getByRole('link', { name: 'Horse details' });
+        const link = ring(page).getByRole('link', { name: 'Horse details' });
         const linkAt = async () => {
           await settle(page);
           const { x, y } = (await link.boundingBox())!;
@@ -234,15 +317,56 @@ for (const screen of screens) {
         await breed(page).click();
 
         server.refusal = { status: 409, code: 'priceChanged', data: { currentPrice: 7000 } };
+        server.now = { ...server.now, sale: { price: 7000 } };
         await buy(page).click();
         await expect.poll(() => server.answer).toBeDefined();
         server.answer!();
-        await expect(page.getByRole('alert')).toBeVisible();
+        await expect(ring(page).getByRole('alert')).toBeVisible();
         expect.soft(await linkAt(), 'the horse was refused').toEqual(start);
-        expect.soft(await isOverBuy(page.getByRole('alert')), 'so are the words').toBe(true);
+        expect.soft(await isOverBuy(ring(page).getByRole('alert')), 'so are the words').toBe(true);
         if (isRoomy) expect.soft(await scrolled(), 'the horse was refused').toBe(scrolledAtStart);
       });
     }
+
+    test('aqxv4.7: neither button moves for words about another horse', async ({ page }) => {
+      const server = await openRing(page, screen);
+      // Neither answer has come when the player turns to another horse.
+      await breed(page).click();
+      await mares(page).selectOption({ index: 1 });
+      await expect.poll(() => server.answer).toBeDefined();
+      const answerBreed = server.answer!;
+      server.answer = undefined;
+      await buy(page).click();
+      await expect.poll(() => server.answer).toBeDefined();
+      const answerBuy = server.answer!;
+      if (!isBesideBook(screen)) {
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+      }
+      await choose(page, others[0].name);
+      await bringIntoView(page);
+      const start = await places(page);
+      expect(start.buy, 'the other horse has both buttons').not.toBeNull();
+      expect(start.breed).not.toBeNull();
+      const words = page.getByRole('alert').filter({ hasText: stallion.name });
+      const stand = async (when: string) => {
+        expect.soft(await places(page), when).toEqual(start);
+        if (!isBesideBook(screen)) return;
+        const box = (await words.boundingBox())!;
+        const isOverBuy = box.y >= 0 && box.y + box.height <= start.buy!.y;
+        expect.soft(isOverBuy, `${when}: in sight above Buy`).toBe(true);
+      };
+
+      server.refusal = { status: 409, code: 'mareHasPendingRequest' };
+      answerBreed();
+      await expect(words).toBeAttached();
+      await stand('his mare was refused');
+      const before = (await words.textContent())!;
+      server.refusal = { status: 409, code: 'colorChanged' };
+      answerBuy();
+      await expect(words).not.toHaveText(before);
+      await stand('he was not bought either');
+    });
 
     test('aqxv4.6: a second press on the same spot never buys the horse', async ({ page }) => {
       const server = await openRing(page, screen);
@@ -266,7 +390,7 @@ for (const screen of screens) {
     // Equoria-3tg70: a picture shows the whole horse, never a crop of it.
     test('aqxv4.7: the picture shows the whole horse', async ({ page }) => {
       await openRing(page, screen);
-      const picture = page.getByRole('region', { name: 'In the ring' }).getByRole('img');
+      const picture = ring(page).getByRole('img');
       await expect(picture).toBeVisible();
       await expect(picture).toHaveCSS('object-fit', 'contain');
     });
@@ -286,32 +410,34 @@ for (const screen of screens) {
       await buy(page).click();
       await expect.poll(() => server.answer).toBeDefined();
       server.answer!();
-      await expect(page.getByText('Revealed traits · Curious, Nervous')).toBeAttached();
+      await expect(ring(page).getByText('Revealed traits · Curious, Nervous')).toBeAttached();
       expect.soft(await places(page), 'two more lines above').toEqual(start);
 
-      await changeRing(page, { horse: { color: 'Bay Roan' } });
-      await expect(page.getByText(/^Revealed traits/)).toHaveCount(0);
+      await changeRing(page, server, {
+        horse: { color: 'Bay Roan', revealedTraits: stallion.revealedTraits },
+      });
+      await expect(ring(page).getByText(/^Revealed traits/)).toHaveCount(0);
       expect.soft(await places(page), 'the lines are gone again').toEqual(start);
     });
 
     test('aqxv4.6: a button that goes leaves the other where it was', async ({ page }) => {
-      await openRing(page, screen);
+      const server = await openRing(page, screen);
       await bringIntoView(page);
       const start = await places(page);
-      await changeRing(page, { horse: { stud: null } });
+      await changeRing(page, server, { horse: { stud: null } });
       await expect(breed(page)).toHaveCount(0);
       expect.soft((await places(page)).buy, 'no longer at stud').toEqual(start.buy);
 
-      await changeRing(page, { horse: { stud: stallion.stud, sale: null } });
+      await changeRing(page, server, { horse: { stud: stallion.stud, sale: null } });
       await expect(buy(page)).toHaveCount(0);
       expect.soft((await places(page)).breed, 'no longer for sale').toEqual(start.breed);
     });
 
     test('aqxv4.6: a button that comes leaves the other where it was', async ({ page }) => {
-      await openRing(page, screen, { sale: null });
+      const server = await openRing(page, screen, { sale: null });
       await breed(page).scrollIntoViewIfNeeded();
       const alone = await places(page);
-      await changeRing(page, { horse: { sale: { price: 6700 } } });
+      await changeRing(page, server, { horse: { sale: { price: 6700 } } });
       await expect(buy(page)).toBeVisible();
       expect.soft((await places(page)).breed, 'for sale now').toEqual(alone.breed);
     });
@@ -331,7 +457,7 @@ for (const screen of screens) {
       await bringIntoView(page);
       const start = await places(page);
       end();
-      await expect(page.getByText('Portrait pending · Bay')).toBeAttached();
+      await expect(ring(page).getByText('Portrait pending · Bay')).toBeAttached();
       expect.soft(await places(page), 'the picture could not be drawn').toEqual(start);
     });
   });
@@ -341,15 +467,15 @@ test('aqxv4.6: neither button moves for longer words in a window with room to sp
   page,
 }) => {
   // Nothing to scroll yet, and a picture that very large text left no room to give.
-  await openRing(page, { width: 320, height: 2400, text: 32 });
+  const server = await openRing(page, { width: 320, height: 2400, text: 32 });
   const start = await places(page);
   const isFull = await page
     .getByRole('dialog')
     .evaluate((window) => window.scrollHeight > window.clientHeight);
   expect(isFull).toBe(false);
   const color = 'Silver Dapple Black Seal Brown Sabino Rabicano Splashed White';
-  await changeRing(page, { horse: { color } });
-  await expect(page.getByText(color)).toBeAttached();
+  await changeRing(page, server, { horse: { color } });
+  await expect(ring(page).getByText(color)).toBeAttached();
   expect(await places(page)).toEqual(start);
   const below = await page
     .getByRole('dialog')
@@ -362,11 +488,15 @@ for (const [what, over] of [
   ['Buy beside Breed', {}],
 ] as const) {
   test(`aqxv4.6: ${what} is as wide for a long price as for a short one`, async ({ page }) => {
-    await openRing(page, { width: 1366, height: 768 }, { ...over, sale: { price: 5 } });
+    const server = await openRing(
+      page,
+      { width: 1366, height: 768 },
+      { ...over, sale: { price: 5 } }
+    );
     await buy(page).scrollIntoViewIfNeeded();
     const start = await places(page);
     for (const price of [6700, 9_999_999]) {
-      await changeRing(page, { horse: { sale: { price } } });
+      await changeRing(page, server, { horse: { sale: { price } } });
       await expect(buy(page)).toHaveText(`Buy for ${price.toLocaleString('en-US')} EQ`);
       expect.soft(await places(page), `${price} EQ`).toEqual(start);
     }
@@ -385,3 +515,18 @@ test('aqxv4.6: at the end of a small window the list shuts without moving a butt
   await expect(mares(page)).toHaveCount(0);
   expect(await places(page)).toEqual(start);
 });
+
+for (const width of [959, 960]) {
+  const where = width < 960 ? 'in a window over the book' : 'beside the book';
+  test(`aqxv4.7: at ${width} px the ring is ${where}, and Buy stands still`, async ({ page }) => {
+    const server = await openRing(page, { width, height: 768 });
+    const columns = page.locator('.sale-page__columns');
+    await expect(columns).toHaveCSS('display', width < 960 ? 'block' : 'grid');
+    await bringIntoView(page);
+    const start = await places(page);
+    await breed(page).click();
+    await expect(mares(page)).toBeVisible();
+    expect.soft(await places(page), 'the mare list is open').toEqual(start);
+    expect(server.purchases).toEqual([]);
+  });
+}
