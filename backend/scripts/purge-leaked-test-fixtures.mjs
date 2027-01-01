@@ -228,10 +228,37 @@ async function excludeJobsOrRefuseTx(tx) {
   }
 }
 
-/** Lock the collected horses; refuse when one no longer belongs to a matched user. */
+/**
+ * Lock the collected accounts, in the order every other path takes them (COLLATE "C"), then match
+ * them again: one may have got a real player's e-mail or name since. Refuse, naming ids only.
+ */
+async function lockTestAccountsOrRefuseTx(tx, userIds) {
+  await tx.$queryRaw`
+    SELECT "id" FROM "User" WHERE "id" = ANY(${userIds}::text[])
+    ORDER BY "id" COLLATE "C" FOR UPDATE`;
+  const rows = await tx.user.findMany({
+    where: { AND: [{ id: { in: userIds } }, testUserWhere] },
+    select: { id: true },
+  });
+  const matchedIds = new Set(rows.map(row => row.id));
+  const changed = userIds.filter(id => !matchedIds.has(id));
+  if (changed.length > 0) {
+    throw new PurgeRefusedError(
+      'Refused: these accounts are no longer test accounts ' +
+        `(changed or gone since they were collected): ${changed.join(', ')}. ` +
+        'Nothing was deleted. Run the purge again to collect afresh.',
+    );
+  }
+}
+
+/**
+ * Lock the collected horses and any other horse of the matched users. Refuse when a collected
+ * one is no longer theirs, or when they have one that was not collected.
+ */
 async function lockOwnHorsesOrRefuseTx(tx, userIds, horseIds) {
   const rows = await tx.$queryRaw`
-    SELECT "id", "userId" FROM "horses" WHERE "id" = ANY(${horseIds}::int[])
+    SELECT "id", "userId" FROM "horses"
+    WHERE "id" = ANY(${horseIds}::int[]) OR "userId" = ANY(${userIds}::text[])
     ORDER BY "id" FOR UPDATE`;
   const ownIds = new Set(rows.filter(row => userIds.includes(row.userId)).map(row => row.id));
   const changed = horseIds.filter(id => !ownIds.has(id));
@@ -239,6 +266,15 @@ async function lockOwnHorsesOrRefuseTx(tx, userIds, horseIds) {
     throw new PurgeRefusedError(
       'Refused: these horses no longer belong to the matched test accounts ' +
         `(sold or gone since they were collected): ${changed.join(', ')}. ` +
+        'Nothing was deleted. Run the purge again to collect afresh.',
+    );
+  }
+  const collected = new Set(horseIds);
+  const joined = [...ownIds].filter(id => !collected.has(id));
+  if (joined.length > 0) {
+    throw new PurgeRefusedError(
+      'Refused: these horses joined the matched test accounts after they were collected ' +
+        `(bought or born): ${joined.join(', ')}. ` +
         'Nothing was deleted. Run the purge again to collect afresh.',
     );
   }
@@ -250,7 +286,7 @@ async function lockOwnHorsesOrRefuseTx(tx, userIds, horseIds) {
  * transaction so a partial failure rolls back (no half-deleted users). It can run
  * while the game is serving requests, so it first takes the nightly-job barrier, the
  * accounts and the horses, and is refused with nothing deleted when a job or a
- * time-back is running or a collected horse is no longer the matched users'.
+ * time-back is running, an account no longer matches, or the matched users' horses changed.
  *
  * NOTE on lineage: unlike the GDPR path, this does NOT attempt to preserve
  * ancestors with surviving external descendants. Leaked test horses are
@@ -267,13 +303,10 @@ async function executeScopedPurge(userIds, horseIds) {
   await prisma.$transaction(async tx => {
     // Never beside a nightly job or a time-back (Equoria-cv50k). Must be the first statement.
     await excludeJobsOrRefuseTx(tx);
-    // Then the accounts, before any other row (Equoria-cv50k), in the order every other path takes
-    // them (COLLATE "C"). Deleting a horse writes to its stud requests, and ending a request
-    // holds the account it tells while it waits for the request.
-    await tx.$queryRaw`
-      SELECT "id" FROM "User" WHERE "id" = ANY(${userIds}::text[])
-      ORDER BY "id" COLLATE "C" FOR UPDATE`;
-    // The horses were collected before this transaction; one may have been sold since.
+    // Then the accounts, before any other row (Equoria-cv50k). Deleting a horse writes to its
+    // stud requests, and ending a request holds the account it tells while it waits for the request.
+    await lockTestAccountsOrRefuseTx(tx, userIds);
+    // The horses were collected before this transaction; one may have been sold, bought or born since.
     await lockOwnHorsesOrRefuseTx(tx, userIds, horseIds);
 
     // ── Club election artifacts authored by the matched users ──────────────
