@@ -54,6 +54,9 @@ describe('GET /api/v1/grooms/user/:userId sends each groom’s places', () => {
     const idle = await makeGroom(player);
     await giveHorses(player, full, maxHorsesPerGroom, 1);
     await giveHorses(player, roomy, 1, 1);
+    // More than the most, which the service refuses to make: the places left stay at none.
+    const over = await makeGroom(player);
+    await giveHorses(player, over, maxHorsesPerGroom + 1, 0);
 
     const res = await request(app)
       .get(`/api/v1/grooms/user/${player.id}`)
@@ -68,6 +71,7 @@ describe('GET /api/v1/grooms/user/:userId sends each groom’s places', () => {
     expect(places(full)).toEqual([20, 20, 0]);
     expect(places(roomy)).toEqual([1, 20, 19]);
     expect(places(idle)).toEqual([0, 20, 20]);
+    expect(places(over)).toEqual([21, 20, 0]);
     const active = res.body.activeGrooms.find(row => row.id === full.id);
     expect(active).toMatchObject({ currentAssignments: 20, maxAssignments: 20, availableSlots: 0 });
   }, 120000);

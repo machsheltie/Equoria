@@ -224,7 +224,8 @@ export function useDeleteAssignment() {
   return useMutation<{ success: boolean }, ApiError, number>({
     mutationFn: (assignmentId) => groomsApi.deleteAssignment(assignmentId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: groomKeys.assignments() });
+      // The groom list too: it carries each groom's places (Equoria-oiwo1).
+      queryClient.invalidateQueries({ queryKey: groomKeys.all });
     },
     // NO hook onError on purpose: MyGroomsDashboard shows a failed unassign
     // beside the assignment it was for (owner ruling q173: no pop-ups; doctrine

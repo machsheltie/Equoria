@@ -57,7 +57,7 @@ describe('AssignGroomModal places', () => {
 
     const full = screen.getByRole('radio', { name: /Full Fran/ });
     expect(full).toBeDisabled();
-    expect(full).toHaveAccessibleName(/0 slots available/);
+    expect(full).toHaveAccessibleName(/\b0 slots available/);
     expect(screen.getByText('(20/20 assigned)')).toBeInTheDocument();
 
     const roomy = screen.getByRole('radio', { name: /Roomy Ray/ });

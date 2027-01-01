@@ -94,6 +94,6 @@ describe('MyGroomsDashboard — places after an unassign', () => {
     expect(await screen.findByText('(19/20 assigned)')).toBeInTheDocument();
     const choice = screen.getByRole('radio', { name: /Alice Thornton/ });
     expect(choice).toBeEnabled();
-    expect(choice).toHaveAccessibleName(/\b1 slots available/);
+    expect(choice).toHaveAccessibleName(/\b1 slot available/);
   }, 30000);
 });
