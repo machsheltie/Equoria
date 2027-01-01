@@ -34,19 +34,27 @@ export async function lockHorsesForApplyTx(tx) {
 }
 
 /**
- * Undo: every horse the time-back recorded a change of, still there.
- * @returns {Promise<number>} how many horses are held
+ * Undo: every horse the time-back recorded a change of, still there, and their parents.
+ *
+ * The undo moves one clock at a time, so a horse with two moved clocks is updated twice, and from
+ * the second time on PostgreSQL checks all its foreign keys again: it needs the rows of its sire
+ * and dam too. Taken only then they would come out of order, and letting a rider go, which holds
+ * a dam while it waits for her foal, was a deadlock (Equoria-qtkfo). Apply holds every horse.
  */
 export async function lockHorsesForUndoTx(tx, timeBackId) {
-  const [{ n }] = await tx.$queryRaw`
-    WITH held AS MATERIALIZED (
+  await tx.$queryRaw`
+    WITH recorded AS (
+      SELECT "rowId"::int AS "id" FROM "time_back_changes"
+      WHERE "timeBackId" = ${timeBackId} AND "tableName" = 'horses'
+    ), held AS MATERIALIZED (
       SELECT h."id" FROM "horses" h
       WHERE h."id" IN (
-        SELECT "rowId"::int FROM "time_back_changes"
-        WHERE "timeBackId" = ${timeBackId} AND "tableName" = 'horses')
+        SELECT "id" FROM recorded
+        UNION
+        SELECT unnest(ARRAY[r."sireId", r."damId"]) FROM "horses" r
+        WHERE r."id" IN (SELECT "id" FROM recorded))
       ORDER BY h."id"
       FOR NO KEY UPDATE OF h
     )
     SELECT count(*)::int AS n FROM held`;
-  return n;
 }
