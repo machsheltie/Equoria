@@ -11,8 +11,8 @@ import {
   timeoutManager,
   type DefaultOptions,
 } from '@tanstack/react-query';
-import { cleanup, render } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
+import { act, cleanup, render } from '@testing-library/react';
+import { delay, http, HttpResponse } from 'msw';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach } from 'vitest';
 import { CatalogBook } from '../CatalogBook';
@@ -191,3 +191,6 @@ export function openCatalog(address = '', queries: DefaultOptions['queries'] = {
 /** A line of the ring by all its words, also when its number stands in letters of its own. */
 export const lineOf = (words: string) => (_: string, line: Element | null) =>
   line?.tagName === 'P' && line.textContent === words;
+
+/** Buy lets no pointer press it in the half second after it came (useFreshPress). */
+export const buyHasRested = () => act(() => delay(550));
