@@ -59,11 +59,8 @@ export const groomsApi = {
       { marketplaceId }
     ),
   // A paid refresh sends the fee its button shows (Equoria-6ylxn.4); a free one sends none.
-  refreshMarketplace: (price?: number) =>
-    apiClient.post<MarketplaceData>(
-      '/api/v1/groom-marketplace/refresh',
-      price === undefined ? { force: false } : { force: true, price }
-    ),
+  refreshMarketplace: (force: boolean = false, price?: number) =>
+    apiClient.post<MarketplaceData>('/api/v1/groom-marketplace/refresh', { force, price }),
   // Equoria-266h7: grooms other players let go, back for hire (owner rulings q153/q177).
   getFreeAgents: () =>
     apiClient.get<PoolGroomList>(

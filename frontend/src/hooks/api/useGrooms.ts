@@ -117,7 +117,7 @@ export function useRefreshMarketplace() {
   // The variable is the fee the pressed button showed; none for a free refresh.
   return useMutation<MarketplaceData, ApiError, number | undefined>({
     mutationKey: groomKeys.refresh(),
-    mutationFn: (price) => groomsApi.refreshMarketplace(price),
+    mutationFn: (price) => groomsApi.refreshMarketplace(price !== undefined, price),
     onSuccess: async () => {
       // A paid refresh spends EQ: refresh the live balance (nav + Bank) — Equoria-7rh8m
       void queryClient.invalidateQueries({ queryKey: ['profile'] });
