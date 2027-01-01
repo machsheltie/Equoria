@@ -446,15 +446,18 @@ his owner has neither listed him nor taken him off since: that is the owner's
 decision, so listing and unlisting leave a `studListingByOwner` mark on the
 time-back and undo leaves a marked stallion's listing alone (Equoria-bo6o4).
 Declined requests stay declined. A listing the undo does not bring back stays ended, also
-where the horse's stored age was still a day behind his 3rd birthday when the
+where the horse's stored age was still behind his 3rd birthday when the
 time was given back: his owner lists him again. It needs its own fresh emailed
 code, is recorded and linked to the original, and runs once.
 
 A horse the undo makes 21 or over again retires as it did at 21: the groom, rider and trainer
-assigned to it are released, and it takes no new ones. The undo also writes the age that the
-restored birth date gives, because the recorded age can be years behind it when the nightly pass
-had stopped. On the 21st birthday itself the stored age may stay 20 until the nightly pass records
-the birthday; the horse counts as 21 all the same. A mare in foal keeps her staff until she foals
+assigned to it are released, and it takes no new ones. The undo reads the game day once and judges
+every age by it. The recorded age can be years behind the restored birth date when the nightly pass
+had stopped, so the undo never stores less than the age that date gave the day before. Every
+horse it puts back therefore counts at its true age on that day and the next, also when midnight
+passes before the undo is done: one that turns 21 then takes no new staff, and the coming nightly
+pass releases those it has. On the 21st birthday itself the stored age may stay 20 until the
+nightly pass records the birthday; the horse counts as 21 all the same. A mare in foal keeps her staff until she foals
 (owner ruling 2026-10-23; Equoria-2eho9). The undo takes the staff rows of those horses, then
 their assignments. Nothing else of theirs changes, as when a horse turns 21.
 

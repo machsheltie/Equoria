@@ -238,13 +238,15 @@ export async function recordOwnerStudChangeTx(tx, horseId) {
  * or none (Equoria-wa1ze). A horse whose birth date still holds what the apply
  * wrote gets it back, and then:
  *  - age: its recorded value if untouched since. If the nightly pass has aged it
- *    since, the age of the restored birth date. Where that date makes it 21 or over, never
- *    less than the age it gives, however far behind the recorded value was: the horse is
- *    retired at once, its staff are released (lockRetiredStaffTx, releaseRetiredStaffTx) and
- *    it takes no new ones (Equoria-2eho9). Only on its 21st birthday itself may 20 stay
- *    stored, as before any nightly pass; it counts as 21 (liveHorseAgeYears).
+ *    since, the age of the restored birth date. However far behind the recorded value was,
+ *    never less than the age that date gave the day before: what a nightly pass would have
+ *    stored by then. So liveHorseAgeYears gives the horse's true age on the day of `now` and on
+ *    the next one, also when the undo commits after midnight (Equoria-2eho9). A birthday on the
+ *    day itself is left to the coming pass, which retires a horse that turns 21; one already 21
+ *    is retired by the undo (lockRetiredStaffTx, releaseRetiredStaffTx).
  *  - sex: the word for the age that results.
- *  - stud listing: its recorded value if he is 3 or older again, is still off stud,
+ *  - stud listing: its recorded value if he is 3 or older again by the recorded age, or by
+ *    the pass's where one has aged him since, is still off stud,
  *    and since the apply his owner has neither listed him nor taken him off
  *    (recordOwnerStudChangeTx) nor sold him (a listing is its owner's decision, so a
  *    buyer never gets the seller's). Requests declined by the apply stay declined.
@@ -258,6 +260,7 @@ export async function recordOwnerStudChangeTx(tx, horseId) {
  * application's clock while the horse is held: Prisma sends `soldAt` when it writes the sale, and
  * the time-back writes `appliedAt` before it lets the horse go.
  *
+ * @param {Date} now - its Eastern day is the day the ages are judged on
  * @returns {Promise<{ outcomes: Record<string, { restored: number, skipped: number,
  *   skippedRows: string[] }>, wentBackIds: number[] }>} `wentBackIds`: the horses, still held,
  *   whose birth date was put back
@@ -280,18 +283,12 @@ export async function restoreBirthDatesTx(tx, timeBackId, now) {
   const restoredHorses = await tx.$queryRaw`
     WITH aged AS (
       SELECT h."id", b."old"::date AS "born",
-        GREATEST(
-          CASE
-            WHEN a."horseId" IS NULL THEN h."age"
-            WHEN h."age" IS NOT DISTINCT FROM a."new"::int THEN a."old"::int
-            ELSE GREATEST(h."age", LEAST(${maxActiveAgeYears}::int, FLOOR(${daysOld} / 7.0)::int))
-          END,
-          -- Retired by the restored birth date; no value under 21, which GREATEST ignores.
-          CASE
-            WHEN ${daysOld} = ${daysUntilRetirement}::int THEN ${maxActiveAgeYears}::int
-            WHEN ${daysOld} > ${daysUntilRetirement}::int THEN FLOOR(${daysOld} / 7.0)::int
-          END
-        ) AS "age",
+        CASE
+          WHEN a."horseId" IS NULL THEN h."age"
+          WHEN h."age" IS NOT DISTINCT FROM a."new"::int THEN a."old"::int
+          ELSE GREATEST(h."age", LEAST(${maxActiveAgeYears}::int, FLOOR(${daysOld} / 7.0)::int))
+        END AS "givenAge",
+        GREATEST(FLOOR((${daysOld} - 1) / 7.0), 0)::int AS "ageTheDayBefore",
         s."old" AS "studStatus", f."old"::int AS "studFee",
         s."horseId" IS NOT NULL AND h."studStatus" = s."new"
           AND h."studFee" IS NOT DISTINCT FROM f."new"::int
@@ -310,8 +307,9 @@ export async function restoreBirthDatesTx(tx, timeBackId, now) {
       WHERE h."id" = ANY(${heldIds}::int[])
     ),
     resulting AS (
-      SELECT aged.*, "age" >= ${minActiveAgeYears}::int AS "grown",
-        "stillOffStud" AND "age" >= ${minActiveAgeYears}::int AS "relisted"
+      SELECT aged.*, GREATEST("givenAge", "ageTheDayBefore") AS "age",
+        GREATEST("givenAge", "ageTheDayBefore") >= ${minActiveAgeYears}::int AS "grown",
+        "stillOffStud" AND "givenAge" >= ${minActiveAgeYears}::int AS "relisted"
       FROM aged
     )
     UPDATE "horses" u SET

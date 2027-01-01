@@ -475,7 +475,7 @@ export async function applyTimeBack(params, now = new Date()) {
  * so no job body runs while it restores (refused with 409 jobsRunning after the
  * bounded wait); it does not need the jobs held.
  * @param {{ actor: object, timeBackId: number, proof: object }} params
- * @param {() => Date} [clock] the time its game day is read from
+ * @param {() => Date} [clock] the time its game day is read from, once (Equoria-2eho9)
  */
 export async function undoTimeBack({ actor, timeBackId, proof }, clock = () => new Date()) {
   // Like apply: wait out any running job body and keep new ones from starting
@@ -516,7 +516,10 @@ export async function undoTimeBack({ actor, timeBackId, proof }, clock = () => n
       };
       // The horses first, all of them lowest id first, as apply takes them.
       await lockHorsesForUndoTx(tx, timeBackId);
-      const birthDates = await restoreBirthDatesTx(tx, timeBackId, clock());
+      // Equoria-2eho9: the one day every step below judges ages by, read once the horses are held,
+      // so midnight passing in between cannot make two of them disagree.
+      const now = clock();
+      const birthDates = await restoreBirthDatesTx(tx, timeBackId, now);
       for (const [key, outcome] of Object.entries(birthDates.outcomes)) {
         record(key, outcome);
       }
@@ -530,11 +533,11 @@ export async function undoTimeBack({ actor, timeBackId, proof }, clock = () => n
       let retiredIds;
       for (const column of restorableColumns) {
         if (column.afterCounters) {
-          retiredIds ??= await lockRetiredStaffTx(tx, birthDates.wentBackIds, clock());
+          retiredIds ??= await lockRetiredStaffTx(tx, birthDates.wentBackIds, now);
         }
         record(column.key, await restoreColumnTx(tx, timeBackId, column));
       }
-      await releaseRetiredStaffTx(tx, retiredIds, clock());
+      await releaseRetiredStaffTx(tx, retiredIds, now);
       restored[owedClaimsSummaryKey] = owed.restored;
       skipped[owedClaimsSummaryKey] = owed.skipped;
       restored[owedRewardsSummaryKey] = owedRewards.restored;
