@@ -65,6 +65,8 @@ async function measure(page: Page, where: string, problems: Set<string>) {
         let right = view;
         for (let box: Element | null = node; box; box = box.parentElement) {
           if (box === document.body || getComputedStyle(box).overflowX === 'visible') continue;
+          // The pedigree chart is drawn wider than a phone and scrolls sideways.
+          if (box.classList.contains('studbook-chart__scroll')) continue;
           const edges = box.getBoundingClientRect();
           left = Math.max(left, edges.left);
           right = Math.min(right, edges.right);

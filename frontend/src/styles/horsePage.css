@@ -1093,3 +1093,11 @@ button.horse-page-choice {
     border-top-color: Highlight;
   }
 }
+
+/* A horse or player name may be 40 letters with no space: it breaks, never widens the page. */
+[data-testid='horse-profile-gold-frame']
+  :is(h1, [data-testid='horse-owner-line'], .horse-in-foal__sire),
+.horse-detail-section :is(.horse-page-quiet, .horse-page-text, .tack-room),
+[data-testid='hall-of-fame-nomination'] {
+  overflow-wrap: anywhere;
+}

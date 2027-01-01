@@ -339,6 +339,7 @@
   font-size: var(--text-sm);
   font-style: italic;
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 /* Shown only where the chart is wider than its page. */

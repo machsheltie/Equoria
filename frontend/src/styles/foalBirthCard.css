@@ -60,7 +60,9 @@
 }
 
 .foal-birth-card__facts dd {
+  min-width: 0;
   margin: 0;
+  overflow-wrap: anywhere;
   text-align: right;
   color: var(--text-primary);
 }
