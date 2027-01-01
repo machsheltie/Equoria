@@ -31,7 +31,9 @@ import {
   waitForBlockedSessions,
 } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
-import { gameCalendarDate } from '../../../utils/gameTime.mjs';
+import { gameCalendarDate, sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
+import { getHorseAgeYears, liveHorseAgeYears } from '../../../utils/horseAge.mjs';
+import { processHorseBirthdays } from '../../../utils/horseAgingSystem.mjs';
 import { checkFreshCode, requestFreshCode } from '../services/staffFreshCodeService.mjs';
 import { undoTimeBack } from '../services/timeBackService.mjs';
 import {
@@ -108,6 +110,14 @@ async function prepareUndo(timeBackId) {
 async function undo(timeBackId) {
   const res = await (await prepareUndo(timeBackId))();
   expect(res.status).toBe(200);
+}
+
+/** The Owner's undo, given the clock it reads its game day from. */
+async function undoOnClock(timeBackId, clock) {
+  await requestFreshCode(owner, 'timeBackUndo');
+  const proof = await checkFreshCode(owner, 'timeBackUndo', actionCodesFor(owner.email).at(-1));
+  const undone = await undoTimeBack({ actor: owner, timeBackId, proof }, clock);
+  expect(undone.reversedAt).not.toBeNull();
 }
 
 beforeAll(async () => {
@@ -341,6 +351,72 @@ describe('undo retires the horses it makes 21 again (Equoria-2eho9)', () => {
     },
     120_000,
   );
+
+  // Day 146, 20, when the undo decides; day 147, 21, for everybody after its commit.
+  const eve = sameGameClockDaysLater(new Date(now), -1);
+  const today = new Date(now);
+  const midnightAfterTheFirstRead = () => {
+    const times = [eve];
+    return () => times.shift() ?? today;
+  };
+
+  it.each([
+    { when: 'while it runs', clock: midnightAfterTheFirstRead },
+    { when: 'before it commits, all its steps done', clock: () => () => eve },
+  ])(
+    'the eve of a 21st birthday, midnight passing $when: no new staff, and the nightly pass releases the old',
+    async ({ clock }) => {
+      const old = await horse(147, { age: 19 });
+      const applied = await applyWindow();
+      await assignAll(old.id, await hireStaff());
+
+      await undoOnClock(applied.id, clock());
+
+      const refusals = {};
+      for (const [kind, requestFor] of Object.entries(newStaffRequests)) {
+        const [path, body] = requestFor(await hireStaff(), old.id);
+        refusals[kind] = answer(await post(path, player, body));
+      }
+      expect(refusals).toEqual({ groom: refusedAsRetired, rider: refusedAsRetired, trainer: refusedAsRetired });
+
+      await processHorseBirthdays({ horseIds: [old.id] });
+
+      expect(await reload(old.id)).toEqual({ dateOfBirth: old.dateOfBirth, age: 21 });
+      expect(await staffOn(old.id)).toEqual(allEnded);
+    },
+    120_000,
+  );
+
+  it('leaves horses whose stored age was years behind their true age, that day and the next', async () => {
+    const tomorrow = sameGameClockDaysLater(today, 1);
+    const made = [];
+    for (const days of [20, 21, 22, 34, 35, 36, 139, 140, 143, 146, 147, 148, 154]) {
+      made.push([days, await horse(days, { age: Math.max(Math.floor(days / 7) - 3, 0) })]);
+    }
+    const applied = await applyWindow();
+
+    await undoOnClock(applied.id, () => today);
+
+    const read = [];
+    const truth = [];
+    for (const [days, { id, dateOfBirth }] of made) {
+      const after = await reload(id);
+      expect(after.dateOfBirth).toEqual(dateOfBirth);
+      read.push([days, liveHorseAgeYears(after, today), liveHorseAgeYears(after, tomorrow)]);
+      truth.push([days, getHorseAgeYears(dateOfBirth, today), getHorseAgeYears(dateOfBirth, tomorrow)]);
+    }
+    expect(read).toEqual(truth);
+  }, 120_000);
+
+  it('a stud listing ended while the stored age was still under 3 stays ended', async () => {
+    const stallion = await horse(22, { age: 2, sex: 'Stallion', studStatus: 'At Public Stud', studFee: 250 });
+    const applied = await applyWindow();
+
+    await undoOnClock(applied.id, () => today);
+
+    const { studStatus, studFee } = await prisma.horse.findUniqueOrThrow({ where: { id: stallion.id } });
+    expect({ studStatus, studFee }).toEqual({ studStatus: 'Not at Stud', studFee: 0 });
+  }, 120_000);
 
   it('still gives new staff to a mare in foal whose stored age was years behind', async () => {
     const mare = await horse(retiredDays, { age: 19, inFoalSinceDate: new Date(now - day / 2) });
