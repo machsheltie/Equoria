@@ -16,5 +16,7 @@ export function startOfText(text, maxLength) {
     }
     end = index + segment.length;
   }
-  return text.slice(0, end);
+  // One visible character longer than the whole start (a letter under a pile of accent marks):
+  // its first letter, not nothing.
+  return end > 0 ? text.slice(0, end) : String.fromCodePoint(text.codePointAt(0));
 }

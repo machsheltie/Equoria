@@ -22,6 +22,7 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { stewardTextPageRows } from '../../../constants/communityTextLimits.mjs';
 import logger from '../../../utils/logger.mjs';
 import {
   Refusal,
@@ -30,8 +31,6 @@ import {
   lockAndJudgeOwner,
   runContentAction,
 } from '../services/staffContentAction.mjs';
-
-const reportPage = 50;
 
 /** GET /api/v1/staff/forum/reports?after=<reportId>: open reports, oldest first. */
 export async function listForumReports(req, res, next) {
@@ -44,7 +43,7 @@ export async function listForumReports(req, res, next) {
     const rows = await prisma.forumReport.findMany({
       where: { status: 'open', ...(after ? { id: { gt: after } } : {}) },
       orderBy: { id: 'asc' },
-      take: reportPage + 1,
+      take: stewardTextPageRows + 1,
       select: {
         id: true,
         reason: true,
@@ -71,8 +70,8 @@ export async function listForumReports(req, res, next) {
         },
       },
     });
-    const reports = rows.slice(0, reportPage);
-    const nextAfter = rows.length > reportPage ? reports[reports.length - 1].id : null;
+    const reports = rows.slice(0, stewardTextPageRows);
+    const nextAfter = rows.length > stewardTextPageRows ? reports[reports.length - 1].id : null;
     return res.status(200).json({ reports, nextAfter });
   } catch (error) {
     logger.error(`[staff] forum reports failed: ${error.message}`);

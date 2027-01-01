@@ -17,7 +17,7 @@
 
 import { body } from 'express-validator';
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import { postMaxLength } from '../../../constants/communityTextLimits.mjs';
+import { postMaxLength, stewardTextPageRows } from '../../../constants/communityTextLimits.mjs';
 import { isSavableText } from '../../../constants/savableText.mjs';
 import logger from '../../../utils/logger.mjs';
 import {
@@ -28,7 +28,6 @@ import {
   runContentAction,
 } from '../services/staffContentAction.mjs';
 
-const heldPage = 50;
 // Counted as a player's own post is (forumRoutes): saved trimmed, an emoji is one character.
 const editedPost = body('content')
   .custom(isSavableText)
@@ -137,7 +136,7 @@ export async function listHeldPosts(req, res, next) {
     const rows = await prisma.forumPost.findMany({
       where: { status: 'held', ...(after ? { id: { gt: after } } : {}) },
       orderBy: { id: 'asc' },
-      take: heldPage + 1,
+      take: stewardTextPageRows + 1,
       select: {
         id: true,
         content: true,
@@ -146,7 +145,7 @@ export async function listHeldPosts(req, res, next) {
         thread: { select: { id: true, title: true, section: true, status: true } },
       },
     });
-    const page = rows.slice(0, heldPage);
+    const page = rows.slice(0, stewardTextPageRows);
     // A post starts its thread only when it is the thread's first post. A held
     // reply in a held thread is held too (q388 as built), but rejecting it removes
     // only the reply, never the thread.
@@ -165,7 +164,7 @@ export async function listHeldPosts(req, res, next) {
       // Accepting the opening post of a held thread opens the thread.
       startsThread: openingByThread.get(row.thread.id) === row.id,
     }));
-    const nextAfter = rows.length > heldPage ? posts[posts.length - 1].id : null;
+    const nextAfter = rows.length > stewardTextPageRows ? posts[posts.length - 1].id : null;
     return res.status(200).json({ posts, nextAfter });
   } catch (error) {
     logger.error(`[staff] held posts failed: ${error.message}`);

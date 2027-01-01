@@ -1,8 +1,20 @@
 /**
- * How long a player's message board posts and messages may be, in characters (Equoria-g8g7t). Long
- * like Facebook's: its post and Messenger limits (Equoria-55eo6, Q-DESK-1274). The same numbers are the boxes' maxLength on the page (frontend/src/constants/communityTextLimits.ts).
+ * How long a player's message board posts and messages may be, in characters (Equoria-g8g7t).
+ * Long like Facebook's: its post and Messenger limits (Equoria-55eo6, Q-DESK-1274). The same
+ * numbers are the boxes' maxLength on the page (frontend/src/constants/communityTextLimits.ts).
  */
 export const postTitleMaxLength = 200;
 export const postMaxLength = 63206;
 export const messageSubjectMaxLength = 200;
 export const messageMaxLength = 20000;
+
+/**
+ * Rows in one page of the stewards' held and reported lists, which send every text whole. An answer
+ * over 10,485,760 UTF-16 units of JSON is refused (middleware/responseOptimization.mjs). The widest
+ * counted character is a control character (six units in JSON) and a variation selector, which the
+ * length check does not count: seven. The widest row is a post of 63,206 x 7 = 442,442, its thread
+ * title 200 x 7 = 1,400, a report note 500 x 6 = 3,000 and under 1,000 for the rest: under 448,000.
+ * 20 rows are under 8,960,000, which leaves more than 1,500,000 to spare. A reported message is
+ * smaller (20,000 x 7).
+ */
+export const stewardTextPageRows = 20;
