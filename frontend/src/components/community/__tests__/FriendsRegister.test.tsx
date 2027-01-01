@@ -3,7 +3,7 @@
  * per action, the reason on the line when one fails, and focus that stays with the player.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -12,7 +12,7 @@ import { http, HttpResponse, type HttpHandler } from 'msw';
 import { server } from '@/test/msw/server';
 import type { FriendLists } from '@/lib/api/friends';
 import { FriendsRegister } from '../FriendsRegister';
-import { askedDay, friendsServer, friendsUrl, refusal } from './friendsServer';
+import { askedDay, friendsServer, friendsUrl, refusal, today } from './friendsServer';
 
 function renderRegister(lists: Partial<FriendLists> = {}, ...first: HttpHandler[]) {
   const friends = friendsServer(lists);
@@ -35,6 +35,10 @@ const friendsOf = (...names: string[]) =>
 const button = (name: string) => screen.findByRole('button', { name });
 const section = (name: string) => screen.findByRole('region', { name });
 
+// The day the lists are of: a date of another year is written with its year.
+beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date(today) }));
+afterEach(() => void vi.useRealTimers());
+
 describe('FriendsRegister', () => {
   it('shows the requests to answer, the friends and the requests made, in that order', async () => {
     renderRegister({
@@ -44,7 +48,8 @@ describe('FriendsRegister', () => {
     });
 
     const waiting = await section('Waiting for your answer');
-    expect(waiting).toHaveTextContent('Asked December 3');
+    // The whole words of the date, so a year added to it is seen.
+    expect(within(waiting).getByText('Asked December 3')).toBeVisible();
     expect(within(waiting).getByRole('link', { name: 'Moonrider' })).toHaveAttribute(
       'href',
       '/players/Moonrider'
