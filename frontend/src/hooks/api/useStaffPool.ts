@@ -92,7 +92,8 @@ function withoutGroom(old: PoolGroomList, groomId: number) {
 
 /**
  * The riders for hire, a page at a time in the server's order (Expert first). `showMore`
- * adds the next page, and reads the whole list again when it moved in between.
+ * adds the next page, and reads the whole list again when it moved in between. It ends
+ * with what the page's load ended with, which useShowMore reads.
  */
 export function useRiderPool(filters: PoolRiderFilters = {}) {
   const pool = useInfiniteQuery({
@@ -111,8 +112,10 @@ export function useRiderPool(filters: PoolRiderFilters = {}) {
   const { fetchNextPage, refetch } = pool;
   const showMore = useCallback(async () => {
     // Never cancel a reload on its way: it is what takes a hired rider off the list.
-    const { data, isError } = await fetchNextPage({ cancelRefetch: false });
+    const result = await fetchNextPage({ cancelRefetch: false });
+    const { data, isError } = result;
     if (data && !isError && listMoved(data.pages)) await refetch();
+    return result;
   }, [fetchNextPage, refetch]);
   return { ...pool, showMore };
 }

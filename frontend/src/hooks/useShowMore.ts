@@ -12,21 +12,31 @@ interface LoadResult {
  * cancels the page; the load then ends well without one, and `dropped` is true until the
  * next press (Equoria-ciene). The page is never asked for again by itself.
  * Keeps the keyboard's place too; see useFocusFirstNewEntry for the arguments.
+ * Where one element shows one filtered list after another, `listName` tells them apart.
  */
 export function useShowMore(
   listRef: RefObject<HTMLElement | null>,
   selector: string,
-  idsByPage: IdsByPage
+  idsByPage: IdsByPage,
+  { standInRef, listName }: { standInRef?: RefObject<HTMLElement | null>; listName?: string } = {}
 ) {
-  const keepPlace = useFocusFirstNewEntry(listRef, selector, idsByPage);
+  const keepPlace = useFocusFirstNewEntry(listRef, selector, idsByPage, standInRef);
   const presses = useRef(0);
-  const [droppedFrom, setDroppedFrom] = useState<{ list: HTMLElement; pages: number } | null>(null);
+  const nameNow = useRef(listName);
+  const [droppedFrom, setDroppedFrom] = useState<{
+    list: HTMLElement;
+    name: string | undefined;
+    pages: number;
+  } | null>(null);
 
   // Another list in its place, or the page came some other way: nothing left to say.
   useEffect(() => {
+    nameNow.current = listName;
     if (
       droppedFrom &&
-      (listRef.current !== droppedFrom.list || idsByPage.length > droppedFrom.pages)
+      (listRef.current !== droppedFrom.list ||
+        listName !== droppedFrom.name ||
+        idsByPage.length > droppedFrom.pages)
     ) {
       setDroppedFrom(null);
     }
@@ -37,13 +47,15 @@ export function useShowMore(
     const list = listRef.current;
     const pages = idsByPage.length;
     const press = ++presses.current;
+    const name = listName;
     setDroppedFrom(null);
     void load.then(
       (result) => {
         const { isError, data } = result as LoadResult;
         const loaded = (data?.idsByPage ?? data?.pages)?.length;
         if (press !== presses.current || !list || listRef.current !== list) return;
-        if (!isError && loaded !== undefined && loaded <= pages) setDroppedFrom({ list, pages });
+        if (nameNow.current !== name || isError || loaded === undefined || loaded > pages) return;
+        setDroppedFrom({ list, name, pages });
       },
       // A failure is said where the button is, by the list's own error line.
       () => {}

@@ -30,7 +30,8 @@ import { actionMessageFor, hireRefusalCodes, hireRefused } from '@/lib/http/acti
 import EmptyState from '@/components/ui/EmptyState';
 import StaffJoinedSlip from '@/components/common/StaffJoinedSlip';
 import { useFocusAfterHire } from '@/hooks/useFocusAfterHire';
-import { useFocusFirstNewEntry } from '@/hooks/useFocusFirstNewEntry';
+import { useShowMore } from '@/hooks/useShowMore';
+import { RefreshedListLine } from '@/components/common/RefreshedListLine';
 import type { HorseToReturnTo } from '@/hooks/useCameFromHorse';
 import ReturningStaffCard from '@/components/common/ReturningStaffCard';
 import { riderHireKey, useHireRiderFromPool, useRiderPool } from '@/hooks/api/useStaffPool';
@@ -122,11 +123,12 @@ const RiderList: React.FC<RiderListProps> = ({ backTo }) => {
   const { listRef, nextNameRef } = useFocusAfterHire(cardLeft);
   // A failed next page swaps "Show More" for "Try Again", and a good read swaps them back.
   const pagerRef = useRef<HTMLButtonElement>(null);
-  const keepPlace = useFocusFirstNewEntry(
+  const [pressMore, moreDropped] = useShowMore(
     listRef,
     '.returning-staff__name',
     pool.data?.pages.map((page) => page.riders.map((rider) => rider.id)) ?? [],
-    pagerRef
+    // The filters change the list inside the same element.
+    { standInRef: pagerRef, listName: `${filterStarLevel} ${filterPersonality}` }
   );
 
   // A refusal belongs to the click that earned it; don't carry it to the next choice.
@@ -347,7 +349,7 @@ const RiderList: React.FC<RiderListProps> = ({ backTo }) => {
               variant="secondary"
               ref={pagerRef}
               onClick={(event) => {
-                if (isFetchNextPageError) keepPlace(event.currentTarget, showMore());
+                if (isFetchNextPageError) pressMore(event.currentTarget, showMore());
                 else void pool.refetch();
               }}
             >
@@ -364,13 +366,14 @@ const RiderList: React.FC<RiderListProps> = ({ backTo }) => {
               type="button"
               variant="secondary"
               ref={pagerRef}
-              onClick={(event) => keepPlace(event.currentTarget, showMore())}
+              onClick={(event) => pressMore(event.currentTarget, showMore())}
               pending={isFetching}
               // The keyboard stays here while it loads (Equoria-r4j5y).
               keepFocusWhilePending
             >
               Show More
             </Button>
+            <RefreshedListLine shown={moreDropped} />
           </div>
         )}
       </div>
