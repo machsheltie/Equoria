@@ -51,7 +51,7 @@ import {
   heldPairRefusal,
   holdBreedingPairTx,
   pregnancyClaimData,
-  countBreedingDayFeedTx,
+  breedingDayFeedingsTx,
   pendingRequestMessage,
 } from '../../horses/index.mjs';
 import {
@@ -185,6 +185,8 @@ export async function bookPublicStud(req, res) {
           // ── Horses second, ascending id ──
           // Equoria-a7fvr: both horses held, then the one time this breeding is dated by.
           const now = await holdBreedingPairTx(tx, { sireId, damId });
+          // Equoria-kwdrn: a feed she had earlier today is the first of her 7 days.
+          const feedings = await breedingDayFeedingsTx(tx, damId, now);
           const pinSire = async () => {
             const pinned = await tx.horse.updateMany({
               where: {
@@ -203,7 +205,7 @@ export async function bookPublicStud(req, res) {
           const claimDam = async () => {
             const claimed = await tx.horse.updateMany({
               where: { id: damId, userId: requesterId, inFoalSinceDate: null },
-              data: pregnancyClaimData({ sireId, now }),
+              data: pregnancyClaimData({ sireId, now, feedings }),
             });
             if (claimed.count !== 1) {
               throw new ClaimLost('DAM');
@@ -228,9 +230,6 @@ export async function bookPublicStud(req, res) {
               message: refusal.message,
             });
           }
-
-          // Equoria-kwdrn: a feed she had earlier today is the first of her 7 days.
-          await countBreedingDayFeedTx(tx, damId, now);
 
           // Owner ruling S-Q4: with the dam row held, a fresh read sees any
           // committed PENDING private request for her.

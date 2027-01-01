@@ -161,7 +161,8 @@ export async function buyHorse(req, res) {
       // ── Accounts first, all in one ascending-id pass ────────────
       // Equoria-t0962: the sale ends the horse's pending stud requests and tells the other
       // player, which needs that account. Taken after the horse, it deadlocks with the undo of
-      // a time-back, which holds the Owner's account while it waits for the horse.
+      // a time-back, which holds the Owner's account while it waits for the horse. Equoria-dtzxr:
+      // so does the breeder's account, which the sale's second update of the horse needs.
       const lockedOwnerIds = await lockAccountsForHorseSaleTx(tx, {
         horseId,
         userIds: [buyerId, sellerId],

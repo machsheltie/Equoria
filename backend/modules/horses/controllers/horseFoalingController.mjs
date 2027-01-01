@@ -20,7 +20,7 @@ import {
   heldPairRefusal,
   holdBreedingPairTx,
   pregnancyClaimData,
-  countBreedingDayFeedTx,
+  breedingDayFeedingsTx,
   pendingRequestMessage,
 } from '../services/breedingPairRules.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -135,6 +135,8 @@ export async function createFoal(req, res) {
           await lockWeeklyTaskPlayerTx(tx, ownerId);
           // Equoria-a7fvr: both horses held, then the one time this breeding is dated by.
           const now = await holdBreedingPairTx(tx, { sireId: sire.id, damId: dam.id });
+          // Equoria-kwdrn: a feed she had earlier today is the first of her 7 days.
+          const feedings = await breedingDayFeedingsTx(tx, dam.id, now);
           const pinSire = async () => {
             const pinned = await pinHorseOwnerTx(tx, {
               horseId: sire.id,
@@ -152,6 +154,7 @@ export async function createFoal(req, res) {
                 sireId: sire.id,
                 name,
                 now,
+                feedings,
               }),
             });
             if (affected === 0) {
@@ -171,9 +174,6 @@ export async function createFoal(req, res) {
           if (refusal) {
             throw claimFailure('cannotBreedNow', { refusal });
           }
-
-          // Equoria-kwdrn: a feed she had earlier today is the first of her 7 days.
-          await countBreedingDayFeedTx(tx, dam.id, now);
 
           const pending = await tx.breedingRecord.findFirst({
             where: { damId: dam.id, status: 'PENDING' },

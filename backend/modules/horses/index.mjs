@@ -29,7 +29,7 @@ export {
   holdBreedingPairTx,
   breedingAgeState,
   pregnancyClaimData,
-  countBreedingDayFeedTx,
+  breedingDayFeedingsTx,
   pendingRequestMessage,
   damBreedingCooldownEndsAt,
   mareBreedingRefusal,

@@ -34,7 +34,7 @@ import {
   heldPairRefusal,
   holdBreedingPairTx,
   pregnancyClaimData,
-  countBreedingDayFeedTx,
+  breedingDayFeedingsTx,
   pinHorseOwnerTx,
 } from '../../horses/index.mjs';
 import { lockWeeklyTaskPlayerTx, recordWeeklyTaskProgressTx } from '../../events/index.mjs';
@@ -417,6 +417,8 @@ export async function approveStudRequest(req, res) {
           // ── Horses second, ascending id ──
           // Equoria-a7fvr: both horses held, then the one time this breeding is dated by.
           const now = await holdBreedingPairTx(tx, { sireId: sire.id, damId: dam.id });
+          // Equoria-kwdrn: a feed she had earlier today is the first of her 7 days.
+          const feedings = await breedingDayFeedingsTx(tx, dam.id, now);
           const pinSire = async () => {
             const pinned = await pinHorseOwnerTx(tx, {
               horseId: sire.id,
@@ -436,6 +438,7 @@ export async function approveStudRequest(req, res) {
               data: pregnancyClaimData({
                 sireId: sire.id,
                 now,
+                feedings,
               }),
             });
             if (claimed.count !== 1) {
@@ -461,9 +464,6 @@ export async function approveStudRequest(req, res) {
               refusal.message,
             );
           }
-
-          // Equoria-kwdrn: a feed she had earlier today is the first of her 7 days.
-          await countBreedingDayFeedTx(tx, dam.id, now);
 
           // ── Last claim write: the request itself ──
           const claimed = await tx.breedingRecord.updateMany({

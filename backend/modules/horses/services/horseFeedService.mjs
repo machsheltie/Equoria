@@ -350,7 +350,7 @@ export async function feedHorse({ userId, horseId, herbItemId, rng = Math.random
 
       const firstFeedToday = !alreadyFedToday(horse.lastFedDate, feedNow);
       if (firstFeedToday) {
-        // Equoria-kwdrn: a mare bred later today counts this feed (countBreedingDayFeedTx).
+        // Equoria-kwdrn: a mare bred later today counts this feed (breedingDayFeedingsTx).
         setFragments.push(Prisma.sql`"lastFedTier" = ${tier.id}`);
       }
 

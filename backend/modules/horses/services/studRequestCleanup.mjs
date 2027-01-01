@@ -81,16 +81,36 @@ async function playersToTellTx(tx, horseId) {
  * owner where it is the mare. Call it before any other account, and before the horse, is locked:
  * a second pass could take a lower id while holding a higher one (Equoria-t0962).
  *
+ * The horse's breeder is taken in the same pass (Equoria-dtzxr): a sale updates the horse more
+ * than once, and from the second time on PostgreSQL checks all its foreign keys again. Nothing is
+ * written to that account, so unless it is one of the others it gets only FOR KEY SHARE, the lock
+ * that check takes. One statement takes one kind of lock, so the breeder's place in the order
+ * splits the others in two.
+ *
  * @param {object} tx - the caller's interactive transaction client
  * @param {{ horseId: number, userIds: string[] }} params
  * @returns {Promise<Set<string>>} the accounts held, for `lockedOwnerIds` below
  */
 export async function lockAccountsForHorseSaleTx(tx, { horseId, userIds }) {
-  const told = await playersToTellTx(tx, horseId);
-  const held = await tx.$queryRaw`
-    SELECT "id" FROM "User" WHERE "id" = ANY(${[...userIds, ...told]}::text[])
+  const written = [...userIds, ...(await playersToTellTx(tx, horseId))];
+  // Set when the horse is made and never changed, so this unlocked read cannot be out of date.
+  const horse = await tx.horse.findUnique({ where: { id: horseId }, select: { breederId: true } });
+  const breederId = horse?.breederId;
+  if (!breederId || written.includes(breederId)) {
+    const held = await tx.$queryRaw`
+      SELECT "id" FROM "User" WHERE "id" = ANY(${written}::text[])
+      ORDER BY "id" COLLATE "C" FOR NO KEY UPDATE`;
+    return new Set(held.map(({ id }) => id));
+  }
+  const before = await tx.$queryRaw`
+    SELECT "id" FROM "User" WHERE "id" = ANY(${written}::text[]) AND "id" COLLATE "C" < ${breederId}
     ORDER BY "id" COLLATE "C" FOR NO KEY UPDATE`;
-  return new Set(held.map(({ id }) => id));
+  const breeder = await tx.$queryRaw`
+    SELECT "id" FROM "User" WHERE "id" = ${breederId} FOR KEY SHARE`;
+  const after = await tx.$queryRaw`
+    SELECT "id" FROM "User" WHERE "id" = ANY(${written}::text[]) AND "id" COLLATE "C" > ${breederId}
+    ORDER BY "id" COLLATE "C" FOR NO KEY UPDATE`;
+  return new Set([...before, ...breeder, ...after].map(({ id }) => id));
 }
 
 /**

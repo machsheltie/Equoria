@@ -5,8 +5,7 @@
  * Extracted verbatim from horseFoalingController.createFoal so the own-pair
  * route (POST /horses/foals) and the stud-booking routes apply ONE set of rules
  * with ONE set of messages. The guarded claims stay inline in each caller's
- * transaction, where the lock-order sentinel can see them; the one write here,
- * countBreedingDayFeedTx, touches only the mare's row that claim already holds.
+ * transaction, where the lock-order sentinel can see them; nothing here writes.
  *
  * Rules (unchanged; owner rulings cited where they exist):
  *   - both horses Fair or better: neither in Bad displayed health (Equoria-2e7e;
@@ -421,33 +420,35 @@ export async function heldPairRefusal(tx, { sireId, damId, now }) {
 /**
  * The column values the guarded pregnancy claim writes on the dam. Everything
  * that must happen exactly once per pregnancy rides on that ONE statement:
- * the claim itself, the sire, the empty per-tier feed counters, and the
- * pending foal name. `lastBredDate` (the 7-day mare cooldown anchor) is NOT
- * stamped at conception — it is stamped atomically at foaling in
- * `foalingService.createFoalFromPregnancy` (owner ruling 2026-12-04, BF-06 /
- * Equoria-kvire). The foal's breed is NOT stored: it is always the parents'
- * breed, read at foaling (Equoria-5nwwf).
+ * the claim itself, the sire, the per-tier feed counters (the breeding day's
+ * feed, from breedingDayFeedingsTx), and the pending foal name. `lastBredDate`
+ * (the 7-day mare cooldown anchor) is NOT stamped at conception — it is stamped
+ * atomically at foaling in `foalingService.createFoalFromPregnancy` (owner
+ * ruling 2026-12-04, BF-06 / Equoria-kvire). The foal's breed is NOT stored: it
+ * is always the parents' breed, read at foaling (Equoria-5nwwf).
  *
- * @param {{ sireId: number, name?: string | null, now: Date }} params
+ * @param {{ sireId: number, name?: string | null, now: Date, feedings: Record<string, number> }} params
  */
-export function pregnancyClaimData({ sireId, name, now }) {
+export function pregnancyClaimData({ sireId, name, now, feedings }) {
   return {
     inFoalSinceDate: now,
     pregnancySireId: sireId,
-    pregnancyFeedingsByTier: {},
+    pregnancyFeedingsByTier: feedings,
     pendingFoalName: name ?? null,
   };
 }
 
 /**
- * Counts the feed the mare already had on her breeding day (Equoria-kwdrn,
- * BF-13-FINAL: all 7 days fed earns the birth stat boost). The breeding day is
+ * The feed the mare already had on her breeding day, as the count her pregnancy starts with
+ * (Equoria-kwdrn, BF-13-FINAL: all 7 days fed earns the birth stat boost). The breeding day is
  * one of the 7 and she is fed once a day, so without this a mare fed in the
  * morning and bred that afternoon could reach only 6.
  *
- * Call it after the pregnancy claim, in its transaction: the claim holds her row
- * and the owner's, so no feed can land between this read and the commit. A mare
- * with no recorded tier (one who arrived fed) starts empty.
+ * Call it between holdBreedingPairTx and the pregnancy claim, which writes the count: her row
+ * is held, so no feed can land between this read and the commit. The claim must stay the only
+ * update of her row: from a second one on PostgreSQL checks all her foreign keys again and so
+ * takes her owner's and her breeder's accounts after the horses, a deadlock with the undo of a
+ * time-back (Equoria-dtzxr). A mare with no recorded tier (one who arrived fed) starts empty.
  *
  * `now` is read once her row is held (holdBreedingPairTx), so a feed that landed
  * first is never dated a later day than it. "On or after" the breeding day, not
@@ -456,19 +457,17 @@ export function pregnancyClaimData({ sireId, name, now }) {
  *
  * @param {object} tx - the caller's interactive transaction client, holding the mare's row
  * @param {number} damId
- * @param {Date} now - the instant the claim wrote as inFoalSinceDate
+ * @param {Date} now - the instant the claim writes as inFoalSinceDate
+ * @returns {Promise<Record<string, number>>} feeds by tier, for pregnancyClaimData
  */
-export async function countBreedingDayFeedTx(tx, damId, now) {
+export async function breedingDayFeedingsTx(tx, damId, now) {
   const dam = await tx.horse.findUnique({
     where: { id: damId },
     select: { lastFedDate: true, lastFedTier: true },
   });
-  if (dam?.lastFedTier && dam.lastFedDate && gameDayIndex(dam.lastFedDate) >= gameDayIndex(now)) {
-    await tx.horse.update({
-      where: { id: damId },
-      data: { pregnancyFeedingsByTier: { [dam.lastFedTier]: 1 } },
-    });
-  }
+  const fedToday =
+    dam?.lastFedTier && dam.lastFedDate && gameDayIndex(dam.lastFedDate) >= gameDayIndex(now);
+  return fedToday ? { [dam.lastFedTier]: 1 } : {};
 }
 
 /** Owner ruling S-Q4 (Stacey, 2026-10-16): the 409 every other breeding path answers. */
