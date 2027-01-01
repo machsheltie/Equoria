@@ -2,7 +2,8 @@
  * Leathersmith: whole item names at double text on a phone, and a keyboard craft that keeps
  * the player's place, in a real browser on the real server (Equoria-it983). No material's
  * count is painted over its name (Equoria-8wpp2), and every Buy button and its words stay
- * inside the counter's shelf (Equoria-o1oei).
+ * inside the counter's shelf (Equoria-o1oei), also on wider screens at double text, where
+ * each material's name stays on one line (Equoria-ge6w9).
  */
 import { test as base, expect, type Page } from '@playwright/test';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
@@ -87,6 +88,8 @@ async function measureMaterials(page: Page) {
     const covered: string[] = [];
     const outside: string[] = [];
     const drop: number[] = [];
+    // Each material's name is one word: more than one line means it is broken apart.
+    const broken: string[] = [];
     for (const row of rows) {
       const name = row.getAttribute('aria-label')!;
       const goods = row.querySelector('.leathersmith-material__goods')!;
@@ -100,10 +103,11 @@ async function measureMaterials(page: Page) {
         )
       );
       if (hit) covered.push(name);
+      if (painted(goods.querySelectorAll('h3')).length !== 1) broken.push(name);
       if (counted.some((b) => b.left < -1 || b.right > clientWidth + 1)) outside.push(name);
       drop.push(level(have) - level(goods));
     }
-    return { rows: rows.length, covered, outside, drop };
+    return { rows: rows.length, covered, outside, drop, broken };
   });
 }
 
@@ -144,6 +148,8 @@ for (const [width, textSize] of [
   [320, 32],
   [320, 16],
   [390, 16],
+  [768, 32],
+  [1024, 32],
   [1366, 16],
 ]) {
   test(`every item name is whole at ${width} px with ${textSize} px text`, async ({
@@ -194,6 +200,7 @@ for (const [width, textSize] of [
       covered: [],
       outside: [],
     });
+    expect(materials.broken).toEqual([]);
     expect(bought.sales).toBeGreaterThan(0);
     expect(bought.buttons).toHaveLength(bought.sales);
     expect(bought.buttons.filter((b) => b.outside || b.spills || b.height < 44)).toEqual([]);
@@ -204,7 +211,7 @@ for (const [width, textSize] of [
   });
 }
 
-// Measured and noted only: the three-column row at double text is not settled by Equoria-o1oei.
+// The numbers and a picture for the report; the 768 px case above asserts them.
 test('the Buy buttons at 768 px with 32 px text, measured', async ({ page }, testInfo) => {
   await openWorkshop(page, 768, 32);
   const bought = await measureBuyButtons(page);
