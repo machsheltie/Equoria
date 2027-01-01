@@ -7,6 +7,7 @@
 
 import { randomBytes } from 'node:crypto';
 import prisma from '../../../packages/database/prismaClient.mjs';
+import { birthDateForAge } from '../../utils/horseAge.mjs';
 import { createTestHorse } from './createTestHorse.mjs';
 import { createCleanupTracker } from './failLoudCleanup.mjs';
 
@@ -119,7 +120,7 @@ export function createPrestigeStable(prefix) {
       {
         name: `${prefix}-${tag()}`,
         sex: 'Mare',
-        dateOfBirth: new Date('2019-06-15'),
+        dateOfBirth: birthDateForAge(7),
         age: 7,
         userId: owner.id,
       },

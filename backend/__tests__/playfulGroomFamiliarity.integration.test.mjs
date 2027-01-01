@@ -264,8 +264,9 @@ describe('Playful foal enrichment with its assigned groom (Equoria-rqyh2)', () =
       birth: bornDaysBefore(day(8), 21),
       modifiers: playful(),
     });
-    const grown = await groomedHorse('ageFifteen', 'gentle', {
-      birth: bornDaysBefore(day(8), 15 * 7),
+    const grown = await groomedHorse('ageTwelve', 'gentle', {
+      // 12 on day(8), 19 today: staff are assigned on the real day, and a horse of 21 takes none.
+      birth: bornDaysBefore(day(8), 12 * 7),
       modifiers: playful(),
     });
 

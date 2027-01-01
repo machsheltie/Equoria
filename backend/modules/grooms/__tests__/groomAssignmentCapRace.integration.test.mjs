@@ -48,6 +48,7 @@ import { jobNameToLockKey } from '../../../utils/cronLock.mjs';
 import { maxHorsesPerGroom } from '../services/groomFeeBasisService.mjs';
 import { createAssignment } from '../services/groomAssignmentService.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { birthDateForAge } from '../../../utils/horseAge.mjs';
 
 const fixturePrefix = 'TestFixture-95yrv-race';
 const tag = () => randomBytes(6).toString('hex');
@@ -140,7 +141,7 @@ async function makeHorse(userId, label) {
       ...fixtureColor(),
       name: `${fixturePrefix}-${label}-${tag()}`,
       sex: 'Filly',
-      dateOfBirth: new Date('2023-05-01'),
+      dateOfBirth: birthDateForAge(3),
       age: 3,
       userId,
       healthStatus: 'Excellent',

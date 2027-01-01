@@ -35,6 +35,7 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { processRiderRetirement } from '../../riders/index.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { birthDateForAge } from '../../../utils/horseAge.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 const fixturePrefix = 'TestFixture-r9u5k';
@@ -71,7 +72,7 @@ describe('rider retirement ends the assignment on the horse (Equoria-r9u5k)', ()
         ...fixtureColor(),
         name: `${fixturePrefix}-horse-${suffix}`,
         sex: 'Mare',
-        dateOfBirth: new Date('2019-06-15'),
+        dateOfBirth: birthDateForAge(6),
         age: 6,
         userId: owner.id,
         healthStatus: 'Excellent',

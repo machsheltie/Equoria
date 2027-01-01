@@ -28,6 +28,7 @@ import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { createBarrierClient, horseRowLock, raceBehindLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { birthDateForAge } from '../../../utils/horseAge.mjs';
 
 const ORIGIN = 'http://localhost:3000';
 const fixturePrefix = 'TestFixture-j8s5c-rider';
@@ -68,7 +69,7 @@ describe('rider assign under concurrency (Equoria-j8s5c)', () => {
             ...fixtureColor(),
             name: `${fixturePrefix}-horse-${label}-${suffix}`,
             sex: 'Mare',
-            dateOfBirth: new Date('2019-06-15'),
+            dateOfBirth: birthDateForAge(6),
             age: 6,
             userId: owner.id,
             healthStatus: 'Excellent',
@@ -136,7 +137,7 @@ describe('rider assign under concurrency (Equoria-j8s5c)', () => {
             ...fixtureColor(),
             name: `${fixturePrefix}-horse-seated${i}-${tag()}`,
             sex: 'Mare',
-            dateOfBirth: new Date('2019-06-15'),
+            dateOfBirth: birthDateForAge(6),
             age: 6,
             userId: owner.id,
             healthStatus: 'Excellent',

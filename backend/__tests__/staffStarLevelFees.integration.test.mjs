@@ -32,6 +32,7 @@ import { fixtureColor } from '../tests/helpers/fixtureColor.mjs';
 import { createCleanupTracker } from './helpers/failLoudCleanup.mjs';
 import { staffLevelFee, staffLevels } from '../constants/staffLevels.mjs';
 import { testHorseData } from './helpers/createTestHorse.mjs';
+import { birthDateForAge } from '../utils/horseAge.mjs';
 
 import { hire, makeWaitingRider } from '../modules/riders/__tests__/helpers/riderPayFixtures.mjs';
 
@@ -252,7 +253,7 @@ describe("a trainer's session charges the level price", () => {
         ...fixtureColor(),
         name: `${prefix}-horse-${tag()}`,
         sex: 'Mare',
-        dateOfBirth: new Date('2019-06-15'),
+        dateOfBirth: birthDateForAge(6),
         age: 6,
         healthStatus: 'Excellent',
         lastFedDate: new Date(),
@@ -296,7 +297,7 @@ describe("a trainer's session charges the level price", () => {
         ...fixtureColor(),
         name: `${prefix}-horse-${tag()}`,
         sex: 'Mare',
-        dateOfBirth: new Date('2019-06-15'),
+        dateOfBirth: birthDateForAge(6),
         age: 6,
         healthStatus: 'Excellent',
         lastFedDate: new Date(),
