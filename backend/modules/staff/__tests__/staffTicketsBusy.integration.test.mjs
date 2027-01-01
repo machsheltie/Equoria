@@ -126,7 +126,7 @@ it('rolls back a busy filing and saves one ticket when the moderator tries again
   const adminBells = { userId: admin.id, type: 'staffTicket', payload };
   const adminEmails = { recipientId: admin.id, templateKey: 'staffTicket', payload };
 
-  // Filing locks the fixture post before it touches any resolver account.
+  // Filing locks the accounts, then the fixture post, before it writes anything.
   const lockPost = tx => tx.$queryRaw`SELECT id FROM "ForumPost" WHERE id = ${targetPost.id} FOR UPDATE`;
   expectBusy(await sendWhileLocked(lockPost, send));
   expect(await prisma.staffTicket.count({ where: filedBy })).toBe(0);
