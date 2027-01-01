@@ -12,7 +12,7 @@ import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 
 import app from '../../../app.mjs';
-import prisma, { PrismaClient } from '../../../../packages/database/prismaClient.mjs';
+import prisma, { Prisma, PrismaClient } from '../../../../packages/database/prismaClient.mjs';
 import { buildDatabaseUrl } from '../../../../packages/database/dbPoolConfig.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
@@ -120,13 +120,12 @@ async function win(db, horse, { eventClass = 'regular', rivalCount = 4 } = {}) {
   return show;
 }
 
-/** Run `work` on a database holding no title at all, and leave nothing behind. */
-async function withNoTitles(work, client = prisma) {
+/** Run `work` inside a transaction that is always rolled back. */
+async function rolledBack(work, client = prisma) {
   const rollBack = new Error('roll back');
   try {
     await client.$transaction(
       async tx => {
-        await tx.horsePrestigeAward.deleteMany({ where: { kind: 'title' } });
         await work(tx);
         throw rollBack;
       },
@@ -138,6 +137,17 @@ async function withNoTitles(work, client = prisma) {
     }
   }
 }
+
+/** Run `work` on a database holding no title at all, and leave nothing behind. */
+const withNoTitles = (work, client) =>
+  rolledBack(async tx => {
+    await tx.horsePrestigeAward.deleteMany({ where: { kind: 'title' } });
+    await work(tx);
+  }, client);
+
+/** Settlement keeps a show's ranking on it until the last placing is paid. */
+const stillPaying = (db, show) => db.show.update({ where: { id: show.id }, data: { stagedOrdering: [] } });
+const allPaid = (db, show) => db.show.update({ where: { id: show.id }, data: { stagedOrdering: Prisma.DbNull } });
 
 const idsOf = horses => horses.map(h => h.id);
 
@@ -227,19 +237,32 @@ describe('the gold frame before the first Championship is won', () => {
     });
   });
 
-  it('does not change over for a Championship whose show is still being settled', async () => {
+  it('does not change over for a Championship title that is not committed yet', async () => {
     const [regular, champion] = await makeHorses(player, 2);
-    await withNoTitles(async settling => {
-      await win(settling, regular);
-      await win(settling, champion, { eventClass: 'championship' });
-      // Another reader cannot see the uncommitted title (nor this transaction's results, so
-      // it is told of the two wins).
-      await withNoTitles(async reader => {
+    // The titles are deleted here only: a second delete of the same rows would wait on this one.
+    await withNoTitles(async reader => {
+      await rolledBack(async settling => {
+        await win(settling, regular);
+        await win(settling, champion, { eventClass: 'championship' });
+        // Another reader cannot see the uncommitted title (nor this transaction's results, so
+        // it is told of the two wins).
         const ids = idsOf([regular, champion]);
         const wins = new Map(ids.map(id => [id, 1]));
         expect(await getGoldFrameHorses(ids, wins, reader)).toEqual(new Set(ids));
+        expect(await framed([regular, champion], settling)).toEqual(idsOf([champion]));
       });
-      expect(await framed([regular, champion], settling)).toEqual(idsOf([champion]));
+    });
+  });
+
+  it('does not change over for a Championship whose show is still paying its placings', async () => {
+    const [regular, champion] = await makeHorses(player, 2);
+    await withNoTitles(async tx => {
+      await win(tx, regular);
+      const show = await win(tx, champion, { eventClass: 'championship' });
+      await stillPaying(tx, show);
+      expect(await framed([regular, champion], tx)).toEqual(idsOf([regular, champion]));
+      await allPaid(tx, show);
+      expect(await framed([regular, champion], tx)).toEqual(idsOf([champion]));
     });
   });
 });
@@ -257,6 +280,22 @@ describe('the gold frame once the first Championship has been won', () => {
       expect(await framed([regular], tx)).toEqual([]);
       await win(tx, champion, { eventClass: 'championship' });
       expect(await framed([regular, champion, invited], tx)).toEqual(idsOf([champion, invited]));
+    });
+  });
+
+  it('frames no horse for a title whose show is still paying its placings', async () => {
+    const [champion, invited] = await makeHorses(player, 2);
+    const elsewhere = await makeHorse(other);
+    await withNoTitles(async tx => {
+      await win(tx, elsewhere, { eventClass: 'championship' });
+      const championShow = await win(tx, champion, { eventClass: 'championship' });
+      const invitedShow = await win(tx, invited, { eventClass: 'prestigeInvitational' });
+      await stillPaying(tx, championShow);
+      await stillPaying(tx, invitedShow);
+      expect(await framed([champion, invited], tx)).toEqual([]);
+      await allPaid(tx, championShow);
+      await allPaid(tx, invitedShow);
+      expect(await framed([champion, invited], tx)).toEqual(idsOf([champion, invited]));
     });
   });
 
