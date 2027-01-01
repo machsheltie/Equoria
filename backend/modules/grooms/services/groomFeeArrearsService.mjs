@@ -54,7 +54,7 @@ import {
   lockGroomsForPayTx,
   releaseGroomTx,
 } from './groomEngagementService.mjs';
-import { inPaydayTransaction } from './groomPaydayTransaction.mjs';
+import { inPaydayTransaction, PaydayStepNotStartedError } from './groomPaydayTransaction.mjs';
 import { createGroomUnpaidNoticeTx } from './groomUnpaidNotice.mjs';
 import { getPayWeekEnd, payWeekKey } from './groomPayWeek.mjs';
 
@@ -429,8 +429,9 @@ function announceAfterCommit(userId, notice) {
  *   diagnostics (Equoria-brh8c). It must not throw.
  *   `inTransaction`: the owner's payday passes inPaydayTransaction (Equoria-8f5wr); the settlement
  *   must not.
- * @returns {Promise<{graced: number, released: number}>} grooms that newly stopped working, and
- *   grooms that left
+ * @returns {Promise<{graced: number, released: number, stoppedBy?: PaydayStepNotStartedError}>}
+ *   grooms that newly stopped working, and grooms that left. `stoppedBy` (the payday only): a
+ *   groom's transaction could not start, so that groom and the ones after it were not handled
  */
 export async function handleUnpaidFees(
   userId,
@@ -485,6 +486,10 @@ export async function handleUnpaidFees(
         );
       }
     } catch (error) {
+      if (error instanceof PaydayStepNotStartedError) {
+        outcome.stoppedBy = error;
+        break;
+      }
       logger.error(
         `[groomSalaryService] Failed to apply the non-payment consequence to groom ${listed.id} ` +
           `for user ${userId}: ${error.message}`,
@@ -515,10 +520,19 @@ export async function handleUnpaidFees(
  *   take; each groom's locked row decides
  * @param {Date} payWeekStart
  * @param {Error} cause - the throw that aborted the fee transaction, for the log
- * @returns {Promise<{recorded: number, graced: number}>} `recorded` counts grooms whose week was
- *   written down; `graced` the subset that newly stopped working because of it
+ * @param {{onFailure?: () => void}} [options] - `onFailure`: called for each groom whose week could
+ *   not be written down
+ * @returns {Promise<{recorded: number, graced: number, stoppedBy?: PaydayStepNotStartedError}>}
+ *   `recorded` counts grooms whose week was written down; `graced` the subset that newly stopped
+ *   working because of it; `stoppedBy` as for handleUnpaidFees
  */
-export async function recordUncollectedFees(userId, unpaid, payWeekStart, cause) {
+export async function recordUncollectedFees(
+  userId,
+  unpaid,
+  payWeekStart,
+  cause,
+  { onFailure } = {},
+) {
   const outcome = { recorded: 0, graced: 0 };
 
   for (const { groom: listed } of unpaid) {
@@ -558,12 +572,17 @@ export async function recordUncollectedFees(userId, unpaid, payWeekStart, cause)
           "groom cannot work; not released, because the fault was not the player's.",
       );
     } catch (error) {
+      if (error instanceof PaydayStepNotStartedError) {
+        outcome.stoppedBy = error;
+        break;
+      }
       // The caller has already recorded this user as failed; one groom must not stop the rest
       // of the staff being recorded.
       logger.error(
         `[groomSalaryService] Failed to record the uncollected fee for groom ${listed.id} ` +
           `(user ${userId}): ${error.message}`,
       );
+      onFailure?.();
     }
   }
 

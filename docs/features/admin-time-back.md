@@ -408,8 +408,13 @@ minutes. A hold must therefore be durable:
   apply, undo or hold change to end. Past that the payday stops: nothing is
   collected from that player or the ones after, none of their grooms is marked
   unpaid, and the answer is 503 `serviceBusy` with what was collected and how
-  many players were not reached. Running it again collects the rest. A payday
-  that cannot read the staff list answers 503 too. A request is answered 408
+  many players were not reached. After a payment that failed, marking each
+  groom unpaid waits the same way; when it cannot start, the payday stops there
+  too and counts that player as not reached, though some of their grooms may be
+  marked. A marking that broke off does not stop the payday, but the answer is
+  503 and counts the grooms (`notMarked`). Running it again puts all of it right
+  and charges nobody twice. A payday that cannot read the staff list answers 503
+  too, with every count 0 and `notReached` null (unknown). A request is answered 408
   after 30 seconds like any other; the payday then runs on, and the server log
   has its result.
 - Hold and release are admin actions recorded in the staff action log.

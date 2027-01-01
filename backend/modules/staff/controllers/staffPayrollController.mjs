@@ -8,9 +8,10 @@
  * week pays nobody twice. The game no longer runs it on a schedule (Equoria-hc96y).
  *
  * Each player's payment waits for an apply or undo of time given back to end
- * (Equoria-8f5wr, groomPaydayTransaction.mjs). When one cannot start, the payday stops
- * there and the answer is 503 with what was and was not collected; a second run
- * collects the rest. It does not read the job hold: payday works while the jobs are held.
+ * (Equoria-8f5wr, groomPaydayTransaction.mjs). When one cannot start, or a groom whose
+ * fee was not paid could not be marked unpaid, the answer is 503 with what was and was
+ * not done; a second run puts it right and charges nobody twice. It does not read the job
+ * hold: payday works while the jobs are held.
  */
 
 import logger from '../../../utils/logger.mjs';
@@ -18,6 +19,44 @@ import { groomPayrollRun } from '../services/groomPayrollPort.mjs';
 
 const serviceBusy = (res, message, data) =>
   res.status(503).json({ success: false, code: 'serviceBusy', message, data });
+
+/**
+ * The counts of a payday that could not read the staff list, in the shape processWeeklySalaries
+ * returns. `notReached` is null: without the list, nobody knows how many players there are.
+ */
+const nothingCollected = () => ({
+  processed: 0,
+  successful: 0,
+  failed: 0,
+  skipped: 0,
+  graced: 0,
+  arrearsCollected: 0,
+  uncollected: 0,
+  notReached: null,
+  notMarked: 0,
+  released: 0,
+  terminated: 0,
+  totalAmount: 0,
+  errors: [],
+});
+
+/** What a payday that did not deal with everyone tells the Owner. */
+function unfinishedMessage(result) {
+  const parts = [
+    result.notReached > 0 ? 'The payday stopped early.' : 'The payday is not complete.',
+    `Players who paid: ${result.successful}. Already paid: ${result.skipped}. Payment failed: ${result.failed}.`,
+  ];
+  if (result.notReached > 0) {
+    parts.push(
+      `Not reached: ${result.notReached}; nothing was collected from them, and their grooms may not be marked unpaid yet.`,
+    );
+  }
+  if (result.notMarked > 0) {
+    parts.push(`Unpaid grooms that could not be marked: ${result.notMarked}; they can still work.`);
+  }
+  parts.push('Run it again in a minute to finish. Nobody is charged twice.');
+  return parts.join(' ');
+}
 
 /** POST /api/v1/staff/payroll/grooms/run */
 export async function runGroomPayroll(req, res, next) {
@@ -28,22 +67,22 @@ export async function runGroomPayroll(req, res, next) {
     try {
       result = await payday();
     } catch (error) {
-      // The payday throws only before its first payment.
-      logger.error(`[staff] manual groom payday could not start: ${error.message}`);
+      // The payday throws only before its first payment. A busy database or an undo is expected;
+      // anything else may be a fault in the code.
+      const message = `[staff] manual groom payday could not start: ${error.message}`;
+      if (error.code === 'paydayStepNotStarted') {
+        logger.error(message);
+      } else {
+        logger.error(message, { stack: error.stack });
+      }
       return serviceBusy(
         res,
         'The payday could not start, so no fees were collected. Try again in a minute.',
+        nothingCollected(),
       );
     }
-    if (result.notReached > 0) {
-      return serviceBusy(
-        res,
-        `The payday stopped early. Players who paid: ${result.successful}. Already paid: ` +
-          `${result.skipped}. Payment failed: ${result.failed}. Not reached: ${result.notReached}; ` +
-          'nothing was collected from them and their grooms were not marked unpaid. ' +
-          'Run it again in a minute to collect the rest.',
-        result,
-      );
+    if (result.notReached > 0 || result.notMarked > 0) {
+      return serviceBusy(res, unfinishedMessage(result), result);
     }
     return res.json({ success: true, message: 'Groom payday completed', data: result });
   } catch (error) {

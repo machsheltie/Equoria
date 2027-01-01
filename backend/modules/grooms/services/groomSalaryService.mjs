@@ -161,10 +161,12 @@ export const salaryConfig = {
  * groom hired this week is left alone: the hire fee paid it (Q-DESK-1050 A). A run in a NEW pay week always pays.
  * Guarded users are reported via `results.skipped`.
  *
- * Equoria-8f5wr: every transaction here holds the nightly-job barrier (inPaydayTransaction). When a
- * player's payment cannot even start (no free connection, or an undo holds the barrier), the run
- * stops there: nothing was collected from that player or the ones after, nobody is marked unpaid
- * for it, and `results.notReached` counts them. The next run collects the rest.
+ * Equoria-8f5wr: every transaction here holds the nightly-job barrier (inPaydayTransaction). When
+ * one cannot even start (no free connection, or an undo holds the barrier), the run stops there and
+ * `results.notReached` counts that player and the ones after: nothing was collected from them. If it
+ * was the player's payment, none of their grooms was marked unpaid; if their payment had failed and
+ * it was the marking, some may have been. A marking that started and broke off does not stop the
+ * run; `results.notMarked` counts those grooms. Either way the next run puts it right.
  *
  * Race safety: the "already paid?" read and the debit share a per-(user,
  * payWeek) transaction-scoped Postgres advisory lock (`pg_advisory_xact_lock`)
@@ -230,7 +232,8 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
       graced: 0, // Equoria-ypb7d.3: grooms that entered the one-week grace period
       arrearsCollected: 0, // Equoria-bgdfb: owed weeks settled by this pass
       uncollected: 0, // Equoria-2ti1j: grooms whose fee a THROW (not lack of funds) left uncollected
-      notReached: 0, // Equoria-8f5wr: players whose payment never started; the run stopped there
+      notReached: 0, // Equoria-8f5wr: players not dealt with, because the run stopped early
+      notMarked: 0, // Equoria-8f5wr: unpaid grooms whose marking broke off, so they still work
       // Always 0 since Q-DESK-1202 A: a payday sends no groom away, only a week's end does.
       released: 0,
       terminated: 0,
@@ -265,6 +268,13 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
 
     // Process payments for each user
     const players = Object.entries(userGroups);
+    const stopAtThisPlayer = reason => {
+      results.processed--;
+      results.notReached = players.length - results.processed;
+      logger.error(
+        `[groomSalaryService] Payday stopped, ${results.notReached} players not reached: ${reason.message}`,
+      );
+    };
     for (const [userId, userGroup] of players) {
       try {
         results.processed++;
@@ -310,11 +320,7 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
           );
         } catch (txError) {
           if (txError instanceof PaydayStepNotStartedError) {
-            results.processed--;
-            results.notReached = players.length - results.processed;
-            logger.error(
-              `[groomSalaryService] Payday stopped, ${results.notReached} players not reached: ${txError.message}`,
-            );
+            stopAtThisPlayer(txError);
             break;
           }
           // Equoria-h7518: the paid-week unique refused a second paid row (tx rolled back).
@@ -340,12 +346,19 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
             // and is the owner's to make.
             const outcome = await handleUnpaidFees(userId, collected.unpaid, payWeekStart, {
               now,
-              onFailure: recordFailure,
+              onFailure: async (...failure) => {
+                results.notMarked++;
+                await recordFailure(...failure);
+              },
               inTransaction: inPaydayTransaction,
             });
             results.graced += outcome.graced;
             results.released += outcome.released;
             results.terminated += outcome.released;
+            if (outcome.stoppedBy) {
+              stopAtThisPlayer(outcome.stoppedBy);
+              break;
+            }
             results.failed++;
             results.errors.push(`User ${user.username} could not pay this week's groom fees`);
             continue;
@@ -358,9 +371,15 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
           for (const { groom } of collected.unpaid) {
             await recordFailure(groom, txError, userId);
           }
-          const out = await recordUncollectedFees(userId, collected.unpaid, payWeekStart, txError);
+          const out = await recordUncollectedFees(userId, collected.unpaid, payWeekStart, txError, {
+            onFailure: () => results.notMarked++,
+          });
           results.uncollected += out.recorded;
           results.graced += out.graced;
+          if (out.stoppedBy) {
+            stopAtThisPlayer(out.stoppedBy);
+            break;
+          }
           results.failed++;
           results.errors.push(`User ${user.username}: fees uncollected — ${txError.message}`);
           continue;
@@ -394,7 +413,7 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
     }
 
     logger.info(
-      `[groomSalaryService] Weekly salary processing complete. Processed: ${results.processed}, Successful: ${results.successful}, Skipped (already paid): ${results.skipped}, Failed: ${results.failed}, Not reached: ${results.notReached}, Total: $${results.totalAmount}`,
+      `[groomSalaryService] Weekly salary processing complete. Processed: ${results.processed}, Successful: ${results.successful}, Skipped (already paid): ${results.skipped}, Failed: ${results.failed}, Not reached: ${results.notReached}, Grooms not marked: ${results.notMarked}, Total: $${results.totalAmount}`,
     );
 
     return results;

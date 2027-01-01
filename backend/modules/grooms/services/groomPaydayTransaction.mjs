@@ -8,9 +8,10 @@
  * connections. An apply or undo may therefore run between two players; each payment decides from
  * the rows it locks.
  *
- * ONLY for the payday. The nightly settlement holds the barrier on its job's own connection and
- * must not ask for it again: behind an exclusive request that waited for the job, it would wait
- * for itself, which PostgreSQL cannot see.
+ * ONLY for the payday. The nightly settlement already holds the barrier on its job's own
+ * connection and must not ask for it again. An apply, undo or hold change only tries the barrier
+ * and tries again (jobHoldService.mjs); were one ever to queue for it behind the job, a settlement
+ * asking again would queue behind that and so wait for itself, which PostgreSQL cannot see.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
