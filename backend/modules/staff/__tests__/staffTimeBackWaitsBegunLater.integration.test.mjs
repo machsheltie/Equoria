@@ -258,6 +258,8 @@ describe('a time-back and the wait to train again (Q-DESK-1198)', () => {
 
   it('counts days an undo had to leave in the wait, and none once the horse trains again', async () => {
     const { began, gives } = throughThree();
+    // Near enough to the oldest outage's end that the newest's days, left in its wait, carry it past.
+    began.lateInOldest = plus(oldest.E, -6 * hour);
     const { named, gets } = await trainedAt(began);
     const again = await trainedAt({ again: began.duringOldest });
     const first = await applyAsPreviewed(newest, ['Horse.trainingCooldown']);

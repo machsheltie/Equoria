@@ -24,6 +24,7 @@ export function waitLost(w, began) {
  * later time-back moved on. One it restored never counts, though a later wait may end at the same
  * millisecond: the undo recorded how many horses it skipped, and which. That list stops at 50, so
  * it tells a restored horse only when it names as many as were skipped.
+ * Only a time-back given before waits begun after an outage were left alone can match that way.
  */
 export function trainingBegan() {
   const skippedRows = Prisma.sql`
