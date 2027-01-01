@@ -306,7 +306,8 @@ const InventoryPage: React.FC = () => {
               size="sm"
               pending={catalogFetching}
               onClick={(event) => {
-                retriedByKeyboard.current = event.currentTarget.matches(':focus-visible');
+                // A click from the keyboard counts no presses.
+                retriedByKeyboard.current = event.detail === 0;
                 void refetchCatalog();
               }}
             >

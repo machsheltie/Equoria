@@ -89,14 +89,18 @@ export const AccountSection: React.FC<AccountSectionProps> = ({
 }) => {
   const usernameField = useRef<HTMLInputElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
+  /** Save Changes was last pressed by keyboard: such a click counts no presses. */
+  const savedByKeyboard = useRef(false);
 
   // After a save there is nothing left to save, so Save Changes is disabled and the
-  // keyboard goes to the saved name (Equoria-r4j5y). Not after a mouse press, which
-  // shows no focus ring and so gets none on the field.
+  // keyboard goes to the saved name (Equoria-r4j5y). A mouse press gets no focus ring
+  // on the field; a player who has moved elsewhere stays there.
   useLayoutEffect(() => {
-    const button = saveButton.current;
-    if (isSavingAccount || !saveAccountDisabled || document.activeElement !== button) return;
-    if (button?.matches(':focus-visible')) usernameField.current?.focus();
+    if (isSavingAccount || !saveAccountDisabled || !savedByKeyboard.current) return;
+    savedByKeyboard.current = false;
+    const active = document.activeElement;
+    // The browser may already have taken the focus off the disabled button.
+    if (active === saveButton.current || active === document.body) usernameField.current?.focus();
   }, [isSavingAccount, saveAccountDisabled]);
 
   return (
@@ -121,7 +125,10 @@ export const AccountSection: React.FC<AccountSectionProps> = ({
           ref={saveButton}
           type="button"
           className="settings-panel__action"
-          onClick={onSaveAccount}
+          onClick={(event) => {
+            savedByKeyboard.current = event.detail === 0;
+            onSaveAccount();
+          }}
           pending={isSavingAccount}
           keepFocusWhilePending
           // The saved name can arrive before the save ends, and "nothing to save"
