@@ -10,6 +10,7 @@
  *     him at Public Stud) holds him and waits for the request.
  * Now the account comes before the request. The last describe is about that account: a request the
  * first read missed is not ended, and one that has already ended locks no account.
+ * The fixture purge deletes accounts too, so it takes them before the horses and requests.
  *
  * The order is forced, not timed: another connection holds a row that the first request sent
  * reaches, and each next one is sent once the one before it waits.
@@ -30,6 +31,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { executeScopedPurge } from '../../../scripts/purge-leaked-test-fixtures.mjs';
 import {
   appPoolSessionPids,
   createBarrierClient,
@@ -522,5 +524,51 @@ describe('a request that changes between its first read and its claim (Equoria-c
       owner: [],
       player: [],
     });
+  }, 120_000);
+});
+
+describe('a cancellation during the fixture purge of the player it tells (Equoria-cv50k)', () => {
+  async function arrange() {
+    const [asker, holder] = [await makePlayer(), await makePlayer()];
+    const stallion = await privateStallion(holder, 5);
+    const mare = await horseOf(asker, 'Mare', 10);
+    const asked = await pendingRequest(stallion, holder, mare, asker);
+    return {
+      holder,
+      stallion,
+      asked,
+      sendCancel: await preparePost(`/api/v1/studs/requests/${asked.id}/cancel`, asker, {}),
+      // Only this case's own fixtures, never the script's matcher.
+      sendPurge: () => executeScopedPurge([holder.id], [stallion.id]),
+      requestLock: tx => tx.$queryRaw`SELECT "id" FROM "breeding_records" WHERE "id" = ${asked.id} FOR UPDATE`,
+    };
+  }
+
+  it('the cancellation holds the account: the purge waits for it before it touches a horse', async () => {
+    const { holder, stallion, asked, sendCancel, sendPurge, requestLock } = await arrange();
+
+    // The third sender looks, while the purge waits, whether the stallion is still free.
+    const [cancelled, purged, free] = await sendInOrder(requestLock, [
+      sendCancel,
+      sendPurge,
+      () => barrierClient.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${stallion.id} FOR UPDATE SKIP LOCKED`,
+    ]);
+
+    expect(free).toEqual([{ id: stallion.id }]);
+    expect(cancelled.status).toBe(200);
+    expect(purged).toEqual({ deletedUsers: 1 });
+    expect(await readRequest(asked)).toMatchObject({ status: 'CANCELLED', sireId: null, stallionOwnerId: null });
+    expect(await prisma.user.count({ where: { id: holder.id } })).toBe(0);
+  }, 120_000);
+
+  it('the purge is there first: the cancellation waits for it, with no deadlock', async () => {
+    const { holder, asked, sendCancel, sendPurge, requestLock } = await arrange();
+
+    const [purged, cancelled] = await sendInOrder(requestLock, [sendPurge, sendCancel]);
+
+    expect(purged).toEqual({ deletedUsers: 1 });
+    expect(cancelled.status).toBe(409);
+    expect(await readRequest(asked)).toMatchObject({ status: 'PENDING', sireId: null, stallionOwnerId: null });
+    expect(await prisma.user.count({ where: { id: holder.id } })).toBe(0);
   }, 120_000);
 });
