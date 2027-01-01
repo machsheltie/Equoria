@@ -160,7 +160,7 @@ const HorseTraderPage: React.FC = () => {
           setSearch('');
           setSelectedBreedId(null);
         },
-        onError: (err: Error) => {
+        onError: (err) => {
           // Only a 400 has action-level copy here: the purchase was refused,
           // overwhelmingly because the balance does not cover it. Anything else
           // gets the shared mapper's copy, never the server body's text.
