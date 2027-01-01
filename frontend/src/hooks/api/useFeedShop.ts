@@ -12,7 +12,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { feedShopApi, ApiError, FeedItem, FeedPurchaseResult } from '@/lib/api-client';
-import { paidPurchaseWasShown, pressKeyOf, sendPress } from '@/lib/utils/sendPress';
+import { sendPurchase } from '@/lib/utils/sendPress';
 
 export type { FeedItem, FeedPurchaseResult };
 
@@ -36,14 +36,13 @@ export function usePurchaseFeed() {
 
   return useMutation<FeedPurchaseResult, ApiError, { feedTier: FeedItem['id']; packs: number }>({
     mutationKey: feedShopKeys.purchase(),
-    mutationFn: (data) => {
-      const wasShown = paidPurchaseWasShown(queryClient);
-      return sendPress({
-        key: pressKeyOf(`feed-purchase:${data.feedTier}:${data.packs}`),
+    mutationFn: (data) =>
+      sendPurchase({
+        queryClient,
+        press: `feed-purchase:${data.feedTier}:${data.packs}`,
         send: (requestKey) => feedShopApi.purchase(data, requestKey),
-        wasInView: ({ repeated, remainingMoney }) => wasShown(repeated, remainingMoney),
-      });
-    },
+        moneyLeft: ({ remainingMoney }) => remainingMoney,
+      }),
     onSuccess: (result) => {
       queryClient.setQueryData(
         ['profile'],

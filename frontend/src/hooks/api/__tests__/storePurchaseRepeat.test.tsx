@@ -11,6 +11,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider, type UseMutationResult } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { server } from '@/test/msw/server';
+import { noteSignedIn, noteSignedOut } from '@/lib/keptPage';
 import { usePurchaseFeed } from '@/hooks/api/useFeedShop';
 import { useBuyStoreHorse } from '@/hooks/api/useHorseTrader';
 import { usePurchaseTackItem } from '@/hooks/api/useTackShop';
@@ -283,6 +284,21 @@ describe.each(shops)('$shop: a press after the page was told the balance anew', 
     await reading;
     await press();
     expect(books.paid).toHaveLength(1);
+  });
+
+  it("is charged once when the balance told was another player's", async () => {
+    noteSignedIn('1');
+    try {
+      const { books, client, press } = open(1);
+      await press();
+      act(() => {
+        client.setQueryData(['profile'], { user: { id: 2, money: 70 } });
+      });
+      await press();
+      expect(books.paid).toHaveLength(1);
+    } finally {
+      noteSignedOut();
+    }
   });
 
   it('is charged once when something else of the profile changed', async () => {

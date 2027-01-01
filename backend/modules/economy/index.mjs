@@ -60,6 +60,7 @@ export {
   optionalKeyRefusal,
   purchaseMarkOf,
   requestKeyRefusal,
+  sentRequestKey,
 } from './services/purchaseRepeat.mjs';
 export {
   TransferPayeeNotFoundError,

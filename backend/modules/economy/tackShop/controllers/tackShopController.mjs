@@ -30,6 +30,7 @@ import {
   findRepeatUnderLock,
   optionalKeyRefusal,
   purchaseMarkOf,
+  sentRequestKey,
 } from '../../services/purchaseRepeat.mjs';
 // Equoria-q4uem.4 (WS4 S4): the tack catalog and the tack-bonus policy live in
 // ../services/tackInventory.mjs (data/policy, not HTTP). Re-exported here so
@@ -285,7 +286,7 @@ async function purchaseIntoInventory(req, res, item, requestKey) {
 export async function purchaseTackItem(req, res) {
   try {
     const { itemId } = req.body;
-    const requestKey = req.get('Idempotency-Key');
+    const requestKey = sentRequestKey(req);
     const refusal = optionalKeyRefusal(requestKey);
     if (refusal) {
       return res

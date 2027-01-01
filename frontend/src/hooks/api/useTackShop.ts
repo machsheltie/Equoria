@@ -19,7 +19,7 @@ import {
   TackPurchaseResult,
   TackUnequipDecorationResult,
 } from '@/lib/api-client';
-import { paidPurchaseWasShown, pressKeyOf, sendPress } from '@/lib/utils/sendPress';
+import { sendPurchase } from '@/lib/utils/sendPress';
 
 export type { TackItem, TackInventoryData, TackPurchaseResult, TackUnequipDecorationResult };
 
@@ -43,14 +43,13 @@ export function usePurchaseTackItem() {
 
   return useMutation<TackPurchaseResult, ApiError, { itemId: string }>({
     mutationKey: tackShopKeys.purchase(),
-    mutationFn: (data) => {
-      const wasShown = paidPurchaseWasShown(queryClient);
-      return sendPress({
-        key: pressKeyOf(`tack-purchase:${data.itemId}`),
+    mutationFn: (data) =>
+      sendPurchase({
+        queryClient,
+        press: `tack-purchase:${data.itemId}`,
         send: (requestKey) => tackShopApi.purchaseItem(data, requestKey),
-        wasInView: ({ repeated, remainingMoney }) => wasShown(repeated, remainingMoney),
-      });
-    },
+        moneyLeft: ({ remainingMoney }) => remainingMoney,
+      }),
     onSuccess: (result) => {
       queryClient.setQueryData(
         ['profile'],

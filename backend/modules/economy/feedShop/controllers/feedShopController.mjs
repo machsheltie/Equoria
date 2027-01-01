@@ -23,6 +23,7 @@ import {
   findRepeatUnderLock,
   optionalKeyRefusal,
   purchaseMarkOf,
+  sentRequestKey,
 } from '../../services/purchaseRepeat.mjs';
 // Equoria-q4uem.4 (WS4 S4): the feed catalog lives in ../services/feedCatalog.mjs
 // (data, not HTTP). Re-exported here so same-module importers and tests keep
@@ -64,7 +65,7 @@ export async function purchaseFeed(req, res) {
   try {
     const userId = req.user.id;
     const { feedTier, packs } = req.body;
-    const requestKey = req.get('Idempotency-Key');
+    const requestKey = sentRequestKey(req);
     const refusal = optionalKeyRefusal(requestKey);
     if (refusal) {
       return res

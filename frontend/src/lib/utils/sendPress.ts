@@ -69,13 +69,79 @@ export async function sendPress<Answer>({ key, send, wasInView, whenLost }: Pres
   return (await sendOnce()).answer;
 }
 
+/** What undoes the watch over each unanswered purchase, by button and player. */
+const unansweredPurchases = new Map<string, () => void>();
+
+const moneyShown = (queryClient: QueryClient) =>
+  queryClient.getQueryData<{ user?: { money?: number } }>(['profile'])?.user?.money;
+
 /**
- * For a shop whose repeat says so (`repeated`) and gives the balance of now: the page already
- * showed that purchase when the balance it showed at the press is that same balance. Call at
- * the press, before sending.
+ * After a purchase without an answer: once the page is told the balance anew, the player can
+ * see what became of it, so the next press is another purchase and gets a key of its own.
+ * Told anew is another balance put on the page, as a newer purchase does, or a read that was
+ * asked for after the loss: one under way by then may be older than the purchase.
  */
-export function paidPurchaseWasShown(queryClient: QueryClient) {
-  const shown = queryClient.getQueryData<{ user?: { money?: number } }>(['profile'])?.user?.money;
-  return (repeated: boolean | undefined, moneyNow: number): boolean =>
-    repeated === true && moneyNow === shown;
+function dropKeyOnceBalanceIsTold(
+  queryClient: QueryClient,
+  name: string,
+  player: string | null,
+  drop: () => void
+): void {
+  const moneyAtLoss = moneyShown(queryClient);
+  const cache = queryClient.getQueryCache();
+  // React Query keeps one promise for each read: it tells a later read from this one.
+  const readAtLoss = cache.find({ queryKey: ['profile'], exact: true })?.promise;
+  const stop = cache.subscribe((event) => {
+    if (event.type !== 'updated' || event.action.type !== 'success') return;
+    if (event.query.queryKey[0] !== 'profile') return;
+    const told = event.query.state.data as { user?: { id?: string | number } } | null;
+    if (player !== null && String(told?.user?.id) !== player) return;
+    const isNews = event.action.manual
+      ? moneyShown(queryClient) !== moneyAtLoss
+      : event.query.promise !== readAtLoss;
+    if (!isNews) return;
+    stop();
+    unansweredPurchases.delete(name);
+    drop();
+  });
+  unansweredPurchases.set(name, stop);
+}
+
+interface Purchase<Answer> {
+  queryClient: QueryClient;
+  /** What the button buys, for example `tack-purchase:saddle-a`. */
+  press: string;
+  send: (_requestKey: string) => Promise<Answer>;
+  moneyLeft: (_answer: Answer) => number;
+}
+
+/**
+ * Send one press of Buy at a shop whose repeat says so (`repeated`) and gives the balance of
+ * now: the Horse Trader, the Tack Shop and the Feed Shop (Equoria-vnu9z). Pressing again after
+ * a lost answer is not charged again, and a key never swallows a later purchase. The page
+ * already showed what a key from before a reload had bought when the balance it showed at the
+ * press is the balance of now.
+ */
+export async function sendPurchase<Answer extends { repeated?: boolean }>({
+  queryClient,
+  press,
+  send,
+  moneyLeft,
+}: Purchase<Answer>): Promise<Answer> {
+  const key = pressKeyOf(press);
+  const player = playerOnPage();
+  const name = `${press}:${player}`;
+  const moneyAtPress = moneyShown(queryClient);
+  unansweredPurchases.get(name)?.();
+  unansweredPurchases.delete(name);
+  try {
+    return await sendPress({
+      key,
+      send,
+      wasInView: (answer) => answer.repeated === true && moneyLeft(answer) === moneyAtPress,
+    });
+  } catch (error) {
+    dropKeyOnceBalanceIsTold(queryClient, name, player, () => key.settle(player));
+    throw error;
+  }
 }

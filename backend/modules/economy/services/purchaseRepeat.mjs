@@ -17,6 +17,9 @@ import { createHash } from 'node:crypto';
 
 const longestRequestKey = 100;
 
+/** The key a request names its purchase with, or undefined. A direct call may have no headers. */
+export const sentRequestKey = req => req.headers?.['idempotency-key'];
+
 /**
  * Why a purchase key cannot be used, or null when it can. 428 because the shops' pages read
  * 400, 404 and 409 as refusals of their own, which would be untrue.

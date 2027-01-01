@@ -28,6 +28,7 @@ import {
   findRepeatUnderLock,
   optionalKeyRefusal,
   purchaseMarkOf,
+  sentRequestKey,
 } from '../../economy/index.mjs';
 
 import { canonicalizeHorseSex } from '../../../../packages/database/horseSexCanonical.mjs';
@@ -212,7 +213,7 @@ async function repeatOfStorePurchase(tx, buyerId, earlier) {
 export async function buyStoreHorse(req, res) {
   const buyerId = req.user.id;
   const { breedId, sex } = req.body;
-  const requestKey = req.get('Idempotency-Key');
+  const requestKey = sentRequestKey(req);
   const refusal = optionalKeyRefusal(requestKey);
   if (refusal) {
     return res.status(refusal.status).json({ success: false, message: refusal.message });
