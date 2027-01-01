@@ -10,11 +10,11 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import {
+  countActiveEntries,
   entryRefusalMessage,
   entryRuleHorseSelect,
   evaluateEntryRules,
   loadActiveAssignments,
-  loadActiveEntries,
 } from '../../../utils/competitionEntryRules.mjs';
 import { readEntryBarn } from '../../horses/index.mjs';
 
@@ -36,7 +36,7 @@ export async function getEntrySummary({ userId, db = prisma, now = new Date() })
   const ids = horses.map(({ id }) => id);
   const [assignments, activeEntries] = await Promise.all([
     loadActiveAssignments(db, ids),
-    loadActiveEntries(db, ids),
+    countActiveEntries(db, ids),
   ]);
 
   return {

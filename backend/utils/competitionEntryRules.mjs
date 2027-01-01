@@ -186,22 +186,58 @@ export function disciplineTypeOf(show, teamPart = null) {
   return show.discipline;
 }
 
+/** An entry in a show of one of these statuses is over. */
+const finishedShowStatuses = Object.freeze(['completed', 'cancelled']);
+
 /**
- * Each horse's ACTIVE entries, counted, and their discipline types: the shows it is entered in
+ * Each horse's ACTIVE discipline types: the types of the shows it is entered in
  * whose status is not 'completed' or 'cancelled' (open or executing: entered,
  * not yet run and settled; the executor marks a show completed when it settles;
- * a show the owner cancelled never runs and uses up no slot, Equoria-mm47a). Types sorted, unique.
+ * a show the owner cancelled never runs and uses up no slot, Equoria-mm47a). Sorted, unique.
  * An undated RIDDEN show (closeDate null) never runs (the executor only picks
  * closeDate <= now) and refuses new entries, so a legacy entry in one does not
  * count; a conformation show runs 7 days from createdAt, so it always counts.
- * The database does the counting: one row comes back per horse and kind of entry, however
- * many entries there are (Equoria-r29zc). Works with the prisma client or a tx client.
+ * Works with the prisma client or a tx client.
+ *
+ * @param {object} db
+ * @param {number[]} horseIds
+ * @returns {Promise<Map<number, string[]>>}
+ */
+export async function loadActiveDisciplineTypes(db, horseIds) {
+  const byHorse = new Map(horseIds.map(id => [id, new Set()]));
+  if (horseIds.length > 0) {
+    const rows = await db.showEntry.findMany({
+      where: {
+        horseId: { in: horseIds },
+        show: {
+          status: { notIn: [...finishedShowStatuses] },
+          OR: [{ closeDate: { not: null } }, { showType: 'conformation' }],
+        },
+      },
+      select: {
+        horseId: true,
+        teamPart: true,
+        show: { select: { showType: true, discipline: true } },
+      },
+    });
+    for (const row of rows) {
+      byHorse.get(row.horseId)?.add(disciplineTypeOf(row.show, row.teamPart));
+    }
+  }
+  return new Map([...byHorse].map(([id, types]) => [id, [...types].sort()]));
+}
+
+/**
+ * How many active entries each horse has, with their discipline types: the entries and types of
+ * loadActiveDisciplineTypes, counted by the database. One row comes back per horse and kind of
+ * entry, however many entries there are, so this is the read for all of a player's horses
+ * (Equoria-r29zc). loadActiveDisciplineTypes stays the read inside an entry's transaction.
  *
  * @param {object} db
  * @param {number[]} horseIds
  * @returns {Promise<Map<number, { count: number, types: string[] }>>}
  */
-export async function loadActiveEntries(db, horseIds) {
+export async function countActiveEntries(db, horseIds) {
   const byHorse = new Map(horseIds.map(id => [id, { count: 0, types: new Set() }]));
   if (horseIds.length > 0) {
     const rows = await db.$queryRaw`
@@ -210,7 +246,7 @@ export async function loadActiveEntries(db, horseIds) {
       FROM "show_entries" entry
       JOIN "shows" show ON show."id" = entry."showId"
       WHERE entry."horseId" = ANY(${horseIds}::int[])
-        AND show."status" NOT IN ('completed', 'cancelled')
+        AND show."status"::text <> ALL(${[...finishedShowStatuses]}::text[])
         AND (show."closeDate" IS NOT NULL OR show."showType" = 'conformation')
       GROUP BY entry."horseId", entry."teamPart", show."showType", show."discipline"`;
     for (const { horseId, teamPart, count, ...show } of rows) {
@@ -222,18 +258,6 @@ export async function loadActiveEntries(db, horseIds) {
   return new Map(
     [...byHorse].map(([id, { count, types }]) => [id, { count, types: [...types].sort() }]),
   );
-}
-
-/**
- * Each horse's ACTIVE discipline types alone (loadActiveEntries).
- *
- * @param {object} db
- * @param {number[]} horseIds
- * @returns {Promise<Map<number, string[]>>}
- */
-export async function loadActiveDisciplineTypes(db, horseIds) {
-  const active = await loadActiveEntries(db, horseIds);
-  return new Map([...active].map(([id, { types }]) => [id, types]));
 }
 
 /**

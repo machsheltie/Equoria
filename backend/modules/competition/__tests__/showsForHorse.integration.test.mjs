@@ -18,12 +18,14 @@ import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { createTestHorse, cleanupTestHorses } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { schemaRows } from '../../../__tests__/helpers/schemaRows.mjs';
 import { releaseShowEscrow } from '../../../__tests__/helpers/releaseShowEscrow.mjs';
 import {
   competitionDateOfBirth,
   giveEligibleGroom,
   giveEligibleRider,
 } from '../../../__tests__/helpers/eligibleCompetitor.mjs';
+import { loadActiveDisciplineTypes } from '../../../utils/competitionEntryRules.mjs';
 import { calculateHorseLevel } from '../rules/competitionLevels.mjs';
 import { giveRank, majorEventColumns, riddenScope } from './helpers/prestigeRankFixtures.mjs';
 
@@ -39,6 +41,7 @@ const showIds = [];
 const riderIds = [];
 const groomIds = [];
 const cleanup = createCleanupTracker();
+const clubRows = schemaRows(`r29zc-${tag}`);
 
 const shows = {};
 const horses = {};
@@ -164,6 +167,7 @@ beforeAll(async () => {
     await prisma.showEntry.deleteMany({ where: { showId: { in: showIds } } });
     await prisma.show.deleteMany({ where: { id: { in: showIds } } });
   }, 'shows');
+  cleanup.add(() => clubRows.cleanUp(), 'clubs');
   cleanup.add(async () => {
     await prisma.riderAssignment.deleteMany({ where: { riderId: { in: riderIds } } });
     await prisma.rider.deleteMany({ where: { id: { in: riderIds } } });
@@ -532,13 +536,29 @@ describe('GET /api/v1/competition/entry-summary', () => {
     for (const data of entered) {
       await enterInto(await makeShow(data), horse, user.id);
     }
+    // In a club team event the type is the discipline of the part the horse rides.
+    const joust = await makeShow({ showType: 'team', discipline: 'Jousting' });
+    const club = await clubRows.club(user.id);
+    const team = await prisma.showTeam.create({
+      data: { showId: joust.id, clubId: club.id, clubName: club.name, teamNumber: 1 },
+    });
+    await prisma.showEntry.create({
+      data: { showId: joust.id, horseId: horse.id, userId: user.id, teamId: team.id, teamPart: 'ring' },
+    });
+
     const res = await get(`${list}/entry-summary`, user);
     const line = id => res.body.data.horses.find(({ horseId }) => horseId === id);
     expect(line(horse.id)).toMatchObject({
-      openEntries: 6,
-      activeDisciplines: ['Conformation', 'Dressage', 'Parade', 'Racing'],
+      openEntries: 7,
+      activeDisciplines: ['Conformation', 'Dressage', 'Parade', 'Racing', 'Roping'],
     });
     expect(line(idle.id)).toMatchObject({ openEntries: 0, activeDisciplines: [] });
+    // The entry's own read of the types, which the summary's count must agree with.
+    const ids = [horse.id, idle.id];
+    const byEntry = await loadActiveDisciplineTypes(prisma, ids);
+    for (const id of ids) {
+      expect(line(id).activeDisciplines).toEqual(byEntry.get(id));
+    }
   });
 
   it('asks for a sign-in', async () => {
