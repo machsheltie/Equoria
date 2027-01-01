@@ -12,16 +12,18 @@
  * so it goes through while the change waits.
  */
 
-import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, jest } from '@jest/globals';
 import request from 'supertest';
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import { iso, nearMidnight } from '../../../__tests__/helpers/acrossMidnight.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { subscribeUserEvents } from '../../../services/eventBus.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { checkedInDeviceCookie } from '../../../tests/helpers/staffDeviceFixture.mjs';
+import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import {
   ORIGIN,
   makeHorse,
@@ -115,8 +117,9 @@ const holdAccount = ({ user: { id } }) =>
 /**
  * Send the change while each of `newAskers` asks in turn: each after the change has read the
  * pending requests, and before it has the horse. `first` has asked already.
+ * `whileLastStartWaits` runs once every earlier start has rolled back and the last one waits.
  */
-async function changeWhileAsked(send, first, newAskers) {
+async function changeWhileAsked(send, first, newAskers, whileLastStartWaits = null) {
   let held = await holdAccount(first);
   let changing;
   try {
@@ -127,6 +130,10 @@ async function changeWhileAsked(send, first, newAskers) {
       const next = await holdAccount(asker);
       await held.release();
       held = next;
+    }
+    if (whileLastStartWaits) {
+      await held.waitForQueued(1);
+      whileLastStartWaits();
     }
   } finally {
     await held.release();
@@ -228,6 +235,43 @@ describe('a stallion asked for while his stud requests are ended (Equoria-uk236)
     },
     90_000,
   );
+});
+
+describe('midnight passes before a set-age starts over (Equoria-uk236)', () => {
+  it('the birth date, the age, the listing and the answer all go by the new day', async () => {
+    await nearMidnight(barrierClient, async ({ afterMidnight }) => {
+      const studOwner = await player('studOwner');
+      const staff = await gameOwner();
+      const stallion = await horse(studOwner, 'Stallion', atPrivateStud);
+      const first = await askerFor(stallion, 'first');
+      const second = await askerFor(stallion, 'second');
+      await first.ask();
+
+      // 20 days old, a day short of 3 years: the birth date of the day before would make him 3.
+      const gameAge = 2.86;
+      const changed = await changeWhileAsked(
+        () => setAge(staff, stallion.id, gameAge),
+        first,
+        [second],
+        () => jest.setSystemTime(afterMidnight),
+      );
+
+      const birthDate = iso(birthDateForAge(gameAge, afterMidnight));
+      const { dateOfBirth, ...stored } = await prisma.horse.findUnique({
+        where: { id: stallion.id },
+      });
+      expect({ ...stored, dateOfBirth: iso(dateOfBirth) }).toMatchObject({
+        dateOfBirth: birthDate,
+        age: 2,
+        sex: 'Colt',
+        studStatus: 'Not at Stud',
+        studFee: 0,
+      });
+      expect(await requestsFor(stallion)).toEqual(Array(2).fill(['DECLINED', 'listingChanged']));
+      expect([changed.status, changed.body.data?.newAge]).toEqual([200, 2]);
+      expect(changed.body.message).toContain(`(dateOfBirth: ${birthDate.slice(0, 10)})`);
+    })();
+  }, 60_000);
 });
 
 describe('a horse that changes hands while the Owner sets its age (Equoria-uk236)', () => {
