@@ -18,6 +18,13 @@ export const isWithoutAnswer = ({ statusCode }: ApiError) =>
  */
 const answerWasLost = (error: ApiError) => isWithoutAnswer(error) && !error.notDone;
 
+/**
+ * The shop itself refused the press. A 429 comes from the limiter and a 5xx from a server in
+ * trouble: both only ask the player to try again, so they say nothing of what was bought.
+ */
+const wasRefused = (error: ApiError) =>
+  !isWithoutAnswer(error) && !error.notDone && error.statusCode !== 429 && error.statusCode < 500;
+
 /** The key of one button (pressKey.ts), for the player who pressed it. */
 export interface PressKey {
   isFromBefore: (_player: string | null) => boolean;
@@ -133,7 +140,8 @@ interface Purchase<Answer> {
  * still says to try again. The key is dropped once that failure is gone (the player left the
  * shop, or the shop answered a newer purchase) and the balance is another one than at the last
  * press of it. The same balance says nothing new: that press was not done, or not yet. A newer
- * purchase without an answer leaves the older key alone: "try again" can mean either of them.
+ * purchase without an answer, or with a busy one (429, 5xx), leaves the older key alone: "try
+ * again" can mean either of them.
  *
  * The page already showed what a key from before a reload had bought when the balance it
  * showed at the press is the balance of now.
@@ -178,8 +186,7 @@ export async function sendPurchase<Answer extends { repeated?: boolean }>({
     };
     unansweredPurchases.set(name, { dropKeyIfOver, stopWatching });
     dropKeyIfOver();
-    const failure = error as ApiError;
-    if (!isWithoutAnswer(failure) && !failure.notDone) leaveOlderPresses(press);
+    if (wasRefused(error as ApiError)) leaveOlderPresses(press);
     throw error;
   }
 }
