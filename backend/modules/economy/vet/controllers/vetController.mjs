@@ -84,6 +84,7 @@ export const vetServices = [
 ];
 
 class AlreadyDoneError extends Error {}
+class HorseNotFoundError extends Error {}
 class RetiredFromVetError extends Error {}
 
 const healthCheckStep = 100;
@@ -210,7 +211,7 @@ export async function bookVetAppointment(req, res) {
     const checkBookingTx = async (tx, now) => {
       const fresh = await tx.horse.findFirst({ where: { id: horseId, userId } });
       if (!fresh) {
-        throw new AlreadyDoneError('missing');
+        throw new HorseNotFoundError();
       }
       // A mare who has just foaled is retired, whatever else is true of her.
       assertVetSees(fresh, now);
@@ -344,6 +345,10 @@ export async function bookVetAppointment(req, res) {
           message: 'The vet sees horses under 21, and mares in foal',
           data: null,
         });
+      }
+      // Sold or gone since the first read: the answer that read would have given.
+      if (txErr instanceof HorseNotFoundError) {
+        return res.status(404).json({ success: false, message: 'Horse not found', data: null });
       }
       if (txErr instanceof AlreadyDoneError) {
         return res.status(409).json({
