@@ -8,6 +8,14 @@ async function loadPage() {
 
 const craft = 'craft:basic-halter';
 
+/** From here on the storage takes nothing new; what it holds can still be read. */
+function fillStorage() {
+  const storage = Object.getPrototypeOf(window.sessionStorage) as Storage;
+  return vi.spyOn(storage, 'setItem').mockImplementation(() => {
+    throw new DOMException('full', 'QuotaExceededError');
+  });
+}
+
 beforeEach(() => window.sessionStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 
@@ -50,10 +58,7 @@ describe('a page the browser kept, settling its answer again (Equoria-vnu9z)', (
   });
 
   it('leaves a newer one too where the storage was full at its own press', async () => {
-    const storage = Object.getPrototypeOf(window.sessionStorage) as Storage;
-    const full = vi.spyOn(storage, 'setItem').mockImplementation(() => {
-      throw new DOMException('full', 'QuotaExceededError');
-    });
+    const full = fillStorage();
     const before = await loadPage();
     const sent = before.pressKeyFor(craft, 'ada');
     full.mockRestore();
@@ -64,6 +69,39 @@ describe('a page the browser kept, settling its answer again (Equoria-vnu9z)', (
     before.settlePressKey(craft, 'ada', sent);
     expect(after.pressKeyFor(craft, 'ada')).toBe(newer);
     expect(before.pressKeyFor(craft, 'ada')).toBe(newer);
+  });
+
+  it('pressed again, it does not write its own key over a newer one', async () => {
+    const full = fillStorage();
+    const before = await loadPage();
+    before.pressKeyFor(craft, 'ada');
+    full.mockRestore();
+    const after = await loadPage();
+    const newer = after.pressKeyFor(craft, 'ada');
+
+    expect(before.pressKeyFor(craft, 'ada')).toBe(newer);
+    expect(after.pressKeyFor(craft, 'ada')).toBe(newer);
+  });
+
+  it('a stored key stays the one to send when the storage is blocked afterwards', async () => {
+    const { pressKeyFor } = await loadPage();
+    const key = pressKeyFor(craft, 'ada');
+    const storage = Object.getPrototypeOf(window.sessionStorage) as Storage;
+    vi.spyOn(storage, 'getItem').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError');
+    });
+    fillStorage();
+    expect(pressKeyFor(craft, 'ada')).toBe(key);
+  });
+
+  it('a key a full storage refused stays the one to send while nothing newer is stored', async () => {
+    const older = (await loadPage()).pressKeyFor(craft, 'ada');
+    const { pressKeyFor } = await loadPage();
+    fillStorage();
+    const early = pressKeyFor(craft);
+    expect(early).not.toBe(older);
+    expect(pressKeyFor(craft, 'ada')).toBe(early);
+    expect(pressKeyFor(craft, 'ada')).toBe(early);
   });
 });
 

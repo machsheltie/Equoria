@@ -17,19 +17,30 @@
 
 /**
  * The unsettled keys handed out since this page was loaded, by name. `isStored` is false where
- * the browser would not keep the key.
+ * the browser would not keep the key; `inItsPlace` is what the storage held then.
  */
-const handedOut = new Map<string, { key: string; isStored: boolean }>();
+const handedOut = new Map<string, { key: string; isStored: boolean; inItsPlace: string | null }>();
 
-function keptKey(name: string): string | null {
-  const here = handedOut.get(name);
-  if (here && !here.isStored) return here.key;
+/** What the storage holds; undefined where it cannot be read. */
+function storedKey(name: string): string | null | undefined {
   try {
     return window.sessionStorage.getItem(name);
   } catch {
     // swallowed-catch: storage-guard - blocked storage: what this page remembers is all there is.
-    return here?.key ?? null;
+    return undefined;
   }
+}
+
+/**
+ * A key the storage refused is remembered here, and goes before what the storage held then. A
+ * key stored since is a newer press of this tab, made while this page was away: that one counts.
+ */
+function keptKey(name: string): string | null {
+  const here = handedOut.get(name);
+  const stored = storedKey(name);
+  if (stored === undefined) return here?.key ?? null;
+  if (here && !here.isStored && (stored === null || stored === here.inItsPlace)) return here.key;
+  return stored;
 }
 
 function keep(name: string, key: string): void {
@@ -40,7 +51,7 @@ function keep(name: string, key: string): void {
     // swallowed-catch: storage-guard - blocked or full; the page remembers it instead.
     isStored = false;
   }
-  handedOut.set(name, { key, isStored });
+  handedOut.set(name, { key, isStored, inItsPlace: isStored ? null : (storedKey(name) ?? null) });
 }
 
 function forget(name: string): void {
