@@ -300,6 +300,8 @@ describe('taking a piece back', () => {
     const made = await seller.post('/api/v1/crafting/craft', { recipeId: 'cloth-blanket' });
     const items = async () => (await seller.get('/api/v1/inventory')).body.data.items;
     const [shown] = await items();
+    // Q-DESK-1290 A: a blanket made today is looks only and stores no Coming soon.
+    expect(made.body.data.item).not.toHaveProperty('comingSoon');
 
     const listed = await seller.list(made.body.data.item.id, 300);
     expect(listed.status).toBe(200);
@@ -320,10 +322,11 @@ describe('reading the shelf', () => {
     expect((await visitor.tackShop()).shelf).toEqual({
       goodId,
       name: 'Handwoven Blanket',
-      description: 'A soft woven stable blanket to keep your horse warm and cozy.',
+      // Old contract: comingSoon true and "to keep your horse warm and cozy".
+      // Owner ruling Q-DESK-1290 A: looks only, described by its looks.
+      description: 'A soft woven stable blanket in a cozy classic style.',
       category: 'blanket',
       categoryLabel: 'Tack',
-      comingSoon: true,
       count: 1,
       forSale: { pieceId, price: 300 },
       yours: [],
@@ -395,7 +398,7 @@ describe('reading the shelf', () => {
       name: 'Handwoven Blanket',
       category: 'blanket',
       categoryLabel: 'Tack',
-      comingSoon: true,
+      // Old contract: comingSoon true. Q-DESK-1290 A: the stored mark is not sent.
     };
     expect((await seller.tackShop()).sellable).toEqual([
       { inventoryItemId: free.id, ...good, worn: false },

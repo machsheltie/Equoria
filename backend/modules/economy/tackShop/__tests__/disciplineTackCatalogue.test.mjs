@@ -170,6 +170,34 @@ describe('tack that does not score is Coming soon with no effect text (q32)', ()
     });
   });
 
+  // Old contract (q32, 2026-10-23): the pads, the girths and the surcingle did not
+  // score and were Coming soon, and two of them listed disciplines. Owner ruling
+  // Q-DESK-1277 A (2026-12-29): they are looks only, like the leg wraps.
+  const looksOnlyPadsAndGirths = {
+    'basic-saddle-pad': 'A plain cotton pad in a classic stable style.',
+    'memory-foam-pad': 'A thick contoured pad with a smooth finish.',
+    'leather-girth': 'A traditional leather girth with a classic finish.',
+    'anatomic-girth': 'A contoured girth with a curved cutaway shape.',
+    surcingle: 'A simple training surcingle for young horses.',
+  };
+
+  it('sells the pads, girths and surcingle as looks only, described by their looks (Q-DESK-1277 A)', () => {
+    const items = allTackItems().filter(item => ['saddlePad', 'girth'].includes(item.category));
+    expect(Object.fromEntries(items.map(item => [item.id, item.description]))).toEqual(looksOnlyPadsAndGirths);
+    for (const item of items) {
+      expect(item.comingSoon).toBeUndefined();
+      expect(item.bonus).toBeUndefined();
+      expect(item.numericBonus).toBeUndefined();
+      expect(item.presenceBonus).toBeUndefined();
+      expect(item.isCosmetic).toBe(true);
+      expect(item.disciplines).toEqual([]);
+      expect(tackCountsIn(item)).toEqual([]);
+      expect(themeItemReleaseProblem(item.id)).toBe(
+        `${item.name} is looks only and adds no points, so it cannot be a theme piece or a weekly reward.`,
+      );
+    }
+  });
+
   it('puts the five store decorations on sale with no effect text (Parades score them, Equoria-6y89o)', () => {
     const decorations = allTackItems().filter(item => storeDecorationIds.includes(item.id));
     expect(decorations.map(item => item.id).sort()).toEqual([...storeDecorationIds].sort());
@@ -181,12 +209,17 @@ describe('tack that does not score is Coming soon with no effect text (q32)', ()
     }
   });
 
-  it('marks non-scoring crafted recipes comingSoon and strips effect text', () => {
+  // Old contract (q32): non-scoring crafted recipes (the blanket and the saddle pad)
+  // were Coming soon. Owner ruling Q-DESK-1290 A (2026-12-30): they are looks only
+  // in every material, themed ones too.
+  it('makes the blanket and saddle pad looks only in every material (Q-DESK-1290 A)', () => {
     const recipes = allRecipes.filter(r => !scoring.includes(r.resultCategory));
-    expect(recipes.length).toBeGreaterThan(0);
+    expect(recipes.filter(r => r.material).length).toBeGreaterThan(0);
     for (const recipe of recipes) {
-      expect(recipe.comingSoon).toBe(true);
+      expect(recipe.comingSoon).toBeUndefined();
       expect(recipe.bonus).toBeUndefined();
+      expect(recipe.isCosmetic).toBe(true);
+      expect(tackCountsIn(recipe)).toEqual([]);
     }
   });
 

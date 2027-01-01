@@ -165,6 +165,26 @@ describe('buying and wearing the specialized tack', () => {
   });
 });
 
+// Owner ruling Q-DESK-1277 A: the pads, girths and surcingle are looks only. Old
+// contract: a bought one stored comingSoon true. New: it stores no mark and no effect.
+describe('buying looks-only pads and girths', () => {
+  it('stores no Coming soon mark and no effect text', async () => {
+    await prisma.user.update({ where: { id: user.id }, data: { money: 2500 } });
+    const ids = ['basic-saddle-pad', 'memory-foam-pad', 'leather-girth', 'anatomic-girth', 'surcingle'];
+    for (const itemId of ids) {
+      const res = await post('/api/v1/tack-shop/purchase', { itemId });
+      expect(res.status).toBe(200);
+    }
+    const { settings } = await readUser();
+    for (const itemId of ids) {
+      const record = settings.inventory.find(r => r.itemId === itemId);
+      expect(record).toBeDefined();
+      expect(record).not.toHaveProperty('comingSoon');
+      expect(record).not.toHaveProperty('bonus');
+    }
+  });
+});
+
 describe('tack bought while it was Coming soon shows what it does now', () => {
   it('the equip list gives a stored Coming soon halter its current effect text', async () => {
     const { settings } = await readUser();

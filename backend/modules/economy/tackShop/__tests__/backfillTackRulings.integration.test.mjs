@@ -140,9 +140,11 @@ describe('rewriteInventory and rewriteHorseTack (pure)', () => {
     const byId = Object.fromEntries(inventory.map(r => [r.id, r]));
     expect(byId['inv-1'].bonus).toBe('+5 in Western Pleasure shows');
     expect(byId['inv-2']).not.toHaveProperty('bonus');
-    expect(byId['inv-2'].comingSoon).toBe(true);
+    // Old contract (q32): the girth and the overlay pad were marked comingSoon.
+    // Owner rulings Q-DESK-1277 and 1290 A: looks only, so no mark is written.
+    expect(byId['inv-2']).not.toHaveProperty('comingSoon');
     expect(byId['inv-3']).not.toHaveProperty('bonus');
-    expect(byId['inv-3'].comingSoon).toBe(true);
+    expect(byId['inv-3']).not.toHaveProperty('comingSoon');
     expect(byId['inv-starter'].bonus).toBe('+2 all disciplines except driving');
     expect(byId['inv-legacy'].itemId).toBe('all-purpose-bridle');
     expect(byId['inv-feed']).toEqual({
@@ -224,7 +226,8 @@ describe('backfillTackRulings against the real database', () => {
     ]);
     expect(after.inventory[0].bonus).toBe('+5 in Western Pleasure shows');
     expect(after.inventory[1]).not.toHaveProperty('bonus');
-    expect(after.inventory[1].comingSoon).toBe(true);
+    // Old contract: comingSoon true. Q-DESK-1277 A: the girth is looks only.
+    expect(after.inventory[1]).not.toHaveProperty('comingSoon');
     // Unrelated settings keys survive.
     expect(after.lastWeeklyClaimDate).toBe('2026-10-19');
     expect(after.craftingMaterials).toEqual({ leather: 2 });

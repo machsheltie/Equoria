@@ -231,8 +231,12 @@ describe('what the workshop shows', () => {
       bonus: '+2 presentation in Conformation Shows',
     });
     const offered = id => themedRecipes.find(recipe => recipe.id === id);
-    expect(offered(blanket)).toMatchObject({ locked: false, affordable: true, comingSoon: true });
+    // Old contract (q32): the themed blanket and pad were comingSoon. Owner ruling
+    // Q-DESK-1290 A: looks only in every material, so neither says Coming soon.
+    expect(offered(blanket)).toMatchObject({ locked: false, affordable: true });
     expect(offered(pad)).toMatchObject({ locked: false, affordable: false });
+    expect(offered(blanket)).not.toHaveProperty('comingSoon');
+    expect(offered(pad)).not.toHaveProperty('comingSoon');
     expect(offered(bridle)).toMatchObject({
       locked: true,
       lockReason: 'Not yet available at your workshop',

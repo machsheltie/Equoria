@@ -31,14 +31,17 @@ describe('craftingRecipes', () => {
   // other crafted item is marked comingSoon. Old contract: only saddles and
   // bridles scored. Owner ruling 2026-12-08 (Q-DESK-530): a Basic Halter, the
   // Handcrafted Halter included, gives +2 in Conformation Shows, so halters score.
-  it('only saddles, bridles and halters carry a bonus; everything else is comingSoon', () => {
+  // Old contract (q32): everything else was comingSoon. Owner rulings Q-DESK-1277
+  // and 1290 A: the blanket and saddle pad are looks only, with no Coming soon.
+  it('only saddles, bridles and halters carry a bonus; everything else is looks only', () => {
     for (const recipe of craftingRecipes) {
       if (['saddle', 'bridle', 'halter'].includes(recipe.resultCategory)) {
         expect(typeof recipe.bonus).toBe('string');
         expect(recipe.comingSoon).toBeUndefined();
       } else {
         expect(recipe).not.toHaveProperty('bonus');
-        expect(recipe.comingSoon).toBe(true);
+        expect(recipe.comingSoon).toBeUndefined();
+        expect(recipe.isCosmetic).toBe(true);
       }
     }
   });
