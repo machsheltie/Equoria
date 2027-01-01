@@ -24,10 +24,12 @@
  * Two kinds of quarantined show, told apart by what the show already did:
  *   - unexecuted: crashed before it paid anyone (no executedAt, no results). The
  *     staged ordering is replayed (a held Parade's recorded places whoever is gone
- *     since); with none usable it is scored fresh at test run time and staged then (the only
- *     write a test run keeps), so Run Show pays exactly the placings she saw, no new luck.
- *   - half-settled: it was 'completed' or has result rows; some placings, or none, may be paid.
- *     Only the staged placements with no result row are paid, like the nightly re-drive.
+ *     since); with none usable it is scored fresh at test run time and staged
+ *     then (the only write a test run keeps), so Run Show pays exactly the
+ *     placings she saw, no new luck.
+ *   - half-settled: it was 'completed' or has result rows; some placings, or
+ *     none, may be paid. Only the staged placements with no result row are paid,
+ *     like the nightly re-drive.
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -237,21 +239,22 @@ async function loadSettlementPlan(tx, showId, { wasReadable }) {
  *
  * @param {object} tx
  * @param {number} showId
- * @param {{ expectedDigest?: string, now: Date, statGainRng?: () => number,
- *   afterSettle?: (tx: object) => Promise<void> }} options `afterSettle` is a test
- *   seam that runs after the payouts and before the coin count.
+ * @param {{ expectedDigest?: string, wasReadable?: boolean, now: Date,
+ *   statGainRng?: () => number, afterSettle?: (tx: object) => Promise<void> }} options
+ *   `wasReadable`: the placements were readable before this transaction (Equoria-3syej).
+ *   `afterSettle` is a test seam that runs after the payouts and before the coin count.
  */
 async function settleQuarantinedInTx(
   tx,
   showId,
-  { expectedDigest, now, statGainRng, afterSettle },
+  { expectedDigest, wasReadable = expectedDigest !== undefined, now, statGainRng, afterSettle },
 ) {
   // The nightly-job barrier, shared, before any row lock (Equoria-puj1e.5.3): a
   // time-back apply, undo or hold change holding it is waited out, and waits for
   // this settlement in turn, so the show is never settled while apply moves dates.
   await takeJobBarrierSharedTx(tx);
   // The first plan only says whom to lock; a payout still in flight can change it (Equoria-w2fll).
-  const first = await loadSettlementPlan(tx, showId, { wasReadable: expectedDigest !== undefined });
+  const first = await loadSettlementPlan(tx, showId, { wasReadable });
   // Lock order (Equoria-mwjst.2): after the barrier, the User rows it pays, ascending, FIRST, as
   // the entry, the ridden payout and the conformation settlement take theirs; then the show, then
   // the horses, then the system accounts, and the Monthly totals last of all (Equoria-mwjst.4).
@@ -391,18 +394,21 @@ async function recordToolFailure(showId, actor, action, error) {
  * Stage a fresh scoring for an unexecuted show with no usable ordering, so the
  * test run and Run Show settle the same placings. Guarded on 'quarantined'. This is
  * the run of such a show, so its horses' owners are read here (Equoria-vc855).
+ *
+ * @returns {Promise<{ stagedNow: boolean, wasReadable: boolean }>} `wasReadable`: there is a
+ *   ranking to settle by, found or just saved. A half-settled show's may be unreadable.
  */
 async function stageOrderingIfMissing(showId, { scoreRng, now }) {
   const show = await loadQuarantinedShow(prisma, showId);
   const plan = planQuarantinedSettlement(show);
   if (plan.kind !== 'unexecuted' || plan.ordering) {
-    return false;
+    return { stagedNow: false, wasReadable: Boolean(plan.ordering) };
   }
   const ordering = await scoreOrdering(show, show.entries, scoreRng, now);
   if (!(await stageScoredOrdering(showId, ordering, { from: 'quarantined', now }))) {
     throw refusal('This show is no longer quarantined', 409, 'showNotQuarantined');
   }
-  return true;
+  return { stagedNow: true, wasReadable: true };
 }
 
 /**
@@ -419,13 +425,14 @@ export async function testRunQuarantinedShow(
   showId,
   { actor, now = new Date(), scoreRng, statGainRng, afterSettle },
 ) {
-  const stagedNow = await stageOrderingIfMissing(showId, { scoreRng, now });
+  const { stagedNow, wasReadable } = await stageOrderingIfMissing(showId, { scoreRng, now });
   const commitSha = deployedCommitSha();
   let outcome = null;
   try {
     await prisma.$transaction(
       async tx => {
-        const settled = await settleQuarantinedInTx(tx, showId, { now, statGainRng, afterSettle });
+        const options = { wasReadable, now, statGainRng, afterSettle };
+        const settled = await settleQuarantinedInTx(tx, showId, options);
         outcome = { settled, described: await describeSettlement(settled, tx) };
         throw rollbackTestRun;
       },

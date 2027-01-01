@@ -15,7 +15,7 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { deployedCommitSha } from '../../../utils/deployedCommitSha.mjs';
-import { isGameHeldShow } from '../rules/competitionRewards.mjs';
+import { isGameHeldShow, isThemeShow } from '../rules/competitionRewards.mjs';
 import { readShowFailures } from './showFailureLog.mjs';
 import {
   fence,
@@ -29,6 +29,7 @@ import {
   planQuarantinedSettlement,
   quarantineResolveCapability,
 } from './showQuarantineResolution.mjs';
+import { vanishedAwardsGivenInTx } from './vanishedShare.mjs';
 
 /** How many of the owner's tool uses the report lists. */
 const toolUsesListed = 10;
@@ -174,6 +175,27 @@ function placementsReadable(show, plan) {
 }
 
 /**
+ * The gone placings to list: those the payout would still give something. One with no coins whose
+ * experience (and a theme show's pieces) the player already has is left out, as Test run and Run
+ * Show leave it out (Equoria-3syej).
+ */
+async function vanishedStillOwed(show, { vanished = [], unpaidPrizeShare }) {
+  const owed = [];
+  for (const placing of vanished) {
+    const { staged, prize } = placing;
+    if (prize > 0 || (staged.placement === 1 && unpaidPrizeShare > 0)) {
+      owed.push(placing);
+      continue;
+    }
+    const given = await vanishedAwardsGivenInTx(prisma, show, staged);
+    if (!(given.vanishedXp || given.ordinaryXp) || (isThemeShow(show) && !given.material)) {
+      owed.push(placing);
+    }
+  }
+  return owed;
+}
+
+/**
  * Build the report for a quarantined show.
  *
  * @param {number} showId
@@ -186,6 +208,7 @@ export async function diagnoseQuarantinedShow(showId) {
   const commitSha = deployedCommitSha();
   const stacks = failures.filter(f => f.stack).map(f => redactSecrets(relativeStack(f.stack)));
   const files = sourceFilesInStacks(stacks);
+  const gone = await vanishedStillOwed(show, plan);
 
   const lines = [
     `# Equoria: quarantined show ${show.id} — diagnosis`,
@@ -226,7 +249,7 @@ export async function diagnoseQuarantinedShow(showId) {
     '## What settling would pay',
     `- Placements readable: ${placementsReadable(show, plan)}`,
     // A placing whose horse is gone is paid too (vanishedShare.mjs).
-    ...[...plan.pending, ...(plan.vanished ?? []).map(p => ({ ...p, gone: true }))]
+    ...[...plan.pending, ...gone.map(p => ({ ...p, gone: true }))]
       .sort((a, b) => a.staged.placement - b.staged.placement)
       .map(
         p =>
