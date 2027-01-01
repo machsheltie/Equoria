@@ -43,6 +43,22 @@ const listingChangedError = () =>
 const busyMessage = 'The marketplace is busy right now, please retry in a moment.';
 
 /**
+ * Lock parents of the horse being sold, in their place among the horses, lowest id first
+ * (Equoria-ki5aa).
+ *
+ * The sale updates the horse more than once, and from the second time on PostgreSQL checks all
+ * its references again, its parents' rows included. Taken only then, a parent can be held by a
+ * rider or trainer who is leaving: that holds all their horses FOR UPDATE, lowest id first, and
+ * would by then wait for the horse this sale holds. FOR KEY SHARE is the lock that check takes.
+ * The leaving keeps FOR UPDATE: a show entry relies on it (holdEntryStaffTx).
+ */
+async function lockParentsTx(tx, ids) {
+  if (ids.length > 0) {
+    await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ANY(${ids}::int[]) ORDER BY "id" FOR KEY SHARE`;
+  }
+}
+
+/**
  * POST /api/v1/marketplace/buy/:horseId
  * Purchase a horse atomically: deduct buyer coins, credit seller, transfer ownership.
  */
@@ -201,6 +217,13 @@ export async function buyHorse(req, res) {
         throw error;
       }
 
+      // Equoria-ki5aa: the parents with a lower id, then the horse (the claim), then any other.
+      const parentIds = [horseSnapshot.sireId, horseSnapshot.damId].filter(Number.isInteger);
+      await lockParentsTx(
+        tx,
+        parentIds.filter(id => id < horseId),
+      );
+
       // ── Guarded claim on the LISTING (the commit point) ────────
       // Equoria-6p398.4: pin the seller, price and sale state so an intervening
       // listing change rolls back as a 409 instead of re-aiming the purchase.
@@ -229,6 +252,10 @@ export async function buyHorse(req, res) {
         }
         throw listingChangedError();
       }
+      await lockParentsTx(
+        tx,
+        parentIds.filter(id => id > horseId),
+      );
 
       // Equoria-li9s4.5: a request that does not say what it saw must still find no birth
       // shade. Read after the claim, not inside it: the claim now holds the horse, so no shade
