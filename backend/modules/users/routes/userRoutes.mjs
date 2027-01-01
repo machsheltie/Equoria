@@ -262,6 +262,17 @@ router.get(
       .withMessage('User ID must be a valid UUID')
       .notEmpty()
       .withMessage('User ID is required'),
+    // Equoria-0y450: one text each. A doubled value arrives as a list, which
+    // the checks below would look at item by item.
+    query(['dateRange', 'horseId', 'discipline', 'sortBy', 'sortDirection', 'limit', 'offset'])
+      .optional()
+      .custom(value => typeof value === 'string')
+      .withMessage('each query value must be given once'),
+    query('limit').optional().isInt({ min: 1 }).withMessage('limit must be a whole number from 1'),
+    query('offset')
+      .optional()
+      .isInt({ min: 0, max: 2147483647 })
+      .withMessage('offset must be a whole number from 0'),
     query('dateRange')
       .optional()
       .isIn(prizeHistoryDateRanges)
@@ -272,7 +283,7 @@ router.get(
       .withMessage('horseId must be a horse id'),
     query('discipline')
       .optional()
-      .custom(value => typeof value === 'string' && value.length <= 100)
+      .isLength({ max: 100 })
       .withMessage('discipline must be one discipline'),
     query('sortBy')
       .optional()
@@ -302,8 +313,8 @@ router.get(
   async (req, res) => {
     try {
       const { userId } = req.params;
-      const limit = Math.min(parseInt(req.query.limit) || 20, 100);
-      const offset = Math.max(parseInt(req.query.offset) || 0, 0);
+      const limit = Math.min(Number(req.query.limit ?? 20), 100);
+      const offset = Number(req.query.offset ?? 0);
 
       const { dateRange, horseId, discipline, sortBy, sortDirection } = req.query;
 

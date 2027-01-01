@@ -53,11 +53,14 @@ export type SeedPrizeResultOptions = {
   horsePointsAwarded?: number;
   viewedAt?: Date | null;
   showName?: string;
+  discipline?: string;
+  /** Days before now that the show ran; yesterday by default. */
+  daysAgo?: number;
 };
 
 /**
  * One completed show, run yesterday, in which `horseId` placed 1st and won 500
- * (or `options.prizeWon`), entered by `entrantUserId`. A player's results are
+ * (or `options.prizeWon`), in Dressage yesterday unless the options say otherwise, entered by `entrantUserId`. A player's results are
  * the ones she entered (owner ruling q256, Equoria-r9q06: a sold horse's past
  * results stay with the player who entered them), so the row names its entrant.
  * Old contract: results were read through the horse's current owner, and this
@@ -69,7 +72,8 @@ export async function seedPrizeResult(
   options: SeedPrizeResultOptions = {}
 ): Promise<SeededPrizeResult> {
   const prisma = await getPrisma();
-  const runDate = new Date(Date.now() - dayMs);
+  const runDate = new Date(Date.now() - (options.daysAgo ?? 1) * dayMs);
+  const discipline = options.discipline ?? 'Dressage';
   const showName = options.showName ?? `${showNamePrefix}${randomUUID()}`;
   const prizeWon = options.prizeWon ?? 500;
   // One nested write, so Prisma commits the show and its result together: a
@@ -77,7 +81,7 @@ export async function seedPrizeResult(
   const show = await prisma.show.create({
     data: {
       name: showName,
-      discipline: 'Dressage',
+      discipline,
       levelMin: 1,
       levelMax: 20,
       entryFee: 0,
@@ -89,7 +93,7 @@ export async function seedPrizeResult(
         create: {
           score: 92.5,
           placement: 1,
-          discipline: 'Dressage',
+          discipline,
           runDate,
           showName,
           horseId,

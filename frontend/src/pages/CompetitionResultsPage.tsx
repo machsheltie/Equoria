@@ -27,6 +27,7 @@
 
 import React, { type JSX, memo, useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import { useChampionshipSceneOpen } from '@/components/competition/momentStage';
+import { formatPercentage } from '@/lib/statistics-utils';
 import { Link, useParams } from 'react-router';
 import {
   Trophy,
@@ -411,7 +412,7 @@ const CompetitionResultsPage = (): JSX.Element => {
               />
               <StatCard
                 title="Win Rate"
-                value={`${userStats.winRate.toFixed(1)}%`}
+                value={formatPercentage(userStats.winRate)}
                 icon={TrendingUp}
                 iconBgColor="bg-[var(--badge-success-bg)]"
                 iconColor="text-[var(--status-success)]"

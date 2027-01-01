@@ -34,6 +34,7 @@ import {
   seedPrizeResult,
   type SeededPrizeResult,
 } from './fixtures/prizeHistory';
+import { seedOwnedHorses } from './fixtures/ownedHorses';
 
 // Equoria-g3n8c / Equoria-0vhop (item 1): the filter this spec drives only
 // renders when the player HAS prize history, and nothing in an E2E run creates
@@ -208,6 +209,48 @@ test.describe('Prize history — four-state (Equoria-x6l44)', () => {
       );
       await expect(page.getByTestId('total-transactions')).toHaveText('25');
       await expect(page.getByRole('alert')).toHaveCount(0);
+    } finally {
+      for (const seeded of more) {
+        await removeSeededPrizeResult(seeded);
+      }
+    }
+  });
+
+  test('each filter leaves out what does not match (Equoria-0y450)', async ({
+    page,
+    seededPlayer,
+  }) => {
+    const res = await seededPlayer.request.get('/api/v1/horses');
+    const body = (await res.json()) as {
+      data?: Array<{ id: number; name: string; breedId: number }>;
+    };
+    const horse = body.data![0];
+    const [other] = await seedOwnedHorses(
+      seededPlayer,
+      [{ breedId: horse.breedId, name: `E2E Filter ${Date.now()}`, sex: 'mare', age: 5 }],
+      { requireHorseListVisibility: false }
+    );
+    const more: SeededPrizeResult[] = [];
+    try {
+      // The worker's own result passes all three filters; each of these fails one.
+      more.push(await seedPrizeResult(other.id, seededPlayer.userId));
+      more.push(await seedPrizeResult(horse.id, seededPlayer.userId, { discipline: 'Reining' }));
+      more.push(await seedPrizeResult(horse.id, seededPlayer.userId, { daysAgo: 20 }));
+
+      await page.goto('/prizes', { waitUntil: 'domcontentloaded' });
+      const count = page.getByTestId('total-transactions');
+      const rows = page.getByTestId('prize-transaction-row');
+      await expect(count).toHaveText('4', { timeout: 20000 });
+
+      await page.getByTestId('filter-horse').selectOption({ label: horse.name });
+      await expect(count).toHaveText('3');
+      await expect(rows).toHaveCount(3);
+      await page.getByTestId('filter-discipline').selectOption({ label: 'Dressage' });
+      await expect(count).toHaveText('2');
+      await expect(rows).toHaveCount(2);
+      await page.getByTestId('filter-date-range').selectOption('7days');
+      await expect(count).toHaveText('1');
+      await expect(rows).toHaveCount(1);
     } finally {
       for (const seeded of more) {
         await removeSeededPrizeResult(seeded);

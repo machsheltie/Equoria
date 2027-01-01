@@ -26,7 +26,7 @@
  */
 
 import React, { type JSX, memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigationType, useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import { Trophy, TrendingUp, Wallet } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -101,6 +101,10 @@ StatCard.displayName = 'StatCard';
 
 const dateRanges = ['7days', '30days', '90days'] as const;
 
+/** What the server accepts; anything over these it refuses (Equoria-0y450). */
+const largestHorseId = 2147483647;
+const longestDiscipline = 100;
+
 /**
  * Parse filters from URL search params. The address can hold anything; a value
  * that is not a filter is no filter.
@@ -110,8 +114,12 @@ const parseFiltersFromParams = (searchParams: URLSearchParams): TransactionFilte
   const discipline = searchParams.get('discipline');
   return {
     dateRange: dateRanges.find((range) => range === searchParams.get('dateRange')) ?? 'all',
-    horseId: Number.isInteger(horseId) && horseId > 0 ? horseId : undefined,
-    discipline: discipline && discipline !== 'all' ? discipline : undefined,
+    horseId:
+      Number.isInteger(horseId) && horseId > 0 && horseId <= largestHorseId ? horseId : undefined,
+    discipline:
+      discipline && discipline !== 'all' && discipline.length <= longestDiscipline
+        ? discipline
+        : undefined,
   };
 };
 
@@ -131,15 +139,16 @@ const PrizeHistoryPage = (): JSX.Element => {
 
   // The router updates the address a moment after a filter is chosen. Until it
   // has, the choice counts, so the next one is added to it and not to the old
-  // address. Back and Forward always follow the address.
+  // address. Once the router has moved at all (the choice, Back, a link), the
+  // address counts again.
   const location = useLocation();
-  const navigationType = useNavigationType();
   const address = searchParams.toString();
-  const [chosenAddress, setChosenAddress] = useState<string | null>(null);
+  const [choice, setChoice] = useState<{ address: string; from: string } | null>(null);
+  const chosenAddress = choice?.from === location.key ? choice.address : null;
   useEffect(() => {
-    setChosenAddress((chosen) => (navigationType === 'POP' || chosen === address ? null : chosen));
-    // `location` is new on every navigation, also one to the same address.
-  }, [location, navigationType, address]);
+    // A choice from an entry that was left must not return with Back.
+    setChoice((made) => (made?.from === location.key ? made : null));
+  }, [location]);
 
   // Parse filters from URL params
   const currentAddress = chosenAddress ?? address;
@@ -195,10 +204,10 @@ const PrizeHistoryPage = (): JSX.Element => {
         params.set('discipline', newFilters.discipline);
       }
 
-      setChosenAddress(params.toString());
+      setChoice({ address: params.toString(), from: location.key });
       setSearchParams(params);
     },
-    [setSearchParams]
+    [setSearchParams, location.key]
   );
 
   // Handle retry on error
