@@ -466,6 +466,57 @@ test('two wins, two tabs, a refused save and a new visit', async ({ player }, te
   expect(asked()).toBe(0);
 });
 
+test('an Enter as the scene opens over a page in use does not mark the win seen', async ({
+  player,
+}) => {
+  await winChampionship(player, player.starterHorseId, moonflower);
+  const page = await player.context.newPage();
+  // The list of waiting wins is held back until the player has used the page.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let listAsked = () => {};
+  const asking = new Promise<void>((resolve) => {
+    listAsked = resolve;
+  });
+  await page.route('**/api/v1/championship-scenes', async (route) => {
+    listAsked();
+    await held;
+    await route.continue();
+  });
+  let saves = 0;
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.endsWith('/seen')) saves += 1;
+  });
+  const settled = watchLoading(page);
+  await visit(page, computer.width, computer.height);
+  await asking;
+  await expect(page.getByRole('main')).toBeVisible();
+  await page.keyboard.press('Tab');
+  release();
+
+  // Looked for at every frame: the Enter has to land in the scene's first moment.
+  await page.waitForFunction(
+    () =>
+      document.activeElement?.textContent === 'Continue' &&
+      document.activeElement.closest('[data-testid="championship-scene"]') !== null,
+    undefined,
+    { polling: 'raf' }
+  );
+  await page.keyboard.press('Enter');
+  await settled();
+  expect(saves).toBe(0);
+  await expect(sceneOf(page)).toHaveAccessibleName('Moonflower');
+
+  // A moment later the same key goes on.
+  await expect(async () => {
+    await page.keyboard.press('Enter');
+    await expect(sceneOf(page)).toHaveCount(0, { timeout: 2_000 });
+  }).toPass();
+  expect(saves).toBe(1);
+});
+
 test('with no win waiting, loading and moving about ask for no scene; a win asks once', async ({
   player,
 }) => {

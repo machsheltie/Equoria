@@ -359,6 +359,73 @@ describe('ChampionshipScene', () => {
     clock.mockRestore();
   });
 
+  /** Holds the list of waiting wins back, so the page can be used before the scene opens. */
+  function holdTheList() {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get(`${base}/api/v1/championship-scenes`, async () => {
+        asked += 1;
+        await held;
+        return HttpResponse.json({ success: true, data: { scenes: waiting } });
+      })
+    );
+    return () => release();
+  }
+
+  /**
+   * The scene has just opened and the clock stands at 60 000: Enter, Space and Escape start no
+   * save and leave the keyboard where it is. A moment later Enter goes on.
+   */
+  async function takesNoPressUntilAMomentLater(clock: { mockReturnValue: (ms: number) => void }) {
+    await theScene();
+    const button = screen.getByRole('button', { name: 'Continue' });
+    await waitFor(() => expect(button).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard(' ');
+    await userEvent.keyboard('{Escape}');
+    expect(savesStarted()).toBe(0);
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('Moonflower');
+    expect(button).toHaveFocus();
+
+    clock.mockReturnValue(60_800);
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(marked).toEqual([1]);
+  }
+
+  // A press of each kind alone: a screen reader's activation may send only the click.
+  it.each([
+    ['a key', () => fireEvent.keyDown(document.body, { key: 'a' })],
+    ['a finger or the mouse', () => fireEvent.pointerDown(document.body)],
+    ['a click alone', () => fireEvent.click(document.body)],
+  ])('pauses when %s used the page before its first list came', async (_, useThePage) => {
+    const release = holdTheList();
+    visit();
+    await waitFor(() => expect(asked).toBe(1));
+    useThePage();
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(60_000);
+    release();
+    await takesNoPressUntilAMomentLater(clock);
+    clock.mockRestore();
+  });
+
+  it('pauses after the press that closed "While you were away"', async () => {
+    localStorage.setItem(
+      'equoria-last-visit:u-1',
+      new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString()
+    );
+    visit();
+    await screen.findByRole('dialog', { name: 'While you were away' });
+    await settled();
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(60_000);
+    await userEvent.keyboard('{Escape}');
+    await takesNoPressUntilAMomentLater(clock);
+    clock.mockRestore();
+  });
+
   it("does not hold the next player's button for a save the last one left unanswered", async () => {
     let answer = () => {};
     const held = new Promise<void>((resolve) => {
