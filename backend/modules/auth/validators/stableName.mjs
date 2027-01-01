@@ -8,19 +8,20 @@
  *      the zero-width space and the byte-order mark (a raw NUL would also 500 the JSONB
  *      write);
  *   2. turn tab, line feed and carriage return into spaces (a name is one line);
- *   3. strip markup with the shared `sanitizeInput`;
- *   4. apply Unicode NFC, after the removals, so a removed character can never leave a
+ *   3. apply Unicode NFC, after the removals, so a removed character can never leave a
  *      decomposed pair behind;
- *   5. collapse runs of spaces into one;
- *   6. trim.
+ *   4. collapse runs of spaces into one;
+ *   5. trim.
+ *
+ * Nothing else is taken out (owner ruling Q-DESK-1265 A): `<`, `>` and code-like words are kept
+ * and stored as typed. Whatever shows the name must show it as text; anything that puts it
+ * into HTML must use `escapeText` (constants/storedText.mjs).
  *
  * `stableNameLength` then counts Unicode code points (never UTF-16 units), so forty
  * single-code-point emoji fit and a decomposed name is counted after NFC. The controller
  * checks `stableNameMinLength` to `stableNameMaxLength` once, on the normalized name; the
  * route keeps no length rule of its own. Names already stored are never rewritten.
  */
-
-import { sanitizeInput } from '../../../utils/securityValidation.mjs';
 
 /** Stable-name length bounds (Equoria-kgush), in Unicode code points. */
 export const stableNameMinLength = 3;
@@ -29,8 +30,7 @@ export const stableNameMaxLength = 40;
 /**
  * Cheap refusal bound on the RAW submitted text, in UTF-16 units, checked before any cleaning.
  * A legitimate name is at most 40 code points (80 units) plus a few removable characters, so
- * 200 is comfortably above it; anything longer is refused outright, never truncated (the
- * shared `sanitizeInput` cuts at 1,000 units and would silently save a different name) and
+ * 200 is comfortably above it; anything longer is refused outright, never truncated, and
  * never walked code point by code point (a 10 MB body would cost CPU and memory first).
  */
 export const stableNameRawMaxLength = 200;
@@ -68,7 +68,7 @@ export function normalizeStableName(raw) {
     .filter(character => !isRemovable(character.codePointAt(0)))
     .join('')
     .replace(/[\t\n\r]/g, ' ');
-  return sanitizeInput(removed).normalize('NFC').replace(/ {2,}/g, ' ').trim();
+  return removed.normalize('NFC').replace(/ {2,}/g, ' ').trim();
 }
 
 /** @param {string} name a normalized stable name @returns {number} its length in code points */

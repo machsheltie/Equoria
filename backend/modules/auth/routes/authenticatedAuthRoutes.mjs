@@ -38,14 +38,20 @@ router.put(
   '/profile',
   profileRateLimiter,
   [
+    // isString comes first: trim would turn an object into text.
     body('firstName')
       .optional()
+      .isString()
+      .withMessage('First name must be between 1 and 50 characters')
       .trim()
       .isLength({ min: 1, max: 50 })
       .withMessage('First name must be between 1 and 50 characters')
       .escape(),
+    // isString comes first: trim would turn an object into text.
     body('lastName')
       .optional()
+      .isString()
+      .withMessage('Last name must be between 1 and 50 characters')
       .trim()
       .isLength({ min: 1, max: 50 })
       .withMessage('Last name must be between 1 and 50 characters')
@@ -68,8 +74,7 @@ router.put(
       .isLength({ max: bioMaxLength })
       .withMessage(`Bio must be ${bioMaxLength} characters or less`),
     // Equoria-kgush (owner ruling 2026-10-28, q250): the stable's own name,
-    // separate from the username. Not escaped: an apostrophe ("Stacey's Barn")
-    // is a legitimate character; the controller strips markup instead.
+    // separate from the username. Not escaped: it is kept as typed (Q-DESK-1265 A).
     // Equoria-e31ko.2 (CR-16): no trim and no length rule here. The controller normalizes
     // (normalizeStableName) and then checks 3 to 40 Unicode code points once.
     body('stableName').optional().isString().withMessage('Stable name must be text'),

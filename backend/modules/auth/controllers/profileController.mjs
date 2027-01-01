@@ -230,6 +230,8 @@ export const getProfile = async (req, res, next) => {
 export const updateProfile = async (req, res, next) => {
   try {
     const { username, email, bio, stableName, notifications, display } = req.body;
+    // Equoria-h67fe: the route has already checked and escaped these two.
+    const { firstName, lastName } = req.body;
 
     const hasPreferenceUpdate =
       (notifications !== undefined && notifications !== null) ||
@@ -240,8 +242,17 @@ export const updateProfile = async (req, res, next) => {
     // Equoria-kgush: the stable name is its own field; it never touches username.
     const hasStableNameUpdate = stableName !== undefined;
 
+    const hasNameUpdate = firstName !== undefined || lastName !== undefined;
+
     // Validate input
-    if (!username && !email && !hasPreferenceUpdate && !hasBioUpdate && !hasStableNameUpdate) {
+    if (
+      !username &&
+      !email &&
+      !hasNameUpdate &&
+      !hasPreferenceUpdate &&
+      !hasBioUpdate &&
+      !hasStableNameUpdate
+    ) {
       throw new ValidationError('At least one field is required');
     }
 
@@ -400,6 +411,8 @@ export const updateProfile = async (req, res, next) => {
           where: { id: req.user.id },
           data: {
             username: username || undefined,
+            firstName,
+            lastName,
             // Finding 5: `email` is deliberately absent. This route can never
             // write the recovery address — assertNoDirectEmailWrite above has
             // already refused a change and reduced a same-address request to a
@@ -409,6 +422,8 @@ export const updateProfile = async (req, res, next) => {
             id: true,
             username: true,
             email: true,
+            firstName: true,
+            lastName: true,
             createdAt: true,
             updatedAt: true,
             settings: true,
@@ -430,6 +445,8 @@ export const updateProfile = async (req, res, next) => {
           id: updatedUser.id,
           username: updatedUser.username,
           email: updatedUser.email,
+          firstName: readStoredText(updatedUser.firstName),
+          lastName: readStoredText(updatedUser.lastName),
           bio: readBio(updatedSettings),
           stableName: readStableName(updatedSettings),
           createdAt: updatedUser.createdAt,

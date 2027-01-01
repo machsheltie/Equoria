@@ -4,6 +4,7 @@
  *
  * Unescape exactly once, where the stored value is read. A value unescaped twice changes a
  * player's own words ("&amp;lt;" must read back as "&lt;", not "<").
+ * A name saved unescaped before registration escaped it, and typed as a code, reads as the character.
  */
 
 const escapeCodes = {
