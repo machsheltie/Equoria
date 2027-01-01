@@ -80,7 +80,7 @@ const groundsOf = (parts: Locator) =>
       for (let at: Element | null = part; at; at = at.parentElement) {
         const look = getComputedStyle(at);
         if (look.backgroundImage !== 'none') return 'a painted ground';
-        if (!look.backgroundColor.endsWith(', 0)')) return look.backgroundColor;
+        if (!/^rgba.*, 0\)$/.test(look.backgroundColor)) return look.backgroundColor;
       }
       return 'none';
     })
@@ -102,7 +102,7 @@ const faint = (page: Page, within: string) =>
     const groundOf = (part: Element | null) => {
       for (let at = part; at; at = at.parentElement) {
         const color = getComputedStyle(at).backgroundColor;
-        if (!color.endsWith(', 0)')) return color;
+        if (!/^rgba.*, 0\)$/.test(color)) return color;
       }
       return 'rgb(255, 255, 255)';
     };
