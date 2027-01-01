@@ -57,10 +57,15 @@ const cleanup = createCleanupTracker();
 const { makeUser, createdUserIds } = createUserFactory('sttbstud');
 const day = 86_400_000;
 const now = Date.now();
-/** A 28-day outage, from 29 days ago to yesterday. */
+/**
+ * A 28-day outage, from 29 days ago to yesterday. Each end says which one it is,
+ * for the hour that comes twice when the clocks go back.
+ */
 const windowBody = {
   start: easternWall(toMinute(now - 29 * day)),
+  startOccurrence: 'first',
   end: easternWall(toMinute(now - day)),
+  endOccurrence: 'second',
 };
 const startingMoney = 5000;
 const studFee = 250;
