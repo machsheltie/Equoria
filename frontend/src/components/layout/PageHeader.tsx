@@ -43,8 +43,8 @@ export interface PageHeaderProps {
   metadata?: React.ReactNode;
 
   /**
-   * Optional ReactNode rendered above the title — typically a Breadcrumb
-   * component or a back-link affordance.
+   * Optional ReactNode rendered above the title, such as a Back button. The
+   * path line is drawn once by the game shell, not here.
    */
   breadcrumbs?: React.ReactNode;
 

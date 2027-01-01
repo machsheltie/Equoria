@@ -5,7 +5,7 @@
  * Story 5-3: Competition History - Task 7 (Integration with Results Display)
  *
  * Features:
- * - Page header with title, description, and breadcrumb navigation
+ * - Page header with title and description
  * - User statistics summary cards (total competitions, wins, win rate, prize money)
  * - Competition results list with filters
  * - Results modal for detailed competition view

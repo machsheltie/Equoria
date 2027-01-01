@@ -2,7 +2,7 @@
  * BridlewayClothiersPage — World > Bridleway Clothiers (owner rulings BF-01-11,
  * BF-02-WORLD-DESTINATIONS and Q-DESK-467; Equoria-rouwz, Equoria-e31ko.4).
  *
- * Laid out like TackShopPage: PageHero (golden mood) with a World breadcrumb, the
+ * Laid out like TackShopPage: PageHero (golden mood), the
  * clerk's painting, the rack of show pieces, and a short aside. Just a shop: buying a
  * piece puts it in the rider's wardrobe; dressing happens in the dressing room. The
  * rack (ClothiersCounter) stays an honest "Coming soon" until pieces are released.

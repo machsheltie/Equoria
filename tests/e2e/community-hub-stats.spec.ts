@@ -27,7 +27,24 @@ import { createLedClub, openClubVote, removeClub } from './fixtures/clubs';
 
 type ClubMember = { player: SeededPlayerSession; clubId: number };
 
-const test = base.extend<object, { member: ClubMember; outsider: SeededPlayerSession }>({
+type HubWorkers = { member: ClubMember; outsider: SeededPlayerSession; twoThreads: void };
+
+const test = base.extend<object, HubWorkers>({
+  // Equoria-eddrc: a single thread reads "Active thread". The labels looked for
+  // below are plural, so the board holds at least two before any of them is read.
+  twoThreads: [
+    async ({ outsider }, use) => {
+      for (const title of ['Hub stats first thread', 'Hub stats second thread']) {
+        const res = await outsider.request.post('/api/v1/forum/threads', {
+          data: { section: 'general', title, content: 'Written by the community hub stats spec.' },
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': outsider.csrfToken },
+        });
+        expect(res.status(), `POST /api/v1/forum/threads: ${await res.text()}`).toBe(201);
+      }
+      await use();
+    },
+    { scope: 'worker', auto: true },
+  ],
   member: [
     async ({ browser }, use) => {
       const player = await createSeededPlayerSession(browser);

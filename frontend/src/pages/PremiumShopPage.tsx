@@ -1,8 +1,8 @@
 /**
  * PremiumShopPage — World > Premium Shop (Equoria-rbo1c, owner ruling 2026-10-23).
  *
- * A shop location laid out like the Tack Shop and Feed Shop: PageHero with a
- * World breadcrumb, then a panel. For now the panel only says "Coming soon":
+ * A shop location laid out like the Tack Shop and Feed Shop: PageHero, then
+ * a panel. For now the panel only says "Coming soon":
  * no payments, no items, no premium logic. The owner will supply the hero art
  * and the items; until then the hero uses its no-image treatment.
  */

@@ -94,6 +94,8 @@ const CommunityPageContent: React.FC = () => {
   const hallQuery = useHallOfFame();
 
   const threadsError = Boolean(threadsQuery.error);
+  // Plural while the count is loading or unknown; only a read 1 is singular (Equoria-eddrc).
+  const isOneThread = !threadsError && threadsQuery.total === 1;
   const clubs = clubsQuery.data?.clubs;
   const disciplineCount = clubs?.filter((c) => c.type === 'discipline').length ?? 0;
   const breedCount = clubs?.filter((c) => c.type === 'breed').length ?? 0;
@@ -104,7 +106,7 @@ const CommunityPageContent: React.FC = () => {
   const stats: Record<string, HubStat> = {
     sections: staticStat('Sections', forumSections.length),
     activeThreads: {
-      label: 'Active threads',
+      label: isOneThread ? 'Active thread' : 'Active threads',
       isPending: threadsQuery.isLoading,
       isError: threadsError,
       value: threadsQuery.total,
@@ -317,7 +319,10 @@ const CommunityPageContent: React.FC = () => {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-10">
           {[
             {
-              stat: { ...stats.activeThreads, label: 'Active Threads' },
+              stat: {
+                ...stats.activeThreads,
+                label: isOneThread ? 'Active Thread' : 'Active Threads',
+              },
               icon: <MessageSquare className="w-4 h-4" />,
             },
             {

@@ -2,7 +2,7 @@
  * BreedingSpecialistPage — World > Breeding Specialist (owner ruling 2026-12-07,
  * BF-02-WORLD-DESTINATIONS; Equoria-rouwz).
  *
- * Laid out like VeterinarianPage: PageHero with World breadcrumb, a centered
+ * Laid out like VeterinarianPage: PageHero, a centered
  * service panel and an aside. The office is not open yet. The owner ruled
  * (Q-DESK-472..476) that the Breeding Specialist is a job premium players offer,
  * that it returns a report on a chosen mare and stallion and never creates a

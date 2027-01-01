@@ -4,7 +4,7 @@
  * Story 5-3: Competition History Display - Task 6: Prize History Page
  *
  * Features:
- * - PageHeader with title, description, and breadcrumb navigation
+ * - PageHeader with title and description
  * - Summary statistics cards (total prize money, competitions, win rate)
  * - PrizeTransactionHistory component integration
  *
