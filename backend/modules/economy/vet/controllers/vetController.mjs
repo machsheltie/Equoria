@@ -145,8 +145,10 @@ export async function getVetServices(_req, res) {
  */
 export async function getVetHorses(req, res) {
   try {
+    // One clock for who is listed and for what is said of each (Equoria-7tlt5).
+    const now = new Date();
     const rows = await prisma.horse.findMany({
-      where: { userId: req.user.id, ...vetVisibleWhere() },
+      where: { userId: req.user.id, ...vetVisibleWhere(now) },
       select: {
         id: true,
         name: true,
@@ -158,7 +160,6 @@ export async function getVetHorses(req, res) {
       },
       orderBy: { name: 'asc' },
     });
-    const now = new Date();
     res.status(200).json({
       success: true,
       message: 'Vet horses retrieved successfully',

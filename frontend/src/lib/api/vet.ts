@@ -59,6 +59,6 @@ export interface VetAppointmentResult {
 export const vetApi = {
   getServices: () => apiClient.get<VetService[]>('/api/v1/vet/services'),
   getHorses: () => apiClient.get<VetHorse[]>('/api/v1/vet/horses'),
-  bookAppointment: (data: VetBooking) =>
-    apiClient.post<VetAppointmentResult>('/api/v1/vet/book-appointment', data),
+  bookAppointment: (data: VetBooking, signal?: AbortSignal) =>
+    apiClient.post<VetAppointmentResult>('/api/v1/vet/book-appointment', data, { signal }),
 };

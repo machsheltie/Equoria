@@ -8,6 +8,9 @@
  */
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useReadOnceGone } from './useReadOnceGone';
+import { isRefusal } from '@/lib/http/conflict';
+import { answerInTime } from '@/lib/http/answerInTime';
 import {
   farrierApi,
   ApiError,
@@ -42,10 +45,11 @@ export function useFarrierHorses() {
 
 export function useShoeHorse() {
   const queryClient = useQueryClient();
+  const readOnceGone = useReadOnceGone();
 
   return useMutation<FarrierShoeingResult, ApiError, { horseId: number; serviceId: string }>({
     mutationKey: farrierKeys.shoe(),
-    mutationFn: (data) => farrierApi.shoeHorse(data),
+    mutationFn: (data) => answerInTime((signal) => farrierApi.shoeHorse(data, signal)),
     onSuccess: () => {
       // The shod state of the dropdown changed
       queryClient.invalidateQueries({ queryKey: farrierKeys.horses() });
@@ -61,6 +65,15 @@ export function useShoeHorse() {
         void queryClient.invalidateQueries({ queryKey: farrierKeys.horses() });
         void queryClient.invalidateQueries({ queryKey: ['horses'] });
       }
+    },
+    // No answer or a 5xx: the horse may have been shod. Read once the player has left.
+    onSettled: (_result, error) => {
+      if (!error || isRefusal(error)) return;
+      readOnceGone((refetchType) => {
+        for (const queryKey of [farrierKeys.horses(), ['horses'], ['profile']]) {
+          void queryClient.invalidateQueries({ queryKey, refetchType });
+        }
+      });
     },
   });
 }

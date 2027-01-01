@@ -18,6 +18,7 @@
  */
 
 import React, { useState } from 'react';
+import { useFocusWhenNoneLeft } from '@/hooks/useFocusWhenNoneLeft';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Wrench, Leaf } from 'lucide-react';
@@ -28,6 +29,7 @@ import { SectionLoading, ErrorState, InlineError } from '@/components/ui/state';
 import EmptyState from '@/components/ui/EmptyState';
 import { ServiceHorseBox } from '@/components/world/ServiceHorseBox';
 import { actionMessageFor } from '@/lib/http/actionMessage';
+import { noAnswer } from '@/lib/http/answerInTime';
 import { userMessageFor } from '@/lib/http/userMessage';
 import {
   useFarrierServices,
@@ -75,22 +77,27 @@ const FarrierPage: React.FC = () => {
           });
         },
         onError: (error) => {
+          const words = actionMessageFor(
+            error,
+            {
+              400: "The farrier couldn't shoe that horse. Check your balance.",
+              404: "That horse couldn't be found. Reload and try again.",
+              409: 'That horse has already been shod this week.',
+            },
+            { horseRetired: 'Shoes are for horses under 21.' }
+          );
           setOutcome({
             serviceId: service.id,
-            failure: `Shoeing failed: ${actionMessageFor(
-              error,
-              {
-                400: "The farrier couldn't shoe that horse. Check your balance.",
-                404: "That horse couldn't be found. Reload and try again.",
-                409: 'That horse has already been shod this week.',
-              },
-              { horseRetired: 'Shoes are for horses under 21.' }
-            )}`,
+            // No answer came in time: the horse may be shod, so nothing says it failed.
+            failure: error === noAnswer ? words : `Shoeing failed: ${words}`,
           });
         },
       }
     );
   };
+
+  // The refused horse may have been the only one listed, and its box went with it.
+  const emptyRef = useFocusWhenNoneLeft(horses.data?.length === 0, outcome?.failure);
 
   const renderServices = () => {
     if (services.isLoading || horses.isLoading) {
@@ -139,7 +146,7 @@ const FarrierPage: React.FC = () => {
     const farrierHorses = horses.data ?? [];
     if (farrierHorses.length === 0) {
       return (
-        <div data-testid="farrier-services">
+        <div data-testid="farrier-services" ref={emptyRef}>
           {/* The refused horse may have been the only one listed. */}
           {outcome?.failure && (
             <InlineError message={outcome.failure} className="flex justify-center mb-4" />

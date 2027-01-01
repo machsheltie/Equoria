@@ -11,7 +11,7 @@
  * Presentational: the page owns the data and the mutation.
  */
 
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Currency from '@/components/ui/Currency';
@@ -77,6 +77,11 @@ export const ServiceHorseBox: React.FC<ServiceHorseBoxProps> = ({
       : ''
   );
 
+  const selectRef = useRef<HTMLSelectElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  // This box's button was pressed for the horse now chosen.
+  const pressed = useRef(false);
+
   // A horse that has just taken the service becomes unavailable: clear the pick.
   const selectedHorse = horses.find((h) => String(h.id) === selected);
   useEffect(() => {
@@ -84,6 +89,16 @@ export const ServiceHorseBox: React.FC<ServiceHorseBoxProps> = ({
       setSelected('');
     }
   }, [selected, selectedHorse]);
+
+  // The cleared pick disables the button, which takes the keyboard off it: once the purchase
+  // has settled it goes to the dropdown, unless the player has since put it elsewhere
+  // (Equoria-7tlt5).
+  useEffect(() => {
+    if (!pressed.current || pending || selected !== '') return;
+    pressed.current = false;
+    const held = document.activeElement;
+    if (held === buttonRef.current || held === document.body) selectRef.current?.focus();
+  }, [selected, pending]);
 
   const hasHorses = horses.length > 0;
   const shownCost = selectedHorse?.cost ?? cost;
@@ -114,9 +129,13 @@ export const ServiceHorseBox: React.FC<ServiceHorseBoxProps> = ({
         Horse
       </label>
       <Select
+        ref={selectRef}
         id={selectId}
         value={selected}
-        onChange={(e) => setSelected(e.target.value)}
+        onChange={(e) => {
+          pressed.current = false;
+          setSelected(e.target.value);
+        }}
         disabled={!hasHorses || pending}
         data-testid={`service-horse-select-${serviceId}`}
       >
@@ -137,13 +156,18 @@ export const ServiceHorseBox: React.FC<ServiceHorseBoxProps> = ({
       </Select>
 
       <Button
+        ref={buttonRef}
         type="button"
         className="w-full mt-4"
         disabled={selected === '' || waiting}
         pending={pending}
         // The keyboard stays here while the purchase runs and if it is refused (Equoria-pwx0m).
         keepFocusWhilePending
-        onClick={() => selected !== '' && onConfirm(Number(selected), shownCost)}
+        onClick={() => {
+          if (selected === '') return;
+          pressed.current = true;
+          onConfirm(Number(selected), shownCost);
+        }}
         data-testid={`service-confirm-${serviceId}`}
         data-onboarding-target={onboardingTarget}
       >

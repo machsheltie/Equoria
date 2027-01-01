@@ -41,6 +41,6 @@ export interface FarrierShoeingResult {
 export const farrierApi = {
   getServices: () => apiClient.get<FarrierService[]>('/api/v1/farrier/shoe-types'),
   getHorses: () => apiClient.get<FarrierHorse[]>('/api/v1/farrier/horses'),
-  shoeHorse: (data: { horseId: number; serviceId: string }) =>
-    apiClient.post<FarrierShoeingResult>('/api/v1/farrier/shoe-horse', data),
+  shoeHorse: (data: { horseId: number; serviceId: string }, signal?: AbortSignal) =>
+    apiClient.post<FarrierShoeingResult>('/api/v1/farrier/shoe-horse', data, { signal }),
 };

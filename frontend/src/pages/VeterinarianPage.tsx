@@ -21,6 +21,7 @@
  */
 
 import React, { useState } from 'react';
+import { useFocusWhenNoneLeft } from '@/hooks/useFocusWhenNoneLeft';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Activity, Leaf } from 'lucide-react';
@@ -117,6 +118,9 @@ const VeterinarianPage: React.FC = () => {
     );
   };
 
+  // The refused horse may have been the only one listed, and its box went with it.
+  const emptyRef = useFocusWhenNoneLeft(horses.data?.length === 0, outcome?.failure);
+
   const renderServices = () => {
     if (services.isLoading || horses.isLoading) {
       return (
@@ -164,7 +168,7 @@ const VeterinarianPage: React.FC = () => {
     const vetHorses = horses.data ?? [];
     if (vetHorses.length === 0) {
       return (
-        <div data-testid="vet-services">
+        <div data-testid="vet-services" ref={emptyRef}>
           {/* The refused horse may have been the only one listed. */}
           {outcome?.failure && (
             <InlineError message={outcome.failure} className="flex justify-center mb-4" />
