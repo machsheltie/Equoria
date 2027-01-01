@@ -25,6 +25,7 @@ import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersIn
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 import {
   appPoolSessionPids,
+  blockedSessionPids,
   createBarrierClient,
   holdLock,
   waitForBlockedSessions,
@@ -238,6 +239,16 @@ async function staffOn(horseId) {
   };
 }
 
+/** The player's request that puts one of their staff on a horse. */
+const newStaffRequests = {
+  groom: ({ groom }, horseId) => ['/api/v1/groom-assignments', { groomId: groom.id, horseId, replacePrimary: true }],
+  rider: ({ rider }, horseId) => ['/api/v1/riders/assignments', { riderId: rider.id, horseId }],
+  trainer: ({ trainer }, horseId) => ['/api/v1/trainers/assignments', { trainerId: trainer.id, horseId }],
+};
+const answer = res => [res.status, res.body.code];
+const refusedAsRetired = [400, 'horseRetired'];
+
+const noneGiven = { grooms: [], riders: [], trainers: [] };
 const allStanding = { grooms: [{ isActive: true, ended: false }], riders: [true], trainers: [true] };
 const allEnded = { grooms: [{ isActive: false, ended: true }], riders: [false], trainers: [false] };
 
@@ -258,7 +269,7 @@ describe('undo retires the horses it makes 21 again (Equoria-2eho9)', () => {
     expect(await staffOn(old.id)).toEqual(allEnded);
   }, 120_000);
 
-  it('releases them too where a nightly pass aged the horse in between, its age left at 20', async () => {
+  it('releases them too where a nightly pass aged the horse in between', async () => {
     const old = await horse(retiredDays);
     const applied = await applyWindow();
     await assignAll(old.id, await hireStaff());
@@ -266,17 +277,17 @@ describe('undo retires the horses it makes 21 again (Equoria-2eho9)', () => {
 
     await undo(applied.id);
 
-    expect(await reload(old.id)).toMatchObject({ dateOfBirth: old.dateOfBirth, age: 20 });
+    expect(await reload(old.id)).toMatchObject({ dateOfBirth: old.dateOfBirth, age: 21 });
     expect(await staffOn(old.id)).toEqual(allEnded);
   }, 120_000);
 
   // The nightly pass had stopped years before the time-back, so the stored age is years behind
-  // the birth date, also once the undo has put that back.
+  // the birth date, until the undo puts that back and the age that goes with it.
   it.each([
     { missed: 'the age the time-back gives it, so no age change is recorded', storedAge: 17 },
-    { missed: 'an older one, which the time-back lowers and the undo restores', storedAge: 19 },
+    { missed: 'an older one, which the time-back lowers', storedAge: 19 },
   ])(
-    'releases them where the stored age is still $missed',
+    'releases them and stores the age 21 where the stored age was still $missed',
     async ({ storedAge }) => {
       const old = await horse(retiredDays, { age: storedAge });
       const applied = await applyWindow();
@@ -285,7 +296,98 @@ describe('undo retires the horses it makes 21 again (Equoria-2eho9)', () => {
 
       await undo(applied.id);
 
-      expect(await reload(old.id)).toMatchObject({ dateOfBirth: old.dateOfBirth, age: storedAge });
+      expect(await reload(old.id)).toMatchObject({ dateOfBirth: old.dateOfBirth, age: 21 });
+      expect(await staffOn(old.id)).toEqual(allEnded);
+    },
+    120_000,
+  );
+
+  // No nightly pass records the age between the undo and the new assignment.
+  it.each(Object.entries(newStaffRequests))(
+    'refuses a new %s after the undo of a horse whose stored age was years behind',
+    async (_kind, requestFor) => {
+      const old = await horse(retiredDays, { age: 19 });
+      const applied = await applyWindow();
+      await undo(applied.id);
+
+      const [path, body] = requestFor(await hireStaff(), old.id);
+      const res = await post(path, player, body);
+
+      expect(answer(res)).toEqual(refusedAsRetired);
+      expect(await staffOn(old.id)).toEqual(noneGiven);
+    },
+    120_000,
+  );
+
+  it.each([
+    // Left one behind: the coming night's pass records this birthday, and until then it counts.
+    { situation: 'turns 21 that day', days: 147, storedAge: 19, agedSinceTo: null, age: 20 },
+    { situation: 'is 22 and was aged by a pass in between', days: 155, storedAge: 22, agedSinceTo: 19, age: 22 },
+  ])(
+    'refuses new staff after the undo of a horse that $situation',
+    async ({ days, storedAge, agedSinceTo, age }) => {
+      const old = await horse(days, { age: storedAge });
+      const applied = await applyWindow();
+      if (agedSinceTo !== null) {
+        await prisma.horse.update({ where: { id: old.id }, data: { age: agedSinceTo } });
+      }
+      await undo(applied.id);
+
+      const [path, body] = newStaffRequests.trainer(await hireStaff(), old.id);
+      const res = await post(path, player, body);
+
+      expect(answer(res)).toEqual(refusedAsRetired);
+      expect(await reload(old.id)).toMatchObject({ dateOfBirth: old.dateOfBirth, age });
+    },
+    120_000,
+  );
+
+  it('still gives new staff to a mare in foal whose stored age was years behind', async () => {
+    const mare = await horse(retiredDays, { age: 19, inFoalSinceDate: new Date(now - day / 2) });
+    const applied = await applyWindow();
+    await undo(applied.id);
+
+    await assignAll(mare.id, await hireStaff());
+
+    expect(await staffOn(mare.id)).toEqual(allStanding);
+  }, 120_000);
+
+  it.each(Object.entries(newStaffRequests))(
+    'refuses a new %s whose assignment was waiting for the horse while the undo ran',
+    async (_kind, requestFor) => {
+      const old = await horse(retiredDays, { age: 19 });
+      const applied = await applyWindow();
+      await assignAll(old.id, await hireStaff());
+      const ride = await prisma.riderAssignment.findFirstOrThrow({ where: { horseId: old.id } });
+      const [path, body] = requestFor(await hireStaff(), old.id);
+      const sendAssign = await preparePost(path, player, body);
+      const sendUndo = await prepareUndo(applied.id);
+
+      // The undo is held where it ends the horse's rider: it has the horse, its age written.
+      const ownPids = await appPoolSessionPids(prisma);
+      const barrier = await holdLock(
+        barrierClient,
+        tx => tx.$queryRaw`SELECT "id" FROM "rider_assignments" WHERE "id" = ${ride.id} FOR UPDATE`,
+      );
+      let undoing;
+      let assigning;
+      let waitingForTheHorse;
+      try {
+        undoing = Promise.resolve(sendUndo());
+        await waitForBlockedSessions(barrierClient, barrier.pid, 1, 15_000, { among: ownPids });
+        const [undoPid] = await blockedSessionPids(barrierClient, barrier.pid);
+        assigning = Promise.resolve(sendAssign());
+        await waitForBlockedSessions(barrierClient, barrier.pid, 2, 15_000, { among: ownPids });
+        waitingForTheHorse = await barrierClient.$queryRaw`
+          SELECT pid::int AS pid FROM pg_stat_activity
+          WHERE ${undoPid}::int = ANY (pg_blocking_pids(pid)) AND query LIKE '%FROM "horses"%FOR UPDATE%'`;
+      } finally {
+        await barrier.release();
+      }
+      const [undone, assigned] = await Promise.all([undoing, assigning]);
+
+      expect(waitingForTheHorse).toHaveLength(1);
+      expect([undone.status, answer(assigned)]).toEqual([200, refusedAsRetired]);
       expect(await staffOn(old.id)).toEqual(allEnded);
     },
     120_000,
