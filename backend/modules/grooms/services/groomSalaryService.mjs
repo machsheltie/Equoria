@@ -89,7 +89,11 @@ import { collectGroomFeesTx } from './groomFeeCollection.mjs';
 // Equoria-ypb7d.3: what happens when the money is not there — one week of grace,
 // then release to the grooms-for-hire pool. Replaces the never-working
 // `handleInsufficientFunds` + `terminateGroomsForNonPayment` pair.
-import { handleUnpaidFees, recordUncollectedFees } from './groomFeeArrearsService.mjs';
+import {
+  handleUnpaidFees,
+  mayWorkUnpaid,
+  recordUncollectedFees,
+} from './groomFeeArrearsService.mjs';
 import { inPaydayTransaction, PaydayStepNotStartedError } from './groomPaydayTransaction.mjs';
 import { groomPayrollFailureRecorder } from './groomPayrollFailures.mjs';
 import { getPayWeekEnd, getPayWeekStart, groomPayDay } from './groomPayWeek.mjs';
@@ -163,10 +167,11 @@ export const salaryConfig = {
  *
  * Equoria-8f5wr: every transaction here holds the nightly-job barrier (inPaydayTransaction). When
  * one cannot even start (no free connection, or an undo holds the barrier), the run stops there and
- * `results.notReached` counts that player and the ones after: nothing was collected from them. If it
- * was the player's payment, none of their grooms was marked unpaid; if their payment had failed and
- * it was the marking, some may have been. A marking that started and broke off does not stop the
- * run; `results.notMarked` counts those grooms. Either way the next run puts it right.
+ * `results.notReached` counts that player and the ones after. If it was the player's payment, nothing
+ * was collected and none of their grooms was marked unpaid. If their payment had failed and it was
+ * the marking, some may have been marked, and a payment that lost its connection may have been taken
+ * all the same. A marking that started and broke off does not stop the run; `results.notMarked`
+ * counts those grooms that may still work (mayWorkUnpaid). Either way the next run puts it right.
  *
  * Race safety: the "already paid?" read and the debit share a per-(user,
  * payWeek) transaction-scoped Postgres advisory lock (`pg_advisory_xact_lock`)
@@ -233,7 +238,7 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
       arrearsCollected: 0, // Equoria-bgdfb: owed weeks settled by this pass
       uncollected: 0, // Equoria-2ti1j: grooms whose fee a THROW (not lack of funds) left uncollected
       notReached: 0, // Equoria-8f5wr: players not dealt with, because the run stopped early
-      notMarked: 0, // Equoria-8f5wr: unpaid grooms whose marking broke off, so they still work
+      notMarked: 0, // Equoria-8f5wr: unpaid grooms whose marking broke off and who may still work
       // Always 0 since Q-DESK-1202 A: a payday sends no groom away, only a week's end does.
       released: 0,
       terminated: 0,
@@ -274,6 +279,11 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
       logger.error(
         `[groomSalaryService] Payday stopped, ${results.notReached} players not reached: ${reason.message}`,
       );
+    };
+    const countIfNotMarked = async (groom, userId) => {
+      if (await mayWorkUnpaid(groom.id, userId, payWeekStart)) {
+        results.notMarked++;
+      }
     };
     for (const [userId, userGroup] of players) {
       try {
@@ -346,9 +356,9 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
             // and is the owner's to make.
             const outcome = await handleUnpaidFees(userId, collected.unpaid, payWeekStart, {
               now,
-              onFailure: async (...failure) => {
-                results.notMarked++;
-                await recordFailure(...failure);
+              onFailure: async (groom, ...failure) => {
+                await countIfNotMarked(groom, userId);
+                await recordFailure(groom, ...failure);
               },
               inTransaction: inPaydayTransaction,
             });
@@ -372,7 +382,7 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
             await recordFailure(groom, txError, userId);
           }
           const out = await recordUncollectedFees(userId, collected.unpaid, payWeekStart, txError, {
-            onFailure: () => results.notMarked++,
+            onFailure: groom => countIfNotMarked(groom, userId),
           });
           results.uncollected += out.recorded;
           results.graced += out.graced;
@@ -381,7 +391,9 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
             break;
           }
           results.failed++;
-          results.errors.push(`User ${user.username}: fees uncollected — ${txError.message}`);
+          results.errors.push(
+            `User ${user.username}: fees may not have been collected — ${txError.message}`,
+          );
           continue;
         }
 

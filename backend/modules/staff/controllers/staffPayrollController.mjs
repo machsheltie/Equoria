@@ -9,8 +9,8 @@
  *
  * Each player's payment waits for an apply or undo of time given back to end
  * (Equoria-8f5wr, groomPaydayTransaction.mjs). When one cannot start, or a groom whose
- * fee was not paid could not be marked unpaid, the answer is 503 with what was and was
- * not done; a second run puts it right and charges nobody twice. It does not read the job
+ * fee was not paid may still be able to work, the answer is 503 with what is known to be
+ * done; a second run puts it right and charges nobody twice. It does not read the job
  * hold: payday works while the jobs are held.
  */
 
@@ -40,19 +40,24 @@ const nothingCollected = () => ({
   errors: [],
 });
 
-/** What a payday that did not deal with everyone tells the Owner. */
+/**
+ * What a payday that did not deal with everyone tells the Owner. It claims only what is known: a
+ * payment or a marking that lost its connection may have been saved all the same.
+ */
 function unfinishedMessage(result) {
   const parts = [
     result.notReached > 0 ? 'The payday stopped early.' : 'The payday is not complete.',
-    `Players who paid: ${result.successful}. Already paid: ${result.skipped}. Payment failed: ${result.failed}.`,
+    `Players who paid: ${result.successful}. Already paid: ${result.skipped}. Did not pay, or the payment was not confirmed: ${result.failed}.`,
   ];
   if (result.notReached > 0) {
     parts.push(
-      `Not reached: ${result.notReached}; nothing was collected from them, and their grooms may not be marked unpaid yet.`,
+      `Not reached: ${result.notReached}; the payday did not finish with them. Their fees may not have been collected, and their unpaid grooms may still be able to work.`,
     );
   }
   if (result.notMarked > 0) {
-    parts.push(`Unpaid grooms that could not be marked: ${result.notMarked}; they can still work.`);
+    parts.push(
+      `Unpaid grooms that may not be marked: ${result.notMarked}; they may still be able to work.`,
+    );
   }
   parts.push('Run it again in a minute to finish. Nobody is charged twice.');
   return parts.join(' ');
@@ -68,7 +73,8 @@ export async function runGroomPayroll(req, res, next) {
       result = await payday();
     } catch (error) {
       // The payday throws only before its first payment. A busy database or an undo is expected;
-      // anything else may be a fault in the code.
+      // anything else may be a fault in the code. inPaydayTransaction has logged the stack of one
+      // that came before its step began.
       const message = `[staff] manual groom payday could not start: ${error.message}`;
       if (error.code === 'paydayStepNotStarted') {
         logger.error(message);
@@ -77,7 +83,7 @@ export async function runGroomPayroll(req, res, next) {
       }
       return serviceBusy(
         res,
-        'The payday could not start, so no fees were collected. Try again in a minute.',
+        'The payday could not start, so it collected no fees. Try again in a minute.',
         nothingCollected(),
       );
     }

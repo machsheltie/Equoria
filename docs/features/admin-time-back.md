@@ -411,8 +411,11 @@ minutes. A hold must therefore be durable:
   many players were not reached. After a payment that failed, marking each
   groom unpaid waits the same way; when it cannot start, the payday stops there
   too and counts that player as not reached, though some of their grooms may be
-  marked. A marking that broke off does not stop the payday, but the answer is
-  503 and counts the grooms (`notMarked`). Running it again puts all of it right
+  marked, and a payment that lost its connection may have been taken all the
+  same: the answer says "may not have been collected". A marking that broke off
+  does not stop the payday, but the answer is 503 and counts the grooms that may
+  still be able to work (`notMarked`): not one that has left, was marked already
+  or owes nothing for the week. Running it again puts all of it right
   and charges nobody twice. A payday that cannot read the staff list answers 503
   too, with every count 0 and `notReached` null (unknown). A request is answered 408
   after 30 seconds like any other; the payday then runs on, and the server log

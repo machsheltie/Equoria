@@ -103,6 +103,26 @@ async function weekIsCoveredTx(tx, groom, userId, payWeekStart) {
 }
 
 /**
+ * After a marking that broke off: can the groom still work for the player with the week unpaid?
+ * Read from the rows as they are now. Not when the groom has left, is marked already, or owes
+ * nothing for the week. True when that cannot be read, so the payday does not answer "completed".
+ */
+export async function mayWorkUnpaid(groomId, userId, payWeekStart) {
+  try {
+    const groom = await prisma.groom.findFirst({
+      where: { id: groomId, userId, retired: false, isActive: true, feeUnpaidSince: null },
+      select: { id: true },
+    });
+    return groom !== null && !(await weekIsCoveredTx(prisma, groom, userId, payWeekStart));
+  } catch (error) {
+    logger.error(
+      `[groomSalaryService] Could not read whether groom ${groomId} is marked unpaid: ${error.message}`,
+    );
+    return true;
+  }
+}
+
+/**
  * One pay row for a week nobody paid. Dated with the pay week it records, not the moment it was
  * written, so the week can always be read back off it (Equoria-bgdfb). `createdAt` is when the
  * player was told: the message is sent in the same transaction (Equoria-y4oni).
@@ -473,8 +493,8 @@ export async function handleUnpaidFees(
  *   take; each groom's locked row decides
  * @param {Date} payWeekStart
  * @param {Error} cause - the throw that aborted the fee transaction, for the log
- * @param {{onFailure?: () => void}} [options] - `onFailure`: called for each groom whose week could
- *   not be written down
+ * @param {{onFailure?: (groom: {id: number}) => Promise<void>}} [options] - `onFailure`: called for
+ *   each groom whose week could not be written down. It must not throw
  * @returns {Promise<{recorded: number, graced: number, stoppedBy?: PaydayStepNotStartedError}>}
  *   `recorded` counts grooms whose week was written down; `graced` the subset that newly stopped
  *   working because of it; `stoppedBy` as for handleUnpaidFees
@@ -535,7 +555,7 @@ export async function recordUncollectedFees(
         `[groomSalaryService] Failed to record the uncollected fee for groom ${listed.id} ` +
           `(user ${userId}): ${error.message}`,
       );
-      onFailure?.();
+      await onFailure?.(listed);
     }
   }
 

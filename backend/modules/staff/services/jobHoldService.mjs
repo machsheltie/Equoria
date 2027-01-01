@@ -152,7 +152,7 @@ async function barrierLooksFree() {
  * time" for a transaction (its maxWait). Any other P2028, such as a
  * transaction that ran past its timeout, is a real error.
  */
-function isConnectionWaitTimeout(error) {
+export function isConnectionWaitTimeout(error) {
   return (
     error?.code === 'P2024' ||
     (error?.code === 'P2028' &&

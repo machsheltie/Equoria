@@ -15,7 +15,8 @@
  */
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
-import { takeJobBarrierSharedTx } from '../../staff/index.mjs';
+import logger from '../../../utils/logger.mjs';
+import { isConnectionWaitTimeout, takeJobBarrierSharedTx } from '../../staff/index.mjs';
 
 /** How long a step waits for a connection, and then for an apply, undo or hold change to end. */
 const startWaitMs = 10_000;
@@ -30,6 +31,9 @@ export class PaydayStepNotStartedError extends Error {
     this.code = 'paydayStepNotStarted';
   }
 }
+
+/** A wait that ran out: for a connection, or for the barrier (lock_timeout, SQLSTATE 55P03). */
+const isBusy = error => isConnectionWaitTimeout(error) || error?.meta?.code === '55P03';
 
 /**
  * Run `body(tx)` with the barrier held until the transaction ends.
@@ -53,6 +57,18 @@ export async function inPaydayTransaction(body) {
       { maxWait: startWaitMs, timeout: startWaitMs + bodyTimeoutMs },
     );
   } catch (error) {
-    throw started ? error : new PaydayStepNotStartedError(error);
+    if (started) {
+      throw error;
+    }
+    // Callers log the message only. Anything but a wait that ran out may be a fault in the code.
+    if (!isBusy(error)) {
+      logger.error(
+        `[groomPaydayTransaction] A payday step failed before it began: ${error.message}`,
+        {
+          stack: error.stack,
+        },
+      );
+    }
+    throw new PaydayStepNotStartedError(error);
   }
 }
