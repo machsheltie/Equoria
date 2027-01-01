@@ -264,7 +264,7 @@ async function settleQuarantinedInTx(
   // is not locked yet cannot be locked now, after the show: refused, a test run too.
   await tx.$queryRaw`SELECT "id" FROM "shows" WHERE "id" = ${showId} FOR NO KEY UPDATE`;
   const { live, plan, userIds } = await loadSettlementPlan(tx, showId, { wasReadable: true });
-  const digest = planDigest(live, plan);
+  const digest = await planDigest(tx, live, plan);
   if (
     (expectedDigest !== undefined && digest !== expectedDigest) ||
     userIds.some(id => !first.userIds.includes(id))

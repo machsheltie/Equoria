@@ -12,7 +12,7 @@
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { systemAccountShowEscrow, debitSystemAccountOrThrow } from '../../economy/index.mjs';
 import { addXpToUserCore } from '../../users/index.mjs';
-import { grantThemeShowMaterialTx } from '../../crafting/index.mjs';
+import { grantThemeShowMaterialTx, themeShowMaterialKey } from '../../crafting/index.mjs';
 import { computePlacementAwards, isThemeShow } from '../rules/competitionRewards.mjs';
 import { withEventClassTx } from './gamePaidPrize.mjs';
 import { ownerPlacementXpReason } from '../services/competitionAwards.mjs';
@@ -81,22 +81,26 @@ export function planVanishedPlacings({ show, ordering, results, entries, paidPla
 const vanishedXpReason = ({ showId, placement, isParade }) =>
   `${isParade ? 'Parade' : 'Show'} ${showId} placing ${placement}: owner XP for a placed horse that was gone before payout`;
 
+/** Whether a vanished placing's own XpEvent is there. */
+async function vanishedXpGivenInTx(tx, placing) {
+  const where = { userId: placing.userId, reason: vanishedXpReason(placing) };
+  return (await tx.xpEvent.findFirst({ where, select: { id: true } })) !== null;
+}
+
 /**
  * The owner XP a normal placing earns (20/15/10, never doubled), once per show + placing: the
  * XpEvent row is the record, written in the caller's transaction under the entrant's row lock.
  * Returns whether it granted the XP.
  */
-async function grantVanishedOwnerXpInTx(tx, { showId, userId, placement, isParade }) {
-  const ownerXp = computePlacementAwards(placement).userXp;
+async function grantVanishedOwnerXpInTx(tx, placing) {
+  const ownerXp = computePlacementAwards(placing.placement).userXp;
   if (!(ownerXp > 0)) {
     return false;
   }
-  const reason = vanishedXpReason({ showId, placement, isParade });
-  const given = await tx.xpEvent.findFirst({ where: { userId, reason }, select: { id: true } });
-  if (given) {
+  if (await vanishedXpGivenInTx(tx, placing)) {
     return false;
   }
-  await addXpToUserCore(tx, userId, ownerXp, reason);
+  await addXpToUserCore(tx, placing.userId, ownerXp, vanishedXpReason(placing));
   return true;
 }
 
@@ -131,6 +135,30 @@ async function ordinaryOwnerXpGivenInTx(tx, show, staged) {
   return given !== null;
 }
 
+/** One vanished placing as its XpEvent names it. */
+const placingOf = (show, { userId, placement }) => ({
+  showId: show.id,
+  userId,
+  placement,
+  isParade: show.showType === 'parade',
+});
+
+/**
+ * Which awards of a vanished placing were given already: the same records payVanishedShareInTx
+ * gives each of them by, read only. Coins have a ledger row, which takes the placing out of the
+ * plan itself; these do not. Call it under the show and player locks the payout takes.
+ *
+ * @returns {Promise<{ vanishedXp: boolean, ordinaryXp: boolean, material: boolean }>}
+ */
+export async function vanishedAwardsGivenInTx(tx, show, staged) {
+  const sourceKey = themeShowMaterialKey(show.id, staged.placement);
+  return {
+    vanishedXp: await vanishedXpGivenInTx(tx, placingOf(show, staged)),
+    ordinaryXp: await ordinaryOwnerXpGivenInTx(tx, show, staged),
+    material: (await tx.craftingMaterialEntry.count({ where: { sourceKey } })) > 0,
+  };
+}
+
 /**
  * Pay one vanished placing's share to its entrant, inside the caller's transaction. A vanished
  * winner of a short field also carries the unpaid share back to the host or club, as a winner's
@@ -145,7 +173,7 @@ async function ordinaryOwnerXpGivenInTx(tx, show, staged) {
  */
 export async function payVanishedShareInTx(tx, show, staged, prize, unpaidPrizeShare = 0) {
   const isParade = show.showType === 'parade';
-  const placing = { showId: show.id, userId: staged.userId, placement: staged.placement, isParade };
+  const placing = placingOf(show, staged);
   staged.wonNow = false;
   // The order of a placing's payout: Users, then the Club, then the show row.
   await lockUserRowsTx(tx, payoutUserIds(show, staged, unpaidPrizeShare));
