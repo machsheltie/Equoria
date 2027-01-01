@@ -1,9 +1,7 @@
 -- Equoria-8vdqf (Q-DESK-683, Dot batch 03). White-marking gene carrier rates, Arabian.
--- Sabino 1: 0 carriers in 186 purebred Arabians (Druml et al., diversity SNP array) and 0 of 180 in the
--- Avila et al. 2022 coat-test cohort. Owners test flashy horses, so a test cohort overstates a rate; no
--- cohort shows a positive, and Dot found no estimate of the testing bias, so the founder rate is set to
--- the exact one-sided 95 percent upper limit of the larger zero count (0 of 186 = 1.60 percent), the
--- most the sample cannot rule out. It was 15 percent with no source. SB1/n 0.15 -> 0.016.
+-- Sabino 1 (Equoria-jik0u, owner ruling Q-DESK-760: a breed has only the colors the pure breed has): none, n/n only.
+-- 0 carriers in 186 purebred Arabians (Druml et al. 2018) and 0 of 180 in the Avila et al. 2022 coat-test cohort, 366
+-- tested (overlap unknown). A named, registered purebred Arabian with a laboratory result would reopen it.
 -- W20 (an enhancer that only adds face and leg white): 1.3 percent allele frequency in 38 sequenced
 -- Arabians (Durward-Akhurst et al. 2024) and about 1.2 percent in 12 pooled sequencing groups of 120
 -- horses; neither is a coat-test cohort, so owner testing bias does not apply. Assumption: Hardy-Weinberg
@@ -33,7 +31,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "W_DominantWhite": ["w/w", "W3/w", "W20/w"],
     "TO_Tobiano": ["to/to"],
     "O_FrameOvero": ["n/n"],
-    "SB1_Sabino1": ["n/n", "SB1/n"],
+    "SB1_Sabino1": ["n/n"],
     "SW_SplashWhite": ["n/n"],
     "LP_LeopardComplex": ["lp/lp"],
     "PATN1_Pattern1": ["patn1/patn1"],
@@ -55,7 +53,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "W_DominantWhite": {"w/w": 0.9733, "W3/w": 0.002, "W20/w": 0.0247},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 1.0},
-    "SB1_Sabino1": {"n/n": 0.984, "SB1/n": 0.016},
+    "SB1_Sabino1": {"n/n": 1.0},
     "SW_SplashWhite": {"n/n": 1.0},
     "LP_LeopardComplex": {"lp/lp": 1.0},
     "PATN1_Pattern1": {"patn1/patn1": 1.0},
