@@ -8,7 +8,9 @@ import { http, HttpResponse } from 'msw';
 import { server } from '../../../test/msw/server';
 import { MemoryRouter } from '../../../test/utils';
 import OverviewTab from '../OverviewTab';
+import { HorseVisitContext } from '../horseVisitContext';
 import type { Horse } from '../HorseDetailPageTypes';
+import type { HorseVisit } from '@/lib/api/studs';
 
 const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -246,5 +248,74 @@ describe('OverviewTab Horse Details care status (Equoria-0l0tq)', () => {
     expect(screen.getByRole('button', { name: /Try Again/i })).toBeInTheDocument();
     expect(screen.queryByTestId('last-trained')).not.toBeInTheDocument();
     expect(screen.queryByText(/boom/i)).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * Equoria-8xxnf.16.4 (Q-DESK-1012 A): the server words a horse's mane, tail and
+ * feathering as a list; the page prints it between Markings and Temperament, on
+ * the owner's page and the visitor's alike. No list, no row.
+ */
+describe('OverviewTab hair lines (Equoria-8xxnf.16.4)', () => {
+  const hairLines = [
+    { label: 'Mane', value: 'Long, thick' },
+    { label: 'Tail', value: 'Medium length, full' },
+    { label: 'Feathering', value: 'Heavy' },
+  ];
+
+  const renderPage = (horse: Horse, visit: HorseVisit | null) => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <MemoryRouter>
+        <QueryClientProvider client={queryClient}>
+          <HorseVisitContext.Provider value={visit}>
+            <OverviewTab horse={horse} />
+          </HorseVisitContext.Provider>
+        </QueryClientProvider>
+      </MemoryRouter>
+    );
+  };
+
+  const terms = () =>
+    within(screen.getByRole('region', { name: 'Horse Details' }))
+      .getAllByRole('term')
+      .map((dt) => dt.textContent);
+
+  const values = () =>
+    within(screen.getByRole('region', { name: 'Horse Details' }))
+      .getAllByRole('definition')
+      .map((dd) => dd.textContent);
+
+  it.each([
+    ['owner', null],
+    ['visitor', {} as HorseVisit],
+  ])('shows each line in order between Markings and Temperament (%s)', (_who, visit) => {
+    overview({ lastShod: null });
+    renderPage({ ...HORSE, hairLines }, visit);
+    const labels = terms();
+    const markings = labels.indexOf('Markings');
+    expect(labels.slice(markings, markings + 5)).toEqual([
+      'Markings',
+      'Mane',
+      'Tail',
+      'Feathering',
+      'Temperament',
+    ]);
+    expect(values().slice(markings + 1, markings + 4)).toEqual([
+      'Long, thick',
+      'Medium length, full',
+      'Heavy',
+    ]);
+  });
+
+  it.each([
+    ['owner, no list', undefined, null],
+    ['owner, empty list', [], null],
+    ['visitor, empty list', [], {} as HorseVisit],
+  ])('adds no row when no line is sent (%s)', (_who, sent, visit) => {
+    overview({ lastShod: null });
+    renderPage({ ...HORSE, hairLines: sent }, visit);
+    const labels = terms();
+    expect(labels[labels.indexOf('Markings') + 1]).toBe('Temperament');
   });
 });

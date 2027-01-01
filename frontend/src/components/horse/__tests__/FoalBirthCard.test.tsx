@@ -150,6 +150,53 @@ describe('FoalBirthCard', () => {
     expect(screen.queryByTestId('foal-birth-card-traits')).not.toBeInTheDocument();
   });
 
+  // Equoria-8xxnf.16.4 (Q-DESK-1012 A): the server's hair words, after Markings.
+  it('shows each hair line in order between Markings and Sire', async () => {
+    serve([
+      {
+        ...card,
+        hairLines: [
+          { label: 'Mane', value: 'Long, thick' },
+          { label: 'Tail', value: 'Medium length, full' },
+          { label: 'Feathering', value: 'Heavy' },
+        ],
+      },
+    ]);
+    renderCard();
+    const dialog = await screen.findByRole('dialog', { name: 'A foal is born' });
+    const terms = within(dialog)
+      .getAllByRole('term')
+      .map((dt) => dt.textContent);
+    expect(terms).toEqual([
+      'Sex',
+      'Coat',
+      'Markings',
+      'Mane',
+      'Tail',
+      'Feathering',
+      'Sire',
+      'Dam',
+      'Shows at birth',
+    ]);
+    const definitions = within(dialog)
+      .getAllByRole('definition')
+      .map((dd) => dd.textContent);
+    expect(definitions.slice(3, 6)).toEqual(['Long, thick', 'Medium length, full', 'Heavy']);
+  });
+
+  it.each([
+    ['no list', undefined],
+    ['an empty list', []],
+  ])('adds no row when the card carries %s', async (_what, hairLines) => {
+    serve([{ ...card, hairLines }]);
+    renderCard();
+    const dialog = await screen.findByRole('dialog', { name: 'A foal is born' });
+    const terms = within(dialog)
+      .getAllByRole('term')
+      .map((dt) => dt.textContent);
+    expect(terms).toEqual(['Sex', 'Coat', 'Markings', 'Sire', 'Dam', 'Shows at birth']);
+  });
+
   it('shows nothing when the server says it was already shown', async () => {
     const asked = serve([null]);
     renderCard();

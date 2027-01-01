@@ -247,6 +247,12 @@ describe('normalizeHorseDetail', () => {
     expect(normalized.healthStatus).toBe('Bad');
   });
 
+  it("keeps the server's hair lines, and reads none as an empty list (Equoria-8xxnf.16.4)", () => {
+    const hairLines = [{ label: 'Mane', value: 'Long, thick' }];
+    expect(normalizeHorseDetail(detail({ hairLines })).hairLines).toEqual(hairLines);
+    expect(normalizeHorseDetail(detail()).hairLines).toEqual([]);
+  });
+
   it('does not mutate the cached payload', () => {
     const raw = detail({ phenotype: { colorName: 'Bay', faceMarking: 'star' } });
     const before = JSON.stringify(raw);

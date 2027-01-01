@@ -52,6 +52,12 @@ describe('normalizeHorseVisit', () => {
     expect(normalizeHorseVisit(visitFixture()).whitePattern).toBeNull();
   });
 
+  it("keeps the server's hair lines, and reads none as an empty list (Equoria-8xxnf.16.4)", () => {
+    const hairLines = [{ label: 'Tail', value: 'Medium length, full' }];
+    expect(normalizeHorseVisit(visitFixture({ hairLines })).hairLines).toEqual(hairLines);
+    expect(normalizeHorseVisit(visitFixture()).hairLines).toEqual([]);
+  });
+
   it('keeps a marking word on a horse with no face or leg marking (Equoria-bj9pb)', () => {
     const { markings } = normalizeHorseVisit(visitFixture({ modifiers: { isSooty: true } }));
 
