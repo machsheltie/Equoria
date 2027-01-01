@@ -5,6 +5,9 @@
  * short must say the horse has had the service, never that coins are short, and take no
  * second fee. The test holds the player's row until both presses are queued behind it.
  *
+ * A horse sold while her press waited for the purse is not there to be treated: the press
+ * gets the horse-not-found answer, never that she has had the service.
+ *
  * Real DB, no mocks; the controller is driven directly.
  */
 
@@ -14,7 +17,7 @@ import prisma from '../../../../../packages/database/prismaClient.mjs';
 import { fixtureColor } from '../../../../tests/helpers/fixtureColor.mjs';
 import { testHorseData } from '../../../../__tests__/helpers/createTestHorse.mjs';
 import { createCleanupTracker } from '../../../../__tests__/helpers/failLoudCleanup.mjs';
-import { createBarrierClient, raceBehindLock } from '../../../../__tests__/helpers/rowLockBarrier.mjs';
+import { createBarrierClient, holdLock, raceBehindLock } from '../../../../__tests__/helpers/rowLockBarrier.mjs';
 import { gameCalendarDate } from '../../../../utils/gameTime.mjs';
 import { bookVetAppointment, healthCheckFee } from '../controllers/vetController.mjs';
 
@@ -113,5 +116,70 @@ describe('the Vet answers the booking before the purse (Equoria-7tlt5)', () => {
         where: { userId: fixture.user.id, category: 'vetService' },
       }),
     ).toBe(1);
+  });
+});
+
+/**
+ * One genetic-testing press whose debit waits on the player's row. The holder leaves the
+ * player `money` coins, `meanwhile` happens to the horse while the press waits, and then
+ * the holder commits. The press has already read the horse as hers and untested.
+ */
+async function bookWhileWaiting({ money, meanwhile }) {
+  const fixture = await makeFixture(500);
+  const barrier = await holdLock(barrierClient, tx =>
+    tx.user.update({ where: { id: fixture.user.id }, data: { money } }),
+  );
+  let inFlight;
+  try {
+    inFlight = book(fixture, 'genetic-testing', 500);
+    await barrier.waitForQueued(1);
+    await meanwhile(fixture);
+  } finally {
+    await barrier.release();
+  }
+  return { fixture, res: await inFlight };
+}
+
+/** The horse changes owner: to another player, as a sale leaves her. */
+async function sell({ horse }) {
+  const { user: buyer } = await makeFixture(0);
+  await prisma.horse.update({ where: { id: horse.id }, data: { userId: buyer.id } });
+}
+
+async function expectNothingTaken({ user }, money) {
+  const owner = await prisma.user.findUnique({ where: { id: user.id }, select: { money: true } });
+  expect(Number(owner.money)).toBe(money);
+  expect(await prisma.userTransaction.count({ where: { userId: user.id } })).toBe(0);
+}
+
+describe('a horse gone before the Vet could treat her (Equoria-7tlt5)', () => {
+  it.each([
+    ['a short purse', 100],
+    ['a purse that could pay', 520],
+  ])('answers horse not found, with %s', async (_purse, money) => {
+    const { fixture, res } = await bookWhileWaiting({ money, meanwhile: sell });
+
+    expect(res.statusCode).toBe(404);
+    expect(res.body).toEqual({ success: false, message: 'Horse not found', data: null });
+    await expectNothingTaken(fixture, money);
+  });
+
+  it('still says a horse tested meanwhile has already been tested, with a short purse', async () => {
+    const { fixture, res } = await bookWhileWaiting({
+      money: 100,
+      meanwhile: ({ horse }) => prisma.horse.update({ where: { id: horse.id }, data: { colorGeneticsTested: true } }),
+    });
+
+    expect(res.statusCode).toBe(409);
+    expect(res.body.message).toBe(`${fixture.horse.name} has already been tested`);
+    await expectNothingTaken(fixture, 100);
+  });
+
+  it('still says a short purse is short when the horse is there and untested', async () => {
+    const { fixture, res } = await bookWhileWaiting({ money: 100, meanwhile: async () => {} });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body.data).toEqual({ required: 500 });
+    await expectNothingTaken(fixture, 100);
   });
 });
