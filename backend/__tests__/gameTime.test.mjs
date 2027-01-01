@@ -19,10 +19,12 @@ import {
   gameQuarterBounds,
   gameQuarterKey,
   gameQuarterMonths,
+  sameGameClockDaysLater,
   startOfGameDay,
   startOfGameDayIndex,
   startOfGameWeek,
 } from '../utils/gameTime.mjs';
+import { wholeGameWeeks } from '../modules/staff/services/timeBackWindow.mjs';
 
 describe('game clock time zone', () => {
   it('is US Eastern with daylight saving', () => {
@@ -190,5 +192,50 @@ describe('game quarters', () => {
 
   it('refuses a date that was not read', () => {
     expect(() => gameQuarterKey(undefined)).toThrow(RangeError);
+  });
+});
+
+/*
+ * Equoria-xeu46. On 14 March 2027 the Eastern clock jumps from 2:00 to 3:00, so that day has no
+ * 2:xx. A 2:xx time moved onto it lands an hour later, on 3:xx, from either direction.
+ */
+describe('sameGameClockDaysLater around the skipped hour of spring', () => {
+  const moved = (from, days) => sameGameClockDaysLater(new Date(from), days).toISOString();
+
+  it.each([
+    ['7 March 2:30, a week on', '2027-03-07T07:30:00.000Z', 7, '2027-03-14T07:30:00.000Z'],
+    ['21 March 2:30, a week back', '2027-03-21T06:30:00.000Z', -7, '2027-03-14T07:30:00.000Z'],
+    ['13 March 2:30, a day on', '2027-03-13T07:30:00.000Z', 1, '2027-03-14T07:30:00.000Z'],
+    ['7 March 2:00:00, the first skipped second', '2027-03-07T07:00:00.000Z', 7, '2027-03-14T07:00:00.000Z'],
+    ['7 March 2:59:59.500, the last', '2027-03-07T07:59:59.500Z', 7, '2027-03-14T07:59:59.500Z'],
+    ['21 March 2:59:59.500, going back', '2027-03-21T06:59:59.500Z', -7, '2027-03-14T07:59:59.500Z'],
+  ])('lands an hour later: %s', (_name, from, days, expected) => {
+    expect(moved(from, days)).toBe(expected);
+  });
+
+  it.each([
+    ['1:59:59, a week on', '2027-03-07T06:59:59.000Z', 7, '2027-03-14T06:59:59.000Z'],
+    ['1:59:59, a week back', '2027-03-21T05:59:59.000Z', -7, '2027-03-14T06:59:59.000Z'],
+    ['3:00:00, a week on', '2027-03-07T08:00:00.000Z', 7, '2027-03-14T07:00:00.000Z'],
+    ['3:00:00, a week back', '2027-03-21T07:00:00.000Z', -7, '2027-03-14T07:00:00.000Z'],
+  ])('keeps a time that does exist: %s', (_name, from, days, expected) => {
+    expect(moved(from, days)).toBe(expected);
+  });
+
+  it.each([
+    ['31 October 1:30, onto the first 1:30', '2027-10-31T05:30:00.000Z', 7, '2027-11-07T05:30:00.000Z'],
+    ['14 November 1:30, back onto the first 1:30', '2027-11-14T06:30:00.000Z', -7, '2027-11-07T05:30:00.000Z'],
+    ['31 October 2:30', '2027-10-31T06:30:00.000Z', 7, '2027-11-07T07:30:00.000Z'],
+    ['14 November 2:30, going back', '2027-11-14T07:30:00.000Z', -7, '2027-11-07T07:30:00.000Z'],
+  ])('reads the autumn night as before: %s', (_name, from, days, expected) => {
+    expect(moved(from, days)).toBe(expected);
+  });
+
+  it.each([
+    ['14 March 1:45, before the week is up', '2027-03-14T06:45:00.000Z', 0],
+    ['14 March 3:29:59', '2027-03-14T07:29:59.000Z', 0],
+    ['14 March 3:30', '2027-03-14T07:30:00.000Z', 1],
+  ])('counts whole game weeks from 7 March 2:30 to %s', (_name, end, weeks) => {
+    expect(wholeGameWeeks(new Date('2027-03-07T07:30:00.000Z'), new Date(end))).toBe(weeks);
   });
 });
