@@ -165,7 +165,7 @@ describe('Equoria-urqic.3.5: CronJobMonitor (isolated collaborator)', () => {
 
     it('flags STALE when the last finish is older than the threshold', () => {
       const monitor = new CronJobMonitor();
-      // 48h ago — daily-job default threshold is 30h.
+      // 48h ago — daily-job default threshold is 25h.
       const longAgo = new Date(Date.now() - 48 * 60 * 60 * 1000);
       monitor.recordHeartbeat(jobHealth, {
         startedAt: longAgo,
