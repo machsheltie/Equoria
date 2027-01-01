@@ -274,13 +274,17 @@ export async function clearStagedOrdering(showId, client = prisma) {
  * staged ordering, together. A show quarantined while its last placing was paid keeps both for the
  * owner's Run Show, which settles from them (Equoria-4m2ca.6).
  *
- * @returns {Promise<boolean>} true once the show is settled and that is committed
+ * @returns {Promise<boolean>} true once the show is settled and that is committed; false when it is
+ *   not this run's to finish, which the caller must not report as done (Equoria-3c98z)
  */
 export async function finishPaidShow(showId) {
   return prisma.$transaction(async tx => {
     const [show] = await tx.$queryRaw`
       SELECT "status" FROM "shows" WHERE "id" = ${showId} FOR NO KEY UPDATE`;
     if (show?.status !== 'completed') {
+      logger.warn(
+        `[showSettlementRecovery] Show ${showId}: it is ${show?.status ?? 'gone'} after its last payment; this run does not finish it`,
+      );
       return false;
     }
     await burnUnwonPrizeTx(tx, showId);
@@ -422,23 +426,28 @@ export const maxSettlementAttempts = 3;
  * night and was never counted). A show the failed run had already claimed is
  * not 'open' any more, so it is left to the reaper or the payout count.
  * A 'completed' show with no staged ordering is fully paid, by another run when this
- * one failed, so it is never counted either (Equoria-4m2ca.6).
+ * one failed, so it is never counted either (Equoria-4m2ca.6). One that is paid but still holds its
+ * ordering cannot be told from the row alone: a payout's failed try is counted by recordFailedPayout.
  *
  * @param {number} showId
- * @param {{ status?: 'completed'|'open' }} [options]
+ * @param {{ status?: 'completed'|'open', client?: object }} [options] `client`, a transaction that
+ *   already holds the show row
  * @returns {Promise<'quarantined'|'counted'|'skipped'>}
  */
-export async function recordFailedSettlementAttempt(showId, { status = 'completed' } = {}) {
+export async function recordFailedSettlementAttempt(
+  showId,
+  { status = 'completed', client = prisma } = {},
+) {
   const unfinished = status === 'completed' ? { stagedOrdering: { not: Prisma.DbNull } } : {};
   const fence = { id: showId, status, ...unfinished };
-  const quarantined = await prisma.show.updateMany({
+  const quarantined = await client.show.updateMany({
     where: { ...fence, executionAttempts: { gte: maxSettlementAttempts - 1 } },
     data: { status: 'quarantined', executionAttempts: { increment: 1 } },
   });
   if (quarantined.count === 1) {
     return 'quarantined';
   }
-  const counted = await prisma.show.updateMany({
+  const counted = await client.show.updateMany({
     where: fence,
     data: { executionAttempts: { increment: 1 } },
   });

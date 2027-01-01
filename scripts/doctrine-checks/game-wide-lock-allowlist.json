@@ -368,6 +368,16 @@
       "reason": "failedUnderClaim(show, now, error): reads whether the one claimed show is still this run's and, if so, records one failure row for it (recordShowFailure); it changes no existing row."
     },
     {
+      "name": "recordUnpaidPlacing",
+      "files": ["backend/modules/competition/shows/showFailureLog.mjs"],
+      "reason": "recordUnpaidPlacing(showId, staged, error, { tried }): logs one failed placing and records one failure row for its show (recordShowFailure); it changes no existing row."
+    },
+    {
+      "name": "recordFailedPayout",
+      "files": ["backend/modules/competition/shows/vanishedShare.mjs"],
+      "reason": "recordFailedPayout(show): locks the one show it is given, reads what that show still owes and counts one failed try on that row (recordFailedSettlementAttempt); it changes no other row."
+    },
+    {
       "name": "recordShowFailure",
       "files": ["backend/modules/competition/shows/showFailureLog.mjs"],
       "reason": "Inserts one CronRunLog failure row for the one show id it is handed; it changes no existing row (the reaper's all-show pass is reapStaleExecutingShows, catalogued)."

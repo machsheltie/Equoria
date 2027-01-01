@@ -31,12 +31,16 @@ export const showFailureReadLimit = 25;
  * Record one failed try of a show.
  *
  * @param {number} showId
- * @param {{ source: string, error?: unknown, message?: string, detail?: object }} failure
+ * @param {{ source: string, error?: unknown, message?: string, detail?: object, notTried?: boolean }} failure
  *   `source` names where it failed (nightlyRun, nightlyPayout, reaperStranded,
  *   testRun, runShow); `error` is the caught error, or `message` when nothing was thrown.
+ *   `notTried` marks a placing that failed before its payment began, so nothing rolled back.
  * @returns {Promise<void>}
  */
-export async function recordShowFailure(showId, { source, error, message, detail } = {}) {
+export async function recordShowFailure(
+  showId,
+  { source, error, message, detail, notTried = false } = {},
+) {
   try {
     const now = new Date();
     // Duck-typed, not instanceof: a Prisma error can come from another realm.
@@ -58,6 +62,7 @@ export async function recordShowFailure(showId, { source, error, message, detail
           stack: stack ? stack.slice(0, maxStackLength) : null,
           commitSha: deployedCommitSha(),
           ...(detail ? { detail } : {}),
+          ...(notTried ? { notTried } : {}),
         },
       },
     });
@@ -66,6 +71,26 @@ export async function recordShowFailure(showId, { source, error, message, detail
       `[showFailureLog] Could not record a failure of show ${showId}: ${logError.message}`,
     );
   }
+}
+
+/**
+ * Log one placing a payout could not pay, and keep it for the owner's Diagnose (Equoria-yqi49).
+ * `tried` is false when the read before its payment failed: no payment began, so none rolled back
+ * (Equoria-3c98z).
+ */
+export async function recordUnpaidPlacing(showId, { horseId, placement }, error, { tried }) {
+  const what = tried
+    ? 'failed and rolled back'
+    : 'was not tried, because the show could not be read before it';
+  logger.error(
+    `[showExecutionService] Show ${showId}: settlement of horse ${horseId} (placement ${placement}) ${what}: ${error.message}`,
+  );
+  await recordShowFailure(showId, {
+    source: 'nightlyPayout',
+    error,
+    detail: { horseId, placement },
+    notTried: !tried,
+  });
 }
 
 /**
@@ -92,7 +117,7 @@ export async function failedUnderClaim(show, now, error) {
  * The recorded failures of one show, newest first.
  *
  * @param {number} showId
- * @returns {Promise<Array<{ id: number, at: Date, source: string|null, message: string|null, stack: string|null, commitSha: string|null, detail: object|null }>>}
+ * @returns {Promise<Array<{ id: number, at: Date, source: string|null, message: string|null, stack: string|null, commitSha: string|null, detail: object|null, notTried: boolean }>>}
  */
 export async function readShowFailures(showId) {
   const rows = await prisma.cronRunLog.findMany({
@@ -111,6 +136,7 @@ export async function readShowFailures(showId) {
       stack: summary.stack ?? null,
       commitSha: summary.commitSha ?? null,
       detail: summary.detail ?? null,
+      notTried: summary.notTried === true,
     };
   });
 }

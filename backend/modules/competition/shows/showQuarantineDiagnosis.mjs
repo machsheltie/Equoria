@@ -44,6 +44,13 @@ const sourceLabels = {
   runShow: "Owner's Run Show",
 };
 
+/** A placing whose payment never began: nothing of it rolled back (Equoria-3c98z). */
+const notTriedLabel =
+  'Nightly show run (one placing was not tried: the show could not be read before its payment)';
+
+const failureLabel = ({ source, notTried }) =>
+  notTried ? notTriedLabel : (sourceLabels[source] ?? source ?? 'unknown');
+
 async function readContext(show) {
   return Promise.all([
     readShowFailures(show.id),
@@ -72,7 +79,7 @@ function failureSection(failures) {
   }
   return failures.flatMap((failure, index) => {
     const lines = [
-      `### ${index + 1}. ${iso(failure.at)} — ${sourceLabels[failure.source] ?? failure.source ?? 'unknown'}`,
+      `### ${index + 1}. ${iso(failure.at)} — ${failureLabel(failure)}`,
       `- Commit running then: ${failure.commitSha ?? 'not known'}`,
       `- Message: ${redactSecrets(failure.message ?? '(none)')}`,
     ];
@@ -99,8 +106,11 @@ function toolUseLine(use) {
 
 const hostIsGone = show => !show.createdByUserId && !show.createdByClubId;
 
+/** Coins still to go out. "0 to host" would read as if the host got nothing (Equoria-3c98z). */
+const remaining = coins => (coins > 0 ? `${coins}` : '0 remaining');
+
 function knownFeesLine(show, { feesToCreator }) {
-  const fees = `${feesToCreator} ${hostIsGone(show) ? 'leaves the game (the host is gone)' : 'to host'}`;
+  const fees = `${remaining(feesToCreator)} ${hostIsGone(show) ? 'leaves the game (the host is gone)' : 'to host'}`;
   return `- Of that, the entry fees are known: ${fees}, whatever the finishing order. Only the prize share is not known.`;
 }
 
@@ -138,7 +148,7 @@ function unplacedCoinsLines(show, plan) {
       `- The host is gone: ${plan.feesToCreator} of entry fees leaves the game; ${share} of unpaid prize stays held`,
     ];
   }
-  return [toHost(share, plan.feesToCreator)];
+  return [toHost(remaining(share), remaining(plan.feesToCreator))];
 }
 
 /** Whether there is an order to settle by. An order never saved is not an unreadable one. */

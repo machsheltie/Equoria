@@ -10,6 +10,7 @@
  * row is deleted with the horse, the ledger row is the entrant's and stays.
  */
 import prisma from '../../../../packages/database/prismaClient.mjs';
+import logger from '../../../utils/logger.mjs';
 import { systemAccountShowEscrow, debitSystemAccountOrThrow } from '../../economy/index.mjs';
 import { addXpToUserCore } from '../../users/index.mjs';
 import { grantThemeShowMaterialTx, themeShowMaterialKey } from '../../crafting/index.mjs';
@@ -18,7 +19,12 @@ import { withEventClassTx } from './gamePaidPrize.mjs';
 import { ownerPlacementXpReason } from '../services/competitionAwards.mjs';
 import { lockUserRowsTx, takeEscrowedPrizeInTx } from './showEscrowTx.mjs';
 import { lockClubRowTx, refundUnpaidPrizeShareToPayerInTx } from './clubShowService.mjs';
-import { payoutUserIds, planPlacementPayouts } from './showSettlementRecovery.mjs';
+import {
+  payoutUserIds,
+  planPlacementPayouts,
+  readRecoverableOrdering,
+  recordFailedSettlementAttempt,
+} from './showSettlementRecovery.mjs';
 import { announcePlacement } from './placementNotice.mjs';
 
 const payoutCategory = 'showPayoutPrize';
@@ -341,37 +347,100 @@ export function vanishedShareJobs(show, { vanished = [], unpaidPrizeShare }) {
 }
 
 /**
- * The plan of a half-settled show's recovery, and how many placings it has to pay. The `show` a
+ * What a half-settled show still has to pay, as it stands now. The `show` a
  * run holds was read when its batch began, so its escrow and entries are never planned from: they
- * are read here with what is already paid, under the show row lock every payout takes. The
+ * are read here with what is already paid. Call it under the show row lock every payout takes. The
  * unpaid share (escrow less the prizes still owed) then stays right however many of those
  * prizes another run pays before this one does, as each lowers both. The event class is read
  * too: a whole show row never holds it (isMajorEvent).
  */
+async function planAsItStandsTx(tx, show, ordering) {
+  const { prizeEscrow, prestigeEventClass } = await tx.show.findUnique({
+    where: { id: show.id },
+    select: { prizeEscrow: true, prestigeEventClass: true },
+  });
+  // Results before entries: a horse deleted between the two (deleting takes no show lock)
+  // then reads as gone, never as a paid placing still waiting.
+  const results = await tx.competitionResult.findMany({
+    where: { showId: show.id },
+    select: { horseId: true },
+  });
+  const entries = await tx.showEntry.findMany({
+    where: { showId: show.id },
+    select: { horseId: true },
+  });
+  return planVanishedPlacings({
+    show: { ...show, prizeEscrow, prestigeEventClass },
+    ordering,
+    results,
+    entries,
+    paidPlacings: await readPaidPlacings(tx, show.id),
+  });
+}
+
+const lockShowRowTx = (tx, showId) =>
+  tx.$queryRaw`SELECT "id" FROM "shows" WHERE "id" = ${showId} FOR NO KEY UPDATE`;
+
+/** The plan of a half-settled show's recovery, and how many placings it has to pay. */
 export function planRecoveredPlacings(show, ordering) {
   return prisma.$transaction(async tx => {
-    await tx.$queryRaw`SELECT "id" FROM "shows" WHERE "id" = ${show.id} FOR NO KEY UPDATE`;
-    const { prizeEscrow, prestigeEventClass } = await tx.show.findUnique({
-      where: { id: show.id },
-      select: { prizeEscrow: true, prestigeEventClass: true },
-    });
-    // Results before entries: a horse deleted between the two (deleting takes no show lock)
-    // then reads as gone, never as a paid placing still waiting.
-    const results = await tx.competitionResult.findMany({
-      where: { showId: show.id },
-      select: { horseId: true },
-    });
-    const entries = await tx.showEntry.findMany({
-      where: { showId: show.id },
-      select: { horseId: true },
-    });
-    const plan = planVanishedPlacings({
-      show: { ...show, prizeEscrow, prestigeEventClass },
-      ordering,
-      results,
-      entries,
-      paidPlacings: await readPaidPlacings(tx, show.id),
-    });
+    await lockShowRowTx(tx, show.id);
+    const plan = await planAsItStandsTx(tx, show, ordering);
     return { ...plan, unpaid: plan.pending.length + plan.vanished.length };
+  });
+}
+
+/**
+ * Whether any placing is still owed something. A place whose horse is gone stays in the plan when
+ * it got no coins; its XP, given in the same transaction as all it gets, says that it was settled.
+ * A Parade never settles such a place without its coins (payVanishedShareInTx), so it is owed.
+ */
+async function owesAPlacingTx(tx, show, { pending, vanished, unpaidPrizeShare }) {
+  if (pending.length > 0 || unpaidPrizeShare > 0) {
+    return true;
+  }
+  for (const { staged, prize } of vanished) {
+    const coinsDue = show.showType === 'parade' && prize > 0;
+    if (
+      coinsDue ||
+      !(
+        (await vanishedXpGivenInTx(tx, placingOf(show, staged))) ||
+        (await ordinaryOwnerXpGivenInTx(tx, show, staged))
+      )
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Count a payout that left a placing unpaid as one failed try; the third quarantines the show
+ * (recordFailedSettlementAttempt). Another run may have paid that placing since and not have
+ * cleared the ordering yet, so what is owed is read again here, under the show row lock every
+ * shared payout takes: a payment that has begun is waited for, and a show that owes nothing is
+ * left to that run, or to the next recovery, to finish (Equoria-3c98z). It takes no other lock.
+ *
+ * @param {{ id: number }} show - the show as the run holds it
+ * @returns {Promise<'quarantined'|'counted'|'skipped'>}
+ */
+export function recordFailedPayout(show) {
+  return prisma.$transaction(async tx => {
+    await lockShowRowTx(tx, show.id);
+    const row = await tx.show.findUnique({
+      where: { id: show.id },
+      select: { id: true, stagedOrdering: true, executedAt: true },
+    });
+    const ordering = row && readRecoverableOrdering(row);
+    if (ordering) {
+      const live = { ...show, executedAt: row.executedAt };
+      if (!(await owesAPlacingTx(tx, live, await planAsItStandsTx(tx, live, ordering)))) {
+        logger.warn(
+          `[showSettlementRecovery] Show ${show.id}: no placing is owed anything any more; this failed try is not counted`,
+        );
+        return 'skipped';
+      }
+    }
+    return recordFailedSettlementAttempt(show.id, { client: tx });
   });
 }

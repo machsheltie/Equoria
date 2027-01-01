@@ -73,8 +73,8 @@ import { recordRiddenResultTotals } from '../../../utils/monthlyTotals.mjs';
 import { recordStaffShowsTx } from '../../../services/staffGrowthService.mjs';
 import { finalizeStaffNews } from '../../staff/index.mjs';
 import { invalidateHorseXpCaches, recordHorsePrestigeTx } from '../../horses/index.mjs';
-import { failedUnderClaim, recordShowFailure } from './showFailureLog.mjs';
-import { planRecoveredPlacings, vanishedShareJobs } from './vanishedShare.mjs';
+import { failedUnderClaim, recordShowFailure, recordUnpaidPlacing } from './showFailureLog.mjs';
+import { planRecoveredPlacings, recordFailedPayout, vanishedShareJobs } from './vanishedShare.mjs';
 
 // ── BA-4: Overnight show execution ────────────────────────────────────────────
 
@@ -248,7 +248,8 @@ async function settleEntry(show, staged, options, shared) {
  * and once nothing failed burn a game-paid show's unwon prize and discard the
  * staged ordering. Returns `{ failures, stopped }`: the errors of the entries
  * that were not paid (a placing a concurrent run paid first is not one,
- * Equoria-ifnhc), and whether the run stopped early, so the show is not its to report.
+ * Equoria-ifnhc), and whether the run stopped before the show was finished, early or because the
+ * show was quarantined during its last payment, so the show is not its to report (Equoria-3c98z).
  *
  * Equoria-wmwbr + Equoria-cmw85.1: entries settle ONE AT A TIME and each failure
  * is held, not fatal: a Promise.all fan-out filled the three-connection pool, and
@@ -277,22 +278,16 @@ async function payOutPlacements(show, plan, opts) {
   ];
   for (const { staged, run } of jobs) {
     await beforePlacing?.(staged);
+    let tried = false;
     try {
       if (isShared() && !(await holdsPayout(show.id))) {
         return { failures, stopped: true };
       }
+      tried = true;
       await run();
     } catch (error) {
-      logger.error(
-        `[showExecutionService] Show ${show.id}: settlement of horse ${staged.horseId} (placement ${staged.placement}) failed and rolled back: ${error.message}`,
-      );
       failures.push(error);
-      // Equoria-yqi49: each failed try is kept for the owner's Diagnose.
-      await recordShowFailure(show.id, {
-        source: 'nightlyPayout',
-        error,
-        detail: { horseId: staged.horseId, placement: staged.placement },
-      });
+      await recordUnpaidPlacing(show.id, staged, error, { tried });
     }
   }
 
@@ -303,12 +298,13 @@ async function payOutPlacements(show, plan, opts) {
   // Equoria-c7mx0: only a fully settled show discards its staged ordering.
   if (failures.length === 0) {
     // Equoria-4m2ca.6: everyone is paid, so what a game-paid show still holds was won by nobody.
-    if (await finishPaidShow(show.id)) {
-      await announceChampionshipScenes(show.id); // Equoria-km1aw: after the commit
+    if (!(await finishPaidShow(show.id))) {
+      return { failures, stopped: true };
     }
+    await announceChampionshipScenes(show.id); // Equoria-km1aw: after the commit
   } else {
     // Equoria-o1vns: a run that left a placing unpaid is one failed try; the third quarantines.
-    await recordFailedSettlementAttempt(show.id);
+    await recordFailedPayout(show);
   }
   return { failures, stopped: false };
 }
@@ -335,7 +331,7 @@ async function recoverPartiallySettledShow(show, opts) {
   const payout = await payOutPlacements(show, plan, { ...opts, recovering: true });
   const { failures } = payout;
   if (payout.stopped) {
-    return { executed: false, failures }; // holdsPayout logged why
+    return { executed: false, failures }; // the payout logged why
   }
   logger.info(
     `Recovered show ${show.name} (id=${show.id}): ${unpaid} unpaid, ${failures.length} failed`,
@@ -349,8 +345,9 @@ async function recoverPartiallySettledShow(show, opts) {
  *
  * Returns `{ executed, failures }`. `executed` is false when a concurrent
  * executor won the claim, for a show nobody entered (counted that way
- * before too), and for a run that stopped early (Equoria-3c98z). `failures` holds the error of every entry whose settlement
- * transaction failed and rolled back (Equoria-wmwbr).
+ * before too), and for a run that stopped before the show was finished
+ * (Equoria-3c98z). `failures` holds the error of every entry that was not paid
+ * (Equoria-wmwbr).
  */
 async function settleRiddenShow(show, opts) {
   const { now, scoreRng } = opts;
@@ -418,7 +415,7 @@ async function settleClaimedRiddenShow(show, claimedOrdering, opts) {
     : planPlacementPayouts(live, stagedOrdering, new Set());
   const { failures, stopped } = await payOutPlacements(live, plan, opts);
   if (stopped) {
-    return { executed: false, failures }; // holdsPayout logged why
+    return { executed: false, failures }; // the payout logged why
   }
 
   const failedNote = failures.length > 0 ? `, ${failures.length} failed to settle` : '';
