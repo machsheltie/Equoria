@@ -148,7 +148,11 @@
   outline-offset: 2px;
 }
 
-@media (min-width: 768px) {
+/*
+ * One row for each material. In em, not px: at large text the row's fixed columns no longer
+ * fit, and the phone layout stays (Equoria-ge6w9). 48em is 768px at ordinary text.
+ */
+@media (min-width: 48em) {
   .leathersmith-counter {
     padding: var(--space-5) var(--space-6);
   }
