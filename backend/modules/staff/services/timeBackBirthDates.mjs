@@ -239,8 +239,8 @@ export async function recordOwnerStudChangeTx(tx, horseId) {
  * wrote gets it back, and then:
  *  - age: its recorded value if untouched since. If the nightly pass has aged it
  *    since, the age of the restored birth date, but never a new 21, which the
- *    nightly pass records. A horse that reads as 21 has its staff released by the
- *    undo all the same (lockRetiredStaffTx, releaseRetiredStaffTx).
+ *    nightly pass records. A horse whose birth date says 21 has its staff released by
+ *    the undo all the same (lockRetiredStaffTx, releaseRetiredStaffTx).
  *  - sex: the word for the age that results.
  *  - stud listing: its recorded value if he is 3 or older again, is still off stud,
  *    and since the apply his owner has neither listed him nor taken him off

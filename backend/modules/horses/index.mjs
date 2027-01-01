@@ -61,7 +61,7 @@ export { showsWhite, storedMarkingsOf, visibleWhitePattern } from './services/st
 export {
   writeBirthdayTx,
   assertHorseTakesNewStaffTx,
-  releaseStaffIfRetiredTx,
+  releaseStaffIfBornRetiredTx,
 } from './services/horseRetirementStaff.mjs';
 // Equoria-wa1ze: the same pass stores the sex word that goes with each horse's age.
 export { writeGrownHorseSexes } from './services/grownHorseSexes.mjs';

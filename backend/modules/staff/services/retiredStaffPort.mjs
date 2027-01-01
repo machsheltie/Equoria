@@ -10,15 +10,15 @@
 let releaseIfRetired = null;
 
 /**
- * @param {(tx: object, horseId: number) => Promise<object|null>} releaseStaffIfRetiredTx
+ * @param {(tx: object, horseId: number) => Promise<object|null>} releaseStaffIfBornRetiredTx
  */
-export function registerRetiredStaffRelease(releaseStaffIfRetiredTx) {
-  releaseIfRetired = releaseStaffIfRetiredTx;
+export function registerRetiredStaffRelease(releaseStaffIfBornRetiredTx) {
+  releaseIfRetired = releaseStaffIfBornRetiredTx;
 }
 
 /**
- * Release one horse's staff if it is retired, inside `tx`, which holds the horse's row; throws
- * when not registered.
+ * Release one horse's staff if its birth date makes it 21 or over, inside `tx`, which holds the
+ * horse's row; throws when not registered.
  */
 export async function releaseRetiredHorseStaffTx(tx, horseId) {
   if (!releaseIfRetired) {

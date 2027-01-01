@@ -136,7 +136,7 @@ import {
   declinePendingRequestsForSire,
   horseNameRejectionReason,
   registerFoalCareSchedule,
-  releaseStaffIfRetiredTx,
+  releaseStaffIfBornRetiredTx,
 } from '../modules/horses/index.mjs';
 // Equoria-z4v77.5: a steward's horse lookup shows traits through the traits module's public view.
 import { publicTraitModifiers } from '../modules/traits/index.mjs';
@@ -225,7 +225,7 @@ export function buildRouters() {
   registerBlockedFriendshipEnding(endBlockedFriendshipsTx);
   registerHorseTraitView(publicTraitModifiers);
   registerStudRequestDecline(declinePendingRequestsForSire);
-  registerRetiredStaffRelease(releaseStaffIfRetiredTx);
+  registerRetiredStaffRelease(releaseStaffIfBornRetiredTx);
   registerFoalCareSchedule(foalCareToday);
   registerCraftedTackDefinitions(craftedItemRecipe);
   registerClothiersGrant(grantAttireEntryTx);
