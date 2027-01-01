@@ -24,6 +24,7 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
+import { holdHorsesAndParentsTx } from '../../horses/index.mjs';
 import { gameDayIndex, sameGameClockDaysLater } from '../../../utils/gameTime.mjs';
 import { lockUserRowsTx, refundWithdrawnEntryFeeInTx } from '../shows/showEscrowTx.mjs';
 import { paradeOrderingFromInputs, scoringHorseSelect } from '../shows/showOrdering.mjs';
@@ -33,7 +34,6 @@ import { runOwnersTx } from './runOwnerClubs.mjs';
 import { paradeScoreInputsVersion } from './paradeShowScoring.mjs';
 import { rollLuckPercent } from './competitionScoring.mjs';
 import { brokenDataRepairDays } from './conformationShowRun.mjs';
-import { lockPresentHorsesTx } from './conformationShowSettlement.mjs';
 
 /** The Show.stagedOrdering kind of a held Parade. */
 export const paradeHoldKind = 'paradeHold';
@@ -299,7 +299,7 @@ export async function runHeldParade(showId, { now, scoreRng }) {
 
     if (stillBroken.length > 0) {
       // A horse deleted during the hold can have no result row; its fee still goes back.
-      const presentHorseIds = await lockPresentHorsesTx(
+      const presentHorseIds = await holdHorsesAndParentsTx(
         tx,
         stillBroken.map(f => f.horseId),
       );
