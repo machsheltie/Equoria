@@ -24,6 +24,7 @@ import { LinkedAccountsForPlayer } from './StaffLinkedAccounts';
 import { LoginHistoryForPlayer } from './StaffLoginHistory';
 import { staffErrorMessage } from './staffMessages';
 import StaffSection from './StaffSection';
+import '@/styles/staffFind.css';
 
 /** Game time is Eastern; the zone name keeps the time honest for any reader. */
 const gameClockFormat: Intl.DateTimeFormatOptions = {
@@ -304,8 +305,8 @@ export function StaffConduct({
       intro="Warn a player, pause their forum posting, freeze them for a day, three or seven, or ban them. Every action is written to the ledger."
     >
       <form onSubmit={find} className="flex flex-col gap-2" noValidate>
-        <div className="flex flex-wrap items-end gap-3">
-          <FormField label="Player to review" className="min-w-0 flex-1">
+        <div className="staff-find__line">
+          <FormField label="Player to review" className="staff-find__name">
             {(field) => (
               <Input
                 {...field}

@@ -1,0 +1,16 @@
+/**
+ * A field and the button that finds it, in the Steward's Office (Equoria-41bar): authored CSS over
+ * Celestial Night tokens. The button moves under the field before the field gets too small to read.
+ */
+
+.staff-find__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.staff-find__name {
+  flex: 1 1 12rem;
+  min-width: 0;
+}

@@ -18,6 +18,7 @@ import { userMessageFor } from '@/lib/http/userMessage';
 import RoleChangeDialog, { type RoleChange } from './RoleChangeDialog';
 import { staffErrorMessage } from './staffMessages';
 import StaffSection from './StaffSection';
+import '@/styles/staffFind.css';
 
 const roleWords: Record<AccountRole, string> = {
   user: 'a player',
@@ -171,8 +172,8 @@ export function StaffRoles({ onCheckinRequired, canAppointAdmin = false }: Staff
       {list}
 
       <form onSubmit={find} className="mt-6 flex flex-col gap-2" noValidate>
-        <div className="flex flex-wrap items-end gap-3">
-          <FormField label="Player's username" className="min-w-0 flex-1">
+        <div className="staff-find__line">
+          <FormField label="Player's username" className="staff-find__name">
             {(field) => (
               <Input
                 {...field}

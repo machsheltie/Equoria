@@ -26,6 +26,7 @@ import { usernameMaxLength } from '@/constants/profileTextLimits';
 import { horseNameMaxLength } from '@/lib/horseNamePolicy';
 import { staffErrorMessage } from './staffMessages';
 import StaffSection from './StaffSection';
+import '@/styles/staffFind.css';
 
 const renameMessages = {
   400: 'Check the new name and the reason.',
@@ -105,8 +106,8 @@ function RenameByNumber({
 
   return (
     <div className="flex flex-col gap-3">
-      <form onSubmit={look} className="flex flex-wrap items-end gap-3" noValidate>
-        <FormField label={`${label} number`} className="min-w-0 flex-1">
+      <form onSubmit={look} className="staff-find__line" noValidate>
+        <FormField label={`${label} number`} className="staff-find__name">
           {(field) => (
             <Input
               {...field}
