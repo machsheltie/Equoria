@@ -366,6 +366,36 @@ describe('a gone horse of a theme show: its player reads the pieces in the notic
   );
 });
 
+describe('a gone horse of a theme show whose pieces were given after the test run (Equoria-gs41g)', () => {
+  it('Run Show refuses the old test run; after a new one the pieces are not given again', async () => {
+    const parade = await eventParade({ openedAt: '2073-10-10T16:00:00Z', entryFee: 0 });
+    await spoil(parade.horses[1], intMax);
+    await expectOverflow(parade);
+    await deleteHorse(parade.horses[1]);
+    await prisma.show.update({ where: { id: parade.id }, data: { status: 'quarantined', executionAttempts: 3 } });
+    const options = { actor: { id: parade.players[3].id, role: 'owner' }, now: later(parade, 1) };
+    expect(await testRunQuarantinedShow(parade.id, options)).toMatchObject({ passed: true });
+    expect(await piecesHeldBy(parade.players)).toEqual([3, 0, 1, 0]);
+
+    // The pieces alone, without the experience: they count by themselves.
+    const show = await prisma.show.findUnique({ where: { id: parade.id } });
+    const second = { show, userId: parade.players[1].id, horseId: parade.horses[1].id, placement: 2 };
+    expect(await prisma.$transaction(tx => grantThemeShowMaterialTx(tx, second))).toMatchObject({ count: 2 });
+
+    await expect(runQuarantinedShow(parade.id, options)).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'testRunStale',
+    });
+    expect((await prisma.show.findUnique({ where: { id: parade.id } })).status).toBe('quarantined');
+    expect(await prisma.xpEvent.count({ where: { userId: parade.players[1].id } })).toBe(0);
+
+    expect(await testRunQuarantinedShow(parade.id, options)).toMatchObject({ passed: true });
+    expect(await runQuarantinedShow(parade.id, options)).toMatchObject({ status: 'completed', settled: 1 });
+    expect(await piecesHeldBy(parade.players)).toEqual([3, 2, 1, 0]);
+    expect(await prisma.xpEvent.count({ where: { userId: parade.players[1].id } })).toBe(1);
+  }, 180_000);
+});
+
 describe('every other show gives none', () => {
   /** Settled with all three places filled; the pieces its players hold, and its notices' material. */
   async function settleAndRead(show) {

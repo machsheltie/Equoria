@@ -15,6 +15,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
 import { testRunQuarantinedShow, runQuarantinedShow, latestToolUse } from '../shows/showQuarantineResolution.mjs';
 import { diagnoseQuarantinedShow } from '../shows/showQuarantineDiagnosis.mjs';
+import { planRecoveredPlacings, vanishedShareJobs } from '../shows/vanishedShare.mjs';
 import { createBarrierClient, raceBehindLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import {
   intMax,
@@ -142,6 +143,44 @@ describe.each([
     const { after } = await latestToolUse(show.showId);
     expect(after.settledPlacements.map(p => p.placement).sort()).toEqual([2, 3]);
     expect(await ownerXp(first.owner.id)).toEqual(once(20));
+  }, 180_000);
+
+  it('Run Show refuses a test run made before a late recovery gave the experience (Equoria-gs41g)', async () => {
+    const show = await build();
+    const { first, second, third } = await payOnlyTheWinner(show, poisonXp);
+    const secondMoney = await moneyOf(second.owner.id);
+    await deleteHorse(second);
+    await poisonXp(third.horse.id, 0);
+    // A nightly recovery that planned the place, and is still running when the show is quarantined.
+    const row = await readShow(show.showId);
+    const plan = await planRecoveredPlacings(row, row.stagedOrdering.ordering ?? row.stagedOrdering);
+    const [late, ...others] = vanishedShareJobs(row, plan).filter(job => job.staged.horseId === second.horse.id);
+    expect(others).toEqual([]);
+    await prisma.show.update({ where: { id: show.showId }, data: { status: 'quarantined', executionAttempts: 3 } });
+    const actor = { id: first.owner.id, role: 'owner' };
+
+    const tested = await testRunQuarantinedShow(show.showId, { actor });
+    expect(tested.placements.map(p => p.placement).sort()).toEqual([2, 3]);
+    await late.run();
+    await expectOnlyXp(show, second, 15, secondMoney);
+
+    await expect(runQuarantinedShow(show.showId, { actor })).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'testRunStale',
+      message: 'The show changed since its test run. Test run it again.',
+    });
+    const refused = await readShow(show.showId);
+    expect(refused.status).toBe('quarantined');
+    expect(refused.stagedOrdering).toEqual(row.stagedOrdering);
+    expect(await ownerXp(third.owner.id)).toEqual(noXp);
+
+    const again = await testRunQuarantinedShow(show.showId, { actor });
+    expect(again.placements.map(p => p.placement)).toEqual([3]);
+    expect(await runQuarantinedShow(show.showId, { actor })).toMatchObject({ status: 'completed', settled: 1 });
+    const { after } = await latestToolUse(show.showId);
+    expect(after.settledPlacements.map(p => p.placement)).toEqual([3]);
+    await expectOnlyXp(show, second, 15, secondMoney);
+    expect(await ownerXp(third.owner.id)).toEqual(once(10));
   }, 180_000);
 
   it('a recovery that cannot write the experience leaves the placing to the next one, which gives it once', async () => {
