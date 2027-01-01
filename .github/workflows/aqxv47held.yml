@@ -1,0 +1,40 @@
+name: 'aqxv4.7 held press proof (throwaway, never merge)'
+on:
+  push:
+    branches: ['probe/aqxv47-B16']
+permissions:
+  contents: read
+jobs:
+  proof:
+    name: 'proof ${{ matrix.tests }}'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: [new, old]
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false, fetch-depth: 3 }
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm, cache-dependency-path: '**/package-lock.json' }
+      - run: npm ci && (cd frontend && npm ci)
+      - if: matrix.tests == 'old'
+        run: git checkout d75a56ef9dee -- frontend/src
+      - name: real code is green
+        working-directory: frontend
+        run: npx vitest run src/components/marketplace/__tests__/RingPanel.test.tsx src/pages/__tests__/HorseMarketplacePage.keptPromises.test.tsx
+      - name: plant a press whose terms are not compared
+        run: |
+          python3 - <<'PY'
+          f='frontend/src/hooks/useFreshPress.ts'
+          s=open(f).read()
+          a='some.every(({ terms }) => terms === shownNow());'
+          assert s.count(a)==1
+          open(f,'w').write(s.replace(a,'some.every(({ terms }) => terms !== undefined);'))
+          PY
+      - name: planted result
+        working-directory: frontend
+        run: |
+          npx vitest run src/components/marketplace/__tests__/RingPanel.test.tsx src/pages/__tests__/HorseMarketplacePage.keptPromises.test.tsx > out.txt 2>&1 || true
+          grep -E 'FAIL|Tests ' out.txt | sort -u
