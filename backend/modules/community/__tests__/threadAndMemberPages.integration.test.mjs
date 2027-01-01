@@ -11,11 +11,12 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from '@jest/glob
 import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import app from '../../../app.mjs';
-import prisma from '../../../../packages/database/prismaClient.mjs';
+import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { walkPages } from '../../../__tests__/helpers/keysetWalk.mjs';
 import { postMaxLength } from '../../../constants/communityTextLimits.mjs';
+import { findThreadPostPage } from '../services/threadPostPages.mjs';
 
 const memoryGuardBytes = 1.5 * 1024 * 1024 * 1024;
 /** The response middleware's limit, in UTF-16 units of the JSON it sends. */
@@ -166,18 +167,31 @@ describe('a thread full of the longest posts', () => {
       writer,
       Array.from({ length: 5 }, () => ({ content: randomBytes(45_000).toString('base64') })),
     );
-    const blocksFor = async measure => {
-      const [row] = await prisma.$queryRawUnsafe(
-        `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
-         SELECT id, ${measure} FROM "ForumPost" WHERE id = ANY($1::int[])`,
-        long.ids,
-      );
+    // The page's own query, noted down on its way to the database.
+    const sent = [];
+    const client = {
+      forumPost: prisma.forumPost,
+      $queryRaw: (...query) => {
+        sent.push(Prisma.sql(...query));
+        return prisma.$queryRaw(...query);
+      },
+    };
+    const where = { threadId: long.id };
+    const { posts } = await findThreadPostPage(client, { where, include: {}, limit: 50 });
+    expect(posts.map(p => p.id)).toEqual(long.ids);
+    expect(sent).toHaveLength(1);
+
+    const blocksFor = async query => {
+      const explain = Prisma.sql`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${query}`;
+      const [row] = await prisma.$queryRaw(explain);
       const { Plan: plan } = row['QUERY PLAN'][0];
       return plan['Shared Hit Blocks'] + plan['Shared Read Blocks'];
     };
-    await blocksFor('octet_length(content)');
-    const measured = await blocksFor('octet_length(content)');
-    const read = await blocksFor('md5(content)');
+    const reading = Prisma.sql`
+      SELECT id, md5(content) FROM "ForumPost" WHERE id IN (${Prisma.join(long.ids)})`;
+    await blocksFor(sent[0]);
+    const measured = await blocksFor(sent[0]);
+    const read = await blocksFor(reading);
     // Five texts of 60,000 letters are 36 blocks of 8 kB.
     expect(read - measured).toBeGreaterThanOrEqual(30);
   });

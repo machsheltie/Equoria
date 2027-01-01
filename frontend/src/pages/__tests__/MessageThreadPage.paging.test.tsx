@@ -6,11 +6,11 @@
  */
 
 import React from 'react';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { delay, http, HttpResponse } from 'msw';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, MemoryRouter, Route, Routes } from 'react-router';
 import { server } from '@/test/msw/server';
 import { MockAuthProvider } from '@/test/utils';
@@ -50,7 +50,7 @@ const postOf = (id: number) => ({
 let stored: number[];
 let asked: string[];
 /** Answers a request instead of the thread, while it gives something. */
-let instead: (query: URLSearchParams) => Response | undefined;
+let instead: (query: URLSearchParams) => Response | undefined | Promise<Response | undefined>;
 
 function pageFor(query: URLSearchParams) {
   const number = (name: string) => Number(query.get(name));
@@ -92,10 +92,10 @@ beforeEach(() => {
   asked = [];
   instead = () => undefined;
   server.use(
-    http.get(thread7, ({ request }) => {
+    http.get(thread7, async ({ request }) => {
       const query = new URL(request.url).searchParams;
       asked.push(query.toString());
-      return instead(query) ?? answer(query);
+      return (await instead(query)) ?? answer(query);
     }),
     http.post(`${thread7}/posts`, () => {
       const id = stored.at(-1)! + 1;
@@ -455,6 +455,105 @@ describe.each([
     expect(await screen.findByRole('link', { name })).toBeInTheDocument();
     act(() => window.history.forward());
     await shows(8, 9, 10);
+  });
+});
+
+describe('MessageThreadPage: after a page that failed', () => {
+  afterEach(() => onlineManager.setOnline(true));
+
+  const note = () => screen.queryByLabelText(/What is wrong/);
+  /** More replies fail, and a report on post 2 is begun. */
+  async function failAndBeginReport() {
+    const queryClient = open();
+    await shows(1, 2, 3);
+    instead = broken;
+    await pressByKeyboard(more());
+    expect(await screen.findByText(/^More replies didn't load\./)).toBeInTheDocument();
+    const user = userEvent.setup();
+    const post = within(screen.getByTestId('post-2'));
+    await user.click(post.getByRole('button', { name: 'Report' }));
+    await user.click(post.getByRole('radio', { name: 'Other' }));
+    await user.type(note()!, 'Unkind words');
+    return queryClient;
+  }
+  const allKept = () => {
+    expect(shownIds()).toEqual([1, 2, 3]);
+    expect(note()).toHaveValue('Unkind words');
+    expect(screen.queryByText('Could not load thread')).toBeNull();
+  };
+
+  it('keeps the posts and an open report while they are read again, and after', async () => {
+    const queryClient = await failAndBeginReport();
+    instead = async () => {
+      await delay(100);
+      return undefined;
+    };
+    const before = asked.length;
+    act(() => void queryClient.invalidateQueries({ queryKey: ['forum', 'thread', 7] }));
+    await waitFor(() => expect(asked.length).toBeGreaterThan(before));
+    allKept();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    allKept();
+    expect(screen.queryByText(/didn't load/)).toBeNull();
+  });
+
+  it('keeps them when that read fails too', async () => {
+    const queryClient = await failAndBeginReport();
+    await readAgain(queryClient);
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    allKept();
+  });
+
+  it('takes the posts away when the next read says the thread is gone', async () => {
+    const queryClient = open();
+    await shows(1, 2, 3);
+    instead = () => HttpResponse.json({ message: 'Thread not found' }, { status: 404 });
+    await readAgain(queryClient);
+    expect(await screen.findByText('Could not load thread')).toBeInTheDocument();
+    expect(shownIds()).toEqual([]);
+  });
+
+  it.each([
+    { way: 'earlier', fails: more, loads: earlier, words: /^Earlier replies didn't load/ },
+    { way: 'later', fails: earlier, loads: more, words: /^More replies didn't load/ },
+  ])('says nothing failed while $way replies load', async ({ fails, loads, words }) => {
+    open('?post=5');
+    await shows(5, 6, 7);
+    instead = broken;
+    await pressByKeyboard(fails());
+    expect(await screen.findByText(/didn't load/)).toBeInTheDocument();
+    instead = async () => {
+      await delay(100);
+      return broken();
+    };
+    await pressByKeyboard(loads());
+    await waitFor(() => expect(loads()).toHaveAttribute('aria-busy', 'true'));
+    expect(screen.queryByText(/didn't load/)).toBeNull();
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    expect(shownIds()).toEqual([5, 6, 7]);
+  });
+
+  it.each([
+    { way: 'later', button: more, words: /^More replies didn't load\. \S/ },
+    { way: 'earlier', button: earlier, words: /^Earlier replies didn't load\. \S/ },
+  ])('says so when $way replies are asked for offline', async ({ button, words }) => {
+    open('?post=5');
+    await shows(5, 6, 7);
+    instead = () => HttpResponse.error();
+    act(() => onlineManager.setOnline(false));
+    await pressByKeyboard(button());
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    expect(shownIds()).toEqual([5, 6, 7]);
+  });
+
+  it('reads the thread again when the connection is back', async () => {
+    const queryClient = open();
+    await shows(1, 2, 3);
+    act(() => onlineManager.setOnline(false));
+    await queryClient.invalidateQueries({ queryKey: ['forum', 'thread', 7], refetchType: 'none' });
+    stored = [1, 2, 3, 4];
+    act(() => onlineManager.setOnline(true));
+    expect(await screen.findByText('4 posts · General')).toBeInTheDocument();
   });
 });
 
