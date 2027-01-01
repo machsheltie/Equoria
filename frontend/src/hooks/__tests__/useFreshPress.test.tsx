@@ -11,8 +11,12 @@ import { act, createEvent, fireEvent, render, screen } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useFreshPress } from '@/hooks/useFreshPress';
 
-const Buy: React.FC<{ price: string; bought: string[] }> = ({ price, bought }) => {
-  const press = useFreshPress(price);
+const Buy: React.FC<{ price: string; bought: string[]; restsAtFirst?: boolean }> = ({
+  price,
+  bought,
+  restsAtFirst,
+}) => {
+  const press = useFreshPress(price, price, restsAtFirst);
   return (
     <button
       type="button"
@@ -727,4 +731,62 @@ describe('a press made at the old price and heard at the new one', () => {
     mouseClick();
     expect(bought).toEqual(['3600']);
   });
+});
+
+/** A tap on a row can bring Buy under the finger, which then taps the same spot again. */
+describe('a button that rests when it first appears', () => {
+  const appear = (key: string) =>
+    drawn.rerender(<Buy key={key} price="3250" bought={bought} restsAtFirst />);
+  const after = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+  const tap = () => {
+    fingerDown(2);
+    fingerUp(2);
+  };
+
+  beforeEach(() => appear('first'));
+
+  it.each([
+    ['a tap', tap],
+    ['a mouse click', mouseClick],
+    ['a click with no pointer events', () => void clickOf('mouse')],
+  ])('buys nothing by %s 350 ms later, and buys by the next one', (_by, press) => {
+    after(350);
+    press();
+    expect(bought).toEqual([]);
+    after(350);
+    press();
+    expect(bought).toEqual(['3250']);
+  });
+
+  it('buys nothing by a press begun in the rest and lifted after it', () => {
+    after(350);
+    fingerDown(2);
+    after(300);
+    fingerUp(2);
+    expect(bought).toEqual([]);
+  });
+
+  it('rests again when it goes and comes back', () => {
+    after(600);
+    appear('again');
+    after(350);
+    tap();
+    expect(bought).toEqual([]);
+    after(350);
+    tap();
+    expect(bought).toEqual(['3250']);
+  });
+
+  it('buys at once by a key or a screen reader, which nothing can slide under', () => {
+    after(50);
+    fireEvent.click(button(), { detail: 0 });
+    expect(bought).toEqual(['3250']);
+  });
+});
+
+it('buys at once where no rest is asked for', () => {
+  drawn.rerender(<Buy key="other" price="3250" bought={bought} />);
+  act(() => void vi.advanceTimersByTime(50));
+  mouseClick();
+  expect(bought).toEqual(['3250']);
 });

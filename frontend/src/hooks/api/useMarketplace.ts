@@ -169,7 +169,7 @@ type PressedPurchase = HorsePurchase & { press: number };
 
 /**
  * Drops the reads of the catalog and of this horse that are under way. An invalidation alone
- * waits for a first read, asked before the refusal, and asks nothing after it.
+ * waits for a first read, asked before the answer, and asks nothing after it.
  */
 function dropReadsUnderWay(qc: QueryClient, horseId: number) {
   void qc.cancelQueries({ queryKey: ['marketplace'] });
@@ -190,6 +190,7 @@ export function useBuyHorse() {
         if (!old?.user) return old;
         return { ...old, user: { ...old.user, money: result.newBalance } };
       });
+      dropReadsUnderWay(qc, horseId);
       qc.invalidateQueries({ queryKey: ['marketplace'] });
       qc.invalidateQueries({ queryKey: ['horses'] });
       refreshWhoCanTrain(qc);

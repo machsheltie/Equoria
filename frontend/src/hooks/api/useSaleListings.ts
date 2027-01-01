@@ -169,6 +169,8 @@ export function useChangeListing(horseId: number) {
     },
     // After a refusal too: the listing is then not what the player was shown.
     onSettled: () => {
+      // A first read asked before the change would bring the old listing back.
+      void client.cancelQueries({ queryKey: ['marketplace'] });
       for (const queryKey of [['marketplace'], ['horses'], studKeys.allRequests]) {
         void client.invalidateQueries({ queryKey });
       }

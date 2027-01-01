@@ -64,6 +64,8 @@ function openPage(address = '', money = 10_000) {
 const findRing = () => screen.findByRole('region', { name: 'In the ring' });
 const inRing = async () => within(await findRing());
 const buyButton = () => screen.getByRole('button', { name: /^Buy for/ });
+/** Buy lets no pointer press it in the half second after it came (useFreshPress). */
+const buyHasRested = () => act(() => delay(550));
 /** Long enough after new terms were shown that a press is a new one. */
 const lookFirst = () => act(() => delay(600));
 
@@ -224,6 +226,7 @@ describe('Buy', () => {
     const { user } = openPage();
     await findRing();
     expect(buyButton()).toHaveTextContent('Buy for 400 EQ');
+    await buyHasRested();
     await user.click(buyButton());
     expect(await screen.findByTestId('cinematic-moment-subtitle')).toHaveTextContent(
       'Nimbus is now in your stable!'
@@ -237,6 +240,7 @@ describe('Buy', () => {
     await findRing();
     expect(buyButton()).toHaveAttribute('aria-disabled', 'true');
     expect(buyButton()).toHaveAccessibleDescription(/not have enough EQ/);
+    await buyHasRested();
     await user.click(buyButton());
     await act(() => delay(60));
     expect(sent).toEqual([]);
@@ -246,6 +250,7 @@ describe('Buy', () => {
     now = { ...mare, color: null };
     const { user } = openPage();
     await findRing();
+    await buyHasRested();
     await user.click(buyButton());
     await waitFor(() => expect(sent).toEqual([{ price: 400, color: null }]));
   });
@@ -257,6 +262,7 @@ describe('Buy', () => {
       const { user } = openPage(address);
       await findRing();
       now = { ...mare, color: 'Copper Bay' };
+      await buyHasRested();
       await user.click(buyButton());
       const ring = await inRing();
       expect(await ring.findByText(lineOf('Copper Bay · #77'))).toBeInTheDocument();
@@ -273,6 +279,7 @@ describe('Buy', () => {
     const ring = await inRing();
     now = { ...mare, color: 'Copper Bay' };
     isDown = true;
+    await buyHasRested();
     await user.click(buyButton());
     expect(await ring.findByRole('alert')).toHaveTextContent(sentence);
     expect(ring.getByText(lineOf('Golden Bay · #77'))).toBeInTheDocument();
@@ -291,6 +298,7 @@ describe('Buy', () => {
     const { user } = openPage();
     const ring = await inRing();
     now = { ...mare, color: 'Copper Bay', sale: null };
+    await buyHasRested();
     await user.click(buyButton());
     expect(await ring.findByRole('alert')).toBeInTheDocument();
     expect(ring.getByRole('heading', { name: 'Nimbus' })).toBeInTheDocument();

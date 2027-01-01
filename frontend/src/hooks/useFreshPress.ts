@@ -50,6 +50,9 @@ function afterPaint(then: () => void) {
 
 /** There is one mouse, or a device that is not said; each finger or pen has its number. */
 type Pointer = number | 'mouse';
+/** A key's click, or one made by a screen reader: nothing can slide under it. */
+const isByKey = ({ detail, nativeEvent }: UIEvent) =>
+  detail === 0 && !(nativeEvent as Partial<globalThis.PointerEvent>).pointerType;
 /** When something was done, and when the page heard of it. */
 type Moment = { done: number; heard: number };
 /** `terms` are those it was made for, when that is known. */
@@ -66,7 +69,11 @@ const canStillClick = ({ pointer, lifted }: Press, now: Moment) =>
  * a click belongs to, so it must fit every press that was lifted and can still click. A new
  * button for new terms would not do: a tap clicks whatever is under the finger as it is lifted.
  */
-function pressRecord(shownNow: () => string, isMadeSince: (_event: Event) => boolean) {
+function pressRecord(
+  shownNow: () => string,
+  isMadeSince: (_event: Event) => boolean,
+  hasRested: (_event: Event) => boolean
+) {
   let presses: Press[] = [];
   /** Or a device that is not said, which can be one. */
   let hasFingers = false;
@@ -81,7 +88,8 @@ function pressRecord(shownNow: () => string, isMadeSince: (_event: Event) => boo
     presses.find((press) => press.pointer === pointer && !press.lifted);
   const begin = (pointer: Pointer, event: UIEvent) => {
     const before = heldBy(pointer);
-    presses = [...presses.filter((press) => press !== before), { pointer, terms: termsOf(event) }];
+    const terms = hasRested(event.nativeEvent) ? termsOf(event) : undefined;
+    presses = [...presses.filter((press) => press !== before), { pointer, terms }];
   };
 
   // With another button down already, the main one comes and goes as a move.
@@ -127,10 +135,10 @@ function pressRecord(shownNow: () => string, isMadeSince: (_event: Event) => boo
       },
     },
     /** Whether this click, which ends its press, is meant for the terms now shown. */
-    isMeant({ detail, nativeEvent }: UIEvent): boolean {
-      const { pointerType, pointerId } = nativeEvent as Partial<globalThis.PointerEvent>;
-      // A key's, or one made by a screen reader: it is all of its press.
-      if (detail === 0 && !pointerType) {
+    isMeant(event: UIEvent): boolean {
+      const { pointerType, pointerId } = event.nativeEvent as Partial<globalThis.PointerEvent>;
+      // It is all of its press.
+      if (isByKey(event)) {
         const isInTime = !isEnterLate;
         isEnterLate = false;
         return isInTime;
@@ -165,13 +173,22 @@ function pressRecord(shownNow: () => string, isMadeSince: (_event: Event) => boo
 /**
  * `terms` is everything the press would agree to, in one string. `readFirst` is the part of it
  * that must also have stood for the pause, all of it unless said.
+ *
+ * `restsAtFirst` is for a button that can appear under the finger that brought it: the second of
+ * two taps on a row would press it. A pointer's press counts only when it began after the pause.
+ * That runs from when the button came, not from its paint, so a slow page does not prolong it.
  */
-export function useFreshPress(terms: string, readFirst = terms) {
+export function useFreshPress(terms: string, readFirst = terms, restsAtFirst = false) {
   const shown = useRef(terms);
   const read = useRef(readFirst);
   /** Infinity while the terms are on the page and not yet on the screen (Equoria-s942n). */
   const shownSince = useRef(Infinity);
   const changedAt = useRef(-Infinity);
+  const cameAt = useRef(-Infinity);
+
+  useLayoutEffect(() => {
+    if (restsAtFirst) cameAt.current = performance.now();
+  }, [restsAtFirst]);
 
   useLayoutEffect(() => {
     shown.current = terms;
@@ -195,13 +212,17 @@ export function useFreshPress(terms: string, readFirst = terms) {
       // Stamps are rounded, so one equal to that of the paint can be from before it.
       return drawsFrames() ? doneAgo(event) < shownFor : doneAgo(event) <= shownFor;
     };
-    const { watch, isMeant } = pressRecord(() => shown.current, isMadeSince);
+    // By when it was done, which a busy page can hear of much later.
+    const hasRested = (event: Event) =>
+      performance.now() - doneAgo(event) >= cameAt.current + newTermsPauseMs;
+    const { watch, isMeant } = pressRecord(() => shown.current, isMadeSince, hasRested);
     return {
       watch,
       isFresh: (event: UIEvent) =>
         // Asked first, whatever the rest says: this press has ended.
         isMeant(event) &&
         isMadeSince(event.nativeEvent) &&
+        (isByKey(event) || hasRested(event.nativeEvent)) &&
         event.detail <= 1 &&
         performance.now() >= changedAt.current + newTermsPauseMs,
     };

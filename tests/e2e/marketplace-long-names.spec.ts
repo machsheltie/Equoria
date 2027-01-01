@@ -143,6 +143,8 @@ test('the longest player and horse names fit the Marketplace at 320 px', async (
       await expectClearOfClose(dialog, `ring at ${width} px`);
     }
 
+    // Buy lets no pointer press it in the half second after it came (useFreshPress).
+    await page.waitForTimeout(600);
     await dialog.getByRole('button', { name: /^Buy for/ }).click();
     const moment = page.getByTestId('cinematic-moment-subtitle');
     await expectReadable(page, moment, 'purchase moment');

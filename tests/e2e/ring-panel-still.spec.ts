@@ -176,6 +176,8 @@ async function openRing(page: Page, screen: Screen, over: Partial<Horse> = {}) {
     return isSame;
   };
   await expect.poll(isSteady, { intervals: [200] }).toBe(true);
+  // Buy lets no pointer press it in the half second after it came (useFreshPress).
+  await page.waitForTimeout(600);
   return server;
 }
 type Server = Awaited<ReturnType<typeof openRing>>;
@@ -528,5 +530,68 @@ for (const width of [959, 960]) {
     await expect(mares(page)).toBeVisible();
     expect.soft(await places(page), 'the mare list is open').toEqual(start);
     expect(server.purchases).toEqual([]);
+  });
+}
+
+for (const screen of [
+  { width: 390, height: 844 },
+  { width: 768, height: 1024 },
+]) {
+  test.describe(`a phone's window at ${screenName(screen)}`, () => {
+    test.use({ hasTouch: true });
+
+    test('aqxv4.7: two taps on a row never buy the horse or book him', async ({ page }) => {
+      const server = await openRing(page, screen);
+      const horses = Array.from({ length: 12 }, (_, at) => ({ ...stallion, id: 900_001 + at }));
+      await page.route('**/api/v1/marketplace/search**', (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: { horses, pagination: { page: 1, limit: 30, total: 12, totalPages: 1 } },
+          },
+        })
+      );
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await expect(page.locator('.catalog-row__horse')).toHaveCount(12);
+
+      for (const button of [breed, buy]) {
+        await choose(page, stallion.name);
+        const box = (await button(page).boundingBox())!;
+        await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        // A row goes where the button will come.
+        const spot = await page.evaluate(({ x, y, width, height }) => {
+          const rows = [...document.querySelectorAll('.catalog-row__horse')];
+          for (const row of rows) {
+            for (const down of [0.5, 0.2, 0.8]) {
+              const at = { x: x + width / 2, y: y + height * down };
+              const { top, height: tall } = row.getBoundingClientRect();
+              window.scrollBy({ top: top + tall / 2 - at.y, behavior: 'instant' });
+              const there = document.elementFromPoint(at.x, at.y);
+              if (there?.closest('.catalog-row__horse')) return at;
+            }
+          }
+          return undefined;
+        }, box);
+        expect(spot, 'a row can stand where the button comes').toBeDefined();
+        // Longer than a double tap lasts, and sooner than anybody has read the button.
+        await page.touchscreen.tap(spot!.x, spot!.y);
+        await page.waitForTimeout(350);
+        await page.touchscreen.tap(spot!.x, spot!.y);
+        await page.waitForTimeout(250);
+        await expect(ring(page)).toBeVisible();
+        expect(server.purchases).toEqual([]);
+        expect(server.breedings).toEqual([]);
+        if (button === buy) {
+          await page.waitForTimeout(400);
+          await page.touchscreen.tap(spot!.x, spot!.y);
+          await expect.poll(() => server.purchases.length, 'a tap of its own buys').toBe(1);
+          server.answer?.();
+        } else {
+          await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+          await expect(page.getByRole('dialog')).toHaveCount(0);
+        }
+      }
+    });
   });
 }
