@@ -1,7 +1,7 @@
 /**
  * The Vet's horse list is read against one clock (Equoria-7tlt5): a read that crosses Eastern
- * midnight on a horse's 21st birthday lists the horse as it was when the list was asked for,
- * never as a listed horse already retired.
+ * midnight lists a horse, and says how it is, as of the moment the list was asked for. A mare
+ * on the eve of 21 is never listed by the old day and described by the new one.
  *
  * Real DB and the real controller. Only the moment is set: the real findMany runs, and the
  * date (only Date) passes midnight as its rows come back.
@@ -69,7 +69,7 @@ describe('GET /vet/horses across Eastern midnight', () => {
     const midnight = startOfGameDayIndex(gameDayIndex(new Date()) + 1).getTime();
 
     await atInstant(new Date(midnight - 1000), async () => {
-      // 20 today and 21 tomorrow; vetted 18 days ago, so Good and 200 today.
+      // 20 today and 21 tomorrow; vetted 7 days ago, so Excellent today and Very Good tomorrow.
       const mare = await prisma.horse.create({
         data: await testHorseData(prisma, {
           ...fixtureColor(),
@@ -80,7 +80,7 @@ describe('GET /vet/horses across Eastern midnight', () => {
           userId: user.id,
           healthStatus: 'Good',
           lastFedDate: new Date(),
-          lastVettedDate: gameCalendarDate(new Date(), -18),
+          lastVettedDate: gameCalendarDate(new Date(), -7),
         }),
       });
 
@@ -103,9 +103,9 @@ describe('GET /vet/horses across Eastern midnight', () => {
         {
           id: mare.id,
           name: mare.name,
-          vetted: false,
-          vetHealth: 'Good',
-          healthCheckFee: 200,
+          vetted: true,
+          vetHealth: 'Excellent',
+          healthCheckFee: null,
           geneticsTested: false,
         },
       ]);
