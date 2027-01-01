@@ -175,11 +175,11 @@ export function awaitsParentIris(block) {
 export const seededIrisRandom = (horseId, purpose) =>
   seededPigmentRandom(horseId, `irisBackground:${purpose}`);
 
-// The caller's text ends with the horse's number, so one that ends in nothing,
-// `undefined` or `null` has none.
-const numberLeftOut = /(^|:)(undefined|null)?$/;
+// The caller gives the horse's number, alone or as the end of its text after a
+// colon: a whole number above zero.
+const horseNumberAtEnd = /(^|:)[1-9]\d*$/;
 const namesAHorse = horseId =>
-  Number.isSafeInteger(horseId) || (typeof horseId === 'string' && !numberLeftOut.test(horseId));
+  (typeof horseId === 'string' || typeof horseId === 'number') && horseNumberAtEnd.test(horseId);
 
 /**
  * Such a foal's block once both parents have usable ones: the birth rule,
