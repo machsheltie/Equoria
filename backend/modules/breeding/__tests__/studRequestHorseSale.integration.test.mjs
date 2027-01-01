@@ -188,6 +188,40 @@ describe('a horse sale and the other players it tells (Equoria-t0962)', () => {
     expect(await toldOf(studOwner)).toEqual({ stored: ['studRequestCancelled'], live: ['studRequestCancelled'] });
   }, 60_000);
 
+  it('a mare asked for while the purchase runs: the sale waits for the stallion owner without holding her', async () => {
+    const [seller, buyer, studOwner] = [await player('seller'), await player('buyer'), await player('studOwner')];
+    const mare = await horse(seller, 'Mare', onTheMarket);
+    const stallion = await horse(studOwner, 'Stallion', atPrivateStud);
+    const sellerHeld = await holdAccount(seller);
+    let studOwnerHeld;
+    let buying;
+    try {
+      buying = buyHorseHttp(buyer.token, mare.id, salePrice);
+      await sellerHeld.waitForQueued(1);
+      await askForStallion(seller, stallion, mare);
+      // FOR UPDATE, so that the notice's foreign key waits here too, not only the account pass.
+      studOwnerHeld = await holdLock(
+        barrierClient,
+        tx => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${studOwner.user.id} FOR UPDATE`,
+      );
+      await sellerHeld.release();
+      await studOwnerHeld.waitForQueued(1);
+
+      // NOWAIT fails at once if the waiting sale holds the mare.
+      await expect(
+        barrierClient.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${mare.id} FOR NO KEY UPDATE NOWAIT`,
+      ).resolves.toEqual([{ id: mare.id }]);
+    } finally {
+      await sellerHeld.release();
+      await studOwnerHeld?.release();
+    }
+    const sale = await buying;
+
+    expect(sale.status).toBe(200);
+    await expectSoldOnce(mare, seller, buyer);
+    expect(await statusesOf({ damId: mare.id })).toEqual(['CANCELLED']);
+  }, 60_000);
+
   it.each([
     { newRequests: 4, outcome: 'still goes through, and tells each player once' },
     { newRequests: 5, outcome: 'gives up, and has changed nothing' },
