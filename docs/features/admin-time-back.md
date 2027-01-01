@@ -398,6 +398,12 @@ minutes. A hold must therefore be durable:
   owner ruling q158, Equoria-s6cd0. The admin `POST /api/v1/admin/cron/start`
   and `/cron/stop` were retired with it; the hold is the only way to stop the
   nightly jobs.)
+- The hand-run clean-up of leaked test accounts
+  (`backend/scripts/purge-leaked-test-fixtures.mjs --execute`) takes the barrier
+  in shared mode before its other locks (Equoria-cv50k): an apply or undo writes
+  a horse more than once and needs its owner's account for the second write.
+  Started during an apply or undo that outlasts its 5 second limit, it stops
+  with nothing deleted and can be run again.
 - The Owner's manual groom payday takes the barrier in shared mode in each
   player's own payment transaction, before its other locks (Equoria-8f5wr): an
   undo takes a player's grooms in more than one pass, so side by side the two

@@ -62,6 +62,7 @@ import prisma from '../../packages/database/prismaClient.mjs';
 import { purgeFixtureWardrobeTx } from '../modules/users/index.mjs';
 import { purgeFixtureBarnsTx } from '../modules/horses/index.mjs';
 import { purgeFixtureWeeklyTasksTx } from '../modules/events/index.mjs';
+import { takeJobBarrierSharedTx } from '../modules/staff/index.mjs';
 
 /**
  * TEST-ONLY user matcher. This is the ONLY heuristic used to decide what is a
@@ -208,7 +209,8 @@ async function collectDryRunCounts() {
  * FK-ordered, userId-scoped deletion of the matched test users. Every
  * Restrict relation is cleared before the final user.delete. Runs in a single
  * transaction so a partial failure rolls back (no half-deleted users). The
- * accounts are locked first: it can run while the game is serving requests.
+ * nightly-job barrier and then the accounts are locked first: it can run while the
+ * game is serving requests.
  *
  * NOTE on lineage: unlike the GDPR path, this does NOT attempt to preserve
  * ancestors with surviving external descendants. Leaked test horses are
@@ -223,7 +225,11 @@ async function executeScopedPurge(userIds, horseIds) {
   }
 
   await prisma.$transaction(async tx => {
-    // Accounts before anything else (Equoria-cv50k), in the order every other path takes
+    // Never beside a time-back's apply or undo (Equoria-cv50k): they write a horse more than
+    // once, and the second write needs his owner's account, which this holds while it waits
+    // for the horse. This waits for them holding nothing; they wait for this the same way.
+    await takeJobBarrierSharedTx(tx);
+    // Then the accounts, before any other row (Equoria-cv50k), in the order every other path takes
     // them (COLLATE "C"). Deleting a horse writes to its stud requests, and ending a request
     // holds the account it tells while it waits for the request.
     await tx.$queryRaw`
