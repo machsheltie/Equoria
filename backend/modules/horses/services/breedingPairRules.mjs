@@ -33,14 +33,10 @@ import { getBreedProfile } from '../data/breedProfileLoader.mjs';
 import { maxActiveAgeYears, minActiveAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import { badHealthMessage, hasBadHealth } from '../../../utils/horseHealth.mjs';
 import { getHorseAgeDays, getHorseAgeYears, liveHorseSex } from '../../../utils/horseAge.mjs';
-import {
-  calendarDateDayIndex,
-  gameDayIndex,
-  startOfGameDayIndex,
-} from '../../../utils/gameTime.mjs';
+import { calendarDateDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
 import { listedStudStatuses } from '../../../constants/schema.mjs';
 import { isPlainObject } from '../../../utils/copyOnWriteRewrite.mjs';
-import { newPregnancyFeeds } from './pregnancyFeedDays.mjs';
+import { newPregnancyFeeds, realFeedToday } from './pregnancyFeedDays.mjs';
 import { horseSexFilterValues } from '../../../../packages/database/horseSexCanonical.mjs';
 
 /** Minimum breeding age in game-years (PRD-08 s2.5). 3 game-years = 21 real days. */
@@ -456,7 +452,8 @@ export function pregnancyClaimData({ sireId, name, now, feedings }) {
  * `now` is read once her row is held (holdBreedingPairTx), so a feed that landed
  * first is never dated a later day than it. "On or after" the breeding day, not
  * "on" it, stays as the safe side should one ever be: that day is in the
- * pregnancy too, and she cannot be fed on it again.
+ * pregnancy too, and she cannot be fed on it again. Only a real feed counts: a time-back can move
+ * yesterday's feed clock onto today, and she may still be fed today (realFeedToday).
  *
  * Her tack is written whole with the new record of her feeding days on it (Equoria-n7kna), so the
  * caller must also hold her owner's User row: an equip writes the whole tack back under that row
@@ -472,11 +469,10 @@ export function pregnancyClaimData({ sireId, name, now, feedings }) {
 export async function breedingDayFeedingsTx(tx, damId, now) {
   const dam = await tx.horse.findUnique({
     where: { id: damId },
-    select: { lastFedDate: true, lastFedTier: true, tack: true },
+    select: { id: true, lastFedDate: true, lastFedTier: true, tack: true },
   });
-  const fedToday =
-    dam?.lastFedTier && dam.lastFedDate && gameDayIndex(dam.lastFedDate) >= gameDayIndex(now);
-  const feed = fedToday ? { tier: dam.lastFedTier, at: dam.lastFedDate } : null;
+  const fedAt = dam?.lastFedTier ? await realFeedToday(tx, dam, now) : null;
+  const feed = fedAt ? { tier: dam.lastFedTier, at: fedAt } : null;
   return {
     pregnancyFeedingsByTier: feed ? { [feed.tier]: 1 } : {},
     tack: {

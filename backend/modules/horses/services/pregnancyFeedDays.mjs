@@ -18,7 +18,7 @@ import { calendarDateDayIndex, gameDateKey, gameDayIndex } from '../../../utils/
 import { isPlainObject } from '../../../utils/copyOnWriteRewrite.mjs';
 import { gestationDays } from './pregnancyBonus.mjs';
 
-/** The record a pregnancy begun at `bredAt` starts with; `feed` is the breeding day's, or null. */
+/** The record a pregnancy begun at `bredAt` starts with; `feed`: a real one of that day, or null. */
 export function newPregnancyFeeds(bredAt, feed) {
   return {
     bredAt: bredAt.toISOString(),
@@ -133,13 +133,20 @@ function movesBetween(bredAt, inFoalSince, changes) {
   return value === bredMs ? moves : null;
 }
 
-/** The recorded moves of these horses' pregnancies, newest first, by horse id. */
-async function pregnancyChanges(client, horseIds) {
+/**
+ * The moves of one clock of these horses that the time-backs recorded, newest first, by horse id.
+ * Read through the (tableName, field, rowId) index.
+ *
+ * @param {object} client
+ * @param {number[]} horseIds
+ * @param {'inFoalSinceDate'|'lastFedDate'} clock
+ */
+async function clockChanges(client, horseIds, clock) {
   const rows = await client.$queryRaw`
     SELECT c."rowId"::int AS "horseId", c."oldValue" AS "from", c."newValue" AS "to",
            b."windowStart" AS "start", b."windowEnd" AS "end"
     FROM "time_back_changes" c JOIN "time_backs" b ON b."id" = c."timeBackId"
-    WHERE c."tableName" = 'horses' AND c."field" = 'inFoalSinceDate'
+    WHERE c."tableName" = 'horses' AND c."field" = ${clock}
       AND c."rowId" = ANY(${horseIds.map(String)}::text[])
     ORDER BY c."id" DESC`;
   const byHorse = new Map();
@@ -157,33 +164,61 @@ async function pregnancyChanges(client, horseIds) {
 }
 
 /**
- * What a feeding now would be for the foal of `horse`.
+ * When this horse was really last fed, if that was today; else null. The feed clock alone does not
+ * say it: a time-back moves the clock, past midnight too, onto a day the horse was not fed on. So a
+ * clock that stands on today is followed back through its recorded moves. An arrival fed by the
+ * game is a feed like any other: no time-back put that clock there.
+ *
+ * A time-back only moves the clock later, so one that stands before today needs no reading.
+ *
+ * @param {object} client prisma, or the transaction that holds the horse
+ * @param {{ id: number, lastFedDate: Date|null }} horse
+ * @param {Date} now
+ * @returns {Promise<Date|null>}
+ */
+export async function realFeedToday(client, { id, lastFedDate }, now) {
+  const today = gameDayIndex(now);
+  if (!lastFedDate || gameDayIndex(lastFedDate) < today) {
+    return null;
+  }
+  const changes = (await clockChanges(client, [id], 'lastFedDate')).get(id) ?? [];
+  const clock = new Date(lastFedDate).getTime();
+  const fedAt = changes.reduce((value, { from, to }) => (value === to ? from : value), clock);
+  return gameDayIndex(new Date(fedAt)) < today ? null : new Date(fedAt);
+}
+
+/**
+ * What a feeding now would be: for the horse's day, and for the foal of a mare in foal.
  *
  * @param {object} client prisma, or the transaction that holds the horse
  * @param {{ id: number, inFoalSinceDate: Date|null, tack: unknown, lastFedDate: Date|null }} horse
  * @param {Date} now
- * @returns {Promise<{ firstToday: boolean, dayKey: string|null }>} `firstToday`: no feed has this
- *   day yet. `dayKey`: the day to note the feeding under, or null when it is not to be noted.
+ * @returns {Promise<{ fedToday: boolean, firstToday: boolean, dayKey: string|null }>}
+ *   `fedToday`: the horse was really fed today. `firstToday`: no feed has this day yet for her
+ *   foal. `dayKey`: the day to note the feeding under, or null when it is not to be noted.
  */
 export async function pregnancyFeedingNow(client, horse, now) {
   const firstByClock = !alreadyFedToday(horse.lastFedDate, now);
+  const fedToday = !firstByClock && (await realFeedToday(client, horse, now)) !== null;
   const record = horse.inFoalSinceDate ? recordOf(horse.tack) : null;
   if (!record) {
-    return { firstToday: firstByClock, dayKey: null };
+    return { fedToday, firstToday: firstByClock, dayKey: null };
   }
   const neverMoved =
     new Date(record.bredAt).getTime() === new Date(horse.inFoalSinceDate).getTime();
-  const changes = neverMoved ? [] : (await pregnancyChanges(client, [horse.id])).get(horse.id);
+  const changes = neverMoved
+    ? []
+    : (await clockChanges(client, [horse.id], 'inFoalSinceDate')).get(horse.id);
   const moves = movesBetween(record.bredAt, horse.inFoalSinceDate, changes ?? []);
   if (moves === null) {
-    return { firstToday: firstByClock, dayKey: null };
+    return { fedToday, firstToday: firstByClock, dayKey: null };
   }
   const dayKey = gameDateKey(now);
-  // Once her pregnancy has moved, the feed clock has too, and may stand on a day no feed has.
-  if (Object.hasOwn(record.fed, dayKey) || (moves.length === 0 && !firstByClock)) {
-    return { firstToday: false, dayKey: null };
+  // A real feed of today is not always in her record: one who arrived fed has no tier to note.
+  if (fedToday || Object.hasOwn(record.fed, dayKey)) {
+    return { fedToday, firstToday: false, dayKey: null };
   }
-  return { firstToday: !placedFeeds(record, moves).has(gameDayIndex(now)), dayKey };
+  return { fedToday, firstToday: !placedFeeds(record, moves).has(gameDayIndex(now)), dayKey };
 }
 
 /**
@@ -204,10 +239,8 @@ export async function pregnancyFeedCountsAfter(tx, moves) {
     SELECT "id", "tack" FROM "horses"
     WHERE "id" = ANY(${ids}::int[])
       AND jsonb_typeof("tack") = 'object' AND "tack" ? 'pregnancyFeeds'`;
-  const recordedChanges = await pregnancyChanges(
-    tx,
-    mares.map(mare => mare.id),
-  );
+  const mareIds = mares.map(mare => mare.id);
+  const recordedChanges = await clockChanges(tx, mareIds, 'inFoalSinceDate');
   const moveOf = new Map(moves.map(move => [move.id, move]));
   const counted = [];
   for (const { id, tack } of mares) {

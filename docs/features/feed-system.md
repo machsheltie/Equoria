@@ -135,7 +135,8 @@ game days increments `pregnancyFeedingsByTier` for the equipped tier
 (same-day catch-up feedings restore hunger without double-counting gestation
 days). The breeding day is one of the seven: a feed the mare had earlier that day
 counts as soon as she is bred, at the tier of that day's first feed
-(`lastFedTier`; Equoria-kwdrn). From midnight of the day the foal is due, a mare still
+(`lastFedTier`; Equoria-kwdrn). A feed clock that a time-back moved onto that day is not a
+feed (`admin-time-back.md`, Equoria-n7kna). From midnight of the day the foal is due, a mare still
 in foal is fed like any other horse and nothing more counts, however late the foaling
 job is (Equoria-t7nit). At foaling (`Equoria-6euf8` / BF-13, owner rulings 2026-12-04):
 

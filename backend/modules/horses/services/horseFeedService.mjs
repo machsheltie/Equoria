@@ -35,7 +35,7 @@
 
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { feedCatalog, feedingHerbById, herbFeedingEffects } from '../../economy/index.mjs';
-import { alreadyFedToday, hungerFeedingPlan } from '../../../utils/horseHealth.mjs';
+import { hungerFeedingPlan } from '../../../utils/horseHealth.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
 import { retirementAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
@@ -374,8 +374,9 @@ export async function feedHorse({ userId, horseId, herbItemId, rng = Math.random
         setFragments.push(Prisma.sql`${statCol} = ${statCol} + 1`);
       }
 
-      if (!alreadyFedToday(horse.lastFedDate, feedNow)) {
-        // Equoria-kwdrn: a mare bred later today counts this feed (breedingDayFeedingsTx).
+      if (!forFoal.fedToday) {
+        // Equoria-kwdrn: a mare bred later today counts this feed (breedingDayFeedingsTx). A feed
+        // clock a time-back moved onto today is no feed of today (Equoria-n7kna).
         setFragments.push(Prisma.sql`"lastFedTier" = ${tier.id}`);
       }
 

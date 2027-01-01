@@ -298,14 +298,31 @@ gather, a day's name and not a clock, Equoria-t4ekc.1), `Horse.tack.herb.givenOn
 **Feeding days of a mare in foal (Equoria-n7kna):** `Horse.tack.pregnancyFeeds` holds the instant
 she was bred and the real Eastern days she was fed on, and never moves. When a time-back (or its
 undo) moves `Horse.inFoalSinceDate`, `Horse.pregnancyFeedingsByTier` is counted again from those
-days and every recorded move of the pregnancy (`horses/services/pregnancyFeedDays.mjs`): a feed
-counts at most once, a day at most once, and only the seven days from the breeding day count. The
-count can go down after a time-back. Undo counts from the same real days, so it is exact. A mare
-bred before the record was kept has none, and her counts are left alone. The counts are written in
-the one update that moves the pregnancy (`staff/services/pregnancyFeedsPort.mjs`): a second update
-of a mare would take her owner's account after the horses. Her feed clock moves too and can land on
-a day she was not fed on; when that is one of her seven days and no feed has it, she may still be
-fed once that day.
+days and every recorded move of the pregnancy (`horses/services/pregnancyFeedDays.mjs`):
+
+- A feed moves with the pregnancy. Each feed counts at most once, each day at most once, and only
+  the seven days from the breeding day count.
+- When two feeds come to lie on one day, the earlier has it. The later takes the next day only if
+  its own moved time has reached that day; otherwise it does not count.
+- So the count can go down after a time-back, and a day missed before or during the outage can stay
+  missed even when she was really fed on every one of her seven new days.
+- An undo that puts the pregnancy back counts from the same real days.
+- A mare bred before the record was kept has none, and her counts are left alone.
+
+The counts are written in the one update that moves the pregnancy
+(`staff/services/pregnancyFeedsPort.mjs`): a second update of a mare would take her owner's account
+after the horses.
+
+Her feed clock moves too and can land on a day she was not fed on. A moved clock is not a feed:
+`realFeedToday` (same file) follows a clock that stands on today back through its recorded moves to
+the real feed. Three things ask it:
+
+- Breeding: only a real feed of the breeding day is the first of the seven.
+- Feeding a mare in foal who has the record: on one of her seven days she may be fed once, unless
+  she was really fed that day or a feed that moved with the pregnancy lies on it.
+- `Horse.lastFedTier`: the first real feed of the day sets it, for every horse.
+
+Every other horse, and a mare in foal without the record, is refused or fed by the moved clock.
 
 **Spray and grooming product dates (Equoria-4d2a9):**
 `Horse.tack.glitterSpray.sprayedAt` and `Horse.tack.groomingProducts.*.usedAt` are
