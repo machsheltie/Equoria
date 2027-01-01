@@ -25,6 +25,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import { atInstant } from '../../../__tests__/helpers/atInstant.mjs';
 import {
   appPoolSessionPids,
   createBarrierClient,
@@ -320,25 +321,36 @@ describe('an action that updates a horse twice, during the undo of a time-back (
       const timeBackId = await applyOutage();
       expect((await readHorse(horse)).dateOfBirth).not.toEqual(horse.dateOfBirth); // so the undo takes this horse
 
-      const sendAction = await prepare();
-      const undoCode = await freshCode(owner, device, 'timeBackUndo');
-      const sendUndo = await preparePost(`${staffApi}/time-back/${timeBackId}/undo`, owner, { code: undoCode }, device);
+      // The date is held from her feed until both answers: a midnight between them would make the
+      // feed yesterday's, which a breeding rightly does not count.
+      const [acted, undone] = await atInstant(new Date(), async () => {
+        const sendAction = await prepare();
+        const undoCode = await freshCode(owner, device, 'timeBackUndo');
+        const sendUndo = await preparePost(
+          `${staffApi}/time-back/${timeBackId}/undo`,
+          owner,
+          { code: undoCode },
+          device,
+        );
 
-      const ownPids = await appPoolSessionPids(prisma);
-      const barrier = await holdLock(
-        barrierClient,
-        tx => tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horse.id} FOR NO KEY UPDATE`,
-      );
-      const sent = [];
-      try {
-        for (const send of [sendAction, sendUndo]) {
-          sent.push(Promise.resolve(send()));
-          await waitForBlockedSessions(barrierClient, barrier.pid, sent.length, 15_000, { among: ownPids });
+        const ownPids = await appPoolSessionPids(prisma);
+        const barrier = await holdLock(
+          barrierClient,
+          tx => tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horse.id} FOR NO KEY UPDATE`,
+        );
+        const sent = [];
+        try {
+          for (const send of [sendAction, sendUndo]) {
+            sent.push(Promise.resolve(send()));
+            await waitForBlockedSessions(barrierClient, barrier.pid, sent.length, 15_000, { among: ownPids });
+          }
+        } finally {
+          await barrier.release();
+          // Also after a failed wait: no request may still run when the clean-up starts.
+          await Promise.allSettled(sent);
         }
-      } finally {
-        await barrier.release();
-      }
-      const [acted, undone] = await Promise.all(sent);
+        return Promise.all(sent);
+      });
 
       expect({ action: answerOf(acted), undo: answerOf(undone) }).toEqual({
         action: [200, expect.stringContaining(says)],
@@ -408,6 +420,8 @@ describe("the breeder's account in a sale (Equoria-dtzxr)", () => {
         };
       } finally {
         await barrier.release();
+        // Also after a failed wait: the sale may not still run when the clean-up starts.
+        await Promise.allSettled([selling]);
       }
       const sale = await selling;
 
