@@ -144,6 +144,18 @@ export async function getWinsByHorse(horseIds, client = prisma) {
   return new Map(wins.map(r => [r.horseId, r._count._all]));
 }
 
+/**
+ * Which of the listed horses wear the gold frame (Equoria-3siaj.9).
+ *
+ * @param {number[]} horseIds
+ * @param {Map<number, number>} winsByHorse - from getWinsByHorse
+ * @param {object} [client] - a Prisma or transaction client
+ * @returns {Promise<Set<number>>}
+ */
+export async function getGoldFrameHorses(horseIds, winsByHorse, _client = prisma) {
+  return new Set(horseIds.filter(id => (winsByHorse.get(id) ?? 0) > 0));
+}
+
 /** As many foals as the Progeny tab shows at a time (Equoria-vdsgk.2). */
 export const foalsPerPage = 24;
 
