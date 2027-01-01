@@ -11,7 +11,6 @@
  * Request body: { horseId, showId }.
  */
 
-import prisma from '../../../../packages/database/prismaClient.mjs';
 import { teamShowType } from '../../../constants/teamEvents.mjs';
 import logger from '../../../utils/logger.mjs';
 import { entryWindowRefusal } from '../rules/showEntryWindow.mjs';
@@ -71,12 +70,8 @@ export async function enterCompetitionShow(req, res) {
     // 7-day window guards (nx8t1): only an open show inside its entry
     // window accepts entries; scoring is exclusively the cron's job.
     // The one window rule gives the reason (Equoria-z3xhx); the entry
-    // transaction decides again. getShowForEntry does not carry openDate.
-    const opening = await prisma.show.findUnique({
-      where: { id: showId },
-      select: { openDate: true },
-    });
-    const notTakingEntries = entryWindowRefusal({ ...show, openDate: opening?.openDate ?? null });
+    // transaction decides again.
+    const notTakingEntries = entryWindowRefusal(show);
     if (notTakingEntries) {
       // A horse already in this show is told that first, as in the show list, on the
       // entry screen and, for a show that takes entries, in the transaction below.

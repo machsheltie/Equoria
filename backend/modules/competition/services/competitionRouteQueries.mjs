@@ -243,6 +243,7 @@ export function getShowForEntry(showId) {
       // Equoria-576c0 B9: C12 (Gaited shows need gaiting).
       discipline: true,
       status: true,
+      openDate: true,
       closeDate: true,
       entryFee: true,
       createdByUserId: true,
