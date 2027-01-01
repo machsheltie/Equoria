@@ -89,7 +89,9 @@ export function useBookVetAppointment() {
     onSettled: (_result, error) => {
       if (!error || isRefusal(error)) return;
       readOnceGone((refetchType) => {
-        void queryClient.invalidateQueries({ queryKey: ['horses'], refetchType });
+        for (const queryKey of [vetKeys.horses(), ['horses'], ['profile']]) {
+          void queryClient.invalidateQueries({ queryKey, refetchType });
+        }
         refreshWhoCanTrain(queryClient, refetchType);
       });
     },

@@ -59,11 +59,11 @@ export function useShoeHorse() {
       queryClient.invalidateQueries({ queryKey: ['profile'] });
     },
     onError: (error) => {
-      // A 409 says she has been shod already, or is 21: the dropdown and the list's
-      // card may still offer it.
-      if (error.statusCode === 409) {
-        void queryClient.invalidateQueries({ queryKey: farrierKeys.horses() });
-        void queryClient.invalidateQueries({ queryKey: ['horses'] });
+      // The server refused: the page may be behind (shod or 21 by now, or fewer coins
+      // than it shows), so the dropdown, the list's card and the balance are read again.
+      if (!isRefusal(error)) return;
+      for (const queryKey of [farrierKeys.horses(), ['horses'], ['profile']]) {
+        void queryClient.invalidateQueries({ queryKey });
       }
     },
     // No answer or a 5xx: the horse may have been shod. Read once the player has left.

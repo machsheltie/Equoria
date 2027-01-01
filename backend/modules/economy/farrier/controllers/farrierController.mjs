@@ -105,6 +105,21 @@ function pickRandomStat() {
   return horseStatValues[Math.floor(Math.random() * horseStatValues.length)];
 }
 
+/** Which rule refuses this horse a shoeing at `now`, as the error to throw; null if none. */
+async function horseRefusal(tx, { horseId, userId, now }) {
+  const horse = await tx.horse.findFirst({
+    where: { id: horseId, userId },
+    select: { age: true, dateOfBirth: true, lastShod: true },
+  });
+  if (!horse) {
+    return new HorseNotFoundError();
+  }
+  if (liveHorseAgeYears(horse, now) >= retirementAgeYears) {
+    return new TooOldForShoesError();
+  }
+  return isShodThisWeek(horse.lastShod, now) ? new AlreadyShodThisWeekError() : null;
+}
+
 /**
  * POST /api/v1/farrier/shoe-horse
  * Body: { horseId, serviceId? }
@@ -140,6 +155,15 @@ export async function shoeHorse(req, res) {
             category: 'farrierServiceBurn',
             description: `Farrier fee, shoeing ${horse.name}`,
             metadata: { horseId },
+          }).catch(async error => {
+            if (!(error instanceof InsufficientFundsError)) {
+              throw error;
+            }
+            // The horse is answered before the purse (Equoria-7tlt5): the same press
+            // again, after a lost answer, must say she is shod, not that coins are short.
+            // A short purse debited and locked nothing, and a press that waited for the
+            // first one's User row reads its shoeing here.
+            throw (await horseRefusal(tx, { horseId, userId, now: new Date() })) ?? error;
           });
           // One clock for every rule and date from here, read once the horse's row is held too:
           // a shoeing that waited past Eastern midnight belongs to the new day. FOR NO KEY
@@ -162,16 +186,9 @@ export async function shoeHorse(req, res) {
           });
           if (count !== 1) {
             // Which rule refused, by the same clock.
-            const fresh = await tx.horse.findFirst({
-              where: { id: horseId, userId },
-              select: { age: true, dateOfBirth: true },
-            });
-            if (!fresh) {
-              throw new HorseNotFoundError();
-            }
-            throw liveHorseAgeYears(fresh, now) >= retirementAgeYears
-              ? new TooOldForShoesError()
-              : new AlreadyShodThisWeekError();
+            throw (
+              (await horseRefusal(tx, { horseId, userId, now })) ?? new AlreadyShodThisWeekError()
+            );
           }
           const shod = await tx.horse.findUnique({
             where: { id: horseId },
