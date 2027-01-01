@@ -79,3 +79,15 @@ describe("the herb's day and points", () => {
     expect(withoutStoredCareRecords(body)).toBe(body);
   });
 });
+
+describe('the days a mare in foal was fed (Equoria-n7kna)', () => {
+  it('are taken out of her tack, with everything else kept', () => {
+    const pregnancyFeeds = {
+      bredAt: '2026-12-28T22:00:00.000Z',
+      fed: { '2026-12-28': { tier: 'elite', herbPoints: 0, at: '2026-12-28T20:00:00.000Z' } },
+    };
+    expect(withoutStoredCareRecords({ horses: [{ tack: { saddle: 'x', pregnancyFeeds } }] })).toEqual({
+      horses: [{ tack: { saddle: 'x' } }],
+    });
+  });
+});
