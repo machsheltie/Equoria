@@ -26,7 +26,7 @@ import { finalizeNotificationAfterCommit } from '../../../utils/notificationServ
 import { recordOwnerStudChangeTx } from '../../staff/index.mjs';
 import {
   declinePendingRequestsForSire,
-  lockAccountsForHorseSaleTx,
+  lockAccountsForStudEndTx,
   runWithAccountsFirst,
 } from '../services/studRequestCleanup.mjs';
 import {
@@ -188,7 +188,7 @@ export async function listHorseAtStud(req, res) {
     const ownerId = req.user.id;
     const { updated, notifications } = await runWithAccountsFirst(
       async tx => {
-        const lockedOwnerIds = await lockAccountsForHorseSaleTx(tx, { horseId, userIds: [] });
+        const lockedOwnerIds = await lockAccountsForStudEndTx(tx, { horseId });
         const current = await tx.horse.findUnique({
           where: { id: horseId },
           select: { studStatus: true },
@@ -299,7 +299,7 @@ export async function unlistHorseAtStud(req, res) {
     const ownerId = req.user.id;
     const { updated, notifications } = await runWithAccountsFirst(
       async tx => {
-        const lockedOwnerIds = await lockAccountsForHorseSaleTx(tx, { horseId, userIds: [] });
+        const lockedOwnerIds = await lockAccountsForStudEndTx(tx, { horseId });
         // Guarded claim: the caller must STILL own this horse at write time.
         const claim = await tx.horse.updateMany({
           where: { id: horseId, userId: ownerId },

@@ -7,9 +7,9 @@
  * over. staffTimeBackStudLocks (staff module) proves the deadlock this order avoids. Real HTTP,
  * real DB.
  *
- * The orders are forced, not timed: another connection holds the account the change takes next, in
- * the lock the change itself takes, so a stud request (which only needs the account to exist)
- * still goes through while the change waits.
+ * The orders are forced, not timed: another connection holds the account the change takes next, FOR
+ * UPDATE as a time-back holds the Owner's. The next player's stud request does not need that account,
+ * so it goes through while the change waits.
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
@@ -108,9 +108,9 @@ const requestsFor = async stallion =>
     })
   ).map(({ status, declineReason }) => [status, declineReason]);
 
-/** Hold a player's account in the lock the change takes. */
+/** Hold a player's account as a time-back holds the Owner's: no weaker lock makes the change wait. */
 const holdAccount = ({ user: { id } }) =>
-  holdLock(barrierClient, tx => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${id} FOR NO KEY UPDATE`);
+  holdLock(barrierClient, tx => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${id} FOR UPDATE`);
 
 /**
  * Send the change while each of `newAskers` asks in turn: each after the change has read the
@@ -243,11 +243,7 @@ describe('a horse that changes hands while the Owner sets its age (Equoria-uk236
       setting = setAge(staff, mare.id, 12);
       await sellerHeld.waitForQueued(1);
       await prisma.horse.update({ where: { id: mare.id }, data: { userId: buyer.user.id } });
-      // FOR UPDATE, so that the horse's foreign key waits here too, not only the account pass.
-      buyerHeld = await holdLock(
-        barrierClient,
-        tx => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${buyer.user.id} FOR UPDATE`,
-      );
+      buyerHeld = await holdAccount(buyer);
       await sellerHeld.release();
       await buyerHeld.waitForQueued(1);
 

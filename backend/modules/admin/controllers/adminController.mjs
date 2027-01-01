@@ -21,7 +21,7 @@ import {
   StudRequestOwnersChangedError,
   declinePendingRequestsForSire,
   listHorsePrestigeLedger,
-  lockAccountsForHorseSaleTx,
+  lockAccountsForStudEndTx,
   minBreedingAgeYears,
   runFoalingJob,
   runWithAccountsFirst,
@@ -247,7 +247,7 @@ export async function setHorseAge(req, res) {
             where: { id: horseId },
             select: { userId: true, breederId: true },
           });
-          const lockedOwnerIds = await lockAccountsForHorseSaleTx(tx, {
+          const lockedOwnerIds = await lockAccountsForStudEndTx(tx, {
             horseId,
             userIds: [people?.userId, people?.breederId].filter(Boolean),
           });

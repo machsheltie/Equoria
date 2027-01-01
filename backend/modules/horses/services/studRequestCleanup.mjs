@@ -39,7 +39,7 @@ export class StudRequestOwnersChangedError extends AppError {
 const maxStarts = 5;
 
 /**
- * Run a transaction that takes its accounts with lockAccountsForHorseSaleTx. One that met a player
+ * Run a transaction that takes its accounts with one of the two helpers below. One that met a player
  * it had not locked (StudRequestOwnersChangedError) rolled back whole; it starts over and now sees
  * that player. No request can arrive once the horse is claimed.
  *
@@ -64,6 +64,17 @@ export async function runWithAccountsFirst(work, { message, txOptions }) {
   }
 }
 
+/** The players who are told when this horse's pending requests end: the other party of each. */
+async function playersToTellTx(tx, horseId) {
+  const pending = await tx.breedingRecord.findMany({
+    where: { status: 'PENDING', OR: [{ sireId: horseId }, { damId: horseId }] },
+    select: { sireId: true, mareOwnerId: true, stallionOwnerId: true },
+  });
+  return pending
+    .map(request => (request.sireId === horseId ? request.mareOwnerId : request.stallionOwnerId))
+    .filter(Boolean);
+}
+
 /**
  * Lock, in one ascending-id pass, the accounts of `userIds` and of every player who is told when
  * this horse's pending requests end: the mare's owner where it is the stallion, the stallion's
@@ -75,16 +86,28 @@ export async function runWithAccountsFirst(work, { message, txOptions }) {
  * @returns {Promise<Set<string>>} the accounts held, for `lockedOwnerIds` below
  */
 export async function lockAccountsForHorseSaleTx(tx, { horseId, userIds }) {
-  const pending = await tx.breedingRecord.findMany({
-    where: { status: 'PENDING', OR: [{ sireId: horseId }, { damId: horseId }] },
-    select: { sireId: true, mareOwnerId: true, stallionOwnerId: true },
-  });
-  const told = pending
-    .map(request => (request.sireId === horseId ? request.mareOwnerId : request.stallionOwnerId))
-    .filter(Boolean);
+  const told = await playersToTellTx(tx, horseId);
   const held = await tx.$queryRaw`
     SELECT "id" FROM "User" WHERE "id" = ANY(${[...userIds, ...told]}::text[])
     ORDER BY "id" COLLATE "C" FOR NO KEY UPDATE`;
+  return new Set(held.map(({ id }) => id));
+}
+
+/**
+ * The same pass for a change that writes no account: listing, unlisting, the Owner's set-age
+ * (Equoria-uk236). FOR KEY SHARE is the lock the notice's own foreign key takes, only earlier. So
+ * the change never waits for a payment of a player it tells, only for a time-back, which holds
+ * the Owner's account FOR UPDATE while it waits for the horse.
+ *
+ * @param {object} tx - the caller's interactive transaction client
+ * @param {{ horseId: number, userIds?: string[] }} params
+ * @returns {Promise<Set<string>>} the accounts held, for `lockedOwnerIds` below
+ */
+export async function lockAccountsForStudEndTx(tx, { horseId, userIds = [] }) {
+  const told = await playersToTellTx(tx, horseId);
+  const held = await tx.$queryRaw`
+    SELECT "id" FROM "User" WHERE "id" = ANY(${[...userIds, ...told]}::text[])
+    ORDER BY "id" COLLATE "C" FOR KEY SHARE`;
   return new Set(held.map(({ id }) => id));
 }
 
