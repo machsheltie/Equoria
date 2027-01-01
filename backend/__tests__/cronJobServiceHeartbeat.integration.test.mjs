@@ -21,6 +21,7 @@ import prisma from '../../packages/database/prismaClient.mjs';
 import { initializeCronJobs, stopCronJobs } from '../services/cronJobService.mjs';
 import cronJobService from '../services/cronJobs.mjs';
 import { cronJobRegistry } from '../services/jobs/index.mjs';
+import { jobAlertThresholdMs } from '../services/jobs/cronJobMonitor.mjs';
 import { withAdvisoryLock } from '../utils/cronLock.mjs';
 import { snapshotCronSingleton, restoreCronSingleton } from './helpers/cronSingletonIsolation.mjs';
 
@@ -50,9 +51,9 @@ describe('cronJobService registry heartbeat coverage (Equoria-cmw85.9)', () => {
     stopCronJobs();
   });
 
-  it('every registry descriptor declares a staleness budget', () => {
+  it('every registry descriptor has a deadline read from its schedule', () => {
     for (const job of serviceRegistry) {
-      expect({ jobName: job.jobName, ok: Number.isFinite(job.staleAfterMs) && job.staleAfterMs > 0 }).toEqual({
+      expect({ jobName: job.jobName, ok: jobAlertThresholdMs[job.jobName] > 0 }).toEqual({
         jobName: job.jobName,
         ok: true,
       });
@@ -64,7 +65,7 @@ describe('cronJobService registry heartbeat coverage (Equoria-cmw85.9)', () => {
     const health = cronJobService.getHealth();
     for (const jobName of registryNames) {
       expect(health.jobs).toHaveProperty(jobName);
-      expect(health.jobs[jobName].stalenessMs).toBe(serviceRegistry.find(job => job.jobName === jobName).staleAfterMs);
+      expect(health.jobs[jobName].stalenessMs).toBe(jobAlertThresholdMs[jobName]);
     }
   });
 
