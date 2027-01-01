@@ -864,7 +864,9 @@ html:has(.app-shell) {
   .equoria-hud-medallion,
   .equoria-hud-pill,
   .equoria-realm-btn__medallion,
-  .equoria-realm-link {
+  .equoria-realm-link,
+  .equoria-realm-link:hover,
+  .equoria-realm-link[aria-current='page'] {
     border-color: ButtonText;
     background: ButtonFace;
     color: ButtonText;
@@ -896,6 +898,12 @@ html:has(.app-shell) {
     border-color: Highlight;
     background: Highlight;
     color: HighlightText;
+  }
+
+  /* A sign with a color of its own is not recolored by the theme. */
+  .equoria-submenu-panel__title svg,
+  .equoria-realm-link svg {
+    color: inherit;
   }
 
   /* The current page: a thick line, which stays apart from the keyboard's ring. */

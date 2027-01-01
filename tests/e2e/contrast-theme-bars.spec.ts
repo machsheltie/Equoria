@@ -80,7 +80,7 @@ const groundsOf = (parts: Locator) =>
       for (let at: Element | null = part; at; at = at.parentElement) {
         const look = getComputedStyle(at);
         if (look.backgroundImage !== 'none') return 'a painted ground';
-        if (look.backgroundColor !== 'rgba(0, 0, 0, 0)') return look.backgroundColor;
+        if (!look.backgroundColor.endsWith(', 0)')) return look.backgroundColor;
       }
       return 'none';
     })
@@ -102,7 +102,7 @@ const faint = (page: Page, within: string) =>
     const groundOf = (part: Element | null) => {
       for (let at = part; at; at = at.parentElement) {
         const color = getComputedStyle(at).backgroundColor;
-        if (color !== 'rgba(0, 0, 0, 0)') return color;
+        if (!color.endsWith(', 0)')) return color;
       }
       return 'rgb(255, 255, 255)';
     };
@@ -178,6 +178,10 @@ async function expectRing(page: Page, part: Locator) {
   expect(await ring()).toBeGreaterThanOrEqual(2);
 }
 
+/** An opened menu at its full length: what it scrolls out of sight is not in a picture. */
+const unroll = (page: Page) =>
+  page.addStyleTag({ content: '.equoria-submenu-panel { max-height: none !important }' });
+
 for (const theme of ['light', 'dark'] as const) {
   for (const size of [wide, phone]) {
     const at = `${theme}, at ${screenName(size)}`;
@@ -233,6 +237,7 @@ for (const theme of ['light', 'dark'] as const) {
       expect(await look(here)).not.toBe(await look(there));
       await expectRing(page, there);
       expect(await faint(page, '.equoria-submenu-panel')).toEqual([]);
+      await unroll(page);
       expect(await faintSigns(page, '.equoria-submenu-panel')).toEqual([]);
     });
 
@@ -248,6 +253,7 @@ for (const theme of ['light', 'dark'] as const) {
       expect(await look(panel.locator('.equoria-world-card[aria-current="page"]'))).not.toBe(
         await look(panel.locator('.equoria-world-card:not([aria-current])').first())
       );
+      await unroll(page);
       expect(
         await faintSigns(page, '.equoria-world-card__emblem, .equoria-submenu-panel__header')
       ).toEqual([]);
@@ -260,19 +266,22 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(fill).toHaveCSS('background-color', canvasText);
       await expect(fill).toHaveCSS('background-image', 'none');
       await expect(fill).toHaveCSS('forced-color-adjust', 'none');
-      const point = page.locator('.stable-sort__point');
-      const edges = () =>
-        point.evaluate((element) => {
-          const own = getComputedStyle(element);
-          return (['Top', 'Right', 'Bottom', 'Left'] as const).map(
-            (side) => own[`border${side}Color`]
-          );
-        });
+      // One Sort for each layout; both are drawn by the same rule.
+      const points = page.locator('.stable-sort__point');
+      await expect(points.first()).toBeAttached();
+      const edges = (isTurned: boolean) =>
+        points.evaluateAll((all, turned) => {
+          return all.map((element) => {
+            element.toggleAttribute('data-turned', turned);
+            const own = getComputedStyle(element);
+            return (['Top', 'Right', 'Bottom', 'Left'] as const).map(
+              (side) => own[`border${side}Color`]
+            );
+          });
+        }, isTurned);
       const clear = 'rgba(0, 0, 0, 0)';
-      await point.evaluate((element) => element.removeAttribute('data-turned'));
-      expect(await edges()).toEqual([canvasText, clear, clear, clear]);
-      await point.evaluate((element) => element.setAttribute('data-turned', 'true'));
-      expect(await edges()).toEqual([clear, clear, canvasText, clear]);
+      for (const one of await edges(false)) expect(one).toEqual([canvasText, clear, clear, clear]);
+      for (const one of await edges(true)) expect(one).toEqual([clear, clear, canvasText, clear]);
     });
   }
 
