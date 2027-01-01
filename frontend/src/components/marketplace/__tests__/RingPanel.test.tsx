@@ -136,6 +136,8 @@ function answerBuying(...refusals: Refusal[]) {
 }
 
 const buyButton = () => screen.getByRole('button', { name: /^Buy for/ });
+/** Buy lets no pointer press it in the half second after it came (useFreshPress). */
+const buyHasRested = () => act(() => delay(550));
 const noBuyButton = () =>
   expect(screen.queryByRole('button', { name: /^Buy for/ })).not.toBeInTheDocument();
 
@@ -215,6 +217,7 @@ describe('buying', () => {
     const sent = answerBuying(refusal(409, 'priceChanged', { currentPrice: 3600 }));
     const { user } = await openRing([beauty]);
     expect(buyButton()).toHaveTextContent('Buy for 3,250 EQ');
+    await buyHasRested();
     await user.click(buyButton());
     expect(await screen.findByText(/The price changed/)).toBeInTheDocument();
     expect(buyButton()).toHaveTextContent('Buy for 3,600 EQ');
@@ -331,6 +334,7 @@ describe('buying', () => {
     const { user, catalog } = await openRing([beauty]);
     catalog.now = { sale: null, owner: { username: 'Clove Creek' } };
     const before = asked.length;
+    await buyHasRested();
     await user.click(buyButton());
     expect(
       await screen.findByText('This horse is no longer for sale. It was sold or taken off sale.')
@@ -350,6 +354,7 @@ describe('buying', () => {
     answerBuying(serverSays.sold);
     const { user } = await openRing([beauty]);
     server.use(http.get('*/api/v1/marketplace/search', () => HttpResponse.error()));
+    await buyHasRested();
     await user.click(buyButton());
     expect(await screen.findByText(/no longer for sale\./)).toBeInTheDocument();
     noBuyButton();
@@ -358,6 +363,7 @@ describe('buying', () => {
   it('says the horse is theirs when the purchase went through and its answer was lost', async () => {
     answerBuying(lost, serverSays.yours);
     const { user, catalog } = await openRing([beauty]);
+    await buyHasRested();
     await user.click(buyButton());
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(buyButton()).toHaveTextContent('Buy for 3,250 EQ');
@@ -374,6 +380,7 @@ describe('buying', () => {
   it('says it is the EQ when only the EQ is short', async () => {
     answerBuying(serverSays.tooPoor);
     const { user } = await openRing([beauty]);
+    await buyHasRested();
     await user.click(buyButton());
     expect(await screen.findByText('You do not have enough EQ to buy this horse.')).toBeVisible();
     expect(buyButton()).toHaveFocus();
@@ -385,6 +392,7 @@ describe('buying', () => {
     expect(buyButton()).toHaveTextContent('Buy for 3,250 EQ');
     expect(buyButton()).toHaveAttribute('aria-disabled', 'true');
     expect(buyButton()).toHaveAccessibleDescription(/not have enough EQ/);
+    await buyHasRested();
     await user.click(buyButton());
     await delay(50);
     expect(sent).toHaveLength(0);
@@ -394,6 +402,7 @@ describe('buying', () => {
     const sent = answerBuying(serverSays.priceIs3600);
     const { user } = await openRing([beauty], 3500);
     expect(buyButton()).not.toHaveAttribute('aria-disabled');
+    await buyHasRested();
     await user.click(buyButton());
     await waitFor(() => expect(buyButton()).toHaveTextContent('Buy for 3,600 EQ'));
     expect(buyButton()).toHaveAttribute('aria-disabled', 'true');
@@ -410,6 +419,7 @@ describe('buying', () => {
     answerSearch((query) => ({
       horses: [query.get('horseId') ? { ...beauty, color: 'Liver Chestnut' } : beauty],
     }));
+    await buyHasRested();
     await user.click(buyButton());
     expect(await screen.findByText(lineOf('Liver Chestnut · #100003'))).toBeInTheDocument();
     fireEvent.click(buyButton(), { detail: 2 });
@@ -424,6 +434,7 @@ describe('buying', () => {
     answerBuying(serverSays.yours);
     const { user } = await openRing([beauty]);
     server.use(http.get('*/api/v1/marketplace/search', () => HttpResponse.error()));
+    await buyHasRested();
     await user.click(buyButton());
     expect(await screen.findByText('Your horse')).toBeInTheDocument();
     noBuyButton();
@@ -435,6 +446,7 @@ describe('buying', () => {
     const reads: (() => void)[] = [];
     const held = () => new Promise<undefined>((resolve) => reads.push(() => resolve(undefined)));
     server.use(http.get('*/api/v1/marketplace/search', held));
+    await buyHasRested();
     await user.click(buyButton());
     await screen.findByRole('alert');
     // Long after the refusal, and nothing on the button has changed.
@@ -455,6 +467,7 @@ describe('buying', () => {
     answerSearch((query) => ({
       horses: [query.get('horseId') ? { ...beauty, color: 'Liver Chestnut' } : beauty],
     }));
+    await buyHasRested();
     await user.click(buyButton());
     await screen.findByText(lineOf('Liver Chestnut · #100003'));
     // The button is ready again, so only the new color can stop this press.
@@ -468,6 +481,7 @@ describe('buying', () => {
     answerBuying(refusal(409, 'priceChanged', { currentPrice: 3600 }));
     const other = saleHorse({ id: 100005, name: 'Ivory Lullaby', sale: { price: 3250 } });
     const { user, choose } = await openRing([beauty, other]);
+    await buyHasRested();
     await user.click(buyButton());
     await screen.findByText(/The price changed/);
     choose(1);
@@ -783,5 +797,43 @@ describe('on a phone', () => {
     expect(ring.getByRole('button', { name: 'Buy for 3,250 EQ' })).toBeInTheDocument();
     await user.click(ring.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});
+
+describe('a press that comes as Buy does', () => {
+  const other = saleHorse({ id: 88, name: 'Silver Lining', sale: { price: 700 } });
+  const watchBuys = () => {
+    const sent: string[] = [];
+    server.use(
+      http.post('*/api/v1/marketplace/buy/:horseId', ({ params }) => {
+        sent.push(String(params.horseId));
+        return HttpResponse.json({ success: true, data: { horseName: 'She', newBalance: 1 } });
+      })
+    );
+    return sent;
+  };
+
+  it.each([
+    ['beside the book', false],
+    ['in the window', true],
+  ])('buys nothing when another horse has just come, %s', async (_where, isPhone) => {
+    const sent = watchBuys();
+    const { user, choose } = await openRing([beauty, other], 10_000, isPhone);
+    await buyHasRested();
+    choose(1);
+    await user.click(screen.getByRole('button', { name: 'Buy for 700 EQ' }));
+    await act(() => delay(50));
+    expect(sent).toEqual([]);
+    await buyHasRested();
+    await user.click(screen.getByRole('button', { name: 'Buy for 700 EQ' }));
+    await waitFor(() => expect(sent).toEqual(['88']));
+  });
+
+  it('buys nothing when the window has just opened', async () => {
+    const sent = watchBuys();
+    const { user } = await openRing([beauty], 10_000, true);
+    await user.click(buyButton());
+    await act(() => delay(50));
+    expect(sent).toEqual([]);
   });
 });

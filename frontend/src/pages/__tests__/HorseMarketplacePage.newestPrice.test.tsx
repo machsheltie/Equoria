@@ -6,7 +6,7 @@
  *
  * The real page, hooks and API client; only the network is answered here, as the server does.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
@@ -17,7 +17,7 @@ import {
   lineOf,
   saleHorse,
 } from '@/components/marketplace/__tests__/saleCatalogHarness';
-import type { MarketplaceSearchHorse } from '@/lib/api-client';
+import { horseMarketplaceApi, type MarketplaceSearchHorse } from '@/lib/api-client';
 import { server } from '@/test/msw/server';
 import { MockAuthProvider } from '@/test/utils';
 import HorseMarketplacePage from '../HorseMarketplacePage';
@@ -328,6 +328,9 @@ describe('a refusal is said where the player pressed, never in the server’s wo
     await user.click(await screen.findByRole('button', { name: 'Take off sale' }));
     const words = 'That listing changed. The horse may already be sold or off the Marketplace.';
     expect(await screen.findByText(words)).toBeInTheDocument();
+    const alerts = screen.getAllByRole('alert');
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toHaveTextContent(words);
     expect(screen.getAllByText(words)).toHaveLength(1);
     const edit = within(screen.getByText(words).closest<HTMLElement>('[role="dialog"]')!);
     expect(edit.getByRole('button', { name: 'Take off sale' })).toBeInTheDocument();
@@ -337,5 +340,84 @@ describe('a refusal is said where the player pressed, never in the server’s wo
     await user.click(await screen.findByRole('button', { name: 'Edit Drizzle' }));
     await screen.findByRole('button', { name: 'Take off sale' });
     expect(screen.queryByText(words)).not.toBeInTheDocument();
+  });
+});
+
+/** A search asked before the change, and answered only after it, knows the mare as she was. */
+describe('a search that was under way while a horse changed', () => {
+  const searching = { queryKey: ['marketplace', 'search', 'another search'] };
+  const searchNow = () => {
+    held.book = [];
+    const found = new QueryObserver(client, {
+      ...searching,
+      queryFn: () => horseMarketplaceApi.search({ forSale: true, atStud: true }, 30),
+      staleTime: 60_000,
+    });
+    return { found, stop: found.subscribe(() => undefined) };
+  };
+  const pricesIn = ({ found }: ReturnType<typeof searchNow>) =>
+    found.getCurrentResult().data?.horses.map(({ sale }) => sale?.price);
+  const letAnswersGo = async () => {
+    const waiting = held.book ?? [];
+    held.book = undefined;
+    waiting.forEach((letGo) => letGo());
+    await settle();
+  };
+
+  it('does not put a bought mare back on sale', async () => {
+    server.use(
+      http.post('*/api/v1/marketplace/buy/:horseId', () => {
+        now = { ...now, sale: null };
+        return HttpResponse.json({ success: true, data: { horseName: 'Nimbus', newBalance: 0 } });
+      })
+    );
+    await openPage();
+    await act(() => delay(600));
+    const search = searchNow();
+    await waitFor(() => expect(held.book).toHaveLength(1));
+    await userEvent.click(buyButton());
+    await screen.findByText('Nimbus is now in your stable!');
+    await settle();
+    await letAnswersGo();
+    await waitFor(() => expect(pricesIn(search)).toEqual([undefined]));
+    search.stop();
+  });
+
+  it.each([
+    ['a changed price', 'Save changes', [1500]],
+    ['a mare taken off sale', 'Take off sale', [undefined]],
+  ])('does not undo %s', async (_what, button, after) => {
+    const change = () => {
+      now = { ...now, sale: button === 'Take off sale' ? null : { price: 1500 } };
+      return HttpResponse.json({ success: true, data: {} });
+    };
+    server.use(
+      http.get('*/api/v1/marketplace/my-listings', () =>
+        HttpResponse.json({
+          success: true,
+          data: [{ ...now, sale: { price: 1000 }, stud: null }],
+          pagination: { page: 1, limit: 30, total: 1, totalPages: 1 },
+        })
+      ),
+      http.patch('*/api/v1/marketplace/list/:horseId', change),
+      http.delete('*/api/v1/marketplace/list/:horseId', change)
+    );
+    await openPage();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'My listings' }));
+    await user.click(await screen.findByRole('button', { name: 'Edit Nimbus' }));
+    const price = await screen.findByLabelText('Sale price EQ');
+    if (button === 'Save changes') {
+      await user.clear(price);
+      await user.type(price, '1500');
+    }
+    const search = searchNow();
+    await waitFor(() => expect(held.book).toHaveLength(1));
+    await user.click(screen.getByRole('button', { name: button }));
+    await waitFor(() => expect(price).not.toBeInTheDocument());
+    await settle();
+    await letAnswersGo();
+    await waitFor(() => expect(pricesIn(search)).toEqual(after));
+    search.stop();
   });
 });

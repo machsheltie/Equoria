@@ -376,7 +376,9 @@ function BuyButton({
   const isBusy = useMutationCacheNow((cache) => isBuying(cache, horse.id));
   // An unknown balance is not an empty one: the server then judges.
   const cannotAfford = typeof user?.money === 'number' && user.money < buy.price;
-  const press = useFreshPress(`${buy.price} ${horse.color}`);
+  const terms = `${buy.price} ${horse.color}`;
+  // The tap that chose the horse can have brought this button under the finger.
+  const press = useFreshPress(terms, terms, true);
 
   const error = buy.error as unknown as ApiError | null;
   // Told beside the button, or by the ring where it stood: nothing more is awaited. Asked of the

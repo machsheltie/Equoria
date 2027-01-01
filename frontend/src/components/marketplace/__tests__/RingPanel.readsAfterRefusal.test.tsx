@@ -96,6 +96,8 @@ async function refusedWhileThePageCannotBeRead() {
     await settle();
   };
   const refused = async () => {
+    // Buy lets no pointer press it in the half second after it came (useFreshPress).
+    await act(() => delay(550));
     await userEvent.click(buyButton()!);
     await screen.findByText(/no longer for sale\./);
     await settle();

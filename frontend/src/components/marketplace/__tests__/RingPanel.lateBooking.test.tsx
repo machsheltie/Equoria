@@ -183,6 +183,8 @@ async function openRing() {
       await settle();
     },
     pressBuy: async () => {
+      // Buy lets no pointer press it in the half second after it came (useFreshPress).
+      await act(() => delay(550));
       await userEvent.click(buyButton()!);
       await settle();
     },
