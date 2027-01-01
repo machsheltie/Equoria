@@ -315,6 +315,19 @@ describe('Diagnose of a quarantined hosted show with no usable finishing order',
     180_000,
   );
 
+  it('does not say some placings were paid when every try failed before any payment', async () => {
+    const show = await halfSettledShow(1);
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await recoveryThatFails(show, failWinnersRead());
+    }
+    expect(await readShow(show)).toMatchObject({ status: 'quarantined', executionAttempts: 3 });
+    expect(await prisma.competitionResult.count({ where: { showId: show.showId } })).toBe(0);
+
+    const report = await reportOf(show);
+    expect(report).toContain('kind: half-settled (no placing has a recorded result or prize payment)');
+    expect(report).not.toContain('already paid');
+  }, 180_000);
+
   it('says the known entry fees leave the game when the host is gone', async () => {
     const show = await dueShow(2);
     await quarantine(show, { createdByUserId: null });
@@ -533,6 +546,11 @@ describe('a run whose show is quarantined during its last payment', () => {
       expect(after).toMatchObject({ status: 'quarantined', executionAttempts: 3, prizeEscrow: 0 });
       expect(await walletsInOrder(show, after.stagedOrdering)).toEqual([500, 300]);
       expect(run).toEqual({ executed: 0, reported: [] });
+
+      // Money went out after the quarantine: Diagnose must not say that none did.
+      const { report } = await diagnoseQuarantinedShow(show.showId);
+      expect(report).toContain('kind: half-settled (some placings already paid)');
+      expect(report).not.toContain('no money has moved');
     },
     180_000,
   );
