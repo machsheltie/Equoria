@@ -3,8 +3,9 @@
  *
  * A time-back makes a 21-year-old horse 20 or younger, and its owner may give it a groom, rider
  * and trainer. Undo puts the birth date back, so it releases them as turning 21 does; a mare in
- * foal keeps hers until she foals (owner ruling 2026-10-23). The let-go races are forced, not
- * timed: another connection holds an assignment row the undo has yet to reach.
+ * foal keeps hers until she foals (owner ruling 2026-10-23). The races are forced, not timed:
+ * another connection holds an assignment row that the undo, or the assignment it meets, has yet
+ * to reach.
  *
  * Real HTTP, the Owner's real fresh codes, real DB. Apply moves every matching row in the
  * database, so each time-back is undone (the afterEach undoes one a failed test left).
@@ -269,6 +270,27 @@ describe('undo retires the horses it makes 21 again (Equoria-2eho9)', () => {
     expect(await staffOn(old.id)).toEqual(allEnded);
   }, 120_000);
 
+  // The nightly pass had stopped years before the time-back, so the stored age is years behind
+  // the birth date, also once the undo has put that back.
+  it.each([
+    { missed: 'the age the time-back gives it, so no age change is recorded', storedAge: 17 },
+    { missed: 'an older one, which the time-back lowers and the undo restores', storedAge: 19 },
+  ])(
+    'releases them where the stored age is still $missed',
+    async ({ storedAge }) => {
+      const old = await horse(retiredDays, { age: storedAge });
+      const applied = await applyWindow();
+      expect(await reload(old.id)).toMatchObject({ age: 17 });
+      await assignAll(old.id, await hireStaff());
+
+      await undo(applied.id);
+
+      expect(await reload(old.id)).toMatchObject({ dateOfBirth: old.dateOfBirth, age: storedAge });
+      expect(await staffOn(old.id)).toEqual(allEnded);
+    },
+    120_000,
+  );
+
   it('leaves a mare in foal her staff', async () => {
     const mare = await horse(retiredDays, {
       inFoalSinceDate: new Date(now - day / 2),
@@ -411,6 +433,79 @@ describe('undo retires the horses it makes 21 again (Equoria-2eho9)', () => {
 
       expect([undone.status, gone.status]).toEqual([200, 200]);
       expect(await standing(old.id)).toBe(0);
+    },
+    120_000,
+  );
+
+  it.each([
+    {
+      kind: 'groom',
+      assignKind: assignGroom,
+      path: '/api/v1/groom-assignments',
+      body: ({ groom }, horseId) => ({ groomId: groom.id, horseId, replacePrimary: true }),
+      model: 'groomAssignment',
+      staffKey: 'groomId',
+      horseKey: 'foalId',
+      lockRow: id => tx => tx.$queryRaw`SELECT "id" FROM "groom_assignments" WHERE "id" = ${id} FOR UPDATE`,
+    },
+    {
+      kind: 'rider',
+      assignKind: assignRider,
+      path: '/api/v1/riders/assignments',
+      body: ({ rider }, horseId) => ({ riderId: rider.id, horseId }),
+      model: 'riderAssignment',
+      staffKey: 'riderId',
+      horseKey: 'horseId',
+      lockRow: id => tx => tx.$queryRaw`SELECT "id" FROM "rider_assignments" WHERE "id" = ${id} FOR UPDATE`,
+    },
+    {
+      kind: 'trainer',
+      assignKind: assignTrainer,
+      path: '/api/v1/trainers/assignments',
+      body: ({ trainer }, horseId) => ({ trainerId: trainer.id, horseId }),
+      model: 'trainerAssignment',
+      staffKey: 'trainerId',
+      horseKey: 'horseId',
+      lockRow: id => tx => tx.$queryRaw`SELECT "id" FROM "trainer_assignments" WHERE "id" = ${id} FOR UPDATE`,
+    },
+  ])(
+    'the Owner gives a $kind of theirs another horse during their undo: both finish',
+    async ({ kind, assignKind, path, body, model, staffKey, horseKey, lockRow }) => {
+      player = owner; // the Owner plays too, and the undo holds their account
+      const old = await horse(retiredDays);
+      const applied = await applyWindow();
+      // Here only since the time-back, so the undo does not hold it.
+      const other = await horse(70, { createdAt: new Date() });
+      const staff = await hireStaff();
+      const before = await hireStaff();
+      await assignKind(old.id, staff);
+      await assignKind(other.id, before);
+      const replaced = await prisma[model].findFirstOrThrow({ where: { [horseKey]: other.id } });
+      const sendAssign = await preparePost(path, owner, body(staff, other.id));
+      const sendUndo = await prepareUndo(applied.id);
+
+      // The assignment is held where it ends the other horse's present one: it has that horse
+      // and the staff member, and has yet to write its own row, which names the Owner.
+      const ownPids = await appPoolSessionPids(prisma);
+      const barrier = await holdLock(barrierClient, lockRow(replaced.id));
+      let assigning;
+      let undoing;
+      try {
+        assigning = Promise.resolve(sendAssign());
+        await waitForBlockedSessions(barrierClient, barrier.pid, 1, 15_000, { among: ownPids });
+        undoing = Promise.resolve(sendUndo());
+        await waitForBlockedSessions(barrierClient, barrier.pid, 2, 15_000, { among: ownPids });
+      } finally {
+        await barrier.release();
+      }
+      const [assigned, undone] = await Promise.all([assigning, undoing]);
+
+      expect([assigned.status, undone.status]).toEqual([201, 200]);
+      const standing = await prisma[model].findMany({
+        where: { [horseKey]: { in: [old.id, other.id] }, isActive: true },
+        select: { [staffKey]: true, [horseKey]: true },
+      });
+      expect(standing).toEqual([{ [staffKey]: staff[kind].id, [horseKey]: other.id }]);
     },
     120_000,
   );
