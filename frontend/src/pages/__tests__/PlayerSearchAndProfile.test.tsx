@@ -164,6 +164,11 @@ describe('PlayerSearchPage & PublicPlayerProfilePage (Equoria-h3b6u)', () => {
 });
 
 describe('PublicPlayerProfilePage: a bio is words, never markup (Equoria-usyx5)', () => {
+  it('shows not-found state for a name that cannot be decoded (Equoria-nq5x9)', async () => {
+    renderPlayerRoutes('/players/50%');
+    expect(await screen.findByText('No equestrian named "50%" was found.')).toBeInTheDocument();
+  });
+
   it('shows a bio that looks like code as the text it is', async () => {
     const bio = `<img src=x onerror=alert(1)> <script>alert(2)</script> Stacey's & "friends"`;
     server.use(

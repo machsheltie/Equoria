@@ -326,3 +326,17 @@ describe('Breadcrumb on every page (Equoria-zwwky)', () => {
     }
   );
 });
+
+// A typed address may hold a percent sign that starts no code; the path line is drawn with the top
+// bar, so a throw here replaced the whole page with the crash page (Equoria-nq5x9).
+describe("Breadcrumb on a player's address (Equoria-nq5x9)", () => {
+  it('shows a name that cannot be decoded as it was typed', () => {
+    renderAt('/players/50%');
+    expect(path()).toBe('Home ›Player Search ›50%');
+  });
+
+  it('still reads an encoded name', () => {
+    renderAt('/players/Willow%20Creek');
+    expect(path()).toBe('Home ›Player Search ›Willow Creek');
+  });
+});

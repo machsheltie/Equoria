@@ -132,6 +132,14 @@ describe('GuidePage (Equoria-kd2dd)', () => {
     expect(document.activeElement).toBe(heading);
   });
 
+  it('opens at the top when the part after # cannot be decoded (Equoria-nq5x9)', () => {
+    renderGuide('/guide#50%');
+
+    expect(screen.getByRole('heading', { level: 1, name: guideTitle })).toBeInTheDocument();
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('jumps to the chapter on arrival and glides to one chosen afterwards', async () => {
     const user = userEvent.setup();
     renderGuide('/guide#breeding');
