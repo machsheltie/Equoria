@@ -122,10 +122,11 @@ router.get('/show/:showId/results', queryRateLimiter, async (req, res) => {
  * q256; Equoria-bm9ag). Plus header data (entry count, days remaining, show
  * status) and `yourEntered`, how many of the entries the reader made.
  *
- * ?limit (20, at most 100) or ?cursor reads one page, first entered first, and
- * adds `pageInfo: { nextCursor, hasMore }`; `entryCount` and `yourEntered`
- * stay those of the whole field. Without them the whole field is sent. A cursor
- * that is not one of this show's is a 400 (Equoria-71g96).
+ * ?limit (20, at most 100) or ?cursor reads one page, first entered first by
+ * entry id, and adds `pageInfo: { nextCursor, hasMore }`; `entryCount` and
+ * `yourEntered` stay those of the whole field. Without them the whole field is
+ * sent, by time of entry. A cursor that is not one of this show's is a 400
+ * (Equoria-71g96).
  *
  * Authenticated (the whole /api/competition router is mounted under the
  * app's authRouter, which applies authenticateToken). Scouting is a
@@ -165,10 +166,12 @@ router.get(
       // A horse's top stats come from its ten stats (CHAT-1208-TEN-STAT, Equoria-10u77.2).
       const statKeys = starterStatKeys;
 
-      const paged = req.query.limit !== undefined || req.query.cursor !== undefined;
-      const page = paged
-        ? await getShowEntriesPage(showId, req.user.id, readKeysetParams(req.query))
-        : null;
+      // Only these two: this list has no numbered pages.
+      const { limit, cursor } = req.query;
+      const page =
+        limit !== undefined || cursor !== undefined
+          ? await getShowEntriesPage(showId, req.user.id, readKeysetParams({ limit, cursor }))
+          : null;
       const entries = page?.entries ?? (await getShowEntriesWithHorseStats(showId, req.user.id));
 
       const field = entries.map(e => {

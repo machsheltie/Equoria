@@ -103,7 +103,8 @@ export function getShowEntriesWithHorseStats(showId, viewerId, { client = prisma
   return client.$transaction(async tx => {
     const entries = await tx.showEntry.findMany({
       where: { showId },
-      orderBy: fieldSort.map(({ key, dir }) => ({ [key]: dir })),
+      // By time of entry; the pages go by entry id (fieldPageSort).
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: fieldEntrySelect,
     });
     return withSettledHorses(tx, entries, viewerId);
@@ -111,12 +112,13 @@ export function getShowEntriesWithHorseStats(showId, viewerId, { client = prisma
 }
 
 /**
- * One page of that field, in the same order and by the same rule (Equoria-71g96). `entryCount`
- * is the whole field and `yourEntered` the entries in it this player made, in the page's snapshot.
+ * One page of that field by the same rule, in the order of fieldPageSort (Equoria-71g96).
+ * `entryCount` is the whole field and `yourEntered` the entries in it this player made, in the
+ * page's snapshot.
  *
  * @param {number} showId
  * @param {string} viewerId
- * @param {{ limit: number, cursor: string|null }} page as readKeysetParams returns it
+ * @param {{ limit: number, cursor: string|null }} page `limit` and `cursor` of readKeysetParams
  * @param {{ client?: object }} [options] a Prisma client
  * @throws {InvalidCursorError} on a cursor that is not one of this show's
  */
@@ -132,7 +134,7 @@ export async function getShowEntriesPage(
   return client.$transaction(async tx => {
     const { items, pageInfo } = await findKeysetPage(args => tx.showEntry.findMany(args), {
       where: { showId },
-      sort: fieldSort,
+      sort: fieldPageSort,
       limit,
       cursor,
       extra: { select: fieldEntrySelect },
@@ -149,27 +151,23 @@ export async function getShowEntriesPage(
 // Wait for a free connection as a plain read does; Prisma's own limit is 2 seconds.
 const fieldSnapshot = { isolationLevel: 'RepeatableRead', maxWait: 10_000 };
 
-// First entered first. The show is the same on every row: it ties a cursor to its own list.
-const fieldSort = [
+// First entered first, by the entry id: enterShowTx takes it while it holds the show's row, so
+// within a show a later commit always has the higher id and no cursor can pass an entry still
+// being made. `createdAt` promises less: it is a clock's reading, which can step back, and the
+// column's own default is the start of the transaction, before the lock is waited for.
+// The show is the same on every row: it ties a cursor to its own list.
+const fieldPageSort = [
   { key: 'showId', dir: 'asc', type: 'int' },
-  { key: 'createdAt', dir: 'asc', type: 'date' },
   { key: 'id', dir: 'asc', type: 'int' },
 ];
 
-/** A cursor comes from the client: one of another list, or with values no column can hold, is refused. */
+/** A cursor comes from the client: one of another list, or with an id no column can hold, is refused. */
 function checkFieldCursor(cursor, showId) {
-  const [cursorShowId, enteredAt, entryId] = decodeCursor(
+  const [cursorShowId, entryId] = decodeCursor(
     cursor,
-    fieldSort.map(({ type }) => type),
+    fieldPageSort.map(({ type }) => type),
   );
-  const year = enteredAt.getUTCFullYear();
-  if (
-    cursorShowId !== showId ||
-    year < 1970 ||
-    year > 9999 ||
-    entryId < 1 ||
-    entryId > maxPostgresInt
-  ) {
+  if (cursorShowId !== showId || entryId < 1 || entryId > maxPostgresInt) {
     throw new InvalidCursorError();
   }
 }

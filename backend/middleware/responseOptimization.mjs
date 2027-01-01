@@ -177,12 +177,28 @@ export function responseOptimization(options = {}) {
 }
 
 /**
- * Pagination middleware for automatic pagination support
+ * True for a text, or for one sent more than once. `?limit[a]=b` arrives as an object, which no
+ * number can be read from; with a key such as `toString` the attempt even throws.
+ */
+const isTextParameter = value => [value].flat().every(text => typeof text === 'string');
+
+/**
+ * Pagination middleware for automatic pagination support. It runs before every route, so it
+ * also refuses a page, limit or offset that is no text, for all lists (Equoria-71g96).
  */
 export function paginationMiddleware(options = {}) {
   const { defaultLimit = 20, maxLimit = 100, enableCursor = true } = options;
 
   return (req, res, next) => {
+    for (const name of ['page', 'limit', 'offset']) {
+      if (req.query[name] !== undefined && !isTextParameter(req.query[name])) {
+        return res.status(400).json({
+          success: false,
+          message: `${name[0].toUpperCase()}${name.slice(1)} must be a number`,
+        });
+      }
+    }
+
     // Parse pagination parameters
     const page = parseInt(req.query.page) || 1;
     const limit = Math.min(parseInt(req.query.limit) || defaultLimit, maxLimit);

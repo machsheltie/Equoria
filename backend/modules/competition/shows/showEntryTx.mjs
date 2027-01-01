@@ -152,6 +152,8 @@ export function enterShowTx(
         // groomId/groomSnapshot: the conformation entry's presenting groom and its
         // scoring fields as entered (absent for ridden; a Json column takes no
         // plain null, so the snapshot is omitted rather than passed as null).
+        // Written under the show's lock: the pages of a show's field count on its entry ids
+        // rising in the order the entries commit (getShowEntriesPage, Equoria-71g96).
         const entry = await tx.showEntry.create({
           data: {
             showId,
