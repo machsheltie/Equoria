@@ -3,7 +3,7 @@
  *
  * Every transaction that changes who leads a club, a candidacy, a ballot or a vote, and every
  * one that moves the club's coins, locks the Club row first. Order everywhere: User rows (money
- * paths only), Club, ClubElection, ClubMembership, ClubCandidate and ClubBallot, notifications.
+ * paths, and the count of a vote for its voters and candidates), Club, ClubElection, ClubMembership, ClubCandidate and ClubBallot, notifications.
  */
 
 /**

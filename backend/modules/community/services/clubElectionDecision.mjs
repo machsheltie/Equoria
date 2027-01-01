@@ -27,6 +27,22 @@ import { setClubPresidentTx } from './clubLeadership.mjs';
 import { lockClubRowTx } from './clubLock.mjs';
 
 /**
+ * Lock everyone who voted or stands in this vote, before their bans are read (Equoria-xacn2). A
+ * steward writes a ban under FOR UPDATE on the player's row (staffConductController runAction),
+ * so one still being written is waited for and then seen. FOR KEY SHARE does not wait for the
+ * money paths (FOR NO KEY UPDATE).
+ */
+async function lockVotePlayersTx(tx, electionId) {
+  await tx.$queryRaw`
+    SELECT "id" FROM "User" WHERE "id" IN (
+      SELECT "voterId" FROM "ClubBallot" WHERE "electionId" = ${electionId}
+      UNION
+      SELECT "userId" FROM "ClubCandidate" WHERE "electionId" = ${electionId}
+    )
+    ORDER BY "id" FOR KEY SHARE`;
+}
+
+/**
  * Remove the ballots that no longer count, then list who can still win with their votes.
  *
  * @returns {Promise<Array<{ userId: string, id: number, statement: string, votes: number,
@@ -48,6 +64,8 @@ async function countVotesTx(tx, { id: electionId, clubId }) {
   });
 
   const roles = new Map(members.map(m => [m.userId, m.role]));
+  // Again, now behind the Club lock: a vote may have arrived since the first time.
+  await lockVotePlayersTx(tx, electionId);
   const banned = await bannedUserIds(tx, [
     ...ballots.map(b => b.voterId),
     ...candidates.map(c => c.userId),
@@ -151,6 +169,8 @@ export async function decideClubElection(electionId, now) {
 
   const { outcome, notices } = await prisma.$transaction(async tx => {
     const nothing = { outcome: null, notices: [] };
+    // Users before the Club, the order clubLock.mjs names.
+    await lockVotePlayersTx(tx, electionId);
     if (!(await lockClubRowTx(tx, found.clubId))) {
       return nothing;
     }
