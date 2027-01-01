@@ -13,7 +13,8 @@
  *
  * The scene opens at its top, so a low screen or large text shows the horse first. The one button
  * has the keyboard all the same, and Tab brings it into sight. When the scene opens over a page the
- * player is already using, it takes no press for a short moment.
+ * player has already used, it takes no press for a short moment; on an untouched page the first
+ * press counts.
  *
  * It waits for "While you were away" to be dismissed, see momentStage. When nothing is waiting it
  * makes no request on a page load, see useChampionshipScenes.
@@ -128,12 +129,24 @@ function PlayersScene({ user }: { user: User | null }) {
   // counting the closes gives Back its hold on the page again.
   const [closes, setCloses] = useState(0);
 
-  // Back in the tab, a win settled since can arrive over the page and take the keyboard: an
-  // Enter meant for that page must not mark it seen. A page that was never without a scene has
-  // nothing below to have meant.
+  // The scene can open over a page the player is using and take the keyboard: an Enter meant for
+  // that page must not mark the win seen. The page has been in use if it was once without a scene
+  // waiting (a win settled since, back in the tab), or was pressed while no scene was open (a page
+  // load with a win waiting, or "While you were away" closed). A screen reader's activation may
+  // send only a click.
   const nothingWaiting = data?.scenes.length === 0;
   const pageInUse = useRef(false);
   const takesPressesFrom = useRef(0);
+  useLayoutEffect(() => {
+    if (open) return undefined;
+    const used = () => {
+      pageInUse.current = true;
+    };
+    // In the capture phase: nothing on the page can keep a press from being seen.
+    const presses = ['keydown', 'pointerdown', 'click'];
+    presses.forEach((press) => window.addEventListener(press, used, true));
+    return () => presses.forEach((press) => window.removeEventListener(press, used, true));
+  }, [open]);
   useLayoutEffect(() => {
     if (nothingWaiting) pageInUse.current = true;
     if (open && pageInUse.current) {
