@@ -37,6 +37,7 @@ const saddle = {
   tier: 'quality',
   disciplines: ['Dressage'],
 };
+const otherSaddle = { ...saddle, id: 'jumping-saddle', name: 'Jumping Saddle' };
 const feed = {
   id: 'basic',
   name: 'Basic Feed',
@@ -46,12 +47,15 @@ const feed = {
   statRollPct: 5,
   pregnancyBonusPct: 2,
 };
+const otherFeed = { ...feed, id: 'performance', name: 'Performance Feed' };
 
 interface Shop {
   shop: string;
   Page: React.FC;
   buyPath: string;
   buyButton: string;
+  /** The Buy of something else at the same price; the Horse Trader has one Buy for both sexes. */
+  otherBuyButton: string;
   price: number;
   bought: (_money: number) => Record<string, unknown>;
 }
@@ -62,6 +66,7 @@ const shops: Shop[] = [
     Page: HorseTraderPage,
     buyPath: '*/api/v1/marketplace/store/buy',
     buyButton: 'buy-horse-button',
+    otherBuyButton: 'buy-horse-button',
     price: 1000,
     bought: (newBalance) => ({ horse: { id: 7, name: 'Comet' }, pricePaid: 1000, newBalance }),
   },
@@ -70,6 +75,7 @@ const shops: Shop[] = [
     Page: TackShopPage,
     buyPath: '*/api/v1/tack-shop/purchase',
     buyButton: `buy-${saddle.id}`,
+    otherBuyButton: `buy-${otherSaddle.id}`,
     price: 500,
     bought: (remainingMoney) => ({ item: saddle, cost: 500, remainingMoney }),
   },
@@ -78,6 +84,7 @@ const shops: Shop[] = [
     Page: FeedShopPage,
     buyPath: '*/api/v1/feed-shop/purchase',
     buyButton: `buy-${feed.id}`,
+    otherBuyButton: `buy-${otherFeed.id}`,
     price: 100,
     bought: (remainingMoney) => ({ inventoryItem: { id: 'feed-basic' }, remainingMoney }),
   },
@@ -98,7 +105,7 @@ function Shell() {
 }
 
 describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) => {
-  const { Page, buyPath, buyButton, price, bought } = shop;
+  const { Page, buyPath, buyButton, otherBuyButton, price, bought } = shop;
   let client: QueryClient;
   let money: number;
   let profileReads: number;
@@ -107,6 +114,8 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
   let charged: Set<string>;
   /** Whether the shop has saved a purchase by the time its connection is cut. */
   let savesAtOnce: boolean;
+  /** How many answers are lost before the first one comes. */
+  let lostAnswers: number;
 
   /** As the server does it: one key is charged once. */
   function save(key: string) {
@@ -129,6 +138,7 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
     sent = [];
     charged = new Set();
     savesAtOnce = true;
+    lostAnswers = 1;
     server.use(
       http.get('*/api/v1/auth/profile', () => {
         profileReads += 1;
@@ -137,16 +147,16 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
       http.get('*/api/v1/breeds', () => ok([{ id: 1, name: 'Thoroughbred' }])),
       http.get('*/api/v1/tack-shop/inventory', () =>
         ok({
-          items: [saddle],
-          categories: { saddle: [saddle] },
+          items: [saddle, otherSaddle],
+          categories: { saddle: [saddle, otherSaddle] },
           categoryDisplayNames: { saddle: 'Saddles' },
         })
       ),
-      http.get('*/api/v1/feed-shop/catalog', () => ok([feed])),
+      http.get('*/api/v1/feed-shop/catalog', () => ok([feed, otherFeed])),
       http.post(buyPath, ({ request }) => {
         const key = request.headers.get('Idempotency-Key') ?? '';
         sent.push(key);
-        if (sent.length > 1) {
+        if (sent.length > lostAnswers) {
           const repeated = save(key);
           return ok({ ...bought(money), ...(repeated && { repeated }) });
         }
@@ -185,10 +195,12 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
   const shows = (balance: number) =>
     waitFor(() => expect(screen.getByTestId('balance')).toHaveTextContent(String(balance)));
 
-  async function pressBuy() {
+  async function pressBuy(what: 'first' | 'other' = 'first') {
     // What an earlier purchase changed on the page stands by then.
     await waitFor(() => expect(client.isFetching()).toBe(0));
-    const button = await screen.findByTestId(buyButton);
+    const button = await screen.findByTestId(what === 'first' ? buyButton : otherBuyButton);
+    const sex = screen.queryByRole('button', { name: what === 'first' ? 'Mare' : 'Stallion' });
+    if (sex) fireEvent.click(sex);
     const breed = screen.queryByLabelText<HTMLInputElement>('Breed');
     if (breed && breed.value === '') {
       await waitFor(() => expect(breed).toBeEnabled());
@@ -252,6 +264,22 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
     await pressBuy();
     expect(sent[1]).toBe(sent[0]);
     expect(charged.size).toBe(1);
+  });
+
+  it('Buy is the same press when the purchase pressed after it was not answered either', async () => {
+    lostAnswers = 2;
+    await open();
+    await pressAndLoseConnection();
+    await pressBuy('other');
+    expect(await screen.findByText(tryAgain)).toBeInTheDocument();
+    expect(sent[1]).not.toBe(sent[0]);
+    await connectionReturns();
+    await shows(start - 2 * price);
+    expect(screen.getByText(tryAgain)).toBeInTheDocument();
+
+    await pressBuy();
+    expect(sent[2]).toBe(sent[0]);
+    expect(charged.size).toBe(2);
   });
 
   it('Buy buys once the player left the message behind and the balance changed', async () => {

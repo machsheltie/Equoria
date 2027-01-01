@@ -271,6 +271,61 @@ describe.each(shops)('$shop: a press after one whose answer was lost', (shop) =>
     expect(books.paid).toHaveLength(3);
   });
 
+  it('is charged once when the purchase pressed after it was not answered either', async () => {
+    const { books, press, readBalance } = open(1, 2);
+    await press();
+    await press(shop.otherPress);
+    await readBalance();
+    await press();
+    expect(books.sends).toBe(3);
+    expect(books.paid).toHaveLength(2);
+
+    // The answer was of the older purchase, so it says nothing of the newer one.
+    await press(shop.otherPress);
+    expect(books.sends).toBe(4);
+    expect(books.paid).toHaveLength(2);
+  });
+
+  it('buys after two purchases were not answered and the page was left', async () => {
+    const { books, press, readBalance, leaveAndReturn } = open(1, 2);
+    await press();
+    await press(shop.otherPress);
+    await readBalance();
+    leaveAndReturn();
+    await press();
+    await press(shop.otherPress);
+    expect(books.paid).toHaveLength(4);
+  });
+
+  it('buys after a newer purchase was refused and the balance was read', async () => {
+    const { books, press, readBalance } = open(1);
+    await press();
+    server.use(http.post(shop.path, refused, { once: true }));
+    await press(shop.otherPress);
+    expect(books.sends).toBe(1);
+    await readBalance();
+    await press();
+    expect(books.paid).toHaveLength(2);
+  });
+
+  it('is charged once when only an older purchase was answered after it', async () => {
+    const { books, send, press, readBalance } = open(2);
+    let answer: () => void = () => undefined;
+    books.answers = new Promise((resolve) => (answer = resolve));
+    const older = send(shop.otherPress);
+    await waitFor(() => expect(books.sends).toBe(1));
+    books.answers = Promise.resolve();
+    await press();
+    await act(async () => {
+      answer();
+      await older;
+    });
+    await readBalance();
+    await press();
+    expect(books.sends).toBe(3);
+    expect(books.paid).toHaveLength(2);
+  });
+
   it('is charged once while its failure is shown, also after the balance was read again', async () => {
     const { books, press, readBalance } = open(1);
     await press();
