@@ -556,3 +556,4 @@ describe('Welara coat colors (Equoria-9t0au)', () => {
     ]);
   });
 });
+// probe only (Equoria-jik0u): selects this unedited cross-breed test for a GitHub run; never landed

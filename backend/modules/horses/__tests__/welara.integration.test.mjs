@@ -175,3 +175,4 @@ describe('Welara in the real database (Equoria-9t0au)', () => {
     }
   });
 });
+// probe only (Equoria-jik0u): selects this unedited cross-breed test for a GitHub run; never landed

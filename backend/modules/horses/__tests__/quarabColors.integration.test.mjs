@@ -320,3 +320,4 @@ describe('Quarab colors in the real database (Equoria-zztft)', () => {
     expect(Object.keys(listed).sort()).toEqual(['description', 'id', 'name']);
   });
 });
+// probe only (Equoria-jik0u): selects this unedited cross-breed test for a GitHub run; never landed
