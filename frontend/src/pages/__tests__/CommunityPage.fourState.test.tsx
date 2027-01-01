@@ -205,6 +205,72 @@ describe('CommunityPage — hub stats four-state (Equoria-r4cyk)', () => {
     expect(screen.queryByText(/active threads/i)).not.toBeInTheDocument();
   });
 
+  // The other counts on the page follow the same rule (Equoria-o48bz).
+  it('names one of each other count in the singular on the card and the banner', async () => {
+    stubHappy({
+      unread: 1,
+      conversations: 1,
+      hall: {
+        rounds: [{ ...hallWithHorses.rounds[0], nominees: [{ candidateId: 11, ...hofHorse(43) }] }],
+        inductees: hallWithHorses.inductees,
+      },
+    });
+    server.use(
+      http.get(CLUBS, () =>
+        HttpResponse.json({
+          success: true,
+          data: { clubs: [club(1, 'discipline'), club(3, 'breed')] },
+        })
+      )
+    );
+
+    renderPage();
+
+    for (const label of [
+      'Discipline club',
+      'Discipline Club',
+      'Breed club',
+      'Breed Club',
+      'Conversation',
+      'Inductee',
+      'Nominee',
+      'Unread Message',
+    ]) {
+      expect(await screen.findByText(label, { exact: true })).toBeInTheDocument();
+    }
+  });
+
+  it('keeps those names plural while the counts are loading', () => {
+    const never = async () => {
+      await delay('infinite');
+      return HttpResponse.json({ success: true });
+    };
+    server.use(
+      http.get(THREADS, never),
+      http.get(CLUBS, never),
+      http.get(UNREAD, never),
+      http.get(CONVERSATIONS, never),
+      http.get(openElectionsUrl, never),
+      http.get(ACTIVITY, never),
+      http.get(HALL, never)
+    );
+
+    renderPage();
+
+    for (const label of [
+      'Discipline clubs',
+      'Discipline Clubs',
+      'Breed clubs',
+      'Breed Clubs',
+      'Conversations',
+      'Inductees',
+      'Nominees',
+      'Unread Messages',
+    ]) {
+      expect(screen.getByText(label, { exact: true })).toBeInTheDocument();
+    }
+  });
+
   // SUCCESS + ZERO — a real 0 renders as "0", not as the old '…' conflation.
   it('renders a real 0 (not "…") when a stat is genuinely zero', async () => {
     stubHappy({ total: 0, unread: 0, conversations: 0, openElections: 0, hall: emptyHall });

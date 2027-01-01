@@ -62,6 +62,15 @@ const staticStat = (label: string, value: number): HubStat => ({
 });
 
 /**
+ * The stat under the name that fits its count (Equoria-eddrc, Equoria-o48bz):
+ * plural while the count is loading or unknown; only a read 1 is singular.
+ */
+const named = (stat: HubStat, one: string, many: string): HubStat => ({
+  ...stat,
+  label: !stat.isPending && !stat.isError && stat.value === 1 ? one : many,
+});
+
+/**
  * Renders a stat value per the four-state contract: skeleton while pending
  * (announced via role="status"), an honest "—" on error (the page-level
  * stats error bar carries the role="alert" + retry), the real number —
@@ -94,8 +103,6 @@ const CommunityPageContent: React.FC = () => {
   const hallQuery = useHallOfFame();
 
   const threadsError = Boolean(threadsQuery.error);
-  // Plural while the count is loading or unknown; only a read 1 is singular (Equoria-eddrc).
-  const isOneThread = !threadsError && threadsQuery.total === 1;
   const clubs = clubsQuery.data?.clubs;
   const disciplineCount = clubs?.filter((c) => c.type === 'discipline').length ?? 0;
   const breedCount = clubs?.filter((c) => c.type === 'breed').length ?? 0;
@@ -106,7 +113,7 @@ const CommunityPageContent: React.FC = () => {
   const stats: Record<string, HubStat> = {
     sections: staticStat('Sections', forumSections.length),
     activeThreads: {
-      label: isOneThread ? 'Active thread' : 'Active threads',
+      label: 'Active threads',
       isPending: threadsQuery.isLoading,
       isError: threadsError,
       value: threadsQuery.total,
@@ -210,7 +217,7 @@ const CommunityPageContent: React.FC = () => {
       href: '/message-board',
       icon: <MessageSquare />,
       role: 'info',
-      stats: [stats.sections, stats.activeThreads],
+      stats: [stats.sections, named(stats.activeThreads, 'Active thread', 'Active threads')],
     },
     {
       title: 'Clubs',
@@ -219,7 +226,10 @@ const CommunityPageContent: React.FC = () => {
       href: '/clubs',
       icon: <Users />,
       role: 'accent',
-      stats: [stats.disciplineClubs, stats.breedClubs],
+      stats: [
+        named(stats.disciplineClubs, 'Discipline club', 'Discipline clubs'),
+        named(stats.breedClubs, 'Breed club', 'Breed clubs'),
+      ],
       badge: electionsOpen ? 'Elections open' : undefined,
     },
     {
@@ -229,7 +239,7 @@ const CommunityPageContent: React.FC = () => {
       href: '/messages',
       icon: <Mail />,
       role: 'success',
-      stats: [stats.unread, stats.conversations],
+      stats: [stats.unread, named(stats.conversations, 'Conversation', 'Conversations')],
     },
     {
       title: 'Hall of Fame',
@@ -239,7 +249,10 @@ const CommunityPageContent: React.FC = () => {
       href: '/hall-of-fame',
       icon: <Trophy />,
       role: 'warning',
-      stats: [stats.inductees, stats.nominees],
+      stats: [
+        named(stats.inductees, 'Inductee', 'Inductees'),
+        named(stats.nominees, 'Nominee', 'Nominees'),
+      ],
     },
   ];
 
@@ -319,22 +332,19 @@ const CommunityPageContent: React.FC = () => {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-10">
           {[
             {
-              stat: {
-                ...stats.activeThreads,
-                label: isOneThread ? 'Active Thread' : 'Active Threads',
-              },
+              stat: named(stats.activeThreads, 'Active Thread', 'Active Threads'),
               icon: <MessageSquare className="w-4 h-4" />,
             },
             {
-              stat: { ...stats.disciplineClubs, label: 'Discipline Clubs' },
+              stat: named(stats.disciplineClubs, 'Discipline Club', 'Discipline Clubs'),
               icon: <Trophy className="w-4 h-4" />,
             },
             {
-              stat: { ...stats.breedClubs, label: 'Breed Clubs' },
+              stat: named(stats.breedClubs, 'Breed Club', 'Breed Clubs'),
               icon: <Users className="w-4 h-4" />,
             },
             {
-              stat: { ...stats.unread, label: 'Unread Messages' },
+              stat: named(stats.unread, 'Unread Message', 'Unread Messages'),
               icon: <Mail className="w-4 h-4" />,
             },
           ].map(({ stat, icon }) => (

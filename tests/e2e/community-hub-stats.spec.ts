@@ -113,13 +113,24 @@ function statValue(card: Locator, label: string): Locator {
   return card.getByText(label, { exact: true }).locator('xpath=preceding-sibling::div[1]');
 }
 
+/** Equoria-o48bz: the name a count of `count` is shown under. */
+function nameFor(count: number, one: string): string {
+  return count === 1 ? one : `${one}s`;
+}
+
+type HallPayload = {
+  data: { rounds: Array<{ nominees: unknown[] }>; inductees: unknown[] };
+};
+
 async function expectRealClubCounts(page: Page, clubs: ClubsPayload): Promise<void> {
   const rows = clubs.data?.clubs ?? [];
   const discipline = rows.filter((c) => c.type === 'discipline').length;
   const breed = rows.filter((c) => c.type === 'breed').length;
   const card = page.getByTestId('community-card-clubs');
-  await expect(statValue(card, 'Discipline clubs')).toHaveText(String(discipline));
-  await expect(statValue(card, 'Breed clubs')).toHaveText(String(breed));
+  await expect(statValue(card, nameFor(discipline, 'Discipline club'))).toHaveText(
+    String(discipline)
+  );
+  await expect(statValue(card, nameFor(breed, 'Breed club'))).toHaveText(String(breed));
 }
 
 async function expectNoPendingStats(page: Page): Promise<void> {
@@ -132,8 +143,21 @@ async function expectNoPendingStats(page: Page): Promise<void> {
   // Owner rulings 2026-10-28 (Equoria-vb1n0): the Hall of Fame card counts this
   // week's Nominees beside its Inductees. Old contract: it showed the retired
   // horses' "Total wins", which the hub no longer renders.
-  for (const label of ['Active threads', 'Unread', 'Conversations', 'Inductees', 'Nominees']) {
+  // Conversations stays plural: nobody writes to these newly registered players.
+  for (const label of ['Active threads', 'Unread', 'Conversations']) {
     await expect(statValue(page.locator('body'), label)).toHaveText(/^\d+$/);
+  }
+  // Equoria-o48bz: other specs may leave one nominee or inductee behind, so the
+  // real Hall of Fame says which number, and which name, the card must show.
+  const res = await page.request.get('/api/v1/hall-of-fame');
+  expect(res.ok(), `GET /api/v1/hall-of-fame returned ${res.status()}`).toBe(true);
+  const { data } = (await res.json()) as HallPayload;
+  const nominees = data.rounds.reduce((sum, round) => sum + round.nominees.length, 0);
+  for (const [count, one] of [
+    [data.inductees.length, 'Inductee'],
+    [nominees, 'Nominee'],
+  ] as const) {
+    await expect(statValue(page.locator('body'), nameFor(count, one))).toHaveText(String(count));
   }
 }
 
