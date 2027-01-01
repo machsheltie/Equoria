@@ -337,6 +337,15 @@ describe('a field of seven, four of them entered at the same moment', () => {
       expect(res.body).not.toHaveProperty('entries');
     });
 
+    it("the sale list's cursor by price, when the price is this show's number: 400", async () => {
+      // The Horse Marketplace packs [price, horse id] in the same way (offerPriceOrder.mjs).
+      const saleCursor = encodeURIComponent(encodeCursor([show.id, 2147483000]));
+      expect(await ask(viewer, show.id, `?limit=2&cursor=${saleCursor}`)).toMatchObject({
+        status: 400,
+        body: { success: false, message: 'Invalid cursor' },
+      });
+    });
+
     it("another show's cursor: 400, though it reads well on its own show", async () => {
       const other = await makeShow();
       await enter(other, rival, 2);
