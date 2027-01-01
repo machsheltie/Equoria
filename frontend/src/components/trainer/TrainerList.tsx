@@ -76,7 +76,12 @@ interface TrainerListProps {
   assignments?: TrainerAssignmentEntry[];
   /** When that list was read; 0 if never. */
   assignmentsReadAt?: number;
+  /** Given by a page that unmounts this list, so the memory outlasts it. */
+  hiredMemory?: [HiredTrainers, React.Dispatch<React.SetStateAction<HiredTrainers>>];
 }
+
+/** Who was hired for each horse, and when. */
+export type HiredTrainers = Record<number, { name: string; at: number }>;
 
 /** A trainer just hired, for which horse, and where their card stood. */
 type Joined = { trainer: MarketplaceTrainer; index: number; horseId: number };
@@ -88,6 +93,7 @@ const TrainerList: React.FC<TrainerListProps> = ({
   horseNotYours = false,
   assignments,
   assignmentsReadAt = 0,
+  hiredMemory,
 }) => {
   const { user } = useAuth();
   // The trainer the last Assign click was for: its card shows "Assigning..." and any refusal.
@@ -111,8 +117,9 @@ const TrainerList: React.FC<TrainerListProps> = ({
   const hireMutation = useHireTrainer();
   const refreshMutation = useRefreshTrainerMarketplace();
   const [joined, setJoined] = useState<Joined | null>(null);
-  // Who was hired for each horse. The next choice must not lose it (Equoria-am134).
-  const [hired, setHired] = useState<Record<number, { name: string; at: number }>>({});
+  // The next choice must not lose who was just hired (Equoria-am134).
+  const ownMemory = useState<HiredTrainers>({});
+  const [hired, setHired] = hiredMemory ?? ownMemory;
   // Also true for a request started before the player left this page and came back.
   const queryClient = useQueryClient();
   const hirePending = useIsMutatingNow(trainerKeys.hire());

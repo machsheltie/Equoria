@@ -15,7 +15,7 @@
 
 import React, { useState } from 'react';
 import { GraduationCap, ShoppingBag } from 'lucide-react';
-import TrainerList from '@/components/trainer/TrainerList';
+import TrainerList, { type HiredTrainers } from '@/components/trainer/TrainerList';
 import MyTrainersDashboard from '@/components/trainer/MyTrainersDashboard';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCameFromHorse } from '@/hooks/useCameFromHorse';
@@ -37,6 +37,8 @@ const TrainersPage: React.FC = () => {
   // Come from a horse, a player's own trainer can take it too (Equoria-sriba).
   const { data: ownTrainers } = useUserTrainers(horseId ? (user?.id ?? '') : '');
   const { data: assignments, dataUpdatedAt: assignmentsReadAt } = useTrainerAssignments();
+  // Held here: the tabs unmount the list, and it must still know whom she hired.
+  const hiredMemory = useState<HiredTrainers>({});
   const canUseOwnTrainer = Array.isArray(ownTrainers) && ownTrainers.length > 0;
 
   return (
@@ -88,6 +90,7 @@ const TrainersPage: React.FC = () => {
               horseNotYours={horseState === 'notYours'}
               assignments={assignments}
               assignmentsReadAt={assignmentsReadAt}
+              hiredMemory={hiredMemory}
             />
           </TabsContent>
         </Tabs>
