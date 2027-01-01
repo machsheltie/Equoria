@@ -22,6 +22,7 @@
 
 import { apiClient } from '../http/apiClient.js';
 import type { HealthBand } from '@/lib/healthWords';
+import type { HairLine } from './types';
 import type { HorseGaitScores } from '@/hooks/api/useGaits';
 import type { HorseConformation } from '@/hooks/api/useConformation';
 
@@ -59,6 +60,8 @@ export interface HorseVisitWholePage {
   shade?: string | null;
   /** The white pattern that shows on the coat, in words (Q-DESK-1088 A). */
   whitePattern?: string | null;
+  /** Mane, tail and feathering in words (Q-DESK-1012 A). */
+  hairLines?: HairLine[];
   faceMarking?: string | null;
   legMarkings?: Record<string, string> | null;
   /** The marking words the coat has: only the ones that are true (Equoria-bj9pb). */

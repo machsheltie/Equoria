@@ -60,6 +60,7 @@ export function normalizeHorseVisit(visit: HorseVisit): Horse {
       advancedMarkings: visit.advancedMarkings,
       modifiers: visit.modifiers,
     }),
+    hairLines: visit.hairLines ?? [],
     currentTitle: visit.currentTitle ?? null,
     titlePoints: visit.titlePoints ?? 0,
     breedingValueBoost: visit.breedingValueBoost ?? 0,

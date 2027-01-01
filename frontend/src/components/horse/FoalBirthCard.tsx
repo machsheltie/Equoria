@@ -1,9 +1,10 @@
 /**
  * FoalBirthCard: the card that shows once, the first time a player opens a new
  * foal (Equoria-c72yq, owner ruling Q-DESK-858 A). An authored game moment, not a
- * routine dialog: the foal is the payload. It carries exactly five things:
- * portrait, sex, coat and markings, both parents, and any trait the foal shows
- * at birth. Never odds, genotype, or a hidden trait.
+ * routine dialog: the foal is the payload. It carries only: portrait, sex, coat
+ * and markings, the server's mane, tail and feathering words when it sends any
+ * (Q-DESK-1012 A), both parents, and any trait the foal shows at birth. Never
+ * odds, genotype, or a hidden trait.
  *
  * It stays until the player continues (button, Escape or Back); it does not
  * time out, because it is the only time it is shown. Reduced motion removes the
@@ -80,6 +81,12 @@ export const FoalBirthCardView: React.FC<CardProps> = ({
               <MarkingsPanel markings={card.markings} inline />
             </dd>
           </div>
+          {card.hairLines?.map((line) => (
+            <div key={line.label}>
+              <dt>{line.label}</dt>
+              <dd>{line.value}</dd>
+            </div>
+          ))}
           <div>
             <dt>Sire</dt>
             <dd data-testid="foal-birth-card-sire">{card.sire?.name ?? 'not recorded'}</dd>

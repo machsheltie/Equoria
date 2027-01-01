@@ -188,6 +188,12 @@ const OverviewTab: React.FC<{
             <LedgerRow label="Markings" testId="horse-detail-markings">
               <MarkingsPanel markings={horse.markings} inline />
             </LedgerRow>
+            {/* Q-DESK-1012 A: the server picks and words the hair lines. */}
+            {horse.hairLines?.map((line) => (
+              <LedgerRow key={line.label} label={line.label}>
+                {line.value}
+              </LedgerRow>
+            ))}
             {/* Equoria-8k7k + Equoria-876o — temperament with the reference
                 trigger; Equoria-1k4n — 'not recorded' for legacy horses. */}
             <LedgerRow label="Temperament" testId="horse-temperament-line">

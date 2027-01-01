@@ -8,6 +8,7 @@
  */
 
 import type { HealthBand } from '@/lib/healthWords';
+import type { HairLine } from '@/lib/api/types';
 
 export interface HorseStats {
   precision: number;
@@ -63,6 +64,8 @@ export interface Horse {
   // The white pattern that shows, in the server's words (Equoria-mxjkz). The page
   // never works it out from the phenotype: the game admin's holds the raw flags.
   whitePattern?: string | null;
+  // Mane, tail and feathering in the server's words (Q-DESK-1012 A).
+  hairLines?: HairLine[];
   // Feed-system redesign 2026-04-29 (A11/A16): per-horse equipped feed tier
   // and the three derived health bands injected by the backend serializer
   // (backend/utils/horseHealth.mjs withHealth()).

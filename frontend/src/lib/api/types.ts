@@ -200,6 +200,12 @@ interface SimpleHorseStats {
  * (Equoria-49ouo). The detail page's normalized shape is `Horse`
  * (pages/horse-detail/normalizeHorseDetail.ts).
  */
+/** One worded fact about a horse's hair, "Mane" / "Long, thick" (Q-DESK-1012 A). */
+export interface HairLine {
+  label: string;
+  value: string;
+}
+
 export interface HorseSummary extends SimpleHorseStats {
   id: number;
   name: string;
@@ -248,6 +254,8 @@ export interface HorseSummary extends SimpleHorseStats {
   // Equoria-mxjkz (Q-DESK-1088 A): the white pattern that shows on the coat, in
   // words ("Sabino"); GET /horses/:id only. Null says nothing about what it carries.
   whitePattern?: string | null;
+  // Mane, tail and feathering in the server's words, in the order shown.
+  hairLines?: HairLine[];
   // Epic 31D — horse temperament (e.g. "Calm", "Spirited"). Null/undefined for legacy horses.
   // Drives groom synergy + competition modifiers.
   temperament?: string | null;

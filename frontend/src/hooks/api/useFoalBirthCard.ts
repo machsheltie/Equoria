@@ -10,14 +10,17 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
+import type { HairLine } from '@/lib/api/types';
 import type { HorseMarkings } from '@/pages/horse-detail/HorseDetailPageTypes';
 
-/** The five items of the card, and nothing else (no odds, no genotype, no hidden trait). */
+/** The items of the card, and nothing else (no odds, no genotype, no hidden trait). */
 export interface FoalBirthCardData {
   imageUrl: string | null;
   sex: string;
   colorName: string | null;
   markings: HorseMarkings | null;
+  /** Mane, tail and feathering in the server's words (Q-DESK-1012 A). */
+  hairLines?: HairLine[];
   sire: { name: string } | null;
   dam: { name: string } | null;
   /** Traits already revealed at birth, by their authored names. */
