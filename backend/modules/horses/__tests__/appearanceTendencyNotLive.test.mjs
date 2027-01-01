@@ -68,6 +68,7 @@ describe('the hidden tendencies are never on a live colour or health path', () =
       'modules/horses/services/appearanceFoalGenes.mjs',
       // Equoria-8xxnf.16: the dark hair model reuses the inverse normal and the q439 spread.
       'modules/horses/services/appearanceHairModel.mjs',
+      'modules/horses/services/appearanceIrisModel.mjs', // Equoria-yn6py: the dark eye model, imported by nothing.
       // Equoria-8xxnf.13: the dark ordinary-white model reuses the inverse normal.
       'modules/horses/services/appearanceMarkingModel.mjs',
       // Equoria-8xxnf.37: the dark parent genome reuses the seeded random source.

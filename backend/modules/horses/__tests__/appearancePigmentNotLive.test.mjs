@@ -32,6 +32,7 @@ describe('the pigment model is never on a live path', () => {
       // covariance and Mendelian-sampling arithmetic.
       // Equoria-8xxnf.16: the dark hair model reuses the same arithmetic.
       'modules/horses/services/appearanceHairModel.mjs',
+      'modules/horses/services/appearanceIrisModel.mjs', // Equoria-yn6py: the dark eye model, imported by nothing.
       'modules/horses/services/appearanceMarkingModel.mjs',
       'modules/horses/services/appearanceMarkingRecord.mjs',
       // Equoria-8xxnf.14: the dark white-pattern expression model reuses the

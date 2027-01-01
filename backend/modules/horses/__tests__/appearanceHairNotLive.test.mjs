@@ -72,6 +72,7 @@ describe('the hair modules are never on a live path', () => {
   it('restricts the detail readers to their exact dark consumers', () => {
     expect(importers('appearanceDetailReaders')).toEqual([
       'modules/horses/services/appearanceHairPhenotype.mjs',
+      'modules/horses/services/appearanceIrisModel.mjs', // Equoria-yn6py: the dark eye model, imported by nothing.
       'modules/horses/services/appearanceLocalPigmentAnatomy.mjs',
       'modules/horses/services/appearanceTendencyRecordReader.mjs',
     ]);
