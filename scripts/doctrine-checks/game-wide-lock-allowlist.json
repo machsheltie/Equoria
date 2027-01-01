@@ -1570,6 +1570,7 @@
       "backend/services/jobs/cronJobStart.mjs",
       "backend/services/jobs/cronRunLogColumns.mjs",
       "backend/services/jobs/cronSchedule.mjs",
+      "backend/services/jobs/impl/runThenAlways.mjs",
       "backend/utils/cacheHelper.mjs",
       "backend/utils/cronLock.mjs",
       "backend/utils/deployedCommitSha.mjs",
