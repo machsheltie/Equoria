@@ -12,4 +12,6 @@ export const staffAssignRefusal = Object.freeze({
   /** They retired or were let go. */
   staffRetired: 'staffRetired',
   groomAtCapacity: 'groomAtCapacity',
+  /** A horse under 3 is given no trainer. */
+  horseTooYoungForTrainer: 'horseTooYoungForTrainer',
 });

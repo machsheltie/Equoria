@@ -25,6 +25,7 @@ import {
 // Equoria-oey96.8: roster-cap enforcement. Same-module config deep import;
 // Shared roster-cap error. The cap keys on the player's level (q245).
 import { getTrainerRosterCap } from '../config/trainerConfig.mjs';
+import { assertHorseOldEnoughForTrainer } from '../services/trainerHorseAgeRule.mjs';
 import { RosterCapExceededError, StaleOfferError } from '../../../errors/index.mjs';
 import { staffHireRefusal } from '../../../errors/staffHireRefusalCodes.mjs';
 import { offerAtLevelPrice, offerLevelAndFee } from '../../../constants/staffLevels.mjs';
@@ -323,11 +324,13 @@ export async function hireTrainerFromMarketplace(req, res) {
         // new trainer (the same guards the assign endpoint applies).
         if (horseId !== null) {
           const [horse] = await tx.$queryRaw`
-            SELECT "id" FROM "horses" WHERE "id" = ${horseId} AND "userId" = ${userId} FOR UPDATE`;
+            SELECT "id", "age", "dateOfBirth" FROM "horses"
+          WHERE "id" = ${horseId} AND "userId" = ${userId} FOR UPDATE`;
           if (!horse) {
             throw httpError(404, 'Horse not found');
           }
           await assertHorseTakesNewStaffTx(tx, horseId);
+          assertHorseOldEnoughForTrainer(horse);
         }
 
         const trainer = await tx.trainer.create({

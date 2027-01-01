@@ -148,6 +148,7 @@ export function assignStaffRefusalCodes(error: unknown): ActionCodeCopy {
     alreadyOnHorse: 'They are already assigned to this horse.',
     staffRetired: 'They have left your staff. Reload the page to see who you have now.',
     horseTooYoung: `This horse is too young for a rider. Horses are ridden from age ${minActiveAgeYears}.`,
+    horseTooYoungForTrainer: `This horse is too young for a trainer. Horses train from age ${minActiveAgeYears}.`,
     riderAtCapacity:
       limit === undefined
         ? 'This rider already rides as many horses as they can. Unassign one first.'
