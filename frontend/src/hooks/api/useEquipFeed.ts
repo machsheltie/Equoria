@@ -24,7 +24,7 @@
  * so the next remount/focus refetches without racing the commit.
  */
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   horseFeedApi,
   ApiError,
@@ -32,6 +32,7 @@ import {
   EquippableResponse,
   HorseSummary,
 } from '@/lib/api-client';
+import { isBeingRead, readAgain } from './readAgain';
 
 function patchEquippableFeed(
   prev: EquippableResponse | undefined,
@@ -45,6 +46,25 @@ function patchEquippableFeed(
       isCurrentlyEquippedToThisHorse: newEquippedType !== null && f.feedType === newEquippedType,
     })),
   };
+}
+
+/**
+ * Writes the server's answer into the horse and its equip list. A read of either that is
+ * under way may be older than the change, so it is replaced; with none under way nothing
+ * is asked at once (Equoria-28cj).
+ */
+function writeEquippedFeed(queryClient: QueryClient, horseId: number, feedType: string | null) {
+  const horse = ['horses', horseId];
+  const equippable = ['equippable', horseId];
+  queryClient.setQueryData<HorseSummary>(horse, (prev) =>
+    prev ? { ...prev, equippedFeedType: feedType } : prev
+  );
+  queryClient.setQueryData<EquippableResponse>(equippable, (prev) =>
+    patchEquippableFeed(prev, feedType)
+  );
+  for (const key of [horse, equippable]) {
+    if (isBeingRead(queryClient, key)) readAgain(queryClient, key);
+  }
 }
 
 export function useEquipFeed(horseId: number) {
@@ -73,9 +93,7 @@ export function useEquipFeed(horseId: number) {
       // (Equoria-28cj root cause: invalidateQueries triggered an immediate
       // background GET that raced the commit and overwrote the optimistic
       // cache with the pre-equip null.)
-      queryClient.setQueryData<HorseSummary>(['horses', data.horseId], (prev) =>
-        prev ? { ...prev, equippedFeedType: data.equippedFeedType } : prev
-      );
+      writeEquippedFeed(queryClient, data.horseId, data.equippedFeedType);
     },
     onError: (_err, _vars, context) => {
       if (context?.previous) {
@@ -115,9 +133,7 @@ export function useUnequipFeed(horseId: number) {
       return { previous };
     },
     onSuccess: (data) => {
-      queryClient.setQueryData<HorseSummary>(['horses', data.horseId], (prev) =>
-        prev ? { ...prev, equippedFeedType: null } : prev
-      );
+      writeEquippedFeed(queryClient, data.horseId, null);
     },
     onError: (_err, _vars, context) => {
       if (context?.previous) {
