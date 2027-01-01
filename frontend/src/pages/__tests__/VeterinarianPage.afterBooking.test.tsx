@@ -121,12 +121,15 @@ describe('VeterinarianPage after a booking (Equoria-7tlt5)', () => {
         return alreadyVetted();
       })
     );
-    renderPage();
+    const queryClient = renderPage();
+    queryClient.setQueryData(['profile'], {});
 
     await pressByKeyboard(userEvent.setup());
 
     await waitFor(() => expect(dropdown()).toHaveFocus());
     expect(screen.getByRole('alert')).toHaveTextContent('That horse has already been vetted.');
+    // It may have been paid for in another window.
+    expect(queryClient.getQueryState(['profile'])?.isInvalidated).toBe(true);
   });
 
   it('moves the keyboard only once the booking has settled', async () => {
