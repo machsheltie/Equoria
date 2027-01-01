@@ -362,7 +362,7 @@ const MessageThreadPage: React.FC = () => {
           </p>
         )}
 
-        {!isLoading && !error && (
+        {!isLoading && !error && thread && (
           <ThreadMore direction="earlier" {...earlier} idsByPage={idsByPage} listRef={listRef} />
         )}
 
@@ -390,7 +390,7 @@ const MessageThreadPage: React.FC = () => {
           </div>
         )}
 
-        {!isLoading && !error && (
+        {!isLoading && !error && thread && (
           <ThreadMore direction="later" {...later} idsByPage={idsByPage} listRef={listRef} />
         )}
 

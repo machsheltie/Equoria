@@ -215,13 +215,16 @@ describe('MessageThreadPage: a page of posts at a time', () => {
   });
 
   it('shows only that the thread is hidden once a later page says so', async () => {
-    open();
-    await shows(1, 2, 3);
+    open('?post=5');
+    await shows(5, 6, 7);
     instead = () => HttpResponse.json({ threadHidden: true });
     await pressByKeyboard(more());
     expect(await screen.findByTestId('hidden-thread-note')).toBeInTheDocument();
     expect(shownIds()).toEqual([]);
     expect(screen.queryByText('Winter stories')).toBeNull();
+    for (const control of [more(), earlier(), toNewest(), toFirst()]) {
+      expect(control).toBeNull();
+    }
   });
 
   it('goes to the newest replies, and back to the first post', async () => {
