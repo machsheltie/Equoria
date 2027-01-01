@@ -160,10 +160,11 @@ export async function requestPrivateStud(req, res) {
           }
 
           // ── Accounts before horses (Equoria-anp42): the request row and the notice name
-          // both players, and a time-back undo holds its Owner while it waits for horses ──
+          // both players, and a time-back undo holds its Owner while it waits for horses.
+          // KEY SHARE is what those foreign keys take: a purchase by either is not held up ──
           await tx.$queryRaw`
             SELECT "id" FROM "User" WHERE "id" IN (${requesterId}, ${stallionOwnerId})
-            ORDER BY "id" COLLATE "C" FOR NO KEY UPDATE`;
+            ORDER BY "id" COLLATE "C" FOR KEY SHARE`;
 
           // ── Pins (design review I-2): both horses, ascending id ──
           // The color is pinned too: a request that waited behind the purchase of a new shade
