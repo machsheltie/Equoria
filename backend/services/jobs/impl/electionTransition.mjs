@@ -46,19 +46,19 @@ export async function transitionElectionStatuses(now = new Date(), { decidedIds 
 
   const due = await prisma.clubElection.findMany({
     where: { status: { not: 'closed' }, endsAt: { lte: now } },
-    select: { id: true },
+    select: { id: true, club: { select: { name: true } } },
     orderBy: { id: 'asc' },
   });
 
   let closed = 0;
   let runoffs = 0;
   const failures = [];
-  for (const { id } of due) {
+  for (const { id, club } of due) {
     let outcome;
     try {
       outcome = await decideClubElection(id, now);
     } catch (error) {
-      failures.push(new Error(`club vote ${id}: ${error.message}`, { cause: error }));
+      failures.push(new Error(`club vote ${id}: ${club.name}: ${error.message}`, { cause: error }));
       continue;
     }
     if (outcome === null) {

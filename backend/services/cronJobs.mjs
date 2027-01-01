@@ -450,14 +450,15 @@ class CronJobService {
    * Then posts the club News, also when a vote could not be decided: a run-off lasts one day,
    * so the nightly News pass would name it a minute before it closes (Equoria-eg6wa.2).
    * The votes decided in this run are told however long ago they ended, and when both the votes
-   * and the News fail, both errors are reported (Equoria-hacwv).
+   * and the News fail, both errors are reported (Equoria-hacwv). A result whose News line an
+   * earlier run failed to write is told by this one (Equoria-fi306).
    * @returns {Promise<{ opened: number, closed: number }>}
    */
   async transitionElectionStatuses() {
     const decidedIds = [];
     return runThenAlways(
       () => transitionElectionStatusesImpl(undefined, { decidedIds }),
-      () => postClubNews(undefined, { decidedIds }),
+      () => postClubNews(undefined, { decidedIds, includeUntold: true }),
     );
   }
 

@@ -31,6 +31,10 @@ import { isGamePostType } from '../newsPostTypes.mjs';
 
 const lookbackGameDays = 2;
 const msPerDay = 86_400_000;
+// Midnight Eastern on 1 January 2027, in UTC as stored: results are looked for from here on
+// (Equoria-fi306). A vote that ended earlier may never have had a line; telling it now would fill
+// the News with old results.
+const untoldResultsSince = '2027-01-01 05:00:00';
 
 // Game dates are read on the Eastern clock (gameDateKey), then named on UTC so
 // the calendar date never shifts.
@@ -101,6 +105,24 @@ export async function postGameNewsEntries(postType, entries, now = new Date()) {
 }
 
 /**
+ * The votes won since `untoldResultsSince` that have no result line: the run that decided them
+ * failed or stopped before it wrote one. Two runs may both find a vote; its sourceKey is UNIQUE,
+ * so only one line is written.
+ * @returns {Promise<number[]>}
+ */
+async function untoldResultIds() {
+  const rows = await prisma.$queryRaw`
+    SELECT e."id" FROM "ClubElection" e
+    WHERE e."status" = 'closed' AND e."outcome" = 'won' AND e."winnerCandidateId" IS NOT NULL
+      AND e."endsAt" >= ${untoldResultsSince}::timestamp
+      AND NOT EXISTS (
+        SELECT 1 FROM "news_items" n
+        WHERE n."sourceKey" IN ('clubNews:electionResult:' || e."id", 'clubNews:runoffResult:' || e."id")
+      )`;
+  return rows.map(row => row.id);
+}
+
+/**
  * Club News for the game day of `now`: elections opening that day (or in the
  * lookback, still open) and every election decided in the lookback (run-off
  * rounds and outright wins; owner ruling q25), and every one named in
@@ -108,10 +130,11 @@ export async function postGameNewsEntries(postType, entries, now = new Date()) {
  * first is announced, then the result (Q-DESK-1120): in a quiet club they can
  * repeat every day. The club page shows them all.
  * @param {Date} now
- * @param {{ decidedIds?: number[] }} [options] the votes the election job has just decided. The
- *   lookback is not widened for the others: it would bring back a line staff had removed.
+ * @param {{ decidedIds?: number[], includeUntold?: boolean }} [options] `decidedIds`: the votes the
+ *   election job has just decided. `includeUntold`: also every result still without its line (see
+ *   untoldResultIds). The lookback is not widened for either: it would bring back old history.
  */
-export async function collectClubNews(now, { decidedIds = [] } = {}) {
+export async function collectClubNews(now, { decidedIds = [], includeUntold = false } = {}) {
   const today = gameDayIndex(now);
   const lookbackStart = startOfGameDayIndex(today - lookbackGameDays);
   const todayEnd = startOfGameDayIndex(today + 1);
@@ -140,12 +163,13 @@ export async function collectClubNews(now, { decidedIds = [] } = {}) {
   // Every decided result is announced (owner ruling q25, 2026-10-23): a run-off
   // round's winner and an election won outright. A tied election itself closes
   // with outcome 'runoff' and is announced through its run-off round.
+  const namedIds = includeUntold ? [...decidedIds, ...(await untoldResultIds())] : decidedIds;
   const decided = await prisma.clubElection.findMany({
     where: {
       status: 'closed',
       outcome: 'won',
       winnerCandidateId: { not: null },
-      OR: [{ endsAt: { gte: lookbackStart, lte: now } }, { id: { in: decidedIds } }],
+      OR: [{ endsAt: { gte: lookbackStart, lte: now } }, { id: { in: namedIds } }],
     },
     select: {
       id: true,
