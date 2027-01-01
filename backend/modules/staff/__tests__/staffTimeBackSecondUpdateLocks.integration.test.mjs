@@ -11,6 +11,9 @@
  * The order is forced, not timed: another connection holds the horse. The action is sent and
  * waits for it, then the undo is sent. Once let go, the action gets the horse first.
  *
+ * A free booking of the Owner's stallion tells the Owner last, an account it did not hold
+ * (Equoria-f2kol).
+ *
  * Real HTTP, the Owner's real fresh codes, real DB. Apply moves every matching row in the
  * database, so each time-back is undone (the afterEach undoes one a failed test left).
  *
@@ -218,9 +221,13 @@ const inFoalBy = sire => ({
   pregnancyFeedingsByTier: { elite: 1 },
 });
 
+const moneyOf = async ({ id }) =>
+  Number((await prisma.user.findUniqueOrThrow({ where: { id }, select: { money: true } })).money);
+
 /**
  * Each `setUp` makes the horses before the outage is applied. It gives the `horse` the test
- * holds, `prepare` (run after the apply; gives the sender) and what the horse must then be.
+ * holds, `prepare` (run after the apply; gives the sender), what the horse must then be,
+ * and `alsoLeaves` for anything else to check.
  */
 const actions = [
   {
@@ -328,13 +335,38 @@ const actions = [
       };
     },
   },
+  {
+    action: "the free booking of the Owner's public stallion (Equoria-f2kol)",
+    says: 'is now in foal',
+    async setUp() {
+      const booker = await makePlayer();
+      // The stallion first: a booking takes the lower id first, so that is the horse to hold.
+      const horse = await adultHorse(owner, 'Stallion', { studStatus: 'At Public Stud', studFee: 0 });
+      const mare = await adultHorse(booker, 'Mare');
+      const moneyBefore = await moneyOf(owner);
+      return {
+        horse,
+        prepare: () =>
+          preparePost(`/api/v1/studs/${horse.id}/bookings`, booker, { damId: mare.id, expectedStudFee: 0 }),
+        leaves: { studStatus: 'At Public Stud', studFee: 0 },
+        async alsoLeaves() {
+          expect(await readHorse(mare)).toMatchObject({
+            pregnancySireId: horse.id,
+            inFoalSinceDate: expect.anything(), // not null
+          });
+          expect([await moneyOf(booker), await moneyOf(owner)]).toEqual([startingMoney, moneyBefore]);
+          expect(await prisma.notification.count({ where: { userId: owner.id, type: 'studBooked' } })).toBe(1);
+        },
+      };
+    },
+  },
 ];
 
-describe('an action that updates a horse twice, during the undo of a time-back (Equoria-dtzxr)', () => {
+describe('an action that needs an account late, during the undo of a time-back (Equoria-dtzxr)', () => {
   it.each(actions)(
     '$action: it and the undo both finish',
     async ({ says, setsAge = false, setUp }) => {
-      const { horse, prepare, leaves } = await setUp();
+      const { horse, prepare, leaves, alsoLeaves } = await setUp();
       const timeBackId = await applyOutage();
       expect((await readHorse(horse)).dateOfBirth).not.toEqual(horse.dateOfBirth); // so the undo takes this horse
 
@@ -371,6 +403,7 @@ describe('an action that updates a horse twice, during the undo of a time-back (
       });
       const after = await readHorse(horse);
       expect(after).toMatchObject(leaves);
+      await alsoLeaves?.();
       // An age the Owner set stays; any other birth date goes back.
       if (setsAge) {
         expect(after.dateOfBirth).not.toEqual(horse.dateOfBirth);
