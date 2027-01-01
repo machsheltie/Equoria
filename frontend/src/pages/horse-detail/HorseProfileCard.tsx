@@ -186,7 +186,10 @@ const HorseProfileCard: React.FC<HorseProfileCardProps> = ({
   );
 
   return (
-    <div data-testid="horse-profile-gold-frame">
+    <div
+      data-testid="horse-profile-gold-frame"
+      data-triple-w={horse.name.includes('WWW') || undefined}
+    >
       <GoldBorderFrame className="rounded-[var(--radius-lg)]">
         <Surface variant="panel" className="p-6">
           {/* EntityHeader (D-01) — canonical identity header: h1 name

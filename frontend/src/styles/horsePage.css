@@ -1101,3 +1101,14 @@ button.horse-page-choice {
 [data-testid='hall-of-fame-nomination'] {
   overflow-wrap: anywhere;
 }
+
+/* The stud standing's three choices share their row by their whole words, as before. */
+.horse-detail-section .tack-room .stud-three {
+  overflow-wrap: normal;
+}
+
+/* The title face draws WWW as one shape, which the browser measures too narrow when it
+   breaks a long name. Only such a name loses the joined letters. */
+[data-testid='horse-profile-gold-frame'][data-triple-w] h1 {
+  font-variant-ligatures: no-common-ligatures;
+}
