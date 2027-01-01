@@ -9,8 +9,8 @@
  * user equip a tier on N horses; the actual unit is decremented at feed-time.
  *
  * Optimistic update pattern (onMutate): the UI flips the instant the user
- * clicks, before the POST round-trip starts; on error we roll back to the
- * snapshot captured in onMutate. This gives "click → equipped that second" UX.
+ * clicks, before the POST round-trip starts; on error the star goes back.
+ * This gives "click → equipped that second" UX.
  *
  * Equoria-28cj fix (2026-05-06): the root cause was that onSettled called
  * invalidateQueries(['horses', horseId]) which triggered an immediate
@@ -18,10 +18,13 @@
  * visibility window and returned the PRE-equip equippedFeedType=null,
  * overwriting the optimistic cache. HorseDetailPage then saw the stale
  * (null) value within its 60s staleTime and never re-fetched.
- * Fix: onSuccess writes equippedFeedType directly into ['horses', horseId]
- * via setQueryData (value comes from the POST response — no DB round-trip
- * needed). onSettled marks all affected queries stale with refetchType:'none'
- * so the next remount/focus refetches without racing the commit.
+ * Fix: the answer writes equippedFeedType directly into ['horses', horseId]
+ * via setQueryData (no DB round-trip needed), then marks all affected queries
+ * stale with refetchType:'none' so the next remount/focus refetches without
+ * racing the commit.
+ *
+ * Equoria-kf1bx: a read that may be older than the change is replaced, and two
+ * changes that cross are followed by a read (crossingChanges.ts).
  */
 
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
@@ -32,6 +35,7 @@ import {
   EquippableResponse,
   HorseSummary,
 } from '@/lib/api-client';
+import { isLastAnswer, pressed, type Press } from './crossingChanges';
 import { isBeingRead, readAgain } from './readAgain';
 
 function patchEquippableFeed(
@@ -48,105 +52,107 @@ function patchEquippableFeed(
   };
 }
 
-/**
- * Writes the server's answer into the horse and its equip list. A read of either that is
- * under way may be older than the change, so it is replaced; with none under way nothing
- * is asked at once (Equoria-28cj).
- */
-function writeEquippedFeed(queryClient: QueryClient, horseId: number, feedType: string | null) {
+interface FeedChoice {
+  /** `null` puts the feed away. */
+  feedType: string | null;
+  /** The tier starred before the press; undefined when the list is not held. */
+  before?: string | null;
+  /** The press stopped a read of the list, so one is owed. */
+  hasStoppedRead: boolean;
+}
+
+/** What choosing a feed and putting it away have in common. */
+function feedChange(queryClient: QueryClient, horseId: number) {
   const horse = ['horses', horseId];
   const equippable = ['equippable', horseId];
-  queryClient.setQueryData<HorseSummary>(horse, (prev) =>
-    prev ? { ...prev, equippedFeedType: feedType } : prev
-  );
-  queryClient.setQueryData<EquippableResponse>(equippable, (prev) =>
-    patchEquippableFeed(prev, feedType)
-  );
-  for (const key of [horse, equippable]) {
-    if (isBeingRead(queryClient, key)) readAgain(queryClient, key);
-  }
+  const mutationKey = ['equippedFeed', horseId];
+  const star = (feedType: string | null) =>
+    queryClient.setQueryData<EquippableResponse>(equippable, (prev) =>
+      patchEquippableFeed(prev, feedType)
+    );
+
+  return {
+    mutationKey,
+
+    press: async (feedType: string | null) => {
+      const press = pressed<FeedChoice>(queryClient, mutationKey, {
+        feedType,
+        hasStoppedRead: isBeingRead(queryClient, equippable),
+      });
+      // Cancel in-flight refetches so they can't overwrite the optimistic state.
+      await queryClient.cancelQueries({ queryKey: equippable });
+      const list = queryClient.getQueryData<EquippableResponse>(equippable);
+      press.choice.before =
+        list && (list.feed.find((f) => f.isCurrentlyEquippedToThisHorse)?.feedType ?? null);
+      star(feedType);
+      return press;
+    },
+
+    answered: (error: unknown, press: Press<FeedChoice> | undefined) => {
+      if (!press) return;
+      const isLast = isLastAnswer(press, error);
+      const { all, choice } = press;
+      // The latest choice not refused, else what was starred before them all.
+      const latest = all.filter(({ state }) => state !== 'failed').at(-1)?.choice.feedType;
+      const shown = latest === undefined ? all[0].choice.before : latest;
+      if (shown !== undefined) star(shown);
+      if (latest !== undefined && all.some(({ state }) => state === 'done')) {
+        // No refetch needed, so no race between Prisma commit visibility and the
+        // next read (Equoria-28cj).
+        queryClient.setQueryData<HorseSummary>(horse, (prev) =>
+          prev ? { ...prev, equippedFeedType: latest } : prev
+        );
+      }
+
+      // A read under way may be older than the change. Until the last answer it is
+      // stopped; then it is replaced, and after changes that crossed both are read.
+      for (const queryKey of [horse, equippable]) {
+        const isOwed = all.length > 1 || (queryKey === equippable && choice.hasStoppedRead);
+        if (isLast) {
+          if (isOwed || isBeingRead(queryClient, queryKey)) readAgain(queryClient, queryKey);
+        } else if (queryClient.getQueryData(queryKey)) {
+          void queryClient.cancelQueries({ queryKey, exact: true });
+        }
+      }
+      if (!isLast) return;
+
+      // Mark everything else stale for next remount/focus — DO NOT trigger
+      // immediate refetches; they race the Prisma commit under the Vite
+      // dev proxy (Equoria-28cj).
+      queryClient.invalidateQueries({ queryKey: ['horses'], refetchType: 'none' });
+      queryClient.invalidateQueries({ queryKey: equippable, refetchType: 'none' });
+    },
+  };
 }
 
 export function useEquipFeed(horseId: number) {
-  const queryClient = useQueryClient();
+  const { mutationKey, press, answered } = feedChange(useQueryClient(), horseId);
 
   return useMutation<
     { horseId: number; equippedFeedType: string },
     ApiError,
     FeedItem['id'],
-    { previous?: EquippableResponse }
+    Press<FeedChoice>
   >({
+    mutationKey,
     mutationFn: (feedType) => horseFeedApi.equipFeed(horseId, feedType),
-    onMutate: async (feedType) => {
-      // Cancel in-flight refetches so they can't overwrite the optimistic state.
-      await queryClient.cancelQueries({ queryKey: ['equippable', horseId] });
-      const previous = queryClient.getQueryData<EquippableResponse>(['equippable', horseId]);
-      queryClient.setQueryData<EquippableResponse>(['equippable', horseId], (prev) =>
-        patchEquippableFeed(prev, feedType)
-      );
-      return { previous };
-    },
-    onSuccess: (data) => {
-      // Write equippedFeedType directly into the horse detail cache using
-      // the value from the POST response — no refetch needed, no race
-      // window between Prisma commit visibility and the next read.
-      // (Equoria-28cj root cause: invalidateQueries triggered an immediate
-      // background GET that raced the commit and overwrote the optimistic
-      // cache with the pre-equip null.)
-      writeEquippedFeed(queryClient, data.horseId, data.equippedFeedType);
-    },
-    onError: (_err, _vars, context) => {
-      if (context?.previous) {
-        queryClient.setQueryData(['equippable', horseId], context.previous);
-      }
-    },
-    onSettled: () => {
-      // Mark everything stale for next remount/focus — DO NOT trigger
-      // immediate refetches; they race the Prisma commit under the Vite
-      // dev proxy (Equoria-28cj).
-      queryClient.invalidateQueries({ queryKey: ['horses', horseId], refetchType: 'none' });
-      queryClient.invalidateQueries({ queryKey: ['horses'], refetchType: 'none' });
-      queryClient.invalidateQueries({
-        queryKey: ['equippable', horseId],
-        refetchType: 'none',
-      });
-    },
+    onMutate: press,
+    onSettled: (_data, error, _feedType, context) => answered(error, context),
   });
 }
 
 export function useUnequipFeed(horseId: number) {
-  const queryClient = useQueryClient();
+  const { mutationKey, press, answered } = feedChange(useQueryClient(), horseId);
 
   return useMutation<
     { horseId: number; equippedFeedType: null },
     ApiError,
     void,
-    { previous?: EquippableResponse }
+    Press<FeedChoice>
   >({
+    mutationKey,
     mutationFn: () => horseFeedApi.unequipFeed(horseId),
-    onMutate: async () => {
-      await queryClient.cancelQueries({ queryKey: ['equippable', horseId] });
-      const previous = queryClient.getQueryData<EquippableResponse>(['equippable', horseId]);
-      queryClient.setQueryData<EquippableResponse>(['equippable', horseId], (prev) =>
-        patchEquippableFeed(prev, null)
-      );
-      return { previous };
-    },
-    onSuccess: (data) => {
-      writeEquippedFeed(queryClient, data.horseId, null);
-    },
-    onError: (_err, _vars, context) => {
-      if (context?.previous) {
-        queryClient.setQueryData(['equippable', horseId], context.previous);
-      }
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['horses', horseId], refetchType: 'none' });
-      queryClient.invalidateQueries({ queryKey: ['horses'], refetchType: 'none' });
-      queryClient.invalidateQueries({
-        queryKey: ['equippable', horseId],
-        refetchType: 'none',
-      });
-    },
+    onMutate: () => press(null),
+    onSettled: (_data, error, _variables, context) => answered(error, context),
   });
 }
