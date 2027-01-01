@@ -280,4 +280,31 @@ describe('Conformation tab after a failed retry (Equoria-1kzji)', () => {
     expect(region).toBeInTheDocument();
     expect(region).toBeEmptyDOMElement();
   });
+
+  it('hands focus to the list after the player leaves Try again and comes back', async () => {
+    const button = await failTwiceThenAnswer(pressByKeyboard);
+    button.blur();
+    button.focus();
+
+    await backgroundSuccess();
+    expect(screen.getByTestId('conformation-horse-select')).toHaveFocus();
+  });
+
+  it('fills the waiting status region when the tab is opened offline', async () => {
+    onlineManager.setOnline(false);
+    const records: MutationRecord[] = [];
+    const observer = new MutationObserver((batch) => records.push(...batch));
+    observer.observe(document.body, { childList: true, subtree: true });
+    renderPanel(() => ok([horse]));
+
+    const line = await screen.findByText('No connection. The shows will load when it returns.');
+    records.push(...observer.takeRecords());
+    observer.disconnect();
+
+    // The words are their own insertion into the region, not part of its arrival.
+    const region = line.closest('[role="status"]');
+    expect(
+      records.some((r) => r.target === region && Array.from(r.addedNodes).includes(line))
+    ).toBe(true);
+  });
 });
