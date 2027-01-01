@@ -3,7 +3,7 @@
  * player decided, their asker sees the same line.
  */
 
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -49,6 +49,10 @@ function renderProfile(lists: Partial<FriendLists> = {}, username = 'Moonrider')
 const them = (day = askedDay) => [{ username: 'Moonrider', askedAt: day }];
 const button = (name: string) => screen.findByRole('button', { name });
 const line = () => screen.findByRole('group', { name: 'You and Moonrider' });
+
+// The day the lists are of: a date of another year is written with its year.
+beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date(today) }));
+afterEach(() => void vi.useRealTimers());
 
 describe('FriendLine', () => {
   it('asks in one click, then says when, and can take it back', async () => {
