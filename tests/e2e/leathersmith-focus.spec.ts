@@ -1,7 +1,8 @@
 /**
  * Leathersmith: whole item names at double text on a phone, and a keyboard craft that keeps
  * the player's place, in a real browser on the real server (Equoria-it983). No material's
- * count is painted over its name (Equoria-8wpp2).
+ * count is painted over its name (Equoria-8wpp2), and every Buy button and its words stay
+ * inside the counter's shelf (Equoria-o1oei).
  */
 import { test as base, expect, type Page } from '@playwright/test';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
@@ -106,6 +107,39 @@ async function measureMaterials(page: Page) {
   });
 }
 
+/** Each Buy button, and the lines of its words, against the shelf it is sold from. */
+async function measureBuyButtons(page: Page) {
+  return page.evaluate(() => {
+    const shelf = document.querySelector('.leathersmith-counter__shelf')!.getBoundingClientRect();
+    const buttons = [...document.querySelectorAll('.leathersmith-material__buy')];
+    const measured = buttons.map((button) => {
+      const box = button.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      const lines = [...range.getClientRects()];
+      return {
+        words: button.textContent,
+        left: Math.round(box.left - shelf.left),
+        pastShelf: Math.round(box.right - shelf.right),
+        width: Math.round(box.width),
+        height: Math.round(box.height),
+        outside: box.left < shelf.left - 1 || box.right > shelf.right + 1,
+        spills: lines.some(
+          (line) =>
+            line.left < box.left - 1 ||
+            line.right > box.right + 1 ||
+            line.top < box.top - 1 ||
+            line.bottom > box.bottom + 1
+        ),
+      };
+    });
+    return {
+      sales: document.querySelectorAll('.leathersmith-material__sale').length,
+      buttons: measured,
+    };
+  });
+}
+
 for (const [width, textSize] of [
   [320, 32],
   [320, 16],
@@ -143,6 +177,7 @@ for (const [width, textSize] of [
       return { names: names.length, cut, outside };
     });
     const materials = await measureMaterials(page);
+    const bought = await measureBuyButtons(page);
     // A viewport as tall as the page: a screenshot that has to resize it puts the text size
     // back to normal, so measure first and prove the picture was taken at the same size.
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -159,12 +194,34 @@ for (const [width, textSize] of [
       covered: [],
       outside: [],
     });
+    expect(bought.sales).toBeGreaterThan(0);
+    expect(bought.buttons).toHaveLength(bought.sales);
+    expect(bought.buttons.filter((b) => b.outside || b.spills || b.height < 44)).toEqual([]);
     // On the ordinary screens the count stays level with the name.
     if (textSize === 16 && width >= 390) {
       expect(materials.drop.filter((px) => Math.abs(px) > 4)).toEqual([]);
     }
   });
 }
+
+// Measured and noted only: the three-column row at double text is not settled by Equoria-o1oei.
+test('the Buy buttons at 768 px with 32 px text, measured', async ({ page }, testInfo) => {
+  await openWorkshop(page, 768, 32);
+  const bought = await measureBuyButtons(page);
+  const names = await page.evaluate(() =>
+    [...document.querySelectorAll('.leathersmith-material__goods')].map((goods) =>
+      Math.round(goods.getBoundingClientRect().width)
+    )
+  );
+  console.log(`768/32 ${JSON.stringify({ names, ...bought })}`);
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  await page.setViewportSize({ width: 768, height });
+  await page.getByTestId('crafting-page').screenshot({
+    path: testInfo.outputPath('crafting-768-32.png'),
+    animations: 'disabled',
+  });
+  expect(bought.sales).toBeGreaterThan(0);
+});
 
 for (const textSize of [32, 16]) {
   test(`huge material counts cover no name at 320 px with ${textSize} px text`, async ({
