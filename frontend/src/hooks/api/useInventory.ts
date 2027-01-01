@@ -16,6 +16,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { inventoryApi, EquippableResponse } from '@/lib/api-client';
 import { horseQueryKeys } from '@/hooks/api/useHorses';
+import { isBeingRead, readAgain } from './readAgain';
 
 /** Stale for 60 s — items change only when user equips/unequips */
 const staleTime = 60_000;
@@ -65,6 +66,11 @@ export function useEquipItem() {
     { snapshots: EquippableSnapshot[] }
   >({
     mutationFn: (variables) => inventoryApi.equipItem(variables),
+    // A read of the horse under way may be older than the tack just put on (Equoria-kf1bx).
+    onSuccess: (_data, { horseId }) => {
+      const horse = horseQueryKeys.detail(horseId);
+      if (isBeingRead(queryClient, horse)) readAgain(queryClient, horse);
+    },
     onMutate: async (variables) => {
       await queryClient.cancelQueries({ queryKey: ['equippable', variables.horseId] });
       // Snapshot every cached equippable view (we may need to restore them on error).
