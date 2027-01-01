@@ -30,9 +30,11 @@ beforeAll(async () => {
   player = await rows.player();
   horse = await rows.horse({ userId: player.id });
   // Without a result the history answers at once and never reads the marker.
+  const show = await rows.show();
   await prisma.competitionResult.create({
     data: {
       horseId: horse.id,
+      showId: show.id,
       score: 1,
       discipline: 'Dressage',
       runDate: day,
@@ -47,10 +49,8 @@ beforeAll(async () => {
 }, 60_000);
 
 afterEach(checkMemory);
-afterAll(async () => {
-  await prisma.competitionResult.deleteMany({ where: { horseId: horse?.id ?? -1 } });
-  await rows.cleanUp();
-}, 60_000);
+// The show's result goes with the show.
+afterAll(() => rows.cleanUp(), 60_000);
 
 const get = (path, cursor) => {
   const joint = path.includes('?') ? '&' : '?';
