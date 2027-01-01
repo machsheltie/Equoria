@@ -20,7 +20,6 @@ import type { FoalBirthCardData } from '@/hooks/api/useFoalBirthCard';
 import { Button } from '@/components/ui/button';
 import { HorsePicture } from '@/components/horse/HorsePicture';
 import MarkingsPanel from '@/components/horse/MarkingsPanel';
-import { colorWithShade } from '@/lib/coatColor';
 import '@/styles/foalBirthCard.css';
 
 interface CardProps {
@@ -74,9 +73,7 @@ export const FoalBirthCardView: React.FC<CardProps> = ({
           </div>
           <div>
             <dt>Coat</dt>
-            <dd data-testid="foal-birth-card-coat">
-              {colorWithShade(card.colorName, card.shade, card.whitePattern)}
-            </dd>
+            <dd data-testid="foal-birth-card-coat">{card.colorName ?? 'not recorded'}</dd>
           </div>
           <div>
             <dt>Markings</dt>
