@@ -129,8 +129,8 @@ const get = (path, user = player) =>
     .set('Origin', origin)
     .set('Authorization', `Bearer ${tokenFor(user)}`);
 
-async function post(path, body) {
-  const token = tokenFor(player);
+async function post(path, body, user = player) {
+  const token = tokenFor(user);
   const csrf = await fetchCsrf(app, { extraCookies: [`accessToken=${token}`] });
   return request(app)
     .post(path)
@@ -470,6 +470,102 @@ describe('GET /api/v1/competition?forHorseId', () => {
   ])('refuses a bad question: %s', async query => {
     expect((await get(`${list}?${query}`)).status).toBe(400);
   });
+});
+
+/**
+ * The same refusal, in the same order, wherever a show is asked about: a horse already entered is
+ * told so first, then why the show takes no entries, then why the horse may not enter.
+ */
+describe('one order of refusals in the list, the entry screen and entry itself (Equoria-z3xhx)', () => {
+  const day = days => new Date(Date.now() + days * dayMs);
+  const windows = [
+    ['open', {}, null],
+    ['unopened', { openDate: day(1) }, 'showNotOpenYet'],
+    ['undated', { closeDate: null }, 'showUndated'],
+    ['unopened and undated', { openDate: day(1), closeDate: null }, 'showNotOpenYet'],
+    ['closed', { closeDate: day(-1) }, 'entryPeriodClosed'],
+    ['over', { status: 'completed', closeDate: day(-1) }, 'showNotOpen'],
+    ['over and undated', { status: 'completed', closeDate: null }, 'showNotOpen'],
+  ];
+  const kinds = [
+    ['ridden', { discipline: 'Dressage' }],
+    ['parade', { showType: 'parade', discipline: 'Parade' }],
+    ['conformation', { showType: 'conformation', discipline: 'Conformation' }],
+  ];
+  const cases = kinds.flatMap(([type, kind]) =>
+    windows.map(([name, dates, code]) => [type, name, { ...kind, ...dates }, code]),
+  );
+  let owner;
+  let entered;
+  let fit;
+  let riderless;
+
+  beforeAll(async () => {
+    owner = await makeUser();
+    entered = await makeHorse(owner.id);
+    fit = await makeHorse(owner.id);
+    riderless = await makeHorse(owner.id, { rider: false });
+  }, 120_000);
+
+  it.each(cases)(
+    '%s, %s',
+    async (type, _name, data, windowCode) => {
+      const show = await makeShow({ ...data, name: `order ${type}` });
+      await enterInto(show, entered, owner.id);
+      const conformation = type === 'conformation';
+      const coins = async () =>
+        (await prisma.user.findUnique({ where: { id: owner.id }, select: { money: true } })).money;
+      const before = await coins();
+
+      // The entry screen does not serve Conformation Shows.
+      const screen = conformation ? null : (await get(`${list}/show/${show.id}/entry-options`, owner)).body.data;
+      if (screen) {
+        expect(screen.show.entryOpen).toBe(windowCode === null);
+      }
+
+      for (const [who, horse, code] of [
+        ['entered', entered, 'alreadyEntered'],
+        ['fit', fit, windowCode],
+        // A Conformation Show asks for no rider.
+        ['riderless', riderless, windowCode ?? (conformation ? null : 'riderRequired')],
+      ]) {
+        const answers = [];
+        if (show.status === 'open') {
+          // The list holds only shows that are still open.
+          const found = await get(`${list}?forHorseId=${horse.id}&q=${encodeURIComponent(show.name)}`, owner);
+          answers.push(found.body.data[0].yourHorse);
+        }
+        if (screen) {
+          answers.push(screen.horses.find(({ horseId }) => horseId === horse.id));
+        }
+        for (const answer of answers) {
+          expect([who, answer.eligible, answer.code]).toEqual([who, code === null, code]);
+          expect([who, answer.reason]).toEqual([who, answers[0].reason]);
+        }
+        if (code === null) {
+          continue;
+        }
+        const res = await post(
+          conformation ? `${list}/conformation/enter` : `${list}/enter`,
+          { showId: show.id, horseId: horse.id, ...(conformation ? { groomId: horse.groomId } : {}) },
+          owner,
+        );
+        expect([who, res.status]).toEqual([who, code === 'riderRequired' ? 400 : 409]);
+        if (!conformation) {
+          // The Conformation entry gives the words without a code.
+          expect([who, res.body.code]).toEqual([who, code]);
+        }
+        if (answers.length > 0) {
+          expect([who, res.body.message]).toEqual([who, answers[0].reason]);
+        }
+      }
+
+      expect(await coins()).toBe(before);
+      expect(await prisma.showEntry.count({ where: { showId: show.id } })).toBe(1);
+      expect(await prisma.show.findUnique({ where: { id: show.id } })).toMatchObject({ feeEscrow: 0 });
+    },
+    60_000,
+  );
 });
 
 describe('GET /api/v1/competition?yourEntries=true', () => {
