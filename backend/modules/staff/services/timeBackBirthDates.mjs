@@ -262,7 +262,7 @@ export async function recordOwnerStudChangeTx(tx, horseId) {
  *   skippedRows: string[] }>, wentBackIds: number[] }>} `wentBackIds`: the horses, still held,
  *   whose birth date was put back
  */
-export async function restoreBirthDatesTx(tx, timeBackId, now = new Date()) {
+export async function restoreBirthDatesTx(tx, timeBackId, now) {
   const recorded = field => Prisma.sql`
     SELECT "rowId"::int AS "horseId", "oldValue" #>> '{}' AS "old", "newValue" #>> '{}' AS "new"
     FROM "time_back_changes"
@@ -362,9 +362,10 @@ export async function restoreBirthDatesTx(tx, timeBackId, now = new Date()) {
  *
  * @param {object} tx - the undo's transaction
  * @param {number[]} horseIds - the horses whose birth date the undo put back
+ * @param {Date} now - its Eastern day is the day their age is judged on
  * @returns {Promise<number[]>} the horses to release, for releaseRetiredStaffTx
  */
-export async function lockRetiredStaffTx(tx, horseIds, now = new Date()) {
+export async function lockRetiredStaffTx(tx, horseIds, now) {
   const retirees = await tx.$queryRaw`
     SELECT h."id" FROM "horses" h
     WHERE h."id" = ANY(${horseIds}::int[]) AND h."inFoalSinceDate" IS NULL
@@ -400,9 +401,10 @@ export async function lockRetiredStaffTx(tx, horseIds, now = new Date()) {
  *
  * @param {object} tx - the undo's transaction
  * @param {number[]} horseIds
+ * @param {Date} now - its Eastern day is the day their age is judged on
  */
-export async function releaseRetiredStaffTx(tx, horseIds) {
+export async function releaseRetiredStaffTx(tx, horseIds, now) {
   for (const id of horseIds) {
-    await releaseRetiredHorseStaffTx(tx, id);
+    await releaseRetiredHorseStaffTx(tx, id, now);
   }
 }

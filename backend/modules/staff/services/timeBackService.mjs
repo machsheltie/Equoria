@@ -475,8 +475,9 @@ export async function applyTimeBack(params, now = new Date()) {
  * so no job body runs while it restores (refused with 409 jobsRunning after the
  * bounded wait); it does not need the jobs held.
  * @param {{ actor: object, timeBackId: number, proof: object }} params
+ * @param {() => Date} [clock] the time its game day is read from
  */
-export async function undoTimeBack({ actor, timeBackId, proof }) {
+export async function undoTimeBack({ actor, timeBackId, proof }, clock = () => new Date()) {
   // Like apply: wait out any running job body and keep new ones from starting
   // until the undo commits (the nightly-job barrier, first lock).
   return inJobHoldTransaction(
@@ -515,7 +516,7 @@ export async function undoTimeBack({ actor, timeBackId, proof }) {
       };
       // The horses first, all of them lowest id first, as apply takes them.
       await lockHorsesForUndoTx(tx, timeBackId);
-      const birthDates = await restoreBirthDatesTx(tx, timeBackId);
+      const birthDates = await restoreBirthDatesTx(tx, timeBackId, clock());
       for (const [key, outcome] of Object.entries(birthDates.outcomes)) {
         record(key, outcome);
       }
@@ -529,11 +530,11 @@ export async function undoTimeBack({ actor, timeBackId, proof }) {
       let retiredIds;
       for (const column of restorableColumns) {
         if (column.afterCounters) {
-          retiredIds ??= await lockRetiredStaffTx(tx, birthDates.wentBackIds);
+          retiredIds ??= await lockRetiredStaffTx(tx, birthDates.wentBackIds, clock());
         }
         record(column.key, await restoreColumnTx(tx, timeBackId, column));
       }
-      await releaseRetiredStaffTx(tx, retiredIds);
+      await releaseRetiredStaffTx(tx, retiredIds, clock());
       restored[owedClaimsSummaryKey] = owed.restored;
       skipped[owedClaimsSummaryKey] = owed.skipped;
       restored[owedRewardsSummaryKey] = owedRewards.restored;

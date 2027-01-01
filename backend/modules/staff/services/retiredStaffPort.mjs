@@ -10,19 +10,19 @@
 let releaseIfRetired = null;
 
 /**
- * @param {(tx: object, horseId: number) => Promise<object|null>} releaseStaffIfRetiredTx
+ * @param {(tx: object, horseId: number, now?: Date) => Promise<object|null>} releaseStaffIfRetiredTx
  */
 export function registerRetiredStaffRelease(releaseStaffIfRetiredTx) {
   releaseIfRetired = releaseStaffIfRetiredTx;
 }
 
 /**
- * Release one horse's staff if it is 21 or over, inside `tx`, which holds the horse's row; throws
- * when not registered.
+ * Release one horse's staff if it is 21 or over on the Eastern day of `now`, inside `tx`, which
+ * holds the horse's row; throws when not registered.
  */
-export async function releaseRetiredHorseStaffTx(tx, horseId) {
+export async function releaseRetiredHorseStaffTx(tx, horseId, now) {
   if (!releaseIfRetired) {
     throw new Error('Releasing a retired horse’s staff was not registered at start-up');
   }
-  return releaseIfRetired(tx, horseId);
+  return releaseIfRetired(tx, horseId, now);
 }

@@ -87,16 +87,17 @@ export async function writeBirthdayTx(tx, { horseId, age, retiring }) {
  *
  * @param {object} tx - interactive transaction client
  * @param {number} horseId
+ * @param {Date} [now] - its Eastern day is the day the age is judged on
  * @returns {Promise<object|null>} the release counts, or null when it is not retired
  */
-export async function releaseStaffIfRetiredTx(tx, horseId) {
+export async function releaseStaffIfRetiredTx(tx, horseId, now = new Date()) {
   const horse = await tx.horse.findUnique({
     where: { id: horseId },
     select: { age: true, dateOfBirth: true },
   });
   // Equoria-66qkj: the live age, so a 21st birthday the nightly job has not
   // recorded yet already counts (utils/horseAge.mjs liveHorseAgeYears).
-  if (!horse || liveHorseAgeYears(horse) < retirementAgeYears) {
+  if (!horse || liveHorseAgeYears(horse, now) < retirementAgeYears) {
     return null;
   }
   return releaseHorseStaff(tx, horseId);
