@@ -3,7 +3,8 @@
  * the player's place, in a real browser on the real server (Equoria-it983). No material's
  * count is painted over its name (Equoria-8wpp2), and every Buy button and its words stay
  * inside the counter's shelf (Equoria-o1oei), also on wider screens at double text, where
- * each material's name stays on one line (Equoria-ge6w9).
+ * each material's name stays on one line and the themed pieces keep room for their words,
+ * clear of the Craft buttons (Equoria-ge6w9).
  */
 import { test as base, expect, type Page } from '@playwright/test';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
@@ -146,6 +147,57 @@ async function measureBuyButtons(page: Page) {
   });
 }
 
+/**
+ * Themed tack: what each piece says against what it costs to make it and its Craft button,
+ * and how much of its row the words get.
+ */
+async function measureThemed(page: Page) {
+  return page.evaluate(() => {
+    const { clientWidth, scrollWidth } = document.documentElement;
+    const painted = (elements: Iterable<Element>) =>
+      [...elements].flatMap((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return [...range.getClientRects()];
+      });
+    const meets = (a: DOMRect, b: DOMRect) =>
+      Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+      Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+    const width = (el: Element) => el.getBoundingClientRect().width;
+    const items = [...document.querySelectorAll('.themed-item')];
+    const covered: string[] = [];
+    const outside: string[] = [];
+    // Words given less than half of the row they stand in are squeezed to a ribbon.
+    const squeezed: string[] = [];
+    let buttons = 0;
+    for (const item of items) {
+      const name = item.getAttribute('aria-label')!;
+      const words = painted(item.querySelectorAll('.themed-item__words > *'));
+      const price = painted(item.querySelectorAll('.themed-item__make > p'));
+      const craft = [...item.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
+      buttons += craft.length;
+      const over = [...price, ...craft];
+      const hidden =
+        words.some((a) => over.some((b) => meets(a, b))) ||
+        price.some((a) => craft.some((b) => meets(a, b)));
+      if (hidden) covered.push(name);
+      if ([...words, ...over].some((b) => b.left < -1 || b.right > clientWidth + 1)) {
+        outside.push(name);
+      }
+      if (width(item.querySelector('.themed-item__words')!) * 2 < width(item)) {
+        squeezed.push(name);
+      }
+    }
+    for (const group of document.querySelectorAll('.themed-material')) {
+      if (width(group.querySelector('.themed-material__items')!) * 2 < width(group)) {
+        squeezed.push(group.querySelector('h3')!.textContent!);
+      }
+    }
+    const sideways = scrollWidth - clientWidth;
+    return { items: items.length, buttons, covered, outside, squeezed, sideways };
+  });
+}
+
 for (const [width, textSize] of [
   [320, 32],
   [320, 16],
@@ -186,6 +238,7 @@ for (const [width, textSize] of [
     });
     const materials = await measureMaterials(page);
     const bought = await measureBuyButtons(page);
+    const themed = await measureThemed(page);
     // A viewport as tall as the page: a screenshot that has to resize it puts the text size
     // back to normal, so measure first and prove the picture was taken at the same size.
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -206,6 +259,15 @@ for (const [width, textSize] of [
     expect(bought.sales).toBeGreaterThan(0);
     expect(bought.buttons).toHaveLength(bought.sales);
     expect(bought.buttons.filter((b) => b.outside || b.spills || b.height < 44)).toEqual([]);
+    expect(themed.items).toBeGreaterThan(0);
+    expect(themed.buttons).toBeGreaterThan(0);
+    const { covered, outside, squeezed, sideways } = themed;
+    expect({ covered, outside, squeezed, sideways }).toEqual({
+      covered: [],
+      outside: [],
+      squeezed: [],
+      sideways: 0,
+    });
     // On the ordinary screens the count stays level with the name.
     if (textSize === 16) expect(materials.oneRow).toBe(width >= 768);
     if (textSize === 16 && width >= 390) {
@@ -214,23 +276,24 @@ for (const [width, textSize] of [
   });
 }
 
-// The numbers and a picture for the report; the 768 px case above asserts them.
-test('the Buy buttons at 768 px with 32 px text, measured', async ({ page }, testInfo) => {
+test('at 768 px with 32 px text each material has its row, and Buy stays on the shelf', async ({
+  page,
+}) => {
   await openWorkshop(page, 768, 32);
   const bought = await measureBuyButtons(page);
-  const names = await page.evaluate(() =>
-    [...document.querySelectorAll('.leathersmith-material__goods')].map((goods) =>
-      Math.round(goods.getBoundingClientRect().width)
+  // The phone layout: what the material is takes more than half of the row.
+  const shares = await page.evaluate(() =>
+    [...document.querySelectorAll('.leathersmith-material')].map(
+      (row) =>
+        row.querySelector('.leathersmith-material__goods')!.getBoundingClientRect().width /
+        row.getBoundingClientRect().width
     )
   );
-  console.log(`768/32 ${JSON.stringify({ names, ...bought })}`);
-  const height = await page.evaluate(() => document.documentElement.scrollHeight);
-  await page.setViewportSize({ width: 768, height });
-  await page.getByTestId('crafting-page').screenshot({
-    path: testInfo.outputPath('crafting-768-32.png'),
-    animations: 'disabled',
-  });
+  expect(shares).toHaveLength(5);
+  expect(shares.filter((share) => share <= 0.5)).toEqual([]);
   expect(bought.sales).toBeGreaterThan(0);
+  expect(bought.buttons).toHaveLength(bought.sales);
+  expect(bought.buttons.filter((b) => b.outside || b.spills || b.height < 44)).toEqual([]);
 });
 
 for (const textSize of [32, 16]) {
