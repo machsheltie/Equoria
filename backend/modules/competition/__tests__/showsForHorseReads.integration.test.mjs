@@ -36,6 +36,7 @@ const { createQueryEventRecorder } = await import('../../../__tests__/helpers/qu
 const recorder = createQueryEventRecorder(observedClient);
 
 const { default: app } = await import('../../../app.mjs');
+const { getEntrySummary } = await import('../services/entrySummary.mjs');
 const { generateTestToken } = await import('../../../tests/helpers/authHelper.mjs');
 const { createCleanupTracker } = await import('../../../__tests__/helpers/failLoudCleanup.mjs');
 const { createTestHorse, cleanupTestHorses } = await import('../../../__tests__/helpers/createTestHorse.mjs');
@@ -73,6 +74,22 @@ async function addHorse() {
   );
   await giveEligibleRider(prisma, { horseId: made.id, userId: player.id }, riderIds);
   return made;
+}
+
+/** The entry summary, and how many rows the database sent the server for it. */
+async function summaryRows() {
+  let rowCount = 0;
+  const db = observedClient.$extends({
+    query: {
+      async $allOperations({ args, query }) {
+        const rows = await query(args);
+        rowCount += Array.isArray(rows) ? rows.length : 1;
+        return rows;
+      },
+    },
+  });
+  const { horses } = await getEntrySummary({ userId: player.id, db });
+  return { horses, rowCount };
 }
 
 /** `count` more open shows, over every level and four disciplines; every fifth one is entered. */
@@ -182,5 +199,17 @@ describe('statements of the Arena questions', () => {
       expect(few[key].statements).toBeGreaterThan(0);
       expect([key, many[key].statements]).toEqual([key, few[key].statements]);
     }
+  }, 60_000);
+
+  it('reads no more rows for the entry summary when its horses hold many more entries', async () => {
+    // Every fifth show is entered, so the first hundred already hold each of the four disciplines.
+    await addShows('rowsFew', 100);
+    const few = await summaryRows();
+    await addShows('rowsMany', 400);
+    const many = await summaryRows();
+
+    const openEntries = ({ horses }) => horses.find(({ horseId }) => horseId === horse.id).openEntries;
+    expect(openEntries(many)).toBe(openEntries(few) + 80);
+    expect(many.rowCount).toBe(few.rowCount);
   }, 60_000);
 });

@@ -197,6 +197,9 @@ beforeAll(async () => {
     data: { feeUnpaidSince: new Date(Date.now() - dayMs) },
   });
   horses.unscored = await makeHorse(player.id, { conformationScores: Prisma.DbNull });
+  horses.twoAndConformation = await makeHorse(player.id);
+  horses.conformationLevelTwo = await makeHorse(player.id);
+  horses.conformationLevelOne = await makeHorse(player.id, { conformationScores: all(regions, 30) });
 
   const fitRow = await prisma.horse.findUnique({ where: { id: horses.fit.id } });
   const level = calculateHorseLevel(fitRow, 'Dressage');
@@ -230,6 +233,9 @@ beforeAll(async () => {
   await enterInto(shows.entered, horses.fit);
   for (const show of [shows.racing, shows.reining, shows.jumping]) {
     await enterInto(show, horses.threeTypes);
+  }
+  for (const show of [shows.racing, shows.reining, shows.conformation]) {
+    await enterInto(show, horses.twoAndConformation);
   }
 }, 120_000);
 
@@ -322,6 +328,58 @@ describe('GET /api/v1/competition?forHorseId', () => {
       groomId: horse.groomId ?? horses.fit.groomId,
     });
     expect([name, res.status === 201]).toEqual([name, yourHorse.eligible]);
+  });
+
+  it.each([
+    ['conformationLevelTwo', 'conformationLevel', null],
+    ['conformationLevelOne', 'conformationLevel', 'showLevelRequired'],
+    ['threeTypes', 'conformationLevel', 'disciplineTypeLimit'],
+    ['threeTypes', 'conformation', 'disciplineTypeLimit'],
+  ])(
+    'judges level and discipline types in a Conformation Show as its own entry does: %s, %s',
+    async (name, key, code) => {
+      const horse = horses[name];
+      const { items } = await readAll(`forHorseId=${horse.id}&showType=conformation`);
+      const { yourHorse } = items.find(({ id }) => id === shows[key].id);
+      expect(yourHorse).toMatchObject({ eligible: code === null, code, entered: false });
+
+      const res = await post(`${list}/conformation/enter`, {
+        showId: shows[key].id,
+        horseId: horse.id,
+        groomId: horse.groomId,
+      });
+      expect(res.status).toBe(code === null ? 201 : 400);
+      if (code !== null) {
+        expect(res.body).toMatchObject({ code, message: yourHorse.reason });
+      }
+    },
+  );
+
+  it('gives the limit of three discipline types as the reason, in the words entry refuses with', async () => {
+    const reasonFor = async (horse, query) => {
+      const res = await get(`${list}?forHorseId=${horse.id}&eligibleOnly=true&${query}`);
+      expect(res.status).toBe(200);
+      if (res.body.horseReason !== null) {
+        expect([query, res.body.data]).toEqual([query, []]);
+      }
+      return res.body.horseReason;
+    };
+    const refused = await post(`${list}/conformation/enter`, {
+      showId: shows.conformation.id,
+      horseId: horses.threeTypes.id,
+      groomId: horses.threeTypes.groomId,
+    });
+    expect(refused.body.message).toContain('Racing, Reining, Show Jumping');
+
+    for (const query of ['showType=conformation', 'showType=parade', 'discipline=dressage']) {
+      expect([query, await reasonFor(horses.threeTypes, query)]).toEqual([query, refused.body.message]);
+    }
+    // A type the horse is active in stays open to it, and so do ridden shows as a whole.
+    for (const query of ['discipline=racing', 'showType=ridden', 'limit=20']) {
+      expect([query, await reasonFor(horses.threeTypes, query)]).toEqual([query, null]);
+    }
+    expect(await reasonFor(horses.twoAndConformation, 'showType=conformation')).toBeNull();
+    expect(await reasonFor(horses.twoAndConformation, 'showType=parade')).toContain('(Conformation, Racing, Reining)');
   });
 
   it('says why a horse that can enter nothing has an empty list', async () => {
@@ -452,6 +510,35 @@ describe('GET /api/v1/competition/entry-summary', () => {
     const line = id => res.body.data.horses.find(({ horseId }) => horseId === id);
     expect(line(inside.id)).toMatchObject({ openEntries: 0, activeDisciplines: [], offered: true });
     expect(line(outside.id).offered).toBe(false);
+  });
+
+  it('counts every open entry, and each discipline type once', async () => {
+    const user = await makeUser();
+    const horse = await makeHorse(user.id);
+    const idle = await makeHorse(user.id);
+    const conformation = { showType: 'conformation', discipline: 'Conformation' };
+    const entered = [
+      {},
+      {},
+      { discipline: 'Racing' },
+      { discipline: 'Racing', showType: 'parade' },
+      { status: 'executing' },
+      { ...conformation, closeDate: null },
+      // Not open: an undated ridden show never runs, and the others are over.
+      { discipline: 'Polo', closeDate: null },
+      { discipline: 'Polo', status: 'cancelled' },
+      { ...conformation, status: 'completed' },
+    ];
+    for (const data of entered) {
+      await enterInto(await makeShow(data), horse, user.id);
+    }
+    const res = await get(`${list}/entry-summary`, user);
+    const line = id => res.body.data.horses.find(({ horseId }) => horseId === id);
+    expect(line(horse.id)).toMatchObject({
+      openEntries: 6,
+      activeDisciplines: ['Conformation', 'Dressage', 'Parade', 'Racing'],
+    });
+    expect(line(idle.id)).toMatchObject({ openEntries: 0, activeDisciplines: [] });
   });
 
   it('asks for a sign-in', async () => {
