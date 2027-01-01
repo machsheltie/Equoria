@@ -9,15 +9,28 @@
  * @gameWideLock exclusive
  */
 
-import { describe, it, expect, beforeAll, afterAll, afterEach } from '@jest/globals';
+import { describe, it, expect, beforeAll, afterAll, afterEach, jest } from '@jest/globals';
 import prisma from '../../../packages/database/prismaClient.mjs';
 import cronJobService from '../../services/cronJobs.mjs';
 import electionTransitionJob from '../../services/jobs/electionTransitionJob.mjs';
 import monthlyPresidentVotesJob from '../../services/jobs/monthlyPresidentVotesJob.mjs';
 import { clubVoteFixture } from '../helpers/clubVoteFixture.mjs';
 import { createCleanupTracker } from '../helpers/failLoudCleanup.mjs';
-import { blockedSessionPids, createBarrierClient, holdLock } from '../helpers/rowLockBarrier.mjs';
+import { blockedSessionPids, createBarrierClient, holdLock, raceBehindLock } from '../helpers/rowLockBarrier.mjs';
 
+// Only the clock is set by hand; every timer stays real.
+const realExceptDate = [
+  'hrtime',
+  'nextTick',
+  'performance',
+  'queueMicrotask',
+  'setImmediate',
+  'clearImmediate',
+  'setInterval',
+  'clearInterval',
+  'setTimeout',
+  'clearTimeout',
+];
 const memoryGuardBytes = 1.5 * 1024 * 1024 * 1024;
 const cleanup = createCleanupTracker();
 const barrierClient = createBarrierClient();
@@ -32,6 +45,7 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  jest.useRealTimers();
   expect(process.memoryUsage().rss).toBeLessThan(memoryGuardBytes);
 });
 
@@ -254,6 +268,169 @@ describe('the job that decides club votes', () => {
     ]);
 
     await runJob();
+  }, 60_000);
+});
+
+describe('a decided vote whose News line was never written (Equoria-fi306)', () => {
+  // Reads stay free; an insert queues behind this.
+  const lockNews = tx => tx.$executeRawUnsafe('LOCK TABLE "news_items" IN EXCLUSIVE MODE');
+
+  /** Ten days on, so that a vote that ended five days before is still one of 2027. */
+  const setClockTenDaysOn = () => jest.useFakeTimers({ now: Date.now() + 10 * day, doNotFake: realExceptDate });
+
+  const resultOf = ({ club, winner }) => ({
+    title: `Election decided at ${club.name}`,
+    body: `${winner.username} wins the vote for President.`,
+  });
+
+  /** Leave a vote as a run that stopped between deciding it and the News would. */
+  const closeAsWon = async (vote, winner) => {
+    const candidate = await f.addCandidate(vote, winner, [winner]);
+    await prisma.clubElection.update({
+      where: { id: vote.id },
+      data: { status: 'closed', outcome: 'won', winnerCandidateId: candidate.id },
+    });
+  };
+
+  /** A vote decided five days late by a run whose News insert was really cancelled. */
+  const decideLateAndLoseTheLine = async () => {
+    const late = await f.makeClub('winner');
+    const vote = await f.makeVote(late.club, [[late.winner, [late.winner]]], endedFiveDaysAgo());
+    const newsTable = await holdLock(newsBarrierClient, lockNews);
+    let run;
+    try {
+      const running = Promise.allSettled([runJob()]);
+      await cancelQueuedOn(newsTable);
+      [run] = await running;
+    } finally {
+      await newsTable.release();
+    }
+    expect(run.status).toBe('rejected');
+    expect(run.reason.message).toMatch(/canceling statement due to user request/);
+    expect((await f.voteOf(vote)).outcome).toBe('won');
+    expect(await newsOf(late.club)).toEqual([]);
+    return late;
+  };
+
+  it('is told by the next run, once', async () => {
+    setClockTenDaysOn();
+    const late = await decideLateAndLoseTheLine();
+
+    await runJob();
+    expect(await newsOf(late.club)).toEqual([resultOf(late)]);
+
+    await runJob();
+    expect(await newsOf(late.club)).toEqual([resultOf(late)]);
+  }, 60_000);
+
+  it('is told once when two runs overlap', async () => {
+    setClockTenDaysOn();
+    const late = await decideLateAndLoseTheLine();
+    // Polls that have just opened give both runs a line to write whatever else they find.
+    const { club } = await f.makeClub();
+    await f.makeVote(club, [], {
+      startsAt: new Date(),
+      endsAt: new Date(Date.now() + 7 * day),
+    });
+
+    await raceBehindLock(newsBarrierClient, lockNews, [runJob, runJob]);
+
+    expect(await newsOf(club)).toHaveLength(1);
+    expect(await newsOf(late.club)).toEqual([resultOf(late)]);
+  }, 60_000);
+
+  it('is told once for a run-off too, under the run-off heading', async () => {
+    setClockTenDaysOn();
+    const tied = await f.makeClub('ann');
+    const first = await f.makeVote(tied.club, [], {
+      ...endedFiveDaysAgo(),
+      status: 'closed',
+      outcome: 'runoff',
+    });
+    const round = await f.makeVote(tied.club, [], { ...endedFiveDaysAgo(), runoffOfId: first.id });
+    await closeAsWon(round, tied.ann);
+
+    await runJob();
+    await runJob();
+    expect(await newsOf(tied.club)).toEqual([
+      {
+        title: `Run-off decided at ${tied.club.name}`,
+        body: `${tied.ann.username} wins the vote for President.`,
+      },
+    ]);
+  }, 60_000);
+
+  it('stays untold when the vote ended before 2027, so old votes do not fill the News', async () => {
+    setClockTenDaysOn();
+    // Midnight Eastern on 1 January 2027.
+    const newYear = Date.parse('2027-01-01T05:00:00.000Z');
+    const wonVoteEndedAt = async endsAt => {
+      const made = await f.makeClub('winner');
+      const vote = await f.makeVote(made.club, [], {
+        startsAt: new Date(endsAt - 7 * day),
+        endsAt: new Date(endsAt),
+      });
+      await closeAsWon(vote, made.winner);
+      return made;
+    };
+    const old = await wonVoteEndedAt(newYear - 1);
+    const recent = await wonVoteEndedAt(newYear);
+
+    await runJob();
+
+    expect(await newsOf(old.club)).toEqual([]);
+    expect(await newsOf(recent.club)).toEqual([resultOf(recent)]);
+  }, 60_000);
+});
+
+describe('what one run says about each club (Equoria-fi306)', () => {
+  it('names the club of a vote that could not be decided', async () => {
+    const stuck = await f.makeClub('winner');
+    const stuckVote = await f.makeVote(stuck.club, [[stuck.winner, [stuck.winner]]]);
+    const clubRow = await holdLock(
+      barrierClient,
+      tx => tx.$queryRaw`SELECT "id" FROM "Club" WHERE "id" = ${stuck.club.id} FOR UPDATE`,
+    );
+    let run;
+    try {
+      const running = Promise.allSettled([runJob()]);
+      await cancelQueuedOn(clubRow);
+      [run] = await running;
+    } finally {
+      await clubRow.release();
+    }
+
+    expect(run.status).toBe('rejected');
+    expect(run.reason.message).toContain(`club vote ${stuckVote.id}: ${stuck.club.name}: `);
+
+    await runJob();
+  }, 60_000);
+
+  it('names only its own candidates in each of two run-offs opened together', async () => {
+    const tiedPairs = [];
+    for (const labels of [
+      ['ann', 'bo'],
+      ['cy', 'di'],
+    ]) {
+      const made = await f.makeClub(...labels);
+      const pair = labels.map(label => made[label]);
+      await f.makeVote(
+        made.club,
+        pair.map(player => [player, [player]]),
+      );
+      tiedPairs.push({ club: made.club, pair });
+    }
+
+    await runJob();
+
+    for (const { club, pair } of tiedPairs) {
+      expect(await newsOf(club)).toEqual([
+        {
+          title: `Run-off at ${club.name}`,
+          body: `The vote for President was tied, so ${pair[0].username} and ${pair[1].username} go to a one-day run-off.`,
+        },
+      ]);
+    }
   }, 60_000);
 });
 
