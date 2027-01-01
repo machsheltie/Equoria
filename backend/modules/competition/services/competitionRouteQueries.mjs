@@ -22,12 +22,12 @@ import { findKeysetPage } from '../../../utils/paginationHelper.mjs';
  * for the numbered-page client. Each show is mapped to the fields the Arena cards
  * read, with its real entry count (Equoria-fyoca).
  *
- * `readMore` adds further fields to the page's shows (Equoria-r29zc): it gets the rows as read,
- * with the event class and key that are never sent, and answers a Map of fields by show id.
+ * `readMore(rows)` adds further fields to the page's shows (Equoria-r29zc): it gets the rows as read,
+ * with the event class and key that are never sent, and resolves to a Map of fields by show id.
  *
  * @throws {InvalidCursorError} on a cursor that cannot be decoded
  */
-export async function listShowsPaginated({ where, skip, limit, cursor, readMore = null }) {
+export async function listShowsPaginated({ where, skip, limit, cursor, readMore }) {
   const [{ items: shows, pageInfo }, total] = await Promise.all([
     findKeysetPage(args => prisma.show.findMany(args), {
       where,
@@ -46,12 +46,29 @@ export async function listShowsPaginated({ where, skip, limit, cursor, readMore 
     }),
     prisma.show.count({ where }),
   ]);
-  const more = readMore ? await readMore(shows) : new Map();
+  const more = await readMore(shows);
   return {
     shows: shows.map(show => ({ ...toShowListItem(show), ...more.get(show.id) })),
     total,
     pageInfo,
   };
+}
+
+/**
+ * How many entries this player made on each of these shows (Equoria-r29zc). The entrant counts,
+ * as in the major events' list: a horse sold after it entered stays its seller's entry (q256).
+ *
+ * @param {number[]} showIds
+ * @param {string} userId
+ * @returns {Promise<Map<number, number>>} no key for a show without one
+ */
+export async function countEntriesOfPlayer(showIds, userId) {
+  const rows = await prisma.showEntry.groupBy({
+    by: ['showId'],
+    where: { showId: { in: showIds }, userId },
+    _count: { _all: true },
+  });
+  return new Map(rows.map(({ showId, _count }) => [showId, _count._all]));
 }
 
 export function getShowMetadata(showId) {

@@ -28,11 +28,13 @@ import { listMajorEvents } from '../controllers/majorEventsController.mjs';
 import { getThemeShows } from '../services/themeShowList.mjs';
 import { listOpenShows } from '../controllers/openShowsController.mjs';
 import { enterCompetitionShow } from '../controllers/competitionEntryController.mjs';
+import { showEntrySummary } from '../controllers/entrySummaryController.mjs';
 
 const router = express.Router();
 
 router.get('/', queryRateLimiter, auth, listOpenShows);
 router.get('/major-events', queryRateLimiter, auth, listMajorEvents);
+router.get('/entry-summary', queryRateLimiter, auth, showEntrySummary);
 // Equoria-4m2ca.9.1: the open shows of the months' themes, for the Seasonal Events page.
 router.get('/theme-shows', queryRateLimiter, auth, async (req, res) => {
   try {

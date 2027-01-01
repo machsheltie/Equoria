@@ -18,6 +18,9 @@
  * `yourHorse: { eligible, code, reason, entered }`, and answers `horseReason`: why the horse can
  * enter none of the kinds asked for, or null. With eligibleOnly=true the list, its total and its
  * pages hold only the shows the horse may enter now (Equoria-r29zc, services/showsForHorse.mjs).
+ *
+ * ?yourEntries=true adds `yourEntryCount`, the entries this player made on the show. ?q= finds
+ * shows by part of their name, in any case.
  */
 
 import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
@@ -28,14 +31,16 @@ import {
   buildPaginatedResponse,
   parsePaginationParams,
 } from '../../../utils/paginationHelper.mjs';
-import { listShowsPaginated } from '../services/competitionRouteQueries.mjs';
+import { countEntriesOfPlayer, listShowsPaginated } from '../services/competitionRouteQueries.mjs';
 import { readHorseForShows } from '../services/showsForHorse.mjs';
 import { maxHorseLevel } from '../rules/competitionLevels.mjs';
 import { majorEventClasses } from '../rules/competitionRewards.mjs';
 import { competitionDisciplines } from '../rules/disciplineRules.mjs';
 import { gameDayIndex, startOfGameDayIndex } from '../../../utils/gameTime.mjs';
+import { escapeLike } from '../../marketplace/index.mjs';
 
 const msPerHour = 3_600_000;
+const maxNameSearchLength = 100;
 const validShowTypes = new Set(['ridden', 'conformation', 'parade']);
 const validDateRanges = new Set(['closing', 'today', 'week', 'month']);
 const validEntryFees = new Set(['free', 'under100', 'range', 'over500']);
@@ -172,6 +177,21 @@ function parseYesNoQuery(raw, fieldName) {
   return { yes: normalized === 'true', error: null };
 }
 
+function parseNameQuery(raw) {
+  const { text, error } = readOptionalStringQuery(raw, 'q');
+  if (error || text === null) {
+    return { namePart: null, error };
+  }
+  if (text.length > maxNameSearchLength) {
+    return { namePart: null, error: `q must be at most ${maxNameSearchLength} characters` };
+  }
+  // The database refuses any text with a NUL in it.
+  if (text.includes('\0')) {
+    return { namePart: null, error: 'q holds a character no name can have' };
+  }
+  return { namePart: text, error: null };
+}
+
 /** ?forHorseId= with ?eligibleOnly=, which asks about that horse and so needs it. */
 function parseForHorseQuery(rawHorseId, rawEligibleOnly) {
   const { text, error: horseError } = readOptionalStringQuery(rawHorseId, 'forHorseId');
@@ -237,10 +257,28 @@ function buildPrizeFilter(prize) {
   }
 }
 
-/** The fields asked for beside each show's own, by show id. */
-async function readShowExtras(shows, { horse }) {
-  const yourHorse = await horse.yourHorseOnShows(shows);
-  return new Map(shows.map(({ id }) => [id, { yourHorse: yourHorse.get(id) }]));
+/**
+ * The fields asked for beside each show's own, by show id: one read each for the whole page.
+ *
+ * @param {object[]} shows - the page's shows as read
+ * @param {{ horse: object|null, entriesOf: string|null }} asked - the horse of ?forHorseId, and
+ *   the player of ?yourEntries
+ */
+async function readShowExtras(shows, { horse, entriesOf }) {
+  const ids = shows.map(({ id }) => id);
+  const [yourHorse, yourEntries] = await Promise.all([
+    horse?.yourHorseOnShows(shows),
+    entriesOf && countEntriesOfPlayer(ids, entriesOf),
+  ]);
+  return new Map(
+    ids.map(id => [
+      id,
+      {
+        ...(yourHorse ? { yourHorse: yourHorse.get(id) } : {}),
+        ...(yourEntries ? { yourEntryCount: yourEntries.get(id) ?? 0 } : {}),
+      },
+    ]),
+  );
 }
 
 export async function listOpenShows(req, res) {
@@ -267,6 +305,11 @@ export async function listOpenShows(req, res) {
       eligibleOnly,
       error: forHorseError,
     } = parseForHorseQuery(req.query.forHorseId, req.query.eligibleOnly);
+    const { yes: yourEntries, error: yourEntriesError } = parseYesNoQuery(
+      req.query.yourEntries,
+      'yourEntries',
+    );
+    const { namePart, error: nameError } = parseNameQuery(req.query.q);
 
     const validationError =
       levelError ||
@@ -276,7 +319,9 @@ export async function listOpenShows(req, res) {
       entryFeeError ||
       prizeError ||
       unenteredOnlyError ||
-      forHorseError;
+      forHorseError ||
+      yourEntriesError ||
+      nameError;
     if (validationError) {
       return res.status(400).json({ success: false, message: validationError });
     }
@@ -295,6 +340,9 @@ export async function listOpenShows(req, res) {
       const variants =
         discipline.toLowerCase() === disciplineSlug ? [discipline] : [discipline, disciplineSlug];
       where.discipline = { in: variants, mode: 'insensitive' };
+    }
+    if (namePart !== null) {
+      where.name = { contains: escapeLike(namePart), mode: 'insensitive' };
     }
     if (entryFee !== null) {
       where.entryFee = buildEntryFeeFilter(entryFee);
@@ -347,7 +395,8 @@ export async function listOpenShows(req, res) {
       skip,
       limit,
       cursor,
-      readMore: horse ? rows => readShowExtras(rows, { horse }) : null,
+      readMore: rows =>
+        readShowExtras(rows, { horse, entriesOf: yourEntries ? req.user.id : null }),
     });
 
     const topLevel = horse

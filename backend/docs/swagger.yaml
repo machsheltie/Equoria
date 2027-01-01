@@ -738,8 +738,42 @@ paths:
       parameters:
         - { name: page, in: query, schema: { type: integer, default: 1 } }
         - { name: limit, in: query, schema: { type: integer, default: 20 } }
+        - {
+            name: q,
+            in: query,
+            description: 'Part of the show name',
+            schema: { type: string, maxLength: 100 },
+          }
+        - {
+            name: yourEntries,
+            in: query,
+            description: 'Adds yourEntryCount to every show',
+            schema: { type: boolean },
+          }
+        - {
+            name: forHorseId,
+            in: query,
+            description: 'Your own horse: adds yourHorse to every show, and horseReason',
+            schema: { type: integer },
+          }
+        - {
+            name: eligibleOnly,
+            in: query,
+            description: 'With forHorseId: only the shows that horse may enter now',
+            schema: { type: boolean },
+          }
       responses:
         '200': { description: 'Paginated list of competitions' }
+        '404': { description: 'forHorseId is not a horse of yours' }
+
+  /competition/entry-summary:
+    get:
+      tags: [Competition]
+      summary: 'Open entries, active disciplines and ridden-entry refusal of each of your horses'
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: 'horses: horseId, openEntries, activeDisciplines, refusal, offered' }
+        '401': { description: 'Not signed in' }
 
   /competition/theme-shows:
     get:

@@ -9,5 +9,5 @@
  * boundaries"); add a name here when a consumer genuinely needs it, never `export *`.
  */
 
-// No production consumer imports this module through the barrel today.
-export {};
+// The Arena's show-name search (modules/competition, Equoria-r29zc).
+export { escapeLike } from './services/listingQueryParams.mjs';

@@ -186,6 +186,12 @@ export function disciplineTypeOf(show, teamPart = null) {
   return show.discipline;
 }
 
+/** The Show filter of an entry that is still open: loadActiveDisciplineTypes says why. */
+export const activeEntryShowWhere = Object.freeze({
+  status: { notIn: ['completed', 'cancelled'] },
+  OR: [{ closeDate: { not: null } }, { showType: 'conformation' }],
+});
+
 /**
  * Each horse's ACTIVE discipline types: the types of the shows it is entered in
  * whose status is not 'completed' or 'cancelled' (open or executing: entered,
@@ -204,13 +210,7 @@ export async function loadActiveDisciplineTypes(db, horseIds) {
   const byHorse = new Map(horseIds.map(id => [id, new Set()]));
   if (horseIds.length > 0) {
     const rows = await db.showEntry.findMany({
-      where: {
-        horseId: { in: horseIds },
-        show: {
-          status: { notIn: ['completed', 'cancelled'] },
-          OR: [{ closeDate: { not: null } }, { showType: 'conformation' }],
-        },
-      },
+      where: { horseId: { in: horseIds }, show: activeEntryShowWhere },
       select: {
         horseId: true,
         teamPart: true,

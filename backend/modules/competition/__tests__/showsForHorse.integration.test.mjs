@@ -13,7 +13,7 @@ import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 
 import app from '../../../app.mjs';
-import prisma from '../../../../packages/database/prismaClient.mjs';
+import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
@@ -191,6 +191,12 @@ beforeAll(async () => {
   });
   horses.old = await makeHorse(player.id, { dateOfBirth: competitionDateOfBirth(22), age: 22 });
   horses.threeTypes = await makeHorse(player.id);
+  horses.unpaidGroom = await makeHorse(player.id);
+  await prisma.groom.update({
+    where: { id: horses.unpaidGroom.groomId },
+    data: { feeUnpaidSince: new Date(Date.now() - dayMs) },
+  });
+  horses.unscored = await makeHorse(player.id, { conformationScores: Prisma.DbNull });
 
   const fitRow = await prisma.horse.findUnique({ where: { id: horses.fit.id } });
   const level = calculateHorseLevel(fitRow, 'Dressage');
@@ -207,6 +213,17 @@ beforeAll(async () => {
   shows.entered = await makeShow();
   shows.undated = await makeShow({ closeDate: null });
   shows.conformation = await makeShow({ showType: 'conformation', discipline: 'Conformation' });
+  shows.conformationLevel = await makeShow({
+    showType: 'conformation',
+    discipline: 'Conformation',
+    levelMin: 2,
+    levelMax: 2,
+  });
+  shows.conformationUndated = await makeShow({
+    showType: 'conformation',
+    discipline: 'Conformation',
+    closeDate: null,
+  });
   shows.closed = await makeShow({ closeDate: new Date(Date.now() - 1000) });
   shows.notYetOpen = await makeShow({ openDate: new Date(Date.now() + dayMs) });
 
@@ -219,7 +236,7 @@ beforeAll(async () => {
 afterAll(() => cleanup.run(), 120_000);
 
 describe('GET /api/v1/competition?forHorseId', () => {
-  const names = ['fit', 'noStaff', 'badHealth', 'young', 'old', 'threeTypes'];
+  const names = ['fit', 'noStaff', 'badHealth', 'young', 'old', 'threeTypes', 'unpaidGroom', 'unscored'];
 
   it.each(names)('says on every show what the entry window says: %s', async name => {
     const horse = horses[name];
@@ -227,7 +244,7 @@ describe('GET /api/v1/competition?forHorseId', () => {
     const shown = new Map(items.map(item => [item.id, item.yourHorse]));
     const enterable = idsOf((await readAll(`forHorseId=${horse.id}&eligibleOnly=true`)).items);
 
-    const { conformation, closed, notYetOpen, ...judged } = shows;
+    const { conformation, conformationLevel, conformationUndated, closed, notYetOpen, ...judged } = shows;
     for (const show of Object.values(judged)) {
       const res = await get(`${list}/show/${show.id}/entry-options`);
       expect(res.status).toBe(200);
@@ -238,7 +255,10 @@ describe('GET /api/v1/competition?forHorseId', () => {
     }
     expect(enterable).not.toContain(closed.id);
     expect(enterable).not.toContain(notYetOpen.id);
-    expect(enterable.includes(conformation.id)).toBe(shown.get(conformation.id).eligible);
+    expect(enterable).not.toContain(conformationUndated.id);
+    for (const { id } of [conformation, conformationLevel]) {
+      expect(enterable.includes(id)).toBe(shown.get(id).eligible);
+    }
   });
 
   it('covers a yes and each kind of no, so the comparison above is not empty', async () => {
@@ -261,6 +281,8 @@ describe('GET /api/v1/competition?forHorseId', () => {
       entered: 'alreadyEntered',
       undated: 'showUndated',
       conformation: null,
+      conformationLevel: null,
+      conformationUndated: 'showUndated',
       closed: 'entryPeriodClosed',
       notYetOpen: 'showNotOpenYet',
     });
@@ -269,6 +291,16 @@ describe('GET /api/v1/competition?forHorseId', () => {
       conformation: 'disciplineTypeLimit',
       racing: 'alreadyEntered',
     });
+    expect(await codesOf(horses.unpaidGroom)).toMatchObject({
+      everyLevel: null,
+      parade: 'groomRequired',
+    });
+    // One show that cannot be judged refuses the horse there and leaves the rest of the list alone.
+    expect(await codesOf(horses.unscored)).toMatchObject({
+      everyLevel: null,
+      conformation: null,
+      conformationLevel: 'entryNotJudged',
+    });
   });
 
   it.each([
@@ -276,6 +308,7 @@ describe('GET /api/v1/competition?forHorseId', () => {
     ['badHealth', 'conformationIneligible'],
     ['young', null],
     ['old', 'conformationIneligible'],
+    ['unpaidGroom', 'groomCannotWork'],
   ])('judges a Conformation Show as its own entry does: %s', async (name, code) => {
     const horse = horses[name];
     const { items } = await readAll(`forHorseId=${horse.id}&showType=conformation`);
@@ -303,6 +336,11 @@ describe('GET /api/v1/competition?forHorseId', () => {
     expect(young.body.horseReason).toBeNull();
     const ridden = await get(`${list}?forHorseId=${horses.young.id}&showType=ridden`);
     expect(ridden.body.horseReason).toBe('Horse must be at least 3 years old to compete');
+
+    const gaited = await get(`${list}?forHorseId=${horses.fit.id}&discipline=gaited`);
+    expect(gaited.body.horseReason).toBe('Only gaited breeds can show in Gaited');
+    const fit = await get(`${list}?forHorseId=${horses.fit.id}`);
+    expect(fit.body.horseReason).toBeNull();
   });
 
   it('keeps the total and the order true across pages of the shows it may enter', async () => {
