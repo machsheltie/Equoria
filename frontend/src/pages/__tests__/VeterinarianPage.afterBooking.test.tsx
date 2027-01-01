@@ -241,7 +241,10 @@ describe('VeterinarianPage after a booking (Equoria-7tlt5)', () => {
 
     await pressByKeyboard(userEvent.setup());
 
-    await screen.findByRole('alert');
+    // Told as a lost answer: nothing here asks for a second charge.
+    expect((await screen.findAllByRole('alert'))[0]).toHaveTextContent(lostWords);
+    expect(button()).toBeEnabled();
+    expect(button()).not.toHaveAttribute('aria-busy');
     for (const key of [['profile'], ['vet', 'horses']]) {
       expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
     }

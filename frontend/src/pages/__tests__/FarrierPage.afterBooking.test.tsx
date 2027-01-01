@@ -162,7 +162,10 @@ describe('FarrierPage after a shoeing (Equoria-7tlt5)', () => {
 
     await pressByKeyboard(userEvent.setup());
 
-    await screen.findByRole('alert');
+    // Told as a lost answer, and not that the shoeing failed.
+    expect((await screen.findByRole('alert')).textContent).toBe(lostWords);
+    expect(button()).toBeEnabled();
+    expect(button()).not.toHaveAttribute('aria-busy');
     for (const key of [['profile'], ['farrier', 'horses']]) {
       expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
     }
