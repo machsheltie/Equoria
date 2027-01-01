@@ -634,6 +634,9 @@ describe("The Owner's groom payday beside an undo of time given back (Equoria-8f
 
     expect(paid.body.message).toMatch(untilTheWeekEnds);
     expect(paid.body.message).toMatch(/After that, a run collects for the new week, also from players who paid/);
+    expect(paid.body.message).toMatch(/and older fees a player still owes/);
+    // What becomes of the old week depends on the player, so nothing is promised about it.
+    expect(paid.body.message).not.toMatch(/week-end check|no coins/);
     expect(paid.body.message).toMatch(/Nobody is charged twice for the same week/);
   }, 120_000);
 
