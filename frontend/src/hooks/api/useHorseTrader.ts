@@ -10,6 +10,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { refreshWhoCanTrain } from './useTraining';
 import { horseMarketplaceApi, breedsApi, type Breed } from '@/lib/api-client';
 import { sendPurchase } from '@/lib/utils/sendPress';
+import { usePressOnPage } from './usePressOnPage';
 
 export type { Breed };
 
@@ -26,6 +27,13 @@ export function useBreeds() {
   });
 }
 
+interface HorseOrder {
+  breedId: number;
+  sex: 'Mare' | 'Stallion';
+}
+
+const pressOf = ({ breedId, sex }: HorseOrder) => `store-horse:${breedId}:${sex}`;
+
 /**
  * Purchase a 3-year-old store horse. Invalidates stable and profile (balance) on success.
  * Each press carries a key: pressing again after a lost answer is not charged again
@@ -33,13 +41,14 @@ export function useBreeds() {
  */
 export function useBuyStoreHorse() {
   const queryClient = useQueryClient();
-  return useMutation({
+  const purchase = useMutation({
     mutationKey: horseTraderKeys.buy(),
-    mutationFn: ({ breedId, sex }: { breedId: number; sex: 'Mare' | 'Stallion' }) =>
+    mutationFn: (order: HorseOrder) =>
       sendPurchase({
         queryClient,
-        press: `store-horse:${breedId}:${sex}`,
-        send: (requestKey) => horseMarketplaceApi.buyStoreHorse(breedId, sex, requestKey),
+        press: pressOf(order),
+        send: (requestKey) =>
+          horseMarketplaceApi.buyStoreHorse(order.breedId, order.sex, requestKey),
         moneyLeft: ({ newBalance }) => newBalance,
       }),
     onSuccess: (result) => {
@@ -55,4 +64,6 @@ export function useBuyStoreHorse() {
       refreshWhoCanTrain(queryClient);
     },
   });
+  usePressOnPage(purchase.variables && pressOf(purchase.variables));
+  return purchase;
 }

@@ -20,6 +20,7 @@ import {
   TackUnequipDecorationResult,
 } from '@/lib/api-client';
 import { sendPurchase } from '@/lib/utils/sendPress';
+import { usePressOnPage } from './usePressOnPage';
 
 export type { TackItem, TackInventoryData, TackPurchaseResult, TackUnequipDecorationResult };
 
@@ -37,16 +38,18 @@ export function useTackInventory() {
   });
 }
 
+const pressOf = ({ itemId }: { itemId: string }) => `tack-purchase:${itemId}`;
+
 /** Each press carries a key, as at the Horse Trader (Equoria-vnu9z). */
 export function usePurchaseTackItem() {
   const queryClient = useQueryClient();
 
-  return useMutation<TackPurchaseResult, ApiError, { itemId: string }>({
+  const purchase = useMutation<TackPurchaseResult, ApiError, { itemId: string }>({
     mutationKey: tackShopKeys.purchase(),
     mutationFn: (data) =>
       sendPurchase({
         queryClient,
-        press: `tack-purchase:${data.itemId}`,
+        press: pressOf(data),
         send: (requestKey) => tackShopApi.purchaseItem(data, requestKey),
         moneyLeft: ({ remainingMoney }) => remainingMoney,
       }),
@@ -64,6 +67,8 @@ export function usePurchaseTackItem() {
       queryClient.invalidateQueries({ queryKey: ['profile'] });
     },
   });
+  usePressOnPage(purchase.variables && pressOf(purchase.variables));
+  return purchase;
 }
 
 export function useUnequipDecoration() {

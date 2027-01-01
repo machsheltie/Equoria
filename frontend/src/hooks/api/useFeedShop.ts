@@ -13,6 +13,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { feedShopApi, ApiError, FeedItem, FeedPurchaseResult } from '@/lib/api-client';
 import { sendPurchase } from '@/lib/utils/sendPress';
+import { usePressOnPage } from './usePressOnPage';
 
 export type { FeedItem, FeedPurchaseResult };
 
@@ -30,16 +31,23 @@ export function useFeedCatalog() {
   });
 }
 
+interface FeedOrder {
+  feedTier: FeedItem['id'];
+  packs: number;
+}
+
+const pressOf = ({ feedTier, packs }: FeedOrder) => `feed-purchase:${feedTier}:${packs}`;
+
 /** Each press carries a key, as at the Horse Trader (Equoria-vnu9z). */
 export function usePurchaseFeed() {
   const queryClient = useQueryClient();
 
-  return useMutation<FeedPurchaseResult, ApiError, { feedTier: FeedItem['id']; packs: number }>({
+  const purchase = useMutation<FeedPurchaseResult, ApiError, FeedOrder>({
     mutationKey: feedShopKeys.purchase(),
     mutationFn: (data) =>
       sendPurchase({
         queryClient,
-        press: `feed-purchase:${data.feedTier}:${data.packs}`,
+        press: pressOf(data),
         send: (requestKey) => feedShopApi.purchase(data, requestKey),
         moneyLeft: ({ remainingMoney }) => remainingMoney,
       }),
@@ -57,4 +65,6 @@ export function usePurchaseFeed() {
       queryClient.invalidateQueries({ queryKey: ['equippable'] });
     },
   });
+  usePressOnPage(purchase.variables && pressOf(purchase.variables));
+  return purchase;
 }
