@@ -345,3 +345,32 @@ export async function horsePageApp(
     return json(route, { success: true, data: answer });
   });
 }
+
+/** A coat with a white pattern: the longest of these needs the most lines. */
+const patternedCoats = [
+  { colorName: 'Chestnut', shade: 'dark', whitePattern: 'Sabino' },
+  { colorName: 'Liver Chestnut', shade: 'light', whitePattern: 'Sabino Splash' },
+  { colorName: 'Smoky Black', shade: 'standard', whitePattern: 'Splash White' },
+  { colorName: 'Dark Seal Brown', shade: 'dark', whitePattern: 'Tovero' },
+  { colorName: 'Silver Buckskin', shade: 'light', whitePattern: 'Tobiano' },
+];
+
+const patterned = (id: number, depth: number): object | null =>
+  depth === 0
+    ? null
+    : {
+        ...(ancestor(
+          id,
+          id % 2 ? `Whisperwillow ${id}` : `Evening Constellation ${id}`,
+          1
+        ) as object),
+        ...patternedCoats[id % patternedCoats.length],
+        sire: patterned(id * 2, depth - 1),
+        dam: patterned(id * 2 + 1, depth - 1),
+      };
+
+/** The usual answers, with five generations of patterned horses behind Thunder. */
+export const patternedAnswers = (): HorseAnswers => ({
+  ...usualAnswers(),
+  '/horses/7/pedigree': patterned(1, 6),
+});

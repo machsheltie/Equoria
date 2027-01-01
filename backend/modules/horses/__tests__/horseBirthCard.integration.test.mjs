@@ -156,7 +156,9 @@ describe('birth card read and dismiss', () => {
     expect(first.status).toBe(200);
     const { card } = first.body.data;
     expect(Object.keys(card).sort()).toEqual(
-      ['colorName', 'dam', 'imageUrl', 'markings', 'sex', 'sire', 'traits'].sort(),
+      // Q-DESK-1088 A (Equoria-lzj11): the card names the coat as the horse page does,
+      // so it also carries the shade and the white pattern that shows.
+      ['colorName', 'dam', 'imageUrl', 'markings', 'sex', 'shade', 'sire', 'traits', 'whitePattern'].sort(),
     );
     expect(card.sex).toBe('Mare');
     expect(card.imageUrl).toBe(foal.imageUrl);
@@ -177,6 +179,57 @@ describe('birth card read and dismiss', () => {
     expect(again.status).toBe(200);
     expect(again.body.data).toEqual({ card: null });
     expect(await markerCount(foal.id)).toBe(1);
+  });
+
+  // A chestnut foal whose genes are given: what shows is the server's word, never the genes.
+  const chestnutFoal = (name, genes, flags) =>
+    makeHorse(owner.id, `${fixturePrefix}-${name}`, {
+      colorGenotype: { E_Extension: 'e/e', ...genes },
+      phenotype: { colorName: 'Chestnut', shade: 'dark', ...flags },
+    });
+  const noGene = /colorGenotype|genotype|E_Extension|SB1_Sabino1|O_FrameOvero|e\/e|O\/n|SB1\/n|hasSabino|hasFrameOvero/;
+
+  it('names the shade and a white pattern that shows, and sends no gene', async () => {
+    const foal = await chestnutFoal('Sabino', { SB1_Sabino1: 'SB1/n' }, { hasSabino: true });
+    const res = await readCard(foal.id, ownerAuth);
+    expect(res.status).toBe(200);
+    expect(res.body.data.card).toMatchObject({
+      colorName: 'Chestnut',
+      shade: 'dark',
+      whitePattern: 'Sabino',
+    });
+    expect(JSON.stringify(res.body)).not.toMatch(noGene);
+  });
+
+  it('never hints at a pattern that is carried but does not show', async () => {
+    const carried = await chestnutFoal('Frame', { O_FrameOvero: 'O/n' }, { hasFrameOvero: true });
+    const plain = await chestnutFoal('Plain', {}, {});
+    const carriedRes = await readCard(carried.id, ownerAuth);
+    const plainRes = await readCard(plain.id, ownerAuth);
+    expect(carriedRes.body.data.card.whitePattern).toBeNull();
+    expect(JSON.stringify(carriedRes.body)).not.toMatch(noGene);
+    // The two cards read the same: nothing tells a carrier from a plain foal.
+    const { imageUrl: _a, ...carriedCard } = carriedRes.body.data.card;
+    const { imageUrl: _b, ...plainCard } = plainRes.body.data.card;
+    expect(carriedCard).toEqual(plainCard);
+  });
+
+  it('names the pattern of the coat it was born with, not of a coat bought since', async () => {
+    const foal = await chestnutFoal('Bought', { SB1_Sabino1: 'SB1/n' }, { hasSabino: true });
+    await prisma.horseBirthShade.create({
+      data: { horseId: foal.id, colorName: 'Chestnut', shade: 'dark' },
+    });
+    // White Grey is too pale for a pattern to show: the born coat decides, not this one.
+    await prisma.horse.update({
+      where: { id: foal.id },
+      data: { phenotype: { ...foal.phenotype, colorName: 'White Grey', shade: 'standard' } },
+    });
+    const res = await readCard(foal.id, ownerAuth);
+    expect(res.body.data.card).toMatchObject({
+      colorName: 'Chestnut',
+      shade: 'dark',
+      whitePattern: 'Sabino',
+    });
   });
 
   it('refuses a polluted read (duplicate id query) and shows nothing for it', async () => {

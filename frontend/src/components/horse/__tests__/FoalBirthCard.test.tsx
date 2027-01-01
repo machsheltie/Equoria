@@ -79,6 +79,15 @@ describe('FoalBirthCard', () => {
     expect(dialog.textContent ?? '').not.toMatch(/odds|genotype|probab|hidden|%/i);
   });
 
+  // Q-DESK-1088 A (Equoria-lzj11): the same words as the horse page.
+  it('names the coat with its shade and the white pattern that shows', async () => {
+    serve([{ ...card, colorName: 'Chestnut', shade: 'dark', whitePattern: 'Sabino' }]);
+    renderCard();
+    expect(await screen.findByTestId('foal-birth-card-coat')).toHaveTextContent(
+      'Dark Chestnut Sabino'
+    );
+  });
+
   // Equoria-8om7v: the shape the server sends for a really born foal.
   const noLegs = { frontLeft: 'none', frontRight: 'none', hindLeft: 'none', hindRight: 'none' };
   const noTags = {
