@@ -1,0 +1,11 @@
+/*
+ * ItemCard with large browser text on a wide screen (Equoria-gvxke): a long name wraps
+ * instead of being cut to nothing. The range is empty at 16 px text; it is 640 to 960 px at
+ * 24 px and 640 to 1280 px at 32 px. The two classes outrank the title's `truncate`.
+ */
+@media (min-width: 640px) and (max-width: 39.99em) {
+  .item-card__title.truncate {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

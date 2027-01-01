@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 
 interface CardGridProps {
   children: ReactNode;
-  /** Override the min track width (default 260px). Use sparingly. */
+  /** Override the min track width. The default is 260px at 16px text and grows with it. */
   minTrack?: string;
   className?: string;
   'aria-label'?: string;
@@ -20,7 +20,7 @@ interface CardGridProps {
 
 export function CardGrid({
   children,
-  minTrack = '260px',
+  minTrack = 'min(100%, 16.25rem)',
   className,
   'aria-label': ariaLabel,
 }: CardGridProps) {

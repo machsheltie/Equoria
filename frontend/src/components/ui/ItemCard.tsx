@@ -30,6 +30,7 @@
 
 import type { ReactNode, KeyboardEvent } from 'react';
 import { cn } from '@/lib/utils';
+import '@/styles/itemCard.css';
 
 interface ItemCardProps {
   /** Leading visual: image, icon, or any ReactNode. Caller controls size. */
@@ -111,7 +112,7 @@ export function ItemCard({
           <div className="flex items-center gap-1.5 min-w-0">
             {titlePrefix && <span className="flex-shrink-0">{titlePrefix}</span>}
             <h3
-              className="text-base font-semibold text-[var(--text-primary)] truncate min-w-0"
+              className="item-card__title text-base font-semibold text-[var(--text-primary)] truncate min-w-0"
               style={{ fontFamily: 'var(--font-body)' }}
               title={title}
             >

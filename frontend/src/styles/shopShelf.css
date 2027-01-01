@@ -214,7 +214,8 @@
   color: var(--role-danger-text);
 }
 
-@media (min-width: 768px) {
+/* In em (Equoria-gvxke): with large text the columns below need far more than 768 px. */
+@media (min-width: 48em) {
   /* The window on the left, the sign over the night street on the right. */
   .player-shelf__sign {
     display: flex;
