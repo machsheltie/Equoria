@@ -12,6 +12,7 @@ import { staffAssignRefusal } from '../../../errors/staffAssignRefusalCodes.mjs'
 // Equoria-6p398.14 follow-up: a retired horse (21+, not in foal) is given no new trainer.
 import { assertHorseTakesNewStaffTx, openStaffFamiliarityTx } from '../../horses/index.mjs';
 import { getTrainerRosterCap } from '../config/trainerConfig.mjs';
+import { assertHorseOldEnoughForTrainer } from '../services/trainerHorseAgeRule.mjs';
 
 /**
  * Build an error the assignment catch blocks turn into a specific HTTP
@@ -195,7 +196,8 @@ export async function assignTrainer(req, res) {
         // assignment when it deactivates the horse's active one below; the
         // trainer-row lock alone never serialised two trainers on one horse.
         const [horse] = await tx.$queryRaw`
-          SELECT "id" FROM "horses" WHERE "id" = ${horseId} AND "userId" = ${userId} FOR UPDATE`;
+          SELECT "id", "age", "dateOfBirth" FROM "horses"
+          WHERE "id" = ${horseId} AND "userId" = ${userId} FOR UPDATE`;
         if (!horse) {
           throw httpError(404, 'Horse not found');
         }
@@ -203,6 +205,7 @@ export async function assignTrainer(req, res) {
         // Owner ruling 2026-10-23: a retired horse (21+, not in foal) takes no new
         // trainer — 400 'horseRetired'. The horse row is already locked above.
         await assertHorseTakesNewStaffTx(tx, horseId);
+        assertHorseOldEnoughForTrainer(horse);
 
         // Lock the trainer row (real write — touches `updatedAt`), so a dismissal or
         // retirement of this trainer waits for this assignment and then ends it.

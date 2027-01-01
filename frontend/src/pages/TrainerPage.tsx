@@ -45,7 +45,7 @@ import {
 import TrainerPersonalityBadge, {
   getTrainerPersonalityInfo,
 } from '@/components/trainer/TrainerPersonalityBadge';
-import { isTooOldToTrain } from '@/lib/horseAgePolicy';
+import { isTooOldToTrain, isTooYoungToTrain } from '@/lib/horseAgePolicy';
 import { horseNotYoursWords, trainerHorseNote } from '@/lib/utils/trainerHorseNote';
 import { useCameFromHorse } from '@/hooks/useCameFromHorse';
 import BackToHorse from '@/components/common/BackToHorse';
@@ -349,7 +349,9 @@ const TrainerPage: React.FC = () => {
                     options={[
                       { value: '', label: 'Choose a horse' },
                       ...(horses ?? [])
-                        .filter((horse) => !isTooOldToTrain(horse.age))
+                        .filter(
+                          (horse) => !isTooOldToTrain(horse.age) && !isTooYoungToTrain(horse.age)
+                        )
                         .map((horse) => ({
                           value: String(horse.id),
                           label: noteFor(horse.id)?.isTheirs
