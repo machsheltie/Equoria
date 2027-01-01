@@ -477,6 +477,36 @@ describe('a Conformation show with a level judges the conformation score', () =>
     });
     expect((await enterConformation(unscored, upToTen)).status).toBe(201);
   });
+
+  const { legs: _omitted, ...oneRegionShort } = conformation(40);
+
+  it.each([
+    ['no scores', {}],
+    ['one region missing', oneRegionShort],
+  ])(
+    'gives a horse with %s a plain refusal at a limited show, never a server error',
+    async (_what, conformationScores) => {
+      const limited = await conformationShow({ levelMin: 1, levelMax: 1 });
+      const entrant = await makeConformationEntrant(40);
+      await prisma.horse.update({ where: { id: entrant.horse.id }, data: { conformationScores } });
+      const message =
+        "This horse's conformation scores are not complete, so it cannot enter a show with a level limit.";
+
+      const verdict = await get(
+        entrant.user,
+        `/api/v1/competition/conformation/eligibility/${entrant.horse.id}?showId=${limited.id}`,
+      );
+      expect(verdict.status).toBe(200);
+      expect(verdict.body.data.eligible).toBe(false);
+      expect(verdict.body.data.errors).toEqual([message]);
+
+      const before = await traces(entrant.user, limited);
+      const refused = await enterConformation(entrant, limited);
+      expect(refused.status).toBe(400);
+      expect(refused.body).toMatchObject({ code: 'conformationScoresIncomplete', message });
+      expect(await traces(entrant.user, limited)).toEqual(before);
+    },
+  );
 });
 
 describe('Parades are open to every horse (Q-DESK-1065)', () => {
