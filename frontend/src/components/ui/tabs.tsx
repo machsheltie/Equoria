@@ -114,18 +114,22 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
     const disabledRef = React.useRef<Map<string, boolean>>(new Map());
     const triggerRefs = React.useRef<Map<string, HTMLButtonElement>>(new Map());
 
-    // The last value asked for and not yet drawn. A controlled value can arrive
-    // after the press (the horse page keeps its tab in the address), so a press
-    // back to the drawn tab still has to be heard (Equoria-tce2d).
-    const askedRef = React.useRef<string | undefined>(undefined);
+    // Values asked for and not yet drawn, oldest first. A controlled value can
+    // arrive after the press (the horse page keeps its tab in the address), so a
+    // press back to the drawn tab still has to be heard (Equoria-tce2d).
+    const askedRef = React.useRef<string[]>([]);
     React.useLayoutEffect(() => {
-      askedRef.current = undefined;
+      // A drawing answers the presses up to its value; later ones are still to
+      // come. A value nobody asked for (Back, a link) leaves none waiting.
+      const drawn = askedRef.current.indexOf(value as string);
+      askedRef.current = drawn < 0 ? [] : askedRef.current.slice(drawn + 1);
     }, [value]);
 
     const setValue = React.useCallback(
       (next: string) => {
-        if (next === value && (askedRef.current ?? value) === value) return;
-        askedRef.current = next;
+        const last = askedRef.current[askedRef.current.length - 1] ?? value;
+        if (next === value && last === value) return;
+        askedRef.current.push(next);
         if (!isControlled) setInternalValue(next);
         onValueChange?.(next);
       },
