@@ -314,15 +314,17 @@ The counts are written in the one update that moves the pregnancy
 after the horses.
 
 Her feed clock moves too and can land on a day she was not fed on. A moved clock is not a feed:
-`realFeedToday` (same file) follows a clock that stands on today back through its recorded moves to
-the real feed. Three things ask it:
+`realFeedToday` (`horses/services/pregnancyFeedDays.mjs`) follows a clock that stands on today back
+through its recorded moves to the real feed. Three things ask it:
 
 - Breeding: only a real feed of the breeding day is the first of the seven.
-- Feeding a mare in foal who has the record: on one of her seven days she may be fed once, unless
-  she was really fed that day or a feed that moved with the pregnancy lies on it.
+- Feeding a mare in foal who has the record: one of her seven days is open to one counted feed, even
+  when she is not hungry, unless she was really fed that day or a feed that moved with the
+  pregnancy lies on it.
 - `Horse.lastFedTier`: the first real feed of the day sets it, for every horse.
 
-Every other horse, and a mare in foal without the record, is refused or fed by the moved clock.
+For every other horse, and for a mare in foal without the record, the moved clock still decides
+whether one who is not hungry may be fed.
 
 **Spray and grooming product dates (Equoria-4d2a9):**
 `Horse.tack.glitterSpray.sprayedAt` and `Horse.tack.groomingProducts.*.usedAt` are
