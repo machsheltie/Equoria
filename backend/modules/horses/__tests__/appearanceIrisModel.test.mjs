@@ -318,6 +318,7 @@ describe('Equoria-yn6py | awaitsParentIris', () => {
 describe('Equoria-yn6py | adding the eye color to a finished record', () => {
   const mean = value => ({ value, status: 'override' });
   const breedMeans = {
+    modelVersion: 1,
     bayBlackDistribution: mean(500),
     sooty: mean(400),
     pangare: mean(300),
