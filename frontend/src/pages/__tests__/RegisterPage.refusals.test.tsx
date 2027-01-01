@@ -33,10 +33,6 @@ const passwordLine =
   'Use 12 to 128 characters, with a lowercase letter, an uppercase letter, a number and a special character (@$!%*?&).';
 const firstNameLine = 'Enter a first name of 1 to 50 characters.';
 const lastNameLine = 'Enter a last name of 1 to 50 characters.';
-const firstNameCharacter =
-  'Your first name has a character that cannot be saved. Type it again without it.';
-const lastNameCharacter =
-  'Your last name has a character that cannot be saved. Type it again without it.';
 const birthLine = 'Enter your date of birth as a real date.';
 
 const fields = {
@@ -65,14 +61,14 @@ const rows: Row[] = [
     message: 'First name has a character that cannot be saved',
     banner: markedField,
     field: 'firstName',
-    line: firstNameCharacter,
+    line: firstNameLine,
   },
   {
     status: 400,
     message: 'Last name has a character that cannot be saved',
     banner: markedField,
     field: 'lastName',
-    line: lastNameCharacter,
+    line: lastNameLine,
   },
   {
     status: 409,

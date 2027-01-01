@@ -301,16 +301,8 @@ const registerFieldRefusals: Array<[string, NonNullable<RegisterRefusal['field']
   ],
   ['first name must', 'firstName', 'Enter a first name of 1 to 50 characters.'],
   ['last name must', 'lastName', 'Enter a last name of 1 to 50 characters.'],
-  [
-    'first name has a character',
-    'firstName',
-    'Your first name has a character that cannot be saved. Type it again without it.',
-  ],
-  [
-    'last name has a character',
-    'lastName',
-    'Your last name has a character that cannot be saved. Type it again without it.',
-  ],
+  ['first name has a character', 'firstName', 'Enter a first name of 1 to 50 characters.'],
+  ['last name has a character', 'lastName', 'Enter a last name of 1 to 50 characters.'],
   ['date of birth', 'dateOfBirth', 'Enter your date of birth as a real date.'],
 ];
 
