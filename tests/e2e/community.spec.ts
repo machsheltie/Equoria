@@ -6,7 +6,7 @@
  *   2. /clubs — tab nav across Discipline / Breed / My Club via real API
  *   3. /message-board — section tabs route to real thread lists
  *   4. /message-board/:threadId — thread detail page is fully active in beta
- *      with post list, /community breadcrumb link, and a writable reply box
+ *      with post list, the path line's Message Board link, and a writable reply box
  *      (replaces frontend vi.mock-based MessageBoardPage.test.tsx +
  *      MessageThreadPage.beta.test.tsx — Equoria-y4m4o, c61qa follow-up)
  *   5. /messages — Inbox / Sent / Notifications tabs render and Compose
@@ -117,7 +117,7 @@ test.describe('Community', () => {
   // Threaded discussion coverage will harden once the seed-data follow-up
   // (tracked separately) gives every E2E run at least one guaranteed thread.
   // ──────────────────────────────────────────────────────────────────────────
-  test('AC4: /message-board/:threadId renders post list, breadcrumb, and writable reply box', async ({
+  test('AC4: /message-board/:threadId renders post list, path line, and writable reply box', async ({
     page,
   }) => {
     // Step 1: land on the message board to discover a thread to open
@@ -155,15 +155,17 @@ test.describe('Community', () => {
     await firstThreadRow.click();
 
     // Step 3: confirm we're on the detail route. MessageThreadPage mounts
-    // a #post-list region, a /community breadcrumb link, and the reply box.
+    // a #post-list region, the path line at the top of the page, and the reply box.
     await expect(page.locator('[data-testid="post-list"]')).toBeVisible({ timeout: 15000 });
 
-    // /community must be a real, navigable anchor — never plain text — so
-    // testers can return to the hub from a thread. Mirrors the beta
-    // read-only-removal AC from Story 21R-2.
-    const communityLink = page.getByRole('link', { name: /community/i });
-    await expect(communityLink.first()).toBeVisible();
-    await expect(communityLink.first()).toHaveAttribute('href', '/community');
+    // The way back must be a real, navigable anchor — never plain text. The one
+    // path line reads Home › Message Board › Thread (owner rulings Q-DESK-1197
+    // and Q-DESK-1332), so its Message Board link is the way back from a thread.
+    const boardLink = page
+      .getByRole('navigation', { name: 'Breadcrumb' })
+      .getByRole('link', { name: 'Message Board', exact: true });
+    await expect(boardLink).toBeVisible();
+    await expect(boardLink).toHaveAttribute('href', '/message-board');
 
     // Reply box + submit button are mounted — the thread is writable in beta,
     // not hidden / read-only.
