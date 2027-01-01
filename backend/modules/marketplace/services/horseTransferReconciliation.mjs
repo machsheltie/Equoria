@@ -450,10 +450,15 @@ export async function clearStudListingOnTransfer(tx, { horseId }) {
  * and Horse rows are already write-locked by the caller's money move and
  * ownership claim, so no new lock is acquired here at all.
  *
+ * The players told that a stud request ended need their accounts too, so the caller locks those
+ * before the horse and passes the ids (Equoria-t0962). A request from anyone else throws
+ * StudRequestOwnersChangedError; the caller rolls back and starts again.
+ *
  * @param {object} tx - the surrounding interactive Prisma transaction client
- * @param {{ horseId: number, sellerId: string }} params
+ * @param {{ horseId: number, sellerId: string, lockedOwnerIds: Set<string> }} params
+ *   `lockedOwnerIds` from lockAccountsForHorseSaleTx
  */
-export async function reconcileHorseOnTransfer(tx, { horseId, sellerId }) {
+export async function reconcileHorseOnTransfer(tx, { horseId, sellerId, lockedOwnerIds }) {
   const tack = await returnTackToSeller(tx, { horseId, sellerId });
   const staff = await reconcileStaffOnHorseTransfer(tx, { horseId });
   await clearStudListingOnTransfer(tx, { horseId });
@@ -461,8 +466,16 @@ export async function reconcileHorseOnTransfer(tx, { horseId, sellerId }) {
   // declined (S-Q2) and a sold mare's pending request is cancelled (S-Q4).
   // The caller finalizes these notifications after its commit.
   const studNotifications = [
-    ...(await declinePendingRequestsForSire(tx, { sireId: horseId, reason: 'stallionSold' })),
-    ...(await cancelPendingRequestForMare(tx, { damId: horseId, reason: 'mareTransferred' })),
+    ...(await declinePendingRequestsForSire(tx, {
+      sireId: horseId,
+      reason: 'stallionSold',
+      lockedOwnerIds,
+    })),
+    ...(await cancelPendingRequestForMare(tx, {
+      damId: horseId,
+      reason: 'mareTransferred',
+      lockedOwnerIds,
+    })),
   ];
 
   // Test-only seam, AFTER every reconciliation write and before the sale record
@@ -480,13 +493,11 @@ export async function reconcileHorseOnTransfer(tx, { horseId, sellerId }) {
   return {
     ...tack,
     ...staff,
-    // The caller chains this onto its committed transaction promise
-    // (`.then(finalizeAfterCommit)`): createNotificationTx's contract.
-    finalizeAfterCommit: committed => {
+    // The caller calls this once its transaction has committed: createNotificationTx's contract.
+    finalizeAfterCommit: () => {
       for (const note of studNotifications) {
         finalizeNotificationAfterCommit(note.userId, note.type, note.payload);
       }
-      return committed;
     },
   };
 }

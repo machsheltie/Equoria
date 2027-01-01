@@ -53,6 +53,9 @@ export { marketTermsOf } from './services/horseListingState.mjs';
 export {
   declinePendingRequestsForSire,
   cancelPendingRequestForMare,
+  // Equoria-t0962: the sale locks the players it will tell with the traders, before the horse.
+  lockAccountsForHorseSaleTx,
+  StudRequestOwnersChangedError,
 } from './services/studRequestCleanup.mjs';
 export { runFoalingJob, createFoalFromPregnancy } from './services/foalingService.mjs';
 export { showsWhite, storedMarkingsOf, visibleWhitePattern } from './services/storedMarkings.mjs';

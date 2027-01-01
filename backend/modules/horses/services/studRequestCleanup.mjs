@@ -19,14 +19,38 @@ import AppError from '../../../errors/AppError.mjs';
 import { createNotificationTx } from '../../../utils/notificationService.mjs';
 
 /**
- * A pending request belongs to a player whose account the caller had not locked before the
- * stallion (Equoria-wa1ze). Thrown before anything is written; the caller rolls back.
+ * A pending request names a player to tell whose account the caller had not locked before the
+ * horse (Equoria-wa1ze). Thrown before the helper writes anything; the caller rolls back.
  */
 export class StudRequestOwnersChangedError extends AppError {
   constructor() {
     super('Someone just asked for this stallion. Try again.', 409);
     this.code = 'studRequestOwnersChanged';
   }
+}
+
+/**
+ * Lock, in one ascending-id pass, the accounts of `userIds` and of every player who is told when
+ * this horse's pending requests end: the mare's owner where it is the stallion, the stallion's
+ * owner where it is the mare. Call it before any other account, and before the horse, is locked:
+ * a second pass could take a lower id while holding a higher one (Equoria-t0962).
+ *
+ * @param {object} tx - the caller's interactive transaction client
+ * @param {{ horseId: number, userIds: string[] }} params
+ * @returns {Promise<Set<string>>} the accounts held, for `lockedOwnerIds` below
+ */
+export async function lockAccountsForHorseSaleTx(tx, { horseId, userIds }) {
+  const pending = await tx.breedingRecord.findMany({
+    where: { status: 'PENDING', OR: [{ sireId: horseId }, { damId: horseId }] },
+    select: { sireId: true, mareOwnerId: true, stallionOwnerId: true },
+  });
+  const told = pending
+    .map(request => (request.sireId === horseId ? request.mareOwnerId : request.stallionOwnerId))
+    .filter(Boolean);
+  const held = await tx.$queryRaw`
+    SELECT "id" FROM "User" WHERE "id" = ANY(${[...userIds, ...told]}::text[])
+    ORDER BY "id" COLLATE "C" FOR NO KEY UPDATE`;
+  return new Set(held.map(({ id }) => id));
 }
 
 /**
@@ -81,15 +105,23 @@ export async function declinePendingRequestsForSire(tx, { sireId, reason, locked
 /**
  * Cancel the PENDING request on a mare (there is at most one: S7).
  *
+ * `lockedOwnerIds` as above, here for the stallion's owner.
+ *
  * @param {object} tx - the caller's interactive transaction client
- * @param {{ damId: number, reason: string }} params
+ * @param {{ damId: number, reason: string, lockedOwnerIds?: Set<string>|null }} params
  * @returns {Promise<Array<{ userId: string, type: string, payload: object }>>}
  */
-export async function cancelPendingRequestForMare(tx, { damId, reason }) {
+export async function cancelPendingRequestForMare(tx, { damId, reason, lockedOwnerIds = null }) {
   const pending = await tx.breedingRecord.findMany({
     where: { damId, status: 'PENDING' },
     select: { id: true, stallionOwnerId: true, sireName: true, damName: true, fee: true },
   });
+  if (
+    lockedOwnerIds &&
+    pending.some(({ stallionOwnerId }) => stallionOwnerId && !lockedOwnerIds.has(stallionOwnerId))
+  ) {
+    throw new StudRequestOwnersChangedError();
+  }
   const notifications = [];
   const now = new Date();
   for (const request of pending) {
