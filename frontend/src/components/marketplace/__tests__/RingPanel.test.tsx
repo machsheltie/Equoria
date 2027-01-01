@@ -72,6 +72,8 @@ async function openRing(horses: MarketplaceSearchHorse[], money = 10_000, isPhon
   return { user: userEvent.setup(), catalog, choose };
 }
 
+const rested = () => openRing([beauty]).then(buyHasRested).then(buyButton);
+
 type Refusal = { status: number; body: object };
 /** The answers buyHorseController.mjs gives; its own cases hold it to them (buyHorseShownPrice). */
 const serverSays = {
@@ -295,8 +297,7 @@ describe('buying', () => {
     'buys nothing by a press that began before the new price was shown: %s, then %s',
     async (began, late) => {
       const sent = answerBuying(serverSays.priceIs3600);
-      await openRing([beauty]);
-      const button = buyButton();
+      const button = await rested();
       fireEvent.click(button);
       fireEvent[began](button);
       await waitFor(() => expect(button).toHaveTextContent('Buy for 3,600 EQ'));
@@ -310,8 +311,7 @@ describe('buying', () => {
 
   it('buys nothing by a held press that another key was pressed during', async () => {
     const sent = answerBuying(serverSays.priceIs3600);
-    await openRing([beauty]);
-    const button = buyButton();
+    const button = await rested();
     fireEvent.click(button);
     fireEvent.pointerDown(button);
     await waitFor(() => expect(button).toHaveTextContent('Buy for 3,600 EQ'));

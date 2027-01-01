@@ -312,6 +312,7 @@ describe('Buy', () => {
   ])('is not pressed by a press that began before a read brought %s', async (_, change) => {
     const { client } = openPage();
     await findRing();
+    await buyHasRested();
     fireEvent.pointerDown(buyButton(), { pointerType: 'mouse', button: 0, buttons: 1 });
     now = { ...mare, ...change };
     await act(() => client.invalidateQueries({ queryKey: ['marketplace', 'search'] }));
