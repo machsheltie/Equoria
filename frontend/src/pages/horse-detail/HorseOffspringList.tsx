@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { AlertTriangle, GitBranch } from 'lucide-react';
 import { useHorseOffspring, useLaterFoalPages, useProgenyHonors } from '@/hooks/api/useHorses';
+import { useProgenyPlace } from '@/hooks/useProgenyPlace';
 import type { HorseFoalsPage, ProgenyHonor } from '@/lib/api/horses';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { progenyHonorsLine, progenyResultLine } from '@/lib/utils/progenyWords';
@@ -12,11 +13,12 @@ import '@/styles/horsePage.css';
 import '@/styles/horseTackRoom.css';
 
 /** One foal: its name as the link, then what it is known for, read with the link. */
-const Foal: React.FC<{ id: number; name: string; honor?: ProgenyHonor }> = ({
-  id,
-  name,
-  honor,
-}) => {
+const Foal: React.FC<{
+  id: number;
+  name: string;
+  honor?: ProgenyHonor;
+  onOpen: () => void;
+}> = ({ id, name, honor, onOpen }) => {
   const wordsId = useId();
   const honors = honor ? progenyHonorsLine(honor) : null;
   const result = honor?.result ? progenyResultLine(honor.result) : null;
@@ -28,6 +30,10 @@ const Foal: React.FC<{ id: number; name: string; honor?: ProgenyHonor }> = ({
         className="horse-page-link horse-page-link--standalone tack-room__foal"
         aria-describedby={hasWords ? wordsId : undefined}
         data-foal-id={id}
+        onClick={(event) => {
+          // With one of these held the link opens elsewhere and the player stays.
+          if (!(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) onOpen();
+        }}
       >
         <GitBranch aria-hidden="true" />
         {name}
@@ -44,13 +50,18 @@ const Foal: React.FC<{ id: number; name: string; honor?: ProgenyHonor }> = ({
 
 /** The names so far, what they went on to do, and the next 24 on request. */
 const FoalList: React.FC<{ horse: Horse; first: HorseFoalsPage }> = ({ horse, first }) => {
-  const [cursors, setCursors] = useState<string[]>([]);
+  const { returned, keep } = useProgenyPlace(horse.id);
+  const [cursors, setCursors] = useState(returned?.cursors ?? []);
   const later = useLaterFoalPages(horse.id, cursors);
-  const pages = [first, ...later.flatMap((query) => (query.data ? [query.data] : []))];
+  // Only as far as the first page not here: after Back several are asked for at once, and
+  // one shown past a missing one would leave names out without a word.
+  const gap = later.findIndex((query) => !query.data);
+  const drawn = gap < 0 ? later : later.slice(0, gap);
+  const pages = [first, ...drawn.flatMap((query) => (query.data ? [query.data] : []))];
   const foals = pages.flatMap((page) => page.foals);
   const { total, nextCursor } = pages[pages.length - 1];
 
-  const asked = later[later.length - 1];
+  const asked = later[gap < 0 ? later.length - 1 : gap];
   const loading = Boolean(asked && !asked.data && asked.isFetching);
   const failed = Boolean(asked && !asked.data && asked.isError && !asked.isFetching);
 
@@ -85,6 +96,21 @@ const FoalList: React.FC<{ horse: Horse; first: HorseFoalsPage }> = ({ horse, fi
     if (arrived !== undefined) awaitedPage.current = null;
   }, [arrived, failed]);
 
+  // After Back the keyboard, and with it the page, returns to the foal that was opened, once
+  // it is drawn again, unless the player has moved on elsewhere.
+  const returningTo = useRef(returned?.openedFoalId);
+  const isBackInList = foals.some((foal) => foal.id === returningTo.current);
+  useEffect(() => {
+    if (returningTo.current === undefined || (!isBackInList && !failed)) return;
+    const focused = document.activeElement;
+    if (isBackInList && (!focused || focused === document.body)) {
+      section.current
+        ?.querySelector<HTMLElement>(`[data-foal-id="${returningTo.current}"]`)
+        ?.focus();
+    }
+    returningTo.current = undefined;
+  }, [isBackInList, failed]);
+
   // This Try Again leaves the page as soon as it is pressed, so the keyboard goes to the first
   // foal being asked about again.
   const lookUpAgain = () => {
@@ -95,14 +121,22 @@ const FoalList: React.FC<{ horse: Horse; first: HorseFoalsPage }> = ({ horse, fi
   const showMore = () => {
     if (!nextCursor) return;
     awaitedPage.current = cursors.length;
-    setCursors([...cursors, nextCursor]);
+    const asking = [...cursors, nextCursor];
+    setCursors(asking);
+    keep({ cursors: asking });
   };
 
   return (
     <div ref={section}>
       <ul className="tack-room__foals" aria-label={`${horse.name}'s offspring`}>
         {foals.map((foal) => (
-          <Foal key={foal.id} id={foal.id} name={foal.name} honor={honors.get(foal.id)} />
+          <Foal
+            key={foal.id}
+            id={foal.id}
+            name={foal.name}
+            honor={honors.get(foal.id)}
+            onOpen={() => keep({ cursors, openedFoalId: foal.id })}
+          />
         ))}
       </ul>
 
@@ -147,7 +181,11 @@ const FoalList: React.FC<{ horse: Horse; first: HorseFoalsPage }> = ({ horse, fi
                 type="button"
                 className="horse-page-button horse-page-button--quiet"
                 data-more-foals
-                onClick={() => void asked.refetch()}
+                onClick={() => {
+                  // After Back this page was never awaited: the keyboard still goes to its first name.
+                  awaitedPage.current = later.indexOf(asked);
+                  void asked.refetch();
+                }}
               >
                 Try Again
               </button>

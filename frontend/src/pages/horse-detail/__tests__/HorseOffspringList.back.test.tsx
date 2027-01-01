@@ -227,6 +227,8 @@ describe('Back to the Progeny tab', () => {
     control.failing = null;
     await press(user, 'Try Again');
 
+    const next = await link('Foal 25');
+    await waitFor(() => expect(next).toHaveFocus());
     await link('Foal 49');
     expect(names()).toEqual(foals(1, 49).map((foal) => foal.name));
   });
