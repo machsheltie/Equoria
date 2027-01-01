@@ -48,6 +48,23 @@ describe('a page the browser kept, settling its answer again (Equoria-vnu9z)', (
     before.settlePressKey(craft, 'ada', sent);
     expect(after.pressKeyFor(craft, 'ada')).toBe(newer);
   });
+
+  it('leaves a newer one too where the storage was full at its own press', async () => {
+    const storage = Object.getPrototypeOf(window.sessionStorage) as Storage;
+    const full = vi.spyOn(storage, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    const before = await loadPage();
+    const sent = before.pressKeyFor(craft, 'ada');
+    full.mockRestore();
+    const after = await loadPage();
+    const newer = after.pressKeyFor(craft, 'ada');
+    expect(newer).not.toBe(sent);
+
+    before.settlePressKey(craft, 'ada', sent);
+    expect(after.pressKeyFor(craft, 'ada')).toBe(newer);
+    expect(before.pressKeyFor(craft, 'ada')).toBe(newer);
+  });
 });
 
 describe('a key kept from before the page was loaded (Equoria-lfmj1)', () => {

@@ -89,5 +89,11 @@ export function pressKeyFor(press: string, player: string | null = null): string
  */
 export function settlePressKey(press: string, player: string | null, sentKey: string): void {
   const name = nameOf(press, player);
-  if (keptKey(name) === sentKey) forget(name);
+  // Each place is asked by itself: what a full storage refused is only remembered here.
+  if (handedOut.get(name)?.key === sentKey) handedOut.delete(name);
+  try {
+    if (window.sessionStorage.getItem(name) === sentKey) window.sessionStorage.removeItem(name);
+  } catch {
+    // swallowed-catch: storage-guard - blocked storage holds no key to forget.
+  }
 }
