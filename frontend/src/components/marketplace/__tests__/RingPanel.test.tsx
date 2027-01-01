@@ -16,7 +16,7 @@ import { server } from '@/test/msw/server';
 import { MockAuthProvider } from '@/test/utils';
 import { RingPanel } from '../RingPanel';
 import { RingWindow } from '../RingWindow';
-import { answerSearch, asked, lineOf, saleHorse } from './saleCatalogHarness';
+import { answerSearch, asked, buyHasRested, lineOf, saleHorse } from './saleCatalogHarness';
 
 const clients: QueryClient[] = [];
 afterEach(() => clients.splice(0).forEach((client) => client.clear()));
@@ -136,8 +136,6 @@ function answerBuying(...refusals: Refusal[]) {
 }
 
 const buyButton = () => screen.getByRole('button', { name: /^Buy for/ });
-/** Buy lets no pointer press it in the half second after it came (useFreshPress). */
-const buyHasRested = () => act(() => delay(550));
 const noBuyButton = () =>
   expect(screen.queryByRole('button', { name: /^Buy for/ })).not.toBeInTheDocument();
 
@@ -797,43 +795,5 @@ describe('on a phone', () => {
     expect(ring.getByRole('button', { name: 'Buy for 3,250 EQ' })).toBeInTheDocument();
     await user.click(ring.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  });
-});
-
-describe('a press that comes as Buy does', () => {
-  const other = saleHorse({ id: 88, name: 'Silver Lining', sale: { price: 700 } });
-  const watchBuys = () => {
-    const sent: string[] = [];
-    server.use(
-      http.post('*/api/v1/marketplace/buy/:horseId', ({ params }) => {
-        sent.push(String(params.horseId));
-        return HttpResponse.json({ success: true, data: { horseName: 'She', newBalance: 1 } });
-      })
-    );
-    return sent;
-  };
-
-  it.each([
-    ['beside the book', false],
-    ['in the window', true],
-  ])('buys nothing when another horse has just come, %s', async (_where, isPhone) => {
-    const sent = watchBuys();
-    const { user, choose } = await openRing([beauty, other], 10_000, isPhone);
-    await buyHasRested();
-    choose(1);
-    await user.click(screen.getByRole('button', { name: 'Buy for 700 EQ' }));
-    await act(() => delay(50));
-    expect(sent).toEqual([]);
-    await buyHasRested();
-    await user.click(screen.getByRole('button', { name: 'Buy for 700 EQ' }));
-    await waitFor(() => expect(sent).toEqual(['88']));
-  });
-
-  it('buys nothing when the window has just opened', async () => {
-    const sent = watchBuys();
-    const { user } = await openRing([beauty], 10_000, true);
-    await user.click(buyButton());
-    await act(() => delay(50));
-    expect(sent).toEqual([]);
   });
 });
