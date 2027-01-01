@@ -21,6 +21,7 @@ import logger from '../../../utils/logger.mjs';
 import {
   feedCatalog,
   herbCategory,
+  usableUnits,
   withCategoryLabel,
   withCurrentTackEffect,
 } from '../../economy/index.mjs';
@@ -195,11 +196,13 @@ export async function getEquippableHandler(req, res) {
       // Feed has its own list; a grooming product (Equoria-ool9i) and an herb (Equoria-t4ekc.1)
       // are used, not worn.
       .filter(i => !['feed', 'grooming', herbCategory].includes(i.category))
+      // Equoria-codgg: a record that holds nothing is not offered; one this horse already
+      // wears stays, so that it can be taken off.
       .filter(
         i =>
-          i.equippedToHorseId === null ||
-          i.equippedToHorseId === undefined ||
-          i.equippedToHorseId === horse.id,
+          i.equippedToHorseId === horse.id ||
+          ((i.equippedToHorseId === null || i.equippedToHorseId === undefined) &&
+            usableUnits(i) > 0),
       )
       // An item's effect text comes from its definition, the catalogue or its
       // crafting recipe, as on the Inventory page, so tack bought or crafted

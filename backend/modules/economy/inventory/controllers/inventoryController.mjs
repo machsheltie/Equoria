@@ -24,6 +24,7 @@ import {
   authoredTackName,
   withCurrentTackEffect,
 } from '../../tackShop/services/craftedTackPort.mjs';
+import { usableUnits } from '../services/withoutOneItem.mjs';
 import { tackAgeRefusal, tackEquipRefusal } from '../../tackShop/services/tackWearRules.mjs';
 import { assertDecorationPlace } from '../../tackShop/services/paradeDecorationPlaces.mjs';
 
@@ -367,7 +368,8 @@ export async function equipItem(req, res) {
         }
 
         const inventory = getInventoryFromSettings(user.settings);
-        const itemIndex = inventory.findIndex(i => i.id === inventoryItemId);
+        // Equoria-codgg: a record that holds nothing is not an item.
+        const itemIndex = inventory.findIndex(i => i.id === inventoryItemId && usableUnits(i) > 0);
 
         if (itemIndex === -1) {
           throw httpError(404, 'Inventory item not found');
