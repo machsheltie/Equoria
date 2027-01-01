@@ -8,13 +8,14 @@
  *
  * The race is forced, not timed: another connection holds the rider the undo reaches between
  * its two groom passes. The payday is the Owner's real route, registered for this suite's own
- * player only: an unscoped run collects from every player in the shared database.
+ * players only: an unscoped run collects from every player in the shared database.
  *
  * Real HTTP, the Owner's real fresh codes, real DB, nothing mocked. Apply moves every matching
  * row in the database, so the time-back is undone (the afterEach undoes one a failed test left).
  *
  * Game-wide suite lock exclusive (Equoria-g750f.7): runs the time-back apply route,
- * restoreHold, the jobs hold route, undoTimeBack over every player's rows.
+ * restoreHold, the jobs hold route, undoTimeBack over every player's rows, and LOCK TABLE on
+ * the grooms.
  *
  * @gameWideLock exclusive
  */
@@ -28,11 +29,13 @@ import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup
 import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
 import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
 import {
+  blockedSessionPids,
   createBarrierClient,
   openRowLockBarrier,
   waitForBlockedSessions,
 } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { gameCalendarDate, gameDateKey, startOfGameWeek } from '../../../utils/gameTime.mjs';
+import { jobNameToLockKey } from '../../../utils/cronLock.mjs';
 import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
 import { processWeeklySalaries } from '../../grooms/index.mjs';
 import { runGroomPayroll } from '../controllers/staffPayrollController.mjs';
@@ -78,7 +81,6 @@ let device;
 let barrierClient;
 let player;
 let realPayday;
-let paydaysStarted;
 
 beforeAll(async () => {
   holdBefore = await snapshotHold();
@@ -128,12 +130,8 @@ afterAll(() => cleanup.run(), 120_000);
 beforeEach(async () => {
   startEmailCapture();
   player = await makeUser('user', { money: startingMoney });
-  paydaysStarted = 0;
   const userId = player.id;
-  registerGroomPayrollRun(() => {
-    paydaysStarted += 1;
-    return processWeeklySalaries(new Date(), { userId });
-  });
+  registerGroomPayrollRun(() => processWeeklySalaries(new Date(), { userId }));
 });
 
 // Never leave a time-back applied, also when the test failed before its own undo.
@@ -181,6 +179,79 @@ async function oldMare() {
   });
   horseIds.push(made.id);
   return made;
+}
+
+const barrierKey = jobNameToLockKey('nightlyJobBarrier');
+
+/** The sessions of this database that hold the nightly-job barrier. */
+const barrierHolders = async () =>
+  (
+    await barrierClient.$queryRaw`
+      SELECT "pid" FROM pg_locks
+      WHERE "locktype" = 'advisory' AND "granted" AND "objsubid" = 1
+        AND "database" = (SELECT "oid" FROM pg_database WHERE "datname" = current_database())
+        AND (("classid"::bigint << 32) | "objid"::bigint) = ${barrierKey}::bigint`
+  ).map(row => row.pid);
+
+/** Hold `count` of the app's own pooled connections, as jobs and requests do. */
+function holdConnections(count) {
+  let open;
+  const gate = new Promise(resolve => {
+    open = resolve;
+  });
+  const entered = [];
+  const held = Array.from({ length: count }, () => {
+    let enter;
+    entered.push(
+      new Promise(resolve => {
+        enter = resolve;
+      }),
+    );
+    return prisma.$transaction(
+      async tx => {
+        await tx.$queryRaw`SELECT 1`;
+        enter();
+        await gate;
+      },
+      { maxWait: 40_000, timeout: 60_000 },
+    );
+  });
+  const ended = Promise.all(held);
+  return {
+    ready: Promise.race([Promise.all(entered), ended]),
+    async release() {
+      open();
+      await ended;
+    },
+  };
+}
+
+const groomRowBarrier = groom =>
+  openRowLockBarrier(barrierClient, tx => tx.$queryRaw`SELECT "id" FROM "grooms" WHERE "id" = ${groom.id} FOR UPDATE`);
+
+/** What a payday did to one player's one groom. */
+async function outcomeFor(groom) {
+  const { money } = await prisma.user.findUnique({
+    where: { id: groom.userId },
+    select: { money: true },
+  });
+  const rows = await prisma.groomSalaryPayment.findMany({
+    where: { groomId: groom.id },
+    select: { status: true },
+  });
+  const marked = (await markOf('groom', groom.id)) !== null;
+  return { spent: startingMoney - money, rows: rows.map(row => row.status), marked };
+}
+const untouched = { spent: 0, rows: [], marked: false };
+const paidOnce = groom => ({ spent: hiredStaffFee(groom), rows: ['paid'], marked: false });
+
+/** This suite's player and another, each with one groom; the payday reaches them in this order. */
+async function twoPlayersWithAGroom() {
+  const other = await makeUser('user', { money: startingMoney });
+  const first = await makeGroom();
+  const second = await makeGroom({ userId: other.id });
+  registerGroomPayrollRun(() => processWeeklySalaries(new Date(), { userId: { in: [player.id, other.id] } }));
+  return { first, second };
 }
 
 const markOf = async (model, id) =>
@@ -280,27 +351,8 @@ describe("The Owner's groom payday beside an undo of time given back (Equoria-8f
   }, 120_000);
 
   it('answers 503 and collects nothing when it cannot start', async () => {
-    let open;
-    const gate = new Promise(resolve => {
-      open = resolve;
-    });
-    const holding = [];
-    const held = Array.from({ length: getPoolConfig(process.env).connection_limit }, () => {
-      let entered;
-      holding.push(
-        new Promise(resolve => {
-          entered = resolve;
-        }),
-      );
-      return prisma.$transaction(
-        async tx => {
-          await tx.$queryRaw`SELECT 1`;
-          entered();
-          await gate;
-        },
-        { maxWait: 20_000, timeout: 60_000 },
-      );
-    });
+    const groom = await makeGroom();
+    const busy = holdConnections(getPoolConfig(process.env).connection_limit);
     const answered = {};
     const res = {
       status(code) {
@@ -314,17 +366,126 @@ describe("The Owner's groom payday beside an undo of time given back (Equoria-8f
     };
     let failure = null;
     try {
-      await Promise.all(holding);
+      await busy.ready;
       await runGroomPayroll({ staff: { id: owner.id } }, res, error => {
         failure = error;
       });
     } finally {
-      open();
-      await Promise.all(held);
+      await busy.release();
     }
 
     expect(failure).toBeNull();
     expect([answered.status, answered.body?.code]).toEqual([503, 'serviceBusy']);
-    expect(paydaysStarted).toBe(0);
+    expect(await outcomeFor(groom)).toEqual(untouched);
   }, 90_000);
+
+  it('keeps an undo out of a payment under way, whatever other connection is lost', async () => {
+    const groom = await makeGroom();
+    const sendPayday = await preparePost(`${staffApi}/payroll/grooms/run`, owner, {}, device);
+    const barrier = await groomRowBarrier(groom);
+    let paying;
+    let undoCouldStart;
+    try {
+      paying = sendPayday().then(res => res);
+      await waitForBlockedSessions(barrierClient, barrier.pid, 1);
+      const [payment] = await blockedSessionPids(barrierClient, barrier.pid);
+      const others = (await barrierHolders()).filter(pid => pid !== payment);
+      for (const pid of others) {
+        await barrierClient.$queryRaw`SELECT pg_terminate_backend(${pid}::int, 5000)`;
+      }
+      // How an undo asks for the barrier (jobHoldService.excludeJobRunsTx).
+      const [{ taken }] =
+        await barrierClient.$queryRaw`SELECT pg_try_advisory_xact_lock(${barrierKey}::bigint) AS taken`;
+      undoCouldStart = taken;
+    } finally {
+      await barrier.release();
+    }
+    const paid = await paying;
+
+    expect({ undoCouldStart, status: paid.status, errors: paid.body.data?.errors }).toEqual({
+      undoCouldStart: false,
+      status: 200,
+      errors: [],
+    });
+    expect(await outcomeFor(groom)).toEqual(paidOnce(groom));
+  }, 120_000);
+
+  it('needs one database connection, so it pays beside two long jobs', async () => {
+    const groom = await makeGroom();
+    const sendPayday = await preparePost(`${staffApi}/payroll/grooms/run`, owner, {}, device);
+    const busy = holdConnections(getPoolConfig(process.env).connection_limit - 1);
+    let paid;
+    try {
+      await busy.ready;
+      paid = await sendPayday();
+    } finally {
+      await busy.release();
+    }
+
+    expect([paid.status, paid.body.data?.errors]).toEqual([200, []]);
+    expect(await outcomeFor(groom)).toEqual(paidOnce(groom));
+  }, 120_000);
+
+  it('stops at a player it has no connection for, marks nobody unpaid, and says so', async () => {
+    const { first, second } = await twoPlayersWithAGroom();
+    const sendPayday = await preparePost(`${staffApi}/payroll/grooms/run`, owner, {}, device);
+    const barrier = await groomRowBarrier(first);
+    let paying;
+    let busy;
+    try {
+      paying = sendPayday().then(res => res);
+      await waitForBlockedSessions(barrierClient, barrier.pid, 1);
+      // All of the pool: the last of these waits for the first player's payment to end.
+      busy = holdConnections(getPoolConfig(process.env).connection_limit);
+    } finally {
+      await barrier.release();
+    }
+    // The connections come back once the payday has answered, or else long after it gave up on one.
+    let giveUp;
+    await Promise.race([
+      paying,
+      new Promise(resolve => {
+        giveUp = setTimeout(resolve, 20_000);
+      }),
+    ]);
+    clearTimeout(giveUp);
+    await busy.release();
+    const paid = await paying;
+
+    expect({
+      first: await outcomeFor(first),
+      second: await outcomeFor(second),
+      answer: [paid.status, paid.body.code],
+    }).toEqual({ first: paidOnce(first), second: untouched, answer: [503, 'serviceBusy'] });
+    expect(paid.body.data).toMatchObject({ processed: 1, successful: 1, failed: 0, notReached: 1 });
+    expect(paid.body.message).toMatch(/paid: 1\..*Not reached: 1;/);
+
+    const again = await post(`${staffApi}/payroll/grooms/run`, owner, {}, device);
+    expect([again.status, again.body.data]).toMatchObject([200, { successful: 1, skipped: 1, notReached: 0 }]);
+    expect(await outcomeFor(first)).toEqual(paidOnce(first));
+    expect(await outcomeFor(second)).toEqual(paidOnce(second));
+  }, 120_000);
+
+  it('answers 503, not "completed", when it cannot read whose grooms to pay', async () => {
+    const groom = await makeGroom();
+    const sendPayday = await preparePost(`${staffApi}/payroll/grooms/run`, owner, {}, device);
+    const barrier = await openRowLockBarrier(
+      barrierClient,
+      tx => tx.$executeRaw`LOCK TABLE "grooms" IN ACCESS EXCLUSIVE MODE`,
+    );
+    let paying;
+    try {
+      paying = sendPayday().then(res => res);
+      await waitForBlockedSessions(barrierClient, barrier.pid, 1);
+      const [reading] = await blockedSessionPids(barrierClient, barrier.pid);
+      await barrierClient.$queryRaw`SELECT pg_cancel_backend(${reading}::int)`;
+      await paying;
+    } finally {
+      await barrier.release();
+    }
+    const paid = await paying;
+
+    expect([paid.status, paid.body.success, paid.body.code]).toEqual([503, false, 'serviceBusy']);
+    expect(await outcomeFor(groom)).toEqual(untouched);
+  }, 120_000);
 });
