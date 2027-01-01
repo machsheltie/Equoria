@@ -83,7 +83,8 @@ async function removePostOrThread(tx, { post, thread, isOpening }) {
 /** POST /api/v1/staff/forum/posts/:postId/edit { content, reason } */
 export async function editPost(req, res, next) {
   if (!(await editedPost.run(req)).isEmpty()) {
-    return fail(res, 400, 'A post needs some words, up to 10,000 characters.', 'forumPostContent');
+    const max = postMaxLength.toLocaleString('en-US');
+    return fail(res, 400, `A post needs some words, up to ${max} characters.`, 'forumPostContent');
   }
   const { content } = req.body;
   return runContentAction(req, res, next, {

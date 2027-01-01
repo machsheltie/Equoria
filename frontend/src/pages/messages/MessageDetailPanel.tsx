@@ -21,6 +21,7 @@ import { Clock, X } from 'lucide-react';
 import { Surface } from '@/components/ui/Surface';
 import { Button } from '@/components/ui/button';
 import { Skeleton, InlineError } from '@/components/ui/state';
+import { LongText } from '@/components/community/LongText';
 import { MessageReport } from '@/components/community/MessageReport';
 import {
   PlayerSafetyControls,
@@ -109,9 +110,11 @@ export const MessageDetailPanel: React.FC<{ messageId: number; onClose: () => vo
       {/* Body */}
       {message && (
         <div className="border-t border-[var(--glass-border)] pt-3">
-          <p className="text-sm text-role-secondary leading-relaxed whitespace-pre-wrap break-words">
-            {message.content}
-          </p>
+          <LongText
+            text={message.content}
+            what="message"
+            className="text-sm text-role-secondary leading-relaxed"
+          />
           {(received || canBlock) && (
             <div className="community-actions">
               {received && (

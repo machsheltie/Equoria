@@ -15,6 +15,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { LongText } from '@/components/community/LongText';
 import { Button } from '@/components/ui/button';
 import { FormField, Input } from '@/components/ui/form';
 import { ErrorState, InlineError, SectionLoading } from '@/components/ui/state';
@@ -67,8 +68,11 @@ function ReportRow({ report }: { report: ForumReportView }) {
         <strong>{reportReasonLabels[report.reason] ?? 'Other'}</strong>
         {report.note ? `: ${report.note}` : ''}
       </p>
-      <blockquote className="mt-2 whitespace-pre-wrap break-words border-l-2 border-[var(--border-muted)] pl-3 text-role-secondary">
-        {post?.content ?? message?.content ?? '—'}
+      <blockquote className="mt-2 border-l-2 border-[var(--border-muted)] pl-3 text-role-secondary">
+        <LongText
+          text={post?.content ?? message?.content ?? '—'}
+          what={post ? 'post' : 'message'}
+        />
       </blockquote>
       <div className="mt-3 flex flex-col gap-3">
         <FormField label="Note for the ledger (optional)">

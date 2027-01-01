@@ -32,6 +32,7 @@ import { Textarea } from '@/components/ui/form';
 import { Skeleton, ErrorState, InlineError } from '@/components/ui/state';
 import EmptyState from '@/components/ui/EmptyState';
 import { PostReport } from '@/components/forum/PostReport';
+import { LongText } from '@/components/community/LongText';
 import {
   PlayerSafetyControls,
   PlayerSafetyUnavailableNotice,
@@ -102,9 +103,11 @@ const PostCard: React.FC<{
             </GameBadge>
           )}
         </div>
-        <p className="text-sm text-role-secondary leading-relaxed whitespace-pre-wrap break-words">
-          {post.content}
-        </p>
+        <LongText
+          text={post.content}
+          what="post"
+          className="text-sm text-role-secondary leading-relaxed"
+        />
         {(canReport || canBlock) && (
           <div className="community-actions">
             {canReport && (

@@ -24,6 +24,9 @@ export { hiddenAuthorIdsFor } from './services/playerBlocks.mjs';
 // Equoria-omqzc.5: a block between a player and the Breeding Specialist they order from.
 export { blockKindBetween } from './services/playerBlocks.mjs';
 
+// Equoria-55eo6: the start of a player's text, never half an emoji, for a line about a message.
+export { startOfText } from './rules/textStart.mjs';
+
 // Equoria-korit.3: who a player's friends are, for the Friends leaderboards.
 export { friendIdsOf } from './services/friendships.mjs';
 // Equoria-x2tx5: what a steward's old blocks end when they become a player again, for the staff

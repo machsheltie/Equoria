@@ -22,6 +22,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { gameCalendarDate } from '../../../utils/gameTime.mjs';
 import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
+import { startOfText } from '../../community/index.mjs';
 import { resultsOfPlayer } from '../rules/playerResults.mjs';
 import { revealNewsLine, traitRevealedType, traitWindowEndedType } from '../../traits/index.mjs';
 import { staffItemRevealedType, staffNewsLine, staffStarGainedType } from '../../staff/index.mjs';
@@ -128,7 +129,7 @@ export async function getWhileYouWereGone(
           type: 'message',
           priority: 3,
           title: `New message from ${msg.sender?.username ?? 'someone'}`,
-          description: msg.content?.substring(0, 80) ?? '',
+          description: startOfText(msg.content, 80),
           timestamp: msg.createdAt.toISOString(),
           actionUrl: '/messages',
           metadata: { messageId: msg.id },

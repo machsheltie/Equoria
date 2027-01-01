@@ -3,6 +3,6 @@
  * box. The server checks the same numbers (backend/constants/communityTextLimits.mjs).
  */
 export const postTitleMaxLength = 200;
-export const postMaxLength = 10000;
+export const postMaxLength = 63206;
 export const messageSubjectMaxLength = 200;
-export const messageMaxLength = 10000;
+export const messageMaxLength = 20000;

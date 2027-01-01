@@ -8,6 +8,9 @@ import { validationResult } from 'express-validator';
 import { isSavableText } from '../../../constants/savableText.mjs';
 import logger from '../../../utils/logger.mjs';
 
+/** The reason checkText gives for a text over its limit. */
+const overLimit = / max \d+ chars$/;
+
 /** One field of at most `max` characters, saved trimmed. `chain` is body(...) or query(...). */
 export const checkText = (chain, name, max) =>
   chain
@@ -40,19 +43,22 @@ export const checkTags = (chain, maxTags, maxLength) =>
 
 /**
  * Answers 400 when a check before it failed. Only the field and the reason are sent and logged,
- * never the refused value. `code` names the refusal for a page that must tell it from another 400.
+ * never the refused value. `code` names the refusal for a page that must tell it from another 400;
+ * `tooLongCode`, when given, does so for a text over its limit (Equoria-55eo6).
  */
-export const refuseInvalid = (routes, code) => (req, res, next) => {
+export const refuseInvalid = (routes, code, tooLongCode) => (req, res, next) => {
   const errors = validationResult(req);
   if (errors.isEmpty()) {
     return next();
   }
   const problems = errors.array().map(({ msg, path }) => ({ msg, path }));
+  const tooLong = problems.some(({ msg }) => overLimit.test(msg));
+  const named = (tooLong && tooLongCode) || code;
   logger.warn(`[${routes}] Validation errors: ${JSON.stringify(problems)}`);
   return res.status(400).json({
     success: false,
     message: 'Validation failed',
-    ...(code ? { code } : {}),
+    ...(named ? { code: named } : {}),
     errors: problems,
   });
 };

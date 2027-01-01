@@ -28,6 +28,7 @@ export interface DirectMessage {
   recipientId: string;
   recipient: DirectMessageUser;
   subject: string;
+  /** Whole on a single message; in a box only the start of a long one (Equoria-55eo6). */
   content: string;
   tag?: string;
   isRead: boolean;

@@ -29,7 +29,7 @@ import { checkRequiredText, checkTags, refuseInvalid } from '../validators/playe
 
 const router = express.Router();
 
-const handleValidation = refuseInvalid('forumRoutes');
+const handleValidation = refuseInvalid('forumRoutes', undefined, 'textTooLong');
 
 const validSections = ['general', 'art', 'sales', 'services', 'clubs', 'venting'];
 

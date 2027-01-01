@@ -81,6 +81,12 @@ describe('userMessageFor — §3 error taxonomy', () => {
     expect(result.retryable).toBe(false);
   });
 
+  it('400 that names a text over its limit → the same words as 413 (Equoria-55eo6)', () => {
+    const result = userMessageFor({ ...apiError(400), code: 'textTooLong' });
+    expect(result.message).toBe('That is too long to send. Shorten it and try again.');
+    expect(result.retryable).toBe(false);
+  });
+
   it('unmapped 4xx (409 conflict) → generic client-error copy, NOT retryable', () => {
     const result = userMessageFor(apiError(409));
     expect(result.retryable).toBe(false);

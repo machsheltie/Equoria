@@ -244,17 +244,25 @@ logger.info('[rateLimit] effective ceilings at boot', {
 
 // Smaller JSON bodies for some sections, mounted ahead of the global parser, which then skips a
 // body already read (body-parser sets req._body). Avatar and crest take 2 KB (Equoria-e31ko.1
-// R-11, e31ko.2 CR-11). The community sections take 64 KB (Equoria-g8g7t): a longest message
-// (10,000 characters) fits as a browser sends it, also when it is all emoji.
+// R-11, e31ko.2 CR-11). The community sections take 64 KB (Equoria-g8g7t), except the three routes
+// that take a long text (Equoria-55eo6): the longest post (63,206 characters) and message (20,000)
+// fit as a browser sends them, also in emoji with a style mark, seven bytes each (442 and 140 KB).
+// The body is read here, after the limit per address above and ahead of sign-in.
 app.use(
   '/api/v1',
-  createSectionJsonBodyLimits({
-    avatar: '2kb',
-    crest: '2kb',
-    forum: '64kb',
-    messages: '64kb',
-    clubs: '64kb',
-  }),
+  createSectionJsonBodyLimits(
+    {
+      avatar: '2kb',
+      crest: '2kb',
+      forum: '64kb',
+      messages: '64kb',
+      clubs: '64kb',
+    },
+    [
+      { path: /^\/forum\/threads(?:\/[^/]+\/posts)?\/?$/i, limit: '512kb' },
+      { path: /^\/messages\/?$/i, limit: '256kb' },
+    ],
+  ),
 );
 
 // Body parsing middleware

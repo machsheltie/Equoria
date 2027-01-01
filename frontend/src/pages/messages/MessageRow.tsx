@@ -27,8 +27,6 @@ export const MessageRow: React.FC<{
   onSelect: (_id: number) => void;
 }> = ({ message, isInbox, isSelected, onSelect }) => {
   const contactName = isInbox ? message.sender.username : `To: ${message.recipient.username}`;
-  const preview =
-    message.content.length > 120 ? `${message.content.slice(0, 120)}…` : message.content;
   const isUnread = isInbox && !message.isRead;
 
   return (
@@ -98,7 +96,8 @@ export const MessageRow: React.FC<{
             >
               {message.subject}
             </div>
-            <p className="text-xs text-role-muted line-clamp-1">{preview}</p>
+            {/* In a box the server sends only the start of a long message (Equoria-55eo6). */}
+            <p className="text-xs text-role-muted line-clamp-1">{message.content}</p>
           </div>
         </div>
       </Surface>

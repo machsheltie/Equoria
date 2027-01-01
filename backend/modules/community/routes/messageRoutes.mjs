@@ -51,7 +51,7 @@ router.post(
     checkRequiredText(body('subject'), 'subject', messageSubjectMaxLength),
     checkRequiredText(body('content'), 'content', messageMaxLength),
     checkText(body('tag').optional(), 'tag', 30),
-    refuseInvalid('messageRoutes', 'textNotAccepted'),
+    refuseInvalid('messageRoutes', 'textNotAccepted', 'textTooLong'),
   ],
   sendMessage,
 );

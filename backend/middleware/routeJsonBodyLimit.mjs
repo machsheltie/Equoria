@@ -37,18 +37,28 @@ export function createRouteJsonBodyLimit({ limit }) {
  * Express strips that mount here as it does ahead of the routers, so every address that reaches a
  * section's router also meets its limit. A section is the first part of the address after it.
  *
+ * `longTextRoutes` are the routes of those sections that take more than their section does
+ * (Equoria-55eo6). An address written in a way their pattern misses gets the section's limit.
+ *
  * @param {Record<string, string>} limits section name (lower case) to body-parser limit
+ * @param {Array<{ path: RegExp, limit: string }>} [longTextRoutes] POST routes, by address
  * @returns {import('express').RequestHandler}
  */
-export function createSectionJsonBodyLimits(limits) {
+export function createSectionJsonBodyLimits(limits, longTextRoutes = []) {
   const bySection = new Map(
     Object.entries(limits).map(([section, limit]) => [
       section,
       createRouteJsonBodyLimit({ limit }),
     ]),
   );
+  const byRoute = longTextRoutes.map(({ path, limit }) => ({
+    path,
+    limitBody: createRouteJsonBodyLimit({ limit }),
+  }));
   return function sectionJsonBodyLimits(req, res, next) {
-    const limitBody = bySection.get(req.path.split('/')[1].toLowerCase());
+    const longText =
+      req.method === 'POST' ? byRoute.find(({ path }) => path.test(req.path)) : undefined;
+    const limitBody = longText?.limitBody ?? bySection.get(req.path.split('/')[1].toLowerCase());
     return limitBody ? limitBody(req, res, next) : next();
   };
 }

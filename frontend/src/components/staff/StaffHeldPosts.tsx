@@ -11,6 +11,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { LongText } from '@/components/community/LongText';
 import { Button } from '@/components/ui/button';
 import { FormField, Textarea } from '@/components/ui/form';
 import { ErrorState, InlineError, SectionLoading } from '@/components/ui/state';
@@ -50,9 +51,7 @@ function HeldPostRow({ post }: { post: HeldPost }) {
         </Link>{' '}
         ({formatDateTime(post.createdAt, staffTimeOptions)})
       </p>
-      <p className="mt-2 whitespace-pre-wrap break-words text-[var(--text-primary)]">
-        {post.content}
-      </p>
+      <LongText text={post.content} what="post" className="mt-2 text-[var(--text-primary)]" />
       <div className="mt-3 flex flex-wrap items-start gap-3">
         <Button
           type="button"

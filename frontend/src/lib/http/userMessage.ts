@@ -104,8 +104,9 @@ export function userMessageFor(error: unknown): UserFacingError {
     };
   }
 
-  // 413 — the request is over its size limit (a very long post or message of wide characters).
-  if (status === 413) {
+  // A text over its limit: the server names it in a 400 (Equoria-55eo6), or the whole request is
+  // over its size limit (413).
+  if (status === 413 || (status === 400 && (error as ApiError).code === 'textTooLong')) {
     return {
       title: "That didn't work",
       message: 'That is too long to send. Shorten it and try again.',

@@ -36,6 +36,7 @@ import { runRetryableTransaction } from '../../../utils/retryableTransaction.mjs
 import { isStaffRole } from '../../staff/index.mjs';
 import { sendHelpMessageTx } from '../services/helpGuardrails.mjs';
 import { blockKindBetween } from '../services/playerBlocks.mjs';
+import { startOfText } from '../rules/textStart.mjs';
 import { positiveIdFrom } from '../validators/addressId.mjs';
 
 const userSelect = { id: true, username: true };
@@ -72,6 +73,8 @@ const blockRefusals = Object.freeze({
 });
 
 const pageSize = 50;
+/** How much of a message its row in a box shows, in UTF-16 units. */
+const previewLength = 120;
 
 // Newest first, ties on the instant broken by id (Equoria-cmw85.20), so a message
 // written while the player pages through the box is neither skipped nor repeated.
@@ -79,6 +82,24 @@ const messageSort = [
   { key: 'createdAt', dir: 'desc', type: 'date' },
   { key: 'id', dir: 'desc', type: 'int' },
 ];
+
+/**
+ * The messages of a box, each with only the start of its text as `content` (Equoria-55eo6): a
+ * message may hold 20,000 characters and is read whole by itself (getMessage). The database cuts
+ * first, one character past the preview, so that whole texts are not read for a list.
+ */
+async function withStartOfText(messages) {
+  const ids = messages.map(({ id }) => id);
+  const rows = await prisma.$queryRaw`
+    SELECT id, left(content, ${previewLength + 1}::int) AS start
+    FROM "DirectMessage" WHERE id = ANY(${ids}::int[])`;
+  const starts = new Map(rows.map(({ id, start }) => [id, start]));
+  return messages.map(message => {
+    const start = starts.get(message.id) ?? '';
+    const content = start.length > previewLength ? `${startOfText(start, previewLength)}…` : start;
+    return { ...message, content };
+  });
+}
 
 /**
  * One keyset page of a message box plus the box's total. `?cursor` continues a
@@ -95,14 +116,15 @@ async function respondWithMessageBox(req, res, { where, counterpart, label }) {
         limit,
         cursor,
         skip,
-        extra: { include: { [counterpart]: { select: userSelect } } },
+        extra: { omit: { content: true }, include: { [counterpart]: { select: userSelect } } },
       }),
       prisma.directMessage.count({ where }),
     ]);
+    const messages = await withStartOfText(items.map(shown));
     const page = Math.max(1, parseInt(req.query.page ?? '1', 10) || 1);
     return res.json({
       success: true,
-      data: { messages: items.map(shown), total, page, pageInfo },
+      data: { messages, total, page, pageInfo },
     });
   } catch (error) {
     if (error instanceof InvalidCursorError) {
