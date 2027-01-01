@@ -10,7 +10,8 @@
  *     him at Public Stud) holds him and waits for the request.
  * Now the account comes before the request. The last describe is about that account: a request the
  * first read missed is not ended, and one that has already ended locks no account.
- * The fixture purge deletes accounts too, so it takes them before the horses and requests.
+ * The fixture purge deletes accounts too, so it takes them before the horses and requests. It
+ * never runs beside an apply or undo, which may need the account of a horse it already holds.
  *
  * The order is forced, not timed: another connection holds a row that the first request sent
  * reaches, and each next one is sent once the one before it waits.
@@ -79,6 +80,8 @@ const windowBody = {
   end: easternWall(toMinute(now - day)),
   endOccurrence: 'second',
 };
+/** A two-day outage: no whole week in it, so no player is owed anything for it. */
+const twoDayWindowBody = { ...windowBody, start: easternWall(toMinute(now - 3 * day)) };
 const studFee = 250;
 const horseIds = [];
 
@@ -208,9 +211,9 @@ const answerOf = ({ status, body }) => [status, body.message];
 const noticeTypesOf = async ({ id }) =>
   (await prisma.notification.findMany({ where: { userId: id }, select: { type: true } })).map(({ type }) => type);
 
-async function prepareApply() {
+async function prepareApply(outage = windowBody) {
   const code = await freshCode(owner, device, 'timeBackApply');
-  return preparePost(`${staffApi}/time-back/apply`, owner, { ...windowBody, code }, device);
+  return preparePost(`${staffApi}/time-back/apply`, owner, { ...outage, code }, device);
 }
 
 async function prepareUndo(timeBackId) {
@@ -570,5 +573,74 @@ describe('a cancellation during the fixture purge of the player it tells (Equori
     expect(cancelled.status).toBe(409);
     expect(await readRequest(asked)).toMatchObject({ status: 'PENDING', sireId: null, stallionOwnerId: null });
     expect(await prisma.user.count({ where: { id: holder.id } })).toBe(0);
+  }, 120_000);
+});
+
+describe('the fixture purge of a horse that a time-back is moving (Equoria-cv50k)', () => {
+  // The apply and the undo each write this horse twice, and the second write needs his owner's
+  // account, which neither took: he has no request, no tack date and is owed nothing.
+  async function arrange() {
+    const holder = await makePlayer();
+    // Born 35 days ago: 5 years old, and 4 once two days are given back. Fed during the outage, so that moves too.
+    const horse = await horseOf(holder, 'Stallion', 5, { lastFedDate: new Date(now - 2 * day) });
+    return { holder, horse, sendPurge: () => executeScopedPurge([holder.id], [horse.id]) };
+  }
+
+  /** The time-back stops at the horse; then the purge; then a look whether the account is free. */
+  const raceBehindHorse = ({ holder, horse, sendPurge }, sendTimeBack) =>
+    sendInOrder(
+      tx => tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horse.id} FOR NO KEY UPDATE`,
+      [
+        sendTimeBack,
+        sendPurge,
+        () => barrierClient.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${holder.id} FOR UPDATE SKIP LOCKED`,
+      ],
+    );
+
+  const horseFieldsMoved = async (timeBackId, { id }) =>
+    (
+      await prisma.timeBackChange.findMany({
+        where: { timeBackId, tableName: 'horses', rowId: String(id) },
+        select: { field: true },
+      })
+    ).map(({ field }) => field);
+
+  async function expectPurged({ holder, horse }) {
+    expect(await prisma.horse.count({ where: { id: horse.id } })).toBe(0);
+    expect(await prisma.user.count({ where: { id: holder.id } })).toBe(0);
+  }
+
+  it('during an apply: the purge waits for it and holds no account meanwhile', async () => {
+    const fixture = await arrange();
+    const sendApply = await prepareApply(twoDayWindowBody);
+
+    const [applied, purged, free] = await raceBehindHorse(fixture, sendApply);
+
+    expect(answerOf(applied)).toEqual([200, undefined]);
+    expect(purged).toEqual({ deletedUsers: 1 });
+    expect(free).toEqual([{ id: fixture.holder.id }]);
+    // The apply did write him more than once.
+    expect(await horseFieldsMoved(applied.body.data.id, fixture.horse)).toEqual(
+      expect.arrayContaining(['dateOfBirth', 'age']),
+    );
+    await expectPurged(fixture);
+  }, 120_000);
+
+  it('during an undo: the purge waits for it and holds no account meanwhile', async () => {
+    const fixture = await arrange();
+    const applied = await (await prepareApply(twoDayWindowBody))();
+    expect(answerOf(applied)).toEqual([200, undefined]);
+    // Both are put back, one after the other.
+    expect(await horseFieldsMoved(applied.body.data.id, fixture.horse)).toEqual(
+      expect.arrayContaining(['dateOfBirth', 'lastFedDate']),
+    );
+    const sendUndo = await prepareUndo(applied.body.data.id);
+
+    const [undone, purged, free] = await raceBehindHorse(fixture, sendUndo);
+
+    expect(answerOf(undone)).toEqual([200, undefined]);
+    expect(purged).toEqual({ deletedUsers: 1 });
+    expect(free).toEqual([{ id: fixture.holder.id }]);
+    await expectPurged(fixture);
   }, 120_000);
 });
