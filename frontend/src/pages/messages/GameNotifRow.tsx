@@ -452,6 +452,8 @@ const ForumReplyRow: React.FC<{ notif: GameNotification }> = ({ notif }) => {
           {threadId && (
             <Link
               to={`/message-board/${threadId}`}
+              // The thread opens at the reply (Equoria-1g867).
+              state={{ postId: p.postId }}
               className="text-[var(--link-gold)] hover:underline"
             >
               Open the thread

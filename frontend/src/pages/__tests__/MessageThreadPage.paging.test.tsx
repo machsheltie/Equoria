@@ -423,6 +423,17 @@ describe.each([
     await placeOn(8);
   });
 
+  it('goes to the first post, and back to the linked one', async () => {
+    inBrowser();
+    await follow();
+    await shows(8, 9, 10);
+    await pressByKeyboard(toFirst());
+    await shows(1, 2, 3);
+    await placeOn(1);
+    act(() => window.history.back());
+    await shows(8, 9, 10);
+  });
+
   it('goes elsewhere in the thread without being pulled back, and back and forward again', async () => {
     stored.push(11, 12, 13);
     inBrowser();

@@ -17,10 +17,13 @@
  *
  * Equoria-sj8f3 (Stacey's answer Q-DESK-495 B): a direct link to a thread whose writer
  * the player muted or blocked says only that it is hidden, with a link to Settings.
+ *
+ * Equoria-1g867: the posts load a page at a time, both ways. A link can open the thread at one
+ * post or at the newest replies (threadView.ts), and the keyboard's place goes there once.
  */
 
-import React, { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router';
+import React, { useState, useEffect, useRef } from 'react';
+import { useParams, Link, useLocation, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { MessageSquare, ArrowLeft, Send, Pin, Clock } from 'lucide-react';
 import PageHeader from '@/components/layout/PageHeader';
@@ -39,6 +42,8 @@ import {
 } from '@/components/community/PlayerSafetyControls';
 import { SalesHorseCard } from '@/components/community/SalesHorseCard';
 import { PostStewardTools } from '@/components/forum/PostStewardTools';
+import { ThreadMore } from '@/components/forum/ThreadMore';
+import { placeFrom, threadViewFrom, type PlaceState } from '@/components/forum/threadView';
 import { forumPostErrorMessage, heldLabel } from '@/components/forum/forumModeration';
 import { useOptionalAuth } from '@/contexts/AuthContext';
 import { useThread, useCreatePost, useIncrementView } from '@/hooks/api/useForum';
@@ -46,6 +51,7 @@ import type { ForumPost } from '@/lib/api-client';
 import { postMaxLength } from '@/constants/communityTextLimits';
 import { characterCount } from '@/lib/utils/textLength';
 import { useLimitedText } from '@/hooks/useLimitedText';
+import { focusInView } from '@/lib/focusInView';
 
 function relativeTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
@@ -58,6 +64,8 @@ function relativeTime(iso: string): string {
 }
 
 const stewardRoles = ['moderator', 'admin', 'owner'];
+const placeLinkClass =
+  'inline-flex items-center min-h-11 text-sm text-[var(--link-gold)] underline underline-offset-2';
 
 const PostCard: React.FC<{
   post: ForumPost;
@@ -75,6 +83,8 @@ const PostCard: React.FC<{
     variant="panel"
     className={isFirst ? 'border-[var(--role-accent-border)]' : undefined}
     data-testid={`post-${post.id}`}
+    data-entry-id={post.id}
+    tabIndex={-1}
   >
     <div className="flex items-start gap-3">
       <div
@@ -140,9 +150,22 @@ const MessageThreadPage: React.FC = () => {
   const { threadId } = useParams<{ threadId: string }>();
   const id = parseInt(threadId ?? '0', 10);
 
-  const { thread, posts, hiddenPostCount, threadHidden, horseCard, isLoading, error } = useThread(
-    id || null
-  );
+  const { search, state, key: visit } = useLocation();
+  const view = threadViewFrom(search, state);
+  const {
+    thread,
+    posts,
+    idsByPage,
+    postCount,
+    hiddenPostCount,
+    threadHidden,
+    horseCard,
+    isLoading,
+    isFetching,
+    error,
+    later,
+    earlier,
+  } = useThread(id || null, view, visit);
   const createPost = useCreatePost();
   const incrementView = useIncrementView();
   const queryClient = useQueryClient();
@@ -163,6 +186,37 @@ const MessageThreadPage: React.FC = () => {
   const [reply, setReply] = useState('');
   const replyBox = useLimitedText(reply, setReply, postMaxLength);
 
+  // The post this visit opened for takes the keyboard's place, once.
+  const listRef = useRef<HTMLDivElement>(null);
+  const [placedVisit, setPlacedVisit] = useState<string | null>(null);
+  const place = view.post ?? placeFrom(state) ?? (view.at ? posts.at(-1)?.id : undefined);
+  const placeId = place === 'first' ? posts[0]?.id : place;
+  const placeShown = posts.some((post) => post.id === placeId);
+  useEffect(() => {
+    if (!placeShown || placedVisit === visit) return;
+    setPlacedVisit(visit);
+    focusInView(listRef.current?.querySelector(`[data-entry-id="${placeId}"]`) ?? null);
+  }, [placeShown, placeId, placedVisit, visit]);
+
+  // Not loaded is not the same as gone: a later page may still hold it.
+  const linked = view.post;
+  const linkedIsGone =
+    linked !== undefined &&
+    placedVisit !== visit &&
+    !placeShown &&
+    (!later.hasMore || posts.some((post) => post.id > linked));
+
+  // A reply that is not among the posts once they are read again is past them: go to it.
+  const [posted, setPosted] = useState<ForumPost | null>(null);
+  const atNewest = view.at === 'newest';
+  useEffect(() => {
+    if (!posted || isFetching || error) return;
+    setPosted(null);
+    if (posted.threadId !== id || posts.some((post) => post.id === posted.id)) return;
+    const toIt: PlaceState = { placeOn: posted.id };
+    navigate('?at=newest', { state: toIt, replace: atNewest });
+  }, [posted, isFetching, error, posts, id, atNewest, navigate]);
+
   useEffect(() => {
     if (id) incrementView.mutate(id);
   }, [id]); // incrementView ref is stable — intentionally omitted
@@ -170,7 +224,15 @@ const MessageThreadPage: React.FC = () => {
   const handleReply = () => {
     if (!reply.trim() || createPost.isPending) return;
     // The typed reply stays in the box until the server accepts it (§2).
-    createPost.mutate({ threadId: id, content: reply.trim() }, { onSuccess: () => setReply('') });
+    createPost.mutate(
+      { threadId: id, content: reply.trim() },
+      {
+        onSuccess: ({ post }) => {
+          setReply('');
+          setPosted(post);
+        },
+      }
+    );
   };
 
   const sectionLabel = thread?.section
@@ -189,9 +251,7 @@ const MessageThreadPage: React.FC = () => {
                 : (thread?.title ?? 'Thread not found')
           }
           subtitle={
-            thread
-              ? `${posts.length} post${posts.length !== 1 ? 's' : ''} · ${sectionLabel}`
-              : undefined
+            thread ? `${postCount} post${postCount !== 1 ? 's' : ''} · ${sectionLabel}` : undefined
           }
           icon={<MessageSquare className="w-5 h-5 text-[var(--gold-400)]" aria-hidden="true" />}
           className="mb-6"
@@ -206,7 +266,10 @@ const MessageThreadPage: React.FC = () => {
         </Link>
 
         {thread && (
-          <Surface variant="panel" className="flex items-center gap-3 mb-6">
+          <Surface
+            variant="panel"
+            className={`flex items-center gap-3 ${later.hasMore || earlier.hasMore ? 'mb-2' : 'mb-6'}`}
+          >
             {thread.isPinned && (
               <Pin className="w-4 h-4 text-[var(--gold-400)] flex-shrink-0" aria-hidden="true" />
             )}
@@ -227,6 +290,27 @@ const MessageThreadPage: React.FC = () => {
               )}
             </div>
           </Surface>
+        )}
+
+        {thread && (later.hasMore || earlier.hasMore) && (
+          <div className="flex flex-wrap gap-x-6 mb-4">
+            {earlier.hasMore && (
+              <Link
+                to={`/message-board/${id}`}
+                state={{ placeOn: 'first' } satisfies PlaceState}
+                // A thread opened at a post has this same address: Back still returns to it.
+                replace={false}
+                className={placeLinkClass}
+              >
+                Go to the first post
+              </Link>
+            )}
+            {later.hasMore && (
+              <Link to="?at=newest" className={placeLinkClass}>
+                Go to the newest replies
+              </Link>
+            )}
+          </div>
         )}
 
         {thread && horseCard && <SalesHorseCard card={horseCard} />}
@@ -272,13 +356,27 @@ const MessageThreadPage: React.FC = () => {
           />
         )}
 
+        {!isLoading && !error && thread && linkedIsGone && (
+          <p role="status" className="text-sm text-role-muted mb-4">
+            That reply can&apos;t be shown.
+          </p>
+        )}
+
+        {!isLoading && !error && (
+          <ThreadMore direction="earlier" {...earlier} idsByPage={idsByPage} listRef={listRef} />
+        )}
+
         {!isLoading && !error && posts.length > 0 && (
-          <div className="space-y-3 mb-8" data-testid="post-list">
+          <div
+            ref={listRef}
+            className={`space-y-3 ${later.hasMore ? 'mb-4' : 'mb-8'}`}
+            data-testid="post-list"
+          >
             {posts.map((post, idx) => (
               <PostCard
                 key={post.id}
                 post={post}
-                isFirst={idx === 0}
+                isFirst={idx === 0 && !earlier.hasMore}
                 canModerate={isSteward && post.author.id !== viewerId}
                 canReport={
                   viewerId !== undefined && post.author.id !== viewerId && post.status !== 'held'
@@ -290,6 +388,10 @@ const MessageThreadPage: React.FC = () => {
             {/* Said once for the page, not on every post (Equoria-z13w4). */}
             <PlayerSafetyUnavailableNotice active={posts.some(canBlock)} />
           </div>
+        )}
+
+        {!isLoading && !error && (
+          <ThreadMore direction="later" {...later} idsByPage={idsByPage} listRef={listRef} />
         )}
 
         {!isLoading && !error && thread && hiddenPostCount > 0 && (

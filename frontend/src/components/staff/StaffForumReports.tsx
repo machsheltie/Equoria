@@ -53,7 +53,12 @@ function ReportRow({ report }: { report: ForumReportView }) {
       {post ? (
         <p className="text-sm text-role-secondary">
           {report.reporter.username} reported {post.author.username}&apos;s post in{' '}
-          <Link to={`/message-board/${post.thread.id}`} className="underline">
+          <Link
+            to={`/message-board/${post.thread.id}`}
+            // The thread opens at the reported post (Equoria-1g867).
+            state={{ postId: post.id }}
+            className="underline"
+          >
             {post.thread.title}
           </Link>{' '}
           ({when})

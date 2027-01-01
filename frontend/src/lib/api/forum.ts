@@ -103,10 +103,33 @@ export type SalesHorseCard =
   | { state: 'retired'; name: string }
   | { state: 'withdrawn'; name?: string };
 
+/** Where a thread opens: at one post, at the newest replies, or (neither) at its first post. */
+export interface ThreadView {
+  post?: number;
+  at?: 'newest';
+}
+
+/** One page of a thread: where it opens, or the posts after or before those already read. */
+export interface ThreadPageStart extends ThreadView {
+  cursor?: string;
+  before?: string;
+}
+
+export interface ThreadPageInfo {
+  nextCursor: string | null;
+  hasMore: boolean;
+  previousCursor: string | null;
+  hasPrevious: boolean;
+}
+
 export interface ThreadDetailResponse {
   /** Absent when the thread is hidden from the viewer (`threadHidden`). */
   thread?: ForumThread;
+  /** One page of them, oldest first (Equoria-1g867). */
   posts?: ForumPost[];
+  pageInfo?: ThreadPageInfo;
+  /** All the posts of the thread this viewer is shown, on every page. */
+  postCount?: number;
   /** Equoria-10fyr: published posts here by players the viewer blocked or muted. */
   hiddenPostCount?: number;
   /**
@@ -134,7 +157,14 @@ export const forumApi = {
     return apiClient.get<ThreadsResponse>(`/api/v1/forum/threads?${params.toString()}`);
   },
 
-  getThread: (id: number) => apiClient.get<ThreadDetailResponse>(`/api/v1/forum/threads/${id}`),
+  getThread: (id: number, start: ThreadPageStart = {}) => {
+    const query = new URLSearchParams(
+      Object.entries(start).map(([name, value]) => [name, String(value)])
+    ).toString();
+    return apiClient.get<ThreadDetailResponse>(
+      `/api/v1/forum/threads/${id}${query && `?${query}`}`
+    );
+  },
 
   createThread: (req: CreateThreadRequest) =>
     apiClient.post<{ thread: ForumThread; firstPost: ForumPost }>('/api/v1/forum/threads', req),

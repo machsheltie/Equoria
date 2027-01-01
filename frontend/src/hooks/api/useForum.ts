@@ -3,16 +3,16 @@
  *
  * React Query hooks for the community message board.
  *   - useThreads(section?, page?)   → { threads, total, page, isLoading, error }
- *   - useThread(id)                 → { thread, posts, horseCard, isLoading, error }
+ *   - useThread(id, view?, visit?)  → { thread, posts, horseCard, isLoading, error, pages both ways }
  *   - useCreateThread()             → mutation(CreateThreadRequest)
  *   - useCreatePost()               → mutation({ threadId, content })
  *   - useIncrementView()            → mutation(threadId)
  *   - useReportPost()               → mutation({ threadId, postId, reason, note? })
  */
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { forumApi, ForumSection, CreateThreadRequest } from '@/lib/api-client';
-import type { ForumReportReason } from '@/lib/api/forum';
+import type { ForumReportReason, ThreadPageStart, ThreadView } from '@/lib/api/forum';
 
 /** Threads stay fresh for 60 s — active board, but no need to hammer the API */
 const threadsStaleTime = 60_000;
@@ -42,22 +42,55 @@ export function useThreads(section?: ForumSection, page = 1) {
   };
 }
 
-export function useThread(id: number | null) {
-  const { data, isLoading, error } = useQuery({
-    queryKey: ['forum', 'thread', id],
-    queryFn: () => forumApi.getThread(id!),
+/**
+ * A thread from where `view` opens it, and its pages loaded so far either way (Equoria-1g867).
+ * Each `visit` to the newest replies starts anew: pages kept from an earlier one are read again
+ * from the oldest of them, and would end before the newest.
+ */
+export function useThread(id: number | null, view: ThreadView = {}, visit?: string) {
+  const query = useInfiniteQuery({
+    queryKey: ['forum', 'thread', id, view, view.at ? visit : undefined],
+    queryFn: ({ pageParam }) => forumApi.getThread(id!, pageParam),
+    initialPageParam: view as ThreadPageStart,
+    getNextPageParam: ({ pageInfo }): ThreadPageStart | undefined =>
+      pageInfo?.nextCursor ? { cursor: pageInfo.nextCursor } : undefined,
+    getPreviousPageParam: ({ pageInfo }): ThreadPageStart | undefined =>
+      pageInfo?.previousCursor ? { before: pageInfo.previousCursor } : undefined,
     staleTime: threadStaleTime,
     enabled: id != null,
   });
 
+  const loaded = query.data?.pages ?? [];
+  const threadHidden = loaded.some((page) => page.threadHidden === true);
+  const pages = threadHidden ? [] : loaded;
+  const [first] = pages;
+  const posts = pages.flatMap((page) => page.posts ?? []);
+  const { error, isFetchNextPageError, isFetchPreviousPageError } = query;
+
   return {
-    thread: data?.thread ?? null,
-    posts: data?.posts ?? [],
-    hiddenPostCount: data?.hiddenPostCount ?? 0,
-    threadHidden: data?.threadHidden === true,
-    horseCard: data?.horseCard ?? null,
-    isLoading,
-    error,
+    thread: first?.thread ?? null,
+    posts,
+    idsByPage: pages.map((page) => (page.posts ?? []).map((post) => post.id)),
+    postCount: first?.postCount ?? posts.length,
+    hiddenPostCount: first?.hiddenPostCount ?? 0,
+    threadHidden,
+    horseCard: first?.horseCard ?? null,
+    isLoading: query.isLoading,
+    isFetching: query.isFetching,
+    // A failed next or previous page is said at its own button; the posts stay.
+    error: isFetchNextPageError || isFetchPreviousPageError ? null : error,
+    later: {
+      hasMore: query.hasNextPage,
+      error: isFetchNextPageError ? error : null,
+      pending: query.isFetchingNextPage,
+      onMore: query.fetchNextPage,
+    },
+    earlier: {
+      hasMore: query.hasPreviousPage,
+      error: isFetchPreviousPageError ? error : null,
+      pending: query.isFetchingPreviousPage,
+      onMore: query.fetchPreviousPage,
+    },
   };
 }
 
