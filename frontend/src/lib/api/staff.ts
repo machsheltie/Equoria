@@ -302,6 +302,7 @@ export type PayrollOutcome =
   | 'leftForHirePool'
   | 'cannotRide'
   | 'leftRoster'
+  | 'stillUnpaid'
   | 'noLongerOnStaff'
   | 'hiredThatWeek'
   | 'nothingToReplay';

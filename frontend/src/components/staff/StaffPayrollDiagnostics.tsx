@@ -98,6 +98,8 @@ export function outcomeWords(outcome: PayrollOutcome, name: string, amount: numb
       return `${name}'s week is marked unpaid: they cannot ride until the player pays.`;
     case 'leftRoster':
       return `${name} leaves the player's riders: a full week went unpaid.`;
+    case 'stillUnpaid':
+      return `${name}'s week is written down as owed: they cannot ride until the player pays every owed week.`;
     case 'noLongerOnStaff':
       return `${name} is no longer with that player. Nothing to do.`;
     case 'hiredThatWeek':
