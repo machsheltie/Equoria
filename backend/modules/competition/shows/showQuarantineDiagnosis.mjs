@@ -97,9 +97,17 @@ function toolUseLine(use) {
   return `- ${iso(use.createdAt)} ${action}: ${use.outcome} on commit ${after.commitSha ?? 'not known'}${error}`;
 }
 
+const hostIsGone = show => !show.createdByUserId && !show.createdByClubId;
+
+function knownFeesLine(show, { feesToCreator }) {
+  const fees = `${feesToCreator} ${hostIsGone(show) ? 'leaves the game (the host is gone)' : 'to host'}`;
+  return `- Of that, the entry fees are known: ${fees}, whatever the finishing order. Only the prize share is not known.`;
+}
+
 /**
  * Where the coins go that no placing takes (Equoria-4m2ca.6: not every show has a host). What the
- * placings take is known only from the finishing order, so without one no amount is given.
+ * placings take is known only from the finishing order, so without one no amount is given, but for
+ * the entry fees of a show a player or club made: no placing takes those (Equoria-3c98z).
  */
 function unplacedCoinsLines(show, plan) {
   if (!plan.ordering) {
@@ -110,7 +118,8 @@ function unplacedCoinsLines(show, plan) {
       plan.kind === 'halfSettled'
         ? 'The saved finishing order cannot be read.'
         : 'This show has no usable finishing order yet; Test run works it out.';
-    return [`- ${where} is not known yet. ${why}`];
+    const unknown = `- ${where} is not known yet. ${why}`;
+    return isGameHeldShow(show) ? [unknown] : [unknown, knownFeesLine(show, plan)];
   }
   const share = plan.unpaidPrizeShare + plan.prizeRefund;
   const toHost = (prize, fees) =>
@@ -123,7 +132,7 @@ function unplacedCoinsLines(show, plan) {
       `- No host: ${left} of entry fees and unwon prize the placings do not take leaves the game`,
     ];
   }
-  if (!show.createdByUserId && !show.createdByClubId) {
+  if (hostIsGone(show)) {
     return [
       toHost(0, 0),
       `- The host is gone: ${plan.feesToCreator} of entry fees leaves the game; ${share} of unpaid prize stays held`,

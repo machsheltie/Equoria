@@ -11,9 +11,9 @@
  * result row for the show" means "this entry is fully settled", and re-driving
  * a show means settling only the staged placements that have no result row.
  *
- * The scan is raw SQL because `stagedOrdering IS NOT NULL` on a JSONB column
- * needs the Prisma.DbNull identity that showExecutionService documents it
- * avoids (Equoria-27xvj).
+ * The scan is raw SQL from before this file compared stagedOrdering with Prisma.DbNull, as
+ * holdsPayout and recordFailedSettlementAttempt now do. That is safe with the `Prisma` that
+ * prismaClient.mjs exports: it belongs to the client in use (Equoria-27xvj, see clearStagedOrdering).
  */
 
 import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';

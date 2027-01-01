@@ -246,9 +246,9 @@ async function settleEntry(show, staged, options, shared) {
 /**
  * Pay the placings of `plan` (pending and vanished), settle the fee escrow,
  * and once nothing failed burn a game-paid show's unwon prize and discard the
- * staged ordering. Returns the errors of
- * the entries whose transaction rolled back (a placing a concurrent run paid
- * first is not one, Equoria-ifnhc).
+ * staged ordering. Returns `{ failures, stopped }`: the errors of the entries
+ * that were not paid (a placing a concurrent run paid first is not one,
+ * Equoria-ifnhc), and whether the run stopped early, so the show is not its to report.
  *
  * Equoria-wmwbr + Equoria-cmw85.1: entries settle ONE AT A TIME and each failure
  * is held, not fatal: a Promise.all fan-out filled the three-connection pool, and
@@ -258,7 +258,8 @@ async function settleEntry(show, staged, options, shared) {
  *
  * Equoria-4m2ca.6: a payout is `shared` once another run may work on it too: every recovery, and a
  * first run that stalled past the recovery grace. A shared payout skips what another run paid, and
- * stops, uncounted, when another run finished the show or it was quarantined (holdsPayout).
+ * stops, uncounted, when another run finished the show or it was quarantined (holdsPayout). When
+ * that cannot be read, only this placing fails, unpaid: the others go on (Equoria-3c98z).
  */
 async function payOutPlacements(show, plan, opts) {
   const { now, statGainRng, beforePlacing, recovering = false } = opts;
@@ -276,10 +277,10 @@ async function payOutPlacements(show, plan, opts) {
   ];
   for (const { staged, run } of jobs) {
     await beforePlacing?.(staged);
-    if (isShared() && !(await holdsPayout(show.id))) {
-      return failures;
-    }
     try {
+      if (isShared() && !(await holdsPayout(show.id))) {
+        return { failures, stopped: true };
+      }
       await run();
     } catch (error) {
       logger.error(
@@ -309,7 +310,7 @@ async function payOutPlacements(show, plan, opts) {
     // Equoria-o1vns: a run that left a placing unpaid is one failed try; the third quarantines.
     await recordFailedSettlementAttempt(show.id);
   }
-  return failures;
+  return { failures, stopped: false };
 }
 
 /**
@@ -331,7 +332,11 @@ async function recoverPartiallySettledShow(show, opts) {
   const plan = await planRecoveredPlacings(show, stagedOrdering);
   const { unpaid } = plan;
 
-  const failures = await payOutPlacements(show, plan, { ...opts, recovering: true });
+  const payout = await payOutPlacements(show, plan, { ...opts, recovering: true });
+  const { failures } = payout;
+  if (payout.stopped) {
+    return { executed: false, failures }; // holdsPayout logged why
+  }
   logger.info(
     `Recovered show ${show.name} (id=${show.id}): ${unpaid} unpaid, ${failures.length} failed`,
   );
@@ -343,8 +348,8 @@ async function recoverPartiallySettledShow(show, opts) {
  * ordering, settle each entry, then settle its entry-fee escrow.
  *
  * Returns `{ executed, failures }`. `executed` is false when a concurrent
- * executor won the claim, and for a show nobody entered (counted that way
- * before too). `failures` holds the error of every entry whose settlement
+ * executor won the claim, for a show nobody entered (counted that way
+ * before too), and for a run that stopped early (Equoria-3c98z). `failures` holds the error of every entry whose settlement
  * transaction failed and rolled back (Equoria-wmwbr).
  */
 async function settleRiddenShow(show, opts) {
@@ -411,7 +416,10 @@ async function settleClaimedRiddenShow(show, claimedOrdering, opts) {
   const plan = recorded
     ? await planRecoveredPlacings(live, stagedOrdering)
     : planPlacementPayouts(live, stagedOrdering, new Set());
-  const failures = await payOutPlacements(live, plan, opts);
+  const { failures, stopped } = await payOutPlacements(live, plan, opts);
+  if (stopped) {
+    return { executed: false, failures }; // holdsPayout logged why
+  }
 
   const failedNote = failures.length > 0 ? `, ${failures.length} failed to settle` : '';
   logger.info(
