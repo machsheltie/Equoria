@@ -94,7 +94,9 @@ async function walk(path, key, firstId) {
   let after = firstId - 1;
   let pages = 0;
   while (after !== null) {
-    const res = await get(`${api}/forum/${path}?after=${after}`, mod.user, mod.device);
+    // A fresh database numbers from 1, and `after=0` is no page: that one is asked for bare.
+    const from = after > 0 ? `?after=${after}` : '';
+    const res = await get(`${api}/forum/${path}${from}`, mod.user, mod.device);
     expect(res.status).toBe(200);
     expect(Number(res.headers['x-response-size'])).toBeLessThan(responseLimit);
     ids.push(...res.body[key].map(row => row.id));
