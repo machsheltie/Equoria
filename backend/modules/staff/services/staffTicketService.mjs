@@ -167,6 +167,10 @@ function playerRefusal(staff, locked) {
  * The authoritative row for each non-player target (STAFF-CR-07), read under
  * FOR KEY SHARE (STAFF-RR-03): a delete already in flight is waited for and
  * then seen as gone, and a delete that starts later waits for the filing.
+ *
+ * Read only once the accounts are locked: every action on a player's horse,
+ * show or post takes the player's account first, then the thing, so the other
+ * way round was a deadlock with one on the filer's own (Equoria-qtkfo).
  */
 const lockedTargetRow = {
   horse: (tx, id) => tx.$queryRaw`SELECT id FROM horses WHERE id = ${id} FOR KEY SHARE`,
@@ -211,14 +215,16 @@ export async function fileTicket(staff, { targetType, targetId, targetUsername, 
   const notes = [];
   const transaction = prisma.$transaction(async tx => {
     const isPlayer = targetType === 'user';
-    const target = isPlayer
-      ? await findPlayer(tx, { targetId, targetUsername })
-      : await resolveTarget(tx, targetType, targetId);
+    const player = isPlayer ? await findPlayer(tx, { targetId, targetUsername }) : null;
+    if (player?.error) {
+      return player;
+    }
+    const accounts = await lockTicketAccounts(tx, isPlayer ? [staff.id, player.id] : [staff.id]);
+    const target = player ?? (await resolveTarget(tx, targetType, targetId));
     if (target.error) {
       return target;
     }
     const resolvedId = target.id;
-    const accounts = await lockTicketAccounts(tx, isPlayer ? [staff.id, resolvedId] : [staff.id]);
     const refused = isPlayer ? playerRefusal(staff, accounts.byId(resolvedId)) : null;
     if (refused) {
       return refused;
