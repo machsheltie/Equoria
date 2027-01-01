@@ -211,6 +211,12 @@ const OnboardingPage: React.FC = () => {
   // she moves on when it answers, or after a short wait so a failing one never holds her.
   const [leaveQueued, setLeaveQueued] = useState(false);
 
+  // Equoria-uemqx: the save ends before the stable page has loaded, and the wizard stays up
+  // until it has: the button stays busy meanwhile.
+  const [leaving, setLeaving] = useState(false);
+  // Two presses in one tick both come before the button is drawn disabled.
+  const sending = useRef(false);
+
   function advanceStep(nextStep: StepId) {
     setSavedStep(nextStep);
     if (!stillOwnsProgress()) return;
@@ -252,6 +258,7 @@ const OnboardingPage: React.FC = () => {
         /* noop */
       }
     }
+    setLeaving(true);
     // q173: arriving at the stable, with the guided tour, is the welcome. No pop-up.
     navigate('/', { replace: true });
   }
@@ -311,7 +318,11 @@ const OnboardingPage: React.FC = () => {
       }
       setSubmitError(refusal);
     },
+    onSettled: () => {
+      sending.current = false;
+    },
   });
+  const finishing = completeMutation.isPending || leaving;
 
   const steps = avatarCatalog || waitingForRoom ? stepOrderWithAvatar : stepOrderWithoutAvatar;
   // The avatar step only exists while the dressing room is open.
@@ -373,7 +384,10 @@ const OnboardingPage: React.FC = () => {
 
     setSubmitError(null);
     if (isLastStep) {
-      if (stillOwnsProgress()) completeMutation.mutate();
+      if (stillOwnsProgress() && !sending.current) {
+        sending.current = true;
+        completeMutation.mutate();
+      }
     } else {
       advanceStep(nextId);
     }
@@ -469,7 +483,7 @@ const OnboardingPage: React.FC = () => {
           {currentId !== 'avatar' && (
             <Button
               onClick={handleNext}
-              disabled={completeMutation.isPending || !canProceed || leaveQueued}
+              disabled={finishing || !canProceed || leaveQueued}
               data-testid="onboarding-next"
               size="lg"
               className="w-full"
@@ -479,7 +493,7 @@ const OnboardingPage: React.FC = () => {
                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                   One moment…
                 </>
-              ) : completeMutation.isPending ? (
+              ) : finishing ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                   Starting your journey…
