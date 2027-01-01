@@ -297,6 +297,44 @@ async function paydayCutOffByUndo(barrier, endStep = async () => {}) {
   }
 }
 
+/**
+ * Run the payday for this suite's player with its one groom, and stop it between the payment that
+ * fails and the marking of the groom: a lock on the grooms, queued behind the payment, is granted
+ * the moment that ends. `meanwhile` runs in the transaction that holds it.
+ */
+async function paydayHeldBeforeMarking(groom, { endPayment = async () => {}, meanwhile, endMarking }) {
+  const sendPayday = await preparePost(groomPaydayRoute, owner, {}, device);
+  const barrier = await groomRowBarrier(groom);
+  let paying;
+  let holding;
+  try {
+    paying = sendPayday().then(res => res);
+    await waitForBlockedSessions(barrierClient, barrier.pid, 1);
+    const [payment] = await blockedSessionPids(barrierClient, barrier.pid);
+    holding = openRowLockBarrier(barrierClient, async tx => {
+      await tx.$executeRaw`LOCK TABLE "grooms" IN EXCLUSIVE MODE`;
+      await meanwhile?.(tx);
+    });
+    await waitForBlockedSessions(barrierClient, barrier.pid, 2);
+    await endPayment(payment);
+  } finally {
+    await barrier.release();
+  }
+  const held = await holding;
+  try {
+    await waitForBlockedSessions(barrierClient, held.pid, 1);
+    if (endMarking) {
+      const [marking] = await blockedSessionPids(barrierClient, held.pid);
+      await endMarking(marking);
+      // Answered while the grooms are still held, so the marking cannot have gone on.
+      await paying;
+    }
+  } finally {
+    await held.release();
+  }
+  return paying;
+}
+
 const markOf = async (model, id) =>
   (await prisma[model].findUnique({ where: { id }, select: { feeUnpaidSince: true } })).feeUnpaidSince;
 
@@ -633,6 +671,9 @@ describe("The Owner's groom payday beside an undo of time given back (Equoria-8f
     expect(await outcomeFor(groom)).toEqual(untouched);
     expect([paid.status, paid.body.code]).toEqual([503, 'serviceBusy']);
     expect(paid.body.data).toMatchObject({ processed: 0, failed: 0, uncollected: 0, notReached: 1 });
+    // A payment can be taken and only its confirmation lost, so the answer must not deny it.
+    expect(paid.body.message).not.toMatch(/nothing was collected/);
+    expect(paid.body.message).toMatch(/Not reached: 1;.*may not have been collected.*Nobody is charged twice/);
 
     const again = await post(groomPaydayRoute, owner, {}, device);
     expect([again.status, again.body.data]).toMatchObject([200, { successful: 1, notReached: 0 }]);
@@ -665,5 +706,66 @@ describe("The Owner's groom payday beside an undo of time given back (Equoria-8f
     await setMoney(startingMoney);
     expect(await outcomeFor(first)).toEqual(owesThisWeek);
     expect(await outcomeFor(second)).toEqual(paidOnce(second));
+  }, 120_000);
+
+  it('does not count a groom let go before the marking as able to work unpaid', async () => {
+    const groom = await makeGroom();
+    cleanup.add(() => prisma.groom.deleteMany({ where: { id: groom.id } }), 'groom let go');
+    await setMoney(0);
+    const paid = await paydayHeldBeforeMarking(groom, {
+      meanwhile: tx => tx.groom.update({ where: { id: groom.id }, data: { userId: null } }),
+    });
+
+    expect([paid.status, paid.body.data]).toMatchObject([200, { failed: 1, graced: 0, notReached: 0, notMarked: 0 }]);
+    expect(await markOf('groom', groom.id)).toBeNull();
+  }, 120_000);
+
+  it('does not count a groom marked since an earlier week as able to work unpaid', async () => {
+    const feeUnpaidSince = startOfGameWeek(new Date(now - 7 * day), 0);
+    const groom = await makeGroom({ feeUnpaidSince });
+    await setMoney(0);
+    const paid = await paydayHeldBeforeMarking(groom, { endMarking: cancelStep });
+
+    expect([paid.status, paid.body.data]).toMatchObject([200, { failed: 1, graced: 0, notReached: 0, notMarked: 0 }]);
+    expect(await markOf('groom', groom.id)).toEqual(feeUnpaidSince);
+  }, 120_000);
+
+  it('counts a groom when the payment broke off and writing that down broke off too', async () => {
+    const groom = await makeGroom();
+    const paid = await paydayHeldBeforeMarking(groom, { endPayment: cancelStep, endMarking: cancelStep });
+
+    expect(await outcomeFor(groom)).toEqual(untouched);
+    expect([paid.status, paid.body.code]).toEqual([503, 'serviceBusy']);
+    expect(paid.body.data).toMatchObject({ failed: 1, uncollected: 0, graced: 0, notReached: 0, notMarked: 1 });
+
+    const again = await post(groomPaydayRoute, owner, {}, device);
+    expect([again.status, again.body.data]).toMatchObject([200, { successful: 1, notMarked: 0 }]);
+    expect(await outcomeFor(groom)).toEqual(paidOnce(groom));
+  }, 120_000);
+
+  it('logs the stack of a fault before a step starts, but not of a wait that ran out', async () => {
+    const groom = await makeGroom();
+    const sendFaulty = await preparePost(groomPaydayRoute, owner, {}, device);
+    const sendBusy = await preparePost(groomPaydayRoute, owner, {}, device);
+    const logged = jest.spyOn(logger, 'error');
+    const stacks = () => logged.mock.calls.filter(([, details]) => /\n\s+at /.test(details?.stack)).length;
+    const undo = await undoHoldsBarrier();
+    const answers = [];
+    const stacksAfter = [];
+    try {
+      const faulty = sendFaulty().then(res => res);
+      await waitForBlockedSessions(barrierClient, undo.pid, 1);
+      const [starting] = await blockedSessionPids(barrierClient, undo.pid);
+      await cancelStep(starting);
+      answers.push((await faulty).status);
+      stacksAfter.push(stacks());
+      answers.push((await sendBusy()).status);
+      stacksAfter.push(stacks());
+    } finally {
+      await undo.release();
+    }
+
+    expect({ answers, stacksAfter }).toEqual({ answers: [503, 503], stacksAfter: [1, 1] });
+    expect(await outcomeFor(groom)).toEqual(untouched);
   }, 120_000);
 });
