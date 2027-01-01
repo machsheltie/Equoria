@@ -553,38 +553,58 @@ for (const screen of [
       );
       await page.reload({ waitUntil: 'domcontentloaded' });
       await expect(page.locator('.catalog-row__horse')).toHaveCount(12);
+      // What the ring's buttons heard: each click's place in a run of clicks.
+      const heard: number[] = [];
+      await page.exposeFunction('hearRingClick', (detail: number) => void heard.push(detail));
+      await page.evaluate(() =>
+        window.addEventListener(
+          'click',
+          ({ target, detail }) => {
+            const { hearRingClick } = window as unknown as { hearRingClick(_: number): void };
+            if ((target as Element).closest('.ring-panel__button')) hearRingClick(detail);
+          },
+          true
+        )
+      );
 
       for (const button of [breed, buy]) {
         await choose(page, stallion.name);
         const box = (await button(page).boundingBox())!;
         await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
-        // A row goes where the button will come.
-        const spot = await page.evaluate(({ x, y, width, height }) => {
+        // A row goes where the button will come. The two taps are apart along it, as two taps
+        // of a thumb are: the browser takes two on one spot for a double click while they are
+        // less than about 400 ms apart, and the button refuses that click by itself.
+        const taps = await page.evaluate(({ x, y, width, height }) => {
           const rows = [...document.querySelectorAll('.catalog-row__horse')];
           for (const row of rows) {
             for (const down of [0.5, 0.2, 0.8]) {
-              const at = { x: x + width / 2, y: y + height * down };
+              const at = { first: x + width * 0.2, second: x + width * 0.8, y: y + height * down };
               const { top, height: tall } = row.getBoundingClientRect();
               window.scrollBy({ top: top + tall / 2 - at.y, behavior: 'instant' });
-              const there = document.elementFromPoint(at.x, at.y);
-              if (there?.closest('.catalog-row__horse')) return at;
+              const rowAt = (across: number) =>
+                document.elementFromPoint(across, at.y)?.closest('.catalog-row__horse');
+              const there = rowAt(at.first);
+              if (there && rowAt(at.second) === there) return at;
             }
           }
           return undefined;
         }, box);
-        expect(spot, 'a row can stand where the button comes').toBeDefined();
+        expect(taps, 'a row can stand where the button comes').toBeDefined();
+        const { first, second, y } = taps!;
+        heard.length = 0;
         // Longer than a double tap lasts, and sooner than anybody has read the button.
-        await page.touchscreen.tap(spot!.x, spot!.y);
+        await page.touchscreen.tap(first, y);
         await page.waitForTimeout(350);
-        await page.touchscreen.tap(spot!.x, spot!.y);
+        await page.touchscreen.tap(second, y);
         await page.waitForTimeout(250);
         await expect(ring(page)).toBeVisible();
+        expect(heard, 'the second tap reached the button, as a click of its own').toEqual([1]);
         expect(server.purchases).toEqual([]);
         expect(server.breedings).toEqual([]);
         if (button === buy) {
           await page.waitForTimeout(400);
-          await page.touchscreen.tap(spot!.x, spot!.y);
+          await page.touchscreen.tap(second, y);
           await expect.poll(() => server.purchases.length, 'a tap of its own buys').toBe(1);
           server.answer?.();
         } else {
