@@ -27,7 +27,7 @@ export function latestFinishedMs(block) {
 
 /**
  * Equoria-kjzys: a job is stale when no successful finish is known (in this
- * process or in CronRunLog) or the newest one is older than its staleness budget.
+ * process or in CronRunLog) or the newest one is older than its deadline.
  *
  * @param {Object} block - one job's entry (status, lastFinishedAt, lastSuccessAt)
  * @param {number} nowMs

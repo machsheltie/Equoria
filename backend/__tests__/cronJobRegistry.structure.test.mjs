@@ -13,7 +13,7 @@
  *   2. The registry order is byte-identical to the original this.jobs.set(...)
  *      sequence, so getStatus()/getHealth() iteration order is preserved.
  *   3. start() registers all 10 jobs and getHealth() reports them in that exact
- *      order with byte-identical staleness budgets and schedules — i.e. no
+ *      order with each deadline and byte-identical schedules — i.e. no
  *      behaviour change vs. the pre-split inline registration.
  *
  * Real-DB note: this suite touches no DB. It only inspects the registry shape
