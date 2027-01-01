@@ -4,6 +4,9 @@
  * ?limit and ?cursor read the entered field a page at a time; `entryCount` stays the whole
  * field and `yourEntered` is how many of its entries the reader made. Without them the answer
  * is the whole field, as before. Real routes, real database.
+ *
+ * The pages run in the order of the entry ids, which are handed out under the show's lock. The
+ * time of entry is a clock's reading and need not follow the order in which entries commit.
  */
 
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from '@jest/globals';
@@ -15,6 +18,7 @@ import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { walkPages } from '../../../__tests__/helpers/keysetWalk.mjs';
+import { createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { decodeCursor, encodeCursor } from '../../../utils/paginationHelper.mjs';
 import * as queries from '../services/competitionRouteQueries.mjs';
 import { createFundedShowFixtures } from './helpers/fundedShowFixtures.mjs';
@@ -26,6 +30,7 @@ const day = 24 * 60 * 60 * 1000;
 const enteredFrom = Date.now() - day;
 const fx = createFundedShowFixtures('TestFixture-71g96');
 const cleanup = createCleanupTracker();
+const barrierClient = createBarrierClient();
 const showIds = [];
 const horseIds = [];
 
@@ -106,7 +111,10 @@ beforeAll(async () => {
   rival = await fx.makeUser(0, 'rival');
 }, 60000);
 
-afterAll(() => cleanup.run(), 60000);
+afterAll(async () => {
+  await barrierClient.$disconnect();
+  await cleanup.run();
+}, 60000);
 
 describe('a field of seven, four of them entered at the same moment', () => {
   let show;
@@ -115,7 +123,7 @@ describe('a field of seven, four of them entered at the same moment', () => {
   beforeEach(async () => {
     show = await makeShow();
     entries = [];
-    // Stored out of order: the last one entered first.
+    // The times of entry are in another order than the entries themselves.
     for (const [user, minute] of [
       [rival, 9],
       [viewer, 5],
@@ -129,7 +137,8 @@ describe('a field of seven, four of them entered at the same moment', () => {
     }
   });
 
-  const inOrder = () => [5, 1, 2, 3, 4, 6, 0].map(i => entries[i].id);
+  const byTime = () => [5, 1, 2, 3, 4, 6, 0].map(i => entries[i].id);
+  const byEntry = () => entries.map(({ id }) => id);
 
   it('without limit and cursor: the whole field as before, with yourEntered added', async () => {
     const body = await read(viewer, show.id);
@@ -139,50 +148,51 @@ describe('a field of seven, four of them entered at the same moment', () => {
     expect(Object.keys(body.show).sort()).toEqual(
       ['id', 'name', 'discipline', 'entryFee', 'status', 'closeDate'].sort(),
     );
-    expect(idsOf(body)).toEqual(inOrder());
+    expect(idsOf(body)).toEqual(byTime());
     expect(body.entryCount).toBe(7);
     expect(body.yourEntered).toBe(2);
     expect((await read(rival, show.id)).yourEntered).toBe(5);
   });
 
-  it.each([1, 2, 3, 6, 7, 8])('pages of %i: every entry once, in the order of the whole field', async limit => {
+  it.each([1, 2, 3, 6, 7, 8])('pages of %i: every entry once, in the order they were entered', async limit => {
     const { ids, sizes } = await walk(viewer, show.id, limit);
-    expect(ids).toEqual(inOrder());
+    expect(ids).toEqual(byEntry());
     expect(sizes.slice(0, -1).every(size => size === limit)).toBe(true);
     expect(sizes).toHaveLength(Math.ceil(7 / limit));
   });
 
   it('each page carries the rows of the whole field, the full count and yourEntered', async () => {
     const whole = await read(viewer, show.id);
-    const first = await read(viewer, show.id, '?limit=3');
+    const first = await read(viewer, show.id, '?limit=6');
     const { entries: rows, pageInfo, ...rest } = first;
-    const { entries: allRows, ...wholeRest } = whole;
-    expect(rows).toEqual(allRows.slice(0, 3));
+    const { entries: wholeRows, ...wholeRest } = whole;
+    const allRows = [...wholeRows].sort((a, b) => a.entryId - b.entryId);
+    expect(rows).toEqual(allRows.slice(0, 6));
     expect(rest).toEqual(wholeRest);
     expect(pageInfo).toEqual({ nextCursor: expect.any(String), hasMore: true });
 
     // The last page holds none of the reader's horses.
     const last = await read(viewer, show.id, `?limit=4&cursor=${encodeURIComponent(pageInfo.nextCursor)}`);
-    expect(last.entries).toEqual(allRows.slice(3));
+    expect(last.entries).toEqual(allRows.slice(6));
     expect(last).toMatchObject({ entryCount: 7, yourEntered: 2, pageInfo: { nextCursor: null, hasMore: false } });
   });
 
   it('the cursor holds only what the last row of its page already shows', async () => {
     const { entries: rows, pageInfo } = await read(viewer, show.id, '?limit=2');
     const held = JSON.parse(Buffer.from(pageInfo.nextCursor.slice(3), 'base64url').toString('utf8'));
-    expect(held).toEqual([show.id, rows[1].enteredAt, rows[1].entryId]);
+    expect(held).toEqual([show.id, rows[1].entryId]);
   });
 
   it('a cursor alone continues with the usual page size, and an empty one starts at the top', async () => {
     const { pageInfo } = await read(viewer, show.id, '?limit=2');
     const rest = await read(viewer, show.id, `?cursor=${encodeURIComponent(pageInfo.nextCursor)}`);
-    expect(idsOf(rest)).toEqual(inOrder().slice(2));
+    expect(idsOf(rest)).toEqual(byEntry().slice(2));
     const top = await read(viewer, show.id, '?cursor=&limit=2');
-    expect(idsOf(top)).toEqual(inOrder().slice(0, 2));
+    expect(idsOf(top)).toEqual(byEntry().slice(0, 2));
   });
 
   it('horses that enter or leave between two pages: nobody else is skipped or repeated', async () => {
-    const [first, second, third, ...others] = inOrder();
+    const [first, second, third, ...others] = byEntry();
     let late;
     const { ids } = await walk(viewer, show.id, 2, {
       afterFirstPage: async () => {
@@ -195,14 +205,24 @@ describe('a field of seven, four of them entered at the same moment', () => {
     expect(await read(viewer, show.id, '?limit=1')).toMatchObject({ entryCount: 6, yourEntered: 2 });
   });
 
+  it('an entrant with an earlier time than the last one read comes on a later page', async () => {
+    let late;
+    const { ids } = await walk(viewer, show.id, 2, {
+      afterFirstPage: async () => {
+        late = (await enter(show, rival, 0)).entry.id;
+      },
+    });
+    expect(ids).toEqual([...byEntry(), late]);
+  });
+
   it('a horse sold after it entered stays the entry of the player who entered it', async () => {
     const buyer = await fx.makeUser(0, 'buyer');
     await prisma.horse.update({ where: { id: entries[5].horseId }, data: { userId: buyer.id } });
-    for (const query of ['', '?limit=2']) {
+    for (const query of ['', '?limit=6']) {
       expect((await read(viewer, show.id, query)).yourEntered).toBe(2);
       const seen = await read(buyer, show.id, query);
       expect(seen.yourEntered).toBe(0);
-      expect(seen.entries[0].ownerId).toBe(viewer.id);
+      expect(seen.entries.find(({ entryId }) => entryId === entries[5].id).ownerId).toBe(viewer.id);
     }
   });
 
@@ -214,7 +234,7 @@ describe('a field of seven, four of them entered at the same moment', () => {
     ['2.9', 2],
   ])('limit=%s reads a page of up to %i', async (limit, size) => {
     const body = await read(viewer, show.id, `?limit=${limit}`);
-    expect(idsOf(body)).toEqual(inOrder().slice(0, size));
+    expect(idsOf(body)).toEqual(byEntry().slice(0, size));
     expect(body.pageInfo.hasMore).toBe(size < 7);
     expect(body.entryCount).toBe(7);
   });
@@ -224,6 +244,33 @@ describe('a field of seven, four of them entered at the same moment', () => {
     const res = await ask(viewer, show.id, '?limit=-3');
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ success: false, message: 'Limit must be a positive integer' });
+  });
+
+  it.each([
+    ['offset[toString]=1', 'Offset'],
+    ['offset[a]=1', 'Offset'],
+    ['offset[0][toString]=1', 'Offset'],
+    ['page[toString]=1', 'Page'],
+    ['limit[toString]=1', 'Limit'],
+    ['limit[a]=1', 'Limit'],
+  ])('%s is no number: 400, on this list and on another', async (query, name) => {
+    const answers = [
+      await ask(viewer, show.id, `?cursor=&${query}`),
+      await request(app)
+        .get(`/api/v1/clubs?${query}`)
+        .set('Origin', 'http://localhost:3000')
+        .set('Authorization', `Bearer ${generateTestToken({ id: viewer.id, email: viewer.email, role: 'user' })}`),
+    ];
+    for (const res of answers) {
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ success: false, message: expect.stringMatching(`^${name} must be`) });
+    }
+  });
+
+  it('a limit sent twice counts as its first, and an offset or page changes nothing', async () => {
+    for (const query of ['?limit=2&limit=3', '?limit=2&offset=4', '?limit=2&page=3', '?limit=2&offset=many']) {
+      expect(idsOf(await read(viewer, show.id, query))).toEqual(byEntry().slice(0, 2));
+    }
   });
 
   it('the database hands over one page of entries, not the whole field', async () => {
@@ -274,14 +321,14 @@ describe('a field of seven, four of them entered at the same moment', () => {
       ['broken JSON', () => `cursor=c1:${Buffer.from('[1,').toString('base64url')}`],
       ['JSON that is no list', () => `cursor=c1:${Buffer.from('{"a":1}').toString('base64url')}`],
       ['the list of shows', () => cursorParam([at, 5])],
-      ['text for the id', () => cursorParam([show.id, at, 'x'])],
-      ['an id past the database', () => cursorParam([show.id, at, 2147483648])],
-      ['a negative id', () => cursorParam([show.id, at, -1])],
-      ['no date', () => cursorParam([show.id, 'yesterday', 5])],
-      ['a date past the database', () => cursorParam([show.id, '+275760-09-13T00:00:00.000Z', 5])],
-      ['a date before the database', () => cursorParam([show.id, '-271821-04-20T00:00:00.000Z', 5])],
-      ['null values', () => cursorParam([null, null, null])],
-      ['sent twice', () => `${cursorParam([show.id, at, 5])}&${cursorParam([show.id, at, 6])}`],
+      ['text for the id', () => cursorParam([show.id, 'x'])],
+      ['a fraction for the id', () => cursorParam([show.id, 1.5])],
+      ['an id past the database', () => cursorParam([show.id, 2147483648])],
+      ['a negative id', () => cursorParam([show.id, -1])],
+      ['a time in front of the id', () => cursorParam([show.id, at, 5])],
+      ['the show alone', () => cursorParam([show.id])],
+      ['null values', () => cursorParam([null, null])],
+      ['sent twice', () => `${cursorParam([show.id, 5])}&${cursorParam([show.id, 6])}`],
       ['an object', () => 'cursor[a]=1'],
     ])('%s: 400', async (_label, query) => {
       const res = await ask(viewer, show.id, `?limit=2&${query()}`);
@@ -304,6 +351,96 @@ describe('a field of seven, four of them entered at the same moment', () => {
     });
   });
 });
+
+it('the real entry: who starts first and is entered last is on a later page, and nobody is there twice', async () => {
+  const { showId } = await fx.createFundedShow({ prize: 100, entryFee: 10 });
+  const slow = await fx.makeEntrant(10);
+  const second = await fx.makeEntrant(10);
+  const third = await fx.makeEntrant(10);
+  const entered = async entrant => {
+    const res = await fx.enter(showId, entrant);
+    expect(res.statusCode).toBe(201);
+    return prisma.showEntry.findFirstOrThrow({ where: { showId, horseId: entrant.horse.id } });
+  };
+
+  // The real entry has begun and waits for its player's row; two others get in before it.
+  const hold = await holdLock(
+    barrierClient,
+    tx => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${slow.owner.id} FOR UPDATE`,
+  );
+  let slowEntry;
+  let secondRow;
+  let thirdRow;
+  let first;
+  try {
+    slowEntry = entered(slow);
+    await hold.waitForQueued(1);
+    secondRow = await entered(second);
+    thirdRow = await entered(third);
+    first = await read(viewer, showId, '?limit=1');
+  } finally {
+    await hold.release();
+    await Promise.allSettled([slowEntry]);
+  }
+  const slowRow = await slowEntry;
+  expect(idsOf(first)).toEqual([secondRow.id]);
+
+  const rest = await read(viewer, showId, `?limit=5&cursor=${encodeURIComponent(first.pageInfo.nextCursor)}`);
+  expect(idsOf(rest)).toEqual([thirdRow.id, slowRow.id]);
+  expect(rest.entryCount).toBe(3);
+
+  // The entry is stamped as it is written, not when it began: the whole field has the same order.
+  expect(idsOf(await read(viewer, showId))).toEqual([secondRow.id, thirdRow.id, slowRow.id]);
+}, 60000);
+
+it('two entries whose times and commits are in opposite order: nobody is skipped or there twice', async () => {
+  const show = await makeShow();
+  const [slow, second, third] = await Promise.all(
+    [1, 2, 3].map(() =>
+      createTestHorse(
+        prisma,
+        {
+          name: `${prefix}-${uid()}`,
+          sex: 'Mare',
+          dateOfBirth: new Date('2019-01-01'),
+          age: 7,
+          userId: rival.id,
+        },
+        horseIds,
+      ),
+    ),
+  );
+  // Without a time of its own a row takes the column's default: the start of its transaction.
+  const enterAtStart = async (tx, horse) => {
+    await tx.$queryRaw`SELECT "id" FROM "shows" WHERE "id" = ${show.id} FOR NO KEY UPDATE`;
+    const [row] = await tx.$queryRaw`
+      INSERT INTO "show_entries" ("showId", "horseId", "userId")
+      VALUES (${show.id}, ${horse.id}, ${rival.id}) RETURNING "id", "createdAt"`;
+    return row;
+  };
+
+  let secondRow;
+  let thirdRow;
+  let first;
+  const slowRow = await barrierClient.$transaction(
+    async tx => {
+      await tx.$queryRaw`SELECT 1 AS "began" FROM pg_sleep(0.02)`;
+      secondRow = await prisma.$transaction(inner => enterAtStart(inner, second));
+      thirdRow = await prisma.$transaction(inner => enterAtStart(inner, third));
+      first = await read(viewer, show.id, '?limit=1');
+      return enterAtStart(tx, slow);
+    },
+    { maxWait: 20000, timeout: 30000 },
+  );
+  expect(slowRow.createdAt.getTime()).toBeLessThan(secondRow.createdAt.getTime());
+  expect(idsOf(first)).toEqual([secondRow.id]);
+
+  const rest = await read(viewer, show.id, `?limit=5&cursor=${encodeURIComponent(first.pageInfo.nextCursor)}`);
+  expect(idsOf(rest)).toEqual([thirdRow.id, slowRow.id]);
+  expect(rest.entryCount).toBe(3);
+  // The whole field goes by time of entry, as before.
+  expect(idsOf(await read(viewer, show.id))).toEqual([slowRow.id, secondRow.id, thirdRow.id]);
+}, 60000);
 
 it('a huge limit reads 100 entries at most, and the next page the rest', async () => {
   const show = await makeShow();
@@ -404,6 +541,6 @@ it('a stat point of a show still paying out is on no page but its owner’s', as
   );
 
   const { nextCursor } = (await read(viewer, show.id, '?limit=1')).pageInfo;
-  expect(decodeCursor(nextCursor, ['int', 'date', 'int'])).toHaveLength(3);
+  expect(decodeCursor(nextCursor, ['int', 'int'])).toHaveLength(2);
   expect((await read(rival, show.id, '?limit=1')).pageInfo.nextCursor).toBe(nextCursor);
 });
