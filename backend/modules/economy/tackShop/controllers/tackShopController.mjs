@@ -26,6 +26,11 @@ import {
   InsufficientFundsError,
   systemAccountBurn,
 } from '../../services/financialLedgerService.mjs';
+import {
+  findRepeatUnderLock,
+  optionalKeyRefusal,
+  purchaseMarkOf,
+} from '../../services/purchaseRepeat.mjs';
 // Equoria-q4uem.4 (WS4 S4): the tack catalog and the tack-bonus policy live in
 // ../services/tackInventory.mjs (data/policy, not HTTP). Re-exported here so
 // same-module importers and tests keep their existing specifiers.
@@ -162,6 +167,21 @@ function debitTackPurchase(tx, { userId, item, description, metadata }) {
   });
 }
 
+/** The inventory record of one shop purchase, as it is when it arrives. */
+function boughtRecord(id, item) {
+  return {
+    id,
+    itemId: item.id,
+    category: item.category,
+    name: item.name,
+    ...tackEffectFields(item),
+    quantity: 1,
+    origin: 'shop',
+    equippedToHorseId: null,
+    equippedToHorseName: null,
+  };
+}
+
 /**
  * Buy an item into the owner's inventory (owner ruling 2026-10-26, q78,
  * Equoria-dslww): the Tack Shop is just a place to buy things, so no horse is
@@ -172,14 +192,37 @@ function debitTackPurchase(tx, { userId, item, description, metadata }) {
  * only the `inventory` settings path is written, so concurrent purchases
  * serialise and none is lost. Debit, inventory record and ledger row commit or
  * unwind together.
+ *
+ * `requestKey` names one press of Buy: a repeat of a paid press is answered as
+ * bought and nothing is written (purchaseRepeat.mjs, Equoria-vnu9z).
  */
-async function purchaseIntoInventory(req, res, item) {
+async function purchaseIntoInventory(req, res, item, requestKey) {
   const userId = req.user.id;
+  const purchaseMark = requestKey ? purchaseMarkOf(requestKey, item.id) : null;
   let remainingMoney;
   let record;
+  let cost;
+  let repeated;
   try {
-    ({ remainingMoney, record } = await withRetryableTxMapping(
+    ({ remainingMoney, record, cost, repeated } = await withRetryableTxMapping(
       prisma.$transaction(async tx => {
+        const earlier = await findRepeatUnderLock(tx, {
+          userId,
+          category: 'tackPurchase',
+          purchaseMark,
+        });
+        if (earlier) {
+          const { money } = await tx.user.findUnique({
+            where: { id: userId },
+            select: { money: true },
+          });
+          return {
+            remainingMoney: money,
+            record: boughtRecord(earlier.metadata.purchaseAnswer.recordId, item),
+            cost: earlier.amount,
+            repeated: true,
+          };
+        }
         const moneyAfter = await debitTackPurchase(tx, {
           userId,
           item,
@@ -192,17 +235,7 @@ async function purchaseIntoInventory(req, res, item) {
         });
         const inventory = inventoryOf(locked?.settings).map(entry => ({ ...entry }));
         // One record per bought item, id unique (equip addresses records by id).
-        const bought = {
-          id: `shop-${randomUUID()}-${item.id}`,
-          itemId: item.id,
-          category: item.category,
-          name: item.name,
-          ...tackEffectFields(item),
-          quantity: 1,
-          origin: 'shop',
-          equippedToHorseId: null,
-          equippedToHorseName: null,
-        };
+        const bought = boughtRecord(`shop-${randomUUID()}-${item.id}`, item);
         inventory.push(bought);
         await updateUserSettingsPaths(tx, userId, { set: { inventory } });
         await recordTransactionTx(tx, {
@@ -211,9 +244,13 @@ async function purchaseIntoInventory(req, res, item) {
           amount: item.cost,
           category: 'tackPurchase',
           description: item.name,
-          metadata: { itemId: item.id, category: item.category },
+          metadata: {
+            itemId: item.id,
+            category: item.category,
+            ...(purchaseMark && { purchaseMark, purchaseAnswer: { recordId: bought.id } }),
+          },
         });
-        return { remainingMoney: moneyAfter, record: bought };
+        return { remainingMoney: moneyAfter, record: bought, cost: item.cost };
       }),
       { message: 'The tack shop is busy right now, please retry in a moment.' },
     ));
@@ -228,23 +265,33 @@ async function purchaseIntoInventory(req, res, item) {
     throw txErr;
   }
 
-  logger.info(
-    `[tackShopController] User ${userId} bought "${item.name}" into the inventory — cost ${item.cost}`,
-  );
+  if (!repeated) {
+    logger.info(
+      `[tackShopController] User ${userId} bought "${item.name}" into the inventory — cost ${cost}`,
+    );
+  }
   return res.status(200).json({
     success: true,
     message: `${item.name} purchased successfully`,
-    data: { item, inventoryItem: record, cost: item.cost, remainingMoney },
+    data: { item, inventoryItem: record, cost, remainingMoney, ...(repeated && { repeated }) },
   });
 }
 
 /**
  * POST /api/tack-shop/purchase
  * Body: { itemId } — buys the item into the inventory. No horse is involved.
+ * Header: Idempotency-Key (optional) names one press of Buy, so a repeat is not charged.
  */
 export async function purchaseTackItem(req, res) {
   try {
     const { itemId } = req.body;
+    const requestKey = req.get('Idempotency-Key');
+    const refusal = optionalKeyRefusal(requestKey);
+    if (refusal) {
+      return res
+        .status(refusal.status)
+        .json({ success: false, message: refusal.message, data: null });
+    }
 
     const item = catalogItem(itemId);
     if (!item) {
@@ -259,7 +306,7 @@ export async function purchaseTackItem(req, res) {
         .json({ success: false, message: 'That item is not sold in the shop', data: null });
     }
 
-    return await purchaseIntoInventory(req, res, item);
+    return await purchaseIntoInventory(req, res, item, requestKey);
   } catch (error) {
     // Equoria-7x9po: surface the retryable 503 from withRetryableTxMapping.
     if (error?.status === 503) {

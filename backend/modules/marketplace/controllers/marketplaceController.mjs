@@ -21,7 +21,14 @@ import {
 import { isSalePriceInRange, salePriceRangeMessage } from '../services/salePriceRange.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
-import { recordTransactionTx, debitMoneyOrThrow, systemAccountBurn } from '../../economy/index.mjs';
+import {
+  recordTransactionTx,
+  debitMoneyOrThrow,
+  systemAccountBurn,
+  findRepeatUnderLock,
+  optionalKeyRefusal,
+  purchaseMarkOf,
+} from '../../economy/index.mjs';
 
 import { canonicalizeHorseSex } from '../../../../packages/database/horseSexCanonical.mjs';
 import { generateStoreHorseTraitRoster } from '../../traits/index.mjs';
@@ -172,11 +179,32 @@ export async function myListings(req, res) {
 }
 
 /**
+ * The answer to a Horse Trader press that was already paid: the horse it bought, as it is
+ * now, and the buyer's balance of now. A horse that has left the stable since is only named.
+ */
+async function repeatOfStorePurchase(tx, buyerId, earlier) {
+  const { horseId, horseName } = earlier.metadata.purchaseAnswer;
+  const own = await tx.horse.findFirst({
+    where: { id: horseId, userId: buyerId },
+    include: { breed: true },
+  });
+  const { money } = await tx.user.findUnique({ where: { id: buyerId }, select: { money: true } });
+  return {
+    newBalance: money,
+    horse: own ?? { id: horseId, name: horseName },
+    pricePaid: earlier.amount,
+    repeated: { horseName },
+  };
+}
+
+/**
  * POST /api/v1/marketplace/store/buy
  * Buy a horse from the game store. Atomically deducts storePrice coins from the
  * buyer and creates a 3-year-old horse of the chosen breed and sex.
  *
  * Body: { breedId: number, sex: 'Mare' | 'Stallion' (case-insensitive) }
+ * Header: Idempotency-Key (optional) names one press of Buy. A repeat of a paid press is
+ * answered with the horse it bought; nothing is written (purchaseRepeat.mjs, Equoria-vnu9z).
  *
  * Sex is canonicalized to Title Case before persistence. Only adult
  * breeding-eligible animals (Stallion/Mare) are sold by the store.
@@ -184,6 +212,11 @@ export async function myListings(req, res) {
 export async function buyStoreHorse(req, res) {
   const buyerId = req.user.id;
   const { breedId, sex } = req.body;
+  const requestKey = req.get('Idempotency-Key');
+  const refusal = optionalKeyRefusal(requestKey);
+  if (refusal) {
+    return res.status(refusal.status).json({ success: false, message: refusal.message });
+  }
 
   // Validate inputs before hitting the DB
   const parsedBreedId = parseInt(breedId, 10);
@@ -288,6 +321,9 @@ export async function buyStoreHorse(req, res) {
     const temperament = generateTemperamentWithDefault(breed.name);
 
     const epigeneticModifiers = generateStoreHorseTraitRoster(); // hidden, 1-5 by tier (i366a, q174, q246)
+    const purchaseMark = requestKey
+      ? purchaseMarkOf(requestKey, parsedBreedId, canonicalSex)
+      : null;
     // ── Atomic money + horse transaction (Equoria-gumnp) ──────────────────────
     // The debit, its paired systemAccountBurn credit, the purchase ledger row,
     // and the horse INSERT all commit or roll back
@@ -295,9 +331,19 @@ export async function buyStoreHorse(req, res) {
     // compensating-refund saga: a failure anywhere in here rolls back the charge
     // AND the horse, so there is no free-horse-plus-refund window (F1) and no
     // charged-with-no-horse window (F2).
-    const { newBalance, horse } = await withRetryableTxMapping(
+    const { newBalance, horse, pricePaid, repeated } = await withRetryableTxMapping(
       prisma.$transaction(
         async tx => {
+          // Equoria-vnu9z: before the coins: this press may be paid already.
+          const earlier = await findRepeatUnderLock(tx, {
+            userId: buyerId,
+            category: 'horseTraderPurchase',
+            purchaseMark,
+          });
+          if (earlier) {
+            return repeatOfStorePurchase(tx, buyerId, earlier);
+          }
+
           // F3: breed existence is (re)verified inside the tx so a breed that
           // vanishes between the pre-read and the debit cannot be charged for —
           // preserves the TOCTOU close between breed verification and the debit.
@@ -318,17 +364,6 @@ export async function buyStoreHorse(req, res) {
             systemAccount: systemAccountBurn,
             category: 'storeHorsePurchaseBurn',
             description: `Burn paired with horseTraderPurchase by user ${buyerId}`,
-            metadata: { breedId: parsedBreedId, sex: canonicalSex },
-          });
-
-          // Equoria-9hja2: user-facing purchase ledger row (the burn credit row
-          // is written by debitMoneyOrThrow's internal pair above).
-          await recordTransactionTx(tx, {
-            userId: buyerId,
-            type: 'debit',
-            amount: storePrice,
-            category: 'horseTraderPurchase',
-            description: `Purchased ${breedRecord.name} from Horse Trader`,
             metadata: { breedId: parsedBreedId, sex: canonicalSex },
           });
 
@@ -356,24 +391,46 @@ export async function buyStoreHorse(req, res) {
             tx,
           );
 
-          return { newBalance: balanceAfter, horse: newHorse };
+          // Equoria-9hja2: user-facing purchase ledger row (the burn credit row
+          // is written by debitMoneyOrThrow's internal pair above). After the
+          // insert, so that a keyed purchase can keep the horse's id.
+          await recordTransactionTx(tx, {
+            userId: buyerId,
+            type: 'debit',
+            amount: storePrice,
+            category: 'horseTraderPurchase',
+            description: `Purchased ${breedRecord.name} from Horse Trader`,
+            metadata: {
+              breedId: parsedBreedId,
+              sex: canonicalSex,
+              ...(purchaseMark && {
+                purchaseMark,
+                purchaseAnswer: { horseId: newHorse.id, horseName: newHorse.name },
+              }),
+            },
+          });
+
+          return { newBalance: balanceAfter, horse: newHorse, pricePaid: storePrice };
         },
         { timeout: 30000 }, // 30s — guard against 5s default under full-suite load
       ),
       { message: 'The store is busy right now, please retry in a moment.' },
     );
 
-    logger.info(
-      `[marketplace] User ${buyerId} bought store horse "${horseName}" (breed ${parsedBreedId}) for ${storePrice} coins`,
-    );
+    if (!repeated) {
+      logger.info(
+        `[marketplace] User ${buyerId} bought store horse "${horseName}" (breed ${parsedBreedId}) for ${pricePaid} coins`,
+      );
+    }
 
     return res.status(201).json({
       success: true,
-      message: `${horseName} has been added to your stable!`,
+      message: `${repeated ? repeated.horseName : horseName} has been added to your stable!`,
       data: {
         horse,
-        pricePaid: storePrice,
+        pricePaid,
         newBalance,
+        ...(repeated && { repeated: true }),
       },
     });
   } catch (err) {

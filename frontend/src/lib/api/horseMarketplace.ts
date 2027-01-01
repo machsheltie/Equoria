@@ -216,9 +216,15 @@ export const horseMarketplaceApi = {
         ? `/api/v1/marketplace/history?cursor=${encodeURIComponent(cursor)}`
         : '/api/v1/marketplace/history'
     ),
-  buyStoreHorse: (breedId: number, sex: 'Mare' | 'Stallion') =>
-    apiClient.post<{ horse: HorseSummary; pricePaid: number; newBalance: number }>(
+  buyStoreHorse: (breedId: number, sex: 'Mare' | 'Stallion', requestKey: string) =>
+    apiClient.post<{
+      horse: HorseSummary;
+      pricePaid: number;
+      newBalance: number;
+      repeated?: boolean;
+    }>(
       '/api/v1/marketplace/store/buy',
-      { breedId, sex }
+      { breedId, sex },
+      { headers: { 'Idempotency-Key': requestKey } }
     ),
 };

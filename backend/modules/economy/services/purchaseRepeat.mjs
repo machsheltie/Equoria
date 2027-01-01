@@ -7,6 +7,10 @@
  * transaction. A repeat finds the mark and is answered as bought; nothing is written. A
  * refused purchase leaves no mark, so its key still buys. The mark lives only in that row:
  * clearing old ledger rows would forget it.
+ *
+ * The Horse Trader, the Tack Shop and the Feed Shop keep `metadata.purchaseAnswer` beside the
+ * mark: what a repeat needs to give the first answer again (Equoria-vnu9z). The Bank history
+ * shows neither (ledgerPlayerSide.mjs).
  */
 
 import { createHash } from 'node:crypto';
@@ -25,6 +29,13 @@ export function requestKeyRefusal(requestKey) {
   return { status: 428, message: 'Reload the page and try again.' };
 }
 
+/**
+ * The same for a purchase whose key may be left out: a page from before the key sends none
+ * and buys as it always did.
+ */
+export const optionalKeyRefusal = requestKey =>
+  requestKey === undefined ? null : requestKeyRefusal(requestKey);
+
 /** The mark of one purchase. `bought` is what it buys, so a key reused for something else is another purchase. */
 export const purchaseMarkOf = (requestKey, ...bought) =>
   createHash('sha256')
@@ -34,7 +45,7 @@ export const purchaseMarkOf = (requestKey, ...bought) =>
 /**
  * The player's earlier purchase with this mark, or null. Call it holding the player's User
  * row lock: a repeat then waits for a first try that is still saving.
- * @returns {Promise<{amount: number}|null>}
+ * @returns {Promise<{amount: number, metadata: object}|null>}
  */
 export function findEarlierPurchase(tx, { userId, category, purchaseMark }) {
   return tx.userTransaction.findFirst({
@@ -44,6 +55,18 @@ export function findEarlierPurchase(tx, { userId, category, purchaseMark }) {
       category,
       metadata: { path: ['purchaseMark'], equals: purchaseMark },
     },
-    select: { amount: true },
+    select: { amount: true, metadata: true },
   });
+}
+
+/**
+ * For a transaction that has not locked the player's User row yet: locks it, then looks.
+ * Without a mark (the page sent no key) it does neither and finds nothing.
+ */
+export async function findRepeatUnderLock(tx, { userId, category, purchaseMark }) {
+  if (!purchaseMark) {
+    return null;
+  }
+  await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+  return findEarlierPurchase(tx, { userId, category, purchaseMark });
 }

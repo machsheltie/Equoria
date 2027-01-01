@@ -147,10 +147,16 @@ export function isGameSideRow(metadata) {
 
 /**
  * A row's metadata as the player may read it. `counterpartyId` stays in the table: it would tell
- * whoever buys from a World shop's shelf which player sold the piece (Equoria-8o83w.2).
+ * whoever buys from a World shop's shelf which player sold the piece (Equoria-8o83w.2). The
+ * marks that recognize a repeated purchase are the game's own bookkeeping (purchaseRepeat.mjs).
  */
 export function playerMetadata(metadata) {
-  const { counterpartyId: _otherPlayer, ...own } = metadata ?? {};
+  const {
+    counterpartyId: _otherPlayer,
+    purchaseMark: _mark,
+    purchaseAnswer: _answer,
+    ...own
+  } = metadata ?? {};
   return own;
 }
 

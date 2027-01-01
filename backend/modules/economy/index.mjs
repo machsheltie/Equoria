@@ -56,6 +56,8 @@ export { payMembershipTokens } from './membership/services/membershipTokens.mjs'
 // Equoria-7apqc: recognizing a purchase that is sent twice.
 export {
   findEarlierPurchase,
+  findRepeatUnderLock,
+  optionalKeyRefusal,
   purchaseMarkOf,
   requestKeyRefusal,
 } from './services/purchaseRepeat.mjs';

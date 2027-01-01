@@ -41,6 +41,8 @@ export interface FeedPurchaseResult {
     name: string;
     quantity: number;
   };
+  /** Set when this press had been paid before; nothing was charged now. */
+  repeated?: boolean;
 }
 
 /**
@@ -84,8 +86,10 @@ export interface EquippableResponse {
 
 export const feedShopApi = {
   getCatalog: () => apiClient.get<FeedItem[]>('/api/v1/feed-shop/catalog'),
-  purchase: (data: { feedTier: FeedItem['id']; packs: number }) =>
-    apiClient.post<FeedPurchaseResult>('/api/v1/feed-shop/purchase', data),
+  purchase: (data: { feedTier: FeedItem['id']; packs: number }, requestKey: string) =>
+    apiClient.post<FeedPurchaseResult>('/api/v1/feed-shop/purchase', data, {
+      headers: { 'Idempotency-Key': requestKey },
+    }),
 };
 
 export const horseFeedApi = {

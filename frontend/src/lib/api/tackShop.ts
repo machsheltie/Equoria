@@ -57,6 +57,8 @@ export interface TackPurchaseResult {
   item: TackItem;
   cost: number;
   remainingMoney: number;
+  /** Set when this press had been paid before; nothing was charged now. */
+  repeated?: boolean;
 }
 
 export interface TackUnequipDecorationResult {
@@ -67,8 +69,10 @@ export interface TackUnequipDecorationResult {
 export const tackShopApi = {
   getInventory: () => apiClient.get<TackInventoryData>('/api/v1/tack-shop/inventory'),
   /** Buying puts the tack in the player's inventory; equipping happens elsewhere. */
-  purchaseItem: (data: { itemId: string }) =>
-    apiClient.post<TackPurchaseResult>('/api/v1/tack-shop/purchase', data),
+  purchaseItem: (data: { itemId: string }, requestKey: string) =>
+    apiClient.post<TackPurchaseResult>('/api/v1/tack-shop/purchase', data, {
+      headers: { 'Idempotency-Key': requestKey },
+    }),
   unequipDecoration: (data: { horseId: number; itemId: string }) =>
     apiClient.post<TackUnequipDecorationResult>('/api/v1/tack-shop/unequip-decoration', data),
 };

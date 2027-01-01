@@ -19,6 +19,11 @@ import {
   InsufficientFundsError,
   systemAccountBurn,
 } from '../../services/financialLedgerService.mjs';
+import {
+  findRepeatUnderLock,
+  optionalKeyRefusal,
+  purchaseMarkOf,
+} from '../../services/purchaseRepeat.mjs';
 // Equoria-q4uem.4 (WS4 S4): the feed catalog lives in ../services/feedCatalog.mjs
 // (data, not HTTP). Re-exported here so same-module importers and tests keep
 // their existing specifiers.
@@ -49,6 +54,8 @@ function getInventoryFromSettings(settings) {
 /**
  * POST /api/feed-shop/purchase
  * Body: { feedTier, packs }
+ * Header: Idempotency-Key (optional) names one press of Buy. A repeat of a paid press is
+ * answered as bought, with the stock of now; nothing is written (purchaseRepeat.mjs).
  *
  * Bulk pack purchase. Each pack = 100 units. No per-horse application.
  * Inventory is pooled in User.settings.inventory.
@@ -57,6 +64,13 @@ export async function purchaseFeed(req, res) {
   try {
     const userId = req.user.id;
     const { feedTier, packs } = req.body;
+    const requestKey = req.get('Idempotency-Key');
+    const refusal = optionalKeyRefusal(requestKey);
+    if (refusal) {
+      return res
+        .status(refusal.status)
+        .json({ success: false, message: refusal.message, data: null });
+    }
 
     const tier = feedCatalog.find(f => f.id === feedTier);
     if (!tier) {
@@ -73,6 +87,7 @@ export async function purchaseFeed(req, res) {
 
     const totalCost = tier.packPrice * packs;
     const totalUnits = 100 * packs;
+    const purchaseMark = requestKey ? purchaseMarkOf(requestKey, tier.id, packs) : null;
 
     // Equoria-6g8wm: atomic money debit through the shared helper.
     // Equoria-8sag0: the JSONB inventory read-modify-write is now correctly
@@ -104,6 +119,34 @@ export async function purchaseFeed(req, res) {
             const err = new Error('User not found');
             err.status = 404;
             throw err;
+          }
+
+          // Equoria-vnu9z: before the coins, whatever has changed since: this press is paid.
+          const earlier = await findRepeatUnderLock(tx, {
+            userId,
+            category: 'feedPurchase',
+            purchaseMark,
+          });
+          if (earlier) {
+            const now = await tx.user.findUnique({
+              where: { id: userId },
+              select: { money: true, settings: true },
+            });
+            const held = getInventoryFromSettings(now.settings).find(
+              item => item.id === `feed-${tier.id}`,
+            );
+            return {
+              remainingMoney: now.money,
+              // Fed away since: the row as a purchase writes it, with nothing left.
+              inventoryItem: held ?? {
+                id: `feed-${tier.id}`,
+                itemId: tier.id,
+                category: 'feed',
+                name: tier.name,
+                quantity: 0,
+              },
+              repeated: true,
+            };
           }
 
           // Equoria-8sag0: DEBIT FIRST — the conditional updateMany inside
@@ -174,7 +217,12 @@ export async function purchaseFeed(req, res) {
             amount: totalCost,
             category: 'feedPurchase',
             description: `${packs} pack(s) of ${tier.name}`,
-            metadata: { feedTier: tier.id, packs, totalUnits },
+            metadata: {
+              feedTier: tier.id,
+              packs,
+              totalUnits,
+              ...(purchaseMark && { purchaseMark }),
+            },
           });
 
           return { remainingMoney, inventoryItem };
@@ -192,9 +240,11 @@ export async function purchaseFeed(req, res) {
       throw txErr;
     }
 
-    logger.info(
-      `[feedShopController] User ${userId} purchased ${packs} pack(s) of ${tier.name} — ${totalUnits} units, ${totalCost} coins`,
-    );
+    if (!result.repeated) {
+      logger.info(
+        `[feedShopController] User ${userId} purchased ${packs} pack(s) of ${tier.name} — ${totalUnits} units, ${totalCost} coins`,
+      );
+    }
 
     res.status(200).json({
       success: true,

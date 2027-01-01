@@ -12,6 +12,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { feedShopApi, ApiError, FeedItem, FeedPurchaseResult } from '@/lib/api-client';
+import { paidPurchaseWasShown, pressKeyOf, sendPress } from '@/lib/utils/sendPress';
 
 export type { FeedItem, FeedPurchaseResult };
 
@@ -29,12 +30,20 @@ export function useFeedCatalog() {
   });
 }
 
+/** Each press carries a key, as at the Horse Trader (Equoria-vnu9z). */
 export function usePurchaseFeed() {
   const queryClient = useQueryClient();
 
   return useMutation<FeedPurchaseResult, ApiError, { feedTier: FeedItem['id']; packs: number }>({
     mutationKey: feedShopKeys.purchase(),
-    mutationFn: (data) => feedShopApi.purchase(data),
+    mutationFn: (data) => {
+      const wasShown = paidPurchaseWasShown(queryClient);
+      return sendPress({
+        key: pressKeyOf(`feed-purchase:${data.feedTier}:${data.packs}`),
+        send: (requestKey) => feedShopApi.purchase(data, requestKey),
+        wasInView: ({ repeated, remainingMoney }) => wasShown(repeated, remainingMoney),
+      });
+    },
     onSuccess: (result) => {
       queryClient.setQueryData(
         ['profile'],
