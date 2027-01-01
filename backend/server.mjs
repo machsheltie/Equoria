@@ -160,6 +160,16 @@ function log(level, text) {
   }
 }
 
+// The app's own exit listener writes a log line too, and one that throws there keeps the process
+// running. The second call runs no listeners.
+function exit(code) {
+  try {
+    process.exit(code);
+  } catch {
+    process.exit(code);
+  }
+}
+
 // Graceful shutdown handler. It runs once; a crash at any point of it makes the exit an
 // error, because the host restarts a server only after one (Equoria-71iqo).
 let isStopping = false;
@@ -176,7 +186,7 @@ const shutdown = async (signal, { isCrash = false } = {}) => {
   // running.
   setTimeout(() => {
     log('error', '❌ Forced shutdown after timeout');
-    process.exit(1);
+    exit(1);
   }, 10000);
 
   log('info', `\n${signal} received. Starting graceful shutdown...`);
@@ -207,10 +217,10 @@ const shutdown = async (signal, { isCrash = false } = {}) => {
       }
 
       log('info', '✅ Graceful shutdown complete');
-      process.exit(exitCode);
+      exit(exitCode);
     } catch (error) {
       logCrash('Error during shutdown:', error);
-      process.exit(1);
+      exit(1);
     }
   });
 
