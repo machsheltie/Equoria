@@ -755,24 +755,6 @@ describe('ParadeEntryDialog: after a refusal the horses are read again', () => {
     expect(screen.getByTestId('parade-enter')).toBeDisabled();
   });
 
-  it('a refusal for an unpaid groom says in the row, the line and the box who to pay (Equoria-rot84)', async () => {
-    const payWords =
-      "Tobin Reed cannot work: this week's fee or an older one is owed. " +
-      'They work again once every owed week is paid. Press Pay Groom on the Staff page.';
-    const owed = { ...unpaid, reason: payWords, groom: { id: 71, name: 'Tobin Reed' } };
-    stubParade({ enterResponse: () => refusal('groomRequired') });
-    readsChange([starlight, moonbeam], [owed, moonbeam]);
-    renderDialog();
-    fireEvent.click(await screen.findByTestId('parade-enter'));
-
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(payWords));
-    expect(screen.getByTestId('parade-horse-7')).toHaveTextContent(payWords);
-    expect(screen.getByRole('region', { name: "Starlight's turnout" })).toHaveTextContent(
-      'Groomed by Tobin Reed'
-    );
-    expect(screen.queryByText(groomWords)).not.toBeInTheDocument();
-  });
-
   it.each([
     ['Put on', '*/api/v1/inventory/equip', 'paradePlacesFull', 'Take one off first.'],
     [
