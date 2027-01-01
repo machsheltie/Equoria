@@ -207,7 +207,8 @@ async function collectDryRunCounts() {
 /**
  * FK-ordered, userId-scoped deletion of the matched test users. Every
  * Restrict relation is cleared before the final user.delete. Runs in a single
- * transaction so a partial failure rolls back (no half-deleted users).
+ * transaction so a partial failure rolls back (no half-deleted users). The
+ * accounts are locked first: it can run while the game is serving requests.
  *
  * NOTE on lineage: unlike the GDPR path, this does NOT attempt to preserve
  * ancestors with surviving external descendants. Leaked test horses are
@@ -222,6 +223,13 @@ async function executeScopedPurge(userIds, horseIds) {
   }
 
   await prisma.$transaction(async tx => {
+    // Accounts before anything else (Equoria-cv50k), in the order every other path takes
+    // them (COLLATE "C"). Deleting a horse writes to its stud requests, and ending a request
+    // holds the account it tells while it waits for the request.
+    await tx.$queryRaw`
+      SELECT "id" FROM "User" WHERE "id" = ANY(${userIds}::text[])
+      ORDER BY "id" COLLATE "C" FOR UPDATE`;
+
     // ── Club election artifacts authored by the matched users ──────────────
     await tx.clubBallot.deleteMany({ where: { voterId: { in: userIds } } });
     await tx.clubCandidate.deleteMany({ where: { userId: { in: userIds } } });
