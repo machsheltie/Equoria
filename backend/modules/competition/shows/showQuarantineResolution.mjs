@@ -57,6 +57,7 @@ import {
 } from './showSettlementRecovery.mjs';
 import { readStagedOrdering } from '../services/competitionScoring.mjs';
 import { announceChampionshipScenes } from '../services/championshipScene.mjs';
+import { holdHorsesAndParentsTx } from '../../horses/index.mjs';
 import { recordedRanking } from '../rules/stagedRanking.mjs';
 import { checkConservation, countCoins } from './settlementCoinCount.mjs';
 import { planDigest } from './settlementPlanDigest.mjs';
@@ -196,17 +197,27 @@ function settlementUserIds(show, plan) {
 
 /**
  * Lock the horses and system accounts the settlement writes or counts, after
- * its User rows and its show claim (Equoria-mwjst.2). FOR NO KEY UPDATE, the
- * lock the payout's own horse updates take (they change no key column): a row
- * that only references the horse, such as a conformation result, is not held up.
+ * its User rows and its show claim (Equoria-mwjst.2). The horses with their
+ * parents, in one pass (Equoria-qtkfo): a row that only references a horse, such
+ * as a conformation result, is not held up.
  * The escrow account before the burn account, as the nightly run takes them.
+ *
+ * Then the riders it credits, lowest id first, as their retirement and Pay Rider
+ * take them (Equoria-qtkfo); the payouts take them in placing order. After the
+ * burn account, as Pay Rider does.
  */
 async function lockHorseAndAccountRows(tx, plan) {
-  for (const horseId of plan.pending.map(p => p.staged.horseId).sort((a, b) => a - b)) {
-    await tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horseId} FOR NO KEY UPDATE`;
-  }
+  await holdHorsesAndParentsTx(
+    tx,
+    plan.pending.map(p => p.staged.horseId),
+  );
   for (const name of [systemAccountShowEscrow, systemAccountBurn]) {
     await tx.$queryRaw`SELECT "name" FROM "system_accounts" WHERE "name" = ${name} FOR UPDATE`;
+  }
+  const riderIds = plan.pending.map(p => p.staged.riderId).filter(Boolean);
+  if (riderIds.length > 0) {
+    await tx.$queryRaw`
+      SELECT "id" FROM "riders" WHERE "id" = ANY(${riderIds}::int[]) ORDER BY "id" FOR NO KEY UPDATE`;
   }
 }
 
