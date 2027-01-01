@@ -31,13 +31,22 @@
   list-style: none;
 }
 
-/* Phone: the goods and the count on top, the sale beneath. */
+/*
+ * Phone: the goods and the count on top, the sale beneath. Where the count does not fit
+ * beside the longest word (large text), it wraps under the goods (Equoria-8wpp2).
+ */
 .leathersmith-material {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2) var(--space-4);
   padding-block: var(--space-3);
   border-top: 2px solid var(--alpha-gold-primary-30);
+}
+
+.leathersmith-material__goods {
+  flex: 1 1 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
 }
 
 .leathersmith-material__name {
@@ -64,7 +73,6 @@
   color: var(--gold-light);
   font-size: var(--text-base);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .leathersmith-material__sale {
@@ -72,6 +80,7 @@
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-3);
   grid-column: 1 / -1;
+  flex-basis: 100%;
 }
 
 .leathersmith-material__buy {
@@ -81,6 +90,7 @@
 
 .leathersmith-material__refusal {
   grid-column: 1 / -1;
+  flex-basis: 100%;
 }
 
 .leathersmith-quantity {
@@ -133,8 +143,13 @@
   }
 
   .leathersmith-material {
+    display: grid;
     grid-template-columns: minmax(0, 1fr) 8rem auto;
     align-items: center;
+  }
+
+  .leathersmith-material__have {
+    white-space: nowrap;
   }
 
   .leathersmith-material__sale {

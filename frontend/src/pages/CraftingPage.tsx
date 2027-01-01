@@ -17,7 +17,7 @@
  * recipe costs, canonical SectionLoading / ErrorState / EmptyState.
  */
 
-import React, { useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
 import { Wrench, Lock, CheckCircle, Package } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -34,6 +34,7 @@ import {
   useCraftItem,
 } from '@/hooks/api/useCrafting';
 import { useProfile } from '@/hooks/useAuth';
+import { useReturnFocus } from '@/hooks/useReturnFocus';
 import { MaterialCounter } from './crafting/MaterialCounter';
 import { ThemedMaterials } from './crafting/ThemedMaterials';
 import type { CraftingRecipe, CraftingMaterials } from '@/lib/api-client';
@@ -88,20 +89,17 @@ function RecipeCard({
   isCrafting,
   isBuying,
   isReading,
-  isOtherCrafting,
   errorMessage,
   coins,
 }: {
   recipe: CraftingRecipe;
   playerMaterials: CraftingMaterials;
-  onCraft: (_recipeId: string) => void;
+  onCraft: (_recipeId: string, _onSettled?: () => void) => void;
   isCrafting: boolean;
   /** A material purchase is running; crafting waits for its answer (Equoria-7apqc). */
   isBuying: boolean;
   /** The recipe list is being read again, so this recipe may be about to change. */
   isReading: boolean;
-  /** A craft of another recipe is running, so the player has moved on. */
-  isOtherCrafting: boolean;
   /** Authored copy for this recipe's refused craft (owner ruling 2026-10-28, q161). */
   errorMessage?: string;
   /** The player's EQ; undefined while unknown (the server still decides). */
@@ -110,24 +108,10 @@ function RecipeCard({
   const coinsShort = coins !== undefined && coins < recipe.cost;
   const ready = recipe.affordable && !coinsShort;
 
-  // A browser drops focus from the button while it is disabled for its own craft. After a
-  // keyboard press (a click with no mouse count), give the place back once the page has
-  // settled: to the button, or to the item's name when it cannot be made again.
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  // A browser drops focus from the button while it is disabled for its own craft: give the
+  // place back after a keyboard press, to the item's name when it cannot be made again.
   const nameRef = useRef<HTMLHeadingElement>(null);
-  const keyboardCraft = useRef<'pressed' | 'running' | null>(null);
-  useEffect(() => {
-    if (isOtherCrafting) keyboardCraft.current = null;
-    if (isCrafting && keyboardCraft.current) keyboardCraft.current = 'running';
-    if (keyboardCraft.current !== 'running' || isCrafting || isBuying || isReading) return;
-    keyboardCraft.current = null;
-    const button = buttonRef.current;
-    const focused = document.activeElement;
-    // The player has moved somewhere else in the meantime: leave them there.
-    if (focused && focused !== document.body && focused !== button) return;
-    if (button && !button.disabled) button.focus();
-    else nameRef.current?.focus();
-  }, [isCrafting, isBuying, isReading, isOtherCrafting]);
+  const focus = useReturnFocus(isCrafting || isBuying || isReading, nameRef);
 
   const materialKeys = ['leather', 'cloth', 'dye', 'metal', 'thread'];
   const hasMaterials = materialKeys.some(
@@ -202,12 +186,16 @@ function RecipeCard({
       {/* Craft button: one click, the fee on the button */}
       {!recipe.locked && (
         <Button
-          ref={buttonRef}
           size="sm"
           className="w-full"
           onClick={(event) => {
-            keyboardCraft.current = event.detail === 0 ? 'pressed' : null;
-            onCraft(recipe.id);
+            // A click with no mouse count came from the keyboard.
+            if (event.detail === 0) {
+              focus.pressed(event.currentTarget);
+              onCraft(recipe.id, focus.settled);
+            } else {
+              onCraft(recipe.id);
+            }
           }}
           disabled={!ready || isCrafting || isBuying}
           pending={isCrafting}
@@ -327,13 +315,12 @@ const CraftingPage: React.FC = () => {
                         key={recipe.id}
                         recipe={recipe}
                         playerMaterials={materials}
-                        onCraft={(recipeId) => craftMutation.mutate(recipeId)}
+                        onCraft={(recipeId, onSettled) =>
+                          craftMutation.mutate(recipeId, { onSettled })
+                        }
                         coins={coins}
                         isBuying={buyingMaterial}
                         isReading={recFetching}
-                        isOtherCrafting={
-                          craftMutation.isPending && craftMutation.variables !== recipe.id
-                        }
                         isCrafting={
                           craftMutation.isPending && craftMutation.variables === recipe.id
                         }
