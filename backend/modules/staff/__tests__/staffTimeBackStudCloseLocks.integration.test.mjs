@@ -1,0 +1,395 @@
+/**
+ * Ending one stud request (rejected, cancelled, or an approval that fails) during the apply or the
+ * undo of a time-back (Equoria-cv50k, Equoria-gqldp).
+ *
+ * Each claimed the request first and only then needed the account of the player it tells. Both a
+ * time-back and the listing of a stallion take accounts, then horses, then requests, so there were
+ * two deadlocks when the player told is the Owner:
+ *   - apply holds the Owner's account and waits for the request of a stallion it takes off stud;
+ *   - undo holds the Owner's account and waits for the stallion, while unlisting him (or putting
+ *     him at Public Stud) holds him and waits for the request.
+ * Now the account comes before the request.
+ *
+ * The order is forced, not timed: another connection holds a row that the first request sent
+ * reaches, and each next one is sent once the one before it waits.
+ *
+ * Real HTTP, the Owner's real fresh codes, real DB. Apply moves every matching row in the
+ * database, so each time-back is undone (the afterEach undoes one a test left).
+ *
+ * Game-wide suite lock exclusive (Equoria-g750f.7): runs the time-back apply route, restoreHold,
+ * the jobs hold route, undoTimeBack over every player's rows.
+ *
+ * @gameWideLock exclusive
+ */
+
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
+import request from 'supertest';
+import app from '../../../app.mjs';
+import prisma from '../../../../packages/database/prismaClient.mjs';
+import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
+import { deleteUsersInLockOrder } from '../../../__tests__/helpers/deleteUsersInLockOrder.mjs';
+import { testHorseData } from '../../../__tests__/helpers/createTestHorse.mjs';
+import {
+  appPoolSessionPids,
+  createBarrierClient,
+  holdLock,
+  waitForBlockedSessions,
+} from '../../../__tests__/helpers/rowLockBarrier.mjs';
+import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
+import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
+import { gameCalendarDate } from '../../../utils/gameTime.mjs';
+import { checkFreshCode, requestFreshCode } from '../services/staffFreshCodeService.mjs';
+import { undoTimeBack } from '../services/timeBackService.mjs';
+import {
+  ORIGIN,
+  checkIn,
+  cookiesFor,
+  createUserFactory,
+  post,
+  preparePost,
+  staffApi,
+  startEmailCapture,
+  stopEmailCapture,
+  uid,
+} from './helpers/staffFixtures.mjs';
+import {
+  actionCodesFor,
+  easternWall,
+  freshCode,
+  inGameBeforeTheOutage,
+  restoreHold,
+  snapshotHold,
+  toMinute,
+} from './helpers/timeBackFixtures.mjs';
+
+const cleanup = createCleanupTracker();
+const { makeUser, createdUserIds } = createUserFactory('sttbclose');
+const day = 86_400_000;
+const now = Date.now();
+/**
+ * A 28-day outage, from 29 days ago to yesterday. Each end says which one it is,
+ * for the hour that comes twice when the clocks go back.
+ */
+const windowBody = {
+  start: easternWall(toMinute(now - 29 * day)),
+  startOccurrence: 'first',
+  end: easternWall(toMinute(now - day)),
+  endOccurrence: 'second',
+};
+const studFee = 250;
+const horseIds = [];
+
+let holdBefore;
+let owner;
+let device;
+let barrierClient;
+let breed;
+
+/** A horse of `age` game years (7 days each) that was in the game before the outage. */
+async function horseOf(player, sex, age, extra = {}) {
+  const made = await prisma.horse.create({
+    data: await testHorseData(prisma, {
+      ...fixtureColor(),
+      name: `TestFixture-tbclose-${uid()}`,
+      userId: player.id,
+      createdAt: inGameBeforeTheOutage,
+      sex,
+      age,
+      dateOfBirth: gameCalendarDate(new Date(now), -7 * age),
+      breedId: breed.id,
+      healthStatus: 'Good',
+      lastFedDate: new Date(),
+      ...extra,
+    }),
+  });
+  horseIds.push(made.id);
+  return made;
+}
+
+const privateStallion = (player, age) => horseOf(player, 'Stallion', age, { studStatus: 'At Private Stud', studFee });
+
+/** The pending request of the mare's owner for him. */
+const pendingRequest = (sire, stallionOwner, mare, mareOwner) =>
+  prisma.breedingRecord.create({
+    data: {
+      kind: 'privateStud',
+      status: 'PENDING',
+      fee: studFee,
+      sireId: sire.id,
+      damId: mare.id,
+      sireName: sire.name,
+      damName: mare.name,
+      mareOwnerId: mareOwner.id,
+      mareOwnerName: mareOwner.username,
+      stallionOwnerId: stallionOwner.id,
+      stallionOwnerName: stallionOwner.username,
+    },
+  });
+
+beforeAll(async () => {
+  holdBefore = await snapshotHold();
+  barrierClient = createBarrierClient();
+  const scope = () => ({ in: createdUserIds });
+  cleanup.add(() => barrierClient.$disconnect(), 'barrier client');
+  cleanup.add(() => restoreHold(holdBefore), 'job hold');
+  cleanup.add(async () => {
+    const ids = (
+      await prisma.timeBack.findMany({
+        where: { appliedById: scope(), reversedAt: { not: null } },
+        select: { id: true },
+      })
+    ).map(row => row.id);
+    await prisma.timeBackChange.deleteMany({ where: { timeBackId: { in: ids } } });
+    await prisma.timeBack.deleteMany({ where: { id: { in: ids } } });
+  }, 'time-backs');
+  cleanup.add(
+    () => prisma.breedingRecord.deleteMany({ where: { OR: [{ mareOwnerId: scope() }, { stallionOwnerId: scope() }] } }),
+    'stud requests',
+  );
+  cleanup.add(() => prisma.notification.deleteMany({ where: { userId: scope() } }), 'notifications');
+  cleanup.add(() => prisma.userTransaction.deleteMany({ where: { userId: scope() } }), 'ledger rows');
+  cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
+  cleanup.add(() => prisma.auditLog.deleteMany({ where: { userId: scope() } }), 'audit log');
+  cleanup.add(() => prisma.staffActionLog.deleteMany({ where: { actorId: scope() } }), 'action log');
+  cleanup.add(() => prisma.staffCheckinCode.deleteMany({ where: { userId: scope() } }), 'checkin codes');
+  cleanup.add(() => prisma.staffTrustedDevice.deleteMany({ where: { userId: scope() } }), 'devices');
+  cleanup.add(() => prisma.refreshToken.deleteMany({ where: { userId: scope() } }), 'refresh tokens');
+  cleanup.add(() => deleteUsersInLockOrder(createdUserIds), 'users');
+
+  breed = await prisma.breed.upsert({
+    where: { name: 'Thoroughbred' },
+    update: {},
+    create: { name: 'Thoroughbred', description: 'Shared test breed' },
+  });
+  await prisma.gameControl.deleteMany({ where: { id: 1 } });
+  startEmailCapture();
+  owner = await makeUser('owner');
+  device = await checkIn(owner);
+  expect((await post(`${staffApi}/jobs/hold`, owner, {}, device)).status).toBe(200);
+  stopEmailCapture();
+}, 120_000);
+
+afterAll(() => cleanup.run(), 120_000);
+
+// A new Owner each time: one person may ask for only a few codes an hour. Nobody here has any
+// coins, so an approval fails for want of the stud fee.
+beforeEach(async () => {
+  startEmailCapture();
+  owner = await makeUser('owner', { money: 0 });
+  device = await checkIn(owner);
+});
+
+// Never leave a time-back applied: the first tests here only apply.
+afterEach(async () => {
+  const open = await prisma.timeBack.findMany({
+    where: { appliedById: { in: createdUserIds }, reversedAt: null },
+    orderBy: { id: 'desc' },
+    select: { id: true },
+  });
+  try {
+    for (const { id } of open) {
+      await requestFreshCode(owner, 'timeBackUndo');
+      const proof = await checkFreshCode(owner, 'timeBackUndo', actionCodesFor(owner.email).at(-1));
+      await undoTimeBack({ actor: owner, timeBackId: id, proof });
+    }
+  } finally {
+    stopEmailCapture();
+  }
+}, 120_000);
+
+const makePlayer = () => makeUser('user', { money: 0 });
+const readHorse = ({ id }) => prisma.horse.findUniqueOrThrow({ where: { id } });
+const readRequest = ({ id }) => prisma.breedingRecord.findUniqueOrThrow({ where: { id } });
+const answerOf = ({ status, body }) => [status, body.message];
+const noticeTypesOf = async ({ id }) =>
+  (await prisma.notification.findMany({ where: { userId: id }, select: { type: true } })).map(({ type }) => type);
+
+async function prepareApply() {
+  const code = await freshCode(owner, device, 'timeBackApply');
+  return preparePost(`${staffApi}/time-back/apply`, owner, { ...windowBody, code }, device);
+}
+
+async function prepareUndo(timeBackId) {
+  const code = await freshCode(owner, device, 'timeBackUndo');
+  return preparePost(`${staffApi}/time-back/${timeBackId}/undo`, owner, { code }, device);
+}
+
+/** DELETE, its CSRF pair fetched now; call the result to send it. */
+async function prepareDelete(url, user) {
+  const csrf = await fetchCsrf(app, { origin: ORIGIN, extraCookies: cookiesFor(user) });
+  return () =>
+    request(app)
+      .delete(url)
+      .set('Origin', ORIGIN)
+      .set('Cookie', csrf.cookieHeader)
+      .set('X-CSRF-Token', csrf.csrfToken)
+      .send({});
+}
+
+/**
+ * Send each request once all before it wait behind the barrier. The last one may be answered
+ * instead. Then open the barrier and wait for every answer, also when a wait failed: nothing may
+ * still run when the clean-up starts. The first failure is the one thrown.
+ */
+async function sendInOrder(barrierLock, senders) {
+  const among = await appPoolSessionPids(prisma);
+  const barrier = await holdLock(barrierClient, barrierLock);
+  const sent = [];
+  const send = async () => {
+    for (const sender of senders) {
+      let isAnswered = false;
+      const settled = () => {
+        isAnswered = true;
+      };
+      const answer = Promise.resolve(sender());
+      sent.push(answer);
+      answer.then(settled, settled);
+      const isLast = sent.length === senders.length;
+      const deadline = performance.now() + 15_000;
+      const isReady = async () =>
+        (isLast && isAnswered) ||
+        (await waitForBlockedSessions(barrierClient, barrier.pid, 0, 15_000, { among })) >= sent.length;
+      while (!(await isReady())) {
+        if (performance.now() > deadline) {
+          throw new Error(`Request ${sent.length} of ${senders.length} never waited behind the barrier`);
+        }
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+    }
+  };
+  const [worked] = await Promise.allSettled([send()]);
+  const [opened] = await Promise.allSettled([barrier.release()]);
+  const answers = await Promise.allSettled(sent);
+  for (const step of [worked, opened, ...answers]) {
+    if (step.status === 'rejected') {
+      throw step.reason;
+    }
+  }
+  return answers.map(({ value }) => value);
+}
+
+describe('ending a stud request during the apply of a time-back (Equoria-cv50k)', () => {
+  it.each([
+    {
+      action: 'a rejection, the Owner asked',
+      verb: 'reject',
+      ownerAsked: true,
+      answer: [200, undefined],
+      closed: { status: 'DECLINED', declineReason: 'rejected' },
+      told: { owner: ['studRequestDeclined'], player: [] },
+    },
+    {
+      action: 'a cancellation, the Owner has the stallion',
+      verb: 'cancel',
+      ownerAsked: false,
+      answer: [200, undefined],
+      closed: { status: 'CANCELLED', declineReason: 'cancelledByOwner' },
+      told: { owner: ['studRequestCancelled'], player: [] },
+    },
+    {
+      action: 'an approval that fails, the Owner asked',
+      verb: 'approve',
+      ownerAsked: true,
+      answer: [409, expect.stringContaining('could not pay')],
+      closed: { status: 'DECLINED', declineReason: 'insufficientFunds' },
+      told: { owner: ['studRequestDeclined'], player: ['studRequestDeclined'] },
+    },
+    {
+      action: 'an approval that fails, the Owner has the stallion',
+      verb: 'approve',
+      ownerAsked: false,
+      answer: [409, expect.stringContaining('could not pay')],
+      closed: { status: 'DECLINED', declineReason: 'insufficientFunds' },
+      told: { owner: ['studRequestDeclined'], player: ['studRequestDeclined'] },
+    },
+  ])(
+    '$action: it and the apply both finish, and each player is told once',
+    async ({ verb, ownerAsked, answer, closed, told }) => {
+      const player = await makePlayer();
+      const [asker, holder] = ownerAsked ? [owner, player] : [player, owner];
+      // 5 years old, so the 28 days given back make him 1 and take him off stud.
+      const stallion = await privateStallion(holder, 5);
+      const mare = await horseOf(asker, 'Mare', 10);
+      const stud = await pendingRequest(stallion, holder, mare, asker);
+      const sendApply = await prepareApply();
+      const sendAction = await preparePost(
+        `/api/v1/studs/requests/${stud.id}/${verb}`,
+        verb === 'cancel' ? asker : holder,
+        {},
+      );
+
+      // The action stops at the request. The apply takes the accounts and horses it can get.
+      const [acted, applied] = await sendInOrder(
+        tx => tx.$queryRaw`SELECT "id" FROM "breeding_records" WHERE "id" = ${stud.id} FOR UPDATE`,
+        [sendAction, sendApply],
+      );
+
+      expect({ action: answerOf(acted), apply: answerOf(applied) }).toEqual({
+        action: answer,
+        apply: [200, undefined],
+      });
+      expect(await readRequest(stud)).toMatchObject(closed);
+      expect({ owner: await noticeTypesOf(owner), player: await noticeTypesOf(player) }).toEqual(told);
+      // The apply did reach him: it was to end this very request.
+      expect(await readHorse(stallion)).toMatchObject({ age: 1, studStatus: 'Not at Stud', studFee: 0 });
+    },
+    120_000,
+  );
+});
+
+describe('a cancelled request while its stallion leaves Private Stud, during an undo (Equoria-gqldp)', () => {
+  it.each([
+    {
+      action: 'taking him off stud',
+      prepare: horse => prepareDelete(`/api/v1/horses/${horse.id}/stud-listing`, owner),
+      says: 'unlisted from stud',
+      leaves: { studStatus: 'Not at Stud', studFee: 0 },
+    },
+    {
+      action: 'listing him at Public Stud',
+      prepare: horse =>
+        preparePost(`/api/v1/horses/${horse.id}/stud-listing?modeChange=true`, owner, { mode: 'public' }),
+      says: 'listed at stud',
+      leaves: { studStatus: 'At Public Stud', studFee },
+    },
+  ])(
+    '$action, the cancellation and the undo all finish, and the request ends once',
+    async ({ prepare, says, leaves }) => {
+      const player = await makePlayer();
+      // Made first, so the undo takes her before the stallion.
+      const mare = await horseOf(player, 'Mare', 10);
+      const stallion = await privateStallion(owner, 10);
+      expect(stallion.id).toBeGreaterThan(mare.id);
+      const applied = await (await prepareApply())();
+      expect(answerOf(applied)).toEqual([200, undefined]);
+      for (const horse of [mare, stallion]) {
+        expect((await readHorse(horse)).dateOfBirth).not.toEqual(horse.dateOfBirth); // so the undo takes it
+      }
+      const stud = await pendingRequest(stallion, owner, mare, player);
+      const sendUndo = await prepareUndo(applied.body.data.id);
+      const sendCancel = await preparePost(`/api/v1/studs/requests/${stud.id}/cancel`, player, {});
+      const sendListing = await prepare(stallion);
+
+      // The undo stops at the mare with the Owner's account, which the cancellation needs.
+      const [undone, cancelled, listed] = await sendInOrder(
+        tx => tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${mare.id} FOR NO KEY UPDATE`,
+        [sendUndo, sendCancel, sendListing],
+      );
+
+      expect({ undo: answerOf(undone), cancel: answerOf(cancelled), listing: answerOf(listed) }).toEqual({
+        undo: [200, undefined],
+        // The cancellation waits without the request, so the listing ends it first.
+        cancel: [409, 'This request has already been answered or withdrawn.'],
+        listing: [200, expect.stringContaining(says)],
+      });
+      expect(await readRequest(stud)).toMatchObject({ status: 'DECLINED', declineReason: 'listingChanged' });
+      expect({ owner: await noticeTypesOf(owner), player: await noticeTypesOf(player) }).toEqual({
+        owner: [],
+        player: ['studRequestDeclined'],
+      });
+      expect(await readHorse(stallion)).toMatchObject({ ...leaves, dateOfBirth: stallion.dateOfBirth });
+      expect((await readHorse(mare)).dateOfBirth).toEqual(mare.dateOfBirth);
+    },
+    120_000,
+  );
+});
