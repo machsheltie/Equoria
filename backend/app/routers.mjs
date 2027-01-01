@@ -159,6 +159,7 @@ import {
   overallConformationOrNull,
   rankRuleOf,
   showEventSelect,
+  entryWindowWhere,
 } from '../modules/competition/index.mjs';
 // Equoria-szhht: the Inventory and Equip pages read a crafted item's effect text
 // from its recipe through an economy port (crafting imports economy, so not the
@@ -366,6 +367,7 @@ export function buildRouters() {
       overallConformationOrNull,
       rankRuleOf,
       showEventSelect,
+      entryWindowWhere,
       ...trainingRules,
     }),
   );

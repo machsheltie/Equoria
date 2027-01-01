@@ -31,11 +31,11 @@ import { teamShowType } from '../../../constants/teamEvents.mjs';
 import { themeShowMaterialCounts } from '../../../constants/themedMaterials.mjs';
 import { gameDayIndex } from '../../../utils/gameTime.mjs';
 import {
+  countActiveEntries,
   entryRefusalMessage,
   entryRuleHorseSelect,
   evaluateEntryRules,
   loadActiveAssignments,
-  loadActiveDisciplineTypes,
   loadPrestigeRanks,
 } from '../../../utils/competitionEntryRules.mjs';
 import { materialOfThemeShow } from '../../crafting/index.mjs';
@@ -51,6 +51,7 @@ import { horseLevelForShow, horseLevelSelect } from '../rules/competitionLevels.
 import { scheduledRunDayIndex } from '../rules/conformationShowRules.mjs';
 import { isGameRunParade, isThemeShow } from '../rules/competitionRewards.mjs';
 import { rankRuleOf, showEventSelect } from '../rules/majorEventRules.mjs';
+import { entryWindowRefusal } from '../rules/showEntryWindow.mjs';
 import { teamEntryOnlyMessage } from './competitionRouteQueries.mjs';
 
 /** Thrown for a show this screen does not serve; carries a stable code. */
@@ -177,8 +178,7 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
   if (show.showType === teamShowType) {
     throw new ShowEntryOptionsError('teamEntryOnly', 400, teamEntryOnlyMessage);
   }
-  const entryOpen =
-    show.status === 'open' && show.closeDate !== null && new Date(show.closeDate) > now;
+  const entryOpen = entryWindowRefusal(show, now) === null;
 
   const horses = await db.horse.findMany({
     where: { userId },
@@ -195,21 +195,19 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
   const horseIds = horses.map(h => h.id);
   const { rankNeeded, rankScope, rankRequirement } = rankRuleOf(show);
   const ranksHeldBy = await loadPrestigeRanks(db, rankNeeded === null ? [] : horseIds);
-  const [assignments, activeTypesByHorse, entered, riders, grooms, groomsReady] = await Promise.all(
-    [
-      loadActiveAssignments(db, horseIds),
-      loadActiveDisciplineTypes(db, horseIds),
-      horseIds.length
-        ? db.showEntry.findMany({
-            where: { showId, horseId: { in: horseIds } },
-            select: { horseId: true },
-          })
-        : [],
-      loadActiveRiderNames(db, horseIds),
-      loadActiveGrooms(db, horseIds),
-      loadHorsesWithConformationGroom(db, horseIds, userId),
-    ],
-  );
+  const [assignments, activeEntries, entered, riders, grooms, groomsReady] = await Promise.all([
+    loadActiveAssignments(db, horseIds),
+    countActiveEntries(db, horseIds),
+    horseIds.length
+      ? db.showEntry.findMany({
+          where: { showId, horseId: { in: horseIds } },
+          select: { horseId: true },
+        })
+      : [],
+    loadActiveRiderNames(db, horseIds),
+    loadActiveGrooms(db, horseIds),
+    loadHorsesWithConformationGroom(db, horseIds, userId),
+  ]);
   const enteredIds = new Set(entered.map(e => e.horseId));
   const isParade = show.showType === 'parade';
   const runDayIndex = isParade && show.closeDate ? scheduledRunDayIndex(show.closeDate) : null;
@@ -217,7 +215,7 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
   const today = gameDayIndex(now);
 
   const options = horses.map(horse => {
-    const activeTypes = activeTypesByHorse.get(horse.id) ?? [];
+    const activeTypes = activeEntries.get(horse.id).types;
     const alreadyEntered = enteredIds.has(horse.id);
     const horseLevel = horseLevelForShow(show, horse);
     const code = evaluateEntryRules({

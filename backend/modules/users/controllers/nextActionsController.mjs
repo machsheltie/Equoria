@@ -63,11 +63,11 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { teamShowType } from '../../../constants/teamEvents.mjs';
 import logger from '../../../utils/logger.mjs';
 import {
+  countActiveEntries,
   entryRuleHorseSelect,
   evaluateEntryRules,
   isLevelLimited,
   loadActiveAssignments,
-  loadActiveDisciplineTypes,
   loadPrestigeRanks,
 } from '../../../utils/competitionEntryRules.mjs';
 import { loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
@@ -172,12 +172,12 @@ const isRested = (h, now) => !h.trainingCooldown || new Date(h.trainingCooldown)
  *   import them: the competition module's level read (horseLevelForShow,
  *   horseLevelSelect; Equoria-eb13w) and its complete-scores check
  *   (overallConformationOrNull; Equoria-ldebz), its rank read (rankRuleOf, showEventSelect;
- *   Equoria-3siaj.3) and the training module's refusals
- *   (trainingRefusalReason, horseIdsWithTrainer; Equoria-k219j).
+ *   Equoria-3siaj.3), its entry window (entryWindowWhere; Equoria-z3xhx) and the training
+ *   module's refusals (trainingRefusalReason, horseIdsWithTrainer; Equoria-k219j).
  */
 export async function getNextActions(req, res, rules) {
   const { horseLevelForShow, horseLevelSelect, trainingRefusalReason, horseIdsWithTrainer } = rules;
-  const { rankRuleOf, showEventSelect, overallConformationOrNull } = rules;
+  const { rankRuleOf, showEventSelect, overallConformationOrNull, entryWindowWhere } = rules;
   try {
     const userId = req.user?.id;
     if (!userId) {
@@ -257,8 +257,13 @@ export async function getNextActions(req, res, rules) {
       openShows = await prisma.show.findMany({
         // Ridden and conformation shows (Equoria-576c0.2): a conformation show is
         // offered only for a horse with a groom ready to handle it (below). Never a club
-        // team event: a horse enters it with a team (Equoria-t6jpd.8).
-        where: { status: 'open', closeDate: { gt: now }, showType: { not: teamShowType } },
+        // team event: a horse enters it with a team (Equoria-t6jpd.8). The window lets an
+        // undated show through, which takes no entries, so a closing date is asked for too.
+        where: {
+          ...entryWindowWhere(now),
+          closeDate: { gt: now },
+          showType: { not: teamShowType },
+        },
         select: {
           id: true,
           name: true,
@@ -369,9 +374,9 @@ export async function getNextActions(req, res, rules) {
       const horseIds = horses.map(h => h.id);
       const judged = showsWithRankRule(openShows, rankRuleOf);
       const anyRank = judged.some(({ rankNeeded }) => rankNeeded !== null);
-      const [assignments, activeTypes, groomReady, entries, ranksHeldBy] = await Promise.all([
+      const [assignments, activeEntries, groomReady, entries, ranksHeldBy] = await Promise.all([
         loadActiveAssignments(prisma, horseIds),
-        loadActiveDisciplineTypes(prisma, horseIds),
+        countActiveEntries(prisma, horseIds),
         loadHorsesWithConformationGroom(prisma, horseIds, userId),
         prisma.showEntry.findMany({
           where: { horseId: { in: horseIds }, showId: { in: openShows.map(s => s.id) } },
@@ -401,7 +406,7 @@ export async function getNextActions(req, res, rules) {
               horse: h,
               assignment: assignments.get(h.id),
               alreadyEntered: entered.has(`${show.id}:${h.id}`),
-              activeTypes: activeTypes.get(h.id),
+              activeTypes: activeEntries.get(h.id).types,
               userId,
               groomReady: groomReady.has(h.id),
               horseLevel: horseLevelForShow(show, h),
