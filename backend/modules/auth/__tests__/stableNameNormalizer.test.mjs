@@ -37,10 +37,18 @@ describe('normalizeStableName', () => {
     expect(normalizeStableName('Iron\tGate\nFarm\r\nHold')).toBe('Iron Gate Farm Hold');
   });
 
-  it('strips markup', () => {
-    const cleaned = normalizeStableName('Starlight <b>Farm</b>');
-    expect(cleaned).toMatch(/^Starlight/);
-    expect(cleaned).not.toMatch(/[<>]/);
+  // Owner ruling Q-DESK-1265 A: the name is kept as typed, as ordinary letters.
+  it('keeps text that looks like markup or code exactly as typed', () => {
+    for (const typed of [
+      'Starlight <b>Farm</b>',
+      'Hay < Oats > Straw',
+      'data: Farm',
+      'javascript: Acres',
+      'on time = always',
+      '&lt;b&gt;',
+    ]) {
+      expect(normalizeStableName(typed)).toBe(typed);
+    }
   });
 
   it('applies NFC after the removals, so a removed character cannot leave a decomposed pair', () => {

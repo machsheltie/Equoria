@@ -13,6 +13,7 @@ import request from 'supertest';
 import app from '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { generateTestToken } from '../../../tests/helpers/authHelper.mjs';
+import { fetchCsrf } from '../../../tests/helpers/csrfHelper.mjs';
 import { fixtureColor } from '../../../tests/helpers/fixtureColor.mjs';
 import { resetRateLimitStore } from '../../../__tests__/config/test-helpers.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
@@ -127,5 +128,59 @@ describe('INTEGRATION: a name is what the player typed (Equoria-h67fe)', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.data.foal.owner).toBe("O'Brien");
+  }, 60_000);
+});
+
+/** Save through the real profile route. */
+async function putProfile(id, body) {
+  const csrf = await fetchCsrf(app);
+  return request(app)
+    .put('/api/v1/auth/profile')
+    .set('Cookie', csrf.cookieHeader)
+    .set('X-CSRF-Token', csrf.csrfToken)
+    .set('Origin', origin)
+    .set('Authorization', `Bearer ${generateTestToken({ id, role: 'user' })}`)
+    .send(body);
+}
+
+async function confirmedPlayer() {
+  const { id } = await register('Before', 'Change');
+  await prisma.user.update({ where: { id }, data: { emailVerified: true } });
+  return id;
+}
+
+describe('INTEGRATION: the profile saves a first and last name (Equoria-h67fe)', () => {
+  it('saves a first name sent alone, stored escaped once', async () => {
+    const id = await confirmedPlayer();
+
+    const res = await putProfile(id, { firstName: "O'Brien" });
+
+    expect(res.status).toBe(200);
+    const { firstName, lastName } = res.body.data.user;
+    expect([firstName, lastName]).toEqual(["O'Brien", 'Change']);
+    expect(await profileNames(id)).toEqual(["O'Brien", 'Change']);
+    expect(await storedNames(id)).toEqual(['O&#x27;Brien', 'Change']);
+  }, 60_000);
+
+  it('saves both names together with a bio', async () => {
+    const id = await confirmedPlayer();
+
+    const res = await putProfile(id, { firstName: '&lt;b&gt;', lastName: "D'Arcy", bio: 'Bays' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.user.bio).toBe('Bays');
+    expect(await profileNames(id)).toEqual(['&lt;b&gt;', "D'Arcy"]);
+    expect(await storedNames(id)).toEqual(['&amp;lt;b&amp;gt;', 'D&#x27;Arcy']);
+  }, 60_000);
+
+  it('refuses a name that is not text, and changes nothing', async () => {
+    const id = await confirmedPlayer();
+
+    for (const body of [{ firstName: { a: 1 } }, { lastName: ['x'] }, { firstName: 7 }]) {
+      const res = await putProfile(id, { ...body, bio: 'Bays' });
+      expect(res.status).toBe(400);
+    }
+
+    expect(await storedNames(id)).toEqual(['Before', 'Change']);
   }, 60_000);
 });

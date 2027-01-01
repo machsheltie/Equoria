@@ -135,13 +135,23 @@ describe('profile: the stable has its own name (Equoria-kgush)', () => {
     expect(row.settings?.stableName).toBeUndefined();
   }, 60000);
 
-  it('strips markup from a stable name', async () => {
+  // Owner ruling Q-DESK-1265 A: the name is saved and shown as typed, as ordinary letters.
+  it('keeps a stable name exactly as typed, on the own and the public profile', async () => {
     const { user, token } = await makePlayer();
     cleanup.add(() => prisma.user.delete({ where: { id: user.id } }), 'user');
+    const signedIn = path => request(app).get(path).set('Authorization', `Bearer ${token}`);
 
-    const res = await putProfile(token, { stableName: 'Starlight <b>Farm</b>' });
-    expect(res.status).toBe(200);
-    expect(res.body.data.user.stableName).toMatch(/^Starlight/);
-    expect(res.body.data.user.stableName).not.toMatch(/[<>]/);
+    for (const typed of ['Hay < Oats > Straw', 'data: Farm', 'on time = always', '&lt;b&gt;']) {
+      const res = await putProfile(token, { stableName: typed });
+      expect(res.status).toBe(200);
+      expect(res.body.data.user.stableName).toBe(typed);
+
+      const own = await signedIn('/api/v1/auth/profile');
+      expect(own.body.data.user.stableName).toBe(typed);
+
+      const seen = await signedIn(`/api/v1/users/public/${user.username}`);
+      expect(seen.status).toBe(200);
+      expect(seen.body.data.player.stableName).toBe(typed);
+    }
   }, 60000);
 });
