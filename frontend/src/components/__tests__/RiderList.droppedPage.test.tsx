@@ -123,7 +123,8 @@ describe('RiderList: a page dropped by a refresh is said', () => {
     const line = await screen.findByText(REFRESHED);
     expect(line).toHaveAttribute('role', 'status');
     expect(list.asked()).toBe(1);
-    expect(screen.queryByTestId('returning-rider-101')).not.toBeInTheDocument();
+    // The reload after the hire brought one rider up onto the first page; the next page did not come.
+    expect(screen.queryByTestId('returning-rider-102')).not.toBeInTheDocument();
 
     await list.press();
     expect(screen.queryByText(REFRESHED)).not.toBeInTheDocument();
