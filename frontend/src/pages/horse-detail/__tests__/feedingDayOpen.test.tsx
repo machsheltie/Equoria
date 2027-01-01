@@ -12,6 +12,7 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { useFeedHorse } from '@/hooks/api/useFeedHorse';
 import { useHorse } from '@/hooks/api/useHorses';
+import { gameDayIndex } from '@/lib/gameTime';
 import { server } from '@/test/msw/server';
 import HorseActionBar from '../HorseActionBar';
 import { normalizeHorseDetail } from '../normalizeHorseDetail';
@@ -120,7 +121,8 @@ function later() {
 }
 
 const key = ['horses', 7];
-const yesterday = () => new Date(Date.now() - 86_400_000).toISOString();
+// Noon UTC of the previous Eastern date. 24 hours back can still be today when the clocks change.
+const yesterday = () => new Date((gameDayIndex(Date.now()) - 1 + 0.5) * 86_400_000).toISOString();
 const gone = () =>
   HttpResponse.json({ success: false, message: 'Horse not found' }, { status: 404 });
 
