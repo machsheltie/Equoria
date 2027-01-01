@@ -80,6 +80,13 @@ html:has(.sale-page) {
     gap: 2%;
     align-items: start;
   }
+
+  /* With very large text a horse's line in the book gets shorter or taller with its offers. The
+     browser would then scroll the page to keep the lines under it in place, and so move Buy. The
+     list scrolls by itself and still keeps its own place. */
+  .sale-page__columns > .catalog-book {
+    overflow-anchor: none;
+  }
 }
 
 /* On a phone the words about a horse whose window was shut stay in sight under the top bar,

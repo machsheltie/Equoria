@@ -6,6 +6,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { SaleHistoryEntry } from '@/lib/api-client';
+import { gameDateKey } from '@/lib/gameTime';
 import { server } from '@/test/msw/server';
 import {
   answerListings,
@@ -375,7 +376,8 @@ describe('Edit listing', () => {
 });
 
 describe('the Sales book', () => {
-  const thisYear = new Date().getFullYear();
+  // The book leaves out the year of the game's own clock, whatever the test machine's zone is.
+  const thisYear = gameDateKey(new Date()).slice(0, 4);
   const sale = (id: number, over: Partial<SaleHistoryEntry> = {}): SaleHistoryEntry => ({
     id,
     horseId: 100000 + id,
