@@ -4,7 +4,7 @@
  *
  * For each text: accepted at its limit, 400 one character over, 400 (never 500) for a value that
  * is not text or that the database cannot store, and neither the answer nor the log repeats what
- * was refused. A community request over 64 KB answers 413.
+ * was refused. A request over its route's size limit answers 413.
  */
 
 import { describe, it, expect, beforeAll, afterAll, afterEach, jest } from '@jest/globals';
@@ -98,7 +98,7 @@ const texts = [
   },
   {
     what: 'thread text',
-    max: 10_000,
+    max: 63_206,
     put: content => newThread({ content }),
     stored: res => res.body.data.firstPost.content,
   },
@@ -110,7 +110,7 @@ const texts = [
   },
   {
     what: 'reply',
-    max: 10_000,
+    max: 63_206,
     put: content => send('post', `/forum/threads/${thread.id}/posts`, { content }),
     stored: res => res.body.data.post.content,
   },
@@ -122,7 +122,7 @@ const texts = [
   },
   {
     what: 'message text',
-    max: 10_000,
+    max: 20_000,
     put: content => newMessage({ content }),
     stored: res => res.body.data.message.content,
   },
@@ -198,12 +198,38 @@ describe.each(texts)('$what: at most $max characters', ({ max, put, stored, acce
 describe('what a text may still be', () => {
   it('a longest message, all in emoji, sends and is saved whole', async () => {
     const subject = emoji.repeat(200);
-    const content = emoji.repeat(10_000);
+    const content = emoji.repeat(20_000);
     const res = await newMessage({ subject, content });
     expect(res.status).toBe(201);
     const saved = await prisma.directMessage.findUnique({ where: { id: res.body.data.message.id } });
     expect(saved).toMatchObject({ subject, content });
   });
+
+  // An emoji with the style mark is one character and seven bytes: the widest text there is.
+  it.each([
+    ['message', 20_000, content => newMessage({ content }), 'directMessage', body => body.message.id],
+    ['thread', 63_206, content => newThread({ content }), 'forumPost', body => body.firstPost.id],
+    [
+      'reply',
+      63_206,
+      content => send('post', `/forum/threads/${thread.id}/posts`, { content }),
+      'forumPost',
+      body => body.post.id,
+    ],
+  ])(
+    'a longest %s in styled emoji is saved whole, and one more is refused (Equoria-55eo6)',
+    async (_what, max, put, table, idOf) => {
+      const styled = '\u{1F3F7}\uFE0F';
+      const content = styled.repeat(max);
+      const res = await put(content);
+      expect(res.status).toBe(201);
+      const saved = await prisma[table].findUnique({ where: { id: idOf(res.body.data) } });
+      expect(saved.content === content).toBe(true);
+
+      const over = await put(styled.repeat(max + 1));
+      expect([over.status, over.body.code]).toEqual([400, 'textTooLong']);
+    },
+  );
 
   it.each([
     ['empty', { statement: '' }],
@@ -313,14 +339,14 @@ describe('the note on a report', () => {
   });
 });
 
-describe('a community request over 64 KB', () => {
-  const tooBig = 'x'.repeat(64 * 1024);
+describe("a community request over its route's size limit", () => {
+  const kilobytes = count => 'x'.repeat(count * 1024);
 
   it('answers 413 on the board, messages and clubs', async () => {
     const answers = [
-      await newThread({ content: tooBig }),
-      await newMessage({ content: tooBig }),
-      await send('post', `/clubs/elections/${election.id}/nominate`, { statement: tooBig }),
+      await newThread({ content: kilobytes(512) }),
+      await newMessage({ content: kilobytes(256) }),
+      await send('post', `/clubs/elections/${election.id}/nominate`, { statement: kilobytes(64) }),
     ];
     expect(answers.map(res => res.status)).toEqual([413, 413, 413]);
   });

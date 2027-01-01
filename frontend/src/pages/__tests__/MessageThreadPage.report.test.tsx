@@ -217,11 +217,11 @@ describe('MessageThreadPage: the reply box (Equoria-usyx5)', () => {
     const box = await screen.findByTestId('reply-input');
 
     await user.type(box, '🐎🐎');
-    expect(screen.getByText('2/10000')).toBeInTheDocument();
+    expect(screen.getByText('2/63206')).toBeInTheDocument();
 
     await user.clear(box);
-    await user.paste('🐎'.repeat(10001));
-    expect(box).toHaveValue('🐎'.repeat(10000));
-    expect(screen.getByText('10000/10000')).toBeInTheDocument();
+    await user.paste('🐎'.repeat(63207));
+    expect(box).toHaveValue('🐎'.repeat(63206));
+    expect(screen.getByText('63206/63206')).toBeInTheDocument();
   });
 });

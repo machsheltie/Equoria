@@ -109,7 +109,7 @@ describe('MessageBoardPage — section tab switching (Equoria-o5hub.30)', () => 
 describe('MessageBoardPage: the new thread boxes (Equoria-usyx5)', () => {
   it.each([
     ['title', 'new-thread-title', 200],
-    ['post', 'new-thread-content', 10000],
+    ['post', 'new-thread-content', 63206],
   ])('counts an emoji in the %s as one, as the server does', async (_what, testId, max) => {
     const user = userEvent.setup();
     renderPage();

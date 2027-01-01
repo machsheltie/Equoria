@@ -55,7 +55,15 @@ const communityRoutes = [
   ...writingRoutes('clubs', clubRoutes),
 ];
 
-describe('a community request over 64 KB', () => {
+/** The routes that take a long text (Equoria-55eo6), in KB. Every other community route takes 64. */
+const longTextLimits = {
+  'post forum/threads': 512,
+  'post forum/threads/1/posts': 512,
+  'post messages': 256,
+};
+const limitOf = route => longTextLimits[route] ?? 64;
+
+describe('a community request over the limit of its route', () => {
   it('has routes to check', () => {
     expect(communityRoutes.length).toBeGreaterThanOrEqual(10);
   });
@@ -63,11 +71,23 @@ describe('a community request over 64 KB', () => {
   it.each(addressForms)('answers 413 on every community route, %s', async (_form, address) => {
     const answers = {};
     for (const [section, method, rest] of communityRoutes) {
-      const res = await sendJson(method, address(section, rest), bodyOver(64 * 1024));
-      answers[`${method} ${section}${rest}`] = res.status;
+      const route = `${method} ${section}${rest}`;
+      const res = await sendJson(method, address(section, rest), bodyOver(limitOf(route) * 1024));
+      answers[route] = res.status;
     }
     expect(answers).toEqual(Object.fromEntries(Object.keys(answers).map(route => [route, 413])));
     expect(Object.keys(answers)).toHaveLength(communityRoutes.length);
+    expect(Object.keys(answers)).toEqual(expect.arrayContaining(Object.keys(longTextLimits)));
+  });
+
+  it.each(addressForms)('takes a long text just under its limit, %s', async (_form, address) => {
+    for (const [section, method, rest] of communityRoutes) {
+      const limit = longTextLimits[`${method} ${section}${rest}`];
+      if (limit) {
+        const res = await sendJson(method, address(section, rest), bodyOver((limit - 1) * 1024));
+        expect([section, rest, res.status]).toEqual([section, rest, 401]);
+      }
+    }
   });
 
   it.each(addressForms)('takes one of 60 KB, %s', async (_form, address) => {

@@ -55,7 +55,7 @@ async function refusedSend(status: number, code?: string) {
 describe('the Compose Message boxes', () => {
   it.each([
     ['subject', 'Message subject', 200],
-    ['message', 'Write your message...', 10000],
+    ['message', 'Write your message...', 20000],
   ])('stops the %s at the limit the server checks', async (_what, placeholder, max) => {
     const user = userEvent.setup();
     renderComposer();
@@ -67,7 +67,7 @@ describe('the Compose Message boxes', () => {
 
   it.each([
     ['subject', 'Message subject', 200],
-    ['message', 'Write your message...', 10000],
+    ['message', 'Write your message...', 20000],
   ])(
     'counts an emoji in the %s as one, as the server does (Equoria-usyx5)',
     async (_what, placeholder, max) => {
@@ -88,6 +88,7 @@ describe('a refused send', () => {
       'textNotAccepted',
       'That message could not be used. Change the subject or the message and try again.',
     ],
+    [400, 'textTooLong', 'That is too long to send. Shorten it and try again.'],
     [400, 'messageToSelf', "You can't send a message to yourself."],
     [404, undefined, "That player couldn't be found."],
     [

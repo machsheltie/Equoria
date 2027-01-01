@@ -347,30 +347,30 @@ describe('Editing and removing posts', () => {
     expect((await prisma.forumPost.findUnique({ where: { id: opening.id } })).content).toBe('Opening words');
   });
 
-  it('counts a post as its player does: 10,000 emoji save, 10,001 are refused (Equoria-h67fe)', async () => {
+  it('counts a post as its player does: 63,206 emoji save, 63,207 are refused (Equoria-h67fe)', async () => {
     const author = await makeUser('user');
     const { opening } = await publishedThread(author);
     const edit = content => as(mod).post(`${api}/forum/posts/${opening.id}/edit`, { content, reason: 'test' });
     const stored = async () => (await prisma.forumPost.findUnique({ where: { id: opening.id } })).content;
 
     // Two units each, then three with the style mark: both one character to the player.
-    for (const content of ['🐎'.repeat(10000), '🏷️'.repeat(10000)]) {
+    for (const content of ['🐎'.repeat(63206), '🏷️'.repeat(63206)]) {
       expect((await edit(content)).status).toBe(200);
       expect(await stored()).toBe(content);
     }
     // Spaces at the ends are not part of the post, as on the player's own route.
-    expect((await edit(`  ${'a'.repeat(10000)}  `)).status).toBe(200);
-    expect(await stored()).toBe('a'.repeat(10000));
+    expect((await edit(`  ${'a'.repeat(63206)}  `)).status).toBe(200);
+    expect(await stored()).toBe('a'.repeat(63206));
 
-    for (const content of ['🐎'.repeat(10001), 'b'.repeat(10001)]) {
+    for (const content of ['🐎'.repeat(63207), 'b'.repeat(63207)]) {
       const res = await edit(content);
       expect(res.status).toBe(400);
       expect(res.body).toMatchObject({
         code: 'forumPostContent',
-        message: 'A post needs some words, up to 10,000 characters.',
+        message: 'A post needs some words, up to 63,206 characters.',
       });
     }
-    expect(await stored()).toBe('a'.repeat(10000));
+    expect(await stored()).toBe('a'.repeat(63206));
   });
 
   it('removes a reply, and removing an opening post removes the thread', async () => {

@@ -131,7 +131,7 @@ describe('MessageThreadPage: held posts and steward tools', () => {
     ).toBeNull();
   });
 
-  it("stops the steward's box at 10,000 emoji, counted as the server does (Equoria-h67fe)", async () => {
+  it("stops the steward's box at 63,206 emoji, counted as the server does (Equoria-h67fe)", async () => {
     let sent: { content?: string } = {};
     server.use(
       http.get(THREAD, () => HttpResponse.json({ thread, posts: [opening] })),
@@ -147,12 +147,12 @@ describe('MessageThreadPage: held posts and steward tools', () => {
     await user.click(within(post).getByRole('button', { name: 'Moderate' }));
     const text = within(post).getByLabelText('Post');
     await user.clear(text);
-    await user.paste('🐎'.repeat(10001));
-    expect(text).toHaveValue('🐎'.repeat(10000));
+    await user.paste('🐎'.repeat(63207));
+    expect(text).toHaveValue('🐎'.repeat(63206));
 
     await user.type(within(post).getByLabelText(/Reason/), 'Tidied');
     await user.click(within(post).getByRole('button', { name: 'Save edit' }));
-    await vi.waitFor(() => expect(sent.content).toBe('🐎'.repeat(10000)));
+    await vi.waitFor(() => expect(sent.content).toBe('🐎'.repeat(63206)));
   });
 
   it('removing the opening post removes the thread and returns to the board', async () => {

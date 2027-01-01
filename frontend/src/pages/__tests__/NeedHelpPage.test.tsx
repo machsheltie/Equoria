@@ -172,7 +172,7 @@ describe('NeedHelpPage: the message box (Equoria-usyx5)', () => {
     await user.click(await screen.findByRole('button', { name: 'Message Stacey' }));
     const box = screen.getByLabelText('Your message to Stacey');
     await user.click(box);
-    await user.paste('🐎'.repeat(10001));
-    expect(box).toHaveValue('🐎'.repeat(10000));
+    await user.paste('🐎'.repeat(20001));
+    expect(box).toHaveValue('🐎'.repeat(20000));
   });
 });
