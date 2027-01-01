@@ -268,9 +268,13 @@ router.get(
       .optional()
       .custom(value => typeof value === 'string')
       .withMessage('each query value must be given once'),
-    query('limit').optional().isInt({ min: 1 }).withMessage('limit must be a whole number from 1'),
+    // An empty limit or offset means the default.
+    query('limit')
+      .optional({ values: 'falsy' })
+      .isInt({ min: 1 })
+      .withMessage('limit must be a whole number from 1'),
     query('offset')
-      .optional()
+      .optional({ values: 'falsy' })
       .isInt({ min: 0, max: 2147483647 })
       .withMessage('offset must be a whole number from 0'),
     query('dateRange')
@@ -284,6 +288,8 @@ router.get(
     query('discipline')
       .optional()
       .isLength({ max: 100 })
+      .bail()
+      .custom(isSavableText)
       .withMessage('discipline must be one discipline'),
     query('sortBy')
       .optional()
@@ -313,8 +319,8 @@ router.get(
   async (req, res) => {
     try {
       const { userId } = req.params;
-      const limit = Math.min(Number(req.query.limit ?? 20), 100);
-      const offset = Number(req.query.offset ?? 0);
+      const limit = Math.min(Number(req.query.limit || 20), 100);
+      const offset = Number(req.query.offset || 0);
 
       const { dateRange, horseId, discipline, sortBy, sortDirection } = req.query;
 

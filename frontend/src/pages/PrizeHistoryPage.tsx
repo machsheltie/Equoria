@@ -117,7 +117,10 @@ const parseFiltersFromParams = (searchParams: URLSearchParams): TransactionFilte
     horseId:
       Number.isInteger(horseId) && horseId > 0 && horseId <= largestHorseId ? horseId : undefined,
     discipline:
-      discipline && discipline !== 'all' && discipline.length <= longestDiscipline
+      discipline &&
+      discipline !== 'all' &&
+      discipline.length <= longestDiscipline &&
+      !discipline.includes('\0')
         ? discipline
         : undefined,
   };
