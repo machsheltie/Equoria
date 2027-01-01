@@ -461,3 +461,65 @@ test('the longest usernames never push the Office sideways', async ({ browser })
     await prisma.staffTicket.deleteMany({ where: { filedById: steward.userId } });
   }
 });
+
+/** The four name and number fields that share their line with a Find button. */
+const findFields = [
+  { area: 'Conduct', label: 'Player to review', button: 'Find player' },
+  { area: 'Stewards', label: "Player's username", button: 'Find' },
+  { area: 'Names', label: 'Horse number', button: 'Find horse' },
+  { area: 'Names', label: 'Show number', button: 'Find show' },
+];
+
+// Equoria-41bar: the button took the whole line and left the field about one letter wide.
+test('every field beside Find shows a whole usual username at every size', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const prisma = (await loadE2ePrisma()) as unknown as FixturePrisma;
+  const owner = await createSeededPlayerSession(browser, { username: names.owner });
+  made.push(owner);
+  await prisma.user.update({ where: { id: owner.userId }, data: { role: 'owner' } });
+  await signInCheckedIn(prisma, owner);
+
+  const page = await owner.context.newPage();
+  await page.setViewportSize({ width: sizes[0].width, height: sizes[0].height });
+  await openOffice(page);
+  for (const size of sizes) {
+    await setTextSize(page, size.text);
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await page.evaluate(() => document.fonts.ready);
+    await expect
+      .poll(() => page.evaluate(() => parseFloat(getComputedStyle(document.body).fontSize)))
+      .toBeGreaterThanOrEqual(size.text);
+    for (const { area, label, button } of findFields) {
+      const region = page.getByRole('region', { name: area, exact: true });
+      const field = region.getByLabel(label, { exact: true });
+      await field.fill('Willowmere');
+      const find = region.getByRole('button', { name: button, exact: true });
+      // Boxes are measured from the form's own corner: x, y, width, height.
+      const box = (el: Element) => {
+        const own = el.getBoundingClientRect();
+        const form = el.closest('form')!.getBoundingClientRect();
+        return [own.x - form.x, own.y - form.y, own.width, own.height].map(Math.round);
+      };
+      const fieldBox = await field.evaluate(box);
+      const buttonBox = await find.evaluate(box);
+      const { shown, needed } = await field.evaluate((el) => ({
+        shown: el.clientWidth,
+        needed: el.scrollWidth,
+      }));
+      const which = `${size.label}, ${label}`;
+      console.log(
+        `${which}: field ${fieldBox}, button ${buttonBox}, shows ${shown} of ${needed}px`
+      );
+      expect.soft(needed, `${which}: the ten letters fit`).toBeLessThanOrEqual(shown);
+      if (size.label === 'computer') {
+        expect
+          .soft(buttonBox[0], `${which}: the button stays beside`)
+          .toBeGreaterThanOrEqual(fieldBox[0] + fieldBox[2]);
+      }
+    }
+    const wider = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect.soft(wider, `${size.label}: no sideways scrolling`).toBe(0);
+  }
+});
