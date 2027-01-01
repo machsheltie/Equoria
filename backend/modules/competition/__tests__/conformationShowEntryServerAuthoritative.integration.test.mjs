@@ -213,6 +213,23 @@ describe('conformation entry is server-authoritative (Equoria-mwjst Finding 2)',
     expectUnchanged(await snapshot(entrant, show), before);
   });
 
+  // Equoria-1g7gc: the window reads the code to say why the show takes no entries.
+  it.each([
+    ['showNotOpenYet', 'This show is not open for entries yet', 1, 8],
+    ['showUndated', 'This show has no closing date and is not taking entries', null, null],
+  ])('a show that takes no entries answers with its code: %s', async (code, message, opens, closes) => {
+    const entrant = await makeEntrant(code);
+    const inDays = days => (days === null ? null : new Date(Date.now() + days * dayMs));
+    const show = await makeShow({ openDate: inDays(opens), closeDate: inDays(closes) });
+    const before = await snapshot(entrant, show);
+
+    const res = await enter(entrant, show);
+
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ success: false, code, message });
+    expectUnchanged(await snapshot(entrant, show), before);
+  });
+
   it('refuses a player who cannot afford the fee (402) with no entry, debit, escrow or ledger drift', async () => {
     const entrant = await makeEntrant('broke', { money: entryFee - 1 });
     const show = await makeShow();
