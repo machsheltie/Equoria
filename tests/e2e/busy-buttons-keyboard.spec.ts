@@ -194,8 +194,12 @@ test('the inventory keeps the keyboard after "Try Again" for feed details', asyn
 
   line.lost = false;
   await page.keyboard.press('Enter');
-  const card = page.getByRole('button', { name: 'Basic Feed' });
-  await expect(card).toContainText('Stat-roll');
+  await expect(page.getByRole('button', { name: 'Basic Feed' })).toContainText('Stat-roll');
   await expect(notice).toHaveCount(0);
-  await expect(card, 'focus after the details arrive').toBeFocused();
+  // The card that moved up to where the notice was.
+  const first = page
+    .getByTestId('inventory-grid')
+    .getByTestId(/^inventory-item-/)
+    .first();
+  await expect(first, 'focus after the details arrive').toBeFocused();
 });
