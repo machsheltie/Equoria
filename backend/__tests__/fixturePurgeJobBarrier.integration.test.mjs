@@ -5,8 +5,9 @@
  * one of those horses needs the same account for its next write, so the two used to deadlock:
  * a conformation settlement (it writes a placed horse more than once) and a birth (the foal names
  * the mare's owner). Now the purge takes the nightly-job barrier exclusively, or is refused.
- * It also collects its horses before its transaction, so it checks under lock whose they are:
- * a horse sold meanwhile belongs to somebody else.
+ * It also collects its accounts and horses before its transaction, so it checks them again under
+ * lock: a horse sold meanwhile belongs to somebody else, and an account whose e-mail or name was
+ * changed meanwhile may be a real player's.
  *
  * Each order is forced, not timed: another connection holds a row both sides need, and the next
  * one starts once the one before it waits. Real HTTP purchase, real jobs under the real job
@@ -19,6 +20,7 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { randomBytes } from 'node:crypto';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { settleDueConformationShows } from '../modules/competition/services/conformationShowService.mjs';
 import {
@@ -29,7 +31,7 @@ import {
 import { preparePost } from '../modules/staff/__tests__/helpers/staffFixtures.mjs';
 import { restoreHold, snapshotHold } from '../modules/staff/__tests__/helpers/timeBackFixtures.mjs';
 import { takeJobBarrierSharedTx } from '../modules/staff/index.mjs';
-import { executeScopedPurge } from '../scripts/purge-leaked-test-fixtures.mjs';
+import { collectDryRunCounts, executeScopedPurge } from '../scripts/purge-leaked-test-fixtures.mjs';
 import cronJobService from '../services/cronJobs.mjs';
 import foalingJob from '../services/jobs/foalingJob.mjs';
 import nightlyShowExecutionJob from '../services/jobs/nightlyShowExecutionJob.mjs';
@@ -266,4 +268,111 @@ describe('a horse sold after the purge collected it', () => {
     expect(bought.value?.status).toBe(200);
     await expectRefused(purged, fixture);
   }, 120_000);
+});
+
+describe('a horse that joined the account after the purge collected its horses', () => {
+  /** Refused in plain words, naming the horse, with nothing deleted; collected afresh, it runs. */
+  async function expectRefusedThenPurged(player, collected, joined) {
+    const { error } = await outcomeOf(executeScopedPurge([player.id], collected));
+    expect(error).toMatch(/nothing was deleted\. run the purge again/i);
+    expect(error.match(/\d+/g).map(Number)).toEqual([joined]);
+    const horseIds = [...collected, joined];
+    expect(await countOf(player, horseIds)).toEqual({ players: 1, horses: horseIds.length });
+
+    expect(await executeScopedPurge([player.id], await horseIdsOf(player.id))).toEqual({ deletedUsers: 1 });
+  }
+
+  it('bought: refused in plain words, and the next purge runs', async () => {
+    const [seller, buyer] = [await fixtures.makePlayer(), await fixtures.makePlayer(1000)];
+    const horse = await createTestHorse({ userId: seller.id, forSale: true, salePrice: price });
+    soldHorseIds.push(horse.id);
+    const token = generateTestToken({ id: buyer.id, email: buyer.email, role: 'user' });
+    const sendPurchase = await preparePost(`/api/v1/marketplace/buy/${horse.id}`, { ...buyer, token }, { price });
+    expect((await sendPurchase()).status).toBe(200);
+
+    await expectRefusedThenPurged(buyer, [], horse.id);
+  }, 120_000);
+
+  it('born: refused in plain words, and the next purge runs', async () => {
+    const { player, horse: mare, runJob, jobResult } = await arrangeFoaling();
+    expect(await runJob()).toEqual(jobResult);
+    const foal = await prisma.horse.findFirstOrThrow({ where: { damId: mare.id, userId: player.id } });
+
+    await expectRefusedThenPurged(player, [mare.id], foal.id);
+  }, 120_000);
+});
+
+describe('an account that stopped being a test account after the purge collected it', () => {
+  // Each account matches by one thing only, and that is the thing that changes.
+  const changes = [
+    [
+      'its e-mail',
+      tag => ({ username: `cv50k-mail-${tag}`, email: `cv50k-mail-${tag}@example.com` }),
+      tag => ({ email: `cv50k-mail-${tag}@playequoria.com` }),
+    ],
+    [
+      'its name',
+      tag => ({ username: `TestFixture-${tag}`, email: `cv50k-name-${tag}@playequoria.com` }),
+      tag => ({ username: `cv50k-name-${tag}` }),
+    ],
+  ];
+
+  /** The account that changes, and another, collected beside it, that does not. */
+  async function arrange(before, after) {
+    const tag = randomBytes(5).toString('hex');
+    const [changed, other] = [await fixtures.makePlayer(1000, before(tag)), await fixtures.makePlayer()];
+    const horses = [await createTestHorse({ userId: changed.id }), await createTestHorse({ userId: other.id })];
+    const userIds = [changed.id, other.id];
+    const horseIds = horses.map(({ id }) => id);
+    const { userIds: matched } = await collectDryRunCounts();
+    expect(matched).toEqual(expect.arrayContaining(userIds));
+    return {
+      changed,
+      other,
+      horseIds,
+      change: client => client.user.update({ where: { id: changed.id }, data: after(tag) }),
+      purge: () => outcomeOf(executeScopedPurge(userIds, horseIds)),
+    };
+  }
+
+  /** Nothing is deleted, and the refusal names the changed account by its id alone. */
+  async function expectRefused(purged, { changed, other, horseIds }) {
+    expect(purged).toEqual({ error: expect.stringMatching(/nothing was deleted/i) });
+    expect(purged.error).toContain(changed.id);
+    expect(purged.error).not.toContain(other.id);
+    expect(purged.error).not.toMatch(/@|cv50k|TestFixture/i);
+    expect(await countOf(changed, horseIds)).toEqual({ players: 1, horses: 1 });
+    expect(await countOf(other, horseIds)).toEqual({ players: 1, horses: 1 });
+  }
+
+  it.each(changes)(
+    '%s changed before the purge starts: refused, and the account stays',
+    async (_what, before, after) => {
+      const fixture = await arrange(before, after);
+      await fixture.change(prisma);
+
+      await expectRefused(await fixture.purge(), fixture);
+    },
+    120_000,
+  );
+
+  it.each(changes)(
+    '%s changed while the purge waits for the account: refused, and the account stays',
+    async (_what, before, after) => {
+      const fixture = await arrange(before, after);
+
+      const barrier = await holdLock(barrierClient, fixture.change);
+      let purging;
+      try {
+        purging = fixture.purge();
+        await barrier.waitForQueued(1);
+      } finally {
+        await barrier.release();
+        await purging;
+      }
+
+      await expectRefused(await purging, fixture);
+    },
+    120_000,
+  );
 });
