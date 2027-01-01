@@ -763,7 +763,36 @@ paths:
             schema: { type: boolean },
           }
       responses:
-        '200': { description: 'Paginated list of competitions' }
+        '200':
+          description: 'Paginated list of competitions'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  horseReason:
+                    type: string
+                    nullable: true
+                    description: 'With forHorseId: why that horse can enter none of the kinds of show asked for, whatever their level or rank; null while it can enter one'
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        name: { type: string }
+                        yourHorse:
+                          type: object
+                          description: 'With forHorseId: whether that horse may enter this show now. The entry fee is not looked at'
+                          properties:
+                            eligible: { type: boolean }
+                            code: { type: string, nullable: true, example: disciplineTypeLimit }
+                            reason: { type: string, nullable: true }
+                            entered: { type: boolean }
+                        yourEntryCount:
+                          type: integer
+                          description: 'With yourEntries: the entries you made on this show'
+        '400': { description: 'A question that cannot be read, or eligibleOnly without forHorseId' }
         '404': { description: 'forHorseId is not a horse of yours' }
 
   /competition/entry-summary:
@@ -772,7 +801,40 @@ paths:
       summary: 'Open entries, active disciplines and ridden-entry refusal of each of your horses'
       security: [{ bearerAuth: [] }]
       responses:
-        '200': { description: 'horses: horseId, openEntries, activeDisciplines, refusal, offered' }
+        '200':
+          description: 'One line for each of your horses, by name'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      horses:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            horseId: { type: integer }
+                            openEntries:
+                              type: integer
+                              description: 'Entries in shows that have not run yet'
+                            activeDisciplines:
+                              type: array
+                              items: { type: string }
+                              description: 'The discipline types of those entries'
+                            refusal:
+                              type: object
+                              nullable: true
+                              description: 'Why no ridden show takes this horse'
+                              properties:
+                                code: { type: string, example: riderRequired }
+                                reason: { type: string }
+                            offered:
+                              type: boolean
+                              description: 'Whether the entry window offers this horse: with an Active barn, only the horses in it'
         '401': { description: 'Not signed in' }
 
   /competition/theme-shows:

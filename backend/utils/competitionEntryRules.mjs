@@ -186,42 +186,54 @@ export function disciplineTypeOf(show, teamPart = null) {
   return show.discipline;
 }
 
-/** The Show filter of an entry that is still open: loadActiveDisciplineTypes says why. */
-export const activeEntryShowWhere = Object.freeze({
-  status: { notIn: ['completed', 'cancelled'] },
-  OR: [{ closeDate: { not: null } }, { showType: 'conformation' }],
-});
-
 /**
- * Each horse's ACTIVE discipline types: the types of the shows it is entered in
+ * Each horse's ACTIVE entries, counted, and their discipline types: the shows it is entered in
  * whose status is not 'completed' or 'cancelled' (open or executing: entered,
  * not yet run and settled; the executor marks a show completed when it settles;
- * a show the owner cancelled never runs and uses up no slot, Equoria-mm47a). Sorted, unique.
+ * a show the owner cancelled never runs and uses up no slot, Equoria-mm47a). Types sorted, unique.
  * An undated RIDDEN show (closeDate null) never runs (the executor only picks
  * closeDate <= now) and refuses new entries, so a legacy entry in one does not
  * count; a conformation show runs 7 days from createdAt, so it always counts.
- * Works with the prisma client or a tx client.
+ * The database does the counting: one row comes back per horse and kind of entry, however
+ * many entries there are (Equoria-r29zc). Works with the prisma client or a tx client.
+ *
+ * @param {object} db
+ * @param {number[]} horseIds
+ * @returns {Promise<Map<number, { count: number, types: string[] }>>}
+ */
+export async function loadActiveEntries(db, horseIds) {
+  const byHorse = new Map(horseIds.map(id => [id, { count: 0, types: new Set() }]));
+  if (horseIds.length > 0) {
+    const rows = await db.$queryRaw`
+      SELECT entry."horseId", entry."teamPart", show."showType", show."discipline",
+             COUNT(*)::int AS "count"
+      FROM "show_entries" entry
+      JOIN "shows" show ON show."id" = entry."showId"
+      WHERE entry."horseId" = ANY(${horseIds}::int[])
+        AND show."status" NOT IN ('completed', 'cancelled')
+        AND (show."closeDate" IS NOT NULL OR show."showType" = 'conformation')
+      GROUP BY entry."horseId", entry."teamPart", show."showType", show."discipline"`;
+    for (const { horseId, teamPart, count, ...show } of rows) {
+      const active = byHorse.get(horseId);
+      active.count += count;
+      active.types.add(disciplineTypeOf(show, teamPart));
+    }
+  }
+  return new Map(
+    [...byHorse].map(([id, { count, types }]) => [id, { count, types: [...types].sort() }]),
+  );
+}
+
+/**
+ * Each horse's ACTIVE discipline types alone (loadActiveEntries).
  *
  * @param {object} db
  * @param {number[]} horseIds
  * @returns {Promise<Map<number, string[]>>}
  */
 export async function loadActiveDisciplineTypes(db, horseIds) {
-  const byHorse = new Map(horseIds.map(id => [id, new Set()]));
-  if (horseIds.length > 0) {
-    const rows = await db.showEntry.findMany({
-      where: { horseId: { in: horseIds }, show: activeEntryShowWhere },
-      select: {
-        horseId: true,
-        teamPart: true,
-        show: { select: { showType: true, discipline: true } },
-      },
-    });
-    for (const row of rows) {
-      byHorse.get(row.horseId)?.add(disciplineTypeOf(row.show, row.teamPart));
-    }
-  }
-  return new Map([...byHorse].map(([id, types]) => [id, [...types].sort()]));
+  const active = await loadActiveEntries(db, horseIds);
+  return new Map([...active].map(([id, { types }]) => [id, types]));
 }
 
 /**

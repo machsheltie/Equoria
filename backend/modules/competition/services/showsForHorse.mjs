@@ -25,6 +25,7 @@ import {
 import logger from '../../../utils/logger.mjs';
 import { checkGroomMayWork, loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
 import { horseLevelForShow, horseLevelSelect } from '../rules/competitionLevels.mjs';
+import { competitionDisciplines } from '../rules/disciplineRules.mjs';
 import { rankRuleOf } from '../rules/majorEventRules.mjs';
 import { entryWindowRefusal, entryWindowWhere } from '../rules/showEntryWindow.mjs';
 import { judgeConformationEntry } from './conformationShowService.mjs';
@@ -99,28 +100,31 @@ export async function readHorseForShows({ horseId, userId, db = prisma, now = ne
   const known = {
     horse,
     userId,
+    activeTypes,
     assignment: assignments.get(horseId),
     groomReady: groomsReady.has(horseId),
     now,
   };
 
-  function rulesRefusal(show, alreadyEntered) {
-    const { rankNeeded, rankScope, rankRequirement } = rankRuleOf(show);
-    const horseLevel = horseLevelForShow(show, horse);
-    const code = evaluateEntryRules({
-      ...known,
-      show,
-      alreadyEntered,
-      activeTypes,
-      horseLevel,
-      rankNeeded,
-      ranksHeld: ranksHeldBy(horseId, rankScope),
-    });
+  /** The entry rules on a show, or on a kind of show: what is not of the horse comes in `asked`. */
+  function refusalOn(show, { rankRequirement, ...asked }) {
+    const code = evaluateEntryRules({ ...known, show, ...asked });
     if (code) {
-      const words = { activeTypes, show, horseLevel, rankRequirement };
+      const words = { activeTypes, show, horseLevel: asked.horseLevel, rankRequirement };
       return { code, reason: entryRefusalMessage(code, words) };
     }
     return show.showType === 'conformation' ? conformationRefusal : null;
+  }
+
+  function rulesRefusal(show, alreadyEntered) {
+    const { rankNeeded, rankScope, rankRequirement } = rankRuleOf(show);
+    return refusalOn(show, {
+      alreadyEntered,
+      horseLevel: horseLevelForShow(show, horse),
+      rankNeeded,
+      rankRequirement,
+      ranksHeld: ranksHeldBy(horseId, rankScope),
+    });
   }
 
   /** One show that cannot be judged must not empty the whole list. */
@@ -144,16 +148,6 @@ export async function readHorseForShows({ horseId, userId, db = prisma, now = ne
       reason: refusal?.reason ?? null,
       entered,
     };
-  }
-
-  /** Why no show of this kind takes the horse, whatever its level or rank; or null. */
-  function refusalOfKind(showType, discipline) {
-    if (showType === 'conformation') {
-      return conformationRefusal;
-    }
-    const show = { showType, discipline };
-    const code = evaluateEntryRules({ ...known, show, judgeLevel: false });
-    return code && { code, reason: entryRefusalMessage(code) };
   }
 
   return {
@@ -187,15 +181,28 @@ export async function readHorseForShows({ horseId, userId, db = prisma, now = ne
     },
 
     /**
-     * Why the horse can enter nothing of what was asked for, or null while some kind of show is
-     * open to it. Ridden shows speak first. A discipline is ridden or paraded, never Conformation.
+     * Why the horse can enter nothing of what was asked for, whatever a show's level or rank, or
+     * null while some kind of show is open to it. Every kind is judged by the entry rules, each
+     * discipline on its own: the three-type limit leaves the horse's active types open to it.
+     * Ridden shows speak first. A discipline is ridden or paraded, never Conformation.
      */
     reasonForNone({ showType, discipline }) {
-      const anyKind = discipline ? ['ridden', 'parade'] : ['ridden', 'parade', 'conformation'];
-      const refusals = (showType ? [showType] : anyKind).map(kind =>
-        refusalOfKind(kind, discipline),
+      const anyType = discipline ? ['ridden', 'parade'] : ['ridden', 'parade', 'conformation'];
+      const disciplines = discipline ? [discipline] : competitionDisciplines;
+      const kinds = (showType ? [showType] : anyType).flatMap(type =>
+        type === 'conformation'
+          ? [{ showType: type }]
+          : disciplines.map(name => ({ showType: type, discipline: name })),
       );
-      return refusals.every(Boolean) ? refusals[0].reason : null;
+      let first = null;
+      for (const kind of kinds) {
+        const refusal = refusalOn(kind, { judgeLevel: false });
+        if (!refusal) {
+          return null;
+        }
+        first ??= refusal;
+      }
+      return first.reason;
     },
   };
 }

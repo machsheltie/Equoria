@@ -10,12 +10,11 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import {
-  activeEntryShowWhere,
   entryRefusalMessage,
   entryRuleHorseSelect,
   evaluateEntryRules,
   loadActiveAssignments,
-  loadActiveDisciplineTypes,
+  loadActiveEntries,
 } from '../../../utils/competitionEntryRules.mjs';
 import { readEntryBarn } from '../../horses/index.mjs';
 
@@ -35,16 +34,10 @@ export async function getEntrySummary({ userId, db = prisma, now = new Date() })
     readEntryBarn(db, userId),
   ]);
   const ids = horses.map(({ id }) => id);
-  const [assignments, typesByHorse, entryCounts] = await Promise.all([
+  const [assignments, activeEntries] = await Promise.all([
     loadActiveAssignments(db, ids),
-    loadActiveDisciplineTypes(db, ids),
-    db.showEntry.groupBy({
-      by: ['horseId'],
-      where: { horseId: { in: ids }, show: activeEntryShowWhere },
-      _count: { _all: true },
-    }),
+    loadActiveEntries(db, ids),
   ]);
-  const openEntries = new Map(entryCounts.map(({ horseId, _count }) => [horseId, _count._all]));
 
   return {
     horses: horses.map(horse => {
@@ -56,10 +49,11 @@ export async function getEntrySummary({ userId, db = prisma, now = new Date() })
         judgeLevel: false,
         now,
       });
+      const { count, types } = activeEntries.get(horse.id);
       return {
         horseId: horse.id,
-        openEntries: openEntries.get(horse.id) ?? 0,
-        activeDisciplines: typesByHorse.get(horse.id),
+        openEntries: count,
+        activeDisciplines: types,
         refusal: code && { code, reason: entryRefusalMessage(code) },
         offered: offers(horse),
       };
