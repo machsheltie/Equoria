@@ -317,7 +317,7 @@ export async function hireTrainerFromMarketplace(req, res) {
         if (horseId !== null) {
           const [horse] = await tx.$queryRaw`
             SELECT "id", "age", "dateOfBirth" FROM "horses"
-          WHERE "id" = ${horseId} AND "userId" = ${userId} FOR UPDATE`;
+            WHERE "id" = ${horseId} AND "userId" = ${userId} FOR UPDATE`;
           if (!horse) {
             throw httpError(404, 'Horse not found');
           }
