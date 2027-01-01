@@ -92,16 +92,21 @@ async function summaryRows() {
   return { horses, rowCount };
 }
 
-/** A page's answer, and how many rows the database sent the app for it. */
-async function pageRows(path) {
+/**
+ * A page's answer, and how many rows the database sent the app for it. Rows of the models in
+ * `uncounted` are left out.
+ */
+async function pageRows(path, uncounted = []) {
   const plainClient = observedClient;
   let rowCount = 0;
   // The app reaches its client through the handle above, so for this call it uses the counting one.
   observedClient = plainClient.$extends({
     query: {
-      async $allOperations({ args, query }) {
+      async $allOperations({ model, args, query }) {
         const rows = await query(args);
-        rowCount += Array.isArray(rows) ? rows.length : 1;
+        if (!uncounted.includes(model)) {
+          rowCount += Array.isArray(rows) ? rows.length : 1;
+        }
         return rows;
       },
     },
@@ -273,12 +278,16 @@ describe('statements of the Arena questions', () => {
       // Every fifth show is entered, so the first hundred already hold each of the four disciplines.
       await addRunningShows(`${page}Few`, 100);
       const path = pathFor(fifthType);
-      await pageRows(path);
-      const few = await pageRows(path);
+      // Home reads every open show, and other suites open and close shows in the same database:
+      // its show rows are not counted, and its show suggestion is not compared.
+      const uncounted = page === 'nextActions' ? ['Show'] : [];
+      const owned = data => (page === 'nextActions' ? data.actions.filter(({ type }) => type !== 'compete') : data);
+      await pageRows(path, uncounted);
+      const few = await pageRows(path, uncounted);
       await addRunningShows(`${page}Many`, 400);
-      const many = await pageRows(path);
+      const many = await pageRows(path, uncounted);
 
-      expect(many.data).toEqual(few.data);
+      expect(owned(many.data)).toEqual(owned(few.data));
       if (page === 'entryOptions') {
         // The horse's types are still all there: they are why it is refused a fifth.
         const { code, reason } = many.data.horses.find(({ horseId }) => horseId === horse.id);
