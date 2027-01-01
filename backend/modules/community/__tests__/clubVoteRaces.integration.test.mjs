@@ -330,6 +330,89 @@ describe('a count that fails half way', () => {
   }, 60_000);
 });
 
+/** Lock a player as the steward's conduct action does (staffConductController runAction). */
+const steward = player => tx => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${player.id} FOR UPDATE`;
+/** The ban that action writes under that lock, not committed until the barrier is released. */
+const banUnderLock = player => async tx => {
+  await steward(player)(tx);
+  await tx.conductRecord.create({
+    data: {
+      userId: player.id,
+      kind: 'ban',
+      reason: 'club vote race test',
+      issuedById: player.id,
+      issuedByRole: 'admin',
+    },
+  });
+};
+
+describe('a ban made while the vote is decided', () => {
+  it('a ban of the leading candidate, committing as the count begins, passes them over', async () => {
+    const { club, leading, next, a } = await f.makeClub('leading', 'next', 'a');
+    const election = await f.makeVote(club, [
+      [leading, [leading, a]],
+      [next, [next]],
+    ]);
+
+    const barrier = await holdLock(barrierClient, banUnderLock(leading));
+    let counting;
+    try {
+      counting = Promise.allSettled([decide(election)]);
+      await barrier.waitForQueued(1);
+    } finally {
+      await barrier.release();
+      await counting;
+    }
+
+    expect((await counting)[0]).toEqual({ status: 'fulfilled', value: 'won' });
+    expect(await f.leadershipOf(club)).toMatchObject(ledBy(next));
+    expect(await f.noticesOf(leading)).toEqual([]);
+  }, 60_000);
+
+  it('a ban of a player whose vote arrived while the count waited for the club takes that vote out', async () => {
+    const { club, first, second, late } = await f.makeClub('first', 'second', 'late');
+    const election = await f.makeVote(club, [
+      [first, [first]],
+      [second, [second]],
+    ]);
+
+    const clubHeld = await holdLock(barrierClient, clubRow(club));
+    let banHeld;
+    let counting;
+    try {
+      counting = Promise.allSettled([decide(election)]);
+      await clubHeld.waitForQueued(1);
+      // The count has locked the players it saw; this voter was not one of them.
+      await f.addVotes(election, first, [late]);
+      banHeld = await holdLock(barrierClient, banUnderLock(late));
+      await clubHeld.release();
+      await banHeld.waitForQueued(1);
+    } finally {
+      await clubHeld.release();
+      await banHeld?.release();
+      await counting;
+    }
+
+    expect((await counting)[0]).toEqual({ status: 'fulfilled', value: 'runoff' });
+    expect(await prisma.clubBallot.count({ where: { voterId: late.id } })).toBe(0);
+  }, 60_000);
+
+  it('a player held for a write that is no ban does not hold up the count', async () => {
+    const { club, winner } = await f.makeClub('winner');
+    const election = await f.makeVote(club, [[winner, [winner]]]);
+    // The mode the money paths take: the count must not wait for it.
+    const barrier = await holdLock(
+      barrierClient,
+      tx => tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${winner.id} FOR NO KEY UPDATE`,
+    );
+    try {
+      expect(await decide(election)).toBe('won');
+    } finally {
+      await barrier.release();
+    }
+  }, 60_000);
+});
+
 describe('one president per club, in the database', () => {
   it('refuses a second president, promoted or added', async () => {
     const { club, president, member } = await f.makeClub('member');
