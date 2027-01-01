@@ -208,7 +208,6 @@ describe('a field of seven, four of them entered at the same moment', () => {
 
   it.each([
     ['0', 20],
-    ['-3', 20],
     ['many', 20],
     ['', 20],
     ['1e9', 1],
@@ -218,6 +217,13 @@ describe('a field of seven, four of them entered at the same moment', () => {
     expect(idsOf(body)).toEqual(inOrder().slice(0, size));
     expect(body.pageInfo.hasMore).toBe(size < 7);
     expect(body.entryCount).toBe(7);
+  });
+
+  // The app's own paging check answers this on every list, before the route.
+  it('a negative limit: 400, like every other list', async () => {
+    const res = await ask(viewer, show.id, '?limit=-3');
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ success: false, message: 'Limit must be a positive integer' });
   });
 
   it('the database hands over one page of entries, not the whole field', async () => {
