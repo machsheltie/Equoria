@@ -115,6 +115,19 @@ function knownFeesLine(show, { feesToCreator }) {
 }
 
 /**
+ * How far the show got, as its result rows and payout ledger rows tell it. A half-settled show may
+ * have neither: every try can fail before its first payment (Equoria-3c98z).
+ */
+function kindLine(show, plan) {
+  if (plan.kind !== 'halfSettled') {
+    return 'unexecuted (nobody paid yet)';
+  }
+  return show.competitionResults.length > 0 || show.paidPlacings.length > 0
+    ? 'half-settled (some placings already paid)'
+    : 'half-settled (no placing has a recorded result or prize payment)';
+}
+
+/**
  * Where the coins go that no placing takes (Equoria-4m2ca.6: not every show has a host). What the
  * placings take is known only from the finishing order, so without one no amount is given, but for
  * the entry fees of a show a player or club made: no placing takes those (Equoria-3c98z).
@@ -179,7 +192,7 @@ export async function diagnoseQuarantinedShow(showId) {
     "Made by the Steward's Office for the owner to hand to Claude Code or Codex. It holds no emails, passwords, tokens, IP addresses or server settings.",
     '',
     '## The ask',
-    'This show failed to settle three times and is held (status `quarantined`): no money has moved since, players see "Results delayed". Find why it cannot settle from the failures below, fix the cause in the code with a regression test (do not edit existing tests to pass), and report the fix. The owner then deploys it, presses Test run (the real settlement in a transaction that is always rolled back), and Run Show once the test run passes on the new commit.',
+    'This show failed to settle three times and is held (status `quarantined`): players see "Results delayed". Find why it cannot settle from the failures below, fix the cause in the code with a regression test (do not edit existing tests to pass), and report the fix. The owner then deploys it, presses Test run (the real settlement in a transaction that is always rolled back), and Run Show once the test run passes on the new commit.',
     'The settlement code: backend/modules/competition/shows/showQuarantineResolution.mjs (owner tools), showExecutionService.mjs (nightly run), showSettlementRecovery.mjs, showEscrowTx.mjs; the reaper: backend/services/jobs/impl/showExecutionReaper.mjs.',
     '',
     '## Code running now',
@@ -190,7 +203,7 @@ export async function diagnoseQuarantinedShow(showId) {
     `- Id: ${show.id}`,
     `- Name: ${redactSecrets(show.name)}`,
     `- Type: ${show.showType}; discipline: ${show.discipline}; levels ${show.levelMin}-${show.levelMax}`,
-    `- Status: ${show.status}; kind: ${plan.kind === 'halfSettled' ? 'half-settled (some placings already paid)' : 'unexecuted (nobody paid yet)'}`,
+    `- Status: ${show.status}; kind: ${kindLine(show, plan)}`,
     `- Failed tries counted: ${show.executionAttempts}`,
     `- Entry fee ${show.entryFee}, prize ${show.prize}; still held: prize escrow ${show.prizeEscrow}, fee escrow ${show.feeEscrow}`,
     `- Host account id: ${show.createdByUserId ?? 'none'}`,
