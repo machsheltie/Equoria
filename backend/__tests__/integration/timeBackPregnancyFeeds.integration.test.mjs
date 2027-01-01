@@ -193,6 +193,9 @@ async function breeder(extra = {}, inventory = []) {
       return gameDayIndex((await horseNow(mare.id)).inFoalSinceDate) - firstDay;
     },
     counts: async () => (await horseNow(mare.id)).pregnancyFeedingsByTier,
+    clockDay: async () => gameDayIndex((await horseNow(mare.id)).lastFedDate) - firstDay,
+    /** Her next feeds are of this kind. */
+    equip: equippedFeedType => prisma.horse.update({ where: { id: mare.id }, data: { equippedFeedType } }),
     /** Units of feed left of the 30. */
     unitsLeft: () => owner.unitsOf(tier),
   };
@@ -395,6 +398,117 @@ describe('the feeding days of a mare in foal after a time-back (Equoria-n7kna)',
     expect(answers.map(res => res.status).sort()).toEqual([200, 400]);
     expect(await mare.unitsLeft()).toBe(before - 1);
     expect(await mare.counts()).toEqual({ [tier]: 3 });
+  }, 120_000);
+
+  it('a feed clock a time-back moved is no feed of the breeding day (Codex n7kna-r1, round 2)', async () => {
+    const staff = await newOwner();
+    const mare = await breeder({ equippedFeedType: 'basic' }, [
+      feedRecord('basic', 5),
+      herbRecord('raspberryLeafBlend'),
+    ]);
+    await mare.fedOn([0], 22);
+    const timeBackId = await giveBack(staff, at(1, 4), at(1, 10));
+    expect(await mare.clockDay()).toBe(1);
+    await mare.breed(at(1, 12));
+    expect(await mare.counts()).toEqual({});
+    await undo(staff, timeBackId);
+    expect(await mare.clockDay()).toBe(0);
+
+    await mare.equip(tier);
+    expect(answer(await mare.feed(at(1, 15), 'raspberryLeafBlend'))).toEqual({
+      status: 200,
+      code: undefined,
+    });
+    const { pregnancyPoints: herbPoints } = herbFeedingEffects(feedingHerbById('raspberryLeafBlend'), tier);
+    expect(await mare.counts()).toEqual({ [tier]: 1, herbPoints });
+    await mare.fedOn([2, 3, 4, 5, 6, 7]);
+    expect(await mare.counts()).toEqual({ [tier]: 7, herbPoints });
+  }, 120_000);
+
+  it('a mare bred after the time-back is fed on her breeding day, and keeps all seven', async () => {
+    const staff = await newOwner();
+    const mare = await breeder();
+    await mare.fedOn([0], 20);
+    const timeBackId = await giveBack(staff, at(0, 22), at(1, 5));
+    await mare.breed(at(1, 10));
+    expect(await mare.clockDay()).toBe(1);
+
+    await mare.fedOn([1], 20);
+    expect((await mare.feed(at(1, 21))).status).toBe(400);
+    expect(await mare.counts()).toEqual({ [tier]: 1 });
+    await mare.fedOn([2, 3, 4, 5, 6, 7], 20);
+    expect(await mare.counts()).toEqual({ [tier]: 7 });
+    await undo(staff, timeBackId);
+    expect(await mare.counts()).toEqual({ [tier]: 7 });
+  }, 120_000);
+
+  it('a mare bred between the outage and the time-back is fed on her breeding day', async () => {
+    const staff = await newOwner();
+    const mare = await breeder();
+    await mare.fedOn([0], 20);
+    await mare.breed(at(1, 10));
+    // Her pregnancy began after the outage and stays; last evening's feed clock moves onto day 1.
+    await giveBack(staff, at(0, 22), at(1, 5));
+    expect(await mare.bredOnDay()).toBe(1);
+    expect(await mare.clockDay()).toBe(1);
+
+    const before = await mare.unitsLeft();
+    await mare.fedOn([1], 20);
+    expect((await mare.feed(at(1, 21))).status).toBe(400);
+    expect(await mare.unitsLeft()).toBe(before - 1);
+    await mare.fedOn([2, 3, 4, 5, 6, 7], 20);
+    expect(await mare.counts()).toEqual({ [tier]: 7 });
+  }, 120_000);
+
+  it('a mare who arrived fed is not fed again that day, with a time-back or without', async () => {
+    const staff = await newOwner();
+    // As the Horse Trader gives her: fed now, and no feed tier (horseArrivalCare).
+    const mare = await breeder({ lastFedDate: at(0, 8), hungerSince: at(0, 8) });
+    await mare.breed(at(0, 9));
+    expect((await mare.feed(at(0, 10))).status).toBe(400);
+
+    // Her pregnancy and her feed clock both move, and both stay on day 0.
+    await giveBack(staff, at(0, 11), at(0, 15));
+    expect(await mare.bredOnDay()).toBe(0);
+    expect(await mare.clockDay()).toBe(0);
+    expect((await mare.feed(at(0, 20))).status).toBe(400);
+    expect(await mare.unitsLeft()).toBe(30);
+    expect(await mare.counts()).toEqual({});
+    await mare.fedOn([1]);
+    expect(await mare.counts()).toEqual({ [tier]: 1 });
+  }, 120_000);
+
+  it("the day's first real feed is the one her last feed tier names", async () => {
+    const staff = await newOwner();
+    const mare = await breeder({ equippedFeedType: 'basic' }, [feedRecord('basic', 5)]);
+    await mare.breed(at(0, 12));
+    await mare.fedOn([1], 20);
+    const timeBackId = await giveBack(staff, at(1, 22), at(2, 4));
+    expect(await mare.clockDay()).toBe(2);
+
+    await mare.equip(tier);
+    const fed = await mare.feed(at(2, 9));
+    expect(fed.status).toBe(200);
+    expect(fed.body.data.horse.lastFedTier).toBe(tier);
+    await undo(staff, timeBackId);
+    expect((await horseNow(mare.mare.id)).lastFedTier).toBe(tier);
+  }, 120_000);
+
+  it('a hungry mare fed after a time-back and bred that day starts with the feed of that day', async () => {
+    const staff = await newOwner();
+    // Hungry enough to be fed on a day her feed clock was moved to, in foal or not.
+    const mare = await breeder({ equippedFeedType: 'basic', lastFedDate: at(-7, 12) }, [feedRecord('basic', 5)]);
+    await mare.fedOn([0], 20);
+    await giveBack(staff, at(0, 22), at(1, 4));
+    expect(await mare.clockDay()).toBe(1);
+
+    await mare.equip(tier);
+    await mare.fedOn([1], 9);
+    // The day's second feed changes nothing for the day.
+    await mare.equip('basic');
+    await mare.fedOn([1], 10);
+    await mare.breed(at(1, 12));
+    expect(await mare.counts()).toEqual({ [tier]: 1 });
   }, 120_000);
 
   it('her feed clock on a day after the seven opens no day', async () => {
