@@ -180,7 +180,11 @@ export function sameGameClockDaysLater(date, days) {
   const landedMs =
     (gameDayIndex(guess) - targetIndex) * 24 * 3_600_000 +
     ((landed.hour * 60 + landed.minute) * 60 + landed.second) * 1000;
-  return new Date(guess - (landedMs - wallMs) + subSecondMs);
+  const corrected = guess - (landedMs - wallMs);
+  // A skipped time does not survive the correction: it reads an hour early. The
+  // uncorrected guess is then the instant an hour later (Equoria-xeu46).
+  const skipped = gameDateParts(corrected).hour !== hour;
+  return new Date((skipped ? guess : corrected) + subSecondMs);
 }
 
 /**
