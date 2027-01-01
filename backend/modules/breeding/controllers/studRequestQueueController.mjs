@@ -32,8 +32,22 @@ async function closeRequest({ requestId, callerId, field, data, notifyField, typ
   return withRetryableTxMapping(
     prisma.$transaction(
       async tx => {
+        const mayClose = {
+          id: requestId,
+          kind: 'privateStud',
+          status: 'PENDING',
+          [field]: callerId,
+        };
+        // Accounts before requests (Equoria-cv50k): a time-back holds its Owner while it waits
+        // for a request or a horse. KEY SHARE is what the notice's foreign key takes anyway.
+        // The claim below still decides: this unlocked read only names the player to tell.
+        const open = await tx.breedingRecord.findFirst({ where: mayClose });
+        if (open?.[notifyField]) {
+          await tx.$queryRaw`
+            SELECT "id" FROM "User" WHERE "id" = ${open[notifyField]} FOR KEY SHARE`;
+        }
         const claimed = await tx.breedingRecord.updateMany({
-          where: { id: requestId, kind: 'privateStud', status: 'PENDING', [field]: callerId },
+          where: mayClose,
           data: { ...data, resolvedAt: new Date() },
         });
         const record = await tx.breedingRecord.findUnique({ where: { id: requestId } });
