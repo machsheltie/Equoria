@@ -3,8 +3,8 @@
  *
  * A time-back makes a 21-year-old horse 20 or younger, and its owner may give it a groom, rider
  * and trainer. Undo puts the birth date back, so it releases them as turning 21 does; a mare in
- * foal keeps hers until she foals (owner ruling 2026-10-23). The let-go race is forced, not
- * timed: another connection holds the first horse's rider assignment.
+ * foal keeps hers until she foals (owner ruling 2026-10-23). The let-go races are forced, not
+ * timed: another connection holds an assignment row the undo has yet to reach.
  *
  * Real HTTP, the Owner's real fresh codes, real DB. Apply moves every matching row in the
  * database, so each time-back is undone (the afterEach undoes one a failed test left).
@@ -299,16 +299,18 @@ describe('undo retires the horses it makes 21 again (Equoria-2eho9)', () => {
       assignKind: assignGroom,
       letGo: ({ groom }) => ['post', `/api/v1/grooms/${groom.id}/release`],
       standing: ids => prisma.groomAssignment.count({ where: { foalId: { in: ids }, isActive: true } }),
+      pausedAt: 'first',
     },
     {
       kind: 'trainer',
       assignKind: assignTrainer,
       letGo: ({ trainer }) => ['delete', `/api/v1/trainers/${trainer.id}/dismiss`],
       standing: ids => prisma.trainerAssignment.count({ where: { horseId: { in: ids }, isActive: true } }),
+      pausedAt: 'second',
     },
   ])(
     'a $kind on two of those horses, let go during the undo: both finish',
-    async ({ assignKind, letGo, standing }) => {
+    async ({ assignKind, letGo, standing, pausedAt }) => {
       const first = await horse(retiredDays);
       const second = await horse(retiredDays);
       const applied = await applyWindow();
@@ -317,12 +319,15 @@ describe('undo retires the horses it makes 21 again (Equoria-2eho9)', () => {
       // first, while the undo releases the first horse first.
       await assignKind(second.id, staff);
       await assignKind(first.id, staff);
-      await assignRider(first.id, staff);
-      const ride = await prisma.riderAssignment.findFirstOrThrow({ where: { horseId: first.id } });
+      // A horse's rider is ended after its groom and before its trainer. Held there, the undo
+      // has ended this staff member's first assignment and not the second.
+      const paused = { first, second }[pausedAt];
+      await assignRider(paused.id, staff);
+      const ride = await prisma.riderAssignment.findFirstOrThrow({ where: { horseId: paused.id } });
       const sendLetGo = await prepareRequest(...letGo(staff));
       const sendUndo = await prepareUndo(applied.id);
 
-      // Held between the undo's first horse and its second: her rider's assignment.
+      // Held between the undo's two releases of this staff member.
       const ownPids = await appPoolSessionPids(prisma);
       const barrier = await holdLock(
         barrierClient,
@@ -342,6 +347,70 @@ describe('undo retires the horses it makes 21 again (Equoria-2eho9)', () => {
 
       expect([undone.status, gone.status]).toEqual([200, 200]);
       expect(await standing([first.id, second.id])).toBe(0);
+    },
+    120_000,
+  );
+
+  it.each([
+    {
+      kind: 'groom',
+      letGo: ({ groom }) => ['post', `/api/v1/grooms/${groom.id}/release`],
+      standing: id => prisma.groomAssignment.count({ where: { foalId: id, isActive: true } }),
+    },
+    {
+      kind: 'trainer',
+      letGo: ({ trainer }) => ['delete', `/api/v1/trainers/${trainer.id}/dismiss`],
+      standing: id => prisma.trainerAssignment.count({ where: { horseId: id, isActive: true } }),
+    },
+  ])(
+    'a $kind whose assignment the undo restores, let go during the undo: both finish',
+    async ({ letGo, standing }) => {
+      // 21 during the outage, the nightly pass not yet run: its staff are still on it.
+      const old = await horse(retiredDays, { age: 20 });
+      const staff = await hireStaff();
+      const since = { userId: player.id, startDate: inGameBeforeTheOutage };
+      await prisma.groomAssignment.create({
+        data: { ...since, groomId: staff.groom.id, foalId: old.id, createdAt: inGameBeforeTheOutage },
+      });
+      await prisma.trainerAssignment.create({
+        data: { ...since, trainerId: staff.trainer.id, horseId: old.id },
+      });
+      // An ended assignment only its end day moves (it started after the window): the undo
+      // restores that day after the start days above, and is held there.
+      const { trainer: former } = await hireStaff();
+      const ended = await prisma.trainerAssignment.create({
+        data: {
+          trainerId: former.id,
+          horseId: old.id,
+          userId: player.id,
+          isActive: false,
+          startDate: new Date(),
+          updatedAt: inGameBeforeTheOutage,
+        },
+      });
+      const applied = await applyWindow();
+      const sendLetGo = await prepareRequest(...letGo(staff));
+      const sendUndo = await prepareUndo(applied.id);
+
+      const ownPids = await appPoolSessionPids(prisma);
+      const barrier = await holdLock(
+        barrierClient,
+        tx => tx.$queryRaw`SELECT "id" FROM "trainer_assignments" WHERE "id" = ${ended.id} FOR UPDATE`,
+      );
+      let undoing;
+      let lettingGo;
+      try {
+        undoing = Promise.resolve(sendUndo());
+        await waitForBlockedSessions(barrierClient, barrier.pid, 1, 15_000, { among: ownPids });
+        lettingGo = Promise.resolve(sendLetGo());
+        await waitForBlockedSessions(barrierClient, barrier.pid, 2, 15_000, { among: ownPids });
+      } finally {
+        await barrier.release();
+      }
+      const [undone, gone] = await Promise.all([undoing, lettingGo]);
+
+      expect([undone.status, gone.status]).toEqual([200, 200]);
+      expect(await standing(old.id)).toBe(0);
     },
     120_000,
   );
