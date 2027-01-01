@@ -152,7 +152,7 @@ it('rolls back a busy reply and saves one reply when the admin tries again', asy
   const replies = { ticketId: ticket.id };
   const filerBells = { ...ticketBells(ticket.id), userId: moderator.id };
 
-  // The admin's reply and audit entry are written before the filer lock.
+  // The reply locks its writer and the filer before it writes anything.
   expectBusy(await sendWhileLocked(lockModerator, send));
   expect(await prisma.staffTicketReply.count({ where: replies })).toBe(0);
   expect(await countActions(admin, 'ticket.reply', ticket.id)).toBe(0);
