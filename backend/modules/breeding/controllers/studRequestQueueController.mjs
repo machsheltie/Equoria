@@ -7,7 +7,8 @@
  * 2026-10-16 S-Q5 the stallion owner is told of a cancellation.
  *
  * Each close is ONE guarded update (status still PENDING, the caller on the
- * right side), so it can never close a request an approval completed.
+ * right side, the player to tell the one whose account is held), so it can never
+ * close a request an approval completed.
  */
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { withRetryableTxMapping } from '../../../utils/retryableTransaction.mjs';
@@ -32,33 +33,36 @@ async function closeRequest({ requestId, callerId, field, data, notifyField, typ
   return withRetryableTxMapping(
     prisma.$transaction(
       async tx => {
-        const mayClose = {
-          id: requestId,
-          kind: 'privateStud',
-          status: 'PENDING',
-          [field]: callerId,
-        };
+        // A request this read misses is refused here and never claimed: one committed a moment
+        // later would be claimed with no account held.
+        const request = await tx.breedingRecord.findUnique({ where: { id: requestId } });
+        if (!request || request.kind !== 'privateStud' || request[field] !== callerId) {
+          throw new BookingRefusal(404, requestNotFound);
+        }
+        if (request.status !== 'PENDING') {
+          throw new BookingRefusal(409, requestNotPending);
+        }
         // Accounts before requests (Equoria-cv50k): a time-back holds its Owner while it waits
         // for a request or a horse. KEY SHARE is what the notice's foreign key takes anyway.
-        // The claim below still decides: this unlocked read only names the player to tell.
-        const open = await tx.breedingRecord.findFirst({ where: mayClose });
-        if (open?.[notifyField]) {
-          await tx.$queryRaw`
-            SELECT "id" FROM "User" WHERE "id" = ${open[notifyField]} FOR KEY SHARE`;
+        const toldId = request[notifyField];
+        if (toldId) {
+          await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${toldId} FOR KEY SHARE`;
         }
         const claimed = await tx.breedingRecord.updateMany({
-          where: mayClose,
+          where: {
+            id: requestId,
+            kind: 'privateStud',
+            status: 'PENDING',
+            [field]: callerId,
+            [notifyField]: toldId,
+          },
           data: { ...data, resolvedAt: new Date() },
         });
-        const record = await tx.breedingRecord.findUnique({ where: { id: requestId } });
         if (claimed.count !== 1) {
-          if (!record || record.kind !== 'privateStud' || record[field] !== callerId) {
-            throw new BookingRefusal(404, requestNotFound);
-          }
           throw new BookingRefusal(409, requestNotPending);
         }
         const notifications = [];
-        await notify(tx, notifications, record[notifyField], type, requestPayload(record, data));
+        await notify(tx, notifications, toldId, type, requestPayload(request, data));
         return notifications;
       },
       { timeout: 30000 },

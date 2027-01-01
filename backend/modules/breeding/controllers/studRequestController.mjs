@@ -536,12 +536,17 @@ async function declineAfterFailedApproval(res, { requestId, approverId, decline 
     const outcome = await withRetryableTxMapping(
       prisma.$transaction(
         async tx => {
-          // Both players told, before the request: see closeRequest (Equoria-cv50k).
-          await tx.$queryRaw`
+          // Both players told, before the request: see closeRequest (Equoria-cv50k). A request
+          // another answer has ended names nobody here, so it waits for no account.
+          const held = await tx.$queryRaw`
             SELECT u."id" FROM "User" u JOIN "breeding_records" r
               ON u."id" = ANY (ARRAY[r."mareOwnerId", r."stallionOwnerId"])
-            WHERE r."id" = ${requestId}
+            WHERE r."id" = ${requestId} AND r."status" = 'PENDING'
+              AND r."stallionOwnerId" = ${approverId}
             ORDER BY u."id" COLLATE "C" FOR KEY SHARE OF u`;
+          if (held.length === 0) {
+            return { declined: false, notifications: [] };
+          }
           const claimed = await tx.breedingRecord.updateMany({
             where: { id: requestId, status: 'PENDING', stallionOwnerId: approverId },
             data: { status: 'DECLINED', declineReason: decline.reason, resolvedAt: new Date() },
