@@ -1,6 +1,7 @@
 /**
  * What each of a horse's foals is known for (application query layer; Equoria-vdsgk.1): a Hall
- * of Fame place, its Conformation title and its one best show result, for the Progeny tab.
+ * of Fame place, its highest Prestige rank (Equoria-vdsgk.4), its Conformation title and its one
+ * best show result, for the Progeny tab.
  *
  * Owner rulings: show results are public (q205, Q-DESK-918 B), so owner and visitor get the same
  * answer; a title needs five horses and five owners (Q-DESK-767 A), which is the ledger's
@@ -14,11 +15,16 @@
  *
  * A show still paying its placements tells nobody its outcome, the foal's owner included
  * (Equoria-54vp8): both ledger reads leave it out with the same `stagedOrdering` rule as
- * `resultsOfSettledShows`.
+ * `resultsOfSettledShows`. A rank completed by such a result is held back the same way:
+ * `shownPrestigeRanks` is never asked for the owner's early view here.
  */
 import prisma from '../../../packages/database/prismaClient.mjs';
-import { credentialLevelOf, prestigeScopeOf } from '../../constants/prestigeRanks.mjs';
-import { horsePrestigeRules } from '../../modules/horses/index.mjs';
+import {
+  credentialLevelOf,
+  prestigeRankAtLeast,
+  prestigeScopeOf,
+} from '../../constants/prestigeRanks.mjs';
+import { horsePrestigeRules, shownPrestigeRanks } from '../../modules/horses/index.mjs';
 
 const { eventClassWeights, titlePrestige } = horsePrestigeRules;
 
@@ -79,6 +85,15 @@ const byGreatness = (a, b) =>
   b.settledAt - a.settledAt ||
   b.id - a.id;
 
+/** The overall rank, unless one kind of competition is higher; null for a foal without any. */
+function highestRankOf(ranks = []) {
+  const overall = ranks.find(held => held.showType === null) ?? null;
+  return ranks.reduce(
+    (best, next) => (best && prestigeRankAtLeast(best.rank, next.rank) ? best : next),
+    overall,
+  );
+}
+
 /** The one result shown for a foal with these major placings, or else this ordinary win. */
 function bestResultOf(placings, ordinaryWin) {
   const titles = placings.filter(isTitle);
@@ -109,6 +124,7 @@ function bestResultOf(placings, ordinaryWin) {
  * @param {number[]} foalIds - at most 24 (the route's limit)
  * @param {{ client?: object }} [options]
  * @returns {Promise<Array<{ id: number, hallOfFame: boolean, conformationTitle: string|null,
+ *   rank: { showType: string|null, discipline: string|null, rank: string }|null,
  *   result: { event: string|null, showType: string, discipline: string, placement: number,
  *     showName: string, date: Date, moreTitles: number }|null }>|null>} null: no such horse
  */
@@ -129,6 +145,7 @@ export async function getHorseProgenyHonors(horseId, foalIds, { client = prisma 
         foals,
         placings: await majorPlacings(tx, ownIds),
         wins: await newestOrdinaryWins(tx, ownIds),
+        ranks: await shownPrestigeRanks(tx, ownIds),
       };
     },
     // Wait for a free connection as a plain read does; Prisma's own limit is 2 seconds.
@@ -145,7 +162,8 @@ export async function getHorseProgenyHonors(horseId, foalIds, { client = prisma 
       id: foal.id,
       hallOfFame: Boolean(foal.hallOfFameInduction),
       conformationTitle: foal.currentTitle ?? null,
+      rank: highestRankOf(read.ranks.get(foal.id)),
       result: bestResultOf(placingsByFoal.get(foal.id) ?? [], winByFoal.get(foal.id)),
     }))
-    .filter(foal => foal.hallOfFame || foal.conformationTitle || foal.result);
+    .filter(foal => foal.hallOfFame || foal.rank || foal.conformationTitle || foal.result);
 }

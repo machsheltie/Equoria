@@ -8,6 +8,7 @@
 import { apiClient } from '../http/apiClient.js';
 import type { HorseListItemDto } from './horseList.js';
 import type { HorseSummary, HorseXP } from './types.js';
+import type { HorsePrestigeRank } from './horsePrestige';
 
 /**
  * 31E-4 — coat-color genetics & color response types (Equoria-lsdb).
@@ -75,6 +76,8 @@ export interface ProgenyHonor {
   id: number;
   hallOfFame: boolean;
   conformationTitle: string | null;
+  /** The highest Prestige rank (Equoria-vdsgk.4): overall, unless one kind of competition is higher. */
+  rank: HorsePrestigeRank | null;
   result: ProgenyResult | null;
 }
 

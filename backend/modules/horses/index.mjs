@@ -137,7 +137,7 @@ export {
 export { latePrestigeResults, quarterPrestigeResults } from './services/quarterPrestigeResults.mjs';
 export { judgeQuarter, quarterlyPrestigeRulesVersion } from './rules/quarterlyPrestigeRules.mjs';
 // Equoria-jyf8c.5: ranks a horse had earned and was not given, for the nightly job.
-export { catchUpHorsePrestigeRanks } from './services/horsePrestigeRanks.mjs';
+export { catchUpHorsePrestigeRanks, shownPrestigeRanks } from './services/horsePrestigeRanks.mjs';
 // Equoria-2xni0.4: names the breeders of standing in each breed, for the nightly job.
 export { nameBreederStandings } from './services/breederStandingService.mjs';
 export { generateMarkings } from './services/markingGenerationService.mjs';

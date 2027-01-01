@@ -133,8 +133,8 @@ function foalIdsOf(raw) {
 
 /**
  * GET /horses/:id/progeny-honors?foals=90,91 — what these foals of the horse are known for
- * (Equoria-vdsgk.1): Hall of Fame, Conformation title and best show result, the same for owner
- * and visitor. Only foals with something to show are returned.
+ * (Equoria-vdsgk.1): Hall of Fame, highest Prestige rank, Conformation title and best show
+ * result, the same for owner and visitor. Only foals with something to show are returned.
  */
 router.get(
   '/:id/progeny-honors',

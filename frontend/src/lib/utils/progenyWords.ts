@@ -5,7 +5,9 @@
  */
 
 import type { ProgenyHonor, ProgenyResult } from '@/lib/api/horses';
+import type { HorsePrestigeRank } from '@/lib/api/horsePrestige';
 import { formatDate } from '@/lib/formatDate';
+import { prestigeRankName, prestigeTypeLabel } from './prestigeWords';
 
 /** Winning one of these is a title; a Qualifier is not. */
 const titleEvents = new Set([
@@ -19,10 +21,25 @@ const places: Record<number, string> = { 1: 'Won', 2: 'Second in', 3: 'Third in'
 
 const counts = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 
-/** Hall of Fame, then the Conformation title; null when the foal has neither. */
-export function progenyHonorsLine({ hallOfFame, conformationTitle }: ProgenyHonor): string | null {
+/** "Elite rank in Dressage". Always with "rank": "Distinguished" is also a title. */
+function rankWords({ showType, discipline, rank }: HorsePrestigeRank): string | null {
+  const name = prestigeRankName(rank);
+  if (!name) return null;
+  return showType !== null && discipline !== null
+    ? `${name} rank in ${prestigeTypeLabel({ showType, discipline })}`
+    : `${name} rank`;
+}
+
+/** Hall of Fame, the Prestige rank, then the Conformation title; null when the foal has none. */
+export function progenyHonorsLine({
+  hallOfFame,
+  rank,
+  conformationTitle,
+}: ProgenyHonor): string | null {
+  const ranked = rank ? rankWords(rank) : null;
   const honors = [
     ...(hallOfFame ? ['Hall of Fame'] : []),
+    ...(ranked ? [ranked] : []),
     ...(conformationTitle ? [`Conformation title: ${conformationTitle}`] : []),
   ];
   return honors.length > 0 ? honors.join(' · ') : null;
