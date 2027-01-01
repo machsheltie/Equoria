@@ -11,8 +11,11 @@
  * The order is forced, not timed: another connection holds the horse. The action is sent and
  * waits for it, then the undo is sent. Once let go, the action gets the horse first.
  *
- * A free booking of the Owner's stallion tells the Owner last, an account it did not hold
- * (Equoria-f2kol).
+ * Two more needed an account they did not hold:
+ * - A free booking of the Owner's stallion tells the Owner last (Equoria-f2kol).
+ * - The undo itself updates a horse or show twice and so needs its owner or host, whom a staff
+ *   rename held while it waited for that row (`undoFirst`: here the undo gets it first)
+ *   (Equoria-nzdvz).
  *
  * Real HTTP, the Owner's real fresh codes, real DB. Apply moves every matching row in the
  * database, so each time-back is undone (the afterEach undoes one a failed test left).
@@ -77,6 +80,7 @@ const startingMoney = 5000;
 const salePrice = 1200;
 const studFee = 250;
 const horseIds = [];
+const showIds = [];
 
 let holdBefore;
 let owner;
@@ -128,6 +132,7 @@ beforeAll(async () => {
   cleanup.add(() => prisma.notification.deleteMany({ where: { userId: scope() } }), 'notifications');
   cleanup.add(() => prisma.userTransaction.deleteMany({ where: { userId: scope() } }), 'ledger rows');
   cleanup.add(() => prisma.horseSale.deleteMany({ where: { horseId: { in: horseIds } } }), 'sales');
+  cleanup.add(() => prisma.show.deleteMany({ where: { id: { in: showIds } } }), 'shows');
   cleanup.add(() => prisma.horse.deleteMany({ where: { id: { in: horseIds } } }), 'horses');
   cleanup.add(() => prisma.auditLog.deleteMany({ where: { userId: scope() } }), 'audit log');
   cleanup.add(() => prisma.staffActionLog.deleteMany({ where: { actorId: scope() } }), 'action log');
@@ -221,13 +226,47 @@ const inFoalBy = sire => ({
   pregnancyFeedingsByTier: { elite: 1 },
 });
 
+/** A player's open show, whose close and run dates a time-back both moves. */
+async function openShow(host) {
+  const made = await prisma.show.create({
+    data: {
+      name: `TestFixture-tbtwice-${uid()}${uid()}`,
+      discipline: 'Dressage',
+      closeDate: new Date(now + 5 * day),
+      runDate: new Date(now + 7 * day),
+      prize: 100,
+      entryFee: 10,
+      levelMin: 1,
+      levelMax: 10,
+      status: 'open',
+      createdByUserId: host.id,
+    },
+  });
+  showIds.push(made.id);
+  return made;
+}
+
+/** Sends the rename of a horse or show by this member of staff. */
+const prepareRename = (kind, { id }, name, staff) =>
+  preparePost(
+    `${staffApi}/content/${kind}/${id}/rename`,
+    staff.user,
+    { name, reason: 'The name breaks the rules' },
+    staff.device,
+  );
+
+async function moderator() {
+  const user = await makeUser('moderator');
+  return { user, device: await checkIn(user) };
+}
+
 const moneyOf = async ({ id }) =>
   Number((await prisma.user.findUniqueOrThrow({ where: { id }, select: { money: true } })).money);
 
 /**
- * Each `setUp` makes the horses before the outage is applied. It gives the `horse` the test
- * holds, `prepare` (run after the apply; gives the sender), what the horse must then be,
- * and `alsoLeaves` for anything else to check.
+ * Each `setUp` makes the horses before the outage is applied. It gives the `horse` (or `show`)
+ * the test holds, `prepare` (run after the apply; gives the sender), what the row must then be,
+ * and `alsoLeaves` for anything else to check. `undoFirst` sends the undo before the action.
  */
 const actions = [
   {
@@ -360,15 +399,61 @@ const actions = [
       };
     },
   },
+  {
+    action: "a moderator renaming a player's horse that the undo already holds (Equoria-nzdvz)",
+    undoFirst: true,
+    async setUp() {
+      // Two dates a time-back moves, so the undo updates her twice.
+      const horse = await adultHorse(await makePlayer(), 'Mare', {
+        lastVettedDate: gameCalendarDate(new Date(now), -40),
+      });
+      const staff = await moderator();
+      const name = `TestFixture-tbnew-${uid()}`;
+      return {
+        horse,
+        prepare: () => prepareRename('horses', horse, name, staff),
+        leaves: { name, lastVettedDate: horse.lastVettedDate },
+      };
+    },
+  },
+  {
+    action: "a moderator renaming a player's show that the undo already holds (Equoria-nzdvz)",
+    undoFirst: true,
+    async setUp() {
+      const show = await openShow(await makePlayer());
+      const staff = await moderator();
+      const name = `TestFixture-tbnew-${uid()}`;
+      return {
+        show,
+        prepare: () => prepareRename('shows', show, name, staff),
+        leaves: { name, runDate: show.runDate },
+      };
+    },
+  },
 ];
+
+/** The row the test holds: how to lock and read it, and a date of its own a time-back moves. */
+const heldHorse = horse => ({
+  before: horse,
+  movedDate: 'dateOfBirth',
+  read: () => readHorse(horse),
+  lock: tx => tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horse.id} FOR NO KEY UPDATE`,
+});
+const heldShow = show => ({
+  before: show,
+  movedDate: 'closeDate',
+  read: () => prisma.show.findUniqueOrThrow({ where: { id: show.id } }),
+  lock: tx => tx.$queryRaw`SELECT "id" FROM "shows" WHERE "id" = ${show.id} FOR NO KEY UPDATE`,
+});
 
 describe('an action that needs an account late, during the undo of a time-back (Equoria-dtzxr)', () => {
   it.each(actions)(
     '$action: it and the undo both finish',
-    async ({ says, setsAge = false, setUp }) => {
-      const { horse, prepare, leaves, alsoLeaves } = await setUp();
+    async ({ says, setsAge = false, undoFirst = false, setUp }) => {
+      const { horse, show, prepare, leaves, alsoLeaves } = await setUp();
+      const { before, movedDate, read, lock } = show ? heldShow(show) : heldHorse(horse);
       const timeBackId = await applyOutage();
-      expect((await readHorse(horse)).dateOfBirth).not.toEqual(horse.dateOfBirth); // so the undo takes this horse
+      expect((await read())[movedDate]).not.toEqual(before[movedDate]); // so the undo takes this row
 
       // The date is held from her feed until both answers: a midnight between them would make the
       // feed yesterday's, which a breeding rightly does not count.
@@ -383,32 +468,30 @@ describe('an action that needs an account late, during the undo of a time-back (
         );
 
         const ownPids = await appPoolSessionPids(prisma);
-        const barrier = await holdLock(
-          barrierClient,
-          tx => tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horse.id} FOR NO KEY UPDATE`,
-        );
+        const barrier = await holdLock(barrierClient, lock);
         const sent = [];
         await whileHeld(barrier, sent, async () => {
-          for (const send of [sendAction, sendUndo]) {
+          for (const send of undoFirst ? [sendUndo, sendAction] : [sendAction, sendUndo]) {
             sent.push(Promise.resolve(send()));
             await waitForBlockedSessions(barrierClient, barrier.pid, sent.length, 15_000, { among: ownPids });
           }
         });
-        return Promise.all(sent);
+        const answers = await Promise.all(sent);
+        return undoFirst ? answers.reverse() : answers;
       });
 
       expect({ action: answerOf(acted), undo: answerOf(undone) }).toEqual({
-        action: [200, expect.stringContaining(says)],
+        action: [200, says && expect.stringContaining(says)], // a rename says nothing
         undo: [200, undefined],
       });
-      const after = await readHorse(horse);
+      const after = await read();
       expect(after).toMatchObject(leaves);
       await alsoLeaves?.();
       // An age the Owner set stays; any other birth date goes back.
       if (setsAge) {
-        expect(after.dateOfBirth).not.toEqual(horse.dateOfBirth);
+        expect(after[movedDate]).not.toEqual(before[movedDate]);
       } else {
-        expect(after.dateOfBirth).toEqual(horse.dateOfBirth);
+        expect(after[movedDate]).toEqual(before[movedDate]);
       }
     },
     120_000,
