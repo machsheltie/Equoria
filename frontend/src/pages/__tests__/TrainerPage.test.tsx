@@ -491,3 +491,31 @@ describe('TrainerPage — who trains the horse is not known yet (Equoria-hxt2t)'
     await waitFor(() => expect(reads).toEqual({ offers: 2, assignments: 2, horses: 2 }));
   });
 });
+
+describe('TrainerPage — no trainer for a foal under 3 (Equoria-ole5g, Q-DESK-864 A)', () => {
+  it('offers the three-year-old and not the two-year-old', async () => {
+    stubReads();
+    server.use(
+      http.get(HORSES, () =>
+        HttpResponse.json({
+          success: true,
+          data: [
+            { id: 13, name: 'Little Fern', breed: { id: 1, name: 'Thoroughbred' }, age: 2 },
+            { id: 15, name: 'Grown Bramble', breed: { id: 1, name: 'Thoroughbred' }, age: 3 },
+          ],
+        })
+      )
+    );
+    const user = userEvent.setup();
+    renderAt('/trainers/offers/mk-1');
+
+    await user.click(await screen.findByTestId('assign-trainer-button'));
+    const dialog = await screen.findByTestId('assign-trainer-dialog');
+    const picker = await within(dialog).findByRole('combobox', { name: /which horse/i });
+
+    expect(
+      await within(picker).findByRole('option', { name: 'Grown Bramble' })
+    ).toBeInTheDocument();
+    expect(within(picker).queryByRole('option', { name: /Little Fern/ })).not.toBeInTheDocument();
+  });
+});

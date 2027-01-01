@@ -191,6 +191,27 @@ describe('no trainer for a horse under 3 (Equoria-ole5g)', () => {
     expect(await activeFor(horse.id)).toHaveLength(1);
   });
 
+  // From 00:00 Eastern on a birthday until the nightly job, the stored age is a year behind.
+  it('assigns and hires for a horse that is 3 today, though its stored age still says 2', async () => {
+    const { user, token } = await makeUser();
+    const assigned = await seedHorse(user.id, birthDateForAge(3));
+    const hiredFor = await seedHorse(user.id, birthDateForAge(3));
+    await prisma.horse.updateMany({
+      where: { id: { in: [assigned.id, hiredFor.id] } },
+      data: { age: 2 },
+    });
+    const trainer = await seedTrainer(user.id);
+    const [mid] = await seedMarketplace(user.id, 1);
+
+    const assignRes = await assign(token, trainer.id, assigned.id);
+    const hireRes = await hire(token, { marketplaceId: mid, horseId: hiredFor.id });
+
+    expect(assignRes.status).toBe(201);
+    expect(hireRes.status).toBe(201);
+    expect(await activeFor(assigned.id)).toHaveLength(1);
+    expect(await activeFor(hiredFor.id)).toHaveLength(1);
+  });
+
   it('still lists and removes a trainer a two-year-old already has', async () => {
     const { user, token } = await makeUser();
     const foal = await seedHorse(user.id, birthDateForAge(2));
