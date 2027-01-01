@@ -58,13 +58,33 @@ describe('Tabs: the value arrives after the press', () => {
     expect(asked(spy)).toEqual(['b', 'a', 'b']);
   });
 
-  it('hears A, B, A pressed while a third tab is drawn', () => {
+  it('hears a press on the tab just drawn while a third is still on its way', () => {
     const spy = vi.fn();
-    render(<Bar value="c" onValueChange={spy} />);
+    const { rerender } = render(<Bar value="a" onValueChange={spy} />);
 
-    press('A', 'B', 'A');
+    press('B', 'C');
+    rerender(<Bar value="b" onValueChange={spy} />);
+    press('B');
 
-    expect(asked(spy)).toEqual(['a', 'b', 'a']);
+    expect(asked(spy)).toEqual(['b', 'c', 'b']);
+  });
+
+  it('hears there, back, there when the first press is drawn before the third', () => {
+    const spy = vi.fn();
+    const { rerender } = render(<Bar value="a" onValueChange={spy} />);
+
+    press('B', 'A');
+    rerender(<Bar value="b" onValueChange={spy} />);
+    press('B');
+
+    expect(asked(spy)).toEqual(['b', 'a', 'b']);
+
+    // The other two are drawn in turn; the open tab is then the last one asked.
+    rerender(<Bar value="a" onValueChange={spy} />);
+    rerender(<Bar value="b" onValueChange={spy} />);
+    press('B');
+
+    expect(asked(spy)).toEqual(['b', 'a', 'b']);
   });
 
   it('hears the arrow keys go there and back', () => {
@@ -125,5 +145,19 @@ describe('Tabs: every other tab bar is as before', () => {
     press('C');
 
     expect(asked(spy)).toEqual(['b']);
+  });
+
+  it('keeps nothing waiting when Back returns to a tab after presses were drawn', () => {
+    const spy = vi.fn();
+    const { rerender } = render(<Bar value="a" onValueChange={spy} />);
+
+    press('B');
+    rerender(<Bar value="b" onValueChange={spy} />);
+    press('C');
+    rerender(<Bar value="c" onValueChange={spy} />);
+    rerender(<Bar value="a" onValueChange={spy} />);
+    press('A');
+
+    expect(asked(spy)).toEqual(['b', 'c']);
   });
 });
