@@ -43,7 +43,7 @@ const foalHorseSelect = {
   colorGenotype: true,
   epigeneticModifiers: true,
   breed: { select: { name: true } },
-  birthShade: { select: { colorName: true, shade: true } },
+  birthShade: true,
   sire: { select: { name: true } },
   dam: { select: { name: true } },
 };
