@@ -135,6 +135,15 @@ describe('Equoria-yn6py | a horse without parents', () => {
     }
   });
 
+  it.each([null, 'inherited', 'LegacySeed', 7])(
+    'labels a horse given the kind %s as a new one, which the reader accepts',
+    kind => {
+      const block = buildFoundationIrisBlock({ kind, rng: half });
+      expect(block.provenance.kind).toBe('breedSeed');
+      expectUnderLimit(block, 'amber');
+    },
+  );
+
   it('says it is a game default, for a new horse and for an old one', () => {
     expect(buildFoundationIrisBlock({ rng: half }).provenance).toEqual({
       kind: 'breedSeed',
@@ -287,6 +296,27 @@ describe('Equoria-yn6py | a foal finished later', () => {
     expect(late.breedingValues.hue).toBe(-0.25);
   });
 
+  it.each([undefined, null, '', 'undefined', 'null', 'seed:', 'seed:undefined', 'seed:null', Number.NaN, {}])(
+    'without a horse number (%j) nothing is drawn and the foal goes on waiting',
+    horseId => {
+      const late = buildLateInheritedIrisBlock({ horseId, ...parents });
+      expect(late).toEqual({
+        irisBackgroundVersion: 1,
+        status: 'quarantined',
+        breedingValues: null,
+        residuals: null,
+        provenance: { kind: 'inherited', axes: {}, sources: {} },
+        problems: [{ code: 'lateSeedMissing' }],
+      });
+      expect(readStoredIrisBlock(late).state).toBe('quarantined');
+      expect(awaitsParentIris(late)).toBe(true);
+    },
+  );
+
+  it('takes a plain horse number as well as a text', () => {
+    expectUnderLimit(buildLateInheritedIrisBlock({ horseId: 7, ...parents }), 'green');
+  });
+
   it('goes on waiting while a parent has no usable block', () => {
     const late = buildLateInheritedIrisBlock({ horseId: 'seed:7', sireIris: parents.sireIris });
     expect(awaitsParentIris(late)).toBe(true);
@@ -305,8 +335,18 @@ describe('Equoria-yn6py | a broken random source', () => {
       return 0.5;
     };
   };
+  const throwing = value => () => () => {
+    throw value;
+  };
+  const unreadableMessage = {
+    get message() {
+      throw new Error('noMessage');
+    },
+  };
   it.each([
     ['throws', throwsAfter(0)],
+    ['throws a value that has no text', throwing(Object.create(null))],
+    ['throws an error whose message cannot be read', throwing(unreadableMessage)],
     ['throws on the second draw', throwsAfter(1)],
     ['gives no number', always(Number.NaN)],
     ['gives text', always('0.5')],
