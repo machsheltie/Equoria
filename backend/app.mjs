@@ -396,7 +396,9 @@ if (process.env.NODE_ENV === 'production' && spaPublicDir) {
 // 404 handler for undefined routes (middleware/notFoundHandler.mjs)
 // In production: serve index.html for non-API routes (SPA client-side routing)
 // In development: return JSON 404 so API callers get useful errors
-app.use('*', createNotFoundHandler({ spaHtml, logger }));
+// Mounted without a path: Express decodes what a path such as '*' matches, and refused a typed
+// /players/50% with a 400 before the page could be sent (Equoria-nq5x9).
+app.use(createNotFoundHandler({ spaHtml, logger }));
 
 // Error request logging
 app.use(errorRequestLogger);
