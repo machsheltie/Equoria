@@ -59,7 +59,7 @@ async function openPage(held: Held) {
   const change = (carryOut: () => void, data: unknown) => {
     let come: (_response: Response) => void = () => {};
     const response = new Promise<Response>((done) => (come = done));
-    const reply = (given = ok(data)) => come(given);
+    const reply = (given: Response = ok(data)) => come(given);
     sent.push({
       carryOut,
       reply,
