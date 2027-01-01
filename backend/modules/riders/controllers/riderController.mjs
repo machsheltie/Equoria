@@ -187,12 +187,16 @@ export async function assignRider(req, res) {
   const { riderId, horseId, notes } = req.body;
   try {
     // Equoria-6p398.6 (finding 6): the rider row and the assignment rows are ONE
-    // state change. They commit together, in the project's lock order — Horse
-    // row first, staff rows second — and the horse lock re-asserts CURRENT
+    // state change. They commit together, in the project's lock order — User, Horse,
+    // then staff rows — and the horse lock re-asserts CURRENT
     // ownership so a horse sold between this request's reads and its writes can
     // never be handed the former owner's rider.
     const assignment = await withRetryableTxMapping(
       prisma.$transaction(async tx => {
+        // Equoria-2eho9: the lock the new row's foreign key takes, taken before the horse and
+        // the rider. The undo of a time-back holds its Owner's account and then wants the riders.
+        await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR KEY SHARE`;
+
         // Verify rider belongs to user
         const rider = await tx.rider.findFirst({ where: { id: riderId, userId } });
         if (!rider) {
@@ -225,7 +229,7 @@ export async function assignRider(req, res) {
         // so the nightly birthday release cannot slip between check and assign.
         await assertHorseTakesNewStaffTx(tx, horseId);
 
-        // HORSE row first. The RiderAssignment row is the one record of who rides
+        // HORSE row before staff. The RiderAssignment row is the one record of who rides
         // the horse (the Horse.rider JSON copy is gone, Equoria-97se). The
         // `userId` predicate on the locked read is the authoritative ownership
         // check — no row means the horse changed hands after the read above, and
@@ -293,7 +297,7 @@ export async function assignRider(req, res) {
           throw full;
         }
 
-        // Staff rows second: deactivate any existing active rider on this horse.
+        // Staff rows after the horse: deactivate any existing active rider on this horse.
         await tx.riderAssignment.updateMany({
           where: { horseId, isActive: true },
           data: { isActive: false },

@@ -165,13 +165,18 @@ export async function assignTrainer(req, res) {
     // A trainer trains any number of the player's horses (owner ruling 2026-12-25,
     // chat-1225-trainers, Equoria-sriba; old contract: one). A horse has one trainer,
     // and a trainer and horse are together once. Everything runs in one transaction,
-    // locking the horse row and then the trainer row (User -> Horse -> staff):
+    // locking the account, the horse row and then the trainer row (User -> Horse -> staff):
     //   - the horse lock makes two assigns of one horse take turns, so the second sees
     //     the first's row and either replaces it or is refused as the same pair;
     //   - the trainer lock makes an assign and the trainer leaving take turns
     //     (Equoria-n7mxo), so no horse is left with a trainer who is gone.
     const assignment = await withRetryableTxMapping(
       prisma.$transaction(async tx => {
+        // Equoria-2eho9: the lock the new row's foreign key takes, taken before the horse and
+        // the trainer. The undo of a time-back holds its Owner's account and then wants the
+        // trainers.
+        await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR KEY SHARE`;
+
         const trainer = await tx.trainer.findFirst({ where: { id: trainerId, userId } });
         if (!trainer) {
           throw httpError(404, 'Trainer not found');

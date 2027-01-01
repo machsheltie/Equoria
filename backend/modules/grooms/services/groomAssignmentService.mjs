@@ -235,6 +235,9 @@ export async function createAssignment(groomId, horseId, userId, options = {}) {
   const assignment = await withRetryableTxMapping(
     prisma.$transaction(async tx => {
       await acquireGroomRosterLockTx(tx, groomId);
+      // Equoria-2eho9: the lock the new row's foreign key takes, taken before the horse and the
+      // groom. The undo of a time-back holds its Owner's account and then wants the grooms.
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR KEY SHARE`;
       // Owner ruling 2026-10-23: no new staff for a retired horse. Locks the horse
       // row, so the nightly birthday release cannot slip between check and create.
       await assertHorseTakesNewStaffTx(tx, horseId);

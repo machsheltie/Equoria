@@ -305,9 +305,9 @@ export async function hireTrainerFromMarketplace(req, res) {
         // same-user hires serialize here and the roster re-count below sees
         // every committed sibling. (The hire used to take this lock through
         // its money debit; the hire is free now, so it takes it explicitly.)
-        // FOR NO KEY UPDATE, as that debit took it: assigning a trainer holds the
-        // horse and then only refers to the player, so it must not wait here for a
-        // hire that wants the same horse (Equoria-83sgo).
+        // FOR NO KEY UPDATE, as that debit took it: assigning a trainer only refers
+        // to the player (FOR KEY SHARE), so it does not wait here for a hire
+        // (Equoria-83sgo).
         await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
 
         // Equoria-1poxi: lock order User -> Horse -> staff. The owned horse row is
