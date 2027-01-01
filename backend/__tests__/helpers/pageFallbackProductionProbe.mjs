@@ -5,10 +5,10 @@
  * reason as the CSRF production probe: app.mjs reads the built page once, when it is first
  * imported with NODE_ENV=production.
  *
- * Input: FALLBACK_PROBE_PLAYER (JSON {id, email, role}), FALLBACK_PROBE_URLS and
- * FALLBACK_PROBE_POSTS (JSON lists) and FALLBACK_PROBE_AGENT (a browser name of the caller's own,
+ * Input: FALLBACK_PROBE_PLAYER (JSON {id, email, role}), FALLBACK_PROBE_URLS,
+ * FALLBACK_PROBE_HEADER_URLS (asked with GET and HEAD) and FALLBACK_PROBE_POSTS (JSON lists) and FALLBACK_PROBE_AGENT (a browser name of the caller's own,
  * which finds the records again). FRONTEND_DIST_DIR names the folder of the built page.
- * Output: one JSON line between sentinels: { answers, records }.
+ * Output: one JSON line between sentinels: { answers, headed, records }.
  */
 
 import { once } from 'node:events';
@@ -35,9 +35,13 @@ const send = (port, method, path, headers) =>
         text += part;
       });
       res.on('end', () => {
+        if (method === 'HEAD') {
+          resolve({ status: res.statusCode, headers: res.headers, body: text });
+          return;
+        }
         const type = res.headers['content-type']?.split(';')[0] ?? null;
         const message = type === 'application/json' ? JSON.parse(text).message : text;
-        resolve({ status: res.statusCode, type, message });
+        resolve({ status: res.statusCode, type, message, headers: res.headers });
       });
       res.on('error', reject);
     });
@@ -53,9 +57,19 @@ try {
   const token = generateTestToken(JSON.parse(process.env.FALLBACK_PROBE_PLAYER));
   const signedIn = { Authorization: `Bearer ${token}`, Origin: origin, 'User-Agent': userAgent };
   const answers = {};
+  const headed = {};
+  const ask = async (method, url, headers) => {
+    const { headers: _headers, ...answer } = await send(port, method, url, headers);
+    return answer;
+  };
 
   for (const url of JSON.parse(process.env.FALLBACK_PROBE_URLS)) {
-    answers[`GET ${url}`] = await send(port, 'GET', url, signedIn);
+    answers[`GET ${url}`] = await ask('GET', url, signedIn);
+  }
+  for (const url of JSON.parse(process.env.FALLBACK_PROBE_HEADER_URLS)) {
+    const get = await send(port, 'GET', url, signedIn);
+    const head = await send(port, 'HEAD', url, signedIn);
+    headed[url] = { get: { status: get.status, headers: get.headers }, head };
   }
 
   const { csrfToken, csrfCookie } = await fetchCsrf(app, {
@@ -64,7 +78,7 @@ try {
   });
   const posts = JSON.parse(process.env.FALLBACK_PROBE_POSTS);
   for (const url of posts) {
-    answers[`POST ${url}`] = await send(port, 'POST', url, {
+    answers[`POST ${url}`] = await ask('POST', url, {
       ...signedIn,
       Cookie: `${csrfCookie}; accessToken=${token}`,
       'X-CSRF-Token': csrfToken,
@@ -86,8 +100,9 @@ try {
   await prisma.$disconnect();
 
   const records = rows.map(({ userId, statusCode, success }) => ({ userId, statusCode, success }));
-  process.stdout.write(`${SENTINEL}${JSON.stringify({ answers, records })}${SENTINEL}\n`, () =>
-    process.exit(0),
+  process.stdout.write(
+    `${SENTINEL}${JSON.stringify({ answers, headed, records })}${SENTINEL}\n`,
+    () => process.exit(0),
   );
 } catch (err) {
   process.stderr.write(`page fallback probe failed: ${err?.stack ?? err}\n`, () => process.exit(1));

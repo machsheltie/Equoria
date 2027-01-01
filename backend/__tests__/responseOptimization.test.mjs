@@ -1,4 +1,5 @@
-import { describe, it, expect } from '@jest/globals';
+import { describe, it, expect, jest } from '@jest/globals';
+import logger from '../utils/logger.mjs';
 import {
   paginationMiddleware,
   lazyLoadingMiddleware,
@@ -317,6 +318,25 @@ describe('performanceMonitoring', () => {
     res.end();
     expect(headers['X-Response-Time']).toMatch(/\d+ms/);
   });
+
+  it.each(['/player/someone@example.com', '/player/someone%40example.com'])(
+    'logs no email address for a slow answer at %s',
+    path => {
+      const warn = jest.spyOn(logger, 'warn');
+      try {
+        // Below zero, so that every answer counts as slow.
+        const mw = performanceMonitoring({ slowRequestThreshold: -1 });
+        const res = { headersSent: false, setHeader() {}, end() {} };
+        mw(makeReq({ path }), res, () => {});
+        res.end();
+
+        const lines = warn.mock.calls.map(([line]) => line);
+        expect(lines).toEqual([expect.stringContaining('GET /player/s***@example.com took')]);
+      } finally {
+        warn.mockRestore();
+      }
+    },
+  );
 });
 
 // ─── responseOptimization ─────────────────────────────────────────────────────

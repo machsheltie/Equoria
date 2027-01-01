@@ -1,15 +1,18 @@
 /**
  * notFoundHandler — the app-level catch-all for undefined routes.
  *
- * Regression: the handler is mounted with `app.use('*', ...)`. Under a mounted
- * path Express rewrites `req.path` relative to the mount, so inside the
- * handler `req.path` is always '/'. The original guard tested `req.path`, so
- * in production EVERY unknown API route (e.g. GET /api/v1/horses/5/age) was
- * answered with the SPA's index.html instead of a JSON 404. The frontend then
- * failed with `Unexpected token '<', "<!doctype "... is not valid JSON`.
+ * app.mjs mounts it with no path, so that Express does not decode the whole
+ * address (Equoria-nq5x9). The handler joins `req.baseUrl` and `req.path`,
+ * which names the address however it is mounted.
  *
- * The request objects below mirror what Express hands the handler: `path`
- * is '/', `baseUrl` is the matched prefix, and `originalUrl` is the real URL.
+ * Regression: it was once mounted with `app.use('*', ...)` and tested
+ * `req.path` alone. Under a mounted path Express rewrites `req.path` relative
+ * to the mount, so it was always '/', and every unknown API route (e.g. GET
+ * /api/v1/horses/5/age) was answered in production with the SPA's index.html.
+ * The frontend then failed with `Unexpected token '<', "<!doctype "...`.
+ *
+ * The request objects below keep that mounted shape, the harder one for the
+ * guard: `path` is '/' and `baseUrl` holds the address.
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from '@jest/globals';

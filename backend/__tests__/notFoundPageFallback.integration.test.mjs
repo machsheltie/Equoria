@@ -117,6 +117,7 @@ beforeAll(async () => {
       FALLBACK_PROBE_PLAYER: JSON.stringify({ id: player.id, email: player.email, role: 'user' }),
       FALLBACK_PROBE_AGENT: prefix,
       FRONTEND_DIST_DIR: pageDir,
+      FALLBACK_PROBE_HEADER_URLS: JSON.stringify(badPercentAddresses),
       FALLBACK_PROBE_POSTS: JSON.stringify(unknownChanges),
       FALLBACK_PROBE_URLS: JSON.stringify([
         ...apiAddresses,
@@ -168,6 +169,26 @@ describe('production page fallback (Equoria-8lbew)', () => {
       type: 'text/html',
       message: ownPage,
     });
+  });
+
+  it.each(badPercentAddresses)('sends the security headers, to GET and HEAD, at %s', url => {
+    const { get, head } = result.headed[url];
+    for (const { status, headers } of [get, head]) {
+      expect(status).toBe(200);
+      expect(headers['content-security-policy']).toContain("default-src 'self'");
+      expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
+      expect(headers['strict-transport-security']).toContain('max-age=31536000');
+      expect(headers['x-content-type-options']).toBe('nosniff');
+      expect(headers['permissions-policy']).toBe('camera=(), microphone=(), geolocation=()');
+      expect(headers['cache-control']).toBe('no-store');
+    }
+  });
+
+  it.each(badPercentAddresses)('answers HEAD at %s with the page headers and no body', url => {
+    const { head } = result.headed[url];
+    expect(head.headers['content-type']).toContain('text/html');
+    expect(Number(head.headers['content-length'])).toBe(Buffer.byteLength(ownPage));
+    expect(head.body).toBe('');
   });
 
   it('still refuses a value a real API route cannot decode with a JSON error', () => {
