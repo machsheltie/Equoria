@@ -95,7 +95,6 @@ export function scheduleCronJob({
       await start();
     },
     {
-      scheduled: false,
       timezone: gameTimeZone,
       missedExecutionTolerance: lateStartToleranceMs,
     },
