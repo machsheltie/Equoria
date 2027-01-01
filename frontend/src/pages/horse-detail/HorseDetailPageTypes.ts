@@ -70,6 +70,8 @@ export interface Horse {
   // and the three derived health bands injected by the backend serializer
   // (backend/utils/horseHealth.mjs withHealth()).
   lastFedDate?: string | null;
+  // The server takes a feed for her foal today, whatever lastFedDate says (Equoria-xrbw9).
+  feedingDayOpen?: boolean;
   // The date of the horse's last vet check (Horse.lastVettedDate; Equoria-oey96.56).
   lastVettedDate?: string | null;
   equippedFeedType?: string | null;

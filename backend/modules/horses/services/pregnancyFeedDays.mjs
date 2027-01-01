@@ -16,7 +16,7 @@
 import { alreadyFedToday } from '../../../utils/horseHealth.mjs';
 import { calendarDateDayIndex, gameDateKey, gameDayIndex } from '../../../utils/gameTime.mjs';
 import { isPlainObject } from '../../../utils/copyOnWriteRewrite.mjs';
-import { gestationDays } from './pregnancyBonus.mjs';
+import { gestationDays, isPregnancyFeedingDay } from './pregnancyBonus.mjs';
 
 /** The record a pregnancy begun at `bredAt` starts with; `feed`: a real one of that day, or null. */
 export function newPregnancyFeeds(bredAt, feed) {
@@ -220,6 +220,17 @@ export async function pregnancyFeedingNow(client, horse, now) {
   }
   return { fedToday, firstToday: !placedFeeds(record, moves).has(gameDayIndex(now)), dayKey };
 }
+
+/**
+ * Is today open to a feed for her foal: one of her seven days, with no feed on it yet? Such a feed is
+ * taken even from a mare who is not hungry, whatever day her feed clock stands on.
+ *
+ * @param {{ inFoalSinceDate: Date|null }} horse
+ * @param {{ firstToday: boolean }} feedingNow from pregnancyFeedingNow
+ * @param {Date} now
+ */
+export const countsForFoal = ({ inFoalSinceDate }, { firstToday }, now) =>
+  firstToday && isPregnancyFeedingDay(inFoalSinceDate, now);
 
 /**
  * The feed counts of these mares once a time-back moves their pregnancies, or its undo puts them

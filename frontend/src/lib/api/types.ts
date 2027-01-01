@@ -236,6 +236,9 @@ export interface HorseSummary extends SimpleHorseStats {
   studFee?: number | null;
   // Care & cooldown fields from Prisma
   lastFedDate?: string;
+  // GET /horses/:id only: today is a feeding day of a mare in foal that no feed has
+  // yet, even when lastFedDate is today after a time-back (Equoria-xrbw9).
+  feedingDayOpen?: boolean;
   lastVettedDate?: string;
   lastShod?: string;
   lastGroomed?: string;

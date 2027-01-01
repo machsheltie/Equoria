@@ -42,8 +42,7 @@ import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
 import { updateUserSettingsPaths } from '../../../utils/userSettingsPaths.mjs';
 import { gameDateKey } from '../../../utils/gameTime.mjs';
 import { herbError, takeHerbFor } from './horseHerbService.mjs';
-import { isPregnancyFeedingDay } from './pregnancyBonus.mjs';
-import { pregnancyFeedEntry, pregnancyFeedingNow } from './pregnancyFeedDays.mjs';
+import { countsForFoal, pregnancyFeedEntry, pregnancyFeedingNow } from './pregnancyFeedDays.mjs';
 
 // Stat boost pool. Names match Horse schema fields exactly. The retired numeric
 // endurance and boldness stats are not in it (CHAT-1208-TEN-STAT, Equoria-10u77.2 and
@@ -262,10 +261,10 @@ export async function feedHorse({ userId, horseId, herbItemId, rng = Math.random
       }
       // Equoria-n7kna: whether this is the day's first feed for her foal. The held row says it, by
       // the days her feeds lie on once a time-back has moved her pregnancy.
-      const forFoal = await pregnancyFeedingNow(tx, { ...horse, ...held }, feedNow);
-      const countsForFoal =
-        forFoal.firstToday && isPregnancyFeedingDay(held?.inFoalSinceDate, feedNow);
-      if (!hungerFeedingPlan(horse, feedNow).canFeed && !countsForFoal) {
+      const heldHorse = { ...horse, ...held };
+      const forFoal = await pregnancyFeedingNow(tx, heldHorse, feedNow);
+      const isFoalsFeed = countsForFoal(heldHorse, forFoal, feedNow);
+      if (!hungerFeedingPlan(horse, feedNow).canFeed && !isFoalsFeed) {
         const e = new Error('Already fed today. Try again tomorrow.');
         e.status = 400;
         throw e;
@@ -380,7 +379,7 @@ export async function feedHorse({ userId, horseId, herbItemId, rng = Math.random
         setFragments.push(Prisma.sql`"lastFedTier" = ${tier.id}`);
       }
 
-      if (countsForFoal) {
+      if (isFoalsFeed) {
         // pregnancyFeedingsByTier[tier.id] += 1 at most once per Eastern game day
         // (Equoria-6euf8 / BF-13): same-day catch-up feeds restore hunger but must
         // not double-count gestation days toward the all-7-days stat boost.

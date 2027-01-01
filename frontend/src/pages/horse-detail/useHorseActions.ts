@@ -35,12 +35,15 @@ function feedOffReason(horse: Horse): FeedOffReason | null {
   // Hunger is a fill bar (owner ruling 2026-10-23): a horse below Excellent can be
   // fed again today; at Excellent it is fed once per Eastern game day. The level is
   // the server's (feedHealth). Without one, fed today still means no more today.
+  // A time-back can put a mare's feed clock on a day she was not fed on: while the
+  // server says that day is open for her foal, she is not "fed today" (Equoria-xrbw9).
   const hungerIsFull =
     horse.feedHealth === undefined ||
     horse.feedHealth === null ||
     formatHealth(horse.feedHealth) === 'Excellent';
   if (
     hungerIsFull &&
+    !horse.feedingDayOpen &&
     horse.lastFedDate &&
     gameDateKey(horse.lastFedDate) === gameDateKey(new Date())
   )

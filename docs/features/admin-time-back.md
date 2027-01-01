@@ -323,8 +323,20 @@ through its recorded moves to the real feed. Three things ask it:
   pregnancy lies on it.
 - `Horse.lastFedTier`: the first real feed of the day sets it, for every horse.
 
-For every other horse, and for a mare in foal without the record, the moved clock still decides
-whether one who is not hungry may be fed.
+The horse page asks the same rule: `GET /horses/:id` answers `feedingDayOpen` to the horse's owner,
+and while it is true Feed is on although `lastFedDate` is today (Equoria-xrbw9). The feed on such a
+day is an ordinary one: it uses one unit, is worth what any feed is, and is the only one for her foal
+that day. The stable page still counts her as fed today, because it reads the moved clock.
+
+What a time-back can still cost:
+
+- A mare in foal whose feeding hours on one of her days fell in the outage: that day can stay missed.
+- An undo that puts the pregnancy back: her seven days are the earlier ones again, so a feed after
+  them no longer counts, and one of them that had no feed is a missed day.
+- Two outages in one pregnancy given back newest first: one fed day can go uncounted (Equoria-d6ojo).
+- For every other horse, and for a mare in foal without the record, the moved clock still decides
+  whether one who is not hungry may be fed. That horse can lose the day's feeding and its chance of a
+  stat point, but no feed and no hunger level.
 
 **Spray and grooming product dates (Equoria-4d2a9):**
 `Horse.tack.glitterSpray.sprayedAt` and `Horse.tack.groomingProducts.*.usedAt` are

@@ -170,6 +170,7 @@ export function normalizeHorseDetail(raw: HorseSummary): Horse {
     pregnancySireId: raw.pregnancySireId ?? null,
     pregnancyFeedingsByTier: raw.pregnancyFeedingsByTier ?? {},
     lastFedDate: raw.lastFedDate ?? null,
+    feedingDayOpen: raw.feedingDayOpen ?? false,
     lastVettedDate: raw.lastVettedDate ?? null,
     equippedFeedType: raw.equippedFeedType ?? null,
     feedHealth: raw.feedHealth,

@@ -19,6 +19,7 @@ import {
   listHorses,
   getWinsByHorse,
   getPendingStudRequestsForDams,
+  isFeedingDayOpen,
 } from '../services/horseRouteQueries.mjs';
 import { breedingStateFields } from '../services/breedingPairRules.mjs';
 import { equippedTackNames } from '../services/equippedTackNames.mjs';
@@ -218,6 +219,9 @@ router.get(
           tackNames: equippedTackNames(req.horse.tack),
           // Equoria-ool9i (Q-DESK-975 A): the grooming products working now, and until when.
           groomingProducts: activeGroomingProducts(req.horse.tack, new Date()),
+          // Equoria-xrbw9: whether a mare in foal can be fed for her foal today, whatever day a
+          // time-back has put her feed clock on.
+          feedingDayOpen: await isFeedingDayOpen(req.horse),
           // Equoria-5n9gq (Q-DESK-753): automatic Camarillo White registration eligibility.
           breedRegistrationStatus: camarilloRegistrationStatus(req.horse),
           // Equoria-mxjkz (Q-DESK-1088 A): the white pattern that shows, in words.

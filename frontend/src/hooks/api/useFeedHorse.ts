@@ -35,6 +35,8 @@ export function useFeedHorse(horseId: number) {
             ? {
                 ...prev,
                 lastFedDate: data.horse.lastFedDate,
+                // A day takes one feed for her foal, and this was it (Equoria-xrbw9).
+                feedingDayOpen: false,
                 equippedFeedType: data.horse.equippedFeedType,
                 // Hunger is a fill bar: the feeding's new level comes from the server.
                 ...(data.horse.feedHealth && { feedHealth: data.horse.feedHealth }),

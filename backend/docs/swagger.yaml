@@ -323,7 +323,11 @@ paths:
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
       responses:
-        '200': { description: 'Horse data' }
+        '200':
+          description: >-
+            Horse data, for its owner. feedingDayOpen (boolean): today is one of a mare's seven
+            feeding days in foal and no feed has it yet, so she can be fed even when she is not hungry
+            and lastFedDate is today
         '404': { description: 'Horse not found' }
     put:
       tags: [Horses]

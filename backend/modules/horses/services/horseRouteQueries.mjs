@@ -20,6 +20,7 @@ import logger from '../../../utils/logger.mjs';
 import { findKeysetPage } from '../../../utils/paginationHelper.mjs';
 import { liveHorseSex } from '../../../utils/horseAge.mjs';
 import { buildPedigreeTree, fetchPedigreeGraph } from './pedigreeWalker.mjs';
+import { countsForFoal, pregnancyFeedingNow } from './pregnancyFeedDays.mjs';
 import { visibleWhitePattern } from './storedMarkings.mjs';
 
 /**
@@ -244,6 +245,21 @@ export async function getHorsePedigree(horseId) {
     hallOfFameInduction: { select: { id: true } },
   });
   return buildPedigreeTree(graph, horseId, studbookAncestorGenerations, studbookEntryOf);
+}
+
+/**
+ * Is today open to a feed for this mare's foal (Equoria-xrbw9)? For the horse page, by the rule the
+ * feeding itself asks again of the row it holds.
+ *
+ * @param {object} horse her whole row
+ * @param {Date} [now]
+ * @returns {Promise<boolean>} false for a horse not in foal
+ */
+export async function isFeedingDayOpen(horse, now = new Date()) {
+  if (!horse.inFoalSinceDate) {
+    return false;
+  }
+  return countsForFoal(horse, await pregnancyFeedingNow(prisma, horse, now), now);
 }
 
 /**
