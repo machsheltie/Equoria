@@ -21,10 +21,12 @@ import { blockedSessionPids, createBarrierClient, holdLock } from '../helpers/ro
 const memoryGuardBytes = 1.5 * 1024 * 1024 * 1024;
 const cleanup = createCleanupTracker();
 const barrierClient = createBarrierClient();
+const newsBarrierClient = createBarrierClient();
 let f;
 
 beforeAll(() => {
   cleanup.add(() => barrierClient.$disconnect(), 'barrierClient');
+  cleanup.add(() => newsBarrierClient.$disconnect(), 'newsBarrierClient');
   f = clubVoteFixture('eg6wajob', cleanup);
   cleanup.add(() => prisma.newsItem.deleteMany({ where: { title: { contains: 'eg6wajob-' } } }), 'newsItem');
 });
@@ -45,6 +47,21 @@ const newsOf = async ({ name }) =>
       orderBy: { id: 'asc' },
     })
   ).map(({ title, body }) => ({ title, body }));
+
+const day = 24 * 60 * 60 * 1000;
+
+/** The times of a vote that ended five days ago, before the News lookback of two game days. */
+const endedFiveDaysAgo = () => ({
+  startsAt: new Date(Date.now() - 12 * day),
+  endsAt: new Date(Date.now() - 5 * day),
+});
+
+/** Wait for the job to queue behind `barrier`, then cancel the statement it is queued on. */
+const cancelQueuedOn = async barrier => {
+  await barrier.waitForQueued(1);
+  const [pid] = await blockedSessionPids(barrierClient, barrier.pid);
+  await barrierClient.$queryRaw`SELECT pg_cancel_backend(${pid}::int)`;
+};
 
 describe('the job that decides club votes', () => {
   it('decides the other due votes when one fails, reports the failure, and retries it next time', async () => {
@@ -153,6 +170,91 @@ describe('the job that decides club votes', () => {
       },
     ]);
   });
+  it('reports both failures when a vote and the News step fail in the same run', async () => {
+    const stuck = await f.makeClub('winner');
+    const fine = await f.makeClub('winner');
+    const stuckVote = await f.makeVote(stuck.club, [[stuck.winner, [stuck.winner]]]);
+    await f.makeVote(fine.club, [[fine.winner, [fine.winner]]]);
+
+    const clubRow = await holdLock(
+      barrierClient,
+      tx => tx.$queryRaw`SELECT "id" FROM "Club" WHERE "id" = ${stuck.club.id} FOR UPDATE`,
+    );
+    let newsTable;
+    let run;
+    try {
+      // Reads stay free; the News step's insert queues behind this.
+      newsTable = await holdLock(newsBarrierClient, tx =>
+        tx.$executeRawUnsafe('LOCK TABLE "news_items" IN EXCLUSIVE MODE'),
+      );
+      const running = Promise.allSettled([runJob()]);
+      await cancelQueuedOn(clubRow);
+      await cancelQueuedOn(newsTable);
+      [run] = await running;
+    } finally {
+      await newsTable?.release();
+      await clubRow.release();
+    }
+
+    expect(run.status).toBe('rejected');
+    expect(run.reason).toBeInstanceOf(AggregateError);
+    const [voteFailure, newsFailure] = run.reason.errors;
+    expect(voteFailure.message).toMatch(
+      new RegExp(`^1 of \\d+ ended club votes could not be decided: club vote ${stuckVote.id}: `),
+    );
+    expect(newsFailure.message).toMatch(/canceling statement due to user request/);
+    // The scheduler records only the message, so it must carry both.
+    expect(run.reason.message).toContain(voteFailure.message);
+    expect(run.reason.message).toContain(newsFailure.message);
+    expect(await newsOf(fine.club)).toEqual([]);
+
+    await runJob();
+  }, 60_000);
+
+  it('tells the News page of a result decided five days late, once', async () => {
+    const late = await f.makeClub('winner');
+    await f.makeVote(late.club, [[late.winner, [late.winner]]], endedFiveDaysAgo());
+    const result = {
+      title: `Election decided at ${late.club.name}`,
+      body: `${late.winner.username} wins the vote for President.`,
+    };
+
+    await runJob();
+    expect(await newsOf(late.club)).toEqual([result]);
+
+    await runJob();
+    expect(await newsOf(late.club)).toEqual([result]);
+  }, 60_000);
+
+  it('tells the News page of a late result when another vote of the same run fails', async () => {
+    const stuck = await f.makeClub('winner');
+    const late = await f.makeClub('winner');
+    await f.makeVote(stuck.club, [[stuck.winner, [stuck.winner]]]);
+    await f.makeVote(late.club, [[late.winner, [late.winner]]], endedFiveDaysAgo());
+
+    const clubRow = await holdLock(
+      barrierClient,
+      tx => tx.$queryRaw`SELECT "id" FROM "Club" WHERE "id" = ${stuck.club.id} FOR UPDATE`,
+    );
+    let run;
+    try {
+      const running = Promise.allSettled([runJob()]);
+      await cancelQueuedOn(clubRow);
+      [run] = await running;
+    } finally {
+      await clubRow.release();
+    }
+
+    expect(run.status).toBe('rejected');
+    expect(await newsOf(late.club)).toEqual([
+      {
+        title: `Election decided at ${late.club.name}`,
+        body: `${late.winner.username} wins the vote for President.`,
+      },
+    ]);
+
+    await runJob();
+  }, 60_000);
 });
 
 describe('the job that opens the monthly President votes', () => {
