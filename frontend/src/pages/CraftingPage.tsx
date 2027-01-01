@@ -17,7 +17,7 @@
  * recipe costs, canonical SectionLoading / ErrorState / EmptyState.
  */
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Wrench, Lock, CheckCircle, Package } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -87,6 +87,8 @@ function RecipeCard({
   onCraft,
   isCrafting,
   isBuying,
+  isReading,
+  isOtherCrafting,
   errorMessage,
   coins,
 }: {
@@ -96,6 +98,10 @@ function RecipeCard({
   isCrafting: boolean;
   /** A material purchase is running; crafting waits for its answer (Equoria-7apqc). */
   isBuying: boolean;
+  /** The recipe list is being read again, so this recipe may be about to change. */
+  isReading: boolean;
+  /** A craft of another recipe is running, so the player has moved on. */
+  isOtherCrafting: boolean;
   /** Authored copy for this recipe's refused craft (owner ruling 2026-10-28, q161). */
   errorMessage?: string;
   /** The player's EQ; undefined while unknown (the server still decides). */
@@ -103,6 +109,25 @@ function RecipeCard({
 }) {
   const coinsShort = coins !== undefined && coins < recipe.cost;
   const ready = recipe.affordable && !coinsShort;
+
+  // A browser drops focus from the button while it is disabled for its own craft. After a
+  // keyboard press (a click with no mouse count), give the place back once the page has
+  // settled: to the button, or to the item's name when it cannot be made again.
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const nameRef = useRef<HTMLHeadingElement>(null);
+  const keyboardCraft = useRef<'pressed' | 'running' | null>(null);
+  useEffect(() => {
+    if (isOtherCrafting) keyboardCraft.current = null;
+    if (isCrafting && keyboardCraft.current) keyboardCraft.current = 'running';
+    if (keyboardCraft.current !== 'running' || isCrafting || isBuying || isReading) return;
+    keyboardCraft.current = null;
+    const button = buttonRef.current;
+    const focused = document.activeElement;
+    // The player has moved somewhere else in the meantime: leave them there.
+    if (focused && focused !== document.body && focused !== button) return;
+    if (button && !button.disabled) button.focus();
+    else nameRef.current?.focus();
+  }, [isCrafting, isBuying, isReading, isOtherCrafting]);
 
   const materialKeys = ['leather', 'cloth', 'dye', 'metal', 'thread'];
   const hasMaterials = materialKeys.some(
@@ -119,8 +144,12 @@ function RecipeCard({
       {/* Header */}
       <div className="flex items-start justify-between gap-3 mb-2">
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
-            <h3 className="text-sm font-semibold text-[var(--text-primary)] truncate">
+          <div className="flex flex-wrap items-center gap-2 mb-1">
+            <h3
+              ref={nameRef}
+              tabIndex={-1}
+              className="min-w-0 break-words text-sm font-semibold text-[var(--text-primary)]"
+            >
               {recipe.name}
             </h3>
             {recipe.comingSoon && (
@@ -173,9 +202,13 @@ function RecipeCard({
       {/* Craft button: one click, the fee on the button */}
       {!recipe.locked && (
         <Button
+          ref={buttonRef}
           size="sm"
           className="w-full"
-          onClick={() => onCraft(recipe.id)}
+          onClick={(event) => {
+            keyboardCraft.current = event.detail === 0 ? 'pressed' : null;
+            onCraft(recipe.id);
+          }}
           disabled={!ready || isCrafting || isBuying}
           pending={isCrafting}
         >
@@ -198,6 +231,7 @@ const CraftingPage: React.FC = () => {
     data: recipesData,
     isLoading: recLoading,
     error: recError,
+    isFetching: recFetching,
     refetch: refetchRecipes,
   } = useCraftingRecipes();
   const craftMutation = useCraftItem();
@@ -296,6 +330,10 @@ const CraftingPage: React.FC = () => {
                         onCraft={(recipeId) => craftMutation.mutate(recipeId)}
                         coins={coins}
                         isBuying={buyingMaterial}
+                        isReading={recFetching}
+                        isOtherCrafting={
+                          craftMutation.isPending && craftMutation.variables !== recipe.id
+                        }
                         isCrafting={
                           craftMutation.isPending && craftMutation.variables === recipe.id
                         }
