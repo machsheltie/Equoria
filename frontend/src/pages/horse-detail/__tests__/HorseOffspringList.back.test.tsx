@@ -68,18 +68,18 @@ function HorsePageStandIn() {
   const navigate = useNavigate();
   if (id !== '41') {
     return (
-      <>
+      <nav>
         <button type="button" onClick={() => navigate(-1)}>
           Back
         </button>
         <button type="button" onClick={() => navigate('/horses/41?tab=progeny')}>
           Visit the dam
         </button>
-      </>
+      </nav>
     );
   }
   return (
-    <>
+    <main>
       <button type="button">Elsewhere on the page</button>
       {tab === 'progeny' ? (
         <HorseOffspringList horse={horse} />
@@ -88,7 +88,7 @@ function HorsePageStandIn() {
           Progeny
         </button>
       )}
-    </>
+    </main>
   );
 }
 
