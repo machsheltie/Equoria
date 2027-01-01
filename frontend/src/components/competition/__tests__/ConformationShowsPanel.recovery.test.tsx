@@ -4,8 +4,8 @@
  * (Equoria-bdeg3).
  */
 
-import { afterEach, describe, it, expect } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { http, HttpResponse } from 'msw';
 import {
@@ -62,6 +62,7 @@ const choose = (testId: string, value: number) =>
   fireEvent.change(screen.getByTestId(testId), { target: { value: String(value) } });
 
 afterEach(() => {
+  vi.useRealTimers();
   onlineManager.setOnline(true);
   focusManager.setFocused(undefined);
   client.clear();
@@ -306,5 +307,36 @@ describe('Conformation tab after a failed retry (Equoria-1kzji)', () => {
     expect(
       records.some((r) => r.target === region && Array.from(r.addedNodes).includes(line))
     ).toBe(true);
+  });
+
+  const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  it('leaves the offline region empty for a moment before filling it', async () => {
+    vi.useFakeTimers();
+    onlineManager.setOnline(false);
+    renderPanel(() => ok([horse]));
+    const section = screen.getByRole('region', { name: 'Open conformation shows' });
+    const line = 'No connection. The shows will load when it returns.';
+
+    await tick(0);
+    const region = within(section)
+      .getAllByRole('status')
+      .find((status) => status.childElementCount === 0);
+    expect(region).toBeDefined();
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
+
+    await tick(100);
+    expect(region).toHaveTextContent(line);
+  });
+
+  it('leaves no timer behind when the panel goes away during the wait', async () => {
+    vi.useFakeTimers();
+    onlineManager.setOnline(false);
+    const { unmount } = renderPanel(() => ok([horse]));
+    await tick(0);
+
+    unmount();
+    client.clear();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
