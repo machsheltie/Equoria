@@ -42,7 +42,8 @@ import {
   readOwedWeeks,
   readSettledGrooms,
 } from './groomFeeCollection.mjs';
-import { handleUnpaidFees, readUnpaidGroomStates } from './groomFeeArrearsService.mjs';
+import { handleUnpaidFees } from './groomFeeArrearsService.mjs';
+import { readUnpaidGroomStates } from './groomUnpaidStates.mjs';
 import { lockGroomsForPayTx } from './groomEngagementService.mjs';
 import { calculateWeeklyFee } from './groomFeeBasisService.mjs';
 import {

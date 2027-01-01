@@ -1219,7 +1219,7 @@
     },
     {
       "name": "readUnpaidGroomStates",
-      "files": ["backend/modules/grooms/services/groomFeeArrearsService.mjs"],
+      "files": ["backend/modules/grooms/services/groomUnpaidStates.mjs"],
       "reason": "Equoria-y4oni: readUnpaidGroomStates(client, { userId, grooms }): reads one player's pay rows for the grooms it is handed, and who hired those grooms; no writes."
     },
     {
