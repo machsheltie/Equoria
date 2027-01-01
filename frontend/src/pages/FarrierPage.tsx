@@ -29,7 +29,7 @@ import { SectionLoading, ErrorState, InlineError } from '@/components/ui/state';
 import EmptyState from '@/components/ui/EmptyState';
 import { ServiceConfirmation, ServiceHorseBox } from '@/components/world/ServiceHorseBox';
 import { actionMessageFor } from '@/lib/http/actionMessage';
-import { noAnswer } from '@/lib/http/answerInTime';
+import { isAnswerLost, noAnswer } from '@/lib/http/answerInTime';
 import { userMessageFor } from '@/lib/http/userMessage';
 import {
   useFarrierServices,
@@ -77,8 +77,11 @@ const FarrierPage: React.FC = () => {
           });
         },
         onError: (error) => {
+          // No answer from the server: the horse may be shod, so nothing says it failed.
+          // A shoeing that was never sent (`notDone`) did fail.
+          const mayBeShod = isAnswerLost(error) && !error.notDone;
           const words = actionMessageFor(
-            error,
+            mayBeShod ? noAnswer : error,
             {
               400: "The farrier couldn't shoe that horse. Check your balance.",
               404: "That horse couldn't be found. Reload and try again.",
@@ -88,8 +91,7 @@ const FarrierPage: React.FC = () => {
           );
           setOutcome({
             serviceId: service.id,
-            // No answer came in time: the horse may be shod, so nothing says it failed.
-            failure: error === noAnswer ? words : `Shoeing failed: ${words}`,
+            failure: mayBeShod ? words : `Shoeing failed: ${words}`,
           });
         },
       }
