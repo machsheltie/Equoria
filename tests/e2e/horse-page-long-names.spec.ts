@@ -5,9 +5,10 @@
  * not make the page wider than the screen, and must be readable in full: as the
  * horse's owner and as a visitor, on every tab.
  *
- * Barn names are not drawn on this page. The pedigree chart cuts a long name
- * with an ellipsis by design (each entry opens that horse), so ellipsised
- * entries are left out.
+ * Barn names are not drawn on this page. The pedigree chart cuts the names of
+ * older generations to one line by design (each entry opens that horse), so
+ * those are left out. The chart's horse and its parents wrap their names, which
+ * must stay inside their own columns.
  */
 import { test, expect, type Page } from '@playwright/test';
 import { createSeededPlayerSession } from './fixtures/seededPlayer';
@@ -56,17 +57,22 @@ async function measure(page: Page, where: string, problems: Set<string>) {
       for (const text of texts) {
         if (!text.textContent?.includes('WWWWWWWW')) continue;
         const node = text.parentElement!;
-        // Words for a screen reader only, and the pedigree chart's ellipsis.
+        // Words for a screen reader only.
         if (node.closest('.sr-only, option, select') || !node.checkVisibility()) continue;
-        if (getComputedStyle(node).textOverflow === 'ellipsis') continue;
+        // A name cut to one line by design. One that wraps must show every letter.
+        const style = getComputedStyle(node);
+        if (style.textOverflow === 'ellipsis' && style.whiteSpace === 'nowrap') continue;
         const range = document.createRange();
         range.selectNodeContents(text);
-        let left = 0;
-        let right = view;
-        for (let box: Element | null = node; box; box = box.parentElement) {
-          if (box === document.body || getComputedStyle(box).overflowX === 'visible') continue;
-          // The pedigree chart is drawn wider than a phone and scrolls sideways.
-          if (box.classList.contains('studbook-chart__scroll')) continue;
+        // The pedigree chart is drawn wider than a phone and scrolls sideways: inside it
+        // the screen's edge does not count, and a name stays within its own column.
+        const chart = node.closest('.studbook-chart__scroll');
+        const column = chart && node.closest('.studbook-root, .studbook-place');
+        let left = chart ? -Infinity : 0;
+        let right = chart ? Infinity : view;
+        for (let box: Element | null = node; box && box !== chart; box = box.parentElement) {
+          if (box === document.body) continue;
+          if (box !== column && getComputedStyle(box).overflowX === 'visible') continue;
           const edges = box.getBoundingClientRect();
           left = Math.max(left, edges.left);
           right = Math.min(right, edges.right);
