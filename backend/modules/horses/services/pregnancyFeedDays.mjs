@@ -187,35 +187,41 @@ export async function pregnancyFeedingNow(client, horse, now) {
 }
 
 /**
- * Count the feeds of these mares again after a time-back moved their pregnancies, or its undo put
- * them back. One statement writes the counts that changed, on horses the caller already holds.
+ * The feed counts of these mares once a time-back moves their pregnancies, or its undo puts them
+ * back. Reads only: the caller writes the counts in the update that moves the pregnancy, so the
+ * mare is not updated a second time for them (pregnancyFeedsPort.mjs).
  *
- * @param {object} tx
- * @param {number[]} horseIds
- * @returns {Promise<number>} how many mares' counts changed
+ * @param {object} tx the transaction that holds these horses
+ * @param {Array<{ id: number, to: Date, from?: Date, start?: Date, end?: Date }>} moves `to`: when
+ *   the pregnancy will have begun. A move not recorded yet also says where it starts (`from`) and
+ *   its outage (`start`, `end`).
+ * @returns {Promise<Array<{ id: number, counts: Record<string, number> }>>} the mares whose record
+ *   leads to that time; any other keeps the counts she has
  */
-export async function recountPregnancyFeedsTx(tx, horseIds) {
+export async function pregnancyFeedCountsAfter(tx, moves) {
+  const ids = moves.map(move => move.id);
   const mares = await tx.$queryRaw`
-    SELECT "id", "inFoalSinceDate", "tack" FROM "horses"
-    WHERE "id" = ANY(${horseIds}::int[]) AND "inFoalSinceDate" IS NOT NULL
+    SELECT "id", "tack" FROM "horses"
+    WHERE "id" = ANY(${ids}::int[])
       AND jsonb_typeof("tack") = 'object' AND "tack" ? 'pregnancyFeeds'`;
-  const changes = await pregnancyChanges(
+  const recordedChanges = await pregnancyChanges(
     tx,
     mares.map(mare => mare.id),
   );
-  const recounted = [];
-  for (const { id, inFoalSinceDate, tack } of mares) {
+  const moveOf = new Map(moves.map(move => [move.id, move]));
+  const counted = [];
+  for (const { id, tack } of mares) {
     const record = recordOf(tack);
-    const moves = record && movesBetween(record.bredAt, inFoalSinceDate, changes.get(id) ?? []);
-    if (moves) {
-      recounted.push({ id, counts: countPlacedFeeds(placedFeeds(record, moves), inFoalSinceDate) });
+    const { from, to, start, end } = moveOf.get(id);
+    const changes = recordedChanges.get(id) ?? [];
+    if (from) {
+      const [fromMs, toMs, startMs, endMs] = [from, to, start, end].map(date => date.getTime());
+      changes.unshift({ from: fromMs, to: toMs, start: startMs, end: endMs });
+    }
+    const followed = record && movesBetween(record.bredAt, to, changes);
+    if (followed) {
+      counted.push({ id, counts: countPlacedFeeds(placedFeeds(record, followed), to) });
     }
   }
-  if (recounted.length === 0) {
-    return 0;
-  }
-  return tx.$executeRaw`
-    UPDATE "horses" h SET "pregnancyFeedingsByTier" = r."counts"
-    FROM jsonb_to_recordset(${JSON.stringify(recounted)}::jsonb) AS r("id" int, "counts" jsonb)
-    WHERE h."id" = r."id" AND h."pregnancyFeedingsByTier" IS DISTINCT FROM r."counts"`;
+  return counted;
 }

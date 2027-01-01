@@ -19,11 +19,11 @@
 import { describe, it, expect, jest, afterEach } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 
-import prisma from '../../packages/database/prismaClient.mjs';
+import prisma, { Prisma } from '../../packages/database/prismaClient.mjs';
 import {
   declinePendingRequestsForSire,
   horseNameRejectionReason,
-  recountPregnancyFeedsTx,
+  pregnancyFeedCountsAfter,
   releaseStaffIfRetiredTx,
 } from '../modules/horses/index.mjs';
 import { createClubTx, endBlockedFriendshipsTx } from '../modules/community/index.mjs';
@@ -98,29 +98,37 @@ describe('staff start-up ports fail closed until registered (Equoria-masgo)', ()
 
   it('counting the feeds of moved pregnancies: throws unregistered; registered, runs the horses rule in the transaction', async () => {
     const port = await freshPort('pregnancyFeedsPort.mjs');
-    const recounted = await prisma.$transaction(async tx => {
-      const window = {
-        windowStart: new Date(0),
-        windowEnd: new Date(60_000),
-        pauseSeconds: 60,
-        appliedById: randomUUID(),
-        summary: {},
-      };
-      const timeBack = await tx.timeBack.create({ data: { ...window, reversedAt: new Date() } });
-      // A time-back that moved no pregnancy asks for nothing.
-      await expect(port.recountMovedPregnanciesTx(tx, timeBack.id)).resolves.toBe(0);
-      const change = { tableName: 'horses', rowId: '2147483000', field: 'inFoalSinceDate' }; // no such mare
-      await tx.timeBackChange.create({ data: { timeBackId: timeBack.id, ...change } });
-      await expect(port.recountMovedPregnanciesTx(tx, timeBack.id)).rejects.toThrow(
+    const seen = [];
+    const assigned = await prisma.$transaction(async tx => {
+      const timeBack = await tx.timeBack.create({
+        data: {
+          windowStart: new Date(0),
+          windowEnd: new Date(60_000),
+          pauseSeconds: 60,
+          appliedById: randomUUID(),
+          summary: {},
+          reversedAt: new Date(),
+        },
+      });
+      const bred = Prisma.sql`'2026-12-01T12:00:00Z'::timestamp(3)`;
+      const noMare = Prisma.sql`SELECT 2147483000 AS rid, ${bred} AS old, ${bred} AS nv`;
+      // A time-back that moves no pregnancy asks for nothing.
+      const none = Prisma.sql`${noMare} WHERE FALSE`;
+      expect((await port.feedCountsOfMoveTx(tx, timeBack.id, none)).sql).toBe('');
+      expect((await port.feedCountsOfUndoTx(tx, timeBack.id)).sql).toBe('');
+      await expect(port.feedCountsOfMoveTx(tx, timeBack.id, noMare)).rejects.toThrow(
         'Counting the feeds of a mare in foal was not registered at start-up',
       );
-      port.registerPregnancyFeedRecount(recountPregnancyFeedsTx);
-      const count = await port.recountMovedPregnanciesTx(tx, timeBack.id);
-      await tx.timeBackChange.deleteMany({ where: { timeBackId: timeBack.id } });
+      port.registerPregnancyFeedCounts((client, moves) => {
+        seen.push({ sameTransaction: client === tx, ids: moves.map(move => move.id) });
+        return pregnancyFeedCountsAfter(client, moves);
+      });
+      const assignment = await port.feedCountsOfMoveTx(tx, timeBack.id, noMare);
       await tx.timeBack.delete({ where: { id: timeBack.id } });
-      return count;
+      return assignment;
     });
-    expect(recounted).toBe(0);
+    expect(seen).toEqual([{ sameTransaction: true, ids: [2147483000] }]);
+    expect(assigned.values).toEqual(['{}']);
   });
 
   it('creating a club: throws unregistered; registered, runs the community function in the transaction', async () => {

@@ -29,7 +29,6 @@ import { finalizeNotificationAfterCommit } from '../../../utils/notificationServ
 import { recordStaffActionTx } from './staffActionLogService.mjs';
 import { consumeFreshCodeTx } from './staffFreshCodeService.mjs';
 import { inJobHoldTransaction } from './jobHoldService.mjs';
-import { recountMovedPregnanciesTx } from './pregnancyFeedsPort.mjs';
 import { unruledFields } from './timeBackClassification.mjs';
 import {
   countOwedWeeklyClaims,
@@ -385,7 +384,6 @@ async function applyOnce({ actor, input, proof }, now) {
         }
       };
       await moveFields(rulesBeforeCounters);
-      await recountMovedPregnanciesTx(tx, record.id);
       // The spray and product dates sit inside tack: moved on the horses already held.
       heldHorseIds ??= await lockHorsesForApplyTx(tx);
       Object.assign(
@@ -539,7 +537,6 @@ export async function undoTimeBack({ actor, timeBackId, proof }, clock = () => n
         }
         record(column.key, await restoreColumnTx(tx, timeBackId, column));
       }
-      await recountMovedPregnanciesTx(tx, timeBackId);
       await releaseRetiredStaffTx(tx, retiredIds, now);
       restored[owedClaimsSummaryKey] = owed.restored;
       skipped[owedClaimsSummaryKey] = owed.skipped;

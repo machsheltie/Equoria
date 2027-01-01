@@ -124,7 +124,7 @@ import {
   registerQuarantinedShowTools,
   registerStudRequestDecline,
   registerRetiredStaffRelease,
-  registerPregnancyFeedRecount,
+  registerPregnancyFeedCounts,
 } from '../modules/staff/index.mjs';
 // Equoria-nsgsk: the Owner creates a club in the Steward's Office, through the club module.
 // Equoria-x2tx5: a steward's old blocks count again when they become a player.
@@ -136,8 +136,8 @@ import { createClubTx, endBlockedFriendshipsTx } from '../modules/community/inde
 import {
   declinePendingRequestsForSire,
   horseNameRejectionReason,
+  pregnancyFeedCountsAfter,
   registerFoalCareSchedule,
-  recountPregnancyFeedsTx,
   releaseStaffIfRetiredTx,
 } from '../modules/horses/index.mjs';
 // Equoria-z4v77.5: a steward's horse lookup shows traits through the traits module's public view.
@@ -229,7 +229,7 @@ export function buildRouters() {
   registerHorseTraitView(publicTraitModifiers);
   registerStudRequestDecline(declinePendingRequestsForSire);
   registerRetiredStaffRelease(releaseStaffIfRetiredTx);
-  registerPregnancyFeedRecount(recountPregnancyFeedsTx);
+  registerPregnancyFeedCounts(pregnancyFeedCountsAfter);
   registerFoalCareSchedule(foalCareToday);
   registerCraftedTackDefinitions(craftedItemRecipe);
   registerClothiersGrant(grantAttireEntryTx);

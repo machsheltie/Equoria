@@ -28,6 +28,7 @@ import { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { gameTimeZone } from '../../../utils/gameTime.mjs';
 import { careerTickTables } from '../../../utils/staffCareerTicks.mjs';
 import { pastEventFields, pendingDeadlineFields } from './timeBackClassification.mjs';
+import { feedCountsOfMoveTx, feedCountsOfUndoTx } from './pregnancyFeedsPort.mjs';
 import { birthDateDays } from './timeBackHorseDays.mjs';
 import { trainerCareRules } from './timeBackTrainerRules.mjs';
 import {
@@ -42,6 +43,8 @@ import {
 export { wholeGameWeeks, windowParams } from './timeBackWindow.mjs';
 
 export const daysUntilRetirement = 21 * 7; // a horse retires at 21 game-years; 7 days each
+
+const pregnancyKey = 'Horse.inFoalSinceDate';
 
 /**
  * The moved fields. `key` is the classification key ('Model.field'); `table`,
@@ -84,7 +87,8 @@ const fieldRules = Object.freeze([
   },
   { key: 'Horse.lastBredDate', table: 'horses', column: 'lastBredDate', type: 'date' },
   { key: 'Horse.lastVettedDate', table: 'horses', column: 'lastVettedDate', type: 'date' },
-  { key: 'Horse.inFoalSinceDate', table: 'horses', column: 'inFoalSinceDate' },
+  // Equoria-n7kna: her feeds are counted again in the update that moves her pregnancy.
+  { key: pregnancyKey, table: 'horses', column: 'inFoalSinceDate' },
   { key: 'Horse.lastGroomed', table: 'horses', column: 'lastGroomed' },
   { key: 'Horse.lastShod', table: 'horses', column: 'lastShod' },
   { key: 'Horse.lastFedDate', table: 'horses', column: 'lastFedDate' },
@@ -345,13 +349,20 @@ export function ruleIsIdle(rule, w) {
  * Lock, update and record one rule's rows: returns how many values changed.
  * `select` yields (rid, old, nv) rows from alias t; the rows are locked FOR NO
  * KEY UPDATE OF t and their new values are recomputed on the locked version.
+ * `also`: more assignments for the same update (alias u), which are not recorded.
  */
-export async function updateAndRecordTx(tx, timeBackId, { table, column, key, id = 'id' }, select) {
+export async function updateAndRecordTx(
+  tx,
+  timeBackId,
+  { table, column, key, id = 'id' },
+  select,
+  also = Prisma.empty,
+) {
   const pk = ident(id);
   const recorded = await tx.$executeRaw`
     WITH target AS (${select}),
     upd AS (
-      UPDATE ${ident(table)} u SET ${ident(column)} = target.nv
+      UPDATE ${ident(table)} u SET ${ident(column)} = target.nv ${also}
       FROM target WHERE u.${pk} = target.rid
       RETURNING u.${pk} AS rid, target.old AS old, u.${ident(column)} AS new
     )
@@ -365,7 +376,7 @@ export async function updateAndRecordTx(tx, timeBackId, { table, column, key, id
  * @param {number[]} [heldIds] move only these rows: for a horse rule, the horses already held
  *   (lockHorsesForApplyTx), never one saved since
  */
-export function applyFieldRuleTx(tx, timeBackId, rule, w, heldIds) {
+export async function applyFieldRuleTx(tx, timeBackId, rule, w, heldIds) {
   const { newValue, condition } = fieldExpressions(rule, w);
   const onlyHeld = heldIds
     ? Prisma.sql`AND t.${ident(rule.id)} = ANY(${heldIds}::int[])`
@@ -373,7 +384,9 @@ export function applyFieldRuleTx(tx, timeBackId, rule, w, heldIds) {
   const select = Prisma.sql`
     SELECT t.${ident(rule.id)} AS rid, t.${ident(rule.column)} AS old, ${newValue} AS nv
     FROM ${ident(rule.table)} t WHERE ${condition} ${onlyHeld} FOR NO KEY UPDATE OF t`;
-  return updateAndRecordTx(tx, timeBackId, rule, select);
+  const also =
+    rule.key === pregnancyKey ? await feedCountsOfMoveTx(tx, timeBackId, select) : undefined;
+  return updateAndRecordTx(tx, timeBackId, rule, select, also);
 }
 
 /** How many rows a moved-field rule would change, without locking or writing. */
@@ -484,7 +497,7 @@ export async function countCounterRule(client, rule, w) {
 export async function restoreColumnTx(
   tx,
   timeBackId,
-  { table, column, id = 'id', type, counter, retired },
+  { key, table, column, id = 'id', type, counter, retired },
 ) {
   if (counter) {
     return restoreCounterTx(tx, timeBackId, { table, column });
@@ -519,6 +532,7 @@ export async function restoreColumnTx(
     });
     return { restored: 0, skipped: total, skippedRows: rows.map(row => row.rowId) };
   }
+  const also = key === pregnancyKey ? await feedCountsOfUndoTx(tx, timeBackId) : Prisma.empty;
   const cast = Prisma.raw(type);
   const pk = ident(id);
   const [{ restored, skippedRows }] = await tx.$queryRaw`
@@ -530,7 +544,7 @@ export async function restoreColumnTx(
       FOR NO KEY UPDATE OF u
     ),
     upd AS (
-      UPDATE ${ident(table)} u SET ${ident(column)} = (c."oldValue" #>> '{}')::${cast}
+      UPDATE ${ident(table)} u SET ${ident(column)} = (c."oldValue" #>> '{}')::${cast} ${also}
       FROM c WHERE u.${pk}::text = c."rowId" AND u.${pk} IN (SELECT "lockedId" FROM locked)
       RETURNING u.${pk}::text AS "rowId"
     )

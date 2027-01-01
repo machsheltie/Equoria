@@ -20,7 +20,9 @@
  *   - equippedFeedType is set (else 400)
  *   - hungerFeedingPlan allows a feeding (else 400): below Excellent a horse is
  *     fed again and again, each feeding raising hunger one level; at Excellent
- *     once per Eastern game day (owner ruling 2026-10-23, Equoria-qwz60)
+ *     once per Eastern game day (owner ruling 2026-10-23, Equoria-qwz60). Or today is
+ *     one of a mare's seven days in foal and no feed has it: a time-back can put her
+ *     feed clock on a day she was not fed on (Equoria-n7kna)
  *   - inventory has >= 1 unit of equipped tier (else 400 + auto-clear
  *     equippedFeedType per the feed contract's player loop)
  *
@@ -258,8 +260,12 @@ export async function feedHorse({ userId, horseId, herbItemId, rng = Math.random
         e.status = 400;
         throw e;
       }
-      const feedPlan = hungerFeedingPlan(horse, feedNow);
-      if (!feedPlan.canFeed) {
+      // Equoria-n7kna: whether this is the day's first feed for her foal. The held row says it, by
+      // the days her feeds lie on once a time-back has moved her pregnancy.
+      const forFoal = await pregnancyFeedingNow(tx, { ...horse, ...held }, feedNow);
+      const countsForFoal =
+        forFoal.firstToday && isPregnancyFeedingDay(held?.inFoalSinceDate, feedNow);
+      if (!hungerFeedingPlan(horse, feedNow).canFeed && !countsForFoal) {
         const e = new Error('Already fed today. Try again tomorrow.');
         e.status = 400;
         throw e;
@@ -301,9 +307,6 @@ export async function feedHorse({ userId, horseId, herbItemId, rng = Math.random
       if (equippedFeedClearedDueToEmpty) {
         inventory.splice(idx, 1);
       }
-      // Equoria-n7kna: whether this is the day's first feed for her foal. The held row says it, by
-      // the days her feeds lie on once a time-back has moved her pregnancy.
-      const forFoal = await pregnancyFeedingNow(tx, { ...horse, ...held }, feedNow);
       // The herb second: removing the feed's record moves every record after it.
       const inventoryLeft = herb
         ? takeHerbFor(inventory, herb, horse, feedNow, forFoal.firstToday)
@@ -328,10 +331,10 @@ export async function feedHorse({ userId, horseId, herbItemId, rng = Math.random
       //
       // The WHERE clause is a compare-and-swap on the feed clock exactly as this
       // feeding read it (lastFedDate and hungerSince): whether a feeding is
-      // allowed (hungerFeedingPlan) was decided from that read, so it only
-      // applies while the row still holds it. Postgres evaluates the WHERE
-      // against the COMMITTED row at statement time, so the loser of a race
-      // sees the winner's new clock and matches 0 rows.
+      // allowed (hungerFeedingPlan, or an open day of hers in foal) was decided
+      // from that read, so it only applies while the row still holds it. Postgres
+      // evaluates the WHERE against the COMMITTED row at statement time, so the
+      // loser of a race sees the winner's new clock and matches 0 rows.
       //
       // affected === 1 → we won; proceed to decrement inventory.
       // affected === 0 → a concurrent feed already won. We must NOT
@@ -376,7 +379,7 @@ export async function feedHorse({ userId, horseId, herbItemId, rng = Math.random
         setFragments.push(Prisma.sql`"lastFedTier" = ${tier.id}`);
       }
 
-      if (forFoal.firstToday && isPregnancyFeedingDay(held?.inFoalSinceDate, feedNow)) {
+      if (countsForFoal) {
         // pregnancyFeedingsByTier[tier.id] += 1 at most once per Eastern game day
         // (Equoria-6euf8 / BF-13): same-day catch-up feeds restore hunger but must
         // not double-count gestation days toward the all-7-days stat boost.

@@ -51,7 +51,7 @@ export { registerStudRequestDecline } from './services/studRequestPort.mjs';
 // Equoria-2eho9: undoing a time-back releases a retired horse's staff by port.
 export { registerRetiredStaffRelease } from './services/retiredStaffPort.mjs';
 // Equoria-n7kna: a time-back that moves a pregnancy has the mare's feeds counted again by port.
-export { registerPregnancyFeedRecount } from './services/pregnancyFeedsPort.mjs';
+export { registerPregnancyFeedCounts } from './services/pregnancyFeedsPort.mjs';
 // Equoria-bo6o4: an owner's own stud decision is marked, so undoing a time-back never overrides it.
 // Equoria-vzc92: an age the Owner sets by hand is marked the same way, for a later time-back or undo.
 export { recordOwnerAgeChangeTx, recordOwnerStudChangeTx } from './services/timeBackBirthDates.mjs';

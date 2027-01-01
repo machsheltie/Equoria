@@ -301,7 +301,11 @@ undo) moves `Horse.inFoalSinceDate`, `Horse.pregnancyFeedingsByTier` is counted 
 days and every recorded move of the pregnancy (`horses/services/pregnancyFeedDays.mjs`): a feed
 counts at most once, a day at most once, and only the seven days from the breeding day count. The
 count can go down after a time-back. Undo counts from the same real days, so it is exact. A mare
-bred before the record was kept has none, and her counts are left alone.
+bred before the record was kept has none, and her counts are left alone. The counts are written in
+the one update that moves the pregnancy (`staff/services/pregnancyFeedsPort.mjs`): a second update
+of a mare would take her owner's account after the horses. Her feed clock moves too and can land on
+a day she was not fed on; when that is one of her seven days and no feed has it, she may still be
+fed once that day.
 
 **Spray and grooming product dates (Equoria-4d2a9):**
 `Horse.tack.glitterSpray.sprayedAt` and `Horse.tack.groomingProducts.*.usedAt` are
