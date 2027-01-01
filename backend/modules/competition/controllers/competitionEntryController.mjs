@@ -15,11 +15,12 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { teamShowType } from '../../../constants/teamEvents.mjs';
 import logger from '../../../utils/logger.mjs';
 import { entryWindowRefusal } from '../rules/showEntryWindow.mjs';
-import { sendEntryRefusal } from '../services/entryEligibility.mjs';
+import { EntryRefusalError, sendEntryRefusal } from '../services/entryEligibility.mjs';
 import {
   getShowForEntry,
   conformationEntryOnlyMessage,
   enterShowDeferredTx,
+  hasExistingShowEntry,
   teamEntryOnlyMessage,
 } from '../services/competitionRouteQueries.mjs';
 
@@ -77,6 +78,12 @@ export async function enterCompetitionShow(req, res) {
     });
     const notTakingEntries = entryWindowRefusal({ ...show, openDate: opening?.openDate ?? null });
     if (notTakingEntries) {
+      // A horse already in this show is told that first, as in the show list, on the
+      // entry screen and, for a show that takes entries, in the transaction below.
+      if (await hasExistingShowEntry(showId, horseId)) {
+        sendEntryRefusal(res, new EntryRefusalError('alreadyEntered'));
+        return res;
+      }
       return res.status(409).json({ success: false, ...notTakingEntries });
     }
 

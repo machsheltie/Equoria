@@ -151,19 +151,20 @@ export async function enterConformationShow(req, res) {
       return res.status(400).json({ success: false, message: 'Show is not a conformation show' });
     }
 
-    // Entry window (Equoria-mwjst): the same reads and messages as the regular
-    // show entry. The entry transaction re-checks all three atomically.
-    const notTakingEntries = entryWindowRefusal(show);
-    if (notTakingEntries) {
-      return res.status(409).json({ success: false, message: notTakingEntries.message });
-    }
-
-    // Guard: duplicate entry check before DB constraint (AC1)
+    // Guard: duplicate entry check before DB constraint (AC1), and before the
+    // entry window, as in the regular show entry (Equoria-z3xhx)
     const existing = await prisma.showEntry.findFirst({ where: { showId, horseId } });
     if (existing) {
       return res
         .status(409)
         .json({ success: false, message: 'Horse is already entered in this show' });
+    }
+
+    // Entry window (Equoria-mwjst): the same reads and messages as the regular
+    // show entry. The entry transaction re-checks all three atomically.
+    const notTakingEntries = entryWindowRefusal(show);
+    if (notTakingEntries) {
+      return res.status(409).json({ success: false, message: notTakingEntries.message });
     }
 
     // Run full validation via service layer

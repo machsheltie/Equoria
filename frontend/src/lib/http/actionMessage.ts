@@ -203,11 +203,18 @@ export const enterShowRefused: ActionCopy = {
   409: 'That entry conflicts with the show as it stands now. Reload and try again.',
 };
 
+/** A show that takes no entries now, in the server's own words (Equoria-z3xhx). */
+export const entryWindowRefusalCodes: ActionCodeCopy = {
+  showNotOpenYet: 'This show is not open for entries yet.',
+  showUndated: 'This show has no closing date and is not taking entries.',
+};
+
 /**
  * The refusal codes of a show entry that say more than the status
  * (Equoria-eb13w, Equoria-3siaj.3). Pass as the third argument beside `enterShowRefused`.
  */
 export const enterShowRefusalCodes: ActionCodeCopy = {
+  ...entryWindowRefusalCodes,
   showLevelRequired: "That horse isn't at this show's level.",
   prestigeRankRequired: "That horse hasn't reached the Prestige rank this show asks for.",
 };

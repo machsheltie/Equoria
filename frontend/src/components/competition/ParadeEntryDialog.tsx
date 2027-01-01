@@ -45,7 +45,12 @@ import {
   type ShowEntryOptions,
 } from '@/lib/api-client';
 import { inventoryApi, type InventoryItem } from '@/lib/api/inventory';
-import { actionMessageFor, enterShowRefused, equipRefused } from '@/lib/http/actionMessage';
+import {
+  actionMessageFor,
+  enterShowRefused,
+  entryWindowRefusalCodes,
+  equipRefused,
+} from '@/lib/http/actionMessage';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { entryFeeLabel } from '@/lib/utils/entryFeeLabel';
 
@@ -55,6 +60,7 @@ const glitterSprayItemId = 'glitter-spray';
 
 /** Refusals of the entry POST the entry-options verdict cannot foresee. */
 const paradeEntryCodes = {
+  ...entryWindowRefusalCodes,
   alreadyEntered: 'That horse is already on this Parade list.',
   insufficientFunds: "You don't have enough EQ for this entry fee.",
   entryPeriodClosed: 'Entries for this Parade have closed.',

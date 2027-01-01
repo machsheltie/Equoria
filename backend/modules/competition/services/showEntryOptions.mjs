@@ -5,8 +5,9 @@
  * judged against ONE open show, so the entry screen can say before any coins
  * move which horses may enter and, for each one that may not, why.
  *
- * The verdict is the entry transaction's own rule (evaluateEntryRules, read the
- * same way checkEntryEligibility reads it inside POST /competition/enter), so
+ * The verdict is the entry's own, in its order: already entered, the entry window
+ * (rules/showEntryWindow.mjs), then the entry transaction's rules (evaluateEntryRules,
+ * read the same way checkEntryEligibility reads it inside POST /competition/enter), so
  * the screen never calls a horse eligible for an entry the server refuses.
  * Double entry and the three-active-discipline-type limit are judged against
  * this show. Nothing here writes.
@@ -178,7 +179,7 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
   if (show.showType === teamShowType) {
     throw new ShowEntryOptionsError('teamEntryOnly', 400, teamEntryOnlyMessage);
   }
-  const entryOpen = entryWindowRefusal(show, now) === null;
+  const notTakingEntries = entryWindowRefusal(show, now);
 
   const horses = await db.horse.findMany({
     where: { userId },
@@ -218,7 +219,7 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
     const activeTypes = activeEntries.get(horse.id).types;
     const alreadyEntered = enteredIds.has(horse.id);
     const horseLevel = horseLevelForShow(show, horse);
-    const code = evaluateEntryRules({
+    const ruleCode = evaluateEntryRules({
       show,
       horse,
       assignment: assignments.get(horse.id),
@@ -231,6 +232,8 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
       ranksHeld: ranksHeldBy(horse.id, rankScope),
       now,
     });
+    const closed = alreadyEntered ? null : notTakingEntries;
+    const code = closed?.code ?? ruleCode;
     const option = {
       horseId: horse.id,
       name: horse.name,
@@ -238,9 +241,11 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
       alreadyEntered,
       eligible: code === null,
       code,
-      reason: code
-        ? entryRefusalMessage(code, { activeTypes, show, horseLevel, rankRequirement })
-        : null,
+      reason:
+        closed?.message ??
+        (code
+          ? entryRefusalMessage(code, { activeTypes, show, horseLevel, rankRequirement })
+          : null),
       rider: riders.get(horse.id) ?? null,
       groom: grooms.get(horse.id) ?? null,
     };
@@ -269,7 +274,7 @@ export async function getShowEntryOptions({ showId, userId, db = prisma, now = n
       levelMax: show.levelMax,
       closeDate: show.closeDate,
       status: show.status,
-      entryOpen,
+      entryOpen: notTakingEntries === null,
       heldBy: heldBy(show),
       ...(isParade
         ? {

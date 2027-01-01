@@ -5,6 +5,10 @@
  * The entry transaction enforces the filter (shows/showEntryTx.mjs openForEntriesWhere). A show
  * without a closing date passes the filter and is refused by the entry rules (showUndated), as it
  * never runs: whoever lists the shows to enter must ask for a closing date as well.
+ *
+ * A refused horse hears one reason, and everywhere the same one (Equoria-z3xhx): that it is already
+ * entered; then why the show takes no entries (entryWindowRefusal); then the entry rules. Only the
+ * Conformation entry speaks of a horse in Bad health before it looks at the show.
  */
 
 import { entryRefusals } from '../../../utils/competitionEntryRules.mjs';
