@@ -301,9 +301,11 @@ const CareTeamSection: React.FC<{
                 personality={trainer.assignment.trainerPersonality}
                 size="sm"
               />
-              <span className="horse-care__fee">
-                <Currency amount={trainer.fee} /> per session
-              </span>
+              {!isTooOldToTrain(age) && (
+                <span className="horse-care__fee">
+                  <Currency amount={trainer.fee} /> per session
+                </span>
+              )}
             </span>
           ) : (
             <span className="horse-care__vacant">

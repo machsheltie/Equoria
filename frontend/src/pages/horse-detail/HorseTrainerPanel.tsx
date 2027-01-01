@@ -38,9 +38,11 @@ const HorseTrainerPanel: React.FC<{ horseId: number; age?: number }> = ({ horseI
             {assignment.trainerName}
           </Link>
           <TrainerPersonalityBadge personality={assignment.trainerPersonality} size="sm" />
-          <span className="horse-page-quiet">
-            <Currency amount={fee} /> per session
-          </span>
+          {!isTooOldToTrain(age) && (
+            <span className="horse-page-quiet">
+              <Currency amount={fee} /> per session
+            </span>
+          )}
         </div>
       ) : (
         <p className="horse-page-text">
