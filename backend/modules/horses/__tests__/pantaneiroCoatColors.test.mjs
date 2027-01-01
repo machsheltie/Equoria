@@ -168,9 +168,10 @@ const isPool = genotype => !isPinto(genotype) && !isGray(genotype) && !isRoan(ge
 const noCream = genotype => genotype.Cr_Cream === 'n/n';
 const creamed = genotype => genotype.Cr_Cream === 'n/Cr';
 const chestnutBase = genotype => genotype.E_Extension === 'e/e';
-// With two Creams only a bay base shows its roan in the name (Perlino Roan).
+// With two Creams only a bay base without dun shows its roan in the name (Perlino Roan); with dun it is a Perlino Dun.
 const namedByCreamsOnly = genotype =>
-  genotype.Cr_Cream === 'Cr/Cr' && (chestnutBase(genotype) || ['a/a', 'At/a', 'At/At'].includes(genotype.A_Agouti));
+  genotype.Cr_Cream === 'Cr/Cr' &&
+  (isDun(genotype) || chestnutBase(genotype) || ['a/a', 'At/a', 'At/At'].includes(genotype.A_Agouti));
 const hasTwoCreams = genotype => genotype.Cr_Cream === 'Cr/Cr';
 // The plain (pinto-free, non-gray, non-roan, non-dun) horses that make up each family; the dun groups
 // are the dun horses of the pool, on a bay base (lobuna) or a chestnut base.
