@@ -109,6 +109,7 @@ describe('Prize History refuses a bad address (Equoria-0y450)', () => {
     ['a doubled sortDirection', '?sortDirection=asc&sortDirection=desc'],
     ['a doubled limit', '?limit=5&limit=6'],
     ['a doubled offset', '?offset=0&offset=1'],
+    ['a discipline with a zero byte', '?discipline=%00'],
     ['a negative limit', '?limit=-5'],
     ['a limit of nothing', '?limit=0'],
     ['a limit that is no number', '?limit=x'],
@@ -127,6 +128,13 @@ describe('Prize History refuses a bad address (Equoria-0y450)', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.prizeHistory).toHaveLength(100);
     expect(res.body.data.pagination).toMatchObject({ total: seededResults, limit: 100 });
+  });
+
+  it('gives the defaults to an empty limit and offset', async () => {
+    const res = await get('?limit=&offset=');
+    expect(res.status).toBe(200);
+    expect(res.body.data.prizeHistory).toHaveLength(20);
+    expect(res.body.data.pagination).toMatchObject({ limit: 20, offset: 0 });
   });
 
   it('answers the last allowed offset with an empty page', async () => {

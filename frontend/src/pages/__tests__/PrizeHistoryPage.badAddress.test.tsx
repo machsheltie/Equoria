@@ -77,6 +77,7 @@ describe('PrizeHistoryPage address (Equoria-0y450)', () => {
   it.each([
     ['a horse number too large to be one', '/prizes?horseId=3000000000', 'horseId'],
     ['an over-long discipline', `/prizes?discipline=${'x'.repeat(101)}`, 'discipline'],
+    ['a discipline with a zero byte', '/prizes?discipline=Vault%00ing', 'discipline'],
   ])('treats %s as no filter', async (_label, route, name) => {
     renderPage(route);
     await screen.findByTestId('filter-horse');
