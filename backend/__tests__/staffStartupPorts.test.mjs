@@ -20,7 +20,11 @@ import { describe, it, expect, jest, afterEach } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 
 import prisma from '../../packages/database/prismaClient.mjs';
-import { declinePendingRequestsForSire, horseNameRejectionReason } from '../modules/horses/index.mjs';
+import {
+  declinePendingRequestsForSire,
+  horseNameRejectionReason,
+  releaseStaffIfBornRetiredTx,
+} from '../modules/horses/index.mjs';
 import { createClubTx, endBlockedFriendshipsTx } from '../modules/community/index.mjs';
 import { publicTraitModifiers } from '../modules/traits/index.mjs';
 import { processWeeklySalaries, replayGroomPayrollTx } from '../modules/grooms/index.mjs';
@@ -78,6 +82,17 @@ describe('staff start-up ports fail closed until registered (Equoria-masgo)', ()
 
     port.registerStudRequestDecline(declinePendingRequestsForSire);
     expect(await port.declineStudRequestsTx(prisma, params)).toEqual([]);
+  });
+
+  it("releasing a retired horse's staff: throws unregistered; registered, runs the horses rule in the transaction", async () => {
+    const port = await freshPort('retiredStaffPort.mjs');
+    const horseId = 2_147_483_000; // no such horse
+    await expect(prisma.$transaction(tx => port.releaseRetiredHorseStaffTx(tx, horseId))).rejects.toThrow(
+      'Releasing a retired horse’s staff was not registered at start-up',
+    );
+
+    port.registerRetiredStaffRelease(releaseStaffIfBornRetiredTx);
+    expect(await prisma.$transaction(tx => port.releaseRetiredHorseStaffTx(tx, horseId))).toBeNull();
   });
 
   it('creating a club: throws unregistered; registered, runs the community function in the transaction', async () => {

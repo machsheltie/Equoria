@@ -181,8 +181,10 @@ export async function checkEntryEligibility(
  * Two rare moments stay open. Each ends as if the rider had left just after a valid entry:
  * - An unpaid week and a retirement list a rider's horses before they lock them, so an
  *   assignment made in between ends without its horse locked.
- * - A 21st birthday or a foaling ends a retired horse's staff under a weaker horse lock.
- *   The entry has already refused a horse of 21, so only a birthday in mid-entry fits.
+ * - A 21st birthday, a foaling or the undo of a time-back ends a retired horse's staff under
+ *   a weaker horse lock. The entry has already refused a horse of 21, so only a birthday or
+ *   an undo in mid-entry fits. The undo takes the groom's row first, so a Parade keeps its
+ *   groom.
  *
  * @param {object} tx - the entry transaction's Prisma client
  * @param {{ show: { showType?: string }, horseId: number, userId: string }} input

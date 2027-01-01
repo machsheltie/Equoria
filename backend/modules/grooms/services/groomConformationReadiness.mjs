@@ -53,14 +53,14 @@ async function findReadyAssignments(db, where, userId) {
  *
  * What the two locks shut out:
  * - The Groom row (FOR NO KEY UPDATE, the lock an update of it takes): a release,
- *   a retirement, an unpaid fee and a removed assignment each write or lock it
- *   before they end anything.
+ *   a retirement, an unpaid fee, a removed assignment and the undo of a time-back
+ *   that makes the horse 21 again each write or lock it before they end anything.
  * - The Horse row (FOR KEY SHARE, the lock a row naming the horse takes anyway): a
  *   new or replacing assignment locks the horse FOR UPDATE first. That door does not
  *   touch the groom it replaces, so the horse is what orders it.
  * A sale is ordered by the seller's User row, which the caller already holds. A horse
- * retiring at 21 loses its staff under its own row only, but the entry rules refuse a
- * horse that old before this is asked.
+ * retiring on its 21st birthday or at a foaling loses its staff under its own row only,
+ * but the entry rules refuse a horse that old before this is asked.
  *
  * Lock order: Horse, then Groom, as the assignment and the show settlements take
  * them; several grooms in ascending id. Call it with the User and show rows held.
