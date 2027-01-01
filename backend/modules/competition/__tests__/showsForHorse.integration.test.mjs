@@ -314,6 +314,39 @@ describe('GET /api/v1/competition?forHorseId', () => {
   });
 
   it.each([
+    ['notYetOpen', 'showNotOpenYet'],
+    ['closed', 'entryPeriodClosed'],
+    ['undated', 'showUndated'],
+  ])('gives one answer about the entry window: list, entry-options and entry itself: %s', async (key, code) => {
+    const show = shows[key];
+    const { items } = await readAll(`forHorseId=${horses.fit.id}`);
+    const { yourHorse } = items.find(({ id }) => id === show.id);
+    expect(yourHorse).toMatchObject({ eligible: false, code });
+
+    const coins = async () =>
+      (await prisma.user.findUnique({ where: { id: player.id }, select: { money: true } })).money;
+    const before = await coins();
+    const entry = await post(`${list}/enter`, { showId: show.id, horseId: horses.fit.id });
+    expect({ status: entry.status, code: entry.body.code, message: entry.body.message }).toEqual({
+      status: 409,
+      code,
+      message: yourHorse.reason,
+    });
+    expect(await coins()).toBe(before);
+    expect(await prisma.showEntry.count({ where: { showId: show.id } })).toBe(0);
+  });
+
+  it('opens the entry screen only for a show that takes entries now', async () => {
+    const entryOpen = {};
+    for (const key of ['everyLevel', 'notYetOpen', 'closed', 'undated']) {
+      const res = await get(`${list}/show/${shows[key].id}/entry-options`);
+      expect(res.status).toBe(200);
+      entryOpen[key] = res.body.data.show.entryOpen;
+    }
+    expect(entryOpen).toEqual({ everyLevel: true, notYetOpen: false, closed: false, undated: false });
+  });
+
+  it.each([
     ['noStaff', 'conformationIneligible'],
     ['badHealth', 'conformationIneligible'],
     ['young', null],

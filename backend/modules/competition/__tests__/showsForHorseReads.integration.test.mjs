@@ -92,6 +92,42 @@ async function summaryRows() {
   return { horses, rowCount };
 }
 
+/** A page's answer, and how many rows the database sent the app for it. */
+async function pageRows(path) {
+  const plainClient = observedClient;
+  let rowCount = 0;
+  // The app reaches its client through the handle above, so for this call it uses the counting one.
+  observedClient = plainClient.$extends({
+    query: {
+      async $allOperations({ args, query }) {
+        const rows = await query(args);
+        rowCount += Array.isArray(rows) ? rows.length : 1;
+        return rows;
+      },
+    },
+  });
+  try {
+    const token = generateTestToken({ id: player.id, email: player.email, role: 'user' });
+    const res = await request(app)
+      .get(path)
+      .set('Origin', 'http://localhost:3000')
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(200);
+    return { data: res.body.data, rowCount };
+  } finally {
+    observedClient = plainClient;
+  }
+}
+
+/** addShows, with the shows running: their entries are active and the shows take no more. */
+async function addRunningShows(name, count) {
+  await addShows(name, count);
+  await prisma.show.updateMany({
+    where: { name: { startsWith: `r29zcReads ${tag} ${name} ` } },
+    data: { status: 'executing' },
+  });
+}
+
 /** `count` more open shows, over every level and four disciplines; every fifth one is entered. */
 async function addShows(name, count) {
   const closeDate = new Date(Date.now() + 5 * dayMs);
@@ -212,4 +248,46 @@ describe('statements of the Arena questions', () => {
     expect(openEntries(many)).toBe(openEntries(few) + 80);
     expect(many.rowCount).toBe(few.rowCount);
   }, 60_000);
+
+  it.each([
+    ['entryOptions', ({ id }) => `/api/v1/competition/show/${id}/entry-options`],
+    ['nextActions', () => '/api/v1/next-actions'],
+  ])(
+    'reads no more rows for %s when its horses hold many more entries (Equoria-z3xhx)',
+    async (page, pathFor) => {
+      const closeDate = new Date(Date.now() + 5 * dayMs);
+      const fifthType = await prisma.show.create({
+        data: {
+          name: `r29zcReads ${tag} ${page} fifth type`,
+          discipline: 'Polo',
+          levelMin: 1,
+          levelMax: 999,
+          entryFee: 0,
+          prize: 0,
+          runDate: closeDate,
+          closeDate,
+          openDate: new Date(Date.now() - 60_000),
+          status: 'open',
+        },
+      });
+      // Every fifth show is entered, so the first hundred already hold each of the four disciplines.
+      await addRunningShows(`${page}Few`, 100);
+      const path = pathFor(fifthType);
+      await pageRows(path);
+      const few = await pageRows(path);
+      await addRunningShows(`${page}Many`, 400);
+      const many = await pageRows(path);
+
+      expect(many.data).toEqual(few.data);
+      if (page === 'entryOptions') {
+        // The horse's types are still all there: they are why it is refused a fifth.
+        const { code, reason } = many.data.horses.find(({ horseId }) => horseId === horse.id);
+        expect(code).toBe('disciplineTypeLimit');
+        expect(reason).toContain('Dressage, Gaited, Racing, Show Jumping');
+      }
+      expect(few.rowCount).toBeGreaterThan(0);
+      expect(many.rowCount).toBe(few.rowCount);
+    },
+    60_000,
+  );
 });

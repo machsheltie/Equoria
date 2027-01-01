@@ -225,6 +225,41 @@ describe('the compete suggestion uses the entry rules (B9)', () => {
   });
 });
 
+describe('the compete suggestion uses the entry window (Equoria-z3xhx)', () => {
+  it('does not suggest a show that has not opened yet, and does once it has', async () => {
+    const user = await makeUser();
+    const horse = await makeHorse(user);
+    // Closes just before the fixture show, so it is the one named as soon as it takes entries.
+    const closeDate = new Date(show.closeDate.getTime() - 5 * 1000);
+    const unopened = await prisma.show.create({
+      data: {
+        name: `TestFixture-z3xhx-${rand()}`,
+        discipline: 'Dressage',
+        levelMin: 1,
+        levelMax: 1,
+        entryFee: 0,
+        prize: 0,
+        runDate: closeDate,
+        status: 'open',
+        openDate: new Date(closeDate.getTime() - 5 * 1000),
+        closeDate,
+      },
+    });
+    showIds.push(unopened.id);
+
+    const before = await competeActions(user);
+    expect(before.map(a => a.metadata.showId)).toEqual([show.id]);
+
+    await prisma.show.update({
+      where: { id: unopened.id },
+      data: { openDate: new Date(Date.now() - 1000) },
+    });
+    const after = await competeActions(user);
+    expect(after).toHaveLength(1);
+    expect(after[0]).toMatchObject({ horseId: horse.id, metadata: { showId: unopened.id } });
+  });
+});
+
 describe('a limited Conformation Show skips a horse without complete conformation scores (Equoria-ldebz)', () => {
   it('returns 200 and does not suggest a groomed horse whose conformationScores is null', async () => {
     const user = await makeUser();
