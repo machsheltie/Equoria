@@ -320,7 +320,7 @@ async function payOutPlacements(show, plan, opts) {
  * is paid exactly once; the unique [showId, horseId] guard backstops a collision.
  * Returns `{ executed, failures }` like settleRiddenShow.
  */
-async function recoverPartiallySettledShow(show, { now, statGainRng }) {
+async function recoverPartiallySettledShow(show, opts) {
   const stagedOrdering = readRecoverableOrdering(show);
   if (!stagedOrdering) {
     await recordFailedSettlementAttempt(show.id); // Equoria-o1vns: a failed try like any other
@@ -331,7 +331,7 @@ async function recoverPartiallySettledShow(show, { now, statGainRng }) {
   const plan = await planRecoveredPlacings(show, stagedOrdering);
   const { unpaid } = plan;
 
-  const failures = await payOutPlacements(show, plan, { now, statGainRng, recovering: true });
+  const failures = await payOutPlacements(show, plan, { ...opts, recovering: true });
   logger.info(
     `Recovered show ${show.name} (id=${show.id}): ${unpaid} unpaid, ${failures.length} failed`,
   );
