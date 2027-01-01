@@ -10,7 +10,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useReadOnceGone } from './useReadOnceGone';
 import { isRefusal } from '@/lib/http/conflict';
-import { answerInTime } from '@/lib/http/answerInTime';
+import { answerInTime, lostOn408 } from '@/lib/http/answerInTime';
 import {
   farrierApi,
   ApiError,
@@ -49,7 +49,8 @@ export function useShoeHorse() {
 
   return useMutation<FarrierShoeingResult, ApiError, { horseId: number; serviceId: string }>({
     mutationKey: farrierKeys.shoe(),
-    mutationFn: (data) => answerInTime((signal) => farrierApi.shoeHorse(data, signal)),
+    mutationFn: (data) =>
+      answerInTime((signal) => farrierApi.shoeHorse(data, signal).catch(lostOn408)),
     onSuccess: () => {
       // The shod state of the dropdown changed
       queryClient.invalidateQueries({ queryKey: farrierKeys.horses() });

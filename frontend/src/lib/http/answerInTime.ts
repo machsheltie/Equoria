@@ -26,6 +26,14 @@ export const isAnswerLost = (error: unknown): boolean =>
   [0, 408, 502, 504].includes((error as Partial<ApiError> | undefined)?.statusCode ?? -1);
 
 /**
+ * For a press's `.catch`: a 408 is a lost answer like silence, so it is thrown as `noAnswer`
+ * and gets its words and its re-reads (Equoria-7tlt5). Anything else is thrown as it came.
+ */
+export const lostOn408 = (error: unknown): never => {
+  throw (error as Partial<ApiError> | undefined)?.statusCode === 408 ? noAnswer : error;
+};
+
+/**
  * The answer to `ask`, or `noAnswer` once the longest wait is over. It covers everything the
  * request waits for (its security token, a sign-in renewal), and `signal` stops a request
  * that had not been sent by then from going out later.

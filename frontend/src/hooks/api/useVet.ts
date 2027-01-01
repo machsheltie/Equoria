@@ -10,7 +10,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { refreshWhoCanTrain } from './useTraining';
 import { useReadOnceGone } from './useReadOnceGone';
 import { isRefusal } from '@/lib/http/conflict';
-import { answerInTime } from '@/lib/http/answerInTime';
+import { answerInTime, lostOn408 } from '@/lib/http/answerInTime';
 import { currentPriceOf } from './useMarketplace';
 import {
   vetApi,
@@ -51,7 +51,8 @@ export function useBookVetAppointment() {
 
   return useMutation<VetAppointmentResult, ApiError, VetBooking>({
     mutationKey: vetKeys.book(),
-    mutationFn: (data) => answerInTime((signal) => vetApi.bookAppointment(data, signal)),
+    mutationFn: (data) =>
+      answerInTime((signal) => vetApi.bookAppointment(data, signal).catch(lostOn408)),
     onSuccess: () => {
       // The vetted / tested state of the dropdowns changed
       queryClient.invalidateQueries({ queryKey: vetKeys.horses() });
