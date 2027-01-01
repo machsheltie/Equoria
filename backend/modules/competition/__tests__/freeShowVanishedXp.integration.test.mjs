@@ -163,15 +163,15 @@ describe.each([
     expect(tested.placements.map(p => p.placement).sort()).toEqual([2, 3]);
     await late.run();
     await expectOnlyXp(show, second, 15, secondMoney);
+    const before = await readShow(show.showId);
+    expect(before).toMatchObject({ status: 'quarantined', stagedOrdering: expect.anything() });
 
     await expect(runQuarantinedShow(show.showId, { actor })).rejects.toMatchObject({
       statusCode: 409,
       code: 'testRunStale',
       message: 'The show changed since its test run. Test run it again.',
     });
-    const refused = await readShow(show.showId);
-    expect(refused.status).toBe('quarantined');
-    expect(refused.stagedOrdering).toEqual(row.stagedOrdering);
+    expect(await readShow(show.showId)).toEqual(before);
     expect(await ownerXp(third.owner.id)).toEqual(noXp);
 
     const again = await testRunQuarantinedShow(show.showId, { actor });
