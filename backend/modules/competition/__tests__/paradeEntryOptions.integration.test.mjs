@@ -327,6 +327,25 @@ describe('a Parade horse needs its groom (Q-DESK-549, Equoria-6y89o)', () => {
     expect(option).toMatchObject({ eligible: false, code: 'groomRequired', reason: groomMessage, groom: null });
   });
 
+  it('names an assigned groom who is owed a fee and says to pay, not to assign one (Equoria-rot84)', async () => {
+    const show = await makeShow();
+    const horse = await makeHorse();
+    const groom = await giveGroom(horse);
+    await prisma.groom.update({ where: { id: groom.id }, data: { feeUnpaidSince: new Date(Date.now() - 7 * day) } });
+
+    const res = await getOptions(show.id);
+
+    const option = res.body.data.horses.find(h => h.horseId === horse.id);
+    expect(option).toMatchObject({
+      eligible: false,
+      code: 'groomRequired',
+      reason:
+        `${groom.name} cannot work: this week's fee or an older one is owed. ` +
+        'They work again once every owed week is paid. Press Pay Groom on the Staff page.',
+    });
+    expect(option.groom).toEqual({ id: groom.id, name: groom.name });
+  });
+
   it('lets the same horse in once a groom is assigned', async () => {
     const show = await makeShow();
     const horse = await makeHorse();
