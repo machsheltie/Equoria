@@ -169,15 +169,15 @@ describe('a thread full of the longest posts', () => {
     const blocksFor = async measure => {
       const [row] = await prisma.$queryRawUnsafe(
         `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
-         SELECT id, ${measure}(content) FROM "ForumPost" WHERE id = ANY($1::int[])`,
+         SELECT id, ${measure} FROM "ForumPost" WHERE id = ANY($1::int[])`,
         long.ids,
       );
       const { Plan: plan } = row['QUERY PLAN'][0];
       return plan['Shared Hit Blocks'] + plan['Shared Read Blocks'];
     };
-    await blocksFor('octet_length');
-    const measured = await blocksFor('octet_length');
-    const read = await blocksFor('md5');
+    await blocksFor('octet_length(content)');
+    const measured = await blocksFor('octet_length(content)');
+    const read = await blocksFor('md5(content)');
     // Five texts of 60,000 letters are 36 blocks of 8 kB.
     expect(read - measured).toBeGreaterThanOrEqual(30);
   });
