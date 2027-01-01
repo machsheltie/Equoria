@@ -23,6 +23,22 @@ test.use({ actionTimeout: 20_000, navigationTimeout: 30_000 });
 /** The longest allowed name with no place to break; the stamp keeps it unique. */
 const longName = (length: number, stamp: string) => 'W'.repeat(length - stamp.length) + stamp;
 
+/** The page's words stay the same for half a second: its reads have drawn. */
+async function settle(page: Page) {
+  let last = '';
+  await expect
+    .poll(
+      async () => {
+        const now = await page.locator('body').innerText();
+        const same = now === last && !/Loading|Opening /.test(now);
+        last = now;
+        return same;
+      },
+      { intervals: [500], timeout: 15_000 }
+    )
+    .toBe(true);
+}
+
 /** What sticks out of the page as it stands, at each width. */
 async function measure(page: Page, where: string, problems: Set<string>) {
   console.log(`step: ${where}`);
@@ -93,7 +109,7 @@ async function openHorse(page: Page, id: number, name: string, query = '') {
   await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible({
     timeout: 20000,
   });
-  await page.waitForLoadState('networkidle');
+  await settle(page);
 }
 
 /** Every tab the page has for this player. */
@@ -104,7 +120,7 @@ async function everyTab(page: Page, who: string, problems: Set<string>) {
   for (let i = 0; i < count; i += 1) {
     const label = (await tabs.nth(i).innerText()).trim();
     await tabs.nth(i).click();
-    await page.waitForLoadState('networkidle');
+    await settle(page);
     await measure(page, `${who}, ${label}`, problems);
   }
 }
@@ -231,7 +247,7 @@ test('the longest names fit the horse page at 320, 390 and 1280 px', async ({ br
     for (const button of ['Assign Rider', 'List for Sale']) {
       await page.getByRole('button', { name: button, exact: true }).first().click();
       await expect(page.getByRole('dialog')).toBeVisible();
-      await page.waitForLoadState('networkidle');
+      await settle(page);
       await measure(page, `owner, ${button} pop-up`, problems);
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toBeHidden();
