@@ -100,6 +100,10 @@ describe('a forged page marker on a paged list', () => {
     await expectRefused(`/breeds/registry/${breed.id}`, ['Champion\0', 1]);
   });
 
+  it('with half a character in its text is refused on the breed registry', async () => {
+    await expectRefused(`/breeds/registry/${breed.id}`, ['\ud800', 1]);
+  });
+
   it('with a year no timestamp holds is refused', async () => {
     await expectRefused('/messages/inbox', ['+275760-09-13T00:00:00.000Z', 1]);
   });
