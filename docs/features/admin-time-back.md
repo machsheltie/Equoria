@@ -398,12 +398,20 @@ minutes. A hold must therefore be durable:
   owner ruling q158, Equoria-s6cd0. The admin `POST /api/v1/admin/cron/start`
   and `/cron/stop` were retired with it; the hold is the only way to stop the
   nightly jobs.)
-- The Owner's manual groom payday takes the barrier in shared mode for its whole
-  run (Equoria-8f5wr): an undo takes a player's grooms in more than one pass, so
-  side by side the two could deadlock. A payday started during an apply or undo
-  waits for it; an apply or undo asked for during a payday is refused like one
-  during a job (409 `jobsRunning`). It does not read the hold. A payday that
-  cannot start answers 503 `serviceBusy`.
+- The Owner's manual groom payday takes the barrier in shared mode in each
+  player's own payment transaction, before its other locks (Equoria-8f5wr): an
+  undo takes a player's grooms in more than one pass, so side by side the two
+  could deadlock. The payday uses one database connection, and a payment cannot
+  outlive its barrier. An apply or undo may run between two players; it never
+  runs during a payment. The payday does not read the hold. A player's turn
+  waits up to 10 seconds for a free connection and then up to 10 seconds for an
+  apply, undo or hold change to end. Past that the payday stops: nothing is
+  collected from that player or the ones after, none of their grooms is marked
+  unpaid, and the answer is 503 `serviceBusy` with what was collected and how
+  many players were not reached. Running it again collects the rest. A payday
+  that cannot read the staff list answers 503 too. A request is answered 408
+  after 30 seconds like any other; the payday then runs on, and the server log
+  has its result.
 - Hold and release are admin actions recorded in the staff action log.
 - Both registries write `CronRunLog` rows. The admin manual triggers ("deliver
   overdue foals now", the owner's "age every horse now" and the trait-evaluation

@@ -157,7 +157,8 @@ const notOnStaffError = (groomId, userId) =>
  *   profile, assignments, logs, notices).
  *
  * Pay Groom, the owner's payday and its re-run, the week-end settlement, a failed payday and
- * letting go all start here; a hire from the pool takes the same rows in the same order through
+ * letting go all start here (the payday takes the nightly-job barrier before it,
+ * groomPaydayTransaction.mjs); a hire from the pool takes the same rows in the same order through
  * its debit and its own lock on the groom. One pay week per transaction, except the settlement of
  * weeks the server missed: it takes the locks of its pay weeks first, oldest first (Equoria-82zoc).
  *

@@ -1018,6 +1018,11 @@
       "reason": "collectGroomFeesTx(tx, params): collects one player's groom fees (params.userId); the every-player pass is the scopable processWeeklySalaries."
     },
     {
+      "name": "inPaydayTransaction",
+      "files": ["backend/modules/grooms/services/groomPaydayTransaction.mjs"],
+      "reason": "inPaydayTransaction(body): runs only the body it is handed, in a transaction that holds the nightly-job barrier shared; changes no rows itself."
+    },
+    {
       "name": "handleUnpaidFees",
       "files": ["backend/modules/grooms/services/groomFeeArrearsService.mjs"],
       "reason": "handleUnpaidFees(userId, unpaid, ...): handles one player's unpaid grooms."

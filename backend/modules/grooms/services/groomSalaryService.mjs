@@ -80,7 +80,6 @@
  * no-op reported via `results.skipped`; a new pay week always pays.
  */
 
-import prisma from '../../../../packages/database/prismaClient.mjs';
 import { gameDateKey } from '../../../utils/gameTime.mjs';
 import logger from '../../../utils/logger.mjs';
 import { InsufficientFundsError } from '../../economy/index.mjs';
@@ -91,6 +90,7 @@ import { collectGroomFeesTx } from './groomFeeCollection.mjs';
 // then release to the grooms-for-hire pool. Replaces the never-working
 // `handleInsufficientFunds` + `terminateGroomsForNonPayment` pair.
 import { handleUnpaidFees, recordUncollectedFees } from './groomFeeArrearsService.mjs';
+import { inPaydayTransaction, PaydayStepNotStartedError } from './groomPaydayTransaction.mjs';
 import { groomPayrollFailureRecorder } from './groomPayrollFailures.mjs';
 import { getPayWeekEnd, getPayWeekStart, groomPayDay } from './groomPayWeek.mjs';
 // Equoria-nawn5 / Equoria-bgdfb: WHAT a groom costs, the horse cap, and what an
@@ -161,9 +161,14 @@ export const salaryConfig = {
  * groom hired this week is left alone: the hire fee paid it (Q-DESK-1050 A). A run in a NEW pay week always pays.
  * Guarded users are reported via `results.skipped`.
  *
+ * Equoria-8f5wr: every transaction here holds the nightly-job barrier (inPaydayTransaction). When a
+ * player's payment cannot even start (no free connection, or an undo holds the barrier), the run
+ * stops there: nothing was collected from that player or the ones after, nobody is marked unpaid
+ * for it, and `results.notReached` counts them. The next run collects the rest.
+ *
  * Race safety: the "already paid?" read and the debit share a per-(user,
  * payWeek) transaction-scoped Postgres advisory lock (`pg_advisory_xact_lock`)
- * acquired as the FIRST statement of the per-user transaction. Two concurrent
+ * acquired right after the barrier in the per-user transaction. Two concurrent
  * runs (cron + manual trigger, double-tick) serialize on that lock; the loser
  * proceeds only after the winner's COMMIT and — because READ COMMITTED takes
  * a fresh snapshot per statement — then SEES the winner's committed payment
@@ -182,7 +187,8 @@ export const salaryConfig = {
  *   run now puts every underfunded player's grooms into the grace period and
  *   RELEASES the ones already in it. Tests must scope to their own fixture user.
  *   Mirrors `processWeeklyCareerProgression(userId)`. Production passes nothing.
- * @returns {Object} Processing results
+ * @returns {Promise<Object>} Processing results
+ * @throws when the staff could not be read; then nothing was collected
  */
 export async function processWeeklySalaries(now = new Date(), { userId: scopeUserId = null } = {}) {
   try {
@@ -194,18 +200,20 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
     if (scopeUserId) {
       staffWhere.userId = scopeUserId;
     }
-    const staff = await prisma.groom.findMany({
-      where: staffWhere,
-      select: {
-        id: true,
-        name: true,
-        userId: true,
-        starLevel: true,
-        feeUnpaidSince: true,
-        user: { select: { id: true, username: true } },
-      },
-      orderBy: { id: 'asc' },
-    });
+    const staff = await inPaydayTransaction(tx =>
+      tx.groom.findMany({
+        where: staffWhere,
+        select: {
+          id: true,
+          name: true,
+          userId: true,
+          starLevel: true,
+          feeUnpaidSince: true,
+          user: { select: { id: true, username: true } },
+        },
+        orderBy: { id: 'asc' },
+      }),
+    );
 
     // Equoria-icqqm: pay-week window for the idempotency predicate.
     const payWeekStart = getPayWeekStart(now);
@@ -222,6 +230,7 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
       graced: 0, // Equoria-ypb7d.3: grooms that entered the one-week grace period
       arrearsCollected: 0, // Equoria-bgdfb: owed weeks settled by this pass
       uncollected: 0, // Equoria-2ti1j: grooms whose fee a THROW (not lack of funds) left uncollected
+      notReached: 0, // Equoria-8f5wr: players whose payment never started; the run stopped there
       // Always 0 since Q-DESK-1202 A: a payday sends no groom away, only a week's end does.
       released: 0,
       terminated: 0,
@@ -255,7 +264,8 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
     }
 
     // Process payments for each user
-    for (const [userId, userGroup] of Object.entries(userGroups)) {
+    const players = Object.entries(userGroups);
+    for (const [userId, userGroup] of players) {
       try {
         results.processed++;
 
@@ -285,22 +295,28 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
 
         let txOutcome;
         try {
-          txOutcome = await prisma.$transaction(
-            async tx =>
-              collectGroomFeesTx(tx, {
-                userId,
-                username: user.username,
-                entries: userGroup.assignments,
-                payWeekStart,
-                payWeekEnd,
-                weekKey,
-                now,
-                description: `Groom salary weekly run — user ${user.username}`,
-                state: collected,
-              }),
-            { timeout: 30000 }, // 30s — guard against 5s default under load
+          txOutcome = await inPaydayTransaction(tx =>
+            collectGroomFeesTx(tx, {
+              userId,
+              username: user.username,
+              entries: userGroup.assignments,
+              payWeekStart,
+              payWeekEnd,
+              weekKey,
+              now,
+              description: `Groom salary weekly run — user ${user.username}`,
+              state: collected,
+            }),
           );
         } catch (txError) {
+          if (txError instanceof PaydayStepNotStartedError) {
+            results.processed--;
+            results.notReached = players.length - results.processed;
+            logger.error(
+              `[groomSalaryService] Payday stopped, ${results.notReached} players not reached: ${txError.message}`,
+            );
+            break;
+          }
           // Equoria-h7518: the paid-week unique refused a second paid row (tx rolled back).
           if (txError?.code === 'P2002') {
             logger.warn(`[groomSalaryService] Week ${weekKey} already paid: ${user.username}`);
@@ -325,6 +341,7 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
             const outcome = await handleUnpaidFees(userId, collected.unpaid, payWeekStart, {
               now,
               onFailure: recordFailure,
+              inTransaction: inPaydayTransaction,
             });
             results.graced += outcome.graced;
             results.released += outcome.released;
@@ -377,22 +394,14 @@ export async function processWeeklySalaries(now = new Date(), { userId: scopeUse
     }
 
     logger.info(
-      `[groomSalaryService] Weekly salary processing complete. Processed: ${results.processed}, Successful: ${results.successful}, Skipped (already paid): ${results.skipped}, Failed: ${results.failed}, Total: $${results.totalAmount}`,
+      `[groomSalaryService] Weekly salary processing complete. Processed: ${results.processed}, Successful: ${results.successful}, Skipped (already paid): ${results.skipped}, Failed: ${results.failed}, Not reached: ${results.notReached}, Total: $${results.totalAmount}`,
     );
 
     return results;
   } catch (error) {
     logger.error(`[groomSalaryService] Error in weekly salary processing: ${error.message}`);
-    return {
-      processed: 0,
-      successful: 0,
-      failed: 0,
-      skipped: 0,
-      uncollected: 0,
-      arrearsCollected: 0,
-      terminated: 0,
-      totalAmount: 0,
-      errors: [error.message],
-    };
+    // Equoria-8f5wr: only what comes before the first payment can throw here. Returned as an empty
+    // result it read as a completed payday.
+    throw error;
   }
 }

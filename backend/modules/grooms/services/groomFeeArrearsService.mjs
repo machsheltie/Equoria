@@ -22,8 +22,8 @@
  * What is written here only fills an EMPTY mark, with the week being settled; it never moves a set
  * one. Only a payment that leaves a debt and a hire back set it to the oldest owed week.
  *
- * Every transaction starts with `lockGroomsForPayTx` (the lock order is there) and decides from
- * the groom row that returns. The job and the owner's payday read their list of grooms long
+ * Every transaction takes its rows with `lockGroomsForPayTx` (the lock order is there) and decides
+ * from the groom row that returns. The job and the owner's payday read their list of grooms long
  * before a groom's turn, so that list only says who to look at.
  */
 
@@ -54,11 +54,12 @@ import {
   lockGroomsForPayTx,
   releaseGroomTx,
 } from './groomEngagementService.mjs';
+import { inPaydayTransaction } from './groomPaydayTransaction.mjs';
 import { createGroomUnpaidNoticeTx } from './groomUnpaidNotice.mjs';
 import { getPayWeekEnd, payWeekKey } from './groomPayWeek.mjs';
 
 /** 30s, as for a payment: the settlement may wait for one to finish. */
-const transactionOptions = { timeout: 30000 };
+const inSettlementTransaction = body => prisma.$transaction(body, { timeout: 30000 });
 
 const nothingDone = outcome => ({ outcome, notice: null });
 
@@ -420,12 +421,14 @@ function announceAfterCommit(userId, notice) {
  *   the server missed some; else `payWeekStart` alone. All of them are settled or none is.
  * @param {Date} payWeekStart
  * @param {{endedWeek?: boolean, passOverGone?: boolean, now?: Date, onFailure?: (groom: Object, error: Error,
- *   userId: string, payWeek: Date) => Promise<void>}} [options] - `endedWeek`: the week is over
- *   (the weekly job), so settle it; else it is still running (the owner's payday, run at `now`,
+ *   userId: string, payWeek: Date) => Promise<void>, inTransaction?: Function}} [options] -
+ *   `endedWeek`: the week is over (the weekly job), so settle it; else it is still running (the owner's payday, run at `now`,
  *   was short of coins). `passOverGone`: the list was read a while ago, so a groom the player has
  *   let go since is passed over; else that is a failure.
  *   `onFailure` records a groom whose consequence could not be applied, for the owner's payroll
  *   diagnostics (Equoria-brh8c). It must not throw.
+ *   `inTransaction`: the owner's payday passes inPaydayTransaction (Equoria-8f5wr); the settlement
+ *   must not.
  * @returns {Promise<{graced: number, released: number}>} grooms that newly stopped working, and
  *   grooms that left
  */
@@ -433,14 +436,20 @@ export async function handleUnpaidFees(
   userId,
   unpaid,
   payWeekStart,
-  { endedWeek = false, passOverGone = false, now = new Date(), onFailure } = {},
+  {
+    endedWeek = false,
+    passOverGone = false,
+    now = new Date(),
+    onFailure,
+    inTransaction = inSettlementTransaction,
+  } = {},
 ) {
   const outcome = { graced: 0, released: 0 };
 
   for (const { groom: listed, payWeeks = [payWeekStart] } of unpaid) {
     let week = payWeeks[0];
     try {
-      const done = await prisma.$transaction(async tx => {
+      const done = await inTransaction(async tx => {
         const [groom] = await lockGroomsForPayTx(tx, {
           userId,
           groomIds: [listed.id],
@@ -457,7 +466,7 @@ export async function handleUnpaidFees(
         return settleGroomWeeksTx(tx, { groom, userId, payWeeks }, settling => {
           week = settling;
         });
-      }, transactionOptions);
+      });
 
       if (done.notice) {
         announceAfterCommit(userId, done.notice);
@@ -514,7 +523,7 @@ export async function recordUncollectedFees(userId, unpaid, payWeekStart, cause)
 
   for (const { groom: listed } of unpaid) {
     try {
-      const done = await prisma.$transaction(async tx => {
+      const done = await inPaydayTransaction(async tx => {
         const [groom] = await lockGroomsForPayTx(tx, {
           userId,
           groomIds: [listed.id],
@@ -532,7 +541,7 @@ export async function recordUncollectedFees(userId, unpaid, payWeekStart, cause)
         });
         const marked = { ...groom, feeUnpaidSince: payWeekStart };
         return { notice: notice && (await nameLastDayTx(tx, { groom: marked, userId, notice })) };
-      }, transactionOptions);
+      });
 
       if (!done) {
         continue;

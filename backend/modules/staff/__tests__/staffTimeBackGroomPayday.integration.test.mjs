@@ -466,6 +466,48 @@ describe("The Owner's groom payday beside an undo of time given back (Equoria-8f
     expect(await outcomeFor(second)).toEqual(paidOnce(second));
   }, 120_000);
 
+  it('stops at a player whose turn an undo holds up too long, and marks nobody unpaid', async () => {
+    const { first, second } = await twoPlayersWithAGroom();
+    const sendPayday = await preparePost(`${staffApi}/payroll/grooms/run`, owner, {}, device);
+    const barrier = await groomRowBarrier(first);
+    let paying;
+    let undoing;
+    try {
+      paying = sendPayday().then(res => res);
+      await waitForBlockedSessions(barrierClient, barrier.pid, 1);
+      // The lock an undo holds, queued so that it gets it the moment the first payment ends.
+      undoing = openRowLockBarrier(
+        barrierClient,
+        tx => tx.$executeRaw`SELECT pg_advisory_xact_lock(${barrierKey}::bigint)`,
+      );
+      await waitForBlockedSessions(barrierClient, barrier.pid, 2);
+    } finally {
+      await barrier.release();
+    }
+    const undo = await undoing;
+    let paid;
+    try {
+      paid = await paying;
+    } finally {
+      await undo.release();
+    }
+
+    expect({
+      first: await outcomeFor(first),
+      second: await outcomeFor(second),
+      answer: [paid.status, paid.body.code],
+    }).toEqual({ first: paidOnce(first), second: untouched, answer: [503, 'serviceBusy'] });
+    expect(paid.body.data).toMatchObject({ successful: 1, failed: 0, notReached: 1 });
+    const failures = await prisma.cronRunLog.count({
+      where: {
+        jobName: 'payrollFailure',
+        startedAt: { gte: suiteStart },
+        summary: { path: ['staffId'], equals: second.id },
+      },
+    });
+    expect(failures).toBe(0);
+  }, 120_000);
+
   it('answers 503, not "completed", when it cannot read whose grooms to pay', async () => {
     const groom = await makeGroom();
     const sendPayday = await preparePost(`${staffApi}/payroll/grooms/run`, owner, {}, device);
