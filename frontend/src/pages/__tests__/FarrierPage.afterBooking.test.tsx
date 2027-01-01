@@ -294,3 +294,50 @@ describe('FarrierPage after a shoeing (Equoria-7tlt5)', () => {
     expect(sent).toBe(2);
   });
 });
+
+describe('FarrierPage when the shoeing may have been made (Equoria-prd4q)', () => {
+  const refused = (status: number) => () =>
+    HttpResponse.json({ success: false, message: 'no', data: null }, { status });
+
+  it.each([
+    ['the connection breaks', () => HttpResponse.error()],
+    ['a gateway answers 502', () => new HttpResponse(null, { status: 502 })],
+    ['a gateway answers 504', () => new HttpResponse(null, { status: 504 })],
+  ])('says only that the stable cannot be reached when %s', async (_when, answer) => {
+    stub();
+    server.use(http.post(SHOE, answer));
+    renderPage();
+
+    await pressByKeyboard(userEvent.setup());
+
+    expect((await screen.findByRole('alert')).textContent).toBe(lostWords);
+  });
+
+  it.each([
+    [400, "Shoeing failed: The farrier couldn't shoe that horse. Check your balance."],
+    [404, "Shoeing failed: That horse couldn't be found. Reload and try again."],
+    [409, 'Shoeing failed: That horse has already been shod this week.'],
+    [500, 'Shoeing failed: '],
+  ])('still says the shoeing failed on a %i', async (status, words) => {
+    stub();
+    server.use(http.post(SHOE, refused(status)));
+    renderPage();
+
+    await pressByKeyboard(userEvent.setup());
+
+    expect((await screen.findByRole('alert')).textContent?.startsWith(words)).toBe(true);
+  });
+
+  it('still says it failed when the shoeing was never made: the sign-in was not renewed', async () => {
+    stub();
+    server.use(
+      http.post(SHOE, refused(401)),
+      http.post(`${base}/api/v1/auth/refresh-token`, () => HttpResponse.error())
+    );
+    renderPage();
+
+    await pressByKeyboard(userEvent.setup());
+
+    expect((await screen.findByRole('alert')).textContent).toBe(`Shoeing failed: ${lostWords}`);
+  });
+});
