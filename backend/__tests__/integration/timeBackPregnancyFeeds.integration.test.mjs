@@ -158,6 +158,12 @@ async function undo(staff, timeBackId) {
   expect((await send()).status).toBe(200);
 }
 
+async function dayOpenFor(owner, { id }, when) {
+  const res = await atInstant(when, () => owner.get(`/horses/${id}`));
+  expect(res.status).toBe(200);
+  return res.body.data.feedingDayOpen;
+}
+
 /** A player with feed, a stallion, and a mare last fed the day before day 0 unless `extra` says so. */
 async function breeder(extra = {}, inventory = []) {
   const owner = await player([feedRecord(tier, 30), ...inventory]);
@@ -193,6 +199,8 @@ async function breeder(extra = {}, inventory = []) {
       return gameDayIndex((await horseNow(mare.id)).inFoalSinceDate) - firstDay;
     },
     counts: async () => (await horseNow(mare.id)).pregnancyFeedingsByTier,
+    /** What her page is told then: is this day open to a feed for her foal? */
+    dayOpen: when => dayOpenFor(owner, mare, when),
     clockDay: async () => gameDayIndex((await horseNow(mare.id)).lastFedDate) - firstDay,
     /** Her next feeds are of this kind. */
     equip: equippedFeedType => prisma.horse.update({ where: { id: mare.id }, data: { equippedFeedType } }),
@@ -313,7 +321,7 @@ describe('the feeding days of a mare in foal after a time-back (Equoria-n7kna)',
     expect(await mare.counts()).toEqual({ [tier]: 7 });
   }, 120_000);
 
-  it('a day only the feed clock moved to is still open, to a pregnancy herb too', async () => {
+  it('a hungry mare: a day only the feed clock moved to is still open, to a pregnancy herb too', async () => {
     const staff = await newOwner();
     // Hungry enough to be fed twice on a day.
     const mare = await breeder({ lastFedDate: at(-5, 12) }, [herbRecord('raspberryLeafBlend')]);
@@ -521,6 +529,52 @@ describe('the feeding days of a mare in foal after a time-back (Equoria-n7kna)',
     expect(await mare.bredOnDay()).toBe(0);
     expect((await mare.feed(at(7, 9))).status).toBe(400);
     expect(await mare.counts()).toEqual({ [tier]: 7 });
+  }, 120_000);
+
+  it('her page says the day is open, and closed once she is fed (Equoria-xrbw9)', async () => {
+    const staff = await newOwner();
+    const mare = await breeder();
+    await mare.breed(at(0, 12));
+    await mare.fedOn([0, 1], 20);
+    expect(await mare.dayOpen(at(1, 21))).toBe(false);
+    const row = { createdAt: inGameBeforeTheOutage, equippedFeedType: tier, lastFedDate: at(1, 20) };
+    const notInFoal = await horse(mare.owner, row);
+    // In foal with no record of her days: her feed clock decides, for the page as for the feed.
+    const unrecorded = await horse(mare.owner, { ...row, inFoalSinceDate: at(0, 12) });
+    await giveBack(staff, at(1, 22), at(2, 4));
+
+    expect(await mare.dayOpen(at(2, 9))).toBe(true);
+    for (const other of [notInFoal, unrecorded]) {
+      expect(await dayOpenFor(mare.owner, other, at(2, 9))).toBe(false);
+      expect((await atInstant(at(2, 9), () => mare.owner.feed(other))).status).toBe(400);
+    }
+    // For her owner only.
+    const visitor = await player();
+    playerIds.push(visitor.id);
+    expect((await visitor.get(`/horses/${mare.mare.id}`)).status).toBe(404);
+    const visit = await visitor.get(`/horses/${mare.mare.id}/visit`);
+    expect(visit.status).toBe(200);
+    expect(JSON.stringify(visit.body)).not.toContain('feedingDayOpen');
+
+    await mare.fedOn([2], 9);
+    expect(await mare.dayOpen(at(2, 10))).toBe(false);
+    await mare.fedOn([3, 4, 5, 6], 20);
+    // Day 7 is the day she is due: she may be fed, and it is no day of her foal's.
+    expect(await mare.dayOpen(at(7, 9))).toBe(false);
+  }, 120_000);
+
+  it('her page opens the breeding day of a mare bred after the time-back (Equoria-xrbw9)', async () => {
+    const staff = await newOwner();
+    const mare = await breeder();
+    await mare.fedOn([0], 20);
+    await giveBack(staff, at(0, 22), at(1, 5));
+    expect(await mare.dayOpen(at(1, 9))).toBe(false);
+
+    await mare.breed(at(1, 10));
+    expect(await mare.clockDay()).toBe(1);
+    expect(await mare.dayOpen(at(1, 11))).toBe(true);
+    await mare.fedOn([1], 20);
+    expect(await mare.dayOpen(at(1, 21))).toBe(false);
   }, 120_000);
 
   it('two time-backs are both followed, and undone one by one', async () => {
