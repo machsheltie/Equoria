@@ -66,12 +66,16 @@ describe('AssignGroomModal places', () => {
     expect(screen.getByText('(1/20 assigned)')).toBeInTheDocument();
   });
 
-  it('shuts a groom with fewer than no places, and one whose places were not sent', () => {
-    const over = { ...sentGroom(1, 'Over Olive', 20), availableSlots: -1 };
-    const { availableSlots: _gone, ...unknown } = sentGroom(2, 'Unknown Una', 1);
-    open([over, unknown]);
+  it('shuts a groom with fewer than no places', () => {
+    open([{ ...sentGroom(1, 'Over Olive', 20), availableSlots: -1 }]);
 
     expect(screen.getByRole('radio', { name: /Over Olive/ })).toBeDisabled();
+  });
+
+  it('shuts a groom whose places were not sent', () => {
+    const { availableSlots: _gone, ...unknown } = sentGroom(2, 'Unknown Una', 1);
+    open([unknown]);
+
     expect(screen.getByRole('radio', { name: /Unknown Una/ })).toBeDisabled();
   });
 });
