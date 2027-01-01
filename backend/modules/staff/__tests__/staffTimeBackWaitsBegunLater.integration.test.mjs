@@ -283,6 +283,85 @@ describe('a time-back and the wait to train again (Q-DESK-1198)', () => {
     await undo(second);
     expect(await trainingNow(again.named)).toEqual({ again: iso(newWait) });
   }, 120_000);
+
+  // Codex, p6lzp-r1: the horse trained on 21 December, the outage of 10 to 20 December was given
+  // back and undone, the horse trained on 31 December, then the outage of 23 to 30 December was
+  // given back. A time-back applied before this rule moved a wait begun after its outage too.
+  it.each([
+    ['every horse', false],
+    ['this horse and had to leave another', true],
+  ])(
+    'a change the undo put back for %s is not the beginning of a later wait that ends at the same millisecond',
+    async (_whose, leavesAnother) => {
+      const earlier = outage(noon(22), noon(12));
+      const later = outage(noon(9), noon(2));
+      const began = { horse: plus(earlier.E, day) };
+      if (leavesAnother) {
+        began.another = began.horse;
+      }
+      const { named, gets } = await trainedAt(began);
+      const first = await apply(earlier);
+      const movedBy = Object.fromEntries(Object.keys(named).map(name => [name, earlier.pause]));
+      const moved = plus(trainingEnds(began.horse), earlier.pause);
+      for (const { id } of Object.values(named)) {
+        await prisma.timeBackChange.create({
+          data: {
+            timeBackId: first.id,
+            tableName: 'horses',
+            rowId: String(id),
+            field: 'trainingCooldown',
+            oldValue: iso(trainingEnds(began.horse)).slice(0, -1),
+            newValue: iso(moved).slice(0, -1),
+          },
+        });
+        await prisma.horse.update({ where: { id }, data: { trainingCooldown: moved } });
+      }
+      expect(await trainingNow(named)).toEqual(gets(movedBy));
+      if (leavesAnother) {
+        // No longer the value the time-back wrote, so the undo leaves it.
+        await prisma.horse.update({
+          where: { id: named.another.id },
+          data: { trainingCooldown: plus(moved, hour) },
+        });
+      }
+      await undo(first);
+      const { reverseSummary } = await prisma.timeBack.findUnique({ where: { id: first.id } });
+      expect(reverseSummary.skipped['Horse.trainingCooldown']).toBe(leavesAnother ? 1 : 0);
+      expect((await trainingNow({ horse: named.horse })).horse).toBe(iso(trainingEnds(began.horse)));
+
+      // Trained again after the later outage, a week before the very millisecond of `moved`.
+      const again = plus(moved, -7 * day);
+      expect(again.getTime()).toBeGreaterThan(later.E.getTime());
+      await prisma.horse.update({
+        where: { id: named.horse.id },
+        data: { trainingCooldown: trainingEnds(again) },
+      });
+      await applyAsPreviewed(later, ['Horse.trainingCooldown']);
+      expect((await trainingNow({ horse: named.horse })).horse).toBe(iso(trainingEnds(again)));
+    },
+    120_000,
+  );
+
+  // The undo lists at most 50 of the horses it left, so a horse missing from a full list may
+  // still hold its days. With two days of the newest outage left in them, these waits look as if
+  // they began during the middle outage; they began before it.
+  it('counts the days an undo left in a wait, also for a horse its full list leaves out', async () => {
+    const began = Object.fromEntries(
+      Array.from({ length: 51 }, (_, index) => [`horse${index}`, plus(oldest.E, -6 * hour)]),
+    );
+    const { named, gets } = await trainedAt(began);
+    const each = given => gets(Object.fromEntries(Object.keys(began).map(name => [name, given])));
+    const first = await apply(newest);
+    await apply(oldest);
+    await undo(first);
+    const { reverseSummary } = await prisma.timeBack.findUnique({ where: { id: first.id } });
+    expect(reverseSummary.skipped['Horse.trainingCooldown']).toBe(51);
+    expect(reverseSummary.skippedRows['Horse.trainingCooldown']).toHaveLength(50);
+    expect(await trainingNow(named)).toEqual(each(newest.pause + 6 * hour));
+
+    await applyAsPreviewed(middle, ['Horse.trainingCooldown']);
+    expect(await trainingNow(named)).toEqual(each(newest.pause + 6 * hour + middle.pause));
+  }, 120_000);
 });
 
 /** Each row's `fields` now, as ISO text, by its label. */
