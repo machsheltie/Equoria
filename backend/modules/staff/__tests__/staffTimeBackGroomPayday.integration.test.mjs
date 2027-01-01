@@ -20,7 +20,7 @@
  * @gameWideLock exclusive
  */
 
-import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
+import { jest, describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
 // Loading the app registers the real payday, which afterEach puts back.
 import '../../../app.mjs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -36,6 +36,7 @@ import {
 } from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { gameCalendarDate, gameDateKey, startOfGameWeek } from '../../../utils/gameTime.mjs';
 import { jobNameToLockKey } from '../../../utils/cronLock.mjs';
+import logger from '../../../utils/logger.mjs';
 import { hiredStaffFee } from '../../../constants/staffLevels.mjs';
 import { processWeeklySalaries } from '../../grooms/index.mjs';
 import { runGroomPayroll } from '../controllers/staffPayrollController.mjs';
@@ -252,6 +253,48 @@ async function twoPlayersWithAGroom() {
   const second = await makeGroom({ userId: other.id });
   registerGroomPayrollRun(() => processWeeklySalaries(new Date(), { userId: { in: [player.id, other.id] } }));
   return { first, second };
+}
+
+const groomPaydayRoute = `${staffApi}/payroll/grooms/run`;
+const owesThisWeek = { spent: 0, rows: ['missedInsufficientFunds'], marked: true };
+
+const setMoney = money => prisma.user.update({ where: { id: player.id }, data: { money } });
+
+/** The lock an undo holds. Queued behind a payday step, it is granted the moment that step ends. */
+const undoHoldsBarrier = () =>
+  openRowLockBarrier(barrierClient, tx => tx.$executeRaw`SELECT pg_advisory_xact_lock(${barrierKey}::bigint)`);
+
+/** Holds up a groom's marking, which writes the player's notice. A payment writes none. */
+const holdNotices = () =>
+  openRowLockBarrier(barrierClient, tx => tx.$executeRaw`LOCK TABLE "Notification" IN SHARE MODE`);
+
+const cancelStep = pid => barrierClient.$queryRaw`SELECT pg_cancel_backend(${pid}::int)`;
+
+/**
+ * Run the payday until a step of it queues behind `barrier`, queue an undo behind that step, end
+ * the step (`endStep`, else by releasing the barrier), and answer what the payday answered while
+ * the undo still held the nightly-job barrier.
+ */
+async function paydayCutOffByUndo(barrier, endStep = async () => {}) {
+  let paying;
+  let undoing;
+  try {
+    const sendPayday = await preparePost(groomPaydayRoute, owner, {}, device);
+    paying = sendPayday().then(res => res);
+    await waitForBlockedSessions(barrierClient, barrier.pid, 1);
+    const [step] = await blockedSessionPids(barrierClient, barrier.pid);
+    undoing = undoHoldsBarrier();
+    await waitForBlockedSessions(barrierClient, barrier.pid, 2);
+    await endStep(step);
+  } finally {
+    await barrier.release();
+  }
+  const undo = await undoing;
+  try {
+    return await paying;
+  } finally {
+    await undo.release();
+  }
 }
 
 const markOf = async (model, id) =>
@@ -515,6 +558,7 @@ describe("The Owner's groom payday beside an undo of time given back (Equoria-8f
       barrierClient,
       tx => tx.$executeRaw`LOCK TABLE "grooms" IN ACCESS EXCLUSIVE MODE`,
     );
+    const logged = jest.spyOn(logger, 'error');
     let paying;
     try {
       paying = sendPayday().then(res => res);
@@ -529,5 +573,97 @@ describe("The Owner's groom payday beside an undo of time given back (Equoria-8f
 
     expect([paid.status, paid.body.success, paid.body.code]).toEqual([503, false, 'serviceBusy']);
     expect(await outcomeFor(groom)).toEqual(untouched);
+    const withStack = logged.mock.calls.filter(
+      ([message, details]) => String(message).includes('could not start') && /\n\s+at /.test(details?.stack),
+    );
+    expect(withStack).toHaveLength(1);
+
+    // The same counts as every other answer. How many players were not reached is not known.
+    const again = await post(groomPaydayRoute, owner, {}, device);
+    expect(again.status).toBe(200);
+    expect(Object.keys(paid.body.data ?? {}).sort()).toEqual(Object.keys(again.body.data).sort());
+    expect(paid.body.data).toMatchObject({ processed: 0, successful: 0, totalAmount: 0, notReached: null });
+  }, 120_000);
+
+  it('stops, and says so, when an undo keeps it from marking the groom of a player short of coins', async () => {
+    const groom = await makeGroom();
+    await setMoney(0);
+    const paid = await paydayCutOffByUndo(await groomRowBarrier(groom));
+
+    expect(await markOf('groom', groom.id)).toBeNull();
+    expect([paid.status, paid.body.code]).toEqual([503, 'serviceBusy']);
+    expect(paid.body.data).toMatchObject({ processed: 0, successful: 0, failed: 0, graced: 0, notReached: 1 });
+
+    // Still short: the second press marks the groom.
+    const again = await post(groomPaydayRoute, owner, {}, device);
+    expect([again.status, again.body.data]).toMatchObject([200, { failed: 1, graced: 1, notReached: 0 }]);
+    await setMoney(startingMoney);
+    expect(await outcomeFor(groom)).toEqual(owesThisWeek);
+  }, 120_000);
+
+  it('counts a player as not reached when only some of their grooms were marked, then charges once', async () => {
+    const first = await makeGroom();
+    const second = await makeGroom();
+    await setMoney(0);
+    const paid = await paydayCutOffByUndo(await holdNotices());
+
+    await setMoney(startingMoney);
+    expect([await outcomeFor(first), await outcomeFor(second)]).toEqual([owesThisWeek, untouched]);
+    expect([paid.status, paid.body.code]).toEqual([503, 'serviceBusy']);
+    expect(paid.body.data).toMatchObject({ processed: 0, failed: 0, graced: 1, notReached: 1 });
+
+    const again = await post(groomPaydayRoute, owner, {}, device);
+    expect([again.status, again.body.data]).toMatchObject([200, { successful: 1, notReached: 0 }]);
+    const third = await post(groomPaydayRoute, owner, {}, device);
+    expect([third.status, third.body.data]).toMatchObject([200, { skipped: 1, totalAmount: 0 }]);
+    const spent = hiredStaffFee(first) + hiredStaffFee(second);
+    const firstAfter = await outcomeFor(first);
+    expect({ ...firstAfter, rows: firstAfter.rows.sort() }).toEqual({
+      spent,
+      rows: ['arrearsSettled', 'paid'],
+      marked: false,
+    });
+    expect(await outcomeFor(second)).toEqual({ spent, rows: ['paid'], marked: false });
+  }, 120_000);
+
+  it('stops, and says so, when an undo keeps it from writing down a payment that broke off', async () => {
+    const groom = await makeGroom();
+    const paid = await paydayCutOffByUndo(await groomRowBarrier(groom), cancelStep);
+
+    expect(await outcomeFor(groom)).toEqual(untouched);
+    expect([paid.status, paid.body.code]).toEqual([503, 'serviceBusy']);
+    expect(paid.body.data).toMatchObject({ processed: 0, failed: 0, uncollected: 0, notReached: 1 });
+
+    const again = await post(groomPaydayRoute, owner, {}, device);
+    expect([again.status, again.body.data]).toMatchObject([200, { successful: 1, notReached: 0 }]);
+    expect(await outcomeFor(groom)).toEqual(paidOnce(groom));
+  }, 120_000);
+
+  it('goes on past a groom whose marking broke off, but does not answer "completed"', async () => {
+    const { first, second } = await twoPlayersWithAGroom();
+    await setMoney(0);
+    const sendPayday = await preparePost(groomPaydayRoute, owner, {}, device);
+    const barrier = await holdNotices();
+    let paid;
+    try {
+      const paying = sendPayday().then(res => res);
+      await waitForBlockedSessions(barrierClient, barrier.pid, 1);
+      const [marking] = await blockedSessionPids(barrierClient, barrier.pid);
+      await cancelStep(marking);
+      paid = await paying;
+    } finally {
+      await barrier.release();
+    }
+
+    expect(await markOf('groom', first.id)).toBeNull();
+    expect(await outcomeFor(second)).toEqual(paidOnce(second));
+    expect([paid.status, paid.body.code]).toEqual([503, 'serviceBusy']);
+    expect(paid.body.data).toMatchObject({ successful: 1, failed: 1, notReached: 0, notMarked: 1 });
+
+    const again = await post(groomPaydayRoute, owner, {}, device);
+    expect([again.status, again.body.data]).toMatchObject([200, { skipped: 1, graced: 1, notMarked: 0 }]);
+    await setMoney(startingMoney);
+    expect(await outcomeFor(first)).toEqual(owesThisWeek);
+    expect(await outcomeFor(second)).toEqual(paidOnce(second));
   }, 120_000);
 });
