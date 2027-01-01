@@ -2,13 +2,16 @@
  * ClubsMore: the one quiet way to read on when a club list runs past a hundred
  * (Equoria-uob0o). A single secondary button that asks the server for the next
  * page by its cursor; if that read fails the clubs already shown stay put and
- * the failure is said in words beside the button. Renders nothing on the last page.
+ * the failure is said in words beside the button, and so is a page dropped because the
+ * list was read again (Equoria-ciene). Renders nothing on the last page.
  */
 
 import React from 'react';
+import { RefreshedListLine } from '@/components/common/RefreshedListLine';
 import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/state';
-import { useFocusFirstNewEntry, type IdsByPage } from '@/hooks/useFocusFirstNewEntry';
+import type { IdsByPage } from '@/hooks/useFocusFirstNewEntry';
+import { useShowMore } from '@/hooks/useShowMore';
 import { userMessageFor } from '@/lib/http/userMessage';
 
 export interface ClubsMoreProps {
@@ -39,7 +42,7 @@ export const ClubsMore: React.FC<ClubsMoreProps> = ({
   noun,
   testId,
 }) => {
-  const keepPlace = useFocusFirstNewEntry(listRef, ':scope > *', idsByPage);
+  const [showMore, dropped] = useShowMore(listRef, ':scope > *', idsByPage);
   if (!hasMore && !failed) return null;
   return (
     <div className="mt-4 flex flex-col items-center gap-2" data-testid={testId}>
@@ -50,13 +53,14 @@ export const ClubsMore: React.FC<ClubsMoreProps> = ({
         type="button"
         variant="secondary"
         size="sm"
-        onClick={(event) => keepPlace(event.currentTarget, onMore())}
+        onClick={(event) => showMore(event.currentTarget, onMore())}
         pending={pending}
         // The keyboard stays here while it loads and if it fails (Equoria-r4j5y).
         keepFocusWhilePending
       >
         {`Show more ${noun}`}
       </Button>
+      {hasMore && <RefreshedListLine shown={dropped} />}
     </div>
   );
 };

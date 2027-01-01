@@ -33,7 +33,8 @@ import { Skeleton, ErrorState, InlineError } from '@/components/ui/state';
 import EmptyState from '@/components/ui/EmptyState';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { useInbox, useSentMessages, useUnreadCount } from '@/hooks/api/useMessages';
-import { useFocusFirstNewEntry } from '@/hooks/useFocusFirstNewEntry';
+import { RefreshedListLine } from '@/components/common/RefreshedListLine';
+import { useShowMore } from '@/hooks/useShowMore';
 import {
   useGameNotifications,
   useMarkGameNotificationsRead,
@@ -130,7 +131,7 @@ const MessagesPage: React.FC = () => {
 
   // Each row's own button, not "Show older" below them.
   const listRef = useRef<HTMLDivElement>(null);
-  const keepPlace = useFocusFirstNewEntry(
+  const [showMore, olderDropped] = useShowMore(
     listRef,
     ':scope > [data-testid] > button',
     (activeTab === 'inbox' ? inboxData : sentData)?.idsByPage ?? []
@@ -197,7 +198,7 @@ const MessagesPage: React.FC = () => {
           <Button
             type="button"
             variant="outline"
-            onClick={(event) => keepPlace(event.currentTarget, fetchOlder())}
+            onClick={(event) => showMore(event.currentTarget, fetchOlder())}
             pending={fetchingOlder}
             // The keyboard stays here while it loads and if it fails (Equoria-r4j5y).
             keepFocusWhilePending
@@ -205,6 +206,7 @@ const MessagesPage: React.FC = () => {
           >
             Show older
           </Button>
+          <RefreshedListLine shown={olderDropped} />
           {olderFailed && (
             <InlineError
               message={`We couldn't load older messages. ${messagesErrorCopy.message}`}

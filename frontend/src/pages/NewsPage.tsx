@@ -13,6 +13,7 @@
 
 import { useRef } from 'react';
 import { Link } from 'react-router';
+import { RefreshedListLine } from '@/components/common/RefreshedListLine';
 import { PageContainer } from '@/components/layout/PageContainer';
 import PageHero from '@/components/layout/PageHero';
 import { Surface } from '@/components/ui/Surface';
@@ -21,7 +22,7 @@ import { ErrorState, InlineError } from '@/components/ui/state';
 import EmptyState from '@/components/ui/EmptyState';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNewsFeed } from '@/hooks/api/useNews';
-import { useFocusFirstNewEntry } from '@/hooks/useFocusFirstNewEntry';
+import { useShowMore } from '@/hooks/useShowMore';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { MonthRibbon, NightRoad } from '@/components/news/NightRoad';
 import { NewsEmblem } from '@/components/news/NewsEmblem';
@@ -34,7 +35,7 @@ export default function NewsPage() {
   const { isAdmin } = useAuth();
   const feed = useNewsFeed();
   const pageRef = useRef<HTMLDivElement>(null);
-  const keepPlace = useFocusFirstNewEntry(
+  const [showMore, dropped] = useShowMore(
     pageRef,
     roadEntries,
     feed.data?.pages.map((page) => page.items.map((item) => item.id)) ?? []
@@ -92,13 +93,14 @@ export default function NewsPage() {
               <Button
                 type="button"
                 variant="secondary"
-                onClick={(event) => keepPlace(event.currentTarget, feed.fetchNextPage())}
+                onClick={(event) => showMore(event.currentTarget, feed.fetchNextPage())}
                 pending={feed.isFetchingNextPage}
                 // The keyboard stays here while it loads and if it fails (Equoria-r4j5y).
                 keepFocusWhilePending
               >
                 Walk further back
               </Button>
+              {feed.hasNextPage && <RefreshedListLine shown={dropped} />}
             </div>
           )}
         </>
