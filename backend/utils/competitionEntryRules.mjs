@@ -103,6 +103,12 @@ export const entryRefusals = Object.freeze({
     status: 400,
     message: "This horse is not at this show's level",
   }),
+  // A limited Conformation Show has no level to judge without all the scores (Equoria-jfj1u).
+  conformationScoresIncomplete: Object.freeze({
+    status: 400,
+    message:
+      "This horse's conformation scores are not complete, so it cannot enter a show with a level limit.",
+  }),
   prestigeRankRequired: Object.freeze({
     status: 400,
     message: 'This horse does not have the Prestige rank this show asks for',

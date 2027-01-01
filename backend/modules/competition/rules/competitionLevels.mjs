@@ -59,6 +59,25 @@ export function calculateHorseLevel(horse, discipline) {
 }
 
 /**
+ * A level-limited Conformation Show cannot judge a horse whose conformation scores
+ * are missing or incomplete, and horseLevelForShow throws for one (Equoria-jfj1u):
+ * entry asks this first and refuses in words. Scores that were never read
+ * (undefined) are not "missing": they still throw there.
+ *
+ * @param {object} show - showType, levelMin, levelMax
+ * @param {object} horse - conformationScores
+ * @returns {boolean}
+ */
+export function lacksConformationLevel(show, horse) {
+  return (
+    show.showType === 'conformation' &&
+    isLevelLimited(show) &&
+    horse.conformationScores !== undefined &&
+    overallConformationOrNull(horse.conformationScores) === null
+  );
+}
+
+/**
  * The level a show judges a horse on at entry (Equoria-eb13w), or null for a
  * show that limits no one (nothing is calculated then). Strict, unlike
  * calculateHorseLevel: a value that was not read or cannot be computed throws,

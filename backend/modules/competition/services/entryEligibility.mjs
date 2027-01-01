@@ -22,7 +22,11 @@ import {
   riderRefusal,
 } from '../../../utils/competitionEntryRules.mjs';
 import { holdReadyGroomTx, loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
-import { horseLevelForShow, horseLevelSelect } from '../rules/competitionLevels.mjs';
+import {
+  horseLevelForShow,
+  horseLevelSelect,
+  lacksConformationLevel,
+} from '../rules/competitionLevels.mjs';
 import { rankRuleOf, showEventSelect } from '../rules/majorEventRules.mjs';
 
 export { entryRefusals } from '../../../utils/competitionEntryRules.mjs';
@@ -127,8 +131,9 @@ export async function checkEntryEligibility(
       ? { conformationScores: true }
       : null;
   const horse = select ? await tx.horse.findUnique({ where: { id: horseId }, select }) : null;
-  const horseLevel = horse ? horseLevelForShow(show, horse) : null;
-  const code = evaluateEntryRules({
+  const unscored = horse !== null && lacksConformationLevel(show, horse);
+  const horseLevel = horse && !unscored ? horseLevelForShow(show, horse) : null;
+  const ruleCode = evaluateEntryRules({
     show,
     horse,
     assignment,
@@ -137,10 +142,12 @@ export async function checkEntryEligibility(
     userId,
     groomReady,
     horseLevel,
+    judgeLevel: !unscored,
     rankNeeded,
     ranksHeld,
     now,
   });
+  const code = ruleCode ?? (unscored ? 'conformationScoresIncomplete' : null);
   if (code) {
     throw new EntryRefusalError(
       code,

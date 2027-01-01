@@ -25,7 +25,7 @@ import {
   loadPrestigeRanks,
   prestigeRankRefusal,
 } from '../../../utils/competitionEntryRules.mjs';
-import { horseLevelForShow } from '../rules/competitionLevels.mjs';
+import { horseLevelForShow, lacksConformationLevel } from '../rules/competitionLevels.mjs';
 import { conformationClassMoveAge } from '../rules/conformationClassRules.mjs';
 import { rankRuleOf, showEventSelect } from '../rules/majorEventRules.mjs';
 import { entryWindowRefusal } from '../rules/showEntryWindow.mjs';
@@ -362,8 +362,9 @@ export async function checkConformationEligibility(req, res) {
         result.valid = false;
         result.errors.push(entryRefusalMessage(rankCode, { rankRequirement }));
       }
-      const horseLevel = horseLevelForShow(show, horse);
-      const code = levelRefusal(show, horseLevel);
+      const unscored = lacksConformationLevel(show, horse);
+      const horseLevel = unscored ? null : horseLevelForShow(show, horse);
+      const code = unscored ? 'conformationScoresIncomplete' : levelRefusal(show, horseLevel);
       if (code) {
         result.valid = false;
         result.errors.push(entryRefusalMessage(code, { show, horseLevel }));
