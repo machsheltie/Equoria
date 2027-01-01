@@ -233,9 +233,6 @@ export async function setHorseAge(req, res) {
       `[adminController] POST /api/v1/admin/horses/${horseId}/set-age — gameAge=${gameAge}`,
     );
 
-    // 1 game year = 7 real days — derive the correct dateOfBirth
-    const dateOfBirth = birthDateForAge(gameAge);
-
     // The new dateOfBirth keeps the aging cron consistent going forward; the
     // age it implies is written in the same transaction. The update locks the
     // row, so the stored age the plan starts from cannot move underneath it.
@@ -251,9 +248,12 @@ export async function setHorseAge(req, res) {
             horseId,
             userIds: [people?.userId, people?.breederId].filter(Boolean),
           });
+          // One day for the birth date and the age, read anew by each start: midnight may have
+          // passed since the last one.
+          const now = new Date();
           const horse = await tx.horse.update({
             where: { id: horseId },
-            data: { dateOfBirth },
+            data: { dateOfBirth: birthDateForAge(gameAge, now) },
             select: {
               id: true,
               name: true,
@@ -270,7 +270,7 @@ export async function setHorseAge(req, res) {
             throw new StudRequestOwnersChangedError();
           }
           await recordOwnerAgeChangeTx(tx, horseId);
-          const plan = planHorseAge(horse);
+          const plan = planHorseAge(horse, now);
           await writeHorseAgeTx(tx, horseId, plan);
           // Equoria-wa1ze: a horse set below 3 is a filly or colt again, from 3 a mare or stallion.
           const sex = sexAtAge(horse.sex, plan.calculatedAge);
@@ -312,7 +312,7 @@ export async function setHorseAge(req, res) {
 
     res.json({
       success: true,
-      message: `Horse ${horseId} set to game age ${gameAge} (dateOfBirth: ${dateOfBirth.toISOString().split('T')[0]})`,
+      message: `Horse ${horseId} set to game age ${gameAge} (dateOfBirth: ${written.horse.dateOfBirth.toISOString().split('T')[0]})`,
       data: result,
     });
   } catch (error) {

@@ -118,14 +118,15 @@ function birthdayHasMilestone(storedAge, ageInDays) {
  * Plan a horse's age sync from its dateOfBirth: the game-year age to store and
  * whether that is a birthday and a 21st (retiring) birthday. Pure.
  * @param {{dateOfBirth: Date, age: number|null}} horse
+ * @param {Date} [now] - its Eastern day is the day the age is judged on
  * @returns {{ageInDays: number, storedAge: number, calculatedAge: number, ageUpdated: boolean, hadBirthday: boolean, retiring: boolean}}
  */
-export function planHorseAge(horse) {
+export function planHorseAge(horse, now = new Date()) {
   // Compute both day-granular age (for milestone day-threshold checks) and
   // game-year age (the value persisted to Horse.age). Equoria-son6: previously
   // the days value was written directly to Horse.age, producing 1111-year
   // displays since the rest of the codebase reads Horse.age as game-years.
-  const ageInDays = calculateAgeFromBirth(horse.dateOfBirth);
+  const ageInDays = calculateAgeFromBirth(horse.dateOfBirth, now);
   const calculatedAge = Math.floor(ageInDays / daysPerGameYear); // game-years
   const storedAge = horse.age || 0;
   const ageUpdated = calculatedAge !== storedAge;
