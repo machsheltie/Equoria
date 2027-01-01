@@ -17,7 +17,8 @@
 import { describe, it, expect } from '@jest/globals';
 import { DISCIPLINES } from '../../../../constants/schema.mjs';
 import { allTackItems, tackCatalogItems } from '../services/tackInventory.mjs';
-import { craftedItemRecipes } from '../../../crafting/index.mjs';
+import { themedMaterials } from '../../../../constants/themedMaterials.mjs';
+import { craftedItemRecipe, craftedItemRecipes } from '../../../crafting/index.mjs';
 import { themeItemReleaseProblem } from '../services/themeItemReleaseGate.mjs';
 import { tackCountsIn } from '../services/tackWearRules.mjs';
 
@@ -114,11 +115,14 @@ describe('tack that does not score is Coming soon with no effect text (q32)', ()
   // (Q-DESK-899 A): leg wraps, reins and breastplates are looks only instead.
   const looksOnlyCategories = ['legWraps', 'reins', 'breastplate'];
 
+  // Old contract: this took in the pads, girths and surcingle. Owner ruling
+  // Q-DESK-1277 A: they are looks only too, so the monthly-theme decoration is left.
   it('marks every other non-scoring shop item comingSoon and strips effect fields', () => {
     const items = allTackItems().filter(
       item =>
         !scoring.includes(item.category) &&
         !looksOnlyCategories.includes(item.category) &&
+        !['saddlePad', 'girth'].includes(item.category) &&
         !storeDecorationIds.includes(item.id),
     );
     expect(items.length).toBeGreaterThan(0);
@@ -213,8 +217,11 @@ describe('tack that does not score is Coming soon with no effect text (q32)', ()
   // were Coming soon. Owner ruling Q-DESK-1290 A (2026-12-30): they are looks only
   // in every material, themed ones too.
   it('makes the blanket and saddle pad looks only in every material (Q-DESK-1290 A)', () => {
-    const recipes = allRecipes.filter(r => !scoring.includes(r.resultCategory));
-    expect(recipes.filter(r => r.material).length).toBeGreaterThan(0);
+    const themed = themedMaterials.flatMap(({ code }) =>
+      ['crafted-cloth-blanket', 'crafted-overlay-saddle-pad'].map(base => craftedItemRecipe(`${base}-${code}`)),
+    );
+    expect(themed).not.toContain(null);
+    const recipes = [...allRecipes.filter(r => !scoring.includes(r.resultCategory)), ...themed];
     for (const recipe of recipes) {
       expect(recipe.comingSoon).toBeUndefined();
       expect(recipe.bonus).toBeUndefined();

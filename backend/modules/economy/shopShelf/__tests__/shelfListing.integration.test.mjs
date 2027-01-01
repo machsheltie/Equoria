@@ -390,7 +390,9 @@ describe('reading the shelf', () => {
   }, 60000);
 
   it('names what the player can put on sale, and says when a horse wears it or 20 are there', async () => {
-    const [free, worn] = [craftedRecord(goodId), craftedRecord(goodId, { equippedToHorseId: 7 })];
+    // `free` was made while blankets were Coming soon and still stores the mark.
+    const free = craftedRecord(goodId, { comingSoon: true });
+    const worn = craftedRecord(goodId, { equippedToHorseId: 7 });
     const saddle = { id: 'a', itemId: 'all-purpose-saddle', category: 'saddle' };
     const seller = await player({ inventory: [saddle, free, worn, null] });
     const good = {

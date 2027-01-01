@@ -28,10 +28,11 @@ export function craftedRecord(goodId, extra = {}) {
     equippedToHorseId: null,
     equippedToHorseName: null,
     ...{
+      // Old contract: a crafted blanket and saddle pad were written with
+      // comingSoon true. Owner ruling Q-DESK-1290 A: looks only, no mark.
       'crafted-cloth-blanket': {
         category: 'blanket',
         name: 'Handwoven Blanket',
-        comingSoon: true,
         isCosmetic: true,
       },
       'crafted-basic-halter': {
@@ -48,8 +49,7 @@ export function craftedRecord(goodId, extra = {}) {
       'crafted-overlay-saddle-pad': {
         category: 'blanket',
         name: 'Artisan Saddle Pad',
-        comingSoon: true,
-        isCosmetic: false,
+        isCosmetic: true,
       },
       goldenOatTonic: { category: 'herb', name: 'Golden Oat Tonic' },
       sweetCloverBundle: { category: 'herb', name: 'Sweet Clover Bundle' },
