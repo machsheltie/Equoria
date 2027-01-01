@@ -449,6 +449,14 @@ where the horse's stored age was still a day behind his 3rd birthday when the
 time was given back: his owner lists him again. It needs its own fresh emailed
 code, is recorded and linked to the original, and runs once.
 
+A horse the undo makes 21 or over again retires as it did at 21: the groom, rider and trainer
+assigned to it are released. That goes by the age the horse reads as (`liveHorseAgeYears`), so a
+21st birthday the stored age does not show yet counts. Where a nightly pass aged the horse in
+between and the cap of 20 leaves it reading 20 although its birth date says 22 or more, that
+night's pass releases them. A mare in foal keeps hers until she foals (owner ruling 2026-10-23;
+Equoria-2eho9). The undo takes the staff rows of those horses, then their assignments. Nothing
+else of theirs changes, as when a horse turns 21.
+
 **Irreversible effects** (named in the preview, never silently undone): shows
 already completed and paid, elections already closed, foals already born,
 grooms already released for unpaid fees, hoof condition already lowered,

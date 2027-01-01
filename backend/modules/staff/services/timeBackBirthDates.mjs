@@ -9,6 +9,7 @@ import { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { gameDateKey } from '../../../utils/gameTime.mjs';
 import { maxActiveAgeYears, minActiveAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import { listedStudStatuses, studStatuses } from '../../../constants/schema.mjs';
+import { releaseRetiredHorseStaffTx } from './retiredStaffPort.mjs';
 import { declineStudRequestsTx } from './studRequestPort.mjs';
 import { ownerAgeChangeField } from './timeBackHorseDays.mjs';
 import { birthDateExpressions, daysUntilRetirement, updateAndRecordTx } from './timeBackRules.mjs';
@@ -237,8 +238,9 @@ export async function recordOwnerStudChangeTx(tx, horseId) {
  * or none (Equoria-wa1ze). A horse whose birth date still holds what the apply
  * wrote gets it back, and then:
  *  - age: its recorded value if untouched since. If the nightly pass has aged it
- *    since, the age of the restored birth date, but never a new 21: turning 21
- *    releases the horse's staff, which is the nightly pass's to do.
+ *    since, the age of the restored birth date, but never a new 21, which the
+ *    nightly pass records. A horse that reads as 21 has its staff released by the
+ *    undo all the same (releaseRetiredStaffTx).
  *  - sex: the word for the age that results.
  *  - stud listing: its recorded value if he is 3 or older again, is still off stud,
  *    and since the apply his owner has neither listed him nor taken him off
@@ -254,7 +256,9 @@ export async function recordOwnerStudChangeTx(tx, horseId) {
  * application's clock while the horse is held: Prisma sends `soldAt` when it writes the sale, and
  * the time-back writes `appliedAt` before it lets the horse go.
  *
- * @returns {Promise<Record<string, { restored: number, skipped: number, skippedRows: string[] }>>}
+ * @returns {Promise<{ outcomes: Record<string, { restored: number, skipped: number,
+ *   skippedRows: string[] }>, wentBackIds: number[] }>} `wentBackIds`: the horses, still held,
+ *   whose birth date was put back
  */
 export async function restoreBirthDatesTx(tx, timeBackId, now = new Date()) {
   const recorded = field => Prisma.sql`
@@ -332,5 +336,53 @@ export async function restoreBirthDatesTx(tx, timeBackId, now = new Date()) {
       skippedRows: skippedRows.slice(0, 50),
     };
   }
-  return outcomes;
+  return { outcomes, wentBackIds: [...wentBack] };
+}
+
+/**
+ * The horses an undo made 21 or over again get what turning 21 gives (Equoria-2eho9, owner
+ * rulings 2026-10-23): their groom, rider and trainer assignments end, by the horses module's own
+ * step. A player could assign them while the time-back had the horse under 21, and the nightly
+ * pass skips a horse whose stored age is already current. A mare in foal keeps hers until she
+ * foals.
+ *
+ * Call it after every recorded value is back (her in-foal date is one), holding the horses. The
+ * staff rows are taken before their assignments, as letting a groom or trainer go takes them: one
+ * on two of these horses can otherwise deadlock with that. Assigning needs the horse, so no
+ * assignment is added meanwhile.
+ *
+ * @param {object} tx - the undo's transaction
+ * @param {number[]} horseIds - the horses whose birth date the undo put back
+ */
+export async function releaseRetiredStaffTx(tx, horseIds, now = new Date()) {
+  const retirees = await tx.$queryRaw`
+    SELECT h."id" FROM "horses" h
+    WHERE h."id" = ANY(${horseIds}::int[]) AND h."inFoalSinceDate" IS NULL
+      AND (${gameDateKey(now)}::date - h."dateOfBirth") >= ${daysUntilRetirement}::int
+      AND (
+        EXISTS (SELECT 1 FROM "groom_assignments" a WHERE a."foalId" = h."id" AND a."isActive")
+        OR EXISTS (SELECT 1 FROM "rider_assignments" a WHERE a."horseId" = h."id" AND a."isActive")
+        OR EXISTS (SELECT 1 FROM "trainer_assignments" a WHERE a."horseId" = h."id" AND a."isActive")
+      )
+    ORDER BY h."id"`;
+  if (retirees.length === 0) {
+    return;
+  }
+  const ids = retirees.map(row => row.id);
+  await tx.$queryRaw`
+    SELECT "id" FROM "grooms" WHERE "id" IN (
+      SELECT "groomId" FROM "groom_assignments" WHERE "foalId" = ANY(${ids}::int[]) AND "isActive")
+    ORDER BY "id" FOR NO KEY UPDATE`;
+  await tx.$queryRaw`
+    SELECT "id" FROM "riders" WHERE "id" IN (
+      SELECT "riderId" FROM "rider_assignments" WHERE "horseId" = ANY(${ids}::int[]) AND "isActive")
+    ORDER BY "id" FOR NO KEY UPDATE`;
+  await tx.$queryRaw`
+    SELECT "id" FROM "trainers" WHERE "id" IN (
+      SELECT "trainerId" FROM "trainer_assignments"
+      WHERE "horseId" = ANY(${ids}::int[]) AND "isActive")
+    ORDER BY "id" FOR NO KEY UPDATE`;
+  for (const id of ids) {
+    await releaseRetiredHorseStaffTx(tx, id);
+  }
 }

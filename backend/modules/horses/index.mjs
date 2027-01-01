@@ -58,7 +58,11 @@ export { runFoalingJob, createFoalFromPregnancy } from './services/foalingServic
 export { showsWhite, storedMarkingsOf, visibleWhitePattern } from './services/storedMarkings.mjs';
 // Equoria-6p398.14: the nightly aging pass writes a birthday and, at 21, releases the horse's staff.
 // Equoria-6p398.14 follow-up: the groom, rider and trainer assign paths refuse a retired horse.
-export { writeBirthdayTx, assertHorseTakesNewStaffTx } from './services/horseRetirementStaff.mjs';
+export {
+  writeBirthdayTx,
+  assertHorseTakesNewStaffTx,
+  releaseStaffIfRetiredTx,
+} from './services/horseRetirementStaff.mjs';
 // Equoria-wa1ze: the same pass stores the sex word that goes with each horse's age.
 export { writeGrownHorseSexes } from './services/grownHorseSexes.mjs';
 // Equoria-wa1ze: and it ends the stud listing of a horse under 3.

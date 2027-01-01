@@ -48,6 +48,8 @@ export { registerBlockedFriendshipEnding } from './services/blockedFriendshipsPo
 export { registerHorseTraitView } from './services/horseTraitViewPort.mjs';
 // Equoria-wa1ze: a time-back that takes a stallion off stud declines his pending requests by port.
 export { registerStudRequestDecline } from './services/studRequestPort.mjs';
+// Equoria-2eho9: undoing a time-back releases a retired horse's staff by port.
+export { registerRetiredStaffRelease } from './services/retiredStaffPort.mjs';
 // Equoria-bo6o4: an owner's own stud decision is marked, so undoing a time-back never overrides it.
 // Equoria-vzc92: an age the Owner sets by hand is marked the same way, for a later time-back or undo.
 export { recordOwnerAgeChangeTx, recordOwnerStudChangeTx } from './services/timeBackBirthDates.mjs';

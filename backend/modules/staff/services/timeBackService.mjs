@@ -48,6 +48,7 @@ import {
 import {
   applyDerivedRulesTx,
   countStudEndings,
+  releaseRetiredStaffTx,
   restoreBirthDatesTx,
   studRequestPlayers,
   countHorsesUnretired,
@@ -513,7 +514,8 @@ export async function undoTimeBack({ actor, timeBackId, proof }) {
       };
       // The horses first, all of them lowest id first, as apply takes them.
       await lockHorsesForUndoTx(tx, timeBackId);
-      for (const [key, outcome] of Object.entries(await restoreBirthDatesTx(tx, timeBackId))) {
+      const birthDates = await restoreBirthDatesTx(tx, timeBackId);
+      for (const [key, outcome] of Object.entries(birthDates.outcomes)) {
         record(key, outcome);
       }
       const tackClocks = await restoreTackClocksTx(tx, timeBackId, lockedAccounts);
@@ -523,6 +525,8 @@ export async function undoTimeBack({ actor, timeBackId, proof }) {
       for (const column of restorableColumns) {
         record(column.key, await restoreColumnTx(tx, timeBackId, column));
       }
+      // Last of the row locks: assignments come after every staff row (Equoria-2eho9).
+      await releaseRetiredStaffTx(tx, birthDates.wentBackIds);
       restored[owedClaimsSummaryKey] = owed.restored;
       skipped[owedClaimsSummaryKey] = owed.skipped;
       restored[owedRewardsSummaryKey] = owedRewards.restored;

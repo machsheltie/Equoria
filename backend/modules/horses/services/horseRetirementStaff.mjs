@@ -10,19 +10,20 @@
  *   still be fed and vetted, because the foal depends on it) until she foals.
  *   The foaling transaction then removes them.
  *
- * So the release has two doors: the nightly birthday write (`writeBirthdayTx`,
- * called by horseAgingSystem.updateHorseAge) and the foaling claim
- * (`releaseStaffIfRetiredTx`, called by foalingService). Each runs inside the
- * transaction that changes the horse, after that horse's row is write-locked,
- * and each reads the in-foal flag / age from the locked row. That makes the
- * two doors safe against each other when the 00:05 aging and foaling jobs touch
+ * So the release has three doors: the nightly birthday write (`writeBirthdayTx`,
+ * called by horseAgingSystem.updateHorseAge), the foaling claim
+ * (`releaseStaffIfRetiredTx`, called by foalingService) and the undo of an outage
+ * time-back, which makes a horse 21 again (Equoria-2eho9; the same function, by
+ * the staff module's retiredStaffPort). Each runs inside the transaction that
+ * changes the horse, after that horse's row is write-locked, and each judges the
+ * in-foal flag and the age on the locked row. That makes the birthday and
+ * foaling doors safe against each other when the 00:05 aging and foaling jobs touch
  * the same mare: whichever commits second sees the other's write (READ
  * COMMITTED re-reads the row once the lock is granted).
  *
  * Assignments are ENDED, never deleted, exactly as a sale ends them
- * (marketplace horseTransferReconciliation): history survives. The horse's
- * derived `rider` JSON is cleared with them. Lock order: the horse row first
- * (already locked by the caller), then staff assignment rows.
+ * (marketplace horseTransferReconciliation): history survives. Lock order: the
+ * horse row first (already locked by the caller), then staff assignment rows.
  */
 
 import { retirementAgeYears } from '../../../constants/horseAgePolicy.mjs';
@@ -79,8 +80,9 @@ export async function writeBirthdayTx(tx, { horseId, age, retiring }) {
 }
 
 /**
- * Foaling door: once a mare's pregnancy has been claimed (her row is locked and
- * no longer in foal), release her staff if she is retired.
+ * Release a horse's staff if it is retired. The caller holds the horse's row and
+ * knows it is not in foal: foaling, once a mare's pregnancy has been claimed, and
+ * a time-back undo, for the horses it finds not in foal.
  *
  * @param {object} tx - interactive transaction client
  * @param {number} horseId
