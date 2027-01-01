@@ -25,7 +25,7 @@
 import { useMemo } from 'react';
 import { useLocation } from 'react-router';
 import { useAuth } from '../contexts/AuthContext';
-import { rosterOwner } from '../lib/rosterPlace';
+import { returnAddressOwner } from '../lib/rosterPlace';
 import { isSignInOverError } from '../lib/sessionEnd';
 
 /**
@@ -195,7 +195,7 @@ export function useSessionGuard(options: SessionGuardOptions = {}): SessionGuard
         redirectPath: loginPath,
         redirectState: {
           from: location.pathname + location.search + location.hash,
-          fromPlayerId: rosterOwner() ?? undefined,
+          fromPlayerId: returnAddressOwner(location.state),
           message: sessionMessage || undefined,
           wasSignedIn: error?.wasSignedIn,
         },
@@ -211,7 +211,7 @@ export function useSessionGuard(options: SessionGuardOptions = {}): SessionGuard
         redirectPath: '/verify-email',
         redirectState: {
           from: location.pathname + location.search + location.hash,
-          fromPlayerId: rosterOwner() ?? undefined,
+          fromPlayerId: returnAddressOwner(location.state),
           message: 'Please verify your email to access this page.',
         },
       };
@@ -239,6 +239,7 @@ export function useSessionGuard(options: SessionGuardOptions = {}): SessionGuard
     location.pathname,
     location.search,
     location.hash,
+    location.state,
   ]);
 
   return result;

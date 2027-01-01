@@ -18,7 +18,7 @@ import { useSessionGuard } from '../../hooks/useSessionGuard';
 import { subscribeSessionEnd, type SessionEndReason } from '../../lib/sessionEnd';
 import { pendingSignOut } from '../../lib/pendingSignOut';
 import { safeRedirectTarget } from '../../lib/safeRedirect';
-import { rosterOwner } from '../../lib/rosterPlace';
+import { returnAddressOwner } from '../../lib/rosterPlace';
 import '@/styles/auth.css';
 
 export interface ProtectedRouteProps {
@@ -67,14 +67,14 @@ function useSessionEndRedirect(): boolean {
   useEffect(
     () =>
       subscribeSessionEnd((reason) => {
-        const { pathname, search, hash } = locationRef.current;
+        const { pathname, search, hash, state } = locationRef.current;
         const wasSignedIn = pendingSignOut() === null;
         setWasSignedOut(wasSignedIn);
         navigate('/login', {
           replace: true,
           state: {
             from: safeRedirectTarget(pathname + search + hash, '/'),
-            fromPlayerId: rosterOwner() ?? undefined,
+            fromPlayerId: returnAddressOwner(state),
             message: sessionEndMessages[reason],
             wasSignedIn,
           },

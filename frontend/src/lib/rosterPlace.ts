@@ -132,6 +132,15 @@ export function rosterOwner(): string | null {
   }
 }
 
+/**
+ * Whose page a return address read from a history entry is: the player marked on
+ * the entry, or else the one this tab last showed (Equoria-736ds).
+ */
+export function returnAddressOwner(state: unknown): string | undefined {
+  const marked = (state as { rosterOwner?: unknown } | null)?.rosterOwner;
+  return typeof marked === 'string' ? marked : (rosterOwner() ?? undefined);
+}
+
 /** Call whenever the server says who is signed in. */
 export function claimRosterPlace(userId: string): void {
   const owner = rosterOwner();
