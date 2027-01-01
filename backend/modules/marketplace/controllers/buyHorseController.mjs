@@ -39,6 +39,12 @@ const colorChangedError = () =>
     { statusCode: 409, refusalCode: 'colorChanged' },
   );
 
+/** The refusal when the listing is no longer the one this purchase read. */
+const listingChangedError = () =>
+  Object.assign(new Error('This listing changed before your purchase completed'), {
+    statusCode: 409,
+  });
+
 const busyMessage = 'The marketplace is busy right now, please retry in a moment.';
 
 /** Starts a purchase may make when stud requests keep arriving for the horse (Equoria-t0962). */
@@ -100,6 +106,9 @@ export async function buyHorse(req, res) {
       });
     }
 
+    /** Whose listing the first start read. */
+    let firstSellerId;
+
     const purchase = async tx => {
       // ── Authoritative listing read ────────────────────────────
       // Equoria-alei5 made the transfer a conditional claim so two
@@ -138,6 +147,13 @@ export async function buyHorse(req, res) {
       const sellerId = horseSnapshot.userId;
       if (!sellerId || !Number.isInteger(salePrice) || salePrice <= 0) {
         throw Object.assign(new Error('This listing is not purchasable'), { statusCode: 409 });
+      }
+
+      // Equoria-t0962: a purchase that starts over reads the listing again. Another player may
+      // have bought the horse since and offered it alike; that is not the listing the buyer chose.
+      firstSellerId ??= sellerId;
+      if (sellerId !== firstSellerId) {
+        throw listingChangedError();
       }
 
       // Equoria-b6zb2: the listing as read in this transaction must still
@@ -240,9 +256,7 @@ export async function buyHorse(req, res) {
         if (sameListing && listedColor(now) !== color) {
           throw colorChangedError();
         }
-        throw Object.assign(new Error('This listing changed before your purchase completed'), {
-          statusCode: 409,
-        });
+        throw listingChangedError();
       }
 
       // Equoria-li9s4.5: a request that does not say what it saw must still find no birth
