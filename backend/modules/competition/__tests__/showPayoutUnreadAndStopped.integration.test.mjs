@@ -7,11 +7,16 @@
  *    show it recovered or executed.
  * 3. Diagnose names the entry fees a show still holds when its finishing order cannot be read:
  *    they are the host's whatever the order. Only the prize share waits for it.
+ * 4. A try that fails while another run pays the last placing never quarantines the paid show, and
+ *    a run whose show is quarantined during its last payment is not reported as done.
+ * 5. Diagnose tells a placing that was never tried from a payment that rolled back, and says "0
+ *    remaining" of money that has gone out already.
  *
  * Real shows made and entered through the live handlers, on a real database. The failed read is
- * real: it queues behind a table lock held on a second connection and PostgreSQL cancels it.
+ * real: it queues behind a table lock held on a second connection and PostgreSQL cancels it. Runs that
+ * overlap are held in place by real locks, never by a timer.
  *
- * Game-wide suite lock exclusive (Equoria-ngxha): holds LOCK TABLE on shows.
+ * Game-wide suite lock exclusive (Equoria-ngxha): holds LOCK TABLE on shows, Notification and cron_run_logs.
  *
  * @gameWideLock exclusive
  */
@@ -20,7 +25,12 @@ import { describe, it, expect, jest, afterAll, afterEach } from '@jest/globals';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
 import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
-import { blockedSessionPids, createBarrierClient, holdLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
+import {
+  blockedSessionPids,
+  createBarrierClient,
+  holdLock,
+  horseRowLock,
+} from '../../../__tests__/helpers/rowLockBarrier.mjs';
 import { executeClosedShows } from '../shows/showExecutionService.mjs';
 import { diagnoseQuarantinedShow } from '../shows/showQuarantineDiagnosis.mjs';
 import { createFundedShowFixtures, fakeRes, moneyOf } from './helpers/fundedShowFixtures.mjs';
@@ -58,8 +68,8 @@ afterAll(async () => {
 const hoursAgo = hours => new Date(Date.now() - hours * hourMs);
 
 /** A hosted show that has been due for four hours. */
-async function dueShow(entrantCount) {
-  const show = await fx.buildClosedShow({ prize, entryFee, entrantCount });
+async function dueShow(entrantCount, money = { prize, entryFee }) {
+  const show = await fx.buildClosedShow({ ...money, entrantCount });
   showIds.push(show.showId);
   await prisma.show.update({ where: { id: show.showId }, data: { closeDate: hoursAgo(4) } });
   return show;
@@ -91,8 +101,8 @@ async function countedRun({ showId }, { now = new Date(), beforePlacing } = {}) 
 }
 
 /** A show whose first run died before it paid anyone, long enough ago for a recovery. */
-async function halfSettledShow(entrantCount) {
-  const show = await dueShow(entrantCount);
+async function halfSettledShow(entrantCount, money = { prize, entryFee }) {
+  const show = await dueShow(entrantCount, money);
   const died = await runShow(show, {
     now: hoursAgo(3),
     beforePlacing: () => {
@@ -102,8 +112,8 @@ async function halfSettledShow(entrantCount) {
   expect(died?.message).toBe('the process died');
   expect(await readShow(show)).toMatchObject({
     status: 'completed',
-    prizeEscrow: prize,
-    feeEscrow: entrantCount * entryFee,
+    prizeEscrow: money.prize,
+    feeEscrow: entrantCount * money.entryFee,
     executionAttempts: 0,
   });
   await prisma.cronRunLog.deleteMany({ where: failureRows([show.showId]) });
@@ -111,36 +121,53 @@ async function halfSettledShow(entrantCount) {
 }
 
 /**
- * A `beforePlacing` that makes the winner's read fail: it locks the shows table, lets the run go
- * on, and has PostgreSQL cancel the read that queues. `problem()` is null once that is done, or the
- * error that stopped it.
+ * A `beforePlacing` that, at one place, takes `lockOf(staged)` on the second connection, lets the run
+ * go on, and runs `act(gate)` once the run queues behind that lock. `problem()` is null once that is
+ * done, or the error that stopped it.
  */
-function failWinnersRead() {
-  let cancelling;
+function whileQueuedAt(place, lockOf, act) {
+  let acting;
   return {
-    problem: () => cancelling,
-    beforePlacing: async ({ placement }) => {
-      if (placement !== 1) {
+    problem: () => acting,
+    beforePlacing: async staged => {
+      if (staged.placement !== place) {
         return;
       }
-      const gate = await holdLock(barrierClient, tx => tx.$executeRaw`LOCK TABLE "shows" IN ACCESS EXCLUSIVE MODE`);
-      const cancelRead = async () => {
+      const gate = await holdLock(barrierClient, lockOf(staged));
+      const actOnQueued = async () => {
         try {
           await gate.waitForQueued(1);
-          const pids = await blockedSessionPids(barrierClient, gate.pid);
-          expect(pids).toHaveLength(1);
-          await barrierClient.$queryRaw`SELECT pg_cancel_backend(${pids[0]}::int)`;
+          await act(gate);
         } finally {
           await gate.release();
         }
       };
-      cancelling = cancelRead().then(
+      acting = actOnQueued().then(
         () => null,
         error => error,
       );
     },
   };
 }
+
+/** PostgreSQL cancels the statement that queues behind the gate. */
+async function cancelQueued(gate) {
+  const pids = await blockedSessionPids(barrierClient, gate.pid);
+  expect(pids).toHaveLength(1);
+  await barrierClient.$queryRaw`SELECT pg_cancel_backend(${pids[0]}::int)`;
+}
+
+const playerRowLock =
+  ({ userId }) =>
+  tx =>
+    tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+
+/** The winner's read of the show fails: it queues behind a lock on the whole table. */
+const failWinnersRead = () =>
+  whileQueuedAt(1, () => tx => tx.$executeRaw`LOCK TABLE "shows" IN ACCESS EXCLUSIVE MODE`, cancelQueued);
+
+/** The winner's payment fails: its transaction queues behind the player's row. */
+const failWinnersPayment = () => whileQueuedAt(1, playerRowLock, cancelQueued);
 
 /** The players' wallets in the order the show placed them. */
 async function walletsInOrder(show, stagedOrdering) {
@@ -294,6 +321,259 @@ describe('Diagnose of a quarantined hosted show with no usable finishing order',
 
     expect(await reportOf(show)).toContain(
       '- Of that, the entry fees are known: 200 leaves the game (the host is gone), whatever the finishing order. Only the prize share is not known.',
+    );
+  }, 180_000);
+});
+
+/** A promise and the function that settles it. */
+function signal() {
+  let send;
+  const sent = new Promise(resolve => {
+    send = resolve;
+  });
+  return { send, sent };
+}
+
+/** One recovery in which the winner's place fails that way; everything else is paid. */
+async function recoveryThatFails(show, fault) {
+  const error = await runShow(show, { beforePlacing: fault.beforePlacing });
+  expect(await fault.problem()).toBeNull();
+  expect(error?.message).toMatch(/canceling statement/);
+}
+
+/** A half-settled show after two failed tries: only the winner is unpaid, and the fees are out. */
+async function showWithOneTryLeft() {
+  const show = await halfSettledShow(3);
+  await recoveryThatFails(show, failWinnersRead());
+  await recoveryThatFails(show, failWinnersRead());
+  const { stagedOrdering: ordering, ...row } = await readShow(show);
+  expect(row).toMatchObject({ status: 'completed', executionAttempts: 2, prizeEscrow: 500, feeEscrow: 0 });
+  expect(await walletsInOrder(show, ordering)).toEqual([0, 300, 200]);
+  return { show, ordering, heldBefore: await fx.heldMoney(show) };
+}
+
+describe('a third failed try while another run pays the last placing', () => {
+  /** The paying run finished the show and reported it; every coin was paid once. */
+  async function expectFinishedOnce({ show, ordering, heldBefore }, payingRun) {
+    expect(await readShow(show)).toMatchObject({
+      status: 'completed',
+      stagedOrdering: null,
+      executionAttempts: 2,
+      prizeEscrow: 0,
+      feeEscrow: 0,
+    });
+    expect(payingRun.executed).toBe(1);
+    // The failing run may log its own "1 unpaid, 1 failed" meanwhile.
+    expect(payingRun.reported.filter(line => line.endsWith(': 1 unpaid, 0 failed'))).toHaveLength(1);
+    expect(await walletsInOrder(show, ordering)).toEqual([500, 300, 200]);
+    expect(await moneyOf(show.creator.id)).toBe(300);
+    expect(await prisma.competitionResult.count({ where: { showId: show.showId } })).toBe(3);
+    expect(await noticesOf(show)).toBe(3);
+    expect(await fx.heldMoney(show)).toBe(heldBefore);
+  }
+
+  it('does not quarantine a show whose last placing is paid and whose order is not cleared yet', async () => {
+    const ready = await showWithOneTryLeft();
+    const { show, ordering } = ready;
+    const planned = signal();
+    const winnerPaid = signal();
+    const fault = failWinnersRead();
+    const notices = whileQueuedAt(
+      1,
+      () => tx => tx.$executeRaw`LOCK TABLE "Notification" IN EXCLUSIVE MODE`,
+      async () => {
+        // The winner is paid and the paying run is held at the notice, before it clears the order.
+        expect(await prisma.competitionResult.count({ where: { showId: show.showId } })).toBe(3);
+        winnerPaid.send();
+        const error = await failing;
+        expect(error?.message).toMatch(/canceling statement/);
+        expect(await readShow(show)).toMatchObject({
+          status: 'completed',
+          executionAttempts: 2,
+          stagedOrdering: ordering,
+        });
+      },
+    );
+
+    // This run plans the winner's place while it is unpaid, and its read fails once it is paid.
+    const failing = runShow(show, {
+      beforePlacing: async staged => {
+        planned.send();
+        await winnerPaid.sent;
+        await fault.beforePlacing(staged);
+      },
+    });
+    let payingRun;
+    try {
+      await planned.sent;
+      payingRun = await countedRun(show, { beforePlacing: notices.beforePlacing });
+    } finally {
+      winnerPaid.send();
+      await failing;
+    }
+
+    expect(await fault.problem()).toBeNull();
+    expect(await notices.problem()).toBeNull();
+    await expectFinishedOnce(ready, payingRun);
+  }, 180_000);
+
+  it('waits for a payment that has begun, and then finds nothing left to pay', async () => {
+    const ready = await showWithOneTryLeft();
+    const { show, ordering } = ready;
+    const winner = show.entrants.find(({ horse }) => horse.id === ordering.find(s => s.placement === 1).horseId);
+    const fault = failWinnersRead();
+    const logHeld = signal();
+    let failureLog;
+    // This run's read fails first; it is held while it records that, before it counts the try.
+    const failing = runShow(show, {
+      beforePlacing: async staged => {
+        failureLog = await holdLock(barrierClient, tx => tx.$executeRaw`LOCK TABLE "cron_run_logs" IN EXCLUSIVE MODE`);
+        logHeld.send();
+        await fault.beforePlacing(staged);
+      },
+    });
+    let horse;
+    let paying;
+    try {
+      await logHeld.sent;
+      await failureLog.waitForQueued(1);
+      expect(await fault.problem()).toBeNull();
+
+      // The paying run holds the show's row and waits for the horse; the failing one then counts.
+      horse = await holdLock(barrierClient, horseRowLock(winner.horse.id));
+      paying = countedRun(show);
+      await horse.waitForQueued(1);
+      await failureLog.release();
+      await horse.waitForQueued(2);
+    } finally {
+      await failureLog?.release();
+      await horse?.release();
+      await Promise.allSettled([failing, paying]);
+    }
+
+    expect((await failing)?.message).toMatch(/canceling statement/);
+    await expectFinishedOnce(ready, await paying);
+  }, 180_000);
+
+  /** The winner's horse is deleted before anyone is paid: its place is still paid to its player. */
+  async function deleteWinnersHorse(show) {
+    const { stagedOrdering: ordering } = await readShow(show);
+    const winner = ordering.find(s => s.placement === 1);
+    await prisma.horse.delete({ where: { id: winner.horseId } });
+    return { ordering, winner };
+  }
+  const xpOf = userId => prisma.xpEvent.findMany({ where: { userId }, orderBy: { id: 'asc' } });
+
+  it('does not quarantine a free show whose only open place, of a horse that is gone, has its XP', async () => {
+    const show = await halfSettledShow(3, { prize: 0, entryFee: 0 });
+    const { ordering, winner } = await deleteWinnersHorse(show);
+    expect(await runShow(show)).toBeNull();
+    const given = await xpOf(winner.userId);
+    const placeXp = `Show ${show.showId} placing 1:`;
+    expect(given.filter(event => event.reason.startsWith(placeXp))).toHaveLength(1);
+    // As another run leaves it between its last payment and clearing the order.
+    await prisma.show.update({
+      where: { id: show.showId },
+      data: { stagedOrdering: ordering, executionAttempts: 2 },
+    });
+
+    await recoveryThatFails(show, failWinnersRead());
+    expect(await readShow(show)).toMatchObject({
+      status: 'completed',
+      executionAttempts: 2,
+      stagedOrdering: ordering,
+    });
+
+    expect(await runShow(show)).toBeNull();
+    expect(await readShow(show)).toMatchObject({ status: 'completed', stagedOrdering: null });
+    expect(await xpOf(winner.userId)).toEqual(given);
+  }, 180_000);
+
+  it('still quarantines a show that owes a place, its horse there or gone', async () => {
+    const { show } = await showWithOneTryLeft();
+    await recoveryThatFails(show, failWinnersRead());
+    expect(await readShow(show)).toMatchObject({
+      status: 'quarantined',
+      executionAttempts: 3,
+      prizeEscrow: 500,
+    });
+
+    const gone = await halfSettledShow(3);
+    const { winner } = await deleteWinnersHorse(gone);
+    await prisma.show.update({ where: { id: gone.showId }, data: { executionAttempts: 2 } });
+    await recoveryThatFails(gone, failWinnersRead());
+    expect(await readShow(gone)).toMatchObject({
+      status: 'quarantined',
+      executionAttempts: 3,
+      prizeEscrow: 500,
+    });
+    expect(await moneyOf(winner.userId)).toBe(0);
+  }, 180_000);
+});
+
+describe('a run whose show is quarantined during its last payment', () => {
+  it.each([
+    ['a recovery', halfSettledShow, () => new Date()],
+    ['a first run that stalled', dueShow, () => hoursAgo(3)],
+  ])(
+    '%s pays it, leaves the rest to Run Show, and is not reported or counted',
+    async (_kind, makeShow, clock) => {
+      const show = await makeShow(2);
+      const fault = whileQueuedAt(2, playerRowLock, () =>
+        prisma.show.update({
+          where: { id: show.showId },
+          data: { status: 'quarantined', executionAttempts: 3 },
+        }),
+      );
+
+      const run = await countedRun(show, { now: clock(), beforePlacing: fault.beforePlacing });
+
+      expect(await fault.problem()).toBeNull();
+      const after = await readShow(show);
+      expect(after).toMatchObject({ status: 'quarantined', executionAttempts: 3, prizeEscrow: 0 });
+      expect(await walletsInOrder(show, after.stagedOrdering)).toEqual([500, 300]);
+      expect(run).toEqual({ executed: 0, reported: [] });
+    },
+    180_000,
+  );
+});
+
+describe('what the log and Diagnose say of a failed place', () => {
+  const notTried = 'Nightly show run (one placing was not tried: the show could not be read before its payment)';
+  const rolledBack = 'Nightly show run (one placing failed to pay and rolled back)';
+
+  it('tells a place that was never tried from a payment that rolled back, and money that is out', async () => {
+    const show = await halfSettledShow(3);
+    const errors = jest.spyOn(logger, 'error');
+    await recoveryThatFails(show, failWinnersRead());
+    await recoveryThatFails(show, failWinnersPayment());
+    await recoveryThatFails(show, failWinnersRead());
+    const logged = errors.mock.calls
+      .map(([line]) => String(line))
+      .filter(line => line.includes(`Show ${show.showId}: `) && line.includes('(placement 1)'));
+    errors.mockRestore();
+    expect(logged.map(line => /was not tried|failed and rolled back/.exec(line)?.[0])).toEqual([
+      'was not tried',
+      'failed and rolled back',
+      'was not tried',
+    ]);
+
+    expect(await readShow(show)).toMatchObject({ status: 'quarantined', feeEscrow: 0 });
+    const { report } = await diagnoseQuarantinedShow(show.showId);
+    const tries = report
+      .split('\n')
+      .filter(line => /^### \d/.test(line))
+      .map(line => line.split(' — ')[1]);
+    expect(tries).toEqual([notTried, rolledBack, notTried]);
+
+    // The fees went to the host at the first try: 0 is what is left, not what the host gets.
+    expect(report).toContain('- Unpaid prize share back to host: 0 remaining; entry fees to host: 0 remaining');
+    await prisma.show.update({
+      where: { id: show.showId },
+      data: { stagedOrdering: { damaged: true } },
+    });
+    expect((await diagnoseQuarantinedShow(show.showId)).report).toContain(
+      '- Of that, the entry fees are known: 0 remaining to host, whatever the finishing order.',
     );
   }, 180_000);
 });
