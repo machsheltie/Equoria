@@ -215,6 +215,39 @@ describe('VeterinarianPage after a booking (Equoria-7tlt5)', () => {
     );
   });
 
+  it('says the visit was made and goes to "Go to Stable" when the only horse leaves', async () => {
+    const held = stub();
+    server.use(
+      http.post(BOOK, () => {
+        // Her 21st birthday comes between the payment and the list read after it.
+        held.horses = [];
+        return booked();
+      })
+    );
+    renderPage();
+
+    await pressByKeyboard(userEvent.setup());
+
+    const go = await screen.findByRole('button', { name: 'Go to Stable' });
+    await waitFor(() => expect(go).toHaveFocus());
+    expect(screen.getByText('Due Mare is in Excellent health.')).toBeInTheDocument();
+  });
+
+  it('takes a 408 for a lost answer: the coins and the list are out of date', async () => {
+    const held = stub();
+    server.use(http.post(BOOK, () => new HttpResponse(null, { status: 408 })));
+    const queryClient = renderPage();
+    queryClient.setQueryData(['profile'], {});
+
+    await pressByKeyboard(userEvent.setup());
+
+    await screen.findByRole('alert');
+    for (const key of [['profile'], ['vet', 'horses']]) {
+      expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+    }
+    expect(held.reads).toBe(1);
+  });
+
   it('ends a booking that is never answered, and a second press is refused, not charged', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });

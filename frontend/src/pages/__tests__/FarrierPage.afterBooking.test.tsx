@@ -136,6 +136,39 @@ describe('FarrierPage after a shoeing (Equoria-7tlt5)', () => {
     await waitFor(() => expect(go).toHaveFocus());
   });
 
+  it('says the shoeing was made and goes to "Go to Stable" when the only horse leaves', async () => {
+    const held = stub();
+    server.use(
+      http.post(SHOE, () => {
+        // Her 21st birthday comes between the payment and the list read after it.
+        held.horses = [];
+        return done();
+      })
+    );
+    renderPage();
+
+    await pressByKeyboard(userEvent.setup());
+
+    const go = await screen.findByRole('button', { name: 'Go to Stable' });
+    await waitFor(() => expect(go).toHaveFocus());
+    expect(screen.getByText('Starlight has been shod and gained +1 Speed.')).toBeInTheDocument();
+  });
+
+  it('takes a 408 for a lost answer: marked out of date, not read while she is here', async () => {
+    const held = stub();
+    server.use(http.post(SHOE, () => new HttpResponse(null, { status: 408 })));
+    const queryClient = renderPage();
+    queryClient.setQueryData(['profile'], {});
+
+    await pressByKeyboard(userEvent.setup());
+
+    await screen.findByRole('alert');
+    for (const key of [['profile'], ['farrier', 'horses']]) {
+      expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+    }
+    expect(held.reads).toBe(1);
+  });
+
   it('reads the list again and marks the balance after a refusal that is not a 409', async () => {
     const held = stub();
     server.use(
