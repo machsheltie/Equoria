@@ -168,7 +168,7 @@ export function NavPanel({ isOpen, onClose, realm = null, avatarOpen = false }: 
         aria-modal="true"
         aria-label={label}
         className={cn(
-          'fixed top-0 left-0 z-[var(--z-modal)] h-full w-72',
+          'nav-panel fixed top-0 left-0 z-[var(--z-modal)] h-full w-72',
           'bg-[var(--glass-surface-heavy-bg)] backdrop-blur-xl',
           'border-r border-[var(--glass-border)]',
           'flex flex-col',

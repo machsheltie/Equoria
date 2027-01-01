@@ -546,7 +546,16 @@ button.stable-pill {
     outline: 2px solid Highlight;
   }
 
+  /* The mark is a triangle of borders: a theme paints its see-through sides
+     too, and makes a square of it (Equoria-ks7ba). */
   .stable-sort__point {
+    forced-color-adjust: none;
+    border-color: transparent;
     border-top-color: CanvasText;
+  }
+
+  .stable-sort__point[data-turned] {
+    border-top-color: transparent;
+    border-bottom-color: CanvasText;
   }
 }

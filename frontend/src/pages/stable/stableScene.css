@@ -633,3 +633,11 @@ button.stable-plate__fed:hover {
     mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
   }
 }
+
+/* A contrast theme of Windows takes the Fed bar's fill away (Equoria-ks7ba). */
+@media (forced-colors: active) {
+  .stable-plate__fill {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}

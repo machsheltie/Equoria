@@ -844,3 +844,64 @@ html:has(.app-shell) {
     transform: none;
   }
 }
+
+/* ── The contrast themes of Windows (Equoria-ks7ba) ────────────────────── */
+
+/* A theme colors words and lines, but keeps gradients and see-through
+   grounds: black words would lie on the night sky or over the page. So the
+   bars and menus stand on the theme's ground, their controls look like its
+   buttons, and what a color or a glow alone said is said in Highlight. */
+@media (forced-colors: active) {
+  .equoria-top-hud,
+  .equoria-top-hud__breadcrumb,
+  .equoria-bottom-ribbon,
+  .equoria-submenu-panel,
+  .nav-panel,
+  .equoria-world-card__emblem {
+    background: Canvas;
+  }
+
+  .equoria-hud-medallion,
+  .equoria-hud-pill,
+  .equoria-realm-btn__medallion,
+  .equoria-realm-link {
+    border-color: ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+
+  .equoria-hud-medallion:disabled {
+    border-color: GrayText;
+    color: GrayText;
+    opacity: 1;
+  }
+
+  .equoria-hud-pill__badge {
+    border: 1px solid;
+  }
+
+  /* The three lines of the menu button and the dots are drawn as grounds. */
+  .equoria-hud-medallion .bg-current {
+    background: ButtonText;
+  }
+
+  .equoria-hud-unread-dot,
+  .equoria-realm-btn__dot {
+    background: Highlight;
+  }
+
+  /* The current realm, and the one whose menu is open. */
+  .equoria-realm-btn[data-active='true'] .equoria-realm-btn__medallion,
+  .equoria-realm-btn[aria-expanded='true'] .equoria-realm-btn__medallion {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  /* The current page: a thick line, which stays apart from the keyboard's ring. */
+  .equoria-realm-link[aria-current='page'],
+  .equoria-world-card[aria-current='page'],
+  .nav-panel a[aria-current='page'] {
+    border: 3px solid Highlight;
+  }
+}
