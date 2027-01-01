@@ -11,8 +11,7 @@
  * (Equoria-8f5wr, groomPaydayTransaction.mjs). When one cannot start, or a groom whose
  * fee was not paid may still be able to work, the answer is 503 with what is known to be
  * done. A second run in the same pay week puts it right and charges nobody twice; in the next
- * one it collects that week instead. It does not read the job hold: payday works while the jobs
- * are held.
+ * one it is that week's payday. It does not read the job hold: payday works while the jobs are held.
  */
 
 import logger from '../../../utils/logger.mjs';
@@ -42,14 +41,13 @@ const nothingCollected = () => ({
 });
 
 /**
- * A run pays the week it starts in. What is left of an ended week is settled by the week-end job
- * (weeklySalariesJob.mjs), which takes no coins: it marks the groom or sends it away, or does
- * nothing when that week is not owed.
+ * A run pays the week it starts in, and takes older weeks recorded as owed in the same payment when
+ * the player has the coins (collectGroomFeesTx). What else becomes of an ended week depends on the
+ * player, so the answer promises nothing about it.
  */
 const runAgain =
   'Try again in a minute. That can finish this payday only until its pay week ends, at midnight Eastern between Saturday and Sunday. ' +
-  'After that, a run collects for the new week, also from players who paid for the old one. ' +
-  "What was left unpaid is then up to the game's week-end check: it takes no coins, but those grooms may stop working or leave. " +
+  'After that, a run collects for the new week, also from players who paid for the old one, and older fees a player still owes may be collected with it. ' +
   'Nobody is charged twice for the same week.';
 
 /**

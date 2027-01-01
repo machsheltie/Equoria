@@ -417,9 +417,9 @@ minutes. A hold must therefore be durable:
   still be able to work (`notMarked`): not one that has left, was marked already
   or owes nothing for the week. Running it again in the same pay week puts all
   of it right and charges nobody twice. Once that week has ended (Sunday 00:00
-  Eastern) a run collects the new week instead, and the week-end job settles what
-  was left of the old one without taking coins: the groom may be marked or leave.
-  The answer says so. A payday that cannot read the staff list answers 503
+  Eastern) a run is the new week's payday: it also charges players who paid for
+  the old week, and takes older weeks recorded as owed in the same payment when
+  the player has the coins. The answer says so. A payday that cannot read the staff list answers 503
   too, with every count 0 and `notReached` null (unknown). A request is answered 408
   after 30 seconds like any other; the payday then runs on, and the server log
   has its result.
