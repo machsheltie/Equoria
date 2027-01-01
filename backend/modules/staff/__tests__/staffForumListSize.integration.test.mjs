@@ -126,4 +126,33 @@ describe('Steward lists full of the widest posts (Equoria-55eo6)', () => {
   it('opens the reports list and reaches every report once, oldest first', async () => {
     expect(await walk('reports', 'reports', reportIds[0])).toEqual(reportIds);
   }, 60_000);
+
+  it('opens the thread at a reported post, and removes it there (Equoria-1g867)', async () => {
+    // The lists above are read; the same posts are now everyone's to see.
+    await prisma.forumPost.updateMany({
+      where: { id: { in: heldIds } },
+      data: { status: 'published' },
+    });
+    const { threadId } = await prisma.forumPost.findUniqueOrThrow({
+      where: { id: firstPostId },
+      select: { threadId: true },
+    });
+    const openAt = id => get(`/api/v1/forum/threads/${threadId}?post=${id}`, mod.user, mod.device);
+    const before = await openAt(heldIds[12]);
+    expect(before.status).toBe(200);
+    expect(Number(before.headers['x-response-size'])).toBeLessThan(responseLimit);
+    expect(before.body.data.posts[0].id).toBe(heldIds[12]);
+
+    const removed = await post(
+      `${api}/forum/posts/${heldIds[12]}/remove`,
+      mod.user,
+      { reason: 'widest text' },
+      mod.device,
+    );
+    expect(removed.status).toBe(200);
+    const after = await openAt(heldIds[12]);
+    expect(after.status).toBe(200);
+    expect(after.body.data.posts[0].id).toBe(heldIds[13]);
+    expect(after.body.data.postCount).toBe(rowCount - 1);
+  }, 60_000);
 });

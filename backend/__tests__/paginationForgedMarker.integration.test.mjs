@@ -25,6 +25,7 @@ let player;
 let horse;
 let club;
 let breed;
+let thread;
 
 beforeAll(async () => {
   player = await rows.player();
@@ -46,11 +47,17 @@ beforeAll(async () => {
     data: { clubId: club.id, userId: player.id, role: 'president' },
   });
   breed = await rows.breed();
+  thread = await prisma.forumThread.create({
+    data: { section: 'general', title: rows.name(), authorId: player.id },
+  });
 }, 60_000);
 
 afterEach(checkMemory);
 // The show's result goes with the show.
-afterAll(() => rows.cleanUp(), 60_000);
+afterAll(async () => {
+  await prisma.forumThread.deleteMany({ where: { authorId: { in: rows.ids.users } } });
+  await rows.cleanUp();
+}, 60_000);
 
 const get = (path, cursor) => {
   const joint = path.includes('?') ? '&' : '?';
@@ -77,6 +84,7 @@ const lists = [
   ['a club’s elections', () => `/clubs/${club.id}/elections`, dated],
   ['a club’s vote results', () => `/clubs/${club.id}/vote-results`, dated],
   ['forum threads', () => '/forum/threads', id => [false, day, id]],
+  ['a thread’s posts', () => `/forum/threads/${thread.id}`, dated],
   ['the inbox', () => '/messages/inbox', dated],
   ['sent messages', () => '/messages/sent', dated],
   ['shows', () => '/competition', dated],
