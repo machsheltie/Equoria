@@ -17,9 +17,8 @@
  *      behaviour change vs. the pre-split inline registration.
  *
  * Real-DB note: this suite touches no DB. It only inspects the registry shape
- * and the in-memory job map produced by start() (which schedules nothing
- * because each cron.schedule is created with { scheduled: false } and the test
- * stops the service immediately).
+ * and the in-memory job map produced by start() (which schedules every job;
+ * the test stops the service immediately).
  *
  * Game-wide suite lock exclusive (Equoria-umw66): start() starts every
  * registry job on its real-clock schedule, and a job whose minute passes
@@ -83,14 +82,14 @@ const expectedJobs = [
   // registry provides. Monday 09:45 UTC, after weeklySalaries (09:00): the weekly
   // fee bills every groom ON STAFF (Equoria-ypb7d.3 changed the basis from
   // per-ACTIVE-ASSIGNMENT to per-engagement), so retiring first would cost a
-  // groom who worked that week their final wage. 192h staleness = 168h period + 24h tolerance,
+  // groom who worked that week their final wage. 169h deadline = 168h period + 1h grace,
   // matching the other weekly jobs.
   { jobName: 'groomCareerProgression', schedule: '45 9 * * 1', deadlineMs: 169 * 60 * 60 * 1000 },
   // STAFF-CR-18: nightly staff check-in code/device retention, appended last
   // (reorders nothing). 03:50 Eastern, a free minute.
   { jobName: 'staffCheckinRetention', schedule: '50 3 * * *', deadlineMs: 25 * 60 * 60 * 1000 },
   // STAFF-CR-10: email-outbox delivery every 5 minutes on minutes no other job
-  // uses, appended last (reorders nothing). Staleness is three periods.
+  // uses, appended last (reorders nothing). Deadline is two periods (10 minutes).
   {
     jobName: 'emailOutboxDelivery',
     schedule: '1,6,11,16,21,26,31,36,41,46,51,56 * * * *',

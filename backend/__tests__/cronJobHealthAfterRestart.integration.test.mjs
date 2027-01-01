@@ -16,6 +16,11 @@
  *
  * Real DB (the private lane database) and the real CronJobMonitor. The clock is
  * controlled through the `now` argument. The jobs are the real registry jobs.
+ *
+ * Game-wide suite lock exclusive: the every-job deadline cases delete and write
+ * the CronRunLog history of every registry job, which other files read and write.
+ *
+ * @gameWideLock exclusive
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';

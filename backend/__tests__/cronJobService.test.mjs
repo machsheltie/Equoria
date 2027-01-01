@@ -25,9 +25,8 @@
  *     no-mocks doctrine; the catch path is observable in production
  *     via real DB outage / sentry, not synthetic test rejection).
  *
- * Replaced node-cron mock with real node-cron. Real schedules created
- * with `scheduled: false` (per production config) so they don't fire
- * during tests; afterEach calls stopCronJobs() to release any handles.
+ * Replaced node-cron mock with real node-cron. Real schedules are created
+ * and started; afterEach calls stopCronJobs() to release any handles.
  *
  * Game-wide suite lock exclusive (Equoria-umw66): triggerTokenCleanup()
  * deletes expired and invalidated refresh tokens of every player, and

@@ -331,8 +331,8 @@ export class CronJobMonitor {
    * debounced operational alert when any job has been stale for > 25h.
    *
    * Debounce rule: at most ONE alert per stale streak per job. The streak ends
-   * (and the debounce clears) only when the job records a successful run (see
-   * recordHeartbeat). If the job stays stale across polls we do NOT re-emit; if
+   * (and the debounce clears) when the job records a successful run (see
+   * recordHeartbeat) or a poll here sees it fresh. If the job stays stale across polls we do NOT re-emit; if
    * it recovers and goes stale again we DO emit.
    *
    * Safe to call on every /health poll — the debounce + threshold guarantee a

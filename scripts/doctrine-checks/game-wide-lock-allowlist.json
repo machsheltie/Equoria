@@ -90,6 +90,10 @@
   ],
   "exclusiveWithoutAllRowJob": [
     {
+      "file": "backend/__tests__/cronJobHealthAfterRestart.integration.test.mjs",
+      "reason": "The file deletes and writes the CronRunLog history of every registry job, which other files read and write; it runs no all-row job and is exclusive only so no other file changes or loses those rows while it runs (Equoria-kjzys)."
+    },
+    {
       "file": "backend/modules/competition/__tests__/ownerShowCancel.integration.test.mjs",
       "reason": "The file asserts the game-wide show escrow balance (a SystemAccount every show pays into), so another file paying from that escrow at the same moment breaks the count; it runs no all-row job and is exclusive only so no other file changes that balance while it runs (Equoria-0ynxh)."
     },
