@@ -34,7 +34,11 @@ export default function NewsPage() {
   const { isAdmin } = useAuth();
   const feed = useNewsFeed();
   const pageRef = useRef<HTMLDivElement>(null);
-  const keepPlace = useFocusFirstNewEntry(pageRef, roadEntries);
+  const keepPlace = useFocusFirstNewEntry(
+    pageRef,
+    roadEntries,
+    feed.data?.pages.map((page) => page.items.map((item) => item.id)) ?? []
+  );
 
   let content: React.ReactNode;
   if (feed.isPending) {

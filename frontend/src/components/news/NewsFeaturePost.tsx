@@ -83,6 +83,7 @@ export function NewsFeaturePost({ item }: { item: NewsItem }) {
       <article
         id={`news-item-${item.id}`}
         tabIndex={-1}
+        data-entry-id={item.id}
         className="news-feature news-feature--seasonal"
         aria-labelledby={titleId}
       >
@@ -116,6 +117,7 @@ export function NewsFeaturePost({ item }: { item: NewsItem }) {
     <article
       id={`news-item-${item.id}`}
       tabIndex={-1}
+      data-entry-id={item.id}
       className="news-feature"
       aria-labelledby={titleId}
     >

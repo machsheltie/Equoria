@@ -99,6 +99,7 @@ export const ClubGrid: React.FC<{
               key={club.id}
               variant="panel"
               tabIndex={-1}
+              data-entry-id={club.id}
               data-testid={`club-card-${club.id}`}
             >
               <div className="flex items-start justify-between mb-3">

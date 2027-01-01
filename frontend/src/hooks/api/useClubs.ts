@@ -32,7 +32,10 @@ export function useClubs(type?: ClubType, category?: string) {
     queryFn: ({ pageParam }) => clubsApi.getClubs(type, category, pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: nextCursorOf,
-    select: (data) => ({ clubs: data.pages.flatMap((p) => p.clubs) }),
+    select: (data) => ({
+      clubs: data.pages.flatMap((p) => p.clubs),
+      idsByPage: data.pages.map((p) => p.clubs.map((c) => c.id)),
+    }),
     staleTime: 5 * 60_000,
     // Owner ruling 2026-10-23 (Equoria-m00gp, option a): the community hub shows
     // an honest error with Try again when this cannot load. The default
@@ -47,7 +50,10 @@ export function useMyClubs() {
     queryFn: ({ pageParam }) => clubsApi.getMyClubs(pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: nextCursorOf,
-    select: (data) => ({ memberships: data.pages.flatMap((p) => p.memberships) }),
+    select: (data) => ({
+      memberships: data.pages.flatMap((p) => p.memberships),
+      idsByPage: data.pages.map((p) => p.memberships.map((m) => m.id)),
+    }),
     staleTime: 2 * 60_000,
   });
 }
@@ -111,7 +117,10 @@ export function useClubVoteResults(clubId: number) {
     queryFn: ({ pageParam }) => clubsApi.getVoteResults(clubId, pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: nextCursorOf,
-    select: (data) => ({ results: data.pages.flatMap((p) => p.results) }),
+    select: (data) => ({
+      results: data.pages.flatMap((p) => p.results),
+      idsByPage: data.pages.map((p) => p.results.map((r) => r.electionId)),
+    }),
     staleTime: 30_000,
   });
 }

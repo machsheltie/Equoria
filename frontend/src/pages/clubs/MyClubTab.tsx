@@ -71,7 +71,7 @@ export const MyClubTab: React.FC = () => {
           </h2>
           <div ref={listRef} className="space-y-3">
             {myMemberships.map((m) => (
-              <div key={m.id} tabIndex={-1}>
+              <div key={m.id} tabIndex={-1} data-entry-id={m.id}>
                 <Surface
                   variant="panel"
                   className="flex flex-wrap items-center gap-3"
@@ -130,6 +130,7 @@ export const MyClubTab: React.FC = () => {
             error={myClubsQuery.error}
             pending={myClubsQuery.isFetchingNextPage}
             onMore={() => myClubsQuery.fetchNextPage()}
+            idsByPage={myClubsQuery.data?.idsByPage ?? []}
             listRef={listRef}
             noun="of your clubs"
             testId="my-clubs-more"

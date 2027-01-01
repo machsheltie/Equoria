@@ -120,9 +120,14 @@ const RiderList: React.FC<RiderListProps> = ({ backTo }) => {
     joined && !listed(joined.rider.id) ? Math.min(joined.index, shown.length - 1) : null;
   const cardLeft = leftIndex !== null;
   const { listRef, nextNameRef } = useFocusAfterHire(cardLeft);
-  // A failed next page swaps "Show More" for "Try Again".
-  const retryRef = useRef<HTMLButtonElement>(null);
-  const keepPlace = useFocusFirstNewEntry(listRef, '.returning-staff__name', retryRef);
+  // A failed next page swaps "Show More" for "Try Again", and a good read swaps them back.
+  const pagerRef = useRef<HTMLButtonElement>(null);
+  const keepPlace = useFocusFirstNewEntry(
+    listRef,
+    '.returning-staff__name',
+    pool.data?.pages.map((page) => page.riders.map((rider) => rider.id)) ?? [],
+    pagerRef
+  );
 
   // A refusal belongs to the click that earned it; don't carry it to the next choice.
   // A hire still on its way keeps its card: its answer has yet to come.
@@ -179,6 +184,7 @@ const RiderList: React.FC<RiderListProps> = ({ backTo }) => {
       errorMessage={attempt?.rider.id === rider.id ? refusal : null}
       taken={taken?.rider.id === rider.id}
       nameRef={index === leftIndex ? nextNameRef : undefined}
+      entryId={rider.id}
     />
   ));
 
@@ -339,7 +345,7 @@ const RiderList: React.FC<RiderListProps> = ({ backTo }) => {
             <Button
               type="button"
               variant="secondary"
-              ref={retryRef}
+              ref={pagerRef}
               onClick={(event) => {
                 if (isFetchNextPageError) keepPlace(event.currentTarget, showMore());
                 else void pool.refetch();
@@ -357,6 +363,7 @@ const RiderList: React.FC<RiderListProps> = ({ backTo }) => {
             <Button
               type="button"
               variant="secondary"
+              ref={pagerRef}
               onClick={(event) => keepPlace(event.currentTarget, showMore())}
               pending={isFetching}
               // The keyboard stays here while it loads (Equoria-r4j5y).

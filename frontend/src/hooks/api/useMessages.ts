@@ -16,6 +16,7 @@ import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tansta
 import { messagesApi, SendMessageRequest } from '@/lib/api-client';
 import type { ForumReportReason } from '@/lib/api/forum';
 import type { InboxPage, InboxResponse } from '@/lib/api/messages';
+import type { IdsByPage } from '@/hooks/useFocusFirstNewEntry';
 
 const inboxStaleTime = 30_000;
 const unreadStaleTime = 30_000;
@@ -24,10 +25,16 @@ const messageStaleTime = 60_000;
 /**
  * Message boxes page newest first, 50 at a time, with a keyset cursor
  * (Equoria-19gtz). The hooks keep the InboxResponse shape (`data.messages` is
- * every loaded page as one list); `fetchNextPage` loads the next older page.
+ * every loaded page as one list) and add each page's ids; `fetchNextPage`
+ * loads the next older page.
  */
-function flattenMessagePages(data: { pages: InboxPage[] }): InboxResponse {
-  return { messages: data.pages.flatMap((page) => page.messages) };
+function flattenMessagePages(data: {
+  pages: InboxPage[];
+}): InboxResponse & { idsByPage: IdsByPage } {
+  return {
+    messages: data.pages.flatMap((page) => page.messages),
+    idsByPage: data.pages.map((page) => page.messages.map((message) => message.id)),
+  };
 }
 
 export function useInbox() {

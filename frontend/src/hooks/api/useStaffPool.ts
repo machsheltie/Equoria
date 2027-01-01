@@ -113,7 +113,6 @@ export function useRiderPool(filters: PoolRiderFilters = {}) {
     // Never cancel a reload on its way: it is what takes a hired rider off the list.
     const { data, isError } = await fetchNextPage({ cancelRefetch: false });
     if (data && !isError && listMoved(data.pages)) await refetch();
-    return { isError };
   }, [fetchNextPage, refetch]);
   return { ...pool, showMore };
 }

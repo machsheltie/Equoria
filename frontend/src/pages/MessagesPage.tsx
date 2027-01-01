@@ -130,7 +130,11 @@ const MessagesPage: React.FC = () => {
 
   // Each row's own button, not "Show older" below them.
   const listRef = useRef<HTMLDivElement>(null);
-  const keepPlace = useFocusFirstNewEntry(listRef, ':scope > [data-testid] > button');
+  const keepPlace = useFocusFirstNewEntry(
+    listRef,
+    ':scope > [data-testid] > button',
+    (activeTab === 'inbox' ? inboxData : sentData)?.idsByPage ?? []
+  );
 
   const handleSelectMessage = (id: number) => {
     setSelectedMessageId((prev) => (prev === id ? null : id));

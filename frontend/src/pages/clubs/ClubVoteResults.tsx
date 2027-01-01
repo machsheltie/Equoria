@@ -49,6 +49,7 @@ export const ClubVoteResults: React.FC<{ clubId: number; clubName: string }> = (
               <li
                 key={result.electionId}
                 tabIndex={-1}
+                data-entry-id={result.electionId}
                 className="flex flex-wrap gap-x-3 py-2 text-xs"
               >
                 <span className="text-role-muted w-28 flex-shrink-0">
@@ -66,6 +67,7 @@ export const ClubVoteResults: React.FC<{ clubId: number; clubName: string }> = (
             error={query.error}
             pending={query.isFetchingNextPage}
             onMore={() => query.fetchNextPage()}
+            idsByPage={query.data?.idsByPage ?? []}
             listRef={listRef}
             noun="past votes"
             testId={`club-${clubId}-past-votes-more`}

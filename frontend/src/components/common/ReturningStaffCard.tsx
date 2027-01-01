@@ -40,6 +40,8 @@ export interface ReturningStaffCardProps {
   taken?: boolean;
   /** The name can take the keyboard's place when a card before it goes away. */
   nameRef?: React.Ref<HTMLHeadingElement>;
+  /** Marks the name as this entry of its list, for useFocusFirstNewEntry. */
+  entryId?: number;
 }
 
 function noteModifier(item: StaffGrowthItem): string {
@@ -92,13 +94,14 @@ const ReturningStaffCard: React.FC<ReturningStaffCardProps> = ({
   errorMessage,
   taken = false,
   nameRef,
+  entryId,
 }) => {
   const refusalRef = useRefusalFocus(errorMessage);
 
   return (
     <Surface variant="panel" data-testid={testId} className="returning-staff__card">
       <div>
-        <h3 ref={nameRef} tabIndex={-1} className="returning-staff__name">
+        <h3 ref={nameRef} tabIndex={-1} data-entry-id={entryId} className="returning-staff__name">
           {name}
         </h3>
         <div className="returning-staff__identity">

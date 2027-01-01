@@ -8,7 +8,7 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/state';
-import { useFocusFirstNewEntry } from '@/hooks/useFocusFirstNewEntry';
+import { useFocusFirstNewEntry, type IdsByPage } from '@/hooks/useFocusFirstNewEntry';
 import { userMessageFor } from '@/lib/http/userMessage';
 
 export interface ClubsMoreProps {
@@ -18,8 +18,10 @@ export interface ClubsMoreProps {
   failed?: boolean;
   error?: unknown;
   pending: boolean;
-  onMore: () => Promise<{ isError: boolean }>;
-  /** The element whose children are the list's entries, each with tabIndex -1. */
+  onMore: () => Promise<unknown>;
+  /** The ids of the entries in each page loaded so far. */
+  idsByPage: IdsByPage;
+  /** The element whose children are the list's entries, with tabIndex -1 and data-entry-id. */
   listRef: React.RefObject<HTMLElement | null>;
   /** What the next page holds, e.g. "clubs" or "elections". */
   noun: string;
@@ -32,11 +34,12 @@ export const ClubsMore: React.FC<ClubsMoreProps> = ({
   error,
   pending,
   onMore,
+  idsByPage,
   listRef,
   noun,
   testId,
 }) => {
-  const keepPlace = useFocusFirstNewEntry(listRef, ':scope > *');
+  const keepPlace = useFocusFirstNewEntry(listRef, ':scope > *', idsByPage);
   if (!hasMore && !failed) return null;
   return (
     <div className="mt-4 flex flex-col items-center gap-2" data-testid={testId}>

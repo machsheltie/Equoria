@@ -34,6 +34,7 @@ const moreOf = (q: ReturnType<typeof useClubs>) => ({
   error: q.error,
   pending: q.isFetchingNextPage,
   onMore: () => q.fetchNextPage(),
+  idsByPage: q.data?.idsByPage ?? [],
 });
 
 const ClubsPage: React.FC = () => {

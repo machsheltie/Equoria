@@ -37,6 +37,7 @@ export const MessageRow: React.FC<{
         variant="interactive"
         as="button"
         type="button"
+        data-entry-id={message.id}
         className={`w-full text-left group ${
           isSelected
             ? 'border-[var(--role-accent-border)]'
