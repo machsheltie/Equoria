@@ -3,8 +3,8 @@
  *
  * The conformation-show entry surface, extracted from the former standalone
  * ConformationShowsPage so it can render as a tab inside
- * CompetitionBrowserPage. Reuses `useCompetitions` (returns all open shows
- * including ridden + conformation) and filters by `showType === 'conformation'`.
+ * CompetitionBrowserPage. Reuses `useCompetitions`, asking the server for the
+ * open Conformation shows only (Equoria-1zcp8).
  * Each selection opens `ConformationEntryModal` against the chosen horse.
  *
  * This is a pure presentational/data panel — no PageHero, no route concerns —
@@ -114,7 +114,7 @@ const ConformationShowsPanel = (): JSX.Element => {
     isFetching,
     fetchStatus: showsFetchStatus,
     errorUpdatedAt: showsFailedAt,
-  } = useCompetitions();
+  } = useCompetitions({ showType: 'conformation' });
   // isPending, not isLoading: a paused fetch (offline, hidden tab) has no list yet either.
   const {
     data: horses = [],

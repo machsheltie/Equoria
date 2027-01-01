@@ -47,13 +47,16 @@ export function useShowEntryOptions(showId: number | null) {
 
 /**
  * The open shows. With a level (1-20) the server lists only the shows open to
- * that level (Equoria-i33ow); the previous list stays on screen while a new
- * level loads, so the filters never blank the page.
+ * that level (Equoria-i33ow), and with a showType only that kind of show
+ * (Equoria-1zcp8); the previous list stays on screen while a new filter loads,
+ * so the filters never blank the page.
  */
-export function useCompetitions(level?: number) {
+export function useCompetitions(
+  filters: Pick<CompetitionListPageParams, 'level' | 'showType'> = {}
+) {
   return useQuery<Competition[], ApiError>({
-    queryKey: level === undefined ? competitionKeys.list() : [...competitionKeys.list(), { level }],
-    queryFn: () => competitionsApi.list(level),
+    queryKey: [...competitionKeys.list(), filters],
+    queryFn: () => competitionsApi.list(filters),
     placeholderData: keepPreviousData,
     staleTime: 1 * 60 * 1000, // 1 minute
     gcTime: 5 * 60 * 1000, // 5 minutes

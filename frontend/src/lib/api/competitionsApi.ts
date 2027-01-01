@@ -256,12 +256,13 @@ async function listOpenShowsPage(
   };
 }
 
-async function listAllOpenShows(level?: number): Promise<Competition[]> {
+async function listAllOpenShows(
+  filters: Pick<CompetitionListPageParams, 'level' | 'showType'> = {}
+): Promise<Competition[]> {
   const shows: Competition[] = [];
-  const levelQuery = level === undefined ? '' : `&level=${level}`;
   for (let page = 1; page <= listMaxPages; page += 1) {
     const rows = await apiClient.get<Competition[]>(
-      `/api/v1/competition?limit=${listPageSize}&page=${page}${levelQuery}`
+      `/api/v1/competition?${buildCompetitionListQuery(filters, page, listPageSize)}`
     );
     shows.push(...rows);
     if (rows.length < listPageSize) break;
