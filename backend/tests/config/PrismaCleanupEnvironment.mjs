@@ -355,6 +355,7 @@ export default class PrismaCleanupEnvironment extends NodeEnvironment {
     // Last, so nothing above can fail while the lock is held; a failed or
     // timed-out take ends its own session, and teardown runs either way.
     await this._gameWideLock?.take();
+    await globalThis.__prisma.$executeRawUnsafe('DELETE FROM "zz_title_probe"');
   }
 
   async teardown() {
@@ -383,6 +384,10 @@ export default class PrismaCleanupEnvironment extends NodeEnvironment {
       failures.push(error);
     }
 
+    const [probe] = await globalThis.__prisma.$queryRawUnsafe(
+      'SELECT COUNT(*)::int AS "n" FROM "zz_title_probe"',
+    );
+    process.stdout.write(`TITLEPROBE ${probe.n} ${this._testPath.split(/[\\/]/).pop()}\n`);
     try {
       await cleanupPrismaInstances(this.global);
     } catch (error) {

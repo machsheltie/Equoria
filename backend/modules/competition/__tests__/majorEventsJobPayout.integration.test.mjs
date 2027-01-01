@@ -220,3 +220,4 @@ describe('events nobody entered', () => {
     expect((await runMajorEvents({ now: nextMondayNight, firstMondays })).opened).toHaveLength(50);
   }, 120000);
 });
+// title probe

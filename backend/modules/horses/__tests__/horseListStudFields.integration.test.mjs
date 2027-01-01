@@ -394,3 +394,4 @@ describe('horse list/detail: mare cooldown, in-foal, pending stud request, stud 
     expect(seenByAdmin.pendingStudRequest).toBeNull();
   });
 });
+// title probe

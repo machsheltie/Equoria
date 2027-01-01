@@ -97,3 +97,4 @@ describe('the split of a major event', () => {
     expect(plan(2, 500, hosted)).toEqual({ prizes: [500, 300], unpaidPrizeShare: 200 });
   });
 });
+// title probe

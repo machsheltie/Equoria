@@ -360,3 +360,4 @@ describe('entries stay open for seven game days', () => {
     expect(majorEventClosesAt(new Date(opensAt))).toEqual(new Date(closesAt));
   });
 });
+// title probe

@@ -619,3 +619,4 @@ describe('where titles are read', () => {
     expect(await titlesOf(horse.id)).toEqual([['championship/ridden/Dressage', 50]]);
   }, 60000);
 });
+// title probe

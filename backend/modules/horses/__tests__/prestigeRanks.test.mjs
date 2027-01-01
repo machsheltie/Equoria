@@ -130,3 +130,4 @@ describe('how far up the ladder an event class counts', () => {
     expect(() => credentialLevelOf(eventClass)).toThrow(/unknown Prestige event class/i);
   });
 });
+// title probe
