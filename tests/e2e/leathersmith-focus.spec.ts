@@ -75,10 +75,9 @@ for (const [width, textSize] of [
     page,
   }, testInfo) => {
     await openWorkshop(page, width, textSize);
-    await page.getByTestId('crafting-page').screenshot({
-      path: testInfo.outputPath(`crafting-${width}-${textSize}.png`),
-      animations: 'disabled',
-    });
+    const rootSize = () =>
+      page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+    expect(await rootSize()).toBe(textSize);
     const measured = await page.evaluate(() => {
       const { clientWidth } = document.documentElement;
       const root = document.querySelector('[data-testid="crafting-page"]')!;
@@ -102,6 +101,15 @@ for (const [width, textSize] of [
         .map((name) => name.textContent);
       return { names: names.length, cut, outside };
     });
+    // A viewport as tall as the page: a screenshot that has to resize it puts the text size
+    // back to normal, so measure first and prove the picture was taken at the same size.
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.setViewportSize({ width, height });
+    await page.getByTestId('crafting-page').screenshot({
+      path: testInfo.outputPath(`crafting-${width}-${textSize}.png`),
+      animations: 'disabled',
+    });
+    expect(await rootSize()).toBe(textSize);
     expect(measured.names).toBeGreaterThanOrEqual(4);
     expect({ cut: measured.cut, outside: measured.outside }).toEqual({ cut: [], outside: [] });
   });
