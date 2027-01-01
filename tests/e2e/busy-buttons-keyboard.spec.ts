@@ -5,14 +5,20 @@
  * A real browser takes the focus off a button that is disabled or taken away, and
  * a page test does not. So this presses with the keyboard only, in a real browser.
  *
- * The server and its answers are real. The spec only keeps a request waiting or
- * loses it on its way.
+ * The server and its answers are real. The spec only keeps a request waiting, or
+ * loses it or its answer on the way.
  */
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
 
-const test = base.extend<{ player: SeededPlayerSession }>({
+const test = base.extend<{ player: SeededPlayerSession; otherPlayer: SeededPlayerSession }>({
   player: async ({ browser }, use) => {
+    const player = await createSeededPlayerSession(browser);
+    await use(player);
+    await player.context.close();
+  },
+  // A fixture, so its context is closed when the test fails too.
+  otherPlayer: async ({ browser }, use) => {
     const player = await createSeededPlayerSession(browser);
     await use(player);
     await player.context.close();
@@ -27,6 +33,8 @@ async function lineTo(page: Page, path: string, method: string) {
     /** Requests sent to the address so far. */
     sent: 0,
     lost: false,
+    /** The server gets the request and keeps it; only the answer is lost. */
+    answerLost: false,
     release: () => {},
     hold: () => {
       released = new Promise<void>((resolve) => (line.release = resolve));
@@ -39,6 +47,10 @@ async function lineTo(page: Page, path: string, method: string) {
       line.sent += 1;
       await released;
       if (line.lost) return route.abort();
+      if (line.answerLost) {
+        await route.fetch();
+        return route.abort();
+      }
       return route.continue();
     }
   );
@@ -61,12 +73,26 @@ async function pressByKeyboard(page: Page, control: Locator) {
   await page.keyboard.press('Enter');
 }
 
+/**
+ * The save is over and left nothing to save. Not `toBeDisabled`, which the busy
+ * button's aria-disabled already satisfies.
+ */
+async function savedAll(save: Locator) {
+  await expect(save).toHaveJSProperty('disabled', true);
+}
+
+/** The page has drawn twice, so whatever was to move the focus has done it. */
+async function drawn(page: Page) {
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+  );
+}
+
 test('Save Changes keeps the keyboard through a refusal and a save', async ({
   page,
   player,
-  browser,
+  otherPlayer,
 }) => {
-  const other = await createSeededPlayerSession(browser);
   const line = await lineTo(page, '/api/v1/auth/profile', 'PUT');
   await page.goto('/settings', { waitUntil: 'domcontentloaded' });
   const field = page.getByLabel('Username');
@@ -74,7 +100,7 @@ test('Save Changes keeps the keyboard through a refusal and a save', async ({
   const save = page.getByTestId('settings-save-account');
 
   // Refused: another player has the name.
-  await field.fill(other.username);
+  await field.fill(otherPlayer.username);
   line.hold();
   await pressAndInsist(page, save);
   line.release();
@@ -90,7 +116,71 @@ test('Save Changes keeps the keyboard through a refusal and a save', async ({
   await expect(save).toBeDisabled();
   await expect(field, 'focus after the save').toBeFocused();
   expect(line.sent).toBe(2);
-  await other.context.close();
+});
+
+/** Settings, read in, with the way to the profile write. */
+async function accountSettings(page: Page, player: SeededPlayerSession) {
+  const line = await lineTo(page, '/api/v1/auth/profile', 'PUT');
+  await page.goto('/settings', { waitUntil: 'domcontentloaded' });
+  const field = page.getByLabel('Username');
+  await expect(field).toHaveValue(player.username);
+  const save = page.getByTestId('settings-save-account');
+  const heading = page.getByRole('heading', { name: 'Account Settings' });
+  const newName = (ending: string) => `${player.username.slice(0, 26)}_${ending}`;
+  return { line, field, save, heading, newName };
+}
+
+test('Save Changes pressed by mouse moves no focus', async ({ page, player }) => {
+  const { line, field, save, newName } = await accountSettings(page, player);
+  await field.fill(newName('one'));
+  line.hold();
+  await save.click();
+  await expect(save).toHaveAttribute('aria-busy', 'true');
+  line.release();
+  await savedAll(save);
+  await expect(field).not.toBeFocused();
+});
+
+test('a player who has gone elsewhere during a save stays there', async ({ page, player }) => {
+  const { line, field, save, heading, newName } = await accountSettings(page, player);
+
+  // To another button.
+  await field.fill(newName('one'));
+  line.hold();
+  await pressByKeyboard(page, save);
+  await expect(save).toHaveAttribute('aria-busy', 'true');
+  const elsewhere = page.getByTestId('settings-show-password-form');
+  await elsewhere.focus();
+  line.release();
+  await savedAll(save);
+  await expect(elsewhere).toBeFocused();
+
+  // To blank page, with the mouse.
+  await field.fill(newName('two'));
+  line.hold();
+  await pressByKeyboard(page, save);
+  await expect(save).toHaveAttribute('aria-busy', 'true');
+  await heading.click();
+  line.release();
+  await savedAll(save);
+  await expect(field, 'focus after a click on blank page').not.toBeFocused();
+});
+
+test('a save with no answer pulls no focus later from a player on blank page', async ({
+  page,
+  player,
+}) => {
+  const { line, field, save, heading, newName } = await accountSettings(page, player);
+  await field.fill(newName('one'));
+  line.answerLost = true;
+  await pressByKeyboard(page, save);
+  await expect(page.getByTestId('settings-account').getByRole('alert')).toBeVisible();
+  await heading.click();
+
+  // The server had kept the name: the read on coming back to the tab says so.
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await savedAll(save);
+  await expect(field, 'focus after the later read').not.toBeFocused();
 });
 
 test('Change Password keeps the keyboard through a refusal', async ({ page }) => {
@@ -139,6 +229,78 @@ test('the recovery address keeps the keyboard through a refusal and a send', asy
   expect(line.sent).toBe(2);
 });
 
+/** The recovery address form, open and filled, with the way to its request. */
+async function recoveryForm(page: Page, typed: string) {
+  const line = await lineTo(page, '/api/v1/auth/email-change/request', 'POST');
+  await page.goto('/settings', { waitUntil: 'domcontentloaded' });
+  const section = page.getByTestId('settings-recovery-address');
+  await pressByKeyboard(page, section.getByRole('button', { name: 'Use a different address' }));
+  const email = section.getByLabel('New Email Address');
+  await email.fill(`e2e_moved_${Date.now()}@example.com`);
+  const password = section.getByLabel('Current Password');
+  await password.fill(typed);
+  const submit = page.getByTestId('recovery-address-submit');
+  const again = section.getByRole('button', { name: 'Choose a different address' });
+  return { line, section, email, password, submit, again };
+}
+
+test('Enter in a recovery address field keeps the keyboard there', async ({ page }) => {
+  const { line, section, email, password, submit, again } = await recoveryForm(
+    page,
+    'NotHerPassword1!'
+  );
+
+  // Refused, sent from the password field.
+  line.hold();
+  await pressByKeyboard(page, password);
+  await expect(submit).toHaveAttribute('aria-busy', 'true');
+  await expect.soft(password, 'focus while busy').toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('x');
+  await expect(password, 'nothing can be typed while it sends').toHaveValue('NotHerPassword1!');
+  line.release();
+  await expect(section.getByRole('alert')).toBeVisible();
+  await expect(password, 'focus after the refusal').toBeFocused();
+  expect(line.sent).toBe(1);
+
+  // Sent from the address field: the form goes.
+  await password.fill('Password123!');
+  line.hold();
+  await pressByKeyboard(page, email);
+  await expect(submit).toHaveAttribute('aria-busy', 'true');
+  await expect.soft(email, 'focus while busy').toBeFocused();
+  line.release();
+  await expect(submit).toHaveCount(0);
+  await expect(again, 'focus after the send').toBeFocused();
+  expect(line.sent).toBe(2);
+});
+
+test('the recovery address sent by mouse moves no focus', async ({ page }) => {
+  const { line, submit, again } = await recoveryForm(page, 'Password123!');
+  line.hold();
+  await submit.click();
+  await expect(submit).toHaveAttribute('aria-busy', 'true');
+  line.release();
+  await expect(submit).toHaveCount(0);
+  await expect(again).toBeVisible();
+  await drawn(page);
+  await expect(again).not.toBeFocused();
+});
+
+test('a player who has left the recovery form during the send stays there', async ({ page }) => {
+  const { line, submit, again } = await recoveryForm(page, 'Password123!');
+  line.hold();
+  await pressByKeyboard(page, submit);
+  await expect(submit).toHaveAttribute('aria-busy', 'true');
+  const username = page.getByLabel('Username');
+  await username.focus();
+  line.release();
+  await expect(submit).toHaveCount(0);
+  await expect(again).toBeVisible();
+  await drawn(page);
+  await expect(username).toBeFocused();
+});
+
 test('naming the stable keeps the keyboard on Save while it saves', async ({ page }) => {
   const line = await lineTo(page, '/api/v1/auth/profile', 'PUT');
   await page.goto('/stable', { waitUntil: 'domcontentloaded' });
@@ -167,22 +329,41 @@ test('naming the stable keeps the keyboard on Save while it saves', async ({ pag
   expect(line.sent).toBe(2);
 });
 
-test('the inventory keeps the keyboard after "Try Again" for feed details', async ({
-  page,
-  player,
-}) => {
-  test.setTimeout(120_000);
+/** The inventory of a player with feed, and the way to the read of the feed details. */
+async function inventoryWithFeed(
+  page: Page,
+  player: SeededPlayerSession,
+  { detailsLost }: { detailsLost: boolean }
+) {
   const bought = await player.request.post('/api/v1/feed-shop/purchase', {
     data: { feedTier: 'basic', packs: 1 },
     headers: { 'X-CSRF-Token': player.csrfToken },
   });
   expect(bought.status()).toBe(200);
   const line = await lineTo(page, '/api/v1/feed-shop/catalog', 'GET');
-  line.lost = true;
+  line.lost = detailsLost;
   await page.goto('/inventory', { waitUntil: 'domcontentloaded' });
   const notice = page.getByTestId('feed-details-error');
   const again = notice.getByRole('button', { name: 'Try Again' });
-  await expect(again).toBeVisible({ timeout: 30_000 });
+  const feed = page.getByRole('button', { name: 'Basic Feed' });
+  // The card that moves up to where the notice was.
+  const first = page
+    .getByTestId('inventory-grid')
+    .getByTestId(/^inventory-item-/)
+    .first();
+  if (detailsLost) await expect(again).toBeVisible({ timeout: 30_000 });
+  else await expect(feed).toContainText('Stat-roll');
+  return { line, notice, again, feed, first };
+}
+
+test('the inventory keeps the keyboard after "Try Again" for feed details', async ({
+  page,
+  player,
+}) => {
+  test.setTimeout(120_000);
+  const { line, notice, again, feed, first } = await inventoryWithFeed(page, player, {
+    detailsLost: true,
+  });
 
   // The notice goes while the details are read again, and comes back if they are lost.
   line.hold();
@@ -194,12 +375,95 @@ test('the inventory keeps the keyboard after "Try Again" for feed details', asyn
 
   line.lost = false;
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: 'Basic Feed' })).toContainText('Stat-roll');
+  await expect(feed).toContainText('Stat-roll');
   await expect(notice).toHaveCount(0);
-  // The card that moved up to where the notice was.
-  const first = page
-    .getByTestId('inventory-grid')
-    .getByTestId(/^inventory-item-/)
-    .first();
   await expect(first, 'focus after the details arrive').toBeFocused();
+});
+
+test('"Try Again" keeps the keyboard when the details are already on the page', async ({
+  page,
+  player,
+}) => {
+  test.setTimeout(120_000);
+  await page.clock.install();
+  const { line, notice, again, first } = await inventoryWithFeed(page, player, {
+    detailsLost: false,
+  });
+
+  // Eleven minutes on the details are stale, and the read on coming back to the tab is lost.
+  line.lost = true;
+  await page.clock.fastForward('11:00');
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await expect(again).toBeVisible({ timeout: 30_000 });
+
+  const before = line.sent;
+  line.hold();
+  await pressAndInsist(page, again);
+  await expect.poll(() => line.sent).toBe(before + 1);
+  line.release();
+  await expect(again).not.toHaveAttribute('aria-busy', 'true', { timeout: 30_000 });
+  await expect(again, 'focus after the failure').toBeFocused();
+
+  line.lost = false;
+  await page.keyboard.press('Enter');
+  await expect(notice).toHaveCount(0);
+  await expect(first, 'focus after the details arrive').toBeFocused();
+});
+
+test('"Try Again" pressed offline keeps its place until the answer', async ({ page, player }) => {
+  test.setTimeout(120_000);
+  const { notice, again, first } = await inventoryWithFeed(page, player, { detailsLost: true });
+
+  // Offline the read waits: nothing has arrived, so no card takes the keyboard.
+  await page.context().setOffline(true);
+  await pressByKeyboard(page, again);
+  await expect(notice).toHaveCount(0);
+  await expect.soft(first, 'focus while offline').not.toBeFocused();
+  await page.context().setOffline(false);
+  await expect(again).toBeVisible({ timeout: 30_000 });
+  await expect(again, 'focus after the failure').toBeFocused();
+});
+
+test('"Try Again" pressed by mouse moves no focus', async ({ page, player }) => {
+  test.setTimeout(120_000);
+  const { line, notice, again, feed, first } = await inventoryWithFeed(page, player, {
+    detailsLost: true,
+  });
+  line.lost = false;
+  line.hold();
+  await again.click();
+  await expect(notice).toHaveCount(0);
+  line.release();
+  await expect(feed).toContainText('Stat-roll');
+  await drawn(page);
+  await expect(first).not.toBeFocused();
+});
+
+test('a player who has gone elsewhere during "Try Again" stays there', async ({ page, player }) => {
+  test.setTimeout(120_000);
+  const { line, notice, again, feed, first } = await inventoryWithFeed(page, player, {
+    detailsLost: true,
+  });
+
+  // To a tab.
+  const tab = page.getByRole('tab', { selected: true });
+  line.hold();
+  await pressByKeyboard(page, again);
+  await expect(notice).toHaveCount(0);
+  await tab.focus();
+  line.release();
+  await expect(again).toBeVisible({ timeout: 30_000 });
+  await drawn(page);
+  await expect(tab).toBeFocused();
+
+  // To blank page, with the mouse.
+  line.lost = false;
+  line.hold();
+  await pressByKeyboard(page, again);
+  await expect(notice).toHaveCount(0);
+  await page.getByRole('heading', { name: 'Inventory', exact: true }).click();
+  line.release();
+  await expect(feed).toContainText('Stat-roll');
+  await drawn(page);
+  await expect(first, 'focus after a click on blank page').not.toBeFocused();
 });
