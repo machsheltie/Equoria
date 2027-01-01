@@ -1,4 +1,12 @@
-/** Arabian white-marking gene carrier rates: seed parity and the correction migration (Equoria-8vdqf, Q-DESK-683). */
+/**
+ * Arabian white-marking gene carrier rates: seed parity and the correction migration (Equoria-8vdqf, Q-DESK-683).
+ *
+ * Changed by Equoria-jik0u (owner ruling Q-DESK-760: a breed has only the colors the pure breed has). Old contract: the seed
+ * holds Sabino 1 as the 8vdqf migration writes it (SB1/n allowed, 0.016), so replaying that migration gives today's seed.
+ * New contract: the seed holds no Sabino 1, and the 8vdqf migration, which has already run and is never edited, still writes
+ * its own Sabino 1 entries; a later migration takes them out (arabianNoSabino1.integration.test.mjs). So the replay is
+ * compared with the seed plus the two Sabino 1 entries that the 8vdqf migration writes.
+ */
 import { describe, it, expect } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
@@ -24,7 +32,12 @@ describe('Arabian white-marking gene carrier rates (Equoria-8vdqf)', () => {
     // Old contract: Sabino 1 on 15 percent of starters, no W20.
     previous.allowedAlleles.W_DominantWhite = ['w/w', 'W3/w'];
     previous.alleleWeights.W_DominantWhite = { 'w/w': 0.998, 'W3/w': 0.002 };
+    previous.allowedAlleles.SB1_Sabino1 = ['n/n', 'SB1/n'];
     previous.alleleWeights.SB1_Sabino1 = { 'n/n': 0.85, 'SB1/n': 0.15 };
+    // What that migration leaves behind: the seed, with its own two Sabino 1 entries.
+    const corrected = JSON.parse(JSON.stringify(profile));
+    corrected.allowedAlleles.SB1_Sabino1 = ['n/n', 'SB1/n'];
+    corrected.alleleWeights.SB1_Sabino1 = { 'n/n': 0.984, 'SB1/n': 0.016 };
     const sql = readFileSync(migration, 'utf8');
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
@@ -34,7 +47,7 @@ describe('Arabian white-marking gene carrier rates (Equoria-8vdqf)', () => {
         await tx.$executeRawUnsafe(sql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name, breedGeneticProfile: profile },
+          { name, breedGeneticProfile: corrected },
           { name: 'otherBreed', breedGeneticProfile: {} },
         ]);
       }
