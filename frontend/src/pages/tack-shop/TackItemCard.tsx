@@ -25,6 +25,8 @@ interface TackItemCardProps {
   isPurchasing: boolean;
   /** Mapped copy for this item's failed purchase, shown under its Buy button (q173). */
   errorMessage?: string | null;
+  /** That this item's purchase had been paid before, shown under its Buy button. */
+  notice?: string | null;
 }
 
 export const TackItemCard: React.FC<TackItemCardProps> = ({
@@ -32,6 +34,7 @@ export const TackItemCard: React.FC<TackItemCardProps> = ({
   onPurchase,
   isPurchasing,
   errorMessage = null,
+  notice = null,
 }) => {
   const tierStyle = tierColors[item.tier] ?? tierColors.basic;
 
@@ -95,6 +98,11 @@ export const TackItemCard: React.FC<TackItemCardProps> = ({
     <div className="flex flex-col gap-1">
       {button}
       {errorMessage && <InlineError message={errorMessage} />}
+      {notice && (
+        <p role="status" className="text-sm text-[var(--text-primary)]">
+          {notice}
+        </p>
+      )}
     </div>
   );
 

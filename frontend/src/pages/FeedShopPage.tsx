@@ -192,6 +192,14 @@ const FeedShopPage: React.FC = () => {
                     {purchase.isError && purchase.variables?.feedTier === tier.id && (
                       <InlineError message={actionMessageFor(purchase.error, buyFeedRefused)} />
                     )}
+                    {/* Paid before, with the answer lost (useShopPurchase). */}
+                    {purchase.data?.repeated && purchase.variables?.feedTier === tier.id && (
+                      <p role="status" className="text-sm text-[var(--text-primary)]">
+                        Your earlier purchase of {100 * purchase.variables.packs} units of{' '}
+                        {tier.name} went through, so nothing was charged this time. Press Buy again
+                        for more.
+                      </p>
+                    )}
                   </div>
                 );
 

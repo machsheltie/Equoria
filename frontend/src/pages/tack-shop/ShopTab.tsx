@@ -43,6 +43,8 @@ export const ShopTab: React.FC = () => {
       { itemId: item.id },
       {
         onSuccess: (result) => {
+          // Nothing was bought now; the item's card says so.
+          if (result.repeated) return;
           setPurchaseSuccess(
             `Bought ${result.item.name}; it is in your inventory, ready to equip.`
           );
@@ -56,6 +58,12 @@ export const ShopTab: React.FC = () => {
   const purchaseErrorFor = (item: TackItem): string | null =>
     purchaseMutation.isError && purchaseMutation.variables?.itemId === item.id
       ? `Purchase failed. ${userMessageFor(purchaseMutation.error).message}`
+      : null;
+
+  // Paid before, with the answer lost (useShopPurchase): said under that item's Buy button.
+  const noticeFor = (item: TackItem): string | null =>
+    purchaseMutation.data?.repeated && purchaseMutation.variables?.itemId === item.id
+      ? `Your earlier purchase of ${item.name} went through, so nothing was charged this time. Press Buy again for another.`
       : null;
 
   // Filter functional items by discipline (excludes decorative category). An
@@ -151,6 +159,7 @@ export const ShopTab: React.FC = () => {
                 onPurchase={handlePurchase}
                 isPurchasing={buying}
                 errorMessage={purchaseErrorFor(item)}
+                notice={noticeFor(item)}
               />
             ))}
           </CardGrid>
@@ -183,6 +192,7 @@ export const ShopTab: React.FC = () => {
                   onPurchase={handlePurchase}
                   isPurchasing={buying}
                   errorMessage={purchaseErrorFor(item)}
+                  notice={noticeFor(item)}
                 />
               ))}
             </CardGrid>

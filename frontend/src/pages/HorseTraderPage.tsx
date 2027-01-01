@@ -76,6 +76,8 @@ const HorseTraderPage: React.FC = () => {
   // Purchase result state
   const [purchasedHorseName, setPurchasedHorseName] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // Paid before, with the answer lost (useShopPurchase): nothing was charged this time.
+  const alreadyBought = buyMutation.data?.repeated ? buyMutation.data.horse.name : null;
 
   const selectedBreed = useMemo(
     () => breeds.find((b) => b.id === selectedBreedId) ?? null,
@@ -152,6 +154,8 @@ const HorseTraderPage: React.FC = () => {
       { breedId: selectedBreedId, sex },
       {
         onSuccess: (data) => {
+          // The notice says it, and the breed stays chosen for one more press.
+          if (data.repeated) return;
           setPurchasedHorseName(data.horse.name);
           setSearch('');
           setSelectedBreedId(null);
@@ -333,6 +337,13 @@ const HorseTraderPage: React.FC = () => {
           </Button>
 
           {/* ── Feedback ───────────────────────────────────────────────────── */}
+          {alreadyBought && (
+            <p role="status" className="text-sm text-[var(--text-primary)]">
+              Your earlier purchase of {alreadyBought} went through, so nothing was charged this
+              time. Press Buy Horse again for another horse.
+            </p>
+          )}
+
           {purchasedHorseName && (
             <div
               className="rounded-[var(--radius-md)] border border-[var(--role-success-border)] bg-[var(--role-success-bg)] px-4 py-3 text-sm"

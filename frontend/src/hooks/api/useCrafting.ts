@@ -22,12 +22,13 @@ import type {
   ThemedCraftResult,
 } from '@/lib/api-client';
 import type { ApiError } from '@/lib/http/types';
+import { playerOnPage } from '@/lib/keptPage';
 import {
   isPurchaseKeyFromBefore,
   purchaseKeyFor,
   settlePurchaseKey,
 } from '@/lib/utils/materialPurchaseKey';
-import { isWithoutAnswer, pressKeyOf, sendPress } from '@/lib/utils/sendPress';
+import { isPressKeyFromBefore, pressKeyFor, settlePressKey } from '@/lib/utils/pressKey';
 import { useIsMutatingNow } from '@/hooks/api/useMutatingNow';
 
 /** `all` also covers both mutations: a purchase and a craft each change the materials. */
@@ -92,6 +93,69 @@ export function useCraftingRecipes() {
   });
 }
 
+/** No answer of the shop itself. */
+const isWithoutAnswer = ({ statusCode }: ApiError) =>
+  !statusCode || [408, 502, 504].includes(statusCode);
+
+/**
+ * The shop's answer never came, so the press may have been done all the same. Not one that
+ * never reached the shop (`notDone`): that simply failed (Equoria-decsn).
+ */
+const answerWasLost = (error: ApiError) => isWithoutAnswer(error) && !error.notDone;
+
+/** The key of one button (pressKey.ts), for the player who pressed it. */
+interface PressKey {
+  isFromBefore: (_player: string | null) => boolean;
+  take: (_player: string | null) => string;
+  settle: (_player: string | null) => void;
+}
+
+const craftKey = (recipeId: string): PressKey => {
+  const press = `craft:${recipeId}`;
+  return {
+    isFromBefore: (player) => isPressKeyFromBefore(press, player),
+    take: (player) => pressKeyFor(press, player),
+    settle: (player) => settlePressKey(press, player),
+  };
+};
+
+interface Press<Answer> {
+  key: PressKey;
+  send: (_requestKey: string) => Promise<Answer>;
+  /** Whether the answer is of a press that the counts on the page already showed. */
+  wasInView: (_answer: Answer) => boolean;
+  /** What to do when no answer came; without it the press fails. */
+  whenLost?: (_sendAgain: () => Promise<Answer>, _error: ApiError) => Promise<Answer>;
+}
+
+/**
+ * Send one press with its key, and settle the key once the shop says it is done.
+ *
+ * A key kept from before the page was loaded may name a press that was done back then. When
+ * the page already showed what that one did, the player has now pressed for another: it is
+ * sent once more, with a key of its own (Equoria-lfmj1). Only after an answer that came at
+ * once: after a lost one, the press that was done can also be this one, and a retry within
+ * one page load is never charged twice.
+ */
+async function sendPress<Answer>({ key, send, wasInView, whenLost }: Press<Answer>) {
+  const player = playerOnPage();
+  const isFromBefore = key.isFromBefore(player);
+  const sendOnce = async () => {
+    const requestKey = key.take(player);
+    let wasLost = false;
+    const answer = await send(requestKey).catch((error: ApiError) => {
+      if (!whenLost || !answerWasLost(error)) throw error;
+      wasLost = true;
+      return whenLost(() => send(requestKey), error);
+    });
+    key.settle(player);
+    return { answer, wasLost };
+  };
+  const { answer, wasLost } = await sendOnce();
+  if (!isFromBefore || wasLost || !wasInView(answer)) return answer;
+  return (await sendOnce()).answer;
+}
+
 /**
  * Mutation to craft an item from a recipe.
  * Settled once the materials have been read again. The workshop's material
@@ -113,7 +177,7 @@ export function useCraftItem() {
     mutationFn: (recipeId: string) => {
       const shown = queryClient.getQueryData<CraftingStock>(craftingKeys.materials())?.materials;
       return sendPress<CraftResult>({
-        key: pressKeyOf(`craft:${recipeId}`),
+        key: craftKey(recipeId),
         send: (requestKey) => craftingApi.craftItem(recipeId, requestKey),
         wasInView: ({ item, remainingMaterials: left }) =>
           !item &&
@@ -153,7 +217,7 @@ export function useCraftThemedItem() {
     mutationKey: craftingKeys.craft(),
     mutationFn: ({ recipeId, have }) =>
       sendPress({
-        key: pressKeyOf(`craft:${recipeId}`),
+        key: craftKey(recipeId),
         send: (requestKey) => craftingApi.craftThemedItem(recipeId, have, requestKey),
         wasInView: ({ remainingPieces }) => remainingPieces?.quantity === have,
         whenLost: (sendAgain) => sendAgain(),
