@@ -21,13 +21,23 @@ export function waitLost(w, began) {
  * first, so this walks its recorded changes back from the value it has now, newest to oldest, each
  * one's old value being the new value of the one before. A horse trained since matches none.
  * An undone time-back counts while its change is still in the value: undo skips a value that a
- * later time-back moved on, and one it did restore matches no longer.
+ * later time-back moved on. One it restored never counts, though a later wait may end at the same
+ * millisecond: the undo recorded how many horses it skipped, and which. That list stops at 50, so
+ * it tells a restored horse only when it names as many as were skipped.
  */
 export function trainingBegan() {
+  const skippedRows = Prisma.sql`
+    COALESCE(b."reverseSummary" #> '{skippedRows,Horse.trainingCooldown}', '[]'::jsonb)`;
+  const restored = Prisma.sql`EXISTS (
+    SELECT 1 FROM "time_backs" b WHERE b."id" = c."timeBackId" AND b."reversedAt" IS NOT NULL
+      AND (b."reverseSummary" #>> '{skipped,Horse.trainingCooldown}')::int
+        = jsonb_array_length(${skippedRows})
+      AND NOT ${skippedRows} @> to_jsonb(c."rowId"))`;
   const change = (value, earlier) => Prisma.sql`
     SELECT c."id", (c."oldValue" #>> '{}')::timestamp(3) AS "was" FROM "time_back_changes" c
     WHERE c."tableName" = 'horses' AND c."field" = 'trainingCooldown' AND c."rowId" = t."id"::text
       AND (c."newValue" #>> '{}')::timestamp(3) = ${value} ${earlier}
+      AND NOT ${restored}
     ORDER BY c."id" DESC LIMIT 1`;
   return Prisma.sql`(COALESCE((
     WITH RECURSIVE moved AS (

@@ -138,8 +138,10 @@ A wait gets back only the time it lost to the outage (the same ruling, Equoria-p
 `E` when it began during the outage, nothing when it began later. When it began:
 
 - `Horse.trainingCooldown`: exactly 7 days before the wait first ended. Time-backs may have
-  moved that end since, so the rule walks the horse's recorded changes back to it. The three
-  cases of a wait therefore come out the same whichever of several outages is given back first.
+  moved that end since, so the rule walks the horse's recorded changes back to it, passing over
+  any an undo put back. (An undo that left more than 50 horses as they were lists only 50 of
+  them; all its changes still count.) The three cases of a wait therefore come out the same
+  whichever of several outages is given back first.
 - `Show.closeDate` and `runDate`: `openDate`, which never moves. No `openDate`: the whole pause.
 - `ClubElection` and `HallOfFameRound`: `startsAt`. A vote opened during the outage starts at
   `E`; one still to open now moves whole. `endsAt` moves before `startsAt`, which it reads.
