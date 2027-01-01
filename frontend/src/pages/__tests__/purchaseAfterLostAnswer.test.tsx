@@ -1,15 +1,16 @@
 /**
  * The Horse Trader, the Tack Shop and the Feed Shop after a dropped connection
- * (Equoria-vnu9z): the answer to a purchase is lost, and the live event stream with it. When
- * the stream is back the page reads the balance again by itself, while its message still says
- * to try again. Pressing Buy then is the same press, charged once.
+ * (Equoria-vnu9z): the answer to a purchase is lost, and the live event stream with it.
+ * Pressing Buy for the same thing again is the same press, charged once, whatever the page did
+ * meanwhile: it read the balance by itself, bought something else, was left or was reloaded.
+ * The page says that the earlier purchase went through, and the press after that buys.
  *
  * Real pages, hooks, event stream, transport and app QueryClient; MSW answers the network.
  * Only EventSource is a stand-in, because jsdom has none.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { Link, MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { http, HttpResponse } from 'msw';
@@ -58,6 +59,11 @@ interface Shop {
   otherBuyButton: string;
   price: number;
   bought: (_money: number) => Record<string, unknown>;
+  /** What the page says when nothing was charged, and the part of it that says it. */
+  notice: string;
+  noticeIn: string;
+  /** The words of a purchase made now; the Feed Shop has none, only the balance. */
+  doneWords?: RegExp;
 }
 
 const shops: Shop[] = [
@@ -68,7 +74,12 @@ const shops: Shop[] = [
     buyButton: 'buy-horse-button',
     otherBuyButton: 'buy-horse-button',
     price: 1000,
+    // Only id and name: what the shop sends of a horse that has left the stable.
     bought: (newBalance) => ({ horse: { id: 7, name: 'Comet' }, pricePaid: 1000, newBalance }),
+    notice:
+      'Your earlier purchase of Comet went through, so nothing was charged this time. Press Buy Horse again for another horse.',
+    noticeIn: 'horse-trader-page',
+    doneWords: /Comet has been added to your stable/,
   },
   {
     shop: 'Tack Shop',
@@ -78,6 +89,10 @@ const shops: Shop[] = [
     otherBuyButton: `buy-${otherSaddle.id}`,
     price: 500,
     bought: (remainingMoney) => ({ item: saddle, cost: 500, remainingMoney }),
+    notice:
+      'Your earlier purchase of Dressage Saddle went through, so nothing was charged this time. Press Buy again for another.',
+    noticeIn: `tack-item-${saddle.id}`,
+    doneWords: /Bought Dressage Saddle/,
   },
   {
     shop: 'Feed Shop',
@@ -87,6 +102,9 @@ const shops: Shop[] = [
     otherBuyButton: `buy-${otherFeed.id}`,
     price: 100,
     bought: (remainingMoney) => ({ inventoryItem: { id: 'feed-basic' }, remainingMoney }),
+    notice:
+      'Your earlier purchase of 100 units of Basic Feed went through, so nothing was charged this time. Press Buy again for more.',
+    noticeIn: `feed-tier-${feed.id}`,
   },
 ];
 
@@ -105,7 +123,7 @@ function Shell() {
 }
 
 describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) => {
-  const { Page, buyPath, buyButton, otherBuyButton, price, bought } = shop;
+  const { Page, buyPath, buyButton, otherBuyButton, price, bought, notice } = shop;
   let client: QueryClient;
   let money: number;
   let profileReads: number;
@@ -118,6 +136,10 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
   let lostAnswers: number;
   /** The press, counted from 1, that a busy server turns away with this status. */
   let busy: { turn: number; status: number } | undefined;
+  /** Further presses, counted from 1, that the shop turns away with these statuses. */
+  let turnedAway: Record<number, number>;
+  /** Presses, counted from 1, that the shop answers only when the test says so. */
+  let held: Record<number, Promise<void>>;
 
   /** As the server does it: one key is charged once. */
   function save(key: string) {
@@ -142,6 +164,8 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
     savesAtOnce = true;
     lostAnswers = 1;
     busy = undefined;
+    turnedAway = {};
+    held = {};
     server.use(
       http.get('*/api/v1/auth/profile', () => {
         profileReads += 1;
@@ -156,13 +180,16 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
         })
       ),
       http.get('*/api/v1/feed-shop/catalog', () => ok([feed, otherFeed])),
-      http.post(buyPath, ({ request }) => {
+      http.post(buyPath, async ({ request }) => {
         const key = request.headers.get('Idempotency-Key') ?? '';
         sent.push(key);
-        if (sent.length === busy?.turn) {
-          return HttpResponse.json({ success: false, message: 'Busy' }, { status: busy.status });
+        const turn = sent.length;
+        const status = turn === busy?.turn ? busy.status : turnedAway[turn];
+        if (status) {
+          return HttpResponse.json({ success: false, message: 'No' }, { status });
         }
-        if (sent.length > lostAnswers) {
+        await held[turn];
+        if (turn > lostAnswers) {
           const repeated = save(key);
           return ok({ ...bought(money), ...(repeated && { repeated }) });
         }
@@ -180,7 +207,7 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
     vi.unstubAllGlobals();
   });
 
-  async function open() {
+  async function open(balance = start) {
     render(
       <QueryClientProvider client={client}>
         <MemoryRouter>
@@ -193,7 +220,7 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
         </MemoryRouter>
       </QueryClientProvider>
     );
-    await shows(start);
+    await shows(balance);
     await waitFor(() => expect(FakeEventSource.all).toHaveLength(1));
     act(() => FakeEventSource.last.openFor('ada'));
   }
@@ -201,7 +228,8 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
   const shows = (balance: number) =>
     waitFor(() => expect(screen.getByTestId('balance')).toHaveTextContent(String(balance)));
 
-  async function pressBuy(what: 'first' | 'other' = 'first') {
+  /** Press Buy, and wait only until the shop has the press. */
+  async function click(what: 'first' | 'other' = 'first') {
     // What an earlier purchase changed on the page stands by then.
     await waitFor(() => expect(client.isFetching()).toBe(0));
     const button = await screen.findByTestId(what === 'first' ? buyButton : otherBuyButton);
@@ -218,8 +246,29 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
     const before = sent.length;
     fireEvent.click(button);
     await waitFor(() => expect(sent).toHaveLength(before + 1));
+  }
+
+  async function pressBuy(what: 'first' | 'other' = 'first') {
+    await click(what);
     await waitFor(() => expect(client.isMutating()).toBe(0));
   }
+
+  /** The shop keeps the answer of the press `turn` until the returned function is called. */
+  function hold(turn: number) {
+    let release: () => void = () => undefined;
+    held[turn] = new Promise<void>((resolve) => (release = resolve));
+    return release;
+  }
+
+  /** The page says that the earlier purchase went through, where that purchase was pressed. */
+  async function isTold() {
+    const words = await within(screen.getByTestId(shop.noticeIn)).findByText(notice);
+    expect(words).toHaveAttribute('role', 'status');
+    expect(screen.queryByText(/added to your stable|^Bought /)).not.toBeInTheDocument();
+  }
+
+  const isNotTold = () =>
+    expect(screen.queryByText(/nothing was charged this time/)).not.toBeInTheDocument();
 
   /** The press whose answer is lost together with the event stream. */
   async function pressAndLoseConnection() {
@@ -325,7 +374,7 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
     }
   );
 
-  it('Buy buys once the player left the message behind and the balance changed', async () => {
+  it('Buy is told first, then buys, when the player left the message behind and the balance changed', async () => {
     await open();
     await pressAndLoseConnection();
     await goTo('Stable');
@@ -335,11 +384,17 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
     expect(screen.queryByText(tryAgain)).not.toBeInTheDocument();
 
     await pressBuy();
-    expect(sent[1]).not.toBe(sent[0]);
+    expect(sent[1]).toBe(sent[0]);
+    expect(charged.size).toBe(1);
+    await isTold();
+
+    await pressBuy();
+    expect(sent[2]).not.toBe(sent[0]);
     expect(charged.size).toBe(2);
+    isNotTold();
   });
 
-  it('Buy buys once the balance changed and the player then left the message behind', async () => {
+  it('Buy is told first, then buys, when the balance changed and the player then left the message behind', async () => {
     await open();
     await pressAndLoseConnection();
     await connectionReturns();
@@ -348,8 +403,14 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
     await goTo('Shop');
 
     await pressBuy();
-    expect(sent[1]).not.toBe(sent[0]);
+    expect(sent[1]).toBe(sent[0]);
+    expect(charged.size).toBe(1);
+    await isTold();
+
+    await pressBuy();
+    expect(sent[2]).not.toBe(sent[0]);
     expect(charged.size).toBe(2);
+    isNotTold();
   });
 
   it('Buy is the same press when the message was left behind but the balance is as before', async () => {
@@ -366,4 +427,166 @@ describe.each(shops)('$shop after a dropped connection (Equoria-vnu9z)', (shop) 
     expect(sent[1]).toBe(sent[0]);
     expect(charged.size).toBe(1);
   });
+
+  it('says that the earlier purchase went through, and the next press buys', async () => {
+    await open();
+    await pressAndLoseConnection();
+    await pressBuy();
+    expect(charged.size).toBe(1);
+    await isTold();
+
+    await pressBuy();
+    expect(sent[2]).not.toBe(sent[0]);
+    expect(charged.size).toBe(2);
+    isNotTold();
+  });
+
+  it('is told when something else was bought between the lost answer and the press', async () => {
+    await open();
+    await pressAndLoseConnection();
+    await pressBuy('other');
+    await shows(start - 2 * price);
+
+    await pressBuy();
+    expect(sent[2]).toBe(sent[0]);
+    expect(charged.size).toBe(2);
+    await isTold();
+  });
+
+  it('is told when the page was loaded again after the lost answer', async () => {
+    await open();
+    await pressAndLoseConnection();
+    cleanup();
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    client.clear();
+    client = createAppQueryClient();
+    FakeEventSource.reset();
+    await open(start - price);
+
+    await pressBuy();
+    expect(sent[1]).toBe(sent[0]);
+    expect(charged.size).toBe(1);
+    await isTold();
+  });
+
+  it('is still told at the next press when the shop was left while that answer was on its way', async () => {
+    await open();
+    await pressAndLoseConnection();
+    const answer = hold(2);
+    await click();
+    await goTo('Stable');
+    answer();
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    await goTo('Shop');
+    isNotTold();
+
+    await pressBuy();
+    expect(sent[2]).toBe(sent[0]);
+    expect(charged.size).toBe(1);
+    await isTold();
+
+    await pressBuy();
+    expect(charged.size).toBe(2);
+  });
+
+  it('buys with the usual words when nothing had been charged for the lost press', async () => {
+    savesAtOnce = false;
+    await open();
+    await pressAndLoseConnection();
+
+    await pressBuy();
+    expect(sent[1]).toBe(sent[0]);
+    expect(charged.size).toBe(1);
+    await shows(start - price);
+    if (shop.doneWords) expect(await screen.findByText(shop.doneWords)).toBeInTheDocument();
+    isNotTold();
+  });
+
+  it.runIf(shop.shop === 'Horse Trader')('keeps the chosen breed after the notice', async () => {
+    await open();
+    await pressAndLoseConnection();
+    await pressBuy();
+    await isTold();
+
+    expect(screen.getByLabelText('Breed')).toHaveValue('Thoroughbred');
+    expect(screen.getByTestId(buyButton)).toBeEnabled();
+  });
+
+  it.runIf(shop.shop === 'Horse Trader')(
+    'is told after the purchase of the other sex was refused',
+    async () => {
+      turnedAway = { 2: 403 };
+      await open();
+      await pressAndLoseConnection();
+      await pressBuy('other');
+
+      await pressBuy();
+      expect(sent[2]).toBe(sent[0]);
+      expect(charged.size).toBe(1);
+      await isTold();
+    }
+  );
+
+  it.runIf(shop.shop === 'Feed Shop')(
+    'is told when a busy answer shows while another tier is being answered',
+    async () => {
+      turnedAway = { 3: 429 };
+      await open();
+      await pressAndLoseConnection();
+      const answer = hold(2);
+      await click('other');
+      await click();
+      await waitFor(() => expect(client.isMutating()).toBe(1));
+      answer();
+      await waitFor(() => expect(client.isMutating()).toBe(0));
+
+      await pressBuy();
+      expect(sent[3]).toBe(sent[0]);
+      expect(charged.size).toBe(2);
+      await isTold();
+    }
+  );
+
+  it.runIf(shop.shop === 'Feed Shop')(
+    'is told, and then buys, after other tiers were refused and its own press met a busy shop',
+    async () => {
+      turnedAway = { 2: 400, 3: 503, 4: 400 };
+      await open();
+      await pressAndLoseConnection();
+      await pressBuy('other');
+      await pressBuy();
+      await pressBuy('other');
+
+      await pressBuy();
+      expect(sent[4]).toBe(sent[0]);
+      expect(charged.size).toBe(1);
+      await isTold();
+
+      await pressBuy();
+      expect(charged.size).toBe(2);
+    }
+  );
+
+  it.runIf(shop.shop === 'Feed Shop')(
+    'is still told at the next press when another tier was pressed before that answer came',
+    async () => {
+      await open();
+      await pressAndLoseConnection();
+      const answer = hold(2);
+      await click();
+      await click('other');
+      await waitFor(() => expect(client.isMutating()).toBe(1));
+      answer();
+      await waitFor(() => expect(client.isMutating()).toBe(0));
+      isNotTold();
+
+      await pressBuy();
+      expect(sent[3]).toBe(sent[0]);
+      expect(charged.size).toBe(2);
+      await isTold();
+
+      await pressBuy();
+      expect(charged.size).toBe(3);
+    }
+  );
 });

@@ -1,8 +1,9 @@
 /**
  * One press of Buy at the Horse Trader, the Tack Shop or the Feed Shop names itself with an
  * Idempotency-Key, and keeps that key until the shop is known to have done it, so a second
- * press after a lost answer is not charged again (Equoria-vnu9z). The Leathersmith's keys
- * (pressKey.ts, sendPress.ts); real hooks and transport, MSW answers the network.
+ * press after a lost answer is not charged again (Equoria-vnu9z). Only the shop's answer to
+ * that purchase ends the key: one made now at once, "already bought" (`repeated`) once the open
+ * page has it to show. Real hooks and transport, MSW answers the network.
  */
 
 import type { ReactNode } from 'react';
@@ -24,6 +25,12 @@ const lost = () => HttpResponse.error();
 const refusedWith = (status: number) => () =>
   HttpResponse.json({ success: false, message: 'No' }, { status });
 const refused = refusedWith(400);
+
+/**
+ * The query library tells the page of an answer on a timer. Waited for inside `act`, the page
+ * has drawn the answer and run its effects when `act` ends.
+ */
+const drawn = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 type Purchase = UseMutationResult<any, any, any, unknown>;
 
@@ -105,6 +112,7 @@ describe.each(shops)('$shop: the key of one press (Equoria-vnu9z)', (shop) => {
   ) {
     await act(async () => {
       await page.result.current.mutateAsync(variables).catch(() => undefined);
+      await drawn();
     });
     await waitFor(() => expect(page.result.current.isPending).toBe(false));
   }
@@ -149,6 +157,9 @@ describe.each(shops)(
       'Feed Shop': 'equoria-feed-purchase:basic:1',
     }[shop.shop] as string;
     const kept = '00000000-0000-4000-8000-000000000000';
+    /** Buy pressed once more on the page of the last `pressWithKeptKey`, and its answer. */
+    let pressAgain: () => Promise<unknown>;
+    let lastAnswer: () => unknown;
 
     async function pressWithKeptKey(...answers: (() => Response)[]) {
       const keys: (string | null)[] = [];
@@ -167,21 +178,28 @@ describe.each(shops)(
           <QueryClientProvider client={client}>{children}</QueryClientProvider>
         ),
       });
-      await act(async () => {
-        await page.result.current.mutateAsync(shop.press);
-      });
+      pressAgain = () =>
+        act(async () => {
+          await page.result.current.mutateAsync(shop.press);
+          await drawn();
+        });
+      lastAnswer = () => page.result.current.data;
+      await pressAgain();
       return keys;
     }
 
-    it('buys again when the page already showed what that press had paid for', async () => {
+    it('is told of a purchase the page had already shown, and the next press buys', async () => {
       const keys = await pressWithKeptKey(
         () => shop.done(shown, true),
         () => shop.done(left)
       );
+      expect(keys).toEqual([kept]);
+      expect(lastAnswer()).toMatchObject({ repeated: true });
 
+      await pressAgain();
       expect(keys).toHaveLength(2);
-      expect(keys[0]).toBe(kept);
       expect(keys[1]).not.toBe(kept);
+      expect(lastAnswer()).not.toHaveProperty('repeated');
     });
 
     it('does not buy again when the page had not shown that purchase yet', async () => {
@@ -198,9 +216,9 @@ describe.each(shops)(
 let playersSoFar = 0;
 
 /**
- * The shop charged a press and its answer was lost. While the page shows that failure, the
- * same button is the same press. Once the failure is gone and the balance is another one than
- * at the press, the next press of that button is meant: it must buy.
+ * The shop charged a press and its answer was lost. The same button is the same press, whatever
+ * the page did meanwhile, until the shop has answered it: that press is told that nothing was
+ * charged, and the one after it buys.
  */
 describe.each(shops)('$shop: a press after one whose answer was lost', (shop) => {
   const price = 1000;
@@ -239,6 +257,9 @@ describe.each(shops)('$shop: a press after one whose answer was lost', (shop) =>
         ),
       });
     let page = openPage();
+    /** The page has the shop's word that this press had been paid before. */
+    const isTold = () => expect(page.result.current.data).toMatchObject({ repeated: true });
+    const isNotTold = () => expect(page.result.current.data).not.toHaveProperty('repeated');
     /** The player leaves the shop, and with it the failure, and comes back. */
     const leaveAndReturn = () => {
       page.unmount();
@@ -250,6 +271,7 @@ describe.each(shops)('$shop: a press after one whose answer was lost', (shop) =>
     const press = async (variables: Record<string, unknown> = shop.press) => {
       await act(async () => {
         await send(variables);
+        await drawn();
       });
       await waitFor(() =>
         expect(page.result.current).toMatchObject({ variables, isPending: false })
@@ -262,15 +284,21 @@ describe.each(shops)('$shop: a press after one whose answer was lost', (shop) =>
       act(async () => {
         await askBalance(money);
       });
-    return { player, profile, books, client, send, press, askBalance, readBalance, leaveAndReturn };
+    const page_ = { press, send, isTold, isNotTold, leaveAndReturn };
+    return { ...page_, player, profile, books, client, askBalance, readBalance };
   }
 
-  it('buys after a newer purchase was answered', async () => {
-    const { books, press } = open(1);
+  it('is told after a newer purchase was answered, and the next press buys', async () => {
+    const { books, press, isTold, isNotTold } = open(1);
     await press();
     await press(shop.otherPress);
     await press();
+    expect(books.paid).toHaveLength(2);
+    isTold();
+
+    await press();
     expect(books.paid).toHaveLength(3);
+    isNotTold();
   });
 
   it('is charged once when the purchase pressed after it was not answered either', async () => {
@@ -288,26 +316,39 @@ describe.each(shops)('$shop: a press after one whose answer was lost', (shop) =>
     expect(books.paid).toHaveLength(2);
   });
 
-  it('buys after two purchases were not answered and the page was left', async () => {
-    const { books, press, readBalance, leaveAndReturn } = open(1, 2);
+  it('is told of both purchases that were not answered after the page was left, then buys', async () => {
+    const { books, press, readBalance, leaveAndReturn, isTold, isNotTold } = open(1, 2);
     await press();
     await press(shop.otherPress);
     await readBalance();
     leaveAndReturn();
     await press();
+    isTold();
     await press(shop.otherPress);
+    isTold();
+    expect(books.paid).toHaveLength(2);
+
+    await press();
+    isNotTold();
+    await press(shop.otherPress);
+    isNotTold();
     expect(books.paid).toHaveLength(4);
   });
 
-  it('buys after a newer purchase was refused and the balance was read', async () => {
-    const { books, press, readBalance } = open(1);
+  it('is told after a newer purchase was refused and the balance was read, then buys', async () => {
+    const { books, press, readBalance, isTold, isNotTold } = open(1);
     await press();
     server.use(http.post(shop.path, refused, { once: true }));
     await press(shop.otherPress);
     expect(books.sends).toBe(1);
     await readBalance();
     await press();
+    expect(books.paid).toHaveLength(1);
+    isTold();
+
+    await press();
     expect(books.paid).toHaveLength(2);
+    isNotTold();
   });
 
   it.each([429, 500, 503])(
@@ -391,24 +432,34 @@ describe.each(shops)('$shop: a press after one whose answer was lost', (shop) =>
     expect(books.paid).toHaveLength(1);
   });
 
-  it('buys after the page was left, although EQ came in unseen after the balance was read', async () => {
-    const { books, press, readBalance, leaveAndReturn } = open(1);
+  it('is told after the page was left and EQ came in unseen, then buys', async () => {
+    const { books, press, readBalance, leaveAndReturn, isTold, isNotTold } = open(1);
     await press();
     await readBalance();
     leaveAndReturn();
     books.money += 50;
     await press();
+    expect(books.paid).toHaveLength(1);
+    isTold();
+
+    await press();
     expect(books.paid).toHaveLength(2);
+    isNotTold();
   });
 
-  it('a second lost answer is again charged once', async () => {
-    const { books, press, readBalance, leaveAndReturn } = open(1, 2);
+  it('is told after a second lost answer, and the next press buys', async () => {
+    const { books, press, readBalance, leaveAndReturn, isTold, isNotTold } = open(1, 2);
     await press();
     await readBalance();
     leaveAndReturn();
     await press();
     await press();
+    expect(books.paid).toHaveLength(1);
+    isTold();
+
+    await press();
     expect(books.paid).toHaveLength(2);
+    isNotTold();
   });
 
   it('is charged once when the balance was asked for before the answer was lost', async () => {
@@ -481,13 +532,12 @@ describe.each(shops)('$shop: a press after one whose answer was lost', (shop) =>
     expect(books.paid).toHaveLength(1);
   });
 
-  it('after two lost answers the balance at the second press counts', async () => {
-    const { books, press, readBalance, leaveAndReturn } = open(1, 2, 3);
+  it('is told after three lost answers although the balance changed, then buys', async () => {
+    const { books, press, readBalance, leaveAndReturn, isTold, isNotTold } = open(1, 2, 3);
     await press();
     await readBalance();
     await press();
     leaveAndReturn();
-    // Nothing on the page is new since that press.
     await press();
     expect(books.paid).toHaveLength(1);
 
@@ -495,7 +545,12 @@ describe.each(shops)('$shop: a press after one whose answer was lost', (shop) =>
     await readBalance();
     leaveAndReturn();
     await press();
+    expect(books.paid).toHaveLength(1);
+    isTold();
+
+    await press();
     expect(books.paid).toHaveLength(2);
+    isNotTold();
   });
 
   it('is charged once when EQ came in between a refusal and the press that was lost', async () => {
