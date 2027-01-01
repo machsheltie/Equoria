@@ -11,7 +11,7 @@
  * Now the account comes before the request. The last describe is about that account: a request the
  * first read missed is not ended, and one that has already ended locks no account.
  * The fixture purge deletes accounts too, so it takes them before the horses and requests. It
- * never runs beside an apply or undo, which may need the account of a horse it already holds.
+ * is refused during an apply or undo, which may need the account of a horse it already holds.
  *
  * The order is forced, not timed: another connection holds a row that the first request sent
  * reaches, and each next one is sent once the one before it waits.
@@ -586,15 +586,11 @@ describe('the fixture purge of a horse that a time-back is moving (Equoria-cv50k
     return { holder, horse, sendPurge: () => executeScopedPurge([holder.id], [horse.id]) };
   }
 
-  /** The time-back stops at the horse; then the purge; then a look whether the account is free. */
-  const raceBehindHorse = ({ holder, horse, sendPurge }, sendTimeBack) =>
+  /** The time-back stops at the horse; then the purge, whose refusal is its answer. */
+  const raceBehindHorse = ({ horse, sendPurge }, sendTimeBack) =>
     sendInOrder(
       tx => tx.$queryRaw`SELECT "id" FROM "horses" WHERE "id" = ${horse.id} FOR NO KEY UPDATE`,
-      [
-        sendTimeBack,
-        sendPurge,
-        () => barrierClient.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${holder.id} FOR UPDATE SKIP LOCKED`,
-      ],
+      [sendTimeBack, () => sendPurge().catch(error => error.message)],
     );
 
   const horseFieldsMoved = async (timeBackId, { id }) =>
@@ -605,28 +601,34 @@ describe('the fixture purge of a horse that a time-back is moving (Equoria-cv50k
       })
     ).map(({ field }) => field);
 
-  async function expectPurged({ holder, horse }) {
-    expect(await prisma.horse.count({ where: { id: horse.id } })).toBe(0);
-    expect(await prisma.user.count({ where: { id: holder.id } })).toBe(0);
+  const countLeft = async ({ holder, horse }) => [
+    await prisma.horse.count({ where: { id: horse.id } }),
+    await prisma.user.count({ where: { id: holder.id } }),
+  ];
+
+  /** Refused with nothing deleted; run again after the time-back, it purges. */
+  async function expectRefusedThenPurged(refused, fixture) {
+    expect(refused).toMatch(/nightly job or a time-back is running.*nothing was deleted/is);
+    expect(await countLeft(fixture)).toEqual([1, 1]);
+    expect(await fixture.sendPurge()).toEqual({ deletedUsers: 1 });
+    expect(await countLeft(fixture)).toEqual([0, 0]);
   }
 
-  it('during an apply: the purge waits for it and holds no account meanwhile', async () => {
+  it('during an apply: the purge is refused and deletes nothing, and the apply finishes', async () => {
     const fixture = await arrange();
     const sendApply = await prepareApply(twoDayWindowBody);
 
-    const [applied, purged, free] = await raceBehindHorse(fixture, sendApply);
+    const [applied, refused] = await raceBehindHorse(fixture, sendApply);
 
     expect(answerOf(applied)).toEqual([200, undefined]);
-    expect(purged).toEqual({ deletedUsers: 1 });
-    expect(free).toEqual([{ id: fixture.holder.id }]);
     // The apply did write him more than once.
     expect(await horseFieldsMoved(applied.body.data.id, fixture.horse)).toEqual(
       expect.arrayContaining(['dateOfBirth', 'age']),
     );
-    await expectPurged(fixture);
+    await expectRefusedThenPurged(refused, fixture);
   }, 120_000);
 
-  it('during an undo: the purge waits for it and holds no account meanwhile', async () => {
+  it('during an undo: the purge is refused and deletes nothing, and the undo finishes', async () => {
     const fixture = await arrange();
     const applied = await (await prepareApply(twoDayWindowBody))();
     expect(answerOf(applied)).toEqual([200, undefined]);
@@ -636,11 +638,9 @@ describe('the fixture purge of a horse that a time-back is moving (Equoria-cv50k
     );
     const sendUndo = await prepareUndo(applied.body.data.id);
 
-    const [undone, purged, free] = await raceBehindHorse(fixture, sendUndo);
+    const [undone, refused] = await raceBehindHorse(fixture, sendUndo);
 
     expect(answerOf(undone)).toEqual([200, undefined]);
-    expect(purged).toEqual({ deletedUsers: 1 });
-    expect(free).toEqual([{ id: fixture.holder.id }]);
-    await expectPurged(fixture);
+    await expectRefusedThenPurged(refused, fixture);
   }, 120_000);
 });
