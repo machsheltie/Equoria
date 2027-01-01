@@ -17,9 +17,9 @@
 
 /**
  * The unsettled keys handed out since this page was loaded, by name. `isStored` is false where
- * the browser would not keep the key; `inItsPlace` is what the storage held then.
+ * the browser would not keep the key.
  */
-const handedOut = new Map<string, { key: string; isStored: boolean; inItsPlace: string | null }>();
+const handedOut = new Map<string, { key: string; isStored: boolean }>();
 
 /** What the storage holds; undefined where it cannot be read. */
 function storedKey(name: string): string | null | undefined {
@@ -31,16 +31,11 @@ function storedKey(name: string): string | null | undefined {
   }
 }
 
-/**
- * A key the storage refused is remembered here, and goes before what the storage held then. A
- * key stored since is a newer press of this tab, made while this page was away: that one counts.
- */
 function keptKey(name: string): string | null {
   const here = handedOut.get(name);
+  if (here && !here.isStored) return here.key;
   const stored = storedKey(name);
-  if (stored === undefined) return here?.key ?? null;
-  if (here && !here.isStored && (stored === null || stored === here.inItsPlace)) return here.key;
-  return stored;
+  return stored === undefined ? (here?.key ?? null) : stored;
 }
 
 function keep(name: string, key: string): void {
@@ -51,7 +46,7 @@ function keep(name: string, key: string): void {
     // swallowed-catch: storage-guard - blocked or full; the page remembers it instead.
     isStored = false;
   }
-  handedOut.set(name, { key, isStored, inItsPlace: isStored ? null : (storedKey(name) ?? null) });
+  handedOut.set(name, { key, isStored });
 }
 
 function forget(name: string): void {
@@ -85,11 +80,16 @@ export function isPressKeyFromBefore(press: string, player: string | null = null
   return key !== null && handedOut.get(name)?.key !== key;
 }
 
-/** The key of the unsettled press of this button, or a new one. */
+/**
+ * The key of the unsettled press of this button, or a new one. A key only this page remembers
+ * is not written over another one: that is an unsettled press of another page of this tab, and
+ * each of the two may have been charged.
+ */
 export function pressKeyFor(press: string, player: string | null = null): string {
   const name = nameOf(press, player);
   const key = keptKey(name) ?? crypto.randomUUID();
-  keep(name, key);
+  const isOnlyHere = handedOut.get(name)?.isStored === false;
+  if (!isOnlyHere || !storedKey(name)) keep(name, key);
   return key;
 }
 

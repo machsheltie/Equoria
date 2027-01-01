@@ -71,16 +71,22 @@ describe('a page the browser kept, settling its answer again (Equoria-vnu9z)', (
     expect(before.pressKeyFor(craft, 'ada')).toBe(newer);
   });
 
-  it('pressed again, it does not write its own key over a newer one', async () => {
+  // Either press may be the one that was charged, so each page sends its own again.
+  it('pressed again, it sends its own key and does not write it over a newer one', async () => {
     const full = fillStorage();
     const before = await loadPage();
-    before.pressKeyFor(craft, 'ada');
+    const own = before.pressKeyFor(craft, 'ada');
     full.mockRestore();
     const after = await loadPage();
     const newer = after.pressKeyFor(craft, 'ada');
 
-    expect(before.pressKeyFor(craft, 'ada')).toBe(newer);
+    expect(newer).not.toBe(own);
+    expect(before.pressKeyFor(craft, 'ada')).toBe(own);
     expect(after.pressKeyFor(craft, 'ada')).toBe(newer);
+    expect(before.pressKeyFor(craft, 'ada')).toBe(own);
+
+    after.settlePressKey(craft, 'ada', newer);
+    expect(before.pressKeyFor(craft, 'ada')).toBe(own);
   });
 
   it('a stored key stays the one to send when the storage is blocked afterwards', async () => {
