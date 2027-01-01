@@ -51,17 +51,24 @@ function ownedBy(staff) {
 /**
  * Whether the filer should still hear about their ticket (STAFF-CR-11): only
  * while their current role can file tickets. The role is read under a share
- * lock, after the caller's ticket write, so a demotion either committed
- * before and is seen here, or waits for this transaction and then deletes
- * the bell it leaves.
+ * lock, so a demotion either committed before and is seen here, or waits for
+ * this transaction and then deletes the bell it leaves.
+ *
+ * `writerId`: the account the caller's reply will name as its author, locked
+ * in the same pass, lowest id first (the order of lockTicketAccounts). Saving
+ * the reply holds that account, so a filer taken only afterwards would come
+ * out of order: a deadlock with a time-back (Equoria-qtkfo).
  */
-async function filerStillStaff(tx, filedById) {
+async function filerStillStaff(tx, filedById, writerId = filedById) {
   if (filedById === null) {
     // An erased filer has no one to tell.
     return false;
   }
-  const [row] = await tx.$queryRaw`SELECT role FROM "User" WHERE id = ${filedById} FOR SHARE`;
-  return Boolean(row) && hasCapability(row.role, 'ticket.file');
+  const rows = await tx.$queryRaw`
+    SELECT id, role FROM "User" WHERE id IN (${filedById}, ${writerId})
+    ORDER BY id COLLATE "C" FOR SHARE`;
+  const filer = rows.find(row => row.id === filedById);
+  return Boolean(filer) && hasCapability(filer.role, 'ticket.file');
 }
 
 const resolverRoles = [...rolesWithCapability('ticket.resolve')];
@@ -315,12 +322,17 @@ export async function addReply(staff, id, body) {
     if (!ticket) {
       return notFound();
     }
-    // The filer's own reply tells the admins; their rows are locked before
-    // any write (lockTicketAccounts). Anyone else's reply tells the filer,
-    // only while the filer is still a moderator (STAFF-CR-11). An erased
-    // filer (filedById null) has no one to tell.
+    // The filer's own reply tells the admins (lockTicketAccounts). Anyone
+    // else's reply tells the filer, only while the filer is still a moderator
+    // (STAFF-CR-11). An erased filer (filedById null) has no one to tell.
+    // Either way every account is locked before the first write.
     const filersOwnReply = ticket.filedById !== null && staff.id === ticket.filedById;
-    const resolvers = filersOwnReply ? (await lockTicketAccounts(tx, [staff.id])).resolvers : [];
+    let recipients = [];
+    if (filersOwnReply) {
+      recipients = (await lockTicketAccounts(tx, [staff.id])).resolvers.map(row => row.id);
+    } else if (await filerStillStaff(tx, ticket.filedById, staff.id)) {
+      recipients = [ticket.filedById];
+    }
     const reply = await tx.staffTicketReply.create({
       data: { ticketId: id, authorId: staff.id, body },
     });
@@ -335,12 +347,6 @@ export async function addReply(staff, id, body) {
       before: null,
       after: null,
     });
-    let recipients = [];
-    if (filersOwnReply) {
-      recipients = resolvers.map(row => row.id);
-    } else if (await filerStillStaff(tx, ticket.filedById)) {
-      recipients = [ticket.filedById];
-    }
     for (const userId of recipients) {
       const payload = { ticketId: id };
       await createNotificationTx(tx, userId, 'staffTicketUpdate', payload);
