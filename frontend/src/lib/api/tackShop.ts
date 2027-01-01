@@ -40,7 +40,8 @@ export interface TackItem {
   ageRestriction?: number;
   /**
    * True for looks items. Some are Parade decorations (they count only in
-   * Parades); leg wraps, reins and breastplates are looks only everywhere.
+   * Parades); leg wraps, reins, breastplates, pads, girths and the surcingle are looks
+   * only everywhere.
    */
   isCosmetic?: boolean;
   /** Limited-use count (e.g. Glitter Spray is 1: one use on one horse) */

@@ -35,8 +35,8 @@ export const scorerBackedCategories = Object.freeze(['saddle', 'bridle']);
  */
 export const pendingOwnerRulingCategories = Object.freeze(['halter', 'leadRope']);
 
-/** Looks-only tack (Q-DESK-899 A): it never scores, so the refusal does not say "yet". */
-const looksOnlyCategories = new Set(['legWraps', 'reins', 'breastplate']);
+/** Looks-only tack (Q-DESK-899 A, 1277 A): it never scores, so the refusal does not say "yet". */
+const looksOnlyCategories = new Set(['legWraps', 'reins', 'breastplate', 'saddlePad', 'girth']);
 
 const releasableCategories = new Set([...scorerBackedCategories, ...pendingOwnerRulingCategories]);
 

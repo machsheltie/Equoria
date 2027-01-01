@@ -16,9 +16,10 @@
  *     one discipline bridle. The discipline names come from DISCIPLINES in
  *     constants/schema.mjs, the one discipline list.
  *   - Tack that does not score is kept in the game marked `comingSoon`, with no
- *     effect text. Leg wraps, reins and breastplates are the exception since
- *     Q-DESK-899 A: they are looks only (`isCosmetic`, no disciplines) and say
- *     nothing about a later effect.
+ *     effect text. Leg wraps, reins and breastplates (Q-DESK-899 A) and the
+ *     saddle pads, girths and surcingle (Q-DESK-1277 A) are the exception: they
+ *     are looks only (`isCosmetic`, no disciplines) and say nothing about a
+ *     later effect.
  *   - Decorations count only in Parades (q32/q23). They were sold marked
  *     `comingSoon` while Parades did not score (Equoria-dqnz1). Since the playable
  *     Parade flow (Equoria-6y89o, orchestrator 2026-12-21 under Q-DESK-486/519)
@@ -152,9 +153,9 @@ export const tackInventory = [
   {
     id: 'basic-saddle-pad',
     category: 'saddlePad',
-    comingSoon: true,
+    isCosmetic: true,
     name: 'Cotton Saddle Pad',
-    description: 'Standard cotton pad providing cushioning and sweat absorption under the saddle.',
+    description: 'A plain cotton pad in a classic stable style.',
     cost: tackPrice,
     tier: 'basic',
     disciplines: [],
@@ -162,13 +163,12 @@ export const tackInventory = [
   {
     id: 'memory-foam-pad',
     category: 'saddlePad',
-    comingSoon: true,
+    isCosmetic: true,
     name: 'Memory Foam Saddle Pad',
-    description:
-      "Contoured memory foam pad that molds to the horse's back. Reduces pressure points during long rides.",
+    description: 'A thick contoured pad with a smooth finish.',
     cost: tackPrice,
     tier: 'quality',
-    disciplines: ['Endurance', 'Eventing', 'Cross Country'],
+    disciplines: [],
   },
 
   // ── Leg Wraps & Boots ────────────────────────────────────────────────────
@@ -207,9 +207,9 @@ export const tackInventory = [
   {
     id: 'leather-girth',
     category: 'girth',
-    comingSoon: true,
+    isCosmetic: true,
     name: 'Leather Girth',
-    description: 'Traditional leather girth. Durable and reliable for everyday riding.',
+    description: 'A traditional leather girth with a classic finish.',
     cost: tackPrice,
     tier: 'basic',
     disciplines: [],
@@ -217,13 +217,12 @@ export const tackInventory = [
   {
     id: 'anatomic-girth',
     category: 'girth',
-    comingSoon: true,
+    isCosmetic: true,
     name: 'Anatomic Girth',
-    description:
-      'Contoured girth with cutaway design for shoulder freedom. Improves comfort and movement.',
+    description: 'A contoured girth with a curved cutaway shape.',
     cost: tackPrice,
     tier: 'quality',
-    disciplines: ['Dressage', 'Show Jumping', 'Eventing'],
+    disciplines: [],
   },
 
   // ── Reins ────────────────────────────────────────────────────────────────
@@ -288,10 +287,9 @@ export const tackInventory = [
   {
     id: 'surcingle',
     category: 'saddlePad',
-    comingSoon: true,
+    isCosmetic: true,
     name: 'Surcingle',
-    description:
-      'Training surcingle for backing and lunging young horses. Introduces the feel of girth pressure.',
+    description: 'A simple training surcingle for young horses.',
     cost: tackPrice,
     tier: 'basic',
     disciplines: [],

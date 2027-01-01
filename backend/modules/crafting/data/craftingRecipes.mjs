@@ -18,7 +18,8 @@
  *     decision A) and halters in Conformation Shows (Q-DESK-530); any other
  *     crafted item has no effect text.
  *   - comingSoon: true for crafted items that do not score yet (owner ruling q32,
- *     2026-10-23); the client says "Coming soon" and no effect.
+ *     2026-10-23); the client says "Coming soon" and no effect. No recipe carries
+ *     it today: the blanket and saddle pad are looks only (Q-DESK-1290 A).
  *   - isCosmetic: a stored mark on the recipe and the items made from it. It does
  *     not mean the item never scores: the Basic Halter carries it and scores.
  *   - homeShop: the one World shop whose shelf takes the item from players
@@ -55,7 +56,7 @@ const recipes = [
   {
     id: 'cloth-blanket',
     name: 'Cloth Blanket',
-    description: 'A soft woven stable blanket to keep your horse warm and cozy.',
+    description: 'A soft woven stable blanket in a cozy classic style.',
     tier: 0,
     cost: 120,
     materials: { leather: 0, cloth: 2, dye: 1, metal: 0, thread: 1 },
@@ -64,7 +65,6 @@ const recipes = [
     resultName: 'Handwoven Blanket',
     resultCategory: 'blanket',
     isCosmetic: true,
-    comingSoon: true,
   },
 
   // ── Tier 1 — After 10 pieces made (Q-DESK-1074 A) ─────────────────────────
@@ -80,8 +80,7 @@ const recipes = [
     homeShop: 'tackShop',
     resultName: 'Artisan Saddle Pad',
     resultCategory: 'blanket',
-    isCosmetic: false,
-    comingSoon: true,
+    isCosmetic: true,
   },
 
   // ── Tier 2 — After 30 pieces made (Q-DESK-1074 A) ─────────────────────────
