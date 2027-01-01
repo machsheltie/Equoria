@@ -33,6 +33,7 @@ import { runMonthlyPresidentVotes } from './jobs/monthlyPresidentVotesJob.mjs';
 import { runMembershipTokens } from './jobs/membershipTokensJob.mjs';
 import { runRiderHallOfFame } from './jobs/riderHallOfFameJob.mjs';
 import { runMajorEvents } from './jobs/majorEventsJob.mjs';
+import { runThenAlways } from './jobs/impl/runThenAlways.mjs';
 import { runEmailOutbox } from '../modules/staff/index.mjs';
 import { postClubNews, postDailyNewsEntries } from '../modules/news/index.mjs';
 import { runNightlyTraitReveal } from '../modules/traits/index.mjs';
@@ -448,14 +449,16 @@ class CronJobService {
    *
    * Then posts the club News, also when a vote could not be decided: a run-off lasts one day,
    * so the nightly News pass would name it a minute before it closes (Equoria-eg6wa.2).
+   * The votes decided in this run are told however long ago they ended, and when both the votes
+   * and the News fail, both errors are reported (Equoria-hacwv).
    * @returns {Promise<{ opened: number, closed: number }>}
    */
   async transitionElectionStatuses() {
-    try {
-      return await transitionElectionStatusesImpl();
-    } finally {
-      await postClubNews();
-    }
+    const decidedIds = [];
+    return runThenAlways(
+      () => transitionElectionStatusesImpl(undefined, { decidedIds }),
+      () => postClubNews(undefined, { decidedIds }),
+    );
   }
 
   /**

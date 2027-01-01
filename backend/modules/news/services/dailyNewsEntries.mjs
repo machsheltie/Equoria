@@ -103,12 +103,15 @@ export async function postGameNewsEntries(postType, entries, now = new Date()) {
 /**
  * Club News for the game day of `now`: elections opening that day (or in the
  * lookback, still open) and every election decided in the lookback (run-off
- * rounds and outright wins; owner ruling q25). Of a chain of run-offs only the
+ * rounds and outright wins; owner ruling q25), and every one named in
+ * `decidedIds`, however long ago it ended. Of a chain of run-offs only the
  * first is announced, then the result (Q-DESK-1120): in a quiet club they can
  * repeat every day. The club page shows them all.
  * @param {Date} now
+ * @param {{ decidedIds?: number[] }} [options] the votes the election job has just decided. The
+ *   lookback is not widened for the others: it would bring back a line staff had removed.
  */
-export async function collectClubNews(now) {
+export async function collectClubNews(now, { decidedIds = [] } = {}) {
   const today = gameDayIndex(now);
   const lookbackStart = startOfGameDayIndex(today - lookbackGameDays);
   const todayEnd = startOfGameDayIndex(today + 1);
@@ -125,8 +128,13 @@ export async function collectClubNews(now) {
       endsAt: true,
       runoffOfId: true,
       club: { select: { name: true } },
-      candidates: { select: { user: { select: { username: true } } }, orderBy: { id: 'asc' } },
     },
+    orderBy: { id: 'asc' },
+  });
+  // Only a run-off's line names its candidates.
+  const runoffCandidates = await prisma.clubCandidate.findMany({
+    where: { electionId: { in: opening.filter(e => e.runoffOfId !== null).map(e => e.id) } },
+    select: { electionId: true, user: { select: { username: true } } },
     orderBy: { id: 'asc' },
   });
   // Every decided result is announced (owner ruling q25, 2026-10-23): a run-off
@@ -137,7 +145,7 @@ export async function collectClubNews(now) {
       status: 'closed',
       outcome: 'won',
       winnerCandidateId: { not: null },
-      endsAt: { gte: lookbackStart, lte: now },
+      OR: [{ endsAt: { gte: lookbackStart, lte: now } }, { id: { in: decidedIds } }],
     },
     select: {
       id: true,
@@ -162,7 +170,7 @@ export async function collectClubNews(now) {
           sourceKey: `clubNews:electionOpened:${election.id}`,
           title: `Run-off at ${election.club.name}`,
           body: `The vote for ${election.position} was tied, so ${joinNames(
-            election.candidates.map(c => c.user.username),
+            runoffCandidates.filter(c => c.electionId === election.id).map(c => c.user.username),
           )} go to a one-day run-off.`,
           linkPath: '/clubs',
           endsAt: election.endsAt,
@@ -186,10 +194,11 @@ export async function collectClubNews(now) {
 /**
  * Post the club News due at `now`. Every line has its own sourceKey, so a rerun posts nothing.
  * @param {Date} [now]
+ * @param {Parameters<typeof collectClubNews>[1]} [options]
  * @returns {Promise<number>} how many were newly posted
  */
-export async function postClubNews(now = new Date()) {
-  return postGameNewsEntries('clubNews', await collectClubNews(now), now);
+export async function postClubNews(now = new Date(), options) {
+  return postGameNewsEntries('clubNews', await collectClubNews(now, options), now);
 }
 
 /** The stores whose catalogs announce new items. */

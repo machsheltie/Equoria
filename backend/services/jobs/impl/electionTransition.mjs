@@ -27,9 +27,11 @@ import logger from '../../../utils/logger.mjs';
  * open for the next run and does not hold up the others, and the run then fails with every error.
  *
  * @param {Date} [now=new Date()]
+ * @param {{ decidedIds?: number[] }} [options] a list the run adds each vote it decides to, so the
+ *   caller has them even when the run fails
  * @returns {Promise<{ opened: number, closed: number, runoffs: number }>}
  */
-export async function transitionElectionStatuses(now = new Date()) {
+export async function transitionElectionStatuses(now = new Date(), { decidedIds = [] } = {}) {
   const startTime = Date.now();
   logger.info('[CronJobService.transitionElectionStatuses] Starting election status transition');
 
@@ -63,6 +65,7 @@ export async function transitionElectionStatuses(now = new Date()) {
       continue;
     }
     closed += 1;
+    decidedIds.push(id);
     if (outcome === 'runoff') {
       runoffs += 1;
     }
