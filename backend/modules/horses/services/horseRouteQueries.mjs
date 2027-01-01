@@ -17,12 +17,7 @@
 
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import logger from '../../../utils/logger.mjs';
-import { maxPostgresInt } from '../../../constants/postgresInt.mjs';
-import {
-  InvalidCursorError,
-  decodeCursor,
-  findKeysetPage,
-} from '../../../utils/paginationHelper.mjs';
+import { findKeysetPage } from '../../../utils/paginationHelper.mjs';
 import { liveHorseSex } from '../../../utils/horseAge.mjs';
 import { buildPedigreeTree, fetchPedigreeGraph } from './pedigreeWalker.mjs';
 import { visibleWhitePattern } from './storedMarkings.mjs';
@@ -158,18 +153,6 @@ const foalOrder = [
   { key: 'id', dir: 'asc', type: 'int' },
 ];
 
-/** Refuses a cursor whose values are well formed but that the database could not compare. */
-function refuseImpossibleFoalCursor(cursor) {
-  const [born, id] = decodeCursor(
-    cursor,
-    foalOrder.map(entry => entry.type),
-  );
-  const year = born.getUTCFullYear();
-  if (year < 0 || year > 9999 || id > maxPostgresInt) {
-    throw new InvalidCursorError();
-  }
-}
-
 /**
  * One page of a horse's foals for the Progeny tab (Equoria-oey96.55, owner ruling 2026-10-23;
  * 24 at a time since Equoria-vdsgk.2): every horse whose sire or dam it is, oldest first then id,
@@ -185,9 +168,6 @@ function refuseImpossibleFoalCursor(cursor) {
  * @throws {InvalidCursorError}
  */
 export function getHorseFoalsPage(horseId, { cursor = null, client = null } = {}) {
-  if (cursor !== null) {
-    refuseImpossibleFoalCursor(cursor);
-  }
   const where = { OR: [{ sireId: horseId }, { damId: horseId }] };
   const read = async tx => {
     const { items, pageInfo } = await findKeysetPage(args => tx.horse.findMany(args), {

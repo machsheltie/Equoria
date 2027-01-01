@@ -21,6 +21,7 @@
  * ```
  */
 
+import { maxPostgresInt } from '../constants/postgresInt.mjs';
 import logger from './logger.mjs';
 
 /**
@@ -221,14 +222,27 @@ export function clampLimit(raw, { def = 20, max = 100 } = {}) {
   return Math.min(n, max);
 }
 
+const minPostgresInt = -maxPostgresInt - 1;
+const maxPostgresBigInt = 9223372036854775807n;
+
+// Each reader answers undefined for a value its column cannot be compared with (Equoria-2wuce):
+// the database would fail the query on it, and that is a forged cursor, not a server fault.
 const cursorValueReaders = {
   bool: v => (typeof v === 'boolean' ? v : undefined),
-  int: v => (Number.isSafeInteger(v) ? v : undefined),
-  bigint: v => (typeof v === 'string' && /^-?\d+$/.test(v) ? BigInt(v) : undefined),
-  string: v => (typeof v === 'string' ? v : undefined),
+  int: v => (Number.isInteger(v) && v >= minPostgresInt && v <= maxPostgresInt ? v : undefined),
+  bigint: v => {
+    const n = typeof v === 'string' && /^-?\d+$/.test(v) ? BigInt(v) : undefined;
+    return n !== undefined && n >= -maxPostgresBigInt - 1n && n <= maxPostgresBigInt
+      ? n
+      : undefined;
+  },
+  // The database refuses any text with a NUL in it.
+  string: v => (typeof v === 'string' && !v.includes('\0') ? v : undefined),
   date: v => {
     const d = typeof v === 'string' ? new Date(v) : null;
-    return d && !Number.isNaN(d.getTime()) ? d : undefined;
+    // An unreadable date has a NaN year, which fails both comparisons.
+    const year = d?.getUTCFullYear();
+    return year >= 0 && year <= 9999 ? d : undefined;
   },
 };
 
@@ -254,7 +268,8 @@ export function encodeCursor(values) {
  * @param {unknown} cursor
  * @param {Array<'bool'|'int'|'bigint'|'string'|'date'|'int?'|'bigint?'|'string?'|'date?'>} types - the type of each sort value, id last ('?' = the column may be null)
  * @returns {Array<Date|number|bigint|string>}
- * @throws {InvalidCursorError} on a wrong prefix, bad encoding, wrong length or wrong value type
+ * @throws {InvalidCursorError} on a wrong prefix, bad encoding, wrong length, wrong value type
+ *   or a value the database cannot take
  */
 export function decodeCursor(cursor, types) {
   if (typeof cursor !== 'string' || !cursor.startsWith(cursorPrefix)) {
