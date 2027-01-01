@@ -218,3 +218,5 @@ describe('GET /api/v1/horses result-history reads', () => {
     expect(answer(tied)).toEqual({ firstPlaceWins: 1, hasChampionship: true });
   }, 60_000);
 });
+
+// run beside Equoria-3siaj.9; not for landing

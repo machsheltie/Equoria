@@ -121,3 +121,5 @@ describe('placement readers agree (Equoria-f46tb)', () => {
     expect(row.hasChampionship).toBe(true);
   });
 });
+
+// run beside Equoria-3siaj.9; not for landing

@@ -249,3 +249,5 @@ describe('GET /api/v1/horses — championship signal (55bo.6)', () => {
     expect(noHistory.firstPlaceWins).toBe(0);
   });
 });
+
+// run beside Equoria-3siaj.9; not for landing
