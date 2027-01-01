@@ -242,9 +242,16 @@ for (const { width, text } of [
       const measured = await team.evaluate((card) => ({
         card: card.scrollWidth - card.clientWidth,
         page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        // How many lines each level word takes: one means it is not cut in two.
+        words: [...card.querySelectorAll('.staff-level > span:first-child')].map((word) => {
+          const range = document.createRange();
+          range.selectNodeContents(word);
+          return range.getClientRects().length;
+        }),
       }));
       expect(measured.page).toBeLessThanOrEqual(0);
       expect(measured.card).toBeLessThanOrEqual(0);
+      expect(measured.words).toEqual([1, 1, 1]);
     });
   }
 }

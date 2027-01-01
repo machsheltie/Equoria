@@ -113,7 +113,8 @@
 
 /* A narrow screen with large text leaves the value column too thin for a name,
    a level or a fee, and the page slid sideways (Equoria-yc5dh): the label goes
-   above its value, and a level takes a second line before it leaves the card.
+   above its value, a level is set like the fee so that its longest word stays
+   whole at 320 px, and its stars take a second line before they leave the card.
    em follows the player's text size. */
 @media (max-width: 18em) {
   .horse-care__team .horse-page-ledger__row {
@@ -131,7 +132,7 @@
   .horse-care__team .staff-level {
     flex-wrap: wrap;
     white-space: normal;
-    hyphens: auto;
+    font-size: var(--text-sm);
   }
 }
 
