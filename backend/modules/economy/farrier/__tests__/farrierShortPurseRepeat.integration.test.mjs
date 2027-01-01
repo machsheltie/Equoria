@@ -14,6 +14,7 @@ import prisma from '../../../../../packages/database/prismaClient.mjs';
 import { fixtureColor } from '../../../../tests/helpers/fixtureColor.mjs';
 import { testHorseData } from '../../../../__tests__/helpers/createTestHorse.mjs';
 import { createCleanupTracker } from '../../../../__tests__/helpers/failLoudCleanup.mjs';
+import { gameCalendarDate } from '../../../../utils/gameTime.mjs';
 import { shoeHorse, shoeingCost } from '../controllers/farrierController.mjs';
 
 const memoryCeilingBytes = 1.5 * 1024 * 1024 * 1024;
@@ -39,7 +40,7 @@ async function makeFixture() {
       ...fixtureColor(),
       name: `TestFixture-ShortPurse-${tag}`,
       sex: 'Mare',
-      dateOfBirth: new Date(Date.now() - 45 * 24 * 3600_000),
+      dateOfBirth: gameCalendarDate(new Date(), -45),
       age: 6,
       userId: user.id,
       healthStatus: 'Good',
