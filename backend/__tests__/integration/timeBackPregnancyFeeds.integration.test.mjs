@@ -18,6 +18,12 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from
 
 import prisma from '../../../packages/database/prismaClient.mjs';
 import { atInstant } from '../helpers/atInstant.mjs';
+import {
+  appPoolSessionPids,
+  createBarrierClient,
+  holdLock,
+  waitForBlockedSessions,
+} from '../helpers/rowLockBarrier.mjs';
 import { createCleanupTracker } from '../helpers/failLoudCleanup.mjs';
 import { deleteUsersInLockOrder } from '../helpers/deleteUsersInLockOrder.mjs';
 import { gameCalendarDate, gameDayIndex, startOfGameDayIndex } from '../../utils/gameTime.mjs';
@@ -30,6 +36,7 @@ import {
   checkIn,
   createUserFactory,
   post,
+  preparePost,
   staffApi,
   startEmailCapture,
   stopEmailCapture,
@@ -56,6 +63,7 @@ const playerIds = [];
 const staffMembers = [];
 let holdBefore;
 let breedId;
+let barrierClient;
 
 /** An Owner of her own for each case: the server sends each only 3 codes per purpose. */
 async function newOwner() {
@@ -68,6 +76,8 @@ async function newOwner() {
 beforeAll(async () => {
   holdBefore = await snapshotHold();
   breedId = (await sharedBreed()).id;
+  barrierClient = createBarrierClient();
+  cleanup.add(() => barrierClient.$disconnect(), 'barrier client');
   const scope = () => ({ in: createdUserIds });
   cleanup.add(() => restoreHold(holdBefore), 'job hold');
   // Only undone time-backs: one still applied keeps its record, so it can still be reversed.
@@ -137,10 +147,15 @@ async function giveBack(staff, start, end) {
   return res.body.data.id;
 }
 
-async function undo(staff, timeBackId) {
+/** Asks for the code; gives what sends the undo. */
+async function prepareUndo(staff, timeBackId) {
   const code = await freshCode(staff.user, staff.device, 'timeBackUndo');
-  const url = `${staffApi}/time-back/${timeBackId}/undo`;
-  expect((await post(url, staff.user, { code }, staff.device)).status).toBe(200);
+  return preparePost(`${staffApi}/time-back/${timeBackId}/undo`, staff.user, { code }, staff.device);
+}
+
+async function undo(staff, timeBackId) {
+  const send = await prepareUndo(staff, timeBackId);
+  expect((await send()).status).toBe(200);
 }
 
 /** A player with feed, a stallion, and a mare last fed the day before day 0 unless `extra` says so. */
@@ -178,6 +193,8 @@ async function breeder(extra = {}, inventory = []) {
       return gameDayIndex((await horseNow(mare.id)).inFoalSinceDate) - firstDay;
     },
     counts: async () => (await horseNow(mare.id)).pregnancyFeedingsByTier,
+    /** Units of feed left of the 30. */
+    unitsLeft: () => owner.unitsOf(tier),
   };
 }
 
@@ -316,6 +333,82 @@ describe('the feeding days of a mare in foal after a time-back (Equoria-n7kna)',
     expect(await mare.counts()).toEqual(counted);
   }, 120_000);
 
+  it('a well-fed mare is fed once on a day only her feed clock moved to', async () => {
+    const staff = await newOwner();
+    const mare = await breeder();
+    await mare.breed(at(0, 12));
+    await mare.fedOn([0, 1], 20);
+    // Not in foal, and fed on the same evenings.
+    const other = await horse(mare.owner, {
+      createdAt: inGameBeforeTheOutage,
+      equippedFeedType: tier,
+      lastFedDate: at(1, 20),
+    });
+
+    const timeBackId = await giveBack(staff, at(1, 22), at(2, 4));
+    expect(await mare.bredOnDay()).toBe(0);
+    for (const { id } of [mare.mare, other]) {
+      expect(gameDayIndex((await horseNow(id)).lastFedDate) - firstDay).toBe(2);
+    }
+
+    const before = await mare.unitsLeft();
+    await mare.fedOn([2], 9);
+    expect(await mare.counts()).toEqual({ [tier]: 3 });
+    expect((await mare.feed(at(2, 20))).status).toBe(400);
+    expect((await atInstant(at(2, 20), () => mare.owner.feed(other))).status).toBe(400);
+    expect(await mare.unitsLeft()).toBe(before - 1);
+    expect(await mare.counts()).toEqual({ [tier]: 3 });
+
+    await mare.fedOn([3, 4, 5, 6], 20);
+    expect(await mare.counts()).toEqual({ [tier]: 7 });
+    await undo(staff, timeBackId);
+    expect(await mare.counts()).toEqual({ [tier]: 7 });
+  }, 120_000);
+
+  it('an evening breeding and a late feed: one outage leaves all seven days (Codex n7kna-r1)', async () => {
+    const staff = await newOwner();
+    const mare = await breeder();
+    await mare.fedOn([0], 20);
+    await mare.breed(at(0, 22));
+    await mare.fedOn([1]);
+    await mare.fedOn([2], 22);
+
+    await giveBack(staff, at(3, 4), at(3, 10));
+    expect(await mare.bredOnDay()).toBe(1);
+    // Days 1 and 2 have a feed; her feed clock stands on day 3, which has none.
+    expect(await mare.counts()).toEqual({ [tier]: 2 });
+    await mare.fedOn([3, 4, 5, 6, 7]);
+    expect(await mare.counts()).toEqual({ [tier]: 7 });
+  }, 120_000);
+
+  it('two feeds sent together on such a day: one is given', async () => {
+    const staff = await newOwner();
+    const mare = await breeder();
+    await mare.breed(at(0, 12));
+    await mare.fedOn([0, 1], 20);
+    await giveBack(staff, at(1, 22), at(2, 4));
+
+    const before = await mare.unitsLeft();
+    const answers = await atInstant(at(2, 9), () =>
+      Promise.all([mare.owner.feed(mare.mare), mare.owner.feed(mare.mare)]),
+    );
+    expect(answers.map(res => res.status).sort()).toEqual([200, 400]);
+    expect(await mare.unitsLeft()).toBe(before - 1);
+    expect(await mare.counts()).toEqual({ [tier]: 3 });
+  }, 120_000);
+
+  it('her feed clock on a day after the seven opens no day', async () => {
+    const staff = await newOwner();
+    const mare = await breeder();
+    await mare.breed(at(0, 12));
+    await mare.fedOn([0, 1, 2, 3, 4, 5, 6], 20);
+
+    await giveBack(staff, at(6, 22), at(7, 4));
+    expect(await mare.bredOnDay()).toBe(0);
+    expect((await mare.feed(at(7, 9))).status).toBe(400);
+    expect(await mare.counts()).toEqual({ [tier]: 7 });
+  }, 120_000);
+
   it('two time-backs are both followed, and undone one by one', async () => {
     const staff = await newOwner();
     const mare = await breeder();
@@ -357,5 +450,94 @@ describe('the feeding days of a mare in foal after a time-back (Equoria-n7kna)',
 
     const { tack } = await horseNow(id);
     expect(Object.keys(tack.pregnancyFeeds.fed)).toHaveLength(2);
+  }, 120_000);
+});
+
+/**
+ * PostgreSQL checks a horse's foreign keys again from the second time on that one transaction
+ * updates it, and so takes her owner's account after the horse. A steward's rename holds that
+ * account and waits for the horse. So a mare whose pregnancy is all that moves is updated once.
+ *
+ * The order is forced, not timed: another connection holds the mare's training record, which the
+ * time-back takes after it has moved her pregnancy. The rename is sent once the time-back waits.
+ */
+describe("a steward's rename of a mare in foal during a time-back (Equoria-n7kna)", () => {
+  /** Only her pregnancy is before the outage's end: fed on day 2 at noon, after it was over. */
+  async function mareMovedOnce() {
+    const mare = await breeder();
+    await mare.fedOn([0], 20);
+    await mare.breed(at(0, 22));
+    await mare.fedOn([1, 2]);
+    expect(await mare.counts()).toEqual({ [tier]: 3 });
+    const training = await prisma.trainingLog.create({
+      data: { horseId: mare.mare.id, discipline: 'Dressage', trainedAt: at(0, 9) },
+    });
+    return { mare, training };
+  }
+  const outage = [at(2, 4), at(2, 10)];
+
+  /** Her columns the time-back moved: with a second one she would be updated twice anyway. */
+  async function movedColumns(timeBackId, { mare }) {
+    const rows = await prisma.timeBackChange.findMany({
+      where: { timeBackId, tableName: 'horses', rowId: String(mare.id) },
+      select: { field: true },
+    });
+    return rows.map(row => row.field);
+  }
+
+  /** Sends the time-back, then the rename, each once the one before it waits; gives the first answer. */
+  async function renameDuring(sendTimeBack, { mare, training }) {
+    const steward = await newOwner();
+    const name = `TestFixture-n7kna-re-${mare.mare.id}`;
+    const sendRename = await preparePost(
+      `${staffApi}/content/horses/${mare.mare.id}/rename`,
+      steward.user,
+      { name, reason: 'Test of a rename during a time-back' },
+      steward.device,
+    );
+    const ownPids = await appPoolSessionPids(prisma);
+    const barrier = await holdLock(
+      barrierClient,
+      tx => tx.$queryRaw`SELECT "id" FROM "training_logs" WHERE "id" = ${training.id} FOR NO KEY UPDATE`,
+    );
+    const sent = [];
+    try {
+      for (const send of [sendTimeBack, sendRename]) {
+        sent.push(Promise.resolve(send()));
+        await waitForBlockedSessions(barrierClient, barrier.pid, sent.length, 15_000, { among: ownPids });
+      }
+    } finally {
+      await barrier.release();
+      await Promise.allSettled(sent);
+    }
+    const [timeBack, renamed] = await Promise.all(sent);
+    expect({ timeBack: timeBack.status, rename: renamed.status }).toEqual({ timeBack: 200, rename: 200 });
+    expect((await horseNow(mare.mare.id)).name).toBe(name);
+    return timeBack;
+  }
+
+  it('both finish when the time-back is given', async () => {
+    const staff = await newOwner();
+    const made = await mareMovedOnce();
+    const code = await freshCode(staff.user, staff.device, 'timeBackApply');
+    const [start, end] = outage.map(easternWall);
+    const sendApply = await preparePost(`${staffApi}/time-back/apply`, staff.user, { start, end, code }, staff.device);
+
+    const applied = await renameDuring(sendApply, made);
+    expect(await movedColumns(applied.body.data.id, made.mare)).toEqual(['inFoalSinceDate']);
+    expect(await made.mare.bredOnDay()).toBe(1);
+    expect(await made.mare.counts()).toEqual({ [tier]: 2 });
+  }, 120_000);
+
+  it('both finish when the time-back is undone', async () => {
+    const staff = await newOwner();
+    const made = await mareMovedOnce();
+    const timeBackId = await giveBack(staff, ...outage);
+    expect(await movedColumns(timeBackId, made.mare)).toEqual(['inFoalSinceDate']);
+    expect(await made.mare.counts()).toEqual({ [tier]: 2 });
+
+    await renameDuring(await prepareUndo(staff, timeBackId), made);
+    expect(await made.mare.bredOnDay()).toBe(0);
+    expect(await made.mare.counts()).toEqual({ [tier]: 3 });
   }, 120_000);
 });
