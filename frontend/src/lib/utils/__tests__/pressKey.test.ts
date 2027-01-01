@@ -37,6 +37,19 @@ describe('a kept key belongs to one player (Equoria-lfmj1)', () => {
   });
 });
 
+describe('a page the browser kept, settling its answer again (Equoria-vnu9z)', () => {
+  it('ends only the key it sent, not a newer one of the same button', async () => {
+    const before = await loadPage();
+    const sent = before.pressKeyFor(craft, 'ada');
+    before.settlePressKey(craft, 'ada', sent);
+    const after = await loadPage();
+    const newer = after.pressKeyFor(craft, 'ada');
+
+    before.settlePressKey(craft, 'ada', sent);
+    expect(after.pressKeyFor(craft, 'ada')).toBe(newer);
+  });
+});
+
 describe('a key kept from before the page was loaded (Equoria-lfmj1)', () => {
   it('is told apart until this page hands it out', async () => {
     const key = (await loadPage()).pressKeyFor(craft, 'ada');

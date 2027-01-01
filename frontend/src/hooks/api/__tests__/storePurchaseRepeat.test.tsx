@@ -579,3 +579,62 @@ describe.each(shops)('$shop: a press after one whose answer was lost', (shop) =>
     expect(books.paid).toHaveLength(1);
   });
 });
+
+/**
+ * Back can restore an earlier page as it was, and what it had drawn as "already bought" it may
+ * draw again. The two pages share the tab's session storage.
+ */
+describe('Tack Shop: an earlier page that shows its old answer again (Equoria-vnu9z)', () => {
+  beforeEach(() => window.sessionStorage.clear());
+
+  it('leaves the key of a newer purchase, which the retry sends', async () => {
+    const keys: (string | null)[] = [];
+    const answers = [
+      lost,
+      () => ok({ item: { name: 'Saddle' }, cost: 1000, remainingMoney: left, repeated: true }),
+      lost,
+      lost,
+    ];
+    server.use(
+      http.post('*/api/v1/tack-shop/purchase', ({ request }) => {
+        keys.push(request.headers.get('Idempotency-Key'));
+        return (answers[keys.length - 1] ?? lost)();
+      })
+    );
+    const openPage = (isDrawn: () => boolean) => {
+      const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+      client.setQueryData(['profile'], { user: { id: 1, money: shown } });
+      return renderHook(() => usePurchaseTackItem(isDrawn), {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      });
+    };
+    const press = (page: ReturnType<typeof openPage>) =>
+      act(async () => {
+        await page.result.current.mutateAsync({ itemId: 'saddle-a' }).catch(() => undefined);
+        await drawn();
+      });
+
+    let isDrawn = true;
+    const earlier = openPage(() => isDrawn);
+    await press(earlier);
+    await press(earlier);
+    await waitFor(() => expect(earlier.result.current.data).toMatchObject({ repeated: true }));
+    // The card is filtered away on the earlier page.
+    isDrawn = false;
+    earlier.rerender();
+
+    const later = openPage(() => true);
+    await press(later);
+    expect(keys[2]).not.toBe(keys[0]);
+
+    // Back: the earlier page shows its notice once more.
+    isDrawn = true;
+    earlier.rerender();
+
+    await press(later);
+    expect(keys).toHaveLength(4);
+    expect(keys[3]).toBe(keys[2]);
+  });
+});
