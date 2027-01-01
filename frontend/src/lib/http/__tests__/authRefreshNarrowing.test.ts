@@ -318,11 +318,14 @@ describe('apiClient — marketplace Refresh and the renewal addresses', () => {
     );
   }
 
+  /** The fee the button showed; the repeat must carry it too (Equoria-6ylxn.4). */
+  const shownFee = 50;
+
   /** The press as the pages send it: a mutation of the app's own QueryClient. */
-  const press = (refresh: (force: boolean) => Promise<unknown>) =>
+  const press = (refresh: (force: boolean, price: number) => Promise<unknown>) =>
     client
       .getMutationCache()
-      .build(client, { mutationFn: () => refresh(true) })
+      .build(client, { mutationFn: () => refresh(true, shownFee) })
       .execute(undefined);
 
   it.each(marketplaces)(
@@ -332,7 +335,7 @@ describe('apiClient — marketplace Refresh and the renewal addresses', () => {
 
       await expect(press(refresh)).resolves.toEqual({ offers: path });
 
-      const sent = `${path} {"force":true}`;
+      const sent = `${path} {"force":true,"price":${shownFee}}`;
       expect(refreshCalls).toBe(1);
       expect(asked).toEqual([sent, sent]);
       expect(performed).toEqual([sent]);
@@ -350,7 +353,9 @@ describe('apiClient — marketplace Refresh and the renewal addresses', () => {
 
     expect(refreshCalls).toBe(1);
     expect(asked).toHaveLength(4);
-    expect([...performed].sort()).toEqual(marketplaces.map(([path]) => `${path} {"force":true}`));
+    expect([...performed].sort()).toEqual(
+      marketplaces.map(([path]) => `${path} {"force":true,"price":${shownFee}}`)
+    );
     expect(sessionEnds).toEqual([]);
   });
 
