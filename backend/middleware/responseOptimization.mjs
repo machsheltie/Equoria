@@ -23,6 +23,7 @@ import {
   getPerformanceMetrics,
 } from '../services/apiResponseOptimizationService.mjs';
 import logger from '../utils/logger.mjs';
+import { maskSensitiveQueryInUrl } from './requestLogger.mjs';
 import { recordRouteTiming, routeKeyFor } from '../utils/answerTimings.mjs';
 // Equoria-tt62f.6: the health panel's cache counter, by path (a narrow entry that is
 // not on the staff barrel; see the file's header).
@@ -320,7 +321,7 @@ export function performanceMonitoring(options = {}) {
 
         if (logSlowRequests && duration > slowRequestThreshold) {
           logger.warn(
-            `[Performance] Slow request detected: ${req.method} ${req.path} took ${duration}ms`,
+            `[Performance] Slow request detected: ${req.method} ${maskSensitiveQueryInUrl(req.path)} took ${duration}ms`,
           );
         }
 
