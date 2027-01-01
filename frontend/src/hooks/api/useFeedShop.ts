@@ -10,7 +10,7 @@
  * is a separate action (useEquipFeed).
  */
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { feedShopApi, ApiError, FeedItem, FeedPurchaseResult } from '@/lib/api-client';
 import { useShopPurchase } from './useShopPurchase';
 
