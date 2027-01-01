@@ -193,7 +193,7 @@ export const VisitorCareTeam: React.FC<{ careTeam: VisitCareTeam | null }> = ({ 
     <h3 id="care-team-heading" className="horse-page-title">
       Care Team
     </h3>
-    <dl className="horse-page-ledger">
+    <dl className="horse-page-ledger horse-care__team">
       {visitorRoles.map((role) => {
         const member = careTeam?.[role.key] ?? null;
         return (
@@ -260,7 +260,7 @@ const CareTeamSection: React.FC<{
       <h3 id="care-team-heading" className="horse-page-title">
         Care Team
       </h3>
-      <dl className="horse-page-ledger">
+      <dl className="horse-page-ledger horse-care__team">
         <StaffRow
           label="Assigned Trainer"
           testId="care-team-trainer"

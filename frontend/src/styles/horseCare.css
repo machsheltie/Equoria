@@ -111,6 +111,30 @@
   font-size: var(--text-sm);
 }
 
+/* A narrow screen with large text leaves the value column too thin for a name,
+   a level or a fee, and the page slid sideways (Equoria-yc5dh): the label goes
+   above its value, and a level takes a second line before it leaves the card.
+   em follows the player's text size. */
+@media (max-width: 18em) {
+  .horse-care__team .horse-page-ledger__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .horse-care__team .horse-page-ledger__value {
+    text-align: left;
+  }
+
+  .horse-care__team .horse-care__line {
+    justify-content: flex-start;
+  }
+
+  .horse-care__team .staff-level {
+    flex-wrap: wrap;
+    white-space: normal;
+    hyphens: auto;
+  }
+}
+
 /* Last Trained / Last Groomed under a Care Team staff line (Equoria-67yn9). */
 .horse-status__care-date {
   display: block;
