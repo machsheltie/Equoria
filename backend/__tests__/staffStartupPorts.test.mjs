@@ -23,7 +23,7 @@ import prisma from '../../packages/database/prismaClient.mjs';
 import {
   declinePendingRequestsForSire,
   horseNameRejectionReason,
-  releaseStaffIfBornRetiredTx,
+  releaseStaffIfRetiredTx,
 } from '../modules/horses/index.mjs';
 import { createClubTx, endBlockedFriendshipsTx } from '../modules/community/index.mjs';
 import { publicTraitModifiers } from '../modules/traits/index.mjs';
@@ -91,7 +91,7 @@ describe('staff start-up ports fail closed until registered (Equoria-masgo)', ()
       'Releasing a retired horse’s staff was not registered at start-up',
     );
 
-    port.registerRetiredStaffRelease(releaseStaffIfBornRetiredTx);
+    port.registerRetiredStaffRelease(releaseStaffIfRetiredTx);
     expect(await prisma.$transaction(tx => port.releaseRetiredHorseStaffTx(tx, horseId))).toBeNull();
   });
 

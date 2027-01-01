@@ -238,9 +238,11 @@ export async function recordOwnerStudChangeTx(tx, horseId) {
  * or none (Equoria-wa1ze). A horse whose birth date still holds what the apply
  * wrote gets it back, and then:
  *  - age: its recorded value if untouched since. If the nightly pass has aged it
- *    since, the age of the restored birth date, but never a new 21, which the
- *    nightly pass records. A horse whose birth date says 21 has its staff released by
- *    the undo all the same (lockRetiredStaffTx, releaseRetiredStaffTx).
+ *    since, the age of the restored birth date. Where that date makes it 21 or over, never
+ *    less than the age it gives, however far behind the recorded value was: the horse is
+ *    retired at once, its staff are released (lockRetiredStaffTx, releaseRetiredStaffTx) and
+ *    it takes no new ones (Equoria-2eho9). Only on its 21st birthday itself may 20 stay
+ *    stored, as before any nightly pass; it counts as 21 (liveHorseAgeYears).
  *  - sex: the word for the age that results.
  *  - stud listing: its recorded value if he is 3 or older again, is still off stud,
  *    and since the apply his owner has neither listed him nor taken him off
@@ -274,15 +276,22 @@ export async function restoreBirthDatesTx(tx, timeBackId, now = new Date()) {
     ORDER BY h."id"
     FOR NO KEY UPDATE OF h`;
   const heldIds = held.map(row => row.id);
+  const daysOld = Prisma.sql`(${gameDateKey(now)}::date - b."old"::date)`;
   const restoredHorses = await tx.$queryRaw`
     WITH aged AS (
       SELECT h."id", b."old"::date AS "born",
-        CASE
-          WHEN a."horseId" IS NULL THEN h."age"
-          WHEN h."age" IS NOT DISTINCT FROM a."new"::int THEN a."old"::int
-          ELSE GREATEST(h."age", LEAST(${maxActiveAgeYears}::int,
-            FLOOR((${gameDateKey(now)}::date - b."old"::date) / 7.0)::int))
-        END AS "age",
+        GREATEST(
+          CASE
+            WHEN a."horseId" IS NULL THEN h."age"
+            WHEN h."age" IS NOT DISTINCT FROM a."new"::int THEN a."old"::int
+            ELSE GREATEST(h."age", LEAST(${maxActiveAgeYears}::int, FLOOR(${daysOld} / 7.0)::int))
+          END,
+          -- Retired by the restored birth date; no value under 21, which GREATEST ignores.
+          CASE
+            WHEN ${daysOld} = ${daysUntilRetirement}::int THEN ${maxActiveAgeYears}::int
+            WHEN ${daysOld} > ${daysUntilRetirement}::int THEN FLOOR(${daysOld} / 7.0)::int
+          END
+        ) AS "age",
         s."old" AS "studStatus", f."old"::int AS "studFee",
         s."horseId" IS NOT NULL AND h."studStatus" = s."new"
           AND h."studFee" IS NOT DISTINCT FROM f."new"::int

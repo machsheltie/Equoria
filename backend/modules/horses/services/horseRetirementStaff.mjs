@@ -13,11 +13,12 @@
  * So the release has three doors: the nightly birthday write (`writeBirthdayTx`,
  * called by horseAgingSystem.updateHorseAge), the foaling claim
  * (`releaseStaffIfRetiredTx`, called by foalingService) and the undo of an outage
- * time-back, which makes a horse 21 again (Equoria-2eho9;
- * `releaseStaffIfBornRetiredTx`, by the staff module's retiredStaffPort). Each runs
- * inside the transaction that changes the horse, after that horse's row is
- * write-locked, and each judges the in-foal flag and the age on the locked row. That makes the birthday and
- * foaling doors safe against each other when the 00:05 aging and foaling jobs touch
+ * time-back, which makes a horse 21 again (Equoria-2eho9; the same
+ * `releaseStaffIfRetiredTx`, by the staff module's retiredStaffPort, once the undo has
+ * written the horse's birth date and age). Each runs inside the transaction that
+ * changes the horse, after that horse's row is write-locked, and each judges the
+ * in-foal flag and the age on the locked row. That makes the birthday and foaling
+ * doors safe against each other when the 00:05 aging and foaling jobs touch
  * the same mare: whichever commits second sees the other's write (READ
  * COMMITTED re-reads the row once the lock is granted).
  *
@@ -28,7 +29,7 @@
 
 import { retirementAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import { HorseRetiredError } from '../../../errors/HorseRetiredError.mjs';
-import { getHorseAgeYears, liveHorseAgeYears } from '../../../utils/horseAge.mjs';
+import { liveHorseAgeYears } from '../../../utils/horseAge.mjs';
 
 /**
  * End every active groom, rider and trainer assignment on one horse.
@@ -81,11 +82,12 @@ export async function writeBirthdayTx(tx, { horseId, age, retiring }) {
 
 /**
  * Release a horse's staff if it is retired. The caller holds the horse's row and
- * knows it is not in foal: foaling, once a mare's pregnancy has been claimed.
+ * knows it is not in foal: foaling, once a mare's pregnancy has been claimed, and a
+ * time-back undo, once it has put the horse's birth date and age back.
  *
  * @param {object} tx - interactive transaction client
  * @param {number} horseId
- * @returns {Promise<object|null>} the release counts, or null when she is not retired
+ * @returns {Promise<object|null>} the release counts, or null when it is not retired
  */
 export async function releaseStaffIfRetiredTx(tx, horseId) {
   const horse = await tx.horse.findUnique({
@@ -95,28 +97,6 @@ export async function releaseStaffIfRetiredTx(tx, horseId) {
   // Equoria-66qkj: the live age, so a 21st birthday the nightly job has not
   // recorded yet already counts (utils/horseAge.mjs liveHorseAgeYears).
   if (!horse || liveHorseAgeYears(horse) < retirementAgeYears) {
-    return null;
-  }
-  return releaseHorseStaff(tx, horseId);
-}
-
-/**
- * Release a horse's staff if its birth date makes it 21 or over, whatever its stored age says:
- * for a time-back undo, which has just put that birth date back (Equoria-2eho9). The stored age
- * can be years behind it when the nightly pass had stopped, and the undo leaves it so; the
- * nightly pass goes by the birth date too. The caller holds the horse's row and knows it is not
- * in foal.
- *
- * @param {object} tx - interactive transaction client
- * @param {number} horseId
- * @returns {Promise<object|null>} the release counts, or null when it is under 21
- */
-export async function releaseStaffIfBornRetiredTx(tx, horseId) {
-  const horse = await tx.horse.findUnique({
-    where: { id: horseId },
-    select: { dateOfBirth: true },
-  });
-  if (!horse || getHorseAgeYears(horse.dateOfBirth) < retirementAgeYears) {
     return null;
   }
   return releaseHorseStaff(tx, horseId);

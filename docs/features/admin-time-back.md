@@ -3,7 +3,8 @@
 - **Status:** Active contract — implemented 2026-11-18 (Equoria-puj1e.5); the
   newer clocks move too since owner ruling q383 (2026-11-18)
 - **Owner:** Project owner (Stacey)
-- **Last verified:** 2026-12-31 (a wait gets back only the time it lost to the outage;
+- **Last verified:** 2027-01-01 (an undo writes the age of a horse it retires;
+  2026-12-31: a wait gets back only the time it lost to the outage;
   2026-12-28: the spray and grooming product dates move too;
   2026-12-07: a waiting hold, apply or undo keeps no transaction open; each
   career week given back at most once; apply and reverse lock rows in a show
@@ -450,11 +451,12 @@ time was given back: his owner lists him again. It needs its own fresh emailed
 code, is recorded and linked to the original, and runs once.
 
 A horse the undo makes 21 or over again retires as it did at 21: the groom, rider and trainer
-assigned to it are released. That goes by the birth date the undo put back, not by the stored age,
-which can be years behind when the nightly pass had stopped. Until the next nightly pass records
-the age, such a horse may still read as under 21. A mare in foal keeps hers until she foals (owner ruling 2026-10-23;
-Equoria-2eho9). The undo takes the staff rows of those horses, then their assignments. Nothing
-else of theirs changes, as when a horse turns 21.
+assigned to it are released, and it takes no new ones. The undo also writes the age that the
+restored birth date gives, because the recorded age can be years behind it when the nightly pass
+had stopped. On the 21st birthday itself the stored age may stay 20 until the nightly pass records
+the birthday; the horse counts as 21 all the same. A mare in foal keeps her staff until she foals
+(owner ruling 2026-10-23; Equoria-2eho9). The undo takes the staff rows of those horses, then
+their assignments. Nothing else of theirs changes, as when a horse turns 21.
 
 **Irreversible effects** (named in the preview, never silently undone): shows
 already completed and paid, elections already closed, foals already born,
