@@ -72,10 +72,13 @@ router.get('/', getMarketplace);
  *
  * Body:
  * - force (boolean, optional): Force refresh even if it costs money
+ * - price (integer): the fee the button showed. A paid refresh with another fee or none
+ *   is refused with 409 priceChanged (Equoria-6ylxn.4)
  *
  * Response:
  * - 200: Marketplace refreshed successfully
  * - 400: Insufficient funds or refresh not needed
+ * - 409: The fee shown is not the fee now; nothing charged
  * - 500: Server error
  */
 router.post('/refresh', refreshMarketplace);
