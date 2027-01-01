@@ -163,6 +163,8 @@ describe('one of anything is singular', () => {
         hiring={false}
         disabled={false}
         onHire={() => {}}
+        errorMessage={null}
+        gone={false}
       />
     );
 
