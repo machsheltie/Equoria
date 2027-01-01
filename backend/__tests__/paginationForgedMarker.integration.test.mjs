@@ -29,6 +29,16 @@ let breed;
 beforeAll(async () => {
   player = await rows.player();
   horse = await rows.horse({ userId: player.id });
+  // Without a result the history answers at once and never reads the marker.
+  await prisma.competitionResult.create({
+    data: {
+      horseId: horse.id,
+      score: 1,
+      discipline: 'Dressage',
+      runDate: day,
+      showName: rows.name(),
+    },
+  });
   club = await rows.club(player.id);
   await prisma.clubMembership.create({
     data: { clubId: club.id, userId: player.id, role: 'president' },
@@ -37,7 +47,10 @@ beforeAll(async () => {
 }, 60_000);
 
 afterEach(checkMemory);
-afterAll(() => rows.cleanUp(), 60_000);
+afterAll(async () => {
+  await prisma.competitionResult.deleteMany({ where: { horseId: horse?.id ?? -1 } });
+  await rows.cleanUp();
+}, 60_000);
 
 const get = (path, cursor) => {
   const joint = path.includes('?') ? '&' : '?';
