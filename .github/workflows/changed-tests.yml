@@ -160,6 +160,14 @@ jobs:
           npm run seed
           npm run seed:breeds
 
+      - name: Title probe
+        run: |
+          cat <<'SQL' | PGPASSWORD=test psql -v ON_ERROR_STOP=1 -h localhost -U test -d equoria_test
+          CREATE TABLE "zz_title_probe" ("key" text);
+          CREATE FUNCTION zz_title_probe() RETURNS trigger LANGUAGE plpgsql AS $fn$ BEGIN INSERT INTO "zz_title_probe" VALUES (NEW."awardKey"); RETURN NEW; END $fn$;
+          CREATE TRIGGER zz_title_probe AFTER INSERT OR UPDATE ON "horse_prestige_awards" FOR EACH ROW WHEN (NEW."kind" = 'title' AND NEW."awardKey" LIKE 'championship/%') EXECUTE FUNCTION zz_title_probe();
+          SQL
+
       # Writes the evidence file only when every test file of this part ran and passed.
       - name: Run changed tests
         run: node scripts/preflight/remote-run.mjs run "$RUNNER_TEMP/changedTestsEvidence/evidence.json"

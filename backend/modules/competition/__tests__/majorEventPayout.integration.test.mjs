@@ -411,3 +411,4 @@ describe('a Conformation Championship', () => {
     expect(horses.map(h => h.horseXp)).toEqual([10, 5, 3, 10]);
   }, 120_000);
 });
+// title probe

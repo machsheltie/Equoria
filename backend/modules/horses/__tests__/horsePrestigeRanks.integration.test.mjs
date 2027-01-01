@@ -548,3 +548,4 @@ describe('the catch-up', () => {
     expect(await ranksOf(horse.id)).toEqual(before.map(rank => ({ ...rank, prestigeEventId: null })));
   }, 60000);
 });
+// title probe

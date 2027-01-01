@@ -197,3 +197,4 @@ describe('a cancelled show gives its hosting slot back (Q-DESK-818 A)', () => {
     expect(await codeOfRefusal(createClubShowFor(club, president, 'championship'))).toBeNull();
   }, 60000);
 });
+// title probe

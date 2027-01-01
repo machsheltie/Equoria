@@ -661,3 +661,4 @@ describe('🏆 INTEGRATION: Complete Competition Workflow', () => {
     // Note: CompetitionResult doesn't have userId field in schema
   });
 });
+// title probe

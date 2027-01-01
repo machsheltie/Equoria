@@ -76,3 +76,4 @@ describe("the game's prize", () => {
     expect(gamePaidPrizeOf(fee)).toBe(prize);
   });
 });
+// title probe

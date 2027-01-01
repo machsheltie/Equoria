@@ -452,3 +452,4 @@ describe('which quarters are judged, and until when a pennant can be made', () =
     expect(await run(new Date('2027-04-01T03:59:59.999Z'), club)).toEqual({ named: 0 });
   });
 });
+// title probe

@@ -299,3 +299,4 @@ describe('GET /api/v1/horses hasChampionship', () => {
     expect([buyers.get(champion.id), buyers.get(elsewhere.id)]).toEqual([true, false]);
   }, 60_000);
 });
+// title probe

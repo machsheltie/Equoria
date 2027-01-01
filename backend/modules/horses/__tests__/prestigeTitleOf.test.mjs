@@ -70,3 +70,4 @@ describe('the title of a result', () => {
     expect(() => prestigeTitleOf({ ...win, ...change })).toThrow();
   });
 });
+// title probe

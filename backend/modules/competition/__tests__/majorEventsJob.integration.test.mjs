@@ -375,3 +375,4 @@ describe('a night the database is slow', () => {
     expect((await night(tuesdayNight)).opened.map(({ name }) => name)).toEqual([dressageName]);
   }, 90_000);
 });
+// title probe
