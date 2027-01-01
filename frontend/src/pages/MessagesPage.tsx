@@ -22,7 +22,7 @@
  * for unread-count badges (info role — shared by inbox + notifications).
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Mail, Send, PlusCircle, Bell } from 'lucide-react';
 import PageHeader from '@/components/layout/PageHeader';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -33,6 +33,7 @@ import { Skeleton, ErrorState, InlineError } from '@/components/ui/state';
 import EmptyState from '@/components/ui/EmptyState';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { useInbox, useSentMessages, useUnreadCount } from '@/hooks/api/useMessages';
+import { useFocusFirstNewEntry } from '@/hooks/useFocusFirstNewEntry';
 import {
   useGameNotifications,
   useMarkGameNotificationsRead,
@@ -127,6 +128,10 @@ const MessagesPage: React.FC = () => {
   const fetchingOlder = activeTab === 'inbox' ? inboxFetchingOlder : sentFetchingOlder;
   const olderFailed = activeTab === 'inbox' ? inboxOlderFailed : sentOlderFailed;
 
+  // Each row's own button, not "Show older" below them.
+  const listRef = useRef<HTMLDivElement>(null);
+  const keepPlace = useFocusFirstNewEntry(listRef, ':scope > [data-testid] > button');
+
   const handleSelectMessage = (id: number) => {
     setSelectedMessageId((prev) => (prev === id ? null : id));
   };
@@ -173,7 +178,7 @@ const MessagesPage: React.FC = () => {
       />
     </div>
   ) : (
-    <div className="space-y-2">
+    <div className="space-y-2" ref={listRef}>
       {messages.map((message) => (
         <MessageRow
           key={message.id}
@@ -188,8 +193,10 @@ const MessagesPage: React.FC = () => {
           <Button
             type="button"
             variant="outline"
-            onClick={() => void fetchOlder()}
+            onClick={(event) => keepPlace(event.currentTarget, fetchOlder())}
             pending={fetchingOlder}
+            // The keyboard stays here while it loads and if it fails (Equoria-r4j5y).
+            keepFocusWhilePending
             data-testid="older-messages-button"
           >
             Show older

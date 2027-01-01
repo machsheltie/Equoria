@@ -11,7 +11,7 @@
  * only the Owner creates them, in the Steward's Office (Equoria-nsgsk).
  */
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Crown, Vote, BarChart3, Trophy, ArrowRightLeft, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -51,6 +51,7 @@ export const MyClubTab: React.FC = () => {
   const [transferMembership, setTransferMembership] = useState<ClubMembership | null>(null);
   // The club whose Parade form is open (president only).
   const [paradeClubId, setParadeClubId] = useState<number | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   // Gather all clubIds the user is in
   const myClubIds = new Set(myMemberships.map((m) => m.club.id));
@@ -68,9 +69,9 @@ export const MyClubTab: React.FC = () => {
             <Crown className="w-4 h-4" aria-hidden="true" />
             My Clubs
           </h2>
-          <div className="space-y-3">
+          <div ref={listRef} className="space-y-3">
             {myMemberships.map((m) => (
-              <div key={m.id}>
+              <div key={m.id} tabIndex={-1}>
                 <Surface
                   variant="panel"
                   className="flex flex-wrap items-center gap-3"
@@ -128,7 +129,8 @@ export const MyClubTab: React.FC = () => {
             failed={myClubsQuery.isFetchNextPageError}
             error={myClubsQuery.error}
             pending={myClubsQuery.isFetchingNextPage}
-            onMore={() => void myClubsQuery.fetchNextPage()}
+            onMore={() => myClubsQuery.fetchNextPage()}
+            listRef={listRef}
             noun="of your clubs"
             testId="my-clubs-more"
           />

@@ -35,7 +35,7 @@ function NightContent({ night }: { night: Night }) {
       {rows.length > 0 && (
         <ul className="news-entries">
           {rows.map((item) => (
-            <li key={item.id}>
+            <li key={item.id} tabIndex={-1}>
               <NewsEntryRow item={item} />
             </li>
           ))}

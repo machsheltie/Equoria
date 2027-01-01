@@ -10,7 +10,7 @@
  * Surface panel cards, Skeleton loading, EmptyState, role-token colors.
  */
 
-import React from 'react';
+import React, { useRef } from 'react';
 import { Users, Crown, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Surface } from '@/components/ui/Surface';
@@ -34,10 +34,11 @@ export const ClubGrid: React.FC<{
   /** Wired to the query's refetch so the retry affordance is live, not a dead button. */
   onRetry?: () => void;
   /** The next page of the list, when the server has more than it sent. */
-  more?: Omit<ClubsMoreProps, 'noun' | 'testId'>;
+  more?: Omit<ClubsMoreProps, 'noun' | 'testId' | 'listRef'>;
   testPrefix: string;
 }> = ({ clubs, isLoading, isError, error, onRetry, more, testPrefix }) => {
   const joinClub = useJoinClub();
+  const listRef = useRef<HTMLDivElement>(null);
   const { data: myClubsData } = useMyClubs();
   const myClubIds = new Set(myClubsData?.memberships.map((m) => m.club.id) ?? []);
 
@@ -90,11 +91,16 @@ export const ClubGrid: React.FC<{
 
   return (
     <div data-testid={`${testPrefix}-clubs-grid`}>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div ref={listRef} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {clubs.map((club) => {
           const isMember = myClubIds.has(club.id);
           return (
-            <Surface key={club.id} variant="panel" data-testid={`club-card-${club.id}`}>
+            <Surface
+              key={club.id}
+              variant="panel"
+              tabIndex={-1}
+              data-testid={`club-card-${club.id}`}
+            >
               <div className="flex items-start justify-between mb-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <span className="text-2xl" aria-hidden="true">
@@ -157,7 +163,9 @@ export const ClubGrid: React.FC<{
           );
         })}
       </div>
-      {more && <ClubsMore {...more} noun="clubs" testId={`${testPrefix}-clubs-more`} />}
+      {more && (
+        <ClubsMore {...more} listRef={listRef} noun="clubs" testId={`${testPrefix}-clubs-more`} />
+      )}
     </div>
   );
 };

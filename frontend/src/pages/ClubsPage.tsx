@@ -33,7 +33,7 @@ const moreOf = (q: ReturnType<typeof useClubs>) => ({
   failed: q.isFetchNextPageError,
   error: q.error,
   pending: q.isFetchingNextPage,
-  onMore: () => void q.fetchNextPage(),
+  onMore: () => q.fetchNextPage(),
 });
 
 const ClubsPage: React.FC = () => {

@@ -15,7 +15,7 @@
  * palette / text-white/NN).
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Users, AlertCircle, Wallet } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -30,6 +30,7 @@ import { actionMessageFor, hireRefusalCodes, hireRefused } from '@/lib/http/acti
 import EmptyState from '@/components/ui/EmptyState';
 import StaffJoinedSlip from '@/components/common/StaffJoinedSlip';
 import { useFocusAfterHire } from '@/hooks/useFocusAfterHire';
+import { useFocusFirstNewEntry } from '@/hooks/useFocusFirstNewEntry';
 import type { HorseToReturnTo } from '@/hooks/useCameFromHorse';
 import ReturningStaffCard from '@/components/common/ReturningStaffCard';
 import { riderHireKey, useHireRiderFromPool, useRiderPool } from '@/hooks/api/useStaffPool';
@@ -119,6 +120,9 @@ const RiderList: React.FC<RiderListProps> = ({ backTo }) => {
     joined && !listed(joined.rider.id) ? Math.min(joined.index, shown.length - 1) : null;
   const cardLeft = leftIndex !== null;
   const { listRef, nextNameRef } = useFocusAfterHire(cardLeft);
+  // A failed next page swaps "Show More" for "Try Again".
+  const retryRef = useRef<HTMLButtonElement>(null);
+  const keepPlace = useFocusFirstNewEntry(listRef, '.returning-staff__name', retryRef);
 
   // A refusal belongs to the click that earned it; don't carry it to the next choice.
   // A hire still on its way keeps its card: its answer has yet to come.
@@ -335,7 +339,11 @@ const RiderList: React.FC<RiderListProps> = ({ backTo }) => {
             <Button
               type="button"
               variant="secondary"
-              onClick={() => void (isFetchNextPageError ? showMore() : pool.refetch())}
+              ref={retryRef}
+              onClick={(event) => {
+                if (isFetchNextPageError) keepPlace(event.currentTarget, showMore());
+                else void pool.refetch();
+              }}
             >
               Try Again
             </Button>
@@ -349,8 +357,10 @@ const RiderList: React.FC<RiderListProps> = ({ backTo }) => {
             <Button
               type="button"
               variant="secondary"
-              onClick={() => void showMore()}
+              onClick={(event) => keepPlace(event.currentTarget, showMore())}
               pending={isFetching}
+              // The keyboard stays here while it loads (Equoria-r4j5y).
+              keepFocusWhilePending
             >
               Show More
             </Button>

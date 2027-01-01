@@ -3,7 +3,7 @@
  * first. It names the winner and the winner's votes; nothing says how any member voted.
  */
 
-import React from 'react';
+import React, { useRef } from 'react';
 import { SectionLoading } from '@/components/ui/state';
 import { useClubVoteResults } from '@/hooks/api/useClubs';
 import type { PresidentVoteResult } from '@/lib/api/clubs';
@@ -31,6 +31,7 @@ export const ClubVoteResults: React.FC<{ clubId: number; clubName: string }> = (
 }) => {
   const query = useClubVoteResults(clubId);
   const results = query.data?.results;
+  const listRef = useRef<HTMLUListElement>(null);
 
   return (
     <div className="mt-3" data-testid={`club-${clubId}-past-votes`}>
@@ -43,9 +44,13 @@ export const ClubVoteResults: React.FC<{ clubId: number; clubName: string }> = (
         <p className="text-xs text-role-muted">No President vote has finished yet.</p>
       ) : (
         <>
-          <ul className="divide-y divide-[var(--glass-border)]">
+          <ul ref={listRef} className="divide-y divide-[var(--glass-border)]">
             {results.map((result) => (
-              <li key={result.electionId} className="flex flex-wrap gap-x-3 py-2 text-xs">
+              <li
+                key={result.electionId}
+                tabIndex={-1}
+                className="flex flex-wrap gap-x-3 py-2 text-xs"
+              >
                 <span className="text-role-muted w-28 flex-shrink-0">
                   {voteMonth(result.month)}
                 </span>
@@ -60,7 +65,8 @@ export const ClubVoteResults: React.FC<{ clubId: number; clubName: string }> = (
             failed={query.isFetchNextPageError}
             error={query.error}
             pending={query.isFetchingNextPage}
-            onMore={() => void query.fetchNextPage()}
+            onMore={() => query.fetchNextPage()}
+            listRef={listRef}
             noun="past votes"
             testId={`club-${clubId}-past-votes-more`}
           />

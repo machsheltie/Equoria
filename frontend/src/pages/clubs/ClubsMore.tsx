@@ -8,6 +8,7 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/state';
+import { useFocusFirstNewEntry } from '@/hooks/useFocusFirstNewEntry';
 import { userMessageFor } from '@/lib/http/userMessage';
 
 export interface ClubsMoreProps {
@@ -17,7 +18,9 @@ export interface ClubsMoreProps {
   failed?: boolean;
   error?: unknown;
   pending: boolean;
-  onMore: () => void;
+  onMore: () => Promise<{ isError: boolean }>;
+  /** The element whose children are the list's entries, each with tabIndex -1. */
+  listRef: React.RefObject<HTMLElement | null>;
   /** What the next page holds, e.g. "clubs" or "elections". */
   noun: string;
   testId: string;
@@ -29,16 +32,26 @@ export const ClubsMore: React.FC<ClubsMoreProps> = ({
   error,
   pending,
   onMore,
+  listRef,
   noun,
   testId,
 }) => {
+  const keepPlace = useFocusFirstNewEntry(listRef, ':scope > *');
   if (!hasMore && !failed) return null;
   return (
     <div className="mt-4 flex flex-col items-center gap-2" data-testid={testId}>
       {failed && (
         <InlineError message={`More ${noun} didn't load. ${userMessageFor(error).message}`} />
       )}
-      <Button type="button" variant="secondary" size="sm" onClick={onMore} pending={pending}>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={(event) => keepPlace(event.currentTarget, onMore())}
+        pending={pending}
+        // The keyboard stays here while it loads and if it fails (Equoria-r4j5y).
+        keepFocusWhilePending
+      >
         {`Show more ${noun}`}
       </Button>
     </div>

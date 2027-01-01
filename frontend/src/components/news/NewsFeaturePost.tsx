@@ -82,6 +82,7 @@ export function NewsFeaturePost({ item }: { item: NewsItem }) {
     return (
       <article
         id={`news-item-${item.id}`}
+        tabIndex={-1}
         className="news-feature news-feature--seasonal"
         aria-labelledby={titleId}
       >
@@ -112,7 +113,12 @@ export function NewsFeaturePost({ item }: { item: NewsItem }) {
   }
 
   return (
-    <article id={`news-item-${item.id}`} className="news-feature" aria-labelledby={titleId}>
+    <article
+      id={`news-item-${item.id}`}
+      tabIndex={-1}
+      className="news-feature"
+      aria-labelledby={titleId}
+    >
       <FrostedPanel className="news-post">
         <Kicker>{letterKicker(item)}</Kicker>
         <FrostedPanelTitle id={titleId} variant="ceremonial" className="news-post__title">

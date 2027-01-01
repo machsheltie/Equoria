@@ -11,6 +11,7 @@
  * markers (owner ruling).
  */
 
+import { useRef } from 'react';
 import { Link } from 'react-router';
 import { PageContainer } from '@/components/layout/PageContainer';
 import PageHero from '@/components/layout/PageHero';
@@ -20,14 +21,20 @@ import { ErrorState, InlineError } from '@/components/ui/state';
 import EmptyState from '@/components/ui/EmptyState';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNewsFeed } from '@/hooks/api/useNews';
+import { useFocusFirstNewEntry } from '@/hooks/useFocusFirstNewEntry';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { MonthRibbon, NightRoad } from '@/components/news/NightRoad';
 import { NewsEmblem } from '@/components/news/NewsEmblem';
 import '@/components/news/news.css';
 
+/** What "Walk further back" can bring: rows and framed posts on the road's past nights. */
+const roadEntries = '.news-night:not(.news-night--ahead) .news-entries > li, .news-feature';
+
 export default function NewsPage() {
   const { isAdmin } = useAuth();
   const feed = useNewsFeed();
+  const pageRef = useRef<HTMLDivElement>(null);
+  const keepPlace = useFocusFirstNewEntry(pageRef, roadEntries);
 
   let content: React.ReactNode;
   if (feed.isPending) {
@@ -81,8 +88,10 @@ export default function NewsPage() {
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() => void feed.fetchNextPage()}
+                onClick={(event) => keepPlace(event.currentTarget, feed.fetchNextPage())}
                 pending={feed.isFetchingNextPage}
+                // The keyboard stays here while it loads and if it fails (Equoria-r4j5y).
+                keepFocusWhilePending
               >
                 Walk further back
               </Button>
@@ -93,7 +102,7 @@ export default function NewsPage() {
   }
 
   return (
-    <div data-testid="news-page">
+    <div ref={pageRef} data-testid="news-page">
       <PageHero
         title="Equoria News"
         subtitle="Written each dawn, Equoria time, by the game and the people who run it."
