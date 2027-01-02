@@ -9,6 +9,8 @@
  * real route shapes.
  */
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
@@ -140,7 +142,7 @@ describe('ParadeEntryDialog lettering (Equoria-3yjf3)', () => {
     const row = await screen.findByTestId('parade-horse-7');
 
     expect(within(row).getByText('Starlight')).toHaveClass('parade-entry__horse-name');
-    const srcDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+    const srcDir = path.resolve(__dirname, '../../..');
     const css = readFileSync(path.join(srcDir, 'styles/paradeProgram.css'), 'utf8');
     const rule = /^\.parade-entry__horse-name \{([^}]*)\}/m.exec(css)?.[1] ?? '';
     expect(rule).toMatch(/font-family: var\(--font-body\);/);
