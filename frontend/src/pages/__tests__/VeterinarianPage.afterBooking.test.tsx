@@ -27,6 +27,8 @@ const BOOK = `${base}/api/v1/vet/book-appointment`;
 
 const lostWords = "Can't reach the stable. Check your connection and try again.";
 
+const serverFaultWords = 'Something went wrong on our end. Try again in a moment.';
+
 const services = [
   { id: 'health-check', name: 'General Health Check', cost: 100, actionLabel: 'Vet Horse' },
   { id: 'genetic-testing', name: 'Genetic Testing', cost: 500, actionLabel: 'Run Panel' },
@@ -374,5 +376,44 @@ describe('VeterinarianPage after a booking (Equoria-7tlt5)', () => {
       within(screen.getByTestId('service-box-health-check')).getByRole('alert')
     ).toHaveTextContent('That horse has already been vetted.');
     expect(sent).toBe(2);
+  });
+
+  it.each([
+    ['502', () => new HttpResponse(null, { status: 502 })],
+    ['504', () => new HttpResponse(null, { status: 504 })],
+    ['a broken connection', () => HttpResponse.error()],
+  ])('tells %s as a lost answer, not as a failure (Equoria-6zocp)', async (_name, lost) => {
+    stub();
+    server.use(http.post(BOOK, lost));
+    renderPage();
+
+    await pressByKeyboard(userEvent.setup());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(lostWords);
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Something went wrong');
+  });
+
+  it('keeps the server-fault words for a 500 (Equoria-6zocp)', async () => {
+    stub();
+    server.use(http.post(BOOK, () => new HttpResponse(null, { status: 500 })));
+    renderPage();
+
+    await pressByKeyboard(userEvent.setup());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(serverFaultWords);
+  });
+
+  it('keeps the server-fault words for a 502 that stopped the booking before it was made (Equoria-6zocp)', async () => {
+    stub();
+    // Refused for an old sign-in, and the renewal meets a 502: nothing was booked (`notDone`).
+    server.use(
+      http.post(BOOK, () => new HttpResponse(null, { status: 401 })),
+      http.post(`${base}/api/v1/auth/refresh-token`, () => new HttpResponse(null, { status: 502 }))
+    );
+    renderPage();
+
+    await pressByKeyboard(userEvent.setup());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(serverFaultWords);
   });
 });
