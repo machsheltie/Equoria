@@ -27,9 +27,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: players1, part: players, scale: '1', cents: '' }
-          - { name: players2, part: players, scale: '1', cents: '' }
-          - { name: friends, part: friends, scale: '1', cents: '' }
+          - { name: writes1, part: writes, scale: '1', cents: '' }
+          - { name: writes2, part: writes, scale: '1', cents: '' }
           - { name: cents, part: all, scale: '0.02', cents: '0.37' }
     services:
       postgres:

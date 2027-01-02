@@ -140,7 +140,14 @@ const same = async (label, way, answer) => {
   const count = Array.isArray(rows) ? rows.length : 1;
   say(`SAME | ${label} | ${way} | after ${state} | ${ok} | ${count} rows`);
   if (!ok) {
-    problems.push(`${label} ${way} ${state}: differs`);
+    // Today's own sums of cents end in other digits from one read to the next (float8).
+    const cents = answer =>
+      answer.replace(/\d+\.\d{3,}/g, value => String(Number(Number(value).toFixed(2))));
+    const centsOk = cents(text) === cents(was);
+    say(`TO THE CENT | ${label} | ${way} | after ${state} | ${centsOk}`);
+    if (!centsOk) {
+      problems.push(`${label} ${way} ${state}: differs`);
+    }
     let i = 0;
     while (i < text.length && text[i] === was[i]) {
       i += 1;
@@ -417,6 +424,25 @@ const crowd = async (name, way) => {
   }
   return bodies;
 };
+
+/** Today's Friends Earnings read for two viewers of one group: does today agree with itself? */
+if (does('friends')) {
+  const shared = async viewer =>
+    new Map(
+      (await wholeBoard('playerEarnings', await groupOf(viewer))(ways.today)).map(r => [
+        r.subjectId,
+        r.value,
+      ]),
+    );
+  await useIndex(false);
+  const [one, two] = [await shared('m1'), await shared('m2')];
+  const both = [...one.keys()].filter(id => two.has(id));
+  const off = both.filter(id => one.get(id) !== two.get(id));
+  const most = Math.max(0, ...off.map(id => Math.abs(one.get(id) - two.get(id))));
+  say(
+    `TODAY AGAINST TODAY | Friends of m1 and m2 | ${both.length} players in both | ${off.length} differ | by at most ${most}`,
+  );
+}
 
 if (does('friends')) {
   const changed = ['playerEarnings', 'playerWins'];
