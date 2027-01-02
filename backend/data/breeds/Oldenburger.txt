@@ -4,6 +4,10 @@
 -- above that says otherwise.
 -- Splash White 1 (Equoria-bbxnj, Q-DESK-969 A): 2 of 44 tested Oldenburgers carry it (PMC9498372), so SW1/n is on 1 in 200
 -- founders (0.005), one copy only. The Oldenburg breeding program (5.1) accepts all colors.
+-- No colors only foals can have (Equoria-dklvd.1, owner ruling 2026-12-30, chat-1230-no-foal-only-colors):
+-- a new horse can have two Creams, two splash genes or two copies of W20 too.
+-- Before, it had at most one copy, and two were for foals. The horses with one copy or two are together as many as
+-- before. This replaces any line above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Oldenburger', 'Dressage', $json${
   "allowedAlleles": {
@@ -15,7 +19,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
     "Cr_Cream": [
       "n/n",
-      "n/Cr"
+      "n/Cr",
+      "Cr/Cr"
     ],
     "D_Dun": [
       "nd1/nd1",
@@ -38,7 +43,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "W_DominantWhite": [
       "w/w",
       "W20/w",
-      "W22/w"
+      "W22/w",
+      "W20/W20"
     ],
     "TO_Tobiano": [
       "to/to",
@@ -53,7 +59,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     ],
     "SW_SplashWhite": [
       "n/n",
-      "SW1/n"
+      "SW1/n",
+      "SW1/SW1"
     ],
     "LP_LeopardComplex": [
       "lp/lp"
@@ -84,7 +91,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "A_Agouti": {"a/a": 0.25, "A/a": 0.3564, "A/A": 0.1901, "A/At": 0.096, "At/At": 0.012, "At/a": 0.09, "A+/A": 0.0019, "A+/a": 0.0036},
     "Cr_Cream": {
       "n/n": 0.97,
-      "n/Cr": 0.03
+      "n/Cr": 0.029,
+      "Cr/Cr": 0.001
     },
     "D_Dun": {
       "nd1/nd1": 0.1,
@@ -106,8 +114,9 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     },
     "W_DominantWhite": {
       "w/w": 0.99,
-      "W20/w": 0.005,
-      "W22/w": 0.005
+      "W20/w": 0.004,
+      "W22/w": 0.005,
+      "W20/W20": 0.001
     },
     "TO_Tobiano": {
       "to/to": 0.97,
@@ -122,7 +131,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     },
     "SW_SplashWhite": {
       "n/n": 0.995,
-      "SW1/n": 0.005
+      "SW1/n": 0.004,
+      "SW1/SW1": 0.001
     },
     "LP_LeopardComplex": {
       "lp/lp": 1

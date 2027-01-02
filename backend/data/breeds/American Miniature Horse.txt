@@ -57,6 +57,10 @@
 -- 0.0042, one 0.1208. Every coat without Cream and the leopard total stay at their targets; palomino,
 -- buckskin and Smoky Black give up about one in seventeen of their horses. This replaces any line above
 -- that says otherwise.
+-- No colors only foals can have (Equoria-dklvd.1, owner ruling 2026-12-30, chat-1230-no-foal-only-colors):
+-- a new horse can have two splash genes or two copies of W20 too.
+-- Before, it had at most one copy, and two were for foals. The horses with one copy or two are together as many as
+-- before. This replaces any line above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('American Miniature Horse', 'Pleasure Driving', $json${
   "allowedAlleles": {
@@ -68,11 +72,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": ["n/n", "Ch/n"],
     "G_Gray": ["g/g", "G/g"],
     "Rn_Roan": ["rn/rn", "Rn/rn"],
-    "W_DominantWhite": ["w/w", "W13/w", "W20/w"],
+    "W_DominantWhite": ["w/w", "W13/w", "W20/w", "W20/W20"],
     "TO_Tobiano": ["to/to", "TO/to", "TO/TO"],
     "O_FrameOvero": ["n/n", "O/n"],
     "SB1_Sabino1": ["n/n", "SB1/n"],
-    "SW_SplashWhite": ["n/n", "SW1/n"],
+    "SW_SplashWhite": ["n/n", "SW1/n", "SW1/SW1"],
     "LP_LeopardComplex": ["lp/lp", "LP/lp", "LP/LP"],
     "PATN1_Pattern1": ["patn1/patn1", "PATN1/patn1"],
     "EDXW": ["n/n"],
@@ -92,11 +96,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": {"n/n": 0.9841, "Ch/n": 0.0159},
     "G_Gray": {"g/g": 0.9231, "G/g": 0.0769},
     "Rn_Roan": {"rn/rn": 0.9677, "Rn/rn": 0.0323},
-    "W_DominantWhite": {"w/w": 0.9825, "W13/w": 0.0125, "W20/w": 0.005},
+    "W_DominantWhite": {"w/w": 0.9825, "W13/w": 0.0125, "W20/w": 0.004, "W20/W20": 0.001},
     "TO_Tobiano": {"to/to": 0.88, "TO/to": 0.11, "TO/TO": 0.01},
     "O_FrameOvero": {"n/n": 0.95, "O/n": 0.05},
     "SB1_Sabino1": {"n/n": 0.933, "SB1/n": 0.067},
-    "SW_SplashWhite": {"n/n": 0.995, "SW1/n": 0.005},
+    "SW_SplashWhite": {"n/n": 0.995, "SW1/n": 0.004, "SW1/SW1": 0.001},
     "LP_LeopardComplex": {"lp/lp": 0.875, "LP/lp": 0.1208, "LP/LP": 0.0042},
     "PATN1_Pattern1": {"patn1/patn1": 0.4, "PATN1/patn1": 0.6},
     "EDXW": {"n/n": 1.0},

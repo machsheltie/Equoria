@@ -520,6 +520,13 @@ export const correctingMigrations = {
     'German Classic Pony',
     'Polish Half-bred',
   ],
+  // Its other 14 breeds came with the base seed load.
+  '20270103190000_double_w20': [
+    'American Miniature Horse',
+    'Chincoteague pony',
+    'Connemara pony',
+    'Gypsy horse',
+  ],
 };
 
 /**

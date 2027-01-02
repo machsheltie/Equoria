@@ -16,6 +16,10 @@
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
+-- No colors only foals can have (Equoria-dklvd.1, owner ruling 2026-12-30, chat-1230-no-foal-only-colors):
+-- a new horse can have two splash genes or two copies of W20 too.
+-- Before, it had at most one copy, and two were for foals. The horses with one copy or two are together as many as
+-- before. This replaces any line above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Appaloosa', 'Western Pleasure', $json${
   "allowedAlleles": {
@@ -27,7 +31,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": ["n/n", "Ch/n", "Ch/Ch"],
     "G_Gray": ["g/g", "G/g", "G/G"],
     "Rn_Roan": ["rn/rn", "Rn/rn", "Rn/Rn"],
-    "W_DominantWhite": ["w/w", "W20/w"],
+    "W_DominantWhite": ["w/w", "W20/w", "W20/W20"],
     "TO_Tobiano": ["to/to"],
     "O_FrameOvero": ["n/n", "O/n"],
     "SB1_Sabino1": ["n/n", "SB1/n"],
@@ -49,11 +53,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": {"n/n": 0.96, "Ch/n": 0.03, "Ch/Ch": 0.01},
     "G_Gray": {"g/g": 0.94, "G/g": 0.05, "G/G": 0.01},
     "Rn_Roan": {"rn/rn": 0.88, "Rn/rn": 0.10, "Rn/Rn": 0.02},
-    "W_DominantWhite": {"w/w": 0.995, "W20/w": 0.005},
+    "W_DominantWhite": {"w/w": 0.995, "W20/w": 0.004, "W20/W20": 0.001},
     "TO_Tobiano": {"to/to": 1.0},
     "O_FrameOvero": {"n/n": 0.9787, "O/n": 0.0213},
     "SB1_Sabino1": {"n/n": 0.9865, "SB1/n": 0.0135},
-    "SW_SplashWhite": {"n/n": 0.97, "SW1/n": 0.03},
+    "SW_SplashWhite": {"n/n": 0.97, "SW1/n": 0.029, "SW1/SW1": 0.001},
     "LP_LeopardComplex": {"lp/lp": 0.20, "LP/lp": 0.55, "LP/LP": 0.25},
     "PATN1_Pattern1": {"patn1/patn1": 0.40, "PATN1/patn1": 0.45, "PATN1/PATN1": 0.15},
     "EDXW": {"n/n": 1.0},

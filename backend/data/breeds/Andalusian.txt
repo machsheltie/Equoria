@@ -14,6 +14,10 @@
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
 -- Hair starting values (Equoria-8xxnf.16.1): sourced game estimates, never shown to players.
+-- No colors only foals can have (Equoria-dklvd.1, owner ruling 2026-12-30, chat-1230-no-foal-only-colors):
+-- a new horse can have two copies of W20 too.
+-- Before, it had at most one copy, and two were for foals. The horses with one copy or two are together as many as
+-- before. This replaces any line above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Andalusian', 'Dressage', $json${
   "allowedAlleles": {
@@ -50,7 +54,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     ],
     "W_DominantWhite": [
       "w/w",
-      "W20/w"
+      "W20/w",
+      "W20/W20"
     ],
     "TO_Tobiano": [
       "to/to"
@@ -120,7 +125,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     },
     "W_DominantWhite": {
       "w/w": 0.995,
-      "W20/w": 0.005
+      "W20/w": 0.004,
+      "W20/W20": 0.001
     },
     "TO_Tobiano": {
       "to/to": 1

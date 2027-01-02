@@ -44,22 +44,26 @@
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
 -- Hair starting values (Equoria-8xxnf.16.1): sourced game estimates, never shown to players.
+-- No colors only foals can have (Equoria-dklvd.1, owner ruling 2026-12-30, chat-1230-no-foal-only-colors):
+-- a new horse can have two Creams, two splash genes or two copies of W20 too.
+-- Before, it had at most one copy, and two were for foals. The horses with one copy or two are together as many as
+-- before. This replaces any line above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Gypsy horse', 'Pleasure Driving', $json${
   "allowedAlleles": {
     "E_Extension": ["e/e", "E/e", "E/E"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
-    "Cr_Cream": ["n/n", "n/Cr"],
+    "Cr_Cream": ["n/n", "n/Cr", "Cr/Cr"],
     "D_Dun": ["nd2/nd2"],
     "Z_Silver": ["n/n"],
     "Ch_Champagne": ["n/n"],
     "G_Gray": ["g/g", "G/g"],
     "Rn_Roan": ["rn/rn"],
-    "W_DominantWhite": ["w/w", "W20/w"],
+    "W_DominantWhite": ["w/w", "W20/w", "W20/W20"],
     "TO_Tobiano": ["to/to", "TO/to"],
     "O_FrameOvero": ["n/n"],
     "SB1_Sabino1": ["n/n", "SB1/n"],
-    "SW_SplashWhite": ["n/n", "SW1/n"],
+    "SW_SplashWhite": ["n/n", "SW1/n", "SW1/SW1"],
     "LP_LeopardComplex": ["lp/lp"],
     "PATN1_Pattern1": ["patn1/patn1"],
     "EDXW": ["n/n"],
@@ -72,17 +76,17 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   "alleleWeights": {
     "E_Extension": {"e/e": 0.229, "E/e": 0.35, "E/E": 0.421},
     "A_Agouti": {"a/a": 0.5559, "A/a": 0.1758, "A/A": 0.1407, "A/At": 0.0711, "At/At": 0.0089, "At/a": 0.0444, "A+/A": 0.0014, "A+/a": 0.0018},
-    "Cr_Cream": {"n/n": 0.756, "n/Cr": 0.244},
+    "Cr_Cream": {"n/n": 0.756, "n/Cr": 0.227, "Cr/Cr": 0.017},
     "D_Dun": {"nd2/nd2": 1.0},
     "Z_Silver": {"n/n": 1.0},
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 0.9333, "G/g": 0.0667},
     "Rn_Roan": {"rn/rn": 1.0},
-    "W_DominantWhite": {"w/w": 0.995, "W20/w": 0.005},
+    "W_DominantWhite": {"w/w": 0.995, "W20/w": 0.004, "W20/W20": 0.001},
     "TO_Tobiano": {"to/to": 0.5, "TO/to": 0.5},
     "O_FrameOvero": {"n/n": 1.0},
     "SB1_Sabino1": {"n/n": 0.9, "SB1/n": 0.1},
-    "SW_SplashWhite": {"n/n": 0.995, "SW1/n": 0.005},
+    "SW_SplashWhite": {"n/n": 0.995, "SW1/n": 0.004, "SW1/SW1": 0.001},
     "LP_LeopardComplex": {"lp/lp": 1.0},
     "PATN1_Pattern1": {"patn1/patn1": 1.0},
     "EDXW": {"n/n": 1.0},
