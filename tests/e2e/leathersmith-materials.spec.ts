@@ -1,7 +1,7 @@
 /**
  * Buying materials at the Leathersmith, on the real server (Equoria-8kwrq.2).
  */
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page, type Route } from '@playwright/test';
 import { addEarlierCrafts } from './fixtures/craftedPieces';
 import { createSeededPlayerSession, type SeededPlayerSession } from './fixtures/seededPlayer';
 
@@ -36,6 +36,20 @@ async function onTheBooks(page: Page) {
     materials: stock.data.materials as Record<string, number>,
     money: profile.data.user.money as number,
   };
+}
+
+/**
+ * Answers the first request to `url` itself and lets every later one through. Not
+ * `{ times: 1 }`: Playwright then switches interception off right after the handler, and a
+ * request the page sends at that moment now and then never leaves the browser (Equoria-9sdof).
+ */
+async function routeFirst(page: Page, url: string, answer: (_route: Route) => Promise<void>) {
+  let isFirst = true;
+  await page.route(url, async (route) => {
+    if (!isFirst) return route.continue();
+    isFirst = false;
+    await answer(route);
+  });
 }
 
 test('one click by keyboard buys at the price on the button, and focus stays there', async ({
@@ -87,17 +101,13 @@ test('a craft in another tab hides a purchase whose answer is lost: Buy again is
   await openCounter(otherTab);
   const before = await onTheBooks(page);
   // Saved; then the other tab makes a Basic Halter (one leather, 75 EQ); then no answer.
-  await page.route(
-    buyRoute,
-    async (route) => {
-      await route.fetch();
-      const crafted = otherTab.waitForResponse('**/api/v1/crafting/craft');
-      await otherTab.getByRole('button', { name: 'Craft for 75 EQ' }).click();
-      expect((await crafted).status()).toBe(200);
-      await route.abort('connectionreset');
-    },
-    { times: 1 }
-  );
+  await routeFirst(page, buyRoute, async (route) => {
+    await route.fetch();
+    const crafted = otherTab.waitForResponse('**/api/v1/crafting/craft');
+    await otherTab.getByRole('button', { name: 'Craft for 75 EQ' }).click();
+    expect((await crafted).status()).toBe(200);
+    await route.abort('connectionreset');
+  });
   const leather = page.getByRole('listitem', { name: 'Leather', exact: true });
   const buy = leather.getByRole('button', { name: 'Leather: Buy 1 for 20 EQ' });
   await buy.click();
@@ -121,14 +131,10 @@ test('a page loaded again before the answer: the next Buy is a purchase of its o
   const isSaved = new Promise<void>((resolve) => {
     saved = resolve;
   });
-  await page.route(
-    buyRoute,
-    async (route) => {
-      await route.fetch();
-      saved();
-    },
-    { times: 1 }
-  );
+  await routeFirst(page, buyRoute, async (route) => {
+    await route.fetch();
+    saved();
+  });
   const cloth = page.getByRole('listitem', { name: 'Cloth', exact: true });
   const buy = cloth.getByRole('button', { name: 'Cloth: Buy 1 for 15 EQ' });
   await buy.click();
@@ -148,18 +154,14 @@ test('a price changed since the page was read is not charged; the button then sh
   page,
 }) => {
   // The page reads leather at 18 EQ, as before a change of price. The server charges 20.
-  await page.route(
-    '**/api/v1/crafting/materials',
-    async (route) => {
-      const response = await route.fetch();
-      const body = await response.json();
-      for (const entry of body.data.forSale) {
-        if (entry.material === 'leather') entry.price = 18;
-      }
-      await route.fulfill({ response, json: body });
-    },
-    { times: 1 }
-  );
+  await routeFirst(page, '**/api/v1/crafting/materials', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    for (const entry of body.data.forSale) {
+      if (entry.material === 'leather') entry.price = 18;
+    }
+    await route.fulfill({ response, json: body });
+  });
   await openCounter(page);
   const before = await onTheBooks(page);
   const leather = page.getByRole('listitem', { name: 'Leather', exact: true });
