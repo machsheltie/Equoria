@@ -149,6 +149,103 @@ describe('game-wide lock doctrine check, rule 8: live table locks (Equoria-yaagy
     expect(violations[0].message).toContain(`${service}:10`);
   });
 
+  it.each([
+    [
+      'hands the job to runScheduled',
+      "import cron from '../../services/cronJobs.mjs';\nexport const run = job => cron.runScheduled(job);\n",
+    ],
+    [
+      'passes runScheduled on',
+      "import cron from '../../services/cronJobs.mjs';\nexport const run = cron.runScheduled.bind(cron);\n",
+    ],
+    [
+      'starts the scheduler as the server does',
+      "import { initializeCronJobs } from '../../services/cronJobService.mjs';\nexport const run = () => initializeCronJobs();\n",
+    ],
+    [
+      'runs the job under a name of its own',
+      "import fold from '../../services/jobs/foldJob.mjs';\nexport const run = () => fold.run();\n",
+    ],
+    [
+      'takes the job from the registry first',
+      "import { cronJobRegistry } from '../../services/jobs/index.mjs';\nconst fold = cronJobRegistry.find(({ jobName }) => jobName === 'fold');\nexport const run = () => fold.run();\n",
+    ],
+    [
+      'runs the whole registry',
+      "import { cronJobRegistry } from '../../services/jobs/index.mjs';\nexport const run = async () => {\n  for (const each of cronJobRegistry) await each.run();\n};\n",
+    ],
+  ])('a shared suite whose helper %s is refused, and passes once it is exclusive', (_how, text) => {
+    expect(kinds(scan({ [suite]: usesHelper, [helper]: text }))).toEqual([`${suite}:1 tableLockWithoutExclusive`]);
+    expect(scan({ [suite]: `${exclusiveHeader}${usesHelper}`, [helper]: text })).toEqual([]);
+  });
+
+  it('a shared suite that runs a registered job under a name of its own is refused', () => {
+    const direct = "import fold from '../services/jobs/foldJob.mjs';\nit('folds', () => fold.run());\n";
+    expect(kinds(scan({ [suite]: direct }))).toEqual([`${suite}:2 allRowWithoutExclusive`]);
+  });
+
+  describe('a live script that runs the lock for its caller', () => {
+    const script = 'backend/scripts/rebuild.mjs';
+    const pinned = ["import { foldCareerTotals } from '../modules/boards/index.mjs';", 'foldCareerTotals();'];
+    const declared = { ...entry, namedAt: [...entry.namedAt, { file: script, texts: pinned }] };
+    const wrapped = rest => `${pinned[0]}\n${rest}\n`;
+    const problems = text => scan({ [script]: text }, declared);
+
+    it.each([
+      ['a function', 'foldAlone', 'export async function foldAlone() {\n  foldCareerTotals();\n}'],
+      ['an arrow', 'foldAlone', 'export const foldAlone = () =>\n  foldCareerTotals();'],
+      [
+        'a function exported further down',
+        'foldAlone',
+        'function foldAlone() {\n  foldCareerTotals();\n}\nexport { foldAlone };',
+      ],
+      [
+        'a function around a private one',
+        'foldAlone',
+        'function inner() {\n  foldCareerTotals();\n}\nexport const foldAlone = () => inner();',
+      ],
+      ['a method', 'foldAlone', 'export class Totals {\n  async foldAlone() {\n    foldCareerTotals();\n  }\n}'],
+      ['a default with no name', 'default', 'export default () =>\n  foldCareerTotals();'],
+    ])('%s is refused until it is an entry point, though its lines are declared', (_what, name, rest) => {
+      const violations = problems(wrapped(rest));
+      expect(kinds(violations)).toEqual([`${script}:0 liveTableLock`]);
+      expect(violations[0].message).toContain(`${name} runs the lock and is not in its entryPoints`);
+    });
+
+    it('a function nothing else can call, and a job descriptor, are no entry points', () => {
+      expect(problems(wrapped('async function main() {\n  foldCareerTotals();\n}\nawait main();'))).toEqual([]);
+      expect(problems(wrapped('export default Object.freeze({\n  run: () =>\n    foldCareerTotals();\n});'))).toEqual(
+        [],
+      );
+    });
+  });
+
+  it('in the repository the rebuild under the job lock counts, called by a suite or by its helper', () => {
+    const rebuild = 'backend/scripts/rebuildCareerTotals.mjs';
+    const { liveTableLocks } = loadAllowlist();
+    const files = {};
+    for (const { file, namedAt } of liveTableLocks) {
+      for (const live of [file, ...namedAt.map(named => named.file)]) {
+        files[live] = fs.readFileSync(path.join(repoRoot, live), 'utf8');
+      }
+    }
+    const found = planted => {
+      const root = makeTempTree({ ...files, ...planted });
+      return kinds(scanGameWideLock(root, { calls: [], exclusive: [], liveTableLocks }).violations);
+    };
+    expect(Object.keys(files)).toContain(rebuild);
+    expect(found({})).toEqual([]);
+    const direct =
+      "import { rebuildAlone } from '../scripts/rebuildCareerTotals.mjs';\nit('x', () => rebuildAlone());\n";
+    expect(found({ [suite]: direct })).toEqual([
+      `${suite}:2 allRowWithoutExclusive`,
+      `${suite}:1 tableLockWithoutExclusive`,
+    ]);
+    const through =
+      "import { rebuildAlone } from '../../scripts/rebuildCareerTotals.mjs';\nexport const run = () => rebuildAlone();\n";
+    expect(found({ [suite]: usesHelper, [helper]: through })).toEqual([`${suite}:1 tableLockWithoutExclusive`]);
+  });
+
   it('an entry that no longer fits the code fails', () => {
     const messages = (files, declared) => scan(files, declared).map(({ message }) => message);
     expect(messages({}, { ...entry, function: 'foldCareerTotals' })).toContainEqual(

@@ -10,6 +10,7 @@
  */
 
 import { randomBytes } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, describe, expect, it } from '@jest/globals';
 import prisma from '../../packages/database/prismaClient.mjs';
 import { createFundedShowFixtures } from '../modules/competition/__tests__/helpers/fundedShowFixtures.mjs';
@@ -114,6 +115,36 @@ describe('deleting results', () => {
     expect(await prisma.horse.count({ where: { id: leaked.horse.id } })).toBe(1);
     expect(await prisma.user.count({ where: { id: leaked.owner.id } })).toBe(1);
     expect(await stored(subjects)).toEqual(before);
+  }, 60_000);
+
+  it('the fixture purge says that it ran out of time, not that a player is in use', async () => {
+    const [kept, leaked] = [await fx.makeEntrant(), await fx.makeEntrant()];
+    await makeResult(kept.owner, leaked.horse);
+    await foldCareerTotals();
+    const client = createBarrierClient();
+    try {
+      // The recount waits for this row until the time of the purge's transaction (5 s) is over.
+      const holder = await openRowLockBarrier(
+        client,
+        tx =>
+          tx.$queryRaw`
+            SELECT "playerId" FROM "playerCareerTotals" WHERE "playerId" = ${kept.owner.id} FOR UPDATE`,
+      );
+      const purging = executeScopedPurge([leaked.owner.id], [leaked.horse.id]).then(
+        () => 'purged',
+        error => error.message,
+      );
+      try {
+        await sleep(6_000);
+      } finally {
+        await holder.release();
+      }
+      expect(await purging).toMatch(/ran out of time.*Nothing was deleted/);
+    } finally {
+      await client.$disconnect();
+    }
+    expect(await prisma.horse.count({ where: { id: leaked.horse.id } })).toBe(1);
+    expect(await prisma.user.count({ where: { id: leaked.owner.id } })).toBe(1);
   }, 60_000);
 
   it('the fixture purge leaves results no fold has added to the next fold, also when their horse is in use', async () => {
