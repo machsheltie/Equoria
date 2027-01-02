@@ -43,7 +43,7 @@ function refreshAfterChange(queryClient: QueryClient) {
 export function useSetPlayerBlock() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ userId, kind }: { userId: string; kind: PlayerBlockKind; username: string }) =>
+    mutationFn: ({ userId, kind }: { userId: string; kind: PlayerBlockKind; username?: string }) =>
       playerBlocksApi.set(userId, kind),
     onSuccess: (_answer, { userId, kind, username }) => {
       const sets = timesSet.get(queryClient) ?? new Map<string, number>();
@@ -52,7 +52,10 @@ export function useSetPlayerBlock() {
       queryClient.setQueryData<{ players: BlockedPlayer[] }>(playerBlocksKey, (list) => {
         if (!list) return list;
         const held = list.players.find((player) => player.userId === userId);
-        const now = { userId, username, kind, since: held?.since ?? new Date().toISOString() };
+        const name = username ?? held?.username;
+        if (name === undefined) return list;
+        const since = held?.since ?? new Date().toISOString();
+        const now = { userId, username: name, kind, since };
         return {
           players: held
             ? list.players.map((player) => (player === held ? now : player))

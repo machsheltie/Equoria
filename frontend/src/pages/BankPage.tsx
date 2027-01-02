@@ -104,7 +104,11 @@ const BankPage: React.FC = () => {
   // The server has just said nothing is left to collect. Kept in the cached status,
   // so leaving and coming back never shows a live button; a read already under
   // way may carry the older answer and is dropped.
+  const claimButton = useRef<HTMLButtonElement>(null);
+  const restOnPayLine = useRef(false);
   const markCollected = async (nextClaimDate: string | null) => {
+    // Read while the button is still busy: once it is disabled the browser drops its focus.
+    restOnPayLine.current = document.activeElement === claimButton.current;
     await queryClient.cancelQueries({ queryKey: claimStatusKey });
     queryClient.setQueryData<ClaimStatusResponse>(
       claimStatusKey,
@@ -144,12 +148,11 @@ const BankPage: React.FC = () => {
 
   // Collected: the button cannot be pressed again, so a keyboard on it rests on the pay line
   // (Equoria-r4j5y).
-  const claimButton = useRef<HTMLButtonElement>(null);
   const payText = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
-    if (claimed && !claiming && document.activeElement === claimButton.current) {
-      payText.current?.focus();
-    }
+    if (!claimed || claiming || !restOnPayLine.current) return;
+    restOnPayLine.current = false;
+    payText.current?.focus();
   }, [claimed, claiming]);
 
   return (
