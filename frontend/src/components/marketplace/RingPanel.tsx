@@ -29,7 +29,7 @@ import {
 import { isBuying, markTold, useNotePress, useTold, wordsFor } from '@/hooks/api/useLeftPurchase';
 import { useBuyAtShownPrice, useReadHorseNow } from '@/hooks/api/useMarketplace';
 import { useMutationCacheNow } from '@/hooks/api/useMutatingNow';
-import { useLastBooking } from '@/hooks/api/useStuds';
+import { dropReadsUnderWay, useLastBooking } from '@/hooks/api/useStuds';
 import { useFreshPress } from '@/hooks/useFreshPress';
 import { humanizeTraitKey } from '@/hooks/useHorseTraits';
 import { useStillRing } from '@/hooks/useStillRing';
@@ -136,6 +136,8 @@ function HorseInRing({
     // No answer, or a fault: nothing is known about the horse.
     if (!isRefusal(error) || error.statusCode === 401 || error.statusCode === 429) return;
     noteRefusal(client, horse.id, 'stud', error, shownNow.current, press);
+    // Again here: a read the hook asked a moment ago counts as older than the refusal.
+    dropReadsUnderWay(client, horse.id);
     for (const queryKey of [['marketplace'], ['horses'], ['profile']]) {
       void client.invalidateQueries({ queryKey });
     }

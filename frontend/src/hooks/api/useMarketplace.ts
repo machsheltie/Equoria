@@ -40,7 +40,7 @@ import {
   useNewsForBuy,
 } from './saleNews';
 import { endUntold } from './useLeftPurchase';
-import { isNotHersRead } from './useStuds';
+import { dropReadsUnderWay, isNotHersRead } from './useStuds';
 import { refreshWhoCanTrain } from './useTraining';
 import { isRefusal } from '@/lib/http/conflict';
 
@@ -130,7 +130,8 @@ export function useListHorse() {
   return useMutation({
     mutationFn: (data: { horseId: number; price: number }) => horseMarketplaceApi.listHorse(data),
     // q173: success is the page changing (the horse shows as for sale); no pop-up.
-    onSuccess: () => {
+    onSuccess: (_result, { horseId }) => {
+      dropReadsUnderWay(qc, horseId);
       qc.invalidateQueries({ queryKey: ['marketplace'] });
       qc.invalidateQueries({ queryKey: ['horses'] });
     },
@@ -142,7 +143,8 @@ export function useDelistHorse() {
   return useMutation({
     mutationFn: (horseId: number) => horseMarketplaceApi.delistHorse(horseId),
     // q173: success is the page changing (the listing goes); no pop-up.
-    onSuccess: () => {
+    onSuccess: (_result, horseId) => {
+      dropReadsUnderWay(qc, horseId);
       qc.invalidateQueries({ queryKey: ['marketplace'] });
       qc.invalidateQueries({ queryKey: ['horses'] });
     },
@@ -166,18 +168,6 @@ interface HorsePurchase {
 
 /** A purchase as it is sent, with the number of its press. */
 type PressedPurchase = HorsePurchase & { press: number };
-
-/**
- * Drops the reads of the catalog and of this horse that are under way. An invalidation alone
- * waits for a first read, asked before the answer, and asks nothing after it.
- */
-function dropReadsUnderWay(qc: QueryClient, horseId: number) {
-  void qc.cancelQueries({ queryKey: ['marketplace'] });
-  void qc.cancelQueries({
-    queryKey: ['horses', horseId],
-    predicate: (query) => !isNotHersRead(query),
-  });
-}
 
 export function useBuyHorse() {
   const qc = useQueryClient();

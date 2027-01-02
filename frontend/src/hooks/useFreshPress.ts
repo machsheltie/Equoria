@@ -72,7 +72,7 @@ const canStillClick = ({ pointer, lifted }: Press, now: Moment) =>
 function pressRecord(
   shownNow: () => string,
   isMadeSince: (_event: Event) => boolean,
-  hasRested: (_event: Event) => boolean
+  hasRested: (_event: Event, _isFinger: boolean) => boolean
 ) {
   let presses: Press[] = [];
   /** Or a device that is not said, which can be one. */
@@ -88,7 +88,7 @@ function pressRecord(
     presses.find((press) => press.pointer === pointer && !press.lifted);
   const begin = (pointer: Pointer, event: UIEvent) => {
     const before = heldBy(pointer);
-    const terms = hasRested(event.nativeEvent) ? termsOf(event) : undefined;
+    const terms = hasRested(event.nativeEvent, pointer !== 'mouse') ? termsOf(event) : undefined;
     presses = [...presses.filter((press) => press !== before), { pointer, terms }];
   };
 
@@ -179,17 +179,27 @@ function pressRecord(
  * That runs from when the button came, not from its paint, so a slow page does not prolong it.
  * A caller that stays while its button is not drawn passes false for that time, and the button
  * rests again when it comes back.
+ *
+ * With 'fingers' only a finger's or pen's press rests (Equoria-pp9ea). A mouse's quick second
+ * click is counted by the browser as a double click, which is refused for every button.
  */
-export function useFreshPress(terms: string, readFirst = terms, restsAtFirst = false) {
+export function useFreshPress(
+  terms: string,
+  readFirst = terms,
+  restsAtFirst: boolean | 'fingers' = false
+) {
   const shown = useRef(terms);
   const read = useRef(readFirst);
   /** Infinity while the terms are on the page and not yet on the screen (Equoria-s942n). */
   const shownSince = useRef(Infinity);
   const changedAt = useRef(-Infinity);
   const cameAt = useRef(-Infinity);
+  const restsForFingersOnly = useRef(false);
 
   useLayoutEffect(() => {
-    if (restsAtFirst) cameAt.current = performance.now();
+    if (!restsAtFirst) return;
+    cameAt.current = performance.now();
+    restsForFingersOnly.current = restsAtFirst === 'fingers';
   }, [restsAtFirst]);
 
   useLayoutEffect(() => {
@@ -215,7 +225,8 @@ export function useFreshPress(terms: string, readFirst = terms, restsAtFirst = f
       return drawsFrames() ? doneAgo(event) < shownFor : doneAgo(event) <= shownFor;
     };
     // By when it was done, which a busy page can hear of much later.
-    const hasRested = (event: Event) =>
+    const hasRested = (event: Event, isFinger: boolean) =>
+      (restsForFingersOnly.current && !isFinger) ||
       performance.now() - doneAgo(event) >= cameAt.current + newTermsPauseMs;
     const { watch, isMeant } = pressRecord(() => shown.current, isMadeSince, hasRested);
     return {
@@ -224,7 +235,7 @@ export function useFreshPress(terms: string, readFirst = terms, restsAtFirst = f
         // Asked first, whatever the rest says: this press has ended.
         isMeant(event) &&
         isMadeSince(event.nativeEvent) &&
-        (isByKey(event) || hasRested(event.nativeEvent)) &&
+        (isByKey(event) || hasRested(event.nativeEvent, false)) &&
         event.detail <= 1 &&
         performance.now() >= changedAt.current + newTermsPauseMs,
     };

@@ -53,6 +53,18 @@ export function isNotHersRead(query: { state: { status: string; error: unknown }
   );
 }
 
+/**
+ * Drops the reads of the catalog and of this horse that are under way. An invalidation alone
+ * waits for a first read, asked before the answer, and asks nothing after it.
+ */
+export function dropReadsUnderWay(qc: QueryClient, horseId: number) {
+  void qc.cancelQueries({ queryKey: ['marketplace'] });
+  void qc.cancelQueries({
+    queryKey: ['horses', horseId],
+    predicate: (query) => !isNotHersRead(query),
+  });
+}
+
 function refreshAfterBreeding(qc: QueryClient) {
   qc.invalidateQueries({ queryKey: ['horses'], predicate: (query) => !isNotHersRead(query) });
   qc.invalidateQueries({ queryKey: studKeys.allRequests });
@@ -95,6 +107,7 @@ export const useStudRequests = (query: StudRequestQuery, enabled = true) =>
 export function useSetStudStanding(horseId: number) {
   const qc = useQueryClient();
   const readAgain = () => {
+    dropReadsUnderWay(qc, horseId);
     qc.invalidateQueries({ queryKey: ['horses'] });
     qc.invalidateQueries({ queryKey: studKeys.allRequests });
     // The Marketplace search lists stallions at stud with their terms.
@@ -171,8 +184,9 @@ export function useBreedToStallion() {
     // Not `refreshOnConflict`: like a completed breeding, a refused one must not put this
     // horse's own (404) read back to pending and flash the page to its skeleton
     // (Equoria-gt5pt).
-    onError: (error) => {
+    onError: (error, { sireId }) => {
       if (!isConflictError(error)) return;
+      dropReadsUnderWay(qc, sireId);
       qc.invalidateQueries({ queryKey: ['horses'], predicate: (query) => !isNotHersRead(query) });
       qc.invalidateQueries({ queryKey: ['marketplace'] });
     },
