@@ -2,6 +2,9 @@
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
+-- No colors only foals can have (Equoria-dklvd.1, owner ruling 2026-12-30, chat-1230-no-foal-only-colors, and Q-DESK-1307):
+-- a new horse can have two Creams or two Pearls too. Before, it had at most one copy, and two were for foals. The horses with
+-- one copy or two are together as many as before. This replaces any line above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Mangalarga Marchador', 'Gaited', $json${
   "allowedAlleles": {
@@ -13,7 +16,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
     "Cr_Cream": [
       "n/n",
-      "n/Cr"
+      "n/Cr",
+      "Cr/Cr"
     ],
     "D_Dun": [
       "nd1/nd1",
@@ -66,7 +70,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     ],
     "Prl_Pearl": [
       "n/n",
-      "n/prl"
+      "n/prl",
+      "prl/prl"
     ],
     "BR1_Brindle1": [
       "n/n"
@@ -82,7 +87,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "A_Agouti": {"a/a": 0.32, "A/a": 0.3326, "A/A": 0.1647, "A/At": 0.0832, "At/At": 0.0104, "At/a": 0.084, "A+/A": 0.0017, "A+/a": 0.0034},
     "Cr_Cream": {
       "n/n": 0.93,
-      "n/Cr": 0.07
+      "n/Cr": 0.0687,
+      "Cr/Cr": 0.0013
     },
     "D_Dun": {
       "nd1/nd1": 0.1,
@@ -135,7 +141,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     },
     "Prl_Pearl": {
       "n/n": 0.99,
-      "n/prl": 0.01
+      "n/prl": 0.009,
+      "prl/prl": 0.001
     },
     "BR1_Brindle1": {
       "n/n": 1

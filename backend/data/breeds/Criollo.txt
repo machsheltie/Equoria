@@ -3,6 +3,9 @@
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
 -- Leg feather starting value (Equoria-8xxnf.16.2, Q-DESK-1142 A): a sourced game estimate, never shown to players.
+-- No colors only foals can have (Equoria-dklvd.1, owner ruling 2026-12-30, chat-1230-no-foal-only-colors, and Q-DESK-1307):
+-- a new horse can have two Creams or two Pearls too. Before, it had at most one copy, and two were for foals. The horses with
+-- one copy or two are together as many as before. This replaces any line above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Criollo', 'Endurance', $json${
   "allowedAlleles": {
@@ -14,7 +17,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
     "Cr_Cream": [
       "n/n",
-      "n/Cr"
+      "n/Cr",
+      "Cr/Cr"
     ],
     "D_Dun": [
       "D/nd1",
@@ -68,7 +72,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     ],
     "Prl_Pearl": [
       "n/n",
-      "n/prl"
+      "n/prl",
+      "prl/prl"
     ],
     "BR1_Brindle1": [
       "n/n"
@@ -84,7 +89,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "A_Agouti": {"a/a": 0.32, "A/a": 0.3326, "A/A": 0.1647, "A/At": 0.0832, "At/At": 0.0104, "At/a": 0.084, "A+/A": 0.0017, "A+/a": 0.0034},
     "Cr_Cream": {
       "n/n": 0.9,
-      "n/Cr": 0.1
+      "n/Cr": 0.0974,
+      "Cr/Cr": 0.0026
     },
     "D_Dun": {
       "D/nd1": 0.1,
@@ -138,7 +144,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     },
     "Prl_Pearl": {
       "n/n": 0.99,
-      "n/prl": 0.01
+      "n/prl": 0.009,
+      "prl/prl": 0.001
     },
     "BR1_Brindle1": {
       "n/n": 1

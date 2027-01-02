@@ -9,6 +9,9 @@
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
+-- No colors only foals can have (Equoria-dklvd.1, owner ruling 2026-12-30, chat-1230-no-foal-only-colors):
+-- a new horse can have two Pearls too. Before, it had at most one copy, and two were for foals. The horses with
+-- one copy or two are together as many as before. This replaces any line above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Azteca', 'Reining', $json${
   "allowedAlleles": {
@@ -75,7 +78,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     ],
     "Prl_Pearl": [
       "n/n",
-      "n/prl"
+      "n/prl",
+      "prl/prl"
     ],
     "BR1_Brindle1": [
       "n/n"
@@ -146,7 +150,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     },
     "Prl_Pearl": {
       "n/n": 0.99,
-      "n/prl": 0.01
+      "n/prl": 0.009,
+      "prl/prl": 0.001
     },
     "BR1_Brindle1": {
       "n/n": 1

@@ -513,6 +513,13 @@ export const correctingMigrations = {
   ],
   // Its other breed, the Welsh Cob Section D, came with the base seed load (Equoria-fyw3w, Equoria-iv7um).
   '20270103150000_welara_and_welsh_cob_colors': ['Welara'],
+  // Its other 12 breeds came with the base seed load.
+  '20270103180000_double_pearls_and_leopards': [
+    'Colonial Spanish horse',
+    'Dutch Miniature',
+    'German Classic Pony',
+    'Polish Half-bred',
+  ],
 };
 
 /**
