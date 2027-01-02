@@ -511,6 +511,8 @@ export const correctingMigrations = {
     'Quarter Pony',
     'Turkoman horse',
   ],
+  // Its other breed, the Welsh Cob Section D, came with the base seed load (Equoria-fyw3w, Equoria-iv7um).
+  '20270103150000_welara_and_welsh_cob_colors': ['Welara'],
 };
 
 /**

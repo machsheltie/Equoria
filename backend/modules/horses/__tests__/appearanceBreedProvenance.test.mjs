@@ -310,6 +310,8 @@ describe('every gene a breed file rolls is allowed for that breed (Equoria-8xxnf
     ];
     const gameplayOnly = [
       ...['KIT_W3', 'KIT_W10', 'KIT_W22', 'PAX3_SW2', 'MITF_SW3', 'MITF_SW6'].map(id => [id, 'Quarab']),
+      // Equoria-fyw3w with Equoria-6d9vi (Q-DESK-813; authorises this line). Old contract: no W3 for the Welara.
+      ['KIT_W3', 'Welara'],
       ['KIT_W22', 'American Warmblood'],
       ['PAX3_SW2', 'American Warmblood'],
       ['PAX3_SW2', 'American Indian Horse'],

@@ -42,17 +42,6 @@ export const foalOnlyColorsStillOpen = [
   },
   {
     foalOnly: [
-      'Cremello',
-      'Perlino',
-      'Perlino Roan',
-      'Seal Perlino',
-      'Smoky Cream',
-      'Wild Perlino',
-    ],
-    breeds: ['Welara'],
-  },
-  {
-    foalOnly: [
       'Dark Chestnut',
       'Golden Chestnut',
       'Light Chestnut',

@@ -70,6 +70,22 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Genes of the parent breeds (Equoria-fyw3w with Equoria-6d9vi; owner rulings Q-DESK-813, Q-DESK-969 A and
+ * chat-1230-no-foal-only-colors; they authorise changing this test). Old contract: base color, cream, gray and roan only, two
+ * Creams in foals only, no horse white. New contract: new horses can also have Dun, Silver, W3 (Dominant White), W20 in one
+ * copy and two, and two Creams, each rarely. Dun and nd1 come from the Welsh line, W3 and W20 from the Arabian; Silver rests on
+ * a lab study of the Welsh Pony (969 A). Frame, sabino, splash, tobiano and leopard never roll.
+ * Exact shares before this change, by enumeration: buckskin with Wild Buckskin 4.2692 and plain black 8.7475 (the last digit
+ * was off above), Bay Roan 0.8283, Seal Brown Roan 0.0906, Buckskin Roan 0.1108.
+ * Exact shares now: bay with Wild Bay 31.4345, seal brown 3.0332, chestnut 23.9366, gray seen 20.8950 (the gene stays 21; a
+ * white horse hides it), plain black 8.6169, Smoky Black 1.1167, palomino 3.1020, buckskin 4.0429 and Wild Buckskin 0.0307,
+ * Seal Buckskin 0.3950, roan 1.9672, Dominant White 0.5, every name with Dun 0.3914, every Silver name without Dun 0.2492, every
+ * double cream 0.2908. Against the bead's targets: bay with seal brown -0.5323, chestnut -0.0634, black with Smoky Black
+ * -0.2664, palomino -0.8980, buckskin with Seal and Wild Buckskin +0.4687, roan -0.0328.
+ * The tolerance rule is the same, 4.2 sampling deviations under the same caps; it follows each new share. Names too rare for
+ * the whole stream are met in a forced stream of 800,000, where the rare genes are common.
+ * This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -79,7 +95,13 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
+import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
+import { foalBirthAppearance } from '../services/birthAppearance.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { foalInput, founderPair, olderHorse } from './birthAppearanceTestUtils.mjs';
+import { foalPairs, readBreed } from './coatStreamSuite.mjs';
+import { noteWrongCreamName } from './doubleCreamsSold.mjs';
+import { pairsPickedAt, plainPairsOfWelara } from './welaraFallback.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Welara.txt');
@@ -125,27 +147,101 @@ const palominoNames = [
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
 
 // Fitted family shares of the whole breed, percent (see the header); hard-coded, never read from the seed file.
-const grayShare = 21;
-const bayPlainFamily = 31.9108;
-const sealBrownShare = 3.0791;
-const bayFamily = 34.9899; // Bay plus Seal Brown
-const chestnutFamily = 24.1778;
-const plainBlackFamily = 8.7474;
-const smokyBlack = 1.1703;
-const palominoFamily = 3.2346;
-const buckskinPlainFamily = 4.2693;
-const sealBuckskinShare = 0.4119;
-const buckskinFamily = 4.6812; // Buckskin plus Seal Buckskin
-const roanFamily = 1.9987; // every roan coat, cream on a roan included
+const grayShare = 20.895; // seen: a white horse hides its gray gene
+const bayPlainFamily = 31.4345;
+const sealBrownShare = 3.0332;
+const bayFamily = 34.4677; // Bay plus Seal Brown
+const chestnutFamily = 23.9366;
+const plainBlackFamily = 8.6169;
+const smokyBlack = 1.1167;
+const palominoFamily = 3.102;
+const buckskinPlainFamily = 4.0429;
+const sealBuckskinShare = 0.395;
+const buckskinFamily = 4.4687; // Buckskin plus Seal Buckskin and Wild Buckskin
+const roanFamily = 1.9672; // every roan coat, cream on a roan included
 const roanShares = {
-  'Bay Roan': 0.8265,
-  'Red Roan': 0.6276,
-  'Blue Roan': 0.2575, // includes a roan on Smoky Black
-  'Buckskin Roan': 0.1106,
-  'Palomino Roan': 0.084,
-  'Seal Brown Roan': 0.0927, // roan on the seal brown base, cream on it included
+  'Bay Roan': 0.817,
+  'Red Roan': 0.6217,
+  'Blue Roan': 0.2528, // includes a roan on Smoky Black
+  'Buckskin Roan': 0.1057,
+  'Palomino Roan': 0.0805,
+  'Seal Brown Roan': 0.0894, // roan on the seal brown base, cream on it included
 };
 const roanNames = Object.keys(roanShares);
+// The new names met often enough in the whole stream for a check of their own.
+const newNameShares = {
+  'Dominant White': 0.5,
+  'Bay Dun': 0.158,
+  'Silver Bay': 0.158,
+  Perlino: 0.1309,
+  'Red Dun': 0.1203,
+  Cremello: 0.103,
+  Grulla: 0.0433,
+  'Silver Black': 0.0433,
+  'Smoky Cream': 0.0371,
+};
+
+/** The 44 names of the forced stream that have no shade names, and below the 30 shade names of the other six colors. */
+const namesWithoutShadeNames = [
+  'Bay Dun',
+  'Bay Dun Roan',
+  'Bay Roan',
+  'Blue Roan',
+  'Buckskin Roan',
+  'Cremello',
+  'Cremello Dun',
+  'Dunalino',
+  'Dunskin',
+  'Grulla',
+  'Grulla Roan',
+  'Palomino Roan',
+  'Perlino',
+  'Perlino Dun',
+  'Perlino Roan',
+  'Red Dun',
+  'Red Dun Roan',
+  'Red Roan',
+  'Seal Brown Dunskin',
+  'Seal Brown Roan',
+  'Seal Buckskin',
+  'Seal Dun',
+  'Seal Perlino',
+  'Silver Bay',
+  'Silver Bay Dun',
+  'Silver Bay Roan',
+  'Silver Black',
+  'Silver Blue Roan',
+  'Silver Buckskin',
+  'Silver Dapple Grulla',
+  'Silver Dunskin',
+  'Silver Grulla',
+  'Silver Perlino',
+  'Silver Seal',
+  'Silver Seal Brown Dun',
+  'Silver Smoky Black',
+  'Silver Smoky Cream',
+  'Smoky Black',
+  'Smoky Cream',
+  'Smoky Cream Dun',
+  'Smoky Grulla',
+  'Wild Bay',
+  'Wild Buckskin',
+  'Wild Perlino',
+];
+const forcedBaseNames = [...namesWithoutShadeNames, 'Bay', 'Black', 'Buckskin', 'Chestnut', 'Palomino', 'Seal Brown'];
+const forcedDisplayedNames = [
+  ...new Set([
+    ...namesWithoutShadeNames,
+    ...bayNames,
+    ...chestnutNames,
+    ...plainBlackNames,
+    ...palominoNames,
+    ...buckskinNames,
+    ...sealBrownNames,
+  ]),
+];
+const isDunName = name => /Dun|Grulla/.test(name);
+const isSilverName = name => name.startsWith('Silver ');
 
 // Hard-coded targets from bead Equoria-9t0au ("Equoria profile targets": named shade targets are
 // percentages of all generated horses) and the bead's family totals (Bay 35, Chestnut 24, Black 10,
@@ -213,6 +309,10 @@ const otherNameChecks = [
   { names: ['Smoky Black'], percent: smokyBlack },
   { names: ['Seal Buckskin'], percent: sealBuckskinShare },
   ...roanNames.map(name => ({ names: [name], percent: roanShares[name] })),
+  ...Object.entries(newNameShares).map(([name, percent]) => ({ names: [name], percent })),
+  { names: forcedBaseNames.filter(isDunName), percent: 0.3914 },
+  { names: forcedBaseNames.filter(name => isSilverName(name) && !isDunName(name)), percent: 0.2492 },
+  { names: forcedBaseNames.filter(name => /Cremello|Perlino|Smoky Cream/.test(name)), percent: 0.2908 },
 ];
 const familyChecks = [
   { label: 'Bay with seal brown', names: [...bayNames, ...sealBrownNames], percent: bayFamily },
@@ -221,8 +321,8 @@ const familyChecks = [
   { label: 'Black with Smoky Black', names: blackNames, percent: plainBlackFamily + smokyBlack },
   { label: 'Palomino', names: palominoNames, percent: palominoFamily },
   {
-    label: 'Buckskin with Seal Buckskin',
-    names: [...buckskinNames, 'Seal Buckskin'],
+    label: 'Buckskin with Seal Buckskin and Wild Buckskin',
+    names: [...buckskinNames, 'Seal Buckskin', 'Wild Buckskin'],
     percent: buckskinFamily,
   },
   { label: 'Roan', names: roanNames, percent: roanFamily },
@@ -231,22 +331,38 @@ const genotypeChecks = [
   { label: 'e/e', percent: 35.6 },
   { label: 'E/e', percent: 35 },
   { label: 'E/E', percent: 29.4 },
-  { label: 'gray carrier', percent: 21 },
   { label: 'cream carrier', percent: 11.8 },
   { label: 'roan carrier', percent: 2.53 },
   { label: 'a/a', percent: 20 },
+  { label: 'gray gene', percent: 21 },
+  { label: 'Cr_Cream Cr/Cr', percent: 0.37 },
+  { label: 'D_Dun D/nd1', percent: 0.5 },
+  { label: 'D_Dun nd1/nd1', percent: 10 },
+  { label: 'D_Dun nd1/nd2', percent: 15 },
+  { label: 'Z_Silver Z/n', percent: 0.5 },
+  { label: 'W_DominantWhite W3/w', percent: 0.5 },
+  { label: 'W_DominantWhite W20/w', percent: 0.4 },
+  { label: 'W_DominantWhite W20/W20', percent: 0.1 },
 ];
 // Documented cost of the fit (Q-DESK-740 A): the bead's family total, the fitted share, the gap (fit minus bead).
 const costOfFit = [
-  ['bay with seal brown', 35, bayFamily, -0.0101],
-  ['chestnut', 24, chestnutFamily, 0.1778],
-  ['black with Smoky Black', 10, plainBlackFamily + smokyBlack, -0.0823],
-  ['palomino', 4, palominoFamily, -0.7654],
-  ['buckskin with Seal Buckskin', 4, buckskinFamily, 0.6812],
-  ['roan', 2, roanFamily, -0.0013],
+  ['bay with seal brown', 35, bayFamily, -0.5323],
+  ['chestnut', 24, chestnutFamily, -0.0634],
+  ['black with Smoky Black', 10, plainBlackFamily + smokyBlack, -0.2664],
+  ['palomino', 4, palominoFamily, -0.898],
+  ['buckskin with Seal and Wild Buckskin', 4, buckskinFamily, 0.4687],
+  ['roan', 2, roanFamily, -0.0328],
 ];
 
-const rollingSealModifierNames = ['Seal Buckskin', 'Seal Brown Roan'];
+const rollingSealModifierNames = [
+  'Seal Buckskin',
+  'Seal Brown Roan',
+  'Seal Dun',
+  'Seal Brown Dunskin',
+  'Seal Perlino',
+  'Silver Seal',
+  'Silver Seal Brown Dun',
+];
 const absentSealModifierNames = [
   'Ivory Champagne',
   'Ivory Dun Champagne',
@@ -257,12 +373,9 @@ const absentSealModifierNames = [
   'Sable Cream Champagne',
   'Sable Cream Dun Champagne',
   'Sable Cream Pearl Champagne',
-  'Seal Brown Dunskin',
   'Seal Brown Pearl Cream',
-  'Seal Dun',
   'Seal Pearl',
   'Seal Pearl Dun',
-  'Seal Perlino',
   'Seal Perlino Pearl',
   'Silver Ivory Champagne',
   'Silver Ivory Dun Champagne',
@@ -270,8 +383,6 @@ const absentSealModifierNames = [
   'Silver Sable Cream Champagne',
   'Silver Sable Cream Dun Champagne',
   'Silver Sable Dun Champagne',
-  'Silver Seal',
-  'Silver Seal Brown Dun',
   'Snowdrop Seal',
   'Snowdrop Seal Buckskin',
   'Snowdrop Seal Pearl',
@@ -279,6 +390,17 @@ const absentSealModifierNames = [
   'Sunshine Seal',
   'Sunshine Seal Buckskin',
   'Sunshine Seal Pearl',
+];
+/** The genes with more than one allowed pair. */
+const genesWithAChoice = [
+  'E_Extension',
+  'A_Agouti',
+  'Cr_Cream',
+  'D_Dun',
+  'Z_Silver',
+  'G_Gray',
+  'Rn_Roan',
+  'W_DominantWhite',
 ];
 const knownNames = new Set([
   ...bayNames,
@@ -290,7 +412,19 @@ const knownNames = new Set([
   ...roanNames,
   'Seal Buckskin',
   'Wild Buckskin',
+  ...Object.keys(newNameShares),
 ]);
+
+// The forced stream: no gray or white, each Cream pair a third, Dun, Silver and Roan a half each.
+const forcedRolls = 800000;
+const forcedWeights = {
+  G_Gray: { 'g/g': 1 },
+  W_DominantWhite: { 'w/w': 1 },
+  Cr_Cream: { 'n/n': 1 / 3, 'n/Cr': 1 / 3, 'Cr/Cr': 1 / 3 },
+  D_Dun: { 'nd2/nd2': 0.5, 'D/nd1': 0.5 },
+  Z_Silver: { 'n/n': 0.5, 'Z/n': 0.5 },
+  Rn_Roan: { 'rn/rn': 0.5, 'Rn/rn': 0.5 },
+};
 
 describe('Welara coat colors (Equoria-9t0au)', () => {
   let profile;
@@ -298,11 +432,12 @@ describe('Welara coat colors (Equoria-9t0au)', () => {
   let offList = 0;
   let grays = 0;
   const flags = new Set();
+  const wrongCreamNames = new Set();
   const genotypeCounts = {
     'e/e': 0,
     'E/e': 0,
     'E/E': 0,
-    'gray carrier': 0,
+    'gray gene': 0,
     'cream carrier': 0,
     'roan carrier': 0,
     'a/a': 0,
@@ -321,9 +456,14 @@ describe('Welara coat colors (Equoria-9t0au)', () => {
           offList++;
         }
       }
+      for (const locus of ['Cr_Cream', 'D_Dun', 'Z_Silver', 'W_DominantWhite']) {
+        const label = `${locus} ${genotype[locus]}`;
+        genotypeCounts[label] = (genotypeCounts[label] ?? 0) + 1;
+      }
+      noteWrongCreamName(wrongCreamNames, genotype, phenotype.colorName);
       genotypeCounts[genotype.E_Extension]++;
       if (genotype.G_Gray.includes('G')) {
-        genotypeCounts['gray carrier']++;
+        genotypeCounts['gray gene']++;
       }
       if (genotype.Cr_Cream.includes('Cr')) {
         genotypeCounts['cream carrier']++;
@@ -364,10 +504,12 @@ describe('Welara coat colors (Equoria-9t0au)', () => {
     expect(offList).toBe(0);
   });
 
-  it('rolls only the named coats and the grays, with no other pattern or overlay flags, roan among them', () => {
-    expect([...counts.keys()].filter(name => !knownNames.has(name))).toEqual([]);
-    expect([...counts.keys()].filter(name => name.includes('Roan')).sort()).toEqual([...roanNames].sort());
-    expect([...flags]).toEqual([]);
+  it('rolls only the named coats and the grays, with no pattern or overlay flag but white, roan among them', () => {
+    const possible = new Set([...knownNames, ...forcedDisplayedNames]);
+    expect(possible.size).toBe(75);
+    expect([...counts.keys()].filter(name => !possible.has(name))).toEqual([]);
+    expect([...flags]).toEqual(['isWhite']);
+    expect([...wrongCreamNames]).toEqual([]);
     for (const name of knownNames) {
       expect([name, counts.has(name)]).toEqual([name, true]);
     }
@@ -378,7 +520,7 @@ describe('Welara coat colors (Equoria-9t0au)', () => {
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.9747, 'Rn/rn': 0.0253 });
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.356, 'E/e': 0.35, 'E/E': 0.294 });
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.882, 'n/Cr': 0.118 });
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.882, 'n/Cr': 0.1143, 'Cr/Cr': 0.0037 });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.79, 'G/g': 0.21 });
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.2,
@@ -392,7 +534,7 @@ describe('Welara coat colors (Equoria-9t0au)', () => {
     });
   });
 
-  it('rolls gray at 21 of the whole breed', () => {
+  it('shows gray on 20.895 of the whole breed', () => {
     expect([grays, Math.abs((grays / rolls) * 100 - grayShare) < shareTolerance(grayShare, rolls, familyCap)]).toEqual([
       grays,
       true,
@@ -412,7 +554,7 @@ describe('Welara coat colors (Equoria-9t0au)', () => {
     }
   });
 
-  it('rolls Smoky Black and Seal Buckskin at their fitted shares', () => {
+  it('rolls Smoky Black, Seal Buckskin, each roan and the new colors at their shares', () => {
     for (const { names, percent } of otherNameChecks) {
       near(names, percent, shadeCap);
     }
@@ -511,48 +653,161 @@ describe('Welara coat colors (Equoria-9t0au)', () => {
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });
 
-  it('rolls the two seal brown modifiers it has, Seal Buckskin and Seal Brown Roan, at their fitted shares', () => {
-    expect(rollingSealModifierNames).toEqual(['Seal Buckskin', 'Seal Brown Roan']);
+  it('rolls the two common seal brown modifiers, Seal Buckskin and Seal Brown Roan, at their fitted shares', () => {
     expect(counts.get('Seal Buckskin')).toBeGreaterThan(0);
     expect(counts.get('Seal Brown Roan')).toBeGreaterThan(0);
     near(['Seal Buckskin'], sealBuckskinShare, shadeCap);
     near(['Seal Brown Roan'], roanShares['Seal Brown Roan'], shadeCap);
   });
 
-  it('keeps the seed file to base color, cream, gray and roan: every other locus has one allowed pair', () => {
+  it('keeps the seed file to base color, cream, gray, roan, dun, silver and two whites: every other locus has one allowed pair', () => {
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
-      if (!['E_Extension', 'A_Agouti', 'Cr_Cream', 'G_Gray', 'Rn_Roan'].includes(locus)) {
+      if (!genesWithAChoice.includes(locus)) {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
-    expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
+    expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2', 'nd1/nd2', 'nd1/nd1', 'D/nd1']);
+    expect(profile.alleleWeights.D_Dun).toEqual({ 'nd2/nd2': 0.745, 'nd1/nd2': 0.15, 'nd1/nd1': 0.1, 'D/nd1': 0.005 });
+    expect(profile.allowedAlleles.Z_Silver).toEqual(['n/n', 'Z/n']);
+    expect(profile.alleleWeights.Z_Silver).toEqual({ 'n/n': 0.995, 'Z/n': 0.005 });
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W3/w', 'W20/w', 'W20/W20']);
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({
+      'w/w': 0.99,
+      'W3/w': 0.005,
+      'W20/w': 0.004,
+      'W20/W20': 0.001,
+    });
+    // The wild pair comes first: it is the fallback for a foal that may not keep its genes.
+    for (const [locus, wild] of [
+      ['Cr_Cream', 'n/n'],
+      ['D_Dun', 'nd2/nd2'],
+      ['Z_Silver', 'n/n'],
+      ['W_DominantWhite', 'w/w'],
+    ]) {
+      expect([locus, profile.allowedAlleles[locus][0]]).toEqual([locus, wild]);
+    }
     expect(profile.allowedAlleles.A_Agouti).toContain('At/a');
     expect(profile.disallowedCombinations).toEqual({});
     expect(profile.ratingProfiles.isGaitedBreed).toBe(false);
-    expect(Object.keys(profile.shadeBias).sort()).toEqual([
-      'Bay',
-      'Bay Roan',
-      'Black',
-      'Blue Roan',
-      'Buckskin',
-      'Buckskin Roan',
-      'Chestnut',
-      'Cremello',
-      'Palomino',
-      'Palomino Roan',
-      'Perlino',
-      'Perlino Roan',
-      'Red Roan',
-      'Seal Brown',
-      'Seal Brown Roan',
-      'Seal Buckskin',
-      'Seal Perlino',
-      'Smoky Cream',
-      'Wild Buckskin',
-      'Wild Perlino',
-    ]);
+  });
+
+  it('has a shade table for every color but Wild Bay and Smoky Black, which are always standard', () => {
+    const withoutTable = ['Wild Bay', 'Smoky Black'];
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(
+      [...forcedBaseNames, 'Dominant White'].filter(name => !withoutTable.includes(name)).sort(),
+    );
+    const tables = {
+      'Red Dun': { light: 0.4, standard: 0.3, dark: 0.3 },
+      Grulla: { light: 0.2, standard: 0.2, mouse: 0.2, slate: 0.2, dark: 0.2 },
+      'Silver Seal': { light: 0.333, standard: 0.333, dark: 0.333 },
+      'Dominant White': { white: 1 },
+    };
+    const newNames = forcedBaseNames.filter(name => isSilverName(name) || (isDunName(name) && !(name in tables)));
+    for (const name of [...newNames, 'Dunalino', 'Dunskin']) {
+      tables[name] ??= { light: 0.3, standard: 0.4, dark: 0.3 };
+    }
+    expect(Object.keys(tables)).toHaveLength(29);
+    for (const [name, table] of Object.entries(tables)) {
+      expect([name, profile.shadeBias[name]]).toEqual([name, table]);
+    }
+  });
+});
+
+describe('Welara: the rare colors, in a stream where their genes are common (Equoria-fyw3w)', () => {
+  it('rolls each of the 50 colors, under its 74 names, and no other', () => {
+    const { profile } = readBreed('Welara');
+    const use = { ...profile, alleleWeights: { ...profile.alleleWeights, ...forcedWeights } };
+    const rng = seededRng(20270103);
+    const shadeRng = seededRng(20270104);
+    const baseNames = new Set();
+    const displayedNames = new Set();
+    const wrongCreamNames = new Set();
+    for (let i = 0; i < forcedRolls; i++) {
+      const genotype = generateGenotype(use, rng);
+      const { colorName } = calculateBreedPhenotype(genotype, use, shadeRng);
+      baseNames.add(dilutedColorName(genotype, genotype.Rn_Roan === 'Rn/rn'));
+      displayedNames.add(colorName);
+      noteWrongCreamName(wrongCreamNames, genotype, colorName);
+    }
+    expect([forcedBaseNames.length, forcedDisplayedNames.length]).toEqual([50, 74]);
+    expect([...baseNames].sort()).toEqual([...forcedBaseNames].sort());
+    expect([...displayedNames].sort()).toEqual([...forcedDisplayedNames].sort());
+    expect([...wrongCreamNames]).toEqual([]);
+  }, 300000);
+});
+
+describe('Welara: the genes of its parent breeds (Q-DESK-813)', () => {
+  const allelesOf = (profile, locus) => profile.allowedAlleles[locus].flatMap(pair => pair.split('/'));
+  const parents = ['Welsh Cob Section D', 'Arabian'].map(name => readBreed(name).profile);
+  const { profile } = readBreed('Welara');
+
+  it('has every Dun pair from a parent breed', () => {
+    const fromParents = parents.flatMap(parent => parent.allowedAlleles.D_Dun);
+    expect(profile.allowedAlleles.D_Dun.filter(pair => !fromParents.includes(pair))).toEqual([]);
+  });
+
+  it('has one gene that no parent file has, Silver, which a lab study found in the Welsh Pony (Q-DESK-969 A)', () => {
+    const notInAParent = Object.keys(profile.allowedAlleles).flatMap(locus => {
+      const fromParents = parents.flatMap(parent => allelesOf(parent, locus));
+      const own = new Set(allelesOf(profile, locus).filter(allele => !fromParents.includes(allele)));
+      return [...own].map(allele => `${locus} ${allele}`);
+    });
+    expect(notInAParent).toEqual(['Z_Silver Z']);
+  });
+});
+
+describe('Welara foals and the new genes (Equoria-fyw3w)', () => {
+  const { profile } = readBreed('Welara');
+
+  it.each([
+    ['D_Dun', 'D/nd1', ['D/D', 'D/nd1', 'nd1/nd1']],
+    ['Z_Silver', 'Z/n', ['Z/Z', 'Z/n', 'n/n']],
+    ['W_DominantWhite', 'W20/w', ['W20/W20', 'W20/w', 'w/w']],
+    // Two W3 are never born (q430).
+    ['W_DominantWhite', 'W3/w', ['W3/w', 'w/w']],
+  ])('two parents with %s %s have foals with %j, in the live rule and in the new birth code', (locus, pair, born) => {
+    expect(foalPairs(profile, locus, pair, 20270105)).toEqual(born);
+    const { sire, dam } = founderPair('Welara', 0x250);
+    const parents = { sire: olderHorse(sire, { [locus]: pair }), dam: olderHorse(dam, { [locus]: pair }) };
+    const births = Array.from({ length: 80 }, (_, i) => foalBirthAppearance(foalInput('Welara', parents, 0x900 + i)));
+    expect(births.filter(birth => birth.source !== 'new')).toEqual([]);
+    expect([...new Set(births.map(birth => birth.colorGenotype[locus]))].sort()).toEqual(born);
+  });
+
+  it('a white parent and one with W20 can have a foal with both, in the live rule and in the new birth code', () => {
+    const genes = [{ W_DominantWhite: 'W3/w' }, { W_DominantWhite: 'W20/w' }];
+    const born = ['W20/w', 'W3/W20', 'W3/w', 'w/w'];
+    const rng = seededRng(20270106);
+    const live = Array.from({ length: 400 }, () => inheritColorGenotype(...genes, profile, rng).W_DominantWhite);
+    expect([...new Set(live)].sort()).toEqual(born);
+    const { sire, dam } = founderPair('Welara', 0x260);
+    const parents = { sire: olderHorse(sire, genes[0]), dam: olderHorse(dam, genes[1]) };
+    const births = Array.from({ length: 80 }, (_, i) => foalBirthAppearance(foalInput('Welara', parents, 0xa00 + i)));
+    expect([...new Set(births.map(birth => birth.colorGenotype.W_DominantWhite))].sort()).toEqual(born);
+  });
+
+  it('two parents without the new genes never have a foal with one', () => {
+    const parent = { Cr_Cream: 'n/Cr', G_Gray: 'G/g', Rn_Roan: 'Rn/rn', E_Extension: 'E/e', A_Agouti: 'At/a' };
+    const rng = seededRng(20270107);
+    for (let i = 0; i < 400; i++) {
+      const foal = inheritColorGenotype(parent, parent, profile, rng);
+      expect([foal.D_Dun, foal.Z_Silver, foal.W_DominantWhite]).toEqual(['nd2/nd2', 'n/n', 'w/w']);
+    }
+  });
+
+  it.each([
+    ['a sire', null],
+    ['a sire', {}],
+    ['a dam', null],
+    ['a dam', {}],
+  ])('a foal of %s with the genes %j gets the genes of a new Welara, not of any horse', (who, missing) => {
+    const withGenes = { E_Extension: 'E/e' };
+    const parents = who === 'a sire' ? [missing, withGenes] : [withGenes, missing];
+    const foal = inheritColorGenotype(...parents, profile, () => 0.998);
+    expect(foal).toEqual(pairsPickedAt(profile, 0.998));
+    expect(foal).toMatchObject(plainPairsOfWelara);
   });
 });

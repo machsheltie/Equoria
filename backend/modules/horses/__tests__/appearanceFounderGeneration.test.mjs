@@ -145,6 +145,10 @@ describe('genome-native founders', () => {
     const arabian = founder('Arabian', planted('Arabian', forced), 1);
     expect(dosage(arabian.genome, 'KIT_W3')).toBe(1);
     expect(arabian.provenanceAdjustments).toEqual([]);
+    // Equoria-fyw3w with Equoria-6d9vi (Q-DESK-813): the Welara carries what its parent breeds carry.
+    const welara = founder('Welara', planted('Welara', forced), 1);
+    expect(dosage(welara.genome, 'KIT_W3')).toBe(1);
+    expect(welara.provenanceAdjustments).toEqual([]);
   });
 
   it.each(['Lipizzan', 'Noriker horse'])('keep SW2 in %s only when supplied by the profile', breed => {

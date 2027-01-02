@@ -7,8 +7,9 @@
  * the Pónei da Terceira (Q-DESK-1311), chestnut and black in four breeds (Q-DESK-1309), the colored Camarillo White Horse
  * (Q-DESK-1310), and two splash genes in four breeds that had one (Q-DESK-1286); in part three the Chilean horse, Marajoara,
  * Pantaneiro, Peruvian Paso and Puruca (Q-DESK-1306), the Boerperd (1307), the Dolehest (1308), the Blazer horse and the
- * Gotland Russ (1311). Three more breeds got the splash gene with both its pairs (Equoria-4819t). Each landing adds its breeds. everyFoalColorIsSold.test.mjs proves the same for every breed
- * from the breed files; here the horses are really made. soldColorsSuite.mjs says how.
+ * Gotland Russ (1311). Three more breeds got the splash gene with both its pairs (Equoria-4819t). The Welara got
+ * two Creams together with Dun, Silver and two whites of its parent breeds (Equoria-fyw3w, Equoria-6d9vi; Q-DESK-813). Each
+ * landing adds its breeds. everyFoalColorIsSold.test.mjs proves the same for every breed from the breed files; here the horses are really made. soldColorsSuite.mjs says how.
  *
  * The creation service makes every color of every breed. The Horse Trader and the starter step use the same generator with
  * the breed's own profile, so one breed for each gene is enough there.
@@ -43,6 +44,25 @@ const chestnuts = ['Standard', 'Red', 'Light', 'Golden', 'Dark', 'Liver'].map(sh
 const ivory = 'Ivory Champagne';
 // A coat with two splash genes has the name of its color.
 const twoSplashGenes = ['Standard Bay', { SW_SplashWhite: 'SW1/SW1' }];
+const dun = { D_Dun: 'D/nd1' };
+const silver = { Z_Silver: 'Z/n' };
+// Two W20 copies have the name of the color too.
+const welaraColors = [
+  ...five,
+  ...duns,
+  'Perlino Roan',
+  ...silvers,
+  'Grulla',
+  'Red Dun',
+  'Red Dun Roan',
+  ['Bay Dun', dun],
+  ['Silver Bay', silver],
+  ['Silver Black', { A_Agouti: 'a/a', ...silver }],
+  ['Silver Bay Dun', { ...dun, ...silver }],
+  ['Dominant White', { W_DominantWhite: 'W3/w' }],
+  ['Standard Bay', { W_DominantWhite: 'W20/w' }],
+  ['Standard Bay', { W_DominantWhite: 'W20/W20' }],
+];
 /** For each landing the new colors (a name, or a name with its genes), and the breeds that sell them. */
 const colorsByLanding = {
   'part one': [
@@ -194,6 +214,7 @@ const colorsByLanding = {
     [[...five, ivory], ['Spotted Saddle horse']],
   ],
   'splash in three breeds': [[[twoSplashGenes], ['Adaev', 'Kazakh Horse', 'Kustanai']]],
+  'the Welara': [[welaraColors, ['Welara']]],
 };
 const colorGenes = { ...doubleCreamGenes, ...plainColorGenes };
 const withGenes = color => (Array.isArray(color) ? color : [color, colorGenes[color]]);
@@ -236,9 +257,9 @@ afterEach(() => {
 afterAll(cleanUp, 60000);
 
 describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
-  it('has 28, 28, 9, 38 and 3 breeds in its landings, and the database row of each is its seed file', () => {
-    expect(Object.keys(colorsByLanding).map(landing => colorsOf(landing).length)).toEqual([28, 28, 9, 38, 3]);
-    expect(new Set(soldColors.map(([breed]) => breed)).size).toBe(106);
+  it('has 28, 28, 9, 38, 3 and 1 breeds in its landings, and the database row of each is its seed file', () => {
+    expect(Object.keys(colorsByLanding).map(landing => colorsOf(landing).length)).toEqual([28, 28, 9, 38, 3, 1]);
+    expect(new Set(soldColors.map(([breed]) => breed)).size).toBe(107);
     // Every color has its genes: a name without them would ask for a plain bay.
     expect(soldColors.flatMap(([, colors]) => colors).filter(([, genes]) => !genes)).toEqual([]);
     for (const [breed] of soldColors) {
@@ -263,7 +284,7 @@ describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
     const pairs = Object.keys(tellingDraws).flatMap(asked =>
       roster.filter(other => other !== asked).map(other => [asked, other]),
     );
-    expect(pairs).toHaveLength(106 * (breedRosterCount - 1));
+    expect(pairs).toHaveLength(107 * (breedRosterCount - 1));
     expect(pairs.filter(([asked, other]) => `${answers(asked, asked)}` === `${answers(other, asked)}`)).toEqual([]);
   });
 
@@ -302,6 +323,7 @@ describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
     [wayName, 'Orlov-Rostopchin', 'every chestnut, and with Dun and Roan', []],
     [wayName, 'Trakehner', 'bay with two splash genes', []],
     [wayName, 'Kustanai', 'bay with two splash genes', []],
+    [wayName, 'Welara', 'Dun, Silver, white, with two W20 and every double cream color', []],
     [wayName, 'Spotted Saddle horse', 'every double cream color, and one with two splash genes', [twoSplashGenes]],
   ]);
   it.each(waysAndBreeds)(

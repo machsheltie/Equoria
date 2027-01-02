@@ -12,18 +12,24 @@
  *   Bold 10, Steady 19, Willing 20, Independent 7, Reactive 4, Stubborn 4, Driven 3,
  *   Lazy 1, Aggressive 1 (total 100). Not a gaited breed.
  *
+ * Foals born through the live foaling (Equoria-fyw3w; Q-DESK-813, 969 A): the new genes of the breed are passed on, and a foal
+ * of a parent without stored genes gets those of a new Welara.
+ *
  * Real DB (equoria_test), real generators, seeded RNG, no mocks.
  */
-import { describe, it, expect, beforeAll } from '@jest/globals';
+import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import app from '../../../app.mjs';
-import prisma from '../../../../packages/database/prismaClient.mjs';
+import prisma, { Prisma } from '../../../../packages/database/prismaClient.mjs';
 import { invalidateCachePattern } from '../../../utils/cacheHelper.mjs';
 import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs';
+import { createCleanupTracker } from '../../../__tests__/helpers/failLoudCleanup.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { getBreedProfile } from '../data/breedProfileLoader.mjs';
 import { generateConformationScores, conformationRegions } from '../services/conformationService.mjs';
 import { generateGaitScores } from '../services/gaitService.mjs';
@@ -36,6 +42,10 @@ import {
   starterTotalCeiling,
 } from '../services/horseStarterStats.mjs';
 import { breedDefaultDiscipline } from '../services/birthDiscipline.mjs';
+import { createFoalFromPregnancy } from '../services/foalingService.mjs';
+import { createHorse } from '../services/horseCreation.mjs';
+import { calculatePhenotype } from '../services/phenotypeCalculationService.mjs';
+import { pairsPickedAt, plainPairsOfWelara } from './welaraFallback.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedName = 'Welara';
@@ -174,4 +184,144 @@ describe('Welara in the real database (Equoria-9t0au)', () => {
       }
     }
   });
+});
+
+describe('Welara foals born in the real game (Equoria-fyw3w)', () => {
+  const tag = randomBytes(6).toString('hex');
+  const cleanup = createCleanupTracker();
+  const plainGenes = {
+    E_Extension: 'E/E',
+    A_Agouti: 'A/A',
+    Cr_Cream: 'n/n',
+    D_Dun: 'nd2/nd2',
+    Z_Silver: 'n/n',
+    G_Gray: 'g/g',
+    Rn_Roan: 'rn/rn',
+    W_DominantWhite: 'w/w',
+    ...plainPairsOfWelara,
+    EDXW: 'n/n',
+    MFSD12_Mushroom: 'N/N',
+    BR1_Brindle1: 'n/n',
+  };
+  let breed;
+  let owner;
+
+  const genesAndLook = id =>
+    prisma.horse.findUniqueOrThrow({ where: { id }, select: { colorGenotype: true, phenotype: true } });
+
+  const parent = (sex, genes) => {
+    const colorGenotype = { ...plainGenes, ...genes };
+    return createHorse({
+      name: `WelaraFoal ${sex} ${tag}`,
+      age: 4,
+      dateOfBirth: birthDateForAge(4),
+      sex,
+      breedId: breed.id,
+      userId: owner.id,
+      colorGenotype,
+      phenotype: calculatePhenotype(colorGenotype),
+    });
+  };
+
+  /** The saved genes and look of the foal of two such parents, every draw of the birth being `draw`. */
+  async function foalOf(sireGenes, damGenes, draw, damData = {}) {
+    const [sire, dam] = [await parent('Stallion', sireGenes), await parent('Mare', damGenes)];
+    await prisma.horse.update({
+      where: { id: dam.id },
+      data: {
+        inFoalSinceDate: birthDateForAge(1),
+        pregnancySireId: sire.id,
+        pregnancyFeedingsByTier: { basic: 1 },
+        ...damData,
+      },
+    });
+    const before = [await genesAndLook(sire.id), await genesAndLook(dam.id)];
+    const { foal } = await createFoalFromPregnancy({
+      damId: dam.id,
+      options: { userId: owner.id, rng: () => draw },
+    });
+    expect([await genesAndLook(sire.id), await genesAndLook(dam.id)]).toEqual(before);
+    const mare = await prisma.horse.findUniqueOrThrow({ where: { id: dam.id } });
+    expect(mare).toMatchObject({
+      inFoalSinceDate: null,
+      pregnancySireId: null,
+      pendingFoalName: null,
+      pregnancyFeedingsByTier: {},
+      lastBredDate: expect.anything(),
+    });
+    return genesAndLook(foal.id);
+  }
+
+  beforeAll(async () => {
+    breed = await prisma.breed.findUniqueOrThrow({ where: { name: breedName } });
+    owner = await prisma.user.create({
+      data: {
+        emailVerified: true,
+        email: `welarafoal-${tag}@test.invalid`,
+        username: `welarafoal${tag}`,
+        password: 'irrelevant-hash',
+        firstName: 'Welara',
+        lastName: 'Foal',
+        money: 100000,
+        settings: {},
+      },
+    });
+    cleanup.add(() => prisma.horse.deleteMany({ where: { userId: owner.id } }), 'horses');
+    cleanup.add(() => prisma.user.deleteMany({ where: { id: owner.id } }), 'user');
+  }, 60000);
+
+  afterAll(() => cleanup.run(), 60000);
+
+  // At 0.01 a foal takes the first gene of each parent's pair.
+  it.each([
+    ['two dun parents', { D_Dun: 'D/nd1' }, { D_Dun: 'D/nd1' }, { D_Dun: 'D/D' }, 'Bay Dun'],
+    ['two silver parents', { Z_Silver: 'Z/n' }, { Z_Silver: 'Z/n' }, { Z_Silver: 'Z/Z' }, 'Silver Bay'],
+    [
+      'two parents with W20',
+      { W_DominantWhite: 'W20/w' },
+      { W_DominantWhite: 'W20/w' },
+      { W_DominantWhite: 'W20/W20' },
+      null,
+    ],
+    // Two W3 are never born (q430).
+    [
+      'two white parents',
+      { W_DominantWhite: 'W3/w' },
+      { W_DominantWhite: 'W3/w' },
+      { W_DominantWhite: 'W3/w' },
+      'Dominant White',
+    ],
+    [
+      'a white parent and one with W20',
+      { W_DominantWhite: 'W3/w' },
+      { W_DominantWhite: 'W20/w' },
+      { W_DominantWhite: 'W3/W20' },
+      'Dominant White',
+    ],
+    ['two parents without the new genes', {}, {}, {}, null],
+  ])(
+    'a foal of %s has their genes',
+    async (_who, sire, dam, genes, colorName) => {
+      const foal = await foalOf(sire, dam, 0.01);
+      expect(foal.colorGenotype).toEqual({ ...plainGenes, ...genes });
+      if (colorName) {
+        expect(foal.phenotype.colorName).toBe(colorName);
+      }
+    },
+    60000,
+  );
+
+  // NULL goes straight to the roll for a new horse; an empty record gets there inside the inheritance.
+  it.each([
+    ['NULL', Prisma.DbNull],
+    ['empty', {}],
+  ])(
+    'a foal of a mare whose stored genes are %s gets the genes of a new Welara',
+    async (_what, colorGenotype) => {
+      const foal = await foalOf({}, {}, 0.998, { colorGenotype });
+      expect(foal.colorGenotype).toEqual(pairsPickedAt(breed.breedGeneticProfile, 0.998));
+      expect(foal.colorGenotype).toMatchObject(plainPairsOfWelara);
+    },
+    60000,
+  );
 });

@@ -229,7 +229,75 @@ const splashInThreeBreeds = Object.fromEntries(
   ]),
 );
 
-/** Migration directory, how many breeds it changes, and what it changes. */
+// Equoria-fyw3w with Equoria-6d9vi and Equoria-iv7um (Q-DESK-813, 969 A, chat-1230-no-foal-only-colors): the Welara gets
+// genes of its two parent breeds and two Creams; the Welsh Cob Section D keeps Dun, more rarely.
+const welaraAndWelshCob = {
+  Welara: {
+    Cr_Cream: cream(0.882, 0.118, 0.1143, 0.0037, ['Welara'])[0][1].Cr_Cream,
+    D_Dun: gene(['nd2/nd2'], { 'nd2/nd2': 1 }, ['nd2/nd2', 'nd1/nd2', 'nd1/nd1', 'D/nd1'], {
+      'nd2/nd2': 0.745,
+      'nd1/nd2': 0.15,
+      'nd1/nd1': 0.1,
+      'D/nd1': 0.005,
+    }),
+    Z_Silver: gene(['n/n'], { 'n/n': 1 }, ['n/n', 'Z/n'], { 'n/n': 0.995, 'Z/n': 0.005 }),
+    W_DominantWhite: gene(['w/w'], { 'w/w': 1 }, ['w/w', 'W3/w', 'W20/w', 'W20/W20'], {
+      'w/w': 0.99,
+      'W3/w': 0.005,
+      'W20/w': 0.004,
+      'W20/W20': 0.001,
+    }),
+  },
+  'Welsh Cob Section D': {
+    D_Dun: gene(
+      ['D/nd1', 'nd1/nd1', 'nd1/nd2', 'nd2/nd2'],
+      { 'D/nd1': 0.04, 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.71 },
+      ['D/nd1', 'nd1/nd1', 'nd1/nd2', 'nd2/nd2'],
+      { 'D/nd1': 0.005, 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.745 },
+    ),
+  },
+};
+const threeShades = { light: 0.3, standard: 0.4, dark: 0.3 };
+/** The shade tables a landing adds to a breed for its new colors: none was there before. */
+const addedShades = {
+  Welara: {
+    ...Object.fromEntries(
+      [
+        'Red Dun Roan',
+        'Dunalino',
+        'Cremello Dun',
+        'Grulla Roan',
+        'Smoky Grulla',
+        'Smoky Cream Dun',
+        'Bay Dun',
+        'Bay Dun Roan',
+        'Dunskin',
+        'Perlino Dun',
+        'Seal Dun',
+        'Seal Brown Dunskin',
+        'Silver Black',
+        'Silver Blue Roan',
+        'Silver Grulla',
+        'Silver Smoky Black',
+        'Silver Dapple Grulla',
+        'Silver Smoky Cream',
+        'Silver Bay',
+        'Silver Bay Roan',
+        'Silver Bay Dun',
+        'Silver Buckskin',
+        'Silver Dunskin',
+        'Silver Perlino',
+        'Silver Seal Brown Dun',
+      ].map(color => [color, threeShades]),
+    ),
+    'Red Dun': { light: 0.4, standard: 0.3, dark: 0.3 },
+    Grulla: { light: 0.2, standard: 0.2, mouse: 0.2, slate: 0.2, dark: 0.2 },
+    'Silver Seal': { light: 0.333, standard: 0.333, dark: 0.333 },
+    'Dominant White': { white: 1 },
+  },
+};
+
+/** Migration directory, how many breeds it changes, what it changes, and the shade tables it adds. */
 const landings = [
   ['20261231100000_double_creams_part_one', 28, doubleCreamsPartOne],
   ['20261231110000_double_creams_part_two', 28, doubleCreamsPartTwo],
@@ -237,16 +305,23 @@ const landings = [
   ['20261231180000_double_creams_part_three', 38, doubleCreamsPartThree],
   ['20270103130000_ardennais_grey_step_one', 1, ardennaisGreyStepOne],
   ['20270103140000_breed_white_patterns_three_more', 3, splashInThreeBreeds],
+  ['20270103150000_welara_and_welsh_cob_colors', 2, welaraAndWelshCob, addedShades],
 ];
 
 const copyOf = value => JSON.parse(JSON.stringify(value));
 
 /** The breed's seed profile with one side ('before' or 'after') of the typed values in it. */
-function profileWith(changes, breedName, side) {
+function profileWith(changes, shades, breedName, side) {
   const profile = copyOf(readBreed(breedName).profile);
   for (const [locus, values] of Object.entries(changes[breedName])) {
     profile.allowedAlleles[locus] = [...values[side].allowed];
     profile.alleleWeights[locus] = { ...values[side].weights };
+  }
+  for (const [color, table] of Object.entries(shades[breedName] ?? {})) {
+    delete profile.shadeBias[color];
+    if (side === 'after') {
+      profile.shadeBias[color] = { ...table };
+    }
   }
   return profile;
 }
@@ -277,10 +352,10 @@ const breedRows = tx => tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "id"`;
 /** Where each row is stored: every write of a row moves it, also a write of the values it already holds. */
 const rowVersions = tx => tx.$queryRaw`SELECT "id", ctid::text AS "version" FROM "breeds" ORDER BY "id"`;
 
-describe.each(landings)('the migration %s', (dir, breedCount, changes) => {
+describe.each(landings)('the migration %s', (dir, breedCount, changes, shades = {}) => {
   const breedNames = Object.keys(changes);
-  const before = breedName => profileWith(changes, breedName, 'before');
-  const after = breedName => profileWith(changes, breedName, 'after');
+  const before = breedName => profileWith(changes, shades, breedName, 'before');
+  const after = breedName => profileWith(changes, shades, breedName, 'after');
   let sql;
 
   beforeAll(() => {
@@ -362,6 +437,12 @@ describe.each(landings)('the migration %s', (dir, breedCount, changes) => {
         for (const profile of [row, right]) {
           profile.alleleWeights[untouched] = { 'g/g': 0.123, 'G/g': 0.877 };
           profile.note = 'kept';
+          if (shades[breedName]) {
+            profile.shadeBias.Bay = { standard: 1 };
+          }
+        }
+        for (const color of Object.keys(shades[breedName] ?? {})) {
+          row.shadeBias[color] = { dark: 1 };
         }
         await addBreed(tx, id, breedName, row);
         wanted.push({ id, name: breedName, breedGeneticProfile: right });
@@ -399,6 +480,26 @@ describe.each(landings)('the migration %s', (dir, breedCount, changes) => {
     },
     60000,
   );
+
+  const shadedBreeds = Object.keys(shades);
+  if (shadedBreeds.length > 0) {
+    it.each([
+      ['are missing', undefined],
+      ['are null', null],
+      ['are a list', []],
+      ['are empty', {}],
+    ])('stops and names the breed when its shade tables %s, and no healthy breed', async (_label, broken) => {
+      for (const breedName of shadedBreeds) {
+        const healthy = breedNames.filter(name => name !== breedName);
+        const answer = await answerTo([
+          [breedName, { ...before(breedName), shadeBias: broken }],
+          ...healthy.map(name => [name, before(name)]),
+        ]);
+        expect(answer).toContain(`cannot take the change: ${breedName}`);
+        healthy.forEach(name => expect(answer).not.toContain(name));
+      }
+    });
+  }
 
   // It takes three breeds. A landing of one breed has that breed broken in each way above.
   if (breedCount >= 3) {
