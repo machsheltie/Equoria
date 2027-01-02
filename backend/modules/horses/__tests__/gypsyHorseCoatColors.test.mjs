@@ -50,6 +50,14 @@
  * Splash White 1 (Equoria-bbxnj, Q-DESK-969 A, 2026-12-29; authorises changing this test). Old contract: no horse has splash.
  * New contract: SW1/n on 1 in 200 founders. One copy leaves the coat its own color name, so no share above moves.
  *
+ * Two Creams, two splash genes and two copies of W20 (Equoria-dklvd.1; owner ruling 2026-12-30,
+ * chat-1230-no-foal-only-colors; it authorizes changing this test). Old contract: one copy only in a new horse, so Cremello,
+ * the Perlinos and Smoky Cream came only in foals. New contract: n/Cr 0.227 and Cr/Cr 0.017 (one copy was 0.244), and a fifth
+ * of the splash and W20 carriers have two. Coats without Cream keep their shares. Percent of all horses, old -> new: palomino
+ * 2.338 -> 2.172, buckskin 3.492 -> 3.248, Smoky Black 4.368 -> 4.066; Cremello 0.163, the Perlinos 0.243, Smoky Cream 0.304.
+ * Each cream family together with its two-Cream coats is as large as before and keeps its tolerance. The new shares are
+ * 41.789 (neither tobiano, sabino, gray nor Snowdrop) times the gene weights. The deviations below were measured before.
+ *
  * Coverage, measured with the new gene (400,000 rolls; one more random draw per horse moved the genotype stream).
  * Share, tolerance and tolerance in sampling deviations; then the miss on this seed and the worst of five other seeds:
  *   tobiano 50          0.25   3.2   0.0315  0.1653     bay with seal 10.816   0.2    4.1   0.0333  0.0750
@@ -73,6 +81,7 @@ import { calculateBreedPhenotype, calculatePhenotype } from '../services/phenoty
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { evaluateBreedProvenance } from '../services/appearanceBreedProvenance.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams, sampledWithin } from './doubleCreamsSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedDir = join(here, '..', '..', '..', 'data', 'breeds');
@@ -123,12 +132,17 @@ const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Bucksk
 // Fit values (percent of the whole breed, Equoria-vzd96): the plain coats of each family and the
 // shade key each shade name rolls from.
 // Fitted family shares of the whole breed (percent), the numbers the cost check below compares with the bead.
-// Since Equoria-hu3w2 each is 0.995 of the fit: 1 horse in 200 is a Snowdrop.
+// Since Equoria-hu3w2 each is 0.995 of the fit: 1 horse in 200 is a Snowdrop. Since Equoria-dklvd.1 each cream family holds
+// its two-Cream coats as well: palomino the Cremello, buckskin the Perlinos, black the Smoky Cream.
 const fitted = { bay: 10.816, black: 17.91, chestnut: 7.234, palomino: 2.338, buckskin: 3.492 };
-const smokyBlack = 4.368;
+const smokyBlack = 4.066;
+const twoCreamCoats = { cremello: 0.163, perlino: 0.243, smokyCream: 0.304 };
+const palominoPlain = 2.172;
+const buckskinWithSeal = 3.248;
+const perlinoNames = ['Perlino', 'Seal Perlino', 'Wild Perlino'];
 const bayPlain = fitted.bay * bayKept;
-const buckskinPlain = fitted.buckskin * bayKept;
-const blackPlain = fitted.black - smokyBlack;
+const buckskinPlain = buckskinWithSeal * bayKept;
+const blackPlain = fitted.black - smokyBlack - twoCreamCoats.smokyCream;
 const shadeChecks = [
   {
     names: ['Standard Bay'],
@@ -236,50 +250,50 @@ const shadeChecks = [
   },
   {
     names: ['Classic Palomino'],
-    percent: fitted.palomino * 0.35,
+    percent: palominoPlain * 0.35,
     family: 'Palomino',
     key: 'standard',
-    familyPercent: fitted.palomino,
+    familyPercent: palominoPlain,
     tolerance: 0.06,
   },
   {
     names: ['Golden Palomino'],
-    percent: fitted.palomino * 0.25,
+    percent: palominoPlain * 0.25,
     family: 'Palomino',
     key: 'golden',
-    familyPercent: fitted.palomino,
+    familyPercent: palominoPlain,
     tolerance: 0.06,
   },
   {
     names: ['Light Palomino'],
-    percent: fitted.palomino * 0.15,
+    percent: palominoPlain * 0.15,
     family: 'Palomino',
     key: 'light',
-    familyPercent: fitted.palomino,
+    familyPercent: palominoPlain,
     tolerance: 0.06,
   },
   {
     names: ['Dark Palomino'],
-    percent: fitted.palomino * 0.12,
+    percent: palominoPlain * 0.12,
     family: 'Palomino',
     key: 'dark',
-    familyPercent: fitted.palomino,
+    familyPercent: palominoPlain,
     tolerance: 0.06,
   },
   {
     names: ['Chocolate Palomino'],
-    percent: fitted.palomino * 0.08,
+    percent: palominoPlain * 0.08,
     family: 'Palomino',
     key: 'chocolate',
-    familyPercent: fitted.palomino,
+    familyPercent: palominoPlain,
     tolerance: 0.06,
   },
   {
     names: ['Isabella Palomino'],
-    percent: fitted.palomino * 0.05,
+    percent: palominoPlain * 0.05,
     family: 'Palomino',
     key: 'isabella',
-    familyPercent: fitted.palomino,
+    familyPercent: palominoPlain,
     tolerance: 0.06,
   },
   {
@@ -370,7 +384,9 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
   it('rolls only the named plain coats, with rare splash and no white, leopard, roan, frame or brindle', () => {
     const known = new Set([
       'Wild Buckskin',
-      'Wild Perlino',
+      'Cremello',
+      ...perlinoNames,
+      'Smoky Cream',
       ...bayNames,
       ...sealBrownNames,
       'Seal Buckskin',
@@ -450,12 +466,21 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
   it('rolls bay 11 and black 18 at the targets, chestnut and the cream coats at the fit', () => {
     near([...bayNames, ...sealBrownNames], fitted.bay, 0.2);
     near(sealBrownNames, fitted.bay * (1 - bayKept), 0.1);
-    near([...plainBlackNames, 'Smoky Black'], fitted.black, 0.2);
+    near([...plainBlackNames, 'Smoky Black', 'Smoky Cream'], fitted.black, 0.2);
     near(chestnutNames, fitted.chestnut, 0.2);
-    near(palominoNames, fitted.palomino, 0.15);
-    near([...buckskinNames, 'Seal Buckskin'], fitted.buckskin, 0.15);
-    near(['Seal Buckskin'], fitted.buckskin * (1 - bayKept), 0.1);
+    near([...palominoNames, 'Cremello'], fitted.palomino, 0.15);
+    near(palominoNames, palominoPlain, 0.15);
+    near([...buckskinNames, 'Seal Buckskin', ...perlinoNames], fitted.buckskin, 0.15);
+    near([...buckskinNames, 'Seal Buckskin'], buckskinWithSeal, 0.15);
+    near(['Seal Buckskin'], buckskinWithSeal * (1 - bayKept), 0.1);
     near(['Smoky Black'], smokyBlack, 0.15);
+  });
+
+  it('sells the five two-Cream coats, each family at its share', () => {
+    expect(namesWithTwoCreams(profile)).toEqual(['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino']);
+    near(['Cremello'], twoCreamCoats.cremello, sampledWithin(twoCreamCoats.cremello, rolls));
+    near(perlinoNames, twoCreamCoats.perlino, sampledWithin(twoCreamCoats.perlino, rolls));
+    near(['Smoky Cream'], twoCreamCoats.smokyCream, sampledWithin(twoCreamCoats.smokyCream, rolls));
   });
 
   // The documented cost (owner question Q-DESK-729, still open): the bead target against the fitted
@@ -463,10 +488,10 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
   // share is compared with a bead target at a wider tolerance than the caps.
   it.each([
     ['bay with seal brown', 11, fitted.bay, -0.184],
-    ['black with Smoky Black', 18, fitted.black, -0.09],
+    ['black with Smoky Black and Smoky Cream', 18, fitted.black, -0.09],
     ['chestnut', 7, fitted.chestnut, 0.234],
-    ['palomino', 3, fitted.palomino, -0.662],
-    ['buckskin with Seal Buckskin', 3, fitted.buckskin, 0.492],
+    ['palomino with Cremello', 3, fitted.palomino, -0.662],
+    ['buckskin with Seal Buckskin and the Perlinos', 3, fitted.buckskin, 0.492],
   ])(
     'documents the cost of the fit for %s (owner question Q-DESK-729): bead %s, fit %s, gap %s',
     (name, bead, fit, gap) => {
@@ -509,6 +534,8 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
   it('keeps the seed file to base color, cream, gray, tobiano, sabino, Snowdrop, W20 and SW1: every other locus has one allowed pair', () => {
     // W20 (Equoria-0nmvf, Q-DESK-969 A, 2026-12-28; authorises changing this test).
     // Old contract: w/w only. New contract: W20/w on 1 in 200 founders; it only adds white to the markings.
+    // Two copies of W20, Cream and splash (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes this change). Old contract: one
+    // copy only in a new horse. New contract: a fifth of the carriers have two; no more horses carry it.
     const open = [
       'E_Extension',
       'A_Agouti',
@@ -525,7 +552,8 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
         expect([locus, pairs.length]).toEqual([locus, 1]);
       }
     }
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.756, 'n/Cr': 0.227, 'Cr/Cr': 0.017 });
     expect(profile.allowedAlleles.G_Gray).toEqual(['g/g', 'G/g']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to', 'TO/to']);
     expect(profile.allowedAlleles.SB1_Sabino1).toEqual(['n/n', 'SB1/n']);
@@ -533,10 +561,10 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
     expect(profile.alleleWeights.Sdp_Snowdrop).toEqual({ 'n/n': 0.995, 'sdp/sdp': 0.005 });
     expect(profile.allowedAlleles.D_Dun).toEqual(['nd2/nd2']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
-    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w']);
-    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
-    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n']);
-    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.995, 'SW1/n': 0.005 });
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w', 'W20/W20']);
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 });
+    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n', 'SW1/SW1']);
+    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.995, 'SW1/n': 0.004, 'SW1/SW1': 0.001 });
     expect(Object.keys(profile.shadeBias).sort()).toEqual([
       'Bay',
       'Black',

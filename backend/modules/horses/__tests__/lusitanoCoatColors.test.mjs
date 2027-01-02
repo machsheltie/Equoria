@@ -19,12 +19,13 @@
  *   Bay                        18.03%         forced family selectShade      1,800,000  0.15       >= 4.0
  *   Seal Brown (7 shades)      2.82%          forced family selectShade       1,000,000  0.15       >= 4.0
  *   Black                      8.91%          forced family selectShade      1,800,000  0.15       >= 4.0
- *   Smoky Black (1 shade)      0.36%          forced family selectShade      1,800,000  every roll is 'standard' (exact)
+ *   Smoky Black (1 shade)      0.35%          forced family selectShade      1,800,000  every roll is 'standard' (exact)
  *   Grulla (5 shades)          0.37%          forced family selectShade      1,800,000  0.15       >= 4.0
  *   Red Dun, Bay Dun           0.50%, 0.74%   forced family selectShade      1,800,000  0.15       >= 4.0
- *   Palomino, Buckskin         0.46%, 0.72%   forced family selectShade      1,800,000  0.15       >= 4.0
+ *   Palomino, Buckskin         0.45%, 0.70%   forced family selectShade      1,800,000  0.15       >= 4.0
  *   Smoky Black/Buckskin/Palomino Pearl  0.011-0.022%   forced family selectShade 1,800,000  0.15   >= 4.0
- *   Bay, Chestnut, Black Pearl  not rolled at founders (need two prl); shade table still pinned, forced family stream
+ *   Bay, Chestnut, Black Pearl  0.018, 0.012, 0.009% (two prl)   forced family selectShade 1,800,000  0.15   >= 4.0
+ *   two Creams, two Pearls, two W20  0.1% each   whole breed genotypes   1,000,000  0.013  4.2
  *   Z/n Silver founders        0.5%           whole breed genotypes           1,000,000 0.05      7.1
  *   Grey family (phenotype)    55%            whole breed phenotypes          500,000   0.30      >= 4.0
  * Halving or doubling the Silver weight moves its share by 0.25 points, five times the tolerance, so it fails.
@@ -38,6 +39,12 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two Creams, two Pearls and two copies of W20 (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it
+ * authorizes changing this test). Old contract: one copy only in a new horse; double Cream stayed out and the plain Pearl
+ * coats came only in foals. New contract: 0.1 percent of new horses have two Creams, 0.1 percent two Pearls and 0.1 percent
+ * two copies of W20, taken from the horses with one copy, so as many as before carry each gene. That adds 15 names with two
+ * Creams and 11 with two Pearls. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -49,6 +56,8 @@ import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { inheritColorGenotype } from '../services/breedingColorInheritanceService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesWithTwoCreams } from './doubleCreamsSold.mjs';
+import { namesWithPearls } from './twoCopiesSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Lusitano.txt');
@@ -139,6 +148,8 @@ const forcedBase = {
   D_Dun: 'nd2/nd2',
   Prl_Pearl: 'n/n',
 };
+const twoCopies = { Cr_Cream: 'Cr/Cr', Prl_Pearl: 'prl/prl', W_DominantWhite: 'W20/W20' };
+const twoCopyPercent = 0.1;
 const forcedNames = [
   ['Silver Black', { E_Extension: 'E/E', Z_Silver: 'Z/n' }],
   ['Silver Bay', { A_Agouti: 'A/a', Z_Silver: 'Z/n' }],
@@ -158,6 +169,7 @@ describe('Lusitano coat colors (Equoria-ah1vv)', () => {
   let silverFounders = 0;
   let twoCopySilverFounders = 0;
   let greyPhenotypes = 0;
+  const twoCopyFounders = { Cr_Cream: 0, Prl_Pearl: 0, W_DominantWhite: 0 };
   const familyCounts = {};
 
   beforeAll(() => {
@@ -169,6 +181,9 @@ describe('Lusitano coat colors (Equoria-ah1vv)', () => {
         if (profile.allowedAlleles[locus] && !profile.allowedAlleles[locus].includes(pair)) {
           offList++;
         }
+      }
+      for (const [locus, pair] of Object.entries(twoCopies)) {
+        twoCopyFounders[locus] += genotype[locus] === pair ? 1 : 0;
       }
       if (genotype.Z_Silver === 'Z/n') {
         silverFounders++;
@@ -203,22 +218,23 @@ describe('Lusitano coat colors (Equoria-ah1vv)', () => {
     expect(offList).toBe(0);
   });
 
-  it('stores one-copy Silver at 0.995 / 0.005 and nothing else changed', () => {
+  it('stores one-copy Silver at 0.995 / 0.005, and every other gene at its ruled weights', () => {
     expect(profile.allowedAlleles.Z_Silver).toEqual(['n/n', 'Z/n']);
     expect(profile.alleleWeights.Z_Silver).toEqual({ 'n/n': 0.995, 'Z/n': 0.005 });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.45, 'G/g': 0.4, 'G/G': 0.15 });
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.28, 'E/e': 0.42, 'E/E': 0.3 });
-    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.96, 'n/Cr': 0.04 });
-    expect(profile.alleleWeights.Prl_Pearl).toEqual({ 'n/n': 0.97, 'n/prl': 0.03 });
+    expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.96, 'n/Cr': 0.039, 'Cr/Cr': 0.001 });
+    expect(profile.alleleWeights.Prl_Pearl).toEqual({ 'n/n': 0.97, 'n/prl': 0.029, 'prl/prl': 0.001 });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'D/nd1': 0.04, 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.71 });
-    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w']);
-    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w', 'W20/W20']);
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 });
     expect(profile.allowedAlleles.SB1_Sabino1).toEqual(['n/n']);
     expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n']);
     expect(profile.allowedAlleles.TO_Tobiano).toEqual(['to/to']);
     expect(profile.allowedAlleles.Rn_Roan).toEqual(['rn/rn']);
     expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp']);
-    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr']);
+    expect(profile.allowedAlleles.Cr_Cream).toEqual(['n/n', 'n/Cr', 'Cr/Cr']);
+    expect(profile.allowedAlleles.Prl_Pearl).toEqual(['n/n', 'n/prl', 'prl/prl']);
     expect(profile.markingBias.face).toEqual({ none: 0.4, star: 0.24, strip: 0.14, blaze: 0.1, snip: 0.12 });
     expect(profile.markingBias.legsGeneralProbability).toBe(0.3);
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.2, flaxen: 0.08, pangare: 0.05, rabicano: 0.04 });
@@ -230,6 +246,43 @@ describe('Lusitano coat colors (Equoria-ah1vv)', () => {
 
   it('seeds no two-copy Silver founder', () => {
     expect(twoCopySilverFounders).toBe(0);
+  });
+
+  it.each(Object.keys(twoCopies))('rolls two copies at %s on 1 founder in 1,000', locus => {
+    near((twoCopyFounders[locus] / genotypeRolls) * 100, twoCopyPercent, genotypeRolls, rareCap);
+  });
+
+  it('sells exactly the colors two Creams and two Pearls give', () => {
+    expect(namesWithTwoCreams(profile)).toEqual([
+      'Cremello',
+      'Cremello Dun',
+      'Cremello Pearl',
+      'Perlino',
+      'Perlino Dun',
+      'Perlino Pearl',
+      'Seal Perlino',
+      'Seal Perlino Pearl',
+      'Silver Perlino',
+      'Silver Smoky Cream',
+      'Smoky Cream',
+      'Smoky Cream Dun',
+      'Smoky Cream Pearl',
+      'Wild Perlino',
+      'Wild Perlino Pearl',
+    ]);
+    expect(namesWithPearls(profile, 'prl/prl')).toEqual([
+      'Bay Pearl',
+      'Bay Pearl Dun',
+      'Black Pearl',
+      'Black Pearl Dun',
+      'Chestnut Pearl',
+      'Chestnut Pearl Dun',
+      'Seal Pearl',
+      'Seal Pearl Dun',
+      'Silver Bay Pearl',
+      'Silver Black Pearl',
+      'Wild Bay Pearl',
+    ]);
   });
 
   it('keeps the Grey family at 55% of founders', () => {
@@ -284,6 +337,7 @@ describe('Lusitano coat colors (Equoria-ah1vv)', () => {
 
   it('sizes every statistical assertion at four sampling deviations or more', () => {
     const multiples = [
+      ['two-copy founder', deviationsInTolerance(twoCopyPercent, genotypeRolls, rareCap)],
       ['Silver founder', deviationsInTolerance(0.5, genotypeRolls, rareCap)],
       ['Grey family', deviationsInTolerance(55, phenotypeRolls, familyCap)],
       ['Seal Brown shade', deviationsInTolerance(100 / 6, sealRolls, shadeCap)],

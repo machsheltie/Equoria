@@ -1,6 +1,8 @@
 /**
  * Lusitano Silver against the real database (Equoria-ah1vv, Q-DESK-681 A): the database row equals the seed, and the
  * data-only migration 20261221910000 turns the prior row (Z_Silver n/n only) into that seed without touching other rows.
+ * Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes this change). Old contract: a new
+ * Lusitano has at most one Cream. New contract: it can have two, taken from the share of one copy.
  * Real database (equoria_test or its private lane), real SQL, no mocks.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -78,7 +80,7 @@ describe('Lusitano Silver in the real database (Equoria-ah1vv)', () => {
     const { allowedAlleles, alleleWeights, markingBias } = row.breedGeneticProfile;
     expect(allowedAlleles.Z_Silver).toEqual(['n/n', 'Z/n']);
     expect(alleleWeights.Z_Silver).toEqual({ 'n/n': 0.995, 'Z/n': 0.005 });
-    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.96, 'n/Cr': 0.04 });
+    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.96, 'n/Cr': 0.039, 'Cr/Cr': 0.001 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.45, 'G/g': 0.4, 'G/G': 0.15 });
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.28, 'E/e': 0.42, 'E/E': 0.3 });
     expect(markingBias.face).toEqual({ none: 0.4, star: 0.24, strip: 0.14, blaze: 0.1, snip: 0.12 });
