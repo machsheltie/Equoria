@@ -176,12 +176,15 @@ function serveTraining(overview: () => unknown[] | Promise<unknown[]> = () => []
   );
 }
 
+/** A week on: a date years away overflows the page's timer for the end of the rest. */
+const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
 const trained = () =>
   HttpResponse.json({
     success: true,
     message: 'server words',
     updatedScore: 15,
-    nextEligibleDate: '2031-03-09T05:00:00.000Z',
+    nextEligibleDate: nextWeek,
   });
 
 async function trainPlace(): Promise<Place> {
@@ -531,7 +534,7 @@ describe('when the answer leaves nothing to press', () => {
     const place = await trainPlace();
     serveTraining(async () => {
       await cooled;
-      return [{ discipline: 'Dressage', nextEligibleDate: '2031-03-09T05:00:00.000Z' }];
+      return [{ discipline: 'Dressage', nextEligibleDate: nextWeek }];
     });
     await pressAndInsist(place, '{Enter}');
     place.line.answer(trained());
