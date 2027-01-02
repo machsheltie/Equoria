@@ -7,15 +7,10 @@
  * Real My Club tab, hooks and apiClient; the HTTP boundary is stubbed by MSW.
  */
 
-import { afterEach, describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import {
-  defaultScheduler,
-  notifyManager,
-  QueryClient,
-  QueryClientProvider,
-} from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { server } from '@/test/msw/server';
 import { openBeforeListening } from '@/test/openBeforeListening';
@@ -378,36 +373,51 @@ describe('a refusal that arrives after the Parade form was closed (Equoria-6ntwu
   });
 });
 
+/**
+ * Clicks `target` in the very tick the refusal reaches the cache, so no redraw can come
+ * between. Gives back what `look` saw at that moment.
+ */
+async function pressAsItLands<Seen>(
+  qc: QueryClient,
+  answer: () => void,
+  look: () => Seen,
+  press: () => void
+) {
+  let seen: { then: Seen } | undefined;
+  const stop = qc.getMutationCache().subscribe(({ mutation }) => {
+    if (seen || mutation?.state.status !== 'error') return;
+    seen = { then: look() };
+    press();
+  });
+  answer();
+  await waitFor(() => expect(seen).toBeDefined());
+  stop();
+  await idle(qc);
+  return seen?.then;
+}
+
+const pressToggle = (clubId: number) => () =>
+  fireEvent.click(screen.getByTestId(`club-parade-toggle-${clubId}`));
+
 describe('a refusal that has arrived but is not yet drawn (Equoria-6ntwu)', () => {
-  afterEach(() => notifyManager.setScheduler(defaultScheduler));
-
-  /** Keeps back the query library's word to the page, until the answer to this is called. */
-  function holdRedraw() {
-    const waiting: (() => void)[] = [];
-    notifyManager.setScheduler((callback) => waiting.push(callback));
-    return () => {
-      notifyManager.setScheduler(defaultScheduler);
-      act(() => waiting.splice(0).forEach((callback) => callback()));
-    };
-  }
-
   it.each([
-    ['Cancel', cancel],
-    ['its own toggle', () => toggle(10)],
-    ['another club’s toggle', () => toggle(11)],
+    ['Cancel', () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))],
+    ['its own toggle', pressToggle(10)],
+    ['another club’s toggle', pressToggle(11)],
   ])('a form closed by %s leaves it for the next, which says it', async (_how, away) => {
     const { posts, answer } = hold(refused, opened);
     const qc = newClient();
     await sendHeld(qc, posts);
+    await waitFor(() => expect(submit()).toHaveTextContent('Opening…'));
 
-    const redraw = holdRedraw();
-    answer();
-    await waitFor(() => expect(qc.getMutationCache().findAll({ status: 'error' })).toHaveLength(1));
-    // The order under test: the refusal is in the cache and the form still waits.
-    expect(submit()).toHaveTextContent('Opening…');
-    expect(screen.queryByText(nameTaken)).not.toBeInTheDocument();
-    await away();
-    redraw();
+    const drawn = await pressAsItLands(
+      qc,
+      answer,
+      () => screen.queryByText(nameTaken) !== null,
+      away
+    );
+    // The order under test: the form was closed before it had drawn the refusal.
+    expect(drawn).toBe(false);
 
     await toggle(10);
     expect(screen.getByText(nameTaken)).toBeInTheDocument();

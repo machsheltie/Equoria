@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -382,5 +382,53 @@ describe('a refusal that arrives after the Host window was left (Equoria-6ntwu)'
     open(qc);
     await fillForm();
     expect(screen.queryByText(nameTaken)).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * Clicks `target` in the very tick the refusal reaches the cache, so no redraw can come
+ * between. Gives back what `look` saw at that moment.
+ */
+async function pressAsItLands<Seen>(
+  qc: QueryClient,
+  answer: () => void,
+  look: () => Seen,
+  press: () => void
+) {
+  let seen: { then: Seen } | undefined;
+  const stop = qc.getMutationCache().subscribe(({ mutation }) => {
+    if (seen || mutation?.state.status !== 'error') return;
+    seen = { then: look() };
+    press();
+  });
+  answer();
+  await waitFor(() => expect(seen).toBeDefined());
+  stop();
+  await idle(qc);
+  return seen?.then;
+}
+
+describe('a refusal that has arrived but is not yet drawn (Equoria-6ntwu)', () => {
+  it('cannot be closed over: Cancel and Escape are still held at that moment', async () => {
+    const { posts, answer } = hold(refused, hosted);
+    const qc = newClient();
+    const { onOpenChange } = open(qc);
+    await fillForm();
+    await pressAtOnce(hostButton());
+    await waitFor(() => expect(posts()).toBe(1));
+    await waitFor(() => expect(cancelButton()).toBeDisabled());
+
+    const drawn = await pressAsItLands(
+      qc,
+      answer,
+      () => screen.queryByText(nameTaken) !== null,
+      () => {
+        fireEvent.click(cancelButton());
+        fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+      }
+    );
+    expect(drawn).toBe(false);
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(await screen.findByText(nameTaken)).toBeInTheDocument();
   });
 });
