@@ -12,7 +12,10 @@
  * loop. The time of the last automatic reload is kept in sessionStorage and a
  * second automatic reload inside the guard window is refused, which lets the
  * crash card appear instead.
+ *
+ * And none at all while a reload would do harm: see mayReloadNow.
  */
+import { isSlowCardDue } from '@/components/ui/SlowPage';
 
 const guardKey = 'equoria:staleBuildReloadAt';
 const guardWindowMs = 60_000;
@@ -59,11 +62,23 @@ interface ReloadOptions {
   now?: number;
 }
 
+/**
+ * False without a connection, where the browser would put its own page in the game's place,
+ * and once the slow-page card is due (Equoria-zc6td): a reload would take the card from
+ * under her hand, and a line that stalls and breaks off each time would reload for ever.
+ * The age of the page does not count: a tab left open across a deploy is always old.
+ */
+export function mayReloadNow(): boolean {
+  return navigator.onLine && !isSlowCardDue();
+}
+
 /** Reloads once per guard window. Returns true only when a reload was started. */
 export function reloadOnceForNewBuild({
   reload = () => window.location.reload(),
   now = Date.now(),
 }: ReloadOptions = {}): boolean {
+  // Before the guard: a refusal here must not use up the one reload.
+  if (!mayReloadNow()) return false;
   const last = readGuard();
   if (last !== null && now - last < guardWindowMs) return false;
   if (!writeGuard(now)) return false;
@@ -74,8 +89,8 @@ export function reloadOnceForNewBuild({
 /** Vite fires `vite:preloadError` when a lazy page's chunk cannot be fetched. */
 export function installStaleBuildReload(options: ReloadOptions = {}): () => void {
   const onPreloadError = () => {
-    // No preventDefault: when the guard refuses, Vite's error still reaches the
-    // error boundary, which shows the "updated" card.
+    // No preventDefault: when the reload is refused, Vite's error still reaches the
+    // error boundary, and AppCrashFallback says what happened.
     reloadOnceForNewBuild(options);
   };
   window.addEventListener('vite:preloadError', onPreloadError);

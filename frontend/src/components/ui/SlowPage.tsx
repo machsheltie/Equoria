@@ -16,8 +16,11 @@ export const slowPageMs = 15_000;
  * One wait to the player, however many follow straight on each other: the game's start,
  * the sign-in check, the page's code. Each on its own would make her wait three times as
  * long for a word. Times are performance.now()'s, which counts from the page's opening.
+ *
+ * index.html's card is there as this loads: then she has been waiting since she opened the
+ * page, also before main.tsx starts the game.
  */
-const wait = { began: 0, waiting: 0, isOver: true };
+const wait = { began: 0, waiting: 0, isOver: !document.querySelector('.wait-screen--boot') };
 /** The game has this long from its start to come to its first wait. */
 const startMs = 1_000;
 let cancelEnd = () => {};
@@ -49,7 +52,8 @@ export function goOnWaitingFromPageOpening(): void {
  * Waits, and says when it has gone on too long; the answer ends this part of the wait.
  * `isNew` is for a move inside the game: that wait counts from the press, also when it
  * follows on another link's. Only when a page is still waiting on screen does it join that
- * wait, for the game moves by itself too, as from the sign-in check to the sign-in page.
+ * wait. The game's own move from the sign-in check to the sign-in page does not: the check's
+ * waiting screen has gone before the move begins, so a new 15 seconds start.
  */
 export function startWait(onSlow: () => void, { isNew = false } = {}): () => void {
   cancelEnd();
@@ -65,11 +69,14 @@ export function startWait(onSlow: () => void, { isNew = false } = {}): () => voi
   };
 }
 
+/** True once the wait going on has lasted so long that the card is due. */
+export function isSlowCardDue(): boolean {
+  return !wait.isOver && performance.now() - wait.began >= slowPageMs;
+}
+
 /** True once the wait that the component asking is part of has gone on too long. */
 export function useIsSlow(): boolean {
-  const [isSlow, setIsSlow] = useState(
-    () => !wait.isOver && performance.now() - wait.began >= slowPageMs
-  );
+  const [isSlow, setIsSlow] = useState(isSlowCardDue);
   useEffect(() => startWait(() => setIsSlow(true)), []);
   return isSlow;
 }

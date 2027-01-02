@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ErrorCard } from '@/components/ui/ErrorCard';
-import { isStaleBuildError, reloadOnceForNewBuild } from '@/lib/staleBuildReload';
+import { SlowPage } from '@/components/ui/SlowPage';
+import { isStaleBuildError, mayReloadNow, reloadOnceForNewBuild } from '@/lib/staleBuildReload';
 
 /**
  * What the player sees when an uncaught render error reaches the app-level
@@ -16,6 +17,10 @@ import { isStaleBuildError, reloadOnceForNewBuild } from '@/lib/staleBuildReload
  * A page chunk that cannot be fetched means the game was updated while this
  * tab was open (Equoria-bvddn.32). That is not a crash: we reload once for the
  * new build, and if that has already happened say so plainly and offer a reload.
+ *
+ * Without a connection, or once the slow-page card is due, the file is not known to be
+ * gone and nothing reloads by itself: the slow-page card stays or comes, with its Try Again
+ * (Equoria-zc6td).
  */
 interface AppCrashFallbackProps {
   /** Clears the boundary so its children render again. */
@@ -27,9 +32,14 @@ interface AppCrashFallbackProps {
 export default function AppCrashFallback({ onRetry, error }: AppCrashFallbackProps) {
   const updated = isStaleBuildError(error);
 
+  // Asked once, as this is first drawn: the wait the failure broke off still counts then.
+  const [isHeld] = useState(() => updated && !mayReloadNow());
+
   useEffect(() => {
-    if (updated) reloadOnceForNewBuild();
-  }, [updated]);
+    if (updated && !isHeld) reloadOnceForNewBuild();
+  }, [updated, isHeld]);
+
+  if (isHeld) return <SlowPage />;
 
   if (updated) {
     return (

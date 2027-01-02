@@ -57,6 +57,6 @@ export async function preloadPage(pages: readonly EarlyPage[] = earlyPages): Pro
   try {
     await page?.load();
   } catch {
-    // swallowed-catch: optimistic-rollback — nothing is shown yet; the route waits on this same download, so its failure reaches the "stable has been updated" card.
+    // swallowed-catch: optimistic-rollback — nothing is shown yet; the route waits on this same download, so its failure reaches AppCrashFallback.
   }
 }
