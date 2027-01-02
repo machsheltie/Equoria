@@ -48,6 +48,18 @@ describe('useIsSlow', () => {
     expect(isSlow()).toBe(true);
   });
 
+  it('counts anew after a page that was shown only for a moment', () => {
+    const { rerender } = render(<Wait key="1" name="first" />);
+    pass(10_000);
+    rerender(<p>A page</p>);
+    pass(300);
+    rerender(<Wait key="2" name="second" />);
+    pass(14_999);
+    expect(isSlow()).toBe(false);
+    pass(1);
+    expect(isSlow()).toBe(true);
+  });
+
   it('counts the time the game took to start', () => {
     // The page was opened ten seconds ago.
     const clock = performance.now.bind(performance);
