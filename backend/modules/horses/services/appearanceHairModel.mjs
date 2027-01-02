@@ -59,6 +59,7 @@ import { createHash } from 'node:crypto';
 import { birthVariationSd, inverseStandardNormal } from './appearanceTendencyModel.mjs';
 import { choleskyLower, mendelianSamplingScale } from './appearancePigmentModel.mjs';
 import { round4Within } from './appearanceRounding.mjs';
+import { buildFailedProblem, lateBuild, onlyWaits } from './appearanceLateBuild.mjs';
 
 export const hairModelVersion = 1;
 
@@ -356,8 +357,6 @@ const whorlKeys = ['site', 'vertical', 'lateral', 'direction'];
 const whorlSites = new Set(['forehead', 'crest']);
 const whorlDirections = new Set(['clockwise', 'counterclockwise']);
 
-const problemFrom = error => ({ code: 'buildFailed', message: String(error?.message ?? error) });
-
 /** A block with no usable values. */
 export function quarantinedHairBlock(kind, problems) {
   return {
@@ -400,7 +399,7 @@ export function buildFoundationHairBlock({ hairPriorScores, rng }) {
     const values = { breedingValues, residuals: residualDraw(rng) };
     return currentBlock({ kind: 'breedSeed', axes: sources }, values, rng);
   } catch (error) {
-    return quarantinedHairBlock('breedSeed', [problemFrom(error)]);
+    return quarantinedHairBlock('breedSeed', [buildFailedProblem(error)]);
   }
 }
 
@@ -444,18 +443,20 @@ export function buildInheritedHairBlock({ sireHair, damHair, rng, relatedness = 
     const axes = Object.fromEntries(hairTraits.map(trait => [trait, 'inherited']));
     return currentBlock({ kind: 'inherited', axes }, values, rng);
   } catch (error) {
-    return quarantinedHairBlock('inherited', [problemFrom(error)]);
+    return quarantinedHairBlock('inherited', [buildFailedProblem(error)]);
   }
 }
 
-/** Whether a block is a foal's, quarantined only because a parent had no current block. */
+/**
+ * Whether a block is a foal's that only waits to be finished: for a parent to
+ * have a current block, or for a late build to be given the horse's number.
+ */
 export function awaitsParentHair(block) {
   const read = readHairBlock(block);
   return (
     read.state === 'quarantined' &&
     read.block.provenance.kind === 'inherited' &&
-    read.block.problems.length > 0 &&
-    read.block.problems.every(problem => problem?.code === 'parentHairNotCurrent')
+    onlyWaits(read.block.problems, 'parentHairNotCurrent')
   );
 }
 
@@ -465,11 +466,11 @@ export function awaitsParentHair(block) {
  * scripts make it from their seed and the foal's number), so a rebuild agrees.
  */
 export function buildLateInheritedHairBlock({ horseId, sireHair, damHair, relatedness = {} }) {
-  return buildInheritedHairBlock({
-    sireHair,
-    damHair,
-    rng: seededHairRandom(horseId, 'inherited'),
-    relatedness,
+  return lateBuild(horseId, {
+    draws: () => seededHairRandom(horseId, 'inherited'),
+    build: rng => buildInheritedHairBlock({ sireHair, damHair, rng, relatedness }),
+    waits: awaitsParentHair,
+    quarantine: quarantinedHairBlock,
   });
 }
 

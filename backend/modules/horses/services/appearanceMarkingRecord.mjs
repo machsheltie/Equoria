@@ -104,6 +104,7 @@ export {
   quarantinedOrdinaryWhiteBlock,
   readOrdinaryWhiteBlock,
 } from './appearanceMarkingRecordReader.mjs';
+import { buildFailedProblem, lateBuild } from './appearanceLateBuild.mjs';
 
 const maxSeedAttempts = 64;
 const maxConditionedAttempts = 8;
@@ -115,10 +116,6 @@ const genesMarksWereRolledWithout = Object.freeze([
   'sabino1',
   'dominantWhite',
 ]);
-
-function problemFrom(error) {
-  return { code: 'buildFailed', message: String(error?.message ?? error) };
-}
 
 const quarantined = (kind, problems) => ({
   ordinaryWhite: quarantinedOrdinaryWhiteBlock(kind, problems),
@@ -320,7 +317,7 @@ export function buildFoundationOrdinaryWhite({
       },
     });
   } catch (error) {
-    return quarantined('breedSeed', [problemFrom(error)]);
+    return quarantined('breedSeed', [buildFailedProblem(error)]);
   }
 }
 
@@ -395,7 +392,7 @@ function inherited({
     }
     return built;
   } catch (error) {
-    return quarantined('inherited', [problemFrom(error)]);
+    return quarantined('inherited', [buildFailedProblem(error)]);
   }
 }
 
@@ -439,7 +436,12 @@ function horseSources(horseId, purpose) {
  * scripts make it from their seed and the foal's number).
  */
 export function buildLateInheritedOrdinaryWhite({ horseId, relatedness = {}, ...input }) {
-  return inherited({ ...input, relatedness, ...horseSources(horseId, 'lateInherited') });
+  return lateBuild(horseId, {
+    draws: () => horseSources(horseId, 'lateInherited'),
+    build: sources => inherited({ ...input, relatedness, ...sources }),
+    waits: built => awaitsParentOrdinaryWhite(built.ordinaryWhite),
+    quarantine: quarantined,
+  });
 }
 
 /**
@@ -472,6 +474,6 @@ export function buildLegacySeedOrdinaryWhite({ horseId, markingBias, colorGenoty
       },
     });
   } catch (error) {
-    return quarantined('legacySeed', [problemFrom(error)]);
+    return quarantined('legacySeed', [buildFailedProblem(error)]);
   }
 }

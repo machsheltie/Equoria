@@ -135,6 +135,7 @@ export {
   appearanceTendencyRecordVersion,
   readAppearanceTendencyRecord,
 } from './appearanceTendencyRecordReader.mjs';
+import { buildFailedProblem, lateBuild, onlyWaits } from './appearanceLateBuild.mjs';
 
 /** The legacy phenotype flag that is evidence for each boolean-modifier tendency. */
 const legacyFlags = { sooty: 'isSooty', pangare: 'hasPangare', flaxen: 'isFlaxen' };
@@ -174,10 +175,6 @@ export function quarantinedTendencyRecord(kind, problems) {
     provenance: { kind },
     problems,
   };
-}
-
-function problemFrom(error) {
-  return { code: 'buildFailed', message: String(error?.message ?? error) };
 }
 
 /**
@@ -316,7 +313,7 @@ export function buildBreedSeedTendencyRecord({
     const hair = buildFoundationHairBlock({ hairPriorScores, rng });
     return currentRecord('breedSeed', values, pigment, white, hair);
   } catch (error) {
-    return quarantinedTendencyRecord('breedSeed', [problemFrom(error)]);
+    return quarantinedTendencyRecord('breedSeed', [buildFailedProblem(error)]);
   }
 }
 
@@ -412,14 +409,15 @@ function inheritedRecord(
     const hair = hairFor?.(sire.record.hair, dam.record.hair);
     return currentRecord('inherited', values, pigment, white, hair);
   } catch (error) {
-    return quarantinedTendencyRecord('inherited', [problemFrom(error)]);
+    return quarantinedTendencyRecord('inherited', [buildFailedProblem(error)]);
   }
 }
 
 /**
- * Whether a stored record is a foal's inherited record quarantined only because
- * a parent had no current record when the foal was born (for example a foal
- * born after slice 4 deployed but before its parents were backfilled).
+ * Whether a stored record is a foal's inherited record that only waits to be
+ * finished: a parent had no current record when the foal was born (for example
+ * a foal born after slice 4 deployed but before its parents were backfilled),
+ * or a late build was not given the horse's number.
  *
  * @param {unknown} stored
  * @returns {boolean}
@@ -429,8 +427,7 @@ export function awaitsParentTendencies(stored) {
   return (
     read.state === 'quarantined' &&
     read.record.provenance.kind === 'inherited' &&
-    read.record.problems.length > 0 &&
-    read.record.problems.every(problem => problem?.code === 'parentNotCurrent')
+    onlyWaits(read.record.problems, 'parentNotCurrent')
   );
 }
 
@@ -459,15 +456,21 @@ export function buildLateInheritedTendencyRecord({
   relatedness = {},
   allowedAgoutiPairs,
 }) {
-  return inheritedRecord(
-    { sireTendencies, damTendencies, allowedAgoutiPairs },
-    trait => seededTendencyRandom(horseId, trait),
-    // The same rule, seeded stream and relatedness as the pigment backfill
-    // (buildLateInheritedPigmentBlock), so whichever backfill finishes the
-    // foal, it gets the same pigment block.
-    (sirePigment, damPigment) =>
-      buildLateInheritedPigmentBlock({ horseId, sirePigment, damPigment, relatedness }),
-  );
+  return lateBuild(horseId, {
+    draws: () => trait => seededTendencyRandom(horseId, trait),
+    build: rngFor =>
+      inheritedRecord(
+        { sireTendencies, damTendencies, allowedAgoutiPairs },
+        rngFor,
+        // The same rule, seeded stream and relatedness as the pigment backfill
+        // (buildLateInheritedPigmentBlock), so whichever backfill finishes the
+        // foal, it gets the same pigment block.
+        (sirePigment, damPigment) =>
+          buildLateInheritedPigmentBlock({ horseId, sirePigment, damPigment, relatedness }),
+      ),
+    waits: awaitsParentTendencies,
+    quarantine: quarantinedTendencyRecord,
+  });
 }
 
 /**
@@ -587,6 +590,6 @@ export function buildLegacySeedTendencyRecord({ horseId, breedMeans, colorGenoty
     }
     return currentRecord('legacySeed', values);
   } catch (error) {
-    return quarantinedTendencyRecord('legacySeed', [problemFrom(error)]);
+    return quarantinedTendencyRecord('legacySeed', [buildFailedProblem(error)]);
   }
 }

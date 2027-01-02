@@ -31,6 +31,7 @@ import { mendelianSamplingScale, seededPigmentRandom } from './appearancePigment
 import { round4 } from './appearanceRounding.mjs';
 import { inverseStandardNormal } from './appearanceTendencyModel.mjs';
 import { readAppearanceTendencyRecord } from './appearanceTendencyRecordReader.mjs';
+import { buildFailedProblem, lateBuild, onlyWaits } from './appearanceLateBuild.mjs';
 
 const founderMean = -2;
 const founderSd = 1.5;
@@ -80,15 +81,6 @@ const quarantinedIrisBlock = (kind, problems) => ({
   problems,
 });
 
-function problemFrom(error) {
-  try {
-    return { code: 'buildFailed', message: String(error?.message ?? error) };
-  } catch {
-    // What was thrown has no text of its own.
-    return { code: 'buildFailed', message: 'unreadableError' };
-  }
-}
-
 /**
  * A horse without parents. Only the word `legacySeed` gives the old horse's
  * label: a stored block with any other kind could not be read.
@@ -109,7 +101,7 @@ export function buildFoundationIrisBlock(input) {
       rng,
     });
   } catch (error) {
-    return quarantinedIrisBlock(kind, [problemFrom(error)]);
+    return quarantinedIrisBlock(kind, [buildFailedProblem(error)]);
   }
 }
 
@@ -146,12 +138,9 @@ export function buildInheritedIrisBlock(input) {
       rng,
     });
   } catch (error) {
-    return quarantinedIrisBlock('inherited', [problemFrom(error)]);
+    return quarantinedIrisBlock('inherited', [buildFailedProblem(error)]);
   }
 }
-
-// Why a foal's block may still be finished later.
-const waitingCodes = ['parentIrisNotCurrent', 'lateSeedMissing'];
 
 /**
  * Whether a block is a foal's that only waits to be finished: for a parent to
@@ -162,8 +151,7 @@ export function awaitsParentIris(block) {
   return (
     read.state === 'quarantined' &&
     read.block.provenance.kind === 'inherited' &&
-    read.block.problems.length > 0 &&
-    read.block.problems.every(problem => waitingCodes.includes(problem?.code))
+    onlyWaits(read.block.problems, 'parentIrisNotCurrent')
   );
 }
 
@@ -175,27 +163,18 @@ export function awaitsParentIris(block) {
 export const seededIrisRandom = (horseId, purpose) =>
   seededPigmentRandom(horseId, `irisBackground:${purpose}`);
 
-// The caller gives the horse's number, alone or as the end of its text after a
-// colon: a whole number above zero.
-const horseNumberAtEnd = /(^|:)[1-9]\d*$/;
-const namesAHorse = horseId =>
-  (typeof horseId === 'string' || typeof horseId === 'number') && horseNumberAtEnd.test(horseId);
-
 /**
  * Such a foal's block once both parents have usable ones: the birth rule,
- * seeded. Without the horse's number nothing is drawn and the foal goes on
- * waiting: every such foal would otherwise get the same draws for good.
+ * seeded. Without the horse's number it goes on waiting (lateBuild).
  */
 export function buildLateInheritedIrisBlock(input) {
   const { horseId, sireIris, damIris, relatedness } = input ?? {};
-  const seeded = namesAHorse(horseId);
-  const rng = seeded ? seededIrisRandom(horseId, 'inherited') : undefined;
-  const block = buildInheritedIrisBlock({ sireIris, damIris, rng, relatedness });
-  // A foal that waits for a parent says so first: nothing would be drawn anyway.
-  if (seeded || awaitsParentIris(block)) {
-    return block;
-  }
-  return quarantinedIrisBlock('inherited', [{ code: 'lateSeedMissing' }]);
+  return lateBuild(horseId, {
+    draws: () => seededIrisRandom(horseId, 'inherited'),
+    build: rng => buildInheritedIrisBlock({ sireIris, damIris, rng, relatedness }),
+    waits: awaitsParentIris,
+    quarantine: quarantinedIrisBlock,
+  });
 }
 
 // The stored block itself, so a waiting foal says why its parent's cannot be used.

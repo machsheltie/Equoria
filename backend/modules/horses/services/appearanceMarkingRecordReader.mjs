@@ -18,6 +18,7 @@ import {
   isLatentOrdinaryWhiteValue,
   ordinaryWhiteModelVersion,
 } from './appearanceMarkingModel.mjs';
+import { onlyWaits } from './appearanceLateBuild.mjs';
 
 const statuses = new Set(['current', 'quarantined']);
 const kinds = new Set(['breedSeed', 'inherited', 'legacySeed']);
@@ -175,13 +176,15 @@ export function ordinaryWhiteLabelsOf(development) {
   return ordinaryWhiteLabels(development.ordinaryWhiteMasks);
 }
 
-/** Whether a block is a foal's, quarantined only because a parent had no current block. */
+/**
+ * Whether a block is a foal's that only waits to be finished: for a parent to
+ * have a current block, or for a late build to be given the horse's number.
+ */
 export function awaitsParentOrdinaryWhite(block) {
   const read = readOrdinaryWhiteBlock(block);
   return (
     read.state === 'quarantined' &&
     read.block.provenance.kind === 'inherited' &&
-    read.block.problems.length > 0 &&
-    read.block.problems.every(problem => problem?.code === 'parentOrdinaryWhiteNotCurrent')
+    onlyWaits(read.block.problems, 'parentOrdinaryWhiteNotCurrent')
   );
 }

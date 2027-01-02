@@ -46,6 +46,7 @@ import {
   realizedPigmentScores,
   seededPigmentRandom,
 } from './appearancePigmentModel.mjs';
+import { buildFailedProblem, lateBuild, onlyWaits } from './appearanceLateBuild.mjs';
 
 const statuses = new Set(['current', 'quarantined']);
 const kinds = new Set(['breedSeed', 'inherited', 'legacySeed']);
@@ -71,10 +72,6 @@ const maxBoundedAttempts = 50;
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function problemFrom(error) {
-  return { code: 'buildFailed', message: String(error?.message ?? error) };
 }
 
 /**
@@ -116,7 +113,7 @@ export function buildFoundationPigmentBlock({ rabicanoPrevalence, pigmentPriorSc
     const { means, sources } = pigmentPriorMeans({ rabicanoPrevalence, pigmentPriorScores });
     return currentBlock({ kind: 'breedSeed', axes: sources }, drawFoundationPigment(means, rng));
   } catch (error) {
-    return quarantinedPigmentBlock('breedSeed', [problemFrom(error)]);
+    return quarantinedPigmentBlock('breedSeed', [buildFailedProblem(error)]);
   }
 }
 
@@ -151,18 +148,20 @@ export function buildInheritedPigmentBlock({ sirePigment, damPigment, rng, relat
     const axes = Object.fromEntries(pigmentTraits.map(trait => [trait, 'inherited']));
     return currentBlock({ kind: 'inherited', axes }, drawn);
   } catch (error) {
-    return quarantinedPigmentBlock('inherited', [problemFrom(error)]);
+    return quarantinedPigmentBlock('inherited', [buildFailedProblem(error)]);
   }
 }
 
-/** Whether a block is a foal's, quarantined only because a parent had no current block. */
+/**
+ * Whether a block is a foal's that only waits to be finished: for a parent to
+ * have a current block, or for a late build to be given the horse's number.
+ */
 export function awaitsParentPigment(block) {
   const read = readPigmentBlock(block);
   return (
     read.state === 'quarantined' &&
     read.block.provenance.kind === 'inherited' &&
-    read.block.problems.length > 0 &&
-    read.block.problems.every(problem => problem?.code === 'parentPigmentNotCurrent')
+    onlyWaits(read.block.problems, 'parentPigmentNotCurrent')
   );
 }
 
@@ -177,11 +176,11 @@ export function buildLateInheritedPigmentBlock({
   damPigment,
   relatedness = {},
 }) {
-  return buildInheritedPigmentBlock({
-    sirePigment,
-    damPigment,
-    rng: seededPigmentRandom(horseId, 'lateInherited'),
-    relatedness,
+  return lateBuild(horseId, {
+    draws: () => seededPigmentRandom(horseId, 'lateInherited'),
+    build: rng => buildInheritedPigmentBlock({ sirePigment, damPigment, rng, relatedness }),
+    waits: awaitsParentPigment,
+    quarantine: quarantinedPigmentBlock,
   });
 }
 
@@ -373,7 +372,7 @@ export function buildNamedPigmentBlock({ phenotype, rabicanoPrevalence, pigmentP
     }
   } catch (error) {
     if (error?.message !== 'pigmentBoundsUnreachable') {
-      return quarantinedPigmentBlock('breedSeed', [problemFrom(error)]);
+      return quarantinedPigmentBlock('breedSeed', [buildFailedProblem(error)]);
     }
   }
   return buildFoundationPigmentBlock({ rabicanoPrevalence, pigmentPriorScores, rng });
@@ -399,7 +398,7 @@ export function buildLegacySeedPigmentBlock({ horseId, phenotype, rabicanoPreval
     }
     return quarantinedPigmentBlock('legacySeed', [{ code: 'legacyBoundsUnreachable' }]);
   } catch (error) {
-    return quarantinedPigmentBlock('legacySeed', [problemFrom(error)]);
+    return quarantinedPigmentBlock('legacySeed', [buildFailedProblem(error)]);
   }
 }
 
