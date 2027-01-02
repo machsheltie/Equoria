@@ -412,6 +412,7 @@ test.describe('Onboarding Flow', () => {
     await welcome.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.waitForURL(/\/news$/, { timeout: 15000 });
 
+    // Cards 1 to 8 point at a button a new player has on the page.
     const targets = [
       'bank-claim-button',
       'world-hub-explore',
@@ -421,7 +422,6 @@ test.describe('Onboarding Flow', () => {
       'rider-hire-button',
       'groom-hire-button',
       'training-start-button',
-      'competition-enter-button',
     ];
     const ring = page.locator('[style*="onboarding-ring-pulse"]');
     const readRing = () =>
@@ -429,49 +429,49 @@ test.describe('Onboarding Flow', () => {
         const style = getComputedStyle(el);
         return { animation: style.animationName, shadow: style.boxShadow };
       });
-    const ringed: string[] = [];
-
-    for (const [index, target] of targets.entries()) {
-      await expect(page.getByText(new RegExp(`^Step ${index + 1} (of|/) 10$`))).toBeVisible({
+    const goToCardPage = async (step: number) => {
+      await expect(page.getByText(new RegExp(`^Step ${step} (of|/) 10$`))).toBeVisible({
         timeout: 15000,
       });
       const goThere = page.getByRole('button', { name: /^Go to / });
       if (await goThere.isVisible()) await goThere.click();
+    };
 
-      // Not every card has its button on screen for a brand-new player.
-      const present = await page
-        .locator(`[data-onboarding-target="${target}"]`)
-        .first()
-        .waitFor({ state: 'visible', timeout: 10000 })
-        .then(
-          () => true,
-          () => false
-        );
+    for (const [index, target] of targets.entries()) {
+      await goToCardPage(index + 1);
+      await expect(page.locator(`[data-onboarding-target="${target}"]`).first()).toBeVisible({
+        timeout: 15000,
+      });
       // A page that fills in late gets its ring at the next resize or scroll.
-      if (present) {
-        await page.evaluate(() => window.dispatchEvent(new Event('resize')));
-        await expect(ring, `${target}: no ring`).toBeVisible();
-        ringed.push(target);
+      await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+      await expect(ring, `${target}: no ring`).toBeVisible();
 
-        await page.emulateMedia({ reducedMotion: 'no-preference' });
-        expect((await readRing()).animation, target).toBe('onboarding-ring-pulse');
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      expect((await readRing()).animation, target).toBe('onboarding-ring-pulse');
 
-        await page.emulateMedia({ reducedMotion: 'reduce' });
-        const device = await readRing();
-        expect(device.animation, `${target}: device setting`).toBe('none');
-        expect(device.shadow, `${target}: device setting`).toContain('0px 0px 0px 3px');
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const device = await readRing();
+      expect(device.animation, `${target}: device setting`).toBe('none');
+      expect(device.shadow, `${target}: device setting`).toContain('0px 0px 0px 3px');
 
-        await page.emulateMedia({ reducedMotion: 'no-preference' });
-        await page.evaluate(() => (document.documentElement.dataset.reducedMotion = 'true'));
-        const gameSwitch = await readRing();
-        await page.evaluate(() => delete document.documentElement.dataset.reducedMotion);
-        expect(gameSwitch.animation, `${target}: game switch`).toBe('none');
-        expect(gameSwitch.shadow, `${target}: game switch`).toContain('0px 0px 0px 3px');
-      }
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.evaluate(() => (document.documentElement.dataset.reducedMotion = 'true'));
+      const gameSwitch = await readRing();
+      await page.evaluate(() => delete document.documentElement.dataset.reducedMotion);
+      expect(gameSwitch.animation, `${target}: game switch`).toBe('none');
+      expect(gameSwitch.shadow, `${target}: game switch`).toContain('0px 0px 0px 3px');
 
-      await page.getByRole('button', { name: /^Next/ }).click();
+      // A card can sit outside the window, so press its button from the keyboard.
+      await page.getByRole('button', { name: /^Next/ }).press('Enter');
     }
 
-    expect(ringed, 'the cards that had a button to ring').toEqual(targets);
+    // Card 9 points at "competition-enter-button", which nothing has carried since
+    // the button left CompetitionDetailModal (8c88444ca), so there is none to ring.
+    await goToCardPage(9);
+    await expect(page).toHaveURL(/\/competitions$/);
+    await expect(page.locator('h1').first()).toBeVisible();
+    await expect(page.locator('[data-onboarding-target="competition-enter-button"]')).toHaveCount(
+      0
+    );
   });
 });
