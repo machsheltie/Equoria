@@ -485,8 +485,6 @@ export class CronJobMonitor {
     { serviceRunning = false, now = new Date(), recentRunsLimit = 5 } = {},
   ) {
     const base = this.getHealth(jobNames, { serviceRunning, now });
-    // Equoria-cmuj7: each job's newest run on record, however it ended.
-    const lastRuns = new Map();
     try {
       for (const jobName of Object.keys(base.jobs)) {
         const rows = await prisma.cronRunLog.findMany({
@@ -523,15 +521,21 @@ export class CronJobMonitor {
           startedAt: toIsoStringSafe(r.startedAt),
           finishedAt: toIsoStringSafe(r.finishedAt),
         }));
+        // Equoria-cmuj7: after a restart, how the latest run ended. By finish, as
+        // the heartbeat holds the last one written when two runs overlapped.
         // A 'skipped-late' row records a start that never happened: not a run.
-        const newestRun =
-          rows.find(r => r.finishedAt && r.status !== 'skipped-late') ??
-          (await prisma.cronRunLog.findFirst({
+        base.jobs[jobName].latestRun = null;
+        if (base.jobs[jobName].status === 'never-run') {
+          const latest = await prisma.cronRunLog.findFirst({
             where: { jobName, finishedAt: { not: null }, status: { not: 'skipped-late' } },
-            orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+            orderBy: [{ finishedAt: 'desc' }, { id: 'desc' }],
             select: { status: true, finishedAt: true },
-          }));
-        lastRuns.set(jobName, newestRun);
+          });
+          base.jobs[jobName].latestRun = latest && {
+            status: latest.status,
+            lastFinishedAt: toIsoStringSafe(latest.finishedAt),
+          };
+        }
         // Equoria-ykxd6: recentRuns may be all errors/skips; look back with one
         // bounded query (same (jobName, startedAt) index) when no success is in it.
         const newestSuccess = rows.find(r => r.status === 'success');
@@ -549,22 +553,21 @@ export class CronJobMonitor {
         `[CronJobMonitor.getHealthWithHistory] CronRunLog read failed: ${err?.message ?? err}`,
       );
       base.historyUnreadable = true;
-      lastRuns.clear();
       for (const jobName of Object.keys(base.jobs)) {
         base.jobs[jobName].recentRuns = [];
         base.jobs[jobName].lastSuccessAt = null;
+        base.jobs[jobName].latestRun = null;
       }
     }
-    // Equoria-cmuj7: after a restart the in-memory heartbeat is empty, so the
-    // newest run on record fills status and last finish. Deadlines and alerts
-    // still go by lastSuccessAt (Equoria-kjzys).
+    // Equoria-kjzys: after a restart the in-memory heartbeat is empty, so take
+    // the last finish from the same CronRunLog success the alert uses. A job
+    // with no success anywhere keeps status 'never-run' and stays stale.
     const nowMs = now.getTime();
     let anyStale = false;
-    for (const [jobName, block] of Object.entries(base.jobs)) {
-      const lastRun = lastRuns.get(jobName);
-      if (block.status === 'never-run' && lastRun) {
-        block.status = lastRun.status;
-        block.lastFinishedAt = toIsoStringSafe(lastRun.finishedAt);
+    for (const block of Object.values(base.jobs)) {
+      if (block.status === 'never-run' && block.lastSuccessAt) {
+        block.status = 'success';
+        block.lastFinishedAt = block.lastSuccessAt;
       }
       block.stale = isStaleBlock(block, nowMs, block.stalenessMs);
       if (block.stale) {
