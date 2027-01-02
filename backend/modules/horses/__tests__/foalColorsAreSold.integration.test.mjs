@@ -13,6 +13,7 @@
  * leopard copies, some with their two Creams (Criollo and Mangalarga Marchador Q-DESK-1307), the Spanish Mustang two splash genes.
  * In part five 18 breeds sell two W20 copies, some with two Creams, two Pearls or two splash genes; in part six the last 19.
  * The Spanish Mustang also sells its Champagne coats (Equoria-kd8vf; Q-DESK-969 A).
+ * The Gypsy horse also sells its Pearl and its Champagne coats (Equoria-m17cc; Q-DESK-969 A).
  * In part seven eight breeds sell the chestnut or the black that their carriers had in foals only (Equoria-dklvd.2; Q-DESK-1327).
  * In part eight the Fjord horse sells its two-Cream colors (Q-DESK-1308), and the Konik its four dun colors
  * (Equoria-dklvd.4; Q-DESK-1320). These two are always dun.
@@ -30,6 +31,7 @@ import { describe, it, expect, beforeAll, afterAll, afterEach, jest } from '@jes
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { drawsThatTellApart, genesFrom } from './breedsToldApart.mjs';
 import { loadBreedSourceRows } from '../../../seed/syncBreedGeneticProfiles.mjs';
+import { gypsyPearlAndChampagneCoats } from './gypsyPearlAndChampagne.mjs';
 import { breedRosterCount } from '../../../__tests__/helpers/breedRosterCount.mjs';
 import { readBreed } from './coatStreamSuite.mjs';
 import { isInBreedRegistry } from '../services/breedRegistryService.mjs';
@@ -301,7 +303,17 @@ const colorsByLanding = {
     ],
     [
       [twoW20, twoSplashGenes, ...five],
-      ['Dutch Warmblood', 'Gypsy horse', 'Oldenburger'],
+      ['Dutch Warmblood', 'Oldenburger'],
+    ],
+    [
+      [
+        twoW20,
+        twoSplashGenes,
+        ...five,
+        ...gypsyPearlAndChampagneCoats,
+        ['Gold Champagne', { E_Extension: 'e/e', Ch_Champagne: 'Ch/Ch' }],
+      ],
+      ['Gypsy horse'],
     ],
     [[twoW20, ...five], ['Knabstrupper']],
     [
@@ -545,7 +557,12 @@ describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
     [wayName, 'Azteca', 'every double Pearl color, also on Dun, Roan and Champagne', []],
     [wayName, 'Criollo', 'every double Pearl and double cream color', []],
     [wayName, 'Spanish Mustang', 'Fewspot Leopard, Snowcap, every Champagne coat, and bay with two splash genes', []],
-    [wayName, 'Gypsy horse', 'every double cream color, and bay with two W20 or two splash genes', []],
+    [
+      wayName,
+      'Gypsy horse',
+      'every double cream, Pearl and Champagne color, and bay with two W20 or two splash genes',
+      [],
+    ],
     [wayName, 'Lusitano', 'every double Pearl and double cream color, and bay with two W20', []],
     [wayName, 'Mustang', 'every double Pearl color, two leopard copies, and bay with two W20 or two splash genes', []],
     [wayName, 'Quarab', 'every double Pearl and double cream color, and bay with two W20 or two splash genes', []],

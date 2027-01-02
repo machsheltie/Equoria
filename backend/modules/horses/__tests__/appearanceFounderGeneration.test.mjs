@@ -267,6 +267,53 @@ describe('genome-native founders', () => {
     }
   });
 
+  it.each([
+    ['Palomino Pearl', 'e/e', 'a/a', { Cr_Cream: 'n/Cr', Prl_Pearl: 'n/prl' }, [1, 1, 0, 0]],
+    ['Buckskin Pearl', 'E/E', 'A/A', { Cr_Cream: 'n/Cr', Prl_Pearl: 'n/prl' }, [1, 1, 0, 0]],
+    ['Black Pearl', 'E/E', 'a/a', { Prl_Pearl: 'prl/prl' }, [0, 2, 0, 0]],
+    ['Snowdrop Chestnut Pearl', 'e/e', 'a/a', { Prl_Pearl: 'prl/prl', Sdp_Snowdrop: 'sdp/sdp' }, [0, 2, 2, 0]],
+    ['Snowdrop Bay Pearl', 'E/E', 'A/A', { Prl_Pearl: 'prl/prl', Sdp_Snowdrop: 'sdp/sdp' }, [0, 2, 2, 0]],
+    ['Snowdrop Black Pearl', 'E/E', 'a/a', { Prl_Pearl: 'prl/prl', Sdp_Snowdrop: 'sdp/sdp' }, [0, 2, 2, 0]],
+    ['Gold Champagne', 'e/e', 'a/a', { Ch_Champagne: 'Ch/Ch' }, [0, 0, 0, 2]],
+    [
+      'Classic Cream Pearl Champagne',
+      'E/E',
+      'a/a',
+      { Cr_Cream: 'n/Cr', Prl_Pearl: 'n/prl', Ch_Champagne: 'Ch/n' },
+      [1, 1, 0, 1],
+    ],
+  ])(
+    'can draw a %s Gypsy horse whose hidden genes agree with that coat (Equoria-m17cc, Q-DESK-969 A)',
+    (coat, extension, agouti, rare, copies) => {
+      const { alleleWeights } = seedProfiles['Gypsy horse'];
+      for (const [locus, pair] of Object.entries(rare)) {
+        expect([locus, pair, alleleWeights[locus][pair] > 0]).toEqual([locus, pair, true]);
+      }
+      const genes = {
+        E_Extension: extension,
+        A_Agouti: agouti,
+        Cr_Cream: 'n/n',
+        Prl_Pearl: 'n/n',
+        Ch_Champagne: 'n/n',
+        Sdp_Snowdrop: 'n/n',
+        G_Gray: 'g/g',
+        ...rare,
+      };
+      const weights = Object.fromEntries(Object.entries(genes).map(([locus, pair]) => [locus, { [pair]: 1 }]));
+      const profile = planted('Gypsy horse', weights);
+      for (let seed = 0; seed < 10; seed++) {
+        const result = founder('Gypsy horse', profile, seed);
+        expect(result.attempts).toBe(1);
+        expect(result.provenanceAdjustments).toEqual([]);
+        const variants = ['SLC45A2_Cr', 'SLC45A2_Prl', 'SLC45A2_Sno', 'SLC36A1_Ch'];
+        expect(variants.map(id => dosage(result.genome, id))).toEqual(copies);
+        const { colorGenotype } = buildGenomeNativeRecord(result.genome);
+        expect(calculateBreedPhenotype(colorGenotype, profile, seededRng(seed)).colorName).toBe(coat);
+        expect(hiddenName(result.genome)).toBe(coat);
+      }
+    },
+  );
+
   it('leave every real Gypsy founder exactly as the live game rolls it (Q-DESK-1146 A)', () => {
     const profile = seedProfiles['Gypsy horse'];
     let creamWithTwoSnowdrops = 0;

@@ -13,6 +13,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { readBreed } from './coatStreamSuite.mjs';
 import { alwaysDunBreeds } from './alwaysDunBreeds.mjs';
 import { doubleW20InTheOthers } from './doubleW20InTheOthers.mjs';
+import { gypsyPearlAndChampagne, gypsyPearlAndChampagneShades } from './gypsyPearlAndChampagne.mjs';
 import { rareChestnutAndBlack, rareChestnutAndBlackMeans } from './rareChestnutAndBlack.mjs';
 
 const oneCream = ['n/n', 'n/Cr'];
@@ -492,6 +493,7 @@ const landings = [
   ['20270103195100_spanish_mustang_champagne', 1, spanishMustangChampagne, champagneShades],
   ['20270103195200_rare_chestnut_and_black', 8, rareChestnutAndBlack, {}, rareChestnutAndBlackMeans],
   ['20270103195300_always_dun', 2, alwaysDunBreeds],
+  ['20270103220100_gypsy_pearl_and_champagne', 1, gypsyPearlAndChampagne, gypsyPearlAndChampagneShades],
 ];
 
 /** Where a profile holds each typed value of a gene. A value that is null is not in the profile. */

@@ -58,6 +58,14 @@
  * Each cream family together with its two-Cream coats is as large as before and keeps its tolerance. The new shares are
  * 41.789 (neither tobiano, sabino, gray nor Snowdrop) times the gene weights. The deviations below were measured before.
  *
+ * Pearl and Champagne (Equoria-m17cc; owner ruling Q-DESK-969 A, which authorizes changing this test: a gene that a lab study
+ * found in the breed is very rare there). Old contract: no Pearl, no Champagne. New contract: each gene is in 1 new horse in 200,
+ * a fifth of them with two copies, and gives 41 new coats. So each plain share gives 0.5 percent of itself to Champagne, and
+ * each cream share another 0.5 percent to Pearl. Percent of all horses, old -> new: bay with seal brown 10.816 -> 10.752, black
+ * 17.91 -> 17.787, Smoky Black 4.066 -> 4.025, Smoky Cream 0.304 -> 0.303, chestnut 7.234 -> 7.191, palomino 2.172 -> 2.151, Cremello
+ * 0.163 -> 0.162, buckskin 3.248 -> 3.216, the Perlinos 0.243 -> 0.242, Snowdrop 0.21 -> 0.205; Champagne 0.21, Pearl 0.083. Worked
+ * out from the weights. No tolerance, seed or roll count changed. This replaces any line above that says otherwise.
+ *
  * Coverage, measured with the new gene (400,000 rolls; one more random draw per horse moved the genotype stream).
  * Share, tolerance and tolerance in sampling deviations; then the miss on this seed and the worst of five other seeds:
  *   tobiano 50          0.25   3.2   0.0315  0.1653     bay with seal 10.816   0.2    4.1   0.0333  0.0750
@@ -82,6 +90,7 @@ import { inheritColorGenotype } from '../services/breedingColorInheritanceServic
 import { evaluateBreedProvenance } from '../services/appearanceBreedProvenance.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { namesWithTwoCreams, sampledWithin } from './doubleCreamsSold.mjs';
+import { gypsyForcedStreams, gypsyPearlAndChampagneCoats, gypsyShadesOf } from './gypsyPearlAndChampagne.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedDir = join(here, '..', '..', '..', 'data', 'breeds');
@@ -127,18 +136,20 @@ const snowdropNames = [
   'Snowdrop Seal Buckskin',
   'Snowdrop Smoky Black',
 ];
+const pearlAndChampagneNames = gypsyPearlAndChampagneCoats.map(([name]) => name);
 const buckskinNames = ['Classic Buckskin', 'Golden Buckskin', 'Buttermilk Buckskin', 'Copper Buckskin'];
 
 // Fit values (percent of the whole breed, Equoria-vzd96): the plain coats of each family and the
 // shade key each shade name rolls from.
 // Fitted family shares of the whole breed (percent), the numbers the cost check below compares with the bead.
 // Since Equoria-hu3w2 each is 0.995 of the fit: 1 horse in 200 is a Snowdrop. Since Equoria-dklvd.1 each cream family holds
-// its two-Cream coats as well: palomino the Cremello, buckskin the Perlinos, black the Smoky Cream.
-const fitted = { bay: 10.816, black: 17.91, chestnut: 7.234, palomino: 2.338, buckskin: 3.492 };
-const smokyBlack = 4.066;
-const twoCreamCoats = { cremello: 0.163, perlino: 0.243, smokyCream: 0.304 };
-const palominoPlain = 2.172;
-const buckskinWithSeal = 3.248;
+// its two-Cream coats as well: palomino the Cremello, buckskin the Perlinos, black the Smoky Cream. Since Equoria-m17cc the
+// Champagne coats are out of them, and so are the coats with Cream and Pearl.
+const fitted = { bay: 10.752, black: 17.787, chestnut: 7.191, palomino: 2.313, buckskin: 3.458 };
+const smokyBlack = 4.025;
+const twoCreamCoats = { cremello: 0.162, perlino: 0.242, smokyCream: 0.303 };
+const palominoPlain = 2.151;
+const buckskinWithSeal = 3.216;
 const perlinoNames = ['Perlino', 'Seal Perlino', 'Wild Perlino'];
 const bayPlain = fitted.bay * bayKept;
 const buckskinPlain = buckskinWithSeal * bayKept;
@@ -396,6 +407,7 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
       ...palominoNames,
       ...buckskinNames,
       ...snowdropNames,
+      ...pearlAndChampagneNames,
     ]);
     expect([...counts.keys()].filter(name => !known.has(name))).toEqual([]);
     expect([...flags]).toEqual(['hasSplash']);
@@ -406,7 +418,117 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
     expect([...snowdropPairs.keys()].sort()).toEqual(['n/n', 'sdp/sdp']);
     expect(Math.abs((snowdropPairs.get('sdp/sdp') / rolls) * 100 - 0.5)).toBeLessThan(0.045);
     // 42.0 of every 100 horses are not tobiano, sabino or gray.
-    near(snowdropNames, 0.21, 0.03);
+    near(snowdropNames, 0.205, 0.03);
+  });
+
+  it('has Champagne and Pearl in 1 new horse in 200 each, in one copy or two, with the 41 coats they give', () => {
+    expect(profile.allowedAlleles.Ch_Champagne).toEqual(['n/n', 'Ch/n', 'Ch/Ch']);
+    expect(profile.alleleWeights.Ch_Champagne).toEqual({ 'n/n': 0.995, 'Ch/n': 0.004, 'Ch/Ch': 0.001 });
+    expect(profile.allowedAlleles.Prl_Pearl).toEqual(['n/n', 'n/prl', 'prl/prl']);
+    expect(profile.alleleWeights.Prl_Pearl).toEqual({ 'n/n': 0.995, 'n/prl': 0.004, 'prl/prl': 0.001 });
+    expect(new Set(pearlAndChampagneNames).size).toBe(41);
+    const champagnes = pearlAndChampagneNames.filter(name => name.includes('Champagne'));
+    const pearls = pearlAndChampagneNames.filter(name => name.includes('Pearl'));
+    near(champagnes, 0.21, sampledWithin(0.21, rolls));
+    near(pearls, 0.083, sampledWithin(0.083, rolls));
+  });
+
+  it('gives a new horse with Champagne or a Pearl that shows one of the 41 names, and no other horse', () => {
+    const pairsOf = locus => Object.keys(profile.alleleWeights[locus]);
+    const loci = ['E_Extension', 'A_Agouti', 'Cr_Cream', 'Ch_Champagne', 'Prl_Pearl', 'Sdp_Snowdrop'];
+    const horses = loci.reduce(
+      (list, locus) => list.flatMap(genes => pairsOf(locus).map(pair => ({ ...genes, [locus]: pair }))),
+      [{ ...genericDefaults }],
+    );
+    expect(horses).toHaveLength(3 * 8 * 3 * 3 * 3 * 2);
+    const shown = new Set();
+    for (const genes of horses) {
+      const { colorName } = calculatePhenotype(genes);
+      const shows =
+        genes.Ch_Champagne !== 'n/n' ||
+        genes.Prl_Pearl === 'prl/prl' ||
+        (genes.Prl_Pearl === 'n/prl' && genes.Cr_Cream !== 'n/n');
+      expect([genes, colorName, pearlAndChampagneNames.includes(colorName)]).toEqual([genes, colorName, shows]);
+      if (shows) {
+        shown.add(colorName);
+      }
+    }
+    expect([...shown].sort()).toEqual([...pearlAndChampagneNames].sort());
+  });
+
+  it.each(gypsyPearlAndChampagneCoats)('rolls each shade of %s at its weight', (color, genes) => {
+    const genotype = { ...genericDefaults, ...genes };
+    const steps = 10000;
+    const met = {};
+    for (let i = 0; i < steps; i++) {
+      const { colorName, shade: word } = calculateBreedPhenotype(genotype, profile, () => (i + 0.5) / steps);
+      expect(colorName).toBe(color);
+      met[word] = (met[word] ?? 0) + 1;
+    }
+    const expected = Object.entries(gypsyShadesOf(color)).map(([word, weight]) => [word, Math.round(weight * steps)]);
+    expect(met).toEqual(Object.fromEntries(expected));
+  });
+
+  it.each(gypsyForcedStreams)(
+    'rolls each coat of %s at its share when the gene is there',
+    (_label, forced, percents) => {
+      const plain = {
+        TO_Tobiano: 'to/to',
+        SB1_Sabino1: 'n/n',
+        G_Gray: 'g/g',
+        W_DominantWhite: 'w/w',
+        SW_SplashWhite: 'n/n',
+      };
+      // A forced pair must be one that the breed sells.
+      for (const [locus, weights] of Object.entries(forced)) {
+        for (const pair of Object.keys(weights)) {
+          expect([locus, pair, profile.alleleWeights[locus][pair] > 0]).toEqual([locus, pair, true]);
+        }
+      }
+      const alleleWeights = {
+        ...profile.alleleWeights,
+        ...Object.fromEntries(Object.entries(plain).map(([locus, pair]) => [locus, { [pair]: 1 }])),
+        ...forced,
+      };
+      const [genotypeRng, phenotypeRng] = [20270103, 20270104].map(seededRng);
+      const streamRolls = 100000;
+      const met = new Map();
+      for (let i = 0; i < streamRolls; i++) {
+        const genotype = generateGenotype({ ...profile, alleleWeights }, genotypeRng);
+        const { colorName } = calculateBreedPhenotype(genotype, profile, phenotypeRng);
+        met.set(colorName, (met.get(colorName) ?? 0) + 1);
+      }
+      expect([...met.keys()].filter(name => pearlAndChampagneNames.includes(name) && !(name in percents))).toEqual([]);
+      for (const [name, percent] of Object.entries(percents)) {
+        const miss = Math.abs(((met.get(name) ?? 0) / streamRolls) * 100 - percent);
+        expect([name, miss < sampledWithin(percent, streamRolls)]).toEqual([name, true]);
+      }
+    },
+    60000,
+  );
+
+  it('hides one Pearl, and two hidden carriers can have a Pearl foal', () => {
+    for (const E_Extension of ['e/e', 'E/E']) {
+      for (const A_Agouti of ['A/a', 'A+/a', 'At/a', 'a/a']) {
+        const plain = { ...genericDefaults, E_Extension, A_Agouti };
+        const carrier = { ...plain, Prl_Pearl: 'n/prl' };
+        expect(calculatePhenotype(carrier).colorName).toBe(calculatePhenotype(plain).colorName);
+      }
+    }
+    const horse = pair => ({ ...genericDefaults, Prl_Pearl: pair });
+    const rng = seededRng(20270105);
+    const foalsOf = (sire, dam) => {
+      const pairs = new Set();
+      for (let i = 0; i < 200; i++) {
+        const foal = inheritColorGenotype(horse(sire), horse(dam), profile, rng);
+        const pair = foal.Prl_Pearl.split('/').sort().join('/');
+        pairs.add(pair);
+        expect(calculatePhenotype(foal).colorName.includes('Pearl')).toBe(pair === 'prl/prl');
+      }
+      return [...pairs].sort();
+    };
+    expect(foalsOf('n/prl', 'n/prl')).toEqual(['n/n', 'n/prl', 'prl/prl']);
+    expect(foalsOf('prl/prl', 'n/n')).toEqual(['n/prl']);
   });
 
   it.each([
@@ -476,8 +598,10 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
     near(['Smoky Black'], smokyBlack, 0.15);
   });
 
-  it('sells the five two-Cream coats, each family at its share', () => {
-    expect(namesWithTwoCreams(profile)).toEqual(['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino']);
+  it('sells the five two-Cream coats, each family at its share, and the same with Pearl or Champagne', () => {
+    const five = ['Cremello', 'Perlino', 'Seal Perlino', 'Smoky Cream', 'Wild Perlino'];
+    const withPearl = five.map(name => `${name} Pearl`);
+    expect(namesWithTwoCreams(profile)).toEqual([...five, ...withPearl, 'Ivory Champagne'].sort());
     near(['Cremello'], twoCreamCoats.cremello, sampledWithin(twoCreamCoats.cremello, rolls));
     near(perlinoNames, twoCreamCoats.perlino, sampledWithin(twoCreamCoats.perlino, rolls));
     near(['Smoky Cream'], twoCreamCoats.smokyCream, sampledWithin(twoCreamCoats.smokyCream, rolls));
@@ -487,11 +611,11 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
   // share pinned above, both hard-coded, so the gap is stated and cannot grow unnoticed. No rolled
   // share is compared with a bead target at a wider tolerance than the caps.
   it.each([
-    ['bay with seal brown', 11, fitted.bay, -0.184],
-    ['black with Smoky Black and Smoky Cream', 18, fitted.black, -0.09],
-    ['chestnut', 7, fitted.chestnut, 0.234],
-    ['palomino with Cremello', 3, fitted.palomino, -0.662],
-    ['buckskin with Seal Buckskin and the Perlinos', 3, fitted.buckskin, 0.492],
+    ['bay with seal brown', 11, fitted.bay, -0.248],
+    ['black with Smoky Black and Smoky Cream', 18, fitted.black, -0.213],
+    ['chestnut', 7, fitted.chestnut, 0.191],
+    ['palomino with Cremello', 3, fitted.palomino, -0.687],
+    ['buckskin with Seal Buckskin and the Perlinos', 3, fitted.buckskin, 0.458],
   ])(
     'documents the cost of the fit for %s (owner question Q-DESK-729): bead %s, fit %s, gap %s',
     (name, bead, fit, gap) => {
@@ -531,12 +655,14 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
     }
   });
 
-  it('keeps the seed file to base color, cream, gray, tobiano, sabino, Snowdrop, W20 and SW1: every other locus has one allowed pair', () => {
+  it('keeps the seed file to base color, cream, gray, tobiano, sabino, Snowdrop, W20, SW1, Champagne and Pearl: every other locus has one allowed pair', () => {
     // W20 (Equoria-0nmvf, Q-DESK-969 A, 2026-12-28; authorises changing this test).
     // Old contract: w/w only. New contract: W20/w on 1 in 200 founders; it only adds white to the markings.
     // Two copies of W20, Cream and splash (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes this change). Old contract: one
     // copy only in a new horse. New contract: a fifth of the W20 and splash carriers and about 7 in 100 Cream carriers have two;
     // no more horses carry any of them.
+    // Champagne and Pearl (Equoria-m17cc; Q-DESK-969 A; it authorizes this change). Old contract: neither. New contract: both,
+    // and the 23 shade tables are 64 with their 41 coats.
     const open = [
       'E_Extension',
       'A_Agouti',
@@ -547,6 +673,8 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
       'Sdp_Snowdrop',
       'SW_SplashWhite',
       'W_DominantWhite',
+      'Ch_Champagne',
+      'Prl_Pearl',
     ];
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
       if (!open.includes(locus)) {
@@ -566,7 +694,7 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
     expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 });
     expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n', 'SW1/SW1']);
     expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.995, 'SW1/n': 0.004, 'SW1/SW1': 0.001 });
-    expect(Object.keys(profile.shadeBias).sort()).toEqual([
+    const tables = [
       'Bay',
       'Black',
       'Buckskin',
@@ -590,6 +718,9 @@ describe('Gypsy horse coat colors (Equoria-vzd96)', () => {
       'Snowdrop Wild Buckskin',
       'Wild Buckskin',
       'Wild Perlino',
-    ]);
+      ...pearlAndChampagneNames,
+    ];
+    expect(tables).toHaveLength(64);
+    expect(Object.keys(profile.shadeBias).sort()).toEqual(tables.sort());
   });
 });

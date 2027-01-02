@@ -530,6 +530,7 @@ export const correctingMigrations = {
   // Its other 18 breeds came with the base seed load.
   '20270103195000_double_w20_in_the_other_breeds': ['Shetland pony'],
   '20270103195200_rare_chestnut_and_black': ['Yorkshire Coach Horse'],
+  '20270103220100_gypsy_pearl_and_champagne': ['Gypsy horse'],
 };
 
 /**

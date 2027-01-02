@@ -50,6 +50,7 @@ const plainGenes = {
   MFSD12_Mushroom: 'N/N',
   Prl_Pearl: 'n/n',
   BR1_Brindle1: 'n/n',
+  Sdp_Snowdrop: 'n/n',
 };
 const twoCreams = { Cr_Cream: 'Cr/Cr' };
 const chestnut = { E_Extension: 'e/e' };
@@ -186,7 +187,13 @@ async function madeWith(way, breed, source) {
   return horse;
 }
 
-const genesOf = genotype => JSON.stringify(coreLoci.map(locus => genotype[locus]));
+const genesOf = (genotype, loci = coreLoci) => JSON.stringify(loci.map(locus => genotype[locus]));
+
+/** The genes of a breed in the order the generator draws them: the core list, then those only this breed has (Snowdrop). */
+const lociOf = profile => [
+  ...coreLoci,
+  ...Object.keys(profile.allowedAlleles).filter(locus => !coreLoci.includes(locus)),
+];
 
 /** Where in these draws the real generator gives the horse's own genes. */
 const placesOfGenes = (draws, horse, profile) =>
@@ -253,8 +260,8 @@ export async function drawsBeforeGenes(way, breed) {
 }
 
 /** The genes of a saved horse that are none of the pairs asked for, as they were saved. */
-const genesNotAsked = (genotype, asked) =>
-  coreLoci
+const genesNotAsked = (genotype, asked, loci) =>
+  loci
     .filter(locus => {
       const pairs = [asked[locus]].flat().map(allelePairKey);
       return !pairs.includes(allelePairKey(genotype[locus]));
@@ -269,12 +276,13 @@ const genesNotAsked = (genotype, asked) =>
  */
 export async function colorsNotSold(way, breed, before, colors, onHorse = () => {}) {
   const profile = breed.breedGeneticProfile;
+  const loci = lociOf(profile);
   const missing = [];
   for (const [colorName, wantedGenes] of colors) {
     const genes = { ...plainGenes, ...wantedGenes };
     let draws;
     try {
-      draws = coreLoci.map(locus => drawFor(profile, locus, genes[locus]));
+      draws = loci.map(locus => drawFor(profile, locus, genes[locus]));
     } catch (error) {
       missing.push([colorName, error.message]);
       continue;
@@ -283,8 +291,7 @@ export async function colorsNotSold(way, breed, before, colors, onHorse = () => 
       profile,
       listedRng(draws, () => 0),
     );
-    // The name of a leopard, and the shade of a color family, is drawn after the genes: take a seed that gives it. A breed
-    // with a gene outside the core list (the Gypsy horse's Snowdrop) draws that one first, from the same seed.
+    // The name of a leopard, and the shade of a color family, is drawn after the genes: take a seed that gives it.
     const isNamed = seed => {
       const source = listedRng(draws, seededRng(seed));
       const genotype = generateGenotype(profile, source);
@@ -298,12 +305,12 @@ export async function colorsNotSold(way, breed, before, colors, onHorse = () => 
     );
     expect(horse.breedId).toBe(breed.id);
     onHorse(colorName, horse);
-    const notAsked = genesNotAsked(horse.colorGenotype, genes);
+    const notAsked = genesNotAsked(horse.colorGenotype, genes, loci);
     if (horse.phenotype.colorName !== colorName) {
       missing.push([colorName, horse.phenotype.colorName]);
     } else if (notAsked.length > 0) {
       missing.push([colorName, `not the genes asked for: ${notAsked.join(', ')}`]);
-    } else if (genesOf(horse.colorGenotype) !== genesOf(drawn)) {
+    } else if (genesOf(horse.colorGenotype, loci) !== genesOf(drawn, loci)) {
       missing.push([colorName, 'other genes than the ones drawn']);
     } else if (
       ['SW1/SW1', 'SW2/SW2'].includes(genes.SW_SplashWhite) &&
