@@ -35,6 +35,8 @@ export interface ServerJobHealthEntry {
   status: string;
   stale: boolean;
   recentRuns?: ServerJobRun[];
+  /** How the latest run on record ended; set only while this server has not run the job. */
+  latestRun?: { status: string; lastFinishedAt: string } | null;
 }
 
 export interface ServerJobHealth {

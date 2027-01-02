@@ -48,10 +48,12 @@ function lastRunWords(entry: ServerJobHealthEntry): string {
   if (entry.status === 'running') {
     return `Started ${when(entry.lastStartedAt)}; not finished yet.`;
   }
-  if (!entry.lastFinishedAt) {
+  // After a restart the latest run is the one on record (Equoria-cmuj7).
+  const { status, lastFinishedAt } = entry.latestRun ?? entry;
+  if (!lastFinishedAt) {
     return 'It has not run since the server last started.';
   }
-  return `Last finished ${when(entry.lastFinishedAt)}: it ${runOutcome(entry.status)}.`;
+  return `Last finished ${when(lastFinishedAt)}: it ${runOutcome(status)}.`;
 }
 
 function JobRow({
