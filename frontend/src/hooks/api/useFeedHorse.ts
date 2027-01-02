@@ -20,7 +20,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { refreshWhoCanTrain } from './useTraining';
 import { useReadOnceGone } from './useReadOnceGone';
 import { isBeingRead, readAgain } from './readAgain';
-import { isRefusal } from '@/lib/http/conflict';
+import { isRefusalToReadNow } from '@/lib/http/conflict';
 import { horseFeedApi, ApiError, FeedHorseResponse, HorseSummary } from '@/lib/api-client';
 
 export function useFeedHorse(horseId: number) {
@@ -57,9 +57,10 @@ export function useFeedHorse(horseId: number) {
     },
     // A refusal can mean she was fed elsewhere, which lifts hunger's hold on training
     // and turns Feed off.
-    // After any other failure she may have been fed: ask once the player has left.
+    // After any other failure she may have been fed, and a 429 limits a read too: ask once
+    // the player has left.
     onError: (error) => {
-      if (isRefusal(error)) {
+      if (isRefusalToReadNow(error)) {
         readAgain(queryClient, ['horses', horseId]);
         refreshWhoCanTrain(queryClient);
       } else readOnceGone((when) => refreshWhoCanTrain(queryClient, when));

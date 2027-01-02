@@ -50,6 +50,7 @@ export const useGroomHorse = (horseId: number) => {
         // No answer or a 5xx: the groom may have been done. Read once the player has left.
         readOnceGone((refetchType) => {
           void queryClient.invalidateQueries({ queryKey: ['horses'], refetchType });
+          void queryClient.invalidateQueries({ queryKey: nextActionsKeys.all, refetchType });
         });
       }
     },

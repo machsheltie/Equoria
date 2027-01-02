@@ -30,6 +30,15 @@ export function isRefusal(error: { statusCode: number }): boolean {
   return error.statusCode >= 400 && error.statusCode < 500;
 }
 
+/**
+ * True when a press that failed this way may read again at once: a refusal, but not a 429,
+ * where the read would be limited too and its error page would replace the popup
+ * (Equoria-ez4t9).
+ */
+export function isRefusalToReadNow(error: { statusCode: number }): boolean {
+  return isRefusal(error) && error.statusCode !== 429;
+}
+
 /** Invalidate the owning queries when `error` is a 409; any other error leaves the cache alone. */
 export function refreshOnConflict(
   queryClient: QueryClient,

@@ -9,7 +9,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useReadOnceGone } from './useReadOnceGone';
-import { isRefusal } from '@/lib/http/conflict';
+import { isRefusalToReadNow } from '@/lib/http/conflict';
 import { answerInTime, lostOn408 } from '@/lib/http/answerInTime';
 import {
   farrierApi,
@@ -62,14 +62,15 @@ export function useShoeHorse() {
     onError: (error) => {
       // The server refused: the page may be behind (shod or 21 by now, or fewer coins
       // than it shows), so the dropdown, the list's card and the balance are read again.
-      if (!isRefusal(error)) return;
+      if (!isRefusalToReadNow(error)) return;
       for (const queryKey of [farrierKeys.horses(), ['horses'], ['profile']]) {
         void queryClient.invalidateQueries({ queryKey });
       }
     },
-    // No answer or a 5xx: the horse may have been shod. Read once the player has left.
+    // No answer or a 5xx: the horse may have been shod. A 429 limits a read too. Read once
+    // the player has left.
     onSettled: (_result, error) => {
-      if (!error || isRefusal(error)) return;
+      if (!error || isRefusalToReadNow(error)) return;
       readOnceGone((refetchType) => {
         for (const queryKey of [farrierKeys.horses(), ['horses'], ['profile']]) {
           void queryClient.invalidateQueries({ queryKey, refetchType });

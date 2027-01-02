@@ -25,7 +25,7 @@ import {
 import { horseQueryKeys } from './useHorses';
 import { nextActionsKeys } from './useNextActions';
 import { useReadOnceGone, type ReadWhen } from './useReadOnceGone';
-import { isRefusal } from '@/lib/http/conflict';
+import { isRefusalToReadNow } from '@/lib/http/conflict';
 
 // Query Keys
 const trainingKeys = {
@@ -188,10 +188,15 @@ export const useTrainHorse = (userIdForInvalidate?: string) => {
       queryClient.invalidateQueries({ queryKey: ['profile'] });
     },
     // A refusal can mean the horse has moved on (trained elsewhere): ask who can train.
-    // After any other failure the session may have counted: ask once the popup is gone.
+    // After any other failure the session may have counted, and a 429 limits a read too:
+    // ask once the popup is gone, the balance as well.
     onError: (error) => {
-      if (isRefusal(error)) refreshWhoCanTrain(queryClient);
-      else readOnceGone((when) => refreshWhoCanTrain(queryClient, when));
+      if (isRefusalToReadNow(error)) refreshWhoCanTrain(queryClient);
+      else
+        readOnceGone((refetchType) => {
+          refreshWhoCanTrain(queryClient, refetchType);
+          void queryClient.invalidateQueries({ queryKey: ['profile'], refetchType });
+        });
     },
   });
 };
