@@ -111,3 +111,38 @@ for (const width of [768, 1024]) {
     });
   }
 }
+
+/**
+ * What makes the page scroll sideways (Equoria-nlis1): how much wider than the screen it is,
+ * then the innermost elements past its right edge. Empty when it does not scroll.
+ */
+async function sideways(page: Page) {
+  return page.evaluate(() => {
+    const { clientWidth, scrollWidth } = document.documentElement;
+    if (scrollWidth <= clientWidth) return [];
+    const past = (element: Element) => element.getBoundingClientRect().right > clientWidth + 1;
+    return [
+      `the page is ${scrollWidth - clientWidth} px wider than the screen`,
+      ...[...document.body.querySelectorAll('*')]
+        .filter((element) => past(element) && ![...element.children].some(past))
+        .map(
+          (element) =>
+            `${element.tagName} ${element.getAttribute('class') ?? ''} "${element.textContent?.slice(0, 40)}"`
+        ),
+    ];
+  });
+}
+
+for (const [name, url, ready] of [
+  ['Vet Clinic', '/vet', '[data-testid="vet-services"] button'],
+  ['Guide', '/guide', '.guide-section h2'],
+]) {
+  for (const width of [320, 768, 1024]) {
+    test(`the ${name} does not scroll sideways at ${width} px with 32 px text`, async ({
+      page,
+    }) => {
+      await open(page, url, width, ready);
+      expect(await sideways(page)).toEqual([]);
+    });
+  }
+}
