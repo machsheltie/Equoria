@@ -398,9 +398,9 @@ function inherited({
 
 /**
  * Whether a parent's block is quarantined for good: quarantined for any
- * reason other than waiting for its own parents (no readable words, words no
- * seed could reach, a failed build). Nothing would ever finish it, so its
- * foals must not wait for it.
+ * reason but one it waits on, its own parents or a late build given its horse
+ * number (so: no readable words, words no seed could reach, a failed build).
+ * Nothing would ever finish it, so its foals must not wait for it.
  */
 function neverCurrent(parentRead) {
   return parentRead.state === 'quarantined' && !awaitsParentOrdinaryWhite(parentRead.block);

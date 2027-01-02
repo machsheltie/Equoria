@@ -9,11 +9,13 @@
 
 const lateSeedMissing = 'lateSeedMissing';
 
-// The caller gives the horse's number, alone or as the end of its text after a
-// colon: a whole number above zero.
+// The caller gives the horse's number: 0 or more alone, or above zero as the
+// end of its text after a colon.
 const horseNumberAtEnd = /(^|:)[1-9]\d*$/;
 const namesAHorse = horseId =>
-  (typeof horseId === 'string' || typeof horseId === 'number') && horseNumberAtEnd.test(horseId);
+  horseId === 0 ||
+  horseId === '0' ||
+  ((typeof horseId === 'string' || typeof horseId === 'number') && horseNumberAtEnd.test(horseId));
 
 /**
  * Whether every problem is a reason to finish a foal's block later: a parent

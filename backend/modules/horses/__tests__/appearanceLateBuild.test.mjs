@@ -1,18 +1,28 @@
-// Equoria-okhvz: the late (backfill) builders of hair, pigment, tendencies and
-// ordinary white draw nothing without the horse's number, and answer any thrown
+// Equoria-okhvz: the late (backfill) builders of hair, pigment, tendencies,
+// ordinary white and eyes draw nothing without the horse's number, and answer any thrown
 // value. Real builders and real readers; nothing is mocked.
 import { describe, it, expect } from '@jest/globals';
 import {
   awaitsParentHair,
   buildFoundationHairBlock,
+  buildInheritedHairBlock,
   buildLateInheritedHairBlock,
   readHairBlock,
   seededHairRandom,
 } from '../services/appearanceHairModel.mjs';
 import { seededPigmentRandom } from '../services/appearancePigmentModel.mjs';
 import {
+  awaitsParentIris,
+  buildFoundationIrisBlock,
+  buildInheritedIrisBlock,
+  buildLateInheritedIrisBlock,
+  seededIrisRandom,
+} from '../services/appearanceIrisModel.mjs';
+import { readStoredIrisBlock } from '../services/appearanceDetailReaders.mjs';
+import {
   awaitsParentPigment,
   buildFoundationPigmentBlock,
+  buildInheritedPigmentBlock,
   buildLateInheritedPigmentBlock,
   readPigmentBlock,
 } from '../services/appearancePigmentRecord.mjs';
@@ -48,6 +58,8 @@ const tendencies = seed => ({
 const white = seed =>
   buildLegacySeedOrdinaryWhite({ horseId: `okhvz:${seed}`, colorGenotype: {}, phenotype: words }).ordinaryWhite;
 
+const eyes = seed => buildFoundationIrisBlock({ rng: seededIrisRandom(seed, 'okhvz') });
+
 // A value with no text of its own: String() of it throws.
 const unprintable = Object.create(null);
 const throwing = () =>
@@ -71,6 +83,8 @@ const builders = [
     lackingDam: { damHair: undefined },
     parentCode: 'parentHairNotCurrent',
     failing: { relatedness: throwing() },
+    birthRule: (parents, horseId) =>
+      buildInheritedHairBlock({ ...parents, rng: seededHairRandom(horseId, 'inherited') }),
   },
   {
     name: 'pigment',
@@ -82,6 +96,8 @@ const builders = [
     lackingDam: { damPigment: undefined },
     parentCode: 'parentPigmentNotCurrent',
     failing: { relatedness: throwing() },
+    birthRule: (parents, horseId) =>
+      buildInheritedPigmentBlock({ ...parents, rng: seededPigmentRandom(horseId, 'lateInherited') }),
   },
   {
     name: 'tendency',
@@ -92,7 +108,14 @@ const builders = [
     waits: awaitsParentTendencies,
     lackingDam: { damTendencies: undefined },
     parentCode: 'parentNotCurrent',
-    failing: { allowedAgoutiPairs: throwing() },
+    // A list, as the builder expects, that throws as soon as it is read.
+    failing: {
+      allowedAgoutiPairs: new Proxy([], {
+        get() {
+          throw unprintable;
+        },
+      }),
+    },
   },
   {
     name: 'ordinary white',
@@ -105,19 +128,44 @@ const builders = [
     parentCode: 'parentOrdinaryWhiteNotCurrent',
     failing: { relatedness: throwing() },
   },
+  {
+    name: 'eye',
+    parents: { sireIris: eyes(1), damIris: eyes(2) },
+    build: input => buildLateInheritedIrisBlock(input),
+    block: built => built,
+    read: readStoredIrisBlock,
+    waits: awaitsParentIris,
+    lackingDam: { damIris: undefined },
+    parentCode: 'parentIrisNotCurrent',
+    failing: { relatedness: throwing() },
+    birthRule: (parents, horseId) =>
+      buildInheritedIrisBlock({ ...parents, rng: seededIrisRandom(horseId, 'inherited') }),
+  },
 ];
 
 const notNumbers = [
   ...[undefined, null, '', 'undefined', 'null', 'seed:', 'seed:undefined', 'seed:null', Number.NaN, {}],
-  ...['seed:[object Object]', 'seed:NaN', 'seed', 'seed:0', 'seed:-1', 'seed:1.5', 'seed:7 ', -1, 0, 1.5],
+  ...['seed:[object Object]', 'seed:NaN', 'seed', 'seed:0', 'seed:-1', 'seed:1.5', 'seed:7 ', -1, 1.5],
 ];
 
 describe.each(builders)('Equoria-okhvz | the late $name build', builder => {
-  const { parents, build, block, read, waits, lackingDam, parentCode, failing } = builder;
+  const { parents, build, block, read, waits, lackingDam, parentCode, failing, birthRule } = builder;
 
   it('the parents used here are enough for a current block', () => {
     for (const horseId of [7, '7', 'seed:7']) {
       expect(block(build({ horseId, ...parents })).status).toBe('current');
+    }
+  });
+
+  it('0 is a horse number like any other', () => {
+    const late = build({ horseId: 0, ...parents });
+    expect(block(late).status).toBe('current');
+    expect(waits(block(late))).toBe(false);
+    expect(late).toEqual(build({ horseId: '0', ...parents }));
+    expect(late).not.toEqual(build({ horseId: 1, ...parents }));
+    // Where the birth rule can be called with the same stream, it is the record.
+    if (birthRule) {
+      expect(late).toEqual(birthRule(parents, 0));
     }
   });
 
