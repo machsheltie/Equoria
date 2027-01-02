@@ -42,6 +42,8 @@ let asked: (string | null)[];
 /** Answers a request instead of the club, while it gives something. */
 let instead: (cursor: string | null) => Response | undefined | Promise<Response | undefined>;
 let handedTo: string[];
+/** Whose a membership is, where the player has another number than the membership. */
+let playerOf: Record<number, number>;
 
 function answer(cursor: string | null) {
   const from = stored.filter((id) => id > Number(cursor ?? 0));
@@ -52,7 +54,7 @@ function answer(cursor: string | null) {
       ...club,
       members: shown.map((id) => ({
         id,
-        user: { id: `p-${id}`, username: `Rider ${id}` },
+        user: { id: `p-${playerOf[id] ?? id}`, username: `Rider ${playerOf[id] ?? id}` },
         role: id === 1 ? 'president' : 'member',
         joinedAt: club.createdAt,
       })),
@@ -69,6 +71,7 @@ beforeEach(() => {
   stored = [1, 2, 3, 4, 5, 6, 7, 8];
   asked = [];
   handedTo = [];
+  playerOf = {};
   instead = () => undefined;
   server.use(
     http.get(club5, async ({ request }) => {
@@ -371,5 +374,144 @@ describe('TransferLeadershipModal: offline', () => {
     open();
     expect(await screen.findByRole('alert')).toHaveTextContent(/Check your connection/);
     expect(screen.getByRole('button', { name: 'Try Again' })).toBeInTheDocument();
+  });
+});
+
+describe('TransferLeadershipModal: a list that changed', () => {
+  const hasLeft = (name: string) => screen.queryByText(`${name} has left the club.`);
+  const inWindow = () =>
+    expect(screen.getByTestId('transfer-leadership-modal')).toContainElement(
+      document.activeElement as HTMLElement
+    );
+
+  it.each([404, 409])('reads the members again when the hand-over answers %i', async (status) => {
+    const user = userEvent.setup();
+    server.use(
+      http.patch(`${club5}/transfer-leadership`, () =>
+        HttpResponse.json({ message: 'raw server words' }, { status })
+      )
+    );
+    open();
+    await shows(2, 3);
+    await user.selectOptions(select()!, 'p-3');
+    stored = [1, 2, 4, 5];
+    await user.click(confirm());
+    expect(
+      await screen.findByText(/^Leadership couldn't be transferred to that member\./)
+    ).toBeInTheDocument();
+    await shows(2, 4);
+    expect(hasLeft('Rider 3')).toBeInTheDocument();
+    expect(confirm()).toBeDisabled();
+  });
+
+  it('says who left until somebody else is chosen', async () => {
+    const user = userEvent.setup();
+    const queryClient = open();
+    await shows(2, 3);
+    await user.selectOptions(select()!, 'p-3');
+    expect(hasLeft('Rider 3')).toBeNull();
+    stored = [1, 2, 4, 5];
+    await readAgain(queryClient);
+    await shows(2, 4);
+    expect(hasLeft('Rider 3')).toBeInTheDocument();
+    await user.selectOptions(select()!, 'p-4');
+    expect(hasLeft('Rider 3')).toBeNull();
+  });
+
+  it('says nobody left when the club itself is gone', async () => {
+    const queryClient = open();
+    await shows(2, 3);
+    await userEvent.setup().selectOptions(select()!, 'p-3');
+    instead = gone;
+    await readAgain(queryClient);
+    await waitFor(() => expect(notFound()).toBeInTheDocument());
+    expect(hasLeft('Rider 3')).toBeNull();
+  });
+
+  it('lists a player once who left and came back between two pages', async () => {
+    const user = userEvent.setup();
+    open();
+    await shows(2, 3);
+    stored = [1, 3, 4, 5, 6, 7, 8, 9];
+    playerOf = { 9: 2 };
+    await user.click(more()!);
+    await shows(2, 3, 4, 5, 6);
+    await user.click(more()!);
+    await shows(3, 4, 5, 6, 7, 8, 2);
+    await user.selectOptions(select()!, 'p-2');
+    await user.click(confirm());
+    expect(await screen.findByText('Leadership transferred successfully.')).toBeInTheDocument();
+    expect(handedTo).toEqual(['p-2']);
+  });
+
+  it('keeps saying the list may be old when more members are read after that', async () => {
+    const queryClient = open();
+    await shows(2, 3);
+    instead = broken;
+    await readAgain(queryClient);
+    await waitFor(() => expect(mayBeOld()).toBeInTheDocument());
+    instead = () => undefined;
+    await pressByKeyboard(more());
+    await shows(2, 3, 4, 5, 6);
+    expect(mayBeOld()).toBeInTheDocument();
+    await pressByKeyboard(tryAgain());
+    await waitFor(() => expect(mayBeOld()).toBeNull());
+    await shows(2, 3, 4, 5, 6);
+  });
+
+  it('finishes a read again when more members are asked for meanwhile', async () => {
+    const queryClient = open();
+    await shows(2, 3);
+    stored = [1, 3, 4, 5, 6, 7];
+    instead = async (cursor) => {
+      if (!cursor) await delay(100);
+      return undefined;
+    };
+    const before = asked.length;
+    act(() => void queryClient.invalidateQueries({ queryKey: ['clubs', 5] }));
+    await waitFor(() => expect(asked.length).toBeGreaterThan(before));
+    await pressByKeyboard(more());
+    expect(more()).toHaveAttribute('aria-busy', 'true');
+    await shows(3, 4, 5, 6, 7);
+  });
+
+  it('keeps the keyboard in the window through Try Again, and puts it on the list', async () => {
+    instead = broken;
+    open();
+    await waitFor(() => expect(tryAgain()).toBeInTheDocument());
+    for (const next of [broken, () => undefined]) {
+      instead = async () => {
+        await delay(50);
+        return next();
+      };
+      await pressByKeyboard(tryAgain());
+      await waitFor(() =>
+        expect(screen.getByRole('status', { name: 'Loading members' })).toBeInTheDocument()
+      );
+      inWindow();
+      if (next === broken) await waitFor(() => expect(tryAgain()).toBeInTheDocument());
+      inWindow();
+    }
+    await shows(2, 3);
+    await waitFor(() => expect(select()).toHaveFocus());
+  });
+
+  it('keeps the keyboard in the window when more members find the club gone', async () => {
+    open();
+    await shows(2, 3);
+    instead = gone;
+    await pressByKeyboard(more());
+    await waitFor(() => expect(notFound()).toBeInTheDocument());
+    await waitFor(inWindow);
+  });
+
+  it('says how many are shown each time more members came', async () => {
+    open();
+    await shows(2, 3);
+    expect(screen.queryByText(/^Showing /)).toBeNull();
+    await pressByKeyboard(more());
+    expect(await screen.findByText('Showing 6 of 8 members.')).toHaveAttribute('role', 'status');
+    await pressByKeyboard(more());
+    expect(await screen.findByText('Showing 8 of 8 members.')).toBeInTheDocument();
   });
 });
