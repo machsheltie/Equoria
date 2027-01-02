@@ -9,7 +9,7 @@
  * balance / price / remaining breakdown.
  */
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Surface } from '@/components/ui/Surface';
 import { Button } from '@/components/ui/button';
@@ -28,6 +28,7 @@ import {
 import { useBuyAtShownPrice } from '@/hooks/api/useMarketplace';
 import { isBuying } from '@/hooks/api/useLeftPurchase';
 import { useFreshPress } from '@/hooks/useFreshPress';
+import { useReturnFocus } from '@/hooks/useReturnFocus';
 import type { MarketplaceListing } from '@/lib/api-client';
 import { HorsePicture } from '@/components/horse/HorsePicture';
 import './marketplaceNames.css';
@@ -62,16 +63,27 @@ export const ListingDetailDialog: React.FC<ListingDetailDialogProps> = ({
   // of its own: aqxv4.7 brings that.
   const press = useFreshPress(`${shownPrice} ${listing.color}`, '');
 
+  // After a no the keyboard comes back to the button, or, when the new terms leave it off, to
+  // the refusal (Equoria-r4j5y). A held Enter is stopped by `press.watch`.
+  const refusal = useRef<HTMLDivElement>(null);
+  const focus = useReturnFocus(buyMutation.isPending, refusal);
+
   const handleBuy = useCallback(
     (event: React.MouseEvent<HTMLButtonElement>) => {
       // Asked of the cache, not the last render: a second press can come before the redraw.
       if (!press.isFresh(event) || isBuying(client, listing.id)) return;
+      focus.pressed(event.currentTarget);
       buyMutation.mutate(
         { horseId: listing.id, color: listing.color },
-        { onSuccess: () => onPurchased(listing.name), onColorChanged }
+        {
+          onSuccess: () => onPurchased(listing.name),
+          onColorChanged,
+          onSettled: focus.settled,
+        }
       );
     },
     [
+      focus,
       press,
       client,
       buyMutation,
@@ -143,9 +155,15 @@ export const ListingDetailDialog: React.FC<ListingDetailDialogProps> = ({
           <div className="w-full space-y-2">
             {/* A refused purchase says why at the button (owner ruling 2026-10-28, q161). */}
             {buyMutation.isError && (
-              <InlineError
-                message={actionMessageFor(buyMutation.error, buyHorseRefused, buyHorseRefusalCodes)}
-              />
+              <div ref={refusal} tabIndex={-1}>
+                <InlineError
+                  message={actionMessageFor(
+                    buyMutation.error,
+                    buyHorseRefused,
+                    buyHorseRefusalCodes
+                  )}
+                />
+              </div>
             )}
             <Button
               type="button"

@@ -1,15 +1,24 @@
 /**
- * The bank, a stat point, a Hall of Fame nomination, a message to the stewards and a
- * steward's change to a post: the keyboard keeps its place while the button is busy and after the answer
- * (Equoria-r4j5y, slice 4). The server and its answers are real; see
+ * The bank, a stat point, a Hall of Fame nomination, a message to the stewards, a
+ * steward's change to a post, pay, training, a stud fee and a listing: the keyboard has
+ * its place after the answer (Equoria-r4j5y, slices 4 and 5). The server and its answers are real; see
  * fixtures/keyboardPlayers.ts.
  */
 import { randomUUID } from 'crypto';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { loadE2ePrisma } from './helpers/e2eTestStack.mjs';
-import { drawn, lineTo, pressAndInsist, test } from './fixtures/keyboardPlayers';
+import { drawn, lineTo, pressAndInsist, pressByKeyboard, test } from './fixtures/keyboardPlayers';
 import type { SeededPlayerSession } from './fixtures/seededPlayer';
 import { seedOwnedHorses } from './fixtures/ownedHorses';
+import { markHorseFedTwoDaysAgo } from './fixtures/feedHistory';
+import { makeHorseReadyToTrain, removeFixtureTrainer } from './fixtures/trainingReadiness';
+import { csrfMutate } from './helpers/api';
+import {
+  gameDateKey,
+  gameDayIndex,
+  startOfGameDayIndex,
+  startOfGameWeek,
+} from '../../backend/utils/gameTime.mjs';
 
 type Prisma = {
   horse: {
@@ -17,6 +26,8 @@ type Prisma = {
     findUniqueOrThrow: (_args: object) => Promise<{ breedId: number }>;
   };
   user: { update: (_args: object) => Promise<unknown> };
+  groomEngagement: { updateMany: (_args: object) => Promise<unknown> };
+  groomSalaryPayment: { updateMany: (_args: object) => Promise<unknown> };
   staffTrustedDevice: { create: (_args: object) => Promise<unknown> };
   forumThread: { create: (_args: object) => Promise<{ id: number; posts: { id: number }[] }> };
 };
@@ -292,4 +303,168 @@ test('a message to the stewards keeps the keyboard, then rests on the line that 
     // The roll of stewards is shared by every player in the run.
     await user.update({ where: { id: otherPlayer.userId }, data: { role: 'user' } });
   }
+});
+
+// Slice 5: these buttons are off while they are busy, so the keyboard comes back once the
+// answer is in.
+
+/** Press by keyboard, then try to press again while the button is off. */
+async function pressWhileOff(page: Page, button: Locator) {
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await expect(button).toBeDisabled();
+  await expect(button).toHaveAttribute('aria-busy', 'true');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space');
+  await button.dispatchEvent('click');
+}
+
+/** A groom the player has hired, last paid a week ago, so this week's pay is due. */
+async function groomToPay(player: SeededPlayerSession): Promise<number> {
+  const offers = await player.request.get('/api/v1/groom-marketplace');
+  const marketplaceId = (await offers.json()).data.grooms[0].marketplaceId;
+  const hired = await csrfMutate(player, 'POST', '/api/v1/groom-marketplace/hire', {
+    marketplaceId,
+  });
+  expect(hired.ok(), await hired.text()).toBe(true);
+  const groomId = (await hired.json()).data.groom.id as number;
+  const lastWeek = startOfGameDayIndex(gameDayIndex(startOfGameWeek(new Date(), 0)) - 7);
+  const { groomEngagement, groomSalaryPayment } = await database();
+  await groomEngagement.updateMany({ where: { groomId }, data: { startedAt: lastWeek } });
+  await groomSalaryPayment.updateMany({
+    where: { groomId },
+    data: { paymentDate: lastWeek, createdAt: lastWeek, weekKey: gameDateKey(lastWeek) },
+  });
+  return groomId;
+}
+
+test('paying a groom comes back to the button, then rests on "Paid this week"', async ({
+  page,
+  player,
+}) => {
+  const groomId = await groomToPay(player);
+  const line = await lineTo(page, `/api/v1/groom-salaries/grooms/${groomId}/pay`, 'POST');
+  await page.goto('/staff', { waitUntil: 'domcontentloaded' });
+  const button = page.getByTestId(`pay-groom-${groomId}`);
+  await expect(button).toBeEnabled();
+
+  line.lost = true;
+  line.hold();
+  await pressWhileOff(page, button);
+  line.release();
+  await expect(button, 'focus after the failure').toBeFocused();
+  expect(line.sent).toBe(1);
+
+  line.lost = false;
+  line.hold();
+  await pressWhileOff(page, button);
+  line.release();
+  const paid = page.getByTestId(`staff-groom-${groomId}`).getByText('Paid this week');
+  await expect(paid).toBeFocused();
+  expect(line.sent).toBe(2);
+});
+
+test('paying a groom by mouse draws no outline', async ({ page, player }) => {
+  const groomId = await groomToPay(player);
+  await page.goto('/staff', { waitUntil: 'domcontentloaded' });
+  await page.getByTestId(`pay-groom-${groomId}`).click();
+  const paid = page.getByTestId(`staff-groom-${groomId}`).getByText('Paid this week');
+  await expect(paid).toBeFocused();
+  expect(await paid.evaluate((line) => line.matches(':focus-visible'))).toBe(false);
+});
+
+test('training comes back to Train, then rests on the status line', async ({ page, player }) => {
+  const horseId = player.starterHorseId;
+  await markHorseFedTwoDaysAgo(horseId);
+  const trainerId = await makeHorseReadyToTrain(horseId);
+  try {
+    const line = await lineTo(page, '/api/v1/training/train', 'POST');
+    await page.goto(`/horses/${horseId}?tab=training`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: /select dressage/i }).click();
+    const button = page.getByTestId('train-button');
+
+    line.lost = true;
+    line.hold();
+    await pressWhileOff(page, button);
+    line.release();
+    await expect(button, 'focus after the failure').toBeFocused();
+    expect(line.sent).toBe(1);
+
+    line.lost = false;
+    line.hold();
+    await pressWhileOff(page, button);
+    line.release();
+    const status = page.getByTestId('training-status-line');
+    await expect(status).toContainText('Next training available');
+    await expect(status).toBeFocused();
+    expect(line.sent).toBe(2);
+  } finally {
+    await removeFixtureTrainer(trainerId);
+  }
+});
+
+test('saving a stud fee comes back to Save, and a refused one to the fee', async ({
+  page,
+  player,
+}) => {
+  const { horse } = await database();
+  const { breedId } = await horse.findUniqueOrThrow({ where: { id: player.starterHorseId } });
+  const [stallion] = await seedOwnedHorses(
+    player,
+    [{ breedId, name: `Orchard ${Date.now()}`, sex: 'stallion', age: 6 }],
+    { requireHorseListVisibility: false }
+  );
+  await horse.update({
+    where: { id: stallion.id },
+    data: { studStatus: 'At Public Stud', studFee: 500 },
+  });
+  const line = await lineTo(page, `/api/v1/horses/${stallion.id}/stud-listing`, 'POST');
+  await page.goto(`/horses/${stallion.id}?tab=stud-sale`, { waitUntil: 'domcontentloaded' });
+  const fee = page.getByLabel('Stud fee (EQ)');
+  const save = page.getByRole('button', { name: /^Sav/ });
+
+  await fee.fill('600');
+  line.lost = true;
+  line.hold();
+  await pressWhileOff(page, save);
+  line.release();
+  await expect(fee, 'focus after the failure').toBeFocused();
+  expect(line.sent).toBe(1);
+
+  line.lost = false;
+  line.hold();
+  await pressWhileOff(page, save);
+  line.release();
+  await expect(page.getByText(/stands at Public Stud for 600 EQ/)).toBeVisible();
+  await expect(save, 'focus after the save').toBeFocused();
+  expect(line.sent).toBe(2);
+});
+
+test('a listing rests on the price when refused, and on what opened the window when made', async ({
+  page,
+  player,
+}) => {
+  const horseId = player.starterHorseId;
+  const line = await lineTo(page, '/api/v1/marketplace/list', 'POST');
+  await page.goto(`/horses/${horseId}`, { waitUntil: 'domcontentloaded' });
+  await pressByKeyboard(page, page.getByTestId('action-list-for-sale'));
+  const price = page.getByLabel('Price (EQ)');
+  await price.fill('500');
+  const confirm = page.getByRole('button', { name: /^(Confirm|Listing)/ });
+
+  line.lost = true;
+  line.hold();
+  await pressWhileOff(page, confirm);
+  line.release();
+  await expect(price, 'focus after the failure').toBeFocused();
+  expect(line.sent).toBe(1);
+
+  line.lost = false;
+  line.hold();
+  await pressWhileOff(page, confirm);
+  line.release();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // The button that opened the window; listing the horse has turned it into Delist.
+  await expect(page.getByTestId('action-delist')).toBeFocused();
+  expect(line.sent).toBe(2);
 });

@@ -14,6 +14,9 @@
 import React, { useState } from 'react';
 import { InlineError } from '@/components/ui/state';
 import { useAnswerStudRequest } from '@/hooks/api/useStuds';
+import { useRestWhenGone } from '@/hooks/useRestWhenGone';
+import { useReturnFocus } from '@/hooks/useReturnFocus';
+import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
 import { requestAnswerRefusal } from './studBreeding';
 import '@/styles/horsePage.css';
 import '@/styles/horseTackRoom.css';
@@ -42,11 +45,17 @@ const RequestAnswer: React.FC<RequestAnswerProps> = ({
 }) => {
   const answer = useAnswerStudRequest(requestId);
   const [said, setSaid] = useState<string | null>(null);
+  // The buttons are off while the answer is sent, and an answer takes them away. A keyboard on
+  // them rests on the line saying what happened, or on the refusal (Equoria-r4j5y).
+  const { pressed, rest } = useRestWhenGone<HTMLElement>();
+  const focus = useReturnFocus(!!answer.running, rest);
 
-  const reply = (choice: 'approve' | 'reject') => {
+  const reply = (choice: 'approve' | 'reject', button: HTMLButtonElement) => {
     if (answer.isRunning()) return;
+    focus.pressed(button);
     onAnswer?.();
     answer.mutate(choice, {
+      onSettled: focus.settled,
       onSuccess: () =>
         setSaid(
           choice === 'approve'
@@ -58,7 +67,12 @@ const RequestAnswer: React.FC<RequestAnswerProps> = ({
 
   if (said) {
     return (
-      <p className="stud-breed__done-line" role="status">
+      <p
+        ref={rest as React.RefObject<HTMLParagraphElement>}
+        tabIndex={-1}
+        className="stud-breed__done-line stud-answer__rest"
+        role="status"
+      >
         {said}
       </p>
     );
@@ -67,13 +81,13 @@ const RequestAnswer: React.FC<RequestAnswerProps> = ({
   return (
     <div className="stud-answer">
       {open && (
-        <div className="stud-answer__buttons">
+        <div ref={pressed} className="stud-answer__buttons" onKeyDown={ignoreHeldEnter}>
           <button
             type="button"
             className="horse-page-button horse-page-button--primary"
             disabled={!!answer.running}
             aria-busy={answer.running === 'approve' || undefined}
-            onClick={() => reply('approve')}
+            onClick={(event) => reply('approve', event.currentTarget)}
           >
             Accept {mareName} ({fee.toLocaleString()} EQ)
           </button>
@@ -82,7 +96,7 @@ const RequestAnswer: React.FC<RequestAnswerProps> = ({
             className="horse-page-button horse-page-button--quiet"
             disabled={!!answer.running}
             aria-busy={answer.running === 'reject' || undefined}
-            onClick={() => reply('reject')}
+            onClick={(event) => reply('reject', event.currentTarget)}
           >
             Reject
           </button>
@@ -94,7 +108,11 @@ const RequestAnswer: React.FC<RequestAnswerProps> = ({
         </p>
       )}
       {answer.isError && (
-        <div className="tack-room__refusal">
+        <div
+          ref={rest as React.RefObject<HTMLDivElement>}
+          tabIndex={-1}
+          className="tack-room__refusal"
+        >
           <InlineError message={requestAnswerRefusal(answer.error)} />
         </div>
       )}

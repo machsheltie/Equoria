@@ -8,9 +8,11 @@
  * fee and one Save.
  */
 
-import React, { useId, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { InlineError } from '@/components/ui/state';
 import { useReadStanding, useSetStudStanding } from '@/hooks/api/useStuds';
+import { useReturnFocus } from '@/hooks/useReturnFocus';
+import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
 import type { StudChange, StudStanding as Standing } from '@/lib/api/studs';
 import { maxBreedingAge, minBreedingAge } from '@/lib/horseAgePolicy';
 import { standingOf } from '@/lib/utils/horseListing';
@@ -71,11 +73,23 @@ const StudStanding: React.FC<StudStandingProps> = ({
   const answer = setStanding.data ?? readStanding.data;
   const written = answer && { standing: standingOf(answer.studStatus), fee: answer.studFee ?? 0 };
 
+  // Both controls are off while a change is sent (Equoria-r4j5y). The keyboard comes back to
+  // the one pressed; after a refused fee it goes to the field, to put the fee right.
+  const feeField = useRef<HTMLInputElement>(null);
+  const focus = useReturnFocus(setStanding.isPending, feeField);
+
   // What is saved is no draft any more, also when he is never read with it.
   const send = (change: StudChange | 'offStud') =>
-    setStanding.mutate(change, { onSuccess: () => setDraft({}) });
+    setStanding.mutate(change, {
+      onSuccess: () => {
+        setDraft({});
+        focus.settled();
+      },
+      onError: () => (change === 'offStud' ? focus.settled() : focus.refused()),
+    });
 
   const save = (standing: Standing) => {
+    if (setStanding.isRunning()) return;
     setFeeProblem(null);
     readStanding.reset();
     if (standing === 'none') {
@@ -99,6 +113,8 @@ const StudStanding: React.FC<StudStandingProps> = ({
   };
 
   const pick = (standing: Standing) => {
+    // Nothing is chosen, and nothing reset, while a change is on its way.
+    if (setStanding.isRunning()) return;
     setDraft((before) => ({ ...before, standing }));
     setStanding.reset();
     readStanding.reset();
@@ -112,7 +128,12 @@ const StudStanding: React.FC<StudStandingProps> = ({
       <h3 id={`${feeId}-title`} className="stud-plaque__title">
         Stud standing
       </h3>
-      <div className="stud-three" role="radiogroup" aria-label="Stud standing">
+      <div
+        className="stud-three"
+        role="radiogroup"
+        aria-label="Stud standing"
+        onKeyDown={ignoreHeldEnter}
+      >
         {standingOptions.map(({ value, label }) => (
           <button
             key={value}
@@ -120,7 +141,14 @@ const StudStanding: React.FC<StudStandingProps> = ({
             role="radio"
             aria-checked={choice === value}
             disabled={(cannotStand && value !== 'none') || setStanding.isPending}
-            onClick={() => pick(value)}
+            aria-busy={
+              (value === 'none' && setStanding.isPending && setStanding.variables === 'offStud') ||
+              undefined
+            }
+            onClick={(event) => {
+              focus.pressed(event.currentTarget);
+              pick(value);
+            }}
           >
             {label}
           </button>
@@ -142,11 +170,14 @@ const StudStanding: React.FC<StudStandingProps> = ({
             event.preventDefault();
             save(choice);
           }}
+          // Also the field: a held Enter there would press Save again and again.
+          onKeyDown={ignoreHeldEnter}
         >
           <label htmlFor={feeId} className="stud-feeset__label">
             Stud fee (EQ)
           </label>
           <input
+            ref={feeField}
             id={feeId}
             className="horse-page-field stud-feeset__field"
             type="number"
@@ -164,6 +195,8 @@ const StudStanding: React.FC<StudStandingProps> = ({
           <button
             type="submit"
             className="horse-page-button"
+            // A press by Enter in the field clicks this button too.
+            onClick={(event) => focus.pressed(event.currentTarget)}
             disabled={setStanding.isPending}
             aria-busy={setStanding.isPending || undefined}
           >

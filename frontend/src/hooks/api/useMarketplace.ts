@@ -135,7 +135,9 @@ export function useSaleHistory() {
 
 export function useListHorse() {
   const qc = useQueryClient();
-  return useMutation({
+  const mutationKey = ['marketplace', 'list'];
+  const mutation = useMutation({
+    mutationKey,
     mutationFn: (data: { horseId: number; price: number }) => horseMarketplaceApi.listHorse(data),
     // q173: success is the page changing (the horse shows as for sale); no pop-up.
     onSuccess: () => {
@@ -143,6 +145,8 @@ export function useListHorse() {
       qc.invalidateQueries({ queryKey: ['horses'] });
     },
   });
+  /** As of now: a second press can come before `isPending` has been drawn. */
+  return { ...mutation, isRunning: () => qc.isMutating({ mutationKey }) > 0 };
 }
 
 export function useDelistHorse() {
@@ -319,12 +323,17 @@ export function useBuyAtShownPrice(listedPrice: number, horseId?: number) {
   }
   const mutate = (
     { horseId, color }: Omit<HorsePurchase, 'price'>,
-    { onSuccess, onColorChanged }: { onSuccess?: () => void; onColorChanged?: () => void } = {}
+    {
+      onSuccess,
+      onColorChanged,
+      onSettled,
+    }: { onSuccess?: () => void; onColorChanged?: () => void; onSettled?: () => void } = {}
   ) =>
     buy.mutate(
       { horseId, price, color },
       {
         onSuccess,
+        onSettled,
         onError: (error) => {
           const current = currentPriceOf(error);
           if (current !== undefined) setSeen({ listed: listedNow.current, price: current });

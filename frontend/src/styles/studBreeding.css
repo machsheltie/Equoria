@@ -337,3 +337,10 @@
     outline-color: HighlightText !important;
   }
 }
+
+/* Where the keyboard rests once a breeding request is answered or withdrawn (Equoria-r4j5y). */
+.stud-answer__rest,
+.stud-request__status {
+  width: fit-content;
+  max-width: 100%;
+}

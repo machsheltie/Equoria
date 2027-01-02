@@ -11,7 +11,7 @@
  * rule, handoff §6.6).
  */
 
-import React, { useId, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { InlineError } from '@/components/ui/state';
 import { actionMessageFor, listHorseRefused } from '@/lib/http/actionMessage';
 import {
@@ -22,6 +22,8 @@ import {
   GameDialogDescription,
 } from '@/components/ui/game';
 import { useListHorse } from '@/hooks/api/useMarketplace';
+import { useReturnFocus } from '@/hooks/useReturnFocus';
+import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
 import '@/styles/horsePage.css';
 import '@/styles/horseTackRoom.css';
 
@@ -43,6 +45,10 @@ const ListForSaleModal: React.FC<ListForSaleModalProps> = ({
   const priceId = useId();
   const [listPrice, setListPrice] = useState('');
   const listHorseMutation = useListHorse();
+  // After a no the keyboard goes to the price, to put it right; after a yes the window closes
+  // and hands it back to what opened it (Equoria-r4j5y).
+  const priceField = useRef<HTMLInputElement>(null);
+  const focus = useReturnFocus(listHorseMutation.isPending, priceField);
 
   const handleClose = () => {
     setListPrice('');
@@ -75,6 +81,7 @@ const ListForSaleModal: React.FC<ListForSaleModalProps> = ({
             Price (EQ)
           </label>
           <input
+            ref={priceField}
             id={priceId}
             className="horse-page-field"
             type="number"
@@ -98,7 +105,9 @@ const ListForSaleModal: React.FC<ListForSaleModalProps> = ({
               className="horse-page-button horse-page-button--primary"
               disabled={listHorseMutation.isPending || !listPrice || Number(listPrice) < 100}
               aria-busy={listHorseMutation.isPending || undefined}
-              onClick={() => {
+              onClick={(event) => {
+                if (listHorseMutation.isRunning()) return;
+                focus.pressed(event.currentTarget);
                 listHorseMutation.mutate(
                   { horseId, price: Number(listPrice) },
                   {
@@ -107,9 +116,11 @@ const ListForSaleModal: React.FC<ListForSaleModalProps> = ({
                       onClose();
                       onSuccess();
                     },
+                    onError: focus.refused,
                   }
                 );
               }}
+              onKeyDown={ignoreHeldEnter}
             >
               {listHorseMutation.isPending ? 'Listing…' : 'Confirm'}
             </button>

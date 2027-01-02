@@ -100,7 +100,9 @@ export function useSetStudStanding(horseId: number) {
     // The Marketplace search lists stallions at stud with their terms.
     qc.invalidateQueries({ queryKey: ['marketplace'] });
   };
-  return useMutation<StudAnswer, ApiError, StudChange | 'offStud'>({
+  const mutationKey = ['studs', 'standing', horseId];
+  const mutation = useMutation<StudAnswer, ApiError, StudChange | 'offStud'>({
+    mutationKey,
     mutationFn: (change) =>
       change === 'offStud'
         ? studsApi.takeOffStud(horseId)
@@ -116,6 +118,8 @@ export function useSetStudStanding(horseId: number) {
       if (isConflictError(error) || !isRefusal(error)) readAgain();
     },
   });
+  /** As of now: a second press can come before `isPending` has been drawn. */
+  return { ...mutation, isRunning: () => qc.isMutating({ mutationKey }) > 0 };
 }
 
 /**

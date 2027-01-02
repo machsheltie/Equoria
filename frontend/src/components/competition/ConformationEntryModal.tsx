@@ -44,6 +44,8 @@ import {
 } from '@/hooks/api/useConformationShow';
 import { useUserGrooms } from '@/hooks/api/useGrooms';
 import { useAuth } from '@/contexts/AuthContext';
+import { useReturnFocus } from '@/hooks/useReturnFocus';
+import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
 import { personalityLabel } from '@/lib/staffLabels';
 import { staffLevelPhrase } from '@/lib/staffLevels';
 import { entryFeeLabel } from '@/lib/utils/entryFeeLabel';
@@ -100,6 +102,10 @@ export default function ConformationEntryModal({
   const enterMutation = useEnterConformationShow();
   // Set at the click itself: a second click can land before the button redraws as busy.
   const entering = useRef(false);
+  // After a no the keyboard rests on the refusal: the re-read may leave the button off
+  // (Equoria-r4j5y). After a yes the window closes and hands it back to what opened it.
+  const refusal = useRef<HTMLParagraphElement>(null);
+  const focus = useReturnFocus(enterMutation.isPending, refusal);
 
   const eligData = eligibility.data;
   const eligLoading = eligibility.isLoading;
@@ -125,6 +131,7 @@ export default function ConformationEntryModal({
       setFormError(actionMessageFor(err, enterShowRefused, enterShowRefusalCodes));
       // The horse may have changed since its answer was read.
       void eligibility.refetch();
+      focus.refused();
     } finally {
       entering.current = false;
     }
@@ -288,7 +295,7 @@ export default function ConformationEntryModal({
             </div>
 
             {formError && (
-              <p role="alert" className="conformation-entry__refusal">
+              <p ref={refusal} tabIndex={-1} role="alert" className="conformation-entry__refusal">
                 {formError}
               </p>
             )}
@@ -309,7 +316,11 @@ export default function ConformationEntryModal({
           </Button>
           <Button
             type="button"
-            onClick={handleSubmit}
+            onClick={(event) => {
+              focus.pressed(event.currentTarget);
+              void handleSubmit();
+            }}
+            onKeyDown={ignoreHeldEnter}
             disabled={submitDisabled}
             pending={enterMutation.isPending}
             data-testid="conformation-entry-submit"

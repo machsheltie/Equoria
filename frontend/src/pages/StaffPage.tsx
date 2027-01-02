@@ -22,7 +22,7 @@
  * no cards, no stat tiles. Staff are fixed characters; no XP is shown.
  */
 
-import React from 'react';
+import React, { useRef } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { AlertTriangle, CheckCircle2, UsersRound } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -42,6 +42,8 @@ import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Button } from '@/components/ui/button';
+import { useReturnFocus } from '@/hooks/useReturnFocus';
+import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
 import { ErrorState, InlineError, SectionLoading } from '@/components/ui/state';
 import StaffLevelStars from '@/components/common/StaffLevelStars';
 import { formatDate } from '@/lib/formatDate';
@@ -189,18 +191,26 @@ function PayAction({
   line,
   onPay,
   pending,
+  reading,
   error,
   testId,
   unpaidLabel,
 }: {
   label: string;
   line: StaffPayLine;
-  onPay: () => void;
+  /** The answer to the press; nothing when this one is already on its way. */
+  onPay: () => Promise<unknown> | undefined;
   pending: boolean;
+  /** The pay is being read again. */
+  reading: boolean;
   error: unknown;
   testId: string;
   unpaidLabel: string;
 }) {
+  // A keyboard on the button rests on the line under it once there is nothing to press. After a
+  // refusal the pay is read again, and that can say as much (Equoria-r4j5y).
+  const rest = useRef<HTMLParagraphElement>(null);
+  const focus = useReturnFocus(pending || (Boolean(error) && reading), rest);
   return (
     <>
       {!line.amountOnly && (
@@ -211,7 +221,14 @@ function PayAction({
         variant="secondary"
         size="sm"
         className="mt-1"
-        onClick={onPay}
+        onClick={(event) => {
+          const answer = onPay();
+          if (!answer) return;
+          focus.pressed(event.currentTarget);
+          // A refusal is said below, from the mutation.
+          void answer.catch(() => undefined).finally(focus.settled);
+        }}
+        onKeyDown={ignoreHeldEnter}
         disabled={line.paidThisWeek || !line.canAfford}
         pending={pending}
         data-testid={testId}
@@ -220,17 +237,27 @@ function PayAction({
         {'\u00a0'}EQ
       </Button>
       {line.paidThisWeek ? (
-        <p className="mt-1 flex items-center gap-1.5 text-[var(--status-success)] sm:justify-end">
+        <p
+          ref={rest}
+          tabIndex={-1}
+          className="staff-row__rest mt-1 flex items-center gap-1.5 text-[var(--status-success)] sm:justify-end"
+        >
           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
           Paid this week
         </p>
       ) : line.feeUnpaid ? (
-        <p className="mt-1 flex items-center gap-1.5 font-semibold text-[var(--status-warning)] sm:justify-end">
+        <p
+          ref={rest}
+          tabIndex={-1}
+          className="staff-row__rest mt-1 flex items-center gap-1.5 font-semibold text-[var(--status-warning)] sm:justify-end"
+        >
           <AlertTriangle className="h-4 w-4" aria-hidden="true" />
           {unpaidLabel}
         </p>
       ) : !line.canAfford ? (
-        <p className="mt-1 text-[var(--text-secondary)]">Not enough EQ</p>
+        <p ref={rest} tabIndex={-1} className="staff-row__rest mt-1 text-[var(--text-secondary)]">
+          Not enough EQ
+        </p>
       ) : null}
       {line.owedDue > 0 && !line.amountOnly && (
         <p className="text-xs text-[var(--text-secondary)]">
@@ -414,10 +441,14 @@ const StaffPage: React.FC = () => {
                             label="Pay Groom"
                             line={pay}
                             onPay={() => {
-                              if (groomsBeingPaid.isBusy(groom.id)) return;
-                              payGroom.mutate({ groomId: groom.id, price: pay.amountDue });
+                              if (groomsBeingPaid.isBusy(groom.id)) return undefined;
+                              return payGroom.mutateAsync({
+                                groomId: groom.id,
+                                price: pay.amountDue,
+                              });
                             }}
                             pending={groomsBeingPaid.looksBusy(groom.id)}
+                            reading={groomPay.isFetching}
                             error={payGroom.variables?.groomId === groom.id ? payGroom.error : null}
                             testId={`pay-groom-${groom.id}`}
                             unpaidLabel="Not paid — not working until paid"
@@ -491,10 +522,14 @@ const StaffPage: React.FC = () => {
                             label="Pay Rider"
                             line={pay}
                             onPay={() => {
-                              if (ridersBeingPaid.isBusy(rider.id)) return;
-                              payRider.mutate({ riderId: rider.id, price: pay.amountDue });
+                              if (ridersBeingPaid.isBusy(rider.id)) return undefined;
+                              return payRider.mutateAsync({
+                                riderId: rider.id,
+                                price: pay.amountDue,
+                              });
                             }}
                             pending={ridersBeingPaid.looksBusy(rider.id)}
+                            reading={riderPay.isFetching}
                             error={payRider.variables?.riderId === rider.id ? payRider.error : null}
                             testId={`pay-rider-${rider.id}`}
                             unpaidLabel="Not paid — not riding until paid"

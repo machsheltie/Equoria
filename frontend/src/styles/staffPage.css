@@ -62,3 +62,15 @@
     margin-top: 0;
   }
 }
+
+/* Where the keyboard rests once there is no pay to give (Equoria-r4j5y). */
+.staff-row__rest {
+  width: fit-content;
+  max-width: 100%;
+}
+
+@media (min-width: 640px) {
+  .staff-row__rest {
+    margin-left: auto;
+  }
+}

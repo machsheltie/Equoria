@@ -38,7 +38,7 @@
  */
 
 import { actionMessageFor, trainRefused, trainRefusalCodes } from '@/lib/http/actionMessage';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { AlertCircle, Clock, CheckCircle } from 'lucide-react';
 import DisciplinePicker from '../../components/training/DisciplinePicker';
@@ -47,6 +47,8 @@ import { nextTrainingTime, useTrainingCooldown } from '@/hooks/useTrainingCooldo
 import { userMessageFor } from '@/lib/http/userMessage';
 import { useTrainAtShownFee } from '../../hooks/api/useTrainAtShownFee';
 import { useTrainingOverview } from '../../hooks/api/useTraining';
+import { useReturnFocus } from '@/hooks/useReturnFocus';
+import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
 import { canTrain, DISCIPLINES } from '../../lib/utils/training-utils';
 import { isBadHealth } from '../../lib/healthWords';
 import { isTooOldToTrain, isTooYoungToTrain } from '@/lib/horseAgePolicy';
@@ -70,6 +72,7 @@ const TrainingOfHorse: React.FC<{ horse: Horse }> = ({ horse }) => {
   const {
     data: trainingOverview,
     isLoading: isStatusLoading,
+    isFetching: isOverviewReading,
     isError: isOverviewError,
     error: overviewError,
     refetch: refetchOverview,
@@ -108,6 +111,11 @@ const TrainingOfHorse: React.FC<{ horse: Horse }> = ({ horse }) => {
         : null,
     trainingCooldown: globalCooldown,
   });
+
+  // The Train button is off while the session is sent and goes once it is counted. The keyboard
+  // comes back once the rest has been read, to the button or to the status line (Equoria-r4j5y).
+  const statusLine = useRef<HTMLDivElement>(null);
+  const focus = useReturnFocus(isTraining || isOverviewReading, statusLine);
 
   // Picking a discipline only selects it; the Train button below trains.
   const handleDisciplineSelect = (disciplineId: string) => {
@@ -155,7 +163,13 @@ const TrainingOfHorse: React.FC<{ horse: Horse }> = ({ horse }) => {
 
         {/* Always here, so a screen reader hears the day the horse can train
             and, when the cooldown ends, that it can. */}
-        <div role="status" data-testid="training-status-line">
+        <div
+          ref={statusLine}
+          tabIndex={-1}
+          role="status"
+          className="horse-training__rest"
+          data-testid="training-status-line"
+        >
           {!isStatusLoading &&
             !isRefused &&
             (globalCooldown ? (
@@ -281,7 +295,12 @@ const TrainingOfHorse: React.FC<{ horse: Horse }> = ({ horse }) => {
                   data-testid="train-button"
                   disabled={isTraining}
                   aria-busy={isTraining || undefined}
-                  onClick={() => void handleTrain()}
+                  onClick={(event) => {
+                    if (isTrainingNow()) return;
+                    focus.pressed(event.currentTarget);
+                    void handleTrain().finally(focus.settled);
+                  }}
+                  onKeyDown={ignoreHeldEnter}
                 >
                   {trainerFee > 0 ? (
                     <span>

@@ -50,3 +50,9 @@
 .horse-training__scores-note {
   margin-bottom: var(--space-4);
 }
+
+/* Where the keyboard rests once a session is counted (Equoria-r4j5y). */
+.horse-training__rest {
+  width: fit-content;
+  max-width: 100%;
+}

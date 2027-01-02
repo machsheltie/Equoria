@@ -23,6 +23,9 @@ import { useAnswerStudRequest, useStudRequests } from '@/hooks/api/useStuds';
 import type { StudRequest, StudRequestStatus } from '@/lib/api/studs';
 import { userMessageFor } from '@/lib/http/userMessage';
 import RequestAnswer from './RequestAnswer';
+import { useRestWhenGone } from '@/hooks/useRestWhenGone';
+import { useReturnFocus } from '@/hooks/useReturnFocus';
+import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
 import SlateLoading from './SlateLoading';
 import { requestAnswerRefusal } from './studBreeding';
 import '@/styles/horsePage.css';
@@ -61,25 +64,32 @@ function statusLine(side: Side, request: StudRequest): string {
   return statusWords[side][request.status];
 }
 
-const Withdraw: React.FC<{ requestId: number; open: boolean; onWithdraw: () => void }> = ({
-  requestId,
-  open,
-  onWithdraw,
-}) => {
+const Withdraw: React.FC<{
+  requestId: number;
+  open: boolean;
+  onWithdraw: () => void;
+  /** From useRestWhenGone: for the button, and for the line that stands when it has gone. */
+  going: (_button: HTMLElement | null) => void;
+  rest: React.RefObject<HTMLElement | null>;
+}> = ({ requestId, open, onWithdraw, going, rest }) => {
   const answer = useAnswerStudRequest(requestId);
+  const focus = useReturnFocus(!!answer.running, rest);
   return (
     <div className="stud-answer">
       {open && (
         <button
+          ref={going}
           type="button"
           className="horse-page-button horse-page-button--quiet"
           disabled={!!answer.running}
           aria-busy={!!answer.running || undefined}
-          onClick={() => {
+          onClick={(event) => {
             if (answer.isRunning()) return;
+            focus.pressed(event.currentTarget);
             onWithdraw();
-            answer.mutate('cancel');
+            answer.mutate('cancel', { onSettled: focus.settled });
           }}
+          onKeyDown={ignoreHeldEnter}
         >
           {answer.running ? 'Withdrawing…' : 'Withdraw request'}
         </button>
@@ -98,6 +108,9 @@ const RequestEntry: React.FC<{ side: Side; request: StudRequest }> = ({ side, re
   // Answered from this row: keep its controls mounted after the refetch so the
   // outcome line or the refusal stays (Equoria-e7tgc.10).
   const [answeredHere, setAnsweredHere] = useState(false);
+  // A keyboard on Withdraw rests on the row's status line once the button has gone
+  // (Equoria-r4j5y).
+  const withdraw = useRestWhenGone<HTMLParagraphElement>();
   const fee = `${request.fee.toLocaleString()} EQ`;
   return (
     <li className="stud-request" data-status={request.status.toLowerCase()}>
@@ -129,7 +142,9 @@ const RequestEntry: React.FC<{ side: Side; request: StudRequest }> = ({ side, re
           </p>
         </>
       )}
-      <p className="stud-request__status">{statusLine(side, request)}</p>
+      <p ref={withdraw.rest} tabIndex={-1} className="stud-request__status">
+        {statusLine(side, request)}
+      </p>
       {(pending || answeredHere) && side === 'stallion' && (
         <>
           {pending && (
@@ -149,7 +164,13 @@ const RequestEntry: React.FC<{ side: Side; request: StudRequest }> = ({ side, re
         </>
       )}
       {(pending || answeredHere) && side === 'mare' && (
-        <Withdraw requestId={request.id} open={pending} onWithdraw={() => setAnsweredHere(true)} />
+        <Withdraw
+          requestId={request.id}
+          open={pending}
+          onWithdraw={() => setAnsweredHere(true)}
+          going={withdraw.pressed}
+          rest={withdraw.rest}
+        />
       )}
     </li>
   );
