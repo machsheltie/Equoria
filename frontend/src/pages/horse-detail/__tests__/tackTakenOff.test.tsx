@@ -2,8 +2,9 @@
  * The Tack tab does not keep tack that was taken off (Equoria-3ojam).
  *
  * The real Inventory and Equip pages, the real horse read and Tack tab, and the app's own
- * query client. MSW at the HTTP boundary only; each read is answered with what the server
- * held when the read came.
+ * query client. The Equip page stands under the app's breadcrumb, as in the app, so the
+ * horse being equipped is always being read. MSW at the HTTP boundary only; each read is
+ * answered with what the server held when the read came.
  */
 
 import type { ReactElement, ReactNode } from 'react';
@@ -13,6 +14,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
+import { Breadcrumb } from '@/components/layout/Breadcrumb';
 import { useHorse } from '@/hooks/api/useHorses';
 import { useEquipItem } from '@/hooks/api/useInventory';
 import { useStableHome } from '@/hooks/api/useStableHome';
@@ -41,15 +43,34 @@ function later() {
   return { wait, release };
 }
 
-const saddle = { id: 'inv-1', itemId: 'all-purpose-saddle', category: 'saddle' };
-const bridle = { id: 'inv-2', itemId: 'leather-bridle', category: 'bridle' };
+interface Piece {
+  id: string;
+  itemId: string;
+  category: string;
+  /** When not its slot's usual name. */
+  name?: string;
+}
+const saddle: Piece = { id: 'inv-1', itemId: 'all-purpose-saddle', category: 'saddle' };
+const bridle: Piece = { id: 'inv-2', itemId: 'leather-bridle', category: 'bridle' };
+const dressage: Piece = {
+  id: 'inv-3',
+  itemId: 'dressage-saddle',
+  category: 'saddle',
+  name: 'Dressage Saddle',
+};
 const names: Record<string, string> = { saddle: 'All Purpose Saddle', bridle: 'Leather Bridle' };
+const nameOf = (piece: Piece) => piece.name ?? names[piece.category];
 
 interface Server {
-  /** Keeps an answer back: '7:2' is the second read of horse 7, 'equip:inv-1' a put-on. */
+  /**
+   * Keeps an answer back: '7:2' is the second read of horse 7, 'equip:inv-1' a put-on,
+   * 'equipAnswer:inv-1' the answer to one the server has carried out.
+   */
   holds?: Record<string, Promise<void>>;
+  /** A read of a horse that fails, named as in `holds`. */
+  fails?: string;
   /** What there is at the start, and which horse wears it. */
-  worn?: [typeof saddle, number | null][];
+  worn?: [Piece, number | null][];
   /** The server takes it off and says 500. */
   isAnswerLost?: boolean;
   /** The server refuses to take it off. */
@@ -57,14 +78,15 @@ interface Server {
 }
 
 /** One saddle, on horse 7, unless said otherwise. */
-function serve({ holds = {}, worn = [[saddle, 7]], isAnswerLost, isRefused }: Server = {}) {
+function serve(options: Server = {}) {
+  const { holds = {}, fails, worn = [[saddle, 7]], isAnswerLost, isRefused } = options;
   const pieces = worn.map(([piece, wornBy]) => ({ ...piece, wornBy }));
   const state = { pieces, reads: {} as Record<number, number>, stableHomeReads: 0 };
   const listed = (piece: (typeof pieces)[number]) => ({
     id: piece.id,
     itemId: piece.itemId,
     category: piece.category,
-    name: names[piece.category],
+    name: nameOf(piece),
     quantity: 1,
     equippedToHorseId: piece.wornBy,
     equippedToHorseName: piece.wornBy === null ? null : 'Comet',
@@ -76,10 +98,11 @@ function serve({ holds = {}, worn = [[saddle, 7]], isAnswerLost, isRefused }: Se
       const id = Number(params.id);
       const on = pieces.filter((p) => p.wornBy === id);
       const tack = Object.fromEntries(on.map((p) => [p.category, p.itemId]));
-      const tackNames = Object.fromEntries(on.map((p) => [p.category, names[p.category]]));
+      const tackNames = Object.fromEntries(on.map((p) => [p.category, nameOf(p)]));
       const read = (state.reads[id] ?? 0) + 1;
       state.reads[id] = read;
       await holds[`${id}:${read}`];
+      if (fails === `${id}:${read}`) return no(400);
       return ok({ id, name: `Horse ${id}`, tack, tackNames });
     }),
     http.get('*/api/v1/horses/:id/equippable', ({ params }) => {
@@ -102,8 +125,15 @@ function serve({ holds = {}, worn = [[saddle, 7]], isAnswerLost, isRefused }: Se
     http.post('*/api/v1/inventory/equip', async ({ request }) => {
       const body = (await request.json()) as { inventoryItemId: string; horseId: number };
       await holds[`equip:${body.inventoryItemId}`];
-      pieceById(body.inventoryItemId).wornBy = body.horseId;
-      return ok({ items: all() });
+      const piece = pieceById(body.inventoryItemId);
+      // One saddle, one bridle: a piece put on takes the other of its kind off.
+      for (const other of pieces) {
+        if (other.category === piece.category && other.wornBy === body.horseId) other.wornBy = null;
+      }
+      piece.wornBy = body.horseId;
+      const items = all();
+      await holds[`equipAnswer:${body.inventoryItemId}`];
+      return ok({ items });
     })
   );
   return state;
@@ -178,8 +208,25 @@ async function leaveUnanswered(client: QueryClient, id: number, reads: Record<nu
   page.unmount();
 }
 
+/** The Equip page under the app's header, whose breadcrumb reads the horse. */
 const equipPage = (client: QueryClient, id: number) =>
-  show(client, <HorseEquipPage />, `/horses/${id}/equip`, '/horses/:id/equip');
+  show(
+    client,
+    <>
+      <Breadcrumb />
+      <HorseEquipPage />
+    </>,
+    `/horses/${id}/equip`,
+    '/horses/:id/equip'
+  );
+
+/** A piece put on horse 7 from her Equip page, which is then left. */
+async function putOn(client: QueryClient, pieceId: string) {
+  const page = equipPage(client, 7);
+  await userEvent.click(await screen.findByTestId(`equip-tack-${pieceId}`));
+  await waitFor(() => expect(client.isMutating()).toBe(0));
+  page.unmount();
+}
 
 /** Opens the Tack tab again and sees it bare, without a moment of what was worn. */
 async function expectBare(client: QueryClient, id = 7, answer?: () => Promise<void>) {
@@ -239,6 +286,20 @@ describe.each(takeOffPages)('Tack taken off on $place (Equoria-3ojam)', ({ takeO
     await expectBare(client);
   });
 
+  it('stays gone when the new read fails', async () => {
+    const state = serve({ fails: '7:2' });
+    const client = createAppQueryClient();
+    await seeSaddle(client);
+
+    await takeOff(client);
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(state.reads[7]).toBe(2);
+
+    await expectBare(client);
+    // She is read again when opened.
+    await waitFor(() => expect(state.reads[7]).toBe(3));
+  });
+
   it('stays on the Tack tab when taking it off is refused', async () => {
     serve({ isRefused: true });
     const client = createAppQueryClient();
@@ -250,6 +311,42 @@ describe.each(takeOffPages)('Tack taken off on $place (Equoria-3ojam)', ({ takeO
     expect(await screen.findByTestId('tack-equipped-saddle')).toBeInTheDocument();
     await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(saddleRow()).toBeInTheDocument();
+  });
+});
+
+describe('Tack put on from the Equip page (Equoria-3ojam)', () => {
+  it('is on the Tack tab when she goes back to it, before the new read answers', async () => {
+    const slow = later();
+    serve({ worn: [[saddle, null]], holds: { '7:2': slow.wait } });
+    const client = createAppQueryClient();
+    await visit(client, 7);
+
+    await putOn(client, 'inv-1');
+    show(client, <HorseTack />);
+
+    expect(saddleRow()).toHaveTextContent('All Purpose Saddle');
+    await slow.release();
+    expect(saddleRow()).toHaveTextContent('All Purpose Saddle');
+  });
+
+  it('takes the place of the saddle she wore, before the new read answers', async () => {
+    const slow = later();
+    serve({
+      worn: [
+        [saddle, 7],
+        [dressage, null],
+      ],
+      holds: { '7:2': slow.wait },
+    });
+    const client = createAppQueryClient();
+    await seeSaddle(client);
+
+    await putOn(client, 'inv-3');
+    show(client, <HorseTack />);
+
+    expect(saddleRow()).toHaveTextContent('Dressage Saddle');
+    await slow.release();
+    expect(saddleRow()).toHaveTextContent('Dressage Saddle');
   });
 });
 
@@ -345,6 +442,39 @@ describe('Two quick tack changes (Equoria-3ojam)', () => {
   });
 });
 
+describe('A late answer to one of two quick changes (Equoria-3ojam)', () => {
+  it('does not put on a piece that has been taken off again since', async () => {
+    const off = later();
+    const on = later();
+    const onAnswer = later();
+    const slow = later();
+    serve({
+      holds: {
+        'unequip:inv-1': off.wait,
+        'equip:inv-1': on.wait,
+        'equipAnswer:inv-1': onAnswer.wait,
+        '8:2': slow.wait,
+      },
+    });
+    const client = createAppQueryClient();
+    await seeSaddle(client);
+    await visit(client, 8);
+    const page = show(client, <InventoryPage />);
+    await userEvent.click(await screen.findByRole('button', { name: /unequip/i }));
+    const { result } = renderHook(() => useEquipItem(), { wrapper: withClient(client) });
+    act(() => result.current.mutate({ inventoryItemId: 'inv-1', horseId: 8 }));
+
+    // The server puts it on 8 and then takes it off; the put-on's answer comes last.
+    await on.release();
+    await off.release();
+    await onAnswer.release();
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    page.unmount();
+
+    await expectBare(client, 8, slow.release);
+  });
+});
+
 describe('Which horses a tack change reads again (Equoria-3ojam)', () => {
   const readTwice = (reads: Record<number, number>) =>
     Object.keys(reads)
@@ -372,6 +502,21 @@ describe('Which horses a tack change reads again (Equoria-3ojam)', () => {
     // The others are read when next opened.
     await visit(client, 12);
     expect(state.reads[12]).toBe(2);
+  });
+
+  it('keeps what is held of a visited horse it does not concern', async () => {
+    const slow = later();
+    const state = serve({ holds: { '12:2': slow.wait } });
+    const client = createAppQueryClient();
+    for (const id of [7, 12]) await visit(client, id);
+
+    await takeOffPages[0].takeOff(client);
+    const page = renderHook(() => useHorse(12), { wrapper: withClient(client) });
+
+    // Shown at once from what was held, and read now that it is opened.
+    expect(page.result.current.data?.id).toBe(12);
+    await waitFor(() => expect(state.reads[12]).toBe(2));
+    await slow.release();
   });
 
   it('reads the one it went on as well as the one it came off', async () => {
