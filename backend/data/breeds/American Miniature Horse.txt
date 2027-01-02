@@ -32,9 +32,11 @@
 -- registry-random, so it is Dot's provisional benchmark, not a precise rate. Those horses take the
 -- Dominant White Sabino coat and leave every coat target above 1.25 percent short in proportion. Not
 -- changed (Dot: no breed-wide estimate, testing bias unknown): Sabino 1 stays 0.067 (6.0 percent of
--- 416 tested carry it, so the old rate is inside the cohort figure), and Splash White 1 (17.1 percent of
--- 357 tested) is on 1 in 200 founders (SW1/n 0.005, one copy; Equoria-bbxnj, Q-DESK-969 A: never more). W20 (7.7 percent of 415 tested; Equoria-0nmvf, Q-DESK-969 A) is on 1 in 200
--- founders (W20/w 0.005, one copy); it only adds white to the markings, so no coat share moves.
+-- 416 tested carry it, so the old rate is inside the cohort figure).
+-- Splash White 1 (Equoria-bbxnj, Q-DESK-969 A: never more): 17.1 percent of 357 tested carry it; it is on 1 in 200
+-- founders (SW1/n 0.005, one copy).
+-- W20 (Equoria-0nmvf, Q-DESK-969 A): 7.7 percent of 415 tested carry it; it is on 1 in 200 founders (W20/w 0.005, one
+-- copy). It only adds white to the markings, so no coat share moves.
 --
 -- Looks only: genetics carry no health or dwarfism effect here (owner ruling), and no foal dies:
 -- frame overo O/O is listed in disallowedCombinations and is also on the global lethal list that

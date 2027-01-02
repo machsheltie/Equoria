@@ -8,9 +8,9 @@
 -- mating with allele frequency 0.0125 gives 2 x 0.0125 x 0.9875 = 2.47 percent one-copy carriers
 -- (W20/w 0.0247); the two-copy 0.016 percent is left out. Dot calls this a scale check, not a measured
 -- carrier rate, so it is a small documented estimate. W3/w 0.002 is unchanged (no cohort rate).
--- Not changed: Tobiano (1 of 180 in one commercial cohort, Dot: pedigree
--- confirmation needed before a founder change). Breeding keeps any non-lethal genotype whose alleles
--- belong to the breed.
+-- Not changed: Tobiano (1 of 180 in one commercial cohort, an unnamed horse) stays out, because the registry's own list has
+-- four plain colors: bay, grey, chestnut and black (owner ruling Q-DESK-1014 C). Cream is out for the same reason. Breeding
+-- keeps any non-lethal genotype whose alleles belong to the breed.
 -- Frame (Equoria-bbxnj, Q-DESK-1301 A, 2026-12-30): none, n/n only. Q-DESK-969 A had added it; it was taken back,
 -- because the one tested carrier (PMC9498372, Table S3) is unnamed and its pedigree is not confirmed.
 -- Every shade (Equoria-j6cg4, owner rulings 2026-12-17 and 2026-12-22): this breed rolls every shade
