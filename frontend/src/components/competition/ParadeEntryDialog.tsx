@@ -123,12 +123,16 @@ export default function ParadeEntryDialog({
   const chosen: ShowEntryOptionHorse | undefined =
     horses.find((h) => h.horseId === chosenId) ?? horses.find((h) => h.eligible);
 
-  const refreshAfterDress = () =>
-    Promise.all([
+  const refreshAfterDress = () => {
+    // Another Parade's held read still shows the old decorations: drop it (Equoria-zgkz4).
+    const entryOptions = [...competitionKeys.all, 'entryOptions'];
+    queryClient.removeQueries({ queryKey: entryOptions, type: 'inactive' });
+    return Promise.all([
       queryClient.invalidateQueries({ queryKey: competitionKeys.entryOptions(showId) }),
       queryClient.invalidateQueries({ queryKey: ['inventory'] }),
       queryClient.invalidateQueries({ queryKey: ['equippable'] }),
     ]);
+  };
 
   const dress = useMutation<unknown, unknown, () => Promise<unknown>>({
     mutationFn: (action) => action(),
