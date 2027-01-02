@@ -32,6 +32,8 @@ import {
   useReadStanding,
   useSetStudStanding,
 } from '../useStuds';
+import { useShoeHorse } from '../useFarrier';
+import { useBookVetAppointment } from '../useVet';
 
 const clients: QueryClient[] = [];
 /** Answers still held when a test ends. */
@@ -234,6 +236,66 @@ describe('a stud Save that changed nothing', () => {
     // The page's read, the Save's, and one after each action: the Save asks for none of its own.
     expect(asked).toBe(4);
   });
+});
+
+describe('a stud Save that changed nothing, while care at the farrier and the vet is answered', () => {
+  it.each(['answers', 'fails'])(
+    'waits for the read asked since, and ends as it does when it %s',
+    async (ending) => {
+      let fee = 500;
+      let asked = 0;
+      const read = hold();
+      let isHeld = false;
+      const done = () => HttpResponse.json({ success: true, data: {} });
+      server.use(
+        http.get('*/api/v1/horses/5', async () => {
+          asked += 1;
+          const says = fee;
+          if (isHeld) {
+            await read.wait;
+            if (ending === 'fails') return HttpResponse.error();
+          }
+          return HttpResponse.json({ success: true, data: { id: 5, studFee: says } });
+        }),
+        http.post('*/api/v1/farrier/shoe-horse', done),
+        http.post('*/api/v1/vet/book-appointment', done)
+      );
+      const { wrapper } = app();
+      const page = renderHook(
+        () => ({
+          horse: useHorse(5),
+          standing: useReadStanding(5),
+          shoe: useShoeHorse(),
+          vet: useBookVetAppointment(),
+        }),
+        { wrapper }
+      );
+      await waitFor(() => expect(page.result.current.horse.data).toBeDefined());
+
+      // Another tab changed the fee, and the player presses Save with nothing changed.
+      fee = 900;
+      isHeld = true;
+      act(() => page.result.current.standing.mutate());
+      await waitFor(() => expect(asked).toBe(2));
+      // Each of these replaces the read that is out, without dropping it for a sale action.
+      await act(() => page.result.current.shoe.mutateAsync({ horseId: 5, serviceId: 'shoe' }));
+      await waitFor(() => expect(asked).toBe(3));
+      await act(() => page.result.current.vet.mutateAsync({ horseId: 5, serviceId: 'check' }));
+      await waitFor(() => expect(asked).toBe(4));
+      await settle();
+      expect(page.result.current.standing.status).toBe('pending');
+
+      read.release();
+      await waitFor(() => expect(page.result.current.standing.status).not.toBe('pending'));
+      if (ending === 'fails') {
+        expect(page.result.current.standing.status).toBe('error');
+      } else {
+        expect(page.result.current.standing.data).toMatchObject({ studFee: 900 });
+      }
+      await settle();
+      expect(asked).toBe(4);
+    }
+  );
 });
 
 describe('dropReadsUnderWay', () => {
