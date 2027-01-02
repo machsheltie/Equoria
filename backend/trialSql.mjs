@@ -17,7 +17,7 @@ const after = column =>
 
 export const trialPlayerRecords = way => {
   const fresh =
-    way === 'B'
+    way[0] === 'B'
       ? sql`UNION ALL
         SELECT r."entrantUserId", COUNT(*) FILTER (WHERE r."placement" = 1), COUNT(*)
         FROM "competition_results" r
@@ -52,7 +52,7 @@ export const trialEarnings = way => playerIds => {
         OR r."horseId" = ANY(ARRAY(SELECT "id" FROM "owned")))`
     : empty;
   const freshTable =
-    way === 'B'
+    way[0] === 'B'
       ? sql`"fresh" AS MATERIALIZED (
           SELECT r."horseId", r."entrantUserId", SUM(r."prizeWon") AS "amount",
                  COALESCE(SUM(r."prizeWon") FILTER (WHERE r."createdAt" >= ${tracked}::timestamp), 0)
@@ -75,7 +75,7 @@ export const trialEarnings = way => playerIds => {
         AND p."entrantUserId" NOT IN (${join(playerIds)})`
     : empty;
   const movedFresh =
-    way === 'B'
+    way[0] === 'B'
       ? sql`UNION ALL
         SELECT f."horseId", f."entrantUserId", f."amount"::float8, f."sinceTracked"::float8
         FROM "fresh" f LEFT JOIN ${horses} h ON h."id" = f."horseId"
@@ -104,9 +104,63 @@ export const trialEarnings = way => playerIds => {
     HAVING SUM("amount") > 0`;
 };
 
+/**
+ * The same answer with the horses joined once (ways AOnce and BOnce): each prize not of the
+ * horse's present owner keeps that owner and the horse's stored figure, so neither is read again.
+ * Stored and fresh prizes of one horse and entrant are added as decimals, as today's query does.
+ */
+export const trialEarningsOnce = way => playerIds => {
+  const inGroup = player => (playerIds ? sql` AND ${player} IN (${join(playerIds)})` : empty);
+  const owned = playerIds
+    ? sql`"owned" AS MATERIALIZED (
+        SELECT "id", "userId", "totalEarnings" FROM "horses" WHERE "userId" IN (${join(playerIds)})), `
+    : empty;
+  const horses = playerIds ? sql`"owned"` : sql`"horses"`;
+  const stored = playerIds
+    ? sql`SELECT "horseId", "entrantUserId", "amount", "sinceTracked" FROM "horseEntrantPrizes"
+        WHERE "entrantUserId" IN (${join(playerIds)})
+        UNION ALL
+        SELECT p."horseId", p."entrantUserId", p."amount", p."sinceTracked"
+        FROM "owned" h JOIN "horseEntrantPrizes" p ON p."horseId" = h."id"
+        WHERE p."entrantUserId" NOT IN (${join(playerIds)})`
+    : sql`SELECT "horseId", "entrantUserId", "amount", "sinceTracked" FROM "horseEntrantPrizes"`;
+  const fresh =
+    way[0] === 'B'
+      ? sql`UNION ALL
+        SELECT r."horseId", r."entrantUserId", r."prizeWon",
+               CASE WHEN r."createdAt" >= ${tracked}::timestamp THEN r."prizeWon" ELSE 0 END
+        FROM "competition_results" r
+        WHERE r."prizeWon" > 0 AND r."entrantUserId" IS NOT NULL AND ${after(sql`r."id"`)}`
+      : empty;
+  const ofGroup = playerIds
+    ? sql` AND (h."id" IS NOT NULL OR p."entrantUserId" IN (${join(playerIds)}))`
+    : empty;
+  return sql`
+    WITH ${owned}"moved" AS MATERIALIZED (
+      SELECT p."horseId", p."entrantUserId" AS "subjectId", SUM(p."amount")::float8 AS "amount",
+             SUM(p."sinceTracked")::float8 AS "inStoredFigure",
+             h."userId" AS "ownerId", h."totalEarnings"::float8 AS "stored"
+      FROM (${stored} ${fresh}) p LEFT JOIN ${horses} h ON h."id" = p."horseId"
+      WHERE p."entrantUserId" IS DISTINCT FROM h."userId"${ofGroup}
+      GROUP BY p."horseId", p."entrantUserId", h."userId", h."totalEarnings"
+    )
+    SELECT "subjectId", SUM("amount")::float8 AS "value", 0 AS "wins", 0 AS "shows"
+    FROM (
+      SELECT "subjectId", "amount" FROM "moved" WHERE TRUE${inGroup(sql`"subjectId"`)}
+      UNION ALL
+      SELECT h."userId", h."totalEarnings"::float8 FROM ${horses} h WHERE h."userId" IS NOT NULL
+      UNION ALL
+      SELECT "ownerId", -LEAST(SUM("inStoredFigure"), "stored")
+      FROM "moved" WHERE "ownerId" IS NOT NULL
+      GROUP BY "horseId", "ownerId", "stored"
+    ) AS "earned"
+    GROUP BY "subjectId"
+    HAVING SUM("amount") > 0`;
+};
+
 /** Wins and shows of every horse with enough shows, as lifetimeRecords gives them. */
 export const trialHorseRecords = (way, only) => {
-  if (way === 'A') {
+  if (way[0] === 'A') {
     return sql`
       SELECT t."horseId" AS "subjectId", t."wins", t."shows" FROM "horseCareerTotals" t
       WHERE t."shows" >= ${minShows}${only(sql`t."horseId"`)}`;

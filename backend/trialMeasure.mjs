@@ -23,6 +23,8 @@ for (const [way, suffix] of [
   ['today', ''],
   ['A', 'TrialA'],
   ['B', 'TrialB'],
+  ['AOnce', 'TrialAOnce'],
+  ['BOnce', 'TrialBOnce'],
 ]) {
   const load = file => import(`./modules/leaderboards/services${suffix}/${file}.mjs`);
   ways[way] = {
@@ -250,8 +252,8 @@ const friendAnswers = async way => {
 };
 
 /** Way A only with nothing after the mark: its totals are complete then. */
-const steps = [0, 10_000, 90_000, 300_000].map(n => Math.round(n * scale));
-const waysAt = n => (n === 0 ? ['today', 'A', 'B'] : ['today', 'B']);
+const steps = [0, 10_000, 45_000, 90_000, 300_000].map(n => Math.round(n * scale));
+const waysAt = n => (n === 0 ? ['today', 'A', 'B', 'AOnce', 'BOnce'] : ['today', 'B', 'BOnce']);
 
 // --- player and club boards ---------------------------------------------------------------------
 
@@ -278,8 +280,12 @@ if (does('players')) {
       );
       await time('your rankings', way, () => ways[way].loadPlayerStandings('m1'));
     }
-    for (const name of ['playerEarnings', 'playerWins']) {
-      await explain(`board ${name}`, 'B', ways.B.pageSql(name, overall, window));
+    for (const way of waysAt(n).slice(1)) {
+      await explain(
+        'board playerEarnings',
+        way,
+        ways[way].pageSql('playerEarnings', overall, window),
+      );
     }
   }
 }
@@ -344,10 +350,20 @@ if (does('horses')) {
 
 // --- friends, and 60 at once --------------------------------------------------------------------
 
+const reasons = new Map();
+const plainTransaction = prisma.$transaction.bind(prisma);
+prisma.$transaction = (...args) =>
+  plainTransaction(...args).catch(error => {
+    const why = `${error.code} ${error.message.replace(/\s+/g, ' ').replace(/\d+/g, 'N').slice(-150)}`;
+    reasons.set(why, (reasons.get(why) ?? 0) + 1);
+    throw error;
+  });
+const crowdAnswers = new Map();
 /** 60 players ask for their Friends board at the same moment; `bodies` keeps what they got. */
 const crowd = async (name, way) => {
   await useIndex(way !== 'today');
   const lasts = [];
+  reasons.clear();
   let refused = 0;
   let bodies;
   for (let turn = 0; turn < 6; turn++) {
@@ -383,17 +399,27 @@ const crowd = async (name, way) => {
     `CROWD | friends ${name} | ${way} | after ${state} | last answer median ${round(median(lasts))} | ` +
       `worst ${round(Math.max(...lasts))} | refused ${refused} of 300`,
   );
+  for (const [why, count] of reasons) {
+    say(
+      `REFUSED | friends ${name} | ${way} | after ${state} | ${count} times, warm-up included | ${why}`,
+    );
+  }
+  if (way === 'today') {
+    crowdAnswers.set(name, bodies);
+  } else {
+    const given = bodies
+      .map((body, i) => [body, crowdAnswers.get(name)[i]])
+      .filter(([b]) => b.success);
+    const equal = given.filter(([b, was]) => JSON.stringify(b) === JSON.stringify(was)).length;
+    say(
+      `GIVEN | friends ${name} | ${way} | after ${state} | ${equal} equal of ${given.length} given`,
+    );
+  }
   return bodies;
 };
 
 if (does('friends')) {
-  for (const name of ['playerXp', ...horseBoardNames.filter(b => b !== 'horseWinPercentage')]) {
-    await unchanged(`friends board ${name}`, way => boardPage(way, name, group));
-    if (name !== 'playerXp') {
-      await unchanged(`friends own ${name}`, way => ownList(way, name, group));
-    }
-  }
-  const changed = [...playerBoards.slice(0, 3), 'horseWinPercentage'];
+  const changed = ['playerEarnings', 'playerWins'];
   for (const n of steps) {
     await setAfter(n);
     for (const way of waysAt(n)) {
@@ -404,10 +430,7 @@ if (does('friends')) {
         await time(`friends board ${name}`, way, boardPage(way, name, group));
       }
     }
-    for (const way of waysAt(n)) {
-      await time('friends own horseWinPercentage', way, ownList(way, 'horseWinPercentage', group));
-    }
-    if (n === 0 || n === steps[2] || n === steps[3]) {
+    if (n !== steps[1] && n !== steps[4]) {
       for (const name of changed) {
         for (const way of waysAt(n)) {
           const bodies = await crowd(name, way);

@@ -147,7 +147,7 @@ export async function seed() {
      SELECT 1000000 + row_number() OVER (ORDER BY s DESC, g, k), 100 - p,
        CASE WHEN (g * 13 + k) % 300 = 7 THEN NULL ELSE p END,
        d.name, now() - ${ago}, 'Measure show ' || s,
-       CASE WHEN p <= 3 THEN 40 * (4 - p) + CASE WHEN (g + k) % 97 = 0 THEN 0.5 ELSE 0 END ELSE 0 END,
+       CASE WHEN p <= 3 THEN 40 * (4 - p) + CASE WHEN (g + k) % ${process.env.MEASURE_CENTS ? 3 : 97} = 0 THEN ${Number(process.env.MEASURE_CENTS || 0.5)} ELSE 0 END ELSE 0 END,
        CASE WHEN p <= 3 THEN 10 * (4 - p) ELSE 0 END,
        '${inputs}'::jsonb, 1000000 + g, 1000000 + s,
        CASE WHEN (g * 7 + k) % 200 = 3 THEN NULL

@@ -18,7 +18,7 @@ const change = (file, from, to) => {
 const importing = names => `import { ${names} } from '../../../trialSql.mjs';\n`;
 const prepend = (file, text) => writeFileSync(file, text + readFileSync(file, 'utf8'));
 
-for (const way of ['A', 'B']) {
+for (const way of ['A', 'B', 'AOnce', 'BOnce']) {
   const services = `modules/leaderboards/servicesTrial${way}`;
   const controllers = `modules/leaderboards/controllersTrial${way}`;
   cpSync('modules/leaderboards/services', services, { recursive: true });
@@ -33,9 +33,9 @@ for (const way of ['A', 'B']) {
   change(
     records,
     'const playerLifetimeEarnings = playerIds => {',
-    `const playerLifetimeEarnings = trialEarnings('${way}');\nexport const playerLifetimeEarningsToday = playerIds => {`,
+    `const playerLifetimeEarnings = ${way.endsWith('Once') ? 'trialEarningsOnce' : 'trialEarnings'}('${way}');\nexport const playerLifetimeEarningsToday = playerIds => {`,
   );
-  prepend(records, importing('trialPlayerRecords, trialEarnings'));
+  prepend(records, importing('trialPlayerRecords, trialEarnings, trialEarningsOnce'));
 
   const horses = `${services}/horseBoardQueries.mjs`;
   change(
@@ -56,7 +56,13 @@ for (const way of ['A', 'B']) {
 
 // The answers of the comparison are whole boards: for those the script lifts the transaction's
 // five seconds; every timing and crowd keeps them.
-for (const services of ['services', 'servicesTrialA', 'servicesTrialB']) {
+for (const services of [
+  'services',
+  'servicesTrialA',
+  'servicesTrialB',
+  'servicesTrialAOnce',
+  'servicesTrialBOnce',
+]) {
   change(
     `modules/leaderboards/${services}/boardService.mjs`,
     "const oneSnapshot = { isolationLevel: 'RepeatableRead', maxWait: 10_000 };",

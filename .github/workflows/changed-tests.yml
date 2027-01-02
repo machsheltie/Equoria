@@ -20,13 +20,17 @@ env:
 
 jobs:
   measure:
-    name: 'Career totals trial'
+    name: 'Career totals trial ${{ matrix.name }}'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        part: [players, horses, friends, writes]
+        include:
+          - { name: players1, part: players, scale: '1', cents: '' }
+          - { name: players2, part: players, scale: '1', cents: '' }
+          - { name: friends, part: friends, scale: '1', cents: '' }
+          - { name: cents, part: all, scale: '0.02', cents: '0.37' }
     services:
       postgres:
         image: postgres:15
@@ -71,7 +75,8 @@ jobs:
         working-directory: ./backend
         env:
           MEASURE_PART: ${{ matrix.part }}
-          MEASURE_SCALE: '1'
+          MEASURE_SCALE: ${{ matrix.scale }}
+          MEASURE_CENTS: ${{ matrix.cents }}
         run: |
           set -o pipefail
           nproc; free -g; lscpu | grep 'Model name'
@@ -80,7 +85,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: trial-${{ matrix.part }}
+          name: trial-${{ matrix.name }}
           path: |
             backend/plans.txt
             backend/run.log
