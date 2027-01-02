@@ -49,33 +49,35 @@
   list-style: none;
 }
 
-/* No border, card fill or shadow around picture and words together. */
+/* No border, card fill or shadow around picture and words together. The words stand
+   beside the picture, and under it once large text leaves them too little room. */
 .hall-wall__item {
-  display: grid;
-  grid-template-columns: clamp(6rem, 36vw, 9.5rem) minmax(0, 1fr);
-  align-items: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: var(--space-3);
   min-width: 0;
 }
 
-/* Phones alternate sides visually while DOM and Tab order stay newest first. */
-.hall-wall__item:nth-child(even) {
-  grid-template-columns: minmax(0, 1fr) clamp(6rem, 36vw, 9.5rem);
+.hall-wall__hanging {
+  flex: none;
+  width: min(36vw, 9.5rem);
 }
 
-.hall-wall__item:nth-child(even) .hall-wall__hanging {
-  order: 2;
+.hall-wall__caption {
+  flex: 1 1 9rem;
+}
+
+/* Phones alternate sides visually while DOM and Tab order stay newest first. */
+.hall-wall__item:nth-child(even) {
+  flex-direction: row-reverse;
 }
 
 .hall-wall__item:nth-child(even) .hall-wall__caption {
-  order: 1;
   text-align: right;
 }
 
-.hall-wall__item:nth-child(even) .hall-wall__caption .horse-page-link--standalone {
-  justify-content: flex-end;
-}
-
+.hall-wall__item:nth-child(even) .hall-wall__caption .horse-page-link--standalone,
 .hall-wall__item:nth-child(even) .hall-wall__line {
   justify-content: flex-end;
 }
@@ -102,6 +104,7 @@
   bottom: 0;
   width: 2px;
   background: var(--hall-wall-cord);
+  box-shadow: 0 -4px 0 1px var(--gold-bright);
   content: '';
 }
 
@@ -151,9 +154,9 @@
   text-shadow: var(--horse-page-engraved);
 }
 
+/* The crest stays beside the words, however many lines they take. */
 .hall-wall__line {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--space-1);
   margin: 0;
@@ -181,16 +184,12 @@
 
   .hall-wall__item,
   .hall-wall__item:nth-child(even) {
-    display: flex;
-    flex-direction: column;
+    flex-flow: column nowrap;
     align-items: stretch;
     gap: var(--space-2);
-    padding-inline: 0;
   }
 
-  .hall-wall__item:nth-child(even) .hall-wall__hanging,
   .hall-wall__item:nth-child(even) .hall-wall__caption {
-    order: 0;
     text-align: center;
   }
 
@@ -200,6 +199,7 @@
   }
 
   .hall-wall__hanging {
+    width: auto;
     padding: 6px var(--hall-wall-pad-x) 0;
   }
 
@@ -221,13 +221,8 @@
     width: min(64%, calc(var(--hall-wall-frame-width) * 0.68));
   }
 
-  /* Brass pin dots where each cord meets the rail. */
-  .hall-wall__cords::before,
-  .hall-wall__cords::after {
-    box-shadow: 0 -4px 0 1px var(--gold-bright);
-  }
-
   .hall-wall__caption {
+    flex: none;
     padding: 0 var(--hall-wall-pad-x);
     text-align: center;
   }
@@ -423,7 +418,6 @@
 
 .hall-roll__meta {
   display: inline-flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--space-1);
   color: var(--text-secondary);

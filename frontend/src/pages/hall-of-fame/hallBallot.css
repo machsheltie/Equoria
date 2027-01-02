@@ -87,6 +87,8 @@
 }
 
 .hall-ballot__details {
+  display: flex;
+  align-items: center;
   margin: 0;
 }
 
@@ -122,5 +124,6 @@
 }
 
 .hall-ballot__notice {
-  margin: var(--space-3) 0 0;
+  margin: var(--space-3) 0;
+  padding-inline: var(--space-2);
 }

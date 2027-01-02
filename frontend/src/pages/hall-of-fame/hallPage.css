@@ -70,12 +70,21 @@
   gap: var(--space-6) var(--space-7);
 }
 
+/* Its margins center it, and alone would also shrink it to its words. */
+.hall-page__front > .hall-archway {
+  width: 100%;
+}
+
 /* The board's place while the Hall is read, or when it cannot be. */
 .hall-page__waiting {
   padding: var(--space-4);
   border: 1px solid var(--gold-dim);
   border-top: 2px solid var(--gold-primary);
   background: var(--horse-page-slate);
+}
+
+.hall-page__waiting button {
+  min-height: var(--touch-target-min);
 }
 
 /* Nothing is coming to the sill, so what went wrong stands right under the arch. */

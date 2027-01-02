@@ -68,7 +68,7 @@ export function HallArchway({ reading, newest, crest }: HallArchwayProps) {
                 {newest.horseName}
               </Link>
             </h3>
-            <p className="hall-archway__line">
+            <p className="hall-archway__line hall-archway__line--owner">
               {crest}
               {horseLine(newest.breedName, newest.ownerName)}
             </p>

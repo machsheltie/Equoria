@@ -262,6 +262,14 @@
   line-height: var(--leading-normal);
 }
 
+/* As high as a crest from the start: the crests are read after the horse. */
+.hall-archway__line--owner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+}
+
 .hall-archway__sill .horse-page-quiet {
   margin: var(--space-2) auto 0;
 }
