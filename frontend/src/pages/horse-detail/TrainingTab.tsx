@@ -116,7 +116,16 @@ const TrainingOfHorse: React.FC<{ horse: Horse }> = ({ horse }) => {
   // The Train button is off while the session is sent and goes once it is counted. The keyboard
   // comes back once the rest has been read, to the button or to the status line (Equoria-r4j5y).
   const statusLine = useRef<HTMLDivElement>(null);
-  const focus = useReturnFocus(isTraining || isOverviewReading, statusLine);
+  // When that read failed the line is empty, and the keyboard goes to what says so.
+  const readFailure = useRef<HTMLDivElement>(null);
+  const tryAgain = useRef<HTMLButtonElement>(null);
+  const isReadRetryable = isOverviewError && userMessageFor(overviewError).retryable;
+  const isLineEmpty = isOverviewError && !isOnCooldown;
+  const focus = useReturnFocus(
+    isTraining,
+    !isLineEmpty ? statusLine : isReadRetryable ? tryAgain : readFailure,
+    isOverviewReading
+  );
 
   // Picking a discipline only selects it; the Train button below trains.
   const handleDisciplineSelect = (disciplineId: string) => {
@@ -234,6 +243,8 @@ const TrainingOfHorse: React.FC<{ horse: Horse }> = ({ horse }) => {
             const { title, message, retryable } = userMessageFor(overviewError);
             return (
               <div
+                ref={readFailure}
+                tabIndex={-1}
                 className="horse-page-notice horse-page-notice--danger"
                 data-testid="training-status-error"
                 role="alert"
@@ -247,9 +258,11 @@ const TrainingOfHorse: React.FC<{ horse: Horse }> = ({ horse }) => {
                   {retryable && (
                     <div className="horse-page-actions">
                       <button
+                        ref={tryAgain}
                         type="button"
                         className="horse-page-button horse-page-button--quiet"
                         onClick={() => void refetchOverview()}
+                        onKeyDown={ignoreHeldEnter}
                       >
                         Try Again
                       </button>

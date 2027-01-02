@@ -133,12 +133,15 @@ export function useSaleHistory() {
   });
 }
 
-export function useListHorse() {
+/** Puts one horse up for sale. Another horse is free to be listed meanwhile. */
+export function useListHorse(horseId: number) {
   const qc = useQueryClient();
-  const mutationKey = ['marketplace', 'list'];
+  const mutationKey = ['marketplace', 'list', horseId];
+  // From the cache, so a page left and opened again still shows it (Equoria-r4j5y).
+  const isListing = useIsMutatingNow(mutationKey);
   const mutation = useMutation({
     mutationKey,
-    mutationFn: (data: { horseId: number; price: number }) => horseMarketplaceApi.listHorse(data),
+    mutationFn: (price: number) => horseMarketplaceApi.listHorse({ horseId, price }),
     // q173: success is the page changing (the horse shows as for sale); no pop-up.
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['marketplace'] });
@@ -146,7 +149,7 @@ export function useListHorse() {
     },
   });
   /** As of now: a second press can come before `isPending` has been drawn. */
-  return { ...mutation, isRunning: () => qc.isMutating({ mutationKey }) > 0 };
+  return { ...mutation, isListing, isRunning: () => qc.isMutating({ mutationKey }) > 0 };
 }
 
 export function useDelistHorse() {

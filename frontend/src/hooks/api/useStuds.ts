@@ -28,6 +28,7 @@ import {
   type StudRequestList,
   type StudRequestQuery,
 } from '@/lib/api/studs';
+import { answerInTime } from '@/lib/http/answerInTime';
 import { isConflictError, isRefusal, refreshOnConflict } from '@/lib/http/conflict';
 import { nextPress, noteBookingSent, takeDown } from './saleNews';
 import { useMutationCacheNow } from './useMutatingNow';
@@ -53,10 +54,14 @@ export function isNotHersRead(query: { state: { status: string; error: unknown }
   );
 }
 
-function refreshAfterBreeding(qc: QueryClient) {
+function refreshHorsesAndCoins(qc: QueryClient) {
   qc.invalidateQueries({ queryKey: ['horses'], predicate: (query) => !isNotHersRead(query) });
-  qc.invalidateQueries({ queryKey: studKeys.allRequests });
   qc.invalidateQueries({ queryKey: ['profile'] });
+}
+
+function refreshAfterBreeding(qc: QueryClient) {
+  refreshHorsesAndCoins(qc);
+  qc.invalidateQueries({ queryKey: studKeys.allRequests });
 }
 
 /** The visit in the catalog's words. */
@@ -101,6 +106,12 @@ export function useSetStudStanding(horseId: number) {
     qc.invalidateQueries({ queryKey: ['marketplace'] });
   };
   const mutationKey = ['studs', 'standing', horseId];
+  // From the cache, so a page left and opened again still shows it (Equoria-r4j5y).
+  const running = useMutationCacheNow((client) => {
+    const sent = client.getMutationCache().find({ mutationKey, status: 'pending' });
+    if (!sent) return '';
+    return sent.state.variables === 'offStud' ? 'offStud' : 'save';
+  });
   const mutation = useMutation<StudAnswer, ApiError, StudChange | 'offStud'>({
     mutationKey,
     mutationFn: (change) =>
@@ -118,8 +129,8 @@ export function useSetStudStanding(horseId: number) {
       if (isConflictError(error) || !isRefusal(error)) readAgain();
     },
   });
-  /** As of now: a second press can come before `isPending` has been drawn. */
-  return { ...mutation, isRunning: () => qc.isMutating({ mutationKey }) > 0 };
+  /** As of now: a second press can come before `running` has been drawn. */
+  return { ...mutation, running, isRunning: () => qc.isMutating({ mutationKey }) > 0 };
 }
 
 /**
@@ -284,7 +295,28 @@ export function useAnswerStudRequest(requestId: number) {
   const mutation = useMutation<unknown, ApiError, StudReply>({
     mutationKey,
     mutationFn: (reply) => studsApi.answerRequest(requestId, reply),
-    onSuccess: () => refreshAfterBreeding(qc),
+    onSuccess: async (_answer, reply) => {
+      if (reply !== 'cancel') return refreshAfterBreeding(qc);
+      refreshHorsesAndCoins(qc);
+      // Busy until the list is read again: until then it still offers Withdraw (Equoria-r4j5y).
+      const allRequests = { queryKey: studKeys.allRequests };
+      const [read] = await Promise.allSettled([
+        answerInTime(() => qc.invalidateQueries(allRequests, { throwOnError: true })),
+      ]);
+      if (read.status === 'fulfilled') return undefined;
+      // The server has answered, so the list held here says it.
+      qc.setQueriesData<StudRequestList>(
+        allRequests,
+        (held) =>
+          held && {
+            ...held,
+            requests: held.requests.map((request) =>
+              request.id === requestId ? { ...request, status: 'CANCELLED' as const } : request
+            ),
+          }
+      );
+      return undefined;
+    },
     // A 409 means the request already ended (answered, withdrawn, or declined
     // because it could not go ahead): fetch its true state (Equoria-e7tgc.10).
     onError: (error) =>

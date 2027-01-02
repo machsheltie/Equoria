@@ -45,11 +45,11 @@ const ListForSaleModal: React.FC<ListForSaleModalProps> = ({
 }) => {
   const priceId = useId();
   const [listPrice, setListPrice] = useState('');
-  const listHorseMutation = useListHorse();
+  const listHorseMutation = useListHorse(horseId);
   // After a no the keyboard goes to the price, to put it right; after a yes the window closes
   // and hands it back to what opened it (Equoria-r4j5y).
   const priceField = useRef<HTMLInputElement>(null);
-  const focus = useReturnFocus(listHorseMutation.isPending, priceField);
+  const focus = useReturnFocus(listHorseMutation.isListing, priceField);
 
   const handleClose = () => {
     setListPrice('');
@@ -104,28 +104,25 @@ const ListForSaleModal: React.FC<ListForSaleModalProps> = ({
             <button
               type="button"
               className="horse-page-button horse-page-button--primary"
-              disabled={listHorseMutation.isPending || !listPrice || Number(listPrice) < 100}
-              aria-busy={listHorseMutation.isPending || undefined}
+              disabled={listHorseMutation.isListing || !listPrice || Number(listPrice) < 100}
+              aria-busy={listHorseMutation.isListing || undefined}
               onClick={(event) => {
                 if (listHorseMutation.isRunning()) return;
                 focus.pressed(event.currentTarget);
-                listHorseMutation.mutate(
-                  { horseId, price: Number(listPrice) },
-                  {
-                    onSuccess: () => {
-                      setListPrice('');
-                      onClose();
-                      onSuccess();
-                    },
-                    onError: focus.refused,
-                  }
-                );
+                listHorseMutation.mutate(Number(listPrice), {
+                  onSuccess: () => {
+                    setListPrice('');
+                    onClose();
+                    onSuccess();
+                  },
+                  onError: focus.refused,
+                });
               }}
               onKeyDown={ignoreHeldEnter}
             >
-              {listHorseMutation.isPending ? 'Listing…' : 'Confirm'}
+              {listHorseMutation.isListing ? 'Listing…' : 'Confirm'}
             </button>
-            <BusyStatus busy={listHorseMutation.isPending} words="Listing your horse…" />
+            <BusyStatus busy={listHorseMutation.isListing} words="Listing your horse…" />
           </div>
           {/* A refused listing says why at the button (owner ruling 2026-10-28, q161). */}
           {listHorseMutation.isError && (

@@ -44,7 +44,7 @@ export default function PayAction({
   // A keyboard on the button rests on the line under it once there is nothing to press. After a
   // refusal the pay is read again, and that can say as much (Equoria-r4j5y).
   const rest = useRef<HTMLParagraphElement>(null);
-  const focus = useReturnFocus(pending || (Boolean(error) && reading), rest);
+  const focus = useReturnFocus(pending, rest, Boolean(error) && reading);
   return (
     <>
       {!line.amountOnly && (

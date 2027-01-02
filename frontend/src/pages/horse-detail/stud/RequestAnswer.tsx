@@ -102,16 +102,15 @@ const RequestAnswer: React.FC<RequestAnswerProps> = ({
           </button>
         </div>
       )}
-      {answer.running && (
-        <p className="horse-page-quiet tack-room__words" role="status">
-          Sending your answer…
-        </p>
-      )}
+      {/* Always here: a screen reader hears its words change, not the line arriving. */}
+      <p className="horse-page-quiet stud-answer__sending" role="status">
+        {answer.running ? 'Sending your answer…' : ''}
+      </p>
       {answer.isError && (
         <div
           ref={rest as React.RefObject<HTMLDivElement>}
           tabIndex={-1}
-          className="tack-room__refusal"
+          className="tack-room__refusal stud-answer__rest"
         >
           <InlineError message={requestAnswerRefusal(answer.error)} />
         </div>

@@ -299,6 +299,10 @@
   gap: var(--space-3);
 }
 
+.stud-answer__sending:not(:empty) {
+  margin-top: var(--space-1);
+}
+
 /* ── A breeding request opened from its link (visitor Stud / Sale) ───── */
 
 .stud-request-link {

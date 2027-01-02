@@ -66,6 +66,7 @@ const StudStanding: React.FC<StudStandingProps> = ({
   const feeInput = draft.fee ?? (typeof studFee === 'number' ? String(studFee) : '');
   const [feeProblem, setFeeProblem] = useState<string | null>(null);
   const setStanding = useSetStudStanding(horseId);
+  const isSaving = setStanding.running !== '';
   const readStanding = useReadStanding(horseId);
   const tooYoung = ageYears !== null && ageYears < minBreedingAge;
   const retired = ageYears !== null && ageYears > maxBreedingAge;
@@ -77,7 +78,7 @@ const StudStanding: React.FC<StudStandingProps> = ({
   // Both controls are off while a change is sent (Equoria-r4j5y). The keyboard comes back to
   // the one pressed; after a refused fee it goes to the field, to put the fee right.
   const feeField = useRef<HTMLInputElement>(null);
-  const focus = useReturnFocus(setStanding.isPending, feeField);
+  const focus = useReturnFocus(isSaving, feeField);
 
   // What is saved is no draft any more, also when he is never read with it.
   const send = (change: StudChange | 'offStud') =>
@@ -141,11 +142,8 @@ const StudStanding: React.FC<StudStandingProps> = ({
             type="button"
             role="radio"
             aria-checked={choice === value}
-            disabled={(cannotStand && value !== 'none') || setStanding.isPending}
-            aria-busy={
-              (value === 'none' && setStanding.isPending && setStanding.variables === 'offStud') ||
-              undefined
-            }
+            disabled={(cannotStand && value !== 'none') || isSaving}
+            aria-busy={(value === 'none' && setStanding.running === 'offStud') || undefined}
             onClick={(event) => {
               focus.pressed(event.currentTarget);
               pick(value);
@@ -186,7 +184,7 @@ const StudStanding: React.FC<StudStandingProps> = ({
             step={1}
             inputMode="numeric"
             value={feeInput}
-            readOnly={setStanding.isPending}
+            readOnly={isSaving}
             aria-invalid={feeProblem ? true : undefined}
             onChange={(event) => {
               const { value } = event.target;
@@ -198,10 +196,10 @@ const StudStanding: React.FC<StudStandingProps> = ({
             className="horse-page-button"
             // A press by Enter in the field clicks this button too.
             onClick={(event) => focus.pressed(event.currentTarget)}
-            disabled={setStanding.isPending}
-            aria-busy={setStanding.isPending || undefined}
+            disabled={isSaving}
+            aria-busy={isSaving || undefined}
           >
-            {setStanding.isPending ? 'Saving…' : 'Save'}
+            {isSaving ? 'Saving…' : 'Save'}
           </button>
         </form>
       )}
@@ -223,7 +221,7 @@ const StudStanding: React.FC<StudStandingProps> = ({
             : `${horseName} stands at ${written.standing === 'public' ? 'Public' : 'Private'} Stud for ${written.fee.toLocaleString()} EQ.`}
         </p>
       )}
-      <BusyStatus busy={setStanding.isPending} words="Saving the stud standing…" />
+      <BusyStatus busy={isSaving} words="Saving the stud standing…" />
     </section>
   );
 };
