@@ -20,8 +20,25 @@ export function characterCount(text: string): number {
 /** Barn names, as the server counts them: code points. */
 export const codePointCount: Count = (text) => Array.from(text).length;
 
-/** Stable names: the server composes the letters first, then counts code points. */
-export const stableNameCount: Count = (text) => codePointCount(text.normalize('NFC'));
+// What the server's cleaner (modules/auth/validators/stableName.mjs) takes out of a stable name.
+const notInStableNames =
+  // eslint-disable-next-line no-control-regex
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u061C\u200B\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+
+/**
+ * Stable names: the server cleans the name, then counts code points. Doubled spaces count once,
+ * and a name holding half an emoji counts as no name at all.
+ */
+export const stableNameCount: Count = (text) => {
+  if (/\p{Surrogate}/u.test(text)) return 0;
+  const cleaned = text
+    .replace(notInStableNames, '')
+    .replace(/[\t\n\r]/g, ' ')
+    .normalize('NFC')
+    .replace(/ {2,}/g, ' ')
+    .trim();
+  return codePointCount(cleaned);
+};
 
 const visibleCharacters = (text: string) =>
   new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text);

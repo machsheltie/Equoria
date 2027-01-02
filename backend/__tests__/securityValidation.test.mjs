@@ -13,7 +13,6 @@ import {
   validateTransactionData,
   generateDataHash,
   verifyDataIntegrity,
-  sanitizeInput,
   validateId,
   validateRateLimit,
   validateFileUpload,
@@ -229,48 +228,6 @@ describe('verifyDataIntegrity', () => {
     const hash = generateDataHash(original);
     const tampered = { id: 42, value: 'hacked' };
     expect(verifyDataIntegrity(tampered, hash)).toBe(false);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// sanitizeInput
-// ---------------------------------------------------------------------------
-describe('sanitizeInput', () => {
-  it('returns non-string input unchanged', () => {
-    expect(sanitizeInput(42)).toBe(42);
-    expect(sanitizeInput(null)).toBeNull();
-    expect(sanitizeInput(undefined)).toBeUndefined();
-  });
-
-  it('removes < and > characters', () => {
-    expect(sanitizeInput('<script>alert(1)</script>')).not.toContain('<');
-    expect(sanitizeInput('<b>bold</b>')).not.toContain('>');
-  });
-
-  it('removes javascript: protocol', () => {
-    expect(sanitizeInput('javascript:alert(1)')).not.toContain('javascript:');
-  });
-
-  it('removes event handlers like onclick=', () => {
-    const result = sanitizeInput('onclick=badFn()');
-    expect(result).not.toMatch(/on\w+\s*=/i);
-  });
-
-  it('removes data: protocol', () => {
-    expect(sanitizeInput('data:text/html,<h1>xss</h1>')).not.toContain('data:');
-  });
-
-  it('trims leading/trailing whitespace', () => {
-    expect(sanitizeInput('  hello  ')).toBe('hello');
-  });
-
-  it('limits output to 1000 characters', () => {
-    const long = 'A'.repeat(2000);
-    expect(sanitizeInput(long)).toHaveLength(1000);
-  });
-
-  it('passes clean input through unchanged (after trim)', () => {
-    expect(sanitizeInput('Hello World')).toBe('Hello World');
   });
 });
 

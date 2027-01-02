@@ -9,4 +9,6 @@ export const usernameMinLength = 3;
 export const usernameMaxLength = 30;
 export const stableNameMinLength = 3;
 export const stableNameMaxLength = 40;
+// The server refuses a longer typed name before cleaning it.
+export const stableNameRawMaxLength = 200;
 export const barnNameMaxLength = 40;

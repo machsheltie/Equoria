@@ -335,23 +335,6 @@ export const verifyDataIntegrity = (data, expectedHash) => {
 };
 
 /**
- * Sanitizes input to prevent XSS and injection attacks
- */
-export const sanitizeInput = input => {
-  if (typeof input !== 'string') {
-    return input;
-  }
-
-  return input
-    .trim()
-    .replace(/[<>]/g, '') // Remove potential HTML tags
-    .replace(/javascript:/gi, '') // Remove javascript: protocols
-    .replace(/on\w+\s*=/gi, '') // Remove event handlers
-    .replace(/data:/gi, '') // Remove data: protocols
-    .substring(0, 1000); // Limit length
-};
-
-/**
  * Validates ID parameters to prevent injection
  */
 export const validateId = (id, fieldName = 'ID') => {
@@ -429,7 +412,6 @@ export default {
   validateTransactionData,
   generateDataHash,
   verifyDataIntegrity,
-  sanitizeInput,
   validateId,
   validateRateLimit,
   validateFileUpload,

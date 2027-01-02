@@ -15,6 +15,7 @@ import { passwordPolicy } from './constants';
 import {
   bioMaxLength,
   stableNameMaxLength,
+  stableNameRawMaxLength,
   stableNameMinLength,
 } from '../constants/profileTextLimits';
 import { characterCount, stableNameCount } from './utils/textLength';
@@ -219,7 +220,7 @@ export const stableNameSchema = z
     `Stable name must be at least ${stableNameMinLength} characters`
   )
   .refine(
-    (name) => stableNameCount(name) <= stableNameMaxLength,
+    (name) => name.length <= stableNameRawMaxLength && stableNameCount(name) <= stableNameMaxLength,
     `Stable name must be at most ${stableNameMaxLength} characters`
   )
   .optional()
