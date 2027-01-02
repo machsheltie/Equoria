@@ -61,6 +61,8 @@ const shownName = () =>
     ?.username;
 
 async function renameTo(user: ReturnType<typeof userEvent.setup>, name: string) {
+  // The route guard has the profile before the page opens.
+  client.setQueryData(['profile'], { user: player });
   render(
     <QueryClientProvider client={client}>
       <AuthProvider>
