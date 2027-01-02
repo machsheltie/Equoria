@@ -3,6 +3,7 @@
  * keep it shut (moved out of useClothiers.ts for the players' shelf, Equoria-8o83w.3).
  */
 
+import { onlineManager } from '@tanstack/react-query';
 import type { ApiError } from './types';
 
 export const longestWaitMs = 20_000;
@@ -51,5 +52,18 @@ export async function answerInTime<T>(ask: (signal: AbortSignal) => Promise<T>):
     return await Promise.race([ask(stop.signal), tooLate]);
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/**
+ * `answerInTime` for a save. One pressed with no connection never left, so its failure is
+ * sure (`notDone`) and it is not called "may have been saved" (Equoria-b2nbt).
+ */
+export async function saveInTime<T>(ask: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const isOffline = !navigator.onLine || !onlineManager.isOnline();
+  try {
+    return await answerInTime(ask);
+  } catch (error) {
+    throw isOffline ? ({ ...(error as ApiError), notDone: true } as ApiError) : error;
   }
 }

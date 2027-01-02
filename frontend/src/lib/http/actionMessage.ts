@@ -15,7 +15,7 @@
  */
 
 import { userMessageFor } from './userMessage.js';
-import { noAnswer } from './answerInTime.js';
+import { isAnswerLost } from './answerInTime.js';
 import { minActiveAgeYears, retirementAgeYears } from '../horseAgePolicy.js';
 
 /** Copy an action supplies for the statuses it can name, keyed by HTTP status. */
@@ -309,15 +309,17 @@ export const saveProfileRefused: ActionCopy = {
 };
 
 export const saveStableNameRefused: ActionCopy = {
-  400: 'Use 3 to 40 letters and try again.',
+  400: 'Use 3 to 40 characters and try again.',
 };
 
 /**
- * How a failed profile or stable name save begins (Equoria-erliz). When no answer
- * came in time the server may still have kept it, so "was not saved" is not sure.
+ * How a failed profile or stable name save begins (Equoria-erliz). With no answer
+ * from the server it may still have kept it, so "was not saved" is not sure
+ * (Equoria-b2nbt). A request that never left (`notDone`) is sure.
  */
 export function notSavedWords(what: string, error: unknown): string {
-  return `${what} ${error === noAnswer ? 'may not have been saved' : 'was not saved'}.`;
+  const mayBeSaved = isAnswerLost(error) && !(error as { notDone?: boolean }).notDone;
+  return `${what} ${mayBeSaved ? 'may not have been saved' : 'was not saved'}.`;
 }
 
 export const craftItemRefused: ActionCopy = {

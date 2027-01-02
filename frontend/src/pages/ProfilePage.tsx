@@ -26,9 +26,12 @@
  * stable's page are one page. The stable has its own name, edited here beside
  * the username; saving it never renames the account. A failed save is shown
  * at the form.
+ *
+ * Equoria-b2nbt: only the boxes she has changed are held here. The others show
+ * what the server last said, and a failed re-read leaves the form standing.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { User, FileText, Save, X, Home } from 'lucide-react';
 import PageHeader from '@/components/layout/PageHeader';
 import { AvatarEntryLink } from '@/components/avatar/AvatarEntryLink';
@@ -69,6 +72,8 @@ const lengthReasons = [
   `Stable name must be between ${stableNameMinLength} and ${stableNameMaxLength} characters`,
 ];
 
+type TypedText = { playerId?: string; fields: Partial<ProfileFormData> };
+
 function whyNotSaved(error: ApiError | null): string {
   const reason = lengthReasons.find((known) => known === error?.message);
   return reason ? `${reason}.` : actionMessageFor(error, saveProfileRefused);
@@ -107,25 +112,27 @@ const ProfilePage: React.FC = () => {
     refetch: refetchWins,
   } = useUserCompetitionStats(profileData?.user?.id ?? null);
 
-  const [formData, setFormData] = useState<ProfileFormData>({
-    username: '',
-    bio: '',
-    stableName: '',
-  });
+  const playerId = profileData?.user?.id;
+  const stored: ProfileFormData = {
+    username: profileData?.user?.username || '',
+    bio: profileData?.user?.bio || '',
+    stableName: profileData?.user?.stableName ?? '',
+  };
+  // Only what she changed, and whose it is: another player's page never shows it.
+  const [typed, setTyped] = useState<TypedText>({ fields: {} });
+  const formData: ProfileFormData = {
+    ...stored,
+    ...(typed.playerId === playerId ? typed.fields : {}),
+  };
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
-  useEffect(() => {
-    if (profileData?.user) {
-      setFormData({
-        username: profileData.user.username || '',
-        bio: profileData.user.bio || '',
-        stableName: profileData.user.stableName ?? '',
-      });
-    }
-  }, [profileData]);
-
   const setField = (name: keyof ProfileFormData, value: string) => {
-    setFormData((prev) => ({ ...prev, [name]: value }));
+    setTyped((prev) => {
+      const fields = { ...(prev.playerId === playerId ? prev.fields : {}), [name]: value };
+      // A box put back as it was is unchanged again.
+      if (value === stored[name]) delete fields[name];
+      return { playerId, fields };
+    });
     if (validationErrors[name]) {
       setValidationErrors((prev) => {
         const next = { ...prev };
@@ -159,17 +166,23 @@ const ProfilePage: React.FC = () => {
     // An empty stable name leaves an unnamed stable unnamed; it is never sent
     // as the username (Equoria-kgush).
     const { stableName, ...identity } = result.data;
-    updateProfile(stableName ? { ...identity, stableName } : identity);
+    const sent = formData;
+    updateProfile(stableName ? { ...identity, stableName } : identity, {
+      // Saved boxes show the server's own form of the text. One changed since stays.
+      onSuccess: () =>
+        setTyped((prev) => ({
+          ...prev,
+          fields: Object.fromEntries(
+            Object.entries(prev.fields).filter(
+              ([name, value]) => value !== sent[name as keyof ProfileFormData]
+            )
+          ),
+        })),
+    });
   };
 
   const handleCancel = () => {
-    if (profileData?.user) {
-      setFormData({
-        username: profileData.user.username || '',
-        bio: profileData.user.bio || '',
-        stableName: profileData.user.stableName ?? '',
-      });
-    }
+    setTyped({ fields: {} });
     setValidationErrors({});
     resetSave();
   };
@@ -201,7 +214,8 @@ const ProfilePage: React.FC = () => {
   }
 
   // ── Error ─────────────────────────────────────────────────────────────
-  if (isError) {
+  // Only with no profile at all: a failed re-read keeps the form and its text.
+  if (isError && !profileData) {
     return (
       <ErrorState
         severity="page"

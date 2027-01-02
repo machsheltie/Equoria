@@ -4,6 +4,9 @@
  *
  * The name rules and the save are the profile page's own; only the stable name
  * is sent, so nothing else about the player is touched.
+ *
+ * Equoria-b2nbt: one status line, always in the page, shows "Saving…" while the
+ * answer is awaited and then tells a screen reader the new name.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -14,6 +17,8 @@ import { useLimitedText } from '@/hooks/useLimitedText';
 import { actionMessageFor, notSavedWords, saveStableNameRefused } from '@/lib/http/actionMessage';
 import { stableNameCount } from '@/lib/utils/textLength';
 import { stableNameSchema } from '@/lib/validation-schemas';
+
+const savingWords = 'Saving…';
 
 /** Long names step down in size instead of being cut. */
 function nameLength(name: string) {
@@ -29,7 +34,14 @@ function QuillIcon() {
   );
 }
 
-function StableNameForm({ current, onDone }: { current: string; onDone: () => void }) {
+interface StableNameFormProps {
+  current: string;
+  onDone: () => void;
+  /** What the status line says about the save from here on. */
+  onSaid: (words: string) => void;
+}
+
+function StableNameForm({ current, onDone, onSaid }: StableNameFormProps) {
   const { mutate, isPending, isError, error, reset } = useUpdateProfile();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState(current);
@@ -84,7 +96,20 @@ function StableNameForm({ current, onDone }: { current: string; onDone: () => vo
     }
     isSending.current = true;
     setProblem(null);
-    mutate({ stableName: name }, { onSuccess: onDone, onError: () => (isSending.current = false) });
+    onSaid(savingWords);
+    mutate(
+      { stableName: name },
+      {
+        onSuccess: ({ user }) => {
+          onSaid(`Saved. Your stable is named ${user.stableName ?? name}.`);
+          onDone();
+        },
+        onError: () => {
+          isSending.current = false;
+          onSaid('');
+        },
+      }
+    );
   };
 
   return (
@@ -132,6 +157,7 @@ function StableNameForm({ current, onDone }: { current: string; onDone: () => vo
 
 export function StableName({ stableName }: { stableName?: string | null }) {
   const [isEditing, setIsEditing] = useState(false);
+  const [said, setSaid] = useState('');
   const trigger = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
   const ownName = stableName?.trim() ?? '';
@@ -143,7 +169,10 @@ export function StableName({ stableName }: { stableName?: string | null }) {
     wasEditing.current = isEditing;
   }, [isEditing]);
 
-  const open = () => setIsEditing(true);
+  const open = () => {
+    setSaid('');
+    setIsEditing(true);
+  };
 
   return (
     <div className="stable-plate__title" data-editing={isEditing || undefined}>
@@ -155,7 +184,7 @@ export function StableName({ stableName }: { stableName?: string | null }) {
         {!/stable/i.test(name) && <span className="stable-plate__spoken">stable</span>}
       </h1>
       {isEditing ? (
-        <StableNameForm current={ownName} onDone={() => setIsEditing(false)} />
+        <StableNameForm current={ownName} onDone={() => setIsEditing(false)} onSaid={setSaid} />
       ) : ownName ? (
         <button
           ref={trigger}
@@ -177,6 +206,13 @@ export function StableName({ stableName }: { stableName?: string | null }) {
           Name your stable
         </button>
       )}
+      {/* Seen only while saving; "Saved" is for a screen reader, as the plate shows it. */}
+      <p
+        className={said === savingWords ? 'stable-plate__saving' : 'stable-plate__spoken'}
+        role="status"
+      >
+        {said}
+      </p>
     </div>
   );
 }

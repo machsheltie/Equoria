@@ -1,0 +1,160 @@
+/**
+ * Saving the username on Settings when the save goes wrong (Equoria-b2nbt): no
+ * connection, a server that never answers, and another player signed in meanwhile.
+ *
+ * Real AuthProvider, React Query, apiClient and SettingsPage; only the HTTP
+ * transport is stubbed by MSW.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { MemoryRouter } from 'react-router';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { server } from '@/test/msw/server';
+import { AuthProvider } from '@/contexts/AuthContext';
+import authSessionState from '@/lib/authSessionState';
+import { endSession } from '@/lib/sessionEnd';
+import SettingsPage from '../SettingsPage';
+
+const base = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const originalLocation = window.location;
+const unreachable = "Can't reach the stable. Check your connection and try again.";
+
+const player = {
+  id: '7',
+  username: 'MoonRider',
+  email: 'moonrider@equoria.local',
+  role: 'user',
+  money: 5000,
+  welcomeSeen: true,
+  completedOnboarding: true,
+  onboardingStep: 10,
+  preferences: { reducedMotion: false, highContrast: false },
+};
+
+let client: QueryClient;
+let assign: ReturnType<typeof vi.fn>;
+
+function stubBoundary(put: (_username: string) => Response | Promise<Response>) {
+  const sent: string[] = [];
+  server.use(
+    http.get(`${base}/api/v1/auth/profile`, () =>
+      HttpResponse.json({ success: true, data: { user: player } })
+    ),
+    http.put(`${base}/api/v1/auth/profile`, async ({ request }) => {
+      const { username } = (await request.json()) as { username: string };
+      sent.push(username);
+      return put(username);
+    })
+  );
+  return sent;
+}
+
+const saved = (username: string) =>
+  HttpResponse.json({ success: true, data: { user: { ...player, username } } });
+
+const save = () => screen.getByTestId('settings-save-account');
+const field = () => screen.getByLabelText('Username');
+const shownName = () =>
+  (client.getQueryData(['profile']) as { user?: { username?: string } } | undefined)?.user
+    ?.username;
+
+async function renameTo(user: ReturnType<typeof userEvent.setup>, name: string) {
+  render(
+    <QueryClientProvider client={client}>
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/settings']}>
+          <SettingsPage />
+        </MemoryRouter>
+      </AuthProvider>
+    </QueryClientProvider>
+  );
+  const box = await screen.findByLabelText('Username');
+  await waitFor(() => expect(box).toHaveValue('MoonRider'));
+  await user.clear(box);
+  await user.type(box, name);
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  authSessionState.clear();
+  client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  assign = vi.fn();
+  Object.defineProperty(window, 'location', {
+    configurable: true,
+    value: { ...originalLocation, assign },
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  endSession(client, 'expired');
+  client.clear();
+  vi.useRealTimers();
+  onlineManager.setOnline(true);
+  delete document.documentElement.dataset.hidePage;
+  Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
+});
+
+describe('Settings: saving the username when it goes wrong', () => {
+  it('says so with no connection, keeps the text, and saves on the next press', async () => {
+    const user = userEvent.setup();
+    let isUp = false;
+    const sent = stubBoundary((username) => (isUp ? saved(username) : HttpResponse.error()));
+    await renameTo(user, 'StarRider');
+    onlineManager.setOnline(false);
+    await user.click(save());
+
+    expect(await screen.findByText(unreachable)).toBeInTheDocument();
+    expect(field()).toHaveValue('StarRider');
+    expect(save()).toBeEnabled();
+
+    isUp = true;
+    await act(async () => onlineManager.setOnline(true));
+    await user.click(save());
+
+    await waitFor(() => expect(shownName()).toBe('StarRider'));
+    expect(screen.queryByText(unreachable)).not.toBeInTheDocument();
+    expect(sent).toEqual(['StarRider', 'StarRider']);
+  });
+
+  it('stops waiting after 20 seconds, says so, and Save works again', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    let isUp = false;
+    const sent = stubBoundary((username) =>
+      isUp ? saved(username) : new Promise<never>(() => {})
+    );
+    await renameTo(user, 'StarRider');
+    await user.click(save());
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await act(() => vi.advanceTimersByTimeAsync(21_000));
+
+    expect(await screen.findByText(unreachable)).toBeInTheDocument();
+    expect(field()).toHaveValue('StarRider');
+
+    isUp = true;
+    await user.click(save());
+    await waitFor(() => expect(shownName()).toBe('StarRider'));
+    expect(sent).toHaveLength(2);
+  });
+
+  it('carries no name over when another player signed in during the save', async () => {
+    const user = userEvent.setup();
+    const sent = stubBoundary(() =>
+      HttpResponse.json({ success: false, code: 'differentPlayer' }, { status: 409 })
+    );
+    await renameTo(user, 'StarRider');
+    await user.click(save());
+
+    await waitFor(() => expect(assign).toHaveBeenCalled());
+    expect(sent).toEqual(['StarRider']);
+    expect(shownName()).not.toBe('StarRider');
+    expect(screen.queryByText(unreachable)).not.toBeInTheDocument();
+    expect(screen.queryByText(/already taken/)).not.toBeInTheDocument();
+  });
+});

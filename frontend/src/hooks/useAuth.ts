@@ -17,7 +17,7 @@ import {
   playerOnPage,
   signedInPlayer,
 } from '@/lib/keptPage';
-import { answerInTime } from '@/lib/http/answerInTime';
+import { isAnswerLost, saveInTime } from '@/lib/http/answerInTime';
 import { dropSignOut } from '@/lib/pendingSignOut';
 import { claimRosterPlace } from '@/lib/rosterPlace';
 import { endSession, isSignInOverError } from '@/lib/sessionEnd';
@@ -324,11 +324,11 @@ export function useUpdateProfile() {
   return useMutation<{ user: User }, ApiError, Partial<User>>({
     // Offline it fails at once, and is not sent later by itself (Equoria-erliz).
     networkMode: 'always',
-    mutationFn: (updates) => answerInTime((signal) => authApi.updateProfile(updates, signal)),
+    mutationFn: (updates) => saveInTime((signal) => authApi.updateProfile(updates, signal)),
     onError: (error) => {
       // With no answer the server may still have kept it: what was read before is no
       // longer sure, and is read again at the next chance.
-      if (error.statusCode !== 0) return;
+      if (!isAnswerLost(error)) return;
       for (const queryKey of [['profile'], ['users', 'publicProfile']]) {
         void queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
       }
