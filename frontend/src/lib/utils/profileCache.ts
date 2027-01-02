@@ -69,6 +69,16 @@ export async function markProfileUnsure(queryClient: QueryClient): Promise<void>
   });
 }
 
+/**
+ * For a page that is open when a save gets no answer (Equoria-8hdvd): read the profile at
+ * once, so it does not stand behind the server. The save may still land after this reading,
+ * so the profile stays unsure until the next one.
+ */
+export async function readUnsureProfile(queryClient: QueryClient): Promise<void> {
+  await queryClient.refetchQueries(profile);
+  void queryClient.invalidateQueries({ ...profile, refetchType: 'none' });
+}
+
 const savesSent = new WeakMap<QueryClient, number>();
 
 /**

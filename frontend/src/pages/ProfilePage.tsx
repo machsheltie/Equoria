@@ -30,6 +30,9 @@
  * Equoria-b2nbt: only the boxes she has changed are held here, and only they are
  * saved. The others show what was last read, which the server may have passed.
  * A failed re-read leaves the form standing.
+ *
+ * Equoria-8hdvd: after a save with no answer this page reads the profile again at
+ * once, and again at Cancel or an unchanged Save while it is not sure.
  */
 
 import React, { useState } from 'react';
@@ -60,6 +63,7 @@ import {
 import { characterCount, stableNameCount } from '../lib/utils/textLength';
 import { useLimitedText } from '../hooks/useLimitedText';
 import { useProfile, useUpdateProfile } from '../hooks/useAuth';
+import { readUnsureProfile } from '../lib/utils/profileCache';
 import type { ApiError } from '@/lib/http/types';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { actionMessageFor, notSavedWords, saveProfileRefused } from '@/lib/http/actionMessage';
@@ -130,7 +134,7 @@ const ProfilePage: React.FC = () => {
   const setField = (name: keyof ProfileFormData, value: string) => {
     // While a save is on its way, or after one that got no answer, the server may hold
     // another text than the one read last: then what she types is hers, whatever it says.
-    const isUnsure = isPending || queryClient.getQueryState(['profile'])?.isInvalidated;
+    const isUnsure = isPending || isProfileUnsure();
     setTyped((prev) => {
       const fields = { ...(prev.playerId === playerId ? prev.fields : {}), [name]: value };
       // A box put back as it was is unchanged again.
@@ -153,6 +157,13 @@ const ProfilePage: React.FC = () => {
     stableNameMaxLength,
     stableNameCount
   );
+
+  /** True while a save that got no answer may have changed what the server holds. */
+  const isProfileUnsure = () => Boolean(queryClient.getQueryState(['profile'])?.isInvalidated);
+  /** A press that sends nothing reads the profile again while it is unsure. */
+  const readAgainIfUnsure = () => {
+    if (isProfileUnsure()) void queryClient.refetchQueries({ queryKey: ['profile'], exact: true });
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -178,6 +189,7 @@ const ProfilePage: React.FC = () => {
     if (Object.keys(updates).length === 0) {
       resetSave();
       setTyped({ fields: {} });
+      readAgainIfUnsure();
       return;
     }
     const sent = formData;
@@ -192,6 +204,10 @@ const ProfilePage: React.FC = () => {
             )
           ),
         })),
+      // The save got no answer: this page is open, so it reads the profile at once.
+      onError: () => {
+        if (isProfileUnsure()) void readUnsureProfile(queryClient);
+      },
     });
   };
 
@@ -199,6 +215,7 @@ const ProfilePage: React.FC = () => {
     setTyped({ fields: {} });
     setValidationErrors({});
     resetSave();
+    readAgainIfUnsure();
   };
 
   const bioCharactersRemaining = bioMaxLength - characterCount(formData.bio ?? '');
