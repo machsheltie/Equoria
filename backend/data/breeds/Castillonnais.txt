@@ -2,8 +2,9 @@
 -- https://www.ifce.fr/wp-content/uploads/2026/10/SIRE_2026-PS-Castillonnais.pdf
 -- Ancestry registration permits noir pangare (near black with warm highlights
 -- on muzzle and flanks) and bay. The 11 observed plain blacks do not qualify.
--- Keep the relative founder weights after excluding e/e and a/a. Both remain
--- viable in foals. The survey sets no new gene, shade or point-height odds.
+-- Keep the relative founder weights after excluding e/e and a/a. Both are sold
+-- again, very rarely, because foals have them and no color comes in foals only
+-- (Equoria-dklvd.2, owner ruling Q-DESK-1327). The survey sets no new gene, shade or point-height odds.
 -- One profile covers both sexes. Keep the prior star chance and per-leg coronet
 -- chance (0.25 x 0.38), with at most one leg marked. Exact size and eye-line
 -- placement are art constraints. A mare may also qualify with a taller mark.
@@ -36,8 +37,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"E/e": 0.3814, "E/E": 0.6186},
-    "A_Agouti": {"A/a": 0.396, "A/A": 0.3168, "A/At": 0.16, "At/At": 0.02, "At/a": 0.1, "A+/A": 0.0032, "A+/a": 0.004},
+    "E_Extension": {"E/e": 0.3764, "E/E": 0.6186, "e/e": 0.005},
+    "A_Agouti": {"A/a": 0.394, "A/A": 0.3152, "A/At": 0.1592, "At/At": 0.0199, "At/a": 0.0995, "A+/A": 0.0032, "A+/a": 0.004, "a/a": 0.005},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},

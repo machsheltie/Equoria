@@ -1,6 +1,7 @@
 -- Equoria-9f1hr. Bardigiano colors corrected per Dot's color audit (research evidence; owner-requested).
 -- Registered-standard coats run from ordinary Bay through dark and reddish-brown Bay to near-black, so
--- Chestnut (e/e) is no longer allowed. E/e stays as a recessive carrier. The light Bay shade is removed;
+-- Chestnut (e/e) was taken out. It is sold again, very rarely: its carriers have Chestnut foals, and no color comes in foals
+-- only (Equoria-dklvd.2, owner ruling Q-DESK-1327). The light Bay shade is removed;
 -- Standard and Dark Bay remain, and near-black rolls as Black (a/a) or Seal Brown (the At copies).
 -- White is restrained: the face rolls none, a star or a strip only (no blaze, no snip), and a leg
 -- rolls only a coronet or a pastern, which stay below half the cannon. The breed standard tolerates at
@@ -17,7 +18,7 @@
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Bardigiano', 'Pleasure Driving', $json${
   "allowedAlleles": {
-    "E_Extension": ["E/e", "E/E"],
+    "E_Extension": ["E/e", "E/E", "e/e"],
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
     "Cr_Cream": ["n/n"],
     "D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"],
@@ -39,7 +40,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"E/e": 0.38, "E/E": 0.62},
+    "E_Extension": {"E/e": 0.375, "E/E": 0.62, "e/e": 0.005},
     "A_Agouti": {"a/a": 0.05, "A/a": 0.3564, "A/A": 0.3168, "A/At": 0.16, "At/At": 0.02, "At/a": 0.09, "A+/A": 0.0032, "A+/a": 0.0036},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},

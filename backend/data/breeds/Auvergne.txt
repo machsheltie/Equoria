@@ -7,8 +7,8 @@
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Auvergne', 'Cross Country', $json${
   "allowedAlleles": {
-    "E_Extension": ["E/e", "E/E"],
-    "A_Agouti": ["A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/A", "A+/a", "A+/At"],
+    "E_Extension": ["E/e", "E/E", "e/e"],
+    "A_Agouti": ["A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/A", "A+/a", "A+/At", "a/a"],
     "Cr_Cream": ["n/n"],
     "D_Dun": ["nd1/nd1", "nd1/nd2", "nd2/nd2"],
     "Z_Silver": ["n/n"],
@@ -29,8 +29,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
   },
   "disallowedCombinations": {},
   "alleleWeights": {
-    "E_Extension": {"E/e": 0.38, "E/E": 0.62},
-    "A_Agouti": {"A/a": 0.3722, "A/A": 0.3358, "A/At": 0.1696, "At/At": 0.0212, "At/a": 0.094, "A+/A": 0.0034, "A+/a": 0.0038},
+    "E_Extension": {"E/e": 0.375, "E/E": 0.62, "e/e": 0.005},
+    "A_Agouti": {"A/a": 0.3703, "A/A": 0.3341, "A/At": 0.1688, "At/At": 0.0211, "At/a": 0.0935, "A+/A": 0.0034, "A+/a": 0.0038, "a/a": 0.005},
     "Cr_Cream": {"n/n": 1.0},
     "D_Dun": {"nd1/nd1": 0.10, "nd1/nd2": 0.15, "nd2/nd2": 0.75},
     "Z_Silver": {"n/n": 1.0},
