@@ -59,6 +59,19 @@ describe('who gets the entry fees', () => {
   // [show, fees go to the placed horses, a short field shares the whole pot]
   it.each([
     ['a Championship', { prestigeEventClass: 'championship' }, true, true],
+    ['a ridden Registry Championship', { prestigeEventClass: 'registryChampionship' }, true, true],
+    [
+      'a Conformation Registry Championship',
+      { prestigeEventClass: 'registryChampionship', showType: 'conformation' },
+      true,
+      true,
+    ],
+    [
+      "a player's show with that class",
+      { prestigeEventClass: 'registryChampionship', createdByUserId: 'someone' },
+      false,
+      false,
+    ],
     ['a regular show whose host is gone', {}, false, false],
     ['a hosted show', { createdByUserId: 'someone' }, false, false],
     ['a club show', { createdByClubId: 7 }, false, false],

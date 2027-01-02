@@ -68,10 +68,11 @@ export async function readEventRule(db, show, horseId) {
 }
 
 /**
- * readEventRule for the show being entered. The event class is read here, by the show's id: a caller's copy of the show may lack it, and a
- * Championship must never pass for an ordinary show. No lock is needed. A show's class and key
- * never change once it exists, nor does its breed, and ranks are only ever added, so a rank won at this very moment
- * can only be missed: the entry is refused before any coins move, and the next try sees it.
+ * readEventRule for the show being entered. The event class is read here, by the show's id: a
+ * caller's copy of the show may lack it, and a Championship must never pass for an ordinary show.
+ * No lock is needed. A show's class, key and breed never change once it exists, and ranks are only
+ * ever added, so a rank won at this very moment can only be missed: the entry is refused before
+ * any coins move, and the next try sees it.
  */
 async function readEnteredEventRule(tx, { showId, horseId }) {
   const event = await tx.show.findUnique({

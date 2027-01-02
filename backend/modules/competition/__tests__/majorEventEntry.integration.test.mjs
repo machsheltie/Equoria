@@ -38,6 +38,7 @@ import {
   majorEventColumns,
   overallPrestigeScope,
   rankRows,
+  registryChampionshipColumns,
   riddenScope,
 } from './helpers/prestigeRankFixtures.mjs';
 
@@ -271,28 +272,21 @@ describe.each([
     await expectRefused(player, show, await makeHorse(player.id), refusalOf('Recognized', competition));
   }, 60000);
 
-  it('asks a Registry Championship entrant for Accomplished', async () => {
-    const player = await makeUser();
-    const event = { prestigeEventClass: 'registryChampionship', prestigeOccurrenceKey: `registry/${uid()}` };
-    const show = await makeShow({ showType, ...event, ...(await registryBreedFor('registryChampionship')) });
-    await expectRefused(
-      player,
-      show,
-      await makeRankedHorse(player.id, 'recognized', scope),
-      refusalOf('Accomplished', competition),
-    );
-    expect((await enter(player, show, await makeRankedHorse(player.id, 'accomplished', scope))).status).toBe(201);
-  }, 60000);
-
   it.each([
     ['a class without a rule yet', { prestigeEventClass: 'seasonalChampionship', key: 'winter' }],
     ['a key the game did not write', { prestigeEventClass: 'championship', key: 'championship' }],
+    ['a breed and a key the game did not write', { prestigeEventClass: 'registryChampionship', key: 'registry' }],
   ])(
     'lets nobody in at a show with %s',
     async (_name, { prestigeEventClass, key }) => {
       const player = await makeUser();
       const horse = await makeRankedHorse(player.id, 'legendary', scope);
-      const show = await makeShow({ showType, prestigeEventClass, prestigeOccurrenceKey: `${key}/${uid()}` });
+      const show = await makeShow({
+        showType,
+        prestigeEventClass,
+        prestigeOccurrenceKey: `${key}/${uid()}`,
+        ...(await registryBreedFor(prestigeEventClass)),
+      });
       const before = await traces(player, show);
       expect((await enter(player, show, horse)).status).toBe(500);
       expect(await traces(player, show)).toEqual(before);
@@ -337,6 +331,24 @@ describe.each([
     expect((await enter(player, show, short)).body.message).toBe(message);
   }, 60000);
 });
+
+/**
+ * Old contract (Equoria-3siaj.3): a horse of any breed, Accomplished, entered a Registry
+ * Championship with a made-up key (`registry/...`), ridden or Conformation.
+ * Rulings: one is held "for each breed" and for horses "that could enter" (Q-DESK-1082),
+ * Accomplished in Conformation (Q-DESK-1181); Equoria-2xni0.6 checks its key and its breed.
+ * New contract: the same rank, asked of a horse of the breed at a show the game could have opened.
+ * With the made-up key nobody gets in: the "lets nobody in" cases above hold that for both kinds.
+ */
+it('asks a Registry Championship entrant for Accomplished', async () => {
+  const player = await makeUser();
+  const recognized = await makeRankedHorse(player.id, 'recognized', conformationScope);
+  const accomplished = await makeRankedHorse(player.id, 'accomplished', conformationScope);
+  expect(recognized.breedId).toBe(accomplished.breedId);
+  const show = await makeShow({ showType: 'conformation', ...registryChampionshipColumns(accomplished.breedId) });
+  await expectRefused(player, show, recognized, refusalOf('Accomplished', 'Conformation'));
+  expect((await enter(player, show, accomplished)).status).toBe(201);
+}, 60000);
 
 describe('every way in', () => {
   it('several horses sent at once: only those with the rank are entered and charged', async () => {

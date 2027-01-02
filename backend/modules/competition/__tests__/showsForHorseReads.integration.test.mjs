@@ -42,6 +42,8 @@ const { createCleanupTracker } = await import('../../../__tests__/helpers/failLo
 const { createTestHorse, cleanupTestHorses } = await import('../../../__tests__/helpers/createTestHorse.mjs');
 const { competitionDateOfBirth, giveEligibleRider } = await import('../../../__tests__/helpers/eligibleCompetitor.mjs');
 
+const { registryChampionshipColumns } = await import('./helpers/prestigeRankFixtures.mjs');
+
 const dayMs = 24 * 60 * 60 * 1000;
 const tag = randomBytes(4).toString('hex');
 const horseIds = [];
@@ -163,11 +165,11 @@ async function addShows(name, count) {
   });
 }
 
-async function measure(path) {
+async function measure(path, base = '/api/v1/competition') {
   const token = generateTestToken({ id: player.id, email: player.email, role: 'user' });
   const { result, statements } = await recorder.measure(async () => {
     const res = await request(app)
-      .get(`/api/v1/competition${path}`)
+      .get(`${base}${path}`)
       .set('Origin', 'http://localhost:3000')
       .set('Authorization', `Bearer ${token}`);
     return res;
@@ -240,6 +242,47 @@ describe('statements of the Arena questions', () => {
       expect(few[key].statements).toBeGreaterThan(0);
       expect([key, many[key].statements]).toEqual([key, few[key].statements]);
     }
+  }, 60_000);
+
+  it('stay the same with Registry Championships of many more breeds (Equoria-2xni0.6)', async () => {
+    const breeds = await prisma.breed.findMany({ select: { id: true }, orderBy: { id: 'asc' }, take: 62 });
+    const closeDate = new Date(Date.now() + 5 * dayMs);
+    const open = (name, own) =>
+      prisma.show.createMany({
+        data: own.map(({ id }) => ({
+          name: `r29zcReads ${tag} ${name} ${id}`,
+          showType: 'conformation',
+          discipline: 'Conformation',
+          levelMin: 1,
+          levelMax: 999,
+          entryFee: 250,
+          prize: 0,
+          runDate: closeDate,
+          closeDate,
+          openDate: new Date(Date.now() - 60_000),
+          status: 'open',
+          ...registryChampionshipColumns(id),
+        })),
+      });
+    const search = `?q=${encodeURIComponent(`r29zcReads ${tag} registry`)}&limit=100&forHorseId=${horse.id}`;
+    const readAll = async () => [
+      await measure(search),
+      await measure(`${search}&eligibleOnly=true`),
+      await measure('', '/api/v1/next-actions'),
+    ];
+
+    await open('registryFew', breeds.slice(0, 2));
+    await readAll();
+    const few = await readAll();
+    await open('registryMany', breeds.slice(2));
+    const many = await readAll();
+
+    expect([few[0], many[0]].map(({ body }) => body.pagination.totalRecords)).toEqual([2, 62]);
+    for (const { yourHorse } of many[0].body.data) {
+      expect(['registryBreedRequired', 'prestigeRankRequired']).toContain(yourHorse.code);
+    }
+    expect(few[0].statements).toBeGreaterThan(0);
+    expect(many.map(({ statements }) => statements)).toEqual(few.map(({ statements }) => statements));
   }, 60_000);
 
   it('reads no more rows for the entry summary when its horses hold many more entries', async () => {

@@ -12,6 +12,7 @@
 import { describe, it, expect, afterAll, afterEach } from '@jest/globals';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { createBarrierClient, holdLock, raceBehindLock } from '../../../__tests__/helpers/rowLockBarrier.mjs';
+import { defaultTestBreedId } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { birthDateForAge } from '../../../utils/horseAge.mjs';
 import { cancelShowByOwner } from '../shows/showCancelService.mjs';
 import { diagnoseQuarantinedShow } from '../shows/showQuarantineDiagnosis.mjs';
@@ -33,6 +34,7 @@ import {
   setWinnings,
 } from './helpers/majorEventFixtures.mjs';
 import { createConformationPayoutFixtures, evenLuck, prizesOf } from './helpers/conformationPayoutFixtures.mjs';
+import { conformationScope, giveRank, registryChampionshipColumns } from './helpers/prestigeRankFixtures.mjs';
 import { createRunOwnerFixtures } from './helpers/runOwnerFixtures.mjs';
 import { executeConformationShow } from '../services/conformationShowService.mjs';
 
@@ -118,6 +120,8 @@ describe('the nightly run', () => {
     ['qualifier', 100, [125, 75]],
     ['championship', 250, [313, 187]],
     ['prestigeInvitational', 500, [750, 450, 300]],
+    // Equoria-2xni0.6: the game opens these in Conformation only; a ridden one still burns nothing.
+    ['registryChampionship', 250, [375, 225, 150]],
   ])(
     'a short %s at %i EQ pays its whole pot: %j',
     async (eventClass, entryFee, prizes) => {
@@ -409,5 +413,37 @@ describe('a Conformation Championship', () => {
       select: { horseXp: true },
     });
     expect(horses.map(h => h.horseXp)).toEqual([10, 5, 3, 10]);
+  }, 120_000);
+});
+
+describe('a Registry Championship (Equoria-2xni0.6)', () => {
+  it('has a winner in each age class, paid from its own fees, and pays who entered a horse since sold', async () => {
+    const breedId = await defaultTestBreedId(prisma);
+    const show = await conformation.makeShow(250, registryChampionshipColumns(breedId));
+    const entrants = [];
+    for (const [years, score] of [
+      [8, 95],
+      [8, 75],
+      [8, 55],
+      [1, 70],
+    ]) {
+      const horse = { breedId, dateOfBirth: birthDateForAge(years), age: years };
+      const entrant = await conformation.makeEntrant({ score, money: 250, horse });
+      await giveRank(entrant.horse.id, 'accomplished', conformationScope);
+      await conformation.enter(show, entrant);
+      entrants.push(entrant);
+    }
+    const event = { showId: show.id, entrants };
+    expect(await readShow(show.id)).toMatchObject({ prizeEscrow: 0, feeEscrow: 1000 });
+    const buyer = await conformation.makePlayer(0);
+    await prisma.horse.update({ where: { id: entrants[0].horse.id }, data: { userId: buyer.id } });
+    await conformation.close(show);
+
+    await executeConformationShow(show.id, { now: new Date(), rng: evenLuck });
+
+    expect(await Promise.all(entrants.map(e => moneyOf(e.owner.id)))).toEqual([375, 225, 150, 250]);
+    expect(await moneyOf(buyer.id)).toBe(0);
+    expect((await resultsOf(event)).map(r => r.placement)).toEqual([1, 1, 2, 3]);
+    await expectNothingHeld(event);
   }, 120_000);
 });

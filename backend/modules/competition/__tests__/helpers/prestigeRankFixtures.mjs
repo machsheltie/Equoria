@@ -14,7 +14,7 @@ import {
   prestigeRanks,
   prestigeScopeOf,
 } from '../../../../constants/prestigeRanks.mjs';
-import { majorEventKey } from '../../rules/majorEventRules.mjs';
+import { majorEventKey, registryChampionshipKey } from '../../rules/majorEventRules.mjs';
 import { startOfShowWeek } from '../../rules/showHostingLimits.mjs';
 
 const weekMs = 7 * 24 * 60 * 60 * 1000;
@@ -38,6 +38,15 @@ export function majorEventColumns({ eventClass, premier = false, showType, disci
       discipline,
       weekStart: unusedWeek(),
     }),
+  };
+}
+
+/** The class, key and breed columns of a Registry Championship (Equoria-2xni0.6). */
+export function registryChampionshipColumns(breedId) {
+  return {
+    prestigeEventClass: 'registryChampionship',
+    prestigeOccurrenceKey: registryChampionshipKey({ weekStart: unusedWeek(), breedId }),
+    registryBreedId: breedId,
   };
 }
 

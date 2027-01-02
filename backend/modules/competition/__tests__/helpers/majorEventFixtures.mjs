@@ -17,6 +17,7 @@ import { randomBytes } from 'node:crypto';
 import prisma from '../../../../../packages/database/prismaClient.mjs';
 import { createCleanupTracker } from '../../../../__tests__/helpers/failLoudCleanup.mjs';
 import { releaseShowEscrow } from '../../../../__tests__/helpers/releaseShowEscrow.mjs';
+import { registryBreedFor } from '../../../../__tests__/helpers/schemaRows.mjs';
 import { createFundedShowFixtures, moneyOf } from './fundedShowFixtures.mjs';
 import { executeClosedShows } from '../../shows/showExecutionService.mjs';
 
@@ -65,6 +66,7 @@ export function createMajorEventFixtures(prefix) {
           ? {
               prestigeEventClass: eventClass,
               prestigeOccurrenceKey: `${eventClass}/${prefix}-${uid()}/ridden/Dressage`,
+              ...(await registryBreedFor(eventClass)),
             }
           : {}),
       },

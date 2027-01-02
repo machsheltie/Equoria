@@ -5,9 +5,13 @@
  * enter in the same age class" (Q-DESK-1082 B), on the month's first Monday (Q-DESK-1245 A).
  *
  * "Could enter" is the horse's breed registry, its Conformation rank and its age, by the rules its
- * entry meets. Its health, its groom and its player's coins change from day to day and are not
- * counted. The count is taken when the call runs, so a call later in that week also opens a breed
- * that has come to five since. A show that has opened stays, whoever owns the horses afterwards.
+ * entry meets, and a player who is not banned: a banned account is refused on every request
+ * (authenticateToken), so it could not enter. Health, the groom, the player's coins and a freeze,
+ * which ends, change from day to day and are not counted.
+ *
+ * A call later in the same week is a catch-up. It opens what an earlier call could not, and counts
+ * again, so it also opens a breed that has come to five players since Monday; that show still gets
+ * its seven days. A show that has opened stays, whoever owns the horses or is banned afterwards.
  *
  * Each show is stored as any major event is (majorEventService.mjs): once for its key, whatever its
  * name or status, in a short transaction of its own.
@@ -19,6 +23,7 @@ import prisma from '../../../../packages/database/prismaClient.mjs';
 import { retirementAgeYears } from '../../../constants/horseAgePolicy.mjs';
 import { liveAgeBelowClauses } from '../../../utils/horseAge.mjs';
 import { isInBreedRegistry } from '../../horses/index.mjs';
+import { bannedUserIds } from '../../staff/index.mjs';
 import { conformationClassOnShowNight } from '../rules/conformationClassRules.mjs';
 import {
   majorEventClosesAt,
@@ -56,9 +61,13 @@ async function breedsWithAField(now) {
       breed: { select: { name: true } },
     },
   });
+  const banned = await bannedUserIds(
+    prisma,
+    horses.map(({ userId }) => userId),
+  );
   const closeDate = majorEventClosesAt(now);
   const breeds = new Map();
-  for (const horse of horses.filter(isInBreedRegistry)) {
+  for (const horse of horses.filter(h => !banned.has(h.userId) && isInBreedRegistry(h))) {
     const { breedId: id, breed, userId } = horse;
     const { key } = conformationClassOnShowNight(horse, closeDate, now);
     const found = breeds.get(id) ?? { id, name: breed.name, playersOfClass: new Map() };

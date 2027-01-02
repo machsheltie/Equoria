@@ -353,8 +353,8 @@ export async function checkConformationEligibility(req, res) {
       result.valid = false;
       result.errors.push(badHealthMessage(horse.name, 'enter competitions'));
     }
-    // The named show's breed (Equoria-2xni0.6), rank (Equoria-3siaj.3) and level (Equoria-eb13w), as the entry
-    // transaction judges them.
+    // The named show's breed (Equoria-2xni0.6), rank (Equoria-3siaj.3) and level (Equoria-eb13w),
+    // as the entry transaction judges them.
     if (show) {
       const asked = await readEventRule(prisma, show, horseId);
       const eventCodes = [
