@@ -8,6 +8,7 @@
  * the page reloads once, and if that has just been done the card comes at once
  * (Equoria-sne4j). The dev server has no such link.
  */
+import { slowPageMs } from '@/components/ui/SlowPage';
 import { reloadOnceForNewBuild } from './staleBuildReload';
 
 function hasCome(link: HTMLLinkElement): boolean {
@@ -33,6 +34,15 @@ function arrival(link: HTMLLinkElement): Promise<boolean> {
   });
 }
 
+/**
+ * Not once the card is due: a reload would take it from under her hand, and a line that
+ * stalls and breaks off each time would reload for ever. Nor without a connection: the
+ * browser would put its own page there.
+ */
+function mayReload(): boolean {
+  return performance.now() < slowPageMs && navigator.onLine;
+}
+
 /** The card of index.html without its 15 seconds. */
 function showCardNow(): void {
   document.querySelector('.wait-screen--boot')?.classList.remove('wait-screen--boot');
@@ -45,7 +55,7 @@ export async function putOnGameStyles(): Promise<void> {
   await Promise.all(
     [...links].map(async (link) => {
       if (!(await arrival(link))) {
-        if (!reloadOnceForNewBuild()) showCardNow();
+        if (!(mayReload() && reloadOnceForNewBuild())) showCardNow();
         await new Promise(() => {}); // the game never starts without its looks
       }
       // On the sheet and not the link: a link whose medium changes may load anew.
