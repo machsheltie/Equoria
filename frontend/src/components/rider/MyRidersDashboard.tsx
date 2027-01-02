@@ -40,7 +40,7 @@ import { getBreedName } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import type { HorseToReturnTo } from '@/hooks/useCameFromHorse';
 import HorsePickerDialog from '@/components/common/HorsePickerDialog';
-import { isTooYoungToTrain } from '@/lib/horseAgePolicy';
+import { isTooOldToTrain, isTooYoungToTrain } from '@/lib/horseAgePolicy';
 import ListReloadNotice from '@/components/common/ListReloadNotice';
 import StaffAssignedNews from '@/components/common/StaffAssignedNews';
 import StaffLevelStars from '@/components/common/StaffLevelStars';
@@ -108,8 +108,12 @@ const MyRidersDashboard: React.FC<MyRidersDashboardProps> = ({
   const assignMutation = useAssignRider();
   const dismissMutation = useDismissRider();
   const horsesQuery = useHorses();
-  // A horse is ridden from 3, so a younger one is not offered (Equoria-ole5g).
-  const allHorses = (horsesQuery.data ?? []).filter((horse) => !isTooYoungToTrain(horse.age));
+  // A horse is ridden from 3, so a younger one is not offered (Equoria-ole5g), nor a
+  // retired one unless she is in foal, as the server allows (Equoria-ot67t).
+  const allHorses = (horsesQuery.data ?? []).filter(
+    (horse) =>
+      !isTooYoungToTrain(horse.age) && (!isTooOldToTrain(horse.age) || horse.inFoal === true)
+  );
   const horses = [
     ...allHorses.filter((horse) => horse.id === viewedHorseId),
     ...allHorses.filter((horse) => horse.id !== viewedHorseId),
