@@ -13,6 +13,8 @@
  *   Equoria-ftq41 (Q-DESK-665 A): splash white 1 is carried at the rare-known-gene default of 1 in
  *   200 founders (Q-DESK-681 A): old contract SW_SplashWhite ["n/n"], new ["n/n", "SW1/n"] at
  *   n/n 0.995, SW1/n 0.005 in the database row too.
+ *   Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors): old contract one splash copy only, SW1/n
+ *   0.005; new: two copies are sold too, SW1/n 0.004 and SW1/SW1 0.001, so the carriers stay 1 in 200.
  *
  * Real DB (equoria_test), real generators, seeded RNG, no mocks.
  */
@@ -98,10 +100,10 @@ describe('Chincoteague pony in the real database (Equoria-owk1n)', () => {
     expect(row.defaultTrait).toBe(seedDefaultTrait);
   });
 
-  it('carries splash white 1 at 1 in 200 founders in the database row (Equoria-ftq41, Q-DESK-665 A)', () => {
+  it('carries splash white 1, in one copy or two, at 1 in 200 founders in the database row (Equoria-ftq41, Equoria-dklvd.1)', () => {
     const profile = row.breedGeneticProfile;
-    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n']);
-    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.995, 'SW1/n': 0.005 });
+    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n', 'SW1/SW1']);
+    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.995, 'SW1/n': 0.004, 'SW1/SW1': 0.001 });
     expect(profile.alleleWeights.TO_Tobiano).toEqual({ 'to/to': 0.58, 'TO/to': 0.42 });
   });
 

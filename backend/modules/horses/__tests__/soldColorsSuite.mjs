@@ -283,9 +283,13 @@ export async function colorsNotSold(way, breed, before, colors, onHorse = () => 
       profile,
       listedRng(draws, () => 0),
     );
-    // The name of a leopard, and the shade of a color family, is drawn right after the genes: take a seed that gives it.
-    const isNamed = seed =>
-      calculateBreedPhenotype(drawn, profile, seededRng(seed)).colorName === colorName;
+    // The name of a leopard, and the shade of a color family, is drawn after the genes: take a seed that gives it. A breed
+    // with a gene outside the core list (the Gypsy horse's Snowdrop) draws that one first, from the same seed.
+    const isNamed = seed => {
+      const source = listedRng(draws, seededRng(seed));
+      const genotype = generateGenotype(profile, source);
+      return calculateBreedPhenotype(genotype, profile, source).colorName === colorName;
+    };
     const seed = Array.from({ length: 200 }, (_, i) => 20301400 + i).find(isNamed);
     const horse = await madeWith(
       way,
