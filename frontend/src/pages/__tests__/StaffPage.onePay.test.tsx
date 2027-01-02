@@ -220,4 +220,47 @@ describe.each(['groom', 'rider'] as const)('StaffPage: one press pays one %s onc
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(await row(first).findByText(/Paid this week/)).toBeInTheDocument();
   });
+
+  it.each([
+    ['is paid', undefined, /Paid this week/],
+    ['is refused too', 'alreadyPaid', /Already paid for this week\./],
+  ])(
+    'a refusal answered after a second press stays on its own row, while the second %s',
+    async (_outcome, secondRefusal, secondResult) => {
+      const answered = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      server.use(
+        http.post(path, async ({ params, request }) => {
+          const id = Number(params.id);
+          const { price } = (await request.json()) as { price: number };
+          sent.push({ id, price });
+          if (id === first) {
+            await answered;
+            return refusal(400, 'insufficientFunds')();
+          }
+          if (secondRefusal) return refusal(409, secondRefusal)();
+          paid.add(id);
+          return HttpResponse.json(payState());
+        })
+      );
+      const qc = newClient();
+      render(tree(qc));
+      pressAtOnce(await buttonOf(first));
+      pressAtOnce(await buttonOf(second));
+      expect(await row(second).findByText(secondResult)).toBeInTheDocument();
+      answer();
+      await finished(qc);
+
+      expect(
+        await row(first).findByText("Your balance doesn't cover this pay.")
+      ).toBeInTheDocument();
+      expect(row(second).getByText(secondResult)).toBeInTheDocument();
+      expect(row(second).queryByText("Your balance doesn't cover this pay.")).toBeNull();
+      expect(sent).toEqual([
+        { id: first, price: 300 },
+        { id: second, price: 300 },
+      ]);
+    }
+  );
 });

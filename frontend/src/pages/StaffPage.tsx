@@ -32,8 +32,6 @@ import { useUserTrainers } from '@/hooks/api/useTrainers';
 import {
   useGroomPay,
   useGroomsBeingPaid,
-  usePayGroom,
-  usePayRider,
   useRiderPay,
   useRidersBeingPaid,
 } from '@/hooks/api/useStaffPay';
@@ -47,7 +45,7 @@ import { formatDate } from '@/lib/formatDate';
 import { gameDateKey } from '@/lib/gameTime';
 import { userMessageFor } from '@/lib/http/userMessage';
 import { coins } from './staff/coins';
-import PayAction from './staff/PayAction';
+import { GroomRowPay, RiderRowPay } from './staff/RowPay';
 import '@/styles/staffPage.css';
 
 interface RollProps {
@@ -179,8 +177,6 @@ const StaffPage: React.FC = () => {
   const riders = useUserRiders(userId);
   const riderPay = useRiderPay(Boolean(userId));
   const trainers = useUserTrainers(userId);
-  const payGroom = usePayGroom();
-  const payRider = usePayRider();
   const groomsBeingPaid = useGroomsBeingPaid();
   const ridersBeingPaid = useRidersBeingPaid();
 
@@ -333,21 +329,11 @@ const StaffPage: React.FC = () => {
                       line={<StaffLevelStars level={groom.starLevel} />}
                       side={
                         pay ? (
-                          <PayAction
-                            label="Pay Groom"
+                          <GroomRowPay
+                            id={groom.id}
                             line={pay}
-                            onPay={() => {
-                              if (groomsBeingPaid.isBusy(groom.id)) return undefined;
-                              return payGroom.mutateAsync({
-                                groomId: groom.id,
-                                price: pay.amountDue,
-                              });
-                            }}
-                            pending={groomsBeingPaid.looksBusy(groom.id)}
+                            beingPaid={groomsBeingPaid}
                             reading={groomPay.isFetching}
-                            error={payGroom.variables?.groomId === groom.id ? payGroom.error : null}
-                            testId={`pay-groom-${groom.id}`}
-                            unpaidLabel="Not paid — not working until paid"
                           />
                         ) : (
                           payUnavailable(groomPay.isPending)
@@ -414,21 +400,11 @@ const StaffPage: React.FC = () => {
                       line={<StaffLevelStars level={rider.starLevel} />}
                       side={
                         pay ? (
-                          <PayAction
-                            label="Pay Rider"
+                          <RiderRowPay
+                            id={rider.id}
                             line={pay}
-                            onPay={() => {
-                              if (ridersBeingPaid.isBusy(rider.id)) return undefined;
-                              return payRider.mutateAsync({
-                                riderId: rider.id,
-                                price: pay.amountDue,
-                              });
-                            }}
-                            pending={ridersBeingPaid.looksBusy(rider.id)}
+                            beingPaid={ridersBeingPaid}
                             reading={riderPay.isFetching}
-                            error={payRider.variables?.riderId === rider.id ? payRider.error : null}
-                            testId={`pay-rider-${rider.id}`}
-                            unpaidLabel="Not paid — not riding until paid"
                           />
                         ) : (
                           payUnavailable(riderPay.isPending)
