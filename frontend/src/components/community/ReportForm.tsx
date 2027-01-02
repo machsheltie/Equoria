@@ -8,12 +8,16 @@
  * receipt). A problem shows in words beside the form. One open report per post or
  * message: the server refuses a second, and one already reported shows that
  * instead of the button.
+ *
+ * A keyboard player keeps their place: Send report keeps the focus while it sends and after a
+ * refusal, and the "Reported" line takes it after a send (Equoria-r4j5y).
  */
 
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { FormField, Textarea } from '@/components/ui/form';
 import { InlineError } from '@/components/ui/state';
+import { useForgetOnPointerDown } from '@/hooks/useForgetOnPointerDown';
 import { forumReportReasons, type ForumReportReason } from '@/lib/api/forum';
 import type { ApiError } from '@/lib/http/types';
 import { userMessageFor } from '@/lib/http/userMessage';
@@ -56,10 +60,20 @@ export function ReportForm({ what, reported, sending, onSend }: ReportFormProps)
   const [reason, setReason] = useState<ForumReportReason | null>(null);
   const [note, setNote] = useState('');
   const name = useId();
+  const done = useRef<HTMLParagraphElement>(null);
+  const sentByKeyboard = useRef(false);
+  useForgetOnPointerDown(sentByKeyboard);
+
+  // The form went with the focus on it; a player who moved elsewhere stays there.
+  useEffect(() => {
+    if (!sending.isSuccess || !sentByKeyboard.current) return;
+    sentByKeyboard.current = false;
+    if (document.activeElement === document.body) done.current?.focus({ preventScroll: true });
+  }, [sending.isSuccess]);
 
   if (reported || sending.isSuccess) {
     return (
-      <p className="forum-report forum-report-done" role="status">
+      <p ref={done} className="forum-report forum-report-done" role="status" tabIndex={-1}>
         {reportedMessage}
       </p>
     );
@@ -119,7 +133,11 @@ export function ReportForm({ what, reported, sending, onSend }: ReportFormProps)
           type="submit"
           variant="secondary"
           pending={sending.isPending}
-          disabled={!ready || sending.isPending}
+          disabled={!ready && !sending.isPending}
+          keepFocusWhilePending
+          onClick={(event) => {
+            sentByKeyboard.current = event.detail === 0;
+          }}
         >
           Send report
         </Button>

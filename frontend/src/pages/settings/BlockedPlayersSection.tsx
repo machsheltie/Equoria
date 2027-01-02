@@ -10,12 +10,13 @@
  * player who writes is told the other player isn't taking their messages.
  */
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import '@/styles/settings.css';
 import { Button } from '@/components/ui/button';
 import { Surface } from '@/components/ui/Surface';
 import { ErrorState, InlineError, SectionLoading } from '@/components/ui/state';
 import { useClearPlayerBlock, usePlayerBlocks } from '@/hooks/api/usePlayerBlocks';
+import { useForgetOnPointerDown } from '@/hooks/useForgetOnPointerDown';
 import { userMessageFor } from '@/lib/http/userMessage';
 
 const kindWords = { mute: 'Muted', block: 'Blocked' } as const;
@@ -25,9 +26,41 @@ export const BlockedPlayersSection: React.FC = () => {
   const blocks = usePlayerBlocks();
   const clear = useClearPlayerBlock();
 
+  // A keyboard player's place (Equoria-r4j5y): when the pressed row goes, the next row's button
+  // takes the focus, or the heading when no row follows.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const pressed = useRef<{ userId: string; after: string[] } | null>(null);
+  const stillHere = useRef(false);
+  useForgetOnPointerDown(stillHere);
+  const players = blocks.data?.players;
+
+  useEffect(() => {
+    const press = pressed.current;
+    if (!press || !players) return;
+    const listed = (userId: string) => players.some((player) => player.userId === userId);
+    if (listed(press.userId)) return;
+    pressed.current = null;
+    if (!stillHere.current || document.activeElement !== document.body) return;
+    const next = press.after.find(listed);
+    const button = next
+      ? list.current?.querySelector<HTMLElement>(`[data-testid="blocked-player-${next}"] button`)
+      : null;
+    (button ?? heading.current)?.focus({ preventScroll: true });
+  }, [players]);
+
+  const undo = (userId: string, byKeyboard: boolean) => {
+    const ids = players?.map((player) => player.userId) ?? [];
+    pressed.current = byKeyboard ? { userId, after: ids.slice(ids.indexOf(userId) + 1) } : null;
+    stillHere.current = true;
+    clear.mutate(userId);
+  };
+
   return (
     <Surface variant="panel" className="settings-blocked" data-testid="settings-blocked">
-      <h2 className="type-section-heading">Muted and Blocked Players</h2>
+      <h2 ref={heading} className="type-section-heading" tabIndex={-1}>
+        Muted and Blocked Players
+      </h2>
       <p className="settings-note text-role-muted">
         Muting hides a player&apos;s forum threads and posts from you, and they are never told.
         Blocking works both ways: neither of you sees the other&apos;s forum threads and posts, and
@@ -49,7 +82,7 @@ export const BlockedPlayersSection: React.FC = () => {
       )}
 
       {blocks.isSuccess && blocks.data.players.length > 0 && (
-        <ul className="settings-blocked__list" aria-label="Muted and blocked players">
+        <ul ref={list} className="settings-blocked__list" aria-label="Muted and blocked players">
           {blocks.data.players.map((player) => (
             <li
               key={player.userId}
@@ -67,10 +100,15 @@ export const BlockedPlayersSection: React.FC = () => {
                 variant="secondary"
                 size="sm"
                 className="settings-blocked__undo"
-                disabled={clear.isPending}
+                disabled={clear.isPending && clear.variables !== player.userId}
                 pending={clear.isPending && clear.variables === player.userId}
+                keepFocusWhilePending
                 aria-label={`${undoWords[player.kind]} ${player.username}`}
-                onClick={() => clear.mutate(player.userId)}
+                onClick={(event) => undo(player.userId, event.detail === 0)}
+                // A held Enter must not go on to undo the next player.
+                onKeyDown={(event) => {
+                  if (event.repeat) event.preventDefault();
+                }}
               >
                 {undoWords[player.kind]}
               </Button>

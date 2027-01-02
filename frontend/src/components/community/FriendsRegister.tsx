@@ -14,7 +14,7 @@ import { LoadingRegion, Skeleton } from '@/components/ui/state';
 import { useFriends } from '@/hooks/api/useFriends';
 import { cn } from '@/lib/utils';
 import type { FriendAction } from '@/lib/api/friends';
-import { FriendActions, focusIsLoose } from './FriendActions';
+import { FriendActions } from './FriendActions';
 import { doneWords, friendDay } from './friendWords';
 import '@/styles/friends.css';
 
@@ -38,7 +38,7 @@ function EntryLine({ entry, offers, changedAt, onDone, heading }: EntryLineProps
   const name = useRef<HTMLAnchorElement>(null);
 
   const leave = (action: FriendAction) => {
-    if (focusIsLoose() || line.current?.contains(document.activeElement)) {
+    if (line.current?.contains(document.activeElement)) {
       const next = line.current?.nextElementSibling ?? line.current?.previousElementSibling;
       // Without scrolling: the lines close up, so the next name comes to where the player is.
       (next?.querySelector('a') ?? heading.current)?.focus({ preventScroll: true });
