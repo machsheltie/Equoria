@@ -27,6 +27,7 @@ export default async function trialWrites(trial) {
       SELECT COALESCE(MAX("id"), 0)::int AS "top" FROM "competition_results"`;
     return { mark, top };
   };
+  let folded;
   /** As the card has it: lock, highest id, add, move the mark, in one transaction. */
   const cardFold = async () => {
     let start;
@@ -34,6 +35,7 @@ export default async function trialWrites(trial) {
       await lockResults(tx);
       start = performance.now();
       const { mark, top } = await markAndTop(tx);
+      folded = top - mark;
       await addToTotals(tx, mark, top);
     }, long);
     const held = performance.now() - start;
@@ -54,6 +56,7 @@ export default async function trialWrites(trial) {
     const held = performance.now() - start;
     await prisma.$transaction(async tx => {
       const { mark } = await markAndTop(tx);
+      folded = top - mark;
       await addToTotals(tx, mark, top);
     }, long);
     return { held, total: performance.now() - start };
@@ -77,11 +80,17 @@ export default async function trialWrites(trial) {
       }
       report(`${label}, ${name} fold: results held off`, held);
       report(`${label}, ${name} fold: whole fold`, total);
+      say(`WRITE | ${label}, ${name} fold: ids in the last fold ${folded}`);
     }
   };
 
   await useIndex(true);
-  await folds('first fold (every result)', () => replica(empty));
+  await folds('first fold (every result)', () =>
+    replica(async tx => {
+      await empty(tx);
+      await tx.$executeRawUnsafe('UPDATE "careerTotalsMark" SET "lastResultId" = 0');
+    }),
+  );
   for (const n of [10_000, 90_000].map(count => Math.round(count * scale))) {
     await setAfter(n);
     const mark = (await maxId()) - n;
@@ -229,7 +238,7 @@ export default async function trialWrites(trial) {
 
   began = performance.now();
   const riddenShows = [];
-  for (let s = 0; s < 14; s++) {
+  for (let s = 0; s < 20; s++) {
     const show = await createEscrowedShowRow(prisma, {
       name: `trial ridden ${s}`,
       discipline: 'Dressage',
@@ -277,6 +286,7 @@ export default async function trialWrites(trial) {
 
   const writes = {
     today: null,
+    'today with the index on horses': null,
     'A, a statement a row': (db, results, players) => addAtSettlement(db, results, players, true),
     'A, a statement a table': (db, results, players) =>
       addAtSettlement(db, results, players, false),
@@ -317,6 +327,7 @@ export default async function trialWrites(trial) {
   const conformationTimes = Object.fromEntries(Object.keys(writes).map(way => [way, []]));
   for (let i = 0; i < 6; i++) {
     for (const [way, write] of Object.entries(writes)) {
+      await useIndex(way !== 'today');
       globalThis.trialAtSettlement = write;
       const ms = await settleConformation(measured, false);
       if (i > 0) {
@@ -339,11 +350,16 @@ export default async function trialWrites(trial) {
     return ms;
   };
   // A show a run, today and with way A by turns.
-  const riddenTimes = { today: [], 'A, a statement a row': [] };
+  const riddenTimes = {
+    today: [],
+    'today with the index on horses': [],
+    'A, a statement a row': [],
+  };
   for (let i = 0; i < 6; i++) {
     for (const [j, way] of Object.keys(riddenTimes).entries()) {
+      await useIndex(way !== 'today');
       globalThis.trialAtSettlement = writes[way];
-      const ms = await settleRidden(riddenShows[i * 2 + j]);
+      const ms = await settleRidden(riddenShows[i * 3 + j]);
       if (i > 0) {
         riddenTimes[way].push(ms);
       }
@@ -355,8 +371,8 @@ export default async function trialWrites(trial) {
 
   // Answers after real settlements. B: the mark stands before them. A: they wrote their rows.
   for (const [way, write, conformation, ridden] of [
-    ['B', null, kept, riddenShows[12]],
-    ['A', writes['A, a statement a table'], measured, riddenShows[13]],
+    ['B', null, kept, riddenShows[18]],
+    ['A', writes['A, a statement a table'], measured, riddenShows[19]],
   ]) {
     globalThis.trialAtSettlement = null;
     await setAfter(0);
