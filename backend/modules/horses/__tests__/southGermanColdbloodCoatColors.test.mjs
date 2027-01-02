@@ -5,7 +5,7 @@
  * Old contract (seed before this bead): classic roan Rn/rn on 3 in 100, leopard LP/lp 5 and LP/LP 1 in 100, a/a 0.30,
  * flaxen 40%, rabicano 5%. New contract: no classic roan and no rabicano (Q-DESK-760: the breeding programme names
  * neither and none was counted); leopard stays because the programme lists it, at LP/lp 1 in 100 with no two-copy
- * founder; a/a 0.22, so black takes one small step into bay; flaxen 44% (Q-DESK-682 B). Every other gene, marking and
+ * founder (the last paragraph changes this); a/a 0.22, so black takes one small step into bay; flaxen 44% (Q-DESK-682 B). Every other gene, marking and
  * shade table stays.
  * Markings, rabicano and foals are tested in breedBatchTwoMarkingsCoatColors.test.mjs.
  *
@@ -56,6 +56,11 @@
  * line above that says otherwise.
  * Sample size: Leopard and Fewspot Leopard is now 15% of the forced stream, and 0.15 points at 4 sampling deviations needs
  * 906,667 rolls for that, so the stream has 950,000 (was 800,000). No tolerance changed.
+ *
+ * Two leopard copies are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes
+ * changing this test). Old contract: a new horse has at most one leopard copy, two are for foals. New contract: a new
+ * horse can have two, taken from the share of one copy, so the total of leopard horses stays; only two copies make a
+ * Snowcap or a Fewspot Leopard. This replaces any line above that says otherwise.
  */
 import { describeAllowedCoats, describeBreedCoats, sealLoci } from './coatStreamSuite.mjs';
 import { expected } from './southGermanColdbloodCoatShares.mjs';

@@ -116,7 +116,9 @@ describe('Tushetian horse in the real database (Equoria-q0ic2)', () => {
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.8, 'G/g': 0.2 });
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 1 });
     expect(alleleWeights.TO_Tobiano).toEqual({ 'to/to': 0.98, 'TO/to': 0.02 });
-    expect(alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.95, 'LP/lp': 0.05 });
+    // Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes this change). Old contract: a
+    // new horse has at most one leopard copy. New contract: it can have two, taken from the share of one copy.
+    expect(alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.95, 'LP/lp': 0.049, 'LP/LP': 0.001 });
   });
 
   it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {

@@ -61,6 +61,13 @@
  * line above that says otherwise.
  * Sample size: Blanket is now 50.76% of the lp-forced stream, and 0.15 points at 4 sampling deviations needs
  * 1,777,368 rolls for that, so the stream has 1,800,000 (was 1,600,000). No tolerance changed.
+ *
+ * Two leopard copies and two splash genes are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-
+ * colors; it authorizes changing this test). Old contract: a new horse has at most one leopard copy, two are for
+ * foals. New contract: a new horse can have two, taken from the share of one copy, so the total of leopard horses
+ * stays; only two copies make a Snowcap or a Fewspot Leopard. Old contract: a new horse has at most one splash gene,
+ * two are for foals. New contract: a new horse can have two, taken from the share of one copy, so the total of splash
+ * horses stays. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -70,6 +77,8 @@ import { parseBreedSourceFile } from '../../../seed/syncBreedGeneticProfiles.mjs
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { calculateBreedPhenotype } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesByLpCopies } from './leopardSpellings.mjs';
+import { namesWithLeopards } from './twoCopiesSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Spanish Mustang.txt');
@@ -130,14 +139,14 @@ const wholeTargets = [
   { names: ['Black Seal Brown'], percent: 0.6649 },
   { names: ['Mahogany Seal Brown'], percent: 0.6649 },
   { names: ['Chocolate Seal Brown'], percent: 0.6649 },
-  { names: ['Blanket'], percent: 1.0152 },
+  { names: ['Blanket'], percent: 0.96444 },
   { names: ['Varnish Roan'], percent: 0.2934 },
   // Equoria-2kyao, owner ruling Q-DESK-1284 A (2026-12-30; it authorises this change). Old contract: all of this share is
   // named Leopard. New: Leopard, Near Leopard and Peacock Leopard divide it, and together they still have all of it.
-  { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 0.198 },
-  { names: ['Leopard'], percent: 0.1386 },
-  { names: ['Near Leopard'], percent: 0.0495 },
-  { names: ['Peacock Leopard'], percent: 0.0099 },
+  { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 0.1881 },
+  { names: ['Leopard'], percent: 0.13167 },
+  { names: ['Near Leopard'], percent: 0.047025 },
+  { names: ['Peacock Leopard'], percent: 0.009405 },
   { names: ['Moderate Snowflake Leopard'], percent: 0.0489 },
   { names: ['Heavy Snowflake Leopard'], percent: 0.0489 },
   { names: ['Light Frost Roan Varnish'], percent: 0.0489 },
@@ -173,6 +182,9 @@ const wholeTargets = [
     names: ['Light Snowflake Leopard', 'Wild Perlino'],
     percent: 0.0537,
   },
+  // the looks of two leopard copies
+  { names: ['Snowcap'], percent: 0.05076 },
+  { names: ['Fewspot Leopard'], percent: 0.0099 },
 ];
 const wholeFamilies = [
   {
@@ -304,18 +316,21 @@ const sealTargets = [
   { names: ['Seal Buckskin'], percent: 5.9764 },
   { names: ['Seal Perlino'], percent: 1.96 },
   { names: ['Seal Brown Dunskin'], percent: 1.7852 },
-  { names: ['Blanket'], percent: 1.128 },
+  { names: ['Blanket'], percent: 1.0716 },
   { names: ['Varnish Roan'], percent: 0.326 },
-  { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 0.22 },
-  { names: ['Leopard'], percent: 0.154 },
-  { names: ['Near Leopard'], percent: 0.055 },
-  { names: ['Peacock Leopard'], percent: 0.011 },
+  { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 0.209 },
+  { names: ['Leopard'], percent: 0.1463 },
+  { names: ['Near Leopard'], percent: 0.05225 },
+  { names: ['Peacock Leopard'], percent: 0.01045 },
   { names: ['Light Snowflake Leopard'], percent: 0.05433 },
   { names: ['Moderate Snowflake Leopard'], percent: 0.05433 },
   { names: ['Heavy Snowflake Leopard'], percent: 0.05433 },
   { names: ['Light Frost Roan Varnish'], percent: 0.05433 },
   { names: ['Moderate Frost Roan Varnish'], percent: 0.05433 },
   { names: ['Heavy Frost Roan Varnish'], percent: 0.05433 },
+  // the looks of two leopard copies
+  { names: ['Snowcap'], percent: 0.0564 },
+  { names: ['Fewspot Leopard'], percent: 0.011 },
 ];
 const sealFamilies = [
   {
@@ -435,11 +450,13 @@ const genotypeTargets = {
   },
   SW_SplashWhite: {
     'n/n': 98,
-    'SW1/n': 2,
+    'SW1/n': 1.9,
+    'SW1/SW1': 0.1,
   },
   LP_LeopardComplex: {
     'lp/lp': 98,
-    'LP/lp': 2,
+    'LP/lp': 1.9,
+    'LP/LP': 0.1,
   },
   PATN1_Pattern1: {
     'patn1/patn1': 92,
@@ -546,8 +563,8 @@ describe('Spanish Mustang coat colors (Equoria-z1ys9)', () => {
   it('keeps the other pinto loci at the seed weights (Frame 5, Sabino 1 8, Splash 2, Leopard 2) and the other pattern flags', () => {
     expect(profile.alleleWeights.O_FrameOvero).toEqual({ 'n/n': 0.95, 'O/n': 0.05 });
     expect(profile.alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 0.92, 'SB1/n': 0.08 });
-    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.98, 'SW1/n': 0.02 });
-    expect(profile.alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.98, 'LP/lp': 0.02 });
+    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.98, 'SW1/n': 0.019, 'SW1/SW1': 0.001 });
+    expect(profile.alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.98, 'LP/lp': 0.019, 'LP/LP': 0.001 });
     for (const { flag, percent } of flagTargets) {
       const got = (flagCounts[flag] / wholeRolls) * 100;
       expect([flag, Math.abs(got - percent) < tolerance(percent, wholeRolls, familyCap)]).toEqual([flag, true]);
@@ -618,5 +635,10 @@ describe('Spanish Mustang coat colors (Equoria-z1ys9)', () => {
     expect(rows.filter(([, percent, rolls, cap]) => tolerance(percent, rolls, cap) >= percent / 2)).toEqual([]);
     // A 0.05 move of the Tobiano weight (5 points of founders) is far outside the genotype tolerance.
     expect(tolerance(4, wholeRolls, familyCap)).toBeLessThan(0.1);
+  });
+
+  it('makes a Snowcap or a Fewspot Leopard only with two leopard copies, and never a Leopard or a Blanket with them', () => {
+    expect(namesWithLeopards(profile, 'LP/lp')).toEqual([...namesByLpCopies[1]].sort());
+    expect(namesWithLeopards(profile, 'LP/LP')).toEqual([...namesByLpCopies[2]].sort());
   });
 });

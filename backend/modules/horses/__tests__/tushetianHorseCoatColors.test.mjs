@@ -65,6 +65,11 @@
  * line above that says otherwise.
  * Sample size: Blanket is now 44.4% of the forced LP/lp stream, and 0.15 points at 4 sampling deviations needs
  * 1,755,478 rolls for that, so the stream has 1,800,000 (was 1,600,000). No tolerance changed.
+ *
+ * Two leopard copies are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes
+ * changing this test). Old contract: a new horse has at most one leopard copy, two are for foals. New contract: a new
+ * horse can have two, taken from the share of one copy, so the total of leopard horses stays; only two copies make a
+ * Snowcap or a Fewspot Leopard. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -76,7 +81,8 @@ import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs'
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { generateFaceMarking, generateLegMarkings } from '../services/markingGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { leopardGroup } from './leopardSpellings.mjs';
+import { namesWithLeopards } from './twoCopiesSold.mjs';
+import { leopardGroup, namesByLpCopies } from './leopardSpellings.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Tushetian horse.txt');
@@ -105,6 +111,8 @@ const sealNames = [
 ];
 const greyNames = ['Dapple Grey', 'Steel Grey', 'Rose Grey', 'White Grey', 'Fleabitten Grey', 'Light Dapple Grey'];
 const appaloosaNames = [
+  'Snowcap',
+  'Fewspot Leopard',
   'Varnish Roan',
   'Moderate Frost Roan Varnish',
   'Moderate Snowflake Leopard',
@@ -144,20 +152,23 @@ const shadeTargets = [
   { names: ['White Grey'], percent: 2.22222 },
   { names: ['Fleabitten Grey'], percent: 2.22222 },
   { names: ['Light Dapple Grey'], percent: 2.22222 },
-  { names: ['Blanket'], percent: 2.22 },
+  { names: ['Blanket'], percent: 2.1756 },
   { names: ['Varnish Roan'], percent: 0.64 },
   // Equoria-2kyao, owner ruling Q-DESK-1284 A (2026-12-30; it authorises this change). Old contract: all of this share is
   // named Leopard. New: Leopard, Near Leopard and Peacock Leopard divide it, and together they still have all of it.
-  { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 0.5 },
-  { names: ['Leopard'], percent: 0.35 },
-  { names: ['Near Leopard'], percent: 0.125 },
-  { names: ['Peacock Leopard'], percent: 0.025 },
+  { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 0.49 },
+  { names: ['Leopard'], percent: 0.343 },
+  { names: ['Near Leopard'], percent: 0.1225 },
+  { names: ['Peacock Leopard'], percent: 0.0245 },
   { names: ['Light Snowflake Leopard'], percent: 0.10667 },
   { names: ['Moderate Snowflake Leopard'], percent: 0.10667 },
   { names: ['Heavy Snowflake Leopard'], percent: 0.10667 },
   { names: ['Light Frost Roan Varnish'], percent: 0.10667 },
   { names: ['Moderate Frost Roan Varnish'], percent: 0.10667 },
   { names: ['Heavy Frost Roan Varnish'], percent: 0.10667 },
+  // the looks of two leopard copies
+  { names: ['Snowcap'], percent: 0.0444 },
+  { names: ['Fewspot Leopard'], percent: 0.01 },
 ];
 const familyShareTargets = [
   {
@@ -396,7 +407,7 @@ describe('Tushetian horse coat colors (Equoria-q0ic2)', () => {
   it('keeps Grey, Tobiano, Leopard, Pattern and every other locus, the shade weight maps and the derived mean as the seed states them', () => {
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.8, 'G/g': 0.2 });
     expect(profile.alleleWeights.TO_Tobiano).toEqual({ 'to/to': 0.98, 'TO/to': 0.02 });
-    expect(profile.alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.95, 'LP/lp': 0.05 });
+    expect(profile.alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.95, 'LP/lp': 0.049, 'LP/LP': 0.001 });
     expect(profile.alleleWeights.PATN1_Pattern1).toEqual({ 'patn1/patn1': 0.9, 'PATN1/patn1': 0.1 });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 1 });
@@ -570,5 +581,10 @@ describe('Tushetian horse coat colors (Equoria-q0ic2)', () => {
     const checked = new Set(['Seal Brown', ...absentSealModifierNames]);
     expect([...named].filter(name => !checked.has(name)).sort()).toEqual([]);
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
+  });
+
+  it('makes a Snowcap or a Fewspot Leopard only with two leopard copies, and never a Leopard or a Blanket with them', () => {
+    expect(namesWithLeopards(profile, 'LP/lp')).toEqual([...namesByLpCopies[1]].sort());
+    expect(namesWithLeopards(profile, 'LP/LP')).toEqual([...namesByLpCopies[2]].sort());
   });
 });

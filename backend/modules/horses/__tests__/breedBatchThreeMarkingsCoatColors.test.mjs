@@ -91,11 +91,17 @@ describe('breed color batch 3: markings and modifiers of new horses', () => {
     expect(nameOf({ E_Extension: 'E/e', A_Agouti: 'a/a', Z_Silver: 'Z/n' }, profile)).toBe('Silver Black');
   });
 
-  it('Warlander: a founder shows pearl only with cream', () => {
+  // Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes this change). Old contract: a
+  // founder has at most one Pearl, so it shows only with cream. New contract: a founder can have two, and two show alone.
+  it('Warlander: a founder with one Pearl shows it only with cream, one with two always shows them', () => {
     const { profile } = readBreed('Warlander');
     const pearls = everyAllowedGenotype(profile).filter(genotype => nameOf(genotype, profile).includes('Pearl'));
     expect(pearls.length).toBeGreaterThan(0);
-    expect(pearls.filter(genotype => genotype.Cr_Cream === 'n/n')).toEqual([]);
+    expect(pearls.filter(genotype => genotype.Cr_Cream === 'n/n' && genotype.Prl_Pearl !== 'prl/prl')).toEqual([]);
+    const two = everyAllowedGenotype(profile).filter(genotype => genotype.Prl_Pearl === 'prl/prl');
+    expect(two.length).toBeGreaterThan(0);
+    const other = two.filter(genotype => genotype.Cr_Cream === 'n/n' && !nameOf(genotype, profile).includes('Pearl'));
+    expect(other.filter(genotype => genotype.G_Gray === 'g/g')).toEqual([]);
   });
 
   it('Warlander: cream with dun has its own names', () => {

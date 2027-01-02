@@ -59,6 +59,11 @@
  *   Cremello Pearl                      0.00   0.00017  forced 0.1 (4.2 sd; worst 0.035, 1.5 sd)
  *   Cremello Dun                        0.00 0.0000842  forced 0.071 (4.2 sd; worst 0.038, 2.2 sd)
  *   Wild Perlino Pearl                  0.00 0.0000135  forced 0.062 (4.2 sd; worst 0.024, 1.6 sd)
+ *
+ * Two Pearls are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes
+ * changing this test). Old contract: a new horse has at most one Pearl, two are for foals. New contract: a new horse
+ * can have two, taken from the share of one copy, so the total of Pearl carriers stays. This replaces any line above
+ * that says otherwise.
  */
 import { describeAllowedCoats, describeBreedCoats, sealLoci } from './coatStreamSuite.mjs';
 import { expected } from './warlanderCoatShares.mjs';
@@ -79,10 +84,15 @@ describeBreedCoats({
         G_Gray: { 'g/g': 1 },
         Cr_Cream: { 'n/n': 0.34, 'n/Cr': 0.33, 'Cr/Cr': 0.33 },
         D_Dun: { 'nd2/nd2': 0.5, 'D/nd2': 0.5 },
-        Prl_Pearl: { 'n/n': 0.5, 'n/prl': 0.5 },
+        Prl_Pearl: { 'n/n': 0.5, 'n/prl': 0.25, 'prl/prl': 0.25 },
       },
     },
-    seal: { rolls: 1100000, seeds: [20263125, 20263126], forced: sealLoci },
+    // Plain seal browns only: two Pearls would make a Seal Pearl, which the forced stream checks.
+    seal: {
+      rolls: 1100000,
+      seeds: [20263125, 20263126],
+      forced: { ...sealLoci, Prl_Pearl: { 'n/n': 0.99, 'n/prl': 0.01 } },
+    },
   },
 });
 describeAllowedCoats('Warlander', expected);

@@ -78,7 +78,9 @@ describe('German Classic Pony Silver in the real database (Equoria-ze33x)', () =
     const { allowedAlleles, alleleWeights, markingBias } = row.breedGeneticProfile;
     expect(allowedAlleles.Z_Silver).toEqual(['n/n', 'Z/n']);
     expect(alleleWeights.Z_Silver).toEqual({ 'n/n': 0.995, 'Z/n': 0.005 });
-    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.7778, 'n/Cr': 0.2222 });
+    // Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes this change). Old contract: a
+    // new horse has at most one Cream. New contract: it can have two, taken from the share of one copy.
+    expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.7778, 'n/Cr': 0.2083, 'Cr/Cr': 0.0139 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.9684, 'G/g': 0.0316 });
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.8, 'E/e': 0.17, 'E/E': 0.03 });
     expect(markingBias.face).toEqual({ none: 0.55, star: 0.2, strip: 0.12, blaze: 0.05, snip: 0.08 });

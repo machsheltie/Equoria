@@ -74,8 +74,10 @@ describe('Spanish Mustang in the real database (Equoria-z1ys9)', () => {
     expect(alleleWeights.TO_Tobiano).toEqual({ 'to/to': 1 });
     expect(alleleWeights.O_FrameOvero).toEqual({ 'n/n': 0.95, 'O/n': 0.05 });
     expect(alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 0.92, 'SB1/n': 0.08 });
-    expect(alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.98, 'SW1/n': 0.02 });
-    expect(alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.98, 'LP/lp': 0.02 });
+    expect(alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.98, 'SW1/n': 0.019, 'SW1/SW1': 0.001 });
+    // Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes this change). Old contract: a
+    // new horse has at most one leopard copy and one splash gene. New contract: it can have two of each, taken from the share of one copy.
+    expect(alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.98, 'LP/lp': 0.019, 'LP/LP': 0.001 });
     expect(alleleWeights.Cr_Cream).toEqual({ 'n/n': 0.89, 'n/Cr': 0.09, 'Cr/Cr': 0.02 });
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 0.88, 'Rn/rn': 0.12 });
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.9, 'G/g': 0.1 });

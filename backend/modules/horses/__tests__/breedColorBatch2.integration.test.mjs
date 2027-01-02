@@ -231,7 +231,10 @@ function priorProfile(breed) {
 // Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors, which authorizes changing this test). Old
 // contract: a new horse of these breeds has at most one Cream, as this migration writes it. New contract: a later migration
 // (double_creams_part_two) lets a new horse have two; this one still writes the values recorded here.
+// The same ruling for the South German Coldblood. Old contract: at most one leopard copy. New contract: a later migration
+// (double_pearls_and_leopards) lets a new horse have two.
 const movedAgain = {
+  'South German Coldblood': ['LP_LeopardComplex'],
   Standardbred: ['E_Extension'],
   'Tuva horse': ['Cr_Cream'],
   Wielkopolski: ['Cr_Cream'],

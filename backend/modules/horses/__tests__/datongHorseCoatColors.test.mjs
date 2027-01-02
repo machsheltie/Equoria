@@ -43,6 +43,11 @@
  * with one copy is never a Snowcap or a Fewspot Leopard. The shares are worked out from the breed's gene shares and the
  * approved pattern shares, not from a run; the share of all leopard horses together is unchanged. This replaces any
  * line above that says otherwise.
+ *
+ * Two leopard copies are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes
+ * changing this test). Old contract: a new horse has at most one leopard copy, two are for foals. New contract: a new
+ * horse can have two, taken from the share of one copy, so the total of leopard horses stays; only two copies make a
+ * Snowcap or a Fewspot Leopard. This replaces any line above that says otherwise.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -53,6 +58,8 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { dilutedColorName, getBaseColor } from '../services/coatColorNaming.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
+import { namesByLpCopies } from './leopardSpellings.mjs';
+import { namesWithLeopards } from './twoCopiesSold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Datong horse.txt');
@@ -102,20 +109,23 @@ const shadeTargets = [
   { names: ['White Grey'], percent: 1.6667 },
   { names: ['Fleabitten Grey'], percent: 1.6667 },
   { names: ['Light Dapple Grey'], percent: 1.6667 },
-  { names: ['Blanket'], percent: 1.49557 },
+  { names: ['Blanket'], percent: 1.445718 },
   { names: ['Varnish Roan'], percent: 0.43477 },
   // Equoria-2kyao, owner ruling Q-DESK-1284 A (2026-12-30; it authorises this change). Old contract: all of this share is
   // named Leopard. New: Leopard, Near Leopard and Peacock Leopard divide it, and together they still have all of it.
-  { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 0.18488 },
-  { names: ['Leopard'], percent: 0.129416 },
-  { names: ['Near Leopard'], percent: 0.04622 },
-  { names: ['Peacock Leopard'], percent: 0.009244 },
+  { names: ['Leopard', 'Near Leopard', 'Peacock Leopard'], percent: 0.178717 },
+  { names: ['Leopard'], percent: 0.125102 },
+  { names: ['Near Leopard'], percent: 0.0446793 },
+  { names: ['Peacock Leopard'], percent: 0.0089359 },
   { names: ['Light Snowflake Leopard'], percent: 0.07246 },
   { names: ['Moderate Snowflake Leopard'], percent: 0.07246 },
   { names: ['Heavy Snowflake Leopard'], percent: 0.07246 },
   { names: ['Light Frost Roan Varnish'], percent: 0.07246 },
   { names: ['Moderate Frost Roan Varnish'], percent: 0.07246 },
   { names: ['Heavy Frost Roan Varnish'], percent: 0.07246 },
+  // the looks of two leopard copies
+  { names: ['Snowcap'], percent: 0.0498523 },
+  { names: ['Fewspot Leopard'], percent: 0.0061627 },
 ];
 const familyShareTargets = [
   {
@@ -389,15 +399,20 @@ describe('Datong horse coat colors (Equoria-3qddn)', () => {
     expect([...checked].filter(name => !named.has(name)).sort()).toEqual([]);
   });
 
-  it('leaves Cream, true Dun, Roan, Leopard Complex, Pattern-1, modifiers and white markings unchanged', () => {
+  it('leaves Cream, true Dun, Roan, the total of Leopard Complex carriers, Pattern-1, modifiers and white markings unchanged', () => {
     expect(profile.alleleWeights.Cr_Cream).toEqual({ 'n/n': 1 });
     expect(profile.alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 1 });
-    expect(profile.alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.97, 'LP/lp': 0.03 });
+    expect(profile.alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.97, 'LP/lp': 0.029, 'LP/LP': 0.001 });
     expect(profile.alleleWeights.PATN1_Pattern1).toEqual({ 'patn1/patn1': 0.97, 'PATN1/patn1': 0.03 });
     expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.3, 'E/e': 0.42, 'E/E': 0.28 });
     expect(profile.booleanModifiersPrevalence).toEqual({ sooty: 0.25, flaxen: 0.08, pangare: 0.12, rabicano: 0.05 });
     expect(profile.markingBias.face).toEqual({ none: 0.55, star: 0.2, strip: 0.12, blaze: 0.05, snip: 0.08 });
     expect(profile.markingBias.legsGeneralProbability).toBe(0.28);
+  });
+
+  it('makes a Snowcap or a Fewspot Leopard only with two leopard copies, and never a Leopard or a Blanket with them', () => {
+    expect(namesWithLeopards(profile, 'LP/lp')).toEqual([...namesByLpCopies[1]].sort());
+    expect(namesWithLeopards(profile, 'LP/LP')).toEqual([...namesByLpCopies[2]].sort());
   });
 });

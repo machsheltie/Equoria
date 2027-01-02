@@ -1,6 +1,10 @@
 // Expected coat shares for southGermanColdbloodCoatColors.test.mjs (Equoria-5npvh). Hard-coded, in percent of each
 // stream, from an exact enumeration of the approved genotype weights through the real namer; never read from the seed
 // under test.
+// Two leopard copies are sold (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes
+// changing this test). Old contract: a new horse has at most one leopard copy, two are for foals. New contract: a new
+// horse can have two, taken from the share of one copy, so the total of leopard horses stays; only two copies make a
+// Snowcap or a Fewspot Leopard. This replaces any line above that says otherwise.
 export const expected = {
   gray: 4,
   genotypes: [
@@ -21,7 +25,8 @@ export const expected = {
     ['G_Gray g/g', 96],
     ['G_Gray G/g', 4],
     ['LP_LeopardComplex lp/lp', 99],
-    ['LP_LeopardComplex LP/lp', 1],
+    ['LP_LeopardComplex LP/lp', 0.9],
+    ['LP_LeopardComplex LP/LP', 0.1],
     ['PATN1_Pattern1 patn1/patn1', 85],
     ['PATN1_Pattern1 PATN1/patn1', 13],
     ['PATN1_Pattern1 PATN1/PATN1', 2],
@@ -48,12 +53,15 @@ export const expected = {
     ['Chocolate Seal Brown', 0.64304],
     ['Light Seal Brown', 0.64304],
     ['Standard Seal Brown', 0.64304],
-    ['Blanket', 0.5112],
+    ['Blanket', 0.46008],
     // Equoria-2kyao, owner ruling Q-DESK-1284 A (2026-12-30; it authorises this change). Old contract: all of this share is
     // named Leopard. New: Leopard, Near Leopard and Peacock Leopard divide it, and together they still have all of it.
-    ['Leopard', 0.1092],
-    ['Near Leopard', 0.039],
-    ['Peacock Leopard', 0.0078],
+    ['Leopard', 0.09828],
+    ['Near Leopard', 0.0351],
+    ['Peacock Leopard', 0.00702],
+    // The looks of two leopard copies.
+    ['Snowcap', 0.05112],
+    ['Fewspot Leopard', 0.0156],
     ['Varnish Roan', 0.1464],
     ['Light Snowflake Leopard', 0.0244],
     ['Moderate Snowflake Leopard', 0.0244],

@@ -75,7 +75,9 @@ describe('Datong horse in the real database (Equoria-3qddn)', () => {
     const { alleleWeights, allowedAlleles } = row.breedGeneticProfile;
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.85, 'G/g': 0.13, 'G/G': 0.02 });
     expect(allowedAlleles.G_Gray).toEqual(['g/g', 'G/g', 'G/G']);
-    expect(alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.97, 'LP/lp': 0.03 });
+    // Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes this change). Old contract: a
+    // new horse has at most one leopard copy. New contract: it can have two, taken from the share of one copy.
+    expect(alleleWeights.LP_LeopardComplex).toEqual({ 'lp/lp': 0.97, 'LP/lp': 0.029, 'LP/LP': 0.001 });
     expect(alleleWeights.PATN1_Pattern1).toEqual({ 'patn1/patn1': 0.97, 'PATN1/patn1': 0.03 });
     expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.3, 'E/e': 0.42, 'E/E': 0.28 });
   });
