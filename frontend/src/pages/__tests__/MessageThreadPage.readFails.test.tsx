@@ -207,7 +207,7 @@ describe('MessageThreadPage: a read again that fails, and a thread that is gone'
     instead = withoutWillow;
     await pressByKeyboard(tryAgain());
     await shows();
-    expect(outOfDate()).toBeNull();
+    await waitFor(() => expect(outOfDate()).toBeNull());
   });
 
   it('says so when the read after a steward removed a post fails', async () => {
@@ -228,7 +228,7 @@ describe('MessageThreadPage: a read again that fails, and a thread that is gone'
     instead = () => undefined;
     await user.click(tryAgain());
     await shows(1, 3, 4);
-    expect(outOfDate()).toBeNull();
+    await waitFor(() => expect(outOfDate()).toBeNull());
   });
 
   it('keeps the keyboard in place through Try Again, and says a second failure too', async () => {
@@ -251,6 +251,19 @@ describe('MessageThreadPage: a read again that fails, and a thread that is gone'
     await userEvent.setup().keyboard('{Enter}');
     await waitFor(() => expect(outOfDate()).toBeNull());
     await placeOn(1);
+  });
+
+  it('puts the keyboard on a post that is still there when that read took some away', async () => {
+    const queryClient = open();
+    await shows(1, 2, 3);
+    instead = broken;
+    await readAgain(queryClient);
+    await isOutOfDate();
+    stored = stored.filter((id) => id !== 1);
+    instead = () => undefined;
+    await pressByKeyboard(tryAgain());
+    await shows(2, 3, 4);
+    await placeOn(2);
   });
 
   it('keeps saying so while more replies are read, until the posts themselves are', async () => {

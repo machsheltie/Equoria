@@ -12,5 +12,5 @@
 
 /* What is reached with Shift+Tab stops below it, not under it. */
 .thread-reload:not(:empty) ~ * :is(a, button, input, textarea, [tabindex]) {
-  scroll-margin-top: 5rem;
+  scroll-margin-top: 6.5rem;
 }

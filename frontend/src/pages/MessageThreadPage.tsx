@@ -68,6 +68,14 @@ function relativeTime(iso: string): string {
   return `${Math.floor(h / 24)}d ago`;
 }
 
+/** Waits until what was just read is on the page, and the browser has kept the player's place. */
+async function shown() {
+  const timer = () => new Promise((resolve) => setTimeout(resolve));
+  await timer();
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  await timer();
+}
+
 const stewardRoles = ['moderator', 'admin', 'owner'];
 const placeLinkClass =
   'inline-flex items-center min-h-11 text-sm text-[var(--link-gold)] underline underline-offset-2';
@@ -195,7 +203,7 @@ const MessageThreadPage: React.FC = () => {
   // The post this visit opened for takes the keyboard's place, once.
   const listRef = useRef<HTMLDivElement>(null);
   const reloadRef = useRef<HTMLDivElement>(null);
-  /** The post just under the words and Try Again, which takes their place when they go. */
+  /** The first post in sight under the words and Try Again: the keyboard's place when they go. */
   const besideReload = {
     get current() {
       const under = reloadRef.current?.getBoundingClientRect().bottom ?? 0;
@@ -395,7 +403,11 @@ const MessageThreadPage: React.FC = () => {
                 `This list may be out of date. ${userMessageFor(reread.failure.error).message}`
               }
               failure={reread.failure?.count ?? 0}
-              onRetry={reread.again}
+              onRetry={async () => {
+                const isRead = await reread.again();
+                await shown();
+                return isRead;
+              }}
               placeRef={besideReload}
             />
           </div>
