@@ -25,7 +25,7 @@ export { overallConformationOrNull } from './rules/conformationShowRules.mjs';
 export { scheduledRunDayIndex } from './rules/conformationShowRules.mjs';
 export { wearsRiddenTack } from './rules/tackScoring.mjs';
 // Equoria-3siaj.3: the Prestige rank a show asks for, handed to the same suggestions.
-export { rankRuleOf, showEventSelect } from './rules/majorEventRules.mjs';
+export { rankRuleOf, showEntryRuleSelect } from './rules/majorEventRules.mjs';
 // Equoria-z3xhx: and the window a show takes entries in.
 export { entryWindowWhere } from './rules/showEntryWindow.mjs';
 // Equoria-3siaj.7: the week's Qualifiers and Championships, for the nightly job, and the first

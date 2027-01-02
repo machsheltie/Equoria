@@ -86,7 +86,7 @@ import {
   hasBadHealth,
   hungerFeedingPlan,
 } from '../../../utils/horseHealth.mjs';
-import { damBreedingCooldownEndsAt } from '../../horses/index.mjs';
+import { damBreedingCooldownEndsAt, loadRegistryBreeds } from '../../horses/index.mjs';
 import {
   resultsOfPlayer,
   listedResultIdsOfPlayer,
@@ -368,24 +368,27 @@ export async function getNextActions(req, res, rules) {
     // ── compete (priority 4) — the most-urgent open show the user can enter ───
     // The entry transaction's own rules (utils/competitionEntryRules,
     // Equoria-576c0 B9): age 3-20 from dateOfBirth, an eligible rider, Gaited
-    // needs gaiting, the show's level range and Prestige rank, not already entered,
+    // needs gaiting, the show's level range, Prestige rank and breed, not already entered,
     // Fair or better health. XP never gates entry (R9).
     if (horses.length > 0 && openShows.length > 0) {
       const horseIds = horses.map(h => h.id);
       const judged = showsWithRankRule(openShows, rankRuleOf);
       const anyRank = judged.some(({ rankNeeded }) => rankNeeded !== null);
-      const [assignments, activeEntries, groomReady, entries, ranksHeldBy] = await Promise.all([
-        loadActiveAssignments(prisma, horseIds),
-        countActiveEntries(prisma, horseIds),
-        loadHorsesWithConformationGroom(prisma, horseIds, userId),
-        prisma.showEntry.findMany({
-          where: { horseId: { in: horseIds }, showId: { in: openShows.map(s => s.id) } },
-          select: { showId: true, horseId: true },
-        }),
-        loadPrestigeRanks(prisma, anyRank ? horseIds : []),
-      ]);
+      const anyBreed = judged.some(({ breedNeeded }) => breedNeeded !== undefined);
+      const [assignments, activeEntries, groomReady, entries, ranksHeldBy, breedHeldBy] =
+        await Promise.all([
+          loadActiveAssignments(prisma, horseIds),
+          countActiveEntries(prisma, horseIds),
+          loadHorsesWithConformationGroom(prisma, horseIds, userId),
+          prisma.showEntry.findMany({
+            where: { horseId: { in: horseIds }, showId: { in: openShows.map(s => s.id) } },
+            select: { showId: true, horseId: true },
+          }),
+          loadPrestigeRanks(prisma, anyRank ? horseIds : []),
+          loadRegistryBreeds(prisma, anyBreed ? horseIds : []),
+        ]);
       const entered = new Set(entries.map(e => `${e.showId}:${e.horseId}`));
-      for (const { show, rankNeeded, rankScope } of judged) {
+      for (const { show, rankNeeded, rankScope, breedNeeded } of judged) {
         const eligible = horses.find(h => {
           if (isInBadHealth(h, now)) {
             return false;
@@ -412,6 +415,8 @@ export async function getNextActions(req, res, rules) {
               horseLevel: horseLevelForShow(show, h),
               rankNeeded,
               ranksHeld: ranksHeldBy(h.id, rankScope),
+              breedNeeded,
+              breedHeld: breedHeldBy(h.id),
               now,
             }) === null
           );

@@ -86,6 +86,7 @@ async function openEventIfMissing(event, clock) {
           data: {
             prestigeEventClass: event.eventClass,
             prestigeOccurrenceKey: event.occurrenceKey,
+            registryBreedId: event.registryBreedId ?? null,
             name,
             showType: event.showType,
             discipline: event.discipline,
@@ -117,6 +118,38 @@ async function openEventIfMissing(event, clock) {
 }
 
 /**
+ * Open whichever of these events are not there yet, one by one. An event that cannot open does not
+ * stop the others.
+ *
+ * @param {object[]} events - as majorEventsOfWeek or registryChampionshipOf gives them
+ * @param {{ clock: () => Date, called: string }} options - called: what the error names them
+ * @returns {Promise<object[]>} the shows this run opened
+ * @throws {AggregateError} after the whole list was tried, naming every event that did not open
+ */
+export async function openMissingEvents(events, { clock, called }) {
+  const opened = [];
+  const failures = [];
+  for (const event of events) {
+    try {
+      const show = await openEventIfMissing(event, clock);
+      if (show) {
+        opened.push(show);
+      }
+    } catch (error) {
+      failures.push({ name: event.name, error });
+    }
+  }
+  if (failures.length > 0) {
+    const named = failures.map(({ name, error }) => `${name}: ${error.message}`).join('; ');
+    throw new AggregateError(
+      failures.map(({ error }) => error),
+      `${called} that did not open: ${failures.length} (${opened.length} opened). ${named}`,
+    );
+  }
+  return opened;
+}
+
+/**
  * Open whichever of this game week's major events are not there yet. Safe to run at any time,
  * any number of times, and at once with another run. An event that cannot open does not stop
  * the others.
@@ -134,24 +167,6 @@ async function openEventIfMissing(event, clock) {
 export async function openMajorEvents({ now, firstMondays }) {
   const clock = () => now ?? new Date();
   const weekStart = startOfShowWeek(clock());
-  const opened = [];
-  const failures = [];
-  for (const event of majorEventsOfWeek(weekStart, firstMondays)) {
-    try {
-      const show = await openEventIfMissing(event, clock);
-      if (show) {
-        opened.push(show);
-      }
-    } catch (error) {
-      failures.push({ name: event.name, error });
-    }
-  }
-  if (failures.length > 0) {
-    const named = failures.map(({ name, error }) => `${name}: ${error.message}`).join('; ');
-    throw new AggregateError(
-      failures.map(({ error }) => error),
-      `Major events that did not open: ${failures.length} (${opened.length} opened). ${named}`,
-    );
-  }
-  return { weekStart, opened };
+  const events = majorEventsOfWeek(weekStart, firstMondays);
+  return { weekStart, opened: await openMissingEvents(events, { clock, called: 'Major events' }) };
 }

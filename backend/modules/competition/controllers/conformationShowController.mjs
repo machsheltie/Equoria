@@ -22,14 +22,14 @@ import { badHealthMessage, hasBadHealth } from '../../../utils/horseHealth.mjs';
 import {
   entryRefusalMessage,
   levelRefusal,
-  loadPrestigeRanks,
   prestigeRankRefusal,
+  registryBreedRefusal,
 } from '../../../utils/competitionEntryRules.mjs';
 import { horseLevelForShow, lacksConformationLevel } from '../rules/competitionLevels.mjs';
 import { conformationClassMoveAge } from '../rules/conformationClassRules.mjs';
-import { rankRuleOf, showEventSelect } from '../rules/majorEventRules.mjs';
+import { showEntryRuleSelect } from '../rules/majorEventRules.mjs';
 import { entryWindowRefusal } from '../rules/showEntryWindow.mjs';
-import { sendEntryRefusal } from '../services/entryEligibility.mjs';
+import { readEventRule, sendEntryRefusal } from '../services/entryEligibility.mjs';
 import {
   validateConformationEntry,
   checkConformationEntryInTx,
@@ -324,7 +324,7 @@ export async function checkConformationEligibility(req, res) {
           closeDate: true,
           levelMin: true,
           levelMax: true,
-          ...showEventSelect,
+          ...showEntryRuleSelect,
         },
       });
       if (!show) {
@@ -353,15 +353,17 @@ export async function checkConformationEligibility(req, res) {
       result.valid = false;
       result.errors.push(badHealthMessage(horse.name, 'enter competitions'));
     }
-    // The named show's rank (Equoria-3siaj.3) and level (Equoria-eb13w), as the entry
+    // The named show's breed (Equoria-2xni0.6), rank (Equoria-3siaj.3) and level (Equoria-eb13w), as the entry
     // transaction judges them.
     if (show) {
-      const { rankNeeded, rankScope, rankRequirement } = rankRuleOf(show);
-      const ranksHeldBy = await loadPrestigeRanks(prisma, rankNeeded === null ? [] : [horseId]);
-      const rankCode = prestigeRankRefusal(rankNeeded, ranksHeldBy(horseId, rankScope));
-      if (rankCode) {
+      const asked = await readEventRule(prisma, show, horseId);
+      const eventCodes = [
+        registryBreedRefusal(asked.breedNeeded, asked.breedHeld),
+        prestigeRankRefusal(asked.rankNeeded, asked.ranksHeld),
+      ];
+      for (const eventCode of eventCodes.filter(Boolean)) {
         result.valid = false;
-        result.errors.push(entryRefusalMessage(rankCode, { rankRequirement }));
+        result.errors.push(entryRefusalMessage(eventCode, asked));
       }
       const unscored = lacksConformationLevel(show, horse);
       const horseLevel = unscored ? null : horseLevelForShow(show, horse);

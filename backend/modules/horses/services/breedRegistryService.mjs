@@ -61,6 +61,34 @@ export function isInBreedRegistry(horse) {
   return breedId !== null && camarilloRegistrationStatus(horse) !== 'ineligible';
 }
 
+/**
+ * Whose registry each of these horses is in, read once for any number of shows (Equoria-2xni0.6).
+ * Works with the prisma client or a tx client.
+ *
+ * @param {object} db
+ * @param {number[]} horseIds
+ * @returns {Promise<(horseId: number) => number|null|undefined>} the breed's id, null for a horse
+ *   in no registry, undefined for one that was not read
+ */
+export async function loadRegistryBreeds(db, horseIds) {
+  const horses =
+    horseIds.length > 0
+      ? await db.horse.findMany({
+          where: { id: { in: horseIds } },
+          select: {
+            id: true,
+            breedId: true,
+            colorGenotype: true,
+            breed: { select: { name: true } },
+          },
+        })
+      : [];
+  const breeds = new Map(
+    horses.map(horse => [horse.id, isInBreedRegistry(horse) ? horse.breedId : null]),
+  );
+  return horseId => breeds.get(horseId);
+}
+
 /** The higher Conformation title first, then the lowest id. */
 function byTitleThenId(a, b) {
   const place = ({ currentTitle }) => {

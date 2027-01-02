@@ -44,9 +44,12 @@ export async function listShowsPaginated({ where, skip, limit, cursor, readMore 
       skip,
       cursor,
       extra: {
-        include: { _count: { select: { entries: true } } },
+        include: {
+          _count: { select: { entries: true } },
+          registryBreed: { select: { name: true } },
+        },
         // Read for toShowListItem, which words them and never sends them (Equoria-3siaj.6).
-        omit: { prestigeEventClass: false, prestigeOccurrenceKey: false },
+        omit: { prestigeEventClass: false, prestigeOccurrenceKey: false, registryBreedId: false },
       },
     }),
     prisma.show.count({ where }),

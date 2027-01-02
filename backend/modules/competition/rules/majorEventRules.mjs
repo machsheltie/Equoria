@@ -11,7 +11,12 @@
  * a stored show through rankNeededFor, never by its class alone.
  */
 
-import { credentialLevelOf, prestigeScopeOf } from '../../../constants/prestigeRanks.mjs';
+import {
+  credentialLevelOf,
+  prestigeRankAtLeast,
+  prestigeRanks,
+  prestigeScopeOf,
+} from '../../../constants/prestigeRanks.mjs';
 import {
   calendarDateDayIndex,
   gameDateKey,
@@ -25,6 +30,8 @@ import { competitionDisciplines } from './disciplineRules.mjs';
 import { startOfShowWeek } from './showHostingLimits.mjs';
 
 const entryDays = 7;
+/** Every level may enter, whatever the event. */
+const everyLevel = Object.freeze({ levelMin: 1, levelMax: 999 });
 const premierMark = 'premier';
 
 /**
@@ -74,6 +81,20 @@ const majorEventKinds = [
     opensIn: firstMondayOfMonth,
   },
 ];
+
+/**
+ * Registry Championships (Equoria-2xni0.6), a Conformation Show for one breed. They are not one of
+ * majorEventKinds: which breeds open is counted (shows/registryChampionshipService.mjs), and their
+ * key names the breed. Rulings: once a month on its first Monday (Q-DESK-1082, 1245), 250 EQ
+ * (Q-DESK-1083), and the rank Accomplished in Conformation (Q-DESK-1181).
+ */
+const registryClass = 'registryChampionship';
+const registryRank = 'accomplished';
+const registryEntryFee = 250;
+const registryCompetition = Object.freeze({
+  showType: 'conformation',
+  discipline: 'Conformation',
+});
 
 /** The words players read for the ranks that open an event. */
 const rankWords = {
@@ -189,9 +210,9 @@ export function rankNeededFor({ eventClass, occurrenceKey }) {
   if (credentialLevelOf(eventClass) === null) {
     return null;
   }
-  if (eventClass === 'registryChampionship') {
-    // Told to Stacey with Q-DESK-1082. Its month key and its breed belong to Equoria-2xni0.6.
-    return 'accomplished';
+  if (eventClass === registryClass) {
+    // Q-DESK-1181. Its key tells nothing of its rank; breedRuleOf judges the key with the breed.
+    return registryRank;
   }
   if (!majorEventKinds.some(kind => kind.eventClass === eventClass)) {
     throw new Error(`No entry rank is set for event class ${eventClass}`);
@@ -243,16 +264,60 @@ export const showEventSelect = Object.freeze({
 });
 
 /**
- * What a stored show asks of a horse's rank, as the entry rules take it. A show read without
- * showEventSelect throws.
+ * showEventSelect, and the breed of a Registry Championship: what any read must hold that can meet
+ * one. Without the breed rankRuleOf throws for such a show, so it is never open to every breed.
+ */
+export const showEntryRuleSelect = Object.freeze({
+  ...showEventSelect,
+  registryBreedId: true,
+  registryBreed: Object.freeze({ select: Object.freeze({ name: true }) }),
+});
+
+/**
+ * The breed a Registry Championship is for. Its class, its key and its breed must tell the same
+ * event; a show the game did not open this way takes no horse at all.
+ */
+function breedRuleOf({ prestigeOccurrenceKey, registryBreedId, registryBreed, showType }) {
+  if (!Number.isInteger(registryBreedId)) {
+    throw new Error('A Registry Championship must be read with registryBreedId to judge an entry');
+  }
+  const unusable = cause =>
+    new Error(`A ${registryClass} has an unusable occurrence key: ${prestigeOccurrenceKey}`, {
+      cause,
+    });
+  let written;
+  try {
+    const [, date] = prestigeOccurrenceKey.split('/');
+    const weekStart = startOfGameDayIndex(calendarDateDayIndex(date));
+    written = registryChampionshipKey({ weekStart, breedId: registryBreedId });
+  } catch (cause) {
+    throw unusable(cause);
+  }
+  if (written !== prestigeOccurrenceKey || showType !== registryCompetition.showType) {
+    throw unusable();
+  }
+  return {
+    breedNeeded: registryBreedId,
+    breedRequirement: registryBreed
+      ? `This show is for the ${registryBreed.name} breed only.`
+      : null,
+  };
+}
+
+/**
+ * What a stored show asks of a horse's rank and breed, as the entry rules take it. A show read
+ * without showEventSelect throws, and so does a Registry Championship read without its breed.
  *
  * @param {{ prestigeEventClass: string, prestigeOccurrenceKey: string|null, showType: string,
- *   discipline: string }} show
- * @returns {{ rankNeeded: string|null, rankScope: string|null, rankRequirement: string|null }}
+ *   discipline: string, registryBreedId?: number|null, registryBreed?: { name: string }|null }} show
+ * @returns {{ rankNeeded: string|null, rankScope: string|null, rankRequirement: string|null,
+ *   breedNeeded?: number, breedRequirement?: string|null }}
  *   the rank, the kind of competition it must be held in (a rank row's scopeKey) and the
- *   sentence players read; all null when the show asks for none
+ *   sentence players read; all null when the show asks for none. The breed's id and sentence are
+ *   there only for a Registry Championship; the sentence is null when its name was not read.
  */
-export function rankRuleOf({ prestigeEventClass, prestigeOccurrenceKey, showType, discipline }) {
+export function rankRuleOf(show) {
+  const { prestigeEventClass, prestigeOccurrenceKey, showType, discipline } = show;
   if (prestigeOccurrenceKey === undefined) {
     throw new Error('A show must be read with prestigeOccurrenceKey to judge a rank');
   }
@@ -262,6 +327,7 @@ export function rankRuleOf({ prestigeEventClass, prestigeOccurrenceKey, showType
     rankNeeded,
     rankScope: rankNeeded === null ? null : prestigeScopeOf({ showType, discipline }).scopeKey,
     rankRequirement: majorEventRequirement({ ...event, showType, discipline }),
+    ...(prestigeEventClass === registryClass ? breedRuleOf(show) : {}),
   };
 }
 
@@ -321,8 +387,7 @@ export function majorEventsOfWeek(weekStart, firstMondays) {
           occurrenceKey: majorEventKey({ ...event, weekStart }),
           name: majorEventName({ ...event, weekStart }),
           entryFee,
-          levelMin: 1,
-          levelMax: 999,
+          ...everyLevel,
         };
       }),
     );
@@ -349,4 +414,57 @@ export function nextMajorEventOpenings(now, firstMondays) {
     }
     return [{ kind: majorEventKind.kind, opensOn }];
   });
+}
+
+/**
+ * What makes a Registry Championship the same event: the Monday it opens and its breed.
+ *
+ * @param {{ weekStart: Date, breedId: number }} event - weekStart as for majorEventKey
+ * @returns {string} as Show.prestigeOccurrenceKey stores it
+ */
+export function registryChampionshipKey({ weekStart, breedId }) {
+  checkMonday(weekStart, 'The week of a Registry Championship');
+  if (!Number.isInteger(breedId) || breedId <= 0) {
+    throw new Error(`A Registry Championship needs the id of its breed: ${breedId}`);
+  }
+  return `${registryClass}/${gameDateKey(weekStart)}/${registryCompetition.showType}/${breedId}`;
+}
+
+/**
+ * Whether the Registry Championships open in a game week: that of the first Monday of a month.
+ *
+ * @param {Date} weekStart - the start of its Monday, Eastern time (startOfShowWeek)
+ * @param {Date|null} firstMonday - the first Monday that counts; null for not set, and then never
+ * @returns {boolean}
+ */
+export function registryChampionshipsOpenIn(weekStart, firstMonday) {
+  checkMonday(weekStart, 'The week of a Registry Championship');
+  if (firstMonday === null) {
+    return false;
+  }
+  checkMonday(firstMonday, 'The first registry Monday');
+  return weekStart.getTime() >= firstMonday.getTime() && firstMondayOfMonth(weekStart);
+}
+
+/** The ranks that may enter a Registry Championship, and the kind of competition they are held in. */
+export const registryChampionshipRanks = Object.freeze({
+  scopeKey: prestigeScopeOf(registryCompetition).scopeKey,
+  ranks: Object.freeze(prestigeRanks.filter(rank => prestigeRankAtLeast(rank, registryRank))),
+});
+
+/**
+ * One breed's Registry Championship, as the opener stores it.
+ *
+ * @param {{ weekStart: Date, breed: { id: number, name: string } }} options
+ */
+export function registryChampionshipOf({ weekStart, breed }) {
+  return {
+    eventClass: registryClass,
+    ...registryCompetition,
+    registryBreedId: breed.id,
+    occurrenceKey: registryChampionshipKey({ weekStart, breedId: breed.id }),
+    name: `${breed.name} Registry Championship, week of ${weekDateFormatter.format(weekStart)}`,
+    entryFee: registryEntryFee,
+    ...everyLevel,
+  };
 }

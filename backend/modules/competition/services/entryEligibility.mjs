@@ -22,12 +22,13 @@ import {
   riderRefusal,
 } from '../../../utils/competitionEntryRules.mjs';
 import { holdReadyGroomTx, loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
+import { loadRegistryBreeds } from '../../horses/index.mjs';
 import {
   horseLevelForShow,
   horseLevelSelect,
   lacksConformationLevel,
 } from '../rules/competitionLevels.mjs';
-import { rankRuleOf, showEventSelect } from '../rules/majorEventRules.mjs';
+import { rankRuleOf, showEntryRuleSelect } from '../rules/majorEventRules.mjs';
 
 export { entryRefusals } from '../../../utils/competitionEntryRules.mjs';
 
@@ -44,24 +45,43 @@ export class EntryRefusalError extends Error {
 }
 
 /**
- * What the show asks of the horse's Prestige rank, and the ranks it holds (Equoria-3siaj.3).
- * The event class is read here, by the show's id: a caller's copy of the show may lack it, and a
+ * What a show asks of a horse's Prestige rank and breed (rankRuleOf), and what the horse holds of
+ * them: one answer for the entry and for the Conformation entry screen (Equoria-2xni0.6).
+ *
+ * @param {object} db - the prisma client or a tx client
+ * @param {object} show - read with showEntryRuleSelect, showType and discipline
+ * @param {number} horseId
+ */
+export async function readEventRule(db, show, horseId) {
+  const rule = rankRuleOf(show);
+  return {
+    ...rule,
+    ranksHeld:
+      rule.rankNeeded === null
+        ? []
+        : (await loadPrestigeRanks(db, [horseId]))(horseId, rule.rankScope),
+    breedHeld:
+      rule.breedNeeded === undefined
+        ? undefined
+        : (await loadRegistryBreeds(db, [horseId]))(horseId),
+  };
+}
+
+/**
+ * readEventRule for the show being entered. The event class is read here, by the show's id: a caller's copy of the show may lack it, and a
  * Championship must never pass for an ordinary show. No lock is needed. A show's class and key
- * never change once it exists, and ranks are only ever added, so a rank won at this very moment
+ * never change once it exists, nor does its breed, and ranks are only ever added, so a rank won at this very moment
  * can only be missed: the entry is refused before any coins move, and the next try sees it.
  */
-async function readRankRule(tx, { showId, horseId }) {
+async function readEnteredEventRule(tx, { showId, horseId }) {
   const event = await tx.show.findUnique({
     where: { id: showId },
-    select: { showType: true, discipline: true, ...showEventSelect },
+    select: { showType: true, discipline: true, ...showEntryRuleSelect },
   });
   if (!event) {
     throw new Error('entryClosed');
   }
-  const rule = rankRuleOf(event);
-  return rule.rankNeeded === null
-    ? { ...rule, ranksHeld: [] }
-    : { ...rule, ranksHeld: (await loadPrestigeRanks(tx, [horseId]))(horseId, rule.rankScope) };
+  return readEventRule(tx, event, horseId);
 }
 
 /**
@@ -118,7 +138,8 @@ export async function checkEntryEligibility(
   const groomReady =
     show.showType === 'parade' &&
     (await loadHorsesWithConformationGroom(tx, [horseId], userId)).has(horseId);
-  const { rankNeeded, rankRequirement, ranksHeld } = await readRankRule(tx, { showId, horseId });
+  const { rankNeeded, rankRequirement, ranksHeld, breedNeeded, breedRequirement, breedHeld } =
+    await readEnteredEventRule(tx, { showId, horseId });
   // The horse, and with it the level (Equoria-eb13w), is read LAST, in one row. A
   // settlement may raise a stat right after: the entry then stands as one made just
   // before the gain (a horse that outgrows a show it entered stays in). Until this read
@@ -145,13 +166,21 @@ export async function checkEntryEligibility(
     judgeLevel: !unscored,
     rankNeeded,
     ranksHeld,
+    breedNeeded,
+    breedHeld,
     now,
   });
   const code = ruleCode ?? (unscored ? 'conformationScoresIncomplete' : null);
   if (code) {
     throw new EntryRefusalError(
       code,
-      entryRefusalMessage(code, { activeTypes, show, horseLevel, rankRequirement }),
+      entryRefusalMessage(code, {
+        activeTypes,
+        show,
+        horseLevel,
+        rankRequirement,
+        breedRequirement,
+      }),
     );
   }
 }

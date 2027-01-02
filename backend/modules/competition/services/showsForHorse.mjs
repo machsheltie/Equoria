@@ -24,6 +24,7 @@ import {
 } from '../../../utils/competitionEntryRules.mjs';
 import logger from '../../../utils/logger.mjs';
 import { checkGroomMayWork, loadHorsesWithConformationGroom } from '../../grooms/index.mjs';
+import { loadRegistryBreeds } from '../../horses/index.mjs';
 import { horseLevelForShow, horseLevelSelect } from '../rules/competitionLevels.mjs';
 import { competitionDisciplines } from '../rules/disciplineRules.mjs';
 import { rankRuleOf } from '../rules/majorEventRules.mjs';
@@ -38,6 +39,7 @@ const judgedFields = [
   'levelMax',
   'prestigeEventClass',
   'prestigeOccurrenceKey',
+  'registryBreedId',
 ];
 
 /** For a show whose rules cannot be worked out: entry would fail there too. */
@@ -88,11 +90,12 @@ export async function readHorseForShows({ horseId, userId, db = prisma, now = ne
     return null;
   }
   const ids = [horseId];
-  const [assignments, typesByHorse, ranksHeldBy, groomsReady, conformationRefusal] =
+  const [assignments, typesByHorse, ranksHeldBy, breedHeldBy, groomsReady, conformationRefusal] =
     await Promise.all([
       loadActiveAssignments(db, ids),
       loadActiveDisciplineTypes(db, ids),
       loadPrestigeRanks(db, ids),
+      loadRegistryBreeds(db, ids),
       loadHorsesWithConformationGroom(db, ids, userId),
       readConformationRefusal(db, { horse, userId }),
     ]);
@@ -107,23 +110,24 @@ export async function readHorseForShows({ horseId, userId, db = prisma, now = ne
   };
 
   /** The entry rules on a show, or on a kind of show: what is not of the horse comes in `asked`. */
-  function refusalOn(show, { rankRequirement, ...asked }) {
+  function refusalOn(show, { rankRequirement, breedRequirement, ...asked }) {
     const code = evaluateEntryRules({ ...known, show, ...asked });
     if (code) {
-      const words = { activeTypes, show, horseLevel: asked.horseLevel, rankRequirement };
+      const { horseLevel } = asked;
+      const words = { activeTypes, show, horseLevel, rankRequirement, breedRequirement };
       return { code, reason: entryRefusalMessage(code, words) };
     }
     return show.showType === 'conformation' ? conformationRefusal : null;
   }
 
   function rulesRefusal(show, alreadyEntered) {
-    const { rankNeeded, rankScope, rankRequirement } = rankRuleOf(show);
+    const { rankScope, ...eventRule } = rankRuleOf(show);
     return refusalOn(show, {
       alreadyEntered,
       horseLevel: horseLevelForShow(show, horse),
-      rankNeeded,
-      rankRequirement,
+      ...eventRule,
       ranksHeld: ranksHeldBy(horseId, rankScope),
+      breedHeld: breedHeldBy(horseId),
     });
   }
 

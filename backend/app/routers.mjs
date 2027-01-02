@@ -160,7 +160,7 @@ import {
   horseLevelSelect,
   overallConformationOrNull,
   rankRuleOf,
-  showEventSelect,
+  showEntryRuleSelect,
   entryWindowWhere,
 } from '../modules/competition/index.mjs';
 // Equoria-szhht: the Inventory and Equip pages read a crafted item's effect text
@@ -369,7 +369,8 @@ export function buildRouters() {
       horseLevelSelect,
       overallConformationOrNull,
       rankRuleOf,
-      showEventSelect,
+      // The port's name for it; this one also holds the breed of a Registry Championship.
+      showEventSelect: showEntryRuleSelect,
       entryWindowWhere,
       ...trainingRules,
     }),

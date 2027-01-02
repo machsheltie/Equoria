@@ -145,6 +145,8 @@ export { judgeQuarter, quarterlyPrestigeRulesVersion } from './rules/quarterlyPr
 export { catchUpHorsePrestigeRanks } from './services/horsePrestigeRanks.mjs';
 // Equoria-2xni0.4: names the breeders of standing in each breed, for the nightly job.
 export { nameBreederStandings } from './services/breederStandingService.mjs';
+// Equoria-2xni0.6: a Registry Championship takes, and is opened for, the horses in its breed's registry.
+export { isInBreedRegistry, loadRegistryBreeds } from './services/breedRegistryService.mjs';
 export { generateMarkings } from './services/markingGenerationService.mjs';
 export {
   calculateBreedPhenotype,

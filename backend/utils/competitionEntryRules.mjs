@@ -23,6 +23,9 @@
  *   - a Qualifier, Championship or Invitational asks for a Prestige rank in its own kind
  *     of competition (Equoria-3siaj.3; Q-DESK-770, 771), Conformation included. The
  *     caller passes what the show asks (competition rules/majorEventRules rankRuleOf).
+ *   - a Registry Championship takes only the horses in its breed's registry
+ *     (Equoria-2xni0.6). This layer cannot import horses, so the caller passes the
+ *     registry each horse is in (horses loadRegistryBreeds).
  * Health: any horse whose displayed health is Bad is refused, including the
  * stored legacy finding 'Injured' — a horse must be Fair or better to enter (owner rulings
  * 2026-10-22 Equoria-0d4wa, 2026-10-23 Equoria-u0jop).
@@ -113,6 +116,11 @@ export const entryRefusals = Object.freeze({
     status: 400,
     message: 'This horse does not have the Prestige rank this show asks for',
   }),
+  // Equoria-2xni0.6: a Registry Championship takes one breed (Q-DESK-1082).
+  registryBreedRequired: Object.freeze({
+    status: 400,
+    message: 'This show is for one breed only, and this horse is not in its registry.',
+  }),
   alreadyEntered: Object.freeze({ status: 409, message: 'Horse is already entered in this show' }),
   showUndated: Object.freeze({
     status: 409,
@@ -152,12 +160,18 @@ function levelRangeWords({ showType, levelMin, levelMax }) {
  * The player-facing message for a refusal. disciplineTypeLimit names the
  * horse's active types when they are known; showLevelRequired names the show's
  * levels and the horse's when both are passed; prestigeRankRequired opens with the
- * show's own requirement text (rankRuleOf).
+ * show's own requirement text, and registryBreedRequired is it (rankRuleOf).
  * @param {keyof entryRefusals} code
  * @param {{ activeTypes?: string[], show?: object, horseLevel?: number|null,
- *   rankRequirement?: string|null }} [context]
+ *   rankRequirement?: string|null, breedRequirement?: string|null }} [context]
  */
-export function entryRefusalMessage(code, { activeTypes, show, horseLevel, rankRequirement } = {}) {
+export function entryRefusalMessage(
+  code,
+  { activeTypes, show, horseLevel, rankRequirement, breedRequirement } = {},
+) {
+  if (code === 'registryBreedRequired' && breedRequirement) {
+    return breedRequirement;
+  }
   if (code === 'prestigeRankRequired' && rankRequirement) {
     return `${rankRequirement} This horse has not reached that rank yet.`;
   }
@@ -460,6 +474,24 @@ export function prestigeRankRefusal(rankNeeded, ranksHeld) {
 }
 
 /**
+ * The breed a Registry Championship is for (Equoria-2xni0.6): a refusal code or null. Only entry
+ * asks, as for the rank.
+ *
+ * @param {number|undefined} breedNeeded - left out by rankRuleOf for a show open to every breed
+ * @param {number|null|undefined} breedHeld - the breed whose registry the horse is in, null for
+ *   none (horses loadRegistryBreeds); needed only when the show asks for a breed
+ */
+export function registryBreedRefusal(breedNeeded, breedHeld) {
+  if (breedNeeded === undefined) {
+    return null;
+  }
+  if (!Number.isInteger(breedNeeded) || breedHeld === undefined) {
+    throw new Error("A show for one breed is judged on the horse's registry, and it was not read");
+  }
+  return breedHeld === breedNeeded ? null : 'registryBreedRequired';
+}
+
+/**
  * The 3-type limit: a show of an active type is always fine; a new type only
  * while fewer than 3 types are active. A refusal code or null.
  */
@@ -503,6 +535,10 @@ export function gaitingRefusal(discipline, gaitScores, breed) {
  *   class; a show that carries the class must be judged on it, so that throws.
  * @param {string[]} [input.ranksHeld] - the horse's ranks in the show's own kind of
  *   competition (loadPrestigeRanks)
+ * @param {number} [input.breedNeeded] - the breed a Registry Championship is for (rankRuleOf);
+ *   such a show judged without it throws
+ * @param {number|null} [input.breedHeld] - the breed whose registry the horse is in
+ *   (horses loadRegistryBreeds)
  * @param {{ dateOfBirth?: Date|string|null, healthStatus?: string|null,
  *   gaitScores?: object|null, age?: number|null, lastFedDate?: Date|string|null,
  *   lastVettedDate?: Date|string|null }} input.horse - entryRuleHorseSelect fields
@@ -529,10 +565,15 @@ export function evaluateEntryRules({
   judgeLevel = true,
   rankNeeded,
   ranksHeld,
+  breedNeeded,
+  breedHeld,
   now = new Date(),
 }) {
   if (rankNeeded === undefined && show.prestigeEventClass !== undefined) {
     throw new Error('A show read with its event class is judged on a rank, and none was passed');
+  }
+  if (breedNeeded === undefined && show.prestigeEventClass === 'registryChampionship') {
+    throw new Error('A Registry Championship is judged on a breed, and none was passed');
   }
   const level = () => (judgeLevel ? levelRefusal(show, horseLevel) : null);
   if (alreadyEntered) {
@@ -545,9 +586,11 @@ export function evaluateEntryRules({
     return 'showUndated';
   }
   // Before the Conformation return: its events ask for a rank too (Equoria-3siaj.3).
-  const rankCode = prestigeRankRefusal(rankNeeded ?? null, ranksHeld);
-  if (rankCode) {
-    return rankCode;
+  const eventCode =
+    registryBreedRefusal(breedNeeded, breedHeld) ??
+    prestigeRankRefusal(rankNeeded ?? null, ranksHeld);
+  if (eventCode) {
+    return eventCode;
   }
   if (show.showType === 'conformation') {
     // C11: conformation's own age 0+ / groom rules live in its controller; it

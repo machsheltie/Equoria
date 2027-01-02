@@ -150,11 +150,24 @@ export function isMajorEvent(show) {
 }
 
 /**
+ * True for an event the game holds whose entry fees are its prize, whatever its show type: a major
+ * event, and a Registry Championship (Equoria-2xni0.6). The game opens the latter in Conformation
+ * only, which pays them anyway; a ridden one must not burn them. It is not a major event: the
+ * Arena's program lists those by kind, and it has none.
+ */
+function feesAreItsPrize(show) {
+  return (
+    isMajorEvent(show) || (nobodyMade(show) && show.prestigeEventClass === 'registryChampionship')
+  );
+}
+
+/**
  * True for a show that pays the entry fees it holds to its top three, 50/30/20: the game's own
- * Parades (Q-DESK-487), Conformation Shows (Q-DESK-986) and major events (Q-DESK-1062).
+ * Parades (Q-DESK-487), Conformation Shows (Q-DESK-986), major events (Q-DESK-1062) and Registry
+ * Championships (Q-DESK-1083: "the same as a Championship").
  */
 export function paysFeesToPlacings(show) {
-  return isGameRunParade(show) || isGameHeldConformationShow(show) || isMajorEvent(show);
+  return isGameRunParade(show) || isGameHeldConformationShow(show) || feesAreItsPrize(show);
 }
 
 /**
@@ -167,10 +180,11 @@ export function isGameHeldShow(show) {
 
 /**
  * True for a show that always pays its whole pot to the horses that placed, a short field too
- * (calculateParadePrize): any Parade (Q-DESK-525, Q-DESK-551) and a major event (Q-DESK-1062).
+ * (calculateParadePrize): any Parade (Q-DESK-525, Q-DESK-551) and an event whose entry fees are
+ * its prize (Q-DESK-1062).
  */
 export function paysWholePot(show) {
-  return show.showType === 'parade' || isMajorEvent(show);
+  return show.showType === 'parade' || feesAreItsPrize(show);
 }
 
 /**
