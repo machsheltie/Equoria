@@ -45,6 +45,11 @@
  * Owner rulings 2026-12-17 and 2026-12-22 (Equoria-j6cg4; authorise changing this test). Old contract: Seal Dun rolled one shade and
  * only plain A pairs made Bay Dun. New contract: Seal Dun rolls light, standard and dark, and the rare Wild Bay pairs (A+) are
  * counted with the plain pair they came from. Color family totals are unchanged.
+ *
+ * Owner rulings 2026-12-30 (Equoria-dklvd.2, Q-DESK-1327 and chat-1230-no-foal-only-colors; authorise changing this test). Old
+ * contract: no new horse is e/e, so Red Dun came in foals only. New contract: e/e 0.005 and E/e 0.345, so 0.5% of new horses are
+ * Red Dun and every other color has 0.995 of its share; no foal may have a pair without Dun. The coverage table above was
+ * measured with the weights before this change; its shares and worst deviations were not measured again.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -74,9 +79,8 @@ const deviationsInTolerance = (percent, count, cap) =>
 // Seal brown modifier names this breed's own seed genes can roll (D_Dun). Every other name of the namer is absent.
 const rollingSealModifierNames = ['Seal Dun'];
 // Every name the namer gives a Red Dun, Seal Brown modifier, Cream, Silver, Pearl, Mushroom, Champagne, Roan, Grey, white or pattern coat
-// that this profile cannot roll (Red Dun needs e/e, which no founder carries; the rest have no gene).
+// that this profile cannot roll: it has no gene for them.
 const neverRollNames = [
-  'Red Dun',
   'Red Dun Roan',
   ...absentSealBrownModifierNames(rollingSealModifierNames),
   'Sable',
@@ -98,25 +102,29 @@ const neverRollNames = [
 ];
 // Equoria-ze3fx: percent of the whole breed, hard-coded (enumerated from the weights, see the header).
 const shadeTargets = [
-  { key: 'Grulla|light', percent: 11 },
-  { key: 'Grulla|standard', percent: 11 },
-  { key: 'Grulla|mouse', percent: 11 },
-  { key: 'Grulla|slate', percent: 11 },
-  { key: 'Grulla|dark', percent: 11 },
-  { key: 'Bay Dun|light', percent: 11.04 },
-  { key: 'Bay Dun|standard', percent: 14.72 },
-  { key: 'Bay Dun|dark', percent: 11.04 },
-  { key: 'Seal Dun|light', percent: 2.46 },
-  { key: 'Seal Dun|standard', percent: 3.28 },
-  { key: 'Seal Dun|dark', percent: 2.46 },
+  { key: 'Grulla|light', percent: 10.945 },
+  { key: 'Grulla|standard', percent: 10.945 },
+  { key: 'Grulla|mouse', percent: 10.945 },
+  { key: 'Grulla|slate', percent: 10.945 },
+  { key: 'Grulla|dark', percent: 10.945 },
+  { key: 'Bay Dun|light', percent: 10.9848 },
+  { key: 'Bay Dun|standard', percent: 14.6464 },
+  { key: 'Bay Dun|dark', percent: 10.9848 },
+  { key: 'Seal Dun|light', percent: 2.4477 },
+  { key: 'Seal Dun|standard', percent: 3.2636 },
+  { key: 'Seal Dun|dark', percent: 2.4477 },
+  { key: 'Red Dun|light', percent: 0.2 },
+  { key: 'Red Dun|standard', percent: 0.15 },
+  { key: 'Red Dun|dark', percent: 0.15 },
 ];
 const familyTargets = [
-  { label: 'Grulla', prefix: 'Grulla|', percent: 55 },
-  { label: 'Bay Dun', prefix: 'Bay Dun|', percent: 36.8 },
-  { label: 'Seal Dun', prefix: 'Seal Dun|', percent: 8.2 },
+  { label: 'Grulla', prefix: 'Grulla|', percent: 54.725 },
+  { label: 'Bay Dun', prefix: 'Bay Dun|', percent: 36.616 },
+  { label: 'Seal Dun', prefix: 'Seal Dun|', percent: 8.159 },
+  { label: 'Red Dun', prefix: 'Red Dun|', percent: 0.5 },
 ];
 const genotypeTargets = [
-  { label: 'Hidden Chestnut carriers (E/e)', percent: 35 },
+  { label: 'Hidden Chestnut carriers (E/e)', percent: 34.5 },
   { label: 'Homozygous Extension (E/E)', percent: 65 },
   { label: 'Black (a/a)', percent: 55 },
   { label: 'Dun D/D', percent: 30 },
@@ -158,8 +166,9 @@ describe('Sorraia coat colors (Equoria-ze3fx)', () => {
     expect(offList).toBe(0);
   });
 
-  it('takes visible Red Dun from 5 to 0, gives the 5 points to E/E, keeps the hidden e in carriers, and leaves every other weight map as it was', () => {
-    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0, 'E/e': 0.35, 'E/E': 0.65 });
+  it('has Red Dun very rarely, keeps the hidden e in carriers, forbids every pair without Dun, and leaves every other weight map as it was', () => {
+    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0.005, 'E/e': 0.345, 'E/E': 0.65 });
+    expect(profile.disallowedCombinations).toEqual({ D_Dun: ['nd1/nd1', 'nd1/nd2', 'nd2/nd2'] });
     expect(profile.allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
     expect(profile.alleleWeights.A_Agouti).toEqual({
       'a/a': 0.55,
@@ -183,12 +192,12 @@ describe('Sorraia coat colors (Equoria-ze3fx)', () => {
     }
   });
 
-  it('fails if the old weights return: no founder is e/e, and the old 5% Red Dun share does not roll', () => {
+  it('fails if the old weights return: the e/e founders are the Red Duns, near 0.5% and not the old 5% or none', () => {
     expect(profile.alleleWeights.E_Extension['e/e']).not.toBe(0.05);
-    expect(genotypeCounts['E:e/e'] ?? 0).toBe(0);
     expect(shadeCounts.size).toBeGreaterThan(0);
     const redDun = [...shadeCounts].filter(([key]) => key.startsWith('Red Dun')).reduce((sum, [, n]) => sum + n, 0);
-    expect(redDun).toBe(0);
+    expect(redDun).toBe(genotypeCounts['E:e/e']);
+    expect(Math.abs((redDun / rolls) * 100 - 0.5)).toBeLessThan(shareTolerance(0.5, rolls, shadeCap));
   });
 
   it('moves each colour at most one 5-point step from the old contract (5 Red Dun, 52.25 Grulla, 34.96 Bay Dun, 7.79 Seal Dun), read from the seed', () => {
@@ -205,15 +214,15 @@ describe('Sorraia coat colors (Equoria-ze3fx)', () => {
       'Seal Dun': visibleExtension * (a['At/At'] + a['At/a']) * 100,
     };
     const before = { 'Red Dun': 5, Grulla: 52.25, 'Bay Dun': 34.96, 'Seal Dun': 7.79 };
-    expect(shares['Red Dun'] - before['Red Dun']).toBeCloseTo(-5, 6);
+    expect(shares['Red Dun'] - before['Red Dun']).toBeCloseTo(-4.5, 6);
     for (const colour of Object.keys(before)) {
       expect([colour, Math.abs(shares[colour] - before[colour]) <= 5.001]).toEqual([colour, true]);
     }
-    expect(shares.Grulla).toBeCloseTo(55, 6);
-    expect(shares['Bay Dun']).toBeCloseTo(36.8, 6);
-    expect(shares['Seal Dun']).toBeCloseTo(8.2, 6);
-    // The e allele is hidden, not gone: carriers stay at 35%.
-    expect(e['E/e']).toBe(0.35);
+    expect(shares.Grulla).toBeCloseTo(54.725, 6);
+    expect(shares['Bay Dun']).toBeCloseTo(36.616, 6);
+    expect(shares['Seal Dun']).toBeCloseTo(8.159, 6);
+    // The e allele is mostly hidden: carriers are 34.5%.
+    expect(e['E/e']).toBe(0.345);
   });
 
   const shareOfKeys = keys => keys.reduce((sum, key) => sum + (shadeCounts.get(key) ?? 0), 0) / rolls;
@@ -223,7 +232,7 @@ describe('Sorraia coat colors (Equoria-ze3fx)', () => {
       true,
     ]);
 
-  it('rolls only the named coats: Grulla, Bay Dun and Seal Dun', () => {
+  it('rolls only the named coats: Grulla, Bay Dun, Seal Dun and Red Dun', () => {
     const known = new Set(shadeTargets.map(target => target.key));
     expect([...shadeCounts.keys()].filter(key => !known.has(key))).toEqual([]);
   });
@@ -234,7 +243,7 @@ describe('Sorraia coat colors (Equoria-ze3fx)', () => {
     }
   });
 
-  it('rolls each Dun family within its tolerance (Grulla, Bay Dun, Seal Dun; cap 0.3 points)', () => {
+  it('rolls each Dun family within its tolerance (Grulla, Bay Dun, Seal Dun, Red Dun; cap 0.3 points)', () => {
     for (const { label, prefix, percent } of familyTargets) {
       near(
         label,

@@ -2,6 +2,8 @@
  * Sorraia colors against the real database (Equoria-ze3fx): the database row equals the seed, and the data-only migration
  * 20261222180000_sorraia_red_dun_step turns the prior row (the old Extension weights, 5% Chestnut) into that seed
  * without touching other rows or other profile keys. One 5-point step (Q-DESK-682 B): visible Red Dun (e/e 0.05) removed, hidden e kept in carriers (E/e 0.35), the 5 points go to E/E.
+ * Since Equoria-dklvd.2 (owner ruling 2026-12-30, Q-DESK-1327; authorises changing this test) a later migration sells Red Dun very
+ * rarely. Old contract: the replay ends at the seed. New contract: it ends at the Extension weights of its own time.
  * Real database (equoria_test or its private lane), real SQL, no mocks.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -45,11 +47,16 @@ const { profile, defaultTrait } = parseBreedSourceFile(
 const oldWeights = {
   E_Extension: { 'e/e': 0.05, 'E/e': 0.35, 'E/E': 0.6 },
 };
-const priorProfile = () => {
-  const previous = JSON.parse(JSON.stringify(profile));
-  Object.assign(previous.alleleWeights, JSON.parse(JSON.stringify(oldWeights)));
-  return previous;
+// The weight map this migration writes. A later one moves it again.
+const steppedWeights = {
+  E_Extension: { 'e/e': 0, 'E/e': 0.35, 'E/E': 0.65 },
 };
+const profileWith = weights => {
+  const changed = JSON.parse(JSON.stringify(profile));
+  Object.assign(changed.alleleWeights, JSON.parse(JSON.stringify(weights)));
+  return changed;
+};
+const priorProfile = () => profileWith(oldWeights);
 
 describe('Sorraia colors in the real database (Equoria-ze3fx)', () => {
   let row;
@@ -80,7 +87,7 @@ describe('Sorraia colors in the real database (Equoria-ze3fx)', () => {
 
   it('stores the stepped Extension weights and leaves the rest of the profile alone', () => {
     const { alleleWeights, allowedAlleles, markingBias } = row.breedGeneticProfile;
-    expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0, 'E/e': 0.35, 'E/E': 0.65 });
+    expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.005, 'E/e': 0.345, 'E/E': 0.65 });
     expect(allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
     expect(alleleWeights.A_Agouti).toEqual({
       'a/a': 0.55,
@@ -96,7 +103,7 @@ describe('Sorraia colors in the real database (Equoria-ze3fx)', () => {
     expect(markingBias.legsGeneralProbability).toBe(0.04);
   });
 
-  it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+  it('replays the migration twice on the old contract, reaches the weights of its time and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
@@ -105,7 +112,7 @@ describe('Sorraia colors in the real database (Equoria-ze3fx)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: profileWith(steppedWeights) },
           {
             name: 'Sorraia Cross',
             breedGeneticProfile: { alleleWeights: { E_Extension: oldWeights.E_Extension } },
