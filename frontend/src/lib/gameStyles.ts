@@ -3,12 +3,40 @@
  *
  * The build links to it for no medium (vite.config.ts), so that index.html can say that
  * the game is slow while the stylesheet is still out. The game must not be drawn before
- * this is done. While the stylesheet does not come, or if it is missing, this never ends:
- * the card of index.html stays and offers Try Again. The dev server has no such link.
+ * this is done. While the stylesheet does not come this never ends: the card of index.html
+ * comes by itself and offers Try Again. When it is known to be missing, as after a deploy,
+ * the page reloads once, and if that has just been done the card comes at once
+ * (Equoria-sne4j). The dev server has no such link.
  */
+import { reloadOnceForNewBuild } from './staleBuildReload';
 
-/** Chromium gives a stylesheet that failed to load an empty sheet; it has not come. */
-const hasCome = (link: HTMLLinkElement) => Boolean(link.sheet?.cssRules.length);
+function hasCome(link: HTMLLinkElement): boolean {
+  try {
+    return Boolean(link.sheet?.cssRules.length);
+  } catch {
+    // swallowed-catch: optimistic-rollback — Chromium and Safari's engine refuse a look at the rules when the connection broke off: it has not come, and the player is told.
+    return false;
+  }
+}
+
+/** True when the stylesheet is here, false when it will not come. */
+function arrival(link: HTMLLinkElement): Promise<boolean> {
+  return new Promise((resolve) => {
+    const answer = () => resolve(hasCome(link));
+    // It may have failed before this script ran, and then no event follows. Browsers leave
+    // such a link a sheet without rules, and none at all while the stylesheet is still out.
+    // Only a file that is not the one the page was built with leaves none in Chromium and
+    // Safari's engine: there the card comes by itself.
+    if (link.sheet) answer();
+    link.addEventListener('load', answer);
+    link.addEventListener('error', answer);
+  });
+}
+
+/** The card of index.html without its 15 seconds. */
+function showCardNow(): void {
+  document.querySelector('.wait-screen--boot')?.classList.remove('wait-screen--boot');
+}
 
 export async function putOnGameStyles(): Promise<void> {
   const links = document.querySelectorAll<HTMLLinkElement>(
@@ -16,7 +44,10 @@ export async function putOnGameStyles(): Promise<void> {
   );
   await Promise.all(
     [...links].map(async (link) => {
-      if (!hasCome(link)) await new Promise((resolve) => link.addEventListener('load', resolve));
+      if (!(await arrival(link))) {
+        if (!reloadOnceForNewBuild()) showCardNow();
+        await new Promise(() => {}); // the game never starts without its looks
+      }
       // On the sheet and not the link: a link whose medium changes may load anew.
       link.sheet!.media.mediaText = 'all';
     })
