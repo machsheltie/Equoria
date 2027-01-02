@@ -13,7 +13,11 @@ import {
 } from '../services/phenotypeCalculationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { foalPairs, misses, readBreed, rollMarkings, runStream } from './coatStreamSuite.mjs';
-import { whitePatternContract, whitePatternSeedState } from './breedWhitePatternsContract.mjs';
+import {
+  whitePatternContract,
+  whitePatternPartFour,
+  whitePatternSeedState,
+} from './breedWhitePatternsContract.mjs';
 import { leopardGroup } from './leopardSpellings.mjs';
 
 const rolls = 100000;
@@ -139,9 +143,11 @@ export function describeWhitePatternBreeds(group) {
         rolls,
         seeds: [20281401, 20281402],
       });
+      // Old contract: no new horse has two copies. A breed of part four sells them (chat-1230-no-foal-only-colors).
+      const two = breed in whitePatternPartFour ? 0.1 : 0;
       const expected = [
-        [`${dominantWhite} W20/w`, 0.5],
-        [`${dominantWhite} W20/W20`, 0],
+        [`${dominantWhite} W20/w`, 0.5 - two],
+        [`${dominantWhite} W20/W20`, two],
       ];
       if (breed === 'Oldenburger') {
         expected.push([`${dominantWhite} W22/w`, 0.5]);

@@ -8,8 +8,8 @@
  * (Q-DESK-1310), and two splash genes in four breeds that had one (Q-DESK-1286); in part three the Chilean horse, Marajoara,
  * Pantaneiro, Peruvian Paso and Puruca (Q-DESK-1306), the Boerperd (1307), the Dolehest (1308), the Blazer horse and the
  * Gotland Russ (1311). Three more breeds got the splash gene with both its pairs (Equoria-4819t). The Welara got
- * two Creams together with Dun, Silver and two whites of its parent breeds (Equoria-fyw3w, Equoria-6d9vi; Q-DESK-813). Each
- * landing adds its breeds. everyFoalColorIsSold.test.mjs proves the same for every breed from the breed files; here the horses are really made. soldColorsSuite.mjs says how.
+ * two Creams together with Dun, Silver and two whites of its parent breeds (Equoria-fyw3w, Equoria-6d9vi; Q-DESK-813). The
+ * Percheron got chestnut, and two W20 copies (Equoria-dklvd.4; Q-DESK-1329). Each landing adds its breeds. everyFoalColorIsSold.test.mjs proves the same for every breed from the breed files; here the horses are really made. soldColorsSuite.mjs says how.
  *
  * The creation service makes every color of every breed. The Horse Trader and the starter step use the same generator with
  * the breed's own profile, so one breed for each gene is enough there.
@@ -215,6 +215,7 @@ const colorsByLanding = {
   ],
   'splash in three breeds': [[[twoSplashGenes], ['Adaev', 'Kazakh Horse', 'Kustanai']]],
   'the Welara': [[welaraColors, ['Welara']]],
+  'the Percheron': [[[...chestnuts, ['Standard Bay', { W_DominantWhite: 'W20/W20' }]], ['Percheron']]],
 };
 const colorGenes = { ...doubleCreamGenes, ...plainColorGenes };
 const withGenes = color => (Array.isArray(color) ? color : [color, colorGenes[color]]);
@@ -257,9 +258,9 @@ afterEach(() => {
 afterAll(cleanUp, 60000);
 
 describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
-  it('has 28, 28, 9, 38, 3 and 1 breeds in its landings, and the database row of each is its seed file', () => {
-    expect(Object.keys(colorsByLanding).map(landing => colorsOf(landing).length)).toEqual([28, 28, 9, 38, 3, 1]);
-    expect(new Set(soldColors.map(([breed]) => breed)).size).toBe(107);
+  it('has 28, 28, 9, 38, 3, 1 and 1 breeds in its landings, and the database row of each is its seed file', () => {
+    expect(Object.keys(colorsByLanding).map(landing => colorsOf(landing).length)).toEqual([28, 28, 9, 38, 3, 1, 1]);
+    expect(new Set(soldColors.map(([breed]) => breed)).size).toBe(108);
     // Every color has its genes: a name without them would ask for a plain bay.
     expect(soldColors.flatMap(([, colors]) => colors).filter(([, genes]) => !genes)).toEqual([]);
     for (const [breed] of soldColors) {
@@ -284,7 +285,7 @@ describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
     const pairs = Object.keys(tellingDraws).flatMap(asked =>
       roster.filter(other => other !== asked).map(other => [asked, other]),
     );
-    expect(pairs).toHaveLength(107 * (breedRosterCount - 1));
+    expect(pairs).toHaveLength(108 * (breedRosterCount - 1));
     expect(pairs.filter(([asked, other]) => `${answers(asked, asked)}` === `${answers(other, asked)}`)).toEqual([]);
   });
 
@@ -324,6 +325,7 @@ describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
     [wayName, 'Trakehner', 'bay with two splash genes', []],
     [wayName, 'Kustanai', 'bay with two splash genes', []],
     [wayName, 'Welara', 'Dun, Silver, white, with two W20 and every double cream color', []],
+    [wayName, 'Percheron', 'every chestnut, and bay with two W20', []],
     [wayName, 'Spotted Saddle horse', 'every double cream color, and one with two splash genes', [twoSplashGenes]],
   ]);
   it.each(waysAndBreeds)(

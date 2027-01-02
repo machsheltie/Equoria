@@ -5,6 +5,10 @@
  * (Q-DESK-682 B): e/e 0.02 -> 0, E/E 0.78 -> 0.80, E/e 0.20 stays, a/a 0.96 -> 0.99, the other agouti weights scaled by 0.25.
  * Round r62 (Codex): the stepped weights give a bay/black tendency mean of 559.85, so 20261222460000_nivernais_tendency moves the stored
  * derived mean 559 -> 560 (appearanceTendencyMeans.bayBlackDistribution.value only); the replay runs both migrations in order.
+ *
+ * Black only (Equoria-dklvd.4; owner ruling 2026-12-30, Q-DESK-1319; it authorises changing this test). Old contract: the database
+ * holds the stepped weights, and the two migrations end at today's breed file. New contract: a later migration takes every pair
+ * but E/E and a/a out, so the database holds those, and the two migrations end at the values of their own time, written out here.
  * Real database (equoria_test or its private lane), real SQL, no mocks.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -46,25 +50,24 @@ const oldWeights = {
   E_Extension: { 'e/e': 0.02, 'E/e': 0.2, 'E/E': 0.78 },
   A_Agouti: { 'a/a': 0.96, 'A/a': 0.024, 'A/A': 0.0064, 'A/At': 0.0032, 'At/At': 0.0004, 'At/a': 0.006 },
 };
-const newWeights = {
-  E_Extension: { 'e/e': 0, 'E/e': 0.2, 'E/E': 0.8 },
-  A_Agouti: {
-    'a/a': 0.99,
-    'A/a': 0.0059,
-    'A/A': 0.0015,
-    'A/At': 0.0008,
-    'At/At': 0.0001,
-    'At/a': 0.0015,
-    'A+/A': 0.0001,
-    'A+/a': 0.0001,
+// Q-DESK-1319. Old contract: E/e 0.2 and E/E 0.8, a/a 0.99 and seven rarer Agouti pairs.
+const newWeights = { E_Extension: { 'E/E': 1 }, A_Agouti: { 'a/a': 1 } };
+// The pairs the breed allowed when the two migrations were written (Q-DESK-1319 leaves one of each).
+const atThatTime = {
+  ...profile,
+  allowedAlleles: {
+    ...profile.allowedAlleles,
+    E_Extension: ['e/e', 'E/e', 'E/E'],
+    A_Agouti: ['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a', 'A+/A+', 'A+/a', 'A+/A', 'A+/At'],
   },
 };
 // Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
 // breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
 const replayed = {
-  ...profile,
+  ...atThatTime,
   alleleWeights: {
     ...profile.alleleWeights,
+    E_Extension: { 'e/e': 0, 'E/e': 0.2, 'E/E': 0.8 },
     A_Agouti: { 'a/a': 0.99, 'A/a': 0.006, 'A/A': 0.0016, 'A/At': 0.0008, 'At/At': 0.0001, 'At/a': 0.0015 },
   },
   appearanceTendencyMeans: {
@@ -73,7 +76,7 @@ const replayed = {
   },
 };
 const priorProfile = () => {
-  const previous = JSON.parse(JSON.stringify(profile));
+  const previous = JSON.parse(JSON.stringify(atThatTime));
   Object.assign(previous.alleleWeights, JSON.parse(JSON.stringify(oldWeights)));
   previous.appearanceTendencyMeans.bayBlackDistribution = { value: 559, status: 'derived' };
   return previous;
@@ -106,29 +109,19 @@ describe('Nivernais colors in the real database (Equoria-v23qv)', () => {
     expect(row.defaultTrait).toBe(defaultTrait);
   });
 
-  it('stores the stepped weights, keeps e/e allowed and leaves the rest of the profile alone', () => {
+  // Old contract: the stepped weights, with e/e and ten Agouti pairs allowed (Q-DESK-1319).
+  it('stores E/E and a/a only, allowed and weighed, and leaves the rest of the profile alone', () => {
     const { alleleWeights, allowedAlleles, markingBias } = row.breedGeneticProfile;
     expect(alleleWeights.E_Extension).toEqual(newWeights.E_Extension);
     expect(alleleWeights.A_Agouti).toEqual(newWeights.A_Agouti);
-    expect(allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
-    expect(allowedAlleles.A_Agouti).toEqual([
-      'a/a',
-      'A/a',
-      'A/A',
-      'A/At',
-      'At/At',
-      'At/a',
-      'A+/A+',
-      'A+/a',
-      'A+/A',
-      'A+/At',
-    ]);
+    expect(allowedAlleles.E_Extension).toEqual(['E/E']);
+    expect(allowedAlleles.A_Agouti).toEqual(['a/a']);
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 1 });
     expect(alleleWeights.D_Dun).toEqual({ 'nd1/nd1': 0.1, 'nd1/nd2': 0.15, 'nd2/nd2': 0.75 });
     expect(markingBias.legsGeneralProbability).toBe(0.2);
   });
 
-  it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+  it('replays the migration twice on the old contract, reaches the values of its time and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
@@ -157,9 +150,10 @@ describe('Nivernais colors in the real database (Equoria-v23qv)', () => {
     });
   });
 
-  it('stores the derived bay/black tendency mean the stepped Agouti weights give: 560 (old contract 559)', () => {
+  // Old contract: 555, the value its few bays gave. Q-DESK-1319: no new horse is bay, so the mean is the neutral midpoint.
+  it('stores the neutral bay/black tendency mean 500 of a breed without bay', () => {
     expect(row.breedGeneticProfile.appearanceTendencyMeans.bayBlackDistribution).toEqual({
-      value: 555,
+      value: 500,
       status: 'derived',
     });
   });

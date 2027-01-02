@@ -257,6 +257,47 @@ const welaraAndWelshCob = {
     ),
   },
 };
+// Equoria-dklvd.4 (Q-DESK-1318, 1319, 1329 A, 682 B, chat-1230-no-foal-only-colors): the Nivernais is black only; the Percheron
+// sells chestnut and two W20 copies, and has one more step from bay to black.
+const tenAgouti = ['a/a', 'A/a', 'A/A', 'A/At', 'At/At', 'At/a', 'A+/A+', 'A+/a', 'A+/A', 'A+/At'];
+const agouti = (black, Aa, AA, AAt, AtAt, Ata, wildA, wilda) => ({
+  'a/a': black,
+  'A/a': Aa,
+  'A/A': AA,
+  'A/At': AAt,
+  'At/At': AtAt,
+  'At/a': Ata,
+  'A+/A': wildA,
+  'A+/a': wilda,
+});
+const percheronAndNivernais = {
+  Nivernais: {
+    E_Extension: gene(extensionPairs, { 'e/e': 0, 'E/e': 0.2, 'E/E': 0.8 }, ['E/E'], { 'E/E': 1 }),
+    A_Agouti: gene(tenAgouti, agouti(0.99, 0.0059, 0.0015, 0.0008, 0.0001, 0.0015, 0.0001, 0.0001), ['a/a'], {
+      'a/a': 1,
+    }),
+  },
+  Percheron: {
+    E_Extension: gene(extensionPairs, { 'e/e': 0, 'E/e': 0.3, 'E/E': 0.7 }, extensionPairs, {
+      'e/e': 0.0125,
+      'E/e': 0.2875,
+      'E/E': 0.7,
+    }),
+    A_Agouti: gene(
+      tenAgouti,
+      agouti(0.6, 0.2376, 0.0634, 0.032, 0.004, 0.06, 0.0006, 0.0024),
+      tenAgouti,
+      agouti(0.72, 0.1901, 0.0253, 0.0128, 0.0016, 0.048, 0.0003, 0.0019),
+    ),
+    W_DominantWhite: gene(['w/w', 'W20/w'], { 'w/w': 0.995, 'W20/w': 0.005 }, ['w/w', 'W20/w', 'W20/W20'], {
+      'w/w': 0.995,
+      'W20/w': 0.004,
+      'W20/W20': 0.001,
+    }),
+  },
+};
+/** The bay/black tendency mean of a breed before and after the landing that moves its Agouti weights. */
+const movedMeans = { Nivernais: { before: 555, after: 500 }, Percheron: { before: 551, after: 554 } };
 const threeShades = { light: 0.3, standard: 0.4, dark: 0.3 };
 /** The shade tables a landing adds to a breed for its new colors: none was there before. */
 const addedShades = {
@@ -297,7 +338,7 @@ const addedShades = {
   },
 };
 
-/** Migration directory, how many breeds it changes, what it changes, and the shade tables it adds. */
+/** Migration directory, how many breeds it changes, what it changes, the shade tables it adds, and the means it moves. */
 const landings = [
   ['20261231100000_double_creams_part_one', 28, doubleCreamsPartOne],
   ['20261231110000_double_creams_part_two', 28, doubleCreamsPartTwo],
@@ -306,16 +347,20 @@ const landings = [
   ['20270103130000_ardennais_grey_step_one', 1, ardennaisGreyStepOne],
   ['20270103140000_breed_white_patterns_three_more', 3, splashInThreeBreeds],
   ['20270103150000_welara_and_welsh_cob_colors', 2, welaraAndWelshCob, addedShades],
+  ['20270103160000_percheron_and_nivernais_colors', 2, percheronAndNivernais, {}, movedMeans],
 ];
 
 const copyOf = value => JSON.parse(JSON.stringify(value));
 
 /** The breed's seed profile with one side ('before' or 'after') of the typed values in it. */
-function profileWith(changes, shades, breedName, side) {
+function profileWith(changes, shades, means, breedName, side) {
   const profile = copyOf(readBreed(breedName).profile);
   for (const [locus, values] of Object.entries(changes[breedName])) {
     profile.allowedAlleles[locus] = [...values[side].allowed];
     profile.alleleWeights[locus] = { ...values[side].weights };
+  }
+  if (means[breedName]) {
+    profile.appearanceTendencyMeans.bayBlackDistribution = { value: means[breedName][side], status: 'derived' };
   }
   for (const [color, table] of Object.entries(shades[breedName] ?? {})) {
     delete profile.shadeBias[color];
@@ -352,10 +397,10 @@ const breedRows = tx => tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "id"`;
 /** Where each row is stored: every write of a row moves it, also a write of the values it already holds. */
 const rowVersions = tx => tx.$queryRaw`SELECT "id", ctid::text AS "version" FROM "breeds" ORDER BY "id"`;
 
-describe.each(landings)('the migration %s', (dir, breedCount, changes, shades = {}) => {
+describe.each(landings)('the migration %s', (dir, breedCount, changes, shades = {}, means = {}) => {
   const breedNames = Object.keys(changes);
-  const before = breedName => profileWith(changes, shades, breedName, 'before');
-  const after = breedName => profileWith(changes, shades, breedName, 'after');
+  const before = breedName => profileWith(changes, shades, means, breedName, 'before');
+  const after = breedName => profileWith(changes, shades, means, breedName, 'after');
   let sql;
 
   beforeAll(() => {
@@ -444,6 +489,9 @@ describe.each(landings)('the migration %s', (dir, breedCount, changes, shades = 
         for (const color of Object.keys(shades[breedName] ?? {})) {
           row.shadeBias[color] = { dark: 1 };
         }
+        if (means[breedName]) {
+          row.appearanceTendencyMeans.bayBlackDistribution = { value: 1, status: 'unknown' };
+        }
         await addBreed(tx, id, breedName, row);
         wanted.push({ id, name: breedName, breedGeneticProfile: right });
       }
@@ -481,18 +529,21 @@ describe.each(landings)('the migration %s', (dir, breedCount, changes, shades = 
     60000,
   );
 
-  const shadedBreeds = Object.keys(shades);
-  if (shadedBreeds.length > 0) {
+  const otherSections = [
+    ['shade tables', 'shadeBias', Object.keys(shades)],
+    ['tendency means', 'appearanceTendencyMeans', Object.keys(means)],
+  ];
+  for (const [label, section, sectionBreeds] of otherSections.filter(([, , breeds]) => breeds.length > 0)) {
     it.each([
       ['are missing', undefined],
       ['are null', null],
       ['are a list', []],
       ['are empty', {}],
-    ])('stops and names the breed when its shade tables %s, and no healthy breed', async (_label, broken) => {
-      for (const breedName of shadedBreeds) {
+    ])(`stops and names the breed when its ${label} %s, and no healthy breed`, async (_label, broken) => {
+      for (const breedName of sectionBreeds) {
         const healthy = breedNames.filter(name => name !== breedName);
         const answer = await answerTo([
-          [breedName, { ...before(breedName), shadeBias: broken }],
+          [breedName, { ...before(breedName), [section]: broken }],
           ...healthy.map(name => [name, before(name)]),
         ]);
         expect(answer).toContain(`cannot take the change: ${breedName}`);

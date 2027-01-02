@@ -54,6 +54,7 @@ const corrected = {
 // today's. New contract: wild bay came out of plain bay in these breeds, which lowers the mean again.
 // Equoria-6rvlc (Q-DESK-682 B and 692 A; authorises changing this test): Bosnian Mountain Horse 544 -> 545, because
 // batch 7a gave it more black. Equoria-2b6fq (the same rulings): 545 -> 546, one more small step to black.
+// Equoria-dklvd.4 (Q-DESK-1318 and 682 B; authorises changing this test): Percheron 551 -> 554, one more step to black.
 // appearanceTendencyMeansMatchRule.test.mjs checks every breed file's mean against the rule.
 const wildBayMeans = {
   'Bosnian Mountain Horse': 546,
@@ -70,7 +71,7 @@ const wildBayMeans = {
   'Neapolitan horse': 547,
   'Noma horse': 541,
   'Novoalexandrian Draft': 541,
-  Percheron: 551,
+  Percheron: 554,
   'Russian Don': 540,
   'Russian Heavy Draft': 539,
   'Sardinian Anglo-Arab': 537,

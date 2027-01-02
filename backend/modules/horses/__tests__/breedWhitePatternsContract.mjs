@@ -20,6 +20,10 @@
  *
  * Splash White 1 in three more breeds (Equoria-4819t; Q-DESK-969 A, chat-1230-no-foal-only-colors) is whitePatternSplashBreeds:
  * 1 founder in 200 carries it, and a fifth of those have two copies. All three are in part one too, for another gene.
+ *
+ * Part four (Equoria-dklvd.4; owner ruling chat-1230-no-foal-only-colors, 2026-12-30, which authorises the change) is
+ * whitePatternPartFour: a breed of part one that also sells two copies of W20. Old contract: 1 founder in 200 carries W20, in one
+ * copy. New contract: still 1 in 200, and a fifth of those have two. The next landing that does this adds its breeds there.
  */
 const dominantWhite = 'W_DominantWhite';
 const none = { pairs: ['w/w'], weights: { 'w/w': 1 } };
@@ -142,11 +146,26 @@ export const whitePatternSplashBreeds = Object.fromEntries(
   ]),
 );
 
+export const whitePatternPartFour = {
+  Percheron: {
+    [dominantWhite]: {
+      before: w20Rarely,
+      after: {
+        pairs: ['w/w', 'W20/w', 'W20/W20'],
+        weights: { 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 },
+      },
+    },
+  },
+};
+
 /** What a part one breed holds for one of its genes after parts one and two, where 20261228210000 checks it. */
 export const whitePatternCheckedState = (breed, locus) =>
   (whitePatternPartTwo[breed]?.[locus] ?? whitePatternContract[breed][locus]).after;
 
 /** What the seed file of a breed of any part holds today for one of its genes: the newest ruling. */
 export const whitePatternSeedState = (breed, locus) =>
-  (whitePatternSplashBreeds[breed]?.[locus] ?? whitePatternPartThree[breed]?.[locus])?.after ??
-  whitePatternCheckedState(breed, locus);
+  (
+    whitePatternPartFour[breed]?.[locus] ??
+    whitePatternSplashBreeds[breed]?.[locus] ??
+    whitePatternPartThree[breed]?.[locus]
+  )?.after ?? whitePatternCheckedState(breed, locus);

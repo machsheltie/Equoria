@@ -55,6 +55,14 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Black only (Equoria-dklvd.4; owner ruling 2026-12-30, Q-DESK-1319: "Nivernais are black only, in the store and as foals; the
+ * store stops selling bay". It authorises every change of an expectation in this file marked Q-DESK-1319). Old contract: black
+ * at 99 percent, a few bay and seal brown founders, hidden e carriers, and a chestnut foal from two of them. New contract: every
+ * new Nivernais, sold or born, is E/E and a/a, so Nonfading or Fading Black at one half each. Black moves 1 point, bay and seal
+ * brown less. Horses that exist keep their genes and coats, so the shade tables of bay, seal brown and chestnut stay and the two
+ * forced streams still check them. The foals are in percheronNivernaisFoals.integration.test.mjs. This replaces any line above
+ * that says otherwise; the 1930 book is no evidence for black only (Lizet, chapter 4: its statutes gave up that principle).
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -65,15 +73,13 @@ import { calculateBreedPhenotype } from '../services/phenotypeCalculationService
 import { selectShade } from '../services/coatShade.mjs';
 import { generateGenotype } from '../services/genotypeGenerationService.mjs';
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
-import { ruleComputedMeans } from '../../../scripts/generate-appearance-tendency-means.mjs';
+import { breedsWithoutBay, ruleComputedMeans } from '../../../scripts/generate-appearance-tendency-means.mjs';
 import { absentSealBrownModifierNames } from './sealBrownModifierNames.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const breedFile = join(here, '..', '..', '..', 'data', 'breeds', 'Nivernais.txt');
-const tolerance = 0.003;
 const shadeRolls = 2000000;
 const shadeCap = 0.15;
-const familyCap = 0.3;
 const lockstepRolls = 30000;
 const forcedRolls = 2000000;
 const sigmas = 4.2;
@@ -113,7 +119,12 @@ const bayNameOfShade = {
 // Seal brown modifier names this breed's own seed genes can roll (its genes make none). Every other name of the namer is absent.
 const rollingSealModifierNames = [];
 // Every name the namer gives that this profile cannot roll: Chestnut is out (Equoria-v23qv), Grey and the rest have no gene.
+// Q-DESK-1319: bay and seal brown are out too. They were sold before.
 const neverRollNames = [
+  ...bayNames,
+  ...sealNames,
+  'Standard Chestnut',
+  'Golden Chestnut',
   'Red Chestnut',
   'Light Chestnut',
   'Dark Chestnut',
@@ -138,38 +149,17 @@ const neverRollNames = [
   'Bay Dun',
   'Grulla',
 ];
-// Equoria-v23qv: percent of the whole breed, hard-coded (see the header for the arithmetic).
+// Percent of the whole breed, hard-coded. Old contract: 49.5 each, and nine bay and seal brown names. Q-DESK-1319: black only.
 const shadeTargets = [
-  { names: ['Nonfading Black'], percent: 49.5 },
-  { names: ['Fading Black'], percent: 49.5 },
-  { names: ['Standard Bay'], percent: 0.4018 },
-  { names: ['Golden Bay'], percent: 0.0738 },
-  { names: ['Mahogany Bay'], percent: 0.1312 },
-  { names: ['Blood Bay'], percent: 0.0984 },
-  { names: ['Copper Bay'], percent: 0.0738 },
-  { names: ['Honey Bay'], percent: 0.041 },
-  { names: ['Wild Bay'], percent: 0.02 },
-  ...sealNames.map(name => ({ names: [name], percent: 0.0267 })),
+  { names: ['Nonfading Black'], percent: 50 },
+  { names: ['Fading Black'], percent: 50 },
 ];
-const familyShareTargets = [
-  { label: 'Black (plain)', names: ['Nonfading Black', 'Fading Black'], percent: 99 },
-  { label: 'Bay (plain)', names: bayNames, percent: 0.84 },
-  { label: 'Seal Brown (plain)', names: sealNames, percent: 0.16 },
+// What the breed file gave before Q-DESK-1319, percent of the whole breed: the "no color moves 5 points" check.
+const sharesBefore = [
+  { label: 'Black', names: ['Nonfading Black', 'Fading Black'], before: 99, now: 100 },
+  { label: 'Bay', names: bayNames, before: 0.84, now: 0 },
+  { label: 'Seal Brown', names: sealNames, before: 0.16, now: 0 },
 ];
-// The old Seal Brown had a seventh shade; no plain seal brown has it since 2026-12-22 (Equoria-j6cg4).
-const oldSealNames = [...sealNames, 'old seventh shade'];
-// Old contract, exact enumeration of the seed on master (percent of the whole breed): the "no colour moves 5 points" check.
-const oldShares = {
-  'Nonfading Black': 47.04,
-  'Fading Black': 47.04,
-  'Standard Bay': 1.31712,
-  'Golden Bay': 0.98784,
-  'Mahogany Bay': 0.98784,
-  ...Object.fromEntries(oldSealNames.map(name => [name, 0.0896])),
-};
-// The old total of a whole color: its names today plus, for Seal Brown, the old seventh shade.
-const oldTotal = (shares, names) =>
-  (names === sealNames ? oldSealNames : names).reduce((sum, name) => sum + (shares[name] ?? 0), 0);
 // Forced-loci streams for the two families under 5% of founders: every share is a hard-coded percent of the family.
 const forcedStreams = [
   {
@@ -199,9 +189,7 @@ describe('Nivernais coat colors (Equoria-v23qv)', () => {
   let profile;
   let breedName;
   let offList = 0;
-  let eeCarriers = 0;
-  let eCarriers = 0;
-  const agoutiCounts = {};
+  const baseGenes = new Map();
   const shadeCounts = new Map();
   const forced = {};
 
@@ -215,12 +203,8 @@ describe('Nivernais coat colors (Equoria-v23qv)', () => {
           offList++;
         }
       }
-      if (genotype.E_Extension === 'e/e') {
-        eeCarriers++;
-      } else if (genotype.E_Extension === 'E/e') {
-        eCarriers++;
-      }
-      agoutiCounts[genotype.A_Agouti] = (agoutiCounts[genotype.A_Agouti] ?? 0) + 1;
+      const base = `${genotype.E_Extension} ${genotype.A_Agouti}`;
+      baseGenes.set(base, (baseGenes.get(base) ?? 0) + 1);
       const phenotype = calculateBreedPhenotype(genotype, profile, shadeRng);
       shadeCounts.set(phenotype.colorName, (shadeCounts.get(phenotype.colorName) ?? 0) + 1);
     }
@@ -255,68 +239,24 @@ describe('Nivernais coat colors (Equoria-v23qv)', () => {
     expect(offList).toBe(0);
   });
 
-  it('a founder roll of exactly 0 is never e/e, because the sampler skips zero-weight entries', () => {
-    expect(profile.alleleWeights.E_Extension['e/e']).toBe(0);
-    expect(generateGenotype(profile, () => 0).E_Extension).not.toBe('e/e');
-    expect(generateGenotype(profile, () => 0.999999999).E_Extension).not.toBe('e/e');
-  });
-
-  it('takes Chestnut out of the founders (e/e 0, E/E 0.80, E/e 0.20) and keeps e/e an allowed genotype', () => {
-    expect(profile.alleleWeights.E_Extension).toEqual({ 'e/e': 0, 'E/e': 0.2, 'E/E': 0.8 });
-    expect(profile.allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
+  // Q-DESK-1319. Old contract: e/e, E/e and E/E allowed, E/e at 0.2; ten Agouti pairs allowed, a/a at 0.99. New contract: one pair.
+  it('allows and weighs E/E and a/a only, for new horses and for foals, with no forbidden pair', () => {
+    expect(profile.allowedAlleles.E_Extension).toEqual(['E/E']);
+    expect(profile.alleleWeights.E_Extension).toEqual({ 'E/E': 1 });
+    expect(profile.allowedAlleles.A_Agouti).toEqual(['a/a']);
+    expect(profile.alleleWeights.A_Agouti).toEqual({ 'a/a': 1 });
     expect(profile.disallowedCombinations).toEqual({});
   });
 
-  it('steps Agouti toward Black: a/a 0.99, the five other weights scaled by 0.25 and still summing to 1', () => {
-    expect(profile.allowedAlleles.A_Agouti).toEqual([
-      'a/a',
-      'A/a',
-      'A/A',
-      'A/At',
-      'At/At',
-      'At/a',
-      'A+/A+',
-      'A+/a',
-      'A+/A',
-      'A+/At',
-    ]);
-    expect(profile.alleleWeights.A_Agouti).toEqual({
-      'a/a': 0.99,
-      'A/a': 0.0059,
-      'A/A': 0.0015,
-      'A/At': 0.0008,
-      'At/At': 0.0001,
-      'At/a': 0.0015,
-      'A+/A': 0.0001,
-      'A+/a': 0.0001,
-    });
-    for (const locus of ['E_Extension', 'A_Agouti']) {
-      const sum = Object.values(profile.alleleWeights[locus]).reduce((a, b) => a + b, 0);
-      expect(sum).toBeCloseTo(1, 10);
-    }
-    // The old weights times 0.25 are the new carrier weights (proportions kept). A Wild Bay pair (A+) counts with the
-    // plain pair it came from.
-    const a = profile.alleleWeights.A_Agouti;
-    const carriers = { ...a, 'A/a': a['A/a'] + a['A+/a'], 'A/A': a['A/A'] + a['A+/A'] };
-    const old = { 'A/a': 0.024, 'A/A': 0.0064, 'A/At': 0.0032, 'At/At': 0.0004, 'At/a': 0.006 };
-    for (const [genotype, weight] of Object.entries(old)) {
-      expect(carriers[genotype]).toBeCloseTo(weight * 0.25, 10);
+  it('gives E/E and a/a at the lowest and the highest draw too', () => {
+    for (const draw of [0, 0.999999999]) {
+      expect(generateGenotype(profile, () => draw)).toMatchObject({ E_Extension: 'E/E', A_Agouti: 'a/a' });
     }
   });
 
-  it('fails if the old weights return: no founder is e/e and the old shares are gone', () => {
-    expect(profile.alleleWeights.E_Extension['e/e']).not.toBe(0.02);
-    expect(profile.alleleWeights.A_Agouti['a/a']).not.toBe(0.96);
-    expect(eeCarriers).toBe(0);
-    expect(shadeCounts.size).toBeGreaterThan(0);
-  });
-
-  it('rolls the new Agouti shares: a/a 99%, the carrier groups at their stepped weights', () => {
-    const rolled = genotype => (agoutiCounts[genotype] ?? 0) / shadeRolls;
-    expect(Math.abs(rolled('a/a') - 0.99)).toBeLessThan(tolerance);
-    expect(Math.abs(rolled('A/a') - 0.006)).toBeLessThan(0.0005);
-    expect(Math.abs(rolled('A/A') + rolled('A/At') + rolled('At/At') - 0.0025)).toBeLessThan(0.0004);
-    expect(Math.abs(rolled('At/a') - 0.0015)).toBeLessThan(0.0003);
+  // Old contract: one founder in five carried a hidden e, and one in a hundred an Agouti gene (Q-DESK-1319 ends both).
+  it('fails if the old weights return: every founder of the stream is E/E a/a', () => {
+    expect([...baseGenes]).toEqual([['E/E a/a', shadeRolls]]);
   });
 
   it('keeps the shade weight maps exactly as the seed states them', () => {
@@ -331,7 +271,7 @@ describe('Nivernais coat colors (Equoria-v23qv)', () => {
         mahogany: 0.167,
         chocolate: 0.167,
       },
-      // No founder is chestnut, but two hidden carriers can foal one.
+      // No new horse is chestnut, bay or seal brown (Q-DESK-1319). Horses that exist may be.
       Chestnut: { standard: 0.29, medium: 0.32, light: 0.11, golden: 0.07, dark: 0.21 },
     });
   });
@@ -343,19 +283,17 @@ describe('Nivernais coat colors (Equoria-v23qv)', () => {
       true,
     ]);
 
-  it('moves no visible colour 5 points or more from the old contract (rolls against the old exact shares), Black gaining what the rest lose', () => {
-    for (const [name, before] of Object.entries(oldShares)) {
-      expect([name, Math.abs(shareOf([name]) * 100 - before) < 5]).toEqual([name, true]);
+  // Old contract: measured from the seed before Equoria-v23qv. Q-DESK-682 B limits one step, so this one is measured from the last.
+  it('moves no visible color 5 points or more from the step before, Black gaining what the rest lose', () => {
+    for (const { label, names, before, now } of sharesBefore) {
+      expect([label, Math.abs(shareOf(names) * 100 - now) < 1e-9]).toEqual([label, true]);
+      expect([label, Math.abs(now - before) < 5]).toEqual([label, true]);
     }
-    for (const { label, names, percent } of familyShareTargets) {
-      const before = oldTotal(oldShares, names);
-      expect([label, Math.abs(percent - before) < 5]).toEqual([label, true]);
-    }
-    expect(Math.abs(0 - 2)).toBeLessThan(5); // Chestnut 2% -> 0
-    expect(shareOf(['Nonfading Black', 'Fading Black'])).toBeGreaterThan(0.98);
+    expect(sharesBefore.reduce((sum, { before }) => sum + before, 0)).toBeCloseTo(100, 10);
   });
 
-  it('rolls only the named coats: Black, Bay and Seal Brown', () => {
+  // Old contract: Black, Bay and Seal Brown (Q-DESK-1319).
+  it('rolls only the two black names', () => {
     const known = new Set(shadeTargets.flatMap(target => target.names));
     expect([...shadeCounts.keys()].filter(name => !known.has(name))).toEqual([]);
   });
@@ -364,17 +302,6 @@ describe('Nivernais coat colors (Equoria-v23qv)', () => {
     for (const { names, percent } of shadeTargets) {
       near(names, percent, shadeCap);
     }
-  });
-
-  it('rolls each family within its tolerance (Black, Bay, Seal Brown; cap 0.3 points)', () => {
-    for (const { names, percent } of familyShareTargets) {
-      near(names, percent, familyCap);
-    }
-  });
-
-  it('rolls the hidden e allele in carriers at 20% and E/E at 80% (fixed 0.3 points), so a Chestnut foal stays possible from two carriers', () => {
-    expect(Math.abs(eCarriers / shadeRolls - 0.2)).toBeLessThan(tolerance);
-    expect(Math.abs(1 - eCarriers / shadeRolls - 0.8)).toBeLessThan(tolerance);
   });
 
   it.each(forcedStreams.map(stream => [stream.family, stream]))(
@@ -397,17 +324,12 @@ describe('Nivernais coat colors (Equoria-v23qv)', () => {
     },
   );
 
-  it('sizes every check at 4 sampling deviations or more, at the 0.15 (shade) or 0.3 (family) point cap', () => {
+  it('sizes every check at 4 sampling deviations or more, at the 0.15 point cap', () => {
     const multiples = [
       ...shadeTargets.map(({ names, percent }) => [
         names.join('/'),
         deviationsInTolerance(percent, shadeRolls, shadeCap),
       ]),
-      ...[20, 80].map(percent => [
-        `genotype share ${percent}`,
-        (tolerance * 100) / sampleDeviation(percent, shadeRolls),
-      ]),
-      ...familyShareTargets.map(({ label, percent }) => [label, deviationsInTolerance(percent, shadeRolls, familyCap)]),
       ...forcedStreams.flatMap(stream =>
         Object.entries(stream.shares).map(([name, percent]) => [
           `${stream.family} ${name}`,
@@ -422,13 +344,12 @@ describe('Nivernais coat colors (Equoria-v23qv)', () => {
     expect([name, shadeCounts.has(name)]).toEqual([name, false]);
   });
 
-  // Codex round r62: the stepped Agouti weights give a bay/black tendency mean of 559.85 (rounds to 560); the seed kept the old 559.
-  it('keeps the derived bay/black tendency mean at 555, the value the stepped Agouti weights give with Wild Bay (560 without it)', () => {
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 555, status: 'derived' });
-    expect(ruleComputedMeans(profile).bayBlackDistribution).toBe(555);
-    expect(profile.appearanceTendencyMeans.bayBlackDistribution.value).toBe(
-      ruleComputedMeans(profile).bayBlackDistribution,
-    );
+  // Q-DESK-1319. Old contract: 555, the value the few bays gave. New contract: no founder can be bay, so the rule gives no value
+  // and the breed is in the list without bay, with the neutral midpoint.
+  it('holds the neutral bay/black tendency mean 500 of a breed without bay', () => {
+    expect(profile.appearanceTendencyMeans.bayBlackDistribution).toEqual({ value: 500, status: 'derived' });
+    expect(ruleComputedMeans(profile).bayBlackDistribution).toBe(null);
+    expect(breedsWithoutBay).toContain('Nivernais');
   });
 
   it('leaves the sooty, pangare and flaxen tendency means as the seed states them (they follow modifier prevalence, which did not move)', () => {

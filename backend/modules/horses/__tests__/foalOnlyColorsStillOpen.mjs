@@ -49,7 +49,7 @@ export const foalOnlyColorsStillOpen = [
       'Red Chestnut',
       'Standard Chestnut',
     ],
-    breeds: ['Bardigiano', 'Nivernais', 'Sanfratellano', 'Vlaamperd'],
+    breeds: ['Bardigiano', 'Sanfratellano', 'Vlaamperd'],
   },
   {
     foalOnly: [
@@ -362,18 +362,6 @@ export const foalOnlyColorsStillOpen = [
       'two splash genes',
     ],
     breeds: ['Mustang'],
-  },
-  {
-    foalOnly: [
-      'Dark Chestnut',
-      'Golden Chestnut',
-      'Light Chestnut',
-      'Liver Chestnut',
-      'Red Chestnut',
-      'Standard Chestnut',
-      'two W20 copies',
-    ],
-    breeds: ['Percheron'],
   },
   {
     foalOnly: [

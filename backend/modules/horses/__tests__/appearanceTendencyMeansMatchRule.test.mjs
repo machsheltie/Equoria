@@ -84,6 +84,8 @@ describe('breed seed appearance-tendency means match the rule (Equoria-r9xfn)', 
   });
 
   it('a no-bay breed keeps 500 only while it cannot be bay', () => {
+    // Old contract: the Nivernais had a few bays and a mean from the rule. Q-DESK-1319 (Equoria-dklvd.4): black only.
+    expect(breedsWithoutBay).toContain('Nivernais');
     for (const name of breedsWithoutBay) {
       expect([name, ruleComputedMeans(seeds.get(name)).bayBlackDistribution]).toEqual([name, null]);
       const profile = copyOf(name);

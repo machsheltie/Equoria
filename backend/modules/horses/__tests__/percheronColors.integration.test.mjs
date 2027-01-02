@@ -4,6 +4,11 @@
  * without touching other rows or other profile keys. Round 1 (Q-DESK-680 A, Q-DESK-760, Q-DESK-682 B): Chestnut (e/e 0.05) and classic Roan (Rn/rn 0.03) out, hidden e kept in carriers (E/e 0.30), the 5 points go to E/E.
  * Round 2 (Q-DESK-682 B, one 5-point step): migration 20261222350000_percheron_bay_toward_black_step moves Agouti a/a 0.55 -> 0.60 and the A_ group
  * A/A 0.096 -> 0.064, A/At 0.048 -> 0.032, At/At 0.006 -> 0.004 (Bay family toward Black; A/a and At/a stay), nothing else, and is replayed here on the round-1 row.
+ *
+ * Round 3 (Equoria-dklvd.4; owner rulings 2026-12-30, Q-DESK-1318 and Q-DESK-1329 A, with Q-DESK-682 B; they authorise changing
+ * this test). Old contract: the database holds the round 2 weights without a chestnut founder, and round 1 ends at today's breed
+ * file. New contract: the database holds the round 3 weights with a very rare chestnut, and rounds 1 and 2 end at the values of
+ * their own time, written out here.
  * Real database (equoria_test or its private lane), real SQL, no mocks.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
@@ -64,13 +69,40 @@ const stepMigrationSql = existsSync(stepMigrationPath)
 // Agouti as it was after round 1 (before the round-2 step).
 const round1Agouti = { 'a/a': 0.55, 'A/a': 0.24, 'A/A': 0.096, 'A/At': 0.048, 'At/At': 0.006, 'At/a': 0.06 };
 
+// The values of that time for the genes round 3 changes later: Extension as round 1 left it, the white gene as round 2 had it.
+const atThatTime = {
+  ...profile,
+  allowedAlleles: { ...profile.allowedAlleles, W_DominantWhite: ['w/w', 'W20/w'] },
+  alleleWeights: {
+    ...profile.alleleWeights,
+    E_Extension: { 'e/e': 0, 'E/e': 0.3, 'E/E': 0.7 },
+    W_DominantWhite: { 'w/w': 0.995, 'W20/w': 0.005 },
+  },
+  appearanceTendencyMeans: {
+    ...profile.appearanceTendencyMeans,
+    bayBlackDistribution: { value: 551, status: 'derived' },
+  },
+};
+
+// Today's Agouti weights, round 3 (Q-DESK-1318, Q-DESK-682 B). Old contract: round 2's, a/a 0.6.
+const round3Agouti = {
+  'a/a': 0.72,
+  'A/a': 0.1901,
+  'A/A': 0.0253,
+  'A/At': 0.0128,
+  'At/At': 0.0016,
+  'At/a': 0.048,
+  'A+/A': 0.0003,
+  'A+/a': 0.0019,
+};
+
 // The weight map the migration writes, as it was before it (old contract).
 const oldWeights = {
   E_Extension: { 'e/e': 0.05, 'E/e': 0.3, 'E/E': 0.65 },
   Rn_Roan: { 'rn/rn': 0.97, 'Rn/rn': 0.03 },
 };
 const priorProfile = () => {
-  const previous = JSON.parse(JSON.stringify(profile));
+  const previous = JSON.parse(JSON.stringify(atThatTime));
   Object.assign(previous.alleleWeights, JSON.parse(JSON.stringify(oldWeights)));
   return previous;
 };
@@ -78,9 +110,9 @@ const priorProfile = () => {
 // Owner ruling 2026-12-22 (Equoria-j6cg4; authorises changing this test). Old contract: this migration leaves today's
 // breed file. New contract: a later migration added wild bay, so this one leaves the values recorded here.
 const replayed = {
-  ...profile,
+  ...atThatTime,
   alleleWeights: {
-    ...profile.alleleWeights,
+    ...atThatTime.alleleWeights,
     A_Agouti: { 'a/a': 0.6, 'A/a': 0.24, 'A/A': 0.064, 'A/At': 0.032, 'At/At': 0.004, 'At/a': 0.06 },
   },
 };
@@ -112,27 +144,22 @@ describe('Percheron colors in the real database (Equoria-ans1c)', () => {
     expect(row.defaultTrait).toBe(defaultTrait);
   });
 
-  it('stores the stepped Extension weights and leaves the rest of the profile alone', () => {
+  // Old contract: no chestnut founder, E/e 0.3 (Q-DESK-1329 A sells chestnut, very rarely).
+  it('stores the round 3 Extension, Agouti and white weights and leaves the rest of the profile alone', () => {
     const { alleleWeights, allowedAlleles, markingBias } = row.breedGeneticProfile;
-    expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0, 'E/e': 0.3, 'E/E': 0.7 });
+    expect(alleleWeights.E_Extension).toEqual({ 'e/e': 0.0125, 'E/e': 0.2875, 'E/E': 0.7 });
+    expect(alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 });
+    expect(allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w', 'W20/W20']);
     expect(alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 1, 'Rn/rn': 0 });
     expect(allowedAlleles.E_Extension).toEqual(['e/e', 'E/e', 'E/E']);
     expect(allowedAlleles.Rn_Roan).toEqual(['rn/rn', 'Rn/rn']);
-    expect(alleleWeights.A_Agouti).toEqual({
-      'a/a': 0.6,
-      'A/a': 0.2376,
-      'A/A': 0.0634,
-      'A/At': 0.032,
-      'At/At': 0.004,
-      'At/a': 0.06,
-      'A+/A': 0.0006,
-      'A+/a': 0.0024,
-    });
+    expect(alleleWeights.A_Agouti).toEqual(round3Agouti);
     expect(alleleWeights.G_Gray).toEqual({ 'g/g': 0.4, 'G/g': 0.5, 'G/G': 0.1 });
     expect(markingBias.legsGeneralProbability).toBe(0.2);
   });
 
-  it('replays the migration twice on the old contract, reaches the seed and leaves other rows alone', async () => {
+  // Old contract: round 1 ends at today's breed file. Now it ends at the values of its time (Q-DESK-1329 A).
+  it('replays the migration twice on the old contract, reaches the values of its time and leaves other rows alone', async () => {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
       await tx.$executeRaw`INSERT INTO "breeds" VALUES
@@ -141,7 +168,7 @@ describe('Percheron colors in the real database (Equoria-ans1c)', () => {
         await tx.$executeRawUnsafe(migrationSql);
         const rows = await tx.$queryRaw`SELECT * FROM "breeds" ORDER BY "name" COLLATE "C"`;
         expect(rows).toEqual([
-          { name: breedName, breedGeneticProfile: profile },
+          { name: breedName, breedGeneticProfile: atThatTime },
           {
             name: 'Percheron Cross',
             breedGeneticProfile: { alleleWeights: oldWeights },
@@ -152,18 +179,10 @@ describe('Percheron colors in the real database (Equoria-ans1c)', () => {
     });
   });
 
-  it('round 2: the committed step migration is present and the database holds the stepped Agouti weights, Bay still allowed', () => {
+  // Old contract: the database holds the round 2 Agouti weights (Q-DESK-1318, Q-DESK-682 B).
+  it('round 2: the committed step migration is present; the database holds round 3 now, Bay still allowed', () => {
     expect(stepMigrationSql).not.toBe('SELECT 1;');
-    expect(row.breedGeneticProfile.alleleWeights.A_Agouti).toEqual({
-      'a/a': 0.6,
-      'A/a': 0.2376,
-      'A/A': 0.0634,
-      'A/At': 0.032,
-      'At/At': 0.004,
-      'At/a': 0.06,
-      'A+/A': 0.0006,
-      'A+/a': 0.0024,
-    });
+    expect(row.breedGeneticProfile.alleleWeights.A_Agouti).toEqual(round3Agouti);
     expect(row.breedGeneticProfile.allowedAlleles.A_Agouti).toEqual([
       'a/a',
       'A/a',
@@ -178,8 +197,8 @@ describe('Percheron colors in the real database (Equoria-ans1c)', () => {
     ]);
   });
 
-  it('round 2: replays the step migration twice on the round-1 row, reaches the seed and leaves other rows alone', async () => {
-    const roundOne = JSON.parse(JSON.stringify(profile));
+  it('round 2: replays the step migration twice on the round-1 row, reaches the values of its time and leaves other rows alone', async () => {
+    const roundOne = JSON.parse(JSON.stringify(atThatTime));
     roundOne.alleleWeights.A_Agouti = round1Agouti;
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`CREATE TEMP TABLE "breeds" ("name" text PRIMARY KEY, "breedGeneticProfile" jsonb) ON COMMIT DROP`;
