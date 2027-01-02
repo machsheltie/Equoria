@@ -20,6 +20,8 @@
  *
  * Equoria-1g867: the posts load a page at a time, both ways. A link can open the thread at one
  * post or at the newest replies (threadView.ts), and the keyboard's place goes there once.
+ * Posts once loaded stay through a failed read, which says so with a Try Again; only a thread
+ * that is gone takes them away.
  */
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -34,6 +36,7 @@ import { GameBadge } from '@/components/ui/game';
 import { Textarea } from '@/components/ui/form';
 import { Skeleton, ErrorState, InlineError } from '@/components/ui/state';
 import EmptyState from '@/components/ui/EmptyState';
+import ListReloadNotice from '@/components/common/ListReloadNotice';
 import { PostReport } from '@/components/forum/PostReport';
 import { LongText } from '@/components/community/LongText';
 import {
@@ -52,6 +55,8 @@ import { postMaxLength } from '@/constants/communityTextLimits';
 import { characterCount } from '@/lib/utils/textLength';
 import { useLimitedText } from '@/hooks/useLimitedText';
 import { focusInView } from '@/lib/focusInView';
+import { userMessageFor } from '@/lib/http/userMessage';
+import '@/styles/threadReload.css';
 
 function relativeTime(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
@@ -163,6 +168,7 @@ const MessageThreadPage: React.FC = () => {
     isLoading,
     isFetching,
     error,
+    reread,
     later,
     earlier,
   } = useThread(id || null, view, visit);
@@ -188,6 +194,16 @@ const MessageThreadPage: React.FC = () => {
 
   // The post this visit opened for takes the keyboard's place, once.
   const listRef = useRef<HTMLDivElement>(null);
+  const reloadRef = useRef<HTMLDivElement>(null);
+  /** The post just under the words and Try Again, which takes their place when they go. */
+  const besideReload = {
+    get current() {
+      const under = reloadRef.current?.getBoundingClientRect().bottom ?? 0;
+      const entries = listRef.current?.querySelectorAll<HTMLElement>('[data-entry-id]');
+      const all = [...(entries ?? [])];
+      return all.find((post) => post.getBoundingClientRect().bottom > under) ?? all[0] ?? null;
+    },
+  };
   const [placedVisit, setPlacedVisit] = useState<string | null>(null);
   const place = view.post ?? placeFrom(state) ?? (view.at ? posts.at(-1)?.id : undefined);
   const placeId = place === 'first' ? posts[0]?.id : place;
@@ -207,15 +223,23 @@ const MessageThreadPage: React.FC = () => {
     (!later.hasMore || posts.some((post) => post.id > linked));
 
   // A reply that is not among the posts once they are read again is past them: go to it.
-  const [posted, setPosted] = useState<ForumPost | null>(null);
+  const [posted, setPosted] = useState<{ post: ForumPost; readFailed: boolean } | null>(null);
   const atNewest = view.at === 'newest';
+  const readFailed = Boolean(error || reread.failure);
   useEffect(() => {
-    if (!posted || isFetching || error) return;
+    if (!posted || isFetching) return;
+    if (readFailed) {
+      if (!posted.readFailed) setPosted({ ...posted, readFailed });
+      return;
+    }
     setPosted(null);
-    if (posted.threadId !== id || posts.some((post) => post.id === posted.id)) return;
-    const toIt: PlaceState = { placeOn: posted.id };
+    const { post } = posted;
+    if (post.threadId !== id || posts.some(({ id: shown }) => shown === post.id)) return;
+    // That read can come much later than the reply: a form open by then is not closed for it.
+    if (posted.readFailed && listRef.current?.querySelector('form')) return;
+    const toIt: PlaceState = { placeOn: post.id };
     navigate('?at=newest', { state: toIt, replace: atNewest });
-  }, [posted, isFetching, error, posts, id, atNewest, navigate]);
+  }, [posted, isFetching, readFailed, posts, id, atNewest, navigate]);
 
   useEffect(() => {
     if (id) incrementView.mutate(id);
@@ -229,7 +253,7 @@ const MessageThreadPage: React.FC = () => {
       {
         onSuccess: ({ post }) => {
           setReply('');
-          setPosted(post);
+          setPosted({ post, readFailed: false });
         },
       }
     );
@@ -360,6 +384,21 @@ const MessageThreadPage: React.FC = () => {
           <p role="status" className="text-sm text-role-muted mb-4">
             That reply can&apos;t be shown.
           </p>
+        )}
+
+        {!isLoading && !error && thread && (
+          <div ref={reloadRef} className="thread-reload">
+            <ListReloadNotice
+              testId="thread-reload"
+              message={
+                reread.failure &&
+                `This list may be out of date. ${userMessageFor(reread.failure.error).message}`
+              }
+              failure={reread.failure?.count ?? 0}
+              onRetry={reread.again}
+              placeRef={besideReload}
+            />
+          </div>
         )}
 
         {!isLoading && !error && thread && (

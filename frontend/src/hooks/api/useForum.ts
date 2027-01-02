@@ -3,14 +3,23 @@
  *
  * React Query hooks for the community message board.
  *   - useThreads(section?, page?)   → { threads, total, page, isLoading, error }
- *   - useThread(id, view?, visit?)  → { thread, posts, horseCard, isLoading, error, pages both ways }
+ *   - useThread(id, view?, visit?)  → { thread, posts, horseCard, isLoading, error, reread, pages both ways }
  *   - useCreateThread()             → mutation(CreateThreadRequest)
  *   - useCreatePost()               → mutation({ threadId, content })
  *   - useIncrementView()            → mutation(threadId)
  *   - useReportPost()               → mutation({ threadId, postId, reason, note? })
  */
 
-import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import {
+  hashKey,
+  useInfiniteQuery,
+  useQuery,
+  useMutation,
+  useQueryClient,
+  type QueryClient,
+  type QueryKey,
+} from '@tanstack/react-query';
 import { forumApi, ForumSection, CreateThreadRequest } from '@/lib/api-client';
 import type { ForumReportReason, ThreadPageStart, ThreadView } from '@/lib/api/forum';
 import type { ApiError } from '@/lib/http/types';
@@ -43,15 +52,64 @@ export function useThreads(section?: ForumSection, page = 1) {
   };
 }
 
+/** The thread is gone: its posts go too, in every view of it, until a read succeeds. */
+function dropThread(client: QueryClient, id: number, error: Error) {
+  for (const query of client.getQueryCache().findAll({ queryKey: ['forum', 'thread', id] })) {
+    query.setState({ data: undefined, dataUpdatedAt: 0, status: 'error', error });
+  }
+}
+
+/** Why pages already loaded could not be read again; `count` is new with each failure. */
+interface RereadFailure {
+  error: unknown;
+  count: number;
+}
+
+/**
+ * The last failure to read the whole query again, until that succeeds. The query's own error
+ * does not last as long: a page read on after it replaces it, with the old pages still there.
+ */
+function useRereadFailure(queryKey: QueryKey): RereadFailure | null {
+  const client = useQueryClient();
+  const hash = hashKey(queryKey);
+  const [last, setLast] = useState<{ hash: string; failure: RereadFailure | null } | null>(null);
+  useEffect(
+    () =>
+      client.getQueryCache().subscribe((event) => {
+        if (event.type !== 'updated' || event.query.queryHash !== hash) return;
+        const { fetchMeta, error, errorUpdateCount: count } = event.query.state;
+        if (fetchMeta?.fetchMore) return;
+        if (event.action.type === 'success') setLast(null);
+        if (event.action.type === 'error') setLast({ hash, failure: { error, count } });
+      }),
+    [client, hash]
+  );
+  return last?.hash === hash ? last.failure : null;
+}
+
 /**
  * A thread from where `view` opens it, and its pages loaded so far either way (Equoria-1g867).
  * Each `visit` to the newest replies starts anew: pages kept from an earlier one are read again
  * from the oldest of them, and would end before the newest.
+ *
+ * Posts once loaded stay, and anything being written among them, until the thread is gone.
+ * `error` is why there is nothing to show; `reread.failure` why the posts shown may be old;
+ * `later.error` and `earlier.error` why the button that reads on brought nothing.
  */
 export function useThread(id: number | null, view: ThreadView = {}, visit?: string) {
+  const queryKey = ['forum', 'thread', id, view, view.at ? visit : undefined];
   const query = useInfiniteQuery({
-    queryKey: ['forum', 'thread', id, view, view.at ? visit : undefined],
-    queryFn: ({ pageParam }) => forumApi.getThread(id!, pageParam),
+    queryKey,
+    queryFn: async ({ pageParam, client }) => {
+      try {
+        return await forumApi.getThread(id!, pageParam);
+      } catch (error) {
+        if ((error as Partial<ApiError> | null)?.statusCode === 404) {
+          dropThread(client, id!, error as Error);
+        }
+        throw error;
+      }
+    },
     initialPageParam: view as ThreadPageStart,
     getNextPageParam: ({ pageInfo }): ThreadPageStart | undefined =>
       pageInfo?.nextCursor ? { cursor: pageInfo.nextCursor } : undefined,
@@ -64,6 +122,22 @@ export function useThread(id: number | null, view: ThreadView = {}, visit?: stri
     refetchOnReconnect: true,
   });
 
+  const client = useQueryClient();
+  const rereadFailure = useRereadFailure(queryKey);
+  const [waiting, setWaiting] = useState<'later' | 'earlier' | null>(null);
+  /** Reading on would cancel a read of the posts already shown: that one ends first. */
+  const readOn = (way: 'later' | 'earlier', load: () => Promise<unknown>) => async () => {
+    if (query.isRefetching) {
+      setWaiting(way);
+      await query.refetch({ cancelRefetch: false });
+      setWaiting(null);
+      const read = client.getQueryCache().find({ queryKey });
+      // The player left, or the thread is gone.
+      if (!read?.isActive() || !read.state.data) return;
+    }
+    await load();
+  };
+
   const loaded = query.data?.pages ?? [];
   const threadHidden = loaded.some((page) => page.threadHidden === true);
   const pages = threadHidden ? [] : loaded;
@@ -72,8 +146,6 @@ export function useThread(id: number | null, view: ThreadView = {}, visit?: stri
   const { error, isFetchNextPageError, isFetchPreviousPageError } = query;
   // The query keeps the last error while it loads again; a button says only how its own load ended.
   const idle = query.fetchStatus === 'idle';
-  const isPageError = isFetchNextPageError || isFetchPreviousPageError;
-  const isGone = (error as Partial<ApiError> | null)?.statusCode === 404;
 
   return {
     thread: first?.thread ?? null,
@@ -84,21 +156,24 @@ export function useThread(id: number | null, view: ThreadView = {}, visit?: stri
     threadHidden,
     horseCard: first?.horseCard ?? null,
     isLoading: query.isLoading,
-    isFetching: query.isFetching,
-    // A failed next or previous page is said at its own button. Once loaded, the posts stay, and
-    // anything being written among them, until a read of them says the thread is gone.
-    error: loaded.length > 0 && (isPageError || !isGone) ? null : error,
+    isFetching: !idle,
+    error: loaded.length > 0 ? null : error,
+    reread: {
+      failure: loaded.length > 0 ? rereadFailure : null,
+      /** Reads the posts shown again; true when that worked. */
+      again: async () => !(await query.refetch()).isError,
+    },
     later: {
       hasMore: query.hasNextPage,
       error: idle && isFetchNextPageError ? error : null,
-      pending: query.isFetchingNextPage,
-      onMore: query.fetchNextPage,
+      pending: query.isFetchingNextPage || waiting === 'later',
+      onMore: readOn('later', query.fetchNextPage),
     },
     earlier: {
       hasMore: query.hasPreviousPage,
       error: idle && isFetchPreviousPageError ? error : null,
-      pending: query.isFetchingPreviousPage,
-      onMore: query.fetchPreviousPage,
+      pending: query.isFetchingPreviousPage || waiting === 'earlier',
+      onMore: readOn('earlier', query.fetchPreviousPage),
     },
   };
 }
