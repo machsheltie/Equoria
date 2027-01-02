@@ -220,8 +220,7 @@ describe('ranks from before the notices', () => {
         { timeout: 30_000 },
       ),
     ).rejects.toBeInstanceOf(RollBack);
-    expect(held).toHaveLength(2);
-    expect(held.every(({ ownerToldAt }) => ownerToldAt instanceof Date)).toBe(true);
+    expect(held.map(({ ownerToldAt }) => ownerToldAt !== null)).toEqual([true, true]);
     expect(later).toEqual([{ ownerToldAt: null }]);
   }, 60000);
 

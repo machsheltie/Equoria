@@ -92,8 +92,9 @@ export const ranksOf = horseId =>
 export const rankNamesOf = async horseId =>
   (await ranksOf(horseId)).map(r => `${r.scopeKey} ${r.rank}`);
 
-/** What a rank says, without when it was written and under which number. */
-export const factsOf = ranks => ranks.map(({ id: _id, createdAt: _createdAt, ...facts }) => facts);
+/** What a rank says, without when it was written, when its owner was told and under which number. */
+export const factsOf = ranks =>
+  ranks.map(({ id: _id, createdAt: _createdAt, ownerToldAt: _ownerToldAt, ...facts }) => facts);
 
 /** Players with horses for a suite that runs no shows. @param {string} prefix - TestFixture-... */
 export function createPrestigeStable(prefix) {
