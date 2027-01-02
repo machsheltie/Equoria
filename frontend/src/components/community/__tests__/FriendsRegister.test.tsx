@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
@@ -26,7 +26,7 @@ function renderRegister(lists: Partial<FriendLists> = {}, ...first: HttpHandler[
       </MemoryRouter>
     </QueryClientProvider>
   );
-  return friends;
+  return Object.assign(friends, { client });
 }
 
 const asks = (...names: string[]) => names.map((username) => ({ username, askedAt: askedDay }));
@@ -40,6 +40,31 @@ beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date(today) 
 afterEach(() => void vi.useRealTimers());
 
 describe('FriendsRegister', () => {
+  it('goes to the Friends heading when a whole part goes from under the focus', async () => {
+    let lists: FriendLists = { friends: [], received: asks('Moonrider', 'Juniper'), sent: [] };
+    const { client } = renderRegister(
+      {},
+      http.get(friendsUrl, () => HttpResponse.json({ success: true, data: lists }))
+    );
+    const first = await screen.findByRole('link', { name: 'Moonrider' });
+    act(() => first.focus());
+
+    // Both requests were taken back.
+    lists = { ...lists, received: [] };
+    await act(() => client.invalidateQueries({ queryKey: ['friends'] }));
+
+    await waitFor(() => expect(first).not.toBeInTheDocument());
+    expect(screen.getByRole('heading', { name: 'Friends' })).toHaveFocus();
+  });
+
+  it('does not follow a name for an Enter that is still held down', async () => {
+    renderRegister({ friends: friendsOf('Amberley') });
+    const name = await screen.findByRole('link', { name: 'Amberley' });
+    // A repeat of a held key is refused; a fresh press is left to the browser.
+    expect(fireEvent.keyDown(name, { key: 'Enter', repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(name, { key: 'Enter' })).toBe(true);
+  });
+
   it('shows the requests to answer, the friends and the requests made, in that order', async () => {
     renderRegister({
       received: asks('Moonrider'),

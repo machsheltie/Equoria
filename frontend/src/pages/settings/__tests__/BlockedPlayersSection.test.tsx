@@ -13,10 +13,10 @@
  */
 
 import React from 'react';
-import { describe, it, expect } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { server } from '@/test/msw/server';
 import { BlockedPlayersSection } from '../BlockedPlayersSection';
@@ -44,6 +44,42 @@ function renderSection() {
 }
 
 describe('BlockedPlayersSection', () => {
+  afterEach(() => void vi.useRealTimers());
+
+  it('names each row by the player and the kind as two words (Equoria-r4j5y)', async () => {
+    server.use(http.get(blocksUrl, () => HttpResponse.json({ players: [muted, blocked] })));
+    renderSection();
+    expect(await screen.findByTestId('blocked-player-p-1')).toHaveAccessibleName('Willow Muted');
+    expect(screen.getByTestId('blocked-player-p-2')).toHaveAccessibleName('Bramble Blocked');
+  });
+
+  it('stops waiting for a list that is never read again after an undo (Equoria-r4j5y)', async () => {
+    let cleared = false;
+    server.use(
+      http.get(blocksUrl, async () => {
+        if (cleared) await delay('infinite');
+        return HttpResponse.json({ players: [muted, blocked] });
+      }),
+      http.delete(`${blocksUrl}/p-2`, () => {
+        cleared = true;
+        return HttpResponse.json({ userId: 'p-2', kind: null });
+      })
+    );
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderSection();
+    await user.click(await screen.findByRole('button', { name: 'Unblock Bramble' }));
+    const other = screen.getByRole('button', { name: 'Unmute Willow' });
+    expect(other).toBeDisabled();
+
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+
+    expect(other).toBeEnabled();
+    // The server answered the Unblock, so the row is not left saying Blocked.
+    expect(screen.queryByTestId('blocked-player-p-2')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('explains that a block works both ways and only a mute goes untold', async () => {
     server.use(http.get(blocksUrl, () => HttpResponse.json({ players: [] })));
     renderSection();

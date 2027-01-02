@@ -14,10 +14,10 @@
  */
 
 import React from 'react';
-import { describe, it, expect } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { server } from '@/test/msw/server';
@@ -77,6 +77,40 @@ function renderPanel(
 }
 
 describe('MessageDetailPanel: report, mute and block', () => {
+  afterEach(() => void vi.useRealTimers());
+
+  it('stops waiting for a list that is never read again after Unblock (Equoria-r4j5y)', async () => {
+    let cleared = false;
+    server.use(
+      http.get(message40, () => HttpResponse.json({ message: received })),
+      http.get(`${base}/api/v1/player-blocks`, async () => {
+        if (cleared) await delay('infinite');
+        return HttpResponse.json({
+          players: [
+            { userId: 'p-rider', username: 'Rider', kind: 'block', since: '2026-12-07T10:00:00Z' },
+          ],
+        });
+      }),
+      http.delete(`${base}/api/v1/player-blocks/p-rider`, () => {
+        cleared = true;
+        return HttpResponse.json({ userId: 'p-rider', kind: null });
+      })
+    );
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderPanel();
+    const unblock = await screen.findByRole('button', { name: 'Unblock Rider' });
+    await user.click(unblock);
+    expect(unblock).toBeDisabled();
+
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+
+    expect(screen.getByRole('button', { name: 'Block Rider' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Mute Rider' })).toBeEnabled();
+    // The server answered the Unblock, so nothing goes on saying they are blocked.
+    expect(screen.queryByText(/^You blocked Rider/)).toBeNull();
+  });
+
   it('reports a received message for a reason; the message then says it was reported', async () => {
     let body: unknown = null;
     let current = received;
