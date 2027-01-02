@@ -364,6 +364,40 @@ test('paying a groom comes back to the button, then rests on "Paid this week"', 
   expect(line.sent).toBe(2);
 });
 
+test('two grooms paid in a row: the keyboard rests where the second one was paid', async ({
+  page,
+  player,
+}) => {
+  const { user } = await database();
+  await user.update({ where: { id: player.userId }, data: { money: 50_000 } });
+  const grooms = [await groomToPay(player), await groomToPay(player)];
+  const lines: Awaited<ReturnType<typeof lineTo>>[] = [];
+  for (const id of grooms) {
+    lines.push(await lineTo(page, `/api/v1/groom-salaries/grooms/${id}/pay`, 'POST'));
+  }
+  await page.goto('/staff', { waitUntil: 'domcontentloaded' });
+  const buttons = grooms.map((id) => page.getByTestId(`pay-groom-${id}`));
+  await expect(buttons[0]).toBeEnabled();
+  await expect(buttons[1]).toBeEnabled();
+
+  lines[0].lost = true;
+  lines.forEach((line) => line.hold());
+  await pressWhileOff(page, buttons[0]);
+  await pressWhileOff(page, buttons[1]);
+
+  // The first is refused while the second is on its way: one more Enter must not pay it.
+  lines[0].release();
+  await expect(buttons[0]).toBeEnabled();
+  await drawn(page);
+  await expect(buttons[0]).not.toBeFocused();
+  await page.keyboard.press('Enter');
+
+  lines[1].release();
+  const paid = page.getByTestId(`staff-groom-${grooms[1]}`).getByText('Paid this week');
+  await expect(paid).toBeFocused();
+  expect(lines.map(({ sent }) => sent)).toEqual([1, 1]);
+});
+
 test('paying a groom by mouse draws no outline', async ({ page, player }) => {
   const groomId = await groomToPay(player);
   await page.goto('/staff', { waitUntil: 'domcontentloaded' });
