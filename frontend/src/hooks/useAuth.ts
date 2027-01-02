@@ -23,7 +23,12 @@ import { claimRosterPlace } from '@/lib/rosterPlace';
 import { endSession, isSignInOverError } from '@/lib/sessionEnd';
 import { askSignOut, askUnnamedSignOut, finishSignOut, isSignOutCardUp } from '@/lib/signOut';
 import type { SignOutResult } from '@/lib/signOut';
-import { commitProfile, dropProfileReads, keepProgress } from '@/lib/utils/profileCache';
+import {
+  commitProfile,
+  dropProfileReads,
+  keepProgress,
+  markProfileUnsure,
+} from '@/lib/utils/profileCache';
 import { authApi, ApiError } from '../lib/api-client';
 import type {
   AuthenticatedSessionResult,
@@ -326,19 +331,7 @@ export function useUpdateProfile() {
     networkMode: 'always',
     mutationFn: (updates) => saveInTime((signal) => authApi.updateProfile(updates, signal)),
     onError: async (error) => {
-      // With no answer the server may still have kept it: what was read before is no
-      // longer sure, and is read again at the next chance. A read under way may be from
-      // before the save (Equoria-b2nbt): it is dropped and asked again at once.
-      if (!isAnswerLost(error)) return;
-      const dropped = await dropProfileReads(queryClient);
-      void queryClient.invalidateQueries({
-        queryKey: ['profile'],
-        refetchType: dropped ? 'active' : 'none',
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ['users', 'publicProfile'],
-        refetchType: 'none',
-      });
+      if (isAnswerLost(error)) await markProfileUnsure(queryClient);
     },
     onSuccess: async (data) => {
       // The PUT response only carries id/username/email/bio/notifications/display

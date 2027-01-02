@@ -53,6 +53,23 @@ export async function dropProfileReads(queryClient: QueryClient): Promise<boolea
 }
 
 /**
+ * A save of the profile that got no answer (Equoria-b2nbt): the server may still have kept
+ * it, so what was read before is no longer sure and is read again at the next chance. A read
+ * under way may be from before the save: it is dropped and asked again at once.
+ */
+export async function markProfileUnsure(queryClient: QueryClient): Promise<void> {
+  const dropped = await dropProfileReads(queryClient);
+  void queryClient.invalidateQueries({
+    queryKey: profile.queryKey,
+    refetchType: dropped ? 'active' : 'none',
+  });
+  void queryClient.invalidateQueries({
+    queryKey: ['users', 'publicProfile'],
+    refetchType: 'none',
+  });
+}
+
+/**
  * Put what the server answered to a change into the cached profile, for good. Resolves
  * once the page knows it, so the next page's guards see it; false, with nothing written,
  * when `stillWanted` says the player it belongs to is gone.
