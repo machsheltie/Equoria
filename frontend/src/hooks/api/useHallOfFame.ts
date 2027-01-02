@@ -1,7 +1,12 @@
 /**
  * Hall of Fame hooks (Equoria-vb1n0).
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseMutationOptions,
+} from '@tanstack/react-query';
 import type { ApiError } from '@/lib/api-client';
 import {
   hallOfFameApi,
@@ -41,13 +46,20 @@ export const useNominateHorse = (horseId: number) => {
   });
 };
 
-export const useHallOfFameVote = () => {
+/**
+ * The vote. The live page keeps its vote inside each round, so it reads the Hall
+ * again only after a vote that counted: a read after a refusal could take the
+ * round, and its message, off the page. The ballot board holds the vote itself
+ * and asks for the rest with `forBallot` (Equoria-r7nhc.4).
+ */
+export const useHallOfFameVote = ({ forBallot = false }: { forBallot?: boolean } = {}) => {
   const queryClient = useQueryClient();
   const readAgain = () => queryClient.invalidateQueries({ queryKey: hallOfFameKeys.all });
-  return useMutation<HallOfFameVoteRecord, ApiError, number>({
-    mutationFn: (candidateId) => hallOfFameApi.vote(candidateId),
+  const ballot: UseMutationOptions<HallOfFameVoteRecord, ApiError, number> = {
+    // Offline ends in a reason, as the read does, never a paused (endless) wait.
+    networkMode: 'always',
     // Write the vote into the held Hall first, so "Your vote" does not depend on the
-    // next read getting through (Equoria-r7nhc.4, design review point 3).
+    // next read getting through (design review point 3).
     onSuccess: ({ roundId, candidateId }) => {
       queryClient.setQueryData<HallOfFameData>(hallOfFameKeys.all, (held) =>
         held
@@ -64,5 +76,10 @@ export const useHallOfFameVote = () => {
     // A refusal, or a lost answer, reads the Hall again too, and the vote stays
     // pending until that read is back: only then is it known what to say.
     onError: readAgain,
+  };
+  return useMutation<HallOfFameVoteRecord, ApiError, number>({
+    mutationFn: (candidateId) => hallOfFameApi.vote(candidateId),
+    onSuccess: readAgain,
+    ...(forBallot ? ballot : null),
   });
 };
