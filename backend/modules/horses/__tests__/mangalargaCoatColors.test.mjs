@@ -340,82 +340,21 @@ const wholeFamilies = [
   },
   { label: 'Seal Buckskin', names: ['Seal Buckskin'], percent: 0.3337 },
 ];
-const rareFamilies = [
-  {
-    label: 'Dun',
-    names: ['Bay Dun', 'Dunalino', 'Dunskin', 'Grulla', 'Red Dun', 'Seal Brown Dunskin', 'Seal Dun', 'Smoky Grulla'],
-    percent: 18.75,
-  },
-  {
-    label: 'Roan',
-    names: [
-      'Bay Dun Roan',
-      'Bay Roan',
-      'Blue Roan',
-      'Buckskin Roan',
-      'Grulla Roan',
-      'Palomino Roan',
-      'Red Dun Roan',
-      'Red Roan',
-      'Seal Brown Roan',
-    ],
-    percent: 37.5,
-  },
-  {
-    label: 'Chestnut',
-    names: [
-      'Dark Chestnut',
-      'Light Chestnut',
-      'Liver Chestnut',
-      'Red Chestnut',
-      'Standard Chestnut',
-      'Golden Chestnut',
-    ],
-    percent: 4.375,
-  },
-  {
-    label: 'Pearl',
-    names: ['Buckskin Pearl', 'Palomino Pearl', 'Seal Brown Pearl Cream', 'Smoky Black Pearl', 'Wild Buckskin Pearl'],
-    percent: 25,
-  },
-  {
-    label: 'Palomino',
-    names: [
-      'Dark Palomino',
-      'Golden Palomino',
-      'Light Palomino',
-      'Classic Palomino',
-      'Chocolate Palomino',
-      'Isabella Palomino',
-    ],
-    percent: 2.1875,
-  },
-  { label: 'Black', names: ['Fading Black', 'Nonfading Black'], percent: 2.6 },
-  { label: 'Smoky Black', names: ['Smoky Black'], percent: 1.3 },
-  {
-    label: 'Bay',
-    names: ['Golden Bay', 'Mahogany Bay', 'Standard Bay', 'Blood Bay', 'Copper Bay', 'Honey Bay', 'Wild Bay'],
-    percent: 4.758,
-  },
-  {
-    label: 'Buckskin',
-    names: ['Buttermilk Buckskin', 'Classic Buckskin', 'Golden Buckskin', 'Copper Buckskin', 'Wild Buckskin'],
-    percent: 2.379,
-  },
-  {
-    label: 'Seal Brown',
-    names: [
-      'Black Seal Brown',
-      'Chocolate Seal Brown',
-      'Dark Seal Brown',
-      'Light Seal Brown',
-      'Mahogany Seal Brown',
-      'Standard Seal Brown',
-    ],
-    percent: 0.767,
-  },
-  { label: 'Seal Buckskin', names: ['Seal Buckskin'], percent: 0.3835 },
-];
+// The same families in the rare stream.
+const rareFamilyShares = {
+  Dun: 18.75,
+  Roan: 37.5,
+  Chestnut: 4.375,
+  Pearl: 25,
+  Palomino: 2.1875,
+  Black: 2.6,
+  'Smoky Black': 1.3,
+  Bay: 4.758,
+  Buckskin: 2.379,
+  'Seal Brown': 0.767,
+  'Seal Buckskin': 0.3835,
+};
+const rareFamilies = wholeFamilies.map(({ label, names }) => ({ label, names, percent: rareFamilyShares[label] }));
 
 const sealShades = [
   ['Standard Seal Brown', 16.6667],
