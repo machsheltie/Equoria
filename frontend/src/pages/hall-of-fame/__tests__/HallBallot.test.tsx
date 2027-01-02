@@ -289,6 +289,23 @@ describe('HallBallot', () => {
     expect(screen.getAllByText(/your vote was not counted/i)).toHaveLength(1);
   });
 
+  it('does not say not counted when the answer was lost and the round has since closed', async () => {
+    const held = serveHall([round()]);
+    onVote(() => {
+      held.rounds = [];
+      return HttpResponse.error();
+    });
+    const user = userEvent.setup();
+    renderBallot();
+
+    await user.click(await voteFor('Old Lantern'));
+
+    // The vote may have counted, and no round is left to read it from.
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("Can't reach the stable.");
+    expect(alert).not.toHaveTextContent(/not counted/i);
+  });
+
   it.each([1, 8, 30])('lists %i nominees, each with its own Vote button', async (count) => {
     const nominees = Array.from({ length: count }, (_, i) => nominee(i + 1, `Horse ${i + 1}`));
     serveHall([round({ nominees })]);
