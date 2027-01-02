@@ -13,6 +13,7 @@
  * leopard copies, some with their two Creams (Criollo and Mangalarga Marchador Q-DESK-1307), the Spanish Mustang two splash genes.
  * In part five 18 breeds sell two W20 copies, some with two Creams, two Pearls or two splash genes; in part six the last 19.
  * The Spanish Mustang also sells its Champagne coats (Equoria-kd8vf; Q-DESK-969 A).
+ * In part seven eight breeds sell the chestnut or the black that their carriers had in foals only (Equoria-dklvd.2; Q-DESK-1327).
  * Each landing adds its breeds. everyFoalColorIsSold.test.mjs proves the same for every breed from the breed files; here the horses are really made. soldColorsSuite.mjs says how.
  *
  * The creation service makes every color of every breed. The Horse Trader and the starter step use the same generator with
@@ -362,6 +363,14 @@ const colorsByLanding = {
     [[twoW20, ...five, 'Perlino Roan'], ['Standardbred']],
     [[twoW20, ...five, ...duns, 'Perlino Roan'], ['Vyatka horse']],
   ],
+  'part seven': [
+    [chestnuts, ['Bardigiano', 'Sanfratellano', 'Vlaamperd']],
+    [blacks, ['Burguete horse', 'Yorkshire Coach Horse']],
+    [
+      [...chestnuts, ...blacks],
+      ['Auvergne', 'Castillonnais', 'Exmoor pony'],
+    ],
+  ],
 };
 const colorGenes = { ...doubleCreamGenes, ...plainColorGenes, ...doublePearlGenes, ...leopardGenes };
 const withGenes = color => (Array.isArray(color) ? color : [color, colorGenes[color]]);
@@ -404,12 +413,12 @@ afterEach(() => {
 afterAll(cleanUp, 60000);
 
 describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
-  it('has 28, 28, 9, 38, 3, 1, 1, 16, 18 and 19 breeds in its landings, and the database row of each is its seed file', () => {
+  it('has 28, 28, 9, 38, 3, 1, 1, 16, 18, 19 and 8 breeds in its landings, and the database row of each is its seed file', () => {
     expect(Object.keys(colorsByLanding).map(landing => colorsOf(landing).length)).toEqual([
-      28, 28, 9, 38, 3, 1, 1, 16, 18, 19,
+      28, 28, 9, 38, 3, 1, 1, 16, 18, 19, 8,
     ]);
     // Three breeds are in two landings.
-    expect(new Set(soldColors.map(([breed]) => breed)).size).toBe(158);
+    expect(new Set(soldColors.map(([breed]) => breed)).size).toBe(166);
     // Every color has its genes: a name without them would ask for a plain bay.
     expect(soldColors.flatMap(([, colors]) => colors).filter(([, genes]) => !genes)).toEqual([]);
     for (const [breed] of soldColors) {
@@ -434,7 +443,7 @@ describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
     const pairs = Object.keys(tellingDraws).flatMap(asked =>
       roster.filter(other => other !== asked).map(other => [asked, other]),
     );
-    expect(pairs).toHaveLength(158 * (breedRosterCount - 1));
+    expect(pairs).toHaveLength(166 * (breedRosterCount - 1));
     expect(pairs.filter(([asked, other]) => `${answers(asked, asked)}` === `${answers(other, asked)}`)).toEqual([]);
   });
 
@@ -483,6 +492,9 @@ describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
     [wayName, 'Mustang', 'every double Pearl color, two leopard copies, and bay with two W20 or two splash genes', []],
     [wayName, 'Quarab', 'every double Pearl and double cream color, and bay with two W20 or two splash genes', []],
     [wayName, 'Lipizzan', 'every double cream color, and bay with two W20 or two of its splash gene', []],
+    [wayName, 'Bardigiano', 'every chestnut', []],
+    [wayName, 'Exmoor pony', 'every chestnut and both blacks', []],
+    [wayName, 'Yorkshire Coach Horse', 'both blacks', []],
     [wayName, 'Spotted Saddle horse', 'every double cream color, and one with two splash genes', [twoSplashGenes]],
   ]);
   it.each(waysAndBreeds)(

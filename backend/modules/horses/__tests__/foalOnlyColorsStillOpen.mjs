@@ -8,17 +8,6 @@
 export const foalOnlyColorsStillOpen = [
   {
     foalOnly: [
-      'Dark Chestnut',
-      'Golden Chestnut',
-      'Light Chestnut',
-      'Liver Chestnut',
-      'Red Chestnut',
-      'Standard Chestnut',
-    ],
-    breeds: ['Bardigiano', 'Sanfratellano', 'Vlaamperd'],
-  },
-  {
-    foalOnly: [
       'Black Seal Brown',
       'Blood Bay',
       'Chocolate Seal Brown',
@@ -42,23 +31,6 @@ export const foalOnlyColorsStillOpen = [
       'Wild Bay',
     ],
     breeds: ['Camargue horse', 'Heck horse', 'Konik'],
-  },
-  {
-    foalOnly: ['Fading Black', 'Nonfading Black'],
-    breeds: ['Burguete horse', 'Yorkshire Coach Horse'],
-  },
-  {
-    foalOnly: [
-      'Dark Chestnut',
-      'Fading Black',
-      'Golden Chestnut',
-      'Light Chestnut',
-      'Liver Chestnut',
-      'Nonfading Black',
-      'Red Chestnut',
-      'Standard Chestnut',
-    ],
-    breeds: ['Auvergne', 'Castillonnais', 'Exmoor pony'],
   },
   {
     foalOnly: [

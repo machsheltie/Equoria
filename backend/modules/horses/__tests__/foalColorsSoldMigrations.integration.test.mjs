@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import prisma from '../../../../packages/database/prismaClient.mjs';
 import { readBreed } from './coatStreamSuite.mjs';
 import { doubleW20InTheOthers } from './doubleW20InTheOthers.mjs';
+import { rareChestnutAndBlack, rareChestnutAndBlackMeans } from './rareChestnutAndBlack.mjs';
 
 const oneCream = ['n/n', 'n/Cr'];
 const twoCreams = ['n/n', 'n/Cr', 'Cr/Cr'];
@@ -487,6 +488,7 @@ const landings = [
   ['20270103190000_double_w20', 18, doubleW20],
   ['20270103195000_double_w20_in_the_other_breeds', 19, doubleW20InTheOthers],
   ['20270103195100_spanish_mustang_champagne', 1, spanishMustangChampagne, champagneShades],
+  ['20270103195200_rare_chestnut_and_black', 8, rareChestnutAndBlack, {}, rareChestnutAndBlackMeans],
 ];
 
 const copyOf = value => JSON.parse(JSON.stringify(value));
