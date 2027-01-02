@@ -587,7 +587,7 @@
     {
       "name": "holdHorsesAndParentsTx",
       "files": ["backend/modules/horses/services/horseParentLocks.mjs"],
-      "reason": "holdHorsesAndParentsTx(tx, horseIds): locks the horses it is handed, those of one show or one placing, and their parents; no writes (Equoria-qtkfo)."
+      "reason": "holdHorsesAndParentsTx(tx, horseIds): locks the horses it is handed, those of one show or one placing or the one whose age an admin sets, and their parents; no writes (Equoria-qtkfo)."
     },
     {
       "name": "lockConformationPlayersTx",
