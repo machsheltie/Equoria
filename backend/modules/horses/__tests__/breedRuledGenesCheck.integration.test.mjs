@@ -9,6 +9,8 @@
  * Equoria-bbxnj (Q-DESK-969 A; authorises this change). Old contract: the values this check rules are today's seed files. New
  * contract: a later migration gives the Thoroughbred two more white genes, so this check leaves the values that hold at its
  * place in the order ('ruled' below); for the other 24 breeds that is still the seed file.
+ * Equoria-dklvd.4 (chat-1230-no-foal-only-colors; authorises this change). Old contract: only the Thoroughbred is past this check.
+ * New contract: the Percheron is too, because a later migration sells two copies of its W20; the other 23 still are the seed file.
  * Real database (equoria_test or its private lane), the real migration files, no mocks. Broken rows live in a temporary table
  * that hides the real one and goes away with its transaction.
  */
@@ -55,6 +57,8 @@ const ruledContract = {
   ...brindleContract,
 };
 const ruledBreeds = Object.keys(ruledContract).sort();
+/** The breeds that a migration after this check gives newer values for a gene it rules. */
+const changedLater = ['Percheron', 'Thoroughbred'];
 const ruledState = (name, locus) => brindleContract[name]?.[locus].after ?? whitePatternCheckedState(name, locus);
 
 // What a new database holds before the seed load, read from the migrations that run before this one.
@@ -172,11 +176,11 @@ describe('the check after the ruled genes of 25 breeds (Equoria-0nmvf, Equoria-n
     await prisma.$disconnect();
   });
 
-  it('for 24 of the 25 breeds the values it rules are still the seed file', () => {
+  it('for 23 of the 25 breeds the values it rules are still the seed file', () => {
     const newer = ruledBreeds.filter(
       name => JSON.stringify(profileAt(name, 'ruled')) !== JSON.stringify(seeds.get(name).profile),
     );
-    expect(newer).toEqual(['Thoroughbred']);
+    expect(newer).toEqual(changedLater);
   });
 
   it('accepts the real tables as they are at its place in the order, and writes no row in them', async () => {
@@ -185,10 +189,12 @@ describe('the check after the ruled genes of 25 breeds (Equoria-0nmvf, Equoria-n
     await expect(
       prisma.$transaction(
         async tx => {
-          await tx.breed.update({
-            where: { id: rows.get('Thoroughbred').id },
-            data: { breedGeneticProfile: profileAt('Thoroughbred', 'ruled') },
-          });
+          for (const name of changedLater) {
+            await tx.breed.update({
+              where: { id: rows.get(name).id },
+              data: { breedGeneticProfile: profileAt(name, 'ruled') },
+            });
+          }
           const before = await rowVersions(tx);
           await tx.$executeRawUnsafe(sqlOf(check));
           expect(await rowVersions(tx)).toBe(before);

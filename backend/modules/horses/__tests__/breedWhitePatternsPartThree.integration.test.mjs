@@ -25,7 +25,11 @@ import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs'
 import { loadBreedSourceRows, syncBreedGeneticProfiles } from '../../../seed/syncBreedGeneticProfiles.mjs';
 import { breedsAddedBefore } from './breedMigrationCorrections.mjs';
 import { readBreed } from './coatStreamSuite.mjs';
-import { whitePatternPartThree, whitePatternSeedState } from './breedWhitePatternsContract.mjs';
+import {
+  whitePatternCheckedState,
+  whitePatternPartThree,
+  whitePatternSeedState,
+} from './breedWhitePatternsContract.mjs';
 import { isRead } from './pairsTheGameReads.mjs';
 
 const partThree = '20261229120000_breed_white_patterns_part_three';
@@ -314,9 +318,17 @@ describe('the white pattern genes, part three, in the real database (Equoria-bbx
 
   it('follows the check before it: a seeded row that check sets back gets its genes again', async () => {
     // The check needs its 25 breeds. Only the Thoroughbred holds a gene there that part three changes.
+    // Equoria-dklvd.4 (chat-1230-no-foal-only-colors; authorises this change). Old contract: every row ends at its seed. New
+    // contract: the check also sets the Percheron back to one copy of W20, and a migration after part three gives it two again
+    // (foalColorsSoldMigrations.integration.test.mjs), so here it ends at the values of the check.
     const all = await prisma.breed.findMany({ select: { name: true, breedGeneticProfile: true } });
     const seeded = new Map(all.map(({ name, breedGeneticProfile }) => [name, breedGeneticProfile]));
-    expect(await migrate(seeded, [earlierCheck])).toEqual(passed(seeded));
+    const percheron = copyOf(seeded.get('Percheron'));
+    const { pairs, weights } = whitePatternCheckedState('Percheron', 'W_DominantWhite');
+    percheron.allowedAlleles.W_DominantWhite = pairs;
+    percheron.alleleWeights.W_DominantWhite = weights;
+    const wanted = new Map(seeded).set('Percheron', percheron);
+    expect(await migrate(seeded, [earlierCheck])).toEqual(passed(wanted));
   });
 
   describe('a new database', () => {

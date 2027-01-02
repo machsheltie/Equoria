@@ -177,11 +177,15 @@ describe('breeds that can be seal brown roll every shade from their seed file', 
   // Equoria-25cri (Q-DESK-792 A, 2026-12-15): Camargue horse left this list. Old contract: it was black-only
   // (A_Agouti a/a). New ruling: it is treated like the Camarillo White exception, so hidden bay and seal brown
   // sit under its grey and it carries At and the seven Seal Brown shades like every bay breed.
+  // Equoria-dklvd.4 (Q-DESK-1319, 2026-12-30; it authorises this change): the Nivernais joined this list. Old contract: it carried
+  // rare bay and seal brown. New contract: every new Nivernais is black, sold or born. Horses that exist keep their coats, so it
+  // alone of these breeds still lists Seal Brown shades.
   const blackOnlyBreeds = [
     'Arabo-Friesian.txt',
     'Carrossier noir du Cotentin.txt',
     'Esperia Pony.txt',
     'Mallorquín horse.txt',
+    'Nivernais.txt',
     'Trait du Maine.txt',
   ];
   it('every breed but the named black-only breeds can be seal brown and lists Seal Brown shades', () => {
@@ -197,7 +201,7 @@ describe('breeds that can be seal brown roll every shade from their seed file', 
       }
     }
     expect(lacksAt.sort()).toEqual(blackOnlyBreeds);
-    expect(lacksSealBrown.sort()).toEqual(blackOnlyBreeds);
+    expect(lacksSealBrown.sort()).toEqual(blackOnlyBreeds.filter(file => file !== 'Nivernais.txt'));
     for (const file of blackOnlyBreeds) {
       expect([file, seedProfile(file.replace(/\.txt$/, '')).allowedAlleles.A_Agouti]).toEqual([file, ['a/a']]);
     }
