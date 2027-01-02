@@ -7,6 +7,10 @@
 -- and combination of each color it carries, and Wild Bay (A+, rarely) if it carries bay. Seal brown
 -- with one cream is Seal Buckskin. This replaces any line
 -- above that says otherwise.
+-- No colors only foals can have (Equoria-dklvd.1, owner ruling 2026-12-30, chat-1230-no-foal-only-colors):
+-- a new horse can have two Creams or two copies of W20 too.
+-- Before, it had at most one copy, and two were for foals. The horses with one copy or two are together as many as
+-- before. This replaces any line above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Pony Of The Americas', 'Western Pleasure', $json${
   "allowedAlleles": {
@@ -18,7 +22,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "A_Agouti": ["a/a", "A/a", "A/A", "A/At", "At/At", "At/a", "A+/A+", "A+/a", "A+/A", "A+/At"],
     "Cr_Cream": [
       "n/n",
-      "n/Cr"
+      "n/Cr",
+      "Cr/Cr"
     ],
     "D_Dun": [
       "D/nd1",
@@ -37,7 +42,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Rn_Roan": [
       "rn/rn"
     ],
-    "W_DominantWhite": ["w/w", "W20/w"],
+    "W_DominantWhite": ["w/w", "W20/w", "W20/W20"],
     "TO_Tobiano": [
       "to/to"
     ],
@@ -83,7 +88,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "A_Agouti": {"a/a": 0.3, "A/a": 0.3564, "A/A": 0.1584, "A/At": 0.08, "At/At": 0.01, "At/a": 0.09, "A+/A": 0.0016, "A+/a": 0.0036},
     "Cr_Cream": {
       "n/n": 0.88,
-      "n/Cr": 0.12
+      "n/Cr": 0.1162,
+      "Cr/Cr": 0.0038
     },
     "D_Dun": {
       "D/nd1": 0.05,
@@ -102,7 +108,7 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Rn_Roan": {
       "rn/rn": 1
     },
-    "W_DominantWhite": {"w/w": 0.995, "W20/w": 0.005},
+    "W_DominantWhite": {"w/w": 0.995, "W20/w": 0.004, "W20/W20": 0.001},
     "TO_Tobiano": {
       "to/to": 1
     },

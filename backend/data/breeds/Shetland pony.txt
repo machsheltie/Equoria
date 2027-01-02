@@ -59,6 +59,10 @@
 -- above that says otherwise.
 -- Hair starting values (Equoria-8xxnf.16.1): sourced game estimates, never shown to players.
 -- Leg feather starting value (Equoria-8xxnf.16.2, Q-DESK-1142 A): a sourced game estimate, never shown to players.
+-- No colors only foals can have (Equoria-dklvd.1, owner ruling 2026-12-30, chat-1230-no-foal-only-colors):
+-- a new horse can have two splash genes or two copies of W20 too.
+-- Before, it had at most one copy, and two were for foals. The horses with one copy or two are together as many as
+-- before. This replaces any line above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Shetland pony', 'Pleasure Driving', $json${
   "allowedAlleles": {
@@ -70,11 +74,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": ["n/n"],
     "G_Gray": ["g/g", "G/g"],
     "Rn_Roan": ["rn/rn", "Rn/rn"],
-    "W_DominantWhite": ["w/w", "W20/w"],
+    "W_DominantWhite": ["w/w", "W20/w", "W20/W20"],
     "TO_Tobiano": ["to/to", "TO/to"],
     "O_FrameOvero": ["n/n", "O/n"],
     "SB1_Sabino1": ["n/n", "SB1/n"],
-    "SW_SplashWhite": ["n/n", "SW1/n"],
+    "SW_SplashWhite": ["n/n", "SW1/n", "SW1/SW1"],
     "LP_LeopardComplex": ["lp/lp"],
     "PATN1_Pattern1": ["patn1/patn1"],
     "EDXW": ["n/n"],
@@ -92,11 +96,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "Ch_Champagne": {"n/n": 1.0},
     "G_Gray": {"g/g": 0.9318, "G/g": 0.0682},
     "Rn_Roan": {"rn/rn": 0.9634, "Rn/rn": 0.0366},
-    "W_DominantWhite": {"w/w": 0.995, "W20/w": 0.005},
+    "W_DominantWhite": {"w/w": 0.995, "W20/w": 0.004, "W20/W20": 0.001},
     "TO_Tobiano": {"to/to": 0.88, "TO/to": 0.12},
     "O_FrameOvero": {"n/n": 0.995, "O/n": 0.005},
     "SB1_Sabino1": {"n/n": 0.995, "SB1/n": 0.005},
-    "SW_SplashWhite": {"n/n": 0.995, "SW1/n": 0.005},
+    "SW_SplashWhite": {"n/n": 0.995, "SW1/n": 0.004, "SW1/SW1": 0.001},
     "LP_LeopardComplex": {"lp/lp": 1.0},
     "PATN1_Pattern1": {"patn1/patn1": 1.0},
     "EDXW": {"n/n": 1.0},

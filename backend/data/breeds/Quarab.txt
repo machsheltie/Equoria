@@ -5,6 +5,10 @@
 -- Brindle (Equoria-nmnbp, owner ruling Q-DESK-1207 B): the Quarter Horse can be brindle, extremely rarely, and the Quarab
 -- carries everything its two parents carry (Q-DESK-946 C), at about 1 founder in 200 (Q-DESK-681 A). Old contract: never. No
 -- other gene, color or marking changes. Game estimates, never shown to players.
+-- No colors only foals can have (Equoria-dklvd.1, owner ruling 2026-12-30, chat-1230-no-foal-only-colors):
+-- a new horse can have two Creams, two Pearls, two splash genes or two copies of W20 too.
+-- Before, it had at most one copy, and two were for foals. The horses with one copy or two are together as many as
+-- before. This replaces any line above that says otherwise.
 INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
 ('Quarab', 'Reining', $json${
   "allowedAlleles": {
@@ -110,8 +114,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     "A_Agouti": {"a/a": 0.25, "A/a": 0.3564, "A/A": 0.1901, "A/At": 0.096, "At/At": 0.012, "At/a": 0.09, "A+/A": 0.0019, "A+/a": 0.0036},
     "Cr_Cream": {
       "n/n": 0.89,
-      "n/Cr": 0.11,
-      "Cr/Cr": 0
+      "n/Cr": 0.1068,
+      "Cr/Cr": 0.0032
     },
     "D_Dun": {
       "D/nd1": 0.02,
@@ -145,8 +149,8 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
       "W3/w": 0.005,
       "W10/w": 0.005,
       "W22/w": 0.005,
-      "W20/w": 0.005,
-      "W20/W20": 0
+      "W20/w": 0.004,
+      "W20/W20": 0.001
     },
     "TO_Tobiano": {
       "to/to": 1
@@ -161,11 +165,11 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     },
     "SW_SplashWhite": {
       "n/n": 0.98,
-      "SW1/n": 0.005,
+      "SW1/n": 0.004,
       "SW2/n": 0.005,
       "SW3/n": 0.005,
       "SW6/n": 0.005,
-      "SW1/SW1": 0
+      "SW1/SW1": 0.001
     },
     "LP_LeopardComplex": {
       "lp/lp": 1
@@ -181,9 +185,9 @@ INSERT INTO breeds (name, default_trait, breed_genetic_profile) VALUES
     },
     "Prl_Pearl": {
       "n/n": 0.995,
-      "n/prl": 0.005,
-      "prl/prl": 0,
-      "cr/prl": 0
+      "n/prl": 0.004,
+      "cr/prl": 0,
+      "prl/prl": 0.001
     },
     "BR1_Brindle1": {
       "n/n": 0.995,

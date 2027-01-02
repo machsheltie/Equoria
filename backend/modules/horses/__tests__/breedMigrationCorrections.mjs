@@ -527,6 +527,8 @@ export const correctingMigrations = {
     'Connemara pony',
     'Gypsy horse',
   ],
+  // Its other 18 breeds came with the base seed load.
+  '20270103195000_double_w20_in_the_other_breeds': ['Shetland pony'],
 };
 
 /**
