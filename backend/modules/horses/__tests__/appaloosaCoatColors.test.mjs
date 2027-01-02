@@ -10,6 +10,9 @@
  *   2.13 percent). SW1/n 0.03 stays (12 of 204 carry it, 5.88 percent, so 0.03 is already below).
  * W20 (Equoria-0nmvf, Q-DESK-969 A, 2026-12-28; authorises changing this test). Old contract: no W20 (w/w 1).
  *   New contract: W20/w on 1 in 200 founders (w/w 0.995; 68 of 221 in the cohort carry it). It never makes a white horse.
+ * Two copies of Splash White 1 and of W20 (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes
+ *   changing this test). Old contract: one copy only in a new horse. New contract: 0.1 percent have two splash genes and 0.1
+ *   percent two copies of W20, taken from the horses with one copy, so as many horses as before carry each gene.
  * Not changed, Dot has no breed-wide estimate: Leopard Complex and Pattern 1 (pattern genes, not white-marking genes; 192 and 92 of 221 any copy).
  * Breeding keeps any non-lethal genotype whose alleles belong to the breed.
  *
@@ -67,8 +70,8 @@ describe('Appaloosa white-marking gene carrier rates (Equoria-62z0l)', () => {
     expect(name).toBe('Appaloosa');
     expect(profile.alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 0.9865, 'SB1/n': 0.0135 });
     expect(profile.alleleWeights.O_FrameOvero).toEqual({ 'n/n': 0.9787, 'O/n': 0.0213 });
-    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.97, 'SW1/n': 0.03 });
-    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
+    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.97, 'SW1/n': 0.029, 'SW1/SW1': 0.001 });
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 });
   });
 
   it('rolls Sabino 1 on 1.35 percent of starters (was 8)', () => {
@@ -82,7 +85,10 @@ describe('Appaloosa white-marking gene carrier rates (Equoria-62z0l)', () => {
   });
 
   it('keeps Splash White 1 at 3 percent and rolls no tobiano or white horse', () => {
-    near('SW1/n', genotypePercent('SW_SplashWhite:SW1/n'), 3, 0.15);
+    near('SW1/n', genotypePercent('SW_SplashWhite:SW1/n'), 2.9, 0.15);
+    // 4.2 sampling deviations of 0.1 percent in this stream.
+    near('SW1/SW1', genotypePercent('SW_SplashWhite:SW1/SW1'), 0.1, 0.02);
+    near('W20/W20', genotypePercent('W_DominantWhite:W20/W20'), 0.1, 0.02);
     near('hasSplash', flagPercent('hasSplash'), 3, 0.15);
     for (const flag of ['hasTobiano', 'isWhite']) {
       expect([flag, stream.flags.has(flag)]).toEqual([flag, false]);

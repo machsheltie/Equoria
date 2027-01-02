@@ -34,6 +34,10 @@
  * All are seal buckskin"; they authorise changing this test). Old contract: one quarter of seal horses with one cream were
  * Sealskin. New contract: all are Seal Buckskin, in three even shades, as common as the two names were together.
  * This replaces any line above that says otherwise.
+ *
+ * Two splash genes and two copies of W20 (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it
+ * authorizes changing this test). Old contract: one copy only in a new horse. New contract: a fifth of the carriers have
+ * two; no more horses carry either gene, and no share here moves.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -189,8 +193,8 @@ describe('Chincoteague pony coat colors (Equoria-owk1n, Equoria-ftq41)', () => {
 
   it('reads the Chincoteague pony seed and pins the splash white and tobiano weights', () => {
     expect(name).toBe('Chincoteague pony');
-    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n']);
-    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.995, 'SW1/n': 0.005 });
+    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n', 'SW1/SW1']);
+    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.995, 'SW1/n': 0.004, 'SW1/SW1': 0.001 });
     expect(profile.alleleWeights.TO_Tobiano).toEqual({ 'to/to': 0.58, 'TO/to': 0.42 });
   });
 
@@ -261,8 +265,8 @@ describe('Chincoteague pony coat colors (Equoria-owk1n, Equoria-ftq41)', () => {
     // W20 (Equoria-0nmvf, Q-DESK-969 A, 2026-12-28; authorises changing this test).
     // Old contract: w/w only. New contract: W20/w on 1 in 200 founders; it only adds white to the markings.
     const open = ['E_Extension', 'A_Agouti', 'Cr_Cream', 'TO_Tobiano', 'SW_SplashWhite', 'W_DominantWhite'];
-    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w']);
-    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.005 });
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W20/w', 'W20/W20']);
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 });
     for (const [locus, pairs] of Object.entries(profile.allowedAlleles)) {
       if (!open.includes(locus)) {
         expect([locus, pairs.length]).toEqual([locus, 1]);

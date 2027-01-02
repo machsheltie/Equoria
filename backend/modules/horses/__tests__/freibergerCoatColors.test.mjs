@@ -56,6 +56,8 @@
  * white, so no white horse rolls. New contract: W1/w 0.005 beside W20/w 0.005 (which names no coat), so 0.5% of horses are
  * Dominant White. White hides every other coat and the genes are independent, so every other name and family keeps exactly
  * 99.5% of the share it had. The tables below still hold the shares of the horses that are not white. No tolerance moved.
+ * Since Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors) a fifth of the W20 carriers have two copies,
+ * which name no coat either.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';

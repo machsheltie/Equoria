@@ -75,6 +75,9 @@
  * one Cream are 0.9428 of what they were (0.1928 for 0.2045): palomino 4.45 to 4.2, buckskin 4.5 to 4.24, Smoky Black 2.41
  * to 2.27. That puts palomino further from its bead target and buckskin nearer; the sum of the squared gaps is smaller than
  * with the two-copy horses taken from those without the gene.
+ *
+ * Two copies of W20 and of Splash White 1 (Equoria-dklvd.1; same ruling, which authorizes changing this test). Old contract:
+ * one copy only in a new horse. New contract: a fifth of the carriers have two; no more horses carry either gene, and no share moves.
  */
 import { describe, it, expect, beforeAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -241,11 +244,16 @@ describe('American Miniature Horse coat colors (Equoria-bgzgl, Equoria-tknio)', 
 
   it('reads the seed and pins W13 at 1 in 80 and W20 and SW1 at 1 in 200, with no other dominant white or splash', () => {
     expect(name).toBe('American Miniature Horse');
-    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W13/w', 'W20/w']);
-    expect(profile.alleleWeights.W_DominantWhite).toEqual({ 'w/w': 0.9825, 'W13/w': 0.0125, 'W20/w': 0.005 });
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W13/w', 'W20/w', 'W20/W20']);
+    expect(profile.alleleWeights.W_DominantWhite).toEqual({
+      'w/w': 0.9825,
+      'W13/w': 0.0125,
+      'W20/w': 0.004,
+      'W20/W20': 0.001,
+    });
     expect(profile.alleleWeights.SB1_Sabino1).toEqual({ 'n/n': 0.933, 'SB1/n': 0.067 });
-    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n']);
-    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.995, 'SW1/n': 0.005 });
+    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n', 'SW1/SW1']);
+    expect(profile.alleleWeights.SW_SplashWhite).toEqual({ 'n/n': 0.995, 'SW1/n': 0.004, 'SW1/SW1': 0.001 });
   });
 
   it('rolls Dominant White Sabino on 1.25 percent of starters (was 0), and no other white coat', () => {
@@ -402,7 +410,7 @@ describe('American Miniature Horse coat colors (Equoria-bgzgl, Equoria-tknio)', 
 
   it('keeps the seed file honest: frame overo O/O is the only listed lethal, breeding may still give other pairs', () => {
     expect(profile.disallowedCombinations).toEqual({ O_FrameOvero: ['O/O'] });
-    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n']);
+    expect(profile.allowedAlleles.SW_SplashWhite).toEqual(['n/n', 'SW1/n', 'SW1/SW1']);
     expect(profile.allowedAlleles.O_FrameOvero.sort()).toEqual(['O/n', 'n/n']);
     expect(profile.allowedAlleles.Rn_Roan.sort()).toEqual(['Rn/rn', 'rn/rn']);
     expect(profile.allowedAlleles.LP_LeopardComplex).toEqual(['lp/lp', 'LP/lp', 'LP/LP']);

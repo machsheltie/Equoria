@@ -8,6 +8,10 @@
  *
  * W5, W22 and frame (Equoria-bbxnj, Q-DESK-969 A, 2026-12-29; authorises changing this test). Old contract: no roll gives a
  * white horse. New contract: the highest rolls give W5/w and W22/w, which are white horses; W3 still never comes.
+ *
+ * Two copies of W20 (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this
+ * test). Old contract: W20/w 0.005, and no roll gives two copies. New contract: W20/w 0.004, and the very highest roll gives
+ * W20/W20, which is not a white horse either.
  */
 import { describe, expect, it } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -41,10 +45,12 @@ describe('Thoroughbred starter correction (Equoria-6k2jc)', () => {
     expect(row.breedGeneticProfile).toEqual(profile);
     for (const [roll, whitePair, isWhite] of [
       [0, 'w/w', false],
-      // The database keeps short keys first, so W5/w comes before W20/w here; each still has its own 0.005.
+      // The database keeps short keys first, so W5/w comes before W20/w here; each keeps its own share.
+      // The longest key, W20/W20, comes last.
       [0.98999, 'W5/w', true],
-      [0.99499, 'W20/w', false],
-      [0.99999, 'W22/w', true],
+      [0.99399, 'W20/w', false],
+      [0.99899, 'W22/w', true],
+      [0.99999, 'W20/W20', false],
     ]) {
       const genotype = generateGenotype(row.breedGeneticProfile, () => roll);
       expect(genotype.W_DominantWhite).toBe(whitePair);

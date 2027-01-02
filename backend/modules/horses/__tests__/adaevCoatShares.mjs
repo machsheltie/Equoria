@@ -32,7 +32,10 @@ export const expected = {
     // Equoria-0nmvf (Q-DESK-969 A, 2026-12-28; authorises changing this list). Old contract: w/w only. New contract:
     // W20/w on 1 in 200 founders; it only adds white to the markings, so no coat share below moves.
     ['W_DominantWhite w/w', 99.5],
-    ['W_DominantWhite W20/w', 0.5],
+    // Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes this change). Old contract: one copy
+    // only. New contract: a fifth of the carriers have two; no more horses carry it, and no coat share moves.
+    ['W_DominantWhite W20/w', 0.4],
+    ['W_DominantWhite W20/W20', 0.1],
     // Equoria-4819t (Q-DESK-969 A, chat-1230-no-foal-only-colors; they authorise changing this list). Old contract: n/n only,
     // and no pattern. New contract: splash on 1 in 200 founders, a fifth of them with two copies; no coat share below moves.
     ['SW_SplashWhite n/n', 99.5],

@@ -16,6 +16,10 @@
  * founder paths. W5 and W22 make a Dominant White Sabino horse, 1% together, and hide every other coat, so each share below
  * is 0.99 of what it was. Frame changes no coat name. No tolerance changed. The odds are in the breed file; the separate
  * table of founder carrier rates still has none of these genes.
+ *
+ * Two copies of W20 (Equoria-dklvd.1; owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorizes changing this
+ * test). Old contract: one copy only in a founder. New contract: a fifth of the carriers have two; no more horses carry W20,
+ * it still makes no white horse, and no share moves.
  */
 import { describe, expect, it } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -72,11 +76,12 @@ describe('Thoroughbred founder and inherited white (Equoria-6k2jc)', () => {
   it('keeps W3 out of the founder weights, allowed for foals only, and gives W20, W5, W22 and frame to 1 founder in 200 each', () => {
     expect(profile.alleleWeights.W_DominantWhite).toEqual({
       'w/w': 0.985,
-      'W20/w': 0.005,
+      'W20/w': 0.004,
       'W5/w': 0.005,
       'W22/w': 0.005,
+      'W20/W20': 0.001,
     });
-    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W3/w', 'W20/w', 'W5/w', 'W22/w']);
+    expect(profile.allowedAlleles.W_DominantWhite).toEqual(['w/w', 'W3/w', 'W20/w', 'W5/w', 'W22/w', 'W20/W20']);
     expect(profile.alleleWeights.O_FrameOvero).toEqual({ 'n/n': 0.995, 'O/n': 0.005 });
     expect(profile.alleleWeights.Rn_Roan).toEqual({ 'rn/rn': 1 });
     expect(profile.alleleWeights.G_Gray).toEqual({ 'g/g': 0.95, 'G/g': 0.05 });
@@ -108,9 +113,10 @@ describe('Thoroughbred founder and inherited white (Equoria-6k2jc)', () => {
   it.each([
     [0, 'w/w', false],
     [0.98499, 'w/w', false],
-    [0.98999, 'W20/w', false],
-    [0.99499, 'W5/w', true],
-    [0.99999, 'W22/w', true],
+    [0.98899, 'W20/w', false],
+    [0.99399, 'W5/w', true],
+    [0.99899, 'W22/w', true],
+    [0.99999, 'W20/W20', false],
   ])('draws the same pair in both founder paths at roll %s: %s, a white horse: %s', (roll, whitePair, isWhite) => {
     const rng = () => roll;
     const genotype = generateGenotype(profile, rng);
@@ -152,7 +158,7 @@ describe('Thoroughbred founder and inherited white (Equoria-6k2jc)', () => {
       const coat = isGrey ? 'Grey' : colorName.replace('Liver Chestnut', 'Dark Chestnut');
       counts[coat] = (counts[coat] ?? 0) + 1;
     }
-    expect(whitePairs).toEqual(new Set(['w/w', 'W20/w', 'W5/w', 'W22/w']));
+    expect(whitePairs).toEqual(new Set(['w/w', 'W20/w', 'W5/w', 'W22/w', 'W20/W20']));
     expect(Object.keys(counts).sort()).toEqual(Object.keys(coatTargets).sort());
     for (const [coat, percent] of Object.entries(coatTargets)) {
       expect(Math.abs((100 * counts[coat]) / rolls - percent)).toBeLessThan(shadeTolerance);
