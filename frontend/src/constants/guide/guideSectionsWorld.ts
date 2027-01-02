@@ -307,7 +307,7 @@ export const guideSectionsWorld: readonly GuideSection[] = [
       {
         kind: 'list',
         items: [
-          'Clubs are built around a **breed** or a **discipline**. Join one, or start your own and become its president.',
+          'Clubs are built around a **breed** or a **discipline**. Join one, and stand in its vote for president.',
           'Every club has a **president** and **members**.',
           '**A vote every month.** On the 1st, each club opens a vote for president. It stays open for **7 days**, and any member can stand and vote, the president included. The winner becomes president.',
           'If nobody votes, the president stays. A new club holds its first vote on the 1st of the next month.',
