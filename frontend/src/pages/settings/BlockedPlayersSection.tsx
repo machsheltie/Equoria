@@ -98,7 +98,7 @@ export const BlockedPlayersSection: React.FC = () => {
                 id={`blocked-name-${player.userId}`}
                 className="settings-blocked__name text-role-primary"
               >
-                {player.username}
+                {player.username}{' '}
                 <span className="settings-blocked__kind text-role-muted">
                   {kindWords[player.kind]}
                 </span>

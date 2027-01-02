@@ -5,7 +5,8 @@
  *
  * A line stays where it is until the server has answered. Then the names close up, focus goes to
  * the next name (or the heading, when none is left), and a quiet line says what happened. A line
- * that a later read takes away hands the focus on the same way.
+ * that a later read takes away hands the focus on the same way; when its whole part goes with
+ * it, the heading takes it.
  */
 
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -14,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { LoadingRegion, Skeleton } from '@/components/ui/state';
 import { useFriends } from '@/hooks/api/useFriends';
 import { cn } from '@/lib/utils';
+import { ignoreHeldEnter } from '@/lib/utils/ignoreHeldEnter';
 import type { FriendAction } from '@/lib/api/friends';
 import { FriendActions } from './FriendActions';
 import { doneWords, friendDay } from './friendWords';
@@ -31,9 +33,11 @@ interface EntryLineProps {
   changedAt: React.RefObject<number>;
   onDone: (_words: string) => void;
   heading: React.RefObject<HTMLHeadingElement | null>;
+  /** Set when the focus was on a line that is going. */
+  handedOn: React.RefObject<boolean>;
 }
 
-function EntryLine({ entry, offers, changedAt, onDone, heading }: EntryLineProps) {
+function EntryLine({ entry, offers, changedAt, onDone, heading, handedOn }: EntryLineProps) {
   const { username, when } = entry;
   const line = useRef<HTMLLIElement>(null);
   const name = useRef<HTMLAnchorElement>(null);
@@ -41,6 +45,7 @@ function EntryLine({ entry, offers, changedAt, onDone, heading }: EntryLineProps
   // The focus leaves a line that is going, if it was on it.
   const handOn = (going: HTMLLIElement | null) => {
     if (!going?.contains(document.activeElement)) return;
+    handedOn.current = true;
     const next = going.nextElementSibling ?? going.previousElementSibling;
     // Without scrolling: the lines close up, so the next name comes to where the player is.
     (next?.querySelector('a') ?? heading.current)?.focus({ preventScroll: true });
@@ -73,6 +78,8 @@ function EntryLine({ entry, offers, changedAt, onDone, heading }: EntryLineProps
           ref={name}
           to={`/players/${encodeURIComponent(username)}`}
           className="friends-register__name"
+          // The focus comes here from a line that has gone, maybe with Enter still held down.
+          onKeyDown={ignoreHeldEnter}
         >
           {username}
         </Link>
@@ -94,6 +101,16 @@ export function FriendsRegister() {
   const [happened, setHappened] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   const changedAt = useRef(-Infinity);
+  const handedOn = useRef(false);
+
+  // The next name may be going in the same read, as when a whole part goes. The focus is then
+  // on the page body, and the heading takes it.
+  useLayoutEffect(() => {
+    if (handedOn.current && document.activeElement === document.body) {
+      heading.current?.focus({ preventScroll: true });
+    }
+    handedOn.current = false;
+  });
 
   const lines = (entries: Entry[], offers: FriendAction[]) => (
     <ul className="friends-register__lines">
@@ -105,6 +122,7 @@ export function FriendsRegister() {
           changedAt={changedAt}
           onDone={setHappened}
           heading={heading}
+          handedOn={handedOn}
         />
       ))}
     </ul>

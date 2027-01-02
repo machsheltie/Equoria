@@ -11,7 +11,8 @@
  */
 
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { playerBlocksApi, type PlayerBlockKind } from '@/lib/api/playerBlocks';
+import { playerBlocksApi, type BlockedPlayer, type PlayerBlockKind } from '@/lib/api/playerBlocks';
+import { answerInTime } from '@/lib/http/answerInTime';
 
 export const playerBlocksKey = ['player-blocks'] as const;
 
@@ -48,7 +49,18 @@ export function useClearPlayerBlock() {
   return useMutation({
     mutationFn: (userId: string) => playerBlocksApi.clear(userId),
     // Stays pending until the list is read again: until then the row and its button are still
-    // there to be pressed (Equoria-r4j5y).
-    onSuccess: () => refreshAfterChange(queryClient),
+    // there to be pressed (Equoria-r4j5y). A read that never answers is waited for no longer
+    // than any other answer.
+    onSuccess: async (_answer, userId) => {
+      const [read] = await Promise.allSettled([
+        answerInTime(() => refreshAfterChange(queryClient)),
+      ]);
+      if (read.status === 'fulfilled') return;
+      // The server has answered the change, so the list held here no longer names the player.
+      queryClient.setQueryData<{ players: BlockedPlayer[] }>(
+        playerBlocksKey,
+        (list) => list && { players: list.players.filter((player) => player.userId !== userId) }
+      );
+    },
   });
 }
