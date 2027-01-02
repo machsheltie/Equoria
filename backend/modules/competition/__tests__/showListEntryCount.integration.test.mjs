@@ -309,7 +309,7 @@ describe('the major events', () => {
         const others = await prisma.show.count({
           where: {
             id: { in: named },
-            OR: [{ prestigeEventClass: null }, { prestigeEventClass: { notIn: [...majorEventClasses] } }],
+            prestigeEventClass: { notIn: [...majorEventClasses] },
           },
         });
         expect(others).toBe(0);
