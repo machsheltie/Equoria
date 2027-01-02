@@ -14,15 +14,19 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
+import ParadeEntryDialog from '@/components/competition/ParadeEntryDialog';
 import { Breadcrumb } from '@/components/layout/Breadcrumb';
+import { sheet } from '@/components/training/grounds/__tests__/fixtures';
+import { TrainingSheet } from '@/components/training/grounds/TrainingSheet';
 import { useHorse } from '@/hooks/api/useHorses';
-import { useEquipItem } from '@/hooks/api/useInventory';
+import { useEquipItem, useUnequipItem } from '@/hooks/api/useInventory';
 import { useStableHome } from '@/hooks/api/useStableHome';
 import { createAppQueryClient } from '@/lib/queryClient';
 import { server } from '@/test/msw/server';
 import { MockAuthProvider } from '@/test/utils';
 import HorseEquipPage from '../../horses/HorseEquipPage';
 import InventoryPage from '../../InventoryPage';
+import DisciplineScoresSection from '../DisciplineScoresSection';
 import { normalizeHorseDetail } from '../normalizeHorseDetail';
 import TackTab from '../TackTab';
 
@@ -552,5 +556,202 @@ describe('Which horses a tack change reads again (Equoria-3ojam)', () => {
     await expectBare(client);
     await visit(client, 12);
     expect(state.reads[12]).toBe(2);
+  });
+});
+
+const ribbon: Piece = {
+  id: 'inv-5',
+  itemId: 'mane-ribbon',
+  category: 'decorative',
+  name: 'Ribbon',
+};
+
+const parade = {
+  id: 31,
+  name: 'Lantern Parade',
+  showType: 'parade',
+  discipline: 'Parade',
+  entryFee: 250,
+  closeDate: null,
+  status: 'open',
+  entryOpen: true,
+  heldBy: 'game',
+  decorationPlaces: 4,
+};
+const comet = {
+  horseId: 7,
+  name: 'Comet',
+  alreadyEntered: false,
+  eligible: true,
+  code: null,
+  reason: null,
+  rider: null,
+  groom: null,
+  glitterSprayOnRunNight: false,
+};
+
+/** The other places that show what a horse wears, worked out from what the server holds. */
+function serveViews(state: ReturnType<typeof serve>, holds: Record<string, Promise<void>> = {}) {
+  const reads: Record<string, number> = {};
+  const answer = async (view: string, horseId: number, data: (on: Piece[]) => unknown) => {
+    const key = `${view}:${horseId}`;
+    const read = (reads[key] ?? 0) + 1;
+    reads[key] = read;
+    const held = data(state.pieces.filter((p) => p.wornBy === horseId));
+    await holds[`${key}:${read}`];
+    return ok(held);
+  };
+  server.use(
+    http.get('*/api/v1/horses/:id/discipline-scores', ({ params }) =>
+      answer('scores', Number(params.id), (on) => {
+        const score = 100 + 5 * on.filter((p) => p.category === 'saddle').length;
+        return { disciplines: [{ discipline: 'Saddleseat', score, level: 3 }] };
+      })
+    ),
+    http.get('*/api/v1/training-grounds/:id', ({ params }) =>
+      answer('sheet', Number(params.id), (on) =>
+        sheet({ care: { fedToday: true, shodThisWeek: true, hasTack: on.length > 0 } })
+      )
+    ),
+    http.get('*/api/v1/competition/show/31/entry-options', () =>
+      answer('parade', 7, (on) => {
+        const decorations = on.map((p) => ({ itemId: p.itemId, name: nameOf(p) }));
+        return { show: parade, horses: [{ ...comet, decorations }] };
+      })
+    )
+  );
+  return reads;
+}
+
+const views = [
+  {
+    place: 'the Discipline Scores',
+    key: 'scores:7',
+    piece: saddle,
+    page: <DisciplineScoresSection horseId={7} />,
+    worn: /^105/,
+    bare: /^100/,
+    said: () => screen.queryByTestId('discipline-score-Saddleseat')?.textContent,
+  },
+  {
+    place: 'the Training Grounds line',
+    key: 'sheet:7',
+    piece: saddle,
+    page: <TrainingSheet horseId={7} />,
+    worn: /· Tacked$/,
+    bare: /· No tack$/,
+    said: () => screen.queryByText(/· (Tacked|No tack)$/)?.textContent,
+  },
+  {
+    place: 'the Parade entry',
+    key: 'parade:7',
+    piece: ribbon,
+    page: <ParadeEntryDialog showId={31} onClose={() => {}} />,
+    worn: /^1 of 4 places$/,
+    bare: /^0 of 4 places$/,
+    said: () => screen.queryByText(/of 4 places$/)?.textContent,
+  },
+];
+
+/** A change made by the real hooks, where no page of its own is needed. */
+async function change(client: QueryClient, pieceId: string, horseId?: number) {
+  const hooks = renderHook(() => ({ on: useEquipItem(), off: useUnequipItem() }), {
+    wrapper: withClient(client),
+  });
+  await act(async () => {
+    const { on, off } = hooks.result.current;
+    if (horseId === undefined) await off.mutateAsync({ inventoryItemId: pieceId });
+    else await on.mutateAsync({ inventoryItemId: pieceId, horseId });
+  });
+  hooks.unmount();
+}
+
+/** The lists the player holds when she presses. */
+async function seeLists(client: QueryClient) {
+  const page = show(client, <InventoryPage />);
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  page.unmount();
+}
+
+const changes = [
+  { how: 'taken off', wornBy: 7, to: undefined, before: 'worn', after: 'bare' },
+  { how: 'moved to another horse', wornBy: 7, to: 8, before: 'worn', after: 'bare' },
+  { how: 'put on', wornBy: null, to: 7, before: 'bare', after: 'worn' },
+] as const;
+
+describe.each(views)('What $place shows after a tack change (Equoria-zgkz4)', (view) => {
+  it.each(changes)('is right when next opened after tack is $how', async (made) => {
+    const slow = later();
+    const state = serve({ worn: [[view.piece, made.wornBy]] });
+    const reads = serveViews(state, { [`${view.key}:2`]: slow.wait });
+    const client = createAppQueryClient();
+    const first = show(client, view.page);
+    await waitFor(() => expect(view.said()).toMatch(view[made.before]));
+    first.unmount();
+    await seeLists(client);
+
+    await change(client, view.piece.id, made.to);
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    // Nothing of it is on screen, so nothing of it is read.
+    expect(reads[view.key]).toBe(1);
+
+    show(client, view.page);
+    expect(view.said() ?? '').not.toMatch(view[made.before]);
+    await slow.release();
+    await waitFor(() => expect(view.said()).toMatch(view[made.after]));
+  });
+
+  it('is read again when on screen as the change is answered', async () => {
+    const state = serve({ worn: [[view.piece, 7]] });
+    const reads = serveViews(state);
+    const client = createAppQueryClient();
+    await seeLists(client);
+    show(client, view.page);
+    await waitFor(() => expect(view.said()).toMatch(view.worn));
+
+    await change(client, view.piece.id);
+
+    await waitFor(() => expect(view.said()).toMatch(view.bare));
+    expect(reads[view.key]).toBe(2);
+  });
+});
+
+describe('The same kind of saddle on two horses (Equoria-zgkz4)', () => {
+  const twoSaddles: [Piece, number][] = [
+    [saddle, 7],
+    [{ ...saddle, id: 'inv-4' }, 8],
+  ];
+
+  it("keeps the other wearer's Tack tab when one is taken off", async () => {
+    const slow = later();
+    serve({ worn: twoSaddles, holds: { '8:2': slow.wait } });
+    const client = createAppQueryClient();
+    await visit(client, 8);
+    await seeLists(client);
+
+    await change(client, 'inv-1');
+    show(client, <HorseTack id={8} />);
+
+    expect(saddleRow()).toHaveTextContent('All Purpose Saddle');
+    await slow.release();
+  });
+
+  it("keeps the other wearer's Discipline Scores without reading them again", async () => {
+    const state = serve({ worn: twoSaddles });
+    const reads = serveViews(state);
+    const client = createAppQueryClient();
+    const page = <DisciplineScoresSection horseId={8} />;
+    const said = () => screen.queryByTestId('discipline-score-Saddleseat')?.textContent;
+    const first = show(client, page);
+    await waitFor(() => expect(said()).toMatch(/^105/));
+    first.unmount();
+    await seeLists(client);
+
+    await change(client, 'inv-1');
+    show(client, page);
+
+    expect(said()).toMatch(/^105/);
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(reads['scores:8']).toBe(1);
   });
 });
