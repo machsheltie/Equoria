@@ -4,6 +4,8 @@
  * Arabian got frame too; Q-DESK-1301 A (2026-12-30; it authorises changing this test) took it back. Old contract: 1 new
  * Arabian in 200 had one copy, and foals of a carrier could have it. New: no new Arabian and no Arabian foal has it. This file follows each gene from the breed file to the foal: the share of new horses, the coat name, the
  * hidden genetics and the pairs a foal can have. Old and new contract are in breedWhitePatternsContract.mjs.
+ * Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; it authorises changing this test). Old contract: one
+ * copy only of Splash White 1, and of W20 in the Thoroughbred. New: a fifth of the carriers have two; no more horses carry it.
  * Real breed files, real generators, seeded random sources; no database and no mocks.
  */
 import { describe, it, expect } from '@jest/globals';
@@ -27,7 +29,8 @@ const splashBreeds = breeds.filter(name => splash in whitePatternPartThree[name]
 /** Percent of new horses with each pair, and the flags and white name they give. Written out, never read from the seed. */
 const splashShares = [
   [`${splash} n/n`, 99.5],
-  [`${splash} SW1/n`, 0.5],
+  [`${splash} SW1/n`, 0.4],
+  [`${splash} SW1/SW1`, 0.1],
 ];
 const expected = {
   // A white horse shows no other pattern: 1.25% of this breed, 0.2% of the Arabians, 0.5% of the Oldenburgers
@@ -46,7 +49,8 @@ const expected = {
   Thoroughbred: {
     pairs: [
       [`${white} w/w`, 98.5],
-      [`${white} W20/w`, 0.5],
+      [`${white} W20/w`, 0.4],
+      [`${white} W20/W20`, 0.1],
       [`${white} W5/w`, 0.5],
       [`${white} W22/w`, 0.5],
       [`${frame} n/n`, 99.5],
@@ -58,7 +62,7 @@ const expected = {
     ],
   },
 };
-/** Each new gene: breed, place and the pair a founder has. */
+/** Each new gene: breed, place and a pair a new horse has. */
 const newGenes = [
   ...splashBreeds.map(name => [name, splash, 'SW1/n']),
   ['Thoroughbred', white, 'W5/w'],
@@ -90,7 +94,7 @@ describe('new horses', () => {
     }
   });
 
-  it.each(breeds)('%s: each gene comes at its share, always in one copy', breed => {
+  it.each(breeds)('%s: each pair comes at its share, and no other pair', breed => {
     const { pairs, flags } = expected[breed];
     const stream = runStream(readBreed(breed).profile, { rolls, seeds: [20291201, 20291202] });
     expect(misses(stream.genotypes, pairs, rolls, 0.3)).toEqual([]);

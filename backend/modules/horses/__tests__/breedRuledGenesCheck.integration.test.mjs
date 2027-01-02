@@ -11,6 +11,8 @@
  * place in the order ('ruled' below); for the other 24 breeds that is still the seed file.
  * Equoria-dklvd.4 (chat-1230-no-foal-only-colors; authorises this change). Old contract: only the Thoroughbred is past this check.
  * New contract: the Percheron is too, because a later migration sells two copies of its W20; the other 23 still are the seed file.
+ * Equoria-dklvd.1 (same ruling; authorises this change). Old contract: two breeds are past this check. New contract: 19 are,
+ * because 18 breeds sell two copies of W20; the six in `sameAsSeed` still are the seed file.
  * Real database (equoria_test or its private lane), the real migration files, no mocks. Broken rows live in a temporary table
  * that hides the real one and goes away with its transaction.
  */
@@ -57,8 +59,16 @@ const ruledContract = {
   ...brindleContract,
 };
 const ruledBreeds = Object.keys(ruledContract).sort();
-/** The breeds that a migration after this check gives newer values for a gene it rules. */
-const changedLater = ['Percheron', 'Thoroughbred'];
+/** The breeds whose ruled genes no later migration changes; each of the other 19 has a newer value for one of them. */
+const sameAsSeed = [
+  'American Paint Horse',
+  'American Quarter Horse',
+  'Icelandic horse',
+  'Menorquín horse',
+  'Noriker horse',
+  'Quarab',
+];
+const changedLater = ruledBreeds.filter(name => !sameAsSeed.includes(name));
 const ruledState = (name, locus) => brindleContract[name]?.[locus].after ?? whitePatternCheckedState(name, locus);
 
 // What a new database holds before the seed load, read from the migrations that run before this one.
@@ -176,7 +186,8 @@ describe('the check after the ruled genes of 25 breeds (Equoria-0nmvf, Equoria-n
     await prisma.$disconnect();
   });
 
-  it('for 23 of the 25 breeds the values it rules are still the seed file', () => {
+  it('for 6 of the 25 breeds the values it rules are still the seed file', () => {
+    expect(changedLater).toHaveLength(19);
     const newer = ruledBreeds.filter(
       name => JSON.stringify(profileAt(name, 'ruled')) !== JSON.stringify(seeds.get(name).profile),
     );

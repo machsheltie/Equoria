@@ -93,6 +93,8 @@ export const doublePearlGenes = {
   'Black Pearl Dun': { ...twoPearls, ...black, ...dun },
   'Bay Pearl Dun': { ...twoPearls, ...dun },
   'Seal Pearl Dun': { ...twoPearls, ...sealBrown, ...dun },
+  'Silver Black Pearl': { ...twoPearls, ...black, ...silver },
+  'Silver Bay Pearl': { ...twoPearls, ...silver },
   'Chestnut Pearl Roan': { ...twoPearls, ...chestnut, ...roan },
   'Black Pearl Roan': { ...twoPearls, ...black, ...roan },
   'Gold Champagne Pearl': { ...twoPearls, ...chestnut, ...champagne },
@@ -262,7 +264,7 @@ const genesNotAsked = (genotype, asked) =>
 /**
  * Asks this way in for a horse of each [color name, genes that make it] and gives what did not come: [name, what came or
  * why it can not]. The saved horse must have the genes asked for, read from the ask and not from the generator, and the very
- * genes that were drawn. A horse asked for with two splash genes must also show them. `onHorse` gets the color name and the
+ * genes that were drawn. A horse asked for with two splash genes must also show them, and one with two W20 copies its white body. `onHorse` gets the color name and the
  * saved horse.
  */
 export async function colorsNotSold(way, breed, before, colors, onHorse = () => {}) {
@@ -304,6 +306,11 @@ export async function colorsNotSold(way, breed, before, colors, onHorse = () => 
       visibleWhitePattern(horse) !== 'Splash White'
     ) {
       missing.push([colorName, `two splash genes show as ${visibleWhitePattern(horse)}`]);
+    } else if (
+      genes.W_DominantWhite === 'W20/W20' &&
+      horse.phenotype.advancedMarkings?.bodyWhitePresent !== true
+    ) {
+      missing.push([colorName, 'two W20 copies show no white body']);
     }
   }
   return missing;

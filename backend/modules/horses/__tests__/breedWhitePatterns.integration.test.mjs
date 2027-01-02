@@ -13,6 +13,9 @@
  *
  * Equoria-dklvd.4 (chat-1230-no-foal-only-colors; authorises this change). Old contract: two of the 20 breeds are past part one.
  * New contract: three are, because the Percheron also sells two copies of W20; the other 17 still end at the seed.
+ *
+ * Equoria-dklvd.1 (chat-1230-no-foal-only-colors; authorises this change). Old contract: three of the 20 breeds are past part one.
+ * New contract: 19 are, because 18 breeds more sell two copies of W20; only the Menorquín horse still ends at the seed.
  */
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { readFileSync } from 'node:fs';
@@ -70,11 +73,12 @@ describe('the white pattern genes of 20 breeds, in the real database (Equoria-0n
     expect(rows.get(name).defaultTrait).toBe(defaultTrait);
   });
 
-  it('three of the 20 breeds have a newer state; for the other 17 this migration still ends at the seed', () => {
+  it('19 of the 20 breeds have a newer state; only for the Menorquín horse this migration still ends at the seed', () => {
     const newer = whitePatternBreeds.filter(
       name => JSON.stringify(profileAt(name, 'after')) !== JSON.stringify(profileAt(name, 'seed')),
     );
-    expect(newer).toEqual(['Freiberger', 'Percheron', 'Thoroughbred']);
+    expect(newer).toHaveLength(19);
+    expect(whitePatternBreeds.filter(name => !newer.includes(name))).toEqual(['Menorquín horse']);
   });
 
   it('turns the older rows into the ruled ones, changes nothing the second time, and no horse or other breed ever', async () => {

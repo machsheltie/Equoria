@@ -2,7 +2,8 @@
  * White pattern genes, part two (Equoria-5faem; Q-DESK-681 A: a gene known from one or a few registered horses is on about 1
  * in 200 founders). Three genes are new to the whole game, so this file follows them from the breed file to the foal: the
  * share of new horses, the coat name, the hidden genetics and the pairs a foal can have. Old and new contract are in
- * breedWhitePatternsContract.mjs; the pair rules of every strong white are in strongWhitePairs.test.mjs.
+ * breedWhitePatternsContract.mjs. Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; authorises this
+ * change): a new Freiberger had at most one copy of W20; now a fifth of its carriers have two. The pair rules of every strong white are in strongWhitePairs.test.mjs.
  * Real breed files, real generators, seeded random sources; no database and no mocks.
  */
 import { describe, it, expect } from '@jest/globals';
@@ -20,7 +21,7 @@ import {
 } from '../services/legacyColorGenotypeConversion.mjs';
 import { misses, readBreed, runStream } from './coatStreamSuite.mjs';
 import { foalSexOf, foalsOf, founderPair, olderHorse, profiles, rowOf } from './birthAppearanceTestUtils.mjs';
-import { whitePatternPartTwo } from './breedWhitePatternsContract.mjs';
+import { whitePatternPartTwo, whitePatternSeedState } from './breedWhitePatternsContract.mjs';
 
 const locus = 'W_DominantWhite';
 const rolls = 100000;
@@ -31,7 +32,8 @@ const expected = {
   Freiberger: {
     pairs: [
       ['w/w', 99],
-      ['W20/w', 0.5],
+      ['W20/w', 0.4],
+      ['W20/W20', 0.1],
       ['W1/w', 0.5],
     ],
     whiteName: 'Dominant White',
@@ -58,12 +60,12 @@ const pairOf = ({ [locus]: pair }) => splitAlleles(pair).sort().join('/');
 describe('new horses', () => {
   it.each(breeds)('%s: the seed allows and weighs each gene as ruled', breed => {
     const { profile } = readBreed(breed);
-    const { after } = whitePatternPartTwo[breed][locus];
+    const after = whitePatternSeedState(breed, locus);
     expect(profile.allowedAlleles[locus]).toEqual(after.pairs);
     expect(profile.alleleWeights[locus]).toEqual(after.weights);
   });
 
-  it.each(breeds)('%s: each gene comes at its share, in one copy, with the right white name', breed => {
+  it.each(breeds)('%s: each pair comes at its share, with the right white name', breed => {
     const { pairs, whiteName, whitePercent } = expected[breed];
     const { genotypes, names, flags, offList } = runStream(readBreed(breed).profile, {
       rolls,

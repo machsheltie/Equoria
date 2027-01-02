@@ -345,6 +345,61 @@ doublePearlsAndLeopards['Colonial Spanish horse'].LP_LeopardComplex = leopard(0.
 doublePearlsAndLeopards['Dutch Miniature'].LP_LeopardComplex = leopard(0.9765, 0.0235, 0.0225, 0.001);
 doublePearlsAndLeopards['German Classic Pony'].LP_LeopardComplex = leopard(0.9783, 0.0217, 0.0207, 0.001);
 doublePearlsAndLeopards['Polish Half-bred'].LP_LeopardComplex = leopard(0.9877, 0.0123, 0.0113, 0.001);
+// Part five: two W20 copies, and the two Creams, two Pearls and two splash genes of some of these breeds.
+const whites = (pairsBefore, weightsBefore, weightsNow) => ({
+  W_DominantWhite: gene(pairsBefore, weightsBefore, [...pairsBefore, 'W20/W20'], weightsNow),
+});
+const w20 = whites(
+  ['w/w', 'W20/w'],
+  { 'w/w': 0.995, 'W20/w': 0.005 },
+  { 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 },
+);
+const splashW20 = { ...w20, ...splash(['n/n', 'SW1/n'], 0.995, 0.005, 0.004) };
+const creamOf = (none, oneBefore, oneNow, two) => Object.fromEntries(cream(none, oneBefore, oneNow, two, ['one'])).one;
+const doubleW20 = {
+  Adaev: w20,
+  'American Miniature Horse': {
+    ...splashW20,
+    ...whites(
+      ['w/w', 'W13/w', 'W20/w'],
+      { 'w/w': 0.9825, 'W13/w': 0.0125, 'W20/w': 0.005 },
+      { 'w/w': 0.9825, 'W13/w': 0.0125, 'W20/w': 0.004, 'W20/W20': 0.001 },
+    ),
+  },
+  Andalusian: w20,
+  // Two splash genes were allowed before, only without a weight.
+  Appaloosa: { ...w20, ...splash(splashPairs, 0.97, 0.03, 0.029) },
+  'Chincoteague pony': splashW20,
+  'Connemara pony': w20,
+  'Dutch Warmblood': { ...splashW20, ...creamOf(0.98, 0.02, 0.019, 0.001) },
+  Freiberger: whites(
+    ['w/w', 'W20/w', 'W1/w'],
+    { 'w/w': 0.99, 'W20/w': 0.005, 'W1/w': 0.005 },
+    { 'w/w': 0.99, 'W20/w': 0.004, 'W1/w': 0.005, 'W20/W20': 0.001 },
+  ),
+  'Gypsy horse': { ...splashW20, ...creamOf(0.756, 0.244, 0.227, 0.017) },
+  'Kazakh Horse': w20,
+  Knabstrupper: { ...w20, ...creamOf(0.94, 0.06, 0.059, 0.001) },
+  Kustanai: w20,
+  'Kyrgyz Horse': w20,
+  Lusitano: { ...w20, ...creamOf(0.96, 0.04, 0.039, 0.001), Prl_Pearl: pearl(0.97, 0.03, 0.029, 0.001) },
+  'New Altai': w20,
+  Oldenburger: {
+    ...splashW20,
+    ...creamOf(0.97, 0.03, 0.029, 0.001),
+    ...whites(
+      ['w/w', 'W20/w', 'W22/w'],
+      { 'w/w': 0.99, 'W20/w': 0.005, 'W22/w': 0.005 },
+      { 'w/w': 0.99, 'W20/w': 0.004, 'W22/w': 0.005, 'W20/W20': 0.001 },
+    ),
+  },
+  'Selle Français': w20,
+  Thoroughbred: whites(
+    ['w/w', 'W3/w', 'W20/w', 'W5/w', 'W22/w'],
+    { 'w/w': 0.985, 'W20/w': 0.005, 'W5/w': 0.005, 'W22/w': 0.005 },
+    { 'w/w': 0.985, 'W20/w': 0.004, 'W5/w': 0.005, 'W22/w': 0.005, 'W20/W20': 0.001 },
+  ),
+};
 /** The bay/black tendency mean of a breed before and after the landing that moves its Agouti weights. */
 const movedMeans = { Nivernais: { before: 555, after: 500 }, Percheron: { before: 551, after: 554 } };
 const threeShades = { light: 0.3, standard: 0.4, dark: 0.3 };
@@ -398,6 +453,7 @@ const landings = [
   ['20270103150000_welara_and_welsh_cob_colors', 2, welaraAndWelshCob, addedShades],
   ['20270103160000_percheron_and_nivernais_colors', 2, percheronAndNivernais, {}, movedMeans],
   ['20270103180000_double_pearls_and_leopards', 16, doublePearlsAndLeopards],
+  ['20270103190000_double_w20', 18, doubleW20],
 ];
 
 const copyOf = value => JSON.parse(JSON.stringify(value));

@@ -23,7 +23,9 @@
  *
  * Part four (Equoria-dklvd.4; owner ruling chat-1230-no-foal-only-colors, 2026-12-30, which authorises the change) is
  * whitePatternPartFour: a breed of part one that also sells two copies of W20. Old contract: 1 founder in 200 carries W20, in one
- * copy. New contract: still 1 in 200, and a fifth of those have two. The next landing that does this adds its breeds there.
+ * copy. New contract: still 1 in 200, and a fifth of those have two. Equoria-dklvd.1 (same ruling) adds 18 more breeds of part
+ * one, so only the Menorquín horse keeps the old contract. Four of the 18 got Splash White 1 in part three; they sell its two
+ * copies now as well, at the same shares.
  */
 const dominantWhite = 'W_DominantWhite';
 const none = { pairs: ['w/w'], weights: { 'w/w': 1 } };
@@ -146,13 +148,76 @@ export const whitePatternSplashBreeds = Object.fromEntries(
   ]),
 );
 
+const twoW20 = {
+  [dominantWhite]: {
+    before: w20Rarely,
+    after: {
+      pairs: ['w/w', 'W20/w', 'W20/W20'],
+      weights: { 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 },
+    },
+  },
+};
+const twoSplash = {
+  SW_SplashWhite: {
+    before: splashRarely,
+    after: {
+      pairs: ['n/n', 'SW1/n', 'SW1/SW1'],
+      weights: { 'n/n': 0.995, 'SW1/n': 0.004, 'SW1/SW1': 0.001 },
+    },
+  },
+};
+
 export const whitePatternPartFour = {
-  Percheron: {
+  Adaev: twoW20,
+  'American Miniature Horse': {
     [dominantWhite]: {
-      before: w20Rarely,
+      before: whitePatternContract['American Miniature Horse'][dominantWhite].after,
       after: {
-        pairs: ['w/w', 'W20/w', 'W20/W20'],
-        weights: { 'w/w': 0.995, 'W20/w': 0.004, 'W20/W20': 0.001 },
+        pairs: ['w/w', 'W13/w', 'W20/w', 'W20/W20'],
+        weights: { 'w/w': 0.9825, 'W13/w': 0.0125, 'W20/w': 0.004, 'W20/W20': 0.001 },
+      },
+    },
+    ...twoSplash,
+  },
+  Andalusian: twoW20,
+  Appaloosa: twoW20,
+  'Chincoteague pony': twoW20,
+  'Connemara pony': twoW20,
+  'Dutch Warmblood': { ...twoW20, ...twoSplash },
+  Freiberger: {
+    [dominantWhite]: {
+      before: whitePatternPartTwo.Freiberger[dominantWhite].after,
+      after: {
+        pairs: ['w/w', 'W20/w', 'W1/w', 'W20/W20'],
+        weights: { 'w/w': 0.99, 'W20/w': 0.004, 'W1/w': 0.005, 'W20/W20': 0.001 },
+      },
+    },
+  },
+  'Gypsy horse': { ...twoW20, ...twoSplash },
+  'Kazakh Horse': twoW20,
+  Knabstrupper: twoW20,
+  Kustanai: twoW20,
+  'Kyrgyz Horse': twoW20,
+  Lusitano: twoW20,
+  'New Altai': twoW20,
+  Oldenburger: {
+    [dominantWhite]: {
+      before: whitePatternContract.Oldenburger[dominantWhite].after,
+      after: {
+        pairs: ['w/w', 'W20/w', 'W22/w', 'W20/W20'],
+        weights: { 'w/w': 0.99, 'W20/w': 0.004, 'W22/w': 0.005, 'W20/W20': 0.001 },
+      },
+    },
+    ...twoSplash,
+  },
+  Percheron: twoW20,
+  'Selle Français': twoW20,
+  Thoroughbred: {
+    [dominantWhite]: {
+      before: whitePatternPartThree.Thoroughbred[dominantWhite].after,
+      after: {
+        pairs: ['w/w', 'W3/w', 'W20/w', 'W5/w', 'W22/w', 'W20/W20'],
+        weights: { 'w/w': 0.985, 'W20/w': 0.004, 'W5/w': 0.005, 'W22/w': 0.005, 'W20/W20': 0.001 },
       },
     },
   },

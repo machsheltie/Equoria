@@ -3,6 +3,9 @@
  * breedWhitePatternsContract.mjs). The data-only migration turns the older rows into the seed files. On a loaded database it
  * stops the deploy when a breed did not get its genes, names the breed and the fault, and writes nothing; on an empty one it
  * passes. It touches no other gene, no other breed and no horse.
+ * Equoria-dklvd.1 (owner ruling 2026-12-30, chat-1230-no-foal-only-colors; authorises this change). Old contract: both rows end
+ * at their seed files. New contract: a later migration sells the Freiberger with two copies of W20, so this one leaves it at the
+ * `after` of part two; the Icelandic horse still ends at its seed.
  * Real database (equoria_test or its private lane), the real migration file, no mocks. Broken rows live in a temporary table
  * that hides the real one and goes away with its transaction.
  */
@@ -15,7 +18,7 @@ import { calculatePhenotype } from '../services/phenotypeCalculationService.mjs'
 import { seededRng } from '../../../__tests__/helpers/seededRng.mjs';
 import { createTestHorse } from '../../../__tests__/helpers/createTestHorse.mjs';
 import { readBreed } from './coatStreamSuite.mjs';
-import { whitePatternPartTwo } from './breedWhitePatternsContract.mjs';
+import { whitePatternPartTwo, whitePatternSeedState } from './breedWhitePatternsContract.mjs';
 
 const locus = 'W_DominantWhite';
 const breedNames = Object.keys(whitePatternPartTwo);
@@ -31,10 +34,11 @@ const migrationSql = existsSync(migrationPath) ? readFileSync(migrationPath, 'ut
 const copyOf = value => JSON.parse(JSON.stringify(value));
 const seeds = new Map(breedNames.map(name => [name, readBreed(name)]));
 
-/** The breed's profile with this gene as it was before the change, or as it is after it. */
+/** The breed's profile with this gene as before part two, as part two leaves it ('after'), or as in the seed today. */
 const profileAt = (name, moment, base = seeds.get(name).profile) => {
   const profile = copyOf(base);
-  const { pairs, weights } = whitePatternPartTwo[name][locus][moment];
+  const { pairs, weights } =
+    moment === 'seed' ? whitePatternSeedState(name, locus) : whitePatternPartTwo[name][locus][moment];
   profile.allowedAlleles[locus] = copyOf(pairs);
   profile.alleleWeights[locus] = copyOf(weights);
   return profile;
@@ -125,11 +129,11 @@ describe('the white pattern genes, part two, in the real database (Equoria-5faem
   it.each(breedNames)('%s: the database row is exactly the seed, with the genes as ruled', name => {
     const { profile, defaultTrait } = seeds.get(name);
     expect(rows.get(name).breedGeneticProfile).toEqual(profile);
-    expect(rows.get(name).breedGeneticProfile).toEqual(profileAt(name, 'after'));
+    expect(rows.get(name).breedGeneticProfile).toEqual(profileAt(name, 'seed'));
     expect(rows.get(name).defaultTrait).toBe(defaultTrait);
   });
 
-  it('turns the older rows into the seeds, twice over, and changes no horse and no other breed', async () => {
+  it('gives the older rows their gene, twice over, and changes no horse and no other breed', async () => {
     const [breed] = rows.values();
     const colorGenotype = { ...generateGenotype(breed.breedGeneticProfile, seededRng(20281620)), [locus]: 'W20/w' };
     const otherBreeds = tx =>
@@ -159,7 +163,7 @@ describe('the white pattern genes, part two, in the real database (Equoria-5faem
             await tx.$executeRawUnsafe(migrationSql);
             for (const row of rows.values()) {
               const stored = await tx.breed.findUnique({ where: { id: row.id } });
-              expect(stored.breedGeneticProfile).toEqual(seeds.get(row.name).profile);
+              expect(stored.breedGeneticProfile).toEqual(profileAt(row.name, 'after'));
               expect(stored.defaultTrait).toBe(row.defaultTrait);
             }
           }
@@ -173,9 +177,10 @@ describe('the white pattern genes, part two, in the real database (Equoria-5faem
     ).rejects.toThrow(RollBack);
   });
 
-  it('turns every older row into its seed; a second run writes no row', async () => {
+  it('gives every older row its gene, which is the seed of the Icelandic horse; a second run writes no row', async () => {
     expect(await migrate(rowsAt('before'))).toEqual(passed(rowsAt('after')));
-    expect(rowsAt('after')).toEqual(new Map([...seeds].map(([name, { profile }]) => [name, profile])));
+    expect(rowsAt('seed')).toEqual(new Map([...seeds].map(([name, { profile }]) => [name, profile])));
+    expect(rowsAt('after').get('Icelandic horse')).toEqual(seeds.get('Icelandic horse').profile);
   });
 
   it('writes only this gene and keeps everything else a row holds', async () => {
@@ -245,7 +250,7 @@ describe('the white pattern genes, part two, in the real database (Equoria-5faem
       await tx.$executeRawUnsafe(migrationSql);
       const [renamed] = await tx.$queryRaw`SELECT "id", "breedGeneticProfile" AS "profile"
         FROM "breeds" WHERE "name" = ${name}`;
-      expect(renamed).toEqual({ id, profile: seeds.get(name).profile });
+      expect(renamed).toEqual({ id, profile: profileAt(name, 'after') });
     });
     expect.assertions(4);
   });

@@ -11,6 +11,7 @@
  * two Creams together with Dun, Silver and two whites of its parent breeds (Equoria-fyw3w, Equoria-6d9vi; Q-DESK-813). The
  * Percheron got chestnut, and two W20 copies (Equoria-dklvd.4; Q-DESK-1329). In part four 16 breeds sell two Pearls or two
  * leopard copies, some with their two Creams (Criollo and Mangalarga Marchador Q-DESK-1307), the Spanish Mustang two splash genes.
+ * In part five 18 breeds sell two W20 copies, some with two Creams, two Pearls or two splash genes.
  * Each landing adds its breeds. everyFoalColorIsSold.test.mjs proves the same for every breed from the breed files; here the horses are really made. soldColorsSuite.mjs says how.
  *
  * The creation service makes every color of every breed. The Horse Trader and the starter step use the same generator with
@@ -57,6 +58,7 @@ const leopards = ['Fewspot Leopard', 'Snowcap'];
 const dun = { D_Dun: 'D/nd1' };
 const silver = { Z_Silver: 'Z/n' };
 // Two W20 copies have the name of the color too.
+const twoW20 = ['Standard Bay', { W_DominantWhite: 'W20/W20' }];
 const welaraColors = [
   ...five,
   ...duns,
@@ -254,6 +256,46 @@ const colorsByLanding = {
     [[...leopards, ...five, ...silvers], ['German Classic Pony']],
     [[...leopards, ...five], ['Polish Half-bred']],
   ],
+  'part five': [
+    [
+      [twoW20],
+      [
+        'Adaev',
+        'Andalusian',
+        'Connemara pony',
+        'Freiberger',
+        'Kazakh Horse',
+        'Kustanai',
+        'Kyrgyz Horse',
+        'New Altai',
+        'Selle Français',
+        'Thoroughbred',
+      ],
+    ],
+    [
+      [twoW20, twoSplashGenes],
+      ['American Miniature Horse', 'Appaloosa', 'Chincoteague pony'],
+    ],
+    [
+      [twoW20, twoSplashGenes, ...five],
+      ['Dutch Warmblood', 'Gypsy horse', 'Oldenburger'],
+    ],
+    [[twoW20, ...five], ['Knabstrupper']],
+    [
+      [
+        twoW20,
+        ...pearls,
+        ...pearlDuns,
+        'Silver Black Pearl',
+        'Silver Bay Pearl',
+        ...five,
+        ...duns,
+        ...silvers,
+        ...five.map(name => `${name} Pearl`),
+      ],
+      ['Lusitano'],
+    ],
+  ],
 };
 const colorGenes = { ...doubleCreamGenes, ...plainColorGenes, ...doublePearlGenes, ...leopardGenes };
 const withGenes = color => (Array.isArray(color) ? color : [color, colorGenes[color]]);
@@ -296,9 +338,12 @@ afterEach(() => {
 afterAll(cleanUp, 60000);
 
 describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
-  it('has 28, 28, 9, 38, 3, 1, 1 and 16 breeds in its landings, and the database row of each is its seed file', () => {
-    expect(Object.keys(colorsByLanding).map(landing => colorsOf(landing).length)).toEqual([28, 28, 9, 38, 3, 1, 1, 16]);
-    expect(new Set(soldColors.map(([breed]) => breed)).size).toBe(124);
+  it('has 28, 28, 9, 38, 3, 1, 1, 16 and 18 breeds in its landings, and the database row of each is its seed file', () => {
+    expect(Object.keys(colorsByLanding).map(landing => colorsOf(landing).length)).toEqual([
+      28, 28, 9, 38, 3, 1, 1, 16, 18,
+    ]);
+    // Three breeds are in two landings.
+    expect(new Set(soldColors.map(([breed]) => breed)).size).toBe(139);
     // Every color has its genes: a name without them would ask for a plain bay.
     expect(soldColors.flatMap(([, colors]) => colors).filter(([, genes]) => !genes)).toEqual([]);
     for (const [breed] of soldColors) {
@@ -323,7 +368,7 @@ describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
     const pairs = Object.keys(tellingDraws).flatMap(asked =>
       roster.filter(other => other !== asked).map(other => [asked, other]),
     );
-    expect(pairs).toHaveLength(124 * (breedRosterCount - 1));
+    expect(pairs).toHaveLength(139 * (breedRosterCount - 1));
     expect(pairs.filter(([asked, other]) => `${answers(asked, asked)}` === `${answers(other, asked)}`)).toEqual([]);
   });
 
@@ -367,6 +412,8 @@ describe('the colors only foals could have are sold (Equoria-dklvd)', () => {
     [wayName, 'Azteca', 'every double Pearl color, also on Dun, Roan and Champagne', []],
     [wayName, 'Criollo', 'every double Pearl and double cream color', []],
     [wayName, 'Spanish Mustang', 'Fewspot Leopard, Snowcap, and bay with two splash genes', []],
+    [wayName, 'Gypsy horse', 'every double cream color, and bay with two W20 or two splash genes', []],
+    [wayName, 'Lusitano', 'every double Pearl and double cream color, and bay with two W20', []],
     [wayName, 'Spotted Saddle horse', 'every double cream color, and one with two splash genes', [twoSplashGenes]],
   ]);
   it.each(waysAndBreeds)(
