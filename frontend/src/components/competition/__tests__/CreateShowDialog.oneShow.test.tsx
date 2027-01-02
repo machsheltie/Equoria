@@ -255,3 +255,132 @@ describe('CreateShowDialog hosts one show at a time (Equoria-4ixyu.6)', () => {
     expect(cancelButton()).toBeEnabled();
   });
 });
+
+const networkLine = "Can't reach the stable. Check your connection and try again.";
+const weekFullLine = /hosted all the shows you can this week/i;
+const lost = () => HttpResponse.error();
+const weekRefused = () =>
+  HttpResponse.json(
+    { success: false, code: 'weeklyShowLimitReached', message: 'RAW-SERVER-TEXT' },
+    { status: 409 }
+  );
+
+/** Sends one show and leaves the page before its answer. */
+async function sendAndLeave(qc: QueryClient, posts: () => number) {
+  const view = open(qc);
+  await fillForm();
+  await pressAtOnce(hostButton());
+  await waitFor(() => expect(posts()).toBe(1));
+  view.unmount();
+}
+
+describe('a refusal that arrives after the Host window was left (Equoria-6ntwu)', () => {
+  it.each([
+    ['refused while no window was open', false, refused, nameTaken],
+    ['refused while the new window waits', true, refused, nameTaken],
+    ['lost while no window was open', false, lost, networkLine],
+    ['lost while the new window waits', true, lost, networkLine],
+  ])('a show %s says so once in the new window', async (_how, openFirst, first, line) => {
+    const { posts, answer } = hold(first, hosted);
+    const qc = newClient(0);
+    await sendAndLeave(qc, posts);
+    if (openFirst) open(qc);
+    answer();
+    await idle(qc);
+    if (!openFirst) open(qc);
+
+    expect(await screen.findByText(line)).toBeInTheDocument();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.queryByText(/RAW-SERVER-TEXT/)).not.toBeInTheDocument();
+    await settle();
+    expect(posts()).toBe(1);
+  });
+
+  it('a press that the form turns back takes the refusal away and sends nothing', async () => {
+    const { posts, answer } = hold(refused, hosted);
+    const qc = newClient();
+    await sendAndLeave(qc, posts);
+    answer();
+    await idle(qc);
+    open(qc);
+    expect(await screen.findByText(nameTaken)).toBeInTheDocument();
+
+    await pressAtOnce(hostButton());
+    await waitFor(() => expect(screen.queryByText(nameTaken)).not.toBeInTheDocument());
+    expect(screen.getByText(/at least two characters/i)).toBeInTheDocument();
+    await settle();
+    expect(posts()).toBe(1);
+  });
+
+  it('the next show sent takes the refusal away for good', async () => {
+    const { posts, answer } = hold(refused, hosted);
+    const qc = newClient();
+    await sendAndLeave(qc, posts);
+    answer();
+    await idle(qc);
+    const again = open(qc);
+    expect(await screen.findByText(nameTaken)).toBeInTheDocument();
+
+    await fillForm();
+    await pressAtOnce(hostButton());
+    await waitFor(() => expect(again.onOpenChange).toHaveBeenCalledWith(false));
+    expect(posts()).toBe(2);
+    again.unmount();
+
+    open(qc);
+    expect(screen.queryByText(nameTaken)).not.toBeInTheDocument();
+  });
+
+  it('closing the window takes the refusal away', async () => {
+    const { posts, answer } = hold(refused, hosted);
+    const qc = newClient();
+    await sendAndLeave(qc, posts);
+    answer();
+    await idle(qc);
+    const again = open(qc);
+    expect(await screen.findByText(nameTaken)).toBeInTheDocument();
+    await pressAtOnce(cancelButton());
+    expect(again.onOpenChange).toHaveBeenCalledWith(false);
+    again.unmount();
+
+    open(qc);
+    expect(screen.queryByText(nameTaken)).not.toBeInTheDocument();
+    await settle();
+    expect(posts()).toBe(1);
+  });
+
+  it('a full week that was also the refusal is said once', async () => {
+    const { posts, answer } = hold(weekRefused, hosted);
+    const qc = newClient();
+    await sendAndLeave(qc, posts);
+    server.use(
+      http.get(`${base}/api/v1/shows/hosting`, () =>
+        HttpResponse.json({ success: true, data: { hostedThisWeek: 10, weeklyLimit: 10 } })
+      )
+    );
+    answer();
+    await idle(qc);
+
+    open(qc);
+    expect(await screen.findByText('10 of 10 shows this week')).toBeInTheDocument();
+    expect(screen.getAllByText(weekFullLine)).toHaveLength(1);
+  });
+
+  it.each([
+    ['before', true],
+    ['after', false],
+  ])('a sign-in that ended %s the refusal leaves none for the next', async (_when, endsFirst) => {
+    const { posts, answer } = hold(refused, hosted);
+    const qc = newClient();
+    await sendAndLeave(qc, posts);
+    // A sign-in that ends empties the cache (lib/sessionEnd.ts, lib/signOut.ts).
+    if (endsFirst) qc.clear();
+    answer();
+    await settle();
+    if (!endsFirst) qc.clear();
+
+    open(qc);
+    await fillForm();
+    expect(screen.queryByText(nameTaken)).not.toBeInTheDocument();
+  });
+});

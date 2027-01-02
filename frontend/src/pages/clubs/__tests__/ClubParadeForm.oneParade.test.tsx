@@ -268,3 +268,107 @@ describe('a club opens one Parade at a time (Equoria-4ixyu.6)', () => {
     expect(submit()).not.toHaveTextContent('Opening…');
   });
 });
+
+const networkLine = "Can't reach the stable. Check your connection and try again.";
+const lost = () => HttpResponse.error();
+
+const cancel = () =>
+  act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  });
+
+/** Club 10's Parade is sent, its form cancelled, and only then answered. */
+async function answeredAfterCancel(qc: QueryClient, posts: () => number, answer: () => void) {
+  const view = await sendHeld(qc, posts);
+  await cancel();
+  answer();
+  await idle(qc);
+  return view;
+}
+
+describe('a refusal that arrives after the Parade form was closed (Equoria-6ntwu)', () => {
+  it.each([
+    ['refused while no form is open', cancel, false, refused, nameTaken],
+    ['refused while the reopened form waits', cancel, true, refused, nameTaken],
+    ['lost while no form is open', cancel, false, lost, networkLine],
+    ['refused after its toggle shut the form', () => toggle(10), false, refused, nameTaken],
+  ])(
+    'a Parade %s says so once in that club’s form',
+    async (_how, close, openFirst, first, line) => {
+      const { posts, answer } = hold(first, opened);
+      const qc = newClient(0);
+      await sendHeld(qc, posts);
+      await close();
+      if (openFirst) await toggle(10);
+      answer();
+      await idle(qc);
+
+      if (!openFirst) {
+        // The other club's form says nothing of it.
+        await toggle(11);
+        expect(screen.queryByText(line)).not.toBeInTheDocument();
+        await toggle(10);
+      }
+      expect(await screen.findByText(line)).toBeInTheDocument();
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+      expect(screen.queryByText(/RAW-SERVER-TEXT/)).not.toBeInTheDocument();
+      await settle();
+      expect(posts()).toBe(1);
+    }
+  );
+
+  it('only this club’s next press takes it away, and for good', async () => {
+    const { posts, answer } = hold(refused, opened);
+    const qc = newClient();
+    await answeredAfterCancel(qc, posts, answer);
+
+    await toggle(11);
+    fillForm('Moonlit Pageant');
+    await pressAtOnce(submit());
+    await waitFor(() => expect(posts()).toBe(2));
+    await formGone();
+
+    await toggle(10);
+    expect(await screen.findByText(nameTaken)).toBeInTheDocument();
+    fillForm();
+    await pressAtOnce(submit());
+    await waitFor(() => expect(posts()).toBe(3));
+    await formGone();
+
+    await toggle(10);
+    expect(screen.queryByText(nameTaken)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['Cancel', cancel, () => toggle(10)],
+    ['its own toggle', () => toggle(10), () => toggle(10)],
+    ['another club’s toggle', () => toggle(11), () => toggle(10)],
+  ])('a form closed by %s takes the refusal away', async (_how, away, back) => {
+    const { posts, answer } = hold(refused, opened);
+    const qc = newClient();
+    await answeredAfterCancel(qc, posts, answer);
+    await toggle(10);
+    expect(await screen.findByText(nameTaken)).toBeInTheDocument();
+
+    await away();
+    expect(screen.queryByText(nameTaken)).not.toBeInTheDocument();
+    await back();
+    expect(screen.getByTestId('club-parade-form-10')).toBeInTheDocument();
+    expect(screen.queryByText(nameTaken)).not.toBeInTheDocument();
+    await settle();
+    expect(posts()).toBe(1);
+  });
+
+  it('a sign-in that ended leaves no refusal for the next', async () => {
+    const { posts, answer } = hold(refused, opened);
+    const qc = newClient();
+    const view = await answeredAfterCancel(qc, posts, answer);
+    view.unmount();
+    // A sign-in that ends empties the cache (lib/sessionEnd.ts, lib/signOut.ts).
+    qc.clear();
+
+    await openTab(qc);
+    await toggle(10);
+    expect(screen.queryByText(nameTaken)).not.toBeInTheDocument();
+  });
+});
