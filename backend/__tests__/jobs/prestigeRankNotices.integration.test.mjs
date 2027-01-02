@@ -6,11 +6,12 @@
  * Real database, real job, no mocks. The notices are always handed their horses: without them they
  * tell every player in the game.
  *
- * Game-wide suite lock exclusive: one test locks the whole table of ranks.
+ * Game-wide suite lock exclusive: some tests lock the whole table of ranks or of notices.
  *
  * @gameWideLock exclusive
  */
 
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -176,6 +177,65 @@ describe('once for each rank', () => {
     expect(await untoldOf(other.horse)).toHaveLength(2);
     await expect(tellOwnersOfPrestigeRanks({ horseIds: undefined })).rejects.toThrow(TypeError);
   }, 60000);
+});
+
+describe('the mark and the notice', () => {
+  /** Make Postgres refuse one write until the returned function is called. */
+  async function refuse(table, { constraint = '', event, timing = '' }, condition) {
+    const name = `bh5ex_refused_${randomBytes(4).toString('hex')}`;
+    const drop = async () => {
+      await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS ${name} ON "${table}"`);
+      await prisma.$executeRawUnsafe(`DROP FUNCTION IF EXISTS ${name}()`);
+    };
+    await prisma.$executeRawUnsafe(`
+      CREATE FUNCTION ${name}() RETURNS trigger AS $$
+      BEGIN RAISE EXCEPTION 'injected test failure (bh5ex)'; END $$ LANGUAGE plpgsql`);
+    try {
+      await prisma.$executeRawUnsafe(`
+        CREATE ${constraint} TRIGGER ${name} ${event} ON "${table}" ${timing}
+        FOR EACH ROW WHEN (${condition}) EXECUTE FUNCTION ${name}()`);
+    } catch (error) {
+      await drop();
+      throw error;
+    }
+    return drop;
+  }
+
+  it.each([
+    [
+      'the notice cannot be written',
+      ({ owner }) => refuse('Notification', { event: 'BEFORE INSERT' }, `NEW."userId" = '${owner.id}'`),
+    ],
+    [
+      // Refused at commit, so after the notice is written.
+      'the mark cannot be stored',
+      ({ horse }) =>
+        refuse(
+          'horse_prestige_ranks',
+          { constraint: 'CONSTRAINT', event: 'AFTER UPDATE', timing: 'DEFERRABLE INITIALLY DEFERRED' },
+          `NEW."horseId" = ${horse.id}`,
+        ),
+    ],
+  ])(
+    'are stored together or not at all: %s',
+    async (_what, refusalOf) => {
+      const made = await stable(points(300));
+      const { owner, horse } = made;
+      const allow = await refusalOf(made);
+      try {
+        const { ownersTold, failed } = await tell(horse);
+        expect(ownersTold).toBe(0);
+        expect(failed.map(({ horseId }) => horseId)).toEqual([horse.id]);
+        expect(await noticesOf(owner)).toEqual([]);
+        expect(await untoldOf(horse)).toHaveLength(2);
+      } finally {
+        await allow();
+      }
+      expect(await tell(horse)).toEqual(told(1));
+      expect(await noticesOf(owner)).toEqual([notice(horse, 'recognized')]);
+    },
+    60000,
+  );
 });
 
 describe('ranks from before the notices', () => {

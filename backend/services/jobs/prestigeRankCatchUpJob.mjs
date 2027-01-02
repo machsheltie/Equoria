@@ -50,8 +50,8 @@ async function noticesProblem(input) {
 }
 
 /**
- * Rejects when a horse could not be judged or paid or its owner told, after every other horse was, so the run is
- * recorded as failed and names the first one (Equoria-jyf8c.5).
+ * Goes through every horse, then rejects if any of them failed a part, so the run is recorded as
+ * failed and names the first one (Equoria-jyf8c.5).
  * @param {{ horseIds: number[] }} [input] only these horses; the nightly run passes nothing
  * @returns {Promise<object>} the report of the rank catch-up
  */
